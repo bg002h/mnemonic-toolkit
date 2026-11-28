@@ -185,7 +185,7 @@ plan §3 unit 3 table):
   (input is now the tprv of the same master), bughunt_1119_unbounded_args.rs bh_tk_mn7_*
   (pass `--network testnet`; the long-child leg ends with TX-R, N12).
 - Not on the list, explained by N12/T6: stdout_write_errors.rs::r4_bundle_dev_full_exits_1
-  (TX-R moved before the write-error line; the test is unchanged).
+  (TX-R moved before the write-error line; the test is unchanged; see the review fold below).
 
 ## Changed at unit 8b (toolkit part)
 
@@ -198,3 +198,16 @@ plan §3 unit 3 table):
   `network_kind_name_renders_two_families`, `assert_network_agrees_*` (3); error.rs's
   `NetworkMismatch` exit-code assertion; address_render.rs's `network_from_xpub` assertion
   (the test is renamed `render_all_four_types`).
+
+## Changed at the whole-diff review fold
+
+- stdout_write_errors.rs::r4_bundle_dev_full_exits_1 (review M3, N12): TX-R is now the last
+  stderr line, after the write-error line; the test expects W second to last and TX-R last.
+- cli_network_rule_rest.rs::nr8a0_restore_single_sig_derives_at_origin (review M7, Brian's
+  ruling): `--origin` without `--template` now restores the one type its purpose names (exit
+  0, same output as `--template bip84`); a purpose of no single-sig type is refused (exit 2);
+  the `--account` refusal text lost its "restore: " prefix.
+- New legs and tests: nr1_export_wallet_import_json_contradicts_itself and
+  nr8a_bundle_import_json_contradicts_itself (I1, env_x_tmk.json); nr3_multi_entry_blob_evaluated_once
+  (I2, core2.json); nr8a_bundle_descriptor_refused (M1); nr3_coldcard_sections_in_file_order
+  (M8, cc_BTC_T_order.json); src network_rule::coin_of_path_shapes (M2).

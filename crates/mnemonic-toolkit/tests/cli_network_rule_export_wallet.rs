@@ -312,4 +312,14 @@ fn nr1_export_wallet_import_json_contradicts_itself() {
         "1",
     ]);
     assert_refused(&o, &["error: network mismatch: env_xt.json says testnet, but its bundle.descriptor key is a mainnet key (xpub). Nothing was written. No --network repairs a file that contradicts itself: export the file again from the signer with its network set for the wallet's network."]);
+    // Review I1: the envelope's mk1 cards are keys of the file too. env_x_tmk
+    // is env_x with its mk1 card re-versioned to tpub (same key data).
+    let o = run(&[
+        "export-wallet",
+        "--from-import-json",
+        "env_x_tmk.json",
+        "--format",
+        "electrum",
+    ]);
+    assert_refused(&o, &["error: network mismatch: env_x_tmk.json says mainnet, but its bundle.mk1 key is a test-network key (tpub). Nothing was written. No --network repairs a file that contradicts itself: export the file again from the signer with its network set for the wallet's network."]);
 }

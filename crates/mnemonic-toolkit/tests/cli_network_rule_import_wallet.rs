@@ -150,3 +150,31 @@ fn nr8a_import_wallet_coin_type_flag() {
         err(&o)
     );
 }
+
+#[test]
+fn nr3_multi_entry_blob_evaluated_once() {
+    // Review I2: a Bitcoin Core blob of two entries is one input (N8 order
+    // over the whole blob; key indices run on across entries). Entry 0 is a
+    // mainnet key at coin 1 (SOFT), entry 1 a tpub (HARD on mainnet): HARD
+    // first, and the SOFT line drops its flag sentence.
+    let want = [
+        "error: network mismatch: key @0 is a mainnet key (xpub), but key @1 is a test-network key (tpub). Nothing was written. Every key of one wallet is for one network: export the odd key again.",
+        "error: network mismatch: key @1 is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a mainnet wallet, export the key again with the signer set to mainnet.",
+        "error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h).",
+    ];
+    assert_refused(&import("core2.json", &[]), &want);
+    assert_refused(
+        &import("core2.json", &["--accept-coin-type-mismatch"]),
+        &want,
+    );
+}
+
+#[test]
+fn nr3_coldcard_sections_in_file_order() {
+    // Review M8: TX-H4C names the sections "in the file's key order"
+    // (Spec A §3); cc_BTC_T_order.json holds bip84 before bip44.
+    assert_refused(
+        &import("cc_BTC_T_order.json", &[]),
+        &["error: network mismatch: cc_BTC_T_order.json says chain BTC (mainnet), but its bip84 and bip44 keys are test-network keys (tpub). Nothing was written. No --network repairs a file that contradicts itself: export the file again from the Coldcard with its network set for the wallet's network."],
+    );
+}

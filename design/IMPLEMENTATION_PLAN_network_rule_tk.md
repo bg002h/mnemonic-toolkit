@@ -891,3 +891,49 @@ deviations from the plan's text. Each is listed for the whole-diff review.
   `cli.rs` (`RestoreArgs::account_given`, `#[arg(skip)]`), the same way as
   `--network`. Test `nr8a0_restore_single_sig_derives_at_origin`, failing
   before the commit (the `m/84'/1'/0'` wallet printed).
+
+### Whole-diff review fold (review `design/agent-reports/whole-diff-network-rule-tk.md`)
+
+- **I1.** `envelope_source` reads `bundle.mk1` too (decoded as
+  `envelope_to_resolved_slots` does). Card i is a `bundle.mk1` key only
+  where it says more than `bundle.descriptor`'s key @i: a card of the other
+  class (its coin left to the descriptor key, so one coin is not read
+  twice), or a card with no descriptor key beside it (with its coin). A card
+  that repeats its descriptor key adds nothing, so R1.21's `<section>` stays
+  `bundle.descriptor`. Fixture `fx/env_x_tmk.json` (env_x with the card
+  re-versioned to tpub, the reviewer's repro); legs in
+  `nr1_export_wallet_import_json_contradicts_itself` and
+  `nr8a_bundle_import_json_contradicts_itself`.
+- **I2.** import-wallet evaluates a blob once: the union of every
+  ParsedImport's sources, key indices running on across entries (`key @1`
+  is entry 1's first key), a Coldcard statement once. Reading: TX-H2 then
+  compares keys of different entries ("Every key of one wallet"), as the
+  blob is one input. Fixture `fx/core2.json`; test
+  `nr3_multi_entry_blob_evaluated_once`.
+- **M1.** bundle `--descriptor` @N: when the slot types `@N.xpub`/`@N.xprv`,
+  the placeholder origin is that key's own coin (`PathWho::OwnKey`: "--slot
+  @N.xpub's path ...", "export the key again"); otherwise the run form as
+  before. Leg in `nr8a_bundle_descriptor_refused`.
+- **M2.** `coin_of_path` needs `purpose'/coin'/account'`, all hardened.
+- **M3.** TX-R is the last stderr line: it prints after `finish_exit` (the
+  write-error line and the mlock summary). This replaces the unit-8a note
+  above; `stdout_write_errors::r4_bundle_dev_full_exits_1` now expects the
+  write-error line second to last and TX-R last (FIX-tk-stdout-write-errors
+  R4 said "last line W"; the reading is in `netrule-tk-readings-for-spec-owner`).
+- **M5.** FOLLOWUP `netrule-tk-gui-mirror-pair` corrected: the GUI commit
+  lands with the toolkit pin bump.
+- **M6.** `MNEMONIC_NETWORK_JSON` documented after the first exit-8 row of
+  41-mnemonic.md.
+- **M7.** Brian ruled "Honour --origin" (2026-11-28). Without `--template`,
+  single-sig restore takes the type from the origin's purpose
+  (44h/49h/84h/86h); another purpose is refused (exit 2, "--origin names no
+  single-sig type ..."). The `--account` refusal lost its "restore: " prefix
+  so the two texts match.
+- **M8.** Coldcard sections are read in the file's key order by a small
+  visitor (`top_level_entries_in_order`); serde_json's `preserve_order` is
+  not turned on. Fixture `fx/cc_BTC_T_order.json`; test
+  `nr3_coldcard_sections_in_file_order`.
+- **M4** stays with the spec owner (`netrule-tk-a12-a14-spec-owner`). Nit N1
+  fixed (doc comments back on `NostrKeyParse` and `cli_network_from_str`);
+  N3 filed as `netrule-tk-convert-xpub-prefix-network`; N2, N4, N5 left as
+  they are.

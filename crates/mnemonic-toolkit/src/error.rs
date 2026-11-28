@@ -280,14 +280,14 @@ pub enum ToolkitError {
     MultisigConfig {
         message: String,
     },
-    /// A nostr key (`npub`/`nsec` NIP-19 bech32 or 64-hex) failed to decode or
-    /// validate (bad bech32/HRP/length, not-on-curve x-only, out-of-range scalar).
     /// The network rule (SPEC_network_rule.md): a source of one network
     /// contradicts the run's network or another source. Exit 8. `cli.rs`
     /// prints the lines (and the N10 machine line) last on stderr.
     NetworkRule {
         lines: Vec<crate::network_rule::Line>,
     },
+    /// A nostr key (`npub`/`nsec` NIP-19 bech32 or 64-hex) failed to decode or
+    /// validate (bad bech32/HRP/length, not-on-curve x-only, out-of-range scalar).
     NostrKeyParse(String),
     /// v0.75.0 `mnemonic inspect <md1>` — the canonical
     /// `md_codec::descriptor_to_template` renderer (relocated into md-codec

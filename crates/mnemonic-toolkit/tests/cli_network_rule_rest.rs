@@ -79,6 +79,22 @@ fn nr8a_bundle_descriptor_refused() {
             "error: network mismatch (coin type): key @0's path m/84h/0h/0h is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --accept-coin-type-mismatch: the output is then for signet and this warning is printed every time."
         );
     }
+    // Review M1: when the slot types the key, the placeholder origin is that
+    // key's coin, so a coin that disagrees with the key and the run prints
+    // the key form (N8), not the run form.
+    let slot = format!("@0.xpub={T}");
+    assert_refused(
+        &run(&[
+            "bundle",
+            "--descriptor",
+            "wpkh([73c5da0a/84h/0h/0h]@0/<0;1>/*)",
+            "--slot",
+            &slot,
+            "--network",
+            "testnet",
+        ]),
+        &["error: network mismatch (coin type): --slot @0.xpub's path m/84h/0h/0h is a mainnet path (coin type 0h), but --slot @0.xpub is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time."],
+    );
 }
 
 #[test]
@@ -855,6 +871,17 @@ fn nr8a_bundle_import_json_contradicts_itself() {
         &run(&["bundle", "--import-json", "env_xt.json", "--network", "testnet"]),
         &["error: network mismatch: env_xt.json says testnet, but its bundle.descriptor key is a mainnet key (xpub). Nothing was written. No --network repairs a file that contradicts itself: export the file again from the signer with its network set for the wallet's network."],
     );
+    // Review I1: a tpub-versioned mk1 card in a mainnet envelope.
+    assert_refused(
+        &run(&[
+            "bundle",
+            "--import-json",
+            "env_x_tmk.json",
+            "--network",
+            "mainnet",
+        ]),
+        &["error: network mismatch: env_x_tmk.json says mainnet, but its bundle.mk1 key is a test-network key (tpub). Nothing was written. No --network repairs a file that contradicts itself: export the file again from the signer with its network set for the wallet's network."],
+    );
     let a = [
         "bundle",
         "--import-json",
@@ -1126,6 +1153,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     ]
     .map(|s| s.to_string());
     let o = run_s(&base);
+    let base_out = out(&o).to_string();
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(
         out(&o).contains(&format!(
@@ -1139,19 +1167,28 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     e.extend(["--expect-xpub".into(), want.into()]);
     let o = run_s(&e);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
-    // --origin needs one --template.
+    // Brian's ruling (2026-11-28, "Honour --origin"; review M7): without
+    // --template the origin's purpose names the one type, so the output is
+    // the --template bip84 one.
     let no_t: Vec<String> = base
         .iter()
         .enumerate()
         .filter(|(i, _)| *i != 3 && *i != 4)
         .map(|(_, s)| s.clone())
         .collect();
-    let o = run_s(&no_t);
+    let o2 = run_s(&no_t);
+    assert_eq!(o2.status.code(), Some(0), "{}", err(&o2));
+    assert_eq!(out(&o2), base_out);
+    // An origin of no single-sig purpose still needs a --template.
+    let mut bad_p = no_t.clone();
+    let at = bad_p.iter().position(|s| s == "m/84h/1h/5h").unwrap();
+    bad_p[at] = "m/45h/1h/5h".into();
+    let o = run_s(&bad_p);
     assert_eq!(o.status.code(), Some(2), "{}", err(&o));
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: --origin requires --template <bip44|bip49|bip84|bip86> (an origin path is one account of one type)"
+        "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>"
     );
     // A typed --account beside --origin is refused; the default 0 is not.
     let mut a = base.to_vec();
@@ -1161,6 +1198,6 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: restore: --origin gives the whole path, account included; drop --account or drop --origin."
+        "error: --origin gives the whole path, account included; drop --account or drop --origin."
     );
 }

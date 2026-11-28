@@ -406,8 +406,10 @@ The GUI renders this as a Number widget; no `?` help-icon.
 
 Explicit BIP-32 origin path of the account key (e.g. `m/84'/0'/7'`),
 overriding the template's canonical `m/<purpose>'/<coin>'/<account>'`
-default. Single-sig restore (no `--md1`) derives at it, requires one
-`--template` and refuses a typed `--account`; completing a **keyless
+default. Single-sig restore (no `--md1`) derives at it as one wallet
+(its purpose, `44'`/`49'`/`84'`/`86'`, names the type when `--template`
+is not given; another purpose needs `--template`) and refuses a typed
+`--account`; completing a **keyless
 template** `md1`
 ([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template))
 takes it as the own key's origin. Its coin type (`0h`/`1h`) must agree

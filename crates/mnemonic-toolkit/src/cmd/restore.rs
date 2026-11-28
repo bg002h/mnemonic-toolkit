@@ -126,8 +126,9 @@ pub struct RestoreArgs {
 
     /// Explicit origin derivation path of the account key (e.g. `m/84'/0'/7'`),
     /// overriding the template's canonical `m/<purpose>'/<coin>'/<account>'`.
-    /// Single-sig restore (no `--md1`) requires one `--template` with it and
-    /// refuses a typed `--account`; single-sig template completion (`--md1
+    /// Single-sig restore (no `--md1`) derives one wallet at it (its purpose
+    /// names the type when `--template` is omitted) and refuses a typed
+    /// `--account`; single-sig template completion (`--md1
     /// <keyless-template>`) and multisig template completion take it as the
     /// own key's origin.
     #[arg(long = "origin")]
@@ -493,6 +494,21 @@ struct WalletRow {
 }
 
 /// Run `mnemonic restore`.
+/// The single-sig type an `--origin` names by its purpose step (hardened
+/// 44, 49, 84 or 86); `None` for any other path (step 8a-0).
+fn template_of_origin(origin: &str) -> Option<CliTemplate> {
+    let p = DerivationPath::from_str(origin.trim_start_matches("m/").trim_start_matches('m'))
+        .or_else(|_| DerivationPath::from_str(origin))
+        .ok()?;
+    match p.into_iter().next()? {
+        ChildNumber::Hardened { index: 44 } => Some(CliTemplate::Bip44),
+        ChildNumber::Hardened { index: 49 } => Some(CliTemplate::Bip49),
+        ChildNumber::Hardened { index: 84 } => Some(CliTemplate::Bip84),
+        ChildNumber::Hardened { index: 86 } => Some(CliTemplate::Bip86),
+        _ => None,
+    }
+}
+
 pub fn run<R: Read, W: Write, E: Write>(
     args: &RestoreArgs,
     stdin: &mut R,
@@ -588,9 +604,32 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    // Step 8a-0 (Brian's ruling 2026-11-28, "Honour --origin"): `--origin`
+    // names one account of one type. Without `--template` the type is the
+    // origin's purpose (44h/49h/84h/86h); another purpose needs `--template`.
+    // The origin already holds the account step, so a typed `--account` is
+    // refused beside it.
+    let template: Option<CliTemplate> = match (args.template, args.origin.as_deref()) {
+        (Some(t), _) => Some(t),
+        (None, Some(o)) => Some(template_of_origin(o).ok_or(ToolkitError::ModeViolation {
+            mode: "restore",
+            flag: "--origin",
+            message: "--origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>",
+        })?),
+        (None, None) => None,
+    };
+    if args.origin.is_some() && args.account_given {
+        return Err(ToolkitError::ModeViolation {
+            mode: "restore",
+            flag: "--account",
+            message:
+                "--origin gives the whole path, account included; drop --account or drop --origin.",
+        });
+    }
+
     // `--expect-xpub` compares the per-template account xpub, which is only
     // unambiguous when a single `--template` is selected.
-    if args.expect_xpub.is_some() && args.template.is_none() {
+    if args.expect_xpub.is_some() && template.is_none() {
         return Err(ToolkitError::ModeViolation {
             mode: "restore",
             flag: "--expect-xpub",
@@ -599,27 +638,10 @@ pub fn run<R: Read, W: Write, E: Write>(
         });
     }
 
-    // Step 8a-0: `--origin` names one account of one type, so it requires a
-    // single `--template`, and it already holds the account step.
-    if args.origin.is_some() && args.template.is_none() {
-        return Err(ToolkitError::ModeViolation {
-            mode: "restore",
-            flag: "--origin",
-            message: "--origin requires --template <bip44|bip49|bip84|bip86> (an origin path is one account of one type)",
-        });
-    }
-    if args.origin.is_some() && args.account_given {
-        return Err(ToolkitError::ModeViolation {
-            mode: "restore",
-            flag: "--account",
-            message: "restore: --origin gives the whole path, account included; drop --account or drop --origin.",
-        });
-    }
-
     // `--format` drives a single `export-wallet` emitter — one descriptor in,
     // one payload out — so it cannot straddle the all-4 default. Require a single
     // `--template` (SPEC I-A: ModeViolation exit 2, NOT BadInput exit 1).
-    if args.format.is_some() && args.template.is_none() {
+    if args.format.is_some() && template.is_none() {
         return Err(ToolkitError::ModeViolation {
             mode: "restore",
             flag: "--format",
@@ -723,7 +745,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         ))
     };
 
-    let templates: &[CliTemplate] = match &args.template {
+    let templates: &[CliTemplate] = match &template {
         Some(t) => std::slice::from_ref(t),
         None => &ALL_SINGLE_SIG,
     };

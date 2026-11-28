@@ -32,3 +32,16 @@ Made with the toolkit built from master d72a18b1.
 - TX-V negative leg (R1-I2): `vb_signet_bip84.txt` with `--network signet` and no `--ms1`: today rc 4 with
   only ms1_decode failing; after: no TX-V. The mainnet refusal leg of vb_signet_bip84.txt passes `--ms1`
   too, so its today rows are only the four network rows.
+
+## Added at the whole-diff review fold (2026-11-28)
+
+- `env_x_tmk.json` (review I1): `env_x.json` with `bundle.mk1` replaced by the cards of the same
+  key re-versioned to tpub (`043587cf`): `mnemonic bundle --template bip84 --slot @0.xpub=<tpub>
+  --slot @0.fingerprint=73c5da0a --slot @0.path=m/84h/0h/0h --network testnet
+  --accept-coin-type-mismatch --json`, its `mk1` spliced in. Before the fold export-wallet and
+  bundle --import-json both exited 0.
+- `core2.json` (review I2): a Bitcoin Core `listdescriptors` blob of two entries,
+  `wpkh([b8688df1/84'/1'/0']<xpub of core-bip44-mainnet.json>/<0;1>/*)` and
+  `wpkh([73c5da0a/84'/1'/0']$T/<0;1>/*)`, checksums by BIP-380.
+- `cc_BTC_T_order.json` (review M8): `cc_BTC_T_0.json` with a `bip44` section after `bip84`
+  (`$P` at m/44h/1h/0h, `--network testnet`, a tpub), so file order differs from name order.

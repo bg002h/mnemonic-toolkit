@@ -409,14 +409,11 @@ pub(crate) fn mk1_card_to_resolved_slot<E: std::io::Write>(
     })
 }
 
-/// Inverse of `cmd::import_wallet::network_human_name`. Phase 4's emitter
-/// writes `bundle.network` as one of "mainnet" / "testnet" / "signet" /
-/// "regtest" / "unknown" (the "unknown" case never round-trips). Phase 5
-/// rejects unknown strings as `BadInput`.
 /// The network rule's source for an envelope (Spec A §4.1 `--from-import-json`
 /// rows; also `bundle --import-json`, plan I-7): a stated network
 /// (`bundle.network`, exact grain) that owns the keys of `bundle.descriptor`
-/// (`<section>` `bundle.descriptor`, `<who>` `key @i`, `<device>` `signer`).
+/// and the cards of `bundle.mk1` (`<section>` `bundle.descriptor` /
+/// `bundle.mk1`, `<who>` `key @i`, `<device>` `signer`).
 /// `None` when the envelope names no network the toolkit knows (its own
 /// parse refuses that).
 pub(crate) fn envelope_source(
@@ -440,6 +437,29 @@ pub(crate) fn envelope_source(
             }
         }
     }
+    // Review I1: the mk1 cards are the keys the emitters use (decoded as
+    // `envelope_to_resolved_slots` does; a card that does not decode is left
+    // to that decode's own refusal). Card i is a key of its own only where
+    // it says more than `bundle.descriptor`'s key @i: a card of another
+    // class, or one with no descriptor key beside it (then with its own
+    // coin). A card that repeats its descriptor key adds nothing, so R1.21's
+    // `<section>` stays `bundle.descriptor`.
+    for (i, chunks) in envelope.bundle.mk1.iter().enumerate() {
+        let refs: Vec<&str> = chunks.iter().map(|c| c.as_str()).collect();
+        let Ok(card) = mk_codec::decode(&refs) else {
+            continue;
+        };
+        let mut key = crate::network_rule::mk1_key_source(crate::network_rule::Who::key(i), &card);
+        match keys.iter().find(|k| k.key.who == key.who) {
+            Some(d) if d.key.class == key.class => continue,
+            Some(_) => key.coins.clear(),
+            None => {}
+        }
+        keys.push(SectionKey {
+            section: "bundle.mk1".into(),
+            key,
+        });
+    }
     Some(Source::Stated {
         file: if file == "-" {
             "the envelope on stdin".into()
@@ -453,6 +473,10 @@ pub(crate) fn envelope_source(
     })
 }
 
+/// Inverse of `cmd::import_wallet::network_human_name`. Phase 4's emitter
+/// writes `bundle.network` as one of "mainnet" / "testnet" / "signet" /
+/// "regtest" / "unknown" (the "unknown" case never round-trips). Phase 5
+/// rejects unknown strings as `BadInput`.
 pub(crate) fn cli_network_from_str(s: &str) -> Result<CliNetwork, ToolkitError> {
     match s {
         "mainnet" => Ok(CliNetwork::Mainnet),

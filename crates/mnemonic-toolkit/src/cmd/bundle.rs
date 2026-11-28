@@ -365,7 +365,7 @@ pub fn run<W: Write, E: Write>(
         });
     }
 
-    let mut placeholder_coins: Vec<crate::network_rule::Source> = Vec::new();
+    let mut placeholder_coins: Vec<(u8, crate::network_rule::KeyCoin)> = Vec::new();
     if descriptor_mode {
         // Read the descriptor body here (the read inside bundle_run_unified_descriptor
         // is off the Concrete early-fork path).
@@ -430,8 +430,8 @@ pub fn run<W: Write, E: Write>(
                             )),
                             path,
                         )
+                        .map(|c| (o.i, c))
                     })
-                    .map(crate::network_rule::Source::Coin)
                     .collect()
             })
             .unwrap_or_default();
@@ -440,8 +440,29 @@ pub fn run<W: Write, E: Write>(
     // The network rule (Spec B R8a.10, R8a.12; 8b `--slot @N.xpub=`): each
     // slot's key, WIF and typed `@N.path` coin type against the run, before
     // the slots resolve. A run of seed slots only is a seed typed now (N6).
+    // A placeholder origin whose slot types a key is that key's coin (N8 key
+    // form, review M1); with no typed key it is a coin of its own (run form).
     let mut sources = crate::network_rule::slot_sources(&args.slot);
-    sources.extend(placeholder_coins);
+    for (i, coin) in placeholder_coins {
+        let slot_key = sources.iter_mut().find_map(|s| match s {
+            crate::network_rule::Source::Key(k)
+                if k.who.name == format!("--slot @{i}.xpub")
+                    || k.who.name == format!("--slot @{i}.xprv") =>
+            {
+                Some(k)
+            }
+            _ => None,
+        });
+        match slot_key {
+            // Then it is the key's own origin: §3's key form names the key
+            // ("--slot @N.xpub's path ...", "export the key again").
+            Some(k) => k.coins.push(crate::network_rule::KeyCoin {
+                path_who: crate::network_rule::PathWho::OwnKey,
+                ..coin
+            }),
+            None => sources.push(crate::network_rule::Source::Coin(coin)),
+        }
+    }
     let thing = if descriptor_mode {
         crate::network_rule::Thing::Descriptor
     } else {

@@ -269,11 +269,11 @@ pub fn run() -> ExitCode {
     let code = match result {
         Ok(code) => {
             // N12: TX-R, the last line of a test-network run that printed
-            // secret material made from a seed, after every advisory.
-            // It prints before `finish_exit`, so a stdout write error stays
-            // the last line (T6).
+            // secret material made from a seed, after every other line: it
+            // prints after `finish_exit` (the write-error line and the mlock
+            // summary), as the trailer below (review M3).
             if let Some(line) = crate::network_rule::take_tx_r() {
-                let _ = writeln!(io::stderr(), "{}", line.text);
+                trailer.push(line.text);
             }
             code
         }
