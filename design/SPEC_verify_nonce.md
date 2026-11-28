@@ -1,6 +1,6 @@
 # SPEC: `mnemonic verify-nonce` (signing-device deterministic-nonce check)
 
-Status: revision 8, 2026-11-28 (R0-R6 findings folded, §10). Decisions 1-5 accepted by
+Status: revision 9, 2026-11-28 (R0-R7 findings folded, §10). Decisions 1-5 accepted by
 Brian 2026-11-28, plus the explanation requirement (§6a). Decision 5 is refined by the
 R0 re-signing recommendation (§2, §8): still no new dependency, and now no home-grown
 nonce code either.
@@ -134,8 +134,13 @@ not as bytes in order. Signature fields (`partial_sigs`, `tap_key_sig`,
 `tap_script_sigs`, `final_script_sig`, `final_script_witness`) are set aside in both
 copies; every signature already in the operator's PSBT (a cosigner's) must reappear
 unchanged in the device's copy, or in its final stack if the input is finalized, else 2.
+This holds in `--signed-tx` mode too: the transaction's stack must carry the operator's
+cosigner signatures unchanged, and one left out as surplus to the threshold is 4
+(`cosigner-signature-omitted`), since which surplus signature to drop is a free choice
+(R7 I2).
 
-Only a PSBT the device left unchanged apart from added partial signatures (or, with
+Only a PSBT the device left unchanged apart from added signatures (`partial_sigs`,
+`tap_key_sig`, `tap_script_sigs`) (or, with
 `--signed-tx`, a transaction) can exit 0 (R4 I1, R6). A pair the device added or dropped is accepted only when
 bound data fixes its value, and then the run still gets UNVERIFIED (4), with the note
 `device-completed-psbt` listing every change, because *whether* a device adds a field in
@@ -149,11 +154,11 @@ PSBTs in (Bitcoin Core does), give it a PSBT your coordinator already completed 
 | added `witness_utxo` | it equals the prevout output of `non_witness_utxo` (if either copy has one); otherwise accepted and the input's amount and spk are the device's word (note `utxo-from-device`) |
 | dropped `non_witness_utxo` | every input is witness v1+, none uses ANYONECANPAY (Bitcoin Core's own drop rule), and `witness_utxo` is present |
 | added input `redeem_script`, `witness_script`, `tap_internal_key`, `tap_merkle_root`, `tap_scripts` | it passes the §4.3 commitment check against the operator's spk |
-| added output `redeem_script`, `witness_script` | the scripts commit to the operator's output spk as §4.3 requires for an input of the same type: P2SH redeem script hashes to the spk; P2WSH witness script hashes to the program; P2SH-P2WSH both steps; P2SH-P2WPKH redeem script is the P2WPKH program of the seed record's key and hashes to the spk. An output seed record is bound the same way as an input's (§4.3) |
+| added output `redeem_script`, `witness_script` | the scripts commit to the operator's output spk as §4.3 requires for an input of the same type: P2SH redeem script hashes to the spk; P2WSH witness script hashes to the program; P2SH-P2WSH both steps; P2SH-P2WPKH redeem script is a P2WPKH program and hashes to the spk. A script fixed by the spk's hash needs no record. An output seed record, when added, is bound the same way as an input's (§4.3) |
 | added output `tap_internal_key`, `tap_tree` | tap_tweak(internal key, merkle root built from `tap_tree`) equals the output key in the operator's output spk; with no `tap_tree` the merkle root is empty (`tr(KEY)` change) |
 | added seed record (`bip32_derivation`, `tap_key_origins`, input or output) | it re-derives from the seed to its key, and that key is bound to the input's or output's script |
 | added cosigner record | its key is bound to the script (fingerprint and path cannot be checked; note `record-from-device`) |
-| any field removed by finalizing (an input that gained `final_script_sig` / `final_script_witness`): input fields, `unknown` / `proprietary` pairs the finalizer drops, and output `bip32_derivation` / `tap_key_origins` cleared afterwards (BDK) | always 4 (`device-finalized-psbt`): which fields a finalizer drops, where, is a free choice no single rule pins down across Core, BDK and rust-miniscript (R6). Remedy printed: extract the device's transaction and pass it as `--signed-tx` with your `--unsigned-psbt`; a transaction carries no PSBT fields, and its witness shape is fixed by §4.2 |
+| any input that gained `final_script_sig` / `final_script_witness`, whatever was removed with it (input fields, `unknown` / `proprietary` pairs the finalizer drops, output `bip32_derivation` / `tap_key_origins` cleared afterwards by BDK, or nothing) | always 4 (`device-finalized-psbt`): which fields a finalizer drops, where, is a free choice no single rule pins down across Core, BDK and rust-miniscript (R6). Remedy printed: sign without finalizing (Core `finalize=false`, BDK `try_finalize: false`); or, when every input is complete, extract the device's transaction and pass it as `--signed-tx` with your `--unsigned-psbt` (a transaction carries no PSBT fields; its witness shape is fixed by §4.2 and §4.0's cosigner rule) |
 | a cosigner signature from the operator's PSBT left out of a complete final stack (surplus to the threshold) | the final stack is a valid satisfaction; note `cosigner-signature-omitted` (4) |
 | anything else: changed values, unknown, proprietary, global xpub, preimages (Core never adds these), MuSig2 participant keys (MuSig2 is out of scope) | never: 2 |
 
@@ -439,7 +444,9 @@ raw-low-s case; internal key, output key and nonce R each with odd and even y.
 - Core-style additions (above) → 4 with `device-completed-psbt`, not 0 and not 2; added output `tap_tree` committing to the change output key → 4; one not committing → 2
 - added seed record at a wrong path (derives to another key) → 2; `witness_utxo` supplied only by the device → 4 `utxo-from-device`; `non_witness_utxo` dropped with an ANYONECANPAY input → 2
 - 2-of-3 finalized with a surplus cosigner signature left out → 4 `cosigner-signature-omitted`
-- finalized device PSBT (Core removal, BIP 174 full clear, BDK clearing output records) → 4 `device-finalized-psbt`, not 2; the same device's extracted transaction via `--signed-tx` with `--unsigned-psbt` → 0
+- finalized device PSBT (Core removal, BIP 174 full clear, BDK clearing output records, or finals added with nothing removed) → 4 `device-finalized-psbt`, not 2;
+- `--signed-tx` 2-of-3 where the operator's PSBT held cosigner signatures A and C and the device holds B: stack {A,B} or {B,C} → 4 `cosigner-signature-omitted`; a stack carrying a cosigner signature not in the operator's PSBT → 2
+- P2SH-P2WPKH change with an added redeem script and no record → 4; the same device's extracted transaction via `--signed-tx` with `--unsigned-psbt` → 0
 - P2WSH change output with a device-added `witness_script` hashing to the spk and a seed record → 4; P2SH-P2WPKH change with added redeem script and seed record → 4; script not hashing → 2; added output `tap_internal_key` with no `tap_tree` for `tr(KEY)` change → 4
 - seed internal key, key path signed plus every leaf → 0; key path plus some leaves → 4 (`partial-leaf-set`)
 - device PSBT with an extra `partial_sigs` entry under a non-operand key, or an added proprietary pair → 2
@@ -487,6 +494,7 @@ mnemonic-gui PR updates `src/schema/mnemonic.rs`.
 | R4 | NOT GREEN: 0 Critical, 2 Important, 3 Minor, 2 Nit | `agent-reports/verify-nonce-spec-R4.md` |
 | R5 | NOT GREEN: 0 Critical, 2 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R5.md` |
 | R6 | NOT GREEN: 0 Critical, 3 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R6.md` |
+| R7 | NOT GREEN: 0 Critical, 2 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R7.md` |
 
 R0 fold: C1 §4.4 variant; C2 §4.4 sighash; I1 ntxid; I2 advisory not gate (§3a); I3
 high-S (§4.5); I4 binding (§4.3); I5 finalized and annex (§4.1-4.2); I6 bounds (§4.5);
@@ -527,3 +535,7 @@ R6 fold: I1, I3, M1, M2 replaced by one rule: any finalization in a device PSBT 
 (`device-finalized-psbt`), with the remedy `--signed-tx`, whose transaction has no PSBT
 fields to vary; the two-shape and all-or-none rules and their §7 bit are removed. I2 and
 N1: output scripts and seed records bind exactly as §4.3 binds inputs of the same type.
+
+R7 fold: I1 `device-finalized-psbt` triggers on gained finals; I2 cosigner rule extended
+to `--signed-tx`; M1 hash-fixed scripts need no record; M2 remedy names
+sign-without-finalizing; N1 signature fields named.
