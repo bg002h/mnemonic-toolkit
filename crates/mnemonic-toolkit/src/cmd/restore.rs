@@ -493,7 +493,6 @@ struct WalletRow {
     slot: ResolvedSlot,
 }
 
-/// Run `mnemonic restore`.
 /// The single-sig type an `--origin` names by its purpose step (hardened
 /// 44, 49, 84 or 86); `None` for any other path (step 8a-0).
 fn template_of_origin(origin: &str) -> Option<CliTemplate> {
@@ -509,6 +508,7 @@ fn template_of_origin(origin: &str) -> Option<CliTemplate> {
     }
 }
 
+/// Run `mnemonic restore`.
 pub fn run<R: Read, W: Write, E: Write>(
     args: &RestoreArgs,
     stdin: &mut R,
