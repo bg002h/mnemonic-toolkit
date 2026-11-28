@@ -137,7 +137,7 @@ unchanged in the device's copy, or in its final stack if the input is finalized,
 This holds in `--signed-tx` mode too: the transaction's stack must carry the operator's
 cosigner signatures unchanged, and one left out as surplus to the threshold is 4
 (`cosigner-signature-omitted`), since which surplus signature to drop is a free choice
-(R7 I2). Dropping that is forced (the spend path the device's signing set requires has
+(R7 I2). A forced drop (the spend path the device's signing set requires has
 no place for it, e.g. key path with a seed internal key and cosigner script signatures in
 the operator's PSBT) is not counted. A signature by a key whose signature the operator's
 PSBT held must be byte-identical, else 2; any other verifying operand signature (one a
@@ -500,6 +500,7 @@ mnemonic-gui PR updates `src/schema/mnemonic.rs`.
 | R6 | NOT GREEN: 0 Critical, 3 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R6.md` |
 | R7 | NOT GREEN: 0 Critical, 2 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R7.md` |
 | R8 | NOT GREEN: 0 Critical, 1 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R8.md` |
+| R9 | GREEN: 0 Critical, 0 Important, 1 Nit (wording) | `agent-reports/verify-nonce-spec-R9.md` |
 
 R0 fold: C1 §4.4 variant; C2 §4.4 sighash; I1 ntxid; I2 advisory not gate (§3a); I3
 high-S (§4.5); I4 binding (§4.3); I5 finalized and annex (§4.1-4.2); I6 bounds (§4.5);
