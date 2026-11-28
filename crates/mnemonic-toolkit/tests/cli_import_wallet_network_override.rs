@@ -111,8 +111,21 @@ fn mixed_mainnet_testnet_blob_override_mainnet_refused_per_entry() {
     // entry0 = mainnet (passes the old first()-only check); entry1 = testnet
     // (coin-type-1) → must be caught per-entry now.
     let out = run_import("core-mixed-mainnet-testnet.json", Some("mainnet"));
-    // Every entry is checked (each ParsedImport counts its own `key @i`).
-    assert_refused_with(&out, H1_TEST_KEY_MAINNET);
+    // The blob is one input (whole-diff review I2): its keys are numbered
+    // across entries, so entry 1's key is `key @1`, and the two entries'
+    // keys disagree with each other (TX-H2) before the run (TX-H1, no
+    // rerun sentence; N8).
+    assert_eq!(out.status.code(), Some(8));
+    assert!(out.stdout.is_empty(), "stdout must be empty");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        stderr.lines().collect::<Vec<_>>(),
+        [
+            "error: network mismatch: key @0 is a mainnet key (xpub), but key @1 is a test-network key (tpub). Nothing was written. Every key of one wallet is for one network: export the odd key again.",
+            "error: network mismatch: key @1 is a test-network key (tpub), but --network is mainnet. Nothing was written. For a mainnet wallet, export the key again with the signer set to mainnet.",
+        ],
+        "got: {stderr}"
+    );
 }
 
 #[test]

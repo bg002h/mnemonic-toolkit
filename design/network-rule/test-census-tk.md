@@ -211,3 +211,6 @@ plan §3 unit 3 table):
   nr8a_bundle_import_json_contradicts_itself (I1, env_x_tmk.json); nr3_multi_entry_blob_evaluated_once
   (I2, core2.json); nr8a_bundle_descriptor_refused (M1); nr3_coldcard_sections_in_file_order
   (M8, cc_BTC_T_order.json); src network_rule::coin_of_path_shapes (M2).
+- cli_import_wallet_network_override.rs::mixed_mainnet_testnet_blob_override_mainnet_refused_per_entry
+  (review I2): the two-entry blob is one input, so entry 1's key is `key @1` and the exact
+  stderr is TX-H2 then TX-H1 without its rerun sentence (N8).
