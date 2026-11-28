@@ -1,6 +1,6 @@
 # SPEC: `mnemonic verify-nonce` (signing-device deterministic-nonce check)
 
-Status: revision 5, 2026-11-28 (R0-R3 findings folded, §10). Decisions 1-5 accepted by
+Status: revision 6, 2026-11-28 (R0-R4 findings folded, §10). Decisions 1-5 accepted by
 Brian 2026-11-28, plus the explanation requirement (§6a). Decision 5 is refined by the
 R0 re-signing recommendation (§2, §8): still no new dependency, and now no home-grown
 nonce code either.
@@ -28,7 +28,7 @@ Decisions:
 1. Verb name `verify-nonce` (accepted).
 2. The PSBT is required; a device that returns only a finished transaction is handled
    with the unsigned PSBT plus `--signed-tx` (accepted). Refined by R1: the operator's own
-   unsigned PSBT (`--unsigned-psbt`) is the source of every expectation; without it the
+   unsigned PSBT (`--unsigned-psbt`) is the source of expectations (completed only as §4.0 allows, at exit 4); without it the
    check is weaker (§3b).
 3. Public nonce values by default; nonce scalars k only with `--show-nonce` (accepted).
 4. Low-R grinding is recognised only at the first counter that yields a low r (accepted),
@@ -82,7 +82,8 @@ Script path: the leaf key, untweaked; the sighash commits to the leaf hash.
 **Who supplies what (R1 C1).** The *signed* input (`--psbt` or `--signed-tx`) is the
 device's word and supplies only signatures. Every expectation (requested sighash type,
 UTXO amounts and scripts, redeem / witness / leaf scripts, derivation records, merkle
-root, the unsigned transaction) comes from `--unsigned-psbt`, the operator's own file.
+root, the unsigned transaction) comes from `--unsigned-psbt`, the operator's own file;
+fields the device added are used only as §4.0 allows, and then the run cannot exit 0.
 
 | Flag | Meaning |
 | --- | --- |
@@ -90,7 +91,7 @@ root, the unsigned transaction) comes from `--unsigned-psbt`, the operator's own
 | `--passphrase <-\|@env:VAR>` / `--passphrase-stdin` | BIP 39 passphrase, as on `restore` |
 | `--language <LANG>` | Wordlist for `phrase=`, as on `restore` |
 | `--psbt <FILE\|->` | The PSBT the device returned (signature source). BIP 174 PSBT v0. Binary when the first five bytes are `70 73 62 74 ff` (sniffed before any whitespace handling); otherwise ASCII whitespace is trimmed and the text is base64. A PSBT v2 (BIP 370) is refused by name (2). Exactly one of `--psbt` / `--signed-tx` is required (64 otherwise) |
-| `--unsigned-psbt <FILE\|->` | The PSBT the operator gave the device; the source of every expectation. Same format rules. Its `unsigned_tx` must equal the device PSBT's `unsigned_tx` exactly (or, with `--signed-tx`, have the same `compute_ntxid()`), and the device PSBT must otherwise agree with it under §4.0. Any other difference is 2 (`device-altered-psbt`, naming the map, input or output, and key type). Required with `--signed-tx` (without it: 64) |
+| `--unsigned-psbt <FILE\|->` | The PSBT the operator gave the device; the source of expectations (§4.0). Same format rules. Its `unsigned_tx` must equal the device PSBT's `unsigned_tx` exactly (or, with `--signed-tx`, have the same `compute_ntxid()`), and the device PSBT must otherwise agree with it under §4.0. Any other difference is 2 (`device-altered-psbt`, naming the map, input or output, and key type). Required with `--signed-tx` (without it: 64) |
 | `--signed-tx <FILE\|->` | Signed transaction, hex, surrounding whitespace trimmed; its scriptSigs and witnesses are the signature source |
 | `--origin-path <[@i=]PATH>` | Master-to-key path. Bare `PATH`: tried for every input. `@i=PATH`: input i only; repeatable, also several for one input (e.g. a multisig holding two seed keys). Used where the PSBT has no derivation record for a key. Malformed: 2 (listed in `INPUT_VALUE_ARGS`) |
 | `--input <i>` | Repeatable. Check only these inputs. Not a number: 64; out of range for the PSBT: 2, before any report |
@@ -134,19 +135,26 @@ not as bytes in order. Signature fields (`partial_sigs`, `tap_key_sig`,
 copies; every signature already in the operator's PSBT (a cosigner's) must reappear
 unchanged in the device's copy, or in its final stack if the input is finalized, else 2.
 
-A pair the device added, dropped or changed is accepted only when bound data fixes its
-content completely, so it carries no free bits:
+Only a PSBT the device left unchanged (apart from signatures and the finalizer's
+removals) can exit 0 (R4 I1). A pair the device added or dropped is accepted only when
+bound data fixes its value, and then the run still gets UNVERIFIED (4), with the note
+`device-completed-psbt` listing every change, because *whether* a device adds a field in
+one place and not another is itself a free choice. To reach 0 with a signer that fills
+PSBTs in (Bitcoin Core does), give it a PSBT your coordinator already completed (Core:
+`walletprocesspsbt` with `sign=false`, `bip32derivs=true`).
 
-| Change | Accepted when |
+| Change | Accepted (with 4) when |
 | --- | --- |
 | added `non_witness_utxo` | it hashes to the input's prevout txid |
-| added `witness_utxo` | it equals the prevout output of `non_witness_utxo` (if either copy has one), else the input is checked as if the field were the operator's and the run gets 4 (`utxo-from-device`) |
-| dropped `non_witness_utxo` | every input is witness v1+ and none uses ANYONECANPAY (Bitcoin Core's own drop rule) and `witness_utxo` is present |
-| added `redeem_script`, `witness_script`, `tap_internal_key`, `tap_merkle_root`, `tap_scripts` | it passes the §4.3 commitment check against the operator's spk |
+| added `witness_utxo` | it equals the prevout output of `non_witness_utxo` (if either copy has one); otherwise accepted and the input's amount and spk are the device's word (note `utxo-from-device`) |
+| dropped `non_witness_utxo` | every input is witness v1+, none uses ANYONECANPAY (Bitcoin Core's own drop rule), and `witness_utxo` is present |
+| added input `redeem_script`, `witness_script`, `tap_internal_key`, `tap_merkle_root`, `tap_scripts` | it passes the §4.3 commitment check against the operator's spk |
+| added output `tap_internal_key`, `tap_tree` | tap_tweak(internal key, merkle root built from `tap_tree`) equals the output key in the operator's output spk |
 | added seed record (`bip32_derivation`, `tap_key_origins`, input or output) | it re-derives from the seed to its key, and that key is bound to the input's or output's script |
-| added cosigner record | its key is bound to the script; fingerprint and path cannot be checked, so the run gets 4 (`record-from-device`) |
-| removed by the BIP 174 finalizer from a finalized input | `partial_sigs`, `sighash_type`, `redeem_script`, `witness_script`, `bip32_derivation`, `tap_key_sig`, `tap_script_sigs`, `tap_scripts`, `tap_key_origins`, `tap_internal_key`, `tap_merkle_root` |
-| anything else (changed values, unknown, proprietary, global xpub, preimages) | never: 2 |
+| added cosigner record | its key is bound to the script (fingerprint and path cannot be checked; note `record-from-device`) |
+| removed by the BIP 174 finalizer from a finalized input | always (no 4): `partial_sigs`, `sighash_type`, `redeem_script`, `witness_script`, `bip32_derivation`, `tap_key_sig`, `tap_script_sigs`, `tap_scripts`, `tap_key_origins`, `tap_internal_key`, `tap_merkle_root` |
+| a cosigner signature from the operator's PSBT left out of a complete final stack (surplus to the threshold) | the final stack is a valid satisfaction; note `cosigner-signature-omitted` (4) |
+| anything else: changed values, unknown, proprietary, global xpub, preimages (no honest signer adds them; Core never does) | never: 2 |
 
 ### 4.1 Collect signatures
 
@@ -208,7 +216,9 @@ verifies against a non-seed key is `not-this-seed`; one that verifies against no
 - Taproot, internal key is a seed key: the key path (one signature by Q). Script-path
   signatures by seed keys on such an input are extras (some signers, e.g. BDK with
   `try_finalize = false`, sign every path): each is checked like any signature, and a
-  set of extras that is not every (seed key, leaf) pair gets 4 (`partial-leaf-set`). A
+  set of extras that is not every (seed key, leaf) pair gets 4 (`partial-leaf-set`).
+  Whether to add extras at all remains one free bit per such input even when the set is
+  complete; §7 says so. A
   script-path signature with no key-path signature is `mismatch`, reason
   `path-not-requested`.
 - Taproot, internal key not a seed key: every (seed key, leaf) pair where the key is a
@@ -219,7 +229,9 @@ which keys a device chooses to sign with is itself a free choice (decision 7).
 
 ### 4.3 Bind the key to the coin, rebuild the message
 
-Before checking a signature the derived key must be able to spend the prevout:
+Before checking a signature the derived key must be able to spend the prevout. Scripts,
+UTXOs and records come from the operator's PSBT, or from the device's additions accepted
+by §4.0:
 
 | Script type | Binding check | Sighash |
 | --- | --- | --- |
@@ -342,8 +354,8 @@ Text: one block per checked signature, the summary, then the explanation (§6a).
 JSON: `{ "verb": "verify-nonce", "variant": {"requested", "inferred", "deciding"},
 "signatures": [ … ], "inputs": [ {"input", "error"} ], "summary": {"match", "mismatch",
 "unverifiable", "invalid", "not_this_seed", "unsigned"}, "explanations": [ … ],
-"notes": ["expectations-from-device", "utxo-from-device", "record-from-device",
-"partial-leaf-set", …], "exit_code": N }`. Each signature: `input`, `script_type`, `algorithm`, `sighash_type`,
+"notes": ["expectations-from-device", "device-completed-psbt", "utxo-from-device",
+"record-from-device", "cosigner-signature-omitted", "partial-leaf-set", …], "exit_code": N }`. Each signature: `input`, `script_type`, `algorithm`, `sighash_type`,
 `origin_path`, `pubkey`, `expected_nonce`, `observed_nonce`, `variant`, `grind_counter`,
 `verdict`, `reason`, and `expected_k` / `observed_k` only with `--show-nonce`.
 `exit_code` follows the exit spec's R14 rule.
@@ -355,7 +367,7 @@ Exit codes (constellation summable scheme, `SPEC_constellation_exit_codes.md` re
 | 0 | OK | ≥ 1 signature checked and all `match` |
 | 1 | NO | ≥ 1 `mismatch` |
 | 2 | INVALID | ≥ 1 `invalid-signature` or input error; malformed PSBT or transaction; ntxid differs; PSBT v2; no signature from this seed (the message gives the computed master fingerprint and suggests checking the passphrase); `--origin-path` disagreeing with a record, or `--input` out of range |
-| 4 | UNVERIFIED | ≥ 1 `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; a note `utxo-from-device`, `record-from-device` or `partial-leaf-set` |
+| 4 | UNVERIFIED | ≥ 1 `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any §4.0 note (`device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`) or `partial-leaf-set` |
 | 8 | REFUSED | a secret on argv (argv guard) |
 | 32 | IO | unreadable file, unwritable stdout |
 | 64 | USAGE | bad command line, two stdin readers, neither or both of `--psbt` / `--signed-tx`, `--signed-tx` without `--unsigned-psbt`; never combined |
@@ -396,7 +408,8 @@ single run proves the signatures are consistent with one deterministic scheme.
 It does not prove: behaviour on other seeds, networks, amounts or later signatures; that
 a published test seed is not special-cased (use a fresh seed made outside the tool, never
 "abandon … about" or BIP vector seeds); anything about the real seed; absence of other
-leak channels (change, fee, SD card, QR, USB, radio); without `--unsigned-psbt`, that the
+leak channels (change, fee, SD card, QR, USB, radio); on a taproot input with a seed
+internal key, whether the device also signed every leaf (one bit per such input); without `--unsigned-psbt`, that the
 UTXO amounts, scripts and unsigned transaction are the ones you sent (they are then the
 device's word); malice on a mismatch; anything for random-aux
 taproot signing.
@@ -419,9 +432,12 @@ raw-low-s case; internal key, output key and nonce R each with odd and even y.
 - taproot input with a seed internal key and a seed leaf key: key-path signature only → 0; script-path signature only → `path-not-requested` (1)
 - no `--unsigned-psbt`, every signature matching → 4 (`expectations-from-device`)
 - operator PSBT already holding a cosigner's `partial_sigs`: device keeps it → 0; device drops or changes it → 2
-- Core-style returned PSBT (added `non_witness_utxo` hashing to the prevout, added `witness_utxo`, filled seed derivations on inputs and change output) → 0; added `non_witness_utxo` with a wrong hash → 2; added unknown or proprietary pair → 2; added cosigner record → 4
-- `non_witness_utxo` dropped with all inputs taproot and no ACP → accepted; dropped otherwise → 2
-- maps written in another key order → no difference reported
+- Core-style returned PSBT (added `non_witness_utxo` hashing to the prevout, added `witness_utxo`, filled seed derivations on inputs and change output) → 4; added `non_witness_utxo` with a wrong hash → 2; added unknown or proprietary pair → 2; added cosigner record → 4
+- `non_witness_utxo` dropped with all inputs taproot and no ACP → accepted (4); dropped otherwise → 2
+- maps written in another key order → no difference reported; operator PSBT already complete and device changed nothing → 0
+- Core-style additions (above) → 4 with `device-completed-psbt`, not 0 and not 2; added output `tap_tree` committing to the change output key → 4; one not committing → 2
+- added seed record at a wrong path (derives to another key) → 2; `witness_utxo` supplied only by the device → 4 `utxo-from-device`; `non_witness_utxo` dropped with an ANYONECANPAY input → 2
+- 2-of-3 finalized with a surplus cosigner signature left out → 4 `cosigner-signature-omitted`
 - seed internal key, key path signed plus every leaf → 0; key path plus some leaves → 4 (`partial-leaf-set`)
 - device PSBT with an extra `partial_sigs` entry under a non-operand key, or an added proprietary pair → 2
 - `--signed-tx` without `--unsigned-psbt` → 64; witness with an extra element or an added annex → 2
@@ -465,6 +481,7 @@ mnemonic-gui PR updates `src/schema/mnemonic.rs`.
 | R1 | NOT GREEN: 1 Critical, 3 Important, 5 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R1.md` |
 | R2 | NOT GREEN: 0 Critical, 3 Important, 4 Minor, 2 Nit | `agent-reports/verify-nonce-spec-R2.md` |
 | R3 | NOT GREEN: 0 Critical, 2 Important, 4 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R3.md` |
+| R4 | NOT GREEN: 0 Critical, 2 Important, 3 Minor, 2 Nit | `agent-reports/verify-nonce-spec-R4.md` |
 
 R0 fold: C1 §4.4 variant; C2 §4.4 sighash; I1 ntxid; I2 advisory not gate (§3a); I3
 high-S (§4.5); I4 binding (§4.3); I5 finalized and annex (§4.1-4.2); I6 bounds (§4.5);
@@ -489,3 +506,9 @@ R3 fold: I1 signatures set aside in both copies, cosigner signatures must surviv
 §4.0 table of bound additions and drops (Core `walletprocesspsbt` behaviour); M1 test
 now 5; M2 `notes` in JSON; M3 `unsigned` points to the signing set, extra leaf
 signatures; M4 64 row; N1 maps compared as sets.
+
+R4 fold: I1 any accepted device addition or drop sets 4 (`device-completed-psbt`); only
+an unchanged PSBT can exit 0, with the remedy (complete the PSBT first); I2 output
+`tap_internal_key` / `tap_tree` row checked against the output key; M1 surplus cosigner
+signature omitted → 4; M2 §1/§3/§4.3 wording; M3 three tests; N1 preimages; N2 the leaf
+bit named in §4.2 and §7.
