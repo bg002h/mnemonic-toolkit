@@ -1,6 +1,6 @@
 # SPEC: `mnemonic verify-nonce` (signing-device deterministic-nonce check)
 
-Status: revision 9, 2026-11-28 (R0-R7 findings folded, §10). Decisions 1-5 accepted by
+Status: revision 10, 2026-11-28 (R0-R8 findings folded, §10). Decisions 1-5 accepted by
 Brian 2026-11-28, plus the explanation requirement (§6a). Decision 5 is refined by the
 R0 re-signing recommendation (§2, §8): still no new dependency, and now no home-grown
 nonce code either.
@@ -137,7 +137,11 @@ unchanged in the device's copy, or in its final stack if the input is finalized,
 This holds in `--signed-tx` mode too: the transaction's stack must carry the operator's
 cosigner signatures unchanged, and one left out as surplus to the threshold is 4
 (`cosigner-signature-omitted`), since which surplus signature to drop is a free choice
-(R7 I2).
+(R7 I2). Dropping that is forced (the spend path the device's signing set requires has
+no place for it, e.g. key path with a seed internal key and cosigner script signatures in
+the operator's PSBT) is not counted. A signature by a key whose signature the operator's
+PSBT held must be byte-identical, else 2; any other verifying operand signature (one a
+coordinator merged in later) stays `not-this-seed` (§4.2) (R8 I1).
 
 Only a PSBT the device left unchanged apart from added signatures (`partial_sigs`,
 `tap_key_sig`, `tap_script_sigs`) (or, with
@@ -165,7 +169,7 @@ PSBTs in (Bitcoin Core does), give it a PSBT your coordinator already completed 
 ### 4.1 Collect signatures
 
 Sources per input, in order: with `--signed-tx`, the transaction's scriptSig and witness
-(any signatures in `--unsigned-psbt` are ignored); otherwise, from the device's `--psbt`, `final_script_sig` / `final_script_witness` when
+(signatures in `--unsigned-psbt` are not a signature source, but §4.0's cosigner rule applies to them); otherwise, from the device's `--psbt`, `final_script_sig` / `final_script_witness` when
 present (a PSBT holding both partial and final data for an input: the final data wins, and a
 partial signature that disagrees with it is 2); otherwise `partial_sigs`, `tap_key_sig`,
 `tap_script_sigs`.
@@ -444,9 +448,9 @@ raw-low-s case; internal key, output key and nonce R each with odd and even y.
 - Core-style additions (above) → 4 with `device-completed-psbt`, not 0 and not 2; added output `tap_tree` committing to the change output key → 4; one not committing → 2
 - added seed record at a wrong path (derives to another key) → 2; `witness_utxo` supplied only by the device → 4 `utxo-from-device`; `non_witness_utxo` dropped with an ANYONECANPAY input → 2
 - 2-of-3 finalized with a surplus cosigner signature left out → 4 `cosigner-signature-omitted`
-- finalized device PSBT (Core removal, BIP 174 full clear, BDK clearing output records, or finals added with nothing removed) → 4 `device-finalized-psbt`, not 2;
-- `--signed-tx` 2-of-3 where the operator's PSBT held cosigner signatures A and C and the device holds B: stack {A,B} or {B,C} → 4 `cosigner-signature-omitted`; a stack carrying a cosigner signature not in the operator's PSBT → 2
-- P2SH-P2WPKH change with an added redeem script and no record → 4; the same device's extracted transaction via `--signed-tx` with `--unsigned-psbt` → 0
+- finalized device PSBT (Core removal, BIP 174 full clear, BDK clearing output records, or finals added with nothing removed) → 4 `device-finalized-psbt`, not 2; the same device's extracted transaction via `--signed-tx` with `--unsigned-psbt` → 0
+- `--signed-tx` 2-of-3 where the operator's PSBT held cosigner signatures A and C and the device holds B: stack {A,B} or {B,C} → 4 `cosigner-signature-omitted`; a stack carrying A altered → 2; a stack carrying a verifying signature by a cosigner whose signature the operator's PSBT did not hold (coordinator-merged) → that signature `not-this-seed`, run unaffected
+- P2SH-P2WPKH change with an added redeem script and no record → 4
 - P2WSH change output with a device-added `witness_script` hashing to the spk and a seed record → 4; P2SH-P2WPKH change with added redeem script and seed record → 4; script not hashing → 2; added output `tap_internal_key` with no `tap_tree` for `tr(KEY)` change → 4
 - seed internal key, key path signed plus every leaf → 0; key path plus some leaves → 4 (`partial-leaf-set`)
 - device PSBT with an extra `partial_sigs` entry under a non-operand key, or an added proprietary pair → 2
@@ -495,6 +499,7 @@ mnemonic-gui PR updates `src/schema/mnemonic.rs`.
 | R5 | NOT GREEN: 0 Critical, 2 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R5.md` |
 | R6 | NOT GREEN: 0 Critical, 3 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R6.md` |
 | R7 | NOT GREEN: 0 Critical, 2 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R7.md` |
+| R8 | NOT GREEN: 0 Critical, 1 Important, 2 Minor, 1 Nit | `agent-reports/verify-nonce-spec-R8.md` |
 
 R0 fold: C1 §4.4 variant; C2 §4.4 sighash; I1 ntxid; I2 advisory not gate (§3a); I3
 high-S (§4.5); I4 binding (§4.3); I5 finalized and annex (§4.1-4.2); I6 bounds (§4.5);
@@ -539,3 +544,7 @@ N1: output scripts and seed records bind exactly as §4.3 binds inputs of the sa
 R7 fold: I1 `device-finalized-psbt` triggers on gained finals; I2 cosigner rule extended
 to `--signed-tx`; M1 hash-fixed scripts need no record; M2 remedy names
 sign-without-finalizing; N1 signature fields named.
+
+R8 fold (text only): I1 a held cosigner's signature must be byte-identical, other
+verifying operand signatures stay `not-this-seed`, test rewritten; M1 forced drops not
+counted; M2 §4.1 wording; N1 §8 lines repaired.
