@@ -617,6 +617,8 @@ fn restore_single_sig_refuses_coldcard_edge() {
 fn bundle_md1(template: &str) -> Vec<String> {
     let o = run(&[
         "bundle",
+        "--network",
+        "mainnet",
         "--template",
         template,
         "--threshold",
@@ -644,7 +646,7 @@ fn bundle_md1(template: &str) -> Vec<String> {
 fn restore_md1_multisig_refuses_coldcard_edge() {
     for template in ["tr-sortedmulti-a", "wsh-sortedmulti"] {
         let md1 = bundle_md1(template);
-        let mut a: Vec<String> = vec!["restore".into()];
+        let mut a: Vec<String> = vec!["restore".into(), "--network".into(), "mainnet".into()];
         for c in &md1 {
             a.push("--md1".into());
             a.push(c.clone());
@@ -864,7 +866,7 @@ fn first_receive(line: &str) -> String {
     use miniscript::{Descriptor, DescriptorPublicKey};
     let d = Descriptor::<DescriptorPublicKey>::from_str(line.trim()).unwrap();
     let recv = d.into_single_descriptors().unwrap().remove(0);
-    recv.at_derivation_index(0)
+    recv.derive_at_index(0)
         .unwrap()
         .address(bitcoin::Network::Bitcoin)
         .unwrap()

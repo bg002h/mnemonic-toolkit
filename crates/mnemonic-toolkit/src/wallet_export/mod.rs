@@ -9,6 +9,7 @@
 //!   `PLAN_wallet_file_export.md` Phase 1b).
 //! - `bip388` — BIP-388 `wallet_policy` JSON emitter.
 //! - `coldcard` — Coldcard generic-wallet JSON + multisig text emitter.
+//! - `coldcard_edge` — taproot multisig descriptor for Coldcard Edge firmware.
 //! - `jade` — Blockstream Jade multisig-text emitter.
 //! - `sparrow` — Sparrow wallet JSON emitter.
 //! - `specter` — Specter Desktop wallet JSON emitter.
@@ -25,6 +26,7 @@ mod bitcoin_core;
 mod bitcoin_core_addresses;
 mod bsms;
 mod coldcard;
+mod coldcard_edge;
 mod descriptor;
 mod electrum;
 mod green;
@@ -47,6 +49,7 @@ pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POL
 // minimum surface needed for `error.rs` to render the variant.
 pub(crate) use bsms::script_type_short_name;
 pub(crate) use coldcard::ColdcardEmitter;
+pub(crate) use coldcard_edge::{coldcard_edge_warnings, output_name_warning, ColdcardEdgeEmitter};
 pub(crate) use descriptor::DescriptorEmitter;
 pub(crate) use electrum::ElectrumEmitter;
 pub(crate) use green::GreenEmitter;
@@ -544,6 +547,10 @@ pub(crate) struct EmitInputs<'a> {
     /// silent `"imported-descriptor"` fallback (UX rationale per SPEC §13 R1-L1
     /// fold); both explicit and lifted sources satisfy "non-default."
     pub wallet_name_is_non_default: bool,
+    /// `true` only when the user passed `--wallet-name` (never for a lifted
+    /// or default name). `--format coldcard-edge` emits its named JSON form
+    /// only then (PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3).
+    pub wallet_name_user_supplied: bool,
     pub taproot_internal_key: Option<TaprootInternalKey>,
     pub range: (u32, u32),
     pub timestamp: TimestampArg,

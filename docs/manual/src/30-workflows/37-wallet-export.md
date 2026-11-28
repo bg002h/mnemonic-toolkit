@@ -443,9 +443,14 @@ The same text is byte-identical to Jade's
 `--format jade` and the output is the same file. Both Coldcard and
 Jade firmware import this file via SD-card or QR-stream.
 
-Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not yet
-supported by either Coldcard or Jade firmware (tracked under
+Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not
+supported by mainline Coldcard or by Jade firmware (tracked under
 FOLLOWUPS `coldcard-tr-multi-a-pending-firmware` and
-`jade-tr-multi-a-pending-firmware`). For taproot multisig setup,
-use `--format bitcoin-core` (descriptor) or `--format sparrow`
+`jade-tr-multi-a-pending-firmware`). Coldcard's experimental **Edge**
+firmware does import it: use `--format coldcard-edge` with
+`--taproot-internal-key @N` (see "Coldcard Edge (taproot multisig)" in the
+`mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
+later also accept `--format bip388`, which skips the Edge checks
+`coldcard-edge` runs. For other taproot multisig setups, use
+`--format bitcoin-core` (descriptor) or `--format sparrow`
 (which supports taproot multisig via descriptor-passthrough).

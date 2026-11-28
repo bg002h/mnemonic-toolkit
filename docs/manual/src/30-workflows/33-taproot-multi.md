@@ -67,6 +67,13 @@ The two key-path variants are selected differently in `bundle`:
 side; this flag does not exist on `bundle` or `verify-bundle`. See
 [the wallet-export workflow](#exporting-to-bitcoin-core-bip-388-sparrow-specter).)
 
+**Coldcard Edge caveat.** Coldcard's experimental Edge firmware, the only
+Coldcard firmware that imports taproot multisig, refuses a static internal
+key, so a NUMS wallet built here cannot be registered on current Edge
+(Edge's own NUMS form is an xpub with a random chain code: a different
+wallet). For Edge, designate a cosigner (`--taproot-internal-key @N`) and
+export with `mnemonic export-wallet --format coldcard-edge`.
+
 ## Step 1 — synthesise (NUMS internal key)
 
 ```sh

@@ -92,7 +92,7 @@ typed `-` is refused.
 
 Emit an importable wallet-software payload via an
 [`export-wallet`](#mnemonic-export-wallet) emitter, instead of the
-plain restore document. Dropdown; twelve values. For single-sig this
+plain restore document. Dropdown; thirteen values. For single-sig this
 REQUIRES a single `--template` (one-descriptor-in / one-out);
 `--format` with no `--template` → exit 2. For multisig (`--md1`) mode
 the payload class matches `export-wallet --template <multisig>
@@ -119,6 +119,7 @@ flag with a `?` help-icon.
 - [`bsms`](#mnemonic-restore-format-bsms)
 - [`descriptor`](#mnemonic-restore-format-descriptor)
 - [`bitcoin-core-addresses`](#mnemonic-restore-format-bitcoin-core-addresses)
+- [`coldcard-edge`](#mnemonic-restore-format-coldcard-edge)
 
 ### `bitcoin-core` {#mnemonic-restore-format-bitcoin-core}
 
@@ -150,6 +151,12 @@ Coldcard generic JSON. See
 
 Coldcard multisig text. See
 [`export-wallet --format coldcard-multisig`](#mnemonic-export-wallet-format-coldcard-multisig).
+
+### `coldcard-edge` {#mnemonic-restore-format-coldcard-edge}
+
+Refused by restore (exit 1): restore does not run the Coldcard Edge
+checks. Restore with `descriptor`, then pass that descriptor to
+[`export-wallet --format coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge).
 
 ### `jade` {#mnemonic-restore-format-jade}
 
