@@ -126,7 +126,9 @@ pub fn chunks_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitE
     } else {
         Err(ToolkitError::UnknownHrp {
             at: "the card".to_string(),
-            len: first.chars().count(),
+            // An admitted value's own length, not its placeholder's
+            // (T1 re-review r2 m5).
+            len: crate::argv_shape::resolve_admitted(first).chars().count(),
             hint: crate::argv_shape::elided_hint(first, false),
             expected_one_of: vec!["mk1", "md1"],
         })

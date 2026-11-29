@@ -271,12 +271,58 @@ pub(crate) fn looks_like_ms1(raw: &str) -> bool {
 /// value such as `--from=xpub=<mt1>` holds the material one `=` further in;
 /// T1 review r1 I1).
 fn carrier_of(t: &str) -> Option<(Carrier, &str)> {
+    // A `Transaction` is kept only when the value is one (`is_transaction`).
+    let real = |c: Carrier, v: &str| c != Carrier::Transaction || is_transaction(v);
     if let Some(c) = argv_carrier(t) {
-        return Some((c, split_flag_value(t).1));
+        let v = split_flag_value(t).1;
+        if real(c, v) {
+            return Some((c, v));
+        }
     }
     t.split('=')
         .skip(1)
-        .find_map(|p| argv_carrier(p).map(|c| (c, p)))
+        .find_map(|p| argv_carrier(p).filter(|&c| real(c, p)).map(|c| (c, p)))
+}
+
+/// Whether a value `argv_carrier` called `Transaction` is one (T1 re-review r2
+/// m4): a base64 PSBT (`cHNidP…`), a hex PSBT (`70736274ff…`), or hex whose
+/// bytes begin with a transaction version (1 to 3) and decode as a
+/// transaction or a truncated prefix of one (a character lost in copying).
+/// Long hex that is no transaction (a message, a hash, a key) is left to its
+/// verb, whose own error answers it.
+fn is_transaction(value: &str) -> bool {
+    let t = value.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    if t.starts_with("cHNidP") {
+        return true;
+    }
+    let hex: Zeroizing<String> =
+        Zeroizing::new(value.chars().filter(char::is_ascii_hexdigit).collect());
+    let even = &hex[..hex.len() & !1];
+    if even.len() >= 10 && even[..10].eq_ignore_ascii_case("70736274ff") {
+        return true;
+    }
+    let Ok(bytes) = (0..even.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&even[i..i + 2], 16))
+        .collect::<Result<Vec<u8>, _>>()
+    else {
+        return false;
+    };
+    let bytes = Zeroizing::new(bytes);
+    if bytes.len() < 4
+        || !(1..=3).contains(&u32::from_le_bytes([
+            bytes[0], bytes[1], bytes[2], bytes[3],
+        ]))
+    {
+        return false;
+    }
+    match bitcoin::consensus::encode::deserialize_partial::<bitcoin::Transaction>(&bytes) {
+        Ok(_) => true,
+        Err(bitcoin::consensus::encode::Error::Io(e)) => {
+            e.kind() == bitcoin::io::ErrorKind::UnexpectedEof
+        }
+        Err(_) => false,
+    }
 }
 
 /// The token, or any `=`-split part of it, is ms1-shaped (ms's `argv_candidates`
@@ -452,8 +498,9 @@ static ADMITTED_MS1: Mutex<Vec<(usize, Zeroizing<String>)>> = Mutex::new(Vec::ne
 const PLACEHOLDER: &str = "@argv:";
 
 /// The admitted material a placeholder stands for, or the value unchanged.
-/// The copy is `Zeroizing` (T1 review r1 M10): a caller that keeps it moves
-/// it on, one that does not wipes it on drop.
+/// The copy is `Zeroizing` (T1 review r1 M10): a caller that does not keep
+/// it wipes it on drop. Four callers copy it into the plain `String` buckets
+/// every card string travels in (FOLLOWUP `toolkit-admitted-values-plain-copies`).
 pub(crate) fn resolve_admitted(s: &str) -> Zeroizing<String> {
     if let Some(n) = admitted_index(s) {
         if let Ok(v) = ADMITTED_MS1.lock() {
@@ -761,8 +808,8 @@ fn shape_refusal(argv: &[String], hits: &[&Hit], verb: Option<&str>, surface: &s
             }
             HitKind::Transaction => {
                 channels.push(
-                    "mt encode < FILE   (no mnemonic verb takes a transaction; mt reads one \
-                     only from a FILE or stdin)"
+                    "none: no mnemonic verb takes a transaction. Keep it in a FILE and hand \
+                     the file (or stdin) to the tool that reads it"
                         .into(),
                 );
                 "a raw transaction or PSBT -- BEARER: anyone who reads it can broadcast it"
