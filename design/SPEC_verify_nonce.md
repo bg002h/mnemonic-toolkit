@@ -417,7 +417,7 @@ single run proves the signatures are consistent with one deterministic scheme.
 
 It does not prove: behaviour on other seeds, networks, amounts or later signatures; that
 a published test seed is not special-cased (use a fresh seed made outside the tool, never
-"abandon … about" or BIP vector seeds); anything about the real seed; absence of other
+"abandon … about" or BIP vector seeds); anything about the real seed; anything about a key the tool was not told is the seed's (a key counts as a seed key only through a derivation record with the seed's fingerprint or an `--origin-path`, so a seed key with neither is treated as a cosigner's: give `--origin-path` for every seed key a PSBT omits); absence of other
 leak channels (change, fee, SD card, QR, USB, radio); on a taproot input with a seed
 internal key, whether the device also signed every leaf (one bit per such input); without `--unsigned-psbt`, that the
 UTXO amounts, scripts and unsigned transaction are the ones you sent (they are then the
