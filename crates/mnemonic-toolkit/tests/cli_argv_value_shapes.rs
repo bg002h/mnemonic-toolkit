@@ -181,22 +181,14 @@ fn raw_transactions_on_argv_are_bearer() {
 
 // ---- T1 re-review r2 ----------------------------------------------------------
 
-/// m4: long hex that is no transaction stays on its verb's own path: not
-/// refused (8), no bearer sentence. 128 hex digits that do not begin with a
+/// r3 R3-I1: mt's class is 100+ hex digits whatever they decode as, so long
+/// hex is refused on every flag but `verify-message --message`, whose input
+/// may legitimately be long hex. 128 hex digits that begin with no
 /// transaction version.
 #[test]
-fn long_hex_that_is_no_transaction_is_not_bearer() {
+fn long_hex_is_bearer_except_on_verify_message() {
     let hex = "deadbeef".repeat(16);
-    let rows: Vec<Vec<&str>> = vec![
-        vec![
-            "verify-message",
-            "--address",
-            "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
-            "--signature",
-            "AAAA",
-            "--message",
-            &hex,
-        ],
+    for a in [
         vec!["compare-cost", "--descriptor", &hex],
         vec!["nostr", "--pubkey", &hex],
         vec![
@@ -206,12 +198,15 @@ fn long_hex_that_is_no_transaction_is_not_bearer() {
             "--hash",
             &hex,
         ],
-    ];
-    for a in rows {
-        let (code, _, err) = run(&a);
-        assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
-        assert!(!err.contains("BEARER"), "{a:?}: {err}");
+    ] {
+        assert_refused(&a, &hex);
     }
+    let mut a = verify_message_args();
+    a.push(&hex);
+    let (code, _, err) = run(&a);
+    assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
+    assert!(!err.contains("BEARER"), "{a:?}: {err}");
+    assert!(!leaks(&hex, &err), "{a:?}: echoes:\n{err}");
 }
 
 /// m4: the transaction refusal's remedy is verb-neutral: it names no
@@ -239,4 +234,126 @@ fn admitted_value_length_is_its_own() {
     let n = MS1.chars().count();
     assert!(err.contains(&format!("({n} characters)")), "{err}");
     assert!(!err.contains(MS1), "{err}");
+}
+
+// ---- T1 re-review r3 ----------------------------------------------------------
+
+fn p5() -> serde_json::Value {
+    serde_json::from_str(include_str!(
+        "../../../vendor/mt-cli/tests/fixtures/p5_base.json"
+    ))
+    .unwrap()
+}
+
+fn verify_message_args() -> Vec<&'static str> {
+    vec![
+        "verify-message",
+        "--address",
+        "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+        "--signature",
+        "AAAA",
+        "--message",
+    ]
+}
+
+/// The shapes R3-I1 lists, each with whether the toolkit's class names it
+/// (mt's 100+ hex with `0x` stripped, plus `0X`): the transaction behind
+/// `0x`/`0X`, with its first character or byte lost, and under version 0,
+/// 4, 0x7fffffff and 0xffffffff (classified); with one non-hex typo, and a
+/// base64 PSBT missing its first character (not classified: these reach the
+/// verb, whose error must not print them).
+fn r3_shapes() -> Vec<(&'static str, String, bool)> {
+    let hex = raw_hex();
+    let typo = {
+        let mut h = hex.clone();
+        h.replace_range(40..41, "g");
+        h
+    };
+    let psbt = p5()["finalized_psbt_b64"].as_str().unwrap().to_string();
+    vec![
+        ("0x", format!("0x{hex}"), true),
+        ("0X", format!("0X{hex}"), true),
+        ("first character lost", hex[1..].to_string(), true),
+        ("first byte lost", hex[2..].to_string(), true),
+        ("version 0", format!("00000000{}", &hex[8..]), true),
+        ("version 4", format!("04000000{}", &hex[8..]), true),
+        ("version 0x7fffffff", format!("ffffff7f{}", &hex[8..]), true),
+        ("version 0xffffffff", format!("ffffffff{}", &hex[8..]), true),
+        ("one non-hex typo", typo, false),
+        (
+            "base64 PSBT, first character lost",
+            psbt[1..].to_string(),
+            false,
+        ),
+    ]
+}
+
+/// The five flags whose errors printed the value (R3-I1), by verb.
+const ECHOING: &[(&str, &str)] = &[
+    ("compare-cost", "--descriptor"),
+    ("compare-cost", "--miniscript"),
+    ("export-wallet", "--descriptor"),
+    ("export-wallet", "--from-import-json"),
+    ("build-descriptor", "--spec"),
+];
+
+/// R3-I1 and item 2: each shape as the value of each of the five flags,
+/// spaced and inline: refused (8) when classified, and never echoed.
+#[test]
+fn r3_shapes_on_echoing_flags_never_echo() {
+    for (verb, flag) in ECHOING {
+        for (name, v, classified) in r3_shapes() {
+            let inline = format!("{flag}={v}");
+            for a in [vec![*verb, *flag, v.as_str()], vec![*verb, inline.as_str()]] {
+                let (code, out, err) = run(&a);
+                let what = format!("{verb} {flag} <{name}>");
+                if classified {
+                    assert_eq!(code, Some(REFUSED), "{what}: {err}");
+                }
+                assert!(!leaks(&v, &err), "{what}: stderr echoes:\n{err}");
+                assert!(!leaks(&v, &out), "{what}: stdout echoes:\n{out}");
+            }
+        }
+    }
+}
+
+/// R3-I1: `verify-message --message` is the one flag exempt from the hex
+/// class (a message may be long hex), so the hex shapes reach the verb, and
+/// its errors never print the value. A base64 PSBT is still refused there.
+#[test]
+fn r3_shapes_on_verify_message_never_echo() {
+    for (name, v, _) in r3_shapes() {
+        let inline = format!("--message={v}");
+        let mut spaced = verify_message_args();
+        spaced.push(&v);
+        let mut joined = verify_message_args();
+        joined.pop();
+        joined.push(&inline);
+        for a in [spaced, joined] {
+            let (code, out, err) = run(&a);
+            assert_ne!(code, Some(REFUSED), "<{name}>: {err}");
+            assert!(!leaks(&v, &err), "<{name}>: stderr echoes:\n{err}");
+            assert!(!leaks(&v, &out), "<{name}>: stdout echoes:\n{out}");
+        }
+    }
+    let psbt = p5()["finalized_psbt_b64"].as_str().unwrap().to_string();
+    let mut a = verify_message_args();
+    a.push(&psbt);
+    assert_refused(&a, &psbt);
+}
+
+/// Item 2: a dense value those five flags cannot use is named by argument
+/// and length, as the dense-value rule names it.
+#[test]
+fn echoing_flags_name_a_dense_value_by_argument() {
+    let v = "HNidP".to_string() + &"A".repeat(60);
+    let n = v.chars().count();
+    for (verb, flag) in ECHOING {
+        let (_, _, err) = run(&[verb, flag, &v]);
+        assert!(
+            err.contains(&format!("the {flag} value (argument 2, {n} characters)")),
+            "{verb} {flag}: {err}"
+        );
+        assert!(!leaks(&v, &err), "{verb} {flag}: {err}");
+    }
 }
