@@ -338,25 +338,39 @@ fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
 }
 
 /// §2.1: `--out` may be neither stdout nor the `--in` file (8, before any
-/// read). The value is shown by §3.2 item 9's rule.
-fn out_conflict(out: &std::path::Path, input: Option<&std::path::Path>) -> Option<String> {
+/// read). The value is shown by §3.2 item 9's rule, named by its OWN argument
+/// number (the scan's, not the first equal token's: `--in P --out P`), with
+/// the purge block when it is dense (T1 review r1 M1).
+fn out_conflict(
+    out: &std::path::Path,
+    input: Option<&std::path::Path>,
+    scan: &crate::argv_shape::Scan,
+) -> Option<String> {
     let alias = matches!(
         out.to_str(),
         Some("-" | "/dev/stdout" | "/dev/fd/1" | "/proc/self/fd/1")
     );
-    let what = if alias || same_file_as_stdout(out) {
-        "stdout"
+    let why = if alias || same_file_as_stdout(out) {
+        "is stdout, which already carries the output; the repaired strings go to \
+         stdout or to a separate --out file, never to both"
     } else if input.is_some_and(|i| same_file(out, i)) {
-        "the --in file"
+        "is the --in file, which the input is read from; the repaired strings may not \
+         overwrite it"
     } else {
         return None;
     };
-    Some(format!(
-        "--out {} is {what}: the output goes to stdout and the input is read from --in, so \
-         neither may be the file the repaired strings are written to. Nothing was read and \
-         nothing was written.",
-        crate::argv_shape::shown("--out", &out.to_string_lossy())
-    ))
+    let raw = out.to_string_lossy();
+    let mut text = format!(
+        "{} {why}. Nothing was read and nothing was written.",
+        crate::argv_shape::shown_at("--out", &raw, scan.value_position("out"))
+    );
+    if mt_cli::argv::dense_value(&raw) {
+        text.push('\n');
+        text.push_str(&crate::argv_shape::purge_block(
+            &crate::argv_shape::process_purge_surface(),
+        ));
+    }
+    Some(text)
 }
 
 /// `mnemonic repair --mt1` (`design/SPEC_repair_move.md` §1, §2.1): `mt`'s
@@ -385,7 +399,7 @@ pub fn run_mt1(args: &RepairArgs, material: Option<Vec<u8>>, scan: &crate::argv_
         }
     }
     if let Some(out) = &args.out {
-        if let Some(why) = out_conflict(out, args.input.as_deref()) {
+        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
             let _ = writeln!(std::io::stderr(), "mnemonic repair: refused: {why}");
             return crate::exit_code::REFUSED;
         }
@@ -464,7 +478,9 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
             let text = read_stdin(stdin)?;
             route_lines(&text_lines(&text), "stdin", &mut inputs)?;
         } else {
-            inputs.extra.push(crate::argv_shape::resolve_admitted(s));
+            inputs
+                .extra
+                .push(crate::argv_shape::resolve_admitted(s).to_string());
         }
     }
     // A literal `--ms1 <value>` stays in `--ms1`'s place (its argv advisory
@@ -555,7 +571,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         ));
     }
     if let Some(out) = &args.out {
-        if let Some(why) = out_conflict(out, args.input.as_deref()) {
+        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
             return Err(ToolkitError::Refused(format!("repair: {why}")));
         }
     }
@@ -700,6 +716,13 @@ pub fn run<R: Read, W: Write, E: Write>(
                 Ok(body)
             }
             Some(Decided::Repaired(_)) => Err("the corrected string is not a card"),
+            // §4.2 ms-1 (T1 review r1 M11): a candidate that needed a
+            // substitution is a VERIFY-ME candidate, and a file would hold it
+            // without its warning. It stays on stdout only.
+            Some(Decided::Indel(IndelOutcome::Unique(c))) if c.subst_count >= 1 => Err(
+                "the recovered string is a candidate that needed a substitution (--max-subst), \
+                 not a confirmed correction; it is on stdout: verify it, then save it yourself",
+            ),
             Some(Decided::Indel(IndelOutcome::Unique(c))) => Ok(format!("{}\n", c.recovered)),
             Some(Decided::Indel(_)) => Err("more than one candidate was found; choose one by hand"),
             Some(Decided::Unreadable(..)) | None => Err("there is no repaired ms1"),

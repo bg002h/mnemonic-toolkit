@@ -2331,9 +2331,9 @@ fn apply_positional_hrp_autodetect(
         // An admitted positional ms1 (SPEC_repair_move §3.2 item 6).
         let s = crate::argv_shape::resolve_admitted(s);
         match crate::repair::classify_hrp_prefix(&s)? {
-            crate::repair::CardKind::Ms1 => ms1.push(s),
-            crate::repair::CardKind::Mk1 => mk1.push(s),
-            crate::repair::CardKind::Md1 => md1.push(s),
+            crate::repair::CardKind::Ms1 => ms1.push(s.to_string()),
+            crate::repair::CardKind::Mk1 => mk1.push(s.to_string()),
+            crate::repair::CardKind::Md1 => md1.push(s.to_string()),
         }
     }
     Ok(VerifyBundleArgs {

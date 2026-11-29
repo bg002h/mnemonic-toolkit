@@ -331,7 +331,7 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     // `--allow-argv-secret` reached clap as a placeholder; it is put back here.
     let admitted = |v: &[String]| -> Vec<String> {
         v.iter()
-            .map(|s| crate::argv_shape::resolve_admitted(s))
+            .map(|s| crate::argv_shape::resolve_admitted(s).to_string())
             .collect()
     };
     let mk1_in = admitted(args.mk1());
@@ -367,7 +367,7 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     let extra: Vec<String> = args
         .extra_strings()
         .iter()
-        .map(|s| crate::argv_shape::resolve_admitted(s))
+        .map(|s| crate::argv_shape::resolve_admitted(s).to_string())
         .collect();
     for s in &extra {
         if matches!(classify_hrp_prefix(s), Ok(CardKind::Ms1)) {

@@ -130,7 +130,7 @@ where
         // HRP-autodetect: only ms1 is accepted positionally. BIP-39 phrase
         // text has no HRP and is rejected with a clear pointer to --phrase.
         match repair::classify_hrp_prefix(v) {
-            Ok(CardKind::Ms1) => Source::Ms1(Zeroizing::new(v.clone())),
+            Ok(CardKind::Ms1) => Source::Ms1(Zeroizing::new(String::clone(v))),
             Ok(CardKind::Mk1) | Ok(CardKind::Md1) => {
                 return Err(ToolkitError::BadInput(format!(
                     "xpub-search seed-intake positional requires an ms1 card; got HRP for `{}` \

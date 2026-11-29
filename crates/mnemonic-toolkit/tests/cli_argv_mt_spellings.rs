@@ -6,7 +6,9 @@
 //! - Every `classified` row (mt1 and transaction spellings alike) is refused
 //!   on every toolkit verb (8).
 //! - Every other row is answered without its value: the toolkit's redacted
-//!   clap error (64) or `UnknownHrp`'s 2 on the HRP-routing verbs.
+//!   clap error (64), or on the HRP-routing verbs `UnknownHrp`'s 2 or §3.2
+//!   item 8's 8 for an `mt1` prefix, or `decode-address`'s 2 for a rejected
+//!   input value.
 //! - No 16-symbol window of any row reaches stdout or stderr.
 //! - The table's controls are not refused on the verbs that route nothing by
 //!   HRP (on the four that do, §3.2 item 8 refuses an `mt1` prefix of any
@@ -58,7 +60,7 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 fn mt_argv_spellings_on_every_verb() {
     let mut failures = Vec::new();
     for row in bearer() {
-        for (verb, _) in verbs() {
+        for (verb, routing) in verbs() {
             let mut a = verb.clone();
             a.push(&row.token);
             let (code, out, err) = run(&a);
@@ -66,10 +68,18 @@ fn mt_argv_spellings_on_every_verb() {
                 failures.push(format!("{} on {verb:?}: echoed (exit {code:?})", row.name));
                 continue;
             }
+            // Unclassified rows: the redacted clap error (64), or on the
+            // HRP-routing verbs `UnknownHrp` (2) or §3.2 item 8's refusal of
+            // an `mt1` prefix at any length (8, a stated difference, mt-3).
             let ok = if row.classified {
                 code == Some(REFUSED)
             } else {
-                code == Some(USAGE) || code == Some(INVALID)
+                code == Some(USAGE)
+                    || (routing && (code == Some(INVALID) || code == Some(REFUSED)))
+                    // `decode-address` takes its positional as the input
+                    // value: a rejected input value is 2 (exit-code
+                    // decision 2), and the value is not shown.
+                    || (verb[0] == "decode-address" && code == Some(INVALID))
             };
             if !ok {
                 failures.push(format!(

@@ -50,6 +50,14 @@ no; 2 an input is invalid; 4 verify the result before trusting it; 8 refused
 correction was applied; 32 a file, device or helper failed."
 );
 
+/// `mnemonic repair --help`'s bits line (`SPEC_constellation_exit_codes.md`
+/// R11: once `mnemonic repair` takes `mt1`, "its line names 2, 4, 8, 16, 32
+/// and 64"; design/SPEC_repair_move.md §4.2). The GUI reads this legend, so a
+/// change here is a change to its contract.
+pub(crate) const REPAIR_AFTER_HELP: &str = "Exit status: 0, 64 or 101, or the sum of: 2 an input \
+is invalid; 4 verify the result before trusting it; 8 refused; 16 a correction was applied or a \
+damaged copy needs re-cutting; 32 a file or device failed.";
+
 /// The arguments whose VALUE is an input the verb works on, not a setting
 /// (`SPEC_constellation_exit_codes.md` decision 2): when clap's value parser
 /// rejects one of these, the run exits 2 (an input is invalid), not 64. "Who
@@ -174,7 +182,8 @@ enum Command {
     GenMan(cmd::gen_man::GenManArgs),
     /// emit SPEC §7 GUI-overlay flag-surface schema JSON (companion to `mnemonic-gui` v0.2)
     GuiSchema(cmd::gui_schema::GuiSchemaArgs),
-    /// BCH error-correct a corrupted m-format card (ms1 / mk1 / md1)
+    /// BCH error-correct a corrupted m-format card (ms1 / mk1 / md1 / mt1)
+    #[command(after_help = REPAIR_AFTER_HELP)]
     Repair(cmd::repair::RepairArgs),
     /// describe the contents of an m-format card (ms1 / mk1 / md1)
     Inspect(cmd::inspect::InspectArgs),
@@ -501,6 +510,11 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
             .map(|(i, _)| i)
     };
     let named = |t: &str| {
+        // An admitted placeholder (`@argv:<N>`, §3.2 item 6) stands for
+        // argument N: name that one, by its own length (T1 review r1 M9).
+        if let Some(i) = argv_shape::admitted_index(t).filter(|&i| i < argv.len()) {
+            return format!("argument {i} ({})", characters(argv[i].chars().count()));
+        }
         let n = characters(t.chars().count());
         match position(t) {
             Some(i) => format!("argument {i} ({n})"),

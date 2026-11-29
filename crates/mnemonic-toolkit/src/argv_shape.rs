@@ -5,8 +5,9 @@
 //! 6d names: it looks at the VALUES, positional or not, on every verb, before
 //! clap sees argv, and it is at least as strict as `mt`'s own guard.
 //!
-//! - An `mt1` string, as `mt_cli::argv::argv_carrier` names it, is bearer on
-//!   every verb (8). No toolkit verb takes one on argv. The toolkit puts no
+//! - An `mt1` string or a raw transaction / PSBT, as
+//!   `mt_cli::argv::argv_carrier` names them, is bearer on every verb (8). No
+//!   toolkit verb takes one on argv. The toolkit puts no
 //!   normalisation of its own in front of that classifier, so `mnemonic` and
 //!   `mt` refuse the same set (§3.2 items 1-2).
 //! - An ELIDED `mt1` chunk is NOT refused (item 3): an md1 or mk1 string whose
@@ -264,6 +265,20 @@ pub(crate) fn looks_like_ms1(raw: &str) -> bool {
     n >= MIN_MS1_LEN
 }
 
+/// What `argv_carrier` names in the token, and the part it named: the token
+/// itself (its `--flag=value` / `name=value` value, as `argv_carrier` splits
+/// it), else the first `=`-split part it names (§3.2 "Which tokens": a table
+/// value such as `--from=xpub=<mt1>` holds the material one `=` further in;
+/// T1 review r1 I1).
+fn carrier_of(t: &str) -> Option<(Carrier, &str)> {
+    if let Some(c) = argv_carrier(t) {
+        return Some((c, split_flag_value(t).1));
+    }
+    t.split('=')
+        .skip(1)
+        .find_map(|p| argv_carrier(p).map(|c| (c, p)))
+}
+
 /// The token, or any `=`-split part of it, is ms1-shaped (ms's `argv_candidates`
 /// rule).
 fn ms1_shaped(t: &str) -> bool {
@@ -399,6 +414,36 @@ pub(crate) fn shown(flag: &str, value: &str) -> String {
     }
 }
 
+/// [`shown`] with the argument number the scan found (rather than the first
+/// argv token equal to the value, which may be another flag's value: `--in P
+/// --out P`; T1 review r1 M1).
+pub(crate) fn shown_at(flag: &str, value: &str, position: Option<usize>) -> String {
+    if mt_cli::argv::dense_value(value) {
+        let n = value.chars().count();
+        match position.or_else(|| argv_position(value)) {
+            Some(i) => format!("the {flag} value (argument {i}, {n} characters)"),
+            None => format!("the {flag} value ({n} characters)"),
+        }
+    } else {
+        format!("{flag} {value}")
+    }
+}
+
+impl Scan {
+    /// The argv position of the value of the flag with clap id `id`: the
+    /// token after `--flag`, or the `--flag=value` token itself.
+    pub fn value_position(&self, id: &str) -> Option<usize> {
+        self.roles.iter().position(|r| match r {
+            Role::Value { id: x } => x == id,
+            Role::Flag {
+                id: Some(x),
+                inline: true,
+            } => x == id,
+            _ => false,
+        })
+    }
+}
+
 /// Positional `ms1` material admitted under `--allow-argv-secret`, stripped
 /// from the argv clap sees and replaced there by `@argv:<N>` (§3.2 item 6).
 static ADMITTED_MS1: Mutex<Vec<(usize, Zeroizing<String>)>> = Mutex::new(Vec::new());
@@ -407,18 +452,23 @@ static ADMITTED_MS1: Mutex<Vec<(usize, Zeroizing<String>)>> = Mutex::new(Vec::ne
 const PLACEHOLDER: &str = "@argv:";
 
 /// The admitted material a placeholder stands for, or the value unchanged.
-pub(crate) fn resolve_admitted(s: &str) -> String {
-    if let Some(n) = s
-        .strip_prefix(PLACEHOLDER)
-        .and_then(|n| n.parse::<usize>().ok())
-    {
+/// The copy is `Zeroizing` (T1 review r1 M10): a caller that keeps it moves
+/// it on, one that does not wipes it on drop.
+pub(crate) fn resolve_admitted(s: &str) -> Zeroizing<String> {
+    if let Some(n) = admitted_index(s) {
         if let Ok(v) = ADMITTED_MS1.lock() {
             if let Some((_, m)) = v.iter().find(|(i, _)| *i == n) {
-                return m.to_string();
+                return Zeroizing::new(String::clone(m));
             }
         }
     }
-    s.to_string()
+    Zeroizing::new(s.to_string())
+}
+
+/// The argv position an admitted placeholder (`@argv:<N>`) stands for.
+pub(crate) fn admitted_index(s: &str) -> Option<usize> {
+    s.strip_prefix(PLACEHOLDER)
+        .and_then(|n| n.parse::<usize>().ok())
 }
 
 /// What the layer hands on when it does not refuse.
@@ -449,6 +499,8 @@ struct Hit {
 enum HitKind {
     /// `argv_carrier` says `Mt1` (or a variant this build does not know).
     Mt1,
+    /// `argv_carrier` says `Transaction` (raw hex or a PSBT).
+    Transaction,
     /// `argv_carrier` says `ElidedMt1` on a call with `--mt1`.
     ElidedWithMt1,
     /// ms1-shaped.
@@ -461,20 +513,33 @@ fn chars(n: usize) -> String {
     format!("{n} character{}", if n == 1 { "" } else { "s" })
 }
 
-/// The ms1 channel that exists on this verb.
-fn ms1_channel(verb: Option<&str>) -> &'static str {
+/// The ms1 channel that exists on this verb, or, on a verb that takes no
+/// ms1, the verbs that read one (a remedy never names a channel the verb
+/// does not have, uniformity §6h).
+fn ms1_channel(verb: Option<&str>) -> String {
     match verb {
-        Some("xpub-search") => "--ms1-stdin",
-        Some("import-wallet") => "--ms1 @env:VAR",
-        Some("bundle") => "--slot @N.ms1=-",
-        Some("convert") => "--from ms1=-",
-        _ => "--ms1 -   (stdin; on `repair` also --ms1 @env:VAR or --ms1 --in FILE)",
+        Some("xpub-search") => "--ms1-stdin".into(),
+        Some("import-wallet") => "--ms1 @env:VAR".into(),
+        Some("bundle") => "--slot @N.ms1=-".into(),
+        Some("convert") => "--from ms1=-".into(),
+        Some("verify-bundle") => "--ms1 -   (stdin, one card; or --ms1 @env:VAR)".into(),
+        Some("inspect") => "--ms1 -   (stdin)".into(),
+        Some("repair") => "--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)".into(),
+        Some(v) => format!(
+            "none on `mnemonic {v}`, which takes no ms1 card; `mnemonic inspect --ms1 -` and \
+             `mnemonic repair --ms1 -` read one from stdin"
+        ),
+        None => "`mnemonic inspect --ms1 -` or `mnemonic repair --ms1 -` (stdin)".into(),
     }
 }
 
 /// Run the layer over the raw argv. `flag_values` are the positions the
-/// flag-keyed guard already judged (the value of `--phrase`, `--slot`, ...):
-/// they keep that guard's verdict and are not judged again.
+/// flag-keyed guard judged SECRET (`argv_guard::value_positions`: refused
+/// there, or admitted there under the override): they keep that guard's
+/// verdict and are not judged again. Every other token after `argv[0]` is
+/// judged (§3.2 "Which tokens"): positionals, flag values (a table value that
+/// guard judged public included), `--flag=value` tokens, and dash-led tokens
+/// that name no flag, which `argv_carrier` reads without their dashes.
 pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) -> Outcome {
     let scan = scan(argv, root);
     let verb = scan.verb.clone();
@@ -518,14 +583,14 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         if flag_values.contains(&i) {
             continue;
         }
-        let judged = matches!(
+        let judged = !matches!(
             &scan.roles[i],
-            Role::Positional | Role::Value { .. } | Role::Flag { inline: true, .. }
+            Role::Program | Role::Subcommand | Role::DoubleDash
         );
         if !judged {
             continue;
         }
-        match argv_carrier(t) {
+        match carrier_of(t).map(|(c, _)| c) {
             Some(Carrier::Mt1) => {
                 hits.push(Hit {
                     position: i,
@@ -542,7 +607,16 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
                 }
                 continue;
             }
-            Some(Carrier::Transaction) | None => {}
+            // §1.2, §3.2 item 2 (T1 review r1 I2): a signed raw transaction
+            // or a finalized PSBT is as bearer as its mt1 form, as in `mt`.
+            Some(Carrier::Transaction) => {
+                hits.push(Hit {
+                    position: i,
+                    kind: HitKind::Transaction,
+                });
+                continue;
+            }
+            None => {}
             // `Carrier` is `#[non_exhaustive]`: a kind this build does not
             // know is bearer.
             Some(_) => {
@@ -584,9 +658,9 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         }
         let t = &argv[h.position];
         match h.kind {
-            HitKind::Mt1 | HitKind::ElidedWithMt1 => {
-                let carrier = argv_carrier(t).unwrap_or(Carrier::Mt1);
-                mt1_lines.push(admitted_form(carrier, split_flag_value(t).1));
+            HitKind::Mt1 | HitKind::ElidedWithMt1 | HitKind::Transaction => {
+                let (carrier, value) = carrier_of(t).unwrap_or((Carrier::Mt1, t.as_str()));
+                mt1_lines.push(admitted_form(carrier, value));
                 match (&scan.roles[h.position], split_flag_value(t).0) {
                     (Role::Flag { inline: true, .. }, Some(flag)) if flag.starts_with("--") => {
                         clap_argv[h.position] = flag.to_string();
@@ -643,10 +717,10 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
     if !mt1_lines.is_empty() && !mt1_switch {
         return Outcome::Refuse {
             code: crate::exit_code::USAGE,
-            text:
-                "mnemonic: mt1 material was admitted by --allow-argv-secret, but `--mt1` was not \
-                   given: only `mnemonic repair --mt1` reads mt1 strings. Nothing was read.\n"
-                    .to_string(),
+            text: "mnemonic: mt1 or transaction material was admitted by --allow-argv-secret, but \
+                   `--mt1` was not given: only `mnemonic repair --mt1` reads mt1 strings, and no \
+                   mnemonic verb takes a transaction. Nothing was read.\n"
+                .to_string(),
         };
     }
 
@@ -677,13 +751,21 @@ the transaction. It is now in your shell history; purge it:\n\n";
 
 fn shape_refusal(argv: &[String], hits: &[&Hit], verb: Option<&str>, surface: &str) -> String {
     let mut s = String::from("mnemonic: refused:\n");
-    let mut channels: Vec<&str> = Vec::new();
+    let mut channels: Vec<String> = Vec::new();
     for h in hits {
         let t = &argv[h.position];
         let what = match h.kind {
             HitKind::Mt1 | HitKind::ElidedWithMt1 | HitKind::Mt1Prefix => {
-                channels.push("mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)");
+                channels.push("mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)".into());
                 "an mt1 string -- BEARER: anyone who reads it can broadcast the transaction"
+            }
+            HitKind::Transaction => {
+                channels.push(
+                    "mt encode < FILE   (no mnemonic verb takes a transaction; mt reads one \
+                     only from a FILE or stdin)"
+                        .into(),
+                );
+                "a raw transaction or PSBT -- BEARER: anyone who reads it can broadcast it"
             }
             HitKind::Ms1 => {
                 channels.push(ms1_channel(verb));

@@ -396,22 +396,32 @@ fn ms1_without_value(flag: &str, next: &str, argv: &[String]) -> bool {
         && next.len() > 2
 }
 
-/// The argv positions this guard judges: each table flag's `--flag=value`
-/// token and the value token after a bare table flag. The value-shape layer
-/// (`argv_shape`) leaves them to this guard, so a flag-keyed secret keeps
-/// today's verdict, `Admitted` included (`design/SPEC_repair_move.md` §3.2
-/// item 6).
+/// The argv positions this guard judged SECRET (a finding): each table flag's
+/// `--flag=value` token, or the value token after a bare table flag, whose
+/// value [`classify`] refuses. The value-shape layer (`argv_shape`) leaves
+/// those to this guard, so a flag-keyed secret keeps today's verdict,
+/// `Admitted` included (`design/SPEC_repair_move.md` §3.2 item 6). A table
+/// value this guard judged clean (a public node such as `--from xpub=`, a
+/// public slot subkey, `--share xpub=`) is NOT listed: the value-shape tests
+/// still run on it (T1 review r1 I1).
 pub fn value_positions(argv: &[String]) -> Vec<usize> {
     let mut out = Vec::new();
     for (i, token) in argv.iter().enumerate().skip(1) {
         for e in TABLE {
-            if inline_value(token, e.flag).is_some() {
-                out.push(i);
+            if let Some(v) = inline_value(token, e.flag) {
+                if classify(e, v, argv, i).is_some() {
+                    out.push(i);
+                }
                 break;
             }
             if token == e.flag {
-                if i + 1 < argv.len() && !ms1_without_value(e.flag, &argv[i + 1], argv) {
-                    out.push(i + 1);
+                if let Some(v) = argv
+                    .get(i + 1)
+                    .filter(|v| !ms1_without_value(e.flag, v, argv))
+                {
+                    if classify(e, v, argv, i).is_some() {
+                        out.push(i + 1);
+                    }
                 }
                 break;
             }
