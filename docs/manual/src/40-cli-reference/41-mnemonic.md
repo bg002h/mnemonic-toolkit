@@ -1113,6 +1113,13 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--json` | JSON output |
 | `--help` | print help |
 
+**Positional strings** are routed by HRP (`mk1`, `md1`). A positional
+`ms1` card, an `mt1` string, or an `mt1` prefix of any length is refused
+(exit 8) before parsing, naming only its position and length; a positional
+with no recognised HRP is refused (exit 2) without being echoed. A
+`--md1`/`--mk1` value with the wrong HRP names that HRP only when it is a
+known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
+
 ### Non-representable use-site steps
 
 `verify-bundle` applies the same [use-site residue reject](#non-representable-use-site-steps)
@@ -3812,8 +3819,17 @@ before committing to steel.
 ### Synopsis
 
 ```sh
-mnemonic repair [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md1 <MD1>...]] [--json]
+mnemonic repair [STRING|-]... [--ms1 [-|@env:VAR]] [--mk1 <MK1|->]... [--md1 <MD1|->]...
+                [--mt1] [--in FILE] [--json] [--max-indel N] [--max-subst E]
+                [--out FILE] [--elide-prefix] [--group-size N] [--separator S]
+                [--allow-world-readable]
 ```
+
+`repair` takes every format's strings: `ms1`, `mk1` and `md1` (with the
+flags below, from `--in FILE`, or as positionals routed by their HRP),
+and an `mt1` set with `--mt1`. `md repair`, `mk repair` and `mt repair`
+are hidden and deprecated in favour of this verb; they still run, and
+print one `note:` line on stderr saying so.
 
 ### Flags
 
@@ -3825,7 +3841,29 @@ mnemonic repair [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md1
 | `--json` | emit a single JSON envelope on stdout instead of the text-form repair report |
 | `--max-indel <N>` | search up to N (0–4, default 0) insert/delete edits to recover a chunk that failed normal repair — a single character added (too long) or dropped (too short) during transcription; ms1/mk1/md1 |
 | `--max-subst <E>` | also tolerate up to E (0–4, default 0) substitution errors alongside the indels; a recovery that used a substitution is printed as a VERIFY-ME candidate (exit 20), not a confident correction |
+| `--mt1` | repair an `mt1` set (a switch, no value): the set is read from `--in FILE`, else from stdin (a lone `-` positional is allowed). This runs the code `mt repair` runs and prints exactly its stdout, stderr and exit status, with `mnemonic repair` as the self-name. `--mt1` is alone in a call: with `--ms1`, `--mk1`, `--md1`, `--json`, `--max-indel` or `--max-subst` it exits `64`. `--mt1=<value>`, or any positional other than one bare `-`, is refused (`8`) without echoing it |
+| `--in <FILE>` | read strings from FILE, one per line. Without `--mt1`, each line is routed by its HRP (`ms1`, `mk1`, `md1`) and combines with typed strings; a line that begins `mt1`, or one that cannot be routed, is refused by its line number and length, never by its text (`2`). `--ms1` with no value reads the `ms1` from here. A file that cannot be read is `32` |
+| `--out <FILE>` | write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; nothing is written when the repair fails. Without `--ms1` or `--mt1` it is `64`; FILE may be neither stdout nor the `--in` file (`8`, judged before any read) |
+| `--elide-prefix` | (`--mt1` only, else `64`) print chunks 2 to n without the prefix they share with chunk 1, as `mt repair --elide-prefix` does |
+| `--group-size <N>` | (`--mt1` only, else `64`) group each printed string into runs of N characters; `0` (the default) prints it whole |
+| `--separator <S>` | (`--mt1` only, else `64`) the separator between groups: `space` (the default) or a run of whitespace without a newline; anything else is `64` |
+| `--allow-world-readable` | (`--mt1` only, else `64`) allow writing the bearer set to a stdout file that other users can read; without it that is refused (`8`) before anything is read |
+| `[STRING\|-]...` | positional strings routed by HRP (`mk1`, `md1`); a lone `-` reads routed lines from stdin (one stdin reader per call, else `64`). A positional `ms1` or `mt1` string is refused (`8`), echoing nothing |
 | `--help` | print help |
+
+**Secret and bearer strings never go on the command line.** Before the
+command line is parsed, any argument that reads as an `ms1` card (48 or
+more bech32 characters after `ms1`) or an `mt1` string is refused with
+exit `8` on every verb, naming only its position and length, with a recipe
+to purge it from shell history. On `repair`, `inspect`, `verify-bundle`
+and `xpub-search`, which route positionals by HRP, an `mt1` prefix of any
+length is refused the same way. Under `--allow-argv-secret` such strings
+are admitted: they never reach the parser and become the input (an `mt1`
+string then needs `--mt1`, else `64`). A positional with no recognised
+HRP is refused (`2`) by position and length, never echoed; when it could
+be an elided `mt1` chunk the refusal adds a hint and the purge recipe.
+`--md1`/`--mk1` values whose HRP does not match name the HRP only when
+it is a known one (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`).
 
 ### Exit codes
 
@@ -4217,7 +4255,7 @@ consumed natively per the unchanged Mk1 branch).
 |---|---|
 | Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
+| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing and no longer warns) (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
 ### Recovering an incorrect-length card (`--max-indel`) {#mnemonic-repair-max-indel}
 
@@ -4426,6 +4464,14 @@ mnemonic inspect [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md
 | `--reveal-secret` | reveal `ms1` entropy hex on stdout (no effect for `mk1` / `md1`, which carry no secret material) |
 | `--help` | print help |
 
+**Positional strings** are routed by HRP (`mk1`, `md1`). A positional
+`ms1` card, an `mt1` string, or an `mt1` prefix of any length is refused
+(exit 8) before parsing, naming only its position and length (it used to
+warn and print); a positional with no recognised HRP is refused (exit 2)
+without being echoed, with a hint and a purge recipe when it could be an
+elided `mt1` chunk. A `--md1`/`--mk1` value with the wrong HRP names that
+HRP only when it is a known one.
+
 ### Worked example
 
 ```sh
@@ -4504,7 +4550,7 @@ the full per-error taxonomy.
 | Trigger | Stderr advisory |
 |---|---|
 | Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) — redirect or encrypt ...` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
+| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing and no longer warns) (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
 all-uppercase cards — the BIP-173 QR alphanumeric form — are routed to the
@@ -4549,7 +4595,7 @@ mnemonic xpub-search path-of-xpub \
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
 | `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
-| `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
+| `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it. Use `--ms1-stdin`. An `mt1` string or prefix positional is refused the same way. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped) |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
@@ -4907,7 +4953,7 @@ mnemonic xpub-search passphrase-of-xpub \
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
 | `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
-| `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
+| `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it. Use `--ms1-stdin`. An `mt1` string or prefix positional is refused the same way. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
 | `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line (passphrase only in `--json`); exit 1 if none match. One of the mandatory passphrase-source group |

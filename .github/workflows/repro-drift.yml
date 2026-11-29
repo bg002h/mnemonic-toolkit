@@ -66,8 +66,9 @@ jobs:
   #     for dependency `miniscript`" (repro-substrate and repro-x86_64-musl).
   #   * 09-21: md-codec became a git dependency (F-642) and this caller never
   #     passed git_source_url/git_source_rev, so "failed to get `md-codec`".
-  # The reusable workflow redirects exactly the miniscript fork plus ONE other
-  # git source, so this job fails closed if Cargo.lock ever names a third.
+  # The reusable workflow redirects the miniscript fork, ONE git source by
+  # git_source_url/rev (md-codec) and any further ones by git_sources
+  # (mt-cli + mt-codec since SPEC_repair_move T1, one source key).
   pin:
     name: read git pins from Cargo.lock
     runs-on: ubuntu-latest
@@ -76,6 +77,7 @@ jobs:
       miniscript_rev: ${{ steps.p.outputs.miniscript_rev }}
       git_source_url: ${{ steps.p.outputs.git_source_url }}
       git_source_rev: ${{ steps.p.outputs.git_source_rev }}
+      git_sources: ${{ steps.p.outputs.git_sources }}
     steps:
       - uses: actions/checkout@v6
       - id: p
@@ -89,13 +91,19 @@ jobs:
           if [ -z "$ms_rev" ]; then
             echo "::error::repro-drift: Cargo.lock has no rust-miniscript git pin; git sources: ${srcs[*]:-none}"; exit 1
           fi
-          if [ "${#other[@]}" -gt 1 ]; then
-            echo "::error::repro-drift: Cargo.lock names ${#other[@]} non-miniscript git sources (${other[*]}); reproducible-musl-build.yml redirects only one."; exit 1
-          fi
+          # md-codec first (git_source_url/rev); the rest go to git_sources.
+          first=""; rest=()
+          for o in "${other[@]}"; do
+            if [ -z "$first" ] && [ "${o% *}" = "https://github.com/bg002h/descriptor-mnemonic" ]; then first="$o"; else rest+=("$o"); fi
+          done
+          if [ -z "$first" ] && [ "${#rest[@]}" -gt 0 ]; then first="${rest[0]}"; rest=("${rest[@]:1}"); fi
+          other=(); [ -n "$first" ] && other=("$first")
+          gs=""; for o in "${rest[@]}"; do gs="${gs:+$gs }${o% *}@${o#* }"; done
+          echo "git_sources=$gs" >> "$GITHUB_OUTPUT"
           echo "miniscript_rev=$ms_rev" >> "$GITHUB_OUTPUT"
           echo "git_source_url=${other[0]:+${other[0]% *}}" >> "$GITHUB_OUTPUT"
           echo "git_source_rev=${other[0]:+${other[0]#* }}" >> "$GITHUB_OUTPUT"
-          echo "miniscript rev $ms_rev; other git source: ${other[0]:-none}"
+          echo "miniscript rev $ms_rev; git source: ${other[0]:-none}; further: ${gs:-none}"
 
   # Re-run the WHOLE centralized reproducibility gate with BOTH arches active.
   drift:
@@ -125,6 +133,7 @@ jobs:
       # F-324 / F-675: md-codec's git source gets its own [source] stanza.
       git_source_url: ${{ needs.pin.outputs.git_source_url }}
       git_source_rev: ${{ needs.pin.outputs.git_source_rev }}
+      git_sources: ${{ needs.pin.outputs.git_sources }}
       # Source the centralized recipe (ci/repro/*.sh, Dockerfile.repro, Cross.toml)
       # from THIS commit — the exact toolkit HEAD the schedule runs against — so
       # the recipe and the crate source are the same commit (byte-unchanged build).

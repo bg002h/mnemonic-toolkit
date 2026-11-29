@@ -48,6 +48,8 @@
 #   MINISCRIPT_REV      - miniscript fork rev (F3a); empty ⇒ two-block form
 #   GIT_SOURCE_URL/REV  - F-324: ONE additional git-source stanza; both empty
 #                         (default) ⇒ no-op, byte-identical to before F-324
+#   GIT_SOURCES         - further `<url>@<rev>` stanzas, whitespace-separated;
+#                         empty (default) ⇒ no-op (SPEC_repair_move T1: mt-cli)
 # LC_ALL / TZ are inherited from the job env. The script SELF-CONSTRUCTS the
 # remap (CARGO_BUILD_RUSTFLAGS) and CFLAGS per leg — it does NOT rely on the job
 # setting CARGO_BUILD_RUSTFLAGS (the gate job deliberately does not; any caller
@@ -133,6 +135,23 @@ if [ -n "$GIT_SOURCE_URL" ] && [ -n "$GIT_SOURCE_REV" ]; then
     --config "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".replace-with=\"vendored-sources\""
   )
 fi
+# GIT_SOURCES: further git-source stanzas, one `<url>@<rev>` per
+# whitespace-separated word (empty ⇒ no-op). The toolkit's Cargo.lock carries
+# md-codec (GIT_SOURCE_URL/REV) AND mt-cli + mt-codec, which share the one
+# source key git+https://github.com/bg002h/mnemonic-transaction?rev=… .
+for _gs in ${GIT_SOURCES:-}; do
+  _gs_url="${_gs%@*}"
+  _gs_rev="${_gs##*@}"
+  if [ -z "$_gs_url" ] || [ -z "$_gs_rev" ] || [ "$_gs_url" = "$_gs" ]; then
+    echo "GIT_SOURCES: malformed entry '$_gs' (want <url>@<rev>)" >&2
+    exit 2
+  fi
+  SRC_CONFIG+=(
+    --config "source.\"git+${_gs_url}?rev=${_gs_rev}\".git=\"${_gs_url}\""
+    --config "source.\"git+${_gs_url}?rev=${_gs_rev}\".rev=\"${_gs_rev}\""
+    --config "source.\"git+${_gs_url}?rev=${_gs_rev}\".replace-with=\"vendored-sources\""
+  )
+done
 SRC_CONFIG+=(
   --config 'source.vendored-sources.directory="vendor"'
 )

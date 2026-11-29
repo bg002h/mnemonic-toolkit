@@ -118,6 +118,9 @@ jobs:
     outputs:
       md_url: ${{ steps.p.outputs.url }}
       md_rev: ${{ steps.p.outputs.rev }}
+      # mt-cli (+ mt-codec, one source key): `mnemonic repair --mt1`
+      # (design/SPEC_repair_move.md T1), as `<url>@<rev>` for GIT_SOURCES.
+      git_sources: ${{ steps.p.outputs.git_sources }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -132,6 +135,15 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "rev=$rev" >> "$GITHUB_OUTPUT"
           echo "md-codec pin: $url @ $rev"
+          line="$(grep -E '^mt-cli *= *\{' crates/mnemonic-toolkit/Cargo.toml)"
+          mt_url="$(sed -nE 's/.*git *= *"([^"]+)".*/\1/p' <<<"$line")"
+          mt_rev="$(sed -nE 's/.*rev *= *"([0-9a-f]{40})".*/\1/p' <<<"$line")"
+          if [ -z "$mt_url" ] || [ -z "$mt_rev" ]; then
+            echo "::error::man-pages: cannot read mt-cli's git+rev pin from crates/mnemonic-toolkit/Cargo.toml: $line"
+            exit 1
+          fi
+          echo "git_sources=${mt_url}@${mt_rev}" >> "$GITHUB_OUTPUT"
+          echo "mt-cli pin: $mt_url @ $mt_rev"
 
   repro:
     needs: pin
@@ -154,6 +166,8 @@ jobs:
       # the v0.103.0 tag ship with no musl binaries.
       git_source_url: ${{ needs.pin.outputs.md_url }}
       git_source_rev: ${{ needs.pin.outputs.md_rev }}
+      # mt-cli + mt-codec (one source key), for `mnemonic repair --mt1`.
+      git_sources: ${{ needs.pin.outputs.git_sources }}
       # Source the centralized recipe (ci/repro/*.sh, Dockerfile.repro) from THIS
       # tagged commit — identical content to the crate source the gate checks
       # out, so the toolkit build is byte-unchanged vs pre-P3a.
@@ -232,6 +246,7 @@ jobs:
           MINISCRIPT_REV: ff4732e5f75aa555682343cb180fa72ee3e8e9d5
           GIT_SOURCE_URL: ${{ needs.pin.outputs.md_url }}
           GIT_SOURCE_REV: ${{ needs.pin.outputs.md_rev }}
+          GIT_SOURCES: ${{ needs.pin.outputs.git_sources }}
         run: |
           # ONE newline-separated list of [source] stanzas, consumed by BOTH
           # build paths below (each line becomes one --config argument), so the
@@ -246,6 +261,12 @@ jobs:
             echo "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".git=\"${GIT_SOURCE_URL}\""
             echo "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".rev=\"${GIT_SOURCE_REV}\""
             echo "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".replace-with=\"vendored-sources\""
+            for gs in ${GIT_SOURCES}; do
+              u="${gs%@*}"; r="${gs##*@}"
+              echo "source.\"git+${u}?rev=${r}\".git=\"${u}\""
+              echo "source.\"git+${u}?rev=${r}\".rev=\"${r}\""
+              echo "source.\"git+${u}?rev=${r}\".replace-with=\"vendored-sources\""
+            done
             echo 'source.vendored-sources.directory="vendor"'
           } > src-config.txt
           { echo 'SRC_CONFIG_LINES<<__SRC__'; cat src-config.txt; echo '__SRC__'; } >> "$GITHUB_ENV"

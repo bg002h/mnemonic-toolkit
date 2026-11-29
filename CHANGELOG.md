@@ -8,6 +8,40 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### `mnemonic repair` takes every format; argv refuses more (design/SPEC_repair_move.md, T1)
+
+- **`repair --mt1`.** `mnemonic repair` now repairs an `mt1` set: a
+  switch, reading the set from `--in FILE` or stdin (a lone `-` is
+  allowed). It runs the code `mt repair` runs (`mt_cli::repair`, from
+  mnemonic-transaction by git rev) and prints exactly its stdout, stderr
+  and exit status under the self-name `mnemonic repair`. `--elide-prefix`,
+  `--group-size`, `--separator` and `--allow-world-readable` describe its
+  output and need `--mt1` (else 64). `--mt1` with `--ms1`, `--mk1`,
+  `--md1`, `--json`, `--max-indel` or `--max-subst` is 64. `--mt1=<v>`, or
+  any positional but one `-`, is refused (8), echoing nothing.
+- **New `repair` inputs.** `--in FILE` (lines routed by HRP; an `mt1`
+  line or an unroutable one is refused by line number and length), a
+  positional `-` (stdin lines routed the same way; one stdin reader per
+  call), `--ms1 @env:VAR`, `--ms1` with no value (read from `--in`), and
+  `--out FILE` (with `--ms1` or `--mt1`; a `0600` file; never stdout or
+  the `--in` file, 8). A wrapped `ms1` card joins when no line alone has a
+  valid length and the joined text does. A non-ASCII character in an
+  `ms1`, `mk1` or `md1` string is refused before decoding (2).
+- **[BEHAVIOUR CHANGE] `repair`, `inspect`, `verify-bundle`,
+  `xpub-search`:** a positional `ms1` card (48 or more bech32 characters)
+  is refused (8) before parsing, where it used to warn and run; an `mt1`
+  string, and on these four verbs an `mt1` prefix of any length, is
+  refused (8). Every verb refuses an `mt1` string on argv. Under
+  `--allow-argv-secret` such strings never reach the parser and become the
+  input; an admitted `mt1` without `repair --mt1` is 64.
+- **[BEHAVIOUR CHANGE] Nothing typed is echoed in errors.** `UnknownHrp`
+  names the argument's position and length, never its text; `HrpMismatch`
+  names the HRP only when it is a known one (`md`, `mk`, `ms`, `mt`, `mr`,
+  `bc`, `tb`); clap's errors that carry a value are rewritten to name the
+  position and length (a value of 16 or more characters adds a hint and a
+  shell-history purge recipe). A mistyped option is still named.
+- **Exit codes** are unchanged apart from the refusals above.
+
 ### [BREAKING] Constellation exit codes
 
 `mnemonic` now exits with the codes every constellation binary shares
