@@ -187,6 +187,21 @@ fn not_one_set(line: &str) -> bool {
     line.contains("not one card's chunk set") || line.contains("the set does not reassemble")
 }
 
+/// md's `N chunks were given, but the set holds M`: the two counts.
+fn set_counts(line: &str) -> Option<(String, String)> {
+    let at = line.find(" chunks were given, but the set holds ")?;
+    let got: String = line[..at]
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let holds = after(line, "the set holds ")?;
+    (!got.is_empty()).then_some((got, holds))
+}
+
 /// The run of letters and digits right after the first `key` in `line`.
 fn after(line: &str, key: &str) -> Option<String> {
     let rest = &line[line.find(key)? + key.len()..];
@@ -254,9 +269,12 @@ fn normalise_stderr(s: &str, tool: &str, out: Option<&std::path::Path>) -> Strin
                 (_, None) => "<uncorrectable chunk 0>".to_string(),
             };
         } else if not_one_set(&l) {
-            l = match after(&l, "chunk_set_id ") {
-                Some(id) => format!("<not-one-set {id}>"),
-                None => "<not-one-set>".to_string(),
+            // mk names the set id, md the two counts (T1 re-review r3
+            // R3-m1): each is kept.
+            l = match (after(&l, "chunk_set_id "), set_counts(&l)) {
+                (Some(id), _) => format!("<not-one-set {id}>"),
+                (None, Some((got, holds))) => format!("<not-one-set {got} given, holds {holds}>"),
+                (None, None) => "<not-one-set>".to_string(),
             };
         }
         lines.push(l);
