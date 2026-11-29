@@ -128,6 +128,15 @@ fn parse_origin_path(s: &str) -> Result<OriginPathArg, String> {
     Ok(OriginPathArg { input, path })
 }
 
+/// A JSON write failure: an I/O error is 32 (§6), anything else a bug.
+fn json_write_error(e: serde_json::Error) -> ToolkitError {
+    if e.is_io() {
+        ToolkitError::Io(e.into())
+    } else {
+        ToolkitError::Internal(format!("verify-nonce: json serialize: {e}"))
+    }
+}
+
 fn bad(m: impl Into<String>) -> ToolkitError {
     ToolkitError::VerifyNonce(m.into())
 }
@@ -257,8 +266,6 @@ pub fn run<R: Read, W: Write, E: Write>(
     let _pin = mnemonic_toolkit::mlock::pin_pages_for(&entropy[..]);
     let mnemonic = Mnemonic::from_entropy_in(language, &entropy).map_err(ToolkitError::Bip39)?;
     let seed = crate::derive_slot::derive_master_seed(&mnemonic, &passphrase);
-    let master = Xpriv::new_master(bitcoin::NetworkKind::Test, &seed[..])
-        .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
 
     // ---- The files ----
     let device = match &args.psbt {
@@ -286,8 +293,11 @@ pub fn run<R: Read, W: Write, E: Write>(
         None => None,
     };
 
+    // The master key goes straight into `cfg` (no named copy of this `Copy`
+    // type), whose `Drop` scrubs it.
     let cfg = Config {
-        master,
+        master: Xpriv::new_master(bitcoin::NetworkKind::Test, &seed[..])
+            .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?,
         device,
         operator,
         signed_tx,
@@ -494,7 +504,32 @@ fn write_json<W: Write>(
             .map(|(t, text)| json!({"type": t, "seen": r.seen.contains(t), "text": text}))
             .collect();
     }
-    serde_json::to_writer_pretty(&mut *out, &v).map_err(|e| bad(format!("json serialize: {e}")))?;
+    serde_json::to_writer_pretty(&mut *out, &v).map_err(json_write_error)?;
     writeln!(out).map_err(ToolkitError::Io)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Full;
+    impl Write for Full {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from_raw_os_error(28))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Review M5: a failed write of the JSON report is an I/O error (32), not
+    /// a verify-nonce error (2).
+    #[test]
+    fn json_write_failure_is_io() {
+        let e = serde_json::to_writer_pretty(Full, &json!({"a": 1})).unwrap_err();
+        let t = json_write_error(e);
+        assert!(matches!(t, ToolkitError::Io(_)), "{t:?}");
+        assert_eq!(t.exit_code(), 32);
+    }
 }

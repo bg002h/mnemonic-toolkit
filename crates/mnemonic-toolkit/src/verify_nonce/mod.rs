@@ -85,9 +85,10 @@ pub struct Config {
     pub show_nonce: bool,
 }
 
-// Best-effort scrub of the test seed's master key when the run ends (the
-// derived child keys and nonce scalars are upstream `SecretKey` copies and stay
-// out of reach, as in `derive_slot::ScrubbedXpriv`).
+// Best-effort scrub of the test seed's master key when the run ends. The
+// derived child keys are scrubbed where they are held (`Cand`, `derive`), but
+// secp's own temporaries, the nonce scalars and the `Copy` moves of these
+// types stay out of reach (as for `derive_slot::ScrubbedXpriv`, §4.6).
 impl Drop for Config {
     fn drop(&mut self) {
         self.master.private_key.non_secure_erase();
@@ -308,15 +309,96 @@ fn operands(script: &Script, tapscript: bool) -> Result<(Vec<Vec<u8>>, bool), In
     Ok((out, multisig))
 }
 
+/// The data pushes of a push-only script, or `None` for any opcode or a
+/// push that is not minimally encoded (BIP 62 rule 3: the encoding of each
+/// push is otherwise a free choice the ntxid does not cover).
 fn pushes(script: &Script) -> Option<Vec<Vec<u8>>> {
     let mut v = Vec::new();
-    for i in script.instructions() {
+    for i in script.instructions_minimal() {
         match i.ok()? {
             Instruction::PushBytes(p) => v.push(p.as_bytes().to_vec()),
             Instruction::Op(_) => return None,
         }
     }
     Some(v)
+}
+
+/// A small-integer push (`OP_1`..`OP_16`, or a minimal number push).
+fn small_int(i: &Instruction) -> Option<usize> {
+    match i {
+        Instruction::Op(o) if (0x51..=0x60).contains(&o.to_u8()) => {
+            Some((o.to_u8() - 0x50) as usize)
+        }
+        Instruction::PushBytes(p) => bitcoin::script::read_scriptint(p.as_bytes())
+            .ok()
+            .and_then(|n| usize::try_from(n).ok()),
+        _ => None,
+    }
+}
+
+/// The threshold of a script that is exactly `m <key>… n OP_CHECKMULTISIG`.
+fn multisig_m(script: &Script) -> Option<usize> {
+    let ins: Vec<Instruction> = script.instructions().collect::<Result<_, _>>().ok()?;
+    let k = ins.len().checked_sub(3)?;
+    if ins.last() != Some(&Instruction::Op(op::OP_CHECKMULTISIG)) {
+        return None;
+    }
+    let m = small_int(&ins[0])?;
+    let n = small_int(&ins[k + 1])?;
+    let keys_ok = ins[1..=k]
+        .iter()
+        .all(|i| matches!(i, Instruction::PushBytes(p) if p.len() == 33 || p.len() == 65));
+    (keys_ok && n == k && (1..=n).contains(&m)).then_some(m)
+}
+
+/// Whether a script is exactly `<key> OP_CHECKSIG`.
+fn single_key(script: &Script, tapscript: bool) -> bool {
+    let ins: Vec<Instruction> = match script.instructions().collect::<Result<_, _>>() {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    let len_ok = |n: usize| {
+        if tapscript {
+            n == 32
+        } else {
+            n == 33 || n == 65
+        }
+    };
+    matches!(&ins[..], [Instruction::PushBytes(p), Instruction::Op(o)]
+        if len_ok(p.len()) && *o == op::OP_CHECKSIG)
+}
+
+/// The tapscript leaf shapes whose satisfaction this verb checks: `pk(K)`
+/// (`<K> OP_CHECKSIG`, threshold 1) and `multi_a(m, K1..Kn)` (`<K1>
+/// OP_CHECKSIG <K2> OP_CHECKSIGADD … <m> OP_NUMEQUAL`). Keys in script order.
+fn tap_leaf_shape(script: &Script) -> Option<(Vec<XOnlyPublicKey>, usize)> {
+    let ins: Vec<Instruction> = script.instructions().collect::<Result<_, _>>().ok()?;
+    let key = |i: &Instruction| match i {
+        Instruction::PushBytes(p) if p.len() == 32 => XOnlyPublicKey::from_slice(p.as_bytes()).ok(),
+        _ => None,
+    };
+    if single_key(script, true) {
+        return Some((vec![key(&ins[0])?], 1));
+    }
+    if ins.len() < 4 || ins.len() % 2 != 0 || ins.last() != Some(&Instruction::Op(op::OP_NUMEQUAL))
+    {
+        return None;
+    }
+    let body = &ins[..ins.len() - 2];
+    let mut keys = Vec::new();
+    for (j, pair) in body.chunks(2).enumerate() {
+        let want = if j == 0 {
+            op::OP_CHECKSIG
+        } else {
+            op::OP_CHECKSIGADD
+        };
+        if pair[1] != Instruction::Op(want) {
+            return None;
+        }
+        keys.push(key(&pair[0])?);
+    }
+    let m = small_int(&ins[ins.len() - 2])?;
+    (1..=keys.len()).contains(&m).then_some((keys, m))
 }
 
 fn spk_of(view: &Input, outpoint: &bitcoin::OutPoint) -> Result<Option<TxOut>, InputError> {
@@ -433,7 +515,11 @@ impl Engine<'_> {
         self.cfg
             .master
             .derive_priv(&self.secp, path)
-            .map(|x| x.private_key)
+            .map(|mut x| {
+                let sk = x.private_key;
+                x.private_key.non_secure_erase();
+                sk
+            })
             .map_err(|e| {
                 ierr(
                     "derivation-mismatch",
@@ -499,6 +585,20 @@ impl Engine<'_> {
             finalized[i] = has_final(d) && !has_final(o);
             let mut errs: Vec<String> = Vec::new();
             let mut added: Vec<Vec<u8>> = Vec::new();
+            // Final data the operator's PSBT already holds is fixed: the
+            // device's copy must be byte-identical (§4.0, changed or dropped
+            // values are 2), and it may add none beside it.
+            if has_final(o) {
+                for t in [0x07u8, 0x08] {
+                    let k = vec![t];
+                    if o.get(&k) != d.get(&k) {
+                        errs.push(format!(
+                            "input {i}: the device changed or dropped the {} the operator's PSBT held",
+                            input_type_name(t as u64)
+                        ));
+                    }
+                }
+            }
             for (k, v) in o {
                 let t = raw::key_type(k);
                 if is_sig_type(t) {
@@ -977,6 +1077,12 @@ struct Cand {
     path: DerivationPath,
 }
 
+impl Drop for Cand {
+    fn drop(&mut self) {
+        self.sk.non_secure_erase();
+    }
+}
+
 /// Where a signature is attributed.
 #[derive(Clone, Debug)]
 enum Who {
@@ -988,8 +1094,9 @@ enum Who {
     TapKey,
     /// Named tapscript signature (x-only key, leaf hash).
     TapScript(XOnlyPublicKey, TapLeafHash),
-    /// Tapscript stack element, attributed by trial within a leaf.
-    TrialTap(TapLeafHash),
+    /// Tapscript stack element, attributed by trial within a leaf; the key
+    /// whose stack slot it fills.
+    TrialTap(TapLeafHash, XOnlyPublicKey),
 }
 
 #[derive(Clone, Debug)]
@@ -1050,6 +1157,9 @@ struct Ctx<'c> {
     /// Signatures already in the operator's PSBT for this input (cosigners'),
     /// by raw key → raw value (types 0x02 / 0x13 / 0x14).
     held: raw::RawMap,
+    /// The elements of the operator's own final stack for this input, if it
+    /// held one (they are held signatures too, §4.0).
+    held_final: Vec<Vec<u8>>,
 }
 
 impl Engine<'_> {
@@ -1500,6 +1610,38 @@ impl Engine<'_> {
         }
 
         // Cosigner rule (§4.0): operator-held signatures reappear unchanged.
+        // An omission counts only where the threshold left room for a cosigner
+        // beside the seed's signing-set members; otherwise the drop was forced.
+        let ecdsa_room = {
+            let s = match c.kind {
+                Kind::P2sh => c.redeem.clone(),
+                Kind::P2wsh | Kind::P2shP2wsh => c.ws.clone(),
+                _ => None,
+            };
+            let m = s.as_deref().and_then(multisig_m).unwrap_or(1);
+            let members = c
+                .cands
+                .iter()
+                .filter(|k| self.is_ecdsa_operand(c, &k.pk))
+                .map(|k| k.pk)
+                .collect::<BTreeSet<_>>()
+                .len();
+            m > members
+        };
+        let tap_room = |lh: &TapLeafHash| -> bool {
+            let Some(leaf) = c.leaves.get(lh) else {
+                return true;
+            };
+            match tap_leaf_shape(&leaf.script) {
+                Some((keys, m)) => {
+                    m > keys
+                        .iter()
+                        .filter(|x| self.cand_by_x(c, x).is_some())
+                        .count()
+                }
+                None => true,
+            }
+        };
         if !matches!(src, Source::Partial(_)) {
             for (k, v) in &c.held.clone() {
                 if stack_elems.contains(v) {
@@ -1512,7 +1654,7 @@ impl Engine<'_> {
                         if stack_elems.iter().any(|e| self.ecdsa_verifies(c, e, &pk)) {
                             return Err(ierr("device-altered-psbt", format!("input {}: the cosigner signature by {pk} the operator's PSBT held was changed", c.i)));
                         }
-                        if self.is_ecdsa_operand(c, &pk) && !stack_elems.is_empty() {
+                        if self.is_ecdsa_operand(c, &pk) && !stack_elems.is_empty() && ecdsa_room {
                             out.notes.push("cosigner-signature-omitted");
                         }
                     }
@@ -1532,7 +1674,9 @@ impl Engine<'_> {
                             {
                                 return Err(ierr("device-altered-psbt", format!("input {}: the cosigner signature by {x} the operator's PSBT held was changed", c.i)));
                             }
-                            out.notes.push("cosigner-signature-omitted");
+                            if tap_room(&lh) {
+                                out.notes.push("cosigner-signature-omitted");
+                            }
                         }
                     }
                     _ => {}
@@ -1658,7 +1802,8 @@ impl Engine<'_> {
                             "a taproot signature on a non-taproot input",
                         ));
                     }
-                    let q = c.q.expect("p2tr");
+                    let q =
+                        c.q.ok_or_else(|| ierr("binding", "P2TR program is not a key"))?;
                     let seed = internal_seed.clone().filter(|cand| {
                         let (x, _) = cand.pk.inner.x_only_public_key();
                         x.tap_tweak(&self.secp, c.view.tap_merkle_root)
@@ -1680,18 +1825,27 @@ impl Engine<'_> {
                             )
                         });
                     } else if self.tap_verifies(c, &item.raw, &q, None) {
-                        if held_by_key(&[0x13]).is_some_and(|v| v != item.raw) {
+                        // Q is no CHECKSIG operand (§4.2): a verifying key-path
+                        // signature by a key the seed does not derive is only the
+                        // operator's own, held byte for byte.
+                        let held_kp = held_by_key(&[0x13]);
+                        if held_kp.as_deref() == Some(&item.raw[..])
+                            || c.held_final.contains(&item.raw)
+                        {
+                            out.reports.push(self.not_this_seed(
+                                c,
+                                "schnorr",
+                                "key path",
+                                q.to_string(),
+                            ));
+                        } else if held_kp.is_some() {
                             return Err(ierr(
                                 "device-altered-psbt",
                                 "the held key-path signature was changed",
                             ));
+                        } else {
+                            return Err(ierr("unexpected-signature", "a key-path signature by an output key the seed does not derive, which the operator's PSBT did not hold"));
                         }
-                        out.reports.push(self.not_this_seed(
-                            c,
-                            "schnorr",
-                            "key path",
-                            q.to_string(),
-                        ));
                     } else {
                         return Err(ierr("unexpected-signature", "a key-path signature that does not verify, on an input whose internal key is not the seed's"));
                     }
@@ -1731,13 +1885,22 @@ impl Engine<'_> {
                         return Err(ierr("unexpected-signature", format!("a script-path signature by {x}, which is not a verifying CHECKSIG operand of its leaf")));
                     }
                 }
-                Who::TrialTap(lh) => {
+                Who::TrialTap(lh, slot) => {
                     let leaf = c.leaves.get(lh).expect("stack leaf registered");
                     let ops = self.leaf_operands(leaf)?;
                     let hit = ops
                         .iter()
                         .find(|x| self.tap_verifies(c, &item.raw, x, Some(*lh)))
                         .copied();
+                    if hit.is_some_and(|x| x != *slot) {
+                        return Err(ierr(
+                            "unexpected-witness-data",
+                            format!(
+                                "input {}: a signature in the stack slot of another key",
+                                c.i
+                            ),
+                        ));
+                    }
                     match hit {
                         Some(x) => {
                             if let Some(cand) = self.cand_by_x(c, &x) {
@@ -1848,7 +2011,8 @@ impl Engine<'_> {
         witness: &Witness,
     ) -> Result<(Vec<SigItem>, Vec<Vec<u8>>, Option<TapLeafHash>, bool), InputError> {
         let bad = |m: &str| ierr("unexpected-witness-data", format!("input {}: {m}", c.i));
-        let ss = pushes(script_sig).ok_or_else(|| bad("scriptSig is not push-only"))?;
+        let ss = pushes(script_sig)
+            .ok_or_else(|| bad("scriptSig is not push-only with minimal pushes"))?;
         let w: Vec<Vec<u8>> = witness.to_vec();
         let mut items = Vec::new();
         if ss.is_empty() && w.is_empty() {
@@ -1874,28 +2038,50 @@ impl Engine<'_> {
                 Ok(())
             };
         // ECDSA script stack: [dummy?] sig... ; returns items.
+        // ECDSA script stack: a valid satisfaction of `m … n CHECKMULTISIG`
+        // (the empty dummy, then exactly m distinct signatures) or of
+        // `<key> CHECKSIG` (one signature); other shapes are not checked.
         let script_stack = |elems: &[Vec<u8>],
                             script: &Script,
                             items: &mut Vec<SigItem>|
          -> Result<(), InputError> {
-            let (_, multisig) = operands(script, false)?;
-            for (n, e) in elems.iter().enumerate() {
+            let sigs: &[Vec<u8>] = if let Some(m) = multisig_m(script) {
+                if elems.first().is_none_or(|e| !e.is_empty()) {
+                    return Err(bad("CHECKMULTISIG stack without its empty dummy element"));
+                }
+                if elems.len() != m + 1 {
+                    return Err(bad(&format!(
+                        "CHECKMULTISIG stack with {} signature element(s) where the script takes exactly {m}",
+                        elems.len() - 1
+                    )));
+                }
+                &elems[1..]
+            } else if single_key(script, false) {
+                if elems.len() != 1 {
+                    return Err(bad(
+                        "a single-key script stack must be exactly one signature",
+                    ));
+                }
+                elems
+            } else {
+                return Err(bad(
+                    "a stack for a script shape whose satisfaction this verb does not check (multisig or single key only)",
+                ));
+            };
+            for (n, e) in sigs.iter().enumerate() {
                 if e.is_empty() {
-                    if multisig && n == 0 {
-                        continue;
-                    }
                     return Err(bad("an empty element that is not the CHECKMULTISIG dummy"));
                 }
                 if parse_ecdsa(e).is_none() {
                     return Err(bad("a non-signature element in the script stack"));
                 }
+                if sigs[..n].contains(e) {
+                    return Err(bad("the same signature twice in one stack"));
+                }
                 items.push(SigItem {
                     raw: e.clone(),
                     who: Who::TrialEcdsa,
                 });
-            }
-            if multisig && elems.first().is_none_or(|e| !e.is_empty()) {
-                return Err(bad("CHECKMULTISIG stack without its empty dummy element"));
             }
             Ok(())
         };
@@ -1989,7 +2175,8 @@ impl Engine<'_> {
                         "leaf version is not 0xc0 (unsupported)",
                     ));
                 }
-                let q = c.q.expect("p2tr");
+                let q =
+                    c.q.ok_or_else(|| ierr("binding", "P2TR program is not a key"))?;
                 if !cb.verify_taproot_commitment(&self.secp, q, &script) {
                     return Err(ierr(
                         "binding",
@@ -2001,7 +2188,27 @@ impl Engine<'_> {
                     script: script.clone(),
                     ver: cb.leaf_version,
                 });
-                for e in &w[..w.len() - 2] {
+                // A valid satisfaction (BIP 342): one element per CHECKSIG*
+                // operand, the last key's first; empty only where that key did
+                // not sign, and exactly the threshold signed.
+                let (keys, m) = tap_leaf_shape(&script).ok_or_else(|| {
+                    bad("a leaf whose satisfaction this verb does not check (pk or multi_a only)")
+                })?;
+                let elems = &w[..w.len() - 2];
+                if elems.len() != keys.len() {
+                    return Err(bad(&format!(
+                        "tapscript stack with {} element(s) for a leaf of {} key(s)",
+                        elems.len(),
+                        keys.len()
+                    )));
+                }
+                let signed = elems.iter().filter(|e| !e.is_empty()).count();
+                if signed != m {
+                    return Err(bad(&format!(
+                        "tapscript stack with {signed} signature(s) for a threshold of {m}"
+                    )));
+                }
+                for (j, e) in elems.iter().enumerate() {
                     if e.is_empty() {
                         continue;
                     }
@@ -2010,7 +2217,7 @@ impl Engine<'_> {
                     }
                     items.push(SigItem {
                         raw: e.clone(),
-                        who: Who::TrialTap(lh),
+                        who: Who::TrialTap(lh, keys[keys.len() - 1 - j]),
                     });
                 }
                 return Ok((items, w, Some(lh), false));
@@ -2100,6 +2307,31 @@ pub fn run(cfg: &Config) -> Result<Report, RunError> {
     };
 
     let mut open_all: Vec<EcdsaOpen> = Vec::new();
+    // §4.0's held-signature rule covers every input, `--input` or not: an input
+    // outside the scope contributes only that rule's error or note.
+    if cfg.operator.is_some() {
+        let outside: Vec<usize> = (0..tx.input.len())
+            .filter(|i| !scope.contains(i) && !input_errors.contains_key(i))
+            .collect();
+        for i in outside {
+            let mut scratch = Report::default();
+            match eng.one_input(i, tx, &views, &prevouts, finalized[i], &mut scratch) {
+                Ok(o) => {
+                    if o.notes.contains(&"cosigner-signature-omitted") {
+                        report.notes.insert("cosigner-signature-omitted");
+                    }
+                }
+                Err(e) if e.kind == "device-altered-psbt" => {
+                    input_errors.insert(i, e);
+                }
+                Err(_) => {
+                    if let Some(e) = eng.held_present(i) {
+                        input_errors.insert(i, e);
+                    }
+                }
+            }
+        }
+    }
     for i in scope {
         if let Some(e) = input_errors.remove(&i) {
             report.errors.push(ErrorEntry {
@@ -2151,6 +2383,41 @@ pub fn run(cfg: &Config) -> Result<Report, RunError> {
 }
 
 impl Engine<'_> {
+    /// The held-signature rule without the input's analysis (for an input the
+    /// analysis cannot reach): each signature the operator's PSBT held is in
+    /// the device's copy unchanged, or among the elements of its final stack.
+    fn held_present(&self, i: usize) -> Option<InputError> {
+        let op = self.cfg.operator.as_ref()?;
+        let mut elems: Vec<Vec<u8>> = Vec::new();
+        let mut partial: Option<&raw::RawMap> = None;
+        if let Some(stx) = &self.cfg.signed_tx {
+            elems = pushes(&stx.input[i].script_sig).unwrap_or_default();
+            elems.extend(stx.input[i].witness.to_vec());
+        } else if let Some(dev) = &self.cfg.device {
+            let din = &dev.psbt.inputs[i];
+            if let Some(ss) = &din.final_script_sig {
+                elems = pushes(ss).unwrap_or_default();
+            }
+            if let Some(w) = &din.final_script_witness {
+                elems.extend(w.to_vec());
+            }
+            partial = Some(&dev.raw.inputs[i]);
+        }
+        for (k, v) in &op.raw.inputs[i] {
+            if !matches!(raw::key_type(k), 0x02 | 0x13 | 0x14) {
+                continue;
+            }
+            if partial.is_some_and(|m| m.get(k) == Some(v)) || elems.contains(v) {
+                continue;
+            }
+            return Some(ierr(
+                "device-altered-psbt",
+                format!("input {i}: a cosigner signature the operator's PSBT held is not in the device's copy"),
+            ));
+        }
+        None
+    }
+
     fn one_input(
         &self,
         i: usize,
@@ -2190,6 +2457,35 @@ impl Engine<'_> {
         };
         let finalized_psbt = self.cfg.signed_tx.is_none() && matches!(src, Source::Stack { .. });
         let _ = finalized;
+
+        // Final data the operator's PSBT already held is fixed (§4.0). In PSBT
+        // mode `compare` checks the pairs; a signed transaction must carry it
+        // byte for byte.
+        let op_in = self.cfg.operator.as_ref().map(|op| &op.psbt.inputs[i]);
+        let op_final = op_in
+            .filter(|o| o.final_script_sig.is_some() || o.final_script_witness.is_some())
+            .map(|o| {
+                (
+                    o.final_script_sig.clone().unwrap_or_default(),
+                    o.final_script_witness.clone().unwrap_or_default(),
+                )
+            });
+        if let (Some((fss, fw)), Some(stx)) = (&op_final, &self.cfg.signed_tx) {
+            if stx.input[i].script_sig != *fss || stx.input[i].witness != *fw {
+                return Err(ierr(
+                    "device-altered-psbt",
+                    format!("input {i}: the transaction's scriptSig or witness differs from the final data the operator's PSBT held"),
+                ));
+            }
+        }
+        let held_final: Vec<Vec<u8>> = match &op_final {
+            Some((fss, fw)) => {
+                let mut v = pushes(fss).unwrap_or_default();
+                v.extend(fw.to_vec());
+                v
+            }
+            None => vec![],
+        };
 
         // Script type and scripts (PSBT first; a hash-fixed script from the stack otherwise).
         let (ss_pushes, wit): (Vec<Vec<u8>>, Vec<Vec<u8>>) = match &src {
@@ -2271,6 +2567,12 @@ impl Engine<'_> {
             }
         }
         let q = output_key(&spk);
+        if kind == Kind::P2tr && q.is_none() {
+            return Err(ierr(
+                "binding",
+                format!("input {i}: the P2TR program is not a valid x-only key"),
+            ));
+        }
         let mut leaves: BTreeMap<TapLeafHash, Leaf> = BTreeMap::new();
         if kind == Kind::P2tr {
             for (cb, (s, ver)) in &view.tap_scripts {
@@ -2280,7 +2582,11 @@ impl Engine<'_> {
                         "a leaf with version other than 0xc0 (unsupported)",
                     ));
                 }
-                if !cb.verify_taproot_commitment(&self.secp, q.expect("p2tr"), s) {
+                if !cb.verify_taproot_commitment(
+                    &self.secp,
+                    q.ok_or_else(|| ierr("binding", "P2TR program is not a key"))?,
+                    s,
+                ) {
                     return Err(ierr(
                         "binding",
                         "a tap_scripts control block does not commit to the output key",
@@ -2413,6 +2719,7 @@ impl Engine<'_> {
             cands,
             requested,
             held,
+            held_final,
         };
         // Seed keys must be able to spend the prevout (§4.3) — checked per signature.
         self.input(&mut c, src, finalized_psbt, report)

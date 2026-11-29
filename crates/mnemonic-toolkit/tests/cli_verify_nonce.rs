@@ -836,7 +836,22 @@ fn match_per_script_type_rfc6979_low_r() {
             &["--psbt", &Files::new().put("d", &ser(&fx.psbt))],
             false,
         );
-        let _ = text;
+        assert_eq!(text.code, 4, "{name}: no --unsigned-psbt: {}", text.stdout);
+        assert!(
+            text.stdout.contains("verdict     match"),
+            "{name}: {}",
+            text.stdout
+        );
+        assert!(
+            text.stdout.contains("rfc6979-low-r"),
+            "{name}: the inferred variant is printed: {}",
+            text.stdout
+        );
+        assert!(
+            text.stdout.contains("expected r"),
+            "{name}: {}",
+            text.stdout
+        );
     }
 }
 
@@ -1332,6 +1347,20 @@ fn finalized_2of3_surplus_cosigner_omitted() {
     let o = check(&ser(&dev.psbt), Some(&op), &[]);
     assert_eq!(o.code, 4, "{}", o.stdout);
     assert!(notes(&o).contains(&"cosigner-signature-omitted".to_string()));
+    // The 4 is also forced by `device-finalized-psbt`, so check the rule by
+    // contrast: an operator PSBT holding only the signature the stack keeps
+    // has nothing omitted.
+    let mut only1 = Fx::new(vec![wsh_2of3(Key::Cos(1), s.clone(), Key::Cos(2))], 1);
+    put_ecdsa(&mut only1, 0, &Key::Cos(1), N::C(0), 1);
+    let op1 = ser(&only1.psbt);
+    let o = check(&ser(&dev.psbt), Some(&op1), &[]);
+    assert_eq!(o.code, 4, "{}", o.stdout);
+    let n = notes(&o);
+    assert!(n.contains(&"device-finalized-psbt".to_string()), "{n:?}");
+    assert!(
+        !n.contains(&"cosigner-signature-omitted".to_string()),
+        "{n:?}"
+    );
 }
 
 /// §8: finalized device PSBT (Core removal, BIP 174 full clear, BDK clearing
@@ -2091,6 +2120,26 @@ fn argv_secret_and_show_nonce() {
     );
     let o = check(&ser(&fx.psbt), Some(&op), &[]);
     assert!(o.json["signatures"][0].get("observed_k").is_none());
+    // The advisory follows the report: one merged stream, in write order.
+    let f = Files::new();
+    let d = f.put("d", &ser(&fx.psbt));
+    let u = f.put("u", &op);
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let o = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!(
+            "printf %s {ENTROPY} | '{}' verify-nonce --from entropy=- --psbt '{d}' --unsigned-psbt '{u}' --show-nonce 2>&1",
+            bin.display()
+        ))
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0));
+    let all = String::from_utf8(o.stdout).unwrap();
+    let report_end = all.find("summary:").expect("report summary");
+    let advisory = all
+        .find("warning: stdout carries private key material")
+        .expect("advisory");
+    assert!(advisory > report_end, "{all}");
 }
 
 /// §8: mismatch + unverifiable → 5; JSON `exit_code` equals the process exit.
@@ -2271,4 +2320,356 @@ fn tapscript_multi_a_signed_tx() {
         run_signed_tx(&op_a, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]).code,
         2
     );
+}
+
+// ----- whole-diff review fold (agent-reports/whole-diff-verify-nonce.md) -----
+
+/// Re-encode the scriptSig's push at `idx` with OP_PUSHDATA1.
+fn pushdata1_at(ss: &ScriptBuf, idx: usize) -> ScriptBuf {
+    let mut out = Vec::new();
+    for (n, ins) in ss.instructions().enumerate() {
+        let d = match ins.unwrap() {
+            bitcoin::script::Instruction::PushBytes(p) => p.as_bytes().to_vec(),
+            bitcoin::script::Instruction::Op(_) => panic!("push-only"),
+        };
+        if n == idx {
+            out.push(0x4c);
+            out.push(d.len() as u8);
+        } else {
+            out.extend(
+                Builder::new()
+                    .push_slice(<&bitcoin::script::PushBytes>::try_from(&d[..]).unwrap())
+                    .into_script()
+                    .as_bytes(),
+            );
+            continue;
+        }
+        out.extend(d);
+    }
+    ScriptBuf::from_bytes(out)
+}
+
+/// Review I1: a scriptSig push is minimally encoded; OP_PUSHDATA1 for a short
+/// element is a free channel the ntxid does not cover → 2.
+#[test]
+fn nonminimal_scriptsig_push_is_2() {
+    let k = Key::Seed(P0);
+    for kind in [Kind::ShWpkh(k.clone()), Kind::Pkh(k.clone())] {
+        let mut fx = Fx::new(vec![kind.clone()], 1);
+        let op = ser(&fx.psbt);
+        put_ecdsa(&mut fx, 0, &k, N::LowR, 1);
+        let (ss, w) = finalize(&fx, 0, &[fx.psbt.inputs[0].partial_sigs[&k.pk()].to_vec()]);
+        let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ss.clone(), w.clone())]), &[]);
+        assert_eq!(o.code, 0, "{kind:?} minimal: {}", o.stdout);
+        let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(pushdata1_at(&ss, 0), w)]), &[]);
+        assert_eq!(o.code, 2, "{kind:?} PUSHDATA1: {}", o.stdout);
+        assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    }
+}
+
+/// An operator PSBT whose input 1 is already final (a cosigner's P2WPKH).
+fn operator_final_fx() -> (Fx, Vec<u8>, Key) {
+    let a = Key::Seed(P0);
+    let c = Key::Cos(1);
+    let mut fx = Fx::new(vec![Kind::Wpkh(a.clone()), Kind::Wpkh(c.clone())], 1);
+    let cs = put_ecdsa(&mut fx, 1, &c, N::C(0), 1);
+    let mut v = cs.serialize_der().to_vec();
+    v.push(1);
+    fx.psbt.inputs[1].partial_sigs.clear();
+    fx.psbt.inputs[1].final_script_witness = Some(Witness::from_slice(&[v, c.pk().to_bytes()]));
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    (fx, op, c)
+}
+
+/// Review I2: final data already in the operator's PSBT must come back
+/// byte-identical; a changed or dropped final stack → 2 `device-altered-psbt`.
+#[test]
+fn operator_final_data_kept_changed_dropped() {
+    let (fx, op, c) = operator_final_fx();
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 0, "kept: {}", o.stdout);
+    let other = sign_at(&fx.msg_ecdsa(1, 1), &c.sk(), 7);
+    let mut v2 = other.serialize_der().to_vec();
+    v2.push(1);
+    let changed = Witness::from_slice(&[v2, c.pk().to_bytes()]);
+    let mut dev = fx.clone();
+    dev.psbt.inputs[1].final_script_witness = Some(changed.clone());
+    let o = check(&ser(&dev.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 2, "changed: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["device-altered-psbt".to_string()]);
+    let mut dev = fx.clone();
+    dev.psbt.inputs[1].final_script_witness = None;
+    let o = check(&ser(&dev.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 2, "dropped: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["device-altered-psbt".to_string()]);
+    // The same through --signed-tx: input 1's witness must be the operator's.
+    let sig0 = fx.psbt.inputs[0].partial_sigs[&Key::Seed(P0).pk()].to_vec();
+    let f0 = finalize(&fx, 0, &[sig0]);
+    let kept = fx.psbt.inputs[1].final_script_witness.clone().unwrap();
+    let o = run_signed_tx(
+        &op,
+        &as_signed_tx(&fx, &[f0.clone(), (ScriptBuf::new(), kept)]),
+        &[],
+    );
+    assert_eq!(o.code, 0, "signed-tx kept: {}", o.stdout);
+    let o = run_signed_tx(
+        &op,
+        &as_signed_tx(&fx, &[f0, (ScriptBuf::new(), changed)]),
+        &[],
+    );
+    assert_eq!(o.code, 2, "signed-tx changed: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["device-altered-psbt".to_string()]);
+}
+
+/// Review I3: a key-path signature by an output key the seed does not derive
+/// is `not-this-seed` only when it is the operator's own held `tap_key_sig`;
+/// otherwise 2 `unexpected-signature`.
+#[test]
+fn key_path_signature_by_non_seed_key() {
+    // P3: seed internal key with no record; random-aux key path + zero-aux leaf.
+    let ik = Key::Seed(P2);
+    let lk = Key::Seed(P3);
+    let leaf = Leaf::Pk(lk.clone());
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    fx.psbt.inputs[0].tap_key_origins.remove(&ik.x());
+    let op = ser(&fx.psbt);
+    put_key_path(&mut fx, 0, &ik, A::Aux(9), 0);
+    put_script_path(&mut fx, 0, &lk, &leaf, A::Zero);
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 2, "P3: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-signature".to_string()]);
+    // P7: cosigner internal key; the device adds a key-path signature.
+    let ik = Key::Cos(5);
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    let base = fx.clone();
+    let op = ser(&fx.psbt);
+    put_script_path(&mut fx, 0, &lk, &leaf, A::Zero);
+    put_key_path(&mut fx, 0, &ik, A::Aux(3), 0);
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 2, "P7: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-signature".to_string()]);
+    // Held by the operator and kept: `not-this-seed`, run unaffected.
+    let mut held = base.clone();
+    put_key_path(&mut held, 0, &ik, A::Aux(3), 0);
+    let op = ser(&held.psbt);
+    put_script_path(&mut held, 0, &lk, &leaf, A::Zero);
+    let o = check(&ser(&held.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 0, "held: {}", o.stdout);
+    assert!(
+        verdicts(&o).contains(&("not-this-seed".into(), None)),
+        "{:?}",
+        verdicts(&o)
+    );
+}
+
+/// Review I4: a stack must be a valid satisfaction. CHECKMULTISIG takes
+/// exactly m signatures with no repeat; a tapscript stack has one element per
+/// CHECKSIG* operand, empty only for an operand that did not sign → 2.
+#[test]
+fn stack_must_be_a_satisfaction() {
+    // P5: 1-of-2, the seed signature twice; and both keys signing (m + 1).
+    let a = Key::Seed(P0);
+    let b = Key::Cos(1);
+    let mut fx = Fx::new(vec![Kind::WshMulti(1, vec![a.clone(), b.clone()])], 1);
+    let op = ser(&fx.psbt);
+    let sa = put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    let mut v = sa.serialize_der().to_vec();
+    v.push(1);
+    let (ss, w) = finalize(&fx, 0, std::slice::from_ref(&v));
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ss, w)]), &[]);
+    assert_eq!(o.code, 0, "1-of-2 honest: {}", o.stdout);
+    let (ss, w) = finalize(&fx, 0, &[v.clone(), v.clone()]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ss, w)]), &[]);
+    assert_eq!(o.code, 2, "duplicate: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    put_ecdsa(&mut fx, 0, &b, N::C(0), 1);
+    let (ss, w) = finalize(&fx, 0, &ordered_sigs(&fx, 0, &[a.clone(), b.clone()]));
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ss, w)]), &[]);
+    assert_eq!(o.code, 2, "m + 1 signatures: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+
+    // P4: pk() leaf with extra empty elements.
+    let ik = Key::Cos(5);
+    let lk = Key::Seed(P3);
+    let leaf = Leaf::Pk(lk.clone());
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    let op = ser(&fx.psbt);
+    let s = put_script_path(&mut fx, 0, &lk, &leaf, A::Zero);
+    let info = spend_info(&ik, std::slice::from_ref(&leaf));
+    let cb = info
+        .control_block(&(leaf.script(), LeafVersion::TapScript))
+        .unwrap()
+        .serialize();
+    let good = Witness::from_slice(&[s.as_ref().to_vec(), leaf.script().to_bytes(), cb.clone()]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), good)]), &[]);
+    assert_eq!(o.code, 0, "pk leaf honest: {}", o.stdout);
+    let bad = Witness::from_slice(&[
+        vec![],
+        vec![],
+        s.as_ref().to_vec(),
+        vec![],
+        leaf.script().to_bytes(),
+        cb,
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), bad)]), &[]);
+    assert_eq!(o.code, 2, "extra empties: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+
+    // multi_a 2-of-3: the seed signature alone (one signature short of m) and
+    // an extra empty element.
+    let a = Key::Cos(1);
+    let b = Key::Seed(P3);
+    let c = Key::Cos(2);
+    let leaf = Leaf::MultiA(2, vec![a.clone(), b.clone(), c.clone()]);
+    let mut fx = Fx::new(vec![Kind::Tr(Key::Cos(8), vec![leaf.clone()])], 1);
+    let op = ser(&fx.psbt);
+    let sb = put_script_path(&mut fx, 0, &b, &leaf, A::Zero);
+    let cb = spend_info(&Key::Cos(8), std::slice::from_ref(&leaf))
+        .control_block(&(leaf.script(), LeafVersion::TapScript))
+        .unwrap()
+        .serialize();
+    let short = Witness::from_slice(&[
+        vec![],
+        sb.as_ref().to_vec(),
+        vec![],
+        leaf.script().to_bytes(),
+        cb.clone(),
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), short)]), &[]);
+    assert_eq!(o.code, 2, "multi_a short of m: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    let extra = Witness::from_slice(&[
+        vec![],
+        vec![],
+        sb.as_ref().to_vec(),
+        vec![],
+        leaf.script().to_bytes(),
+        cb,
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), extra)]), &[]);
+    assert_eq!(o.code, 2, "multi_a extra element: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+}
+
+/// Review M1: a held cosigner signature the threshold leaves no room for (both
+/// seed keys of a 2-of-3 must sign) is a forced drop, not counted → 0.
+#[test]
+fn forced_cosigner_drop_two_seed_keys_is_0() {
+    let a = Key::Seed(P0);
+    let b = Key::Seed(P1);
+    let c = Key::Cos(1);
+    let mut fx = Fx::new(
+        vec![Kind::WshMulti(2, vec![a.clone(), b.clone(), c.clone()])],
+        1,
+    );
+    put_ecdsa(&mut fx, 0, &c, N::C(0), 1);
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    put_ecdsa(&mut fx, 0, &b, N::LowR, 1);
+    let (ss, w) = finalize(&fx, 0, &ordered_sigs(&fx, 0, &[a.clone(), b.clone()]));
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ss, w)]), &[]);
+    assert_eq!(o.code, 0, "{}", o.stdout);
+    assert!(!notes(&o).contains(&"cosigner-signature-omitted".to_string()));
+}
+
+/// Review M2: a P2TR program that is not an x-only key → 2, not a panic.
+#[test]
+fn invalid_p2tr_program_is_2() {
+    let k = Key::Seed(P2);
+    let mut fx = Fx::new(vec![Kind::Tr(k.clone(), vec![])], 1);
+    fx.psbt.inputs[0].non_witness_utxo = None;
+    fx.psbt.inputs[0].witness_utxo = None;
+    let op = ser(&fx.psbt);
+    let mut dev = fx.clone();
+    let mut spk = vec![0x51, 0x20];
+    spk.extend([0xffu8; 32]);
+    dev.psbt.inputs[0].witness_utxo = Some(TxOut {
+        value: Amount::from_sat(1000),
+        script_pubkey: ScriptBuf::from_bytes(spk),
+    });
+    dev.psbt.inputs[0].tap_key_sig = Some(bitcoin::taproot::Signature {
+        signature: schnorr::Signature::from_slice(&[1u8; 64]).unwrap(),
+        sighash_type: TapSighashType::Default,
+    });
+    let o = check(&ser(&dev.psbt), Some(&op), &[]);
+    // 2 for the input, plus 4 for the device-supplied `witness_utxo`.
+    assert_eq!(o.code, 6, "{}\n{}", o.stdout, o.stderr);
+    assert_eq!(errors(&o), vec!["binding".to_string()]);
+    assert!(notes(&o).contains(&"utxo-from-device".to_string()));
+}
+
+/// Review M3: the held-signature rule covers inputs outside `--input`.
+#[test]
+fn held_cosigner_check_covers_inputs_outside_scope() {
+    let s = Key::Seed(P0);
+    let c = Key::Cos(1);
+    let mut fx = Fx::new(vec![Kind::Wpkh(s.clone()), Kind::Wpkh(c.clone())], 1);
+    put_ecdsa(&mut fx, 1, &c, N::C(0), 1);
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &s, N::LowR, 1);
+    let o = check(&ser(&fx.psbt), Some(&op), &["--input", "0"]);
+    assert_eq!(o.code, 0, "kept: {}", o.stdout);
+    let mut dev = fx.clone();
+    dev.psbt.inputs[1].partial_sigs.clear();
+    let o = check(&ser(&dev.psbt), Some(&op), &["--input", "0"]);
+    assert_eq!(o.code, 2, "dropped outside the scope: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["device-altered-psbt".to_string()]);
+}
+
+/// Review M5: an unwritable stdout is 32, in JSON and in text.
+#[cfg(target_os = "linux")]
+#[test]
+fn unwritable_stdout_is_32() {
+    // Enough inputs that the report outgrows any stdout buffer, so the write
+    // itself fails (not only the final flush).
+    let s = Key::Seed(P0);
+    let n = 40;
+    let mut fx = Fx::new(vec![Kind::Wpkh(s.clone()); n], 1);
+    let op = ser(&fx.psbt);
+    for i in 0..n {
+        put_ecdsa(&mut fx, i, &s, N::LowR, 1);
+    }
+    let f = Files::new();
+    let d = f.put("d", &ser(&fx.psbt));
+    let u = f.put("u", &op);
+    for json in [true, false] {
+        let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"));
+        cmd.args([
+            "verify-nonce",
+            "--from",
+            "entropy=-",
+            "--psbt",
+            &d,
+            "--unsigned-psbt",
+            &u,
+        ]);
+        if json {
+            cmd.arg("--json");
+        }
+        let full = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let mut child = cmd
+            .stdin(std::process::Stdio::piped())
+            .stdout(full)
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(ENTROPY.as_bytes())
+            .unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert_eq!(
+            o.status.code(),
+            Some(32),
+            "json={json}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
 }
