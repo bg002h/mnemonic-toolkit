@@ -984,6 +984,7 @@ fn coldcard_edge_json_output_extension_warns() {
     let o = run_owned(&a);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(!o.stderr.contains(".txt and .json"), "{}", o.stderr);
+    assert!(!o.stderr.contains("first dot"), "{}", o.stderr);
 }
 
 #[test]
