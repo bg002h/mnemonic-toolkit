@@ -18,17 +18,22 @@ A pass shows that this device, for this seed and this PSBT, produced
 the deterministic nonce its scheme prescribes: it did not choose a
 nonce that leaks the key. It cannot show what the device does with
 other seeds or other transactions, nor rule out a device that behaves
-only when it is being tested. A device that uses random nonces (or
-random BIP 340 auxiliary data) is reported *unverifiable*, not as a
-failure: those signatures may be fine but cannot be checked.
+only when it is being tested. An ECDSA signature with any other nonce,
+a random one included, is a *mismatch*: that is exactly the channel a
+malicious device would use to leak the key. A taproot signature made
+with random BIP 340 auxiliary data (which BIP 340 recommends) is
+*unverifiable*: nothing outside the device can predict its nonce, so it
+can be neither passed nor failed.
 
 Exit codes add up: 0 all signatures match and the device changed
-nothing unexpected; 1 a mismatch (wrong nonce, sighash not requested,
-or a requested key or path left unsigned); 2 an invalid signature or a
-PSBT the device changed in a way it may not; 4 something could not be
-verified (a random nonce, a weaker check without `--unsigned-psbt`, or
-a field the device added); 8 a refused input such as a secret on argv;
-32 an I/O error; 64 a usage error. The full table, the verdicts and
+nothing unexpected; 1 a mismatch (an ECDSA nonce that is not the
+expected one, a sighash you did not request, a signature on a taproot
+path the PSBT did not ask for); 2 an invalid signature or a PSBT the
+device changed in a way it may not; 4 something could not be verified
+(a random-aux taproot signature, a seed key the PSBT asks to sign left
+unsigned, a weaker check without `--unsigned-psbt`, or a field the
+device added); 8 a refused input such as a secret on argv; 32 an I/O
+error; 64 a usage error. The full table, the verdicts and
 the JSON shape are in the CLI manual's `mnemonic verify-nonce` section.
 
 > **GUI form:** the form for this command arrives with the matching
@@ -131,6 +136,6 @@ that value on later runs of the same device.
    given.psbt --psbt signed.psbt`, typing the test phrase on stdin.
 
 Each signature gets a block naming its input, key, expected and
-observed nonce and a verdict, followed by a summary line and the
-variant `auto` inferred. Exit 0 means every signature from the seed
+observed nonce and a verdict. Then come the variant line (the variant
+`auto` inferred, to pin on later runs), any notes, and a summary line. Exit 0 means every signature from the seed
 matched and the device changed nothing it should not have.

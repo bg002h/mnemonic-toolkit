@@ -3739,6 +3739,14 @@ always gets 4 (`device-finalized-psbt`); sign without finalizing, or
 extract the device's transaction and pass it as `--signed-tx` with your
 `--unsigned-psbt`.
 
+Signatures your `--unsigned-psbt` already holds (a cosigner's) must come
+back unchanged, on every input, including those outside `--input`;
+changed or dropped is 2. A held cosigner signature left out of a final
+stack is 4 (`cosigner-signature-omitted`) when the threshold had room
+for it beside the seed's own keys; when every slot is taken by a seed
+key the operator's PSBT asks to sign (a 2-of-3 holding two seed keys),
+the drop is forced and not counted.
+
 ### Flags
 
 | Flag | Purpose |
@@ -3770,7 +3778,7 @@ two is a usage error (64).
 | `mismatch` | valid, but not the expected signature; reason `sighash-not-requested`, `variant-inconsistent`, `variant-not-pinned`, `high-s`, `grind-not-first`, `path-not-requested`, or none (for example a random ECDSA nonce) | 1 |
 | `unverifiable` | a taproot signature that is not the zero-aux one (BIP 340 recommends random aux, so nothing outside the device can predict its nonce) | 4 |
 | `invalid-signature` | does not verify against its seed key and the sighash, or a 65-byte taproot signature ending `00` | 2 |
-| `not-this-seed` | a verifying signature by a cosigner key; listed, not counted | — |
+| `not-this-seed` | a verifying signature by a cosigner key of the input's script or leaf; on a taproot key path, only the key-path signature your `--unsigned-psbt` already held (any other key-path signature by a key the seed does not derive is 2, `unexpected-signature`); listed, not counted | — |
 | `unsigned` | a seed key the operator's PSBT says should sign, left unsigned (which keys a device signs with is a free choice) | 4 |
 
 **The sighash type.** The requested type is the input's `sighash_type`
@@ -3863,9 +3871,29 @@ and `exit_code`.
 PSBT v0 only; PSBT v2, anti-exfil signing sessions and MuSig2 are out of
 scope. Taproot script-path leaves must be version 0xc0; a script with
 OP_CODESEPARATOR is refused; an annex is refused as unexpected witness
-data. Stack shapes are checked strictly: a script stack may hold only
-signatures, the CHECKMULTISIG dummy and, in tapscript, empty
-dissatisfactions.
+data. A final stack (from `--signed-tx` or a finalized device PSBT)
+must be a valid satisfaction of a shape the verb checks, else 2
+`unexpected-witness-data`:
+
+- scriptSig pushes are minimally encoded (a PUSHDATA1 where a direct
+  push would do is refused);
+- `m … n OP_CHECKMULTISIG`: the empty dummy, then exactly m distinct
+  signatures; `<key> OP_CHECKSIG`: exactly one signature;
+- tapscript `pk(K)` and `multi_a(m, …)` leaves: one element per key,
+  empty only for a key that did not sign, exactly m signatures, each in
+  its own key's slot.
+
+Other script and leaf shapes are refused when they arrive as a final
+stack. Final data already in your `--unsigned-psbt` (an input another
+wallet finalized) must come back byte for byte, else 2
+`device-altered-psbt`. A legacy input (P2PKH and bare P2SH alike)
+needs its `non_witness_utxo`, since a legacy sighash commits to neither
+the amount nor the spk.
+
+The JSON `notes` may also carry `legacy-sighash-single-bug`: a legacy
+SIGHASH_SINGLE signature on an input with no matching output signs the
+constant 1 (the consensus bug), and the note says the message was that
+constant. It does not change the exit code.
 
 ---
 
