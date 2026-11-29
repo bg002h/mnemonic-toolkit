@@ -51,8 +51,8 @@ Why the refusal exists: argv is **public**. It is visible in
 your shell writes it into its history file. A seed pasted there survives
 long after the command finished.
 
-The refusal names the **class** and the **length** of what it found, never
-the value, and prints a shell-specific purge recipe for the copy that has
+The refusal names the **class** of what it found and its **position** on
+the command line, never the value or its length, and prints a shell-specific purge recipe for the copy that has
 already leaked into your history. Run every step it gives you: your shell
 holds that entry in *memory*, so editing the history file alone changes
 nothing and the entry is written back when you exit.

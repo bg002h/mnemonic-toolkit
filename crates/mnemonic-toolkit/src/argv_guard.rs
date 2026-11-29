@@ -513,7 +513,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
 
 /// The refusal, as printed.
 ///
-/// **NAMES THE CLASS AND THE LENGTH, NEVER THE BODY.** Printing the value back
+/// **NAMES THE CLASS AND THE POSITION, NEVER THE BODY OR ITS LENGTH.** Printing the value back
 /// would put the material in a *second* public place — the defect this refusal
 /// exists to name.
 ///
