@@ -3,8 +3,9 @@
 //! damage.
 //!
 //! `#[ignore]`d: it needs the sibling binaries, named by `MT_BIN`, `MD_BIN`,
-//! `MK_BIN` and `MS_BIN` (a format whose variable is unset is skipped, and
-//! the test says so on stderr). Run it with
+//! `MK_BIN` and `MS_BIN`. All four are required: an unset one fails the
+//! test, and each format must make at least one paired run (the counts are
+//! printed, for a phase-close note to quote). Run it with
 //! `MT_BIN=… MD_BIN=… MK_BIN=… MS_BIN=… cargo nextest run --locked
 //! --run-ignored only -E 'test(/cli_repair_parity::/)'`. The CI job is owed
 //! (FOLLOWUP `toolkit-repair-parity-ci-job`).
@@ -186,6 +187,19 @@ fn not_one_set(line: &str) -> bool {
     line.contains("not one card's chunk set") || line.contains("the set does not reassemble")
 }
 
+/// The run of letters and digits right after the first `key` in `line`.
+fn after(line: &str, key: &str) -> Option<String> {
+    let rest = &line[line.find(key)? + key.len()..];
+    let v: String = rest
+        .chars()
+        .take_while(char::is_ascii_alphanumeric)
+        .collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// Marks an output-class advisory of the wrong class; any such line fails.
+const WRONG_CLASS: &str = "WRONG-CLASS ADVISORY: ";
+
 /// The §7 item 1 normalisations, and nothing else.
 fn normalise_stderr(s: &str, tool: &str, out: Option<&std::path::Path>) -> String {
     let mut lines = Vec::new();
@@ -194,10 +208,16 @@ fn normalise_stderr(s: &str, tool: &str, out: Option<&std::path::Path>) -> Strin
             continue;
         }
         // The output-class advisory, for md1, mk1 and ms1 only (md-3): each
-        // tool words its own class line. For mt1 it is kept (mt-5).
+        // tool words its own class line, so the line is removed, but its
+        // CLASS is checked: secret for ms1, public for md1 and mk1 (T1
+        // re-review r2 m3). For mt1 it is kept (mt-5).
         if tool != "mt"
             && (line.starts_with("warning: stdout carries") || line.starts_with("note: stdout is "))
         {
+            let secret = line.contains("private key material") || line.contains("can spend");
+            if secret != (tool == "ms") {
+                lines.push(format!("{WRONG_CLASS}{line}"));
+            }
             continue;
         }
         let mut l = line
@@ -223,10 +243,21 @@ fn normalise_stderr(s: &str, tool: &str, out: Option<&std::path::Path>) -> Strin
                 break;
             }
         }
+        // The wording is normalised; which chunk, and which set, are kept
+        // (T1 re-review r2 m2). A single-string ms1 names no chunk: chunk 0.
+        // mk's uncorrectable line names no chunk either, though its sets have
+        // two, so for mk1 the chunk cannot be compared and is dropped.
         if uncorrectable(&l) {
-            l = "<uncorrectable>".to_string();
+            l = match (tool, after(&l, "chunk ")) {
+                ("mk", _) => "<uncorrectable>".to_string(),
+                (_, Some(chunk)) => format!("<uncorrectable chunk {chunk}>"),
+                (_, None) => "<uncorrectable chunk 0>".to_string(),
+            };
         } else if not_one_set(&l) {
-            l = "<not-one-set>".to_string();
+            l = match after(&l, "chunk_set_id ") {
+                Some(id) => format!("<not-one-set {id}>"),
+                None => "<not-one-set>".to_string(),
+            };
         }
         lines.push(l);
     }
@@ -413,6 +444,11 @@ fn compare(
         normalise_stderr(&theirs.stderr, tool, t_out),
         normalise_stderr(&ours.stderr, tool, o_out),
     );
+    if ea.contains(WRONG_CLASS) || eb.contains(WRONG_CLASS) {
+        return Some(format!(
+            "{what}: an output-class advisory of the wrong class\n--- {tool} stderr\n{ea}\n--- mnemonic stderr\n{eb}"
+        ));
+    }
     if theirs.code != ours.code || a != b || ea != eb || theirs.file != ours.file {
         return Some(format!(
             "{what}: exit {:?} vs {:?}; --out {:?} vs {:?}\n--- {tool} stdout\n{a}\n--- mnemonic stdout\n{b}\n--- {tool} stderr\n{ea}\n--- mnemonic stderr\n{eb}",
@@ -433,9 +469,14 @@ fn bins() -> (String, Vec<(&'static str, String)>) {
         ("mk", "MK_BIN"),
         ("ms", "MS_BIN"),
     ] {
+        // All four are required: a harness that skipped a tool would pass
+        // having compared nothing for it (T1 re-review r2 I-1).
         match std::env::var(var) {
             Ok(b) if !b.is_empty() => v.push((tool, b)),
-            _ => eprintln!("cli_repair_parity: {var} unset; {tool} skipped"),
+            _ => panic!(
+                "cli_repair_parity: {var} is unset; the harness needs MT_BIN, MD_BIN, MK_BIN \
+                 and MS_BIN, and compares nothing without them"
+            ),
         }
     }
     (ours, v)
@@ -446,8 +487,9 @@ fn bins() -> (String, Vec<(&'static str, String)>) {
 fn repair_parity_against_each_format() {
     let (ours, tools) = bins();
     let mut failures = Vec::new();
-    let mut runs = 0usize;
+    let mut counts: Vec<(&str, usize)> = Vec::new();
     for (tool, bin) in tools {
+        let mut runs = 0usize;
         for c in cases(tool) {
             for channel in [Channel::In, Channel::Stdin, Channel::Dash] {
                 // ms has no bare `-`, and the toolkit's `--out` needs `--ms1`
@@ -488,6 +530,16 @@ fn repair_parity_against_each_format() {
                     let mut theirs = exec(&bin, &ra, stdin, mode, oa);
                     if c.json {
                         if let Some(e) = envelope(&theirs) {
+                            // The envelope's exit field must be the process
+                            // status (T1 re-review r2 m1).
+                            if e.code != theirs.code {
+                                failures.push(format!(
+                                    "{tool} {:?}: the envelope says exit {:?}, the process exited {:?}",
+                                    &ra[1..],
+                                    e.code,
+                                    theirs.code
+                                ));
+                            }
                             theirs = e;
                             envelope_case = true;
                         }
@@ -501,8 +553,17 @@ fn repair_parity_against_each_format() {
                 }
             }
         }
+        counts.push((tool, runs));
     }
-    eprintln!("cli_repair_parity: {runs} paired runs");
+    for (tool, runs) in &counts {
+        eprintln!("cli_repair_parity: {tool}: {runs} paired runs");
+        assert!(*runs > 0, "{tool}: no paired run was made");
+    }
+    assert_eq!(counts.len(), 4, "every format is compared: {counts:?}");
+    eprintln!(
+        "cli_repair_parity: {} paired runs in all",
+        counts.iter().map(|(_, n)| n).sum::<usize>()
+    );
     assert!(
         failures.is_empty(),
         "{} parity difference(s):\n\n{}",
