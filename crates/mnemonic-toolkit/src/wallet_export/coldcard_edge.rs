@@ -415,3 +415,41 @@ pub(crate) fn output_name_warning(output: &str) -> Option<String> {
          --wallet-name to name the wallet inside the file."
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ColdcardEdgeEmitter;
+    use crate::wallet_export::{
+        CheckedDescriptor, EmitInputs, TimestampArg, WalletFormatEmitter, WalletScriptType,
+    };
+
+    fn inputs(named: bool) -> EmitInputs<'static> {
+        EmitInputs {
+            canonical_descriptor: CheckedDescriptor::new("tr(x,multi_a(1,y))#abcdefgh").unwrap(),
+            resolved_slots: &[],
+            template: None,
+            script_type: WalletScriptType::P2trMulti,
+            network: crate::network::CliNetwork::Mainnet,
+            account: 0,
+            threshold: None,
+            threshold_user_supplied: false,
+            master_xpub_at_0: None,
+            wallet_name: "w",
+            wallet_name_is_non_default: named,
+            wallet_name_user_supplied: named,
+            taproot_internal_key: None,
+            range: (0, 0),
+            timestamp: TimestampArg::Now,
+            bitcoin_core_version: 25,
+            bsms_form: Default::default(),
+            address_count: crate::wallet_export::DEFAULT_ADDRESS_COUNT,
+        }
+    }
+
+    /// Review M-1: the named form is JSON, the plain form text.
+    #[test]
+    fn extension_follows_the_emitted_form() {
+        assert_eq!(ColdcardEdgeEmitter::extension(&inputs(false)), "txt");
+        assert_eq!(ColdcardEdgeEmitter::extension(&inputs(true)), "json");
+    }
+}

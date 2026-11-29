@@ -927,3 +927,88 @@ fn coldcard_edge_master_fixture_fingerprint() {
     assert_eq!(x.depth, 0);
     assert_eq!(x.fingerprint(), Fingerprint::from_str("3442193e").unwrap());
 }
+
+// ─── whole-diff review fold (I-1, M-2, M-3, M-7) ────────────────────────────
+
+/// Fixture C re-encoded with testnet version bytes.
+fn c_as_tpub() -> String {
+    let mut x = Xpub::from_str(C_XPUB).unwrap();
+    x.network = bitcoin::NetworkKind::Test;
+    x.to_string()
+}
+
+#[test]
+fn coldcard_edge_refuses_mixed_networks() {
+    let d = format!(
+        "tr({},sortedmulti_a(2,{},{}))",
+        ka(),
+        kb(),
+        key(C_FP, C_PATH, &c_as_tpub())
+    );
+    let o = edge_descriptor(&d, &[]);
+    assert_refused(&o, &["testnet", "mainnet", "[5436d724/87'/0'/0']"]);
+}
+
+#[test]
+fn coldcard_edge_refuses_network_contradicting_keys() {
+    let d = format!("tr({},sortedmulti_a(2,{},{}))", ka(), kb(), kc());
+    let o = edge_descriptor(&d, &["--network", "testnet"]);
+    assert_refused(&o, &["mainnet", "testnet", "--network"]);
+}
+
+#[test]
+fn coldcard_edge_json_output_extension_warns() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("vault.desc");
+    let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
+    a.extend([
+        "--wallet-name".into(),
+        "Edge vault".into(),
+        "--output".into(),
+        p.to_str().unwrap().into(),
+    ]);
+    let o = run_owned(&a);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(o.stderr.contains(".txt and .json"), "{}", o.stderr);
+    // The name comes from --wallet-name, so a long stem does not matter.
+    let p = dir
+        .path()
+        .join("a-very-long-wallet-file-name-over-thirty.json");
+    let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
+    a.extend([
+        "--wallet-name".into(),
+        "Edge vault".into(),
+        "--output".into(),
+        p.to_str().unwrap().into(),
+    ]);
+    let o = run_owned(&a);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(!o.stderr.contains(".txt and .json"), "{}", o.stderr);
+}
+
+#[test]
+fn coldcard_edge_output_suffix_is_case_insensitive() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("vault.TXT");
+    let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
+    a.extend(["--output".into(), p.to_str().unwrap().into()]);
+    let o = run_owned(&a);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(!o.stderr.contains(".txt and .json"), "{}", o.stderr);
+}
+
+#[test]
+fn coldcard_edge_failed_write_prints_no_success_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("missing-dir").join("vault.txt");
+    let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
+    a.extend(["--output".into(), p.to_str().unwrap().into()]);
+    let o = run_owned(&a);
+    assert_ne!(o.code, 0);
+    assert!(o.stderr.contains("--output"), "{}", o.stderr);
+    assert!(
+        !o.stderr.contains("experimental Edge firmware"),
+        "no success warning after a failed write: {}",
+        o.stderr
+    );
+}
