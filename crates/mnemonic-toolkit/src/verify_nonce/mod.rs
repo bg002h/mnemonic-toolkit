@@ -351,6 +351,29 @@ fn multisig_m(script: &Script) -> Option<usize> {
     (keys_ok && n == k && (1..=n).contains(&m)).then_some(m)
 }
 
+/// The key hashes of `OP_DUP OP_HASH160 <20> OP_EQUALVERIFY OP_CHECKSIG*`
+/// fragments (miniscript `pkh`): their keys arrive in the stack.
+fn pkh_hashes(script: &Script) -> Vec<Vec<u8>> {
+    let ins: Vec<Instruction> = match script.instructions().collect::<Result<_, _>>() {
+        Ok(v) => v,
+        Err(_) => return vec![],
+    };
+    ins.windows(5)
+        .filter_map(|w| match w {
+            [Instruction::Op(a), Instruction::Op(b), Instruction::PushBytes(h), Instruction::Op(c), Instruction::Op(d)]
+                if *a == op::OP_DUP
+                    && *b == op::OP_HASH160
+                    && h.len() == 20
+                    && *c == op::OP_EQUALVERIFY
+                    && (*d == op::OP_CHECKSIG || *d == op::OP_CHECKSIGVERIFY) =>
+            {
+                Some(h.as_bytes().to_vec())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// Whether a script is exactly `<key> OP_CHECKSIG`.
 fn single_key(script: &Script, tapscript: bool) -> bool {
     let ins: Vec<Instruction> = match script.instructions().collect::<Result<_, _>>() {
@@ -1096,7 +1119,7 @@ enum Who {
     TapScript(XOnlyPublicKey, TapLeafHash),
     /// Tapscript stack element, attributed by trial within a leaf; the key
     /// whose stack slot it fills.
-    TrialTap(TapLeafHash, XOnlyPublicKey),
+    TrialTap(TapLeafHash, Option<XOnlyPublicKey>),
 }
 
 #[derive(Clone, Debug)]
@@ -1160,6 +1183,9 @@ struct Ctx<'c> {
     /// The elements of the operator's own final stack for this input, if it
     /// held one (they are held signatures too, §4.0).
     held_final: Vec<Vec<u8>>,
+    /// The final stack's script or leaf shape is one whose satisfaction the
+    /// verb does not check (note `unsupported-script-shape`, 4).
+    unchecked_shape: bool,
 }
 
 impl Engine<'_> {
@@ -1493,9 +1519,20 @@ impl Engine<'_> {
         if matches!(c.kind, Kind::P2pkh | Kind::P2wpkh | Kind::P2shP2wpkh) {
             return ecdsa_key_bound(pk, &c.spk, c.redeem.as_deref(), None);
         }
-        self.ecdsa_operand_keys(c)
+        if self
+            .ecdsa_operand_keys(c)
             .map(|v| v.contains(pk))
             .unwrap_or(false)
+        {
+            return true;
+        }
+        // A `pkh` fragment's key (its hash is in the script).
+        let s = match c.kind {
+            Kind::P2sh => c.redeem.as_ref(),
+            Kind::P2wsh | Kind::P2shP2wsh => c.ws.as_ref(),
+            _ => None,
+        };
+        s.is_some_and(|s| pkh_hashes(s).contains(&pk.pubkey_hash().as_byte_array().to_vec()))
     }
 
     fn leaf_operands(&self, leaf: &Leaf) -> Result<Vec<XOnlyPublicKey>, InputError> {
@@ -1585,6 +1622,9 @@ impl Engine<'_> {
                 stack_elems = elems;
                 spent_leaf = leaf;
                 key_spend = ks;
+                if c.unchecked_shape {
+                    out.notes.push("unsupported-script-shape");
+                }
                 if finalized_psbt {
                     // A partial signature left beside final data must agree with it.
                     if let Some(m) = self.device_raw(c.i) {
@@ -1723,6 +1763,14 @@ impl Engine<'_> {
                 .find(|(hk, _)| hk[..] == *k)
                 .map(|(_, v)| v.clone())
         };
+        let multisig_stack = matches!(src, Source::Stack { .. })
+            && !c.unchecked_shape
+            && match c.kind {
+                Kind::P2sh => c.redeem.as_deref().and_then(multisig_m).is_some(),
+                Kind::P2wsh | Kind::P2shP2wsh => c.ws.as_deref().and_then(multisig_m).is_some(),
+                _ => false,
+            };
+        let mut last_ms: Option<usize> = None;
         for item in items {
             match &item.who {
                 Who::Ecdsa(pk) => {
@@ -1764,10 +1812,20 @@ impl Engine<'_> {
                 }
                 Who::TrialEcdsa => {
                     let keys = self.ecdsa_operand_keys(c)?;
-                    let hit = keys
+                    let at = keys
                         .iter()
-                        .find(|k| self.ecdsa_verifies(c, &item.raw, k))
-                        .copied();
+                        .position(|k| self.ecdsa_verifies(c, &item.raw, k));
+                    // CHECKMULTISIG consumes the signatures in key order.
+                    if let (Some(j), true) = (at, multisig_stack) {
+                        if last_ms.is_some_and(|l| j <= l) {
+                            return Err(ierr(
+                                "unexpected-witness-data",
+                                format!("input {}: CHECKMULTISIG signatures out of key order", c.i),
+                            ));
+                        }
+                        last_ms = Some(j);
+                    }
+                    let hit = at.map(|j| keys[j]);
                     match hit {
                         Some(pk) => {
                             if let Some(cand) = self.cand_by_pk(c, &pk) {
@@ -1844,7 +1902,7 @@ impl Engine<'_> {
                                 "the held key-path signature was changed",
                             ));
                         } else {
-                            return Err(ierr("unexpected-signature", "a key-path signature by an output key the seed does not derive, which the operator's PSBT did not hold"));
+                            return Err(ierr("unexpected-signature", "a key-path signature by an output key not known to be the seed's (no derivation record or --origin-path for its internal key) that the operator's PSBT did not hold"));
                         }
                     } else {
                         return Err(ierr("unexpected-signature", "a key-path signature that does not verify, on an input whose internal key is not the seed's"));
@@ -1892,7 +1950,7 @@ impl Engine<'_> {
                         .iter()
                         .find(|x| self.tap_verifies(c, &item.raw, x, Some(*lh)))
                         .copied();
-                    if hit.is_some_and(|x| x != *slot) {
+                    if slot.is_some() && hit.is_some() && hit != *slot {
                         return Err(ierr(
                             "unexpected-witness-data",
                             format!(
@@ -2010,7 +2068,8 @@ impl Engine<'_> {
         script_sig: &Script,
         witness: &Witness,
     ) -> Result<(Vec<SigItem>, Vec<Vec<u8>>, Option<TapLeafHash>, bool), InputError> {
-        let bad = |m: &str| ierr("unexpected-witness-data", format!("input {}: {m}", c.i));
+        let ci = c.i;
+        let bad = |m: &str| ierr("unexpected-witness-data", format!("input {ci}: {m}"));
         let ss = pushes(script_sig)
             .ok_or_else(|| bad("scriptSig is not push-only with minimal pushes"))?;
         let w: Vec<Vec<u8>> = witness.to_vec();
@@ -2037,14 +2096,16 @@ impl Engine<'_> {
                 });
                 Ok(())
             };
-        // ECDSA script stack: [dummy?] sig... ; returns items.
         // ECDSA script stack: a valid satisfaction of `m … n CHECKMULTISIG`
-        // (the empty dummy, then exactly m distinct signatures) or of
-        // `<key> CHECKSIG` (one signature); other shapes are not checked.
+        // (the empty dummy, then exactly m distinct signatures in key order)
+        // or of `<key> CHECKSIG` (one signature). For any other shape the
+        // satisfaction is not checked: its signatures are still judged (a
+        // signature followed by the key of a `pkh` fragment is named by it),
+        // its other elements are not, and it returns `true` (4).
         let script_stack = |elems: &[Vec<u8>],
                             script: &Script,
                             items: &mut Vec<SigItem>|
-         -> Result<(), InputError> {
+         -> Result<bool, InputError> {
             let sigs: &[Vec<u8>] = if let Some(m) = multisig_m(script) {
                 if elems.first().is_none_or(|e| !e.is_empty()) {
                     return Err(bad("CHECKMULTISIG stack without its empty dummy element"));
@@ -2064,9 +2125,26 @@ impl Engine<'_> {
                 }
                 elems
             } else {
-                return Err(bad(
-                    "a stack for a script shape whose satisfaction this verb does not check (multisig or single key only)",
-                ));
+                let hashes = pkh_hashes(script);
+                for (n, e) in elems.iter().enumerate() {
+                    if e.is_empty() || parse_ecdsa(e).is_none() {
+                        continue;
+                    }
+                    if elems[..n].contains(e) {
+                        return Err(bad("the same signature twice in one stack"));
+                    }
+                    let named = elems.get(n + 1).and_then(|k| {
+                        let pk = PublicKey::from_slice(k).ok().filter(|p| p.compressed)?;
+                        hashes
+                            .contains(&pk.pubkey_hash().as_byte_array().to_vec())
+                            .then_some(pk)
+                    });
+                    items.push(SigItem {
+                        raw: e.clone(),
+                        who: named.map_or(Who::TrialEcdsa, Who::Ecdsa),
+                    });
+                }
+                return Ok(true);
             };
             for (n, e) in sigs.iter().enumerate() {
                 if e.is_empty() {
@@ -2083,7 +2161,7 @@ impl Engine<'_> {
                     who: Who::TrialEcdsa,
                 });
             }
-            Ok(())
+            Ok(false)
         };
         let check_script =
             |have: &Option<ScriptBuf>, got: &[u8], what: &str| -> Result<ScriptBuf, InputError> {
@@ -2129,7 +2207,7 @@ impl Engine<'_> {
                     ));
                 }
                 let r = check_script(&c.redeem, ss.last().expect("non-empty"), "redeem script")?;
-                script_stack(&ss[..ss.len() - 1], &r, &mut items)?;
+                c.unchecked_shape = script_stack(&ss[..ss.len() - 1], &r, &mut items)?;
             }
             Kind::P2wsh | Kind::P2shP2wsh => {
                 if c.kind == Kind::P2wsh && !ss.is_empty() {
@@ -2147,7 +2225,7 @@ impl Engine<'_> {
                     return Err(bad("P2WSH witness is empty"));
                 }
                 let s = check_script(&c.ws, w.last().expect("non-empty"), "witness script")?;
-                script_stack(&w[..w.len() - 1], &s, &mut items)?;
+                c.unchecked_shape = script_stack(&w[..w.len() - 1], &s, &mut items)?;
             }
             Kind::P2tr => {
                 if !ss.is_empty() {
@@ -2188,13 +2266,28 @@ impl Engine<'_> {
                     script: script.clone(),
                     ver: cb.leaf_version,
                 });
+                let elems = &w[..w.len() - 2];
+                // A leaf shape whose satisfaction the verb does not check: its
+                // signatures are judged by trial, its other elements are not (4).
+                let Some((keys, m)) = tap_leaf_shape(&script) else {
+                    for (n, e) in elems.iter().enumerate() {
+                        if !schnorr_shaped(e) {
+                            continue;
+                        }
+                        if elems[..n].contains(e) {
+                            return Err(bad("the same signature twice in one stack"));
+                        }
+                        items.push(SigItem {
+                            raw: e.clone(),
+                            who: Who::TrialTap(lh, None),
+                        });
+                    }
+                    c.unchecked_shape = true;
+                    return Ok((items, w, Some(lh), false));
+                };
                 // A valid satisfaction (BIP 342): one element per CHECKSIG*
                 // operand, the last key's first; empty only where that key did
                 // not sign, and exactly the threshold signed.
-                let (keys, m) = tap_leaf_shape(&script).ok_or_else(|| {
-                    bad("a leaf whose satisfaction this verb does not check (pk or multi_a only)")
-                })?;
-                let elems = &w[..w.len() - 2];
                 if elems.len() != keys.len() {
                     return Err(bad(&format!(
                         "tapscript stack with {} element(s) for a leaf of {} key(s)",
@@ -2217,7 +2310,7 @@ impl Engine<'_> {
                     }
                     items.push(SigItem {
                         raw: e.clone(),
-                        who: Who::TrialTap(lh, keys[keys.len() - 1 - j]),
+                        who: Who::TrialTap(lh, Some(keys[keys.len() - 1 - j])),
                     });
                 }
                 return Ok((items, w, Some(lh), false));
@@ -2720,6 +2813,7 @@ impl Engine<'_> {
             requested,
             held,
             held_final,
+            unchecked_shape: false,
         };
         // Seed keys must be able to spend the prevout (§4.3) — checked per signature.
         self.input(&mut c, src, finalized_psbt, report)
@@ -2884,6 +2978,7 @@ fn finish(report: &mut Report) {
         "cosigner-signature-omitted",
         "device-finalized-psbt",
         "partial-leaf-set",
+        "unsupported-script-shape",
     ] {
         if report.notes.contains(n) {
             bits |= Bits::UNVERIFIED;

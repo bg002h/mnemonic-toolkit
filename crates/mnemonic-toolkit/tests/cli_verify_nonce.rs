@@ -111,12 +111,16 @@ enum Kind {
     /// Taproot: internal key, leaves (each a single-key CHECKSIG leaf, or a
     /// multi_a). An empty leaf list is `tr(KEY)`.
     Tr(Key, Vec<Leaf>),
+    /// P2WSH over an arbitrary witness script, with the keys it records.
+    WshScript(ScriptBuf, Vec<Key>),
 }
 
 #[derive(Clone, Debug)]
 enum Leaf {
     Pk(Key),
     MultiA(usize, Vec<Key>),
+    /// An arbitrary tapscript, with the keys it records.
+    Script(ScriptBuf, Vec<Key>),
 }
 
 impl Leaf {
@@ -126,6 +130,7 @@ impl Leaf {
                 .push_x_only_key(&k.x())
                 .push_opcode(op::OP_CHECKSIG)
                 .into_script(),
+            Leaf::Script(s, _) => s.clone(),
             Leaf::MultiA(m, keys) => {
                 let mut b = Builder::new();
                 for (n, k) in keys.iter().enumerate() {
@@ -144,7 +149,7 @@ impl Leaf {
     fn keys(&self) -> Vec<Key> {
         match self {
             Leaf::Pk(k) => vec![k.clone()],
-            Leaf::MultiA(_, ks) => ks.clone(),
+            Leaf::MultiA(_, ks) | Leaf::Script(_, ks) => ks.clone(),
         }
     }
 }
@@ -209,12 +214,20 @@ impl Kind {
                 let info = spend_info(ik, leaves);
                 (ScriptBuf::new_p2tr_tweaked(info.output_key()), None, None)
             }
+            Kind::WshScript(w, _) => (
+                ScriptBuf::new_p2wsh(&w.wscript_hash()),
+                None,
+                Some(w.clone()),
+            ),
         }
     }
     fn keys(&self) -> Vec<Key> {
         match self {
             Kind::Pkh(k) | Kind::Wpkh(k) | Kind::ShWpkh(k) => vec![k.clone()],
-            Kind::ShMulti(_, ks) | Kind::WshMulti(_, ks) | Kind::ShWshMulti(_, ks) => ks.clone(),
+            Kind::ShMulti(_, ks)
+            | Kind::WshMulti(_, ks)
+            | Kind::ShWshMulti(_, ks)
+            | Kind::WshScript(_, ks) => ks.clone(),
             Kind::Tr(ik, leaves) => {
                 let mut v = vec![ik.clone()];
                 for l in leaves {
@@ -363,7 +376,7 @@ impl Fx {
                 )
                 .unwrap()
                 .to_byte_array(),
-            Kind::WshMulti(..) | Kind::ShWshMulti(..) => c
+            Kind::WshMulti(..) | Kind::ShWshMulti(..) | Kind::WshScript(..) => c
                 .p2wsh_signature_hash(
                     i,
                     &w.unwrap(),
@@ -1291,6 +1304,11 @@ fn finalize(fx: &Fx, i: usize, sigs: &[Vec<u8>]) -> (ScriptBuf, Witness) {
             (ss, Witness::from_slice(&v))
         }
         Kind::Tr(..) => (ScriptBuf::new(), Witness::from_slice(sigs)),
+        Kind::WshScript(..) => {
+            let mut v = sigs.to_vec();
+            v.push(w.unwrap().to_bytes());
+            (ScriptBuf::new(), Witness::from_slice(&v))
+        }
     }
 }
 
@@ -2672,4 +2690,211 @@ fn unwritable_stdout_is_32() {
             String::from_utf8_lossy(&o.stderr)
         );
     }
+}
+
+// ----- re-review fold (agent-reports/whole-diff-verify-nonce-R1.md) -----
+
+/// `and_v(v:pk(K),older(N))`: `<K> OP_CHECKSIGVERIFY <N> OP_CSV`.
+fn pk_older(k: &Key, n: i64, tapscript: bool) -> ScriptBuf {
+    let b = if tapscript {
+        Builder::new().push_x_only_key(&k.x())
+    } else {
+        Builder::new().push_key(&k.pk())
+    };
+    b.push_opcode(op::OP_CHECKSIGVERIFY)
+        .push_int(n)
+        .push_opcode(op::OP_CSV)
+        .into_script()
+}
+
+/// Liana-style `or_d(pk(A),and_v(v:pkh(B),older(N)))`.
+fn or_d_pk_pkh_older(a: &Key, b: &Key, n: i64) -> ScriptBuf {
+    Builder::new()
+        .push_key(&a.pk())
+        .push_opcode(op::OP_CHECKSIG)
+        .push_opcode(op::OP_IFDUP)
+        .push_opcode(op::OP_NOTIF)
+        .push_opcode(op::OP_DUP)
+        .push_opcode(op::OP_HASH160)
+        .push_slice(b.pk().pubkey_hash())
+        .push_opcode(op::OP_EQUALVERIFY)
+        .push_opcode(op::OP_CHECKSIGVERIFY)
+        .push_int(n)
+        .push_opcode(op::OP_CSV)
+        .push_opcode(op::OP_ENDIF)
+        .into_script()
+}
+
+/// Review R1-I1: a final stack for a script or leaf shape whose satisfaction
+/// the verb does not check is not refused: its nonces are judged, and the run
+/// gets 4 with the note `unsupported-script-shape`.
+#[test]
+fn unsupported_script_shape_is_4_with_nonces_judged() {
+    let a = Key::Seed(P0);
+    let b = Key::Cos(1);
+    let shapes = [
+        (
+            "or_d",
+            Kind::WshScript(or_d_pk_pkh_older(&a, &b, 144), vec![a.clone(), b.clone()]),
+        ),
+        (
+            "and_v",
+            Kind::WshScript(pk_older(&a, 144, false), vec![a.clone()]),
+        ),
+    ];
+    for (name, kind) in shapes {
+        let mut fx = Fx::new(vec![kind], 1);
+        let op = ser(&fx.psbt);
+        let mut rnd = fx.clone();
+        put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+        let f = finalize(&fx, 0, &[fx.psbt.inputs[0].partial_sigs[&a.pk()].to_vec()]);
+        let o = run_signed_tx(&op, &as_signed_tx(&fx, &[f]), &[]);
+        assert_eq!(o.code, 4, "{name}: {}", o.stdout);
+        assert_eq!(verdicts(&o), vec![("match".into(), None)], "{name}");
+        assert!(
+            notes(&o).contains(&"unsupported-script-shape".to_string()),
+            "{name}"
+        );
+        assert!(errors(&o).is_empty(), "{name}: {:?}", errors(&o));
+        // A random nonce in it is still a mismatch: 1 + 4.
+        put_ecdsa(&mut rnd, 0, &a, N::Rand(3), 1);
+        let f = finalize(
+            &rnd,
+            0,
+            &[rnd.psbt.inputs[0].partial_sigs[&a.pk()].to_vec()],
+        );
+        let o = run_signed_tx(&op, &as_signed_tx(&rnd, &[f]), &[]);
+        assert_eq!(o.code, 5, "{name} random nonce: {}", o.stdout);
+    }
+    // or_d's recovery branch, the seed as the `pkh` key: [sigB, pkB, <>].
+    let cos = Key::Cos(1);
+    let seed_b = Key::Seed(P1);
+    let kind = Kind::WshScript(
+        or_d_pk_pkh_older(&cos, &seed_b, 144),
+        vec![cos.clone(), seed_b.clone()],
+    );
+    let mut fx = Fx::new(vec![kind], 1);
+    let op = ser(&fx.psbt);
+    let sg = put_ecdsa(&mut fx, 0, &seed_b, N::LowR, 1);
+    let mut v = sg.serialize_der().to_vec();
+    v.push(1);
+    let ws = fx.kinds[0].scripts().2.unwrap();
+    let w = Witness::from_slice(&[v, seed_b.pk().to_bytes(), vec![], ws.to_bytes()]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
+    assert_eq!(o.code, 4, "or_d recovery branch: {}", o.stdout);
+    assert_eq!(verdicts(&o), vec![("match".into(), None)]);
+    assert!(notes(&o).contains(&"unsupported-script-shape".to_string()));
+
+    // Tapscript `and_v(v:pk(K),older(N))` leaf under a cosigner internal key.
+    let ik = Key::Cos(5);
+    let lk = Key::Seed(P3);
+    let leaf = Leaf::Script(pk_older(&lk, 144, true), vec![lk.clone()]);
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    let op = ser(&fx.psbt);
+    let s = put_script_path(&mut fx, 0, &lk, &leaf, A::Zero);
+    let cb = spend_info(&ik, std::slice::from_ref(&leaf))
+        .control_block(&(leaf.script(), LeafVersion::TapScript))
+        .unwrap()
+        .serialize();
+    let w = Witness::from_slice(&[s.as_ref().to_vec(), leaf.script().to_bytes(), cb]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
+    assert_eq!(o.code, 4, "tapscript and_v: {}", o.stdout);
+    assert_eq!(verdicts(&o), vec![("match".into(), None)]);
+    assert!(notes(&o).contains(&"unsupported-script-shape".to_string()));
+}
+
+/// Review R1-M1: CHECKMULTISIG signatures in an order other than the keys'
+/// → 2 (the stack is no satisfaction).
+#[test]
+fn checkmultisig_signature_order() {
+    let a = Key::Seed(P0);
+    let c = Key::Cos(1);
+    let mut fx = Fx::new(vec![Kind::WshMulti(2, vec![a.clone(), c.clone()])], 1);
+    put_ecdsa(&mut fx, 0, &c, N::C(0), 1);
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    let ord = ordered_sigs(&fx, 0, &[a.clone(), c.clone()]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &ord)]), &[]);
+    assert_eq!(o.code, 0, "in order: {}", o.stdout);
+    let rev: Vec<Vec<u8>> = ord.iter().rev().cloned().collect();
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &rev)]), &[]);
+    assert_eq!(o.code, 2, "swapped: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    // Two seed keys, swapped.
+    let b = Key::Seed(P1);
+    let mut fx = Fx::new(vec![Kind::WshMulti(2, vec![a.clone(), b.clone()])], 1);
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    put_ecdsa(&mut fx, 0, &b, N::LowR, 1);
+    let ord = ordered_sigs(&fx, 0, &[a.clone(), b.clone()]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &ord)]), &[]);
+    assert_eq!(o.code, 0, "two seed keys in order: {}", o.stdout);
+    let rev: Vec<Vec<u8>> = ord.iter().rev().cloned().collect();
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &rev)]), &[]);
+    assert_eq!(o.code, 2, "two seed keys swapped: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+}
+
+/// Review R1-M2: the taproot forced-drop rule in a `multi_a` leaf. Two seed
+/// keys fill the 2-of-3, so the held cosigner's drop is forced (0); one seed
+/// key with two held cosigners leaves a choice (4); swapped slots → 2.
+#[test]
+fn multi_a_forced_and_surplus_drop() {
+    let a = Key::Cos(1);
+    let b = Key::Seed(P2);
+    let d = Key::Seed(P3);
+    let ik = Key::Cos(8);
+    let leaf = Leaf::MultiA(2, vec![a.clone(), b.clone(), d.clone()]);
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    put_script_path(&mut fx, 0, &a, &leaf, A::Zero);
+    let op = ser(&fx.psbt);
+    let sb = put_script_path(&mut fx, 0, &b, &leaf, A::Zero);
+    let sd = put_script_path(&mut fx, 0, &d, &leaf, A::Zero);
+    let cb = spend_info(&ik, std::slice::from_ref(&leaf))
+        .control_block(&(leaf.script(), LeafVersion::TapScript))
+        .unwrap()
+        .serialize();
+    // Last key's element first: [d, b, a].
+    let w = Witness::from_slice(&[
+        sd.as_ref().to_vec(),
+        sb.as_ref().to_vec(),
+        vec![],
+        leaf.script().to_bytes(),
+        cb.clone(),
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
+    assert_eq!(o.code, 0, "forced drop: {}", o.stdout);
+    assert!(!notes(&o).contains(&"cosigner-signature-omitted".to_string()));
+    let w = Witness::from_slice(&[
+        sb.as_ref().to_vec(),
+        sd.as_ref().to_vec(),
+        vec![],
+        leaf.script().to_bytes(),
+        cb,
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
+    assert_eq!(o.code, 2, "swapped slots: {}", o.stdout);
+    assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+
+    let c = Key::Cos(2);
+    let leaf = Leaf::MultiA(2, vec![a.clone(), b.clone(), c.clone()]);
+    let mut fx = Fx::new(vec![Kind::Tr(ik.clone(), vec![leaf.clone()])], 1);
+    let sa = put_script_path(&mut fx, 0, &a, &leaf, A::Zero);
+    put_script_path(&mut fx, 0, &c, &leaf, A::Zero);
+    let op = ser(&fx.psbt);
+    let sb = put_script_path(&mut fx, 0, &b, &leaf, A::Zero);
+    let cb = spend_info(&ik, std::slice::from_ref(&leaf))
+        .control_block(&(leaf.script(), LeafVersion::TapScript))
+        .unwrap()
+        .serialize();
+    let w = Witness::from_slice(&[
+        vec![],
+        sb.as_ref().to_vec(),
+        sa.as_ref().to_vec(),
+        leaf.script().to_bytes(),
+        cb,
+    ]);
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
+    assert_eq!(o.code, 4, "surplus drop: {}", o.stdout);
+    assert!(notes(&o).contains(&"cosigner-signature-omitted".to_string()));
 }
