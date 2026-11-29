@@ -153,6 +153,20 @@ leaves() {
   done
 }
 
+# hidden_deprecated "<bin> <sub>" -> true when the binary hides <sub> from its
+# root help but `<bin> <sub> --help` succeeds and leads with "Deprecated:".
+hidden_deprecated() {
+  local name=${1%% *} sub=${1#* } binv
+  case "$name" in
+    mnemonic) binv="$MNEMONIC_BIN" ;; md) binv="$MD_BIN" ;; ms) binv="$MS_BIN" ;;
+    mk) binv="$MK_BIN" ;; mr) binv="$MR_BIN" ;; mt) binv="$MT_BIN" ;; me) binv="$ME_BIN" ;;
+    *) return 1 ;;
+  esac
+  [ -n "$binv" ] || return 1
+  # shellcheck disable=SC2086
+  eval $binv $sub --help 2>/dev/null | head -n 1 | grep -q '^Deprecated:'
+}
+
 if [ ! -f "$LIST" ]; then
   err "$LIST missing"
 else
@@ -179,7 +193,17 @@ else
       [ -n "$v" ] && ! grep -qxF -- "$v" <<<"$listed_verbs" && err "\`$v\` is a subcommand of the pinned binary but is missing from $(basename "$LIST")"
     done <<<"$exposed_verbs"
     while IFS= read -r v; do
-      [ -n "$v" ] && ! grep -qxF -- "$v" <<<"$exposed_verbs" && err "\`$v\` is listed in $(basename "$LIST") but the pinned binary has no such subcommand"
+      [ -n "$v" ] || continue
+      grep -qxF -- "$v" <<<"$exposed_verbs" && continue
+      # A HIDDEN, DEPRECATED verb (SPEC_repair_move §6.1: `md repair`,
+      # `mk repair`, `ms repair`, `mt repair`) is absent from the root
+      # `Commands:` list but still runs; its `--help` leads with
+      # "Deprecated:". It stays listed and its section is still checked.
+      if hidden_deprecated "$v"; then
+        printf '[lint] hidden deprecated verb, still checked: %s\n' "$v"
+        continue
+      fi
+      err "\`$v\` is listed in $(basename "$LIST") but the pinned binary has no such subcommand"
     done <<<"$listed_verbs"
   fi
   declare -A GLOBALS=()
