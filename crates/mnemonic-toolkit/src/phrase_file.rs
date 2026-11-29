@@ -292,6 +292,8 @@ pub(crate) struct Faults {
     pub no_hard_link: bool,
     /// Fail step 4's write after writing half of the bytes to `N`.
     pub fallback_write: bool,
+    /// Replace `T` with another file after it is written, before the link.
+    pub swap_temp: bool,
 }
 
 /// What happened at the name.
@@ -484,6 +486,11 @@ pub(crate) fn write_new(
     };
     drop(tf);
 
+    if faults.swap_temp {
+        let _ = fs::remove_file(&t);
+        let _ = fs::write(&t, b"attacker\n");
+    }
+
     // Step 2.
     let linked = if faults.no_hard_link {
         Err(io::Error::new(
@@ -621,6 +628,29 @@ mod tests {
         let w = dir_writable_warning(d.path()).unwrap();
         assert!(w.contains("plant names") && !w.contains("delete"), "{w}");
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn check_existing_io_error_is_not_exists() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("plain");
+        fs::write(&f, b"x").unwrap();
+        let e = check_existing(&f.join("child"), WORDS).unwrap_err();
+        assert!(!matches!(e, ToolkitError::PhraseFileExists { .. }), "{e:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn swapped_temp_is_refused_and_name_removed() {
+        let d = tempfile::tempdir().unwrap();
+        let faults = Faults {
+            swap_temp: true,
+            ..Faults::default()
+        };
+        let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
+        assert!(r.is_err(), "{r:?}");
+        assert!(!d.path().join("seed-x.txt").exists());
     }
 
     fn entries(dir: &Path) -> Vec<String> {
