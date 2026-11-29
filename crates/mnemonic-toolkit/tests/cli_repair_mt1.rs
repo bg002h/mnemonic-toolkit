@@ -709,3 +709,75 @@ fn two_stdin_readers_are_usage() {
     let (code, _, err) = binary(&["repair", "--ms1", "-", "-"], "");
     assert_eq!(code, Some(USAGE), "{err}");
 }
+
+// ---- T1 whole-diff review r1 ------------------------------------------------
+
+/// The bits line `mnemonic repair --help` ends with (§4.2, exit-code R11:
+/// "its line names 2, 4, 8, 16, 32 and 64").
+const REPAIR_BITS: &str = "Exit status: 0, 64 or 101, or the sum of: 2 an input is invalid; \
+4 verify the result before trusting it; 8 refused; 16 a correction was applied or a damaged \
+copy needs re-cutting; 32 a file or device failed.";
+
+/// I3: `mnemonic repair --help` ends with the bits line, exact (whitespace
+/// normalised: clap may wrap it).
+#[test]
+fn repair_help_ends_with_the_exit_bits_line() {
+    let norm = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    for flag in ["--help", "-h"] {
+        let (code, out, err) = binary(&["repair", flag], "");
+        assert_eq!(code, Some(OK), "{err}");
+        let out = String::from_utf8(out).unwrap();
+        assert!(
+            norm(&out).ends_with(&norm(REPAIR_BITS)),
+            "{flag}: the help must end with the bits line:\n{out}"
+        );
+    }
+}
+
+/// I3: the verb's description names mt1, in the root help and its own.
+#[test]
+fn repair_description_names_mt1() {
+    for args in [vec!["--help"], vec!["repair", "--help"]] {
+        let (_, out, _) = binary(&args, "");
+        let out = String::from_utf8(out).unwrap();
+        assert!(
+            out.contains("ms1 / mk1 / md1 / mt1"),
+            "{args:?}: the description names mt1:\n{out}"
+        );
+    }
+}
+
+/// M1: `--out` naming the `--in` file names the `--out` argument by its own
+/// position, once, with the purge block for a dense value; naming stdout
+/// does not claim the input came from `--in`.
+#[test]
+fn out_conflict_names_the_out_argument() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir
+        .path()
+        .join("platesetseventeencopyforthesafedepositboxnumberone.txt");
+    std::fs::write(&p, corrected_set()).unwrap();
+    let p = p.to_str().unwrap();
+    let (code, out, err) = binary(&["repair", "--mt1", "--in", p, "--out", p], "");
+    assert_eq!(code, Some(REFUSED), "{err}");
+    assert!(out.is_empty());
+    assert!(!err.contains(p), "{err}");
+    assert!(
+        err.contains("argument 6"),
+        "the --out value is argument 6:\n{err}"
+    );
+    assert!(!err.contains("--out the --out value"), "{err}");
+    assert!(
+        err.contains("TO PURGE"),
+        "a dense value gets the purge block:\n{err}"
+    );
+    for args in [
+        vec!["repair", "--mt1", "--out", "/dev/stdout"],
+        vec!["repair", "--ms1", "-", "--out", "/dev/stdout"],
+    ] {
+        let (code, _, err) = binary(&args, &corrected_set());
+        assert_eq!(code, Some(REFUSED), "{args:?}: {err}");
+        assert!(!err.contains("read from --in"), "{args:?}: {err}");
+        assert!(err.contains("stdout"), "{args:?}: {err}");
+    }
+}

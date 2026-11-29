@@ -175,3 +175,91 @@ fn in_file_routes_mk1_with_a_typed_string() {
         "{err}"
     );
 }
+
+// ---- T1 whole-diff review r1 ------------------------------------------------
+
+const REPAIRED: i32 = 16;
+
+/// M5, §7 item 2a: prefix damage under the elided shape, typed to its flag,
+/// is recovered by the indel search as before T1 (16): `mkqq…` (the `1`
+/// lost) and `mdlqq…` (the `1` read as `l`), on public multi-chunk sets.
+#[test]
+fn prefix_damaged_typed_values_recover_under_max_indel() {
+    const MK1_C0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+    const MD1: [&str; 3] = [
+        "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np",
+        "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d",
+        "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn",
+    ];
+    let mk_lost = format!("mk{}", &MK1_C0[3..]);
+    let (code, out, err) = run(
+        &[
+            "repair",
+            "--mk1",
+            &mk_lost,
+            "--mk1",
+            MK1,
+            "--max-indel",
+            "1",
+        ],
+        "",
+    );
+    assert_eq!(code, Some(REPAIRED), "{err}");
+    assert!(out.contains(MK1_C0), "{out}");
+    let md_l = format!("mdl{}", &MD1[0][3..]);
+    let (code, out, err) = run(
+        &[
+            "repair",
+            "--md1",
+            &md_l,
+            "--md1",
+            MD1[1],
+            "--md1",
+            MD1[2],
+            "--max-indel",
+            "1",
+        ],
+        "",
+    );
+    assert_eq!(code, Some(REPAIRED), "{err}");
+    assert!(out.contains(MD1[0]), "{out}");
+}
+
+/// M11, §4.2 ms-1: `--out` does not write an indel candidate that needed a
+/// substitution (a VERIFY-ME candidate a file would hold without its
+/// warning); stderr says so. The candidate is still on stdout.
+#[test]
+fn out_does_not_write_a_substitution_candidate() {
+    const BECH32: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    // One data character dropped, then one flipped (cli_indel.rs's row).
+    let mut bad: Vec<u8> = MS1.bytes().collect();
+    bad.remove(3 + 1);
+    let at = 3 + 5;
+    let pos = BECH32.iter().position(|&b| b == bad[at]).unwrap();
+    bad[at] = BECH32[(pos + 1) % 32];
+    let bad = String::from_utf8(bad).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("o.txt");
+    let (code, stdout, err) = run(
+        &[
+            "repair",
+            "--ms1",
+            "-",
+            "--max-indel",
+            "1",
+            "--max-subst",
+            "1",
+            "--out",
+            out.to_str().unwrap(),
+        ],
+        &format!("{bad}\n"),
+    );
+    assert_eq!(code, Some(20), "{err}");
+    assert!(
+        !out.exists(),
+        "a substitution candidate is not filed:\n{err}"
+    );
+    assert!(err.contains("was not written"), "{err}");
+    assert!(err.contains("substitution"), "{err}");
+    assert!(stdout.contains(MS1), "the candidate is on stdout: {stdout}");
+}

@@ -762,6 +762,85 @@ mod tests {
         assert!(!looks_like_ms1("ms1x"));
     }
 
+    /// A global allocator for this unit-test binary that counts the
+    /// allocations made on the CURRENT thread (nextest runs each test in its
+    /// own process; the count is per thread, so a parallel `cargo test` run
+    /// is not confused by other tests).
+    mod counting {
+        use std::alloc::{GlobalAlloc, Layout, System};
+        use std::cell::Cell;
+
+        thread_local! {
+            pub static COUNT: Cell<usize> = const { Cell::new(0) };
+        }
+
+        pub struct Counting;
+
+        fn bump() {
+            let _ = COUNT.try_with(|c| c.set(c.get() + 1));
+        }
+
+        // SAFETY: every call is forwarded unchanged to `System`; the only
+        // addition is a thread-local counter that itself never allocates.
+        unsafe impl GlobalAlloc for Counting {
+            unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+                bump();
+                unsafe { System.alloc(l) }
+            }
+            unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+                bump();
+                unsafe { System.alloc_zeroed(l) }
+            }
+            unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+                bump();
+                unsafe { System.realloc(p, l, n) }
+            }
+            unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+                unsafe { System.dealloc(p, l) }
+            }
+        }
+
+        pub fn allocations_in(f: impl FnOnce()) -> usize {
+            let before = COUNT.with(Cell::get);
+            f();
+            COUNT.with(Cell::get) - before
+        }
+    }
+
+    #[global_allocator]
+    static COUNTING: counting::Counting = counting::Counting;
+
+    /// design/SPEC_repair_move.md §5 (T1 review r1 M4): the `looks_like_ms1`
+    /// copy allocates nothing, on matching and non-matching tokens alike,
+    /// grouped and uppercase ones included (it runs on every argv token,
+    /// phrases among them). `mt1_prefixed` streams the same way.
+    #[test]
+    fn looks_like_ms1_allocates_nothing() {
+        let body = "0entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+        let tokens = [
+            format!("ms1{body}"),
+            format!("  MS1{}  ", body.to_uppercase()),
+            format!("ms1 {} , {}", &body[..10], &body[10..]),
+            format!("ms1{}é", &body[..44]),
+            "abandon abandon abandon abandon abandon about".to_string(),
+            "ms1-2026-08-23-backup.txt".to_string(),
+        ];
+        let mut hits = 0usize;
+        let n = counting::allocations_in(|| {
+            for t in &tokens {
+                hits += usize::from(looks_like_ms1(t));
+                hits += usize::from(mt1_prefixed(t));
+            }
+        });
+        assert_eq!(n, 0, "looks_like_ms1 / mt1_prefixed allocated {n} times");
+        assert_eq!(hits, 3, "the three ms1 rows match");
+        // The counter counts: a deliberate allocation is seen.
+        let n = counting::allocations_in(|| {
+            std::hint::black_box(String::from("x").repeat(4));
+        });
+        assert!(n >= 1, "the counting allocator counts");
+    }
+
     #[test]
     fn mt1_prefix_any_length_and_confusables() {
         assert!(mt1_prefixed("mt1p"));
