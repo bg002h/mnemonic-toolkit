@@ -6,7 +6,9 @@ the T1 fold's changes to it are marked "(T1 review r1 …)". It is derived from 
 (R0 rounds r1 to r4, closed at 0 Critical / 0 Important), copied with its
 reviews to `design/agent-reports/repair-move-2026-11-29/`. Where this spec and
 the plan disagree, the plan is the record of the reasoning and this spec is
-the defect to fix.
+the defect to fix. Exception: §0 A1/A2 and §9 follow Brian's 2026-11-29
+ruling that mr1 is in scope; the plan's A2, §11 and the C1/I2/M7 rows are
+superseded by them.
 
 Brian, 2026-11-28: *"work on mnemonic repair and then move and update docs"*.
 
@@ -19,17 +21,27 @@ Companions:
 
 ## 0. What is settled and what is pending
 
-**Pending Brian's cards.** Each item below is written as the plan's working
-assumption. A different answer changes the sections named.
+**Decided (Brian, 2026-11-29).** A1, A2, Q1, Q3 and Q4 are decisions, not
+working assumptions (the plan called them assumptions before the ruling). A
+different answer would be a new ruling by Brian and changes the sections
+named.
+
+| item | decision | changes |
+| --- | --- | --- |
+| A1 | **option A**: `mnemonic repair` takes `mt1` beside `md1`, `mk1` and `ms1`, and (A2) `mr1`; `repair` in `md`, `mk`, `ms` and `mt` becomes hidden, prints a note, and is removed later. Sections §3 to §8 below are still written for four formats (mr1 is not yet designed into them; the mr1 design is decided in a spec revision before the mr1 build, §9) | §3, §6, §7 |
+| A2 | **mr1 is in scope** (Brian, 2026-11-29): `mnemonic repair` handles all five formats. mr-codec is published in the new public repository `bg002h/mnemonic-refugium-alpha`, so a public toolkit can depend on it. The private `mnemonic-refugium` stays the work repository. This replaces the earlier assumption that mr1 is out of this cycle | §9 |
+| Q1 | pointer texts in other verbs switch to `mnemonic repair` at removal, not at hiding | §6.3 |
+| Q3 | each per-format verb is removed in its tool's first minor release after its hide release | §6.4 |
+| Q4 | in-process (`mt_cli` library) rather than running the installed `mt` | §1 |
+
+(The plan numbers pointer texts Q1 and removal Q4; this spec's Q3 is the
+plan's removal question.)
+
+**Still pending Brian.**
 
 | item | assumption | changes |
 | --- | --- | --- |
-| A1 | **option A**: `mnemonic repair` takes `mt1` beside `md1`, `mk1` and `ms1`, and (A2) `mr1`; `repair` in `md`, `mk`, `ms` and `mt` becomes hidden, prints a note, and is removed later. Sections §3 to §8 below are still written for four formats (mr1 is not yet designed into them) | §3, §6, §7 |
-| A2 | **mr1 is in scope** (Brian, 2026-11-29): `mnemonic repair` handles all five formats. mr-codec is published in the new public repository `bg002h/mnemonic-refugium-alpha`, so a public toolkit can depend on it. The private `mnemonic-refugium` stays the work repository. This replaces the earlier assumption that mr1 is out of this cycle | §9 |
-| Q1 | pointer texts in other verbs switch to `mnemonic repair` at removal, not at hiding | §6.3 |
 | Q2 | ms-codec 0.10.2 reaches the toolkit by a crates.io publish (L3, its own PR, on Brian's explicit go), else by a git tag | §5 |
-| Q3 | each per-format verb is removed in its tool's first minor release after its hide release | §6.4 |
-| Q4 | in-process (`mt_cli` library) rather than running the installed `mt` | §1 |
 
 **Settled.**
 - `mt repair` exits **16** for a corrected complete set (plan A4).
@@ -39,12 +51,13 @@ assumption. A different answer changes the sections named.
 
 ## 1. How `mnemonic repair` reaches mt1
 
-**In process.** mt-cli gains a library target, `mt_cli`, and the toolkit calls
+**In process** (decision, Brian 2026-11-29: the `mt_cli` library, not the
+installed `mt`). mt-cli gains a library target, `mt_cli`, and the toolkit calls
 `mt_cli::repair::run`, the code `mt repair` runs. `mnemonic` alone then
 repairs every format it takes, offline, and `mt repair` can be removed later.
 mt's output guards stay code that mt owns.
 
-**Fallback (A-exec), pending only if L1 fails its review.** `mnemonic repair
+**Fallback (A-exec), used only if L1 fails its review.** `mnemonic repair
 --mt1` runs the installed `mt`'s hidden `repair` with inherited stdio, after
 the toolkit's argv refusal (§3.2). A missing or failing named helper is 32,
 and a `--version` floor refuses an older `mt`. `mt repair` is then never
@@ -383,7 +396,7 @@ and mt hide on schedule. Under neither route, T1 carries a copy of the
 streaming function, pinned equal to ms's on ms's rows, with a no-allocation
 test.
 
-## 6. The hidden per-format verbs (pending, A1)
+## 6. The hidden per-format verbs (A1)
 
 ### 6.1 Behaviour
 
@@ -410,12 +423,13 @@ No hide PR merges until a toolkit release carries T1. `ms`'s also waits on T0.
 
 ### 6.3 Pointer texts (Q1)
 
-Other verbs' remedies that name each tool's repair switch to `mnemonic
-repair` at removal, not at hiding.
+Decision (Brian, 2026-11-29): other verbs' remedies that name each tool's
+repair switch to `mnemonic repair` at removal, not at hiding.
 
 ### 6.4 Removal (Q3)
 
-In each tool's first minor release after its hide release, once T1, T2, G1, a
+Decision (Brian, 2026-11-29): each per-format verb is removed in its tool's
+first minor release after its hide release, once T1, T2, G1, a
 GUI release on those pins, and engrave's `demo/sh2/rehearse.sh` (moved off
 `md repair`) have shipped. Removal greps every repo for the verb (scripts,
 `scripts/install.sh`, demos, READMEs, mnemonic-gui's `exit_badge.rs`, the
@@ -507,12 +521,16 @@ that mr-codec is published in the public repository
 The earlier reason for leaving mr1 out, that a public toolkit cannot depend on
 a private repository, no longer holds.
 
-What this section does not yet decide, and the mr1 design must before any mr1
-code: how the toolkit takes mr-codec (a git dependency on the alpha repository
-or a later crates.io publish); the `--mr1` flags and refusals; the
+The detailed mr1 design is not decided here and is not an implementer's
+choice. It is decided in a spec revision, written before the mr1 build, and
+no mr1 code is written until that revision lands. It must decide: how the
+toolkit takes mr-codec (a git dependency on the alpha repository or a later
+crates.io publish); the `--mr1` flags and refusals, with exit codes; the
 `--network` handling that mr1 needs; whether `mr repair` is hidden and
 removed on the §6 schedule; and the manual and `cli-subcommands.list` edits.
-The plan's revision 1 (before A2 was written) is the starting design. Until
-that design is written, §3 to §8 describe four formats, and `mr repair`,
+Revision 1 of the plan is not kept in this branch or its history; the mr1
+design starts from `mr repair`'s own code. Until that revision lands, §3 to
+§8 describe four formats, `mnemonic repair` is not specified for an mr1
+string, and `mr repair`,
 `45-mr.md`, the `mr repair` line of `cli-subcommands.list` and
 `ci/toolkit-manual.rev` stay as they are.
