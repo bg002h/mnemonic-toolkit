@@ -46,8 +46,12 @@ impl WalletFormatEmitter for ColdcardEdgeEmitter {
         }
     }
 
-    fn extension() -> &'static str {
-        "txt"
+    fn extension(inputs: &EmitInputs) -> &'static str {
+        if inputs.wallet_name_user_supplied {
+            "json"
+        } else {
+            "txt"
+        }
     }
 }
 
@@ -190,6 +194,26 @@ fn check(inputs: &EmitInputs) -> Result<(), ToolkitError> {
     // Check 1 (E3; the origin requirement is toolkit policy).
     check_internal_key(&keys[0])?;
 
+    // E6: Edge refuses every key whose chain differs from the device's
+    // ("wrong chain"), so a mixed file, or one contradicting --network, is
+    // refused on every device mode. The template path already refuses this
+    // upstream; this covers --descriptor.
+    let asserted = inputs.network.network_kind();
+    for k in &keys {
+        if let Some(x) = xpub_of(k.key) {
+            if x.network != asserted {
+                return Err(refuse(format!(
+                    "key {} is a {} key but --network {} was asserted; Coldcard Edge \
+                     refuses a key from another chain (\"wrong chain\"), so every key must \
+                     match --network",
+                    k.label,
+                    network_name(x.network),
+                    network_name(asserted)
+                )));
+            }
+        }
+    }
+
     for k in &keys {
         check_key(k)?;
     }
@@ -229,6 +253,13 @@ fn check(inputs: &EmitInputs) -> Result<(), ToolkitError> {
         }
     }
     Ok(())
+}
+
+fn network_name(n: bitcoin::NetworkKind) -> &'static str {
+    match n {
+        bitcoin::NetworkKind::Main => "mainnet",
+        bitcoin::NetworkKind::Test => "testnet",
+    }
 }
 
 fn check_internal_key(k: &EdgeKey) -> Result<(), ToolkitError> {
@@ -396,23 +427,33 @@ pub(crate) fn coldcard_edge_warnings(inputs: &EmitInputs) -> Vec<String> {
     ]
 }
 
-/// §3.3: a plain file takes its wallet name from the file name up to its
-/// first dot, and Edge's picker lists `.txt` / `.json` (E11). `None` when the
-/// name fits.
-pub(crate) fn output_name_warning(output: &str) -> Option<String> {
+/// §3.3: Edge's picker lists `.txt` / `.json` files (E11), for either form;
+/// a plain file also takes its wallet name from the file name up to its
+/// first dot (with `--wallet-name` the JSON `name` overrides it, so `named`
+/// skips that half). `None` when the file fits.
+pub(crate) fn output_name_warning(output: &str, named: bool) -> Option<String> {
     let file = std::path::Path::new(output).file_name()?.to_str()?;
+    let lower = file.to_ascii_lowercase();
+    let mut problems = Vec::new();
+    if !(lower.ends_with(".txt") || lower.ends_with(".json")) {
+        problems.push("Coldcard Edge's file picker lists only .txt and .json files".to_string());
+    }
     let stem = file.split('.').next().unwrap_or("");
-    let ext_ok = file.ends_with(".txt") || file.ends_with(".json");
     let stem_ok = (1..=MAX_NAME_LEN).contains(&stem.chars().count())
         && stem.chars().all(|c| (' '..='~').contains(&c));
-    if ext_ok && stem_ok {
+    if !named && !stem_ok {
+        problems.push(format!(
+            "Coldcard Edge names a plain descriptor file's wallet after the file name up to \
+             its first dot ({stem:?}), which must be 1-{MAX_NAME_LEN} printable ASCII \
+             characters (or pass --wallet-name to name the wallet inside the file)"
+        ));
+    }
+    if problems.is_empty() {
         return None;
     }
     Some(format!(
-        "warning: Coldcard Edge names a plain descriptor file's wallet after the file name up \
-         to its first dot ({stem:?}), which must be 1-{MAX_NAME_LEN} printable ASCII \
-         characters, and lists only .txt and .json files; rename {file:?} or pass \
-         --wallet-name to name the wallet inside the file."
+        "warning: --output {file:?}: {}.",
+        problems.join("; ")
     ))
 }
 

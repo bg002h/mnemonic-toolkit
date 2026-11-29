@@ -1286,14 +1286,16 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
   fingerprint equals the parent fingerprint and a depth-0 one the xpub's
   own; no public key appears twice (internal key included); at most 32 keys
   including the internal key; every key ends in exactly `/<0;1>/*` (Edge
-  would rewrite `/0/*`).
+  would rewrite `/0/*`); every key is on the `--network` chain (Edge refuses a
+  key from another chain, so a mixed xpub/tpub file is refused too).
 - **Output.** The one-line descriptor, byte-identical to `--format
   descriptor`. With `--wallet-name` (1-30 printable ASCII) it is
   `{"name":"…","desc":"…"}` JSON instead; a name lifted from a BIP-388
-  `--descriptor` does not select JSON. A plain `--output` file whose name up to
-  its first dot is not 1-30 printable ASCII, or that does not end in `.txt` /
-  `.json`, gets a warning (Edge names the wallet after the file).
-- **Warning.** Four lines on stderr on success (exit 0): the Edge caveat;
+  `--descriptor` does not select JSON. An `--output` file that does not end in
+  `.txt` / `.json` (any case) gets a warning, since Edge's picker lists only
+  those; for the plain form, so does a name whose part up to its first dot is
+  not 1-30 printable ASCII (Edge names the wallet after the file).
+- **Warning.** Four lines on stderr once the file is written (exit 0): the Edge caveat;
   the import path, that the Coldcard's own key must be a cosigner and that a
   testnet export needs Testnet mode; that the internal key can spend alone
   by key path, which Coldcard prefers; and to check the first receive
@@ -1433,7 +1435,7 @@ channels that keep the seed off the argv.
 | `--expect-xpub <EXPECT_XPUB>` | reference account xpub (requires `--template`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 4 (unless `--allow-mismatch`) |
 | `--allow-mismatch` | emit descriptors even when a reference does not match (loud `✗ MISMATCH (overridden)` banner, exit 0) |
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
-| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …). REQUIRES a single `--template` (one-descriptor-in/one-out); `--format` with no `--template` → exit 2. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
+| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 1). REQUIRES a single `--template` (one-descriptor-in/one-out); `--format` with no `--template` → exit 2. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |
 | `--output <OUTPUT>` | write the stdout content to `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |

@@ -54,7 +54,7 @@ impl WalletFormatEmitter for ColdcardEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

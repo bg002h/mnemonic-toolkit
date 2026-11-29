@@ -85,7 +85,7 @@ impl WalletFormatEmitter for ElectrumEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

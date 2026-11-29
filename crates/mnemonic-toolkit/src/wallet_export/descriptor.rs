@@ -20,7 +20,7 @@ impl WalletFormatEmitter for DescriptorEmitter {
         Ok(inputs.canonical_descriptor.to_string())
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "txt"
     }
 }

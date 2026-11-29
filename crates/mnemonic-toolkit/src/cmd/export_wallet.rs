@@ -844,20 +844,6 @@ pub fn run<W: Write, E: Write>(
     // Shared 4-way dispatch (collect_missing-first → emit); see `emit_payload`.
     let emitted: String = emit_payload(&inputs, args.format)?;
 
-    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning
-    // (once, only after a successful emit; exit stays 0), and a warning when
-    // a plain file's name would not make a valid Edge wallet name.
-    if args.format == CliExportFormat::ColdcardEdge {
-        for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
-            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
-        }
-        if args.output != "-" && !inputs.wallet_name_user_supplied {
-            if let Some(w) = crate::wallet_export::output_name_warning(&args.output) {
-                writeln!(stderr, "{w}").map_err(ToolkitError::Io)?;
-            }
-        }
-    }
-
     if args.output == "-" {
         // v0.27.0 Phase 6.5 PR-review C1 fold: propagate stdout write
         // failure (broken pipe / disk full / closed handle) as a typed
@@ -871,6 +857,24 @@ pub fn run<W: Write, E: Write>(
     } else {
         std::fs::write(&args.output, format!("{emitted}\n"))
             .map_err(|e| ToolkitError::BadInput(format!("--output {}: {e}", args.output)))?;
+    }
+
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning
+    // (once, only after the artifact is written; exit stays 0), and a warning
+    // when the output file would not show in Edge's picker or, for the plain
+    // form, would not make a valid Edge wallet name.
+    if args.format == CliExportFormat::ColdcardEdge {
+        for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+        if args.output != "-" {
+            if let Some(w) = crate::wallet_export::output_name_warning(
+                &args.output,
+                inputs.wallet_name_user_supplied,
+            ) {
+                writeln!(stderr, "{w}").map_err(ToolkitError::Io)?;
+            }
+        }
     }
     Ok(())
 }

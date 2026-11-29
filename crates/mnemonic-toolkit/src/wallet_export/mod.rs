@@ -431,13 +431,14 @@ pub(crate) fn build_missing_fields_refusal(format: &str, missing: &[MissingField
 /// the returned bytes directly to stdout / `--output <path>`.
 ///
 /// `extension`: file-extension hint for `--output <path>` validation /
-/// suggestion. `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
+/// suggestion; it takes the inputs because a format may emit more than one
+/// form (`coldcard-edge`: text, or JSON with `--wallet-name`). `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
 /// Electrum / Coldcard generic; `"txt"` for Coldcard multisig / Jade / Green.
 #[allow(dead_code)] // Phase 0 adds the trait; cmd::export_wallet::run wires it next.
 pub(crate) trait WalletFormatEmitter {
     fn collect_missing(inputs: &EmitInputs) -> Vec<MissingField>;
     fn emit(inputs: &EmitInputs) -> Result<String, ToolkitError>;
-    fn extension() -> &'static str;
+    fn extension(inputs: &EmitInputs) -> &'static str;
 }
 
 /// v0.28.3 (A2): compile-time enforcement of the `EmitInputs.canonical_descriptor`

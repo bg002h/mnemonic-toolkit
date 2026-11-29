@@ -45,3 +45,26 @@ fixture, count and FORMATS rows failed on the missing pointer and value.
 
 In `src/schema/mnemonic.rs`, add `"coldcard-edge",` after `"descriptor",` in `EXPORT_FORMATS` (line 199). Change
 the RESTORE_FLAGS comment "EXPORT_FORMATS, 12 values since F-679" (line 583) to 13 values.
+
+## Fold (whole-diff review, `coldcard-edge-whole-diff-review.md`, 0C/1I/7M)
+
+- **I-1:** `check` refuses (exit 1) any key whose network differs from `--network`. This covers a mixed xpub/tpub
+  `--descriptor` and mainnet keys under `--network testnet`. New rows: `coldcard_edge_refuses_mixed_networks` and
+  `coldcard_edge_refuses_network_contradicting_keys`.
+- **M-1:** `WalletFormatEmitter::extension` now takes `&EmitInputs` (a mechanical change across all 13 emitters,
+  none of which has a caller). `coldcard-edge` returns `json` for the named form. Unit test:
+  `extension_follows_the_emitted_form`.
+- **M-2:** the `.txt`/`.json` warning also fires with `--wallet-name`. The file-stem half still fires only for the
+  plain form. Row: `coldcard_edge_json_output_extension_warns`.
+- **M-3:** the success warnings now print after the `--output` write or the stdout write. Row:
+  `coldcard_edge_failed_write_prints_no_success_warning`.
+- **M-5:** the `41-mnemonic.md` restore `--format` row now says `coldcard-edge` is refused. The Edge section now
+  covers the network rule and the new warning behaviour.
+- **M-7:** the suffix check is case-insensitive. Row: `coldcard_edge_output_suffix_is_case_insensitive`.
+- **Skipped as directed:** M-4 and M-6.
+- **Gates:**
+  - `cargo test --locked -p mnemonic-toolkit --test all --lib`: 2946 + 1436 passed, 0 failed (38/38 in
+    `export_wallet_coldcard_edge`).
+  - `cargo fmt --check`: pass.
+  - `cargo clippy -D warnings`: pass.
+  - `make -C docs/manual lint`: OK, with the same skips as before.

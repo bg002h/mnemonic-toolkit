@@ -41,7 +41,7 @@ impl WalletFormatEmitter for SpecterEmitter {
         emit_specter_wallet_json(inputs)
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }
