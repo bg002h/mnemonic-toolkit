@@ -52,19 +52,30 @@ removed.
 ### 1.1 The library contract (L1)
 
 ```rust
-pub fn mt_cli::repair::run(req: &RepairRequest, io: &mut RepairIo<'_>) -> RepairOutcome
+pub fn mt_cli::repair::run(req: RepairRequest, io: &mut RepairIo<'_>) -> RepairOutcome
 ```
 
-- **`RepairRequest`** holds `mt repair`'s parsed flags (`--in`, the `-`
-  positional, `--out`, `--elide-prefix`, `--group-size`, `--separator`,
-  `--allow-world-readable`), the material argv admitted (already stripped
-  from argv), and `self_name`: `"mt repair"` or `"mnemonic repair"`.
-- **`RepairIo`** holds the stdin reader and the stdout and stderr writers.
-  The stdout writer is the raw process stdout; the toolkit does **not** pass
-  its `OutSink`. It also holds three facts the caller measures before
-  anything is written:
-  - whether stdout is a terminal;
-  - `stdout_closed_at_start`, from the caller's own pre-main probe (mt's
+(As built at mt `92cd2d1`, folded at `3d50637` after the L1 whole-diff review
+r1, M1-M3 and M7.)
+
+- **`RepairRequest`** (`#[non_exhaustive]`, built with
+  `RepairRequest::new(self_name)` and field assignment) holds `mt repair`'s
+  parsed flags (`input` for `--in`, `stdin_dash` for the `-` positional,
+  `out`, `elide_prefix`, `group_size`, `separator`, `allow_world_readable`),
+  the `material` argv admitted (already stripped from argv), and
+  `self_name`: `"mt repair"` (`mt_cli::repair::MT_REPAIR`) or `"mnemonic
+  repair"`. **It is taken by value** and its material is moved, never
+  copied; it is not `Clone`, and its `Debug` prints `material: <N bytes>`,
+  never the strings. mt uses no `zeroize`, so the material is freed, not
+  scrubbed; the toolkit wraps nothing it hands over.
+- **`RepairIo::new(stdin, stdout, stderr, StdoutFacts { .. })`** holds the
+  stdin reader and the stdout and stderr writers. The stdout writer is the
+  raw process stdout; the toolkit does **not** pass its `OutSink`. The three
+  facts the caller measures before anything is written are a **required**
+  `StdoutFacts` (all fields public, no `Default`), so a caller cannot omit
+  them and fail open:
+  - `is_terminal`: whether stdout is a terminal;
+  - `closed_at_start`, from the caller's own pre-main probe (mt's
     `.init_array` probe; the toolkit's `main.rs` probe). This is the only
     probe fact;
   - `read_only`, from `fcntl(1, F_GETFL)` (the toolkit's `fd1_read_only()`).
@@ -72,6 +83,10 @@ pub fn mt_cli::repair::run(req: &RepairRequest, io: &mut RepairIo<'_>) -> Repair
   `code` is the full exit status, with 32 already added once. `write_error`
   is the first failed stdout or `--out` write; after it the library writes
   nothing more to stdout.
+- **The self-name** leads the notice and heads each refusal (the program is
+  the part before ` repair`), set before the text is wrapped. Every other
+  line, `mt repair` inside a refusal's explanation included, is as `mt`
+  prints it (SPEC_mt 1f).
 - **The caller prints the one write-failure line,** last on stderr: `mt:
   cannot write the output: …` in `mt`, `mnemonic: cannot write the output: …`
   in the toolkit. The library prints none.
@@ -79,23 +94,45 @@ pub fn mt_cli::repair::run(req: &RepairRequest, io: &mut RepairIo<'_>) -> Repair
 - Exit bits and the write-error state are per call: two calls in one process
   share nothing.
 - `mt repair`'s behaviour does not change.
+- **`mt_cli::mt_main` is not for callers.** It is `#[doc(hidden)]` and is
+  `mt`'s whole `main`: it reads the process's argv, keeps mt's process-wide
+  exit state and takes the probe fact from mt's binary, not the caller's.
+  The toolkit calls `repair::run` only.
 
 ### 1.2 The exported classifier
 
-`mt_cli::argv` re-exports, unchanged, `argv_carrier(a: &str) ->
-Option<Carrier>` and `Carrier { Transaction, Mt1, ElidedMt1 }`
-(`#[non_exhaustive]`; the toolkit treats an unknown variant as bearer).
+`mt_cli::argv` re-exports `argv_carrier(a: &str) -> Option<Carrier>`,
+`Carrier { Transaction, Mt1, ElidedMt1 }` (`#[non_exhaustive]`; the toolkit
+treats an unknown variant as bearer), `split_flag_value(a: &str) ->
+(Option<&str>, &str)` and `admitted_form(carrier, value) -> String` (item 6
+uses the last two).
 
 - Its input is the **raw** argv token; the toolkit puts no normalisation in
-  front of it. It splits `--flag=value`, removes every Unicode whitespace
-  character and `-`, and classifies: a PSBT stem or 100+ even-length hex is
-  `Transaction`; `mt1` (or a leading `mtl`/`mti`) followed by 37+ bech32
-  symbols is `Mt1`; a run of 37+ bech32 symbols with no `mt1` that is not all
-  hex is `ElidedMt1`.
+  front of it. As widened by the L1 review r1 C1 (SPEC_mt §8.2f, engrave
+  `88e826f`): it splits `--flag=value` and `name=value`; removes every
+  Unicode whitespace character, format character (zero-width space and
+  joiners, BOM, soft hyphen, direction marks) and dash (`-`, U+2010-U+2015,
+  U+2212); trims a leading or trailing run of quotes, backticks, brackets and
+  `.,;:`; and classifies: a PSBT stem, or 100+ hex of either parity, is
+  `Transaction`; `mt1` (or a leading `mtl`/`mti`) followed by 37+ symbols,
+  each piece between prefixes (its edges trimmed) bech32 or the reader's
+  confusables `1`, `b`, `i`, `o` with at most 4 to a piece, is `Mt1`; a run
+  of 37+ bech32 symbols with no `mt1`, not all hex, and laid out unbroken or
+  in groups of one length, is `ElidedMt1`.
 - Every card string carries a `1`, so an intact md1, mk1 or ms1 is never
   `ElidedMt1`. A damaged one can be: `mdqq…` (the separator dropped) and
   `mdlqq…` (the `1` read as `l`).
 - The toolkit acts on `Mt1` and `ElidedMt1` only.
+- **The classifier is not what keeps a bearer string off stderr.** What it
+  does not name (a string grouped with `.`, `/`, `_` or `:`, more than 4
+  confusables in a piece, an elided chunk with a confusable or ragged
+  groups) reaches the parser. mt answers that by never letting clap print an
+  argument value (§8.2f); the toolkit does the same, §3.2 item 3.
+- **Pin test.** T1 tracks mt's widened classifier with a row over mt's own
+  table of C1 spellings (`crates/mt-cli/tests/common/mod.rs`,
+  `argv_spellings`, at the pinned rev): every `classified` row is refused on
+  every toolkit verb (8), every other row gets the toolkit's redacted 64,
+  and no 16-symbol window reaches stderr either way.
 
 ## 2. The surface
 
@@ -177,9 +214,18 @@ difference (item 3).
      argument N (L characters) has no recognisable HRP"*, the hint, and, for
      `ElidedMt1`, the purge block. This covers `repair`, `inspect`,
      `verify-bundle` and `xpub-search --ms1-stdin`;
-   - on a verb that routes nothing by HRP, a clap error that would echo an
-     `ElidedMt1` token is replaced by the toolkit's own 64 (position, length,
-     the hint, no characters).
+   - **no clap error prints an argument value, on any verb** (L1 review r1
+     I1). Every clap error that carries a user value (an invalid value, an
+     unexpected argument, an unrecognised subcommand, a wrong number of
+     values), whatever the token's shape, is replaced by the toolkit's own 64:
+     the argument's position and length and the option it was given to, no
+     characters; for a token of 16 or more characters, the hint above and the
+     purge block naming `mnemonic <verb>`. A mistyped option (`--` and
+     lowercase letters and dashes) or a short word is still named, as mt
+     names it; `--help`, `--version` and value-free errors print as clap
+     prints them; an unknown kind is redacted (fail closed). This is mt's
+     `cli::clap_error_text` rule, and it is what covers the spellings
+     `argv_carrier` does not name (§1.2).
 4. **ms1 strings are secret:** a token for which ms-codec's streaming
    `hashlock::looks_like_ms1` is true (also on each `=`-split part) gives 8,
    channel `--ms1 -`, positionals included. It needs `ms1`, bech32 only, and
@@ -200,8 +246,11 @@ difference (item 3).
    stdin and `--in` lines alike.
 8. **An `mt1` prefix is bearer at any length in HRP routing.** On those four
    verbs `classify_hrp_prefix` gains an mt kind: a positional that, squashed
-   and lowercased, starts `mt1`, `mtl` or `mti` and continues in bech32 is 8,
-   with the purge block.
+   as `argv_carrier` squashes (whitespace, format characters and dashes
+   removed, edge punctuation trimmed) and lowercased, starts `mt1`, `mtl` or
+   `mti` and continues in bech32 **or the reader's confusables** (`1`, `b`,
+   `i`, `o`) is 8, with the purge block. A plate read with `0` typed as `o`
+   is the input repair exists for (L1 review r1 I1).
 
 **Open before T1 (review r4, minor):** m-r4-1, print `got` only for a known HRP
 (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`) rather than any prefix of at most 4
@@ -218,7 +267,9 @@ has 37 symbols.
   admitted, so the same refusal applies.
 - The residue: strings 2 to n typed unquoted alone get `UnknownHrp` (2),
   nothing echoed, no purge block.
-- On verbs that route nothing by HRP, clap echoes one group, as in `mt`.
+- On verbs that route nothing by HRP, clap's error names the stray group by
+  position and length (§3.2 item 3), as in `mt` since the L1 fold; nothing
+  is echoed, and a group of 16 or more characters gets the purge block.
 - Companion FOLLOWUP `toolkit-argv-unquoted-groups` (filed with T1) closes
   when mt picks its run-of-tokens rule and `mt_cli::argv` exports it.
 
@@ -229,7 +280,7 @@ has 37 symbols.
 `mnemonic repair --mt1` produces exactly `mt repair`'s stdout, stderr and exit
 status (decision 1f's R0-R10, the duplicate rule, ruling 2's exception, 48 or
 32 on a failed write). Only the self-name changes: the notice's lead
-(`mnemonic repair: CORRECTED — …`), the verb in refusals, and the
+(`mnemonic repair: CORRECTED — …`), each refusal's header line, and the
 write-failure prefix (`mnemonic:`). mt's other self-references ("mt read …",
 "mt discarded …") and the references to `mt verify` and `mt encode` stay. No
 output-class advisory is printed for mt1.
