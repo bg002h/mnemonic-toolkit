@@ -27,7 +27,6 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
 - The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
 
-
 ### `--json-out` of four more verbs is written owner-only and atomically
 
 - **`final-word`, `electrum-decrypt`, `slip39 combine`, `seed-xor combine`**: `--json-out` writes through
