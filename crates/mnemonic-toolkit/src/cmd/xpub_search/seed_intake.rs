@@ -125,7 +125,8 @@ where
                 positional.len()
             )));
         }
-        let v = &positional[0];
+        // An admitted positional ms1 (SPEC_repair_move §3.2 item 6).
+        let v = &crate::argv_shape::resolve_admitted(&positional[0]);
         // HRP-autodetect: only ms1 is accepted positionally. BIP-39 phrase
         // text has no HRP and is rejected with a clear pointer to --phrase.
         match repair::classify_hrp_prefix(v) {

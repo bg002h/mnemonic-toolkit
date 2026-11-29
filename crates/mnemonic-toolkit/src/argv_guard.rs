@@ -354,7 +354,10 @@ pub fn inspect(argv: &[String]) -> Verdict {
                 break;
             }
             if token == e.flag {
-                if let Some(v) = argv.get(i + 1) {
+                if let Some(v) = argv
+                    .get(i + 1)
+                    .filter(|v| !ms1_without_value(e.flag, v, argv))
+                {
                     consumed_as_value[i + 1] = true;
                     matched = Some((e, v.clone()));
                 }
@@ -381,6 +384,40 @@ pub fn inspect(argv: &[String]) -> Verdict {
     } else {
         Verdict::Refuse(findings)
     }
+}
+
+/// `repair --ms1` with its value omitted (`--ms1 --in FILE` reads the ms1
+/// from the file, `design/SPEC_repair_move.md` §2.1): the next token is a
+/// `--flag`, so it is not `--ms1`'s value.
+fn ms1_without_value(flag: &str, next: &str, argv: &[String]) -> bool {
+    flag == "--ms1"
+        && subcommand_word(argv) == Some("repair")
+        && next.starts_with("--")
+        && next.len() > 2
+}
+
+/// The argv positions this guard judges: each table flag's `--flag=value`
+/// token and the value token after a bare table flag. The value-shape layer
+/// (`argv_shape`) leaves them to this guard, so a flag-keyed secret keeps
+/// today's verdict, `Admitted` included (`design/SPEC_repair_move.md` §3.2
+/// item 6).
+pub fn value_positions(argv: &[String]) -> Vec<usize> {
+    let mut out = Vec::new();
+    for (i, token) in argv.iter().enumerate().skip(1) {
+        for e in TABLE {
+            if inline_value(token, e.flag).is_some() {
+                out.push(i);
+                break;
+            }
+            if token == e.flag {
+                if i + 1 < argv.len() && !ms1_without_value(e.flag, &argv[i + 1], argv) {
+                    out.push(i + 1);
+                }
+                break;
+            }
+        }
+    }
+    out
 }
 
 /// A value with no `=` on a node-shaped flag. The flag's own value parser

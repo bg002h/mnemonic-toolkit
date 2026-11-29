@@ -117,12 +117,29 @@ pub(crate) fn classify_hrp_prefix(s: &str) -> Result<CardKind, ToolkitError> {
     } else if probe.starts_with("md1") {
         Ok(CardKind::Md1)
     } else {
-        Err(ToolkitError::UnknownHrp {
-            got: s.to_string(),
-            expected_one_of: vec!["ms1", "mk1", "md1"],
-        })
+        Err(unknown_hrp(s))
     }
 }
+
+/// §3.2 items 3 and 7: an `UnknownHrp` for an argv value, named by position
+/// and length, never shown, with the hint and purge block when it reads as an
+/// elided `mt1` chunk.
+pub(crate) fn unknown_hrp(s: &str) -> ToolkitError {
+    let at = match crate::argv_shape::argv_position(s) {
+        Some(i) => format!("argument {i}"),
+        None => "a value".to_string(),
+    };
+    ToolkitError::UnknownHrp {
+        at,
+        len: s.chars().count(),
+        hint: crate::argv_shape::elided_hint(s, false),
+        expected_one_of: vec!["ms1", "mk1", "md1"],
+    }
+}
+
+/// The HRPs an `HrpMismatch` may print back (m-r4-1): the constellation's and
+/// Bitcoin's. Anything else before a `1` is data, not an HRP.
+const PRINTABLE_HRPS: &[&str] = &["md", "mk", "ms", "mt", "mr", "bc", "tb"];
 
 /// v0.24.0 §2.C.1 (D34/I5 fold) — per-flag HRP validation. Used by
 /// `repair::run` / `inspect::run` / `verify_bundle::run` to reject a typed
@@ -187,15 +204,36 @@ pub(crate) fn validate_flag_hrp(
     // `1` separator (BIP-173: the data charset excludes `1`, so the last `1`
     // is the separator) from the lowercased value for a clean error message
     // (lowercasing keeps `--ms1 MK1xxx` reading "expected 'ms', got 'mk'").
+    //
+    // §3.2 item 3 (I-C): the prefix is printed only when it is a known HRP
+    // (m-r4-1); a value with no `1` (an elided `mt1` chunk has none) or with
+    // data before its last `1` is named by position and length instead.
     let lower = value.to_lowercase();
-    let got_hrp = lower
+    let got = lower
         .rfind('1')
-        .map(|i| lower[..i].to_string())
-        .unwrap_or(lower);
+        .map(|i| &lower[..i])
+        .and_then(|p| PRINTABLE_HRPS.iter().copied().find(|h| *h == p));
+    let at = match crate::argv_shape::argv_position(value) {
+        Some(i) => format!("argument {i}"),
+        None => "the value".to_string(),
+    };
+    let hint = if got.is_none() {
+        let elided = crate::argv_shape::elided_hint(value, false);
+        if elided.is_empty() {
+            format!("\n  hint: {}", crate::argv_shape::ELIDED_HINT)
+        } else {
+            elided
+        }
+    } else {
+        String::new()
+    };
     Err(ToolkitError::HrpMismatch {
         flag,
         expected: canonical,
-        got: got_hrp,
+        got,
+        at,
+        len: value.chars().count(),
+        hint,
     })
 }
 
@@ -213,6 +251,13 @@ pub(crate) trait CardArgs {
     fn mk1(&self) -> &[String];
     fn md1(&self) -> &[String];
     fn extra_strings(&self) -> &[String];
+    /// ms1 strings that came through a private channel (stdin, a file,
+    /// `@env:VAR`; `design/SPEC_repair_move.md` §2.1): routed to the ms1
+    /// group with no argv advisory and no flag-HRP check (as an expanded
+    /// `--ms1 -` always was).
+    fn private_ms1(&self) -> &[String] {
+        &[]
+    }
 }
 
 /// v0.25.0 §2.A — count `-` (stdin sentinel) occurrences across the three
@@ -282,14 +327,23 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     // (`classify_hrp_prefix`) stays strict regardless — a missing-prefix
     // positional cannot self-identify its kind. `inspect` always passes
     // `false` (its behavior is unchanged).
+    // §3.2 item 6: an ms1-shaped `--mk1`/`--md1` value admitted under
+    // `--allow-argv-secret` reached clap as a placeholder; it is put back here.
+    let admitted = |v: &[String]| -> Vec<String> {
+        v.iter()
+            .map(|s| crate::argv_shape::resolve_admitted(s))
+            .collect()
+    };
+    let mk1_in = admitted(args.mk1());
+    let md1_in = admitted(args.md1());
     if !relax_hrp_for_indel {
         if let Some(v) = args.ms1() {
             validate_flag_hrp("--ms1", "ms", v)?;
         }
-        for v in args.mk1() {
+        for v in &mk1_in {
             validate_flag_hrp("--mk1", "mk", v)?;
         }
-        for v in args.md1() {
+        for v in &md1_in {
             validate_flag_hrp("--md1", "md", v)?;
         }
     }
@@ -308,7 +362,14 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
             crate::secret_advisory::secret_in_argv_warning(stderr, "--ms1", "--ms1 -");
         }
     }
-    for s in args.extra_strings() {
+    // §3.2 item 6: a positional ms1 admitted under `--allow-argv-secret` was
+    // stripped from clap's argv; its placeholder is resolved here.
+    let extra: Vec<String> = args
+        .extra_strings()
+        .iter()
+        .map(|s| crate::argv_shape::resolve_admitted(s))
+        .collect();
+    for s in &extra {
         if matches!(classify_hrp_prefix(s), Ok(CardKind::Ms1)) {
             crate::secret_advisory::secret_in_argv_warning(stderr, "positional ms1", "--ms1 -");
         }
@@ -316,11 +377,12 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
 
     // Seed per-kind buckets from flag-form values (flag-form first per plan).
     let mut ms1_vec: Vec<String> = args.ms1().cloned().map(|s| vec![s]).unwrap_or_default();
-    let mut mk1_vec: Vec<String> = args.mk1().to_vec();
-    let mut md1_vec: Vec<String> = args.md1().to_vec();
+    ms1_vec.extend(args.private_ms1().iter().cloned());
+    let mut mk1_vec: Vec<String> = mk1_in;
+    let mut md1_vec: Vec<String> = md1_in;
 
     // Route positional `extra_strings` by HRP prefix.
-    for s in args.extra_strings() {
+    for s in &extra {
         match classify_hrp_prefix(s)? {
             CardKind::Ms1 => ms1_vec.push(s.clone()),
             CardKind::Mk1 => mk1_vec.push(s.clone()),
@@ -682,9 +744,18 @@ impl std::fmt::Display for RepairError {
                 let suggestion_suffix = suggest_hrp(found)
                     .map(|s| format!("; did you mean '{s}'?"))
                     .unwrap_or_default();
+                // m-r4-2: `found` is the text before the last `1`, which for a
+                // damaged or misrouted string can be long data. It is printed
+                // only at HRP length (at most 4 characters); longer, it is named
+                // by length.
+                let shown = if found.chars().count() <= 4 {
+                    format!("found '{found}'")
+                } else {
+                    format!("found a {}-character prefix (not shown)", found.chars().count())
+                };
                 write!(
                     f,
-                    "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', found '{found}' (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
+                    "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', {shown} (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
                 )
             }
             RepairError::IndelUnrecoverable { hrp, max_indel } => write!(

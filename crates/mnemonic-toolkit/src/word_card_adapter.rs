@@ -125,7 +125,9 @@ pub fn chunks_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitE
         md1_to_canonical(chunks)
     } else {
         Err(ToolkitError::UnknownHrp {
-            got: first.to_string(),
+            at: "the card".to_string(),
+            len: first.chars().count(),
+            hint: crate::argv_shape::elided_hint(first, false),
             expected_one_of: vec!["mk1", "md1"],
         })
     }
@@ -138,7 +140,9 @@ pub fn string_to_canonical(s: &str) -> Result<CanonicalPayload, ToolkitError> {
     let tokens: Vec<&str> = s.split_whitespace().collect();
     if tokens.is_empty() {
         return Err(ToolkitError::UnknownHrp {
-            got: String::new(),
+            at: "the card".to_string(),
+            len: 0,
+            hint: String::new(),
             expected_one_of: vec!["mk1", "md1"],
         });
     }
