@@ -213,6 +213,19 @@ pubkey for P2PKH / P2WPKH, the redeem / witness script, the multisig dummy empty
 the leaf script and control block); anything else, and an annex the operator's PSBT did
 not carry, is 2 (`unexpected-witness-data`).
 
+A final stack (from `--signed-tx`, or a finalized device PSBT) must be a valid
+satisfaction where the verb can check one (whole-diff review I4, R1-I1). Script
+pushes are minimal. `m … n OP_CHECKMULTISIG` takes the dummy and exactly m distinct
+signatures in key order; `<key> OP_CHECKSIG` exactly one signature; a tapscript `pk`
+or `multi_a` leaf one element per key, the last key's first, empty only for a key that
+did not sign, exactly m signatures, each in its own key's slot. Any of these broken is
+2 (`unexpected-witness-data`). For any other script or leaf shape (a miniscript
+`or_d`, `and_v(v:pk(K),older(N))`, …) the satisfaction is not checked: its signatures
+are still attributed and judged (by trial against the `CHECKSIG*` operands, or named by
+the key that follows them for a `pkh` fragment), its other elements are not, and the
+run gets 4 with the note `unsupported-script-shape`, since those elements are an
+unjudged free choice.
+
 Trial is used only for script stacks without named keys (multisig, script path): each
 element is verified, on an S-normalised copy, against every key the script holds as a
 `CHECKSIG*` operand. An element that verifies against a seed key goes to §4.5; one that
@@ -342,6 +355,10 @@ owned buffers are `Zeroizing`, the keys are a test seed's.
 | `not-this-seed` | made by a key that is not the seed's; listed, not counted | none |
 | `unsigned` | a member of the signing set (§4.2) with no signature | 4 |
 
+Notes that set 4 beside the verdicts: the §4.0 notes, `partial-leaf-set`, and
+`unsupported-script-shape` (a final stack whose script or leaf shape the verb cannot
+check as a satisfaction, §4.2; its signatures keep their verdicts).
+
 Input-level errors (2, named): `device-altered-psbt`, `unexpected-signature`, `unexpected-witness-data`, `derivation-mismatch`, `merkle-root-missing`,
 binding failures, missing prevout, OP_CODESEPARATOR, uncompressed key, `no-key-info`.
 An input error stops that input only; the others are still reported.
@@ -365,7 +382,8 @@ JSON: `{ "verb": "verify-nonce", "variant": {"requested", "inferred", "deciding"
 "signatures": [ … ], "inputs": [ {"input", "error"} ], "summary": {"match", "mismatch",
 "unverifiable", "invalid", "not_this_seed", "unsigned"}, "explanations": [ … ],
 "notes": ["expectations-from-device", "device-completed-psbt", "utxo-from-device",
-"record-from-device", "cosigner-signature-omitted", "device-finalized-psbt", "partial-leaf-set", …], "exit_code": N }`. Each signature: `input`, `script_type`, `algorithm`, `sighash_type`,
+"record-from-device", "cosigner-signature-omitted", "device-finalized-psbt", "partial-leaf-set",
+"unsupported-script-shape", …], "exit_code": N }`. Each signature: `input`, `script_type`, `algorithm`, `sighash_type`,
 `origin_path`, `pubkey`, `expected_nonce`, `observed_nonce`, `variant`, `grind_counter`,
 `verdict`, `reason`, and `expected_k` / `observed_k` only with `--show-nonce`.
 `exit_code` follows the exit spec's R14 rule.
@@ -377,7 +395,7 @@ Exit codes (constellation summable scheme, `SPEC_constellation_exit_codes.md` re
 | 0 | OK | ≥ 1 signature checked and all `match` |
 | 1 | NO | ≥ 1 `mismatch` |
 | 2 | INVALID | ≥ 1 `invalid-signature` or input error; malformed PSBT or transaction; ntxid differs; PSBT v2; no signature from this seed (the message gives the computed master fingerprint and suggests checking the passphrase); `--origin-path` disagreeing with a record, or `--input` out of range |
-| 4 | UNVERIFIED | ≥ 1 `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any §4.0 note (`device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`) or `partial-leaf-set` |
+| 4 | UNVERIFIED | ≥ 1 `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any §4.0 note (`device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`), `partial-leaf-set` or `unsupported-script-shape` (§4.2) |
 | 8 | REFUSED | a secret on argv (argv guard) |
 | 32 | IO | unreadable file, unwritable stdout |
 | 64 | USAGE | bad command line, two stdin readers, neither or both of `--psbt` / `--signed-tx`, `--signed-tx` without `--unsigned-psbt`; never combined |

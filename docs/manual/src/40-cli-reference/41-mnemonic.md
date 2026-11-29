@@ -3809,7 +3809,7 @@ an unverifiable signature is 5).
 | 0 | at least one signature checked, and every one `match` |
 | 1 | at least one `mismatch` |
 | 2 | an `invalid-signature` or an input error (`device-altered-psbt`, `unexpected-signature`, `unexpected-witness-data`, `derivation-mismatch`, `merkle-root-missing`, `no-key-info`, a binding failure, a missing prevout, OP_CODESEPARATOR, an uncompressed key, a leaf version other than 0xc0); a malformed PSBT or transaction; a different ntxid; PSBT v2; no signature from this seed (stderr gives the computed master fingerprint: check the passphrase); `--origin-path` disagreeing with a record; `--input` out of range |
-| 4 | an `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any of the notes `device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`, `partial-leaf-set` |
+| 4 | an `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any of the notes `device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`, `partial-leaf-set`, `unsupported-script-shape` |
 | 8 | a secret on argv (nothing is read or printed) |
 | 32 | an unreadable file, an unwritable stdout |
 | 64 | a bad command line, two stdin readers, neither or both of `--psbt` / `--signed-tx`, `--signed-tx` without `--unsigned-psbt` |
@@ -3872,19 +3872,23 @@ PSBT v0 only; PSBT v2, anti-exfil signing sessions and MuSig2 are out of
 scope. Taproot script-path leaves must be version 0xc0; a script with
 OP_CODESEPARATOR is refused; an annex is refused as unexpected witness
 data. A final stack (from `--signed-tx` or a finalized device PSBT)
-must be a valid satisfaction of a shape the verb checks, else 2
+of a shape the verb checks must be a valid satisfaction, else 2
 `unexpected-witness-data`:
 
 - scriptSig pushes are minimally encoded (a PUSHDATA1 where a direct
   push would do is refused);
 - `m … n OP_CHECKMULTISIG`: the empty dummy, then exactly m distinct
-  signatures; `<key> OP_CHECKSIG`: exactly one signature;
+  signatures in the keys' order; `<key> OP_CHECKSIG`: exactly one
+  signature;
 - tapscript `pk(K)` and `multi_a(m, …)` leaves: one element per key,
   empty only for a key that did not sign, exactly m signatures, each in
   its own key's slot.
 
-Other script and leaf shapes are refused when they arrive as a final
-stack. Final data already in your `--unsigned-psbt` (an input another
+For any other script or leaf shape (a miniscript `or_d`,
+`and_v(v:pk(K),older(N))`, …) the satisfaction is not checked: its
+signatures still get their verdicts, but its other elements are not
+judged, so the run gets 4 with the note `unsupported-script-shape`.
+Final data already in your `--unsigned-psbt` (an input another
 wallet finalized) must come back byte for byte, else 2
 `device-altered-psbt`. A legacy input (P2PKH and bare P2SH alike)
 needs its `non_witness_utxo`, since a legacy sighash commits to neither
