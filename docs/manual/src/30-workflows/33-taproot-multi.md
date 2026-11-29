@@ -97,21 +97,21 @@ the script path; the NUMS point cannot sign.
 ```sh
 mnemonic bundle \
   --network mainnet \
-  --descriptor 'tr(@2,sortedmulti_a(2,@0,@1))' \
+  --descriptor 'tr(@0,sortedmulti_a(2,@1,@2))' \
   --slot @0.phrase=@env:SEED_0 \
   --slot @1.phrase=@env:SEED_1 \
   --slot @2.phrase=@env:SEED_2 \
   --self-check
 ```
 
-Cosigner 2's xpub becomes the key-path. The script-path leaf is
-`sortedmulti_a(2, @0, @1)` — only cosigners 0 and 1 in the leaf,
-because cosigner 2 has been promoted out. With K=2 and two remaining
+Cosigner 0's xpub becomes the key-path. The script-path leaf is
+`sortedmulti_a(2, @1, @2)` — only cosigners 1 and 2 in the leaf,
+because cosigner 0 has been promoted out. (Put the designated cosigner at `@0`: with the internal key at any other index, `--self-check` currently fails at `mk1_xpub_binding[0]`, a toolkit bug.) With K=2 and two remaining
 cosigners, the script path requires unanimity of the script-path
 participants.
 
 For larger sets, write the descriptor to preserve the original K:
-e.g. `tr(@4,sortedmulti_a(3,@0,@1,@2,@3))` gives a script-path of
+e.g. `tr(@0,sortedmulti_a(3,@1,@2,@3,@4))` gives a script-path of
 3-of-4, still K=3, just over the remaining four cosigners.
 
 ## Step 3 — verify and stamp
