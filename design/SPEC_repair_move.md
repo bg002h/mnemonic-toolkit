@@ -23,8 +23,8 @@ assumption. A different answer changes the sections named.
 
 | item | assumption | changes |
 | --- | --- | --- |
-| A1 | **option A, without mr1**: `mnemonic repair` takes `mt1` beside `md1`, `mk1` and `ms1`; `repair` in `md`, `mk`, `ms` and `mt` becomes hidden, prints a note, and is removed later | §3, §6, §7 |
-| A2 | **mr1 is out of this cycle**: mnemonic-refugium is private, so a public toolkit cannot build or vendor mr-codec. `mr repair` stays visible and unchanged | §9 |
+| A1 | **option A**: `mnemonic repair` takes `mt1` beside `md1`, `mk1` and `ms1`, and (A2) `mr1`; `repair` in `md`, `mk`, `ms` and `mt` becomes hidden, prints a note, and is removed later. Sections §3 to §8 below are still written for four formats (mr1 is not yet designed into them) | §3, §6, §7 |
+| A2 | **mr1 is in scope** (Brian, 2026-11-29): `mnemonic repair` handles all five formats. mr-codec is published in the new public repository `bg002h/mnemonic-refugium-alpha`, so a public toolkit can depend on it. The private `mnemonic-refugium` stays the work repository. This replaces the earlier assumption that mr1 is out of this cycle | §9 |
 | Q1 | pointer texts in other verbs switch to `mnemonic repair` at removal, not at hiding | §6.3 |
 | Q2 | ms-codec 0.10.2 reaches the toolkit by a crates.io publish (L3, its own PR, on Brian's explicit go), else by a git tag | §5 |
 | Q3 | each per-format verb is removed in its tool's first minor release after its hide release | §6.4 |
@@ -447,10 +447,20 @@ non-ASCII).
 Order: the prerequisite PRs merge; P1 and P3; L1, then its tag; T0, T1 and a
 toolkit release; the hide releases (ms after T0 and T1); T2 and G1; removal.
 
-## 9. mr1 (pending, A2)
+## 9. mr1 (in scope, A2)
 
-`mr repair` stays visible and unchanged; `45-mr.md`, the `mr repair` line of
-`cli-subcommands.list` and `ci/toolkit-manual.rev` stay as they are. Two ways
-in later: run the installed `mr` as a named helper (cheapest; `mr repair`
-stays the back end), or make mr-codec public, after which the plan's revision
-1 design becomes possible. The repository's visibility is Brian's decision.
+Brian ruled on 2026-11-29 that mr1 joins `mnemonic repair` (five formats) and
+that mr-codec is published in the public repository
+`bg002h/mnemonic-refugium-alpha` (a squashed snapshot of mr, marked alpha).
+The earlier reason for leaving mr1 out, that a public toolkit cannot depend on
+a private repository, no longer holds.
+
+What this section does not yet decide, and the mr1 design must before any mr1
+code: how the toolkit takes mr-codec (a git dependency on the alpha repository
+or a later crates.io publish); the `--mr1` flags and refusals; the
+`--network` handling that mr1 needs; whether `mr repair` is hidden and
+removed on the §6 schedule; and the manual and `cli-subcommands.list` edits.
+The plan's revision 1 (before A2 was written) is the starting design. Until
+that design is written, §3 to §8 describe four formats, and `mr repair`,
+`45-mr.md`, the `mr repair` line of `cli-subcommands.list` and
+`ci/toolkit-manual.rev` stay as they are.
