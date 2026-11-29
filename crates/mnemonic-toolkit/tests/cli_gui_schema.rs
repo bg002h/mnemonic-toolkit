@@ -76,7 +76,9 @@ fn gui_schema_lists_all_subcommands() {
     // v0.50.0 adds `build-descriptor` (JSON policy-tree → validated wsh(...)
     // descriptor + BIP-388 policy); total was 30. v0.73.0 adds `gen-man`
     // (roff man-page generation; sorts between `final-word` and
-    // `import-wallet`); total is now 31. NOTE: `build_schema` filters by NAME
+    // `import-wallet`); total was 31. `verify-nonce` (device nonce check against
+    // RFC 6979 / BIP 340 with a test seed) makes it 33 (`word-card` brought it
+    // to 32). NOTE: `build_schema` filters by NAME
     // only (never `is_hide_set()`), so `gen-man` enters this vector whether
     // visible or hidden.
     // gui-schema + help filtered out.
@@ -110,13 +112,14 @@ fn gui_schema_lists_all_subcommands() {
             "slip39-split",
             "verify-bundle",
             "verify-message",
+            "verify-nonce",
             "word-card",
             "xpub-search-account-of-descriptor",
             "xpub-search-address-of-xpub",
             "xpub-search-passphrase-of-xpub",
             "xpub-search-path-of-xpub",
         ],
-        "all 32 user-facing subcommands must appear (nested split/combine \
+        "all 33 user-facing subcommands must appear (nested split/combine \
          flattened to hyphenated names); gui-schema + help filtered out"
     );
 }

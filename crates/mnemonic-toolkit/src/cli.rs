@@ -71,6 +71,7 @@ const INPUT_VALUE_ARGS: &[&str] = &[
     "--mk1",
     "--ms1",
     "--origin",
+    "--origin-path",
     "--path",
     "--search-address",
     "--share",
@@ -184,6 +185,8 @@ enum Command {
     XpubSearch(cmd::xpub_search::XpubSearchArgs),
     /// verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
     VerifyMessage(cmd::verify_message::VerifyMessageArgs),
+    /// check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
+    VerifyNonce(cmd::verify_nonce::VerifyNonceArgs),
     /// emit a watch-only restore document (single-sig) from a seed + optional passphrase
     Restore(cmd::restore::RestoreArgs),
     /// build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
@@ -307,6 +310,7 @@ pub fn run() -> ExitCode {
             cmd::compare_cost::run(args, stdin, stdout, stderr).map(|_| 0)
         }
         Command::VerifyMessage(args) => cmd::verify_message::run(args, stdin, stdout, stderr),
+        Command::VerifyNonce(args) => cmd::verify_nonce::run(args, stdin, stdout, stderr),
         Command::XpubSearch(args) => {
             cmd::xpub_search::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }

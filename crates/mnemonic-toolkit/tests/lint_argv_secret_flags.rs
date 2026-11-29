@@ -67,7 +67,8 @@ struct Route {
 }
 
 // ── Axis 1: flag-NAME routes (9 pre-v0.13.0 + 16 backfilled v0.36.2 + addresses
-//    v0.38.0 + ms-shares-combine + restore v0.43.0 + xpub-search --phrase ×3 v0.53.1) ──
+//    v0.38.0 + ms-shares-combine + restore v0.43.0 + verify-nonce + xpub-search
+//    --phrase ×3 v0.53.1) ──
 const FLAG_ROUTES: &[Route] = &[
     // -- pre-v0.13.0 (9) --
     Route {
@@ -276,6 +277,13 @@ const FLAG_ROUTES: &[Route] = &[
         source_file: "src/cmd/restore.rs",
         evidence: &["passphrase_stdin", "passphrase-stdin"],
     },
+    // -- verify-nonce (1): mnemonic verify-nonce --passphrase --
+    Route {
+        subcommand: "verify-nonce",
+        flag: "--passphrase",
+        source_file: "src/cmd/verify_nonce.rs",
+        evidence: &["passphrase_stdin", "passphrase-stdin"],
+    },
     // -- v0.53.1 audit-I3 (3): xpub-search ×3 --phrase (newly secret-classified).
     //    Needles MUST be discriminating: bare "phrase_stdin"/"phrase-stdin" are
     //    suffixes of "passphrase_stdin"/"passphrase-stdin", which these files
@@ -374,6 +382,14 @@ const FROM_ROUTES: &[Route] = &[
         flag: "--from",
         source_file: "src/cmd/verify_bundle.rs",
         evidence: &["resolve_template_completion_seed", "=-"],
+    },
+    // verify-nonce --from {ms1,phrase,entropy,seedqr}= (the test seed; `=-` stdin
+    // route, as on restore).
+    Route {
+        subcommand: "verify-nonce",
+        flag: "--from",
+        source_file: "src/cmd/verify_nonce.rs",
+        evidence: &["=-", "value == \"-\""],
     },
     // P6 (Word-Card): word-card --from {mk1,md1} encodes a PUBLIC-material card
     // into a Word Card. NOT a secret route (mk1/md1 = xpub/descriptor, never
