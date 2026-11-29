@@ -226,6 +226,10 @@ the key that follows them for a `pkh` fragment), its other elements are not, and
 run gets 4 with the note `unsupported-script-shape`, since those elements are an
 unjudged free choice.
 
+A key whose hash160 is pushed in a `pkh` fragment (`OP_DUP OP_HASH160 <h> OP_EQUALVERIFY
+OP_CHECKSIG(VERIFY)`) counts as a `CHECKSIG*` operand in every mode: for the signing
+set, for `not-this-seed`, and for the §4.3 binding (R2-M1).
+
 Trial is used only for script stacks without named keys (multisig, script path): each
 element is verified, on an S-normalised copy, against every key the script holds as a
 `CHECKSIG*` operand. An element that verifies against a seed key goes to §4.5; one that

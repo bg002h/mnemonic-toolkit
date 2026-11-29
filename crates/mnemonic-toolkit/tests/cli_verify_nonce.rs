@@ -2833,6 +2833,71 @@ fn checkmultisig_signature_order() {
     let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &rev)]), &[]);
     assert_eq!(o.code, 2, "two seed keys swapped: {}", o.stdout);
     assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    // A gap (2-of-3 signed by keys 0 and 2), P2WSH and bare P2SH.
+    let c2 = Key::Cos(2);
+    for kind in [
+        Kind::WshMulti(2, vec![a.clone(), c.clone(), c2.clone()]),
+        Kind::ShMulti(2, vec![a.clone(), c.clone(), c2.clone()]),
+    ] {
+        let mut fx = Fx::new(vec![kind.clone()], 1);
+        put_ecdsa(&mut fx, 0, &c2, N::C(0), 1);
+        let op = ser(&fx.psbt);
+        put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+        let ord = ordered_sigs(&fx, 0, &[a.clone(), c2.clone()]);
+        let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &ord)]), &[]);
+        assert_eq!(o.code, 0, "{kind:?} keys 0 and 2 in order: {}", o.stdout);
+        let rev: Vec<Vec<u8>> = ord.iter().rev().cloned().collect();
+        let o = run_signed_tx(&op, &as_signed_tx(&fx, &[finalize(&fx, 0, &rev)]), &[]);
+        assert_eq!(o.code, 2, "{kind:?} keys 2 and 0: {}", o.stdout);
+        assert_eq!(errors(&o), vec!["unexpected-witness-data".to_string()]);
+    }
+}
+
+/// `and_v(v:pkh(A),pkh(B))`: both keys arrive in the stack, not the script.
+fn pkh_and_pkh(a: &Key, b: &Key) -> ScriptBuf {
+    let mut bld = Builder::new();
+    for (n, k) in [a, b].into_iter().enumerate() {
+        bld = bld
+            .push_opcode(op::OP_DUP)
+            .push_opcode(op::OP_HASH160)
+            .push_slice(k.pk().pubkey_hash())
+            .push_opcode(op::OP_EQUALVERIFY)
+            .push_opcode(if n == 0 {
+                op::OP_CHECKSIGVERIFY
+            } else {
+                op::OP_CHECKSIG
+            });
+    }
+    bld.into_script()
+}
+
+/// Review R2-M1: a `pkh` fragment's key is a script key in partial-signature
+/// mode too (signing set, binding): A only → 4 `unsigned`; A and B → 0.
+#[test]
+fn pkh_keys_are_script_keys_in_partial_mode() {
+    let a = Key::Seed(P0);
+    let b = Key::Seed(P1);
+    let mut fx = Fx::new(
+        vec![Kind::WshScript(
+            pkh_and_pkh(&a, &b),
+            vec![a.clone(), b.clone()],
+        )],
+        1,
+    );
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 4, "A only: {}", o.stdout);
+    let v = verdicts(&o);
+    assert!(v.contains(&("match".into(), None)), "{v:?}");
+    assert!(v.contains(&("unsigned".into(), None)), "{v:?}");
+    put_ecdsa(&mut fx, 0, &b, N::LowR, 1);
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 0, "A and B: {}", o.stdout);
+    assert_eq!(
+        verdicts(&o),
+        vec![("match".into(), None), ("match".into(), None)]
+    );
 }
 
 /// Review R1-M2: the taproot forced-drop rule in a `multi_a` leaf. Two seed
