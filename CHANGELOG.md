@@ -41,8 +41,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   position and length (a value of 16 or more characters adds a hint and a
   shell-history purge recipe). A mistyped option is still named.
 - **[BEHAVIOUR CHANGE] Every argument is judged, and transactions are
-  bearer** (T1 review r1). A raw transaction or PSBT on argv (as `mt`
-  reads one) is refused (8) on every verb, as `mt` refuses it. The
+  bearer** (T1 review r1). A raw transaction or PSBT on argv (hex that
+  decodes as a transaction, or a truncated one, and PSBTs; other long hex,
+  such as a `verify-message --message`, reaches its verb) is refused (8)
+  on every verb. The
   `ms1`/`mt1`/transaction tests also run on a public flag value (`convert
   --from xpub=…`, `bundle --slot @0.xpub=…` or `@0.fingerprint=…`,
   `seed-xor combine --share xpub=…`), on each `=`-separated part, and on

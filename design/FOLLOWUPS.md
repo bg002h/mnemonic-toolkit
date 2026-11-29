@@ -6366,6 +6366,27 @@ screen printed. Print the values.
 - **Status:** `open`
 - **Tier:** `cross-repo`
 
+### `toolkit-admitted-values-plain-copies` — admitted argv values are copied into plain `String` buckets (repo: **mnemonic-toolkit**; owning phase: **none yet**)
+
+- **Surfaced:** T1 whole-diff review r1 M10, re-review r2 m7 (2026-11-29).
+- **What:** `argv_shape::resolve_admitted` returns `Zeroizing<String>`, but its four callers (`repair::resolve_groups` twice, `cmd/repair.rs` `gather`, `verify_bundle`'s positional routing) copy it into the `Vec<String>` buckets that carry every card string through `resolve_groups`, `repair_card` and `VerifyBundleArgs`, as typed `--ms1` literals already are. Keeping it zeroized means making those buckets `Zeroizing`/`SecretString` end to end, which is not a local change. The value is one the operator chose to put on argv (`--allow-argv-secret`), and it is in `/proc/PID/cmdline` for the run, so the gain is small. `xpub-search`'s seed intake keeps it zeroized.
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-admitted-inline-flag-clap-tip` — an admitted `--x=<mt1>` gets clap's "similar argument" tip, which `mt` does not print (repo: **mnemonic-toolkit**; owning phase: **none yet**)
+
+- **Surfaced:** T1 re-review r2 m6 (2026-11-29).
+- **What:** under `--allow-argv-secret`, `mnemonic repair --mt1 --x=<mt1>` strips the material and keeps `--x` (as `mt`'s `argv_intake` does), so both exit 64, but the toolkit's redacted clap error adds `tip: a similar argument exists: '--max-subst'`. Nothing is echoed and the exit matches. Either list it as a stated difference in `SPEC_repair_move.md` §4.2 or drop clap's suggestion for a flag kept from an admitted token (`clap_error_text` would need the admitted positions from the scan).
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-repair-parity-mk1-uncorrectable-chunk` — the parity harness cannot compare which mk1 chunk is uncorrectable (repo: **mnemonic-key** / **mnemonic-toolkit**)
+
+- **Surfaced:** T1 re-review r2 m2 (2026-11-29).
+- **What:** the harness now keeps the chunk index in the uncorrectable line for md1 and ms1, but `mk repair`'s line ("BCH uncorrectable: regular code: …") names no chunk, while the toolkit's names it. For mk1 the line is normalised whole. Closes when `mk repair` names the chunk, or `mk repair` is removed (§6.4).
+- **Status:** `open`
+- **Tier:** `cross-repo`
+
 ### `toolkit-repair-inspect-ms1-env-sentinel` — `mnemonic repair --ms1 @env:VAR` (and `inspect`) never resolves the sentinel (repo: **mnemonic-toolkit**; owning phase: **the erasure-fill spec**)
 
 - **Surfaced:** 2026-10-31 bug hunt X2; graded Minor: fails closed; secret-channel class; no toolkit text advertises it, and the GUI reads the variable itself (`mnemonic-gui src/schema/mnemonic.rs:2545-2547`).

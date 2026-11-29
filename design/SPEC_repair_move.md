@@ -227,9 +227,15 @@ on the whole token and on each `=`-split part.
    `--flag=value` token).
 2. **`Mt1` and `Transaction` are bearer on every verb:** 8, with the purge
    block. No toolkit verb takes mt1 or a transaction on argv. A
-   `Transaction` refusal names `mt`'s file and stdin channels (no `mnemonic`
-   verb takes a transaction). A `Carrier` variant this build does not know
-   is bearer.
+   `Transaction` from `argv_carrier` is acted on only when the value is one
+   (T1 re-review r2 m4): a base64 PSBT (`cHNidP…`), a hex PSBT
+   (`70736274ff…`), or hex whose bytes begin with a transaction version (1
+   to 3) and decode as a transaction or a truncated prefix of one. Other
+   long hex (a `verify-message --message`, a hash, a key) goes on to its
+   verb, whose own error answers it. The refusal's remedy is verb-neutral:
+   no `mnemonic` verb takes a transaction, so it says to keep it in a file
+   and hand the file (or stdin) to the tool that reads it. A `Carrier`
+   variant this build does not know is bearer.
 3. **`ElidedMt1` is not refused** (a stated difference from `mt`, which
    refuses it). The token goes on as usual:
    - a positional gets `UnknownHrp` (2), echoing nothing, plus one hint:
@@ -347,7 +353,7 @@ output-class advisory is printed for mt1.
 | mt-6 | mt | closed stdout, `/dev/full`, read-only fd 1 | identical (§1.1) |
 | mt-8 | toolkit | `--separator space` | the toolkit takes the keyword `space`, as its other grouping flags do (any whitespace without a newline is also taken; anything else is 64); `mt repair --separator space` is 64. A stated difference; parity does not test it (T1 review r1, decision 3) |
 | mt-9 | toolkit | `--out` naming stdout or the `--in` file, under `--mt1` | refused (8) before any read, by §2.1, which is stricter than `mt` (`mt repair --out F > F` exits 16 with nothing on stdout). The refusal names the `--out` value by its own argument number. The argument number in mt's `--out` legend also differs by one (the toolkit's argv holds `--mt1`). A stated difference; parity does not test it (T1 review r1, decision 9, M1) |
-| mt-10 | toolkit | a raw transaction or PSBT on argv | refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2) |
+| mt-10 | toolkit | a raw transaction or PSBT on argv | refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2); `mt` refuses any 100+ hex, the toolkit only hex that decodes as a transaction (or a truncated one) and PSBTs, so long hex values its verbs take reach them |
 | ms-1 | ms | `--in` and `--out` (0600, not written at 22) | added for ms1. A BCH-corrected ms1 is written, as `ms repair --out` writes it (20, VERIFY-ME, as in `ms`). An indel candidate that needed a substitution (`--max-subst`, no `ms` counterpart) is **not** written: stderr says why and points to verifying the candidate on stdout, the safer of the two choices (a file holds no warning; T1 review r1 M11) |
 | ms-2 | ms | hashlock preimage plates | T0 bumps ms-codec, then T1 repairs them; `ms repair` hides only after (§5) |
 | ms-3 | ms | a wrapped card joins | join only when no single line has a valid ms1 length and the joined text does |
@@ -436,11 +442,15 @@ non-ASCII).
    exactly these normalisations: the self-name, the error and write-failure
    prefixes, the argv-refusal text and its purge recipe, the deprecation note,
    the output-class advisory **for md1, mk1 and ms1 only** (each tool words
-   its own class line, md-3; for mt1 nothing is removed, so an advisory from
-   either side fails, mt-5), the reason line for a string past correction
-   (md-5) and for a set with a duplicated chunk (md-6), and the `--out` path;
-   `mk`'s and `ms`'s `--json` failure envelope is read as its message and
-   exit code (mk-2).
+   its own class line, md-3; the line's class is still checked: secret for
+   ms1, public for md1 and mk1; for mt1 nothing is removed, so an advisory
+   from either side fails, mt-5), the reason line for a string past
+   correction (md-5, keeping the chunk it names, except for mk1, whose line
+   names none) and for a set with a duplicated chunk (md-6, keeping the set
+   id), and the `--out` path; `mk`'s and `ms`'s `--json` failure envelope is
+   read as its message and exit code (mk-2), and its exit field must equal
+   the process status. The harness needs all four binaries (an unset
+   variable fails it) and asserts at least one paired run per format.
    Any other difference fails. Cases (T1 review r1 I4): for each format
    `--in FILE`, stdin and the bare `-` (ms: `--ms1 -`), clean, corrected and
    uncorrectable input, a duplicated chunk (md, mk, mt), `--json` (md, mk, ms),

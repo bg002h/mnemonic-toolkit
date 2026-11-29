@@ -3856,7 +3856,8 @@ so. Until then they are unchanged.
 **Secret and bearer strings never go on the command line.** Before the
 command line is parsed, any argument that reads as an `ms1` card (`ms1` and
 bech32 characters, 48 or more in all, `ms1` included), an `mt1` string,
-or a raw transaction or PSBT (as `mt` reads one) is refused with exit `8`
+or a raw transaction or PSBT (hex that decodes as a transaction, or a
+truncated one, and PSBTs; other long hex reaches the verb) is refused with exit `8`
 on every verb, naming only its position and length, with a recipe to purge
 it from shell history. Every argument is judged: a positional, a flag's
 value (`--from xpub=…`, `--slot @0.xpub=…` and the other public values
