@@ -104,8 +104,9 @@ r1, M1-M3 and M7.)
 `mt_cli::argv` re-exports `argv_carrier(a: &str) -> Option<Carrier>`,
 `Carrier { Transaction, Mt1, ElidedMt1 }` (`#[non_exhaustive]`; the toolkit
 treats an unknown variant as bearer), `split_flag_value(a: &str) ->
-(Option<&str>, &str)` and `admitted_form(carrier, value) -> String` (item 6
-uses the last two).
+(Option<&str>, &str)`, `admitted_form(carrier, value) -> String` (item 6
+uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
+§3.2 item 9).
 
 - Its input is the **raw** argv token; the toolkit puts no normalisation in
   front of it. As widened by the L1 review r1 C1 (SPEC_mt §8.2f, engrave
@@ -118,7 +119,11 @@ uses the last two).
   each piece between prefixes (its edges trimmed) bech32 or the reader's
   confusables `1`, `b`, `i`, `o` with at most 4 to a piece, is `Mt1`; a run
   of 37+ bech32 symbols with no `mt1`, not all hex, and laid out unbroken or
-  in groups of one length, is `ElidedMt1`.
+  in groups of one length, is `ElidedMt1`. An `Mt1` string with no elided
+  head must also be laid out as one (r2 I-2: a new string at each `mt1`
+  group, each string's groups even), so `mt1-…`/`mtl-…` file names and
+  labels are not refused; an unbroken name of `mt1` and 37+ letters and
+  digits with at most 4 confusables still is (SPEC_mt §8.2f).
 - Every card string carries a `1`, so an intact md1, mk1 or ms1 is never
   `ElidedMt1`. A damaged one can be: `mdqq…` (the separator dropped) and
   `mdlqq…` (the `1` read as `l`).
@@ -174,7 +179,7 @@ mnemonic repair [STRING|-]... [--ms1 [MS1|-|@env:VAR]] [--mk1 <MK1|->]...
 | `--out` is stdout or the input file | before any read | 8 |
 | stdout is a world-readable file under `--mt1`, without `--allow-world-readable` | before any read | 8 |
 | the `--ms1` value | `-`, `@env:VAR` (new), or omitted to read from `--in`; a literal is argv material | a literal is 8 |
-| `--in FILE` (new) | without `--mt1`: md1, mk1 and ms1 lines routed by HRP, combinable with typed strings. A line that begins `mt1`, or one that cannot be routed, is refused by line number and length, never by its text. A path that cannot be opened is named only when `argv_carrier` returns `None` for it; otherwise *"the `--in` value (argument N, L characters) could not be opened"*, the §3.2 item 3 hint and the purge block | 2; 32 for an unreadable file |
+| `--in FILE` (new) | without `--mt1`: md1, mk1 and ms1 lines routed by HRP, combinable with typed strings. A line that begins `mt1`, or one that cannot be routed, is refused by line number and length, never by its text. A path that cannot be opened is named only when `mt_cli::argv::dense_value` is false for it (fewer than 37 letters and digits once everything else is removed; L1 review r2 I-1: `argv_carrier` returning `None` is not enough, since a `.`-grouped string is unclassified); otherwise *"the `--in` value (argument N, L characters) could not be opened"*, the §3.2 item 3 hint and the purge block | 2; 32 for an unreadable file |
 | a bare `-` positional (new) | stdin lines, routed the same way; one stdin reader per call | 64 for two readers |
 
 **Finding positionals before clap.** The scan walks argv once against
@@ -251,6 +256,14 @@ difference (item 3).
    `mti` and continues in bech32 **or the reader's confusables** (`1`, `b`,
    `i`, `o`) is 8, with the purge block. A plate read with `0` typed as `o`
    is the input repair exists for (L1 review r1 I1).
+
+9. **The toolkit's own messages show a typed value by mt's rule** (L1
+   review r2 I-1). Every refusal, warning or error line that shows a path or
+   flag value the operator typed (`--in`, `--out`, `--separator`, and any
+   other) shows it as *"the `--flag` value (argument N, L characters)"* when
+   `mt_cli::argv::dense_value` is true for it, with the purge block naming
+   `mnemonic <verb>` in a refusal, and as typed otherwise. The `mt1` path
+   inherits this inside `repair::run`.
 
 **Open before T1 (review r4, minor):** m-r4-1, print `got` only for a known HRP
 (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`) rather than any prefix of at most 4
