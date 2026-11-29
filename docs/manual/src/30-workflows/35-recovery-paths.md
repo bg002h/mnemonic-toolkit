@@ -67,7 +67,7 @@ printf 'YOUR-PASSPHRASE' |
 If your seed lives on an `ms1` card rather than as words, restore reads
 it directly — `--from ms1=-` reads the card from stdin, or
 `--from ms1=@env:VAR` from the environment (a card typed on the command
-line is refused, exit 2).
+line is refused, exit 8).
 Restore is **watch-only-out and never signs** — it emits public keys,
 addresses, and descriptors only, never `xprv` or WIF. To get an
 importable wallet file rather than a bare descriptor, add `--format`

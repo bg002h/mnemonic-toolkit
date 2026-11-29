@@ -1,6 +1,7 @@
 # `mnemonic repair` {#mnemonic-repair}
 
-BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1`).
+BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1` /
+`mt1`).
 All three formats share the BIP-93 codex32 BCH code family — regular
 `BCH(93,80,8)` for short data-parts and long `BCH(108,93,8)` for the
 xpub-bearing first chunk of a typical `mk1`. Both codes correct up to

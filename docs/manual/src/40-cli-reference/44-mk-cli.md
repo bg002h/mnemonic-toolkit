@@ -214,7 +214,9 @@ strings), and `chunk_variants` (array of `"regular"|"long"`).
 
 ## `mk repair`
 
-> **Deprecated (hidden), with the matching `mk` release.** `mk repair` is
+> **Deprecated, hidden from the next `mk` release.** From the `mk`
+> release that follows the toolkit release carrying `mnemonic repair`
+> (until then this verb is unchanged), `mk repair` is
 > hidden from `mk --help`, gen-man and gui-schema and deprecated in favour of
 > [`mnemonic repair`](#mnemonic-repair), which takes the same mk1 strings
 > and exits the same way. It still runs with the flags below and prints one

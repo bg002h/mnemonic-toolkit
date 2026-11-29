@@ -6350,6 +6350,22 @@ screen printed. Print the values.
 - **Status:** `open`
 - **Tier:** `cross-repo`
 
+### `toolkit-repair-parity-ci-job` — the `repair-parity` CI job that runs `tests/cli_repair_parity.rs` (repo: **mnemonic-toolkit**; owning phase: **T2 or the first hide PR**)
+
+- **Surfaced:** T1 whole-diff review r1 I4 (2026-11-29); `design/SPEC_repair_move.md` §7 item 1.
+- **What:** the harness is `#[ignore]`d and needs `md`, `mk`, `ms` and `mt` built at their pins (`MD_BIN`, `MK_BIN`, `MS_BIN`, `MT_BIN`). A job that builds four sibling binaries from git is not cheap, so T1 did not add it; T1's fold ran the harness by hand against the hide branches' builds (md `d9218553`, mk `8eaabbd`, mt `b7bdad3`) and ms at `ba72a5c`: 275 paired runs, no difference.
+- **Closes when:** a CI job builds the four binaries at the pins the toolkit's manual uses and runs the harness, at the latest before the first hide PR merges (§6.2).
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-lib-mt-cli-dependency-for-gui` — the toolkit LIBRARY now depends on mt-cli and mt-codec (repo: **mnemonic-gui**; companion: none yet; owner: **G1**)
+
+- **Surfaced:** T1 whole-diff review r1 M7 (2026-11-29).
+- **What:** `argv_shape` (and `cli`) live in the `mnemonic_toolkit` library crate, so every consumer of the library, mnemonic-gui included, gains two git sources (mnemonic-transaction's `mt-cli` and `mt-codec`, at the toolkit's pin), with their `Cargo.lock` rows and, where vendored, `vendor/` rows, at its next toolkit bump. Their transitive crates are already in the toolkit's tree (mnemonic-io-lib, bitcoin 0.32, clap 4, serde_json, thiserror).
+- **Action for G1:** expect the two new git sources at the GUI's toolkit bump; mirror the toolkit's `[patch]`-free git pin (no new `[patch.crates-io]` line is needed); re-run the GUI's vendor and reproducibility checks. Moving `argv_shape` behind a feature would remove the edge for library-only consumers, if G1 prefers that.
+- **Status:** `open`
+- **Tier:** `cross-repo`
+
 ### `toolkit-repair-inspect-ms1-env-sentinel` — `mnemonic repair --ms1 @env:VAR` (and `inspect`) never resolves the sentinel (repo: **mnemonic-toolkit**; owning phase: **the erasure-fill spec**)
 
 - **Surfaced:** 2026-10-31 bug hunt X2; graded Minor: fails closed; secret-channel class; no toolkit text advertises it, and the GUI reads the variable itself (`mnemonic-gui src/schema/mnemonic.rs:2545-2547`).

@@ -3803,8 +3803,8 @@ re-parsed client-side per the SPEC §7 lossy-mapping contract.
 
 ## `mnemonic repair`
 
-BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1`).
-All three formats share the BIP-93 codex32 BCH code family — regular
+BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1` /
+`mt1`). The `ms1`, `mk1` and `md1` formats share the BIP-93 codex32 BCH code family — regular
 `BCH(93,80,8)` for data-parts of 14–93 symbols (every `ms1`, every
 `md1`, and short `mk1` chunks), long `BCH(108,93,8)` for data-parts of
 96–108 symbols (the xpub-bearing first chunk of typical `mk1`
@@ -3828,8 +3828,10 @@ mnemonic repair [STRING|-]... [--ms1 [-|@env:VAR]] [--mk1 <MK1|->]... [--md1 <MD
 `repair` takes every format's strings: `ms1`, `mk1` and `md1` (with the
 flags below, from `--in FILE`, or as positionals routed by their HRP),
 and an `mt1` set with `--mt1`. `md repair`, `mk repair` and `mt repair`
-are hidden and deprecated in favour of this verb; they still run, and
-print one `note:` line on stderr saying so.
+are deprecated in favour of this verb. They are hidden only from the `md`,
+`mk` and `mt` releases that follow the toolkit release carrying this verb;
+from then on they still run, and print one `note:` line on stderr saying
+so. Until then they are unchanged.
 
 ### Flags
 
@@ -3843,7 +3845,7 @@ print one `note:` line on stderr saying so.
 | `--max-subst <E>` | also tolerate up to E (0–4, default 0) substitution errors alongside the indels; a recovery that used a substitution is printed as a VERIFY-ME candidate (exit 20), not a confident correction |
 | `--mt1` | repair an `mt1` set (a switch, no value): the set is read from `--in FILE`, else from stdin (a lone `-` positional is allowed). This runs the code `mt repair` runs and prints exactly its stdout, stderr and exit status, with `mnemonic repair` as the self-name. `--mt1` is alone in a call: with `--ms1`, `--mk1`, `--md1`, `--json`, `--max-indel` or `--max-subst` it exits `64`. `--mt1=<value>`, or any positional other than one bare `-`, is refused (`8`) without echoing it |
 | `--in <FILE>` | read strings from FILE, one per line. Without `--mt1`, each line is routed by its HRP (`ms1`, `mk1`, `md1`) and combines with typed strings; a line that begins `mt1`, or one that cannot be routed, is refused by its line number and length, never by its text (`2`). `--ms1` with no value reads the `ms1` from here. A file that cannot be read is `32` |
-| `--out <FILE>` | write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; nothing is written when the repair fails. Without `--ms1` or `--mt1` it is `64`; FILE may be neither stdout nor the `--in` file (`8`, judged before any read) |
+| `--out <FILE>` | write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; nothing is written when the repair fails, nor for an `--max-indel` candidate that needed a substitution (`--max-subst`): that VERIFY-ME candidate stays on stdout, and stderr says why the file was not written. Without `--ms1` or `--mt1` it is `64`; FILE may be neither stdout nor the `--in` file (`8`, judged before any read, also under `--mt1`, where `mt repair` is less strict) |
 | `--elide-prefix` | (`--mt1` only, else `64`) print chunks 2 to n without the prefix they share with chunk 1, as `mt repair --elide-prefix` does |
 | `--group-size <N>` | (`--mt1` only, else `64`) group each printed string into runs of N characters; `0` (the default) prints it whole |
 | `--separator <S>` | (`--mt1` only, else `64`) the separator between groups: `space` (the default) or a run of whitespace without a newline; anything else is `64` |
@@ -3852,10 +3854,14 @@ print one `note:` line on stderr saying so.
 | `--help` | print help |
 
 **Secret and bearer strings never go on the command line.** Before the
-command line is parsed, any argument that reads as an `ms1` card (48 or
-more bech32 characters after `ms1`) or an `mt1` string is refused with
-exit `8` on every verb, naming only its position and length, with a recipe
-to purge it from shell history. On `repair`, `inspect`, `verify-bundle`
+command line is parsed, any argument that reads as an `ms1` card (`ms1` and
+bech32 characters, 48 or more in all, `ms1` included), an `mt1` string,
+or a raw transaction or PSBT (as `mt` reads one) is refused with exit `8`
+on every verb, naming only its position and length, with a recipe to purge
+it from shell history. Every argument is judged: a positional, a flag's
+value (`--from xpub=…`, `--slot @0.xpub=…` and the other public values
+included, on each `=`-separated part) and a dash-led argument that names
+no flag (`-mt1…`). On `repair`, `inspect`, `verify-bundle`
 and `xpub-search`, which route positionals by HRP, an `mt1` prefix of any
 length is refused the same way. Under `--allow-argv-secret` such strings
 are admitted: they never reach the parser and become the input (an `mt1`
@@ -3866,6 +3872,11 @@ be an elided `mt1` chunk the refusal adds a hint and the purge recipe.
 it is a known one (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`).
 
 ### Exit codes
+
+`mnemonic repair --help` ends with the line *Exit status: 0, 64 or 101,
+or the sum of: 2 an input is invalid; 4 verify the result before trusting
+it; 8 refused; 16 a correction was applied or a damaged copy needs
+re-cutting; 32 a file or device failed.*
 
 | Code | Meaning |
 |---|---|
@@ -4255,7 +4266,7 @@ consumed natively per the unchanged Mk1 branch).
 |---|---|
 | Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
-| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing and no longer warns) (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
+| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing, and a positional no longer warns; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
 ### Recovering an incorrect-length card (`--max-indel`) {#mnemonic-repair-max-indel}
 
@@ -4550,7 +4561,7 @@ the full per-error taxonomy.
 | Trigger | Stderr advisory |
 |---|---|
 | Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) — redirect or encrypt ...` |
-| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing and no longer warns) (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
+| An `ms1` positional or an inline `--ms1 <value>`, **only with `--allow-argv-secret`** (without it a positional `ms1` card, like the inline `--ms1`, is refused at exit 8 before parsing, and a positional no longer warns; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
 all-uppercase cards — the BIP-173 QR alphanumeric form — are routed to the

@@ -40,6 +40,27 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `bc`, `tb`); clap's errors that carry a value are rewritten to name the
   position and length (a value of 16 or more characters adds a hint and a
   shell-history purge recipe). A mistyped option is still named.
+- **[BEHAVIOUR CHANGE] Every argument is judged, and transactions are
+  bearer** (T1 review r1). A raw transaction or PSBT on argv (as `mt`
+  reads one) is refused (8) on every verb, as `mt` refuses it. The
+  `ms1`/`mt1`/transaction tests also run on a public flag value (`convert
+  --from xpub=…`, `bundle --slot @0.xpub=…` or `@0.fingerprint=…`,
+  `seed-xor combine --share xpub=…`), on each `=`-separated part, and on
+  a dash-led argument that names no flag (`-mt1…`, `--ms1…`); these used to
+  reach the verb (2) or clap (64) without the purge recipe. `word-card
+  --from <ms1>` is now 8 (was the verb's 2).
+- **`repair --help`** ends with its exit-status line (2, 4, 8, 16, 32 and
+  64), and the verb's description names `mt1`.
+- **`repair --out`** does not write an `--max-indel` candidate that needed
+  a substitution (`--max-subst`); the candidate stays on stdout and stderr
+  says why. A refused `--out` (stdout, or the `--in` file) names the
+  `--out` argument by its own position.
+- **The cost of redaction.** Because clap errors no longer print what was
+  typed, a mistyped PUBLIC value is named by position too (`--to seedqr`
+  becomes "argument 7 (6 characters) is not a value mnemonic accepts"),
+  and a mistyped public positional of 16 or more characters (a descriptor,
+  say) also gets the elided-`mt1` hint and the purge recipe. A short value
+  still gets the parser's reason.
 - **Exit codes** are unchanged apart from the refusals above.
 
 ### [BREAKING] Constellation exit codes
