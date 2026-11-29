@@ -143,8 +143,10 @@ uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
   vendored copy, `vendor/mt-cli/tests/common/mod.rs`, by `#[path]`, so the
   table moves with the pin): every `classified` row (mt1 and transaction
   spellings alike) is refused on every toolkit verb (8), every other row is
-  answered without its value (the toolkit's redacted clap error, 64, or
-  `UnknownHrp`'s 2 on the four HRP-routing verbs, §3.2 items 3 and 7), and
+  answered without its value (the toolkit's redacted clap error, 64, or on
+  the four HRP-routing verbs `UnknownHrp`'s 2 or §3.2 item 8's 8 for an
+  `mt1` prefix, §3.2 items 3, 7 and 8, or 2 where the verb takes the
+  positional as its input value, `decode-address`), and
   no 16-symbol window reaches stderr either way. The table's controls are
   refused on no verb that routes nothing by HRP; on the four that do, §3.2
   item 8 refuses one that begins `mt1` at any length (mt-3).
@@ -354,12 +356,13 @@ output-class advisory is printed for mt1.
 | ms-6 | both | positional ms1: the toolkit warns and prints it; `ms` refuses it (8) | refused, 8, on all four HRP-routing verbs (a behaviour change, documented per verb) |
 | ms-7 | ms | separators and Unicode | strip every Unicode whitespace character, `-` and `,`, then refuse any remaining non-ASCII before decoding |
 | md-1 | md | `--in` and the positional `-` | added |
-| md-2 | md | `md: repair:` prefix | the toolkit keeps `repair:`; normalised |
+| md-2 | md | `md: repair:` prefix | the toolkit keeps `repair:` (and `post-correction decode failed:` before a decoder's message); normalised |
 | md-3 | toolkit | the output-class advisory for md1 and mk1 | kept; normalised |
 | md-4 | md, mk | their JSON has no `verdict` | the toolkit's has it (additive) |
-| md-5 | md, ms | the reason for a string past correction: `md` prints "chunk 0 exceeds the BCH correction capacity of t=4 substitution errors; uncorrectable", `ms` "more than 8 errors; uncorrectable", the toolkit "chunk 0 has too many errors to correct uniquely (exceeds singleton bound = 8); cannot suggest correction" | kept (each is one engine's wording); normalised in parity (§7 item 1). The exit status matches (2) and is compared (T1 review r1 I4) |
+| md-5 | md, ms | the reason for a string past correction: `md` prints "chunk 0 exceeds the BCH correction capacity of t=4 substitution errors; uncorrectable", `ms` "more than 8 errors; uncorrectable", `mk` "BCH uncorrectable: regular code: more than 4 substitutions or pathological pattern", the toolkit "chunk 0 has too many errors to correct uniquely (exceeds singleton bound = 8); cannot suggest correction" | kept (each is one engine's wording); normalised in parity (§7 item 1). The exit status matches (2) and is compared (T1 review r1 I4) |
+| md-6 | mk | why a set with a duplicated chunk does not reassemble: `mk` "3 chunks, but the set declares 2; these strings are not one card's chunk set, so nothing is printed", the toolkit "chunk index 1 appears twice; these strings are not one card's chunk set" | kept; normalised in parity; exit 2 matches and is compared |
 | mk-1 | mk | `--in` with positionals | allowed |
-| mk-2 | mk | a `--json` failure envelope on stdout | the toolkit prints nothing on stdout on failure |
+| mk-2 | mk, ms | a `--json` failure envelope on stdout | the toolkit prints nothing on stdout on failure and says why on stderr; parity reads the envelope as its message and exit code, and does not compare a full or closed stdout for it (where the envelope's own failed write adds 32) |
 | mk-3 | both | decoder skew (mk-codec 0.5.1 ASCII-only) | refuse non-ASCII in mk1, md1 and ms1 before decoding |
 | all | toolkit | `--max-indel`, `--max-subst` | a superset for md1, mk1 and ms1; 64 with `--mt1` |
 
@@ -432,12 +435,15 @@ non-ASCII).
    stdout compared exactly (`verdict` removed for md and mk); stderr after
    exactly these normalisations: the self-name, the error and write-failure
    prefixes, the argv-refusal text and its purge recipe, the deprecation note,
-   the output-class advisory **on the toolkit's side, for md1, mk1 and ms1
-   only** (md-3; for mt1 nothing is removed, so a toolkit advisory there
-   fails, mt-5), and the reason line for a string past correction (md-5).
+   the output-class advisory **for md1, mk1 and ms1 only** (each tool words
+   its own class line, md-3; for mt1 nothing is removed, so an advisory from
+   either side fails, mt-5), the reason line for a string past correction
+   (md-5) and for a set with a duplicated chunk (md-6), and the `--out` path;
+   `mk`'s and `ms`'s `--json` failure envelope is read as its message and
+   exit code (mk-2).
    Any other difference fails. Cases (T1 review r1 I4): for each format
    `--in FILE`, stdin and the bare `-` (ms: `--ms1 -`), clean, corrected and
-   uncorrectable input, a duplicated chunk (md, mk, mt), `--json` (md, mk),
+   uncorrectable input, a duplicated chunk (md, mk, mt), `--json` (md, mk, ms),
    `--out` (ms, mt; the file's bytes and mode compared), `>/dev/full` and a
    closed stdout; for mt also a dropped chunk, an uneven set and the layout
    flags. mt-8 and mt-9 are stated differences and not run. The CI job is
