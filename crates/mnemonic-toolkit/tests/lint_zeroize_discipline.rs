@@ -312,10 +312,29 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["crate::mlock::pin_pages_for"],
     },
     // ---- cmd/slip39.rs (v0.13.0 P2.2) ----
+    // ---- indel.rs (secret row tk-indel-candidate-plain-string) ----
     ZeroizeRow {
-        label: "slip39 run() parsed --from + --share + --passphrase wrap in Zeroizing<String>",
+        label: "IndelCandidate.recovered (recovered ms1 string) is Zeroizing<String>",
+        source_file: "src/indel.rs",
+        evidence: &["pub recovered: zeroize::Zeroizing<String>"],
+    },
+    // Secret row tk-lint-zeroize-slip39-evidence-loose: one row per site, each
+    // with its own anchor (the former single row passed on ANY one
+    // `zeroize::Zeroizing::new` of the 8 in the file).
+    ZeroizeRow {
+        label: "slip39 run() parsed --from wraps in Zeroizing<String>",
         source_file: "src/cmd/slip39.rs",
-        evidence: &["zeroize::Zeroizing::new"],
+        evidence: &["let from_value: zeroize::Zeroizing<String> ="],
+    },
+    ZeroizeRow {
+        label: "slip39 combine --share values wrap in Zeroizing<String>",
+        source_file: "src/cmd/slip39.rs",
+        evidence: &["let mut share_strings: Vec<zeroize::Zeroizing<String>>"],
+    },
+    ZeroizeRow {
+        label: "slip39 --passphrase resolves into Zeroizing<String>",
+        source_file: "src/cmd/slip39.rs",
+        evidence: &[") -> Result<zeroize::Zeroizing<String>, ToolkitError> {\n    crate::passphrase_input::resolve_or_empty("],
     },
     // ---- cmd/xpub_search/passphrase_search.rs (v0.46.0 candidate scan) ----
     ZeroizeRow {
@@ -482,6 +501,34 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         label: "RepairOutcome.corrected_chunks field is Vec<SecretString> — Cycle G",
         source_file: "src/repair.rs",
         evidence: &["pub corrected_chunks: Vec<SecretString>"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "BundleArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/bundle.rs",
+        evidence: &["impl Drop for BundleArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "VerifyBundleArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/verify_bundle.rs",
+        evidence: &["impl Drop for VerifyBundleArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "DeriveChildArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/derive_child.rs",
+        evidence: &["impl Drop for DeriveChildArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "ConvertArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/convert.rs",
+        evidence: &["impl Drop for ConvertArgs"],
     },
 ];
 

@@ -149,6 +149,7 @@ mod cli_inspect_partial;
 mod cli_intake_grouped;
 mod cli_invalidchecksum_redaction;
 mod cli_json_envelopes;
+mod cli_json_out_mode_siblings;
 mod cli_liana_template_refusal;
 mod cli_md1_length_cap;
 mod cli_mk1_repair_reverify;
@@ -260,6 +261,7 @@ mod prop_template_completion_roundtrip;
 mod readme_dice_kat_parity;
 mod readme_version_current;
 mod s2_red;
+mod secmn_zeroize_hygiene;
 mod stdout_write_errors;
 
 /// Every `tests/*.rs` file is either declared above, or is one of the separate

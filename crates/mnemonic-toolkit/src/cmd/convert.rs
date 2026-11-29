@@ -365,6 +365,14 @@ pub struct ConvertArgs {
     pub json: bool,
 }
 
+/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
+/// struct as a plain `String`; scrub it when the struct drops.
+impl Drop for ConvertArgs {
+    fn drop(&mut self) {
+        crate::passphrase_input::scrub_passphrase(&mut self.passphrase);
+    }
+}
+
 /// SPEC v0.7 §10.a — script-type selector for the `(Xpub, Address)` edge.
 /// Single-sig variants only; multisig templates do not infer to a single-sig
 /// script-type. P2PKH (BIP-44) added v0.26.0 to round out the four standard
@@ -1988,7 +1996,7 @@ fn needs_env_sentinel_resolution(args: &ConvertArgs) -> bool {
     let from = args
         .from
         .iter()
-        .any(|f| f.node.is_secret_bearing() && f.value.starts_with("@env:"));
+        .any(|f| f.node.is_argv_secret_bearing() && f.value.starts_with("@env:"));
     pp || bip38_pp || from
 }
 
@@ -2015,7 +2023,10 @@ fn resolve_env_sentinels(args: &ConvertArgs) -> Result<ConvertArgs, ToolkitError
         }
     }
     for f in owned.from.iter_mut() {
-        if f.node.is_secret_bearing() {
+        // `is_argv_secret_bearing` (not `is_secret_bearing`): it adds MiniKey, so
+        // `--from minikey=@env:VAR` resolves like every other secret node
+        // (secret row tk-bughunt-g2-25-minikey-env-sentinel).
+        if f.node.is_argv_secret_bearing() {
             let flag = format!("--from {}=", f.node.as_str());
             f.value = resolve_env_var_sentinel(&f.value, &flag)?;
         }
