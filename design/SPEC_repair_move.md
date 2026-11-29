@@ -259,11 +259,14 @@ difference (item 3).
 
 9. **The toolkit's own messages show a typed value by mt's rule** (L1
    review r2 I-1). Every refusal, warning or error line that shows a path or
-   flag value the operator typed (`--in`, `--out`, `--separator`, and any
-   other) shows it as *"the `--flag` value (argument N, L characters)"* when
+   flag value the operator typed (`--in`, `--out`, `--separator`,
+   `--input-value`-style `<n>:<value>` flags, and any other) shows it as *"the `--flag` value (argument N, L characters)"* when
    `mt_cli::argv::dense_value` is true for it, with the purge block naming
    `mnemonic <verb>` in a refusal, and as typed otherwise. The `mt1` path
-   inherits this inside `repair::run`.
+   inherits this inside `repair::run`. A free-text field the toolkit prints
+   back on purpose (a label) follows mt's legend rule (SPEC_mt §8.2f, L1
+   review r3): named by position only when dense and holding a word of 16+
+   letters and digits that is no short hex id.
 
 **Open before T1 (review r4, minor):** m-r4-1, print `got` only for a known HRP
 (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`) rather than any prefix of at most 4
