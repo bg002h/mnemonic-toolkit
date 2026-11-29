@@ -178,3 +178,65 @@ fn raw_transactions_on_argv_are_bearer() {
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(!leaks(&hex, &err), "{err}");
 }
+
+// ---- T1 re-review r2 ----------------------------------------------------------
+
+/// m4: long hex that is no transaction stays on its verb's own path: not
+/// refused (8), no bearer sentence. 128 hex digits that do not begin with a
+/// transaction version.
+#[test]
+fn long_hex_that_is_no_transaction_is_not_bearer() {
+    let hex = "deadbeef".repeat(16);
+    let rows: Vec<Vec<&str>> = vec![
+        vec![
+            "verify-message",
+            "--address",
+            "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+            "--signature",
+            "AAAA",
+            "--message",
+            &hex,
+        ],
+        vec!["compare-cost", "--descriptor", &hex],
+        vec!["nostr", "--pubkey", &hex],
+        vec![
+            "build-descriptor",
+            "--template",
+            "hashlock-gated",
+            "--hash",
+            &hex,
+        ],
+    ];
+    for a in rows {
+        let (code, _, err) = run(&a);
+        assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
+        assert!(!err.contains("BEARER"), "{a:?}: {err}");
+    }
+}
+
+/// m4: the transaction refusal's remedy is verb-neutral: it names no
+/// `mnemonic` channel and no particular `mt` verb.
+#[test]
+fn transaction_refusal_remedy_is_verb_neutral() {
+    let hex = raw_hex();
+    for verb in ["repair", "verify-message", "convert"] {
+        let (code, _, err) = run(&[verb, &hex]);
+        assert_eq!(code, Some(REFUSED), "{verb}: {err}");
+        assert!(!err.contains("mt encode"), "{verb}: {err}");
+        assert!(
+            err.contains("no mnemonic verb takes a transaction"),
+            "{verb}: {err}"
+        );
+    }
+}
+
+/// m5: an admitted value's length in a message is the value's, not its
+/// placeholder's.
+#[test]
+fn admitted_value_length_is_its_own() {
+    let (code, _, err) = run(&["word-card", "--from", MS1, "--allow-argv-secret"]);
+    assert_eq!(code, Some(2), "{err}");
+    let n = MS1.chars().count();
+    assert!(err.contains(&format!("({n} characters)")), "{err}");
+    assert!(!err.contains(MS1), "{err}");
+}
