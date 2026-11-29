@@ -53,6 +53,15 @@ fn mt1_strings(label: &str) -> Vec<String> {
         .collect()
 }
 
+/// Lines joined with a trailing newline each.
+fn join(v: &[String]) -> String {
+    v.iter().fold(String::new(), |mut s, l| {
+        s.push_str(l);
+        s.push('\n');
+        s
+    })
+}
+
 struct Out {
     code: Option<i32>,
     stdout: String,
@@ -176,7 +185,6 @@ fn repair_parity_against_each_format() {
                 let mut d = even.clone();
                 d[1] = damage_at(&d[1], &[40]);
                 d[4] = damage_at(&d[4], &[20, 30, 50, 70]);
-                let join = |v: &[String]| v.iter().map(|s| format!("{s}\n")).collect::<String>();
                 let mut dropped = even.clone();
                 dropped.remove(2);
                 let mut dup = even.clone();
@@ -200,7 +208,6 @@ fn repair_parity_against_each_format() {
             "md" => {
                 let mut d = MD1.map(str::to_string).to_vec();
                 d[1] = damage_at(&d[1], &[12]);
-                let join = |v: &[String]| v.iter().map(|s| format!("{s}\n")).collect::<String>();
                 let clean = MD1.map(str::to_string).to_vec();
                 let mut bad = clean.clone();
                 bad[0] = damage_at(&bad[0], &[10, 12, 14, 16, 18]);
@@ -212,7 +219,6 @@ fn repair_parity_against_each_format() {
             "mk" => {
                 let mut d = MK1.map(str::to_string).to_vec();
                 d[1] = damage_at(&d[1], &[20]);
-                let join = |v: &[String]| v.iter().map(|s| format!("{s}\n")).collect::<String>();
                 for body in [join(&MK1.map(str::to_string)), join(&d)] {
                     cases.push((body.clone(), vec![], vec![], false));
                     cases.push((body, vec!["--json"], vec!["--json"], true));
