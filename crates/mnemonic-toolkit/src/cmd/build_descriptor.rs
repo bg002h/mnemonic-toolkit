@@ -254,8 +254,9 @@ fn read_spec<R: Read>(args: &BuildDescriptorArgs, stdin: &mut R) -> Result<Strin
     };
     match args.spec.as_deref() {
         Some("-") => read_stdin(stdin),
-        Some(path) => std::fs::read_to_string(path)
-            .map_err(|e| crate::error::read_error(format!("--spec {path}"), e)),
+        Some(path) => std::fs::read_to_string(path).map_err(|e| {
+            crate::error::read_error(crate::argv_shape::shown_at("--spec", path, None), e)
+        }),
         None => {
             if std::io::stdin().is_terminal() {
                 Err(ToolkitError::Usage(

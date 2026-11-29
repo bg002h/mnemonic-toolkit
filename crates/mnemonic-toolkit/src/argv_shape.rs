@@ -269,60 +269,56 @@ pub(crate) fn looks_like_ms1(raw: &str) -> bool {
 /// itself (its `--flag=value` / `name=value` value, as `argv_carrier` splits
 /// it), else the first `=`-split part it names (§3.2 "Which tokens": a table
 /// value such as `--from=xpub=<mt1>` holds the material one `=` further in;
-/// T1 review r1 I1).
+/// T1 review r1 I1). The class is mt's, with `0X` stripped as `0x` is
+/// ([`upper_0x`]; T1 re-review r3 R3-I1).
 fn carrier_of(t: &str) -> Option<(Carrier, &str)> {
-    // A `Transaction` is kept only when the value is one (`is_transaction`).
-    let real = |c: Carrier, v: &str| c != Carrier::Transaction || is_transaction(v);
-    if let Some(c) = argv_carrier(t) {
-        let v = split_flag_value(t).1;
-        if real(c, v) {
-            return Some((c, v));
-        }
+    let of = |v: &str| argv_carrier(v).or_else(|| upper_0x(split_flag_value(v).1));
+    if let Some(c) = of(t) {
+        return Some((c, split_flag_value(t).1));
     }
-    t.split('=')
-        .skip(1)
-        .find_map(|p| argv_carrier(p).filter(|&c| real(c, p)).map(|c| (c, p)))
+    t.split('=').skip(1).find_map(|p| of(p).map(|c| (c, p)))
 }
 
-/// Whether a value `argv_carrier` called `Transaction` is one (T1 re-review r2
-/// m4): a base64 PSBT (`cHNidP…`), a hex PSBT (`70736274ff…`), or hex whose
-/// bytes begin with a transaction version (1 to 3) and decode as a
-/// transaction or a truncated prefix of one (a character lost in copying).
-/// Long hex that is no transaction (a message, a hash, a key) is left to its
-/// verb, whose own error answers it.
-fn is_transaction(value: &str) -> bool {
-    let t = value.trim_matches(|c: char| !c.is_ascii_alphanumeric());
-    if t.starts_with("cHNidP") {
-        return true;
-    }
-    let hex: Zeroizing<String> =
-        Zeroizing::new(value.chars().filter(char::is_ascii_hexdigit).collect());
-    let even = &hex[..hex.len() & !1];
-    if even.len() >= 10 && even[..10].eq_ignore_ascii_case("70736274ff") {
-        return true;
-    }
-    let Ok(bytes) = (0..even.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&even[i..i + 2], 16))
-        .collect::<Result<Vec<u8>, _>>()
-    else {
-        return false;
-    };
-    let bytes = Zeroizing::new(bytes);
-    if bytes.len() < 4
-        || !(1..=3).contains(&u32::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-        ]))
-    {
-        return false;
-    }
-    match bitcoin::consensus::encode::deserialize_partial::<bitcoin::Transaction>(&bytes) {
-        Ok(_) => true,
-        Err(bitcoin::consensus::encode::Error::Io(e)) => {
-            e.kind() == bitcoin::io::ErrorKind::UnexpectedEof
+/// mt strips only a lowercase `0x` before its 100-hex-digit test; `0X` plus
+/// a transaction is the same transaction (T1 re-review r3 R3-I1).
+fn upper_0x(value: &str) -> Option<Carrier> {
+    let i = value.find("0X")?;
+    let mut s = Zeroizing::new(value.to_string());
+    s.replace_range(i..i + 2, "0x");
+    (argv_carrier(&s) == Some(Carrier::Transaction)).then_some(Carrier::Transaction)
+}
+
+/// The one flag whose legitimate input may be 100+ hex digits, so the hex
+/// rule does not judge it (T1 re-review r3 R3-I1): `verify-message
+/// --message` (a message may be any text). A PSBT there is still refused;
+/// the verb's errors never print the message.
+fn long_hex_exempt(verb: Option<&str>, role: &Role) -> bool {
+    verb == Some("verify-message")
+        && match role {
+            Role::Value { id } => id == "message",
+            Role::Flag {
+                id: Some(id),
+                inline: true,
+            } => id == "message",
+            _ => false,
         }
-        Err(_) => false,
-    }
+}
+
+/// A base64 (`cHNidP`) or hex (`70736274ff`) PSBT, as `argv_carrier` reads
+/// one: squashed of everything but letters, digits, `+`, `/` and `=`.
+fn psbt_shaped(value: &str) -> bool {
+    let s: Zeroizing<String> = Zeroizing::new(
+        value
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+            .collect(),
+    );
+    let s = s.trim_start_matches('=');
+    let hex = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
+    s.starts_with("cHNidP") || (hex.len() >= 10 && hex[..10].eq_ignore_ascii_case("70736274ff"))
 }
 
 /// The token, or any `=`-split part of it, is ms1-shaped (ms's `argv_candidates`
@@ -472,6 +468,34 @@ pub(crate) fn shown_at(flag: &str, value: &str, position: Option<usize>) -> Stri
         }
     } else {
         format!("{flag} {value}")
+    }
+}
+
+/// A parser's error `detail` about a typed `value` as a message shows it
+/// (T1 re-review r3 item 2): unchanged when the value is not
+/// `mt_cli::argv::dense_value`; else the value named by [`shown`], with the
+/// detail only when it quotes none of the value (no 16 of its letters and
+/// digits in a row). Material the classifier does not name (hex with a
+/// typo, a PSBT missing its first character) is never printed back.
+pub(crate) fn parse_detail(flag: &str, value: &str, detail: &str) -> String {
+    if !mt_cli::argv::dense_value(value) {
+        return detail.to_string();
+    }
+    let norm = |s: &str| -> Zeroizing<Vec<u8>> {
+        Zeroizing::new(
+            s.bytes()
+                .filter(u8::is_ascii_alphanumeric)
+                .map(|b| b.to_ascii_lowercase())
+                .collect(),
+        )
+    };
+    let (v, d) = (norm(value), norm(detail));
+    let quotes = v.windows(16).any(|w| d.windows(16).any(|x| x == w));
+    let named = shown(flag, value);
+    if quotes {
+        format!("{named} does not parse (the parser's message quotes it, so it is not shown)")
+    } else {
+        format!("{named}: {detail}")
     }
 }
 
@@ -655,7 +679,11 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
                 continue;
             }
             // §1.2, §3.2 item 2 (T1 review r1 I2): a signed raw transaction
-            // or a finalized PSBT is as bearer as its mt1 form, as in `mt`.
+            // or a finalized PSBT is as bearer as its mt1 form, as in `mt`,
+            // except long hex on the one flag that may take it (r3 R3-I1).
+            Some(Carrier::Transaction)
+                if long_hex_exempt(verb_s, &scan.roles[i])
+                    && !carrier_of(t).is_some_and(|(_, v)| psbt_shaped(v)) => {}
             Some(Carrier::Transaction) => {
                 hits.push(Hit {
                     position: i,

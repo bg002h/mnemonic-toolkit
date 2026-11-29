@@ -351,7 +351,7 @@ fn echoing_flags_name_a_dense_value_by_argument() {
     for (verb, flag) in ECHOING {
         let (_, _, err) = run(&[verb, flag, &v]);
         assert!(
-            err.contains(&format!("the {flag} value (argument 2, {n} characters)")),
+            err.contains(&format!("the {flag} value (argument 3, {n} characters)")),
             "{verb} {flag}: {err}"
         );
         assert!(!leaks(&v, &err), "{verb} {flag}: {err}");
