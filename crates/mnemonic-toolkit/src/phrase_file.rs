@@ -294,6 +294,8 @@ pub(crate) struct Faults {
     pub fallback_write: bool,
     /// Replace `T` with another file after it is written, before the link.
     pub swap_temp: bool,
+    /// Step 3's unlink of `T` fails (not NotFound); the link itself succeeds.
+    pub unlink_temp: bool,
 }
 
 /// What happened at the name.
@@ -502,7 +504,11 @@ pub(crate) fn write_new(
     };
 
     // Step 3: unlink T on every outcome of step 2.
-    let unlinked = fs::remove_file(&t);
+    let unlinked = if faults.unlink_temp {
+        Err(io::Error::other("injected unlink failure"))
+    } else {
+        fs::remove_file(&t)
+    };
     fsync_dir(dir);
     let mut leftover = None;
     if let Err(e) = unlinked {
@@ -651,6 +657,24 @@ mod tests {
         let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
         assert!(r.is_err(), "{r:?}");
         assert!(!d.path().join("seed-x.txt").exists());
+    }
+
+    #[test]
+    fn unlink_failure_reports_leftover_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let faults = Faults {
+            unlink_temp: true,
+            ..Faults::default()
+        };
+        let o = write_new(d.path(), "seed-x.txt", WORDS, faults).unwrap();
+        match o {
+            Outcome::Written { leftover, .. } => {
+                let t = leftover.expect("leftover temp must be reported");
+                assert!(t.exists(), "the temp copy is still there: {t:?}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(d.path().join("seed-x.txt").exists());
     }
 
     fn entries(dir: &Path) -> Vec<String> {
