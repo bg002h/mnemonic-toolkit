@@ -83,7 +83,8 @@ fn normalise_stderr(s: &str, tool: &str) -> String {
         if line.starts_with(&format!("note: `{tool} repair` is deprecated")) {
             continue;
         }
-        if line.starts_with("warning: stdout carries") {
+        // The output-class advisory (each tool words its own class line).
+        if line.starts_with("warning: stdout carries") || line.starts_with("note: stdout is ") {
             continue;
         }
         let mut l = line
