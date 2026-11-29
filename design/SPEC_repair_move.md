@@ -227,14 +227,19 @@ on the whole token and on each `=`-split part.
    `--flag=value` token).
 2. **`Mt1` and `Transaction` are bearer on every verb:** 8, with the purge
    block. No toolkit verb takes mt1 or a transaction on argv. A
-   `Transaction` from `argv_carrier` is acted on only when the value is one
-   (T1 re-review r2 m4): a base64 PSBT (`cHNidP…`), a hex PSBT
-   (`70736274ff…`), or hex whose bytes begin with a transaction version (1
-   to 3) and decode as a transaction or a truncated prefix of one. Other
-   long hex (a `verify-message --message`, a hash, a key) goes on to its
-   verb, whose own error answers it. The refusal's remedy is verb-neutral:
-   no `mnemonic` verb takes a transaction, so it says to keep it in a file
-   and hand the file (or stdin) to the tool that reads it. A `Carrier`
+   `Transaction` is mt's class (T1 re-review r3 R3-I1, which reverts the
+   r2 m4 narrowing): any 100+ hex digits of either parity, with `0x`
+   stripped, whatever they decode as, and the base64 and hex PSBT shapes.
+   The toolkit also strips `0X`, which mt does not (a stated difference:
+   the toolkit refuses more). One flag is exempt from the hex rule, by name,
+   because its legitimate input may be 100+ hex digits:
+   `verify-message --message` (spaced or `--message=`). A PSBT shape there
+   is still refused, and that verb's errors never print the message. No
+   other value flag takes 100+ hex legitimately (`nostr --pubkey` and
+   `build-descriptor --hash` take at most 66 and 64; a secret hex value is
+   `argv_guard`'s, §3.2 "Which tokens"). The refusal's remedy is
+   verb-neutral: no `mnemonic` verb takes a transaction, so it says to keep
+   it in a file and hand the file (or stdin) to the tool that reads it. A `Carrier`
    variant this build does not know is bearer.
 3. **`ElidedMt1` is not refused** (a stated difference from `mt`, which
    refuses it). The token goes on as usual:
@@ -305,7 +310,16 @@ on the whole token and on each `=`-split part.
    inherits this inside `repair::run`. A free-text field the toolkit prints
    back on purpose (a label) follows mt's legend rule (SPEC_mt §8.2f, L1
    review r3): named by position only when dense and holding a word of 16+
-   letters and digits that is no short hex id.
+   letters and digits that is no short hex id. A parser's error that quotes
+   the typed value (T1 re-review r3 item 2: `compare-cost --descriptor` and
+   `--miniscript`, `export-wallet --descriptor`) keeps its text only when
+   the value is not dense or the text quotes none of it (no 16 of its
+   letters and digits in a row); otherwise it says *"the `--flag` value
+   (argument N, L characters) does not parse"* and drops the parser's text.
+   An unreadable path (`export-wallet --from-import-json`, `build-descriptor
+   --spec`) is shown by the same rule. So material the classifier does not
+   name (`0X` hex in mt, hex with a non-hex typo, a base64 PSBT missing its
+   first character) is not printed back by these paths either.
 
 **Resolved in T1 (review r4, minor):** m-r4-1, `got` is printed only for a
 known HRP (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`) rather than any prefix of
@@ -353,7 +367,7 @@ output-class advisory is printed for mt1.
 | mt-6 | mt | closed stdout, `/dev/full`, read-only fd 1 | identical (§1.1) |
 | mt-8 | toolkit | `--separator space` | the toolkit takes the keyword `space`, as its other grouping flags do (any whitespace without a newline is also taken; anything else is 64); `mt repair --separator space` is 64. A stated difference; parity does not test it (T1 review r1, decision 3) |
 | mt-9 | toolkit | `--out` naming stdout or the `--in` file, under `--mt1` | refused (8) before any read, by §2.1, which is stricter than `mt` (`mt repair --out F > F` exits 16 with nothing on stdout). The refusal names the `--out` value by its own argument number. The argument number in mt's `--out` legend also differs by one (the toolkit's argv holds `--mt1`). A stated difference; parity does not test it (T1 review r1, decision 9, M1) |
-| mt-10 | toolkit | a raw transaction or PSBT on argv | refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2); `mt` refuses any 100+ hex, the toolkit only hex that decodes as a transaction (or a truncated one) and PSBTs, so long hex values its verbs take reach them |
+| mt-10 | toolkit | a raw transaction or PSBT on argv | refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2); the class is `mt`'s (any 100+ hex, `0x` stripped, and PSBTs), and the toolkit also strips `0X`; long hex on `verify-message --message` alone reaches its verb, which never prints it (T1 re-review r3 R3-I1) |
 | ms-1 | ms | `--in` and `--out` (0600, not written at 22) | added for ms1. A BCH-corrected ms1 is written, as `ms repair --out` writes it (20, VERIFY-ME, as in `ms`). An indel candidate that needed a substitution (`--max-subst`, no `ms` counterpart) is **not** written: stderr says why and points to verifying the candidate on stdout, the safer of the two choices (a file holds no warning; T1 review r1 M11) |
 | ms-2 | ms | hashlock preimage plates | T0 bumps ms-codec, then T1 repairs them; `ms repair` hides only after (§5) |
 | ms-3 | ms | a wrapped card joins | join only when no single line has a valid ms1 length and the joined text does |
