@@ -72,6 +72,7 @@ versa) fails the lint.
 | `mnemonic slip39-split` | [`mnemonic slip39-split`](#mnemonic-slip39-split) |
 | `mnemonic verify-bundle` | [`mnemonic verify-bundle`](#mnemonic-verify-bundle) |
 | `mnemonic verify-message` | [`mnemonic verify-message`](#mnemonic-verify-message) |
+| `mnemonic verify-nonce` | [`mnemonic verify-nonce`](#mnemonic-verify-nonce) |
 | `mnemonic word-card` | [`mnemonic word-card`](#mnemonic-word-card) |
 | `mnemonic xpub-search account-of-descriptor` | [`mnemonic xpub-search account-of-descriptor`](#mnemonic-xpub-search-account-of-descriptor) |
 | `mnemonic xpub-search address-of-xpub` | [`mnemonic xpub-search address-of-xpub`](#mnemonic-xpub-search-address-of-xpub) |

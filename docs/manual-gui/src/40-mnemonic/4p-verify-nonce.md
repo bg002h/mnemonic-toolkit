@@ -1,0 +1,136 @@
+# `mnemonic verify-nonce` {#mnemonic-verify-nonce}
+
+**Check a signing device's nonces.** Load a fresh **test seed** into a
+hardware signer, have it sign a PSBT, and give `verify-nonce` the same
+test seed, the PSBT you gave the device and what the device returned.
+For every signature made by a key of that seed, it recomputes the
+nonce the device should have used (RFC 6979 for ECDSA, with or without
+low-R grinding; BIP 340 with all-zero auxiliary data for taproot) and
+compares it with the nonce in the signature.
+\index{mnemonic verify-nonce}
+
+**Use a test seed, never your real one.** The command needs the seed's
+private keys to recompute the nonces, and its whole point is to be run
+on a seed you can afford to expose. Nothing is broadcast and no key
+leaves the machine.
+
+A pass shows that this device, for this seed and this PSBT, produced
+the deterministic nonce its scheme prescribes: it did not choose a
+nonce that leaks the key. It cannot show what the device does with
+other seeds or other transactions, nor rule out a device that behaves
+only when it is being tested. A device that uses random nonces (or
+random BIP 340 auxiliary data) is reported *unverifiable*, not as a
+failure: those signatures may be fine but cannot be checked.
+
+Exit codes add up: 0 all signatures match and the device changed
+nothing unexpected; 1 a mismatch (wrong nonce, sighash not requested,
+or a requested key or path left unsigned); 2 an invalid signature or a
+PSBT the device changed in a way it may not; 4 something could not be
+verified (a random nonce, a weaker check without `--unsigned-psbt`, or
+a field the device added); 8 a refused input such as a secret on argv;
+32 an I/O error; 64 a usage error. The full table, the verdicts and
+the JSON shape are in the CLI manual's `mnemonic verify-nonce` section.
+
+> **GUI form:** the form for this command arrives with the matching
+> mnemonic-gui release; until then run it from a terminal.
+
+## Outline {#mnemonic-verify-nonce-outline}
+
+- [`--from`](#mnemonic-verify-nonce-from) — the test seed
+- [`--input`](#mnemonic-verify-nonce-input) — check only these inputs
+- [`--json`](#mnemonic-verify-nonce-json) — emit one JSON object
+- [`--language`](#mnemonic-verify-nonce-language) — BIP-39 wordlist language
+- [`--no-explain`](#mnemonic-verify-nonce-no-explain) — leave out the nonce-type explanations
+- [`--origin-path`](#mnemonic-verify-nonce-origin-path) — a key path the PSBT does not record
+- [`--passphrase`](#mnemonic-verify-nonce-passphrase) — BIP-39 passphrase
+- [`--passphrase-stdin`](#mnemonic-verify-nonce-passphrase-stdin) — read the passphrase from stdin
+- [`--psbt`](#mnemonic-verify-nonce-psbt) — the PSBT the device returned
+- [`--show-nonce`](#mnemonic-verify-nonce-show-nonce) — also print the nonce scalars
+- [`--signed-tx`](#mnemonic-verify-nonce-signed-tx) — the signed transaction the device returned
+- [`--unsigned-psbt`](#mnemonic-verify-nonce-unsigned-psbt) — the PSBT you gave the device
+- [`--variant`](#mnemonic-verify-nonce-variant) — the expected nonce scheme
+
+## `--from` {#mnemonic-verify-nonce-from}
+
+The test seed, in the same forms as `restore`: `phrase=`, `entropy=`,
+`ms1=` or `seedqr=`. Give the value as `-` (stdin) or `@env:VAR`; a
+literal secret typed into the command line is refused (exit 8).
+
+## `--input` {#mnemonic-verify-nonce-input}
+
+Check only this input (repeatable). An index past the last input is an
+error.
+
+## `--json` {#mnemonic-verify-nonce-json}
+
+Boolean flag. Emit one JSON object instead of the text report; its
+`exit_code` equals the process exit status.
+
+## `--language` {#mnemonic-verify-nonce-language}
+
+The BIP-39 wordlist language for `phrase=` and `seedqr=` (default
+English).
+
+## `--no-explain` {#mnemonic-verify-nonce-no-explain}
+
+Boolean flag. Leave out the closing explanation of the nonce types.
+
+## `--origin-path` {#mnemonic-verify-nonce-origin-path}
+
+The master-to-key path of a seed key the PSBT carries no derivation
+record for. A bare `PATH` is tried on every input; `@i=PATH` on input
+`i` only. Repeatable.
+
+## `--passphrase` {#mnemonic-verify-nonce-passphrase}
+
+The test seed's BIP-39 passphrase. `-` reads it from stdin; `@env:VAR`
+from an environment variable.
+
+## `--passphrase-stdin` {#mnemonic-verify-nonce-passphrase-stdin}
+
+Boolean flag. Read the passphrase from stdin. Conflicts with
+`--passphrase`.
+
+## `--psbt` {#mnemonic-verify-nonce-psbt}
+
+The PSBT the device returned: BIP 174 version 0, binary or base64; `-`
+reads stdin. Exactly one of `--psbt` and `--signed-tx` is required.
+
+## `--show-nonce` {#mnemonic-verify-nonce-show-nonce}
+
+Boolean flag. Also print the nonce scalars. A nonce together with its
+signature reveals the private key, so stderr then carries a
+private-key-material advisory. Use it only with a test seed.
+
+## `--signed-tx` {#mnemonic-verify-nonce-signed-tx}
+
+The signed transaction the device returned, as hex; its scriptSigs
+and witnesses are the signatures checked. Needs `--unsigned-psbt`.
+
+## `--unsigned-psbt` {#mnemonic-verify-nonce-unsigned-psbt}
+
+The PSBT you gave the device. Every expectation (amounts, scripts,
+derivation records, the requested sighash) comes from it. Required
+with `--signed-tx`. Without it the check relies on what the device
+returned and cannot exit 0.
+
+## `--variant` {#mnemonic-verify-nonce-variant}
+
+The expected nonce scheme: `auto` (default), `rfc6979`,
+`rfc6979-low-r` or `bip340-zero-aux`. `auto` infers the ECDSA variant
+from the signatures that can tell the two apart and prints it; pin
+that value on later runs of the same device.
+
+## Worked example — check a device's signatures
+
+1. Load a fresh test seed into the device and make a PSBT that spends
+   from one of its addresses.
+2. Keep a copy of that PSBT, have the device sign it, and save what it
+   returns.
+3. Run `mnemonic verify-nonce --from phrase=- --unsigned-psbt
+   given.psbt --psbt signed.psbt`, typing the test phrase on stdin.
+
+Each signature gets a block naming its input, key, expected and
+observed nonce and a verdict, followed by a summary line and the
+variant `auto` inferred. Exit 0 means every signature from the seed
+matched and the device changed nothing it should not have.

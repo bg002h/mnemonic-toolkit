@@ -196,6 +196,7 @@ Commands:
   compare-cost      compare wsh-vs-tr per-spending-condition cost for a miniscript or descriptor
   xpub-search       search for a target (xpub, descriptor, address, or passphrase) under a seed or xpub
   verify-message    verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
+  verify-nonce      check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
   restore           emit a watch-only restore document (single-sig) from a seed + optional passphrase
   build-descriptor  build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
   word-card         encode an mk1/md1 card as an engravable BIP-39 Word Card (+ optional RAID), or --decode one back
