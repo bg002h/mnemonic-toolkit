@@ -633,9 +633,15 @@ fn unknown_hrp_long_positional_echo_truncated() {
         !stderr.contains(&long),
         "the full unknown-HRP string must not be echoed; got stderr: {stderr}"
     );
+    // design/SPEC_repair_move.md §3.2 item 7: not even the 12-character head
+    // is echoed now; the value is named by position and length.
     assert!(
-        stderr.contains(&format!("{truncated_head}…")),
-        "expected the truncated head + ellipsis ({truncated_head}…); got stderr: {stderr}"
+        !stderr.contains(&truncated_head),
+        "no character run of the value may be echoed; got stderr: {stderr}"
+    );
+    assert!(
+        stderr.contains("argument 3 (51 characters)"),
+        "expected position and length; got stderr: {stderr}"
     );
     assert!(
         stderr.contains("does not begin with a recognized HRP prefix"),

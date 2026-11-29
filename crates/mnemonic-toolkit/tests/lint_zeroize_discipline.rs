@@ -460,6 +460,20 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/cmd/inspect.rs",
         evidence: &["entropy: zeroize::Zeroizing<Vec<u8>>", "Zeroizing::new"],
     },
+    // ---- argv_shape.rs + cmd/repair.rs (T1, design/SPEC_repair_move.md
+    //      §3.2 item 6 and ms-1): an ms1 admitted under --allow-argv-secret is
+    //      held as Zeroizing<String> until the router takes it; the repaired
+    //      ms1 written by `repair --out` is a Zeroizing<String> body ----
+    ZeroizeRow {
+        label: "argv_shape admitted positional ms1 held as Zeroizing<String> — T1 §3.2 item 6",
+        source_file: "src/argv_shape.rs",
+        evidence: &["Vec<(usize, Zeroizing<String>)>", "Zeroizing::new(t.clone())"],
+    },
+    ZeroizeRow {
+        label: "repair --out body (the repaired ms1 line) is Zeroizing<String> — T1 ms-1",
+        source_file: "src/cmd/repair.rs",
+        evidence: &["zeroize::Zeroizing::new(body)"],
+    },
     // ---- slot_input.rs (v0.67.0 — L22: stdin/@env: secret no longer lingers
     //      in a bare String; SlotInput.value is a SecretString) ----
     ZeroizeRow {
@@ -593,7 +607,7 @@ const TEST_ONLY_SECRET_FILES: &[&str] = &[
 /// make the scan vacuously pass. Deleting a secret-bearing file is a
 /// conscious security-adjacent choice, so requiring a deliberate floor edit
 /// is the correct friction. Mirrors the `ZEROIZE_ROWS.len()` count guard.
-const SECRET_FILE_FLOOR: usize = 40;
+const SECRET_FILE_FLOOR: usize = 42;
 
 /// Recursively collect every `*.rs` under `dir`, returning crate-root-relative
 /// forward-slash paths (matching `ZEROIZE_ROWS.source_file` form).

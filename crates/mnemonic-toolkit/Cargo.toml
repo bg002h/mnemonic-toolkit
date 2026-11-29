@@ -83,6 +83,20 @@ mk-codec = "0.4.1"
 # only mint-side behaviour (out-of-order slot numbering now mints a decodable
 # card; `encode_payload` decodes its own output and returns the decoder's error).
 md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e11b4ce10ff35bb2a65999e37d1c6815c3b699a0" }
+# `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
+# target `mt_cli`, the code `mt repair` runs, called in process, and its
+# exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
+# bg002h/mnemonic-transaction repository, by COMMIT for the reason md-codec is
+# (the offline repro build's `[source]` stanza is keyed on `git+URL?rev=`).
+# Neither is on crates.io. They add no crate the tree did not already hold
+# (mnemonic-io-lib 0.1.3, bitcoin 0.32, clap 4, serde_json; mt-codec needs
+# bitcoin and thiserror).
+#
+# DRAFT PIN: ca92b7a5 is the head of mnemonic-transaction PR #36's branch
+# (claude/project-thread-ddw4xm, L1 folded through review r3). T1 is a draft
+# on an integration branch until #36 merges; the merge pin is L1's tag
+# `mt-cli-v0.3.0` (by its commit), never a PR-branch rev.
+mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "ca92b7a543570b8c9ab4aab65b31ba937920150a" }
 # Word-Card value engine (P6) — the in-workspace RS/RAID/sync/word codec. The
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
@@ -151,6 +165,10 @@ proptest = "1"
 # nameable dev-dependency for `rand::rngs::StdRng` — no new Cargo.lock
 # version, test-only (no production binary impact).
 rand = "0.8"
+# `tests/cli_repair_mt1.rs` (design/SPEC_repair_move.md §7 item 2): the public
+# mt1 corpus (`mt_codec::VECTORS_V1_JSON`) and its alphabet, from the SAME git
+# rev as `mt-cli` above (one Cargo.lock entry; test-only).
+mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "ca92b7a543570b8c9ab4aab65b31ba937920150a" }
 
 [[test]]
 name = "cli_slip39_refusals"

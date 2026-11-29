@@ -25,7 +25,9 @@
 //! "exits non-zero" would therefore pass in **both** worlds: before this row
 //! because a required argument was missing, after it because the separator was
 //! rejected. The invocations below are complete and exit **0 today**, and the
-//! assertion is on clap's `invalid value 'hyphen' for '--separator'`.
+//! assertion is on the toolkit's `is not a value mnemonic accepts for
+//! '--separator'` (clap's text, which echoed the value, is replaced:
+//! design/SPEC_repair_move.md §3.2 item 3).
 
 use assert_cmd::Command;
 
@@ -58,7 +60,7 @@ fn artifact_bodies(stdout: &str) -> Vec<&str> {
                 _ => l,
             };
             let hrp: String = body.chars().take(3).collect();
-            matches!(hrp.as_str(), "ms1" | "mk1" | "md1").then_some(body)
+            matches!(hrp.as_str(), "ms1" | "mk1" | "md1" | "mt1").then_some(body)
         })
         .collect()
 }
@@ -137,8 +139,26 @@ fn carriers() -> Vec<Carrier> {
             },
             stdin: shares[1].clone(),
         },
+        Carrier {
+            // `repair --mt1` (design/SPEC_repair_move.md §2): `mt repair`'s
+            // layout flags, on a clean public mt1 set (mt-codec's corpus
+            // vector "even"), which repairs to itself at exit 0.
+            name: "repair",
+            args: args(&["repair", "--mt1"]),
+            stdin: MT1_EVEN.join("\n"),
+        },
     ]
 }
+
+/// mt-codec `mt1_v1.json` vector "even" (public): a clean complete mt1 set.
+const MT1_EVEN: [&str; 6] = [
+    "mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax",
+    "mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp",
+    "mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5",
+    "mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz",
+    "mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve",
+    "mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf",
+];
 
 /// The subcommands the BINARY says carry `--group-size`, read out of its own
 /// `gui-schema` JSON rather than out of this file's imagination.
@@ -292,7 +312,10 @@ fn retired_separator_values_are_refused_on_every_carrier() {
                 .failure();
             let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
             assert!(
-                stderr.contains(&format!("invalid value '{retired}' for '--separator")),
+                // §3.2 item 3: the value is named by position. (A value under
+                // 16 characters keeps the parser's reason, which may quote it.)
+                stderr.contains("is not a value mnemonic accepts for '--separator")
+                    && stderr.contains("error: argument "),
                 "{}: --separator {retired} must be REFUSED by the value parser; \
                  stderr was:\n{stderr}",
                 c.name
