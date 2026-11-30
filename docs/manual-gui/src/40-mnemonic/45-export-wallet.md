@@ -352,7 +352,7 @@ Accepts only `tr-multi-a` / `tr-sortedmulti-a` with
 `--taproot-internal-key @N`, or a `--descriptor` of the same shape (one
 `multi_a` / `sortedmulti_a` leaf). Emits the same one-line descriptor as
 `descriptor`, or `{"name","desc"}` JSON when `--wallet-name` is set (1-30
-printable ASCII). Refuses (exit 1) what Edge would refuse or register
+printable ASCII). Refuses (exit 2) what Edge would refuse or register
 differently: a NUMS or bare-key internal key, a missing or `00000000`
 fingerprint, an origin path that does not fit the xpub, a repeated key,
 more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by

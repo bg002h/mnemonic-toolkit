@@ -78,7 +78,7 @@ export with `mnemonic export-wallet --format coldcard-edge`.
 
 As in the [2-of-3 flow](#multi-source-2-of-3-multisig), each cosigner's
 phrase comes from an environment variable (`--slot @N.phrase=@env:VAR`):
-a phrase typed on the command line is refused (exit 2).
+a phrase typed on the command line is refused (exit 8).
 
 ```sh
 export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'

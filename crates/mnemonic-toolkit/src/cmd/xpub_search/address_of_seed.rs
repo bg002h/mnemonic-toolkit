@@ -424,8 +424,9 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         &args.add_path,
     )?;
     if u64::from(args.gap_limit) > 1 << 31 || args.gap_limit == 0 {
-        return Err(refuse(
-            "--gap-limit must be between 1 and 2147483648 (2^31)",
+        return Err(ToolkitError::Usage(
+            "xpub-search address-of-seed: --gap-limit must be between 1 and 2147483648 (2^31)"
+                .into(),
         ));
     }
     // One stdin reader (SPEC §2).
@@ -458,8 +459,7 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         readers.push((*s, format!("--from #{i} =-")));
     }
     let rd: Vec<(bool, &str)> = readers.iter().map(|(b, s)| (*b, s.as_str())).collect();
-    crate::passphrase_input::refuse_second_stdin(&rd)
-        .map_err(|e| refuse(e.to_string().trim_start_matches("error: ").to_string()))?;
+    crate::passphrase_input::refuse_second_stdin(&rd)?;
 
     let network = args.network;
 
@@ -537,7 +537,7 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         Some(d.clone())
     } else if let Some(f) = &args.descriptor_file {
         let s = std::fs::read_to_string(f)
-            .map_err(|e| ToolkitError::BadInput(format!("--descriptor-file: {e}")))?;
+            .map_err(|e| crate::error::read_error("--descriptor-file", e))?;
         refuse_private("--descriptor-file", &s)?;
         Some(s.trim().to_string())
     } else {
@@ -549,8 +549,9 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         Some(md1_template(&args.descriptor_from, stdin)?)
     };
     if descriptor_text.is_none() && md1_intake.is_none() && !args.cosigner.is_empty() {
-        return Err(refuse(
-            "--cosigner needs --descriptor: a single-sig wallet has no cosigner",
+        return Err(ToolkitError::Usage(
+            "xpub-search address-of-seed: --cosigner needs --descriptor: a single-sig wallet has no cosigner"
+                .into(),
         ));
     }
 
@@ -706,7 +707,7 @@ fn intake_seeds<R: Read, W: Write, E: Write>(
             let mut buf = Zeroizing::new(String::new());
             stdin
                 .read_to_string(&mut buf)
-                .map_err(|e| ToolkitError::BadInput(format!("stdin read: {e}")))?;
+                .map_err(|e| crate::error::read_error("stdin read", e))?;
             (SecretRef::Stdin, Zeroizing::new(buf.trim().to_string()))
         } else if let Some(v) = f.value.strip_prefix("@env:") {
             (
@@ -789,7 +790,7 @@ fn md1_template<R: Read>(values: &[String], stdin: &mut R) -> Result<Md1Template
             let mut s = String::new();
             stdin
                 .read_to_string(&mut s)
-                .map_err(|e| ToolkitError::BadInput(format!("stdin read: {e}")))?;
+                .map_err(|e| crate::error::read_error("stdin read", e))?;
             chunks.extend(s.split_whitespace().map(str::to_string));
         } else {
             chunks.extend(c.split_whitespace().map(str::to_string));

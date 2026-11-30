@@ -60,7 +60,7 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
-phrase typed on the command line (exit 2), where other processes could
+phrase typed on the command line (exit 8), where other processes could
 read it. See [Secret material on argv is REFUSED](#argv-refusal).
 
 Three additions vs. [Your first bundle](#your-first-bundle):

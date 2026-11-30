@@ -67,7 +67,7 @@ printf 'YOUR-PASSPHRASE' |
 If your seed lives on an `ms1` card rather than as words, restore reads
 it directly — `--from ms1=-` reads the card from stdin, or
 `--from ms1=@env:VAR` from the environment (a card typed on the command
-line is refused, exit 2).
+line is refused, exit 8).
 Restore is **watch-only-out and never signs** — it emits public keys,
 addresses, and descriptors only, never `xprv` or WIF. To get an
 importable wallet file rather than a bare descriptor, add `--format`
@@ -206,7 +206,7 @@ Outputs (a 49-character string — one short of the canonical
 
 (The `--from ms1=-` form reads the string from stdin so it never
 lands in `/proc/$PID/cmdline`; passing it inline via
-`--from ms1=<string>` is refused at exit 2 before the command line is
+`--from ms1=<string>` is refused at exit 8 before the command line is
 parsed.)
 
 If the length is correct but a character is wrong, the codex32

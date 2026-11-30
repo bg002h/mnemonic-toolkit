@@ -570,7 +570,7 @@ sections.
   passphrase). The file holds the bare words and one newline, so
   `bundle --slot @0.phrase=-` reads it back. It never replaces
   anything: the same words already there print `already saved`;
-  anything else there is refused (exit 1). It needs `--to phrase`.
+  anything else there is refused (exit 8). It needs `--to phrase`.
 - `--name-with-passphrase-fp` (only with `--phrase-out-dir` and a
   non-empty `--passphrase`) adds the passphrase-applied fingerprint
   to the name. It gives anyone holding the file an offline

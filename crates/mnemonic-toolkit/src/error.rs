@@ -327,7 +327,7 @@ pub enum ToolkitError {
     Refused(String),
     /// `convert --phrase-out-dir`: an entry is already at the file's name and
     /// it is not the same bytes (a different file, a symlink, a FIFO, a
-    /// directory, an oversized file). Nothing is written. Exit 1.
+    /// directory, an oversized file). Nothing is written. Exit 8 (spec §3 test 5).
     PhraseFileExists {
         path: String,
         reason: String,

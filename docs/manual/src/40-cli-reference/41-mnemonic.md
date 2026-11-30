@@ -1778,7 +1778,7 @@ PLACEHOLDER — generated from transcripts/41-restore-bip84.out at build
 Stderr carries the watch-only advisory (`note: stdout is watch-only —
 public keys only, cannot spend`). Piping the seed via `--from phrase=-`
 keeps it off the argv; passing `--from phrase="$seed"` inline instead
-is refused at exit 2 before the command line is parsed (see
+is refused at exit 8 before the command line is parsed (see
 [Secret material on argv is REFUSED](#argv-refusal)).
 
 **All four wallet types** (omit `--template`):
@@ -2090,7 +2090,7 @@ mnemonic restore --md1 md1f5przzs... --format bitcoin-core > import.json
 
 Supported for plain k-of-n cards: `bitcoin-core`, `bip388`, `coldcard`,
 `coldcard-multisig`, `jade`, `sparrow`, `electrum`, `bsms`, `descriptor`
-(`coldcard-edge` is refused by every `restore` route, exit 1: restore with
+(`coldcard-edge` is refused by every `restore` route, exit 2: restore with
 `descriptor`, then run `export-wallet --format coldcard-edge --descriptor`)
 (general-policy cards narrow this — descriptor-driven formats emit, k-of-n
 template formats refuse; see the general-policies section above). `specter`
@@ -2492,7 +2492,7 @@ mnemonic electrum-decrypt --ciphertext <VALUE|-> (--decrypt-password <VAL> | --d
 | Flag | Purpose |
 |---|---|
 | `--ciphertext <VALUE\|->` | the Electrum field-encrypted secret as base64; `-` reads from stdin. NOT secret (it is ciphertext) — no argv advisory |
-| `--decrypt-password <VALUE>` | decryption password; `-` reads stdin, `@env:VAR` the environment (the `--passphrase` rule); any other value is refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. Exactly one password form is required |
+| `--decrypt-password <VALUE>` | decryption password; `-` reads stdin, `@env:VAR` the environment (the `--passphrase` rule); any other value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. Exactly one password form is required |
 | `--decrypt-password-file <PATH>` | read the password from a file (single trailing newline stripped) |
 | `--decrypt-password-stdin` | read the password from stdin (raw, NULL-byte preserving); single stdin per invocation (mutually exclusive with `--ciphertext -`) |
 | `--json-out <PATH>` | emit a JSON envelope (`{schema_version, operation, plaintext}`; no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
@@ -2549,7 +2549,7 @@ mnemonic final-word --from <phrase=<value-or-->> [--language <LANGUAGE>] [--json
 
 | Flag | Purpose |
 |---|---|
-| `--from <phrase=<value-or-->>` | partial phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<N-1 words>` form is refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
+| `--from <phrase=<value-or-->>` | partial phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<N-1 words>` form is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--language <LANGUAGE>` | BIP-39 wordlist; one of `english` / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish` (default `english`) |
 | `--json-out <PATH>` | side-effect: write a versioned JSON envelope to `<PATH>` in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
 | `--help` | print help |
@@ -2600,7 +2600,7 @@ stdout-replacement).
 
 | Trigger | Stderr advisory |
 |---|---|
-| Inline `--from phrase=<value>` **with `--allow-argv-secret`** (without it the value is refused at exit 2 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--from phrase=) — pipe via --from phrase=- to avoid /proc/$PID/cmdline exposure` |
+| Inline `--from phrase=<value>` **with `--allow-argv-secret`** (without it the value is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--from phrase=) — pipe via --from phrase=- to avoid /proc/$PID/cmdline exposure` |
 | Stdout is a TTY AND candidate set non-empty | `warning: candidate list is secret material — pairing the partial phrase with any candidate yields a valid seed phrase; do not paste this output into untrusted tools` |
 
 ---
@@ -2633,7 +2633,7 @@ mnemonic seed-xor combine --share <phrase=<value-or-->> ... --shares <N> [OPTION
 
 | Flag | Purpose |
 |---|---|
-| `--from <phrase=<value-or-->>` | master phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<value>` form is refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
+| `--from <phrase=<value-or-->>` | master phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<value>` form is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--shares <N>` | number of shares to emit; must be >= 2 |
 | `--language <LANGUAGE>` | BIP-39 wordlist: `english` (default) / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish` |
 | `--deterministic-from-master` | use Coldcard's SHA256d-deterministic share generation instead of OS CSPRNG; required for byte-equal Coldcard hardware interop |
@@ -2731,7 +2731,7 @@ exit `2`.
 
 | Trigger | Stderr advisory |
 |---|---|
-| Inline `--from phrase=<v>` OR inline `--share phrase=<v>`, **with `--allow-argv-secret`** (without it the value is refused at exit 2 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--from phrase= OR --share phrase=) — pipe via phrase=- to avoid /proc/$PID/cmdline exposure` (per-occurrence) |
+| Inline `--from phrase=<v>` OR inline `--share phrase=<v>`, **with `--allow-argv-secret`** (without it the value is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--from phrase= OR --share phrase=) — pipe via phrase=- to avoid /proc/$PID/cmdline exposure` (per-occurrence) |
 | `split` AND stdout is a TTY | `warning: Seed XOR shares on stdout — each of the N=<n> lines is independently a complete BIP-39 phrase; ALL N shares are required to reconstruct the master; distribute them to N separate locations; do not paste this output into a single untrusted tool. Substitution of a wrong-but-valid-BIP-39 share is undetectable by Seed XOR — verify the recovered wallet's derived address before trusting it.` |
 | `combine` AND stdout is a TTY | `warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet` |
 | `split --deterministic-from-master` with 15/21-word input | `warning: --deterministic-from-master with 15-word input is toolkit-only — Coldcard's xor_seed.py natively supports 12/18/24 only; resulting shares will NOT round-trip a Coldcard device. For Coldcard interop, use 12/18/24-word input.` |
@@ -2896,7 +2896,7 @@ Stdout: the original 24-word phrase.
 >
 > **Passphrase on argv:** the passphrase comes from the environment
 > (`--passphrase @env:SLIP39_PASS`) because a literal `--passphrase TREZOR`
-> is refused at exit 2 before the command line is parsed, like every
+> is refused at exit 8 before the command line is parsed, like every
 > inline secret (see [Secret material on argv is REFUSED](#argv-refusal)).
 > Only with `--allow-argv-secret` does a literal run, and then the toolkit
 > emits `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` on stderr.
@@ -3111,8 +3111,8 @@ test build, and a shipped binary refuses those variables (see Refusals).
 
 | Trigger | Stderr advisory |
 |---|---|
-| Inline secret on argv (`--from`, `--share`), **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing; see [argv refusal](#argv-refusal)) | per-occurrence `warning: secret material on argv (<flag>) — pipe via <alternative> to avoid /proc/$PID/cmdline exposure` |
-| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
+| Inline secret on argv (`--from`, `--share`), **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | per-occurrence `warning: secret material on argv (<flag>) — pipe via <alternative> to avoid /proc/$PID/cmdline exposure` |
+| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | `split` (always, unconditional) | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` followed by `note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag` |
 | `combine` (always, unconditional) | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` followed by `note: verify the recovered wallet's expected derived address before trusting` |
 | `split --json-out` to a world-readable path (Unix) | `warning: --json-out <PATH> inherits umask (file may be world-readable, mode 644); consider --json-out /dev/stdout or chmod 0600 the path before invoking` |
@@ -3242,7 +3242,7 @@ mnemonic ms-shares combine --share <ms1-share-or-> ... [OPTIONS]
 
 | Flag | Purpose |
 |---|---|
-| `--from <phrase=…\|entropy=…>` | secret as `phrase=<value-or->` or `entropy=<hex-or->`; `=-` reads from stdin. Inline forms are refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
+| `--from <phrase=…\|entropy=…>` | secret as `phrase=<value-or->` or `entropy=<hex-or->`; `=-` reads from stdin. Inline forms are refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--threshold <K>` | threshold K — minimum shares needed to recombine (2..=9) |
 | `--shares <N>` | total shares N to emit (K ≤ N ≤ 31) |
 | `--language <LANGUAGE>` | BIP-39 wordlist of the input phrase; ignored for `entropy=` inputs. A non-English language produces a `mnem` share-set so the wordlist survives the split |
@@ -3584,7 +3584,7 @@ is required (clap arg-group; missing/multiple → exit 64).
 
 - `--secret` passes the key via process arguments, which are visible in
   `/proc/$PID/cmdline` and `ps` output, so an inline `--secret <value>` is
-  refused at exit 2 before the command line is parsed (see
+  refused at exit 8 before the command line is parsed (see
   [Secret material on argv is REFUSED](#argv-refusal)). With
   `--allow-argv-secret` it runs and the toolkit warns:
   `warning: secret material on argv (--secret) — pipe via --secret-stdin
@@ -4386,7 +4386,7 @@ consumed natively per the unchanged Mk1 branch).
 |---|---|
 | Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 2 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
+| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
 ### Recovering an incorrect-length card (`--max-indel`) {#mnemonic-repair-max-indel}
 
@@ -4673,7 +4673,7 @@ the full per-error taxonomy.
 | Trigger | Stderr advisory |
 |---|---|
 | Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) — redirect or encrypt ...` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 2 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
+| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
 all-uppercase cards — the BIP-173 QR alphanumeric form — are routed to the
@@ -4715,12 +4715,12 @@ mnemonic xpub-search path-of-xpub \
 
 | Flag | Purpose |
 |---|---|
-| `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
+| `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
-| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
+| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
 | `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
-| `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
+| `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped) |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
 | `--language <LANGUAGE>` | BIP-39 wordlist (default `english`; same options as `seed-xor`) |
@@ -4818,9 +4818,9 @@ demotion](#mnemonic-repair-ms1-substitution-demotion).
 
 | Trigger | Stderr advisory |
 |---|---|
-| Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
-| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
+| Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
+| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
+| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
 #### Candidate path set
 
@@ -5077,12 +5077,12 @@ mnemonic xpub-search passphrase-of-xpub \
 
 | Flag | Purpose |
 |---|---|
-| `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
+| `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
-| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
+| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
 | `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
-| `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 2 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
+| `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
 | `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line (passphrase only in `--json`); exit 1 if none match. One of the mandatory passphrase-source group |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
@@ -5117,7 +5117,7 @@ PHRASE="abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 # Suppose a wallet's account-0 zpub was derived from this seed + passphrase "satoshi".
 # Verify by supplying the passphrase + the target xpub:
 # The phrase goes on stdin and the passphrase in the environment: either
-# one typed on the command line is refused (exit 2).
+# one typed on the command line is refused (exit 8).
 export PASS=satoshi
 printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
     --phrase-stdin \
@@ -5231,9 +5231,9 @@ substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion).
 
 | Trigger | Stderr advisory |
 |---|---|
-| Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
-| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 2 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
+| Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
+| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
+| Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | Every invocation (before search starts) | `note: passphrase verification searches the standard BIP-44/49/84/86 + BIP-48 templates × account range; if the wallet uses a non-standard path, supply --add-path or use \`xpub-search path-of-xpub\` to find the path first.` |
 
 ### `mnemonic xpub-search address-of-seed`
@@ -5355,11 +5355,11 @@ spec's §6.
 |---|---|
 | 0 | one wallet (one per seed when several seeds are searched without a descriptor), every target in it, no twin, mintable by the printed command as printed |
 | 1 | nothing matched (`XpubSearchNoMatch`, `result: "no_match"`) |
-| 2 | malformed phrase or address; or a refusal that needs input (`XpubSearchRefusal`): a slot without a key, more keys than slots, the same seed twice, `--cosigner` without `--descriptor`, a seed that equals no key of a keyed descriptor, targets none of which a searched script can produce, private-key material, `/*h`, a fixed single step, a bare `@N`, a second stdin reader, a count or memory estimate above its ceiling, a malformed `--add-path`, two keys for one `--cosigner @N=` slot, a keyed shape a card cannot record (named by the key you typed) |
+| 2 | malformed phrase or address; or a refusal that needs input (`XpubSearchRefusal`): a slot without a key, more keys than slots, the same seed twice, a seed that equals no key of a keyed descriptor, targets none of which a searched script can produce, private-key material, `/*h`, a fixed single step, a bare `@N`, a count or memory estimate above its ceiling, a malformed `--add-path`, two keys for one `--cosigner @N=` slot, a keyed shape a card cannot record (named by the key you typed) |
 | 4 | a wallet was found but must be verified (`XpubSearchUnverified`, `result: "unverified"`, `reasons` among `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown`, `cap`) |
 | 8 | refused: secret material on argv, or a target on another network |
-| 32 | an unset `@env:VAR`, or a stdout failure |
-| 64 | clap usage error |
+| 32 | an unset `@env:VAR`, an input file or stdin that cannot be read, or a stdout failure |
+| 64 | clap usage error, or a conflict or bad setting on the command line: a second stdin reader, `--cosigner` without `--descriptor`, `--gap-limit` out of range |
 
 ## `mnemonic compare-cost`
 

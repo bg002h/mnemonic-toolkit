@@ -900,8 +900,9 @@ fn g1_bare_at_n_refused() {
 fn refusals_exit_2() {
     let (_, zx) = xpub_at(Z, "m/48'/0'/0'/2'");
     let zs = zx.to_string();
-    // --cosigner without --descriptor.
-    assert_eq!(run_a(&["--cosigner", &zs, "--target-address", S1]).code, 2);
+    // --cosigner without --descriptor is a command-line conflict: 64 (see
+    // fold_i1_cosigner_without_descriptor_exits_64).
+    assert_eq!(run_a(&["--cosigner", &zs, "--target-address", S1]).code, 64);
     // Hardened wildcard.
     assert_eq!(
         run_a(&["--descriptor", "wpkh(@0/*h)", "--target-address", S1]).code,
@@ -944,7 +945,7 @@ fn refusals_exit_2() {
     );
     // A lone 32-byte v0 target without a descriptor.
     assert_eq!(run_a(&["--target-address", M1]).code, 2);
-    // A second stdin reader.
+    // A second stdin reader is a command-line conflict: 64.
     assert_eq!(
         run_with(
             &[
@@ -959,7 +960,7 @@ fn refusals_exit_2() {
             Some(A)
         )
         .code,
-        2
+        64
     );
     // Above the candidate ceiling (u64 range).
     let o = run_az(&[
@@ -1913,7 +1914,7 @@ fn second_stdin_reader_via_descriptor_from_md1() {
         &[],
         Some(A),
     );
-    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert_eq!(o.code, 64, "{}", o.stderr);
     assert!(o.stderr.contains("stdin"), "{}", o.stderr);
 }
 
@@ -1937,7 +1938,7 @@ fn second_stdin_reader_via_descriptor_file_dev_stdin() {
             &envs(),
             Some("wpkh(@0/<0;1>/*)\n"),
         );
-        assert_eq!(o.code, 2, "{path}: {}", o.stderr);
+        assert_eq!(o.code, 64, "{path}: {}", o.stderr);
         assert!(
             o.stderr.contains("--descriptor-file /dev/stdin"),
             "{path}: {}",
@@ -2232,7 +2233,7 @@ fn refusal_wording() {
         &[],
         Some(A),
     );
-    assert_eq!(o.code, 2);
+    assert_eq!(o.code, 64);
     assert_eq!(o.stderr.matches("error:").count(), 1, "{}", o.stderr);
     let o = run_with(
         &["--from", "entropy=@env:E", "--target-address", S1],
@@ -2527,4 +2528,59 @@ fn fable_n3_bad_seedqr_not_echoed() {
         "{}",
         o.stderr
     );
+}
+
+// fold-tk228-w3-1130 I1: command-line conflicts and bad settings are Usage (64).
+#[test]
+fn fold_i1_two_stdin_readers_exit_64() {
+    let o = run_with(
+        &[
+            "--phrase-stdin",
+            "--passphrase-stdin",
+            "--target-address",
+            S1,
+        ],
+        &envs(),
+        Some("x\n"),
+    );
+    assert_eq!(o.code, 64, "{}", o.stderr);
+}
+
+#[test]
+fn fold_i1_cosigner_without_descriptor_exits_64() {
+    let (_, zx) = xpub_at(Z, "m/48'/0'/0'/2'");
+    let zs = zx.to_string();
+    let o = run_a(&["--cosigner", &zs, "--target-address", S1]);
+    assert_eq!(o.code, 64, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("xpub-search address-of-seed: --cosigner needs --descriptor"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn fold_i1_gap_limit_out_of_range_exits_64() {
+    let o = run_a(&["--gap-limit", "0", "--target-address", S1]);
+    assert_eq!(o.code, 64, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("xpub-search address-of-seed: --gap-limit must be between 1 and 2147483648"),
+        "{}",
+        o.stderr
+    );
+}
+
+// fold-tk228-w3-1130 I2: an unreadable input file is IO (32).
+#[test]
+fn fold_i2_missing_descriptor_file_exits_32() {
+    let o = run_a(&[
+        "--descriptor-file",
+        "/nonexistent/fold-i2/x.txt",
+        "--target-address",
+        S1,
+    ]);
+    assert_eq!(o.code, 32, "{}", o.stderr);
+    assert!(o.stderr.contains("--descriptor-file:"), "{}", o.stderr);
 }
