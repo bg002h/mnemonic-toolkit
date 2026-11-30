@@ -98,6 +98,38 @@ pub(crate) fn derive_mk1_chunk_set_id_for_slot(stub: &[u8; 4], slot: u32) -> u32
     derive_mk1_chunk_set_id(stub) ^ slot
 }
 
+/// FIX tk-bundle-index §3.1 — the index md1 stores for the holder's typed
+/// `@i`. md-codec's encoder renumbers placeholders by first occurrence
+/// (`canonicalize_placeholder_indices`); the mk1/ms1 cards and the bundle
+/// header keep the typed numbers. Entry `i` of the result is md1's stored
+/// index for typed `@i`. Probes a clone with per-slot fingerprint markers
+/// (the TLV section cleared first), so the map depends only on the tree and
+/// md-codec's own function, never on the keys. A first-occurrence spelling
+/// gives the identity.
+pub(crate) fn typed_to_wire(d: &Descriptor) -> Result<Vec<usize>, ToolkitError> {
+    let n = d.n as usize;
+    let mut probe = d.clone();
+    probe.tlv = TlvSection::new_empty();
+    probe.tlv.fingerprints = Some((0..d.n).map(|i| (i, [i, 0, 0, 0])).collect());
+    md_codec::canonicalize_placeholder_indices(&mut probe).map_err(ToolkitError::from)?;
+    let mut map: Vec<Option<usize>> = vec![None; n];
+    for (new_idx, fp) in probe.tlv.fingerprints.iter().flatten() {
+        let old = fp[0] as usize;
+        if old < n {
+            map[old] = Some(*new_idx as usize);
+        }
+    }
+    map.into_iter()
+        .map(|m| {
+            m.ok_or_else(|| {
+                ToolkitError::Internal(
+                    "typed_to_wire: md-codec dropped a placeholder marker".into(),
+                )
+            })
+        })
+        .collect()
+}
+
 /// Convert a `bitcoin::bip32::DerivationPath` to md-codec's `OriginPath`.
 /// Used by multisig synthesis where per-cosigner paths come from cosigner
 /// specs (watch-only) or path-family-derived strings (full mode).

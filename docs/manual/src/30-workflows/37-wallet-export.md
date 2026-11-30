@@ -286,7 +286,7 @@ alike.
 
 The most direct form binds an account xpub straight to a template. Add
 `--slot @N.fingerprint=<mfp>` for a real key origin — without it the
-origin defaults to the all-zeros `[00000000/…]` placeholder (derive the
+origin defaults to the all-zeros `[00000000/…]` placeholder and `export-wallet` prints a warning naming that key (derive the
 master fingerprint once with `convert`, exactly as in the four-types
 recipe above):
 
@@ -382,8 +382,9 @@ exactly five line-types: `Name:`, `Policy:`, `Derivation:`,
 shape is accepted byte-for-byte by Blockstream Jade
 (`--format jade` delegates to Coldcard's emitter).
 
-The 2-of-3 wsh-sortedmulti export below uses three Trezor-style test
-xpubs at the BIP-48 wsh path `m/48'/0'/0'/2'`:
+The 2-of-3 wsh-sortedmulti export below uses three test
+xpubs at the BIP-48 wsh path `m/48'/0'/0'/2'` (the third is the all-zeros BIP-39 test
+seed's, master fingerprint `73c5da0a`):
 
 ```sh
 mnemonic export-wallet \
@@ -399,8 +400,8 @@ mnemonic export-wallet \
   --slot @1.xpub=xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6 \
   --slot @1.fingerprint=28645006 \
   --slot @1.path=m/48\'/0\'/0\'/2\' \
-  --slot @2.xpub=xpub6Buxw9MmbkJr4iAw8SACNci2hQNuPCMwt9P7HkK62ZQAW9UcJaQ2bc6ARD892TToQQ9Rp6AHujHxBLXqAsvn5fRnLfnhKSRfz8qtaoyKUYx \
-  --slot @2.fingerprint=5436d724 \
+  --slot @2.xpub=xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf \
+  --slot @2.fingerprint=73c5da0a \
   --slot @2.path=m/48\'/0\'/0\'/2\' \
   --output coldcard-multisig.txt
 ```
@@ -456,5 +457,5 @@ firmware does import it: use `--format coldcard-edge` with
 `mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
 later also accept `--format bip388`, which skips the Edge checks
 `coldcard-edge` runs. For other taproot multisig setups, use
-`--format bitcoin-core` (descriptor) or `--format sparrow`
-(which supports taproot multisig via descriptor-passthrough).
+`--format bitcoin-core` (descriptor) or `--format descriptor`; Sparrow has no
+taproot multisig wallet type, so `--format sparrow` refuses it.

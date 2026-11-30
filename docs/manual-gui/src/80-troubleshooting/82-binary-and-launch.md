@@ -95,7 +95,7 @@ table.
 codes. It exits 0 when you close it (and for `--help` or `--version`),
 64 for a bad command line (it exited 2 before), and 32 when it cannot
 start, for example with no display or a graphics stack that will not
-initialise, after printing `mnemonic-gui: cannot start: …` (it exited
+initialize, after printing `mnemonic-gui: cannot start: …` (it exited
 1 before). 101 is an internal error, and 130 means it was stopped by a
 signal and the clean shutdown timed out. Its `--help` ends with a
 legend listing these five codes. If printing `--help` or `--version`

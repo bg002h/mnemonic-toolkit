@@ -674,7 +674,8 @@ fn bundle_run_unified<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        self_check_bundle(&bundle, args, &expected_entropy)?;
+        let typed_to_wire = (0..resolved.len()).collect::<Vec<usize>>();
+        self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
     Ok(if chosen_origin { EXIT_CHOSEN_ORIGIN } else { 0 })
 }
@@ -2406,7 +2407,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        self_check_bundle(&bundle, args, &expected_entropy)?;
+        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+        self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
     Ok(if chosen_origin { EXIT_CHOSEN_ORIGIN } else { 0 })
@@ -2474,7 +2476,8 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        self_check_bundle(&bundle, args, &expected_entropy)?;
+        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+        self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
     Ok(())
@@ -2803,7 +2806,8 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        self_check_bundle(&bundle, args, &expected_entropy)?;
+        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+        self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
     Ok(())
@@ -3687,6 +3691,7 @@ pub fn self_check_bundle(
     bundle: &Bundle,
     args: &BundleArgs,
     expected_entropy: &[Option<&[u8]>],
+    typed_to_wire: &[usize],
 ) -> Result<(), ToolkitError> {
     // md1 decode.
     let md1_strs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
@@ -3742,7 +3747,13 @@ pub fn self_check_bundle(
                 message: format!("{:?}", e),
             })?;
             if let Some(pubkeys) = pubkeys {
-                check_mk1_xpub_binding(pubkeys, 0, &card, "self-check[mk1_xpub_binding]".into())?;
+                check_mk1_xpub_binding(
+                    pubkeys,
+                    0,
+                    0,
+                    &card,
+                    "self-check[mk1_xpub_binding]".into(),
+                )?;
             }
             if !card.policy_id_stubs.iter().any(|s| *s == expected_stub) {
                 return Err(ToolkitError::BundleMismatch {
@@ -3779,11 +3790,22 @@ pub fn self_check_bundle(
             // keyless template form is single-sig (MkField::Single), so this
             // Multi arm only runs for keyed multisig where pubkeys is Some;
             // skip defensively if absent (template form never reaches here).
+            if typed_to_wire.len() != decoded_cards.len() {
+                return Err(ToolkitError::BundleMismatch {
+                    card: "self-check[mk1_xpub_binding]".into(),
+                    message: format!(
+                        "{} cards but a placeholder map of {}",
+                        decoded_cards.len(),
+                        typed_to_wire.len()
+                    ),
+                });
+            }
             if let Some(pubkeys) = pubkeys {
                 for (i, c) in decoded_cards.iter().enumerate() {
                     check_mk1_xpub_binding(
                         pubkeys,
                         i,
+                        typed_to_wire[i],
                         c,
                         format!("self-check[mk1_xpub_binding[{i}]]"),
                     )?;
@@ -3874,16 +3896,19 @@ pub fn self_check_bundle(
 /// descriptor's `@slot` pubkey (65-byte chain_code‖compressed-pubkey form,
 /// the same comparison verify_bundle's cosigner mapping uses). The failure
 /// message names the slot + a truncated xpub (public material).
+/// `slot` is the holder's typed `@slot`; `wire` is the index md1 stores for it
+/// (FIX tk-bundle-index: md1 numbers placeholders by first occurrence).
 fn check_mk1_xpub_binding(
     pubkeys: &[(u8, [u8; 65])],
     slot: usize,
+    wire: usize,
     card: &mk_codec::KeyCard,
     card_label: String,
 ) -> Result<(), ToolkitError> {
     let want = crate::synthesize::xpub_to_65(&card.xpub);
     if !pubkeys
         .iter()
-        .any(|(s, b)| *s as usize == slot && *b == want)
+        .any(|(s, b)| *s as usize == wire && *b == want)
     {
         let xpub_str = card.xpub.to_string();
         let trunc = &xpub_str[..xpub_str.len().min(12)];
@@ -4003,6 +4028,10 @@ fn apply_stdin_substitutions(
 mod self_check_ms1_tests {
     use super::*;
 
+    fn identity(n: usize) -> Vec<usize> {
+        (0..n).collect()
+    }
+
     // All-zero-entropy 24-word vector (mirrors synthesize.rs tests).
     const TREZOR_24: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 
@@ -4104,14 +4133,14 @@ mod self_check_ms1_tests {
             "fixture must emit a non-empty ms1 per cosigner"
         );
         assert!(
-            self_check_bundle(&good, &args, &expected).is_ok(),
+            self_check_bundle(&good, &args, &expected, &identity(expected.len())).is_ok(),
             "a correct full-mode multisig must pass self-check"
         );
 
         // Regress: clear ms1[1] (the @0-only emission reversion).
         let mut bad = multisig_bundle();
         bad.ms1[1] = String::new();
-        let r = self_check_bundle(&bad, &args, &expected);
+        let r = self_check_bundle(&bad, &args, &expected, &identity(expected.len()));
         assert!(
             r.is_err(),
             "self-check MUST detect the @0-only ms1 regression (ms1[1] cleared); got {r:?}"
@@ -4129,7 +4158,7 @@ mod self_check_ms1_tests {
         }
         let expected: Vec<Option<&[u8]>> = vec![None, None, None];
         assert!(
-            self_check_bundle(&b, &args, &expected).is_ok(),
+            self_check_bundle(&b, &args, &expected, &identity(expected.len())).is_ok(),
             "all-empty ms1 with no entropy-bearing slots (watch-only) must pass self-check"
         );
     }
@@ -4144,7 +4173,7 @@ mod self_check_ms1_tests {
         let wrong = [0xABu8; 32];
         let expected: Vec<Option<&[u8]>> =
             vec![Some(&wrong[..]), Some(&wrong[..]), Some(&wrong[..])];
-        let r = self_check_bundle(&bundle, &args, &expected);
+        let r = self_check_bundle(&bundle, &args, &expected, &identity(expected.len()));
         assert!(
             r.is_err(),
             "self-check MUST detect ms1 that round-trips to the wrong entropy; got {r:?}"
@@ -4188,6 +4217,10 @@ mod self_check_mk1_xpub_binding_tests {
     //! cells in `tests/cli_self_check.rs` discriminate against over-eagerness.
 
     use super::*;
+
+    fn identity(n: usize) -> Vec<usize> {
+        (0..n).collect()
+    }
     use crate::parse::CosignerSpec;
     use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
     use bitcoin::secp256k1::Secp256k1;
@@ -4334,7 +4367,7 @@ mod self_check_mk1_xpub_binding_tests {
         let (good, entropy) = single_bundle();
         let expected: Vec<Option<&[u8]>> = vec![Some(&entropy[..])];
         assert!(
-            self_check_bundle(&good, &args, &expected).is_ok(),
+            self_check_bundle(&good, &args, &expected, &identity(expected.len())).is_ok(),
             "fixture must pass self-check unmutated"
         );
 
@@ -4344,7 +4377,7 @@ mod self_check_mk1_xpub_binding_tests {
         };
         bad.mk1 = MkField::Single(reencode_with_foreign_xpub(chunks, 0));
         assert_binding_failure(
-            self_check_bundle(&bad, &args, &expected),
+            self_check_bundle(&bad, &args, &expected, &identity(expected.len())),
             "mk1_xpub_binding",
         );
     }
@@ -4357,7 +4390,7 @@ mod self_check_mk1_xpub_binding_tests {
         let good = distinct_xpub_multisig_bundle();
         let expected: Vec<Option<&[u8]>> = vec![None, None];
         assert!(
-            self_check_bundle(&good, &args, &expected).is_ok(),
+            self_check_bundle(&good, &args, &expected, &identity(expected.len())).is_ok(),
             "fixture must pass self-check unmutated"
         );
 
@@ -4367,7 +4400,7 @@ mod self_check_mk1_xpub_binding_tests {
         };
         per_cosigner[1] = reencode_with_foreign_xpub(&per_cosigner[1], 1);
         assert_binding_failure(
-            self_check_bundle(&bad, &args, &expected),
+            self_check_bundle(&bad, &args, &expected, &identity(expected.len())),
             "mk1_xpub_binding[1]",
         );
     }
@@ -4387,8 +4420,34 @@ mod self_check_mk1_xpub_binding_tests {
         };
         per_cosigner.swap(0, 1);
         assert_binding_failure(
-            self_check_bundle(&bad, &args, &expected),
+            self_check_bundle(&bad, &args, &expected, &identity(expected.len())),
             "mk1_xpub_binding[0]",
+        );
+    }
+
+    /// FIX tk-bundle-index §3.2: card `i` must equal md1's pubkey at
+    /// `typed_to_wire[i]`. The map `[1, 0]` on the unswapped cards fails at
+    /// slot 0; the same map on the cards swapped 0 <-> 1 passes.
+    #[test]
+    fn self_check_binds_each_card_through_the_typed_to_wire_map() {
+        let args = minimal_bundle_args();
+        let expected: Vec<Option<&[u8]>> = vec![None, None];
+        let swap = vec![1usize, 0usize];
+
+        let good = distinct_xpub_multisig_bundle();
+        assert_binding_failure(
+            self_check_bundle(&good, &args, &expected, &swap),
+            "mk1_xpub_binding[0]",
+        );
+
+        let mut swapped = distinct_xpub_multisig_bundle();
+        let MkField::Multi(ref mut per_cosigner) = swapped.mk1 else {
+            panic!("multisig fixture must emit MkField::Multi");
+        };
+        per_cosigner.swap(0, 1);
+        assert!(
+            self_check_bundle(&swapped, &args, &expected, &swap).is_ok(),
+            "swapped cards under the swap map must pass"
         );
     }
 

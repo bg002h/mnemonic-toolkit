@@ -8,6 +8,50 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### `--format sparrow` refuses a taproot script path
+
+- `--format sparrow` refuses a taproot script path (tr-multi-a, tr-sortedmulti-a, and tap-tree descriptors or md1
+  cards) with exit 2 and a remedy, on export-wallet and restore (restore refuses before reading a seed). Sparrow
+  imports P2TR only as single-signature, so these files were unimportable. The coldcard, jade, electrum, green and bsms
+  taproot remedies no longer name `--format sparrow`.
+
+### `restore`: a taproot card whose internal key is a cosigner is a general policy, not k-of-n
+
+- **`restore --md1`** of a taproot multisig whose internal key is a cosigner (for example
+  `tr(@0,sortedmulti_a(2,@1,@2))`) printed `2-of-3 multisig restore`, `--json` `"threshold": 2` and
+  `"wallet_type": "2-of-3 multisig"`, though @0 can spend alone by key path. It now prints
+  `miniscript policy restore (3 cosigners)`, `"threshold": null` and `"wallet_type": "miniscript-policy"`, as
+  `bundle` reports for the same card. The descriptor, addresses, cosigner table, `--format` list and exit codes
+  are unchanged.
+- Every taproot restore whose internal key is a cosigner (that multisig and general policies such as
+  `tr(@0,and_v(v:pk(@1),older(144)))`) prints, right after the header line,
+  `note: cosigner @N is the internal key: it can spend alone by key path (general policy, not k-of-n).`
+  It goes to stdout, or to stderr with `--format`, and is not in `--json`.
+- NUMS taproot multisig (`--scheme tr-sortedmulti-a`, `tr(NUMS,sortedmulti_a(...))`) is unchanged.
+- Manual: chapter 41 (`restore`, general wallet policies).
+
+### `bundle --self-check` and `verify-bundle` accept placeholders typed out of first-occurrence order
+
+- **`bundle --self-check`, `verify-bundle`**: a descriptor whose placeholders are not numbered in the order they
+  first appear, such as `tr(@2/<0;1>/*,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*))`, now passes. md1 numbers the keys
+  by first occurrence; the self-check compared each card with md1's key of the same number and exited 101 at
+  `self-check[mk1_xpub_binding[0]]`, and `verify-bundle` read a correct bundle as `result: mismatch` (exit 1). Both
+  now bind the `@N` you typed to md1's number for that key. No card changes: the cards and the bundle header keep
+  the numbers you typed, byte for byte, and a card bound to the wrong slot still fails.
+- **`BundleMismatch`**: the hint no longer says to pass `--account <N>`, which never fixed a self-check failure. It
+  now ends `the cards this run wrote do not read back as written (a bug; please report it): discard them`. The
+  exit code stays 101.
+- Manual: chapter 33 (any cosigner can hold the key-path; `md decode` and `restore --md1` number keys by first
+  occurrence; the five-key example gains its `/*`). Technical manual: the troubleshooting `BundleMismatch` row.
+
+### `export-wallet` warns on a zero fingerprint, an origin that does not fit the xpub, or a repeated key
+
+- **`export-wallet`** (every `--format` but `coldcard-edge`, with `--descriptor`, `--scheme` or
+  `--from-import-json`): after the wallet is written, one `warning:` line on stderr per key with master
+  fingerprint `00000000`, per key whose origin path length differs from its xpub depth, and per pair of keys with
+  the same public key and at least one derived path in common. Output and exit code (0) are unchanged.
+  `--format coldcard-edge` still refuses each case; `--format bip388` still refuses a repeated public key.
+
 ### A named wallet scheme is `--scheme`; `--template` and `--archetype` stay as hidden aliases
 
 - **`bundle`, `verify-bundle`, `convert`, `export-wallet`, `restore`**: `--template NAME` is now `--scheme NAME`
@@ -93,7 +137,7 @@ this entry supersedes them.
 - **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
   `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
   experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
-  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 1)
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 2)
   what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
   internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
   (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
@@ -102,7 +146,7 @@ this entry supersedes them.
   Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
   cosigner, that the internal key can spend alone by key path, and to check the first receive address against
   `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
-  `--format coldcard-edge` (exit 1).
+  `--format coldcard-edge` (exit 2).
 - **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
   Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
 - The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.

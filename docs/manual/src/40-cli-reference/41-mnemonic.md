@@ -1489,7 +1489,7 @@ mnemonic export-wallet [OPTIONS]
 | `--language <LANGUAGE>` | ignored (watch-only); accepted for slot-parser symmetry |
 | `--account <ACCOUNT>` | account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--slot <SLOT>` | repeating `@N.<subkey>=<value>`; subkeys: `phrase`, `seedqr`, `entropy`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv` (secret-bearing subkeys, including `seedqr`, are refused by `export-wallet`'s watch-only validator per SPEC §3). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (since bug hunt 2026-11-25: the exported origin used to be the default even for, say, a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 default). Every format writes each slot's own origin path (`m` for a master key), never the template default in its place; before 2026-11-25 the Sparrow, Electrum and Coldcard files wrote the template default for single-sig, and for a multisig slot with an empty path. |
-| `--format <FORMAT>` | `bitcoin-core` (default) / `bitcoin-core-addresses` / `bip388` / `coldcard` / `coldcard-multisig` / `jade` / `sparrow` / `specter` / `electrum` / `green` / `bsms` (v0.27.0) / `descriptor` (v0.42.0) — bare canonical descriptor string + BIP-380 checksum (`<descriptor>#<checksum>`), no wallet-file wrapper / `coldcard-edge` — taproot multisig for Coldcard's **experimental Edge firmware**, see "Coldcard Edge (taproot multisig)" below. **`coldcard`** / **`coldcard-multisig`** refuse `tr-multi-a` / `tr-sortedmulti-a` (mainline Coldcard firmware cannot import taproot multisig) and point to `coldcard-edge`. **`bitcoin-core-addresses`** emits an `addr()` WATCH LIST instead of a descriptor — see "Watching a wallet Core will not describe" below. **`electrum`** refuses every taproot template (`bip86`, `tr-multi-a`, `tr-sortedmulti-a`; exit 2): Electrum reads a plain-xpub `standard` wallet as p2pkh and has no taproot multisig wallet type, so use `bitcoin-core` or `sparrow` for taproot. **`bip388`** refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key (`--taproot-internal-key nums`, or a `--descriptor` `tr(<NUMS hex>,…)`), which is a literal key and not an `@N` placeholder, and a wallet that uses one public key more than once (BIP-388 requires pairwise distinct `keys_info` keys, whatever their origins), and a `--descriptor` key with a derivation step before `/<0;1>/*` (e.g. `xpub/5/<0;1>/*`; a BIP-388 key entry is an xpub with no path after it); use `descriptor` or `bitcoin-core` for these wallets |
+| `--format <FORMAT>` | `bitcoin-core` (default) / `bitcoin-core-addresses` / `bip388` / `coldcard` / `coldcard-multisig` / `jade` / `sparrow` / `specter` / `electrum` / `green` / `bsms` (v0.27.0) / `descriptor` (v0.42.0) — bare canonical descriptor string + BIP-380 checksum (`<descriptor>#<checksum>`), no wallet-file wrapper / `coldcard-edge` — taproot multisig for Coldcard's **experimental Edge firmware**, see "Coldcard Edge (taproot multisig)" below. **`coldcard`** / **`coldcard-multisig`** refuse `tr-multi-a` / `tr-sortedmulti-a` (mainline Coldcard firmware cannot import taproot multisig) and point to `coldcard-edge`. **`bitcoin-core-addresses`** emits an `addr()` WATCH LIST instead of a descriptor — see "Watching a wallet Core will not describe" below. **`electrum`** refuses every taproot template (`bip86`, `tr-multi-a`, `tr-sortedmulti-a`; exit 2): Electrum reads a plain-xpub `standard` wallet as p2pkh and has no taproot multisig wallet type, so use `bitcoin-core` or `descriptor` for taproot multisig (`sparrow` takes `bip86` only). **`bip388`** refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key (`--taproot-internal-key nums`, or a `--descriptor` `tr(<NUMS hex>,…)`), which is a literal key and not an `@N` placeholder, and a wallet that uses one public key more than once (BIP-388 requires pairwise distinct `keys_info` keys, whatever their origins), and a `--descriptor` key with a derivation step before `/<0;1>/*` (e.g. `xpub/5/<0;1>/*`; a BIP-388 key entry is an xpub with no path after it); use `descriptor` or `bitcoin-core` for these wallets |
 | `--output <OUTPUT>` | output path (`-` = stdout, default) |
 | `--range <RANGE>` | Bitcoin Core `range` field; comma-separated; default `0,999` |
 | `--timestamp <TIMESTAMP>` | Bitcoin Core `timestamp` field; `0` (default; rescan from genesis to discover an existing key's funds), `now`, or unix seconds |
@@ -1595,8 +1595,18 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
   by key path, which Coldcard prefers; and to check the first receive
   address against `--format bitcoin-core-addresses --count 1`.
 
-Edge 6.4.0X and later also import a BIP-388 policy (`--format bip388`);
-that route skips the checks above.
+Edge 6.4.0X and later also import a BIP-388 policy (`--format bip388`); that route skips the
+checks above and prints the warnings below instead (and refuses a repeated public key, as BIP-388 requires).
+
+### Origin warnings (every format but coldcard-edge)
+
+Every other `--format` writes the wallet as given and exits 0, then prints one `warning:` line on stderr for
+each key whose master fingerprint is `00000000` (an omitted `--slot @N.fingerprint=`), each key whose origin path
+has a different number of steps from its xpub's depth, and each pair of keys that share a public key and
+derive at least one path in common (one key under two origins, or a cosigner repeated as the taproot internal key). A signer that
+checks key origins may refuse such a wallet or fail to sign; supply the real fingerprint and path. The keys are
+named by their `[fingerprint/path]`, plus `(@N)` with `--scheme`. `--format coldcard-edge` refuses each of
+these instead, and `--format bip388` refuses a repeated public key.
 
 ### Watching a wallet Core will not describe (`--format bitcoin-core-addresses`)
 
@@ -1648,6 +1658,7 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 - **`--wallet-name` length cap.** The Coldcard multisig text (`--format coldcard` with a `wsh-*` / `sh-wsh-*` template) and the byte-identical Jade multisig text (`--format jade`) cap the `Name:` line at 20 Unicode scalar values per the Coldcard reference format. Longer names are truncated to the first 20 characters (not bytes — non-ASCII names are handled at codepoint granularity, so `🤐🤐🤐…` truncates cleanly without splitting a multi-byte sequence).
 - **`@N.master_xpub=` parse vs emit.** The `master_xpub` slot subkey parses successfully under any `--format`, but `--format coldcard` with a singlesig template (`bip44` / `bip49` / `bip84`) currently refuses when the subkey is supplied because the resolution pipeline does not yet plumb the master xpub through to the Coldcard generic-JSON top-level `xpub` field (tracked by `design/FOLLOWUPS.md` entry `coldcard-master-xpub-plumbing-pending`, scheduled for v0.8.2). Re-invoke without the `master_xpub` slot to emit the JSON with the top-level `xpub` field omitted (which is what Coldcard accepts in the absence of a depth-0 xpub). Other formats silently ignore the subkey per the per-format ignored-input contract.
 - **`--threshold` is REQUIRED for `--format sparrow` multisig.** Bitcoin Core / BIP-388 / Coldcard / Jade auto-default `K = N` (cosigner count) when `--threshold` is omitted, but Sparrow refuses with a missing-info error: Sparrow publishes the threshold in `defaultPolicy.miniscript.script` as `multi(K, ...)` / `sortedmulti(K, ...)`, and silently defaulting `K = N` would emit a wallet that looks like K=N was intentional rather than a missing-input default. Supply `--threshold <K>` explicitly when `--format sparrow` and the template is multisig.
+- **`--format sparrow` refuses a taproot script path** (`tr-multi-a`, `tr-sortedmulti-a`, or a `--descriptor` `tr(...)` with a script tree; exit 2): Sparrow imports P2TR only as single-signature. Use `--format bitcoin-core` or `--format descriptor`.
 - **`--wallet-name` is REQUIRED for `--format specter`.** Specter Desktop's UX requires an explicit wallet label; emitting a Specter wallet without one produces a wallet that displays as an empty string in the Specter UI (a UX regression vs. the user's likely intent). Other formats fall back to `<template-human-name>-<account>` when `--wallet-name` is omitted; Specter refuses via the SPEC §4 missing-info channel.
 
 ### Worked example
@@ -2042,7 +2053,9 @@ slot is a hard error (`✗ MISMATCH`, exit 1, `RestoreMismatch`) unless
 **faithfully**, preserving the full policy (it is no longer collapsed to
 plain multisig). These are labeled `miniscript policy restore (N cosigners)`
 (and `--json` `wallet_type: "miniscript-policy"` with a null top-level
-`threshold`, since a general policy has no single k-of-n threshold).
+`threshold`, since a general policy has no single k-of-n threshold; a
+taproot card whose internal key is a cosigner is labeled the same way, see
+below).
 Descriptor-driven `--format`s (`bitcoin-core` / `descriptor`) emit the
 faithful descriptor (`bsms` for the non-taproot arms; `bip388` for a
 multipath `/<0;1>/*` non-taproot card — it refuses a wildcard-only one);
@@ -2071,7 +2084,14 @@ Since v0.55.3 the trunk (internal) key may also be a **real cosigner key**
 depth-1 policy (e.g. `tr(D,and_v(v:pk(K),older(N)))`) and a distinct-trunk
 multisig (e.g. `tr(D,multi_a(2,K0,K1))`, trunk `D` not one of the leaf keys)
 both reconstruct faithfully, with the live key-path internal key rendered as
-its x-only xpub. The one shape that stays **refused** (exit 2) is `@-in-both`
+its x-only xpub. Both are labeled general policies, the distinct-trunk
+multisig included (`miniscript policy restore (N cosigners)`, `--json`
+`wallet_type: "miniscript-policy"`, null `threshold`), because the trunk
+cosigner can spend alone by key path. Right after the header line (on stderr
+with `--format`; not in `--json`) restore prints `note: cosigner @N is the
+internal key: it can spend alone by key path (general policy, not k-of-n).`
+The distinct-trunk multisig keeps its `--format` list (below). The one shape
+that stays **refused** (exit 2) is `@-in-both`
 — the trunk key is *also* one of the leaf keys (e.g. `tr(@0,multi_a(2,@0,@1))`)
 — because reconstructing it needs a leaf-membership-aware rebuild not yet
 supported; the toolkit refuses rather than emit a silently-different multisig
@@ -2090,7 +2110,8 @@ mnemonic restore --md1 md1f5przzs... --format bitcoin-core > import.json
 ```
 
 Supported for plain k-of-n cards: `bitcoin-core`, `bip388`, `coldcard`,
-`coldcard-multisig`, `jade`, `sparrow`, `electrum`, `bsms`, `descriptor`
+`coldcard-multisig`, `jade`, `sparrow` (not for a taproot card:
+refused before any seed is read, exit 2), `electrum`, `bsms`, `descriptor`
 (`coldcard-edge` is refused by every `restore` route, exit 2: restore with
 `descriptor`, then run `export-wallet --format coldcard-edge --descriptor`)
 (general-policy cards narrow this — descriptor-driven formats emit, k-of-n

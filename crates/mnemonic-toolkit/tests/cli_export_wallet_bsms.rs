@@ -382,8 +382,8 @@ fn bsms_4line_taproot_multisig_refused_carries_full_v0_28_diagnostic() {
         "stderr must point at bitcoin-core alternative; got:\n{stderr}"
     );
     assert!(
-        stderr.contains("--format sparrow"),
-        "stderr must point at sparrow alternative; got:\n{stderr}"
+        stderr.contains("--format descriptor"),
+        "stderr must point at descriptor alternative; got:\n{stderr}"
     );
 }
 

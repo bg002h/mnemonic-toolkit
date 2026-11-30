@@ -77,7 +77,9 @@ mod tests {
     fn zf_main_installs_zero_free() {
         let mem = File::open("/proc/self/mem").unwrap();
         let block = black_box(vec![MARK; N]);
-        let guard = black_box(vec![1u8; 64]);
+        // Same size as the block: musl's allocator unmaps a group once every
+        // slot in it is free, which would make the read-back fail (EIO).
+        let guard = black_box(vec![1u8; N]);
         let addr = block.as_ptr() as usize;
         drop(block);
         let mut buf = [0u8; N];

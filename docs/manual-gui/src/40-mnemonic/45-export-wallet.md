@@ -285,6 +285,10 @@ add-on documented at
 The output format. Default `bitcoin-core`. Thirteen allowed values
 covering the major spending-wallet ecosystems.
 
+Every format but `coldcard-edge` writes the wallet and exits 0 but prints a warning for each key with master
+fingerprint `00000000`, each key whose origin path does not fit its xpub's depth, and each pair of keys that share a
+public key and derive at least one path in common; `coldcard-edge` refuses these, and `bip388` refuses a repeated key.
+
 ### Outline {#mnemonic-export-wallet-format-outline}
 
 - [`bitcoin-core`](#mnemonic-export-wallet-format-bitcoin-core)

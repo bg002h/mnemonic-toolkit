@@ -9,8 +9,9 @@
 //!
 //! - `policyType`: `"SINGLE"` (singlesig) / `"MULTI"` (multisig).
 //! - `scriptType`: `P2PKH` / `P2SH_P2WPKH` / `P2WPKH` / `P2TR` (singlesig)
-//!   or `P2SH` / `P2SH_P2WSH` / `P2WSH` / `P2TR` (multisig — taproot multisig
-//!   keeps `P2TR`, distinguished by descriptor passthrough in the miniscript).
+//!   or `P2SH` / `P2SH_P2WSH` / `P2WSH` (multisig). A taproot script path
+//!   (taproot multisig or another tap-script policy) is refused: Sparrow
+//!   allows P2TR only for single-signature wallets.
 //! - `defaultPolicy`: `{ name: "Default", miniscript: { script: "..." } }`.
 //!   Sparrow's `Policy` class has exactly two serialized fields and threshold
 //!   is implicit in the miniscript `multi(K, ...)` / `sortedmulti(K, ...)`
@@ -40,7 +41,12 @@ impl WalletFormatEmitter for SparrowEmitter {
         // `inputs.threshold` itself is always Some by this point.
         let mut out = Vec::new();
         if let Some(t) = inputs.template {
-            if t.is_multisig() && !inputs.threshold_user_supplied {
+            // A taproot multisig is refused in `emit` whatever its threshold;
+            // asking for `--threshold` first would send the holder round twice.
+            if t.is_multisig()
+                && !inputs.threshold_user_supplied
+                && inputs.script_type != WalletScriptType::P2trMulti
+            {
                 out.push(MissingField::Threshold);
             }
         }
@@ -99,8 +105,36 @@ struct SparrowKeyDerivation {
     derivation: String,
 }
 
+/// The refusal for a taproot script path. Sparrow 2.5.7 (drongo aa75a9b8) allows
+/// P2TR only for `SINGLE_HD` / `SINGLE_SP` (ScriptType.java:1217-1218), checked
+/// on import by `Wallet.checkWallet` (Wallet.java:2327-2328), and its descriptor
+/// import refuses taproot script paths (OutputDescriptor.java:562-565). So no
+/// Sparrow file can hold taproot multisig or another tap-script policy.
+pub(crate) const TAPROOT_SCRIPT_PATH_REFUSAL: &str = "--format sparrow cannot hold this wallet: Sparrow imports taproot (P2TR) only as a single-signature key-path wallet, and this wallet has a taproot script path (taproot multisig or another tap-script policy). Use --format bitcoin-core or --format descriptor for a watch-only import.";
+
+/// True when the wallet is taproot with a script path (Sparrow cannot hold it).
+/// `P2trMulti` always has one; a `P2tr` has one when its descriptor carries a
+/// tap tree (a general tap-script policy), probed as `green.rs` does.
+fn has_taproot_script_path(inputs: &EmitInputs) -> Result<bool, ToolkitError> {
+    match inputs.script_type {
+        WalletScriptType::P2trMulti => Ok(true),
+        WalletScriptType::P2tr => {
+            let parsed =
+                crate::parse_descriptor::parse_descriptor_lenient(&inputs.canonical_descriptor)
+                    .map_err(|e| {
+                        ToolkitError::DescriptorParse(format!("sparrow taproot probe: {e}"))
+                    })?;
+            Ok(matches!(parsed, miniscript::Descriptor::Tr(ref tr) if tr.tap_tree().is_some()))
+        }
+        _ => Ok(false),
+    }
+}
+
 /// SPEC v0.8 §7 — Sparrow wallet JSON emitter.
 pub(crate) fn emit_sparrow_wallet_json(inputs: &EmitInputs) -> Result<String, ToolkitError> {
+    if has_taproot_script_path(inputs)? {
+        return Err(ToolkitError::BadInput(TAPROOT_SCRIPT_PATH_REFUSAL.into()));
+    }
     let template = inputs.template.ok_or_else(|| {
         ToolkitError::Usage(
             "--format sparrow requires --scheme; descriptor passthrough is not supported by Sparrow's file-import surface".into(),
@@ -168,9 +202,8 @@ fn sparrow_script_type(t: WalletScriptType) -> &'static str {
         WalletScriptType::P2shMulti => "P2SH",
         WalletScriptType::P2shP2wshMulti => "P2SH_P2WSH",
         WalletScriptType::P2wshMulti => "P2WSH",
-        // Sparrow's enum keeps taproot multisig as "P2TR"; the script-path
-        // multi_a / sortedmulti_a is conveyed via the miniscript expression
-        // (descriptor-passthrough), not by a separate scriptType discriminant.
+        // Never emitted: `emit_sparrow_wallet_json` refuses a taproot script
+        // path before this runs (Sparrow allows P2TR for single-sig only).
         WalletScriptType::P2trMulti => "P2TR",
     }
 }
@@ -186,10 +219,8 @@ fn sparrow_network(network: crate::network::CliNetwork) -> &'static str {
     }
 }
 
-/// SPEC §7: `defaultPolicy.miniscript.script`. For taproot multisig, use the
-/// canonical descriptor directly (descriptor-passthrough — Sparrow understands
-/// the full BIP-388 form). For all other templates, build the placeholder
-/// expression with `@N/**` cosigner refs.
+/// SPEC §7: `defaultPolicy.miniscript.script`: the placeholder expression with
+/// `@N/**` cosigner refs. Taproot multisig is refused before this runs.
 fn build_miniscript_script(
     inputs: &EmitInputs,
     template: crate::template::CliTemplate,
@@ -207,20 +238,10 @@ fn build_miniscript_script(
         CliTemplate::ShWshSortedMulti => {
             Ok(format!("sh(wsh({}))", multi_arg("sortedmulti", inputs, n)?))
         }
-        // Taproot multisig: descriptor passthrough per SPEC §7 trailing
-        // paragraph. Sparrow's `defaultPolicy.miniscript.script` field is a
-        // bare miniscript policy expression (not a BIP-380 descriptor with
-        // checksum) — for every non-taproot template above we emit
-        // `wpkh(@0/**)` / `wsh(sortedmulti(K,...))` with no `#checksum`.
-        // Strip the canonical descriptor's `#<8-char>` suffix before
-        // emitting so the taproot path matches the same shape contract
-        // (Phase 2 R1 fold C-1: keeping the checksum would break Sparrow's
-        // policy parser, which substring-matches on `script` for policy
-        // detection).
+        // Never reached: `emit_sparrow_wallet_json` refuses a taproot script
+        // path first. Kept as the same refusal, not a panic.
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA => {
-            let desc: &str = &inputs.canonical_descriptor;
-            let script = desc.rfind('#').map_or(desc, |pos| &desc[..pos]);
-            Ok(script.to_string())
+            Err(ToolkitError::BadInput(TAPROOT_SCRIPT_PATH_REFUSAL.into()))
         }
     }
 }

@@ -864,8 +864,9 @@ impl ToolkitError {
                 "--format bsms does not support taproot import; BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real import support is tracked at FOLLOWUP \
                  `bsms-import-taproot-refusal-parity` (resolved v0.28.7). Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup."
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds single-signature \
+                 taproot only)."
                     .to_string()
             }
             // v0.28.0 P8B (plan-doc §S.8) — tightened BSMS taproot refusal.
@@ -875,19 +876,19 @@ impl ToolkitError {
             // class their input resolved to; the FOLLOWUP slug pointer
             // (`bsms-taproot-emit`) lets users tracking upstream BIP-129 work
             // grep the toolkit's tracker quickly; the alternative-format
-            // pointers ({bitcoin-core, sparrow}) match the prior text's hints.
+            // pointers ({bitcoin-core, descriptor}) match the prior text's hints.
             ToolkitError::BsmsTaprootRefused { script_type } => format!(
                 "--format bsms does not support taproot ({}); BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real emit support is tracked at FOLLOWUP \
                  `bsms-taproot-emit` and depends on a BIP-129 spec update. Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup.",
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds \
+                 single-signature taproot only).",
                 crate::wallet_export::script_type_short_name(script_type)
             ),
             ToolkitError::BuildDescriptorSpec(m) => m.clone(),
             ToolkitError::BundleMismatch { card, message } => {
-                format!("bundle mismatch on {}: {}; if the engraved bundle was produced at a non-zero BIP-32 account, pass --account <N> to match (default 0)",
-                    card, message)
+                format!("bundle mismatch on {}: {}; the cards this run wrote do not read back as written (a bug; please report it): discard them", card, message)
             }
             ToolkitError::CompareCost(e) => format!("{e}"),
             ToolkitError::ConvertRefusal(m) => m.clone(),
@@ -1209,6 +1210,21 @@ pub type Result<T> = std::result::Result<T, ToolkitError>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R6 (FIX tk-bundle-index §3.4): the BundleMismatch text names the bug,
+    /// not an `--account` remedy; exit stays 101.
+    #[test]
+    fn bundle_mismatch_names_the_bug_and_the_remedy() {
+        let e = ToolkitError::BundleMismatch {
+            card: "self-check[mk1_xpub_binding[0]]".into(),
+            message: "m".into(),
+        };
+        assert_eq!(
+            e.to_string(),
+            "error: bundle mismatch on self-check[mk1_xpub_binding[0]]: m; the cards this run wrote do not read back as written (a bug; please report it): discard them"
+        );
+        assert_eq!(e.exit_code(), crate::exit_code::INTERNAL);
+    }
 
     /// Spec A unit 0: the network-rule variant exits 8 (N9); the variants it
     /// replaces keep their codes until their arm's unit.
@@ -2108,7 +2124,7 @@ mod tests {
             "message must point at FOLLOWUP slug; got:\n{msg}"
         );
         assert!(
-            msg.contains("--format bitcoin-core") && msg.contains("--format sparrow"),
+            msg.contains("--format bitcoin-core") && msg.contains("--format descriptor"),
             "message must list both alternative formats; got:\n{msg}"
         );
     }

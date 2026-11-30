@@ -1101,9 +1101,13 @@ fn phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers() {
             "--allow",
             "sigless-branch",
         ]);
+        // wsh: the template-only refusal (64). tr: the taproot script-path
+        // refusal (2) fires first, since Sparrow holds no taproot script path
+        // (architect-tk-sparrow-taproot-1130). Either way it is Sparrow's own.
+        let want = if label == "tr" { 2 } else { 64 };
         assert_eq!(
-            r.code, 64,
-            "{label}: must refuse, and at Sparrow's tier (1), not the gate's (2). \
+            r.code, want,
+            "{label}: must refuse at Sparrow's own emitter, not the gate. \
              stdout={} stderr={}",
             r.stdout, r.stderr
         );
@@ -1120,9 +1124,13 @@ fn phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers() {
             "{label}: must be past the admission gate for this to test Sparrow: {}",
             r.stderr
         );
+        let own = if label == "tr" {
+            "--format sparrow cannot hold this wallet: Sparrow imports taproot (P2TR) only"
+        } else {
+            "requires --scheme; descriptor passthrough is not supported"
+        };
         assert!(
-            r.stderr
-                .contains("requires --scheme; descriptor passthrough is not supported"),
+            r.stderr.contains(own),
             "{label}: the refusal must be Sparrow's own: {}",
             r.stderr
         );

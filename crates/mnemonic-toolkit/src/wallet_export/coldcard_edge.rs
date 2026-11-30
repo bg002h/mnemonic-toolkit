@@ -7,9 +7,10 @@
 //! Facts cited as E1-E13 are from Coldcard/firmware `new_edge` @ `825ab7d`
 //! (plan §2).
 
+use super::origin_warnings::{origin_label, origin_of, path_str, xpub_of};
 use super::{descriptor_is_general_policy, EmitInputs, MissingField, WalletFormatEmitter};
 use crate::error::ToolkitError;
-use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
+use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint};
 use miniscript::descriptor::{DescriptorPublicKey, Wildcard};
 use miniscript::{Descriptor as MsDescriptor, Terminal};
 use serde::Serialize;
@@ -62,41 +63,6 @@ fn refuse(msg: impl std::fmt::Display) -> ToolkitError {
 fn parse(inputs: &EmitInputs) -> Result<MsDescriptor<DescriptorPublicKey>, ToolkitError> {
     crate::parse_descriptor::parse_descriptor_lenient(&inputs.canonical_descriptor)
         .map_err(|e| ToolkitError::DescriptorParse(format!("--format coldcard-edge: {e}")))
-}
-
-/// `[fp/path]` of a key, or the key itself when it has no origin.
-fn origin_label(key: &DescriptorPublicKey) -> String {
-    match origin_of(key) {
-        Some((fp, path)) if path.is_empty() => format!("[{fp}]"),
-        Some((fp, path)) => format!("[{fp}/{}]", path_str(path)),
-        None => key.to_string(),
-    }
-}
-
-fn path_str(path: &DerivationPath) -> String {
-    path.into_iter()
-        .map(|c| match c {
-            ChildNumber::Hardened { index } => format!("{index}'"),
-            ChildNumber::Normal { index } => format!("{index}"),
-        })
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
-fn origin_of(key: &DescriptorPublicKey) -> Option<&(Fingerprint, DerivationPath)> {
-    match key {
-        DescriptorPublicKey::Single(s) => s.origin.as_ref(),
-        DescriptorPublicKey::XPub(x) => x.origin.as_ref(),
-        DescriptorPublicKey::MultiXPub(x) => x.origin.as_ref(),
-    }
-}
-
-fn xpub_of(key: &DescriptorPublicKey) -> Option<&Xpub> {
-    match key {
-        DescriptorPublicKey::Single(_) => None,
-        DescriptorPublicKey::XPub(x) => Some(&x.xkey),
-        DescriptorPublicKey::MultiXPub(x) => Some(&x.xkey),
-    }
 }
 
 /// One key of the wallet with the name a refusal uses for it.

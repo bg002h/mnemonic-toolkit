@@ -46,7 +46,7 @@ impl WalletFormatEmitter for JadeEmitter {
             | CliTemplate::ShWshSortedMulti => emit_coldcard_multisig_text(inputs),
             // Taproot multisig: refuse pending firmware support.
             CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA => Err(ToolkitError::BadInput(format!(
-                "--format jade does not yet support --scheme {} — Blockstream Jade firmware does not currently ingest taproot multisig wallet config (tracked by FOLLOWUPS jade-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+                "--format jade does not yet support --scheme {} — Blockstream Jade firmware does not currently ingest taproot multisig wallet config (tracked by FOLLOWUPS jade-tr-multi-a-pending-firmware). Use --format bitcoin-core or --format descriptor for taproot multisig watch-only setup (Sparrow cannot import taproot multisig).",
                 template.human_name(),
             ))),
             // Singlesig templates: refuse with the §6 byte-exact pointer.

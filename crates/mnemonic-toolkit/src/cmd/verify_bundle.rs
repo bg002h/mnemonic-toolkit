@@ -2212,10 +2212,12 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         mk1: &args.mk1,
         md1: &args.md1,
     };
-    let checks = emit_verify_checks(
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+    let checks = emit_verify_checks_mapped(
         &expected,
         &supplied,
         descriptor.n > 1,
+        Some(&typed_to_wire),
         no_auto_repair,
         json_context,
         stdout,
@@ -2699,10 +2701,37 @@ pub fn emit_verify_checks(
     stdout: &mut dyn std::io::Write,
     stderr: &mut dyn std::io::Write,
 ) -> Result<Vec<VerifyCheck>, ToolkitError> {
+    emit_verify_checks_mapped(
+        expected,
+        supplied,
+        is_multisig,
+        None,
+        no_auto_repair,
+        json_context,
+        stdout,
+        stderr,
+    )
+}
+
+/// `emit_verify_checks` with the holder's typed-`@N` -> md1-stored-index map
+/// (FIX tk-bundle-index §3.3; `None` = identity). md1 numbers placeholders by
+/// first occurrence while the cards keep the typed numbers.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_verify_checks_mapped(
+    expected: &Bundle,
+    supplied: &SuppliedCards,
+    is_multisig: bool,
+    typed_to_wire: Option<&[usize]>,
+    no_auto_repair: bool,
+    json_context: bool,
+    stdout: &mut dyn std::io::Write,
+    stderr: &mut dyn std::io::Write,
+) -> Result<Vec<VerifyCheck>, ToolkitError> {
     if is_multisig {
         return emit_multisig_checks(
             expected,
             supplied,
+            typed_to_wire,
             no_auto_repair,
             json_context,
             stdout,
@@ -2924,6 +2953,7 @@ enum MappingFailure {
 fn emit_multisig_checks(
     expected: &Bundle,
     supplied: &SuppliedCards,
+    typed_to_wire: Option<&[usize]>,
     no_auto_repair: bool,
     json_context: bool,
     stdout: &mut dyn std::io::Write,
@@ -3047,31 +3077,45 @@ fn emit_multisig_checks(
             .pubkeys
             .as_ref()
             .expect("Some per needs_positional_fallback");
+        // md1 stores keys by first occurrence; the holder's cards/slots are typed
+        // order. Translate each stored index to its typed index (identity when
+        // no map). A stored index absent from the map has no typed index and
+        // places nothing (never unwrap: the supplied md1 is holder input).
+        let typed_of = |stored: u8| -> Option<usize> {
+            match typed_to_wire {
+                None => Some(stored as usize),
+                Some(m) => m.iter().position(|w| *w == stored as usize),
+            }
+        };
+        let typed_pubkeys: Vec<(usize, [u8; 65])> = pubkeys
+            .iter()
+            .filter_map(|(s, b)| typed_of(*s).map(|t| (t, *b)))
+            .collect();
         // First pass: place decoded groups into matching cosigner slots by xpub.
         let mut unplaced_groups = 0usize;
         for (gi, decode_res) in supplied_decoded.iter().enumerate() {
             if let Ok(card) = decode_res {
                 let want = crate::synthesize::xpub_to_65(&card.xpub);
-                // Prefer slot gi if it matches.
-                if let Some((_, b)) = pubkeys.get(gi) {
-                    if b == &want
-                        && gi < n
-                        && matches!(card_for_cosigner[gi], Err(MappingFailure::NotSupplied))
-                    {
-                        card_for_cosigner[gi] = Ok(card);
-                        continue;
-                    }
+                // Prefer slot gi if its typed pubkey matches.
+                if gi < n
+                    && typed_pubkeys.iter().any(|(t, b)| *t == gi && b == &want)
+                    && matches!(card_for_cosigner[gi], Err(MappingFailure::NotSupplied))
+                {
+                    card_for_cosigner[gi] = Ok(card);
+                    continue;
                 }
-                // Otherwise scan for first unfilled matching slot.
-                if let Some((idx, _)) = pubkeys.iter().find(|(slot, b)| {
-                    b == &want
-                        && (*slot as usize) < n
-                        && matches!(
-                            card_for_cosigner[*slot as usize],
-                            Err(MappingFailure::NotSupplied)
-                        )
-                }) {
-                    card_for_cosigner[*idx as usize] = Ok(card);
+                // Otherwise the first unfilled typed index whose pubkey matches.
+                if let Some(t) = typed_pubkeys
+                    .iter()
+                    .filter(|(t, b)| {
+                        b == &want
+                            && *t < n
+                            && matches!(card_for_cosigner[*t], Err(MappingFailure::NotSupplied))
+                    })
+                    .map(|(t, _)| *t)
+                    .min()
+                {
+                    card_for_cosigner[t] = Ok(card);
                 } else {
                     // scratch fix #12: defer the blame until every matching card
                     // has been placed.
