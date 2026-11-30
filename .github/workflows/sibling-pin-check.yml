@@ -37,7 +37,7 @@ name: sibling-pin-check
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'ci/**']
   workflow_dispatch:
     inputs:
       full:

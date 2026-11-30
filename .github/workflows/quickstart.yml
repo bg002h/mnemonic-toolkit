@@ -19,7 +19,7 @@ name: quickstart
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'ci/**']
     tags:
       - 'quickstart-v*'
   workflow_dispatch:

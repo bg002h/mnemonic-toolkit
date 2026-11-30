@@ -42,7 +42,7 @@ name: technical-manual
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'ci/**']
     tags:
       - 'tech-manual-v*'
   workflow_dispatch:

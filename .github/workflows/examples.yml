@@ -33,7 +33,7 @@ name: examples
 #     capture (Q1-(b)).
 on:
   push:
-    branches: [master]
+    branches: [master, 'ci/**']
     tags:
       - 'examples-v*'
   workflow_dispatch:
