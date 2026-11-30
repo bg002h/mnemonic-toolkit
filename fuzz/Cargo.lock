@@ -160,6 +160,7 @@ dependencies = [
  "bitcoin_hashes",
  "serde",
  "unicode-normalization",
+ "zeroize",
 ]
 
 [[package]]
@@ -532,8 +533,8 @@ dependencies = [
 
 [[package]]
 name = "md-codec"
-version = "0.48.7"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=e11b4ce10ff35bb2a65999e37d1c6815c3b699a0#e11b4ce10ff35bb2a65999e37d1c6815c3b699a0"
+version = "0.49.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455#e4b37cb1a28649a99cf80a9ba661b6dc80059455"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -581,9 +582,9 @@ dependencies = [
 
 [[package]]
 name = "mnemonic-io-lib"
-version = "0.1.0"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d54d9fc783d32defa2274b346b66549a29756db8514200b12c3c98a2c4579f64"
+checksum = "82f069b781d77f77f7f35fc4e3bca2b88995e5f6235222f3a6aecc988b5127be"
 
 [[package]]
 name = "mnemonic-toolkit"
@@ -620,6 +621,7 @@ dependencies = [
  "similar",
  "unicode-normalization",
  "wc-codec",
+ "windows-sys",
  "zeroize",
 ]
 
@@ -865,6 +867,7 @@ checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
 dependencies = [
  "digest",
  "keccak",
+ "zeroize",
 ]
 
 [[package]]
@@ -1063,18 +1066,18 @@ dependencies = [
 
 [[package]]
 name = "zeroize"
-version = "1.8.2"
+version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 dependencies = [
  "zeroize_derive",
 ]
 
 [[package]]
 name = "zeroize_derive"
-version = "1.4.3"
+version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85a5b4158499876c763cb03bc4e49185d3cccbabb15b33c627f7884f43db852e"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
 dependencies = [
  "proc-macro2",
  "quote",

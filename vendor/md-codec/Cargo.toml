@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "md-codec"
-version = "0.48.7"
+version = "0.49.0"
 build = false
 autolib = false
 autobins = false
@@ -139,6 +139,10 @@ name = "coordinator"
 path = "tests/coordinator.rs"
 
 [[test]]
+name = "coordinator_thresh"
+path = "tests/coordinator_thresh.rs"
+
+[[test]]
 name = "correct_chunks"
 path = "tests/correct_chunks.rs"
 
@@ -203,12 +207,32 @@ name = "policy_shape"
 path = "tests/policy_shape.rs"
 
 [[test]]
+name = "policy_shape_cases"
+path = "tests/policy_shape_cases.rs"
+
+[[test]]
+name = "policy_shape_thresh"
+path = "tests/policy_shape_thresh.rs"
+
+[[test]]
+name = "policy_shape_thresh_props"
+path = "tests/policy_shape_thresh_props.rs"
+
+[[test]]
+name = "policy_shape_typecheck"
+path = "tests/policy_shape_typecheck.rs"
+
+[[test]]
 name = "proptest_roundtrip"
 path = "tests/proptest_roundtrip.rs"
 
 [[test]]
 name = "proptest_to_miniscript"
 path = "tests/proptest_to_miniscript.rs"
+
+[[test]]
+name = "readme_doctest_carrier"
+path = "tests/readme_doctest_carrier.rs"
 
 [[test]]
 name = "render_abstract"
