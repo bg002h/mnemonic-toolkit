@@ -89,6 +89,7 @@ pub mod final_word;
 // windows-msvc cross-check and the release build both cover it.
 pub mod mlock;
 pub mod secret_taxonomy;
+pub mod zero_free;
 // v0.34.7: process-level argv-hardening (PR_SET_DUMPABLE). Unconditional —
 // the body is `#[cfg(target_os = "linux")]`-gated (no-op elsewhere), so this
 // compiles on the GUI's Windows lib consumption.
@@ -232,6 +233,9 @@ mod language;
 pub mod network;
 #[cfg(not(fuzzing))]
 mod network;
+// The network rule (SPEC_network_rule.md). `pub` so the vector-table test
+// can run the helper (Spec A unit 0); re-exported from `network`.
+pub mod network_rule;
 mod nostr;
 mod out_sink;
 #[cfg(fuzzing)]
@@ -243,6 +247,7 @@ pub mod parse_descriptor;
 #[cfg(not(fuzzing))]
 mod parse_descriptor;
 mod passphrase_input;
+mod phrase_file;
 #[cfg(fuzzing)]
 pub mod repair;
 #[cfg(not(fuzzing))]

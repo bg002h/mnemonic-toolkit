@@ -11,7 +11,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 ### [BREAKING] Constellation exit codes
 
 `mnemonic` now exits with the codes every constellation binary shares
-(`SPEC_constellation_exit_codes.md` rev 5 in mnemonic-engrave; the user
+(`SPEC_constellation_exit_codes.md` rev 6 in mnemonic-engrave; the user
 manual's Appendix J). `$?`-gated scripts need updating. The codes quoted
 in the entries further down this Unreleased section are the old numbers;
 this entry supersedes them.
@@ -62,6 +62,86 @@ this entry supersedes them.
   with the descriptor's inline path is 2 (was 1), as a slot fingerprint
   that disagrees with its annotation is; its error `kind` is now
   `path-conflict` (`restore`'s `path-mismatch` stays 1).
+- **Verbs added since the renumbering was written.** `convert
+  --phrase-out-dir`: `--phrase-out-dir` without `phrase` in `--to`, or
+  `--name-with-passphrase-fp` with no `--passphrase` given, is 64; a given but
+  empty passphrase for it is 2; a missing or non-directory `DIR` and a failed
+  write are 32; `DIR` named `-` is 64; an entry already at the file's name
+  that is not the same bytes (`PhraseFileExists`) is 8. `xpub-search
+  address-of-seed`: a refusal that needs user input is 2, a wallet found but to
+  be verified is 4, no match is 1, a network mismatch is 8 (the network rule).
+
+### `export-wallet --format coldcard-edge`: taproot multisig for Coldcard Edge firmware
+
+- **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
+  `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
+  experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 1)
+  what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
+  internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
+  (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
+  than `/<0;1>/*`, and a `--wallet-name` that is not 1-30 printable ASCII. Every other shape is refused with a
+  pointer (`coldcard-multisig`, `coldcard` or `descriptor`). On success it prints a four-line warning on stderr: the
+  Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
+  cosigner, that the internal key can spend alone by key path, and to check the first receive address against
+  `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
+  `--format coldcard-edge` (exit 1).
+- **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
+  Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
+- The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
+
+### `--json-out` of four more verbs is written owner-only and atomically
+
+- **`final-word`, `electrum-decrypt`, `slip39 combine`, `seed-xor combine`**: `--json-out` writes through
+  `mnemonic_io_lib::write::write_private`: a hidden temp file in the same folder (mode 0600, synced), then one rename.
+  The file is owner-only (mode 0600), an existing file's mode included, and a failed write leaves the old file
+  unchanged. Before, it was a truncating write at the umask (0644 under umask 022) with a world-readable advisory;
+  that advisory is gone for these four verbs. `slip39 split` and `seed-xor split` still write plainly and keep the
+  advisory until `write_private_new` exists. (tk-json-out-umask-secret, tk-bh-i3)
+
+### The resolved passphrase is wiped when its args struct drops
+
+- **`bundle`, `verify-bundle`, `derive-child`, `convert`**: the passphrase read from stdin or `@env:` is held in a
+  clone of the command's args as a plain `String`; the args struct now wipes it on drop. No printed text changes.
+  (pp-s2-1)
+
+### Argv refusal and typed-ahead note show less of what you typed
+
+- **Argv refusal**: the message gives the argument's position and class, no longer its length (`-- N characters`
+  is gone). (pp-s2-2)
+- **`xpub-search passphrase-of-xpub --passphrase-candidates-file --json`**: the `match` body no longer carries
+  `matched_passphrase`; `matched_candidate_line` locates the hit. (pp-s2-3)
+- **Typed-ahead note** (after a terminal prompt): the note is one line, `note: discarded N line(s) typed after the
+  <noun> (not run, not used; not shown)`; it no longer shows the first 8 characters of each discarded line or its
+  word and character counts. (pp-s2-4)
+- **`export-wallet --slot`**: a value that is not `@N.<public subkey>=...` (a bare word, a typo, or a secret subkey) is
+  refused before parsing, with `--slot @N.xpub=<xpub>   (export-wallet is watch-only; a secret goes to mnemonic
+  bundle)`, so clap no longer echoes it. (tk175-export-wallet-slot-echo)
+
+### `convert --phrase-out-dir` saves the words to an owner-only file
+
+- **`convert --phrase-out-dir <DIR>`** (new): writes the `phrase` output to a new `0600` file in an existing `DIR`
+  instead of stdout, named `seed-<local date>-<fp>[-<fp-pass>][-<language>].txt`, where `<fp>` is the master
+  fingerprint of the words with an empty passphrase (no `--template` needed) and `<language>` is the language the
+  words are in (an ms1 `mnem` card's wins over `--language`). The file holds the bare words and one newline, so
+  `bundle --slot @0.phrase=-` and `ms encode --in` read it back. It never replaces anything: the same words already
+  at the name print `already saved` (exit 0, untouched); anything else there (other contents, a symlink, a FIFO, a
+  directory) is refused with the new `PhraseFileExists` (exit 1). The phrase is not printed, the file is written
+  before any stdout byte, and `--group-size` groups only a printed card. Warnings for a mode the filesystem did not
+  restrict, for Windows, and for a group- or world-writable `DIR`; notes for another day's copy of the same seed and
+  a leftover `seed-tmp-*.txt`. Needs `--to phrase`; a missing `DIR`, a file or `-` is exit 1.
+- **`convert --name-with-passphrase-fp`** (new, requires `--phrase-out-dir`; exit 64 without it): adds the
+  passphrase-applied fingerprint after the raw one. Needs a non-empty `--passphrase` (exit 1). It gives anyone
+  holding the file an offline passphrase checker, which `--help` says.
+- **`convert --from phrase= --to phrase`** is admitted under `--phrase-out-dir` (the words re-rendered canonically).
+  Without the flag it stays refused, byte-identical (exit 2).
+- **`convert --json`**: under `--phrase-out-dir` the envelope's `schema_version` is `"2"` and the phrase entry is
+  `{"node":"phrase","path":…,"already_saved":…}` with no `value`. Without the flag the envelope is byte-identical
+  (`"1"`).
+- **`convert --from phrase=`/`seedqr=`** no longer panic (exit 101) on a phrase made only of words the English and
+  French lists share; the entropy is read in the parsed language (F-579, converged from ms-cli). Other verbs:
+  FOLLOWUP `f579-to-entropy-remaining-sites`.
+- Windows builds gain a direct `windows-sys` dependency (0.61.2, already locked and vendored) for `GetLocalTime`.
 
 ### Huge `--length` and account-window values are refused or streamed, not aborted
 

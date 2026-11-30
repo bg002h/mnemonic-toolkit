@@ -641,14 +641,17 @@ pub fn synthesize_multisig_watch_only(
     }
 
     // 2. SPEC §4.3 per-cosigner network/xpub cross-check.
-    for c in cosigners {
-        // Final review I2: a key of the other network is refused (8), as
-        // the WIF arm and import-wallet already do, not a bad spec (2).
-        crate::network::assert_network_agrees(
-            c.xpub.network,
-            network.network_kind(),
-            "--slot @N.xpub",
-        )?;
+    for (i, c) in cosigners.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
+        if c.xpub.network != network.network_kind() {
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                c.xpub.network,
+                network.human_name()
+            )));
+        }
     }
 
     // 3. Per-cosigner path resolution (default to family).
@@ -893,14 +896,17 @@ pub fn synthesize_unified(
         });
     }
     // SPEC §4.3 per-slot network/xpub cross-check.
-    for s in slots {
-        // Final review I2: a key of the other network is refused (8), as
-        // the WIF arm and import-wallet already do, not a bad spec (2).
-        crate::network::assert_network_agrees(
-            s.xpub.network,
-            network.network_kind(),
-            "--slot @N.xpub",
-        )?;
+    for (i, s) in slots.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
+        if s.xpub.network != network.network_kind() {
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                s.xpub.network,
+                network.human_name()
+            )));
+        }
     }
 
     // Path family check (single-sig N=1: use template default; multisig: use

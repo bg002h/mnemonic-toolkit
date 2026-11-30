@@ -102,9 +102,10 @@ Literal-xpub descriptors with missing `[fp/path]` annotations on
 `@N` cosigners trigger default-path inference
 (`m/48'/<coin>'/<account>'/2'` for `wsh(...)`, `m/48'/<coin>'/<account>'/1'`
 for `sh(wsh(...))`, BIP-87 `m/87'/<coin>'/<account>'` for any other `sh(...)`
-and for `tr(...)`, including the non-multisig shapes that `bundle` refuses
-without an origin, since a search records none) plus a stderr `info:`
-notice naming the path. A
+and for `tr(...)`, including the single-key descriptors that `bundle`
+refuses without an origin, since a search records none) plus a stderr `info:`
+notice naming the path, printed only when the descriptor has two or more
+distinct keys. A
 cosigner xpub matching the BIP-341 unspendable NUMS H point is
 skipped and reported in the JSON envelope's
 `unspendable_internal_keys` array. The GUI renders this as a Text
@@ -236,7 +237,7 @@ renders this as a Number widget.
 An additional derivation-path template, repeatable. The literal token
 `account'` (or `account`) is substituted with each iterated account
 index; templates without an `account` token are searched once at the
-literal path. The search runs once per cosigner. The GUI renders this
+literal path. Hardened steps take `'` or `h`; a template that is not a derivation path (for example one with a typographic quote `’`, `H` or a trailing `/`) is refused with exit 2 and a message naming it, instead of being skipped. The search runs once per cosigner. The GUI renders this
 as a repeating Text input (one row per occurrence; the argv assembler
 emits one `--add-path` token per row).
 

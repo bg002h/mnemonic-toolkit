@@ -3,8 +3,10 @@
 //!
 //! Per `design/SPEC_network_fail_open_assert_agrees.md` §4: an asserted
 //! `--network` (explicit OR clap-default) that disagrees with a key's version
-//! bytes must now fail closed (`NetworkMismatch`, exit 2) instead of silently
-//! rendering/deriving/re-emitting at the wrong network.
+//! bytes must fail closed instead of silently rendering/deriving/re-emitting
+//! at the wrong network. Since the network rule (design/SPEC_network_rule.md)
+//! every edge refuses with the rule's text and exit 8, and no `--network` is
+//! mainnet (D1): nothing infers the network from a key.
 //!
 //! All keys are PUBLIC never-fund test vectors, derived from the standard
 //! BIP-39 test mnemonic ("abandon"×11 + "about", empty passphrase) at BIP-84
@@ -30,12 +32,27 @@ fn bin() -> Command {
     c
 }
 
-/// Assert exit 8 + the canonical `NetworkMismatch` stderr message.
+/// The network rule (Spec A): exit 8, stdout empty, stderr exactly `want`.
+#[track_caller]
+fn assert_rule(out: &std::process::Output, who: &str, want: &[&str]) {
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        out.status.code(),
+        Some(8),
+        "{who}: must exit 8; stderr: {stderr}"
+    );
+    assert!(out.stdout.is_empty(), "{who}: stdout must be empty");
+    assert_eq!(stderr.lines().collect::<Vec<_>>(), want, "{who}");
+}
+
+/// Exit 8 and the network-mismatch message (the I2 slot-xpub rows: a key of
+/// the other network is a network mismatch, exit-code spec test 3).
+#[track_caller]
 fn assert_mismatch(out: &std::process::Output, who: &str) {
     assert_eq!(
         out.status.code(),
         Some(8),
-        "{who}: must exit 8 (NetworkMismatch); stderr: {}",
+        "{who}: must exit 8; stderr: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(
@@ -44,6 +61,9 @@ fn assert_mismatch(out: &std::process::Output, who: &str) {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// TX-H1 for `key @0`, the test tpub, on a run with no `--network` (Spec A §3).
+const H1_KEY0_TPUB_NOFLAG: &str = "error: network mismatch: key @0 is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet.";
 
 // ---------------------------------------------------------------------------
 // Test vectors — all derived from the standard "abandon"×11 + "about" BIP-39
@@ -119,11 +139,11 @@ fn e1a_testnet_tpub_to_address_mainnet_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E1a convert xpub→address");
-    assert!(
-        !String::from_utf8_lossy(&out.stdout).contains("address:"),
-        "no address must be emitted on stdout: {:?}",
-        out.stdout
+    // Spec B unit 8a: the network rule (TX-H1, exit 8).
+    assert_rule(
+        &out,
+        "E1a convert xpub→address",
+        &["error: network mismatch: --from xpub is a test-network key (tpub), but --network is mainnet. Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet."],
     );
 }
 
@@ -158,9 +178,9 @@ fn e1b_testnet_tpub_to_address_testnet_agrees_ok() {
 }
 
 #[test]
-fn e1c_testnet_tpub_to_address_no_network_infers_ok() {
-    // Over-rejection non-regression pin: the inference arm (no --network) must
-    // stay unguarded.
+fn e1c_testnet_tpub_to_address_no_network_refused() {
+    // Spec B unit 8a (D1): no --network is mainnet; the test key is refused
+    // (was: inferred from the key, exit 0).
     let out = bin()
         .args([
             "convert",
@@ -175,15 +195,10 @@ fn e1c_testnet_tpub_to_address_no_network_infers_ok() {
         ])
         .output()
         .expect("spawn");
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
-        format!("address: {TESTNET_RECEIVE_0}\n")
+    assert_rule(
+        &out,
+        "E1c convert xpub→address, no --network",
+        &["error: network mismatch: --from xpub is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet."],
     );
 }
 
@@ -251,6 +266,59 @@ fn e1_minor_signet_override_accepts_testnet_tpub() {
 }
 
 // ===========================================================================
+// E2s — `xpub-search address-of-seed` (xpub_search/address_of_seed.rs): a
+// target address of another network is refused, its own network matches.
+// ===========================================================================
+
+#[test]
+fn e2s_testnet_target_address_of_seed_mainnet_rejects() {
+    let out = bin()
+        .env("AOS_PHRASE", PHRASE)
+        .args([
+            "xpub-search",
+            "address-of-seed",
+            "--phrase",
+            "@env:AOS_PHRASE",
+            "--target-address",
+            TESTNET_RECEIVE_0,
+            "--network",
+            "mainnet",
+        ])
+        .output()
+        .expect("spawn");
+    // Spec B unit 8a: TX-H3 for the target, exit 8.
+    assert_rule(
+        &out,
+        "E2s xpub-search address-of-seed",
+        &[&format!("error: network mismatch: --target-address {TESTNET_RECEIVE_0} is a signet or testnet address, but --network is mainnet. Nothing was written. Rerun with --network signet or --network testnet, or give an address of mainnet.")],
+    );
+}
+
+#[test]
+fn e2s_testnet_target_address_of_seed_testnet_agrees_ok() {
+    let out = bin()
+        .env("AOS_PHRASE", PHRASE)
+        .args([
+            "xpub-search",
+            "address-of-seed",
+            "--phrase",
+            "@env:AOS_PHRASE",
+            "--target-address",
+            TESTNET_RECEIVE_0,
+            "--network",
+            "testnet",
+        ])
+        .output()
+        .expect("spawn");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// ===========================================================================
 // E2 — `xpub-search address-of-xpub` (xpub_search/address_of_xpub.rs)
 // ===========================================================================
 
@@ -271,7 +339,15 @@ fn e2a_testnet_tpub_mainnet_network_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E2a xpub-search address-of-xpub");
+    // Spec B unit 8a: TX-H1 for the key, TX-H3 for the target, exit 8.
+    assert_rule(
+        &out,
+        "E2a xpub-search address-of-xpub",
+        &[
+            "error: network mismatch: --xpub is a test-network key (tpub), but --network is mainnet. Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet.",
+            &format!("error: network mismatch: --target-address {TESTNET_RECEIVE_0} is a signet or testnet address, but --network is mainnet. Nothing was written. Rerun with --network signet or --network testnet, or give an address of mainnet."),
+        ],
+    );
 }
 
 #[test]
@@ -319,7 +395,15 @@ fn e2_minor_mk1_target_testnet_mainnet_network_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E2 mk1-target address-of-xpub");
+    // Spec B unit 8a: TX-H1 for the key, TX-H3 for the target, exit 8.
+    assert_rule(
+        &out,
+        "E2 mk1-target address-of-xpub",
+        &[
+            "error: network mismatch: --xpub is a test-network key (tpub), but --network is mainnet. Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet.",
+            &format!("error: network mismatch: --target-address {TESTNET_RECEIVE_0} is a signet or testnet address, but --network is mainnet. Nothing was written. Rerun with --network signet or --network testnet, or give an address of mainnet."),
+        ],
+    );
 }
 
 // ===========================================================================
@@ -338,7 +422,15 @@ fn e3a_testnet_tprv_mainnet_network_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E3a silent-payment xprv/tprv master");
+    // Spec B unit 8b: TX-H1, exit 8.
+    assert_rule(
+        &out,
+        "E3a silent-payment xprv/tprv master",
+        &[
+            "warning: secret material on argv (--secret) — pipe via --secret-stdin to avoid /proc/$PID/cmdline exposure",
+            "error: network mismatch: --secret is a test-network key (tprv), but --network is mainnet. Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet.",
+        ],
+    );
     assert!(
         !String::from_utf8_lossy(&out.stdout).contains("sp1"),
         "no silent-payment address must be emitted: {:?}",
@@ -420,7 +512,8 @@ fn e4a_template_slot_testnet_xpub_default_mainnet_network_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E4a export-wallet --template/--slot");
+    // Spec A R1.12: TX-H1, exit 8.
+    assert_rule(&out, "E4a export-wallet --template/--slot", &["error: network mismatch: --slot @0.xpub is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet."]);
     assert!(
         !String::from_utf8_lossy(&out.stdout).contains("zpub"),
         "no mainnet zpub must be minted: {:?}",
@@ -491,8 +584,8 @@ fn e4c_template_slot_mainnet_xpub_default_network_ok() {
 
 #[test]
 fn e4d_descriptor_concrete_passthrough_ok() {
-    // Guard-inert pin: --descriptor's resolved_slots is empty, so the loop is
-    // a no-op; --format descriptor re-emits verbatim regardless of --network.
+    // Spec A unit 1 flips this pin: a test key with no --network (D1: mainnet)
+    // is refused on every format, --format descriptor included.
     let out = bin()
         .args([
             "export-wallet",
@@ -505,13 +598,11 @@ fn e4d_descriptor_concrete_passthrough_ok() {
         ])
         .output()
         .expect("spawn");
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
+    assert_rule(
+        &out,
+        "E4d --descriptor --format descriptor",
+        &[H1_KEY0_TPUB_NOFLAG],
     );
-    assert!(String::from_utf8_lossy(&out.stdout).contains(TESTNET_TPUB));
 }
 
 #[test]
@@ -535,7 +626,11 @@ fn e4_minor_master_xpub_slot_testnet_default_mainnet_network_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E4 master_xpub slot cross-check");
+    // Spec A R1.20: TX-H2, then TX-H1 without its rerun sentence.
+    assert_rule(&out, "E4 master_xpub slot cross-check", &[
+        "error: network mismatch: --slot @0.xpub is a mainnet key (xpub), but --slot @0.master_xpub is a test-network key (tpub). Nothing was written. Every key of one wallet is for one network: export the odd key again.",
+        "error: network mismatch: --slot @0.master_xpub is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a mainnet wallet, export the key again with the signer set to mainnet.",
+    ]);
 }
 
 // ===========================================================================
@@ -559,7 +654,12 @@ fn e5a_descriptor_testnet_tpub_default_mainnet_bsms_4line_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E5a export-wallet --descriptor --format bsms 4-line");
+    // The network rule refuses before any format renders (Spec A unit 1).
+    assert_rule(
+        &out,
+        "E5a export-wallet --descriptor --format bsms 4-line",
+        &[H1_KEY0_TPUB_NOFLAG],
+    );
     assert!(
         !String::from_utf8_lossy(&out.stdout).contains("bc1q"),
         "no mainnet address line must be emitted: {:?}",
@@ -597,7 +697,8 @@ fn e5b_descriptor_testnet_tpub_explicit_testnet_bsms_4line_ok() {
 
 #[test]
 fn e5c_descriptor_testnet_tpub_default_mainnet_bsms_2line_ok() {
-    // No line-4 mint in the 2-line lenient excerpt — verbatim descriptor only.
+    // Spec A unit 1: the 2-line excerpt mints no address, but the rule runs
+    // before every format, so a test key with no --network is refused here too.
     let out = bin()
         .args([
             "export-wallet",
@@ -612,15 +713,7 @@ fn e5c_descriptor_testnet_tpub_default_mainnet_bsms_2line_ok() {
         ])
         .output()
         .expect("spawn");
-    assert_eq!(
-        out.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let lines: Vec<&str> = stdout.trim_end_matches('\n').split('\n').collect();
-    assert_eq!(lines.len(), 2, "expected 2 lines: {stdout}");
+    assert_rule(&out, "E5c bsms 2-line", &[H1_KEY0_TPUB_NOFLAG]);
 }
 
 #[test]
@@ -667,7 +760,11 @@ fn e5e_multipath_testnet_tpub_default_mainnet_bsms_4line_rejects() {
         ])
         .output()
         .expect("spawn");
-    assert_mismatch(&out, "E5e multipath descriptor bsms 4-line");
+    assert_rule(
+        &out,
+        "E5e multipath descriptor bsms 4-line",
+        &[H1_KEY0_TPUB_NOFLAG],
+    );
 }
 
 #[test]

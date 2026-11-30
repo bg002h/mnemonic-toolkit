@@ -282,7 +282,7 @@ add-on documented at
 
 ## `--format` {#mnemonic-export-wallet-format}
 
-The output format. Default `bitcoin-core`. Twelve allowed values
+The output format. Default `bitcoin-core`. Thirteen allowed values
 covering the major spending-wallet ecosystems.
 
 ### Outline {#mnemonic-export-wallet-format-outline}
@@ -299,6 +299,7 @@ covering the major spending-wallet ecosystems.
 - [`bsms`](#mnemonic-export-wallet-format-bsms)
 - [`descriptor`](#mnemonic-export-wallet-format-descriptor)
 - [`bitcoin-core-addresses`](#mnemonic-export-wallet-format-bitcoin-core-addresses)
+- [`coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge)
 
 ### `bitcoin-core` {#mnemonic-export-wallet-format-bitcoin-core}
 
@@ -341,6 +342,21 @@ The Coldcard multisig text export, selected explicitly (the plain
 `coldcard` format auto-routes single-sig to JSON and multisig to this
 text shape; `coldcard-multisig` forces the multisig text form). Same
 20-codepoint `Name:` cap as `coldcard` / `jade`.
+
+### `coldcard-edge` {#mnemonic-export-wallet-format-coldcard-edge}
+
+Taproot multisig for Coldcard's **experimental Edge firmware** (Coinkite:
+"DO NOT use for large Bitcoin amounts"); mainline Coldcard firmware cannot
+import taproot multisig, so `coldcard` / `coldcard-multisig` refuse it.
+Accepts only `tr-multi-a` / `tr-sortedmulti-a` with
+`--taproot-internal-key @N`, or a `--descriptor` of the same shape (one
+`multi_a` / `sortedmulti_a` leaf). Emits the same one-line descriptor as
+`descriptor`, or `{"name","desc"}` JSON when `--wallet-name` is set (1-30
+printable ASCII). Refuses (exit 1) what Edge would refuse or register
+differently: a NUMS or bare-key internal key, a missing or `00000000`
+fingerprint, an origin path that does not fit the xpub, a repeated key,
+more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by
+`--from-import-json` or `restore`. Prints a four-line warning on stderr.
 
 ### `jade` {#mnemonic-export-wallet-format-jade}
 

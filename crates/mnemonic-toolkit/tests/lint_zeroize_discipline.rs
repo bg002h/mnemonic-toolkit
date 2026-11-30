@@ -91,6 +91,17 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/derive_slot.rs",
         evidence: &["derive_master_seed(&mnemonic, passphrase)"],
     },
+    ZeroizeRow {
+        label: "entropy_in_language (F-579) returns the read-back entropy as Zeroizing<Vec<u8>>",
+        source_file: "src/derive_slot.rs",
+        evidence: &["-> Zeroizing<Vec<u8>> {"],
+    },
+    // ---- phrase_file.rs (`convert --phrase-out-dir`) ----
+    ZeroizeRow {
+        label: "check_existing compare buffer (an existing file's bytes) is Zeroizing<Vec<u8>>",
+        source_file: "src/phrase_file.rs",
+        evidence: &["let mut buf: Zeroizing<Vec<u8>> ="],
+    },
     // ---- bip85.rs (master-secret derivation) ----
     // R1 I-4 fold: bip85 entropy buffer is `Zeroizing<[u8; 64]>` returned
     // by `derive_entropy` and consumed by every format_* function via
@@ -312,10 +323,29 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["crate::mlock::pin_pages_for"],
     },
     // ---- cmd/slip39.rs (v0.13.0 P2.2) ----
+    // ---- indel.rs (secret row tk-indel-candidate-plain-string) ----
     ZeroizeRow {
-        label: "slip39 run() parsed --from + --share + --passphrase wrap in Zeroizing<String>",
+        label: "IndelCandidate.recovered (recovered ms1 string) is Zeroizing<String>",
+        source_file: "src/indel.rs",
+        evidence: &["pub recovered: zeroize::Zeroizing<String>"],
+    },
+    // Secret row tk-lint-zeroize-slip39-evidence-loose: one row per site, each
+    // with its own anchor (the former single row passed on ANY one
+    // `zeroize::Zeroizing::new` of the 8 in the file).
+    ZeroizeRow {
+        label: "slip39 run() parsed --from wraps in Zeroizing<String>",
         source_file: "src/cmd/slip39.rs",
-        evidence: &["zeroize::Zeroizing::new"],
+        evidence: &["let from_value: zeroize::Zeroizing<String> ="],
+    },
+    ZeroizeRow {
+        label: "slip39 combine --share values wrap in Zeroizing<String>",
+        source_file: "src/cmd/slip39.rs",
+        evidence: &["let mut share_strings: Vec<zeroize::Zeroizing<String>>"],
+    },
+    ZeroizeRow {
+        label: "slip39 --passphrase resolves into Zeroizing<String>",
+        source_file: "src/cmd/slip39.rs",
+        evidence: &[") -> Result<zeroize::Zeroizing<String>, ToolkitError> {\n    crate::passphrase_input::resolve_or_empty("],
     },
     // ---- cmd/xpub_search/passphrase_search.rs (v0.46.0 candidate scan) ----
     ZeroizeRow {
@@ -433,6 +463,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["let passphrase: Zeroizing<String>"],
     },
     ZeroizeRow {
+        label: "address-of-seed wraps the BIP-39 passphrase in Zeroizing<String>",
+        source_file: "src/cmd/xpub_search/address_of_seed.rs",
+        evidence: &["let passphrase: Zeroizing<String>"],
+    },
+    ZeroizeRow {
         label: "xpub-search seed_intake owns the phrase/ms1 source + decoded entropy in Zeroizing",
         source_file: "src/cmd/xpub_search/seed_intake.rs",
         evidence: &["Phrase(Zeroizing<String>)", "Zeroizing<Vec<u8>>"],
@@ -483,6 +518,34 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/repair.rs",
         evidence: &["pub corrected_chunks: Vec<SecretString>"],
     },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "BundleArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/bundle.rs",
+        evidence: &["impl Drop for BundleArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "VerifyBundleArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/verify_bundle.rs",
+        evidence: &["impl Drop for VerifyBundleArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "DeriveChildArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/derive_child.rs",
+        evidence: &["impl Drop for DeriveChildArgs"],
+    },
+    // pp-s2-1: the stdin/env-resolved passphrase lives in a cloned args struct;
+    // the struct scrubs it on drop.
+    ZeroizeRow {
+        label: "ConvertArgs scrubs its passphrase on drop (pp-s2-1)",
+        source_file: "src/cmd/convert.rs",
+        evidence: &["impl Drop for ConvertArgs"],
+    },
 ];
 
 fn crate_root() -> &'static Path {
@@ -495,13 +558,13 @@ fn canonical_zeroize_list_has_expected_row_count() {
     // completed: DerivedAccount.entropy + ResolvedSlot.entropy now
     // Zeroizing<Vec<u8>> typed; closes FOLLOWUP
     // `resolved-slot-derived-account-zeroizing-field`).
-    // Loose bound (24..=35) so adding/removing a polished site doesn't
+    // Loose bound (18..=90) so adding/removing a polished site doesn't
     // trip the lint; the per-row evidence test below is the
     // authoritative check.
     let n = ZEROIZE_ROWS.len();
     assert!(
-        (18..=72).contains(&n),
-        "ZEROIZE_ROWS row count = {n}; expected 18..=72. The upper bound carries headroom \
+        (18..=90).contains(&n),
+        "ZEROIZE_ROWS row count = {n}; expected 18..=90. The upper bound carries headroom \
          above the current canonical-row count for near-term secret-site additions — widen \
          it deliberately when a cycle exceeds it. This count is a coarse drift tripwire; the \
          per-row evidence test below is authoritative. Survey §1 toolkit table is canonical."
@@ -580,8 +643,10 @@ const TEST_ONLY_SECRET_FILES: &[&str] = &[
     "src/bundle_unified.rs", // the sole SecretString::new is the #[cfg(test)] s() SlotInput fixture (cycle-14 L22); SlotInput.value's canonical row is src/slot_input.rs
 ];
 
-/// Persistent glob-cardinality floor. The partition is exactly 40
-/// secret-bearing src files @ Cycle G (`repair-engine-outcome-zeroization`
+/// Persistent glob-cardinality floor. The partition is exactly 41
+/// secret-bearing src files since `convert --phrase-out-dir` added
+/// `src/phrase_file.rs` (its compare buffer is a row). Was 40 @ Cycle G
+/// (`repair-engine-outcome-zeroization`
 /// added `src/repair.rs` as a declared secret-bearing row — the repair
 /// engine's corrected/original chunks migrated `String` → `SecretString`).
 /// Was 39 @ v0.71.0 (wave2 T2 added `src/cmd/inspect.rs`). The static "37"
@@ -593,7 +658,7 @@ const TEST_ONLY_SECRET_FILES: &[&str] = &[
 /// make the scan vacuously pass. Deleting a secret-bearing file is a
 /// conscious security-adjacent choice, so requiring a deliberate floor edit
 /// is the correct friction. Mirrors the `ZEROIZE_ROWS.len()` count guard.
-const SECRET_FILE_FLOOR: usize = 40;
+const SECRET_FILE_FLOOR: usize = 41;
 
 /// Recursively collect every `*.rs` under `dir`, returning crate-root-relative
 /// forward-slash paths (matching `ZEROIZE_ROWS.source_file` form).

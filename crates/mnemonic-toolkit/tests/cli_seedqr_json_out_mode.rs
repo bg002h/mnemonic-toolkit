@@ -228,7 +228,7 @@ fn dev_null_refused(verb: &str) {
         return;
     }
     let out = run_verb(verb, "022", std::path::Path::new("/dev/null"));
-    assert_eq!(out.code, 1, "stderr: {}", out.stderr);
+    assert_eq!(out.code, 32, "stderr: {}", out.stderr);
     let want = format!(
         "error: seedqr: {verb}: json-out write to \"/dev/null\": Operation not permitted (os error 1)"
     );
@@ -267,7 +267,7 @@ fn readonly_parent_refused(verb: &str) {
     let p = sub.join("o.json");
     let out = run_verb(verb, "022", &p);
     std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(out.code, 1, "stderr: {}", out.stderr);
+    assert_eq!(out.code, 32, "stderr: {}", out.stderr);
     assert!(
         out.stderr
             .contains(&format!("seedqr: {verb}: json-out write to"))
@@ -297,7 +297,7 @@ fn readonly_0444_file_untouched(verb: &str) {
     std::fs::write(&p, b"old").unwrap();
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o444)).unwrap();
     let out = run_verb(verb, "022", &p);
-    assert_eq!(out.code, 1, "stderr: {}", out.stderr);
+    assert_eq!(out.code, 32, "stderr: {}", out.stderr);
     assert!(
         out.stderr
             .contains(&format!("seedqr: {verb}: json-out write to"))
