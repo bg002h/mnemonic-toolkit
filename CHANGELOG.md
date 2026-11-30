@@ -23,6 +23,20 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - NUMS taproot multisig (`--scheme tr-sortedmulti-a`, `tr(NUMS,sortedmulti_a(...))`) is unchanged.
 - Manual: chapter 41 (`restore`, general wallet policies).
 
+### `bundle --self-check` and `verify-bundle` accept placeholders typed out of first-occurrence order
+
+- **`bundle --self-check`, `verify-bundle`**: a descriptor whose placeholders are not numbered in the order they
+  first appear, such as `tr(@2/<0;1>/*,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*))`, now passes. md1 numbers the keys
+  by first occurrence; the self-check compared each card with md1's key of the same number and exited 101 at
+  `self-check[mk1_xpub_binding[0]]`, and `verify-bundle` read a correct bundle as `result: mismatch` (exit 1). Both
+  now bind the `@N` you typed to md1's number for that key. No card changes: the cards and the bundle header keep
+  the numbers you typed, byte for byte, and a card bound to the wrong slot still fails.
+- **`BundleMismatch`**: the hint no longer says to pass `--account <N>`, which never fixed a self-check failure. It
+  now ends `the cards this run wrote do not read back as written (a bug; please report it): discard them`. The
+  exit code stays 101.
+- Manual: chapter 33 (any cosigner can hold the key-path; `md decode` and `restore --md1` number keys by first
+  occurrence; the five-key example gains its `/*`). Technical manual: the troubleshooting `BundleMismatch` row.
+
 ### `export-wallet` warns on a zero fingerprint, an origin that does not fit the xpub, or a repeated key
 
 - **`export-wallet`** (every `--format` but `coldcard-edge`, with `--descriptor`, `--scheme` or
