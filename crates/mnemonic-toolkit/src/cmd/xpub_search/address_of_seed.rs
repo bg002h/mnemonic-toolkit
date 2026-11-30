@@ -133,10 +133,10 @@ pub struct AddressOfSeedArgs {
     #[arg(long)]
     pub max_account: Option<u32>,
 
-    /// Additional path template (`account'` substituted per account).
-    /// Repeatable. Hardened steps take `'` or `h`; a template that is not a
+    /// Additional derivation path pattern (`account'` substituted per account).
+    /// Repeatable. Hardened steps take `'` or `h`; a pattern that is not a
     /// path is refused (exit 2). One that repeats a searched path is dropped.
-    #[arg(long, value_name = "TEMPLATE")]
+    #[arg(long, value_name = "PATH")]
     pub add_path: Vec<String>,
 
     /// The index window `[0, N)` searched on each chain (not BIP-44's

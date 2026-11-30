@@ -26,7 +26,7 @@ flowchart LR
   c0["Cosigner 0<br/>seed phrase A"]:::secret
   c1["Cosigner 1<br/>seed phrase B"]:::secret
   c2["Cosigner 2<br/>seed phrase C"]:::secret
-  toolkit{{mnemonic bundle<br/>--template wsh-sortedmulti<br/>--threshold 2}}:::layer
+  toolkit{{mnemonic bundle<br/>--scheme wsh-sortedmulti<br/>--threshold 2}}:::layer
   c0 --> toolkit
   c1 --> toolkit
   c2 --> toolkit
@@ -77,7 +77,7 @@ export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter adv
 
 mnemonic bundle \
   --network mainnet \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --multisig-path-family bip87 \
   --slot @0.phrase=@env:SEED_0 \
@@ -89,7 +89,7 @@ mnemonic bundle \
 
 The interesting flags vs. single-sig:
 
-- **`--template wsh-sortedmulti`** — BIP-67-sorted segwit multisig. The
+- **`--scheme wsh-sortedmulti`** — BIP-67-sorted segwit multisig. The
   emitted descriptor will be `wsh(sortedmulti(2,@0,@1,@2))`.
 - **`--threshold 2`** — the K of K-of-N. Required for multisig
   templates; ignored for single-sig.
@@ -120,7 +120,7 @@ export MS1_2='<ms1-cosigner-2>'
 
 mnemonic verify-bundle \
   --network mainnet \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --slot @0.phrase=@env:SEED_0 \
   --slot @1.phrase=@env:SEED_1 \
@@ -177,7 +177,7 @@ remains:
 | Lost / damaged | Recovery |
 |---|---|
 | One cosigner's ms1 | Other two cosigners' ms1s + the public mk1 set + md1 reconstruct the wallet. The lost ms1 is a regenerable surface (re-stamp from the still-valid phrase, if the cosigner can restate it). |
-| One mk1 plate | Re-run the watch-only `mnemonic bundle --template wsh-sortedmulti --threshold 2 --slot @N.xpub=… --slot @N.fingerprint=…` (one pair per cosigner, as in the [air-gapped variant](#air-gapped-variant)); it re-emits every mk1. `convert --to mk1` cannot do this: an mk1 binds its xpub to the wallet policy, so it comes only from `bundle`. The mk1 carries no secret; rebuilding it is fast. |
+| One mk1 plate | Re-run the watch-only `mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --slot @N.xpub=… --slot @N.fingerprint=…` (one pair per cosigner, as in the [air-gapped variant](#air-gapped-variant)); it re-emits every mk1. `convert --to mk1` cannot do this: an mk1 binds its xpub to the wallet policy, so it comes only from `bundle`. The mk1 carries no secret; rebuilding it is fast. |
 | The md1 plate | Re-derive from the same watch-only `mnemonic bundle` (one xpub and fingerprint per cosigner; no seeds are needed). |
 | Any *one* full card category (all ms1s, or all mk1s, or the md1) | Recoverable — the seeds reconstruct everything from scratch given the policy. |
 | Two ms1s + the md1 | The threshold is 2; the surviving two seeds spend the wallet. |
@@ -200,7 +200,7 @@ their own air-gapped device:
          --from phrase=- \
          --to xpub \
          --to fingerprint \
-         --template wsh-sortedmulti \
+         --scheme wsh-sortedmulti \
          --account 0
    ```
 
@@ -214,7 +214,7 @@ their own air-gapped device:
    ```sh
    mnemonic bundle \
      --network mainnet \
-     --template wsh-sortedmulti \
+     --scheme wsh-sortedmulti \
      --threshold 2 \
      --multisig-path-family bip87 \
      --slot @0.xpub=<xpub-0> --slot @0.fingerprint=<fingerprint-0> \

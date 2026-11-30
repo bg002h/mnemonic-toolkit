@@ -42,7 +42,7 @@ recipe uses the **public BIP-39 test phrase** so the output is reproducible
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic bundle \
       --network mainnet \
-      --template bip84 \
+      --scheme bip84 \
       --slot @0.phrase=-
 ```
 
@@ -59,7 +59,7 @@ engraving guide. Each card has its own BCH error-correcting checksum.
 export MS1='<ms1-string>'
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic verify-bundle \
-  --network mainnet --template bip84 \
+  --network mainnet --scheme bip84 \
   --slot @0.phrase=- \
   --ms1 @env:MS1 \
   --mk1 <mk1-line-1> --mk1 <mk1-line-2> \
@@ -102,5 +102,5 @@ returns the wallet policy.
 If you have installed `mk-cli` separately, `mk decode <mk1-line-1> <mk1-line-2>` is
 the minimal-surface alternative for the public-card recovery step.
 
-For multisig (`--template wsh-sortedmulti --threshold 2 --slot @0.phrase=@env:SEED_0 --slot @1.phrase=@env:SEED_1 --slot @2.phrase=@env:SEED_2`)
+For multisig (`--scheme wsh-sortedmulti --threshold 2 --slot @0.phrase=@env:SEED_0 --slot @1.phrase=@env:SEED_1 --slot @2.phrase=@env:SEED_2`)
 or watch-only (`--slot @0.xpub=…`), see the QuickStart's Parts III + IV.

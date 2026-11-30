@@ -147,7 +147,7 @@ fn s8_single_sig_unparseable_path_gets_its_parse_error() {
 #[test]
 fn s9_single_sig_purpose_without_type_refused() {
     let o = single(&["--origin", "@0=m/45'/1'/0'"]);
-    refused(&o, 64, "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>");
+    refused(&o, 64, "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --scheme <bip44|bip49|bip84|bip86>");
 }
 
 #[test]

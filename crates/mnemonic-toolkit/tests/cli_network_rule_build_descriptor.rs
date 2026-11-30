@@ -7,7 +7,7 @@ use crate::network_rule_support::{assert_refused, err, out, run, T1, T2, X1, X1C
 fn build(key: &str, rec: &str, extra: &[&str]) -> std::process::Output {
     let mut a = vec![
         "build-descriptor",
-        "--archetype",
+        "--scheme",
         "simple-timelocked-inheritance",
         "--key",
         key,

@@ -42,7 +42,7 @@ wrong wallet:
 seed="abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon about"
 printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --template bip84 \
+  mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint 73c5da0a
 ```
 
@@ -52,7 +52,7 @@ address:
 ```{.text include="35-recovery-restore-fingerprint.out" lines="1-6"}
 ```
 
-If you do not know which wallet type you used, omit `--template` to emit
+If you do not know which wallet type you used, omit `--scheme` to emit
 all four (BIP-44/49/84/86) and match the address against your records.
 If you used a passphrase, feed it through the stdin channel (the seed
 then comes via `@env:` so neither secret touches the argv):
@@ -60,7 +60,7 @@ then comes via `@env:` so neither secret touches the argv):
 ```sh
 export RSEED="$seed"
 printf 'YOUR-PASSPHRASE' |
-  mnemonic restore --from phrase=@env:RSEED --template bip84 \
+  mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
     --passphrase-stdin --expect-fingerprint <your-fingerprint>
 ```
 
@@ -72,7 +72,7 @@ Restore is **watch-only-out and never signs** — it emits public keys,
 addresses, and descriptors only, never `xprv` or WIF. To get an
 importable wallet file rather than a bare descriptor, add `--format`
 (e.g. `--format bitcoin-core` / `sparrow` / `coldcard`) with a single
-`--template`; the payload then pipes from stdout and the verification
+`--scheme`; the payload then pipes from stdout and the verification
 block goes to stderr. See [`mnemonic
 restore`](../40-cli-reference/41-mnemonic.md#mnemonic-restore) for the
 full flag reference.
@@ -116,7 +116,7 @@ cannot do this (an mk1 binds its xpub to the wallet policy, so only
 printf '%s' '<your phrase>' \
   | mnemonic bundle \
       --network mainnet \
-      --template bip84 \
+      --scheme bip84 \
       --slot @0.phrase=-
 ```
 
@@ -125,7 +125,7 @@ with `verify-bundle` before discarding the originals); re-stamp the
 lost card. To keep the seed off the bundling host, run the watch-only
 form there instead, `--slot @0.xpub=<xpub> --slot @0.fingerprint=<fingerprint>`,
 with both values from `mnemonic convert --from phrase=- --to xpub --to
-fingerprint --template bip84` on the seed-holding machine. Without the
+fingerprint --scheme bip84` on the seed-holding machine. Without the
 fingerprint the cards record `00000000` and do not match the originals.
 
 ## Single-sig wallet — seed is the only thing left
@@ -159,7 +159,7 @@ Re-derive from any cosigner's xpub set:
 
 ```sh
 mnemonic export-wallet \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --slot @0.xpub=<xpub-0> \
   --slot @1.xpub=<xpub-1> \
@@ -172,7 +172,7 @@ Or rebuild the full bundle:
 ```sh
 mnemonic bundle \
   --network mainnet \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --multisig-path-family bip87 \
   --slot @0.xpub=<xpub-0> --slot @0.fingerprint=<fingerprint-0> \

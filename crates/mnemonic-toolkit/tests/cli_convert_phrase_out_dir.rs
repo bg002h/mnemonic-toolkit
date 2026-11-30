@@ -204,7 +204,7 @@ fn english_has_no_suffix_japanese_entropy_has_one_and_its_own_fingerprint() {
             "entropy=-",
             "--to",
             "fingerprint",
-            "--template",
+            "--scheme",
             "bip84",
             "--language",
             "japanese",
@@ -308,7 +308,7 @@ fn passphrase_with_the_flag_both_fingerprints_raw_first_no_warning() {
         "entropy=-",
         "--to",
         "fingerprint",
-        "--template",
+        "--scheme",
         "bip84",
         "--passphrase",
         "@env:PP",
@@ -411,7 +411,7 @@ fn contents_round_trip_through_bundle() {
         let body = fs::read_to_string(d.path().join(&es[0])).unwrap();
         assert!(body.ends_with('\n') && !body.ends_with("\n\n"));
         assert!(!body.contains(':'), "no label: {body}");
-        let mut a = vec!["bundle", "--network", "mainnet", "--template", "bip84"];
+        let mut a = vec!["bundle", "--network", "mainnet", "--scheme", "bip84"];
         if let Some(l) = lang {
             a.extend_from_slice(&["--language", l]);
         }

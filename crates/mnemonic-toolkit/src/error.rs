@@ -1067,7 +1067,7 @@ impl ToolkitError {
             ToolkitError::XpubSearchNoMatch { mode, searched } => format!(
                 "no match in searched set: mode={mode}, paths searched={searched}; \
                  widen the range with --max-account / --number-of-accounts, or supply \
-                 additional templates via --add-path"
+                 additional derivation path patterns via --add-path"
             ),
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { candidates_tried } => {
                 if *candidates_tried == 0 {
@@ -1417,7 +1417,7 @@ mod tests {
             (
                 ToolkitError::ModeViolation {
                     mode: "x",
-                    flag: "--template",
+                    flag: "--scheme",
                     message: "x",
                 },
                 USAGE,

@@ -182,7 +182,7 @@ fn nr1_export_wallet_slot_key_refused_exit_8() {
     // R1.12: exactly one line (a template default path is no source, B1).
     let o = run(&[
         "export-wallet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &format!("@0.xpub={T}"),
@@ -197,7 +197,7 @@ fn nr1_export_wallet_slot_key_refused_exit_8() {
     // R1.20
     let o = run(&[
         "export-wallet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &format!("@0.xpub={X}"),

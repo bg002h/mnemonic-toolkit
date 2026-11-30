@@ -8,6 +8,23 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### A named wallet scheme is `--scheme`; `--template` and `--archetype` stay as hidden aliases
+
+- **`bundle`, `verify-bundle`, `convert`, `export-wallet`, `restore`**: `--template NAME` is now `--scheme NAME`
+  (same values: `bip44` … `tr-sortedmulti-a`). `--template` is still accepted as a hidden alias with identical
+  output and exit codes, and no longer appears in `--help`. `--template` is kept for BIP 388 wallet descriptor
+  template text (`md`, `mr`); a name such as `bip84` also picks a derivation path, and the flag name now shows that.
+- **`build-descriptor`**: `--archetype NAME` is now `--scheme NAME` (a named wallet scheme); `--archetype` is a
+  hidden alias.
+- **`xpub-search --add-path`**: the value is shown as `<PATH>` (a derivation path pattern), not `<TEMPLATE>`. The
+  no-match hint says "additional derivation path patterns via --add-path".
+- Every error, remedy and note that named `--template` or `--archetype` now prints `--scheme`. `gui-schema` lists
+  `--scheme` (its conditional rules name `--scheme`); the hidden aliases are not listed. JSON keys are unchanged
+  (FOLLOWUPS `scheme-name-json-keys`). `.examples-build` (Examples.md) types `--scheme`.
+- Manual: chapter 41 (`mnemonic`), 42 (`md compose --preset` → `--scheme`), 43 (`ms derive --template` →
+  `--origin-path`) and 45 (`mr create`/`mr units --template-preset` → `--scheme`), the workflow chapters, quickstart,
+  technical manual and transcripts.
+
 ### [BREAKING] Constellation exit codes
 
 `mnemonic` now exits with the codes every constellation binary shares
@@ -30,7 +47,7 @@ this entry supersedes them.
   --max-conditions` cap are 8, were 2 or 3. A file, stdin, stdout, `@env:`
   variable or `gen-man` failure is 32, was 1. A flag combination judged from
   the command line alone (`convert --account`/`--path`/`--xpub-prefix`
-  refusals, `restore --format` without `--template`, `word-card` and
+  refusals, `restore --format` without `--scheme`, `word-card` and
   `slip39` settings) is 64, was 2 or 1.
 - **`repair`.** A verified correction is 16 (was 5); a correction with no
   oracle or an ambiguous one is 20 (was 4); a correction in an incomplete
@@ -122,7 +139,7 @@ this entry supersedes them.
 
 - **`convert --phrase-out-dir <DIR>`** (new): writes the `phrase` output to a new `0600` file in an existing `DIR`
   instead of stdout, named `seed-<local date>-<fp>[-<fp-pass>][-<language>].txt`, where `<fp>` is the master
-  fingerprint of the words with an empty passphrase (no `--template` needed) and `<language>` is the language the
+  fingerprint of the words with an empty passphrase (no `--scheme` needed) and `<language>` is the language the
   words are in (an ms1 `mnem` card's wins over `--language`). The file holds the bare words and one newline, so
   `bundle --slot @0.phrase=-` and `ms encode --in` read it back. It never replaces anything: the same words already
   at the name print `already saved` (exit 0, untouched); anything else there (other contents, a symlink, a FIFO, a

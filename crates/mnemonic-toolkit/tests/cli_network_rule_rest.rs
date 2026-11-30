@@ -103,7 +103,7 @@ fn nr8a_bundle_slot_wif_refused() {
     let slot = format!("@0.wif={WIF_T}");
     let o = run(&[
         "bundle",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &slot,
@@ -122,7 +122,7 @@ fn nr8a_bundle_slot_wif_refused() {
     for net in ["signet", "regtest"] {
         let o = run(&[
             "bundle",
-            "--template",
+            "--scheme",
             "bip84",
             "--slot",
             &slot,
@@ -145,7 +145,7 @@ fn nr8a_slot_path_coin_type_soft() {
     let xs = format!("@0.xpub={T}");
     let base = [
         "export-wallet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &xs,
@@ -178,7 +178,7 @@ fn nr8a_slot_path_coin_type_soft() {
     let sp = slot_phrase();
     let o = run(&[
         "bundle",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &sp,
@@ -362,7 +362,7 @@ fn nr8a_mk1_own_coin_type_soft() {
         "bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",
@@ -416,7 +416,7 @@ fn nr8a_restore_origin_coin_type_soft() {
         "m/84h/0h/0h",
         "--network",
         "testnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--allow-argv-secret",
         "--count",
@@ -433,7 +433,7 @@ fn nr8a_restore_origin_coin_type_soft() {
         "bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--md1-form",
         "template",
@@ -481,7 +481,7 @@ fn nr8a_restore_expect_xpub_network_first() {
         "restore",
         "--from",
         &ph,
-        "--template",
+        "--scheme",
         "bip84",
         "--expect-xpub",
         T,
@@ -498,7 +498,7 @@ fn nr8a_restore_expect_xpub_network_first() {
         "restore",
         "--from",
         &ph,
-        "--template",
+        "--scheme",
         "bip84",
         "--expect-xpub",
         T,
@@ -741,7 +741,7 @@ fn nr8a_tx_r_on_secret_output_test_run() {
     let sp = slot_phrase();
     let o = run(&[
         "bundle",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &sp,
@@ -764,14 +764,14 @@ fn nr8a_tx_r_on_secret_output_test_run() {
     assert_eq!(last_stderr_line(&o), TX_R);
 }
 
-/// `verify-bundle --template bip84 --slot @0.phrase=$P` over a bundle file's
+/// `verify-bundle --scheme bip84 --slot @0.phrase=$P` over a bundle file's
 /// mk1/md1 lines, plus `extra`.
 fn verify(file: &str, extra: &[&str]) -> std::process::Output {
     let text = fx_text(file);
     let mut a: Vec<String> = [
         "verify-bundle",
         "--allow-argv-secret",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
     ]
@@ -1012,7 +1012,7 @@ fn nr8b_existing_refusals_exit_8_one_wording() {
             "bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--slot",
             &slot,
@@ -1048,7 +1048,7 @@ fn nr8b_existing_refusals_exit_8_one_wording() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         &slot,
@@ -1076,7 +1076,7 @@ fn nr8b_existing_refusals_exit_8_one_wording() {
         "bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",
@@ -1142,7 +1142,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
         "restore",
         "--from",
         &phrase(),
-        "--template",
+        "--scheme",
         "bip84",
         "--origin",
         "m/84h/1h/5h",
@@ -1169,8 +1169,8 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     let o = run_s(&e);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     // Brian's ruling (2026-11-28, "Honour --origin"; review M7): without
-    // --template the origin's purpose names the one type, so the output is
-    // the --template bip84 one.
+    // --scheme the origin's purpose names the one type, so the output is
+    // the --scheme bip84 one.
     let no_t: Vec<String> = base
         .iter()
         .enumerate()
@@ -1180,7 +1180,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     let o2 = run_s(&no_t);
     assert_eq!(o2.status.code(), Some(0), "{}", err(&o2));
     assert_eq!(out(&o2), base_out);
-    // An origin of no single-sig purpose still needs a --template.
+    // An origin of no single-sig purpose still needs a --scheme.
     let mut bad_p = no_t.clone();
     let at = bad_p.iter().position(|s| s == "m/84h/1h/5h").unwrap();
     bad_p[at] = "m/45h/1h/5h".into();
@@ -1189,7 +1189,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>"
+        "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --scheme <bip44|bip49|bip84|bip86>"
     );
     // A typed --account beside --origin is refused; the default 0 is not.
     let mut a = base.to_vec();

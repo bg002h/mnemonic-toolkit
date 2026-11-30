@@ -145,7 +145,7 @@ fn r4_bundle_dev_full_exits_1() {
         Out::Full,
         &[
             "bundle",
-            "--template",
+            "--scheme",
             "bip84",
             "--network",
             "signet",
@@ -259,7 +259,7 @@ fn vb() -> Vec<&'static str> {
     vec![
         "verify-bundle",
         "--allow-argv-secret",
-        "--template",
+        "--scheme",
         "bip84",
         "--network",
         "signet",
@@ -400,7 +400,7 @@ fn r26_export_wallet_output_file_closed_fd_exits_0() {
             "export-wallet",
             "--format",
             "coldcard",
-            "--template",
+            "--scheme",
             "bip84",
             "--network",
             "mainnet",

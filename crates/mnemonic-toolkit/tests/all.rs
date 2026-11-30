@@ -196,6 +196,7 @@ mod cli_restore_multisig_format;
 mod cli_restore_multisig_general;
 mod cli_restore_origin_grammar;
 mod cli_restore_taproot;
+mod cli_scheme_flag_alias;
 mod cli_secret_echo_and_stdin;
 mod cli_secret_in_argv_warning;
 mod cli_seed_xor_advisories;

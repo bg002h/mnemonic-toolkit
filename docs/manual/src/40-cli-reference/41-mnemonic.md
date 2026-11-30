@@ -371,8 +371,8 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | Flag | Purpose |
 |---|---|
 | `--network <NETWORK>` | mainnet / testnet / signet / regtest |
-| `--template <TEMPLATE>` | bip44 / bip49 / bip84 / bip86 / wsh-multi / wsh-sortedmulti / sh-wsh-multi / sh-wsh-sortedmulti / tr-multi-a / tr-sortedmulti-a |
-| `--descriptor <DESCRIPTOR>` | user-supplied descriptor; accepts either a BIP-388 `@N` template (keys supplied via `--slot`) **or a bare concrete descriptor** with inline `[fp/path]xpub` keys (watch-only output); **(v0.49.0) or a BIP-388 wallet-policy JSON** `{name, description_template, keys_info}` (auto-detected by a leading `{`, origin-annotated `keys_info` required), expanded to the concrete descriptor — the inverse of `export-wallet --format bip388`; both apostrophe and `h`-form hardened paths are accepted; mutually exclusive with `--template` and `--descriptor-file` |
+| `--scheme <SCHEME>` | named wallet scheme: bip44 / bip49 / bip84 / bip86 / wsh-multi / wsh-sortedmulti / sh-wsh-multi / sh-wsh-sortedmulti / tr-multi-a / tr-sortedmulti-a. Single-sig BIP-44/49/84/86 derivation schemes, or the BIP-388 common multisig schemes. Before 2026-11-26 this flag was `--scheme`; that spelling is still accepted as a hidden alias in `bundle`, `verify-bundle`, `convert`, `export-wallet` and `restore` |
+| `--descriptor <DESCRIPTOR>` | user-supplied descriptor; accepts either a BIP-388 `@N` template (keys supplied via `--slot`) **or a bare concrete descriptor** with inline `[fp/path]xpub` keys (watch-only output); **(v0.49.0) or a BIP-388 wallet-policy JSON** `{name, description_template, keys_info}` (auto-detected by a leading `{`, origin-annotated `keys_info` required), expanded to the concrete descriptor — the inverse of `export-wallet --format bip388`; both apostrophe and `h`-form hardened paths are accepted; mutually exclusive with `--scheme` and `--descriptor-file` |
 | `--descriptor-file <DESCRIPTOR_FILE>` | descriptor read from a single-line UTF-8 file; mutually exclusive with `--descriptor` |
 | `--language <LANGUAGE>` | BIP-39 wordlist for the input phrase |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase |
@@ -383,12 +383,12 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
 | `--group-size <N>` | mstring display grouping: insert a separator every N characters in the emitted `ms1`/`mk1`/`md1` card strings; `0` = unbroken (**default 0** — pass `5` for the engraving-friendly five-character groups). Display only — `--json` and `verify-bundle` forensic strings always stay unbroken. The same flag (with `--separator`) is also accepted on `convert` (when emitting an `ms1`/`mk1` card) and on `ms-shares split` / `ms-shares combine --to ms1`. |
 | `--separator <space>` | the grouping separator for `--group-size` (default `space`); accepts the keyword `space` or the literal `" "`. **Whitespace only**: `hyphen` and `comma` were retired, because [`mt`](#mt-mt-cli-reference)'s decoder strips whitespace and nothing else, so a hyphen-grouped card round-trips here and is refused there. Intake still strips `-` and `,`, so cards grouped by an older build still decode. |
-| `--multisig-path-family <FAMILY>` | bip48 or bip87 (default bip87). With a multisig `--template`, leaving it out records the BIP-87 path the toolkit chose: `bundle` warns, prints the command with `--multisig-path-family bip87` added, and exits 4 (see [Exit status](#mnemonic-bundle-exit-status)) |
+| `--multisig-path-family <FAMILY>` | bip48 or bip87 (default bip87). With a multisig `--scheme`, leaving it out records the BIP-87 path the toolkit chose: `bundle` warns, prints the command with `--multisig-path-family bip87` added, and exits 4 (see [Exit status](#mnemonic-bundle-exit-status)) |
 | `--privacy-preserving` | suppress the master fingerprint from mk1 + engraving card |
 | `--self-check` | re-parse and verify the emitted bundle round-trips |
 | `--threshold <THRESHOLD>` | multisig K of N (1 ≤ K ≤ N ≤ 16) |
-| `--slot <SLOT>` | repeating; `@N.<subkey>=<value>` (subkey: `phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) takes a 48- or 96-digit SeedQR string and decodes inline at slot-emit time, materializing the BIP-39 phrase identically to a `@N.phrase=` invocation. `ms1` (v0.41.0+) takes a raw BIP-93 codex32 secret string and decodes it inline, materializing the slot's entropy identically to a `@N.entropy=` invocation; it is **language-preserving** — a `mnem`-kind ms1 carries its BIP-39 wordlist language on the wire, so the emitted card round-trips that language without re-specifying `--language`. Supplying `--language` whose wordlist disagrees with the slot's wire language is refused (`SlotInputViolation` `kind:"language-conflict"`, exit 2); omit `--language` or set it to match. A K-of-N codex32 **share** (not a single-string secret) is rejected with a pointer to `ms-shares combine` — reassemble the secret first, then slot the combined `ms1`. The share at index `s` is the secret itself, not a distributed share, and `ms-shares combine` does not take it, so it is rejected (exit 2) without that pointer. With `--template`, `@N.path=` / `@N.fingerprint=` beside a seed slot (`phrase` / `seedqr` / `entropy` / `ms1`) is refused (`SlotInputViolation` `kind:"conflict"`, exit 2): the key is derived at the template's path, so choose the account with `--account` (a per-key path beside a seed is accepted only with a non-canonical `--descriptor`). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (for example a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 multisig default). `wif` is refused at mint (exit 2): a WIF is one key with no chain code, while every template derives ranged child addresses (`/<0;1>/*`), so the cards would describe addresses no wallet importing the WIF watches. |
-| `--import-json <FILE\|->` | (v0.27.0) synthesize a bundle from an `import-wallet --json` envelope rather than from `--template` / `--descriptor`; the envelope's `bundle.descriptor` carries the descriptor and `bundle.mk1` chunks decode to per-cosigner xpubs + fingerprints + paths; mutually exclusive with `--template`, `--descriptor`, `--descriptor-file`; seed overlay (`--slot @N.phrase=`) applies to slots where envelope `ms1[N] == ""` (watch-only); supplying overlay for an already-seeded slot is `BadInput`. Any other `--slot` subkey (`entropy`, `ms1`, `seedqr`, `xpub`, `fingerprint`, `path`, …) is refused (exit 64): get the phrase of a seed card with `mnemonic convert --from <subkey>=- --to phrase` (it prints `phrase: <words>`) and give the words alone, without the "phrase: " label, on stdin to `--slot @N.phrase=-`. `--threshold` is ignored: K comes from the envelope's descriptor; `--network` must equal the envelope's `bundle.network`: a disagreement is refused (exit 8, `error: network mismatch: <file> says network <net>, but --network is <run>. ...`), as is an envelope whose stated network contradicts its own keys, and an origin coin type that disagrees with its key unless `--accept-coin-type-mismatch` is given. The replayed `bundle.descriptor` re-parses through the same pipeline as `--descriptor`, so an old envelope carrying a fixed use-site step (`/0/*`) now hits the [use-site residue reject](#non-representable-use-site-steps) too (exit 2) **An inconsistent envelope is refused.** If the envelope's md1, mk1 cards or descriptor disagree, both `--from-import-json` and `bundle --import-json` exit 2 and ask you to re-create the envelope with `import-wallet` from the same blob. |
+| `--slot <SLOT>` | repeating; `@N.<subkey>=<value>` (subkey: `phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) takes a 48- or 96-digit SeedQR string and decodes inline at slot-emit time, materializing the BIP-39 phrase identically to a `@N.phrase=` invocation. `ms1` (v0.41.0+) takes a raw BIP-93 codex32 secret string and decodes it inline, materializing the slot's entropy identically to a `@N.entropy=` invocation; it is **language-preserving** — a `mnem`-kind ms1 carries its BIP-39 wordlist language on the wire, so the emitted card round-trips that language without re-specifying `--language`. Supplying `--language` whose wordlist disagrees with the slot's wire language is refused (`SlotInputViolation` `kind:"language-conflict"`, exit 2); omit `--language` or set it to match. A K-of-N codex32 **share** (not a single-string secret) is rejected with a pointer to `ms-shares combine` — reassemble the secret first, then slot the combined `ms1`. The share at index `s` is the secret itself, not a distributed share, and `ms-shares combine` does not take it, so it is rejected (exit 2) without that pointer. With `--scheme`, `@N.path=` / `@N.fingerprint=` beside a seed slot (`phrase` / `seedqr` / `entropy` / `ms1`) is refused (`SlotInputViolation` `kind:"conflict"`, exit 2): the key is derived at the template's path, so choose the account with `--account` (a per-key path beside a seed is accepted only with a non-canonical `--descriptor`). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (for example a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 multisig default). `wif` is refused at mint (exit 2): a WIF is one key with no chain code, while every template derives ranged child addresses (`/<0;1>/*`), so the cards would describe addresses no wallet importing the WIF watches. |
+| `--import-json <FILE\|->` | (v0.27.0) synthesize a bundle from an `import-wallet --json` envelope rather than from `--scheme` / `--descriptor`; the envelope's `bundle.descriptor` carries the descriptor and `bundle.mk1` chunks decode to per-cosigner xpubs + fingerprints + paths; mutually exclusive with `--scheme`, `--descriptor`, `--descriptor-file`; seed overlay (`--slot @N.phrase=`) applies to slots where envelope `ms1[N] == ""` (watch-only); supplying overlay for an already-seeded slot is `BadInput`. Any other `--slot` subkey (`entropy`, `ms1`, `seedqr`, `xpub`, `fingerprint`, `path`, …) is refused (exit 64): get the phrase of a seed card with `mnemonic convert --from <subkey>=- --to phrase` (it prints `phrase: <words>`) and give the words alone, without the "phrase: " label, on stdin to `--slot @N.phrase=-`. `--threshold` is ignored: K comes from the envelope's descriptor; `--network` must equal the envelope's `bundle.network`: a disagreement is refused (exit 8, `error: network mismatch: <file> says network <net>, but --network is <run>. ...`), as is an envelope whose stated network contradicts its own keys, and an origin coin type that disagrees with its key unless `--accept-coin-type-mismatch` is given. The replayed `bundle.descriptor` re-parses through the same pipeline as `--descriptor`, so an old envelope carrying a fixed use-site step (`/0/*`) now hits the [use-site residue reject](#non-representable-use-site-steps) too (exit 2) **An inconsistent envelope is refused.** If the envelope's md1, mk1 cards or descriptor disagree, both `--from-import-json` and `bundle --import-json` exit 2 and ask you to re-create the envelope with `import-wallet` from the same blob. |
 | `--import-json-index <N>` | (v0.27.0) pick a specific entry from a multi-entry envelope array (e.g., Bitcoin Core `listdescriptors` with multiple descriptors); required when the envelope has > 1 entry; out-of-range is `BadInput` exit 2 |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
 | `--help` | print help |
@@ -397,8 +397,8 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 
 | Exit | Meaning |
 |---|---|
-| `0` | the cards were written, and every origin they record is one the command gave (a typed `--slot @N.path=` or `[fp/path]@N`, a `--multisig-path-family`, or the scheme a single-sig `--template` names) |
-| `4` | the cards and JSON were written exactly as with exit 0, but they record an origin the command did not give: a descriptor-mode default (BIP-48, or BIP-87 including bare `sh(...)`), a canonical shape's canonical origin, or the BIP-87 family of a multisig `--template` without `--multisig-path-family`. One warning names the path, and the next line prints the command that states it explicitly (Brian's ruling of 2026-11-26) |
+| `0` | the cards were written, and every origin they record is one the command gave (a typed `--slot @N.path=` or `[fp/path]@N`, a `--multisig-path-family`, or the scheme a single-sig `--scheme` names) |
+| `4` | the cards and JSON were written exactly as with exit 0, but they record an origin the command did not give: a descriptor-mode default (BIP-48, or BIP-87 including bare `sh(...)`), a canonical shape's canonical origin, or the BIP-87 family of a multisig `--scheme` without `--multisig-path-family`. One warning names the path, and the next line prints the command that states it explicitly (Brian's ruling of 2026-11-26) |
 | `1`, `2`, `8`, `64` | refused, and nothing was written: a stated value that contradicts what it is checked against (`1`, such as a slot path against its xpub), wrong or insufficient input (`2`, such as a slot or descriptor refusal), a policy refusal a flag would waive or a network mismatch (`8`: a `--slot @N.xpub=` of the other network than `--network` says, single-sig or multisig, `network mismatch: --slot @N.xpub: key encodes mainnet but testnet was asserted ...`; `verify-bundle` refuses the same slot the same way), or a usage error (`64`) |
 
 One exception to both rows: `--self-check` runs after the cards are
@@ -695,14 +695,14 @@ last component); otherwise the bundle is refused (exit 2) and asks for
 `--slot @N.path=`. `--slot @N.path=m` (the master node) is refused on a
 canonical shape: an empty origin on the card means the canonical origin,
 so the master node cannot be recorded there. The same refusal applies
-with `--template` (for example `--template bip84 --slot @0.xpub=... --slot
+with `--scheme` (for example `--scheme bip84 --slot @0.xpub=... --slot
 @0.path=m`). For the same reason an inline fingerprint with no
 path, `[fp]@N` (which says the key is the master key of `fp`), is refused
 (exit 2) on a canonical shape: give `[fp/<path>]@N`, or drop the brackets. Before this, such a slot was
 derived at the MASTER key and the card carried an empty origin.
 
 For the multisig shapes the canonical origin is BIP-48
-(`m/48'/<coin>'/0'/2'`), while `--template wsh-sortedmulti` defaults to
+(`m/48'/<coin>'/0'/2'`), while `--scheme wsh-sortedmulti` defaults to
 the BIP-87 family (`m/87'/<coin>'/<account>'`); give an explicit origin if
 you need the descriptor-mode wallet to match a template-mode one.
 
@@ -893,7 +893,7 @@ prints no `# Threshold:` line, and its Recovery line tells the holder
 to keep all 3 signing keys, any hash preimages the policy names, and
 md1. A plain k-of-n descriptor prints `# Threshold: K of N` and
 `# Recovery: any K of N signing keys + md1 (template card).` instead;
-so does every multisig `--template`. A descriptor is plain k-of-n when
+so does every multisig `--scheme`. A descriptor is plain k-of-n when
 the only child of `wsh`, `sh` or `sh(wsh)` is `multi`, `sortedmulti`,
 `multi_a`, `sortedmulti_a`, or a `thresh` whose children are all
 `pk`/`pkh` keys with only `s:`/`a:` wrappers, or when that operator is
@@ -984,7 +984,7 @@ Things to notice in the envelope:
   when importing the descriptor.
 - **`multisig.threshold`** is `null` here, because this descriptor is a
   general policy, not k-of-n. It is the integer K for a plain k-of-n
-  descriptor and for every multisig `--template`.
+  descriptor and for every multisig `--scheme`.
 
 #### Verifying the inheritance bundle (v0.20.0+)
 
@@ -1075,7 +1075,7 @@ refuses (see the inference rule above).
 |---|---|
 | Descriptor with only one key (non-canonical `wsh(...)`, `sh(wsh(...))`, `tr(...)` script tree or bare `sh(...)`, or a canonical 1-of-1 `wsh` / `sh(wsh)` of `multi` / `sortedmulti`) and an `@N` lacking an origin | `error: no origin was given for @{N}, and this descriptor holds only one key. BIP-48 (m/48'/...) is for wallets with two or more keys, so no default origin is assumed. Give each key's real origin with --slot @N.path=m/... or inline [fp/path]@N in the descriptor.` (exit 2; `BIP-87 (m/87'/...)` for a `tr(...)` or bare `sh(...)`; an `@N.entropy=` slot adds that it takes only the inline form; on a canonical 1-of-1 shape a phrase, SeedQR or `ms1` slot adds `On this descriptor shape a seed slot (@N) takes only the inline form.`) |
 | Bare `tr(<miniscript>)` (no internal key) | `error: tr() requires an internal key. For script-path-only spending use tr(NUMS, <ms>); for full taproot use tr(@<index>, <ms>) with a slot binding for the internal key.` |
-| Canonical descriptor + `--account != 0` | `error: --account != 0 is meaningful only with --template; descriptor mode encodes account index in the @i origin path.` |
+| Canonical descriptor + `--account != 0` | `error: --account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.` |
 | `--slot @N.fingerprint=X` AND inline `[Y/...]@N` disagree | `error: --slot @{N}.fingerprint specifies X but descriptor @{N} annotation specifies Y` (exit 2) |
 | Phrase-derived fingerprint disagrees with inline `[Y/...]@N` | `error: --slot @{N}.phrase derives master fingerprint X but descriptor @{N} annotation specifies Y` |
 | `--slot @N.path=X` AND inline `[Y/Z]@N` paths differ | `error: slot @{N} path mismatch: --slot says X, descriptor inline [.../Z] disagrees; supply consistent values or remove one source.` (exit 2, `kind: "path-conflict"`: one input that disagrees with itself, as a slot fingerprint that disagrees with its annotation is; Brian, 2026-11-26) |
@@ -1104,7 +1104,7 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | Flag | Purpose |
 |---|---|
 | `--network <NETWORK>` | mainnet / testnet / signet / regtest |
-| `--template <TEMPLATE>` | as for `bundle` |
+| `--scheme <SCHEME>` | as for `bundle` |
 | `--descriptor <DESCRIPTOR>` | user-supplied descriptor; accepts either a BIP-388 `@N` template (keys supplied via `--slot`) **or a bare concrete descriptor** with inline `[fp/path]xpub` keys (watch-only output); **(v0.57.0) or a BIP-388 wallet-policy JSON** `{name, description_template, keys_info}` (auto-detected by a leading `{`), expanded to the concrete descriptor before verifying — parity with `bundle`/`export-wallet --descriptor`; both apostrophe and `h`-form hardened paths are accepted |
 | `--descriptor-file <DESCRIPTOR_FILE>` | descriptor read from file (also accepts a BIP-388 wallet-policy JSON, same as `--descriptor`) |
 | `--threshold <THRESHOLD>` | multisig threshold |
@@ -1125,7 +1125,7 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--search-addr-max <SEARCH_ADDR_MAX>` | (#28 phase 2) exclusive upper address index for `--search-address` (default 20; mirrors `restore`) |
 | `--search-chain <SEARCH_CHAIN>` | (#28 phase 2) which BIP-32 change-chain branch(es) `--search-address` scans: `receive` (chain 0, default), `change` (chain 1), or `both` (mirrors `restore`) |
 | `--accept-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0** (as on [`restore`](#mnemonic-restore)): accepted so existing scripts do not fail, but there is no search-time ceiling any more; the completion reports a measured estimate and progress instead |
-| `--slot <SLOT>` | repeating slot input `@N.<subkey>=<value>`; subkeys mirror `mnemonic bundle --slot` (`phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) decodes a 48- or 96-digit SeedQR string inline. `ms1` (v0.41.0+) decodes a raw BIP-93 codex32 secret inline (language-preserving; `--language` conflicting with the slot's wire language is refused with exit 2; a K-of-N share is rejected with a pointer to `ms-shares combine`, except the share at index `s`, the secret itself, which `ms-shares combine` does not take), mirroring `mnemonic bundle --slot @N.ms1=`. The same slot checks as `bundle --template` apply (since bug hunt 2026-11-25): `@N.path=` / `@N.fingerprint=` beside a seed slot is refused, and an `@N.xpub=` slot with no `@N.path=` whose header contradicts the default origin is refused (both exit 2). |
+| `--slot <SLOT>` | repeating slot input `@N.<subkey>=<value>`; subkeys mirror `mnemonic bundle --slot` (`phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) decodes a 48- or 96-digit SeedQR string inline. `ms1` (v0.41.0+) decodes a raw BIP-93 codex32 secret inline (language-preserving; `--language` conflicting with the slot's wire language is refused with exit 2; a K-of-N share is rejected with a pointer to `ms-shares combine`, except the share at index `s`, the secret itself, which `ms-shares combine` does not take), mirroring `mnemonic bundle --slot @N.ms1=`. The same slot checks as `bundle --scheme` apply (since bug hunt 2026-11-25): `@N.path=` / `@N.fingerprint=` beside a seed slot is refused, and an `@N.xpub=` slot with no `@N.path=` whose header contradicts the default origin is refused (both exit 2). |
 | `--bundle-json <PATH>` | read the bundle from a JSON file emitted by `bundle --json` |
 | `--ms1 <STRING>` | repeating; one ms1 card. `--ms1 -` reads one card from stdin (at most one; empty or separator-only stdin is refused); `--ms1 @env:VAR` also works. An inline card on argv is refused unless `--allow-argv-secret` is given |
 | `--mk1 <STRING>` | repeating; one mk1 card |
@@ -1213,7 +1213,7 @@ signalling that the origin on this backup is unspecified and must be confirmed
 out-of-band before restoring funds. The `--json` envelope gains an additive
 `partial` field on the partial verdict (`schema_version` unchanged; a
 non-partial verdict's JSON is byte-identical). The strict template route
-(`--template`) and `restore` are unaffected — they stay fail-closed. GUI
+(`--scheme`) and `restore` are unaffected — they stay fail-closed. GUI
 consumers of the `--json` verdict must handle the new `partial` value (tracked
 follow-up; the clap flag surface is unchanged, so the schema mirror is not
 affected).
@@ -1347,8 +1347,8 @@ mnemonic convert --from <NODE>=<value> --to <NODE> [--to <NODE>]... [OPTIONS]
 | `--from <FROM>` | source node (`phrase=…`, `seedqr=…`, `entropy=…`, `xpub=…`, `xprv=…`, `wif=…`, `ms1=…`, `mk1=…`, `bip38=…`, `minikey=…`, `electrum-phrase=…`); `=-` reads from stdin. `seedqr=<digits>` (v0.31.6+) decodes a 48/60/72/84/96-digit SeedQR string to a BIP-39 phrase then projects to any phrase-reachable target |
 | `--to <TO>` | target node; repeating for multi-output. `seedqr` is NOT a valid target (input-only); use `mnemonic seedqr encode` to emit a SeedQR digit-string |
 | `--network <NETWORK>` | mainnet / testnet / signet / regtest; default mainnet. Every `--to` is computed for this network: a key, xprv, mk1 card or WIF of the other network is refused (exit 8), and a `--path` coin type (`0h`/`1h`) that disagrees with it is refused unless `--accept-coin-type-mismatch` is given. Nothing is inferred from an xpub |
-| `--template <TEMPLATE>` | as for `bundle` |
-| `--path <PATH>` | BIP-32 path from the master key, literal `m/...` only. For `--to xpub`/`--to xprv` it overrides the `--template`/`--account` path (and makes `--template` optional); required for `--to wif`, `--to address` from a seed, and composite `--to bip38`. Does not change `--to fingerprint` (always the master fingerprint). Refused (exit 2) with a non-zero `--account`, or when no requested target uses it |
+| `--scheme <SCHEME>` | as for `bundle` |
+| `--path <PATH>` | BIP-32 path from the master key, literal `m/...` only. For `--to xpub`/`--to xprv` it overrides the `--scheme`/`--account` path (and makes `--scheme` optional); required for `--to wif`, `--to address` from a seed, and composite `--to bip38`. Does not change `--to fingerprint` (always the master fingerprint). Refused (exit 2) with a non-zero `--account`, or when no requested target uses it |
 | `--account <ACCOUNT>` | account index (default 0); read only by `--to xpub` / `--to xprv` from a `phrase=`, `seedqr=` or `entropy=` source without `--path`. Refused (exit 64) when non-zero together with `--path`, or when non-zero and no requested target reads it; must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--language <LANGUAGE>` | BIP-39 wordlist |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase |
@@ -1379,7 +1379,7 @@ file that reads straight back. Inputs: `phrase`, `seedqr`, `entropy`, `ms1`.
   fails, the UTC date and `note: local time zone unavailable; file date is
   UTC`). `<fp>` is the BIP-32 master fingerprint of the words written with an
   empty passphrase (what `--to fingerprint` prints without `--passphrase`;
-  `73c5da0a` for the all-zero test seed); no `--template` or `--network` is
+  `73c5da0a` for the all-zero test seed); no `--scheme` or `--network` is
   needed. `<fp-pass>` appears only with `--name-with-passphrase-fp`.
   `<language>` appears when the words are not English and is the language
   they are in (an ms1 `mnem` card's own language wins over `--language`),
@@ -1424,10 +1424,10 @@ PP='…' mnemonic convert --from phrase=- --to phrase --phrase-out-dir ~/seeds \
   --passphrase @env:PP --name-with-passphrase-fp
 
 # reading it back (one stdin, so a passphrase comes through @env:)
-mnemonic bundle --network mainnet --template bip84 --slot @0.phrase=- < ~/seeds/seed-2026-11-28-xxxxxxxx.txt
-PP='…' mnemonic bundle --network mainnet --template bip84 --passphrase @env:PP \
+mnemonic bundle --network mainnet --scheme bip84 --slot @0.phrase=- < ~/seeds/seed-2026-11-28-xxxxxxxx.txt
+PP='…' mnemonic bundle --network mainnet --scheme bip84 --passphrase @env:PP \
   --slot @0.phrase=- < ~/seeds/seed-2026-11-28-xxxxxxxx-yyyyyyyy.txt
-mnemonic bundle --network mainnet --template bip84 --language japanese \
+mnemonic bundle --network mainnet --scheme bip84 --language japanese \
   --slot @0.phrase=- < ~/seeds/seed-2026-11-28-xxxxxxxx-japanese.txt
 ms encode --in ~/seeds/seed-2026-11-28-xxxxxxxx.txt
 ```
@@ -1435,7 +1435,7 @@ ms encode --in ~/seeds/seed-2026-11-28-xxxxxxxx.txt
 ### Exit codes {#mnemonic-convert-exit-codes}
 
 - **Settings before input.** A target the given settings cannot produce
-  (a derivation target with neither `--template` nor `--path`, `--to wif`
+  (a derivation target with neither `--scheme` nor `--path`, `--to wif`
   or `--to address` from a seed without `--path`, `--to address` with no
   script type, `--to path`, a composite `--to bip38` without
   `--bip38-passphrase`) is judged from the command line alone, before
@@ -1481,8 +1481,8 @@ mnemonic export-wallet [OPTIONS]
 
 | Flag | Purpose |
 |---|---|
-| `--template <TEMPLATE>` | as for `bundle` |
-| `--descriptor <DESCRIPTOR>` | accepts a concrete descriptor (with or without key origins); **(v0.49.0) also a BIP-388 wallet-policy JSON** `{name, description_template, keys_info}` (auto-detected by a leading `{`), expanded to the concrete descriptor — the inverse of `--format bip388`; a keyless `@N` template is rejected with a pointer to `--template … --slot …` or `--from-import-json` |
+| `--scheme <SCHEME>` | as for `bundle` |
+| `--descriptor <DESCRIPTOR>` | accepts a concrete descriptor (with or without key origins); **(v0.49.0) also a BIP-388 wallet-policy JSON** `{name, description_template, keys_info}` (auto-detected by a leading `{`), expanded to the concrete descriptor — the inverse of `--format bip388`; a keyless `@N` template is rejected with a pointer to `--scheme … --slot …` or `--from-import-json` |
 | `--threshold <THRESHOLD>` | multisig threshold |
 | `--multisig-path-family <FAMILY>` | bip48 or bip87 |
 | `--network <NETWORK>` | default mainnet. Every `--slot` xpub (and `@N.master_xpub=`), every `--descriptor` key and the `--from-import-json` envelope must be of this network, on every `--format`; a contradiction is refused (exit 8, nothing written). An origin coin type that disagrees is refused unless `--accept-coin-type-mismatch` is given |
@@ -1498,7 +1498,7 @@ mnemonic export-wallet [OPTIONS]
 | `--wallet-name <WALLET_NAME>` | wallet name/label for formats that publish one (Coldcard generic JSON, Sparrow, Specter, Electrum); default `<template-human-name>-<account>` |
 | `--taproot-internal-key <TAPROOT_INTERNAL_KEY>` | `nums` or `@N` for `tr-multi-a` / `tr-sortedmulti-a` |
 | `--bsms-form <FORM>` | (v0.27.0) BSMS Round-2 emit shape — `4-line` (default; BIP-129-canonical) or `2-line` (lenient excerpt symmetric with the v0.26.0 import-side parser); ignored by every non-BSMS format per the per-format ignored-input contract |
-| `--from-import-json <FILE\|->` | (v0.27.0) emit a per-format wallet config from an `import-wallet --json` envelope rather than from `--template` / `--descriptor`; the envelope's `bundle.descriptor` becomes the canonical descriptor, cosigner xpubs decode from `bundle.mk1` per SPEC §3.6.1, network derives from `bundle.network`; mutually exclusive with `--template` and `--descriptor`; `--account` is rejected (envelope's `bundle.account` is authoritative). **(v0.37.0)** for template-requiring file-import formats (`sparrow`/`coldcard`/`jade`/`electrum`) the `--template` is **auto-derived from the envelope descriptor** (so these now round-trip via `--from-import-json`); you still cannot pass `--template` explicitly here (it remains mutually exclusive) **An inconsistent envelope is refused.** If the envelope's md1, mk1 cards or descriptor disagree, both `--from-import-json` and `bundle --import-json` exit 2 and ask you to re-create the envelope with `import-wallet` from the same blob. |
+| `--from-import-json <FILE\|->` | (v0.27.0) emit a per-format wallet config from an `import-wallet --json` envelope rather than from `--scheme` / `--descriptor`; the envelope's `bundle.descriptor` becomes the canonical descriptor, cosigner xpubs decode from `bundle.mk1` per SPEC §3.6.1, network derives from `bundle.network`; mutually exclusive with `--scheme` and `--descriptor`; `--account` is rejected (envelope's `bundle.account` is authoritative). **(v0.37.0)** for template-requiring file-import formats (`sparrow`/`coldcard`/`jade`/`electrum`) the `--scheme` is **auto-derived from the envelope descriptor** (so these now round-trip via `--from-import-json`); you still cannot pass `--scheme` explicitly here (it remains mutually exclusive) **An inconsistent envelope is refused.** If the envelope's md1, mk1 cards or descriptor disagree, both `--from-import-json` and `bundle --import-json` exit 2 and ask you to re-create the envelope with `import-wallet` from the same blob. |
 | `--from-import-json-index <N>` | (v0.27.0) pick a specific entry from a multi-entry envelope array; required when the envelope has > 1 entry |
 | `--allow <RULE>` | reviewed opt-out of ONE funds-safety sanity rule per occurrence (repeatable): `malleable`, `mixed-timelock`, `repeated-keys`, `resource-limit`, `sigless-branch` — the same vocabulary as `build-descriptor`. On THIS surface only `sigless-branch` is ENFORCED; the other four never run and say so. Never silent — see "Reviewed sanity opt-out" below |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
@@ -1507,7 +1507,7 @@ mnemonic export-wallet [OPTIONS]
 ### Reviewed sanity opt-out (`--allow`)
 
 `export-wallet` runs ONE admission check on every descriptor it emits, on every
-intake arm (`--descriptor`, `--template`/`--slot`, `--from-import-json`) and
+intake arm (`--descriptor`, `--scheme`/`--slot`, `--from-import-json`) and
 every wrapper (`wsh`, `sh`, `bare`, `tr`): **does some spend path require no
 signature at all?** If one does, the export refuses (exit 2) and names the flag:
 
@@ -1531,7 +1531,7 @@ error: export-wallet: this wallet has a spend path that requires no signature
 - **Detection is per wrapper.** For `wsh`/`sh`/`bare` the top-level miniscript
   is checked; for `tr` **every tapleaf** is, because one keyless leaf makes the
   whole output anyone-can-spend regardless of the key path.
-- **`--template`/`--slot` is gated too, and cannot trip the rule.** A
+- **`--scheme`/`--slot` is gated too, and cannot trip the rule.** A
   builder-produced descriptor never carries a sigless branch, so the check runs
   and does not fire — a consequence of the uniform gate, not an exemption from
   it.
@@ -1564,7 +1564,7 @@ Bitcoin amounts") imports taproot multisig as a descriptor file
 that file and runs the checks Edge would otherwise fail, or silently
 change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
 
-- **Shape.** Only `--template tr-multi-a` / `tr-sortedmulti-a` with
+- **Shape.** Only `--scheme tr-multi-a` / `tr-sortedmulti-a` with
   `--taproot-internal-key @N`, or a `--descriptor` `tr(<key>,multi_a(…))` /
   `tr(<key>,sortedmulti_a(…))` with exactly one leaf. A wsh multisig points
   to `coldcard-multisig`, `bip44`/`bip49`/`bip84` to `coldcard`, anything else
@@ -1691,7 +1691,7 @@ key) and a `sortedmulti_a` leaf inside a multi-leaf tree.
 
 ```sh
 # single-sig
-mnemonic restore --from <node>=<value> [--template <TEMPLATE>] [OPTIONS]
+mnemonic restore --from <node>=<value> [--scheme <SCHEME>] [OPTIONS]
 # multisig-cosigner (reconstruct from the shared md1; cross-check is optional)
 mnemonic restore --md1 <card> [--md1 <card> …] \
     [--from <node>=<value>] [--cosigner @N=<mk1|xpub> …] [OPTIONS]
@@ -1714,7 +1714,7 @@ channels that keep the seed off the argv.
 | `--language <LANGUAGE>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`); one of `english` / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish`. A `mnem`-kind ms1 carries its own wire language; a conflicting `--language` is refused |
 | `--network <NETWORK>` | `mainnet` (default) / `testnet` / `signet` / `regtest` |
 | `--account <ACCOUNT>` | BIP-32 account index(es) (default 0). Single-sig restore + single-sig template completion: one account (the first value). **(#28 phase 2) MULTISIG template completion**: the comma-separated LIST of accounts the OWN seed is used at — one own key per account (e.g. `--account 0,1,2,3` for a 4-own-slot policy); the search places each own-derived key. See [Multisig template completion](#multisig-template-completion); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--origin <ORIGIN>` | explicit BIP-32 origin path (e.g. `m/84'/0'/7'`), as `m/...` or `@N=m/...`. **Without `--md1`:** the one path single-sig restore derives at (without `--template` its purpose `44'`/`49'`/`84'`/`86'` names the type; another purpose needs `--template`); a typed `--account` beside it is refused. **Keyless single-sig template `md1`** (see [Template-only md1](#template-only-md1)): the key's origin, overriding the canonical `m/<purpose>'/<coin>'/<account>'`. **Keyless multisig template `md1`:** your key's origin, `m/...` only (the search places your key). In these, a one-key wallet's key is `@0`, so `@0=m/...` is the same path, and the same path given twice is one path; two different paths, or `@N=` for any other N, are refused. **Keyed `--md1` (2026-11-26):** repeating, `@N=m/...` (a bare `m/...` for a single-key card) states the origin of a key whose card carries **none**; restore checks it against any `--cosigner @N=<xpub>` header, renders it as asserted by you, and exits 4. A key whose card carries an origin is refused. See [A key with no origin on the card](#multisig-cosigner-restore). Every `--origin` refusal exits 2, except two judged from the command line alone, which exit 64: a purpose with no single-sig type (add `--template`) and `--account` beside `--origin`. Its coin type (`0h`/`1h`) must agree with `--network` unless `--accept-coin-type-mismatch` is given (exit 8) |
+| `--origin <ORIGIN>` | explicit BIP-32 origin path (e.g. `m/84'/0'/7'`), as `m/...` or `@N=m/...`. **Without `--md1`:** the one path single-sig restore derives at (without `--scheme` its purpose `44'`/`49'`/`84'`/`86'` names the type; another purpose needs `--scheme`); a typed `--account` beside it is refused. **Keyless single-sig template `md1`** (see [Template-only md1](#template-only-md1)): the key's origin, overriding the canonical `m/<purpose>'/<coin>'/<account>'`. **Keyless multisig template `md1`:** your key's origin, `m/...` only (the search places your key). In these, a one-key wallet's key is `@0`, so `@0=m/...` is the same path, and the same path given twice is one path; two different paths, or `@N=` for any other N, are refused. **Keyed `--md1` (2026-11-26):** repeating, `@N=m/...` (a bare `m/...` for a single-key card) states the origin of a key whose card carries **none**; restore checks it against any `--cosigner @N=<xpub>` header, renders it as asserted by you, and exits 4. A key whose card carries an origin is refused. See [A key with no origin on the card](#multisig-cosigner-restore). Every `--origin` refusal exits 2, except two judged from the command line alone, which exit 64: a purpose with no single-sig type (add `--scheme`) and `--account` beside `--origin`. Its coin type (`0h`/`1h`) must agree with `--network` unless `--accept-coin-type-mismatch` is given (exit 8) |
 | `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for template-completion (single-sig phase 1 **and** multisig phase 2 id-search). Restore recomputes the id from the completed, fully-keyed wallet and matches its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length prefix (an advisory warns when shorter than 4 bytes — a collision footgun — but does not enforce it; the convenience prefix the `bundle` advisory prints is 4 bytes). For multisig the prefix must be **strong** (sized to the realized search space) or the search refuses an ambiguous match. **NOT** checked when `--origin` is supplied (a different preimage). See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--own-account-max <OWN_ACCOUNT_MAX>` | (v0.70.0; #28 phase 2) RANGE fallback for the OWN seed's account(s) when the exact accounts are unknown: derive the own seed at **every** account in `0..K` and let the multisig-template **own-account subset-search** select the subset actually used. Own-only — the supplied `--cosigner` cards must be EXACT (over-supply cosigners with `--search-cosigner-subset`). Mutually exclusive with `--account` (clap `conflicts_with` — `--own-account-max K` ALONE passes; the `--account` default is ignored). `K ≤ 256`. The realized search space sizes the strong-prefix requirement, so a LONGER `--expect-wallet-id` prefix (or `--search-address`) is needed than for the exact-account path. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
 | `--search-cosigner-subset` | (v0.70.0; #28 phase 2) **OPT-IN bounded cosigner-subset search.** By default (OFF) a multisig template completion requires the supplied `--cosigner` cards to be EXACT (own-only — over-supplying cosigners refuses). With this flag the operator MAY over-supply `--cosigner` cards (unsure which/how many cosigners belong); the search resolves the correct cosigner subset too. The space grows to `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id` prefix is needed (a too-short prefix refuses; `--search-address` is the recommended collision-free mode for large opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`) + the adaptive time-cap. Mutually exclusive with `--cosigner @N=` (explicit placement). Composes with `--own-account-max` / `--account`. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
@@ -1724,12 +1724,12 @@ channels that keep the seed off the argv.
 | `--search-chain <SEARCH_CHAIN>` | (#28 phase 2) which BIP-32 change-chain branch(es) `--search-address` scans: `receive` (chain 0, the **default**), `change` (chain 1), or `both` (doubles the per-index search cost) |
 | `--accept-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0.** Accepted (and still parsed as a humantime duration such as `2h` or `90min`) so existing scripts do not fail on an unknown flag, but it changes nothing: there is no search-time ceiling any more — the completion declares its measured estimate and reports progress, and Ctrl-C stops it |
 | `--recalibrate-threads` | ignore the search-thread count recorded under `[search]` in `~/.mnemonic/mt.conf`, measure this machine again and overwrite the record. The count is measured once, on the first multisig-template search, and reused, because the best count is a property of the machine rather than of its core count; use this after a hardware change or when the recorded value looks wrong. Only a multisig-template completion (id-search or `--search-address`) runs the search, so on any other restore the flag has no effect |
-| `--template <TEMPLATE>` | restrict to a single wallet type (`bip44` / `bip49` / `bip84` / `bip86`); omit = emit all four. A multisig template is refused (restore is single-sig) |
+| `--scheme <SCHEME>` | restrict to a single wallet type (`bip44` / `bip49` / `bip84` / `bip86`); omit = emit all four. A multisig template is refused (restore is single-sig) |
 | `--expect-fingerprint <EXPECT_FINGERPRINT>` | reference master fingerprint (8 hex digits); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not 8 hex digits is refused (exit 2), with or without `--allow-mismatch` |
-| `--expect-xpub <EXPECT_XPUB>` | reference account xpub (requires `--template`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not an extended public key is refused (exit 2), with or without `--allow-mismatch` |
+| `--expect-xpub <EXPECT_XPUB>` | reference account xpub (requires `--scheme`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not an extended public key is refused (exit 2), with or without `--allow-mismatch` |
 | `--allow-mismatch` | emit descriptors even when a reference does not match (loud `✗ MISMATCH (overridden)` banner, exit 0) |
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
-| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--template` (one-descriptor-in/one-out); `--format` with no `--template` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
+| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |
 | `--output <OUTPUT>` | write the stdout content to `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
@@ -1766,7 +1766,7 @@ known reference:
 seed="abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon about"
 printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --template bip84 \
+  mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint 73c5da0a
 ```
 
@@ -1782,7 +1782,7 @@ keeps it off the argv; passing `--from phrase="$seed"` inline instead
 is refused at exit 8 before the command line is parsed (see
 [Secret material on argv is REFUSED](#argv-refusal)).
 
-**All four wallet types** (omit `--template`):
+**All four wallet types** (omit `--scheme`):
 
 ```sh
 printf '%s' "$seed" | mnemonic restore --from phrase=-
@@ -1795,7 +1795,7 @@ master fingerprint, four descriptors + first-recv addresses).
 
 ```sh
 printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --template bip84 \
+  mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint deadbeef ; echo "exit=$?"
 ```
 
@@ -1811,7 +1811,7 @@ TREZOR-passphrase wallet has a *different* fingerprint, `b4e3f5ed`):
 ```sh
 export RSEED="$seed"
 printf 'TREZOR' |
-  mnemonic restore --from phrase=@env:RSEED --template bip84 \
+  mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
     --passphrase-stdin --expect-fingerprint b4e3f5ed
 ```
 
@@ -1824,7 +1824,7 @@ verification block goes to stderr:
 
 ```sh
 printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --template bip84 \
+  mnemonic restore --from phrase=- --scheme bip84 \
     --format descriptor --expect-fingerprint 73c5da0a
 ```
 
@@ -1837,7 +1837,7 @@ object.
 
 ```sh
 printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --template bip84 \
+  mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint 73c5da0a --json
 ```
 
@@ -1886,8 +1886,8 @@ of that fingerprint:
 
   State a path with `--origin @N=m/...` (repeat it per key), or, for a
   single-key card, `--origin m/...` or the scheme the card was made with
-  (`--template bip44|bip49|bip84|bip86` with `--account`; the scheme must
-  describe the card's script, so `--template bip44` on a `wpkh` card is
+  (`--scheme bip44|bip49|bip84|bip86` with `--account`; the scheme must
+  describe the card's script, so `--scheme bip44` on a `wpkh` card is
   refused). For the master node `m` the key must be the master key of its
   fingerprint. A malformed or empty value (`--origin @1=`, as an unset
   shell variable gives), an `@N` the card does not have, or the same `@N`
@@ -1917,7 +1917,7 @@ of that fingerprint:
   exits 0 unless something else is unverified (an asserted origin for
   another key). An explicit `--origin @N=m` (or `--origin m` for a
   single-key card) for such a key is consistent with it and gives the same
-  result. Any other path stated for it, `--template` included, or an mk1
+  result. Any other path stated for it, `--scheme` included, or an mk1
   card for it recording a path, is refused (exit 1,
   `kind: "path-mismatch"`, "the key is the master key of `<fp>`"). A
   `--cosigner @N=<xpub>` for it must have depth 0. `--format coldcard`
@@ -2081,7 +2081,7 @@ remains a faithful backup.
 **Importable wallet payloads (`--format`).** As with single-sig restore,
 `--format <X>` emits an importable wallet-software payload instead of the
 plain descriptor doc — the same payload class as `mnemonic export-wallet
---template <multisig> --format <X>`, built from the reconstructed cosigner
+--scheme <multisig> --format <X>`, built from the reconstructed cosigner
 keys + threshold. The payload pipes from stdout while the verification doc
 (descriptor + cosigner table) moves to stderr:
 
@@ -2110,7 +2110,7 @@ its internal key is a literal key, and BIP-388 allows only `@N` key
 placeholders; it emits `descriptor` / `bitcoin-core`. A card whose policy
 uses one public key more than once (e.g. a `bundle --descriptor` that
 repeats `@0`) refuses `bip388` too (exit 2; BIP-388 requires pairwise
-distinct keys). No `--template` is needed (the threshold and script type come
+distinct keys). No `--scheme` is needed (the threshold and script type come
 from the `md1`). A cross-check `✗ MISMATCH` still hard-fails (exit 1)
 **before** any payload is emitted unless `--allow-mismatch`.
 
@@ -2128,7 +2128,7 @@ TEMPLATE `md1`** (no concrete keys, `bundle --md1-form=template`) is
 **completed** rather than refused — see [Multisig template
 completion](#multisig-template-completion). A non-NUMS **general** tr
 emits `descriptor` / `bitcoin-core` only (`bip388` / `green` refused), while a
-non-NUMS distinct-trunk **multisig** also emits `bip388`. `--template` and
+non-NUMS distinct-trunk **multisig** also emits `bip388`. `--scheme` and
 `--expect-xpub` are single-sig only.
 
 **Liana unspendable internal key (v0.104.0).** An `md1` whose taproot
@@ -2141,7 +2141,7 @@ xpub derived from the leaf keys, which no restore route here renders, and
 substituting the BIP-341 NUMS point would describe a different wallet at
 different addresses. The refusal names the tool that renders it:
 `md descriptor --network <net> <md1…>` for a keyed card; for a keyless
-template card, `md descriptor --network <net> --template <T> --key
+template card, `md descriptor --network <net> --scheme <T> --key
 @i=<xpub> --fingerprint @i=<fp>`, where `<T>` is what `md decode <md1…>`
 prints. (`md descriptor --from-mk1` can refuse such a card as ambiguous
 when every slot declares the same path and no fingerprint.) The engraved
@@ -4919,7 +4919,7 @@ for the non-blocking `older()` advisory the descriptor-bearing modes
 
 ### `mnemonic xpub-search path-of-xpub`
 
-Given a seed (BIP-39 phrase OR ms1 card) and a target xpub (or mk1 card carrying an xpub), search the standard derivation templates (BIP-44 / BIP-49 / BIP-84 / BIP-86 single-sig + BIP-48 multisig at `script_type ∈ {1', 2', 3'}` + BIP-87 multisig `m/87'/<coin>'/<account>'` + BIP-45 `m/45'` once) × account range, returning the matching path on first hit. `--add-path <TEMPLATE>` extends the candidate set.
+Given a seed (BIP-39 phrase OR ms1 card) and a target xpub (or mk1 card carrying an xpub), search the standard derivation templates (BIP-44 / BIP-49 / BIP-84 / BIP-86 single-sig + BIP-48 multisig at `script_type ∈ {1', 2', 3'}` + BIP-87 multisig `m/87'/<coin>'/<account>'` + BIP-45 `m/45'` once) × account range, returning the matching path on first hit. `--add-path <PATH>` (a derivation path pattern) extends the candidate set.
 
 #### Synopsis
 
@@ -4930,7 +4930,7 @@ mnemonic xpub-search path-of-xpub \
     --target-xpub <XPUB-OR-MK1> \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
-    [--add-path <TEMPLATE>]... \
+    [--add-path <PATH>]... \
     [--json]
 ```
 
@@ -4951,7 +4951,7 @@ mnemonic xpub-search path-of-xpub \
 | `--min-account <N>` | lower bound of account-index iteration, inclusive (default `0`) |
 | `--number-of-accounts <N>` | window size starting at `--min-account` (default `20`) |
 | `--max-account <N>` | optional upper bound; effective end is `max(min_account + number_of_accounts, max_account + 1)`; every account in the window must be below `2^31` (exit 64 otherwise) |
-| `--add-path <TEMPLATE>` | additional derivation-path template (repeatable). Literal token `account'` (or `account`) substituted with each iterated account index. Templates without an `account` token are searched once at the literal path. Multi-occurrence within one template requires multiple `--add-path` flags. Hardened steps take `'` or `h`; a template that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused with exit 2 naming it. Before this, such a template was silently skipped and the run reported no match. |
+| `--add-path <PATH>` | additional derivation path pattern (repeatable). Literal token `account'` (or `account`) substituted with each iterated account index. Patterns without an `account` token are searched once at the literal path. Multi-occurrence within one pattern requires multiple `--add-path` flags. Hardened steps take `'` or `h`; a pattern that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused with exit 2 naming it. Before this, such a pattern was silently skipped and the run reported no match. |
 | `--json` | emit JSON envelope on stdout instead of text-form |
 | `--no-auto-repair` | (global) skip BCH auto-fire on `--ms1` decode failure; preserve typed decode error exit |
 | `-h, --help` | print help |
@@ -5051,7 +5051,7 @@ The default candidate set is the cross-product of:
 
 - **Templates:** BIP-44 / BIP-49 / BIP-84 / BIP-86 (single-sig) + BIP-48 at `script_type ∈ {1', 2', 3'}` (sh-wsh / wsh / tr-multi-a multisig) + BIP-87 `m/87'/<coin>'/<account>'` (multisig; the toolkit's multisig template default, and the default `bundle` uses for bare `sh(...)` and `tr(...)` descriptors) — eight templates, fixed order, each over the account range — then BIP-45 `m/45'` once (BIP-45 has no coin or account level: "Only the hardened purpose extended public key is shared")
 - **Accounts:** half-open range `[min_account, max(min_account + number_of_accounts, max_account + 1))`
-- **Add-paths:** each `--add-path <TEMPLATE>` iterated over the same account range (or once if the template contains no `account` token)
+- **Add-paths:** each `--add-path <PATH>` iterated over the same account range (or once if the pattern contains no `account` token)
 
 Iteration is deterministic: templates in fixed lexical order, accounts ascending, add-paths in user-supplied order. First match wins. The matching template name is one of `bip44` / `bip49` / `bip84` / `bip86` / `bip48-sh-wsh` / `bip48-wsh` / `bip48-tr-multi-a` / `bip87` / `bip45` for standard templates, or the literal user-supplied template string (e.g. `m/88'/0'/account'`) for `--add-path` entries. The `account` field is `null` for `bip45` and when the matched template carries no `account` token (e.g., a fully-literal `--add-path m/9999'/0'/0'`).
 
@@ -5068,7 +5068,7 @@ mnemonic xpub-search account-of-descriptor \
     {--descriptor <VALUE> | --descriptor-from <NODE>=<VALUE>} \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
-    [--add-path <TEMPLATE>]... \
+    [--add-path <PATH>]... \
     [--json]
 ```
 
@@ -5292,7 +5292,7 @@ mnemonic xpub-search passphrase-of-xpub \
     --target-xpub <XPUB-OR-MK1> \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
-    [--add-path <TEMPLATE>]... \
+    [--add-path <PATH>]... \
     [--json]
 ```
 
@@ -5314,7 +5314,7 @@ mnemonic xpub-search passphrase-of-xpub \
 | `--min-account <N>` | lower bound of account-index iteration, inclusive (default `0`) |
 | `--number-of-accounts <N>` | window size starting at `--min-account` (default `20`) |
 | `--max-account <N>` | optional upper bound; effective end is `max(min_account + number_of_accounts, max_account + 1)`; every account in the window must be below `2^31` (exit 64 otherwise) |
-| `--add-path <TEMPLATE>` | additional derivation-path template (repeatable). Literal token `account'` (or `account`) substituted with each iterated account index. Templates without an `account` token are searched once at the literal path. Hardened steps take `'` or `h`; a template that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused with exit 2 naming it. Before this, such a template was silently skipped and the run reported no match. |
+| `--add-path <PATH>` | additional derivation path pattern (repeatable). Literal token `account'` (or `account`) substituted with each iterated account index. Patterns without an `account` token are searched once at the literal path. Hardened steps take `'` or `h`; a pattern that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused with exit 2 naming it. Before this, such a pattern was silently skipped and the run reported no match. |
 | `--json` | emit JSON envelope on stdout instead of text-form |
 | `--no-auto-repair` | (global) skip BCH auto-fire on `--ms1` decode failure; preserve typed decode error exit |
 | `-h, --help` | print help |
@@ -5497,7 +5497,7 @@ mnemonic xpub-search address-of-seed \
 | `--descriptor-from md1=<CHUNK\|->` | a keyless md1 template (repeat per chunk, or `md1=-` for stdin); its recorded origin paths pin the search |
 | `--cosigner [@N=]<KEY>` | a key that is not a seed: an xpub, `[fp/path]xpub` or mk1. `@N=` states its slot; without it the slot is searched. An mk1's chunks may be given one per `--cosigner` (grouped by the chunk-set id in their headers) or together in one value; placed chunks repeat `@N=` per chunk. Needs `--descriptor`. Private keys are refused and never echoed |
 | `--min-account <N>` / `--number-of-accounts <N>` / `--max-account <N>` | the account window. Default `[0, 20)`: BIP-44, 49, 84, 86, BIP-48 script types 1', 2', 3' and BIP-87 per account, plus `m/45'` once (161 paths) |
-| `--add-path <T>` | another path template (`account'` substituted per account); repeatable. Hardened steps take `'` or `h`; a template that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused (exit 2, naming it), never skipped. One that repeats a searched path (also spelt another way, `m/0'` beside `m/0h`) is dropped, as is a repeated `--target-address` |
+| `--add-path <PATH>` | another derivation path pattern (`account'` substituted per account); repeatable. Hardened steps take `'` or `h`; a pattern that is not a derivation path (a typographic quote `’`, `H`, a trailing `/`) is refused (exit 2, naming it), never skipped. One that repeats a searched path (also spelt another way, `m/0'` beside `m/0h`) is dropped, as is a repeated `--target-address` |
 | `--gap-limit <N>` | the index window `[0, N)` on each searched chain — not BIP-44's "N consecutive unused addresses" rule. Default `20`, at most 2^31; see the cache ceiling below |
 | `--external-only` | search use-site alternative 0 only (the receive chain under `<0;1>`) |
 | `--independent-paths` | multisig: each seed at its own path (C^k path tuples) instead of every seed at the same path |
@@ -5795,8 +5795,8 @@ mis-typed or unsafe tree is rejected with a node-addressed diagnostic.
 
 ```sh
 mnemonic build-descriptor --spec <FILE|-> [--allow <RULE>]… [--network <NET>] [--format <FMT>] [--json]
-mnemonic build-descriptor --archetype <NAME> <PARAMS…> [--allow <RULE>]… [--format <FMT>] [--json]
-mnemonic build-descriptor --archetype <NAME> <PARAMS…> --emit-spec   # print the lowered spec JSON
+mnemonic build-descriptor --scheme <NAME> <PARAMS…> [--allow <RULE>]… [--format <FMT>] [--json]
+mnemonic build-descriptor --scheme <NAME> <PARAMS…> --emit-spec   # print the lowered spec JSON
 mnemonic build-descriptor --spec-schema      # dump the node-tree grammar and exit
 ```
 
@@ -5818,7 +5818,7 @@ A versioned JSON document `{"schema_version": 1, "wrapper": "wsh", "root": <node
 | `{"thresh": {"k": K, "subs": [..]}}` | `thresh` | k-of-n over sub-policies |
 | `{"wrap": {"w": "<wrappers>", "sub": <node>}}` | `<w>:<frag>` | explicit miniscript wrapper(s) (`v`,`s`,`a`,…) on a child |
 
-### Archetype presets (`--archetype`, v0.51.0)
+### Named wallet schemes (`--scheme`, v0.51.0)
 
 Five curated vault shapes over the same engine — no JSON authoring. Each
 preset lowers your flag parameters into the canonical policy tree below and
@@ -5856,14 +5856,14 @@ Notes:
 
 ```sh
 # 2-of-3 multisig, single recovery key after ~1 year — no JSON authoring:
-mnemonic build-descriptor --archetype kofn-recovery \
+mnemonic build-descriptor --scheme kofn-recovery \
   --key "[11111111/48h/0h/0h/2h]xpubA…" --key "[22222222/48h/0h/0h/2h]xpubB…" \
   --key "[33333333/48h/0h/0h/2h]xpubC…" --threshold 2 \
   --recovery-key "[44444444/48h/0h/0h/2h]xpubD…" --older 52560 \
   --format descriptor
 
 # Review the generated tree first, then build from it:
-mnemonic build-descriptor --archetype kofn-recovery … --emit-spec > policy.json
+mnemonic build-descriptor --scheme kofn-recovery … --emit-spec > policy.json
 mnemonic build-descriptor --spec policy.json --format descriptor
 ```
 
@@ -5876,7 +5876,7 @@ mnemonic build-descriptor --spec policy.json --format descriptor
 | `--format <FORMAT>` | emit a single bare artifact instead of the rich human view: `descriptor` = the concrete `wsh(M)#checksum`; `bip388` = the BIP-388 wallet-policy JSON. Omit `--format` for the human view (descriptor + first receive address + cost table). Overridden by `--json` |
 | `--json` | emit a structured JSON envelope `{descriptor, bip388, cost, diagnostics}` for the GUI (the `cost` field is the embedded `compare-cost --json` object; `bip388` is `null` when BIP-388 cannot express the policy, e.g. an allowed `repeated-keys` policy). On a gate failure: `{diagnostics: [{node_path, kind, message}]}` with exit 2. In preset mode each diagnostic may additionally carry `flag` — the CLI flag it traces back to (absent when no single flag is responsible, e.g. a duplicate key across two branches) |
 | `--spec-schema` | dump the versioned node-tree grammar JSON (the schema the GUI + presets consume) and exit; ignores all other inputs. Since v0.51.0 it also carries an `archetypes` section: per-preset parameter field-specs (`flag`, `kind`, `required`, `repeatable`, `min`), generated from the registry |
-| `--archetype <ARCHETYPE>` | build from a curated preset instead of a `--spec` node-tree (conflicts with `--spec`): `decaying-multisig`, `hashlock-gated`, `kofn-recovery`, `simple-timelocked-inheritance`, `tiered-recovery`. Parameters via the flags below; the lowered tree flows through the SAME validation gate |
+| `--scheme <SCHEME>` | build from a named wallet scheme instead of a `--spec` node-tree (conflicts with `--spec`): `decaying-multisig`, `hashlock-gated`, `kofn-recovery`, `simple-timelocked-inheritance`, `tiered-recovery`. Parameters via the flags below; the lowered tree flows through the SAME validation gate. Before 2026-11-26 this flag was `--archetype`; that spelling is still accepted as a hidden alias |
 | `--key <KEY>` | primary-path cosigner key (`[fp/path]xpub…`); repeat per cosigner. **Argv order is preserved into the quorum** (even `sortedmulti`'s descriptor string keeps authored order; sorting is script-time) |
 | `--threshold <THRESHOLD>` | primary quorum k |
 | `--recovery-key <RECOVERY_KEY>` | recovery-path cosigner key; repeat per cosigner (argv order preserved) |
