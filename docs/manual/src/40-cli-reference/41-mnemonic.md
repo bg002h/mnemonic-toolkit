@@ -4109,9 +4109,9 @@ ms-shares split` writes it) as `ms repair` does:
 
 - A clean share is echoed, exit `0`; a corrected one is printed, exit
   `20` (every `ms1` correction is unverified, below).
-- stderr names it: `repair: this is share '<i>' of a <k>-of-N set, not
+- stderr names it: ``repair: this is share '<i>' of a <k>-of-N set, not
   a single card; recover the secret with `mnemonic ms-shares combine`
-  and <k> shares`.
+  and <k> shares``.
 - `--json` adds `"share": {"threshold": <k>, "index": "<i>"}`; the
   field is absent for a card.
 
