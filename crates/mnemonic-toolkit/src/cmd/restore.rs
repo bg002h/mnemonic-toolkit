@@ -5679,9 +5679,15 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // Top-level `threshold` is the WALLET's k-of-n threshold — meaningful only
     // for a plain multisig. A general policy has no single threshold (a decay
     // vault has several; `k_opt` would report only the first), so it is null.
-    let threshold_field: Option<u8> = if template_opt.is_some() { k_opt } else { None };
-    let (header_label, wallet_type_label): (String, String) = match (template_opt, k_opt) {
-        (Some(_), Some(k)) => (
+    //
+    // Seam (architect-tk-restore-label-1130): the value is
+    // `bundle::plain_multisig_threshold`'s, gated by `template_opt`. It is None
+    // for a taproot card whose internal key is a cosigner (that key spends
+    // alone by key path), so such a card is labeled a general policy.
+    let threshold_field: Option<u8> =
+        template_opt.and(crate::cmd::bundle::plain_multisig_threshold(&d.tree));
+    let (header_label, wallet_type_label): (String, String) = match threshold_field {
+        Some(k) => (
             format!("{k}-of-{n_cosigners} multisig restore"),
             format!("{k}-of-{n_cosigners} multisig"),
         ),
@@ -5696,6 +5702,16 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 "miniscript-policy".to_string(),
             )
         }
+    };
+
+    // Key-path note (architect-tk-restore-label-1130): a taproot card whose
+    // internal key is a cosigner can be spent alone by that key. Printed right
+    // after the header (text stdout, or stderr with `--format`); never in `--json`.
+    let key_path_note: Option<String> = match tap_internal_key {
+        Some(TaprootInternalKey::Cosigner(ik)) => Some(format!(
+            "note: cosigner @{ik} is the internal key: it can spend alone by key path (general policy, not k-of-n)."
+        )),
+        _ => None,
     };
 
     // --- 8. Compose stdout content (payload | json | text) + route to --output ---
@@ -5747,6 +5763,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     } else {
         let mut s = String::new();
         s.push_str(&format!("{header_label}\n"));
+        if let Some(n) = &key_path_note {
+            s.push_str(&format!("{n}\n"));
+        }
         s.push_str(
             "CONFIRM: verify each cosigner fingerprint against your records before importing.\n",
         );
@@ -5778,6 +5797,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // each cosigner fingerprint while the payload pipes onward (mirror single-sig).
     if import_payload.is_some() && !args.json {
         writeln!(stderr, "{header_label}").map_err(ToolkitError::Io)?;
+        if let Some(n) = &key_path_note {
+            writeln!(stderr, "{n}").map_err(ToolkitError::Io)?;
+        }
         writeln!(
             stderr,
             "CONFIRM: verify each cosigner fingerprint against your records before importing the payload above."

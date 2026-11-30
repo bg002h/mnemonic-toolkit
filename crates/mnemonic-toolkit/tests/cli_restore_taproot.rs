@@ -849,3 +849,139 @@ fn non_nums_general_tr_template_formats_all_refuse() {
             .failure();
     }
 }
+
+// ─── Designated-cosigner labels (architect-tk-restore-label-1130) ───────────
+
+const DC_NOTE: &str = "note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).";
+
+/// Run `restore` for `desc` (mainnet) with `extra` args; return (stdout, stderr).
+fn dc_restore(desc: &str, extra: &[&str]) -> (String, String) {
+    let (md1, _e) = bundle_md1(desc);
+    let mut a = restore_args(&md1);
+    a.extend(extra.iter().map(|s| s.to_string()));
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(&a)
+        .assert()
+        .code(0)
+        .get_output()
+        .clone();
+    (
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+/// Row 1: designated-cosigner `tr(K0,sortedmulti_a)` text header is the general
+/// policy header, followed by the key-path note.
+#[test]
+fn designated_cosigner_sortedmulti_a_header_is_general() {
+    let (out, _err) = dc_restore(&format!("tr({K0},sortedmulti_a(2,{K1},{K2}))"), &[]);
+    let mut lines = out.lines();
+    assert_eq!(
+        lines.next(),
+        Some("miniscript policy restore (3 cosigners)")
+    );
+    assert_eq!(lines.next(), Some(DC_NOTE));
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with("  cosigner @0: 73c5da0a ")),
+        "{out}"
+    );
+}
+
+/// Row 2: `--json` threshold null, wallet_type miniscript-policy, no note.
+#[test]
+fn designated_cosigner_json_threshold_null() {
+    let (out, err) = dc_restore(&format!("tr({K0},sortedmulti_a(2,{K1},{K2}))"), &["--json"]);
+    let v: Value = serde_json::from_str(&out).expect("json");
+    assert!(v["threshold"].is_null(), "{v}");
+    assert_eq!(v["wallets"][0]["wallet_type"], "miniscript-policy");
+    assert_eq!(v["cosigners"], 3);
+    assert!(!out.contains("internal key"), "note must not be in json");
+    assert!(
+        !err.contains("internal key"),
+        "note must not be in stderr under --json"
+    );
+}
+
+/// Row 3: `tr(K2,multi_a(2,K0,K1))`: the note index equals the table index.
+#[test]
+fn designated_cosigner_multi_a_note_names_table_index() {
+    let (out, _err) = dc_restore(&format!("tr({K2},multi_a(2,{K0},{K1}))"), &[]);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[0], "miniscript policy restore (3 cosigners)");
+    let rest = lines[1]
+        .strip_prefix("note: cosigner @")
+        .unwrap_or_else(|| panic!("line 2 is not the note: {}", lines[1]));
+    let (i, tail) = rest.split_once(' ').expect("index then text");
+    assert_eq!(
+        tail,
+        "is the internal key: it can spend alone by key path (general policy, not k-of-n)."
+    );
+    assert!(i.chars().all(|c| c.is_ascii_digit()), "index {i}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with(&format!("  cosigner @{i}: 28645006 "))),
+        "{out}"
+    );
+}
+
+/// Row 4: `--format descriptor`: header and note on stderr, payload on stdout.
+#[test]
+fn designated_cosigner_format_stderr_header_is_general() {
+    let (_out, err) = dc_restore(
+        &format!("tr({K0},sortedmulti_a(2,{K1},{K2}))"),
+        &["--format", "descriptor"],
+    );
+    let mut lines = err.lines();
+    assert_eq!(
+        lines.next(),
+        Some("miniscript policy restore (3 cosigners)")
+    );
+    assert_eq!(lines.next(), Some(DC_NOTE));
+}
+
+/// Row 5: a general leaf with a cosigner trunk gets the note.
+#[test]
+fn non_nums_general_leaf_gets_key_path_note() {
+    let (out, _err) = dc_restore(&format!("tr({K2},and_v(v:pk({K0}),older(144)))"), &[]);
+    let mut lines = out.lines();
+    assert_eq!(
+        lines.next(),
+        Some("miniscript policy restore (2 cosigners)")
+    );
+    let l2 = lines.next().unwrap();
+    assert!(
+        l2.starts_with("note: cosigner @") && l2.ends_with(" is the internal key: it can spend alone by key path (general policy, not k-of-n)."),
+        "{l2}"
+    );
+}
+
+/// Row 6: a non-standard use-site multisig (template None) still gets the note.
+#[test]
+fn designated_cosigner_nonstandard_use_site_gets_note() {
+    let desc = format!("tr({K0},sortedmulti_a(2,{K1},{K2}))").replace("<0;1>/*", "<2;3>/*");
+    let (out, _err) = dc_restore(&desc, &[]);
+    let mut lines = out.lines();
+    assert_eq!(
+        lines.next(),
+        Some("miniscript policy restore (3 cosigners)")
+    );
+    assert_eq!(lines.next(), Some(DC_NOTE));
+}
+
+/// C1: NUMS sortedmulti_a stays k-of-n, no note.
+#[test]
+fn nums_sortedmulti_a_keeps_k_of_n_label() {
+    let desc = format!("tr({NUMS_HEX},sortedmulti_a(2,{K0},{K1},{K2}))");
+    let (out, _err) = dc_restore(&desc, &[]);
+    let mut lines = out.lines();
+    assert_eq!(lines.next(), Some("2-of-3 multisig restore"));
+    assert!(lines.next().unwrap().starts_with("CONFIRM: "));
+    let (j, _e) = dc_restore(&desc, &["--json"]);
+    let v: Value = serde_json::from_str(&j).expect("json");
+    assert_eq!(v["threshold"], 2);
+    assert_eq!(v["wallets"][0]["wallet_type"], "2-of-3 multisig");
+}
