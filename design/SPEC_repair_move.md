@@ -1,8 +1,9 @@
 # SPEC: `repair` moves to `mnemonic repair`
 
 Date: 2026-11-29. Status: **design.** Written as docs only (P3); since the T1
-whole-diff review r1 (M12) it is also on T1's branch, which implements it, and
-the T1 fold's changes to it are marked "(T1 review r1 …)". It is derived from `PLAN_repair_move.md` revision 4
+whole-diff review r1 (M12) the branch `claude/repair-move-t1`, which implements
+it, carries it too; the T1 folds' changes to it are marked "(T1 review r1 …)"
+with the fold commit on that branch. It is derived from `PLAN_repair_move.md` revision 4
 (R0 rounds r1 to r4, closed at 0 Critical / 0 Important), copied with its
 reviews to `design/agent-reports/repair-move-2026-11-29/`. Where this spec and
 the plan disagree, the plan is the record of the reasoning and this spec is
@@ -128,7 +129,7 @@ uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
 - Every card string carries a `1`, so an intact md1, mk1 or ms1 is never
   `ElidedMt1`. A damaged one can be: `mdqq…` (the separator dropped) and
   `mdlqq…` (the `1` read as `l`).
-- The toolkit acts on all three kinds (T1 review r1 I2). `Mt1` and
+- The toolkit acts on all three kinds (T1 review r1 I2; report not persisted; folded in claude/repair-move-t1 3d27d789). `Mt1` and
   `Transaction` are bearer on every verb (8, with the purge block, §3.2
   item 2), as in `mt`: a signed raw transaction or a finalized PSBT is as
   bearer as its mt1 form. `ElidedMt1` is not refused (§3.2 item 3).
@@ -211,7 +212,7 @@ difference (item 3).
 
 ### 3.2 The value-shape layer (in `argv_guard`, before clap, every token after argv[0])
 
-**Which tokens** (T1 review r1 I1). Every token after argv[0] is judged:
+**Which tokens** (T1 review r1 I1; report not persisted; folded in claude/repair-move-t1 3d27d789). Every token after argv[0] is judged:
 positionals, flag values, `--flag=value` tokens, and dash-led tokens that
 name no flag (`argv_carrier` removes dashes, so `-mt1…` and `--mt1…` are
 judged as the string they hold). The one exception is a value the
@@ -227,8 +228,8 @@ on the whole token and on each `=`-split part.
    `--flag=value` token).
 2. **`Mt1` and `Transaction` are bearer on every verb:** 8, with the purge
    block. No toolkit verb takes mt1 or a transaction on argv. A
-   `Transaction` is mt's class (T1 re-review r3 R3-I1, which reverts the
-   r2 m4 narrowing): any 100+ hex digits of either parity, with `0x`
+   `Transaction` is mt's class (T1 re-review r3 R3-I1; report not persisted; folded in claude/repair-move-t1 1da04d2f, which reverts the
+   r2 m4 narrowing, T1 re-review r2 m4; report not persisted; folded in claude/repair-move-t1 9d803aa4): any 100+ hex digits of either parity, with `0x`
    stripped, whatever they decode as, and the base64 and hex PSBT shapes.
    The toolkit also strips `0X`, which mt does not (a stated difference:
    the toolkit refuses more). One flag is exempt from the hex rule, by name,
@@ -265,7 +266,7 @@ on the whole token and on each `=`-split part.
      to, no characters. Its exit status stays the one clap's error maps to:
      64, or 2 for a value rejected on an input-value argument
      (`INPUT_VALUE_ARGS`, exit-code decision 2: a rejected input value is 2
-     in every tool; T1 review r1 M6). The text, not the status, is what this
+     in every tool; T1 review r1 M6; report not persisted; folded in claude/repair-move-t1 3d27d789). The text, not the status, is what this
      item replaces; for a token of 16 or more characters, the hint above and the
      purge block naming `mnemonic <verb>`. A mistyped option (`--` and
      lowercase letters and dashes) or a short word is still named, as mt
@@ -287,7 +288,7 @@ on the whole token and on each `=`-split part.
    as input, as mt's `argv_intake` does (`mt_cli::argv` exports the same
    split and admitted form). Admitted mt1 or transaction material without
    `--mt1` is 64. The admitted ms1 copy the verb resolves is `Zeroizing`
-   (T1 review r1 M10). The
+   (T1 review r1 M10; report not persisted; folded in claude/repair-move-t1 3d27d789). The
    flag-keyed secrets (`--phrase`, `--passphrase` and the rest) keep today's
    behaviour; FOLLOWUP `argv-admitted-flag-secrets-reach-clap` (filed with
    T1).
@@ -311,7 +312,7 @@ on the whole token and on each `=`-split part.
    back on purpose (a label) follows mt's legend rule (SPEC_mt §8.2f, L1
    review r3): named by position only when dense and holding a word of 16+
    letters and digits that is no short hex id. A parser's error that quotes
-   the typed value (T1 re-review r3 item 2: `compare-cost --descriptor` and
+   the typed value (T1 re-review r3 item 2; report not persisted; folded in claude/repair-move-t1 1da04d2f: `compare-cost --descriptor` and
    `--miniscript`, `export-wallet --descriptor`) keeps its text only when
    the value is not dense or the text quotes none of it (no 16 of its
    letters and digits in a row); otherwise it says *"the `--flag` value
@@ -365,10 +366,10 @@ output-class advisory is printed for mt1.
 | mt-4 | mt | no `--json`, `--quiet`, `--transaction`, `--bitcoin-cli`, `--offline` | the same 64; `--max-indel`, `--max-subst` and other kinds with `--mt1` are 64 |
 | mt-5 | toolkit | the output-class advisory | not printed for mt1 |
 | mt-6 | mt | closed stdout, `/dev/full`, read-only fd 1 | identical (§1.1) |
-| mt-8 | toolkit | `--separator space` | the toolkit takes the keyword `space`, as its other grouping flags do (any whitespace without a newline is also taken; anything else is 64); `mt repair --separator space` is 64. A stated difference; parity does not test it (T1 review r1, decision 3) |
-| mt-9 | toolkit | `--out` naming stdout or the `--in` file, under `--mt1` | refused (8) before any read, by §2.1, which is stricter than `mt` (`mt repair --out F > F` exits 16 with nothing on stdout). The refusal names the `--out` value by its own argument number. The argument number in mt's `--out` legend also differs by one (the toolkit's argv holds `--mt1`). A stated difference; parity does not test it (T1 review r1, decision 9, M1) |
-| mt-10 | toolkit | a raw transaction or PSBT on argv | refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2); the class is `mt`'s (any 100+ hex, `0x` stripped, and PSBTs), and the toolkit also strips `0X`; long hex on `verify-message --message` alone reaches its verb, which never prints it (T1 re-review r3 R3-I1) |
-| ms-1 | ms | `--in` and `--out` (0600, not written at 22) | added for ms1. A BCH-corrected ms1 is written, as `ms repair --out` writes it (20, VERIFY-ME, as in `ms`). An indel candidate that needed a substitution (`--max-subst`, no `ms` counterpart) is **not** written: stderr says why and points to verifying the candidate on stdout, the safer of the two choices (a file holds no warning; T1 review r1 M11) |
+| mt-8 | toolkit | `--separator space` | **Decided (Brian, 2026-11-29).** The toolkit takes the keyword `space`, as its other grouping flags do (any whitespace without a newline is also taken; anything else is 64); `mt repair --separator space` is 64. A stated difference; parity does not test it (T1 review r1, decision 3; report not persisted; folded in claude/repair-move-t1 3d27d789) |
+| mt-9 | toolkit | `--out` naming stdout or the `--in` file, under `--mt1` | **Proposed, pending Brian** (§QUESTIONS FOR BRIAN, 1). Refused (8) before any read, by §2.1, which is stricter than `mt` (`mt repair --out F > F` exits 16 with nothing on stdout). The refusal names the `--out` value by its own argument number. The argument number in mt's `--out` legend also differs by one (the toolkit's argv holds `--mt1`). A stated difference; parity does not test it (T1 review r1, decision 9, M1; report not persisted; folded in claude/repair-move-t1 3d27d789 and fa9bdbb5) |
+| mt-10 | toolkit | a raw transaction or PSBT on argv | **Proposed, pending Brian** (§QUESTIONS FOR BRIAN, 2). Refused (8) on every verb, as `mt` refuses it (§1.2, §3.2 item 2); the class is `mt`'s (any 100+ hex, `0x` stripped, and PSBTs), and the toolkit also strips `0X`; long hex on `verify-message --message` alone reaches its verb, which never prints it (T1 re-review r3 R3-I1; report not persisted; folded in claude/repair-move-t1 1da04d2f) |
+| ms-1 | ms | `--in` and `--out` (0600, not written at 22) | **Decided (Brian, 2026-11-29).** Added for ms1. A BCH-corrected ms1 is written, as `ms repair --out` writes it (20, VERIFY-ME, as in `ms`). An indel candidate that needed a substitution (`--max-subst`, no `ms` counterpart) is **not** written: stderr says why and points to verifying the candidate on stdout, the safer of the two choices (a file holds no warning; T1 review r1 M11; report not persisted; folded in claude/repair-move-t1 3d27d789) |
 | ms-2 | ms | hashlock preimage plates | T0 bumps ms-codec, then T1 repairs them; `ms repair` hides only after (§5) |
 | ms-3 | ms | a wrapped card joins | join only when no single line has a valid ms1 length and the joined text does |
 | ms-4 | ms | `--ms1 @env:VAR` | added |
@@ -379,7 +380,7 @@ output-class advisory is printed for mt1.
 | md-2 | md | `md: repair:` prefix | the toolkit keeps `repair:` (and `post-correction decode failed:` before a decoder's message); normalised |
 | md-3 | toolkit | the output-class advisory for md1 and mk1 | kept; normalised |
 | md-4 | md, mk | their JSON has no `verdict` | the toolkit's has it (additive) |
-| md-5 | md, ms | the reason for a string past correction: `md` prints "chunk 0 exceeds the BCH correction capacity of t=4 substitution errors; uncorrectable", `ms` "more than 8 errors; uncorrectable", `mk` "BCH uncorrectable: regular code: more than 4 substitutions or pathological pattern", the toolkit "chunk 0 has too many errors to correct uniquely (exceeds singleton bound = 8); cannot suggest correction" | kept (each is one engine's wording); normalised in parity (§7 item 1). The exit status matches (2) and is compared (T1 review r1 I4) |
+| md-5 | md, ms | the reason for a string past correction: `md` prints "chunk 0 exceeds the BCH correction capacity of t=4 substitution errors; uncorrectable", `ms` "more than 8 errors; uncorrectable", `mk` "BCH uncorrectable: regular code: more than 4 substitutions or pathological pattern", the toolkit "chunk 0 has too many errors to correct uniquely (exceeds singleton bound = 8); cannot suggest correction" | kept (each is one engine's wording); normalised in parity (§7 item 1). The exit status matches (2) and is compared (T1 review r1 I4; report not persisted; folded in claude/repair-move-t1 3d27d789) |
 | md-6 | mk | why a set with a duplicated chunk does not reassemble: `mk` "3 chunks, but the set declares 2; these strings are not one card's chunk set, so nothing is printed", the toolkit "chunk index 1 appears twice; these strings are not one card's chunk set" | kept; normalised in parity; exit 2 matches and is compared |
 | mk-1 | mk | `--in` with positionals | allowed |
 | mk-2 | mk, ms | a `--json` failure envelope on stdout | the toolkit prints nothing on stdout on failure and says why on stderr; parity reads the envelope as its message and exit code, and does not compare a full or closed stdout for it (where the envelope's own failed write adds 32) |
@@ -465,7 +466,7 @@ non-ASCII).
    read as its message and exit code (mk-2), and its exit field must equal
    the process status. The harness needs all four binaries (an unset
    variable fails it) and asserts at least one paired run per format.
-   Any other difference fails. Cases (T1 review r1 I4): for each format
+   Any other difference fails. Cases (T1 review r1 I4; report not persisted; folded in claude/repair-move-t1 3d27d789): for each format
    `--in FILE`, stdin and the bare `-` (ms: `--ms1 -`), clean, corrected and
    uncorrectable input, a duplicated chunk (md, mk, mt), `--json` (md, mk, ms),
    `--out` (ms, mt; the file's bytes and mode compared), `>/dev/full` and a
@@ -540,3 +541,18 @@ The plan's revision 1 (before A2 was written) is the starting design. Until
 that design is written, §3 to §8 describe four formats, and `mr repair`,
 `45-mr.md`, the `mr repair` line of `cli-subcommands.list` and
 `ci/toolkit-manual.rev` stay as they are.
+
+## QUESTIONS FOR BRIAN
+
+Two lines of §4.2 are holder-visible choices between behaviours that no ruling
+covers; the Project wrote them as decided. They stand as proposed until Brian
+rules.
+
+1. **mt-9.** Under `--mt1`, `--out` naming stdout or the `--in` file is refused
+   (8) before any read, where `mt repair --out F > F` exits 16 with nothing on
+   stdout. Recommendation: keep the refusal (silently clobbering the input is
+   worse).
+2. **mt-10.** A raw transaction or PSBT on argv is refused (8) on every verb
+   (any 100+ hex, `0x` and `0X` stripped, and PSBTs; long hex on
+   `verify-message --message` alone reaches its verb). Recommendation: confirm
+   as written; it mirrors `mt`.

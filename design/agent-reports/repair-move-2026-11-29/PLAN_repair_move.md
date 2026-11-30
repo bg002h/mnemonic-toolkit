@@ -1,6 +1,6 @@
 # PLAN: `repair` moves to `mnemonic repair` (revision 4)
 
-Superseded in part: A1/A2 and §11 (mr1 out) by `design/SPEC_repair_move.md` §0/§9, 2026-11-29: Brian ruled mr1 is in scope (via `bg002h/mnemonic-refugium-alpha`); the C1/I2/M7 rows and "without mr1" below no longer hold. Q1 (pointer texts at removal), Q4 (removal in the first minor after the hide release) and the in-process `mt_cli` library are Brian's decisions of 2026-11-29, not working assumptions. The detailed mr1 design is written in a spec revision before the mr1 build.
+Superseded in part: A1/A2 and §11 (mr1 out) by `design/SPEC_repair_move.md` §0/§9, 2026-11-29: Brian ruled mr1 is in scope (via `bg002h/mnemonic-refugium-alpha`); the C1/I2/M7 rows and "without mr1" below no longer hold. Q1 (pointer texts at removal), Q4 (removal in the first minor after the hide release; spec Q3) and the in-process `mt_cli` library are Brian's decisions of 2026-11-29, not working assumptions. The detailed mr1 design is written in a spec revision before the mr1 build.
 
 Date: 2026-11-29. Design only: no repository was changed to write this.
 
