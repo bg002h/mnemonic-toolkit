@@ -247,12 +247,7 @@ fn subcommand_word(argv: &[String]) -> Option<&str> {
 /// operator without telling them what to do instead. The remaining `None`s
 /// were **measured on the binary**. (`--slot` on `export-wallet` is no longer
 /// one of them: it names the watch-only form, T7.)
-fn channel_for(
-    flag: &str,
-    sub: Option<&str>,
-    subkey_form: Option<&str>,
-    argv: &[String],
-) -> Option<String> {
+fn channel_for(flag: &str, sub: Option<&str>, subkey_form: Option<&str>) -> Option<String> {
     match (flag, sub) {
         // Measured: `--ms1 -` reads stdin on `inspect` and `repair`;
         // `--ms1-stdin` exists ONLY on the three `xpub-search` verbs, where
@@ -271,9 +266,12 @@ fn channel_for(
         // per-record channel, so a K-of-N recovery is `--share -` once plus
         // `--share @env:VAR` for each further share (measured: stdin + env
         // combine recovers the phrase).
-        ("--share", Some("seed-xor")) => Some(share_channel_seed_xor(
-            subkey_form.map(|k| k.trim_end_matches('=')),
-        )),
+        ("--share", Some("seed-xor")) => {
+            let k = subkey_form.unwrap_or("phrase=");
+            Some(format!(
+                "--share {k}-   (stdin, one share; or --share {k}@env:VAR, once per share)"
+            ))
+        }
         ("--share", _) => {
             Some("--share -   (stdin, one share; or --share @env:VAR, once per share)".into())
         }
@@ -292,10 +290,7 @@ fn channel_for(
                 .into(),
         ),
         ("--slot", _) => Some(format!("--slot {}-", subkey_form.unwrap_or("@N.phrase="))),
-        ("--from", _) => Some(from_channel(
-            &verb_words(argv),
-            subkey_form.map(|k| k.trim_end_matches('=')),
-        )),
+        ("--from", _) => Some(format!("--from {}-", subkey_form.unwrap_or("phrase="))),
         ("--digits", _) => Some("--digits -".into()),
         // F-687: all three private `--passphrase` channels exist on every
         // subcommand that declares the flag (fold 1, review N3).
@@ -312,139 +307,6 @@ fn channel_for(
                 .into(),
         ),
         (other, _) => Some(format!("{other}-stdin")),
-    }
-}
-
-/// The secret forms each verb's own `--from` reads, in printed order (FIX
-/// `FIX_tk_seedxor_argv_channel.md` §2b item 2). The key is the verb words `V`
-/// (see [`verb_words`]). `convert` is not here: it reads every form, so its
-/// channel is the typed token itself. `word-card` is not here either: its
-/// `--from` takes a public mk1/md1 card, so it has no secret form. Any other
-/// `V` (a surface with no `--from`, or the bare `mnemonic`) has none.
-const FORMS: &[(&str, &[&str])] = &[
-    ("seed-xor split", &["phrase"]),
-    ("final-word", &["phrase"]),
-    ("seedqr encode", &["phrase"]),
-    ("seedqr decode", &["seedqr"]),
-    ("ms-shares split", &["phrase", "entropy"]),
-    ("slip39 split", &["phrase", "entropy"]),
-    ("derive-child", &["phrase", "xprv"]),
-    (
-        "addresses",
-        &["phrase", "entropy", "seedqr", "electrum-phrase", "xpub"],
-    ),
-    ("restore", &["phrase", "entropy", "ms1", "seedqr"]),
-    ("verify-bundle", &["phrase", "entropy", "ms1", "seedqr"]),
-    ("verify-nonce", &["phrase", "entropy", "ms1", "seedqr"]),
-    (
-        "xpub-search address-of-seed",
-        &["phrase", "entropy", "ms1", "seedqr"],
-    ),
-];
-
-/// The verb words `V`, taken from the clap command tree and never from a typed
-/// token: the first non-dash token if it is a subcommand name; for a group
-/// (a subcommand that has subcommands) plus the next non-dash token if it is a
-/// child name; otherwise empty. (Building `V` from raw tokens would print a
-/// pasted value in the channel: `mnemonic --from phrase=<words>`.)
-fn verb_words(argv: &[String]) -> String {
-    use clap::CommandFactory;
-    let root = crate::cli::Cli::command();
-    let mut rest = argv
-        .iter()
-        .skip(1)
-        .map(String::as_str)
-        .filter(|t| !t.starts_with('-'));
-    let Some(first) = rest.next() else {
-        return String::new();
-    };
-    let Some(sub) = root.get_subcommands().find(|c| c.get_name() == first) else {
-        return String::new();
-    };
-    if sub.has_subcommands() {
-        if let Some(next) = rest.next() {
-            if let Some(child) = sub.get_subcommands().find(|c| c.get_name() == next) {
-                return format!("{} {}", sub.get_name(), child.get_name());
-            }
-        }
-    }
-    sub.get_name().to_string()
-}
-
-fn forms_of(v: &str) -> Option<&'static [&'static str]> {
-    FORMS.iter().find(|(k, _)| *k == v).map(|(_, f)| *f)
-}
-
-/// ``phrase= only`` / ``phrase= or entropy=`` / ``phrase=, entropy= or seedqr=``.
-fn forms_list(forms: &[&str]) -> String {
-    match forms {
-        [one] => format!("{one}= only"),
-        [a, b] => format!("{a}= or {b}="),
-        [init @ .., last] => {
-            let head: Vec<String> = init.iter().map(|f| format!("{f}=")).collect();
-            format!("{} or {last}=", head.join(", "))
-        }
-        [] => String::new(),
-    }
-}
-
-/// `; mnemonic convert --from t=- --to phrase prints one`, only where it is
-/// true and runs (architect M1): the token is a form `convert` turns into the
-/// same seed's phrase.
-fn convert_hint(t: &str) -> String {
-    if matches!(t, "entropy" | "ms1" | "seedqr") {
-        format!("; mnemonic convert --from {t}=- --to phrase prints one")
-    } else {
-        String::new()
-    }
-}
-
-/// The `--from` channel for the verb words `v` and the typed token `t` (`None`
-/// for a shapeless value). FIX §2b item 3.
-fn from_channel(v: &str, t: Option<&str>) -> String {
-    if v == "convert" {
-        return format!(
-            "--from {}-",
-            t.map_or("phrase=".to_string(), |t| format!("{t}="))
-        );
-    }
-    let Some(forms) = forms_of(v) else {
-        return if v.is_empty() {
-            "none on `mnemonic`; see `mnemonic --help`".to_string()
-        } else {
-            format!("none on `mnemonic {v}`; see `mnemonic {v} --help`")
-        };
-    };
-    let first = forms[0];
-    match t {
-        None => format!("--from {first}=-"),
-        Some(t) if forms.contains(&t) => format!("--from {t}=-"),
-        Some(t) => {
-            let hint = if first == "phrase" && v != "final-word" {
-                convert_hint(t)
-            } else {
-                String::new()
-            };
-            format!(
-                "--from {first}=-   ({v} reads {}, not {t}={hint})",
-                forms_list(forms)
-            )
-        }
-    }
-}
-
-/// The `seed-xor combine --share` channel: seed-xor reads only `phrase=`, so
-/// the line is always the `phrase=` one; a typed token other than `phrase` adds
-/// the clause naming what it reads (and, for entropy/ms1/seedqr, the convert
-/// hint). FIX §2a.
-fn share_channel_seed_xor(t: Option<&str>) -> String {
-    let base = "--share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share";
-    match t {
-        None | Some("phrase") => format!("{base})"),
-        Some(t) => format!(
-            "{base}; seed-xor combine reads phrase= only, not {t}={})",
-            convert_hint(t)
-        ),
     }
 }
 
@@ -540,7 +402,13 @@ fn shapeless(
     Some(Finding {
         flag: flag.to_string(),
         class: class_of_token(""),
-        channel: channel_for(flag, sub, None, argv)?,
+        channel: channel_for(
+            flag,
+            sub,
+            // `seedqr decode --from` accepts only `seedqr=`; advising
+            // `phrase=-` there would name a form the verb rejects.
+            (sub == Some("seedqr") && argv.iter().any(|t| t == "decode")).then_some("seedqr="),
+        )?,
         position,
     })
 }
@@ -564,7 +432,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             Some(Finding {
                 flag: format!("--from {token}="),
                 class: class_of_token(token),
-                channel: channel_for("--from", sub, Some(&format!("{token}=")), argv)?,
+                channel: channel_for("--from", sub, Some(&format!("{token}=")))?,
                 position,
             })
         }
@@ -592,7 +460,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             Some(Finding {
                 flag: format!("--slot @{index}.{subkey}="),
                 class: class_of_token(subkey),
-                channel: channel_for("--slot", sub, Some(&format!("@{index}.{subkey}=")), argv)?,
+                channel: channel_for("--slot", sub, Some(&format!("@{index}.{subkey}=")))?,
                 position,
             })
         }
@@ -613,7 +481,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 return Some(Finding {
                     flag: format!("--share {token}="),
                     class: class_of_token(token),
-                    channel: channel_for("--share", sub, Some(&format!("{token}=")), argv)?,
+                    channel: channel_for("--share", sub, Some(&format!("{token}=")))?,
                     position,
                 });
             }
@@ -623,7 +491,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             Some(Finding {
                 flag: entry.flag.to_string(),
                 class: "a share of a seed (recovers the secret with K others)",
-                channel: channel_for(entry.flag, sub, None, argv)?,
+                channel: channel_for(entry.flag, sub, None)?,
                 position,
             })
         }
@@ -634,7 +502,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             Some(Finding {
                 flag: entry.flag.to_string(),
                 class,
-                channel: channel_for(entry.flag, sub, None, argv)?,
+                channel: channel_for(entry.flag, sub, None)?,
                 position,
             })
         }
@@ -1076,167 +944,5 @@ mod tests {
         assert_eq!(subcommand_word(&a), Some("inspect"));
         let f = findings(&["--no-auto-repair", "inspect", "--ms1", "ms1abc"]);
         assert_eq!(f[0].channel, "--ms1 -");
-    }
-
-    // ---- R-tk5: the printed channel is always one the verb reads ----------
-
-    /// FIX §2a, verbatim: `token | channel line`.
-    const SHARE_CHANNELS: &str = "\
-phrase | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share)
-entropy | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)
-ms1 | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
-xprv | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not xprv=)
-wif | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not wif=)
-bip38 | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not bip38=)
-electrum-phrase | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not electrum-phrase=)
-seedqr | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-minikey | --share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not minikey=)
-";
-
-    /// FIX §2b item 4, verbatim: `V | typed token | channel line` (171 cells).
-    const FROM_CHANNELS: &str = include_str!("../tests/fixtures/rtk5f_from_channels.txt");
-
-    /// M2: every `SECRET_NODE_TYPES_ARGV` token gets exactly the 2a line, so a
-    /// token added to the table fails here until the rule covers it.
-    #[test]
-    fn rtk5m_share_channel_all_nine_tokens() {
-        let want: Vec<(&str, &str)> = SHARE_CHANNELS
-            .lines()
-            .map(|l| l.split_once(" | ").unwrap())
-            .collect();
-        assert_eq!(want.len(), 9);
-        assert_eq!(
-            SECRET_NODE_TYPES_ARGV.len(),
-            9,
-            "a token was added: extend 2a"
-        );
-        for token in SECRET_NODE_TYPES_ARGV {
-            let f = findings(&[
-                "seed-xor",
-                "combine",
-                "--share",
-                &format!("{token}=material"),
-            ]);
-            assert_eq!(f.len(), 1, "{token}");
-            let (_, line) = want.iter().find(|(t, _)| t == token).expect(token);
-            assert_eq!(&f[0].channel, line, "{token}");
-        }
-        // A shapeless value is the `phrase` line.
-        let f = findings(&["seed-xor", "combine", "--share", "garbage"]);
-        assert_eq!(f[0].channel, want[0].1);
-    }
-
-    /// The V words for each of the 19 surfaces, as typed on a command line.
-    fn verb_args(v: &str) -> Vec<&str> {
-        match v {
-            "(no verb)" => vec![],
-            other => other.split(' ').collect(),
-        }
-    }
-
-    #[test]
-    fn rtk5f_from_channel_all_verbs_all_tokens() {
-        let mut cells = 0;
-        for line in FROM_CHANNELS.lines() {
-            let mut it = line.splitn(3, " | ");
-            let (v, t, want) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
-            let mut a = verb_args(v);
-            a.push("--from");
-            let value = format!("{t}=material");
-            a.push(&value);
-            let f = findings(&a);
-            assert_eq!(f.len(), 1, "{v} {t}");
-            assert_eq!(f[0].channel, want, "{v} | {t}");
-            // The pure function, with V taken from the argv (V "(no verb)" is empty).
-            let vw = if v == "(no verb)" { "" } else { v };
-            assert_eq!(from_channel(vw, Some(t)), want, "{v} | {t}");
-            cells += 1;
-        }
-        assert_eq!(cells, 171);
-        // t = None (a shapeless value): `--from F=-` or the V's none-on line.
-        let mut none_cells = 0;
-        let mut vs: Vec<&str> = FORMS.iter().map(|(k, _)| *k).collect();
-        vs.extend([
-            "convert",
-            "word-card",
-            "bundle",
-            "inspect",
-            "seed-xor combine",
-            "xpub-search path-of-xpub",
-            "",
-        ]);
-        for v in vs {
-            let want = match forms_of(v) {
-                Some(f) => format!("--from {}=-", f[0]),
-                None if v == "convert" => "--from phrase=-".to_string(),
-                None if v.is_empty() => "none on `mnemonic`; see `mnemonic --help`".to_string(),
-                None => format!("none on `mnemonic {v}`; see `mnemonic {v} --help`"),
-            };
-            assert_eq!(from_channel(v, None), want, "{v:?}");
-            none_cells += 1;
-        }
-        assert_eq!(none_cells, 19);
-        assert_eq!(cells + none_cells, 190);
-    }
-
-    /// The shapeless arm, end to end (not `word-card`, which exempts a bare
-    /// public card): V comes from the tree, never from the value.
-    #[test]
-    fn rtk5f_shapeless_from_takes_v_from_the_tree() {
-        let f = findings(&["bundle", "--from", "abandon about"]);
-        assert_eq!(
-            f[0].channel,
-            "none on `mnemonic bundle`; see `mnemonic bundle --help`"
-        );
-        let f = findings(&["--from", "abandon about"]);
-        assert_eq!(f[0].channel, "none on `mnemonic`; see `mnemonic --help`");
-        let f = findings(&["seedqr", "decode", "--from", "abandon about"]);
-        assert_eq!(f[0].channel, "--from seedqr=-");
-        let f = findings(&["--from", "phrase=abandon about"]);
-        assert!(!f[0].channel.contains("abandon"), "{}", f[0].channel);
-    }
-
-    /// The set of subcommand paths that declare `--from` equals FORMS' keys
-    /// plus `convert` and `word-card`.
-    #[test]
-    fn rtk5f_from_forms_keys_match_clap_tree() {
-        use clap::CommandFactory;
-        fn walk(cmd: &clap::Command, path: &str, out: &mut Vec<String>) {
-            for sub in cmd.get_subcommands() {
-                let p = if path.is_empty() {
-                    sub.get_name().to_string()
-                } else {
-                    format!("{path} {}", sub.get_name())
-                };
-                if sub.get_arguments().any(|a| a.get_long() == Some("from")) {
-                    out.push(p.clone());
-                }
-                walk(sub, &p, out);
-            }
-        }
-        let mut have = Vec::new();
-        walk(&crate::cli::Cli::command(), "", &mut have);
-        have.sort();
-        let mut want: Vec<String> = FORMS.iter().map(|(k, _)| k.to_string()).collect();
-        want.extend(["convert".to_string(), "word-card".to_string()]);
-        want.sort();
-        assert_eq!(have, want);
-        assert_eq!(want.len(), 14);
-    }
-
-    /// `verify-bundle` shares `restore.rs`'s `--from` check, so its FORMS row
-    /// is restore's, and restore's row is the NodeType set that check names.
-    #[test]
-    fn rtk5f_verify_bundle_forms_match_restore_nodes() {
-        assert_eq!(forms_of("verify-bundle"), forms_of("restore"));
-        let src = include_str!("cmd/restore.rs");
-        assert!(
-            src.contains("NodeType::Ms1 | NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr"),
-            "restore.rs's --from check changed: update FORMS"
-        );
-        assert_eq!(
-            forms_of("restore"),
-            Some(&["phrase", "entropy", "ms1", "seedqr"][..])
-        );
     }
 }

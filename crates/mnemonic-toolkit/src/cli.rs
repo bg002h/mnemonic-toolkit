@@ -110,7 +110,7 @@ fn clap_error_exit_code(e: &clap::Error) -> u8 {
     version,
     after_help = ROOT_AFTER_HELP
 )]
-pub(crate) struct Cli {
+struct Cli {
     /// v0.22.0 — skip auto-fire repair on decode failures; preserve
     /// pre-v0.22 exit policy. Global flag. Honored by `convert`,
     /// `inspect`, and (v0.22.1+) `verify-bundle`. For `verify-bundle`,

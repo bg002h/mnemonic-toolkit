@@ -51,6 +51,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
       relevant: ${{ steps.guard.outputs.relevant }}
     steps:
