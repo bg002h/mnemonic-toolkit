@@ -49,6 +49,7 @@ vrow() { # vrow <name> <descriptor> <slots-file> <bundle-json>
 mkjson() { # mkjson <descriptor> <slots-file> <out>
   mapfile -t S <"$2"
   "$B" bundle --network signet --descriptor "$1" "${S[@]}" --json >"$3" 2>/dev/null
+  echo $? >"$3.rc"
 }
 
 seeds 3 1 >"$T/s3p"
@@ -87,5 +88,5 @@ brow D3-manual-multi-leaf "$LEAF" "$T/s5" --self-check
 
 # Controls: unchanged before and after the fix.
 brow C1-selfcheck-tr-at0 "$TR_AT0" "$T/s3p" --self-check
-printf 'C2-cards rc=0 mk1[0][0]=%s md1[0]=%s fp0=%s\n' "$(jq -r '.mk1[0][0]' "$T/at2.json")" \
-  "$(jq -r '.md1[0]' "$T/at2.json")" "$(fp 0)"
+printf 'C2-cards rc=%s mk1[0][0]=%s md1[0]=%s fp0=%s\n' "$(cat "$T/at2.json.rc")" \
+  "$(jq -r '.mk1[0][0]' "$T/at2.json")" "$(jq -r '.md1[0]' "$T/at2.json")" "$(fp 0)"

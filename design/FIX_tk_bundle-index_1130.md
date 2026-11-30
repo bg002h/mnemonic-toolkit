@@ -58,6 +58,7 @@ stores for the holder's typed `@i`.
 - Any slot whose marker does not come back is `ToolkitError::Internal("typed_to_wire: md-codec dropped a placeholder
   marker")` (exit 101; unreachable).
 - A first-occurrence spelling gives the identity.
+- An Err from `canonicalize_placeholder_indices` propagates through `ToolkitError::from` (unreachable: md1's encode already ran it on this tree).
 
 ### 3.2 `self_check_bundle` (`cmd/bundle.rs:3686`)
 
@@ -94,6 +95,8 @@ No other file constructs `BundleMismatch` (grep: only `cmd/bundle.rs:3694-3890`,
   `s` in the map; identity when `None`) before placing a card. Both passes use the typed index: the "prefer slot `gi`"
   pass places card `gi` only if a pubkey whose typed index is `gi` equals the card's key; the scan pass places the
   card at the first unfilled typed index whose pubkey matches.
+- A stored index that is not in the map (a supplied md1 with more keys than the descriptor) has no typed index. No card is placed through it, as a stored index `>= n` is skipped today. Never unwrap: the supplied md1 is holder input.
+- `emit_verify_checks_mapped` takes 8 arguments, so it carries `#[allow(clippy::too_many_arguments)]` (clippy `-D warnings`).
 - The positional fallback is already typed (supplied order = card order). It does not change.
 
 Every caller of `emit_verify_checks` (grep `emit_verify_checks(` on `3deff36b`):
@@ -128,8 +131,8 @@ The brief's "a wrong binding must still exit 4" is superseded: the ruling keeps 
 
 ### 4.1 `docs/manual/src/30-workflows/33-taproot-multi.md` (Q3)
 
-- Line 124: delete the parenthetical `(Put the designated cosigner at `@0`: with the internal key at any other
-  index, `--self-check` currently fails at `mk1_xpub_binding[0]`, a toolkit bug.)`. In its place, after
+- Line 124: delete the parenthetical ``(Put the designated cosigner at `@0`: with the internal key at any other
+  index, `--self-check` currently fails at `mk1_xpub_binding[0]`, a toolkit bug.)``. In its place, after
   "promoted out.", put exactly:
 
   `` Any cosigner can hold the key-path: `tr(@2/*,sortedmulti_a(2,@0/*,@1/*))` works too. md1 numbers the keys in the order they first appear, so `md decode` and `mnemonic restore --md1` (with its `--cosigner @N=`) call the key-path key `@0` whatever number you typed; the cards and the bundle header keep the numbers you typed. ``
@@ -208,7 +211,7 @@ script prints only the first 120 characters of an error line; R1's full line at 
 | D2b | the new five-key line `tr(@0/*,sortedmulti_a(3,@1/*,@2/*,@3/*,@4/*))`, `SEED_0..4`, `--self-check` | rc=4 | rc=4 |
 | D3 | chapter 33's multi-leaf block (`LEAF`, no path) with `--self-check` | rc=101, `bundle mismatch on self-check[mk1_xpub_binding[0]]` | rc=4 |
 | C1 | control: `bundle --descriptor 'tr(@0/<0;1>/*,sortedmulti_a(2,@1/<0;1>/*,@2/<0;1>/*))'`, `SEED_0..2` at P, `--self-check` | rc=0 | rc=0 |
-| C2 | control: R2's `--json` cards | `mk1[0][0]` = `mk1qpf2cgpqqsp54vyfre9tpzg7f2cgj8nnchdq59cyxkru7xptn82drf3nrdyl8lrmklqyrszf4cwn68836suqsxd5s8thqvmaf5q8d3t8ydj8`, `md1[0]` = `md1fq8szzspq3m678pqqxq3ysskp0nq5xg5qxtnchdq4ts6yd7y27rc7zk0lnv0wuvva5gls90exp4l09lgch`, `multisig.cosigners[0].master_fingerprint` = `73c5da0a` | byte-identical |
+| C2 | control: R2's `--json` cards | `mk1[0][0]` = `mk1qpf2cgpqqsp54vyfre9tpzg7f2cgj8nnchdq59cyxkru7xptn82drf3nrdyl8lrmklqyrszf4cwn68836suqsxd5s8thqvmaf5q8d3t8ydj8`, `md1[0]` = `md1fq8szzspq3m678pqqxq3ysskp0nq5xg5qxtnchdq4ts6yd7y27rc7zk0lnv0wuvva5gls90exp4l09lgch`, `multisig.cosigners[0].master_fingerprint` = `73c5da0a`; and the whole `mk1`, `md1` and `ms1` arrays: `jq -c '{md1,mk1,ms1}'` = the string pinned after the section 6 table (sha256 of that line with its newline `9dc7d503bf14308fa09d88a3e5731461bd9ee7032062c69f64386fc5a8b1343f`) | byte-identical |
 
 Rows R1-R4 and D1, D3 are the bug; R5 and the unit tests in section 6 are the other direction (a wrong binding still
 fails). R6's RED is seen when the builder writes the test before the hint change.
@@ -221,7 +224,7 @@ uses the section 5 seeds, descriptors and `P`.
 
 New file `crates/mnemonic-toolkit/tests/cli_placeholder_order_binding.rs`, with `mod cli_placeholder_order_binding;`
 inserted in `crates/mnemonic-toolkit/tests/all.rs` between `:182` (`mod cli_p3_grouping_surface;`) and `:183`
-(`mod cli_positional_hrp_autodetect;`). Eight tests; RED at `3deff36b` = the six marked fail:
+(`mod cli_positional_hrp_autodetect;`). Nine tests; RED at `3deff36b` = the six marked fail:
 
 | Test (`cli_placeholder_order_binding::`) | Row | Asserts | At `3deff36b` |
 |---|---|---|---|
@@ -229,10 +232,17 @@ inserted in `crates/mnemonic-toolkit/tests/all.rs` between `:182` (`mod cli_p3_g
 | `self_check_passes_for_the_at0_spelling_control` | C1 | exit 0 | pass |
 | `self_check_passes_for_an_out_of_order_wsh` | R3a | exit 4; stderr has no `bundle mismatch` | fail |
 | `self_check_passes_for_the_manuals_multi_leaf_example` | R4 | exit 0 | fail |
-| `cards_keep_the_typed_order_and_their_bytes` | C2 | `--json` exit 0; `mk1[0][0]`, `md1[0]` and `multisig.cosigners[0].master_fingerprint` equal C2's three values | pass |
+| `cards_keep_the_typed_order_and_their_bytes` | C2 | `--json` exit 0; `mk1[0][0]`, `md1[0]` and `multisig.cosigners[0].master_fingerprint` equal C2's three values; and the compact serialization `{"md1":..,"mk1":..,"ms1":..}` of the whole three arrays equals the pinned string below | pass |
 | `verify_bundle_ok_when_the_internal_key_is_typed_at_2` | R2 | verify exit 0; stdout has `result: ok` and no `: fail` | fail |
 | `verify_bundle_ok_for_an_out_of_order_wsh` | R3b | bundle `--json` exit 4; verify exit 0; `result: ok` | fail |
 | `verify_bundle_still_names_swapped_typed_slots` | R5 | verify exit 1; stdout has `mk1_xpub_match[0]: fail`, `mk1_xpub_match[1]: fail`, `mk1_xpub_match[2]: ok` | fail |
+| `verify_bundle_mismatch_when_the_md1_has_more_keys_than_the_descriptor` | (guard) | bundle `tr(@3/<0;1>/*,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))` with `SEED_0..3` at P `--json` (exit 0); verify-bundle `--descriptor TR_AT2` with `SEED_0..2` at P `--bundle-json` it: exit 1, stdout has `result: mismatch`, stderr has no `panicked` | pass |
+
+The C2 pinned string (`jq -c '{md1,mk1,ms1}'` of R2's `--json` cards, captured at `3deff36b`; sha256 of the line with its newline `9dc7d503bf14308fa09d88a3e5731461bd9ee7032062c69f64386fc5a8b1343f`):
+
+```
+{"md1":["md1fq8szzspq3m678pqqxq3ysskp0nq5xg5qxtnchdq4ts6yd7y27rc7zk0lnv0wuvva5gls90exp4l09lgch","md1fq8szzsdmanh0ctue2mua90n7vd8gmwqa9eahwcyewcrrl4r0v9zyzry2k7zprklq2tfqx68jmkprgmkrc","md1fq8szzske2xdhm56zfpssh6nywd49lfvxat5dxxvd5nulu0wmuqswqfxhp60gu782rszqzcnj5wdjd7ngm","md1fq8szzscvmfqwhwqrhzud7u9asynaxppp0uslaga3fzup656vhfg3j96p47d7x4n20ytqs84j7q4zwy92w","md1fq8szz39932tc4qwdc8ccng5mj8g6pm384s85paf9akf3rzemcp82254arxhefurcdtxss2efuuyzykx2s","md1fq8szz3vqgyvgf44dsm9gqpxyeln0c72qyfx4jtd583vwpyrdfm20dudey6eqqd56f82a8zpr5t"],"mk1":[["mk1qpf2cgpqqsp54vyfre9tpzg7f2cgj8nnchdq59cyxkru7xptn82drf3nrdyl8lrmklqyrszf4cwn68836suqsxd5s8thqvmaf5q8d3t8ydj8","mk1qpf2cgppqachr0hp0vpylfsggtly8l28v2ghqw4xn962yv3wsd0n034v6nez6jc49u2s8x6qp3eczm4zx9w7tch97h"],["mk1qpf2cfpqqsp54vyfre9tpzg7f2cgj84cdzxlz9cyxkru7qlxlstslrzdznwgarg8wy7kq7s84yhkexyvt80qyaf2jh5v6f8nd9z6n0eqj789","mk1qpf2cfpp0jnc8s6kdspq33pxk4krv4qqycn87dlregq3y6kfdks793cysd48dfah3hyntyxgefk7ua2fhedxplfjgu"],["mk1qpf2c2pqqsp54vyfre9tpzg7f2cgj83gv3gqv9cyxkru7u3agvslpt8lek8hwxxw6y0amanh0ctue2mua90n7vd8gmwquqm3uqcdpt2j2t3x","mk1qpf2c2ppju7mhvzvhvp3l63hkz3zppj9t0pq3m0s995ke2xdhm56zfpssh6nywd49lfvxa2mg7665xtd4hndya4fey"]],"ms1":["ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f","ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6","ms10entrsqzqgpqyqszqgpqyqszqgpqyqszqqlfm7mep84hunu"]}
+```
 
 R5's three signet keys at P (typed `@0`, `@1`, `@2`; pin them as constants):
 
@@ -261,20 +271,20 @@ match`, `non-zero BIP-32 account`) other than `error.rs:889` and `65-troubleshoo
 
 ## 7. Gate (builder: one run to a file, then grep)
 
-- RED first: commit the eight CLI tests and the two unit tests with no fix (the unit map test may land with 3.2,
+- RED first: commit the nine CLI tests and the two unit tests with no fix (the unit map test may land with 3.2,
   since it does not compile before), run
-  `cargo nextest run --locked -p mnemonic-toolkit -j 6 -E 'test(cli_placeholder_order_binding) | test(=error::tests::bundle_mismatch_names_the_bug_and_the_remedy)'`
-  once to a file and grep it: expect `9 tests run: 2 passed, 7 failed` (the six marked fail plus R6). Then GREEN:
+  `cargo nextest run --locked -p mnemonic-toolkit -j 6 --no-fail-fast -E 'test(cli_placeholder_order_binding) | test(=error::tests::bundle_mismatch_names_the_bug_and_the_remedy)'`
+  once to a file and grep it: expect `10 tests run: 3 passed, 7 failed` (the six marked fail plus R6; the two controls and the guard pass). Then GREEN:
   all pass.
 - Plants (revert each after): P2, `check_mk1_xpub_binding` by membership only (`*b == want`): expect
   `self_check_binds_each_card_through_the_typed_to_wire_map` and `self_check_detects_multi_cross_slot_card_swap` to
-  fail. P3, `typed_to_wire` returns the identity: expect the six CLI tests marked fail to fail.
+  fail. P3, `typed_to_wire` returns the identity: expect the six CLI tests marked fail to fail. Run `cargo nextest run --locked -p mnemonic-toolkit -j 6 --no-fail-fast -E 'test(cli_placeholder_order_binding) | test(self_check_binds_each_card_through_the_typed_to_wire_map) | test(self_check_detects_multi_cross_slot_card_swap)'` once per plant, to a file.
 - `design/fix-tk-bundle-index-red.sh target/debug/mnemonic` on the head: every line equals section 5's GREEN column.
 - Full gate, once to a file: `coordinator/scripts/build-gate.sh <worktree> origin/master --no-mutation`
   (`[mnemonic-toolkit]` section; exit 3 alone = pass) plus the manual jobs it does not run:
   `make -C docs/manual audit MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=md MS_BIN=ms MK_BIN=mk FIXTURES_DIR=$PWD/crates/mnemonic-toolkit/tests/fixtures/wallet_import`,
   `ci/doc-flag-lint.test.sh` (same binaries) and
-  `make -C docs/technical-manual lint MNEMONIC_BIN=true MD_BIN=true MS_BIN=true MK_BIN=true`. Transcripts that need
+  `make -C docs/technical-manual lint MNEMONIC_BIN=true MD_BIN=true MS_BIN=true MK_BIN=true`. (CI's technical-manual job also runs `make verify-examples` and the html/pdf builds; they are not part of this gate, recorded only.) Transcripts that need
   unreleased md/mk/ms builds are waived until W4; say which. Failures that are the same on `origin/master` are listed,
   not blocking.
 
