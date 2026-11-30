@@ -574,7 +574,7 @@ The emitted text is byte-identical to the Coldcard `--format coldcard` multisig 
 | Output | JSON object (`name`, `network`, `policyType`, `scriptType`, `defaultPolicy`, `keystores`) |
 | `extension()` | `"json"` |
 | Accepted shapes | every template (bip44 / bip49 / bip84 / bip86 / wsh-multi / wsh-sortedmulti / sh-wsh-multi / sh-wsh-sortedmulti / tr-multi-a / tr-sortedmulti-a) |
-| Refused shapes | descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
+| Refused shapes | a taproot script path (`tr-multi-a`, `tr-sortedmulti-a`, or a `tr(...)` with a tap tree, on export-wallet or restore) → `BadInput` `TAPROOT_SCRIPT_PATH_REFUSAL`, exit 2, checked first (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); non-taproot multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | `collect_missing` | returns `[Threshold]` when `template.is_multisig() && !inputs.threshold_user_supplied` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | Vendor-specific flags | `--wallet-name <STRING>` (wallet `name`; every keystore `label` is `Keystore <n>`, 1-based slot order); `--threshold <K>` (required for multisig — Sparrow publishes `K` in `defaultPolicy.miniscript.script`'s `multi(K,...)` / `sortedmulti(K,...)` argument, so silent K=N defaulting would emit a wallet that bypasses the K-of-N rule) |
 
@@ -605,9 +605,9 @@ Representative singlesig output (`emit_sparrow_wallet_json` at `wallet_export/sp
 }
 ```
 
-`policyType` is `"SINGLE"` / `"MULTI"`. `scriptType` is one of `P2PKH` / `P2SH_P2WPKH` / `P2WPKH` / `P2TR` / `P2SH` / `P2SH_P2WSH` / `P2WSH` (`sparrow_script_type` at `wallet_export/sparrow.rs::sparrow_script_type`); taproot multisig keeps `P2TR` because Sparrow conveys the script-path `multi_a` / `sortedmulti_a` via the `defaultPolicy.miniscript.script` field, not via a separate discriminant. `masterFingerprint` is lowercase 8-hex; `extendedPublicKey` is BIP-32 base58 form (never SLIP-132). The `defaultPolicy.miniscript.script` field carries `@N/**` placeholder expressions (`pkh(@0/**)` / `sh(wpkh(@0/**))` / `wpkh(@0/**)` / `tr(@0/**)` / `wsh(multi(K,@0/**,...))` / etc.) for non-taproot-multisig templates, and the canonical descriptor (with `#checksum` stripped — see Note below) for `tr-multi-a` / `tr-sortedmulti-a`.
+`policyType` is `"SINGLE"` / `"MULTI"`. `scriptType` is one of `P2PKH` / `P2SH_P2WPKH` / `P2WPKH` / `P2TR` / `P2SH` / `P2SH_P2WSH` / `P2WSH` (`sparrow_script_type` at `wallet_export/sparrow.rs::sparrow_script_type`). `masterFingerprint` is lowercase 8-hex; `extendedPublicKey` is BIP-32 base58 form (never SLIP-132). The `defaultPolicy.miniscript.script` field carries `@N/**` placeholder expressions (`pkh(@0/**)` / `sh(wpkh(@0/**))` / `wpkh(@0/**)` / `tr(@0/**)` / `wsh(multi(K,@0/**,...))` / etc.).
 
-> **Note (Sparrow taproot-multisig checksum stripping).** Sparrow's `defaultPolicy.miniscript.script` is a bare miniscript policy expression, **not** a BIP-380 descriptor with checksum. For `tr-multi-a` / `tr-sortedmulti-a`, `build_miniscript_script` strips the trailing `#<8-char>` suffix from the canonical descriptor before emitting (`wallet_export/sparrow.rs::build_miniscript_script`) — keeping the checksum breaks Sparrow's policy parser, which substring-matches on `script` for policy detection. (Folded in commit `a890881` per v0.8.1 Phase 2 R1 review.)
+> **Note.** Taproot script paths are refused (`TAPROOT_SCRIPT_PATH_REFUSAL`).
 
 #### V.4.5.9.6 `--format specter`
 
@@ -719,20 +719,20 @@ The matrix below cross-tabulates the 8 vendor formats against the 7 descriptor s
 
 | Shape | `bitcoin-core` | `bip388` | `coldcard` | `jade` | `sparrow` | `specter` | `electrum` | `green` |
 |---|---|---|---|---|---|---|---|---|
-| `wpkh` (bip84) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b], [c] | ✓ [d] | ✓ | R:multisig |
-| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b], [c] | ✓ [d] | ✓ | R:multisig |
-| `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | ✓ [b], [c] | ✓ [d] | R:libsecp [g] | R:multisig |
-| `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | ✓ [b], [c] | ✓ [d] | R:libsecp [g] | R:multisig |
+| `wpkh` (bip84) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
+| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
+| `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
+| `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 
 Footnotes (each cell-level refusal text comes from `wallet_export/<file>.rs`):
 
 - **[a]** Coldcard generic-wallet-export schema documents only `bip44`/`bip49`/`bip84`; BIP-86 refuses with byte-exact `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`).
 - **[b]** Sparrow refuses multisig templates without explicit `--threshold` — `collect_missing` returns `[MissingField::Threshold]` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (exit 2).
-- **[c]** Sparrow strips the BIP-380 `#checksum` from the embedded miniscript only for `tr-multi-a` / `tr-sortedmulti-a` (Note in §V.4.5.9.5).
+- **[c]** Sparrow refuses a taproot script path (`TAPROOT_SCRIPT_PATH_REFUSAL`, `BadInput`, exit 2): Sparrow allows P2TR only for single-signature wallets (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`).
 - **[d]** Specter requires explicit `--wallet-name` — `collect_missing` returns `[MissingField::WalletName]` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (exit 2).
 - **[e]** Coldcard firmware does not ingest taproot multisig text exports (FOLLOWUPS `coldcard-tr-multi-a-pending-firmware`; `wallet_export/coldcard.rs::emit_coldcard_multisig_text`).
 - **[f]** Blockstream Jade firmware does not ingest taproot multisig wallet config (FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`).

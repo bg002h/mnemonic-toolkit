@@ -8,6 +8,13 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### `--format sparrow` refuses a taproot script path
+
+- `--format sparrow` refuses a taproot script path (tr-multi-a, tr-sortedmulti-a, and tap-tree descriptors or md1
+  cards) with exit 2 and a remedy, on export-wallet and restore (restore refuses before reading a seed). Sparrow
+  imports P2TR only as single-signature, so these files were unimportable. The coldcard, jade, electrum, green and bsms
+  taproot remedies no longer name `--format sparrow`.
+
 ### `restore`: a taproot card whose internal key is a cosigner is a general policy, not k-of-n
 
 - **`restore --md1`** of a taproot multisig whose internal key is a cosigner (for example

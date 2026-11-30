@@ -213,8 +213,7 @@ A teaching refusal. Ask `export-wallet` for **`--format`** `bsms`
 on the Taproot descriptor and it declines with exit 2: `error: --format
 bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do
 not yet include BIP-386…` The message points you at the working paths
-— `--format bitcoin-core` (Core-importable) or `--format sparrow`
-(Sparrow's Taproot-capable JSON). BSMS simply has no Taproot encoding
+— `--format bitcoin-core` (Core-importable) or `--format descriptor`. BSMS simply has no Taproot encoding
 yet; this is expected, not a bug in your descriptor. The filled form is
 below.
 

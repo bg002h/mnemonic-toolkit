@@ -4966,6 +4966,30 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // (R0-r1 I1: the cryptic k-gate must not pre-empt the clear general refusal).
     let k_opt: Option<u8> = crate::cmd::bundle::extract_multisig_threshold(&d.tree);
 
+    // Every taproot card that reaches here has a script leaf (a keypath-only tr
+    // is refused above), and Sparrow cannot hold a taproot script path. Refuse
+    // now, before any seed is read, with the emitter's own text.
+    // FIX_tk_sparrow_taproot_1130 rule 6: the one argv-only usage conflict
+    // (exit 64) is still checked first, before any input is read.
+    if is_taproot && args.format == Some(CliExportFormat::Sparrow) {
+        if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
+            && args
+                .from
+                .as_deref()
+                .and_then(|f| f.split_once('='))
+                .map(|(_, v)| v)
+                == Some("-")
+        {
+            return Err(usage(format!(
+                "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
+                crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
+            )));
+        }
+        return Err(ToolkitError::BadInput(
+            crate::wallet_export::SPARROW_TAPROOT_SCRIPT_PATH_REFUSAL.into(),
+        ));
+    }
+
     // --- 4. Build cosigner slots from the wallet-policy keys ---
     let expanded = md_codec::canonicalize::expand_per_at_n(&d)
         .map_err(|e| bad(format!("--md1 expand: {e}")))?;

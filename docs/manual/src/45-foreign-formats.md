@@ -401,13 +401,12 @@ diff <(jq -S . sparrow-singlesig-p2wpkh.json) \
 
 ### Taproot import (shipped v0.31.1 + v0.31.2) {#taproot-import-shipped-v0311}
 
-Sparrow's emit side ships taproot wallets in two shapes:
+Sparrow taproot wallet files come in two shapes (the toolkit emits only the second):
 
-- **Taproot MULTISIG** (`tr-multi-a` / `tr-sortedmulti-a` per
-  `wallet_export/sparrow.rs:215-219`) → *descriptor-passthrough*:
-  concrete `[fp/path]xpub` keys embedded in
-  `defaultPolicy.miniscript.script` directly (no `@N/**` placeholders).
-- **Taproot SINGLESIG** (Bip86 per `wallet_export/sparrow.rs:195`) →
+- **Taproot multisig**: not emitted (exit 2), since Sparrow allows P2TR only for
+  single-signature wallets. The import side still reads a taproot Sparrow file
+  written by toolkit v0.31-v0.107.
+- **Taproot SINGLESIG** (Bip86) →
   *template-mode*: standard `@0/**` placeholder (e.g. `tr(@0/**)`).
 
 **v0.31.1+ Cycle 8** shipped the descriptor-passthrough import side
@@ -426,8 +425,7 @@ the existing pipeline. Closes FOLLOWUP
 `sparrow-taproot-singlesig-template-mode-import`.
 
 The direct export-wallet path requires a recognized `--scheme` (no
-descriptor-passthrough); taproot-multisig emit is supported via
-`--scheme tr-multi-a` / `tr-sortedmulti-a`. **On the `--from-import-json`
+descriptor-passthrough); `--scheme tr-multi-a` / `tr-sortedmulti-a` are refused. **On the `--from-import-json`
 path (v0.37.0+) the `--scheme` is auto-derived from the envelope's
 descriptor**, so you omit it (passing `--scheme` there is a clap
 conflict). Import auto-sniff still fires (sniff is `policyType`-based, not

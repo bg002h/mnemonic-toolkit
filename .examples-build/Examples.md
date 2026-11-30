@@ -1168,7 +1168,7 @@ the toolkit says so and points you elsewhere:
 
 ```
 $ mnemonic export-wallet --descriptor "$(cat taproot.desc)" --format bsms --network mainnet
-error: --format bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do not yet include BIP-386. Real emit support is tracked at FOLLOWUP `bsms-taproot-emit` and depends on a BIP-129 spec update. Use --format bitcoin-core (Core-importable) or --format sparrow (Sparrow JSON, taproot-capable) for taproot watch-only setup.
+error: --format bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do not yet include BIP-386. Real emit support is tracked at FOLLOWUP `bsms-taproot-emit` and depends on a BIP-129 spec update. Use --format bitcoin-core (Core-importable) or --format descriptor for taproot watch-only setup (a Sparrow file holds single-signature taproot only).
 ```
 
 ## 6.5 Adding a condition: which depth? (a spending-cost comparison)

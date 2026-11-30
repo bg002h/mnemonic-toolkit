@@ -45,6 +45,7 @@ pub(crate) use bsms::BsmsEmitter;
 pub use bsms::BsmsForm;
 pub(crate) use coldcard::EMPTY_ORIGIN_REFUSAL_PREFIX as COLDCARD_EMPTY_ORIGIN_REFUSAL_PREFIX;
 pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POLICY_NAME};
+pub(crate) use sparrow::TAPROOT_SCRIPT_PATH_REFUSAL as SPARROW_TAPROOT_SCRIPT_PATH_REFUSAL;
 // v0.28.0 P8B (plan-doc §S.8) — re-export the per-script-type discriminator
 // helper for use by `ToolkitError::BsmsTaprootRefused`'s message rendering
 // at `error.rs::message`. Keeping the helper next to `bsms.rs::emit` (the

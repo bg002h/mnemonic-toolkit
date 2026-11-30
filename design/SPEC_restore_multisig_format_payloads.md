@@ -68,7 +68,7 @@ Replace the refusal gate (`restore.rs:735-741`) with the single-sig pattern (`re
 
 - **EMIT:** `bitcoin-core`, `bip388`, `coldcard`, `coldcard-multisig`, `jade`, `sparrow`, `electrum`, `bsms`, `descriptor` (the emitter internally handles multisig — reused verbatim).
 - **REFUSE (unchanged, via the reused emitter logic):** `specter` (`ExportWalletMissingFields` — no `--wallet-name`), `green` (exit 1 — no multisig support). These refuse identically to `export-wallet`; no restore-specific message.
-- **taproot** multisig md1 already refused upstream at `restore.rs:766` (`Tag::Tr` → exit 2) before reconstruction — out of scope (FOLLOWUP `restore-multisig-taproot-reconstruction`); no taproot `--format` cells.
+- **taproot** cards with `--format sparrow` are refused in `run_multisig` right after the card is classified, before any seed is read, with export-wallet's own T1 text (the argv-only stdin conflict, exit 64, is still checked first) (FIX_tk_sparrow_taproot_1130; exit 2). The other formats are unchanged.
 - **Watch-only-out preserved:** the payloads are public-only (cosigner xpubs); no `xprv`/WIF/seed reaches stdout/stderr/`--json` (test-enforced, §6).
 
 ## 6. Tests — `tests/cli_restore_multisig_format.rs` (new)

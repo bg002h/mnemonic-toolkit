@@ -18,6 +18,7 @@
 //! changes the working directory or calls `std::process::exit`; the one
 //! process-wide static (`cli_auto_repair::TMP_SEQ`) is an atomic counter.
 
+mod arch_sparrow_tr;
 mod bch_residue_separation;
 mod bip32_vectors;
 mod bughunt_1119_unbounded_args;
