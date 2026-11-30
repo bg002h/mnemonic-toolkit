@@ -1,2 +1,3 @@
 note: stdout is watch-only — public keys only, cannot spend
 note: stdout is watch-only — public keys only, cannot spend
+warning: key [b8688df1/84'/0'/0'] has an origin path of 3 steps but its xpub is at depth 4; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (4 steps) in its [fingerprint/path] in the imported wallet.
