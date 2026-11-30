@@ -273,7 +273,9 @@ fn arch_sp_restore_stdin_conflict_is_still_usage() {
         assert_eq!(o.code, 64, "{pp:?}: {}", o.stderr);
         assert!(o.stdout.is_empty());
         assert!(
-            o.stderr.ends_with("cannot coexist with --from <node>=- (a single stdin cannot serve both)\n"),
+            o.stderr.ends_with(
+                "cannot coexist with --from <node>=- (a single stdin cannot serve both)\n"
+            ),
             "{pp:?}: {}",
             o.stderr
         );

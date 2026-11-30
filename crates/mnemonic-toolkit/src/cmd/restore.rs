@@ -4973,7 +4973,12 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // (exit 64) is still checked first, before any input is read.
     if is_taproot && args.format == Some(CliExportFormat::Sparrow) {
         if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
-            && args.from.as_deref().and_then(|f| f.split_once('=')).map(|(_, v)| v) == Some("-")
+            && args
+                .from
+                .as_deref()
+                .and_then(|f| f.split_once('='))
+                .map(|(_, v)| v)
+                == Some("-")
         {
             return Err(usage(format!(
                 "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
