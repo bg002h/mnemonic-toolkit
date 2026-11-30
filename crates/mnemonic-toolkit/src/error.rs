@@ -413,6 +413,11 @@ pub enum ToolkitError {
     /// signature that simply does NOT verify is NOT this error — that path
     /// emits a structured `valid:false` result. Public-data, no secrets.
     VerifyMessage(String),
+    /// `mnemonic verify-nonce` (`SPEC_verify_nonce.md` §6): a whole-run
+    /// failure — a malformed PSBT or transaction, a PSBT v2, a different
+    /// ntxid or unsigned transaction, `--input` out of range. The error only,
+    /// no report. Exit 2. A finished check returns its bit sum instead.
+    VerifyNonce(String),
     /// P6 `mnemonic word-card` — the Word-Card value engine (`wc-codec`)
     /// refused to encode or decode. Wraps every [`wc_codec::WcError`] variant
     /// (header-CRC / integrity-tag / RS-budget / sync / RAID refusals, unknown
@@ -735,6 +740,7 @@ impl ToolkitError {
             ToolkitError::UnknownHrp { .. } => INVALID,
             ToolkitError::Usage(_) => USAGE,
             ToolkitError::VerifyMessage(_) => INVALID,
+            ToolkitError::VerifyNonce(_) => INVALID,
             ToolkitError::WordCard(_) => INVALID,
             ToolkitError::XpubSearchNoMatch { .. } => NO,
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => NO,
@@ -815,6 +821,7 @@ impl ToolkitError {
             ToolkitError::UnknownHrp { .. } => "UnknownHrp",
             ToolkitError::Usage(_) => "Usage",
             ToolkitError::VerifyMessage(_) => "VerifyMessage",
+            ToolkitError::VerifyNonce(_) => "VerifyNonce",
             ToolkitError::WordCard(_) => "WordCard",
             ToolkitError::XpubSearchNoMatch { .. } => "XpubSearchNoMatch",
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => {
@@ -1053,6 +1060,7 @@ impl ToolkitError {
             }
             ToolkitError::Usage(m) => m.clone(),
             ToolkitError::VerifyMessage(m) => format!("verify-message: {m}"),
+            ToolkitError::VerifyNonce(m) => format!("verify-nonce: {m}"),
             // `WcError`'s own Display already carries the `word-card: …` prefix
             // and a refuse/repair-aware message; surface it verbatim.
             ToolkitError::WordCard(e) => format!("{e}"),
@@ -1501,6 +1509,7 @@ mod tests {
             ),
             (ToolkitError::Usage("x".into()), USAGE),
             (ToolkitError::VerifyMessage("x".into()), INVALID),
+            (ToolkitError::VerifyNonce("x".into()), INVALID),
             (
                 ToolkitError::WordCard(wc_codec::WcError::HeaderCrcMismatch),
                 INVALID,
@@ -1610,14 +1619,15 @@ mod tests {
             ToolkitError::UnknownHrp { .. } => 58,
             ToolkitError::Usage(_) => 59,
             ToolkitError::VerifyMessage(_) => 60,
-            ToolkitError::WordCard(_) => 61,
-            ToolkitError::XpubSearchNoMatch { .. } => 62,
-            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 63,
-            ToolkitError::XpubSearchRefusal(_) => 64,
-            ToolkitError::XpubSearchUnverified { .. } => 65,
+            ToolkitError::VerifyNonce(_) => 61,
+            ToolkitError::WordCard(_) => 62,
+            ToolkitError::XpubSearchNoMatch { .. } => 63,
+            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 64,
+            ToolkitError::XpubSearchRefusal(_) => 65,
+            ToolkitError::XpubSearchUnverified { .. } => 66,
         }
     }
-    const VARIANT_COUNT: usize = 66;
+    const VARIANT_COUNT: usize = 67;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

@@ -424,6 +424,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["zeroize::Zeroizing<Vec<u8>>"],
     },
     ZeroizeRow {
+        label: "verify-nonce owns the test seed's --from value and entropy as Zeroizing (run)",
+        source_file: "src/cmd/verify_nonce.rs",
+        evidence: &["zeroize::Zeroizing<Vec<u8>>"],
+    },
+    ZeroizeRow {
         label: "seedqr owns the digits + phrase secrets in Zeroizing<String>",
         source_file: "src/cmd/seedqr.rs",
         evidence: &["zeroize::Zeroizing<String>", "Zeroizing::new"],

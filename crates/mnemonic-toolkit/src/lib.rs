@@ -287,6 +287,7 @@ pub mod unrestorable_advisory;
 #[cfg(not(fuzzing))]
 mod unrestorable_advisory;
 mod verify_message;
+mod verify_nonce;
 #[cfg(fuzzing)]
 pub mod wallet_export;
 #[cfg(not(fuzzing))]

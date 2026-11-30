@@ -239,6 +239,7 @@ mod cli_verify_bundle_seedqr_slot;
 mod cli_verify_bundle_watch_only;
 mod cli_verify_md1_origin_match;
 mod cli_verify_message;
+mod cli_verify_nonce;
 mod cli_wallet_cross_format_convergence;
 mod cli_word_card;
 mod cli_xpub_search_account_of_descriptor;

@@ -30,6 +30,7 @@ mnemonic nostr
 mnemonic silent-payment
 mnemonic decode-address
 mnemonic verify-message
+mnemonic verify-nonce
 mnemonic electrum-decrypt
 mnemonic seedqr encode
 mnemonic seedqr decode
