@@ -6,7 +6,7 @@
 
 use crate::error::ToolkitError;
 use crate::{argv_guard, cmd, error, out_sink};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -166,7 +166,20 @@ pub fn run() -> ExitCode {
         return ExitCode::from(argv_guard::EXIT_REFUSED);
     }
 
-    let cli = match Cli::try_parse() {
+    // `Cli::try_parse()`, split so the network rule learns whether `--network`
+    // was typed on the leaf subcommand (N2 `<run>`: "no --network given").
+    let parsed = Cli::command().try_get_matches().and_then(|mut m| {
+        crate::network_rule::set_network_given(arg_typed(&m, "network"));
+        let account_typed = arg_typed(&m, "account");
+        let mut cli =
+            Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
+        // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
+        if let Command::Restore(a) = &mut cli.command {
+            a.account_given = account_typed;
+        }
+        Ok(cli)
+    });
+    let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
             // Override clap's default exit code 2 → 64 to keep format-violations distinct.
@@ -257,13 +270,29 @@ pub fn run() -> ExitCode {
         matches!(result, Ok(4)) && matches!(cli.command, Command::Bundle(_) | Command::Restore(_));
     // The verb's own error line first (RepairShortCircuit prints nothing here), then the
     // write-error line from `finish_exit`.
+    let mut trailer: Vec<String> = Vec::new();
     let code = match result {
-        Ok(code) => code,
+        Ok(code) => {
+            // N12: TX-R, the last line of a test-network run that printed
+            // secret material made from a seed, after every other line: it
+            // prints after `finish_exit` (the write-error line and the mlock
+            // summary), as the trailer below (review M3).
+            if let Some(line) = crate::network_rule::take_tx_r() {
+                trailer.push(line.text);
+            }
+            code
+        }
         // R2 I1: short-circuit fires a clean repair report on stderr inside
         // the helper; do NOT also emit the ToolkitError Display impl (which
         // would tack on "error: " noise). The exit code is carried in the
         // variant itself.
         Err(error::ToolkitError::RepairShortCircuit { exit_code }) => exit_code,
+        // The network rule: its lines print last on stderr (after
+        // `report_at_exit`), then the N10 machine line.
+        Err(error::ToolkitError::NetworkRule { lines }) => {
+            trailer = crate::network_rule::refusal_trailer(&lines);
+            crate::network_rule::EXIT_NETWORK_MISMATCH
+        }
         Err(e) => {
             // Emit error per SPEC §6.5 + §5.5.
             let _ = writeln!(io::stderr(), "{}", e);
@@ -273,7 +302,22 @@ pub fn run() -> ExitCode {
     let _ = sink.flush();
     let exit4_is_result =
         ok4_is_result || matches!(cli.command, Command::Repair(_) | Command::Inspect(_));
-    finish_exit(&sink, code, exit4_is_result)
+    let exit = finish_exit(&sink, code, exit4_is_result);
+    for line in trailer {
+        let _ = writeln!(io::stderr(), "{line}");
+    }
+    exit
+}
+
+/// Whether the argument `id` (`network`, `account`) was typed on the command
+/// line of the leaf subcommand (a clap default does not count).
+fn arg_typed(m: &clap::ArgMatches, id: &str) -> bool {
+    let mut m = m;
+    while let Some((_, sub)) = m.subcommand() {
+        m = sub;
+    }
+    m.ids().any(|i| i.as_str() == id)
+        && m.value_source(id) == Some(clap::parser::ValueSource::CommandLine)
 }
 
 /// Map the exit code once (T6): a recorded stdout write error prints

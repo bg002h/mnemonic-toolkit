@@ -154,7 +154,14 @@ fn r4_bundle_dev_full_exits_1() {
         ],
     );
     assert_eq!(r.rc, 1, "{}", r.stderr);
-    assert_eq!(r.last(), W);
+    // Network rule N12 (review M3): on a test network TX-R is the run's last
+    // stderr line, so the write-error line is the one before it.
+    let lines: Vec<&str> = r.stderr.lines().collect();
+    assert_eq!(lines[lines.len() - 2], W, "{}", r.stderr);
+    assert_eq!(
+        r.last(),
+        "warning: This rehearsal used your real seeds. Everything it engraved or printed from them is as secret as your real kit: destroy it, do not discard it."
+    );
 }
 
 #[test]

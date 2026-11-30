@@ -411,12 +411,16 @@ The GUI renders this as a Number widget; no `?` help-icon.
 
 ## `--origin` {#mnemonic-restore-origin}
 
-(#28) Explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for completing a
-**keyless single-sig template** `md1`
-([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template));
-overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
-default. Only meaningful for keyless single-sig template restore;
-ignored otherwise. When supplied, `--expect-wallet-id` is NOT checked
+Explicit BIP-32 origin path of the account key (e.g. `m/84'/0'/7'`),
+overriding the template's canonical `m/<purpose>'/<coin>'/<account>'`
+default. Single-sig restore (no `--md1`) derives at it as one wallet
+(its purpose, `44'`/`49'`/`84'`/`86'`, names the type when `--template`
+is not given; another purpose needs `--template`) and refuses a typed
+`--account`; completing a **keyless
+template** `md1`
+([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template))
+takes it as the own key's origin (`m/...` only for a multisig template). A one-key wallet's key is `@0`, so `@0=m/...` is the same path; the same path given twice is one path, and two different paths are refused (exit 2). Its coin type (`0h`/`1h`) must agree
+with `--network`. When supplied, `--expect-wallet-id` is NOT checked
 (a different preimage). The GUI renders this as a Text widget.
 
 **Keyed `--md1` (Brian's ruling of 2026-11-26).** A key whose card

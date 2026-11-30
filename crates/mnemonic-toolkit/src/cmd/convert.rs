@@ -388,6 +388,10 @@ pub struct ConvertArgs {
     /// file.
     #[arg(long = "name-with-passphrase-fp", requires = "phrase_out_dir")]
     pub name_with_passphrase_fp: bool,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
 }
 
 /// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
@@ -1144,6 +1148,24 @@ pub fn run<R: Read, W: Write, E: Write>(
         );
     }
 
+    // 7.b) The network rule (Spec B unit 8a, R8a.3-R8a.5, R8a.13-R8a.17,
+    // R8a.24): a key source's version against the run (every `--to`, N4), an
+    // mk1's own origin coin type against its key, a seed's `--path` coin type
+    // against the run. Before any output and before step 7's advisory.
+    let rule_run = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        let sources = convert_network_sources(primary.node, &primary_value, args.path.as_deref());
+        let mut input =
+            crate::network_rule::Input::new(rule_run, sources, crate::network_rule::Thing::Key);
+        // A seed typed now names no network (N6); no other input of convert
+        // is read as a kept artifact without a network (reading in the plan's
+        // implementation notes).
+        input.reads_kept = false;
+        input.seed_only = true;
+        input.accept_coin_type = args.accept_coin_type_mismatch;
+        crate::network_rule::enforce(&input, stderr)?;
+    }
+
     // 7) §2 wif→xpub sentinel warning (chain-code zeroed; not BIP-32 derivable).
     if primary.node == NodeType::Wif && targets.iter().any(|t| *t == NodeType::Xpub) {
         let _ = writeln!(
@@ -1290,16 +1312,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 if *node == NodeType::Xpub {
                     let xpub = bip32::Xpub::from_str(value)
                         .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-                    // cycle-5 S-NET (M14): the only existing guard requires
-                    // --network to be PRESENT (§5.a), not to AGREE with the
-                    // xpub's own version bytes. Re-emitting a tpub into a
-                    // mainnet `--network zpub` family would mint a wrong-network
-                    // artifact — refuse fail-closed before the prefix swap.
-                    crate::network::assert_network_agrees(
-                        xpub.network,
-                        network.network_kind(),
-                        "convert: --xpub-prefix",
-                    )?;
+                    // M14: the network rule (step 7.b) refused a key source
+                    // of another class than the run, so this xpub agrees.
                     *value = apply_xpub_prefix(&xpub, prefix, network);
                 }
             }
@@ -1386,6 +1400,10 @@ pub fn run<R: Read, W: Write, E: Write>(
         .filter_map(|(n, _)| convert_target_class(*n))
         .collect();
     if let Some(c) = crate::secret_advisory::worst_class_on_stdout(&classes) {
+        if c == crate::secret_advisory::OutputClass::PrivateKeyMaterial {
+            // N12: secret output can only come from secret input here.
+            crate::network_rule::record_secret_run(rule_run, true, true);
+        }
         crate::secret_advisory::emit_output_class_advisory(c, stderr);
     }
 
@@ -1502,6 +1520,64 @@ fn save_phrase_file<E: Write>(
         already_saved,
         index,
     })
+}
+
+/// The network-rule sources of a convert input (Spec B unit 8a): `--from
+/// xpub=`/`xprv=`/`mk1=` is a key (`--from xpub`, ...; an mk1 carries its own
+/// origin coin), `--from wif=` a WIF, and a seed with `--path` a coin with no
+/// key (`the path <p> given with --path`). A value that does not decode is no
+/// source: compute reports it as today.
+fn convert_network_sources(
+    node: NodeType,
+    value: &str,
+    path: Option<&str>,
+) -> Vec<crate::network_rule::Source> {
+    use crate::network_rule::{key_coin, mk1_key_source, KeySource, PathWho, Source, Who};
+    let value = value.trim();
+    match node {
+        NodeType::Xpub | NodeType::Xprv => {
+            let who = format!("--from {}", node.as_str());
+            KeySource::from_text(Who::plain(who), value, vec![])
+                .map(Source::Key)
+                .into_iter()
+                .collect()
+        }
+        NodeType::Mk1 => {
+            let cleaned: String = value.chars().filter(|c| *c != '-' && *c != ',').collect();
+            let tokens: Vec<&str> = cleaned.split_whitespace().collect();
+            mk_codec::decode(&tokens)
+                .ok()
+                .map(|card| Source::Key(mk1_key_source(Who::plain("--from mk1"), &card)))
+                .into_iter()
+                .collect()
+        }
+        NodeType::Wif => {
+            // Only the version byte is kept; the decoded buffer is scrubbed.
+            let data = bitcoin::base58::decode_check(value).map(zeroize::Zeroizing::new);
+            match data.as_ref().ok().and_then(|d| d.first()) {
+                Some(128) => vec![Source::Wif {
+                    class: crate::network_rule::Class::Main,
+                    version: 128,
+                }],
+                Some(239) => vec![Source::Wif {
+                    class: crate::network_rule::Class::Test,
+                    version: 239,
+                }],
+                _ => vec![],
+            }
+        }
+        NodeType::Phrase
+        | NodeType::Seedqr
+        | NodeType::Entropy
+        | NodeType::Ms1
+        | NodeType::ElectrumPhrase => path
+            .and_then(|p| bitcoin::bip32::DerivationPath::from_str(p).ok())
+            .and_then(|p| key_coin(PathWho::Flag("--path".into()), &p))
+            .map(Source::Coin)
+            .into_iter()
+            .collect(),
+        _ => vec![],
+    }
 }
 
 /// Map a convert output NodeType to its advisory class.
@@ -1832,28 +1908,17 @@ fn compute_outputs(
                     Xpub => xpub.to_string(),
                     Address => {
                         // SPEC v0.7 §10.a — derive child xpub at --path,
-                        // build address per --script-type. Network is
-                        // inferred from the xpub when --network is absent.
+                        // build address per --script-type, on the run
+                        // network.
                         let path_str = args.path.as_deref().ok_or_else(refusal_address_no_path)?;
                         let path = parse_literal_path(path_str)?;
                         let script_type = resolve_script_type(args)?;
                         let child = xpub
                             .derive_pub(&secp, &path)
                             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-                        // cycle-H F3: an explicit --network must agree with the
-                        // xpub's own version bytes; the inference arm (no
-                        // --network) stays unguarded (network.rs precondition).
-                        let net = match args.network {
-                            Some(n) => {
-                                crate::network::assert_network_agrees(
-                                    xpub.network,
-                                    n.network_kind(),
-                                    "convert: xpub→address",
-                                )?;
-                                n
-                            }
-                            None => crate::address_render::network_from_xpub(&xpub),
-                        };
+                        // The run network (D1): the network rule (step 7.b)
+                        // refused an xpub of another class.
+                        let net = network;
                         crate::address_render::render_address_from_xpub(
                             &secp,
                             &child,
@@ -1875,17 +1940,8 @@ fn compute_outputs(
         Wif => {
             let pk = PrivateKey::from_wif(value)
                 .map_err(|e| ToolkitError::BadInput(format!("--from wif parse: {e}")))?;
-            // cycle-5 S-NET (L11): a WIF carries its OWN network byte
-            // (`pk.network`); the sentinel xpub below was built from `--network`
-            // (default mainnet), silently discarding it — so a testnet WIF
-            // emitted a mainnet `xpub…`. Cross-check the WIF's true network
-            // against the asserted `--network` and refuse on disagreement (the
-            // user can pass the matching `--network` to get the intended prefix).
-            crate::network::assert_network_agrees(
-                pk.network,
-                network.network_kind(),
-                "convert: wif→xpub",
-            )?;
+            // L11: the network rule (step 7.b, TX-H5) refused a WIF of
+            // another class than the run, so the sentinel's network agrees.
             let pubkey = pk.public_key(&secp);
             let sentinel_xpub = bip32::Xpub {
                 network: network.network_kind(),
@@ -2145,9 +2201,9 @@ fn resolve_script_type(args: &ConvertArgs) -> Result<ScriptType, ToolkitError> {
     Err(refusal_address_no_script_type())
 }
 
-// `build_address_from_xpub` + `network_from_xpub` moved to `crate::address_render`
-// (de-duplicated with the former xpub-search copies). Call sites below use
-// `crate::address_render::{render_address_from_xpub, network_from_xpub}`.
+// `build_address_from_xpub` moved to `crate::address_render` (de-duplicated
+// with the former xpub-search copies); `network_from_xpub` was deleted with
+// the network rule (D1).
 
 // ============================================================================
 // SPEC v0.9.0 §1 item 1 — argv-leakage closure helpers

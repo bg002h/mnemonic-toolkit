@@ -220,15 +220,6 @@ pub enum ToolkitError {
         supplied: String,
         sniffed: String,
     },
-    /// v0.34.6 — `import-wallet --network <X>` requested a network in a
-    /// different coin-type class than the imported blob's coin-type-derived
-    /// network. The blob's xpub prefix is coin-type-bound (coin-type-1 ↔
-    /// testnet/signet/regtest; coin-type-0 ↔ mainnet), so cross-class
-    /// re-binding would contradict the key material. Tier-1 (exit 1).
-    ImportWalletNetworkClassMismatch {
-        requested: String,
-        parsed_coin_type: u32,
-    },
     /// v0.26.0 wallet-import cycle — blob parse failed (BIP-380 checksum,
     /// header line, descriptor body, JSON shape, etc.). Tier-2 (exit 2) per
     /// SPEC_wallet_import_v0_26_0.md §2.3. Carries an opaque detail message
@@ -289,15 +280,11 @@ pub enum ToolkitError {
     MultisigConfig {
         message: String,
     },
-    /// A decoded key's NetworkKind (mainnet vs testnet/signet/regtest)
-    /// disagrees with the asserted network (coin-type-derived, `--network`, or
-    /// a WIF's own network byte). cycle-5 S-NET: fail-closed network-provenance
-    /// invariant, wired at import/convert/export sites via
-    /// `network::assert_network_agrees`. Exit 2 (user-input / funds-safety).
-    NetworkMismatch {
-        decoded_network: &'static str,
-        expected_network: &'static str,
-        context: &'static str,
+    /// The network rule (SPEC_network_rule.md): a source of one network
+    /// contradicts the run's network or another source. Exit 8. `cli.rs`
+    /// prints the lines (and the N10 machine line) last on stderr.
+    NetworkRule {
+        lines: Vec<crate::network_rule::Line>,
     },
     /// A nostr key (`npub`/`nsec` NIP-19 bech32 or 64-hex) failed to decode or
     /// validate (bad bech32/HRP/length, not-on-curve x-only, out-of-range scalar).
@@ -693,7 +680,6 @@ impl ToolkitError {
             ToolkitError::HrpMismatch { .. } => 2,
             ToolkitError::ImportWalletAmbiguousFormat(_) => 1,
             ToolkitError::ImportWalletFormatMismatch { .. } => 1,
-            ToolkitError::ImportWalletNetworkClassMismatch { .. } => 1,
             ToolkitError::ImportWalletParse(_) => 2,
             ToolkitError::ImportWalletSeedMismatch { .. } => 4,
             ToolkitError::ImportWalletWatchOnlyViolation(_) => 2,
@@ -705,7 +691,7 @@ impl ToolkitError {
             ToolkitError::ModeViolation { .. } => 2,
             ToolkitError::MsCodec(e) => ms_codec_exit_code(e),
             ToolkitError::MultisigConfig { .. } => 1,
-            ToolkitError::NetworkMismatch { .. } => 2,
+            ToolkitError::NetworkRule { .. } => crate::network_rule::EXIT_NETWORK_MISMATCH,
             ToolkitError::NostrKeyParse(_) => 1,
             ToolkitError::PhraseFileExists { .. } => 1,
             ToolkitError::Render(_) => 2,
@@ -766,9 +752,6 @@ impl ToolkitError {
             ToolkitError::HrpMismatch { .. } => "HrpMismatch",
             ToolkitError::ImportWalletAmbiguousFormat(_) => "ImportWalletAmbiguousFormat",
             ToolkitError::ImportWalletFormatMismatch { .. } => "ImportWalletFormatMismatch",
-            ToolkitError::ImportWalletNetworkClassMismatch { .. } => {
-                "ImportWalletNetworkClassMismatch"
-            }
             ToolkitError::ImportWalletParse(_) => "ImportWalletParse",
             ToolkitError::ImportWalletSeedMismatch { .. } => "ImportWalletSeedMismatch",
             ToolkitError::ImportWalletWatchOnlyViolation(_) => "ImportWalletWatchOnlyViolation",
@@ -780,7 +763,7 @@ impl ToolkitError {
             ToolkitError::ModeViolation { .. } => "ModeViolation",
             ToolkitError::MsCodec(_) => "MsCodec",
             ToolkitError::MultisigConfig { .. } => "MultisigConfig",
-            ToolkitError::NetworkMismatch { .. } => "NetworkMismatch",
+            ToolkitError::NetworkRule { .. } => "NetworkRule",
             ToolkitError::NostrKeyParse(_) => "NostrKeyParse",
             ToolkitError::PhraseFileExists { .. } => "PhraseFileExists",
             ToolkitError::Render(_) => "Render",
@@ -934,12 +917,6 @@ impl ToolkitError {
             ToolkitError::ImportWalletFormatMismatch { supplied, sniffed } => format!(
                 "import-wallet: --format {supplied} supplied but blob looks like {sniffed}"
             ),
-            ToolkitError::ImportWalletNetworkClassMismatch { requested, parsed_coin_type } => format!(
-                "import-wallet: --network {requested} is incompatible with the imported \
-                 wallet's coin-type-{parsed_coin_type} network. The blob's xpub prefix is \
-                 coin-type-bound (coin-type-1 ↔ testnet/signet/regtest; coin-type-0 ↔ mainnet); \
-                 omit --network to use the coin-type-derived network."
-            ),
             ToolkitError::ImportWalletParse(detail) => detail.clone(),
             ToolkitError::ImportWalletSeedMismatch {
                 cosigner_index,
@@ -973,15 +950,14 @@ impl ToolkitError {
             ToolkitError::ModeViolation { message, .. } => (*message).to_owned(),
             ToolkitError::MsCodec(e) => crate::friendly::friendly_ms_codec(e),
             ToolkitError::MultisigConfig { message } => message.clone(),
-            ToolkitError::NetworkMismatch {
-                decoded_network,
-                expected_network,
-                context,
-            } => format!(
-                "network mismatch: {context}: key encodes {decoded_network} but \
-                 {expected_network} was asserted (xpub version bytes distinguish \
-                 mainnet vs testnet/signet/regtest only)"
-            ),
+            ToolkitError::NetworkRule { lines } => {
+                let joined: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+                let joined = joined.join("\n");
+                joined
+                    .strip_prefix("error: ")
+                    .map(str::to_owned)
+                    .unwrap_or(joined)
+            }
             ToolkitError::NostrKeyParse(msg) => format!("nostr: {msg}"),
             ToolkitError::PhraseFileExists { path, reason } => format!(
                 "--phrase-out-dir: {path} already exists and is not these words ({reason}); \
@@ -1076,15 +1052,6 @@ impl ToolkitError {
                 "mode": mode,
                 "flag": flag,
             })),
-            ToolkitError::NetworkMismatch {
-                decoded_network,
-                expected_network,
-                context,
-            } => Some(json!({
-                "decoded_network": decoded_network,
-                "expected_network": expected_network,
-                "context": context,
-            })),
             ToolkitError::SlotInputViolation { kind, .. } => Some(json!({ "kind": kind })),
             _ => None,
         }
@@ -1173,6 +1140,29 @@ pub type Result<T> = std::result::Result<T, ToolkitError>;
 mod tests {
     use super::*;
 
+    /// Spec A unit 0: the network-rule variant exits 8 (N9); the variants it
+    /// replaces keep their codes until their arm's unit.
+    #[test]
+    fn nr0_exit_code_8_is_network_mismatch() {
+        use crate::network_rule::{evaluate, CliNetwork, Input, RunNet, Thing, Verdict};
+        let Verdict::Refuse(lines) = evaluate(&Input::new(
+            RunNet::new(CliNetwork::Mainnet, false),
+            vec![crate::network_rule::Source::Wif {
+                class: crate::network_rule::Class::Test,
+                version: 239,
+            }],
+            Thing::Key,
+        )) else {
+            panic!("a test WIF on a mainnet run refuses");
+        };
+        let e = ToolkitError::NetworkRule { lines };
+        assert_eq!(e.exit_code(), 8);
+        assert_eq!(e.kind(), "NetworkRule");
+        assert!(e
+            .to_string()
+            .starts_with("error: network mismatch: the WIF key"));
+    }
+
     #[test]
     fn exit_code_table_per_variant() {
         assert_eq!(ToolkitError::BadInput("x".into()).exit_code(), 1);
@@ -1192,15 +1182,6 @@ mod tests {
                 mode: "watch-only",
                 flag: "--passphrase",
                 message: "x",
-            }
-            .exit_code(),
-            2,
-        );
-        assert_eq!(
-            ToolkitError::NetworkMismatch {
-                decoded_network: "mainnet",
-                expected_network: "testnet",
-                context: "test"
             }
             .exit_code(),
             2,

@@ -256,13 +256,132 @@ pub struct ImportWalletArgs {
     #[arg(long = "decrypt-password-stdin")]
     pub decrypt_password_stdin: bool,
 
-    /// v0.34.6: re-bind the imported network to disambiguate signet/regtest
-    /// from the coin-type-1→testnet collapse (SPEC §4.2 step 8). Honored ONLY
-    /// within the parsed coin-type class (testnet ↔ {testnet,signet,regtest};
-    /// mainnet ↔ mainnet); cross-class is refused. Absent = use the
-    /// coin-type-derived network. Closes `wallet-import-signet-regtest-disambiguation`.
+    /// The network of the run (default mainnet). The blob's keys, their
+    /// origin paths' coin types and a network the blob states are checked
+    /// against it: a contradiction is refused (exit 8).
     #[arg(long, value_name = "NETWORK")]
     pub network: Option<CliNetwork>,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
+}
+
+/// The entries of a JSON text's top-level object in the file's key order
+/// (empty when the text is not one object). serde_json's `Map` sorts its
+/// keys unless the crate-wide `preserve_order` feature is on, so this reads
+/// the object through its own visitor.
+fn top_level_entries_in_order(text: &str) -> Vec<(String, serde_json::Value)> {
+    struct Entries(Vec<(String, serde_json::Value)>);
+    impl<'de> serde::Deserialize<'de> for Entries {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            struct V;
+            impl<'de> serde::de::Visitor<'de> for V {
+                type Value = Entries;
+                fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    f.write_str("a JSON object")
+                }
+                fn visit_map<A: serde::de::MapAccess<'de>>(
+                    self,
+                    mut m: A,
+                ) -> Result<Entries, A::Error> {
+                    let mut out = Vec::new();
+                    while let Some(e) = m.next_entry::<String, serde_json::Value>()? {
+                        out.push(e);
+                    }
+                    Ok(Entries(out))
+                }
+            }
+            d.deserialize_map(V)
+        }
+    }
+    serde_json::from_str::<Entries>(text)
+        .map(|e| e.0)
+        .unwrap_or_default()
+}
+
+/// The network-rule sources of one ParsedImport (Spec B unit 3). Coldcard's
+/// generic JSON is a stated network (its `chain`, class grain) owning every
+/// section's key, sections in the file's key order; only the imported section's path
+/// coin is compared with its key (A17). Every other format's keys are the
+/// entry's cosigners, `<who>` per format (`jade key @N`,
+/// `coldcard-multisig key @N`, else `key @i`), each with its origin coin;
+/// `first` is the number of keys the blob's earlier entries hold, so the
+/// indices run on across entries (review I2).
+fn import_network_sources(
+    format: &str,
+    blob_text: &str,
+    file: &str,
+    p: &crate::wallet_import::ParsedImport,
+    first: usize,
+) -> Vec<crate::network_rule::Source> {
+    use crate::network_rule::{
+        key_coin, xpub_key_source, Class, Device, KeySource, PathWho, SectionKey, Source,
+        StatedNet, Who,
+    };
+    if let crate::wallet_import::ImportProvenance::Coldcard(meta) = &p.provenance {
+        use crate::wallet_import::coldcard::ColdcardChain;
+        let (text, class) = match meta.chain {
+            ColdcardChain::Btc => ("chain BTC (mainnet)", Class::Main),
+            ColdcardChain::Xtn => ("chain XTN (a test network)", Class::Test),
+            ColdcardChain::Xrt => ("chain XRT (a test network)", Class::Test),
+        };
+        let imported = meta.bip_derivation.as_json_key();
+        let mut keys: Vec<SectionKey> = Vec::new();
+        // The file's key order (Spec A §3 TX-H4C; review M8). serde_json's
+        // map sorts keys (no `preserve_order` here), so the top-level object
+        // is read entry by entry instead.
+        for (name, v) in top_level_entries_in_order(blob_text) {
+            if !matches!(
+                name.as_str(),
+                "bip44" | "bip48_1" | "bip48_2" | "bip49" | "bip84" | "bip86" | "xpub"
+            ) {
+                continue;
+            }
+            let name = &name;
+            let (xpub, deriv) = match &v {
+                serde_json::Value::String(x) => (Some(x.as_str()), None),
+                serde_json::Value::Object(o) => (
+                    o.get("xpub").and_then(|x| x.as_str()),
+                    o.get("deriv").and_then(|d| d.as_str()),
+                ),
+                _ => (None, None),
+            };
+            let Some(xpub) = xpub else { continue };
+            let coins = if name == imported {
+                deriv
+                    .and_then(|d| d.parse::<bitcoin::bip32::DerivationPath>().ok())
+                    .and_then(|d| key_coin(PathWho::OwnKey, &d))
+                    .into_iter()
+                    .collect()
+            } else {
+                vec![]
+            };
+            if let Some(key) = KeySource::from_text(Who::plain(name.as_str()), xpub, coins) {
+                keys.push(SectionKey {
+                    section: name.clone(),
+                    key,
+                });
+            }
+        }
+        return vec![Source::Stated {
+            file: file.to_string(),
+            text: text.to_string(),
+            net: StatedNet::Class(class),
+            device: Device::Coldcard,
+            keys,
+        }];
+    }
+    let who = |i: usize| match format {
+        "jade" => Who::stem("jade key", first + i),
+        "coldcard-multisig" => Who::stem("coldcard-multisig key", first + i),
+        _ => Who::key(first + i),
+    };
+    p.cosigners
+        .iter()
+        .enumerate()
+        .map(|(i, c)| Source::Key(xpub_key_source(who(i), &c.xpub, blob_text, Some(&c.path))))
+        .collect()
 }
 
 pub fn run<R: Read, W: Write, E: Write>(
@@ -1238,38 +1357,62 @@ electrum|jade|sparrow|specter>"
         }
     };
 
-    // v0.34.6: `--network` override (signet/regtest disambiguation). The
-    // override must stay WITHIN the parsed coin-type class — the blob's xpub
-    // prefix is coin-type-bound (parser yields only Bitcoin/coin-type-0 or
-    // Testnet/coin-type-1). Closes `wallet-import-signet-regtest-disambiguation`.
-    if let Some(override_net) = args.network {
-        // cycle-5 H9 (axis 1): the class-check must read the SAME per-entry
-        // network the rebind writes — checking `parsed.first()` only, then
-        // rebinding via `iter_mut()`, silently relabels a heterogeneous
-        // `[Bitcoin, Testnet]` Vec whose `first()` happens to match the
-        // override. Refuse if ANY entry's coin-type class disagrees with the
-        // requested override (reuse `ImportWalletNetworkClassMismatch`, exit
-        // 1 — the adjacent-sibling refusal; this is the SAME condition applied
-        // per-entry, NOT the xpub-version axis-2 `NetworkMismatch`/exit 2).
-        for p in parsed.iter() {
-            let parsed_coin_type: u32 = if p.network == bitcoin::Network::Bitcoin {
-                0
-            } else {
-                1
-            };
-            if override_net.coin_type() != parsed_coin_type {
-                return Err(ToolkitError::ImportWalletNetworkClassMismatch {
-                    requested: override_net.human_name().to_string(),
-                    parsed_coin_type,
-                });
+    // The network rule (Spec B unit 3; Spec A §4.1 "every parser"): the
+    // blob's keys, their origin coin types and (Coldcard) the stated chain
+    // are checked against the run (`--network`, default mainnet), before
+    // `--select-descriptor` (every descriptor of a blob is checked). A blob
+    // of several ParsedImports is one input, evaluated once (N8 order over
+    // all of it; review I2), its keys numbered across entries. After the
+    // check every entry is on the run network, and the BSMS first-address
+    // audit runs on it.
+    let run_net = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        let blob_text = String::from_utf8_lossy(&blob);
+        let file = if blob_path.as_os_str() == "-" {
+            "the blob on stdin".to_string()
+        } else {
+            blob_path.display().to_string()
+        };
+        let mut sources: Vec<crate::network_rule::Source> = Vec::new();
+        let mut first = 0usize;
+        for p in &parsed {
+            for src in import_network_sources(format_str, &blob_text, &file, p, first) {
+                // A Coldcard file's statement covers the whole file: once.
+                let stated = matches!(src, crate::network_rule::Source::Stated { .. });
+                if stated
+                    && sources
+                        .iter()
+                        .any(|s| matches!(s, crate::network_rule::Source::Stated { .. }))
+                {
+                    continue;
+                }
+                sources.push(src);
+            }
+            first += p.cosigners.len();
+        }
+        let mut input = crate::network_rule::Input::new(
+            run_net,
+            sources,
+            crate::network_rule::Thing::Descriptor,
+        );
+        input.accept_coin_type = args.accept_coin_type_mismatch;
+        match crate::network_rule::evaluate(&input) {
+            crate::network_rule::Verdict::Refuse(lines) => {
+                return Err(ToolkitError::NetworkRule { lines });
+            }
+            crate::network_rule::Verdict::Proceed(lines) => {
+                for w in &lines {
+                    writeln!(stderr, "{}", w.text).map_err(ToolkitError::Io)?;
+                }
             }
         }
-        // All entries are within the same coin-type class as the override; the
-        // override may only rebind WITHIN that homogeneous class.
-        let rebound = override_net.to_bitcoin_network();
-        for p in parsed.iter_mut() {
-            p.network = rebound;
-        }
+    }
+    let rebound = run_net.net.to_bitcoin_network();
+    for p in parsed.iter_mut() {
+        p.network = rebound;
+    }
+    for p in &parsed {
+        crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
@@ -1417,6 +1560,8 @@ electrum|jade|sparrow|specter>"
         .flat_map(|p| &p.cosigners)
         .any(|c| c.entropy.is_some())
     {
+        // N12: entropy on stdout comes from the seed overlay this run read.
+        crate::network_rule::record_secret_run(run_net, true, true);
         crate::secret_advisory::OutputClass::PrivateKeyMaterial
     } else {
         crate::secret_advisory::OutputClass::WatchOnly
@@ -1943,6 +2088,7 @@ fn emit_json_envelope<W: Write, E: Write>(
             let chain_str = match meta.chain {
                 crate::wallet_import::coldcard::ColdcardChain::Btc => "BTC",
                 crate::wallet_import::coldcard::ColdcardChain::Xtn => "XTN",
+                crate::wallet_import::coldcard::ColdcardChain::Xrt => "XRT",
             };
             let bip_str = match meta.bip_derivation {
                 crate::wallet_import::coldcard::ColdcardBip::Bip44 => "bip44",

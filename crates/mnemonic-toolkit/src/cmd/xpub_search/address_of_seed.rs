@@ -462,20 +462,33 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         .map_err(|e| refuse(e.to_string().trim_start_matches("error: ").to_string()))?;
 
     let network = args.network;
-    let btc_network = network.to_bitcoin_network();
+
+    // The network rule: each `--target-address` against the run (`--network`),
+    // one TX-H3 per address, exit 8, before any search. A seed has no network
+    // of its own, so the addresses are the only sources.
+    {
+        use crate::network_rule::{AddrNet, Input, RunNet, Source, Thing};
+        let sources: Vec<Source> = args
+            .target_address
+            .iter()
+            .filter_map(|a| {
+                AddrNet::of_address(a.trim()).map(|net| Source::Address {
+                    who: "--target-address".into(),
+                    address: a.trim().to_string(),
+                    net,
+                })
+            })
+            .collect();
+        let mut input = Input::new(RunNet::from_defaulted(network), sources, Thing::Key);
+        input.seed_only = true;
+        crate::network_rule::enforce(&input, stderr)?;
+    }
 
     // Targets (SPEC §2 "Network").
     let mut targets: Vec<(String, ScriptBuf, SpkKind)> = Vec::new();
     for t in &args.target_address {
         let a = Address::from_str(t.trim())
             .map_err(|e| ToolkitError::BadInput(format!("--target-address {t}: {e}")))?;
-        if !a.is_valid_for_network(btc_network) {
-            return Err(ToolkitError::NetworkMismatch {
-                decoded_network: "another network",
-                expected_network: network.human_name(),
-                context: "--target-address",
-            });
-        }
         let a = a.assume_checked();
         let spk = a.script_pubkey();
         let kind = SpkKind::of_script(&spk).ok_or_else(|| {

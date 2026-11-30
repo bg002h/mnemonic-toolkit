@@ -177,6 +177,23 @@ fn assert_refused(o: &Out, needles: &[&str]) {
     );
 }
 
+/// The network rule (Spec A): exit 8, nothing on stdout, `needles` in stderr.
+fn assert_network_rule(o: &Out, needles: &[&str]) {
+    assert_eq!(o.code, 8, "exit 8 expected; stderr:\n{}", o.stderr);
+    assert!(
+        o.stdout.is_empty(),
+        "a refusal writes nothing to stdout: {}",
+        o.stdout
+    );
+    for n in needles {
+        assert!(
+            o.stderr.contains(n),
+            "stderr must carry {n:?}; got:\n{}",
+            o.stderr
+        );
+    }
+}
+
 // ─── rows 1-3: the positive template path ───────────────────────────────────
 
 #[test]
@@ -999,14 +1016,24 @@ fn coldcard_edge_refuses_mixed_networks() {
         key(C_FP, C_PATH, &c_as_tpub())
     );
     let o = edge_descriptor(&d, &[]);
-    assert_refused(&o, &["testnet", "mainnet", "[5436d724/87'/0'/0']"]);
+    // The network rule (exit 8): one wallet, two networks.
+    assert_network_rule(
+        &o,
+        &[
+            "error: network mismatch: key @0 is a mainnet key (xpub), but key @1 is a test-network key (tpub). Nothing was written.",
+            "m/87h/0h/0h",
+        ],
+    );
 }
 
 #[test]
 fn coldcard_edge_refuses_network_contradicting_keys() {
     let d = format!("tr({},sortedmulti_a(2,{},{}))", ka(), kb(), kc());
     let o = edge_descriptor(&d, &["--network", "testnet"]);
-    assert_refused(&o, &["mainnet", "testnet", "--network"]);
+    assert_network_rule(
+        &o,
+        &["error: network mismatch: keys @0, @1 and @2 are mainnet keys (xpub), but --network is testnet. Nothing was written."],
+    );
 }
 
 #[test]
