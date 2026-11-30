@@ -55,7 +55,7 @@ impl WalletFormatEmitter for Bip388Emitter {
             .map_err(|e| ToolkitError::BadInput(format!("export-wallet json: {e}")))
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

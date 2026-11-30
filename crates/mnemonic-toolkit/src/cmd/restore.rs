@@ -326,6 +326,15 @@ pub fn run<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     _no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.1: before every route
+    // into `emit_payload` (the md1 dispatch below and the single-sig path).
+    if args.format == Some(CliExportFormat::ColdcardEdge) {
+        return Err(bad(
+            "restore does not support --format coldcard-edge (restore does not run the \
+             Coldcard Edge checks); restore with --format descriptor, then pass the wallet to \
+             `mnemonic export-wallet --format coldcard-edge --descriptor <descriptor>`",
+        ));
+    }
     // `--md1` present → md1-driven reconstruction. Two ingest routes:
     //
     //   (1) #28 phase 1 — a KEYLESS SINGLE-SIG TEMPLATE md1 (`--md1-form=template`
@@ -3268,6 +3277,7 @@ fn build_import_payload(
         master_xpub_at_0: row.slot.master_xpub,
         wallet_name: &wallet_name,
         wallet_name_is_non_default: false,
+        wallet_name_user_supplied: false,
         taproot_internal_key: None,
         range: (0, 999),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery
@@ -3599,6 +3609,7 @@ fn build_multisig_import_payload(
         master_xpub_at_0: slots.first().and_then(|s| s.master_xpub),
         wallet_name: &wallet_name,
         wallet_name_is_non_default: false,
+        wallet_name_user_supplied: false,
         taproot_internal_key,
         range: (0, 999),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery

@@ -8,6 +8,25 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### `export-wallet --format coldcard-edge`: taproot multisig for Coldcard Edge firmware
+
+- **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
+  `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
+  experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 1)
+  what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
+  internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
+  (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
+  than `/<0;1>/*`, and a `--wallet-name` that is not 1-30 printable ASCII. Every other shape is refused with a
+  pointer (`coldcard-multisig`, `coldcard` or `descriptor`). On success it prints a four-line warning on stderr: the
+  Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
+  cosigner, that the internal key can spend alone by key path, and to check the first receive address against
+  `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
+  `--format coldcard-edge` (exit 1).
+- **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
+  Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
+- The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
+
 ### `--json-out` of four more verbs is written owner-only and atomically
 
 - **`final-word`, `electrum-decrypt`, `slip39 combine`, `seed-xor combine`**: `--json-out` writes through

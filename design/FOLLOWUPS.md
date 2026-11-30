@@ -2471,14 +2471,30 @@ Reference the `<short-id>` from commit messages when closing: `closes FOLLOWUPS.
 - **Surfaced:** v0.8.1 Phase 1.
 - **Where:** `crates/mnemonic-toolkit/src/wallet_export/coldcard.rs::emit_coldcard_multisig_text`.
 - **What:** Coldcard's multisig text emitter ingests only `P2WSH` / `P2SH-P2WSH` / `P2SH` formats per the SPEC §5.2 `Format` field. Taproot-multisig (tr-multi-a / tr-sortedmulti-a) is not in the firmware's import surface. The toolkit refuses with a pointer at `--format bitcoin-core` (descriptor) / `--format sparrow` for taproot multisig watch-only setup. Companion: Jade has the same gap (`jade-tr-multi-a-pending-firmware` below).
-- **Status:** open (pending Coldcard firmware taproot-multisig support). Last upstream-checked **2026-05-12**: `releases/ChangeLog.md` — no taproot / schnorr entries; firmware most recent commit `ca06dfd2` 2026-04-25 is unrelated regression fix.
+- **Status:** open for **mainline** firmware only (pending Coldcard mainline taproot-multisig support). Coldcard's experimental **Edge** firmware is served by `--format coldcard-edge` (`wallet_export/coldcard_edge.rs`, PLAN `PLAN_export_wallet_coldcard_edge.md`, 2026-11-28); the coldcard / coldcard-multisig taproot refusal now points to it. **Correction to the 2026-05-12 check:** that check read mainline `master` only; Edge had imported taproot multisig descriptors for a long time. Re-checked **2026-11-28** against `Coldcard/firmware` branch `new_edge` @ `825ab7d` (2026-11-17, 6.6.2X; the old `edge` branch stopped at `158c8a7`, 2024-03-18): Edge accepts `tr(<xpub>,{sorted}multi_a(...))` (`shared/miniscript.py:816-850`, `shared/descriptor.py`); mainline `master` still has no `tr()` parser (`shared/descriptor.py:258-259` only sniffs the prefix).
+- **Tier:** `v1+`
+
+### `coldcard-edge-nums-xpub-internal-key` — an Edge-NUMS (H-xpub) internal-key option for `--format coldcard-edge`
+
+- **Surfaced:** 2026-11-28, PLAN `PLAN_export_wallet_coldcard_edge.md` R0 (C2).
+- **Where:** `crates/mnemonic-toolkit/src/wallet_export/coldcard_edge.rs` (check 1 refuses every static internal key, including `--taproot-internal-key nums`).
+- **What:** Current Coldcard Edge refuses a bare (static) internal key ("only extended pubkeys allowed", since 6.3.5X; `shared/desc_utils.py:290-291`). Edge's own NUMS form is an xpub whose public key is the BIP-341 H point with a random chain code (`docs/taproot.md:28-53`), which is a different wallet identity from the toolkit's bare-hex NUMS wallet. Offering it needs its own spec: the new wallet identity, where the chain code comes from and how it is backed up, and what md1 / `bundle` / `restore` carry for it. Until then a NUMS wallet cannot be exported for Edge; designate a cosigner with `--taproot-internal-key @N`.
+- **Status:** open. **Owner:** none.
+- **Tier:** `v1+`
+
+### `export-wallet-zero-fingerprint-path-depth-duplicate-keys` — export-wallet emits wallets with a zero fingerprint, a path that does not fit the xpub, or a repeated key, under every format but `coldcard-edge`
+
+- **Surfaced:** 2026-11-28, PLAN `PLAN_export_wallet_coldcard_edge.md` R0 (I2-I4).
+- **Where:** `crates/mnemonic-toolkit/src/cmd/export_wallet.rs` (template and `--descriptor` arms); the checks exist only in `wallet_export/coldcard_edge.rs::check`.
+- **What:** Each exits 0 today under every other format: (a) an omitted `--slot @N.fingerprint=` is emitted as `00000000` (`cmd/bundle.rs:641-646`); (b) a slot without `.path=` (or with `.path=m`) gets the template's 3-component default path even on a depth-4 xpub, so the origin cannot lead to the xpub; (c) the same xpub under two fingerprints, or a cosigner repeated as the taproot internal key. Hardware signers that check origins (Coldcard Edge does) refuse such a file or fail to sign; others may sign for a wallet that does not match the backup. Funds-relevant. This PR checks them only for `coldcard-edge`; deciding the rule for the other formats (refuse, or warn) needs its own plan, since some formats are used for inspection of wallets that already exist.
+- **Status:** open. **Owner:** none.
 - **Tier:** `v1+`
 
 ### `jade-tr-multi-a-pending-firmware` — `--template tr-multi-a` / `tr-sortedmulti-a` refuses under `--format jade`
 
 - **Surfaced:** v0.8.1 Phase 1.
 - **Where:** `crates/mnemonic-toolkit/src/wallet_export/jade.rs::JadeEmitter::emit`.
-- **What:** Blockstream Jade's `register_multisig.multisig_file` accepts the Coldcard §5.2 multisig text shape; taproot multisig is not yet in that surface. The toolkit refuses with a pointer at `--format bitcoin-core` / `--format sparrow` for taproot multisig. Companion: `coldcard-tr-multi-a-pending-firmware` above (Jade shares the schema; once Coldcard ships, Jade follows).
+- **What:** Blockstream Jade's `register_multisig.multisig_file` accepts the Coldcard §5.2 multisig text shape; taproot multisig is not yet in that surface. The toolkit refuses with a pointer at `--format bitcoin-core` / `--format sparrow` for taproot multisig. Companion: `coldcard-tr-multi-a-pending-firmware` above (Jade shares the schema; once Coldcard ships, Jade follows). **Note 2026-11-28:** only Coldcard's experimental Edge firmware has shipped taproot multisig import (as a BIP-380 descriptor, not the §5.2 text shape Jade shares), served by `--format coldcard-edge`; mainline Coldcard has not, so this entry's trigger has not fired.
 - **Status:** open (pending Blockstream Jade firmware taproot-multisig support). Last upstream-checked **2026-05-12**: `Blockstream/Jade:CHANGELOG.md` — singlesig BIP-86 P2TR SHIPPED (`Add support for signing bip86 single-key p2tr inputs and for registering bip86 p2tr(key) descriptors`); taproot **multisig** (`multi_a` / `sortedmulti_a`) NOT yet shipped. Entry remains accurately open for the multisig case; singlesig P2TR is already a separate emitter path (Sparrow `tr(@0/**)`).
 - **Tier:** `v1+`
 

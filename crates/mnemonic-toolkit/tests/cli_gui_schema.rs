@@ -293,7 +293,8 @@ fn export_wallet_has_format_dropdown_with_eight_vendors() {
     // `descriptor` (bare canonical `<descriptor>#<checksum>`) for a total of 11;
     // PLAN_wallet_file_export.md Phase 1b adds `bitcoin-core-addresses` (an
     // `addr()` watch list — the one Core route a signatureless wallet
-    // survives) for a total of 12.
+    // survives) for a total of 12; `coldcard-edge` (taproot multisig for
+    // Coldcard's Edge firmware) makes 13.
     for vendor in [
         "bitcoin-core",
         "bitcoin-core-addresses",
@@ -307,10 +308,11 @@ fn export_wallet_has_format_dropdown_with_eight_vendors() {
         "green",
         "bsms",
         "descriptor",
+        "coldcard-edge",
     ] {
         assert!(choices.contains(&vendor), "format must include {vendor}");
     }
-    assert_eq!(choices.len(), 12);
+    assert_eq!(choices.len(), 13);
 }
 
 #[test]

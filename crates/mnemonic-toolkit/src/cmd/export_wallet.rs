@@ -47,9 +47,10 @@ use crate::template::CliTemplate;
 use crate::wallet_export::{
     build_descriptor_string, script_type_from_descriptor, script_type_from_template,
     validate_watch_only, validate_watch_only_resolved, Bip388Emitter, BitcoinCoreAddressesEmitter,
-    BitcoinCoreEmitter, BsmsEmitter, BsmsForm, ColdcardEmitter, DescriptorEmitter, ElectrumEmitter,
-    EmitInputs, GreenEmitter, JadeEmitter, SparrowEmitter, SpecterEmitter, TaprootInternalKey,
-    TimestampArg, WalletFormatEmitter, WalletScriptType, DEFAULT_ADDRESS_COUNT,
+    BitcoinCoreEmitter, BsmsEmitter, BsmsForm, ColdcardEdgeEmitter, ColdcardEmitter,
+    DescriptorEmitter, ElectrumEmitter, EmitInputs, GreenEmitter, JadeEmitter, SparrowEmitter,
+    SpecterEmitter, TaprootInternalKey, TimestampArg, WalletFormatEmitter, WalletScriptType,
+    DEFAULT_ADDRESS_COUNT,
 };
 use clap::{Args, ValueEnum};
 use std::io::Write;
@@ -84,6 +85,11 @@ pub enum CliExportFormat {
     Bsms,
     #[value(name = "descriptor")]
     Descriptor,
+    /// Taproot multisig (`tr(@N, {sorted}multi_a(...))`) for Coldcard's
+    /// experimental Edge firmware, with Edge's import checks. See
+    /// `wallet_export::coldcard_edge`.
+    #[value(name = "coldcard-edge")]
+    ColdcardEdge,
 }
 
 /// SPEC v0.37 §2.3 — formats whose file-import surface refuses a bare
@@ -99,7 +105,10 @@ fn format_requires_template(f: CliExportFormat) -> bool {
         // `bitcoin-core-addresses` needs only the canonical descriptor (it
         // derives addresses from it), so it is template-agnostic like the
         // other faithful formats.
-        BitcoinCore | BitcoinCoreAddresses | Bip388 | Bsms | Green | Specter | Descriptor => false,
+        // `coldcard-edge` is refused on the `--from-import-json` path before
+        // this is consulted; it reads only the canonical descriptor.
+        BitcoinCore | BitcoinCoreAddresses | Bip388 | Bsms | Green | Specter | Descriptor
+        | ColdcardEdge => false,
     }
 }
 
@@ -117,7 +126,7 @@ fn emission_kind(f: CliExportFormat) -> EmissionKind {
     match f {
         BitcoinCoreAddresses => EmissionKind::AddressList,
         BitcoinCore | Bip388 | Coldcard | ColdcardMultisig | Jade | Sparrow | Specter
-        | Electrum | Green | Bsms | Descriptor => EmissionKind::Descriptor,
+        | Electrum | Green | Bsms | Descriptor | ColdcardEdge => EmissionKind::Descriptor,
     }
 }
 
@@ -165,6 +174,10 @@ pub(crate) fn emit_payload(
             CliExportFormat::Descriptor => {
                 (DescriptorEmitter::collect_missing(inputs), "descriptor")
             }
+            CliExportFormat::ColdcardEdge => (
+                ColdcardEdgeEmitter::collect_missing(inputs),
+                "coldcard-edge",
+            ),
         };
     if !missing.is_empty() {
         return Err(ToolkitError::ExportWalletMissingFields {
@@ -267,6 +280,7 @@ pub(crate) fn emit_payload(
         CliExportFormat::Green => GreenEmitter::emit(inputs),
         CliExportFormat::Bsms => BsmsEmitter::emit(inputs),
         CliExportFormat::Descriptor => DescriptorEmitter::emit(inputs),
+        CliExportFormat::ColdcardEdge => ColdcardEdgeEmitter::emit(inputs),
     }
 }
 
@@ -817,6 +831,7 @@ pub fn run<W: Write, E: Write>(
         // the import-json `lifted_wallet_name` path) so Specter accepts a named
         // policy instead of refusing the silent "imported-descriptor" default.
         wallet_name_is_non_default: args.wallet_name.is_some() || bip388_policy_name.is_some(),
+        wallet_name_user_supplied: args.wallet_name.is_some(),
         taproot_internal_key: args.taproot_internal_key,
         range: args.range,
         timestamp: args.timestamp.0,
@@ -843,6 +858,24 @@ pub fn run<W: Write, E: Write>(
         std::fs::write(&args.output, format!("{emitted}\n"))
             .map_err(|e| ToolkitError::BadInput(format!("--output {}: {e}", args.output)))?;
     }
+
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning
+    // (once, only after the artifact is written; exit stays 0), and a warning
+    // when the output file would not show in Edge's picker or, for the plain
+    // form, would not make a valid Edge wallet name.
+    if args.format == CliExportFormat::ColdcardEdge {
+        for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+        if args.output != "-" {
+            if let Some(w) = crate::wallet_export::output_name_warning(
+                &args.output,
+                inputs.wallet_name_user_supplied,
+            ) {
+                writeln!(stderr, "{w}").map_err(ToolkitError::Io)?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -860,6 +893,18 @@ fn run_from_import_json<W: Write, E: Write>(
         cli_network_from_str, descriptor_body_no_csum, envelope_to_resolved_slots,
         parse_import_json_envelopes,
     };
+
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.1: refused for EVERY
+    // envelope, here at the top (the taproot Fix-α refusal below alone would
+    // let a wsh envelope reach `emit_payload`).
+    if args.format == CliExportFormat::ColdcardEdge {
+        return Err(ToolkitError::BadInput(
+            "--from-import-json does not support --format coldcard-edge; pass the wallet's \
+             descriptor with --descriptor (or its keys with --template tr-multi-a / \
+             tr-sortedmulti-a and --slot) to `mnemonic export-wallet --format coldcard-edge`"
+                .into(),
+        ));
+    }
 
     // §3.7 Q6 — `--account` on the --from-import-json path is BadInput
     // (the envelope's bundle.account is authoritative; the user supplying
@@ -1095,6 +1140,7 @@ fn run_from_import_json<W: Write, E: Write>(
         threshold_user_supplied: threshold.is_some(),
         wallet_name: &wallet_name_resolved,
         wallet_name_is_non_default: args.wallet_name.is_some() || lifted_wallet_name.is_some(),
+        wallet_name_user_supplied: args.wallet_name.is_some(),
         // taproot internal key: v0.27.0 wallet-import path doesn't surface
         // taproot internal-key designation; reject taproot envelopes here
         // (file FOLLOWUP `wallet-import-taproot-internal-key` for v0.28+).
@@ -1142,7 +1188,15 @@ mod format_requires_template_tests {
         for f in [Sparrow, Coldcard, ColdcardMultisig, Jade, Electrum] {
             assert!(format_requires_template(f), "{f:?} must require a template");
         }
-        for f in [BitcoinCore, Bip388, Bsms, Green, Specter, Descriptor] {
+        for f in [
+            BitcoinCore,
+            Bip388,
+            Bsms,
+            Green,
+            Specter,
+            Descriptor,
+            ColdcardEdge,
+        ] {
             assert!(
                 !format_requires_template(f),
                 "{f:?} must be passthrough (template stays None)"
@@ -1187,6 +1241,7 @@ mod h10_unsorted_multi_refusal_tests {
             master_xpub_at_0: None,
             wallet_name: "h10-test",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 999),
             timestamp: TimestampArg::Unix(0),

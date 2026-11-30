@@ -53,7 +53,7 @@ impl WalletFormatEmitter for ColdcardEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }
@@ -270,7 +270,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
     ) {
         return Err(ToolkitError::BadInput(format!(
-            "--format coldcard does not yet support --template {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+            "--format coldcard does not yet support --template {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge.",
             template.human_name(),
         )));
     }
@@ -458,6 +458,7 @@ mod cycle13a_h11_tests {
             master_xpub_at_0: None,
             wallet_name: "t",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
             timestamp: TimestampArg::Now,

@@ -63,7 +63,7 @@ impl WalletFormatEmitter for JadeEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "txt"
     }
 }
