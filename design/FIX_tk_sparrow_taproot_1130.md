@@ -88,15 +88,19 @@ restore.rs:4067-4074 (coldcard/jade master-node cosigner; reached only by non-ta
    `ToolkitError::BadInput(SPARROW_TAPROOT_SCRIPT_PATH_REFUSAL)`. Every taproot card that reaches that point has a
    script leaf (a keypath-only `tr` card is refused earlier, "taproot tree has no script leaf"). Restore's stderr is
    exactly the T1 line: no verification block, no `note: stdout is watch-only` line. With `--from phrase=-` and any
-   stdin, the seed is not read (row R6).
-7. **`--from-import-json`** (export-wallet, `export_wallet.rs:1191`) goes through the same emitter, so a taproot
-   multisig envelope with `--format sparrow` gets T1, exit 2.
+   stdin, the seed is not read (row R6). Inside that `if`, before the `return`, keep the one argv-only flag conflict
+   first. If `crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)` is true and
+   `args.from.as_deref().and_then(|f| f.split_once('=')).map(|(_, v)| v) == Some("-")`, return
+   `usage(format!("{} cannot coexist with --from <node>=- (a single stdin cannot serve both)", crate::passphrase_input::stdin_spelling(args.passphrase_stdin)))`.
+   That is exit 64, the same text as restore.rs:5150-5153 (exit-code spec rev 6 R2 and test 1: a usage error exits 64
+   before any input is read). Restore's stderr is T1 only when that conflict is absent.
+7. **`--from-import-json`** is unchanged: `run_from_import_json` refuses every taproot envelope (`P2tr` or `P2trMulti`) for every `--format` before it builds `EmitInputs` (`export_wallet.rs:1039-1051`, "--from-import-json: taproot descriptors are not yet supported on the export-from-envelope path. ..."; exit 2). T1 is not reached on that path.
 8. **The other remedies** (T2-T7) name `--format bitcoin-core` and `--format descriptor`, never `--format sparrow`, for
    a taproot multisig or bsms taproot refusal.
 9. `--help`, the `gui-schema` output and the GUI are unchanged (no flag or argument changes; `mnemonic-gui`
    `git grep -i sparrow` has no taproot-specific suggestion, per the ruling).
 
-### 2.3 Surfaces (every call site; grep of `emit_sparrow_wallet_json`, `SparrowEmitter`, `emit_payload(` and `is_taproot` at `bc681b96`)
+### 2.3 Surfaces (every call site; grep of `emit_sparrow_wallet_json`, `SparrowEmitter`, `emit_payload(` and `is_taproot` at `eae6e05a`; same lines on `bc681b96`)
 
 | Site | What it does | Change |
 |---|---|---|
@@ -106,7 +110,7 @@ restore.rs:4067-4074 (coldcard/jade master-node cosigner; reached only by non-ta
 | `src/wallet_export/sparrow.rs:193-224` `build_miniscript_script` | `TrMultiA \| TrSortedMultiA` arm (:220) passes the descriptor through | arm returns the T1 `BadInput` (never reached; no panic) |
 | `src/cmd/export_wallet.rs:277` `emit_payload` (`CliExportFormat::Sparrow`) | dispatch | none |
 | `src/cmd/export_wallet.rs:868` (`run`: `--scheme`, `--descriptor`) | calls `emit_payload` | covered by the emitter |
-| `src/cmd/export_wallet.rs:1191` (`run_from_import_json`) | calls `emit_payload` | covered by the emitter |
+| `src/cmd/export_wallet.rs:1191` (`run_from_import_json`) | calls `emit_payload` | not reached for taproot: refused earlier at :1039-1051 (rule 7) |
 | `src/cmd/restore.rs:3734` (`build_import_payload`, single-sig restore, called at :1018) | calls `emit_payload` | covered by the emitter (`bip86` stays allowed) |
 | `src/cmd/restore.rs:4065` (`build_multisig_import_payload`, called at :5662 from `run_multisig`) | calls `emit_payload` | covered by the emitter; reached only if rule 6 did not fire |
 | `src/cmd/restore.rs:4967` (`run_multisig`, after `let k_opt`) | — | new early refusal (rule 6) |
@@ -148,7 +152,7 @@ restore.rs:4067-4074 (coldcard/jade master-node cosigner; reached only by non-ta
    `P2trMulti, // tr-multi-a / tr-sortedmulti-a (refused by --format sparrow: FIX_tk_sparrow_taproot_1130)`.
 2. `design/SPEC_restore_multisig_format_payloads.md` §5, line 71 (the "**taproot** multisig md1 already refused
    upstream at `restore.rs:766` ..." bullet) is replaced by: "- **taproot** cards with `--format sparrow` are refused
-   in `run_multisig` right after the card is classified, before any seed is read, with export-wallet's own T1 text
+   in `run_multisig` right after the card is classified, before any seed is read, with export-wallet's own T1 text (the argv-only stdin conflict, exit 64, is still checked first)
    (FIX_tk_sparrow_taproot_1130; exit 2). The other formats are unchanged."
 
 ## 5. Manual, GUI-manual, Examples and CHANGELOG delta (lockstep)
@@ -160,7 +164,7 @@ restore.rs:4067-4074 (coldcard/jade master-node cosigner; reached only by non-ta
 - **Notes, a new bullet right after the `--threshold` bullet (:1660):** "- **`--format sparrow` refuses a taproot script
   path** (`tr-multi-a`, `tr-sortedmulti-a`, or a `--descriptor` `tr(...)` with a script tree; exit 2): Sparrow imports
   P2TR only as single-signature. Use `--format bitcoin-core` or `--format descriptor`."
-- **:2102-2103** (restore "Supported for plain k-of-n cards:" list): after `sparrow`, insert "(not for a taproot card:
+- **:2111-2112** (was :2102-2103 on `eae6e05a`; master is `f3b4585c` after tk#244) (restore "Supported for plain k-of-n cards:" list): after `sparrow`, insert "(not for a taproot card:
   refused before any seed is read, exit 2)", so the list reads "... `jade`, `sparrow` (not for a taproot card: refused
   before any seed is read, exit 2), `electrum`, `bsms`, `descriptor`".
 
@@ -178,12 +182,14 @@ taproot multisig wallet type, so `--format sparrow` refuses it."
 - **:429-430**, "taproot-multisig emit is supported via `--scheme tr-multi-a` / `tr-sortedmulti-a`." becomes
   "`--scheme tr-multi-a` / `tr-sortedmulti-a` are refused."
 - **:404**, see section 11 item 1.
+- **:410**: drop the stale line number, so "(Bip86 per `wallet_export/sparrow.rs:195`)" reads "(Bip86)".
 
 ### 5.4 Technical manual
 
 - `docs/technical-manual/src/50-rust-api/54-mnemonic-toolkit-api.md:608`: drop "; taproot multisig keeps `P2TR`
   because Sparrow conveys the script-path `multi_a` / `sortedmulti_a` via the `defaultPolicy.miniscript.script` field,
   not via a separate discriminant" (the sentence then ends at "`sparrow_script_type`)."); also section 11 item 2.
+- `54-mnemonic-toolkit-api.md:577` (Sparrow 'Refused shapes'): prepend 'a taproot script path (`tr-multi-a`, `tr-sortedmulti-a`, or a `tr(...)` with a tap tree, on export-wallet or restore) → `BadInput` `TAPROOT_SCRIPT_PATH_REFUSAL`, exit 2, checked first (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); ', and change 'multisig templates without `--threshold`' to 'non-taproot multisig templates without `--threshold`'.
 - `:610`, the "> **Note (Sparrow taproot-multisig checksum stripping).** ..." paragraph is replaced by "> **Note.**
   Taproot script paths are refused (`TAPROOT_SCRIPT_PATH_REFUSAL`)."
 - `docs/technical-manual/src/60-back-matter/61-glossary.md:349`: "for `tr-multi-a` / `tr-sortedmulti-a`, the canonical
@@ -224,11 +230,11 @@ Under `## [Unreleased]`, a new first subsection (no version bump; the release co
 
 Test file `crates/mnemonic-toolkit/tests/arch_sparrow_tr.rs`, registered in `tests/all.rs` as `mod arch_sparrow_tr;`
 (first `mod` line, alphabetical). The file is the ruling's `/scratch/cache/arch-tk-sp-1130/fix/arch_sparrow_tr.rs`
-(260 lines), copied verbatim; its constant `REFUSAL` is T1 + newline. Command for every row:
-`cargo nextest run --locked -p mnemonic-toolkit -j 6 --test all -E 'test(/^arch_sparrow_tr::arch_sp_/)'`.
+(260 lines), copied verbatim, plus the fold's two changes (the new row `arch_sp_restore_stdin_conflict_is_still_usage` and the M2 assertions: exit 2, and green's byte-exact T5), as built in `/scratch/cache/rv-fix-tk-sp-runs/arch_sparrow_tr.with-i2-m2.rs`; its constant `REFUSAL` is T1 + newline. Command for every row:
+`cargo nextest run --locked -p mnemonic-toolkit -j 6 --no-fail-fast --test all -E 'test(/^arch_sparrow_tr::arch_sp_/)'`.
 
 The author ran it on `bc681b96` and again on `eae6e05a` (file copied in, not committed; logs `/scratch/cache/fix-tk-sp-red.log`, `/scratch/cache/fix-tk-sp-red2.log`, the same result; the shell rows below gave byte-identical output on both): 11 run, 4
-passed (the controls), 7 failed. With the ruling's patch applied (log `/scratch/cache/fix-tk-sp-green.log`): 11 passed.
+passed (the controls), 7 failed (the ruling's 11 rows; the fold's new row below makes 12). With the ruling's patch applied (log `/scratch/cache/fix-tk-sp-green.log`): 11 passed; with the I2 fix and the new row, 12 passed.
 
 Shell forms (the author's harness `/scratch/cache/fix-tk-sp-runs/rows.sh`; keys are the test file's `A`, `B`, `C`
 (slots `@0..@2` with paths `m/48'/0'/0'/2'`, `m/48'/0'/0'/2'`, `m/87'/0'/0'` and fingerprints `b8688df1`, `28645006`,
@@ -245,7 +251,8 @@ Shell forms (the author's harness `/scratch/cache/fix-tk-sp-runs/rows.sh`; keys 
 | `arch_sp_export_descriptor_tr_multi_a_refused` | `mnemonic export-wallet --format sparrow --descriptor "tr($NUMS,multi_a(2,$K0,$K1,$K2))" --network mainnet --output -` | exit 64; `error: --format sparrow requires --scheme; descriptor passthrough is not supported by Sparrow's file-import surface` | exit 2, T1 |
 | `arch_sp_restore_taproot_cards_refused` (5 cards, `--format sparrow`) | `RS(tr(NUMS,multi_a(2,K0,K1,K2)))`; `RS(tr(NUMS,sortedmulti_a(2,K0,K1,K2)))`; `RS(tr(K0,sortedmulti_a(2,K1,K2)))`; `RS(tr(NUMS,{multi_a(2,K0,K1),pk(K2)}))`; `RS(tr(NUMS,{pk(K0),pk(K1)}))` | cards 1-3: exit 0, stdout 1778 / 1790 / 1725 bytes, `MULTI` / `P2TR`, stderr the "2-of-3 multisig restore" verification block and the watch-only note; cards 4-5: exit 64, `error: --format sparrow requires --scheme; descriptor passthrough is not supported by Sparrow's file-import surface` | each card: exit 2, stdout empty, stderr exactly T1 |
 | `arch_sp_restore_refuses_before_reading_the_seed` | `RS(tr(NUMS,multi_a(2,K0,K1,K2)), --from phrase=- --format sparrow)` | exit 2; `error: BIP-39 word count 0 invalid (must be 12, 15, 18, 21, or 24)` | exit 2, T1 |
-| `arch_sp_other_taproot_multisig_remedies_do_not_name_sparrow` | `EX(f, tr-multi-a, t, nums)` for f in coldcard, jade, electrum, green, bsms | each exit 2; each stderr names `--format sparrow` (coldcard: "...Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge."; jade, electrum the same remedy; green "...or --format sparrow for multisig watch-only."; bsms "...or --format sparrow (Sparrow JSON, taproot-capable) for taproot watch-only setup.") | each exit 2; stderr is T2, T3, T4, T5, T7 (`P2trMulti`): none names `--format sparrow`, all name `--format descriptor` |
+| `arch_sp_other_taproot_multisig_remedies_do_not_name_sparrow` | `EX(f, tr-multi-a, t, nums)` for f in coldcard, jade, electrum, green, bsms | each exit 2; each stderr names `--format sparrow` (coldcard: "...Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge."; jade, electrum the same remedy; green "...or --format sparrow for multisig watch-only."; bsms "...or --format sparrow (Sparrow JSON, taproot-capable) for taproot watch-only setup.") | each exit 2 (`assert_eq!(o.code, 2)`); for green the whole stderr is byte-exact `"error: <T5>\n"`; stderr is T2, T3, T4, T5, T7 (`P2trMulti`): none names `--format sparrow`, all name `--format descriptor` |
+| `arch_sp_restore_stdin_conflict_is_still_usage` | for each of `--passphrase-stdin` and `--passphrase -`: `RS(tr(NUMS,multi_a(2,K0,K1,K2)), --from phrase=- <pp> --format sparrow)` | exit 2 with T1 (RED against the reference patch alone) | exit 64, empty stdout, stderr ends `cannot coexist with --from <node>=- (a single stdin cannot serve both)\n` |
 
 Controls (pass before and after; the builder sees them pass on the RED commit too):
 `arch_sp_export_bip86_single_sig_stays_allowed` (export `--scheme bip86 --format sparrow`: exit 0, `SINGLE` / `P2TR`),
@@ -263,6 +270,7 @@ stdout empty and stderr exactly its "after" line (restore rows print no verifica
 |---|---|
 | Q1 refusal text, exit 2, `tr-multi-a` NUMS / cosigner key | `arch_sp_export_tr_multi_a_nums_refused`, `arch_sp_export_tr_sortedmulti_a_cosigner_ik_refused`, cell_5 golden |
 | Q1 scope: any tap-script path (N2) | `arch_sp_export_descriptor_tr_multi_a_refused`, `arch_sp_restore_taproot_cards_refused` (cards 4-5) |
+| rule 6 (argv-only stdin conflict stays exit 64, rev 6 test 1) | `arch_sp_restore_stdin_conflict_is_still_usage` |
 | Q1 `bip86` stays allowed | the two `bip86` controls |
 | Q2.1 emitter backstop (export `--scheme` / `--descriptor`, restore both arms) | export rows, restore rows; `phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers` (`tr` arm) |
 | Q2.2 no threshold detour | `arch_sp_export_without_threshold_gets_the_refusal_not_missing_threshold` |
@@ -271,7 +279,7 @@ stdout empty and stderr exactly its "after" line (restore rows print no verifica
 | Q3 remedies T2-T7 | `arch_sp_other_taproot_multisig_remedies_do_not_name_sparrow`; the coldcard/jade/electrum stderr fixtures; `bsms_4line_taproot_multisig_refused_carries_full_v0_28_diagnostic`; `bsms_taproot_refused_variant_p2tr_singlesig` |
 | Q3 the remedies work | `arch_sp_remedy_formats_work_for_tr_multi_a`, `arch_sp_restore_remedy_formats_work` |
 | Q4 the golden | `cell_5_sparrow_tr_multi_a_nums_2of3_refused_byte_exact` |
-| rule 7 (`--from-import-json`) | no row: covered by the emitter (one call path, `export_wallet.rs:1191`); not in the ruling's rows |
+| rule 7 | no row: the existing envelope taproot refusal, unchanged |
 
 ## 8. Tests that change
 
