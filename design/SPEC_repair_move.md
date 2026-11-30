@@ -12,7 +12,11 @@ ruling that mr1 is in scope; the plan's A2, §11 and the C1/I2/M7 rows are
 superseded by them. Exception: §1.2, §2.1, §3.2, §3.3 and §4.2 (mt-3, mt-7,
 mt-9, mt-10) follow Brian's 2026-11-29 rulings on the argv guard (a bearer
 string on argv is accepted with a warning, not refused) and on mt-9; the
-plan's refusals of such a string are superseded by them.
+plan's refusals of such a string are superseded by them. Exception: the
+same sections follow Brian's 2026-11-29 Batch 5b rulings (an mt1 string on
+`mnemonic repair` is routed by its HRP without `--mt1`; several positionals
+and `--in` lines under `--mt1` form one mt1 set; a secret `ms1` share on argv
+is accepted with a warning, not refused).
 
 Brian, 2026-11-28: *"work on mnemonic repair and then move and update docs"*.
 
@@ -46,18 +50,34 @@ plan's removal question.)
 | item | assumption | changes |
 | --- | --- | --- |
 | Q2 | ms-codec 0.10.2 reaches the toolkit by a crates.io publish (L3, its own PR, on Brian's explicit go), else by a git tag | §5 |
+| mt-8 `space` | recommended text, not ruled: mt-8's `space` keyword (the toolkit also takes the keyword `space` for `--separator`; anything else that is not whitespace without a newline is 64) | §4.2 |
 
 **Settled.**
 - `mt repair` exits **16** for a corrected complete set (plan A4).
 - **Argv guard (Brian, 2026-11-29): accept and warn.** A bearer string on
   argv (a signed raw transaction, a finalized PSBT, an mt1 string, an mt1
-  prefix of any length) is used as given, with the verb's normal output and
-  exit code; stderr gets a warning that never echoes the value (§3.2 item 2).
-  `mt` itself still refuses such a string today. This spec states what the
-  toolkit does; `mt`'s guard and the toolkit's existing guard on its current
-  verbs change in lockstep as separate small fixes (FOLLOWUPs, after W3).
-  A secret `ms1` string on argv is not a bearer string in this ruling and
-  stays refused (§3.2 item 4).
+  prefix of any length on the four HRP-routing verbs) is accepted with a
+  warning that never echoes the value, and the verb gives its normal output
+  and exit code (§3.2 item 2). `mt` itself still refuses such a string today.
+  This spec states what the toolkit does; `mt`'s guard and the toolkit's
+  existing guard on its current verbs change in lockstep as separate small
+  fixes (FOLLOWUPs, after W3).
+- **Decided (Brian, 2026-11-29, Batch 5b): an mt1 string on `mnemonic repair`
+  is routed by its HRP.** Without `--mt1`, a positional, `-` line or `--in`
+  line that classifies as mt1 is routed as if `--mt1` were given and
+  repaired, with the bearer warning and the purge block; `--mt1` stays
+  accepted and is now optional for an mt1 input (§3.2 items 2 and 8, §2.1).
+- **Decided (Brian, 2026-11-29, Batch 5b): one mt1 set.** With `--mt1` (or
+  HRP-routed mt1), several positionals and/or `--in FILE` lines form ONE mt1
+  set: positionals first in argument order, then file lines in file order,
+  as `--in` does with md1, mk1 and ms1 (§2.1).
+- **Decided (Brian, 2026-11-29, Batch 5b): a secret `ms1` share on argv is
+  accepted with a warning too** (it was refused, 8): used as given, the
+  verb's normal output and exit code, a stderr warning that never echoes it,
+  then the purge block (§3.2 item 4). `ms`'s own argv guard changes in
+  lockstep as a separate small fix (FOLLOWUP, after W3). Refusals that are
+  not about argv stay (for example ms-1: an indel candidate that needed a
+  substitution is not written to `--out`).
 - mt's argv classifier fix is on mnemonic-transaction #36 (`772d7cb`, RED
   rows `1f5fcb3`). FOLLOWUP `mt-argv-grouped-elided-leak` is closed there;
   `mt-argv-unquoted-groups` is open (§3.3).
@@ -155,8 +175,10 @@ uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
   `ElidedMt1`. A damaged one can be: `mdqq…` (the separator dropped) and
   `mdlqq…` (the `1` read as `l`).
 - The toolkit acts on all three kinds (T1 review r1 I2; report not persisted; folded in claude/repair-move-t1 3d27d789). `Mt1` and
-  `Transaction` are bearer on every verb: the toolkit accepts the value as
-  given and warns (§3.2 item 2; Brian, 2026-11-29: accept + warn). A signed
+  `Transaction` are bearer on every verb: the toolkit accepts the value and
+  warns (§3.2 item 2; Brian, 2026-11-29: accept + warn); `repair` reads an
+  mt1 string, the other verbs answer it as they answer any value they cannot
+  use. A signed
   raw transaction or a finalized PSBT is as bearer as its mt1 form. `mt`
   still refuses both today; the toolkit follows the 2026-11-29 ruling and
   `mt` changes in lockstep as a separate fix. `ElidedMt1` is handled by
@@ -172,7 +194,9 @@ uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
   vendored copy, `vendor/mt-cli/tests/common/mod.rs`, by `#[path]`, so the
   table moves with the pin): every `classified` row (mt1 and transaction
   spellings alike) gets the §3.2 item 2 warning on stderr, before any other
-  output, and then the verb's normal answer and exit code (never 8 for this
+  output (its last sentence "It was used as given." on `repair` for an mt1
+  spelling that §3.2 item 8 routes, else the "It was not used: ..." form),
+  and then the verb's normal answer and exit code (never 8 for this
   reason; the warning is the difference from an unclassified row). Every
   other row is answered without its value and without the warning (the
   toolkit's redacted clap error, 64, or on the four HRP-routing verbs
@@ -180,7 +204,8 @@ uses these two) and `dense_value(v: &str) -> bool` (§2.1's `--in` rule and
   positional as its input value, `decode-address`). No 16-symbol window
   reaches stderr either way. The table's controls get no warning on a verb
   that routes nothing by HRP; on the four that do, §3.2 item 8 warns on one
-  that begins `mt1` at any length (mt-3).
+  that begins `mt1` at any length (mt-3); elsewhere the classifier's own
+  thresholds decide.
 
 ## 2. The surface
 
@@ -193,16 +218,22 @@ mnemonic repair [STRING|-]... [--ms1 [MS1|-|@env:VAR]] [--mk1 <MK1|->]...
         (globals: --allow-argv-secret, --no-auto-repair)
 ```
 
-- **`--mt1` is a plain switch** (no value). The set is read from `--in FILE`,
-  else from stdin; the bare `-` positional is allowed with it.
+- **`--mt1` is a plain switch** (no value), and optional for an mt1 string
+  that carries its `mt1` prefix: without it such a positional, `-` line or
+  `--in` line is routed by its HRP as if `--mt1` were given (§3.2 item 2).
+  It is still needed for an elided chunk (no `mt1` prefix, §3.2 item 3). The
+  set is read from the positionals and `--in FILE` lines, else from stdin;
+  the bare `-` positional is allowed with it (§2.1).
 - `--in`, the bare `-`, `--out` and `--mt1` are on `repair` only (new fields
   on `RepairArgs`; `CardArgs` is unchanged for `inspect` and
   `verify-bundle`).
 - The argv value-shape layer (§3.2) runs before clap on every verb. Four
   verbs route positionals by HRP and change: `repair`, `inspect`,
   `verify-bundle` and `xpub-search`. Each gets a CHANGELOG entry and entries
-  in `41-mnemonic.md` and the GUI manual (a positional ms1 now gives 8, an mt1
-  one gets a warning and is used as given, `UnknownHrp` no longer echoes).
+  in `41-mnemonic.md` and the GUI manual (a positional ms1 gets the §3.2 item 4
+  warning and is used as given, never 8; an mt1 one gets the item 2 warning,
+  and on `repair` is repaired, on the other three `UnknownHrp`'s 2;
+  `UnknownHrp` no longer echoes).
 - No shipped GUI sends a positional to these verbs (gui `master` `f901421`:
   only `decode-address` and `word-card` declare positionals). G1 confirms it
   at every supported GUI release tag.
@@ -211,21 +242,22 @@ mnemonic repair [STRING|-]... [--ms1 [MS1|-|@env:VAR]] [--mk1 <MK1|->]...
 
 | rule | decision | exit |
 | --- | --- | --- |
-| argv value shapes (§3.2), secret | a secret `ms1` shape anywhere in argv is refused before clap, echoing nothing. "Anywhere" is every token after argv[0] (§3.2, "Which tokens") | 8 |
-| argv value shapes (§3.2), bearer | a bearer `mt1` or transaction shape anywhere in argv is **accepted** (Brian, 2026-11-29): used as given, the verb's normal output and exit code; stderr gets the §3.2 item 2 warning first, then the purge block, echoing nothing | the verb's own |
+| argv value shapes (§3.2), secret | a secret `ms1` shape anywhere in argv is **accepted** (Brian, 2026-11-29, Batch 5b; was refused 8): used as given where the verb reads an ms1 value, the verb's normal output and exit code; stderr gets the §3.2 item 4 warning, then the purge block, echoing nothing. "Anywhere" is every token after argv[0] (§3.2, "Which tokens") | the verb's own |
+| argv value shapes (§3.2), bearer | a bearer `mt1` or transaction shape anywhere in argv is **accepted** (Brian, 2026-11-29): the verb's normal output and exit code; stderr gets the §3.2 item 2 warning first, then the purge block, echoing nothing. On `repair` an mt1 string is read and repaired (the next rows); on a verb that does not read it, the warning says it was not used | the verb's own |
+| an mt1 string without `--mt1`, on `repair` (Brian, 2026-11-29, Batch 5b) | a positional, `-` line or `--in` line that classifies as mt1 (§3.2 item 8) is routed by its HRP as if `--mt1` were given: the call is an mt1 call (every positional and input line forms the one set, the next row), repaired, with the item 2 warning ("It was used as given.") and the purge block. A typed `--md1`, `--mk1` or `--ms1` in that call is 64, as under `--mt1`. `--mt1` stays accepted and is optional for it. Every row below that says `--mt1` applies to such a call, with one limit: a row judged before any read treats the call as `--mt1` only when the mt1 string is a positional (known before any read); for a `-` or `--in` line it is judged as without `--mt1`, so `--elide-prefix`, `--group-size`, `--separator`, `--allow-world-readable` and `--out` need `--mt1` typed with those lines | the reader's own |
 | `--mt1=<value>` | read as `--mt1` followed by `<value>` as a positional (next row), whatever the value (`-` included); `--mt1` is a switch with no value of its own | as the next row |
-| `--mt1` with a positional (a bare `-` or any other value) | the positional is taken as the mt1 input, as if read from `-` (the bare-`-` row's one-reader rule applies), whatever its shape or length; nothing is refused for being a value on argv. The §3.2 item 2 warning is added when `argv_carrier` classifies the token (any of its three kinds), or §3.2 item 8 does; a token that is neither gets none and the reader's normal answer (§3.3 for a continuation group) | the reader's own |
+| `--mt1` (or an HRP-routed mt1 call) with positionals and/or `--in FILE` (Brian, 2026-11-29, Batch 5b) | they form **one** mt1 set: the positionals first, in argument order (a bare `-` is a positional and puts its stdin lines at its place), then the `--in` lines in file order, whatever a positional's shape or length; nothing is refused for being a value on argv, and there is no reader limit across them. The §3.2 item 2 warning is added when `argv_carrier` classifies the token (any of its three kinds), or §3.2 item 8 does; a token that is neither gets none, and a string that fails to parse keeps the reader's parse error plus the §3.3 remedy line. `mnemonic repair --mt1 A B C` is one set of three lines; `--mt1 A --in F` is A, then F's lines. `-` given twice is still 64 (the bare-`-` row below) | the reader's own |
 | `--mt1` with any other kind (`--md1`, `--mk1`, `--ms1`, `--json`, `--max-indel`, `--max-subst`) | mt1 is alone in a call | 64 |
-| where `--mt1` reads | `--in FILE`, else stdin, with mt's reader; admitted material becomes the set | as mt |
+| where `--mt1` reads | the positionals and `--in FILE` lines as the row above says; stdin only when there is no positional and no `--in` (or a `-` positional is given); with mt's reader; admitted material becomes the set | as mt |
 | `--elide-prefix`, `--group-size`, `--separator`, `--allow-world-readable` without `--mt1` | they describe mt's output only | 64 |
 | a `--separator` that is not whitespace, or holds a newline | mt's guard, before any read | 64 |
 | `--out` without `--ms1` or `--mt1` | `--out` writes only repaired secret or bearer strings | 64 |
 | `--out` is stdout or the input file, without `--mt1` | before any read | 8 |
 | `--out` names stdout or the `--in` file, under `--mt1` (mt-9; Brian, 2026-11-29) | refused before any read, with no override, saying exactly: *"`--out` (argument N) names the same file as `--in` (or stdout); nothing was read or written. Name a different file for `--out`."* (N is the `--out` value's own argument number) | 8 |
 | stdout is a world-readable file under `--mt1`, without `--allow-world-readable` | before any read | 8 |
-| the `--ms1` value | `-`, `@env:VAR` (new), or omitted to read from `--in`; a literal is argv material | a literal is 8 |
-| `--in FILE` (new) | without `--mt1`: md1, mk1 and ms1 lines routed by HRP, combinable with typed strings. A line that begins `mt1`, or one that cannot be routed, is refused by line number and length, never by its text. A path that cannot be opened is named only when `mt_cli::argv::dense_value` is false for it (fewer than 37 letters and digits once everything else is removed; L1 review r2 I-1: `argv_carrier` returning `None` is not enough, since a `.`-grouped string is unclassified); otherwise *"the `--in` value (argument N, L characters) could not be opened"*, the §3.2 item 3 hint and the purge block | 2; 32 for an unreadable file |
-| a bare `-` positional (new) | stdin lines, routed the same way; one stdin reader per call | 64 for two readers |
+| the `--ms1` value | `-`, `@env:VAR` (new), or omitted to read from `--in`; a literal is argv material: accepted with the §3.2 item 4 warning, used as given (Brian, 2026-11-29, Batch 5b) | the verb's own |
+| `--in FILE` (new) | without `--mt1`: md1, mk1 and ms1 lines routed by HRP, combinable with typed strings. A line that begins `mt1` (§3.2 item 8) makes the call an mt1 call as if `--mt1` were given (the HRP-routing row above); a line that cannot be routed is refused by line number and length, never by its text. A path that cannot be opened is named only when `mt_cli::argv::dense_value` is false for it (fewer than 37 letters and digits once everything else is removed; L1 review r2 I-1: `argv_carrier` returning `None` is not enough, since a `.`-grouped string is unclassified); otherwise *"the `--in` value (argument N, L characters) could not be opened"*, the §3.2 item 3 hint and the purge block | 2; 32 for an unreadable file |
+| a bare `-` positional (new) | stdin lines, routed the same way; one stdin reader per call, counted only among stdin readers (`-` given twice, or `-` with a stdin `--ms1 -`), never against positionals or `--in` | 64 for two readers |
 
 **Finding positionals before clap.** The scan walks argv once against
 `Cli::command()`'s metadata (subcommand by name, each `Arg`'s long and short
@@ -259,21 +291,39 @@ on the whole token and on each `=`-split part.
    normalises for itself, on the same raw token (and on the value of a
    `--flag=value` token).
 2. **`Mt1` and `Transaction` are bearer on every verb: accepted with a
-   warning** (decided, Brian, 2026-11-29: accept + warn). The value is used as
-   given and the verb gives its normal output and exit code, never 8 for this
-   reason. On stderr, before any other output, once per such argument in
-   argument order (N is the argument's position, L its length in characters;
-   the value is never echoed):
+   warning** (decided, Brian, 2026-11-29: accept + warn). The verb gives its
+   normal output and exit code, never 8 for this reason. On stderr, before
+   any other output, one warning per flagged argument in argument order (N
+   is the argument's position, L its length in characters; the value is never
+   echoed):
    *"warning: argument N (L characters) looks like a bearer string (a signed transaction, a PSBT or an mt1 string); it is now in your shell history. It was used as given."*
-   followed by the purge block (item 5), unchanged: it already names the `-`
-   and `--in FILE` form. An `mt1` prefix of any length gets the warning (item
-   8); a false positive costs only a warning. With `--mt1` a positional value
-   is taken as the mt1 input, as if read from `-` (§2.1). Without `--mt1` the
-   token goes on as usual and the verb answers it as it answers any value it
-   cannot use: `UnknownHrp`'s 2 on the four HRP-routing verbs, the redacted
-   clap error (64, item 3) elsewhere, 2 where the verb takes the positional
-   as its input value (`decode-address`). `mt` still refuses today; the
-   toolkit follows this ruling and `mt` changes in lockstep as a separate fix.
+   when the verb reads the value. On a verb that does not read that kind of
+   value (it answers its normal 2 or 64), the last sentence instead reads
+   exactly *"It was not used: `mnemonic <verb>` does not read it; `mnemonic repair` does."*
+   (`<verb>` is the actual verb name). Then, once per call after the last
+   warning, the purge block (item 5), and then the remedy line (§3.3) once if
+   it applies. Per verb:
+   - **`mnemonic repair`** reads an mt1 string. **HRP routing** (Brian,
+     2026-11-29, Batch 5b): without `--mt1`, a positional, a `-` line or an
+     `--in` line that classifies as mt1 (item 8) is routed by its HRP as if
+     `--mt1` were given and repaired: the warning ends "It was used as
+     given.", the purge block follows, and the exit code is the repair's.
+     `--mt1` stays accepted and is now optional for an mt1 input (§2.1).
+     With `--mt1`, a positional value is taken as mt1 input whatever its
+     shape, and several positionals and `--in` lines form one set (§2.1).
+   - **`inspect`, `verify-bundle`, `xpub-search`** route by HRP but do not
+     read an mt1 string: the "not used" sentence, then `UnknownHrp`'s 2 (item
+     7), echoing nothing.
+   - **Every other verb:** the token goes on as usual and the verb answers it
+     as it answers any value it cannot use: the redacted clap error (64, item
+     3), or 2 where the verb takes the positional as its input value
+     (`decode-address`); the "not used" sentence unless the verb reads the
+     value.
+   An `mt1` prefix of any length gets the warning on the four HRP-routing
+   verbs (item 8); elsewhere the classifier's existing thresholds decide
+   (`argv_carrier`, §1.2), so a short `mt1abc` gets none there. A false
+   positive costs only a warning. `mt` still refuses today; the toolkit
+   follows this ruling and `mt` changes in lockstep as a separate fix.
    A `Transaction` is mt's class (T1 re-review r3 R3-I1; report not persisted; folded in claude/repair-move-t1 1da04d2f, which reverts the
    r2 m4 narrowing, T1 re-review r2 m4; report not persisted; folded in claude/repair-move-t1 9d803aa4): any 100+ hex digits of either parity, with `0x`
    stripped, whatever they decode as, and the base64 and hex PSBT shapes.
@@ -319,22 +369,51 @@ on the whole token and on each `=`-split part.
      prints them; an unknown kind is redacted (fail closed). This is mt's
      `cli::clap_error_text` rule, and it is what covers the spellings
      `argv_carrier` does not name (§1.2).
-4. **ms1 strings are secret:** a token for which ms-codec's streaming
-   `hashlock::looks_like_ms1` is true (also on each `=`-split part) gives 8,
-   channel `--ms1 -`, positionals included. It needs `ms1`, bech32 only, and
-   48 or more characters, so `ms1`, `ms1x` and `ms1-2026-08-23-backup.txt` are
-   not refused. It replaces the positional-ms1 warning and `xpub-search`'s
-   positional ms1 intake.
-5. **Refusals echo nothing.** Position, length, the channel, and
-   `mnemonic_io_lib::remedy::history_purge_block` naming `mnemonic <verb>`.
-6. **Material taken as input never reaches clap.** Under
-   `--allow-argv-secret`, ms1 tokens are stripped from argv and routed as
-   input, as mt's `argv_intake` does (`mt_cli::argv` exports the same split and
-   admitted form). With `--mt1`, a positional or `--mt1=<value>` is taken as
-   mt1 input without any override (§2.1, item 2) and is stripped from argv, so
-   clap never sees it. Without `--mt1`, `Mt1` and `Transaction` tokens are not
-   stripped; the verb answers them as item 2 says. The admitted ms1 copy the
-   verb resolves is `Zeroizing`
+4. **ms1 strings are secret: accepted with a warning** (decided, Brian,
+   2026-11-29, Batch 5b; they were refused, 8, channel `--ms1 -`). A token
+   for which ms-codec's streaming `hashlock::looks_like_ms1` is true (also on
+   each `=`-split part), positionals included, is used as given where the
+   verb reads an ms1 value (a positional on the four HRP-routing verbs, a
+   `--ms1` literal): the verb's normal output and exit code, never 8 for this
+   reason. On stderr, once per such argument in argument order, with N and L
+   as in item 2 and the value never echoed, exactly:
+   *"warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was used as given."*
+   On a verb that does not read that kind of value (it answers its normal 2
+   or 64) the last sentence is instead exactly *"It was not used: `mnemonic <verb>` does not read it; `mnemonic repair` does."*
+   Then the purge block (item 5). The test needs `ms1`, bech32 only, and 48 or
+   more characters, so `ms1`, `ms1x` and `ms1-2026-08-23-backup.txt` get no
+   warning. This replaces the positional-ms1 warning (which echoed) and
+   `xpub-search`'s positional ms1 intake. Refusals that are not about argv
+   stay (ms-1). `ms`'s own guard still refuses today and changes in
+   lockstep (FOLLOWUP, after W3).
+5. **Refusals and warnings echo nothing; the order.** Position, length, the
+   channel, and `mnemonic_io_lib::remedy::history_purge_block` naming
+   `mnemonic <verb>`. A call prints one warning per flagged argument in
+   argument order (the item 3 hint is the warning of its argument), then the
+   purge block **once** per call after the last warning, then the §3.3 remedy
+   line once if it applies. The block's channel lines (the `-` and `--in
+   FILE` forms) must work as printed, whatever case prints them:
+   - an mt1 string (items 2 and 8), on every verb: `mnemonic repair -` and
+     `mnemonic repair --in FILE`; both work without `--mt1` by HRP routing;
+   - an elided mt1 chunk (item 3, `HrpMismatch`): `mnemonic repair --mt1 -`
+     and `mnemonic repair --mt1 --in FILE` (`--mt1` is needed: the chunk has
+     no `mt1` prefix to route by);
+   - an ms1 string (item 4): the verb's own channel as `argv_guard` has it
+     today (`--ms1 -` on `inspect` and `repair`, `--ms1-stdin` on
+     `xpub-search`, `--ms1 -` or `--ms1 @env:VAR` on `verify-bundle`); on a
+     verb with none, `mnemonic repair --ms1 -`; `mnemonic repair --in FILE`
+     reads ms1 lines too.
+   A test runs each printed channel (§7 item 2).
+6. **Material taken as input never reaches clap.** An ms1 token where the
+   verb reads an ms1 value is stripped from argv and routed as input, as
+   mt's `argv_intake` does (`mt_cli::argv` exports the same split and
+   admitted form), with the item 4 warning; `--allow-argv-secret` no longer
+   changes anything for an ms1 string (accept + warn needs no override); it
+   still governs the flag-keyed secrets. With `--mt1`, or on `repair` for an
+   mt1 string item 8 routes, a positional or `--mt1=<value>` is taken as mt1
+   input and is stripped from argv, so clap never sees it. Any other `Mt1`
+   and `Transaction` token is not stripped; the verb answers it as item 2
+   says. The admitted ms1 copy the verb resolves is `Zeroizing`
    (T1 review r1 M10; report not persisted; folded in claude/repair-move-t1 3d27d789). The
    flag-keyed secrets (`--phrase`, `--passphrase` and the rest) keep today's
    behaviour; FOLLOWUP `argv-admitted-flag-secrets-reach-clap` (filed with
@@ -347,8 +426,11 @@ on the whole token and on each `=`-split part.
    as `argv_carrier` squashes (whitespace, format characters and dashes
    removed, edge punctuation trimmed) and lowercased, starts `mt1`, `mtl` or
    `mti` and continues in bech32 **or the reader's confusables** (`1`, `b`,
-   `i`, `o`) gets the warning, with the purge block, and then, without
-   `--mt1`, `UnknownHrp`'s 2 (item 7); with `--mt1` it is taken as input. A
+   `i`, `o`) gets the warning, with the purge block, and then: on `repair`,
+   it is routed as mt1 input as if `--mt1` were given (item 2), with or
+   without `--mt1`; on `inspect`, `verify-bundle` and `xpub-search`,
+   `UnknownHrp`'s 2 (item 7) and the "not used" sentence. This any-length
+   rule is for these four verbs only. A
    plate read with `0` typed as `o` is the input repair exists for (L1 review
    r1 I1), and a false positive costs only a warning.
 
@@ -380,20 +462,24 @@ same way on the `--max-indel ≥ 1` path.
 ### 3.3 FOLLOWUP `mt-argv-unquoted-groups`
 
 A grouped string typed unquoted arrives as one token per group, and no token
-has 37 symbols. Decided (Brian, 2026-11-29: accept + warn, mt-7): there is no
-silent join, because a later positional with no `1` may be a damaged card
-string (`mdqq…`), so a join can be wrong.
+has 37 symbols. Decided (Brian, 2026-11-29: accept + warn, mt-7; Batch 5b
+for HRP routing): there is no silent join, because a later positional with
+no `1` may be a damaged card string (`mdqq…`), so a join can be wrong.
 - On the four HRP-routing verbs: the group that begins `mt1` gets the item 2
-  warning (item 8). After `--mt1` every group is a positional taken as an
-  input line (§2.1); without it the first group `mt1p…` gets `UnknownHrp`'s 2
-  after the warning.
+  warning (item 8). On `repair` it makes an mt1 call (with or without
+  `--mt1`) in which every later positional is a line of the one set (§2.1);
+  on the other three the first group `mt1p…` gets `UnknownHrp`'s 2 after the
+  warning.
 - A later positional that fails to parse because it is a continuation group
-  keeps the verb's existing parse-failure exit code (`UnknownHrp`'s 2, or the
-  reader's), echoes nothing, and the failure adds, once, when the call also
-  holds a warned `mt1` group, the remedy line (no value echoed; the
-  angle-bracket words are literal placeholders):
-  *"if these are groups of one string, quote them as one argument: mnemonic
-  <verb> '<group> <group> …'"*.
+  keeps the existing parse error (the reader's on an mt1 call, `UnknownHrp`'s
+  2 on the other three), echoes nothing, and the toolkit prints, once, after
+  the library's output (the library prints none), when the call also holds a
+  warned `mt1` group, exactly this remedy line (no value echoed; the
+  angle-bracket words and the `…` are literal):
+  *"if these are groups of one string, quote them as one argument: mnemonic repair '<group> <group> …'"*.
+  On a verb other than `repair` the same line names `mnemonic <verb>` only if
+  that verb reads the value, else `mnemonic repair`. It comes after the purge
+  block (item 5).
 - On verbs that route nothing by HRP, clap's error names the stray group by
   position and length (§3.2 item 3), as in `mt` since the L1 fold; nothing
   is echoed, and a group of 16 or more characters gets the purge block.
@@ -417,21 +503,21 @@ output-class advisory is printed for mt1.
 | # | verb | difference today | decision |
 | --- | --- | --- | --- |
 | mt-1 | mt | the self-name | substituted (§4.1) |
-| mt-2 | mt | `mt repair [--in PATH \| -]` | `mnemonic repair --mt1 [--in PATH \| -]` |
-| mt-3 | mt | the argv guard | **Decided (Brian, 2026-11-29): accept + warn.** §3.2 items 2 and 6 with mt's classifier: a bearer string is used as given and warned about, an `mt1` prefix of any length too; `ElidedMt1` not refused (item 3); after `--mt1` a positional is taken as the mt1 input (§2.1). `mt` still refuses today; the toolkit follows the ruling and `mt` changes in lockstep as a separate fix |
-| mt-7 | mt | an unquoted grouped set | **Decided (Brian, 2026-11-29): accept + warn.** `mt` echoes the first group (64) today; the toolkit does not join the groups: the `mt1` group gets the warning and a continuation group that fails to parse keeps the verb's exit code and adds the quote-the-set remedy line (§3.3) |
+| mt-2 | mt | `mt repair [--in PATH \| -]` | `mnemonic repair [--mt1] [--in PATH \| -]` (`--mt1` optional for an mt1 string, §3.2 item 2) |
+| mt-3 | mt | the argv guard | **Decided (Brian, 2026-11-29): accept + warn.** §3.2 items 2 and 6 with mt's classifier: a bearer string is accepted and warned about (used as given where the verb reads it, else the "not used" sentence), an `mt1` prefix of any length too on the four HRP-routing verbs; `ElidedMt1` not refused (item 3); an mt1 string on `repair` is routed by its HRP, and with `--mt1` or HRP routing several positionals and `--in` lines form one set (§2.1). `mt` still refuses today; the toolkit follows the ruling and `mt` changes in lockstep as a separate fix |
+| mt-7 | mt | an unquoted grouped set | **Decided (Brian, 2026-11-29): accept + warn.** `mt` echoes the first group (64) today; the toolkit does not join the groups: the `mt1` group gets the warning and a continuation group that fails to parse keeps the existing parse error and adds the quote-the-set remedy line (§3.3) |
 | mt-4 | mt | no `--json`, `--quiet`, `--transaction`, `--bitcoin-cli`, `--offline` | the same 64; `--max-indel`, `--max-subst` and other kinds with `--mt1` are 64 |
 | mt-5 | toolkit | the output-class advisory | not printed for mt1 |
 | mt-6 | mt | closed stdout, `/dev/full`, read-only fd 1 | identical (§1.1) |
 | mt-8 | toolkit | `--separator space` | **Decided (Brian, 2026-11-29): `--separator` accepts any whitespace without a newline.** Coordinator text, recommended (not ruled): the toolkit also takes the keyword `space`, as its other grouping flags do, and anything else is 64; `mt repair --separator space` is 64. A stated difference; parity does not test it (T1 review r1, decision 3; report not persisted; folded in claude/repair-move-t1 3d27d789) |
 | mt-9 | toolkit | `--out` naming stdout or the `--in` file, under `--mt1` | **Decided (Brian, 2026-11-29).** Refused (8) before any read, with no override, by §2.1 (its text is there), which is stricter than `mt` (`mt repair --out F > F` exits 16 with nothing on stdout). The refusal names the `--out` value by its own argument number. The argument number in mt's `--out` legend also differs by one (the toolkit's argv holds `--mt1`). A stated difference; parity does not test it (T1 review r1, decision 9; report not persisted; folded in claude/repair-move-t1 3d27d789. T1 review r1 M1, also folded in claude/repair-move-t1 fa9bdbb5) |
-| mt-10 | toolkit | a raw transaction or PSBT on argv | **Decided (Brian, 2026-11-29): accept + warn.** Used as given with the §3.2 item 2 warning on every verb; `mt` refuses it today and changes in lockstep as a separate fix. The class is `mt`'s (any 100+ hex, `0x` stripped, and PSBTs), and the toolkit also strips `0X`; long hex on `verify-message --message` alone gets no warning and reaches its verb, which never prints it (T1 re-review r3 R3-I1; report not persisted; folded in claude/repair-move-t1 1da04d2f) |
+| mt-10 | toolkit | a raw transaction or PSBT on argv | **Decided (Brian, 2026-11-29): accept + warn.** Accepted with the §3.2 item 2 warning on every verb (used as given where the verb reads it, else the "not used" sentence); `mt` refuses it today and changes in lockstep as a separate fix. The class is `mt`'s (any 100+ hex, `0x` stripped, and PSBTs), and the toolkit also strips `0X`; long hex on `verify-message --message` alone gets no warning and reaches its verb, which never prints it (T1 re-review r3 R3-I1; report not persisted; folded in claude/repair-move-t1 1da04d2f) |
 | ms-1 | ms | `--in` and `--out` (0600, not written at 22) | **Decided (Brian, 2026-11-29).** Added for ms1. A BCH-corrected ms1 is written, as `ms repair --out` writes it (20, VERIFY-ME, as in `ms`). An indel candidate that needed a substitution (`--max-subst`, no `ms` counterpart) is **not** written: stderr says why and points to verifying the candidate on stdout, the safer of the two choices (a file holds no warning; T1 review r1 M11; report not persisted; folded in claude/repair-move-t1 3d27d789) |
 | ms-2 | ms | hashlock preimage plates | T0 bumps ms-codec, then T1 repairs them; `ms repair` hides only after (§5) |
 | ms-3 | ms | a wrapped card joins | join only when no single line has a valid ms1 length and the joined text does |
 | ms-4 | ms | `--ms1 @env:VAR` | added |
 | ms-5 | ms | no echo at a terminal | checked and made the same |
-| ms-6 | both | positional ms1: the toolkit warns and prints it; `ms` refuses it (8) | refused, 8, on all four HRP-routing verbs (a behaviour change, documented per verb) |
+| ms-6 | both | positional ms1: the toolkit warns and prints it; `ms` refuses it (8) | **Decided (Brian, 2026-11-29, Batch 5b): accept + warn** on all four HRP-routing verbs: used as given, the verb's normal output and exit code, the §3.2 item 4 warning without echo, then the purge block (a behaviour change, documented per verb); `ms` still refuses today and changes in lockstep (FOLLOWUP, after W3) |
 | ms-7 | ms | separators and Unicode | strip every Unicode whitespace character, `-` and `,`, then refuse any remaining non-ASCII before decoding |
 | md-1 | md | `--in` and the positional `-` | added |
 | md-2 | md | `md: repair:` prefix | the toolkit keeps `repair:` (and `post-correction decode failed:` before a decoder's message); normalised |
@@ -513,7 +599,7 @@ non-ASCII).
    `repair-parity` with pinned `md`, `mk`, `ms` and `mt`). Exit code and
    stdout compared exactly (`verdict` removed for md and mk); stderr after
    exactly these normalisations: the self-name, the error and write-failure
-   prefixes, the argv-refusal and bearer-warning texts and the purge recipe, the deprecation note,
+   prefixes, the argv-refusal, bearer-warning and ms1-warning texts and the purge recipe, the deprecation note,
    the output-class advisory **for md1, mk1 and ms1 only** (each tool words
    its own class line, md-3; the line's class is still checked: secret for
    ms1, public for md1 and mk1; for mt1 nothing is removed, so an advisory
@@ -536,19 +622,34 @@ non-ASCII).
 2. **mt1 rows in process** (`tests/cli_repair_mt1.rs`): every decision-1f row
    R0-R10; the argv grid on both binaries (plain, grouped, uppercase,
    `=`-joined, elided, `--in "<string>"`, each with and without the
-   override, which matters for ms1 shapes only); the bearer-warning rows (the
+   override, which changes nothing for an ms1 shape now); the bearer-warning rows (the
    exact §3.2 item 2 text first on stderr, before any other output, the value
-   never echoed, the purge block after it, the verb's normal exit code); the
-   mt-9 refusal text row; the `--mt1` value rows; the unquoted-group rows (no join, the remedy line); §2.1's 64 rows;
+   never echoed, one warning per flagged argument in argument order, the
+   purge block once after the last, the verb's normal exit code), in both
+   endings: "It was used as given." (`repair` with an mt1 string, with and
+   without `--mt1`) and "It was not used: `mnemonic <verb>` does not read it;
+   `mnemonic repair` does." (`inspect`, `verify-bundle`, `xpub-search`, a
+   verb that takes no such value, `decode-address`, each with the verb's own
+   name); HRP-routing rows (an mt1 positional, `-` line and `--in` line on
+   `repair` without `--mt1` is repaired; `--mt1` still accepted);
+   one-set rows (`--mt1 A B C`, `--mt1 A --in F`, `A B` without the flag,
+   `-` twice is 64, a string that fails to parse keeps the parse error plus
+   the remedy line); a row that runs every channel the purge block prints
+   (item 5) and expects it to work; the mt-9 refusal text row; the `--mt1`
+   value rows; the unquoted-group rows (no join, the remedy line, once,
+   after the purge block); §2.1's 64 rows;
    `--out`, same-file and world-readable; `>&-`, `1</dev/null` and
    `>/dev/full` (32, or 48 after a printed correction); exactly one
    write-failure line, last; no stdout byte attempted on `1</dev/null`. A
-   bearer-on-argv row compares against `mt` only once `mt`'s guard accepts and
-   warns (a separate fix); until then the row asserts the toolkit side alone.
+   bearer-on-argv or ms1-on-argv row compares against `mt` (or `ms`) only once
+   that tool's guard accepts and warns (a separate fix); until then the row
+   asserts the toolkit side alone.
    2a. Prefix damage under the elided shape: `mdqq…`, `mdlqq…` (2, hint, purge
    block); `--mk1 mkqq… --max-indel 1` and `--md1 mdlqq… --max-indel 1`
    (16, as before T1); the `HrpMismatch` rows; the `--in` rows; the scan rows.
-3. **ms1 and the closed gaps:** positional ms1 is 8 on the four verbs; ms-7;
+3. **ms1 and the closed gaps:** a positional ms1 gets the §3.2 item 4 warning
+   (both endings) and is used as given on the four verbs, never 8, with the
+   purge block once; ms-7;
    `--in`, `-`, `@env:VAR`; `--ms1 --out`; the join rule; a hashlock plate (0,
    or 20 corrected); no echo at a terminal; `UnknownHrp` echoes nothing.
 4. **mk1 and md1:** U+212A in the HRP and a non-ASCII data part are refused.
@@ -611,4 +712,4 @@ string, and `mr repair`,
 
 ## Questions for Brian (closed)
 
-All decided: mt-9 on 2026-11-29 (Batch 4); mt-3, mt-7 and mt-10 on 2026-11-29 (Batch 5, accept + warn). Only §0's Q2 is still pending.
+Decided: mt-9 on 2026-11-29 (Batch 4); mt-3, mt-7 and mt-10 on 2026-11-29 (Batch 5, accept + warn); HRP routing, the one mt1 set and ms1 accept + warn on 2026-11-29 (Batch 5b). Still pending: §0's Q2. Not ruled: mt-8's `space` keyword is recommended text.
