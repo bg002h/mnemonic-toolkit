@@ -5148,7 +5148,7 @@ mnemonic xpub-search address-of-seed \
 
 | Flag | Purpose |
 |---|---|
-| `--target-address <ADDR>` | an address the wallet holds; repeatable, at least one. Classified by its decoded scriptPubKey; one that does not belong to `--network` is refused (exit 2) |
+| `--target-address <ADDR>` | an address the wallet holds; repeatable, at least one. Classified by its decoded scriptPubKey; one that does not belong to `--network` is refused (exit 8, the network rule) |
 | `--phrase <PHRASE>` / `--phrase-stdin` / `--ms1 <MS1>` / `--ms1-stdin` / `<MS1>` | one seed, as in the sibling modes. Inline `--phrase` / `--ms1` is refused by the argv guard unless `--allow-argv-secret`; a positional `<MS1>` is not seen by the guard and gets a stderr warning instead. Use `@env:VAR` or stdin |
 | `--from <node>=<value>` | two or more seeds: `phrase`, `ms1`, `entropy` or `seedqr`, each `=-` (stdin, at most one) or `=@env:VAR`; repeatable. Seeds are numbered from 0 in the order given. Conflicts with the one-seed flags |
 | `--passphrase <-\|@env:VAR>` / `--passphrase-stdin` | one BIP-39 passphrase, applied to every seed (see [How `--passphrase` is read](#mnemonic-cli-reference)). It changes the master fingerprint the output and the printed command use |

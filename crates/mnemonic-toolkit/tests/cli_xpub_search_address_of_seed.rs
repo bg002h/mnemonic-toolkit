@@ -307,8 +307,8 @@ fn t1_testnet_and_regtest() {
     assert_eq!(check_printed(&o.json(), &envs(), None), 1);
     let o = run_a(&["--target-address", T1]);
     assert_eq!(
-        o.code, 2,
-        "testnet target under mainnet is refused: {}",
+        o.code, 8,
+        "testnet target under mainnet is refused (the network rule): {}",
         o.stderr
     );
     let o = run_a(&[
