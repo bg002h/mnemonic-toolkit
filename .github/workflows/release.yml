@@ -48,6 +48,8 @@ on:
   push:
     tags:
       - 'mnemonic-toolkit-v*'
+    branches:
+      - 'ci/**'
   workflow_dispatch:
     inputs:
       full:

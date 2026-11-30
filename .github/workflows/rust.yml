@@ -29,7 +29,7 @@ on:
     # agents, not the human. There is no `paths:` filter: every job runs and
     # reports, and ci/docs-only.sh skips the build and test steps when every
     # changed file is documentation (ci/docs-only-paths.txt).
-    branches: [master]
+    branches: [master, 'ci/**']
   workflow_dispatch:
     inputs:
       full:
