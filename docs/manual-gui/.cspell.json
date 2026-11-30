@@ -15,6 +15,13 @@
     "`[^`\\n]+`"
   ],
   "words": [
+    "undecoded",
+    "PSBT",
+    "psbt",
+    "Coinkite",
+    "miscorrection",
+    "cutover",
+    "sighash",
     "AccessKit",
     "affordance",
     "affordances",

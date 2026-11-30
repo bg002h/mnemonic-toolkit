@@ -222,6 +222,13 @@ RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:
     original:                 https://github.com/gurnec/btcrecover
   Pointer current as of 2026-05-25. Run untrusted recovery tools
   offline, on an air-gapped machine.
+
+Exit status: 0 = done, every check passed. 64 = bad command line, nothing
+ran. 101 = internal error. 130 = stopped by the operator. Other codes from
+128 up = killed by a signal. Otherwise the sum (1 to 63) of: 1 a check said
+no; 2 an input is invalid; 4 verify the result before trusting it; 8 refused
+(network mismatch, secret on the command line, unsafe output); 16 a
+correction was applied; 32 a file, device or helper failed.
 ```
 
 \newpage
@@ -459,6 +466,9 @@ $ export SEED0="$(cat seed0.txt)" SEED1="$(cat seed1.txt)" SEED2="$(cat seed2.tx
 
 ```
 $ mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot "@0.phrase=@env:SEED0" --slot "@1.phrase=@env:SEED1" --slot "@2.phrase=@env:SEED2"
+warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/0'/0') for @0,@1,@2 and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.
+warning: to state this choice explicitly, run:
+  mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=@env:SEED0 --slot @1.phrase=@env:SEED1 --slot @2.phrase=@env:SEED2 --multisig-path-family bip87
 # ms1[0] (entropy, BCH-checksummed)
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
@@ -1102,6 +1112,7 @@ md1f40gpvx92k0c250h62ypsarcmrl7tgutcg8uf4m7gfcd8lfv33knprwthl06am5gdw9aqnfqzkhq0
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" taproot.md1)
 miniscript policy restore (12 cosigners)
+note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
 CONFIRM: verify each cosigner fingerprint against your records before importing.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6BemYiVNp19aAkxPb7RiNKfFcv2N53fpgri5KJuuXjnAvKYFdzeMeSs34DBUBBE5LevKb7H7uCu1YU91HJJixLUk3Y5SsirrLZBoYTVyQoP/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6BemYiVNp19ZzsXfZEitq3w1XJmqRCJcSbxPVjjkZEbmdd445fc9CJ9qiRzFf5MLa3KsF6tb8rWoVUfQW489vNiYJUAYvfiaDBP3Tq1adUC/<0;1>/*,[73c5da0a/84'/0'/1']xpub6BemYiVNp19a4ixx5zcrcQkt1gzKUazQNvK4TNzJYiHrYwoEyi5EC6qmA4dLYWirABF9dDyK8rAAS31QTiwXRhVsUQmWgMeQd9gF7tjL9dt/<0;1>/*,[73c5da0a/84'/0'/2']xpub6BemYiVNp19a7bMHMXMQUWSspcbUW3T2SzDafViz32y9EKG5WETsBC6tQsjE7f9y96XimKaqdcqA2b5ooMFdBxFtDrpDCv7t2i8bm8hR53S/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6BemYiVNp19a9WzJAv9BMDh5bVp9VnhJyVp6gZGvdE37B9EpzbtmieK8mZQctqvUNBY3ex39Pb3LTnU8VL2AsegpnCE9UGDoC31XR3WAZWn/<0;1>/*,[b8688df1/84'/0'/0']xpub6BemYiVNp19a2Q7Yh4tnz2XbBSE35qiWtfWyoeiSrU3mRgMJASFzwWD6fi3MJXtmV7xqxGfEjCEzwQh76naRg9tj5j29BzPMi9enXJFp5Hh/<0;1>/*,[b8688df1/84'/0'/1']xpub6BemYiVNp19a343cgJCEF4Lkbz61QiXFPaa7Q3Rcmmbacr3v8th7sNkDpPwQmHBku82zLVT2Vzj6dsmQr1NmP5pBzgsmTYqzKb4yD6T84ZT/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6BemYiVNp19a6oMpxVHJM3SvYfRbYk6V9DGTQtNJH8Pgf5MKmPaJfkqFSzzzpgFfEtTsFb5gvixxRd5McNK5uJ2gqzETwCT92i1kisSt5xi/<0;1>/*,[b8688df1/84'/0'/3']xpub6BemYiVNp19a7qVHXgYnaRWBxd2iuERgnUveoyZCxSqoZSWkXiy5W1aTogfMyUULvRHxYJCzvqkZ11DNqsYjBmFYJQexF2bqZnpjqBDvs3W/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6BemYiVNp19ZzDMyfc6TFHCG9DFcjBi9ft6Xq4LpA4aqbZPXLkCe9SNyY2cGHFenn8aXMkcbQdivJ8Y6YGLvr9H42vRCA7ua5veGXuAqXM8/<0;1>/*,[28645006/84'/0'/1']xpub6BemYiVNp19a5AWWtzBFix2VP5eTzxDBozA3Pg7K1wp97MjKmoVtVbv19cuVqN4Wbn7NXYT9MZXoj8BD7UJpSQjU8kNcpqj3QTWRSrBAVBj/<0;1>/*,[28645006/84'/0'/2']xpub6BemYiVNp19a7XSHF8DWSNTjGEo7oijwpuzPV9o2oefm2n6BB6NecnLJQ56sxUUmyFKDcVWUhJePqY65wkJ5RuDPRAZmzSGCnyUL2gQgfkg/<0;1>/*)))})#9nr7mke2
   first recv: bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
@@ -1407,6 +1418,7 @@ And the shipped `mnemonic` reconstructs it -- depth-2 taptree and all:
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" depth2.md1)
 miniscript policy restore (12 cosigners)
+note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
 CONFIRM: verify each cosigner fingerprint against your records before importing.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6BemYiVNp19aAkxPb7RiNKfFcv2N53fpgri5KJuuXjnAvKYFdzeMeSs34DBUBBE5LevKb7H7uCu1YU91HJJixLUk3Y5SsirrLZBoYTVyQoP/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6BemYiVNp19ZzsXfZEitq3w1XJmqRCJcSbxPVjjkZEbmdd445fc9CJ9qiRzFf5MLa3KsF6tb8rWoVUfQW489vNiYJUAYvfiaDBP3Tq1adUC/<0;1>/*,[73c5da0a/84'/0'/1']xpub6BemYiVNp19a4ixx5zcrcQkt1gzKUazQNvK4TNzJYiHrYwoEyi5EC6qmA4dLYWirABF9dDyK8rAAS31QTiwXRhVsUQmWgMeQd9gF7tjL9dt/<0;1>/*,[73c5da0a/84'/0'/2']xpub6BemYiVNp19a7bMHMXMQUWSspcbUW3T2SzDafViz32y9EKG5WETsBC6tQsjE7f9y96XimKaqdcqA2b5ooMFdBxFtDrpDCv7t2i8bm8hR53S/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6BemYiVNp19a9WzJAv9BMDh5bVp9VnhJyVp6gZGvdE37B9EpzbtmieK8mZQctqvUNBY3ex39Pb3LTnU8VL2AsegpnCE9UGDoC31XR3WAZWn/<0;1>/*,[b8688df1/84'/0'/0']xpub6BemYiVNp19a2Q7Yh4tnz2XbBSE35qiWtfWyoeiSrU3mRgMJASFzwWD6fi3MJXtmV7xqxGfEjCEzwQh76naRg9tj5j29BzPMi9enXJFp5Hh/<0;1>/*,[b8688df1/84'/0'/1']xpub6BemYiVNp19a343cgJCEF4Lkbz61QiXFPaa7Q3Rcmmbacr3v8th7sNkDpPwQmHBku82zLVT2Vzj6dsmQr1NmP5pBzgsmTYqzKb4yD6T84ZT/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6BemYiVNp19a6oMpxVHJM3SvYfRbYk6V9DGTQtNJH8Pgf5MKmPaJfkqFSzzzpgFfEtTsFb5gvixxRd5McNK5uJ2gqzETwCT92i1kisSt5xi/<0;1>/*,[b8688df1/84'/0'/3']xpub6BemYiVNp19a7qVHXgYnaRWBxd2iuERgnUveoyZCxSqoZSWkXiy5W1aTogfMyUULvRHxYJCzvqkZ11DNqsYjBmFYJQexF2bqZnpjqBDvs3W/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6BemYiVNp19ZzDMyfc6TFHCG9DFcjBi9ft6Xq4LpA4aqbZPXLkCe9SNyY2cGHFenn8aXMkcbQdivJ8Y6YGLvr9H42vRCA7ua5veGXuAqXM8/<0;1>/*,[28645006/84'/0'/1']xpub6BemYiVNp19a5AWWtzBFix2VP5eTzxDBozA3Pg7K1wp97MjKmoVtVbv19cuVqN4Wbn7NXYT9MZXoj8BD7UJpSQjU8kNcpqj3QTWRSrBAVBj/<0;1>/*,[28645006/84'/0'/2']xpub6BemYiVNp19a7XSHF8DWSNTjGEo7oijwpuzPV9o2oefm2n6BB6NecnLJQ56sxUUmyFKDcVWUhJePqY65wkJ5RuDPRAZmzSGCnyUL2gQgfkg/<0;1>/*))}})#3p0ljhgy
   first recv: bc1p6yc7kzttzsafprr6hwsaefuyqxvee4j48zdrqt4kl9ers68mhcestwvn66
