@@ -53,9 +53,9 @@ newer than these.
 
 The toolkit installer currently installs four CLI releases newer than
 this GUI was built against: `mnemonic-toolkit-v0.107.1` (the GUI's label
-reads `Pinned: mnemonic 0.105.1`), `descriptor-mnemonic-md-cli-v0.21.0`
-(label `Pinned: md 0.20.3`), `ms-cli-v0.21.0` (label
-`Pinned: ms 0.20.1`) and `mk-cli-v0.17.0` (label `Pinned: mk 0.13.0`).
+reads `Pinned: mnemonic 0.105.1`), `descriptor-mnemonic-md-cli-v0.22.1`
+(label `Pinned: md 0.20.3`), `ms-cli-v0.22.0` (label
+`Pinned: ms 0.20.1`) and `mk-cli-v0.18.0` (label `Pinned: mk 0.13.0`).
 The forms run unchanged except two. On the `mk encode` form, the
 `--separator` dropdown's `hyphen` and `comma` are now refused (see
 below), so choose `space`. On the `md encode`, `md descriptor --emit

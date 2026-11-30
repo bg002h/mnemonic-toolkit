@@ -8,6 +8,22 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0
+
+- **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.22.1`, `ms-cli-v0.22.0` and `mk-cli-v0.18.0`** (were
+  0.21.0, 0.21.0 and 0.17.0). The toolkit and GUI pins are unchanged, and `first_signed` is unchanged (md 0.20.4,
+  ms 0.20.2, mk 0.14.0; all three new releases carry a `.minisig`). The CI installs in `manual.yml`, `quickstart.yml`,
+  `technical-manual.yml` and `cross-tool-differential.yml`, the manual's mk-cli install line, the Examples golden and
+  the GUI manual's `[installer-ahead]` table and `{#installer-ahead}` section tags move with them.
+- **The md-codec pin moves from `e11b4ce1` (0.48.7) to `e4b37cb1` (tag `md-codec-v0.49.0`)**, with `Cargo.lock`,
+  `fuzz/Cargo.lock` (which also moves `mnemonic-io-lib` 0.1.0 -> 0.1.3 and `zeroize` 1.8.2 -> 1.9.2 under it) and
+  `vendor/md-codec`. No toolkit source changed.
+- **Transcripts re-pinned to the new md.** `md decode` prints one more stderr note, that the fingerprints it shows are
+  privacy-sensitive (md-cli 0.22.0), in `24-recover-md1` and `qs-26-recover-md1`; and no longer prints
+  `md address ... --path m` for a card whose origin is empty (md-cli 0.22.0, never advise `--path m`), in the
+  technical manual's `md1-decode-wsh-multi-2of3`. The manual's `(unreleased: ...)` markers on `md compose --scheme`,
+  `md address --allow-invalid-miniscript` and `ms derive --origin-path` are dropped: those flags are now released.
+
 ### `--format sparrow` refuses a taproot script path
 
 - `--format sparrow` refuses a taproot script path (tr-multi-a, tr-sortedmulti-a, and tap-tree descriptors or md1
