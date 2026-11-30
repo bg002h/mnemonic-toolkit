@@ -886,8 +886,7 @@ impl ToolkitError {
             ),
             ToolkitError::BuildDescriptorSpec(m) => m.clone(),
             ToolkitError::BundleMismatch { card, message } => {
-                format!("bundle mismatch on {}: {}; if the engraved bundle was produced at a non-zero BIP-32 account, pass --account <N> to match (default 0)",
-                    card, message)
+                format!("bundle mismatch on {}: {}; the cards this run wrote do not read back as written (a bug; please report it): discard them", card, message)
             }
             ToolkitError::CompareCost(e) => format!("{e}"),
             ToolkitError::ConvertRefusal(m) => m.clone(),
