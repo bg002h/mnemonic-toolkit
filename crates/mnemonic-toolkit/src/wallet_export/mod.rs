@@ -27,6 +27,8 @@ mod bitcoin_core_addresses;
 mod bsms;
 mod coldcard;
 mod coldcard_edge;
+mod origin_warnings;
+pub(crate) use origin_warnings::{origin_warnings, OriginArm};
 mod descriptor;
 mod electrum;
 mod green;

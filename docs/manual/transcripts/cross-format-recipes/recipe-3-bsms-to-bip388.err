@@ -1,3 +1,4 @@
 warning: import-wallet: bsms: 2-line excerpt; full BIP-129 Round-2 carries token + signature + first-address verification fields; accepting reduced form
 note: stdout is watch-only — public keys only, cannot spend
 note: stdout is watch-only — public keys only, cannot spend
+warning: key [5436d724/48'/0'/0'/2'] has an origin path of 4 steps but its xpub is at depth 3; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (3 steps) in its [fingerprint/path] in the imported wallet.
