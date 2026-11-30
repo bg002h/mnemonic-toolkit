@@ -127,7 +127,10 @@ fn cards_keep_the_typed_order_and_their_bytes() {
         v["md1"][0],
         "md1fq8szzspq3m678pqqxq3ysskp0nq5xg5qxtnchdq4ts6yd7y27rc7zk0lnv0wuvva5gls90exp4l09lgch"
     );
-    assert_eq!(v["multisig"]["cosigners"][0]["master_fingerprint"], "73c5da0a");
+    assert_eq!(
+        v["multisig"]["cosigners"][0]["master_fingerprint"],
+        "73c5da0a"
+    );
     let whole = serde_json::json!({"md1": v["md1"], "mk1": v["mk1"], "ms1": v["ms1"]});
     assert_eq!(serde_json::to_string(&whole).unwrap(), C2_PIN);
 }
