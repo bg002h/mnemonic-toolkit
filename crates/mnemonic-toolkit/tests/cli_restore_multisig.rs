@@ -385,3 +385,37 @@ fn restored_descriptor_round_trips_through_bundle() {
         .assert()
         .success();
 }
+
+/// C2 (architect-tk-restore-label-1130): `--scheme tr-sortedmulti-a` (NUMS)
+/// keeps the k-of-n label, threshold 2 and no key-path note.
+#[test]
+fn scheme_tr_sortedmulti_a_keeps_k_of_n_label() {
+    let (md1, _) = bundle_multisig("tr-sortedmulti-a", "signet");
+    let mut a = restore_args(&md1);
+    a[2] = "signet".to_string();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(&a)
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let s = String::from_utf8(out).unwrap();
+    let mut lines = s.lines();
+    assert_eq!(lines.next(), Some("2-of-3 multisig restore"));
+    assert!(lines.next().unwrap().starts_with("CONFIRM: "));
+    let mut aj = a.clone();
+    aj.push("--json".into());
+    let j = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(&aj)
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let v: Value = serde_json::from_slice(&j).expect("json");
+    assert_eq!(v["threshold"], 2);
+    assert_eq!(v["wallets"][0]["wallet_type"], "2-of-3 multisig");
+}
