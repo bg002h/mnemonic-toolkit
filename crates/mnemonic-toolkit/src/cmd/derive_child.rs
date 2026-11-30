@@ -107,6 +107,14 @@ pub struct DeriveChildArgs {
     pub dice_sides: Option<u32>,
 }
 
+/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
+/// struct as a plain `String`; scrub it when the struct drops.
+impl Drop for DeriveChildArgs {
+    fn drop(&mut self) {
+        crate::passphrase_input::scrub_passphrase(&mut self.passphrase);
+    }
+}
+
 pub fn run<R: Read, W: Write, E: Write>(
     args: &DeriveChildArgs,
     stdin: &mut R,
@@ -226,6 +234,31 @@ pub fn run<R: Read, W: Write, E: Write>(
         );
     }
 
+    // The network rule (Spec B R8a.18, R8a.19): an xprv/tprv master's version
+    // against the run, for every `--application` (N4), before any output.
+    // A phrase typed now names no network (N6).
+    let rule_run = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        let sources: Vec<crate::network_rule::Source> = if args.from.node == NodeType::Xprv {
+            crate::network_rule::KeySource::from_text(
+                crate::network_rule::Who::plain("--from xprv"),
+                from_value.trim(),
+                vec![],
+            )
+            .map(crate::network_rule::Source::Key)
+            .into_iter()
+            .collect()
+        } else {
+            vec![]
+        };
+        let mut input =
+            crate::network_rule::Input::new(rule_run, sources, crate::network_rule::Thing::Key);
+        input.seed_only = args.from.node == NodeType::Phrase;
+        crate::network_rule::enforce(&input, stderr)?;
+    }
+    // N12: every in-scope application prints secret material from secret input.
+    crate::network_rule::record_secret_run(rule_run, true, false);
+
     let emit_network = args.network.unwrap_or(CliNetwork::Mainnet).network_kind();
 
     // cycle-15t — every `format_*` returns `SecretString` (length-only
@@ -261,6 +294,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // `--length`); no aggregate secret is built.
             bip85::write_dice_rolls(&master, sides, rolls, args.index, stdout)?;
             writeln!(stdout).map_err(ToolkitError::Io)?;
+            crate::network_rule::record_private_out();
             crate::secret_advisory::emit_output_class_advisory(
                 crate::secret_advisory::OutputClass::PrivateKeyMaterial,
                 stderr,
@@ -271,6 +305,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     };
 
     writeln!(stdout, "{output}").map_err(ToolkitError::Io)?;
+    crate::network_rule::record_private_out();
     // SPEC §4 — every in-scope app emits secret material; classify on stdout.
     crate::secret_advisory::emit_output_class_advisory(
         crate::secret_advisory::OutputClass::PrivateKeyMaterial,

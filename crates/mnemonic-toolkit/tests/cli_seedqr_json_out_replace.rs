@@ -209,7 +209,7 @@ fn i3_seedqr_encode_readonly_folder_refused_file_unchanged() {
     }
     let out = encode(PLAIN, &p);
     std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(out.code, 1, "exit; stderr: {}", out.stderr);
+    assert_eq!(out.code, 32, "exit; stderr: {}", out.stderr);
     assert_eq!(
         last_line(&out.stderr),
         format!("error: seedqr: encode: json-out write to {p:?}: Permission denied (os error 13)"),

@@ -3,8 +3,8 @@
 Verify that an `ms1` string is structurally valid (and optionally
 round-trips against a supplied BIP-39 phrase). Exit-code-oriented:
 **exit 0** = valid v0.1 entr, **exit 2** = an invalid input (a format
-violation, a parse error, a valid-but-future format
-`reserved-tag-not-emitted-in-v0.1`), **exit 1** = `--phrase` round-trip
+violation, a parse error, or a reserved tag (`seed`, `xprv`: planned, not yet supported; nothing is checked or printed as OK)),
+**exit 1** = `--phrase` round-trip
 mismatch, **exit 64** = a command line that cannot run. Use this for cross-implementation conformance checks and
 end-to-end engraving verification.
 
@@ -186,7 +186,7 @@ If the supplied phrase does not match the entropy in the `ms1`
 | `ms1` and `--phrase` both `-` | exit 64 with `error: cannot read both ms1 and --phrase from stdin` |
 | Positional `ms1` is not a parseable BIP-93 string | exit 2 with `error: <codex32 parse error>` |
 | `ms1` has wrong HRP / threshold / share-index / prefix byte | exit 2 with the matching `FormatViolation` message |
-| `ms1` tag reserved-not-emitted in v0.1 | exit 2, with no OK line and an error on stderr naming the reserved tag. Under `--json`, the binary emits the standard error envelope on stdout instead |
+| `ms1` tag reserved (`seed`, `xprv`: planned, not yet supported) | **exit 2**, nothing on stdout; stderr `error: tag "<tag>" is planned but not yet supported by this ms (no seed or xprv card can be read yet); nothing was checked`. The card was not checked and is never reported OK. Under `--json`, the binary emits the standard error envelope on stdout instead |
 | `--phrase` supplied and does not round-trip-match the decoded entropy | **exit 1** with `error: phrase mismatch (decoded does not match --phrase)` |
 | `--phrase` does not parse under the chosen `--language` | exit 2 with `error: <bip39 error>` per `friendly_bip39` |
 | `--language <token>` not a member of the 10-value set | clap-level value-parser refusal |

@@ -47,9 +47,10 @@ use crate::template::CliTemplate;
 use crate::wallet_export::{
     build_descriptor_string, script_type_from_descriptor, script_type_from_template,
     validate_watch_only, validate_watch_only_resolved, Bip388Emitter, BitcoinCoreAddressesEmitter,
-    BitcoinCoreEmitter, BsmsEmitter, BsmsForm, ColdcardEmitter, DescriptorEmitter, ElectrumEmitter,
-    EmitInputs, GreenEmitter, JadeEmitter, SparrowEmitter, SpecterEmitter, TaprootInternalKey,
-    TimestampArg, WalletFormatEmitter, WalletScriptType, DEFAULT_ADDRESS_COUNT,
+    BitcoinCoreEmitter, BsmsEmitter, BsmsForm, ColdcardEdgeEmitter, ColdcardEmitter,
+    DescriptorEmitter, ElectrumEmitter, EmitInputs, GreenEmitter, JadeEmitter, SparrowEmitter,
+    SpecterEmitter, TaprootInternalKey, TimestampArg, WalletFormatEmitter, WalletScriptType,
+    DEFAULT_ADDRESS_COUNT,
 };
 use clap::{Args, ValueEnum};
 use std::io::Write;
@@ -84,6 +85,11 @@ pub enum CliExportFormat {
     Bsms,
     #[value(name = "descriptor")]
     Descriptor,
+    /// Taproot multisig (`tr(@N, {sorted}multi_a(...))`) for Coldcard's
+    /// experimental Edge firmware, with Edge's import checks. See
+    /// `wallet_export::coldcard_edge`.
+    #[value(name = "coldcard-edge")]
+    ColdcardEdge,
 }
 
 /// SPEC v0.37 §2.3 — formats whose file-import surface refuses a bare
@@ -99,7 +105,10 @@ fn format_requires_template(f: CliExportFormat) -> bool {
         // `bitcoin-core-addresses` needs only the canonical descriptor (it
         // derives addresses from it), so it is template-agnostic like the
         // other faithful formats.
-        BitcoinCore | BitcoinCoreAddresses | Bip388 | Bsms | Green | Specter | Descriptor => false,
+        // `coldcard-edge` is refused on the `--from-import-json` path before
+        // this is consulted; it reads only the canonical descriptor.
+        BitcoinCore | BitcoinCoreAddresses | Bip388 | Bsms | Green | Specter | Descriptor
+        | ColdcardEdge => false,
     }
 }
 
@@ -117,7 +126,7 @@ fn emission_kind(f: CliExportFormat) -> EmissionKind {
     match f {
         BitcoinCoreAddresses => EmissionKind::AddressList,
         BitcoinCore | Bip388 | Coldcard | ColdcardMultisig | Jade | Sparrow | Specter
-        | Electrum | Green | Bsms | Descriptor => EmissionKind::Descriptor,
+        | Electrum | Green | Bsms | Descriptor | ColdcardEdge => EmissionKind::Descriptor,
     }
 }
 
@@ -165,6 +174,10 @@ pub(crate) fn emit_payload(
             CliExportFormat::Descriptor => {
                 (DescriptorEmitter::collect_missing(inputs), "descriptor")
             }
+            CliExportFormat::ColdcardEdge => (
+                ColdcardEdgeEmitter::collect_missing(inputs),
+                "coldcard-edge",
+            ),
         };
     if !missing.is_empty() {
         return Err(ToolkitError::ExportWalletMissingFields {
@@ -267,6 +280,7 @@ pub(crate) fn emit_payload(
         CliExportFormat::Green => GreenEmitter::emit(inputs),
         CliExportFormat::Bsms => BsmsEmitter::emit(inputs),
         CliExportFormat::Descriptor => DescriptorEmitter::emit(inputs),
+        CliExportFormat::ColdcardEdge => ColdcardEdgeEmitter::emit(inputs),
     }
 }
 
@@ -400,8 +414,9 @@ pub struct ExportWalletArgs {
     /// `--descriptor`. Accepts a file path or `-` to read the envelope
     /// from stdin. The envelope's `bundle.descriptor` becomes the
     /// canonical descriptor for the emitter; cosigner xpubs decode
-    /// from `bundle.mk1` per SPEC §3.6.1; network derives from
-    /// `bundle.network`. Mutually exclusive with `--template` and
+    /// from `bundle.mk1` per SPEC §3.6.1; the run's network is
+    /// `--network` (default mainnet), and an envelope whose
+    /// `bundle.network` differs is refused. Mutually exclusive with `--template` and
     /// `--descriptor`. `--account` is rejected (the envelope's
     /// `bundle.account` value applies; the account is encoded in the
     /// descriptor's origin paths).
@@ -438,6 +453,26 @@ pub struct ExportWalletArgs {
     /// for inspection, archival and parity, not to unblock an import.
     #[arg(long, value_enum)]
     pub allow: Vec<CliAllow>,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
+}
+
+/// The network rule for one export-wallet arm (Spec A unit 1).
+fn network_check<E: Write>(
+    args: &ExportWalletArgs,
+    sources: Vec<crate::network_rule::Source>,
+    thing: crate::network_rule::Thing,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let mut input = crate::network_rule::Input::new(
+        crate::network_rule::RunNet::from_defaulted(args.network),
+        sources,
+        thing,
+    );
+    input.accept_coin_type = args.accept_coin_type_mismatch;
+    crate::network_rule::enforce(&input, stderr)
 }
 
 /// SPEC v0.8 §7 parser: `nums` or `@N` (decimal index).
@@ -621,6 +656,14 @@ pub fn run<W: Write, E: Write>(
         let d = parse_descriptor_lenient(expanded_desc.as_ref()).map_err(|e| {
             ToolkitError::DescriptorParse(format!("export-wallet --descriptor: {e}"))
         })?;
+        // The network rule (Spec A unit 1): every key and origin coin type
+        // against the run, before any format renders.
+        network_check(
+            args,
+            crate::network_rule::descriptor_sources(expanded_desc.as_ref(), &d),
+            crate::network_rule::Thing::Descriptor,
+            stderr,
+        )?;
         let adv = crate::timelock_advisory::older_advisories_descriptor(&d);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
         d.to_string()
@@ -634,6 +677,14 @@ pub fn run<W: Write, E: Write>(
         {
             let _ = writeln!(stderr, "{w}");
         }
+        // The network rule (Spec A unit 1, Spec B R8a.11): each slot's key
+        // and a typed `@N.path` coin type against the run, before resolution.
+        network_check(
+            args,
+            crate::network_rule::slot_sources(&args.slot),
+            crate::network_rule::Thing::Key,
+            stderr,
+        )?;
         // Resolve slots through the shared bundle helper. Watch-only-only at
         // this point — phrase/entropy/xprv/wif rejected by validate_watch_only.
         let (resolved, _slip0132_signals) = crate::cmd::bundle::resolve_slots(
@@ -769,29 +820,6 @@ pub fn run<W: Write, E: Write>(
     // ResolvedSlot retains them for future per-cosigner needs).
     let master_xpub_at_0 = resolved_slots_ref.first().and_then(|s| s.master_xpub);
 
-    // cycle-H F3 (R0-Important-1): the `--template`/`--slot` path resolves
-    // slots via `resolve_slots` but — unlike the `--from-import-json` arm's
-    // guard just above `envelope_to_resolved_slots` — never cross-checked each
-    // slot's xpub network against the asserted `--network` (which fires on
-    // the clap DEFAULT, no explicit flag needed) before the electrum/coldcard
-    // emitters rewrite the xpub's version bytes via `apply_xpub_prefix`. Fail
-    // closed BEFORE any re-emit. Inert (empty `resolved_slots_ref`) for the
-    // `--descriptor` concrete-keys arm — no over-rejection there.
-    for slot in resolved_slots_ref {
-        crate::network::assert_network_agrees(
-            slot.xpub.network,
-            args.network.network_kind(),
-            "export: --template/--slot",
-        )?;
-        if let Some(mx) = slot.master_xpub {
-            crate::network::assert_network_agrees(
-                mx.network,
-                args.network.network_kind(),
-                "export: --template/--slot master_xpub",
-            )?;
-        }
-    }
-
     // ---- ADMISSION GATE 1 of 2 (PLAN Phase 1, topology (B)) ---------------
     // Runs on THIS arm's canonical descriptor, immediately before `EmitInputs`,
     // honouring the `AllowSet`. Uniform across wrappers and arms: the
@@ -817,6 +845,7 @@ pub fn run<W: Write, E: Write>(
         // the import-json `lifted_wallet_name` path) so Specter accepts a named
         // policy instead of refusing the silent "imported-descriptor" default.
         wallet_name_is_non_default: args.wallet_name.is_some() || bip388_policy_name.is_some(),
+        wallet_name_user_supplied: args.wallet_name.is_some(),
         taproot_internal_key: args.taproot_internal_key,
         range: args.range,
         timestamp: args.timestamp.0,
@@ -843,6 +872,24 @@ pub fn run<W: Write, E: Write>(
         std::fs::write(&args.output, format!("{emitted}\n"))
             .map_err(|e| ToolkitError::IoFailure(format!("--output {}: {e}", args.output)))?;
     }
+
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning
+    // (once, only after the artifact is written; exit stays 0), and a warning
+    // when the output file would not show in Edge's picker or, for the plain
+    // form, would not make a valid Edge wallet name.
+    if args.format == CliExportFormat::ColdcardEdge {
+        for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+        if args.output != "-" {
+            if let Some(w) = crate::wallet_export::output_name_warning(
+                &args.output,
+                inputs.wallet_name_user_supplied,
+            ) {
+                writeln!(stderr, "{w}").map_err(ToolkitError::Io)?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -860,6 +907,18 @@ fn run_from_import_json<W: Write, E: Write>(
         cli_network_from_str, descriptor_body_no_csum, envelope_to_resolved_slots,
         parse_import_json_envelopes,
     };
+
+    // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.1: refused for EVERY
+    // envelope, here at the top (the taproot Fix-α refusal below alone would
+    // let a wsh envelope reach `emit_payload`).
+    if args.format == CliExportFormat::ColdcardEdge {
+        return Err(ToolkitError::BadInput(
+            "--from-import-json does not support --format coldcard-edge; pass the wallet's \
+             descriptor with --descriptor (or its keys with --template tr-multi-a / \
+             tr-sortedmulti-a and --slot) to `mnemonic export-wallet --format coldcard-edge`"
+                .into(),
+        ));
+    }
 
     // §3.7 Q6 — `--account` on the --from-import-json path is BadInput
     // (the envelope's bundle.account is authoritative; the user supplying
@@ -890,6 +949,19 @@ fn run_from_import_json<W: Write, E: Write>(
     let envelope =
         parse_import_json_envelopes(&raw, args.from_import_json_index, "--from-import-json")?;
 
+    // The network rule (Spec A unit 1, R1.13-R1.21): the envelope's stated
+    // network against its own keys (TX-H4C) and against the run (TX-H4); its
+    // keys' origin coin types against their keys (TX-S). The run is
+    // `--network` (or mainnet): the envelope no longer decides it.
+    if let Some(src) = crate::wallet_import::json_envelope::envelope_source(value, &envelope) {
+        network_check(
+            args,
+            vec![src],
+            crate::network_rule::Thing::Descriptor,
+            stderr,
+        )?;
+    }
+
     let descriptor_with_csum = envelope.bundle.descriptor.as_deref().ok_or_else(|| {
         ToolkitError::BadInput(
             "--from-import-json: envelope.bundle.descriptor is null; v0.27.0 \
@@ -913,22 +985,9 @@ fn run_from_import_json<W: Write, E: Write>(
     // derived from the typed `fingerprint`+`path`, so no `path_raw` normalization
     // is needed. FOLLOWUP `path-raw-bracketed-vs-bare-convention-unification`.)
 
-    // Derive network from envelope.
-    let network = cli_network_from_str(&envelope.bundle.network)?;
-
-    // cycle-5 S-NET (M13): the envelope's declared `bundle.network` string is
-    // trusted today (only the BIP-380 checksum is validated upstream). A
-    // mainnet-labeled envelope carrying testnet xpubs would be re-emitted with
-    // wrong version bytes by the downstream `apply_xpub_prefix`. Cross-check
-    // each decoded cosigner xpub's NetworkKind against the declared network and
-    // refuse fail-closed BEFORE any re-emit.
-    for slot in &resolved_slots {
-        crate::network::assert_network_agrees(
-            slot.xpub.network,
-            network.network_kind(),
-            "export: --from-import-json",
-        )?;
-    }
+    // The run network (the rule above has checked the envelope against it).
+    let network = args.network;
+    let _ = cli_network_from_str(&envelope.bundle.network)?;
 
     // Script-type from the parsed descriptor (canonical form sans checksum).
     // LENIENT, for the same reason as the two sites in `run`: this parse is
@@ -1095,6 +1154,7 @@ fn run_from_import_json<W: Write, E: Write>(
         threshold_user_supplied: threshold.is_some(),
         wallet_name: &wallet_name_resolved,
         wallet_name_is_non_default: args.wallet_name.is_some() || lifted_wallet_name.is_some(),
+        wallet_name_user_supplied: args.wallet_name.is_some(),
         // taproot internal key: v0.27.0 wallet-import path doesn't surface
         // taproot internal-key designation; reject taproot envelopes here
         // (file FOLLOWUP `wallet-import-taproot-internal-key` for v0.28+).
@@ -1142,7 +1202,15 @@ mod format_requires_template_tests {
         for f in [Sparrow, Coldcard, ColdcardMultisig, Jade, Electrum] {
             assert!(format_requires_template(f), "{f:?} must require a template");
         }
-        for f in [BitcoinCore, Bip388, Bsms, Green, Specter, Descriptor] {
+        for f in [
+            BitcoinCore,
+            Bip388,
+            Bsms,
+            Green,
+            Specter,
+            Descriptor,
+            ColdcardEdge,
+        ] {
             assert!(
                 !format_requires_template(f),
                 "{f:?} must be passthrough (template stays None)"
@@ -1187,6 +1255,7 @@ mod h10_unsorted_multi_refusal_tests {
             master_xpub_at_0: None,
             wallet_name: "h10-test",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 999),
             timestamp: TimestampArg::Unix(0),

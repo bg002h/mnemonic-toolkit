@@ -51,7 +51,7 @@ impl WalletFormatEmitter for SparrowEmitter {
         emit_sparrow_wallet_json(inputs)
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

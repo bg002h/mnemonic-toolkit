@@ -5,19 +5,18 @@
 //! - Multisig text (multisig templates; byte-identical bytes are accepted by
 //!   Jade per §6, so the §6 Jade emitter delegates here).
 //!
-//! Phase 1.2 lands the bip84 mainnet singlesig path only; bip44/bip49 land in
-//! Phase 1.3, multisig text lands in Phase 1.4. The single-flavor stubs that
-//! refuse with byte-exact pointers (§5.1 `bip86`, §5.2 `tr-multi-a`) land
-//! alongside their respective phases.
+//! `emit()` routes every multisig template to the multisig text emitter and
+//! the rest to the generic JSON emitter. Each refuses what Coldcard cannot
+//! ingest with a byte-exact pointer: `bip86` (§5.1) and the taproot multisig
+//! templates (§5.2).
 
 use super::{EmitInputs, MissingField, WalletFormatEmitter};
 use crate::error::ToolkitError;
 use serde::Serialize;
 
-/// SPEC v0.8 §5 — `WalletFormatEmitter` impl for `--format coldcard`.
-/// Phase 1.2: only the singlesig generic JSON skeleton (template bip44 /
-/// bip49 / bip84) is implemented; multisig + bip86 refusals + jade
-/// delegation arrive in later commits.
+/// SPEC v0.8 §5 — `WalletFormatEmitter` impl for `--format coldcard`:
+/// generic JSON for bip44 / bip49 / bip84, multisig text for the multisig
+/// templates (also used by the Jade emitter).
 pub(crate) struct ColdcardEmitter;
 
 impl WalletFormatEmitter for ColdcardEmitter {
@@ -54,7 +53,7 @@ impl WalletFormatEmitter for ColdcardEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }
@@ -127,14 +126,9 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         CliTemplate::Bip44 => ("p2pkh", ColdcardSubSlot::Bip44),
         CliTemplate::Bip49 => ("p2wpkh-p2sh", ColdcardSubSlot::Bip49),
         CliTemplate::Bip84 => ("p2wpkh", ColdcardSubSlot::Bip84),
-        // Multisig templates: Phase 1.4 wires the §5.2 multisig text emitter.
-        // Until then, refuse cleanly so the v0.7 byte-exact contract holds.
-        _ => {
-            return Err(ToolkitError::BadInput(format!(
-                "--format coldcard does not yet support --template {} (Phase 1.4 wires Coldcard multisig text)",
-                template.human_name(),
-            )));
-        }
+        _ => unreachable!(
+            "multisig templates routed to multisig text via emit(); bip86 refused above"
+        ),
     };
 
     // Single-slot input — singlesig templates have exactly one resolved slot.
@@ -252,6 +246,11 @@ fn sub_clone<'a>(s: &ColdcardSubDerivation<'a>) -> ColdcardSubDerivation<'a> {
     }
 }
 
+/// The start of the empty-origin refusal of [`emit_coldcard_multisig_text`],
+/// so a caller with other advice (restore has no `--slot`) can recognise it.
+pub(crate) const EMPTY_ORIGIN_REFUSAL_PREFIX: &str =
+    "--format coldcard multisig text: at least one cosigner has an empty origin";
+
 /// SPEC v0.8 §5.2 — Coldcard multisig text emitter. Format reference:
 /// <https://coldcard.com/docs/multisig>. Jade's `register_multisig.multisig_file`
 /// accepts byte-identical text (SPEC §6); Phase 1.5 wires `JadeEmitter` to
@@ -271,7 +270,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
     ) {
         return Err(ToolkitError::BadInput(format!(
-            "--format coldcard does not yet support --template {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+            "--format coldcard does not yet support --template {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge.",
             template.human_name(),
         )));
     }
@@ -343,14 +342,12 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         .iter()
         .any(|s| normalize_path(&s.origin_path_bare()).is_empty())
     {
-        return Err(ToolkitError::BadInput(
-            "--format coldcard multisig text: at least one cosigner has an empty origin \
-             derivation path — a faithful per-cosigner export is not possible. Supply each \
-             cosigner's origin path (`--slot @N.path=m/...`) so the exported `Derivation:` \
-             line is correct; the toolkit refuses to substitute a placeholder origin into a \
-             multisig wallet file."
-                .to_string(),
-        ));
+        return Err(ToolkitError::BadInput(format!(
+            "{EMPTY_ORIGIN_REFUSAL_PREFIX} derivation path — a faithful per-cosigner export is \
+             not possible. Supply each cosigner's origin path (`--slot @N.path=m/...`) so the \
+             exported `Derivation:` line is correct; the toolkit refuses to substitute a \
+             placeholder origin into a multisig wallet file."
+        )));
     }
 
     // cycle-13a H11-a/b/c: emit a single shared `Derivation:` line when ALL
@@ -461,6 +458,7 @@ mod cycle13a_h11_tests {
             master_xpub_at_0: None,
             wallet_name: "t",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
             timestamp: TimestampArg::Now,
