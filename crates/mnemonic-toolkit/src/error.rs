@@ -1521,7 +1521,7 @@ mod tests {
             (ToolkitError::XpubSearchRefusal("x".into()), INVALID),
             (
                 ToolkitError::XpubSearchUnverified {
-                    reasons: vec!["twin".into()],
+                    reasons: vec!["twin"],
                 },
                 UNVERIFIED,
             ),
