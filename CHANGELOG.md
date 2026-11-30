@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.108.0] — 2026-11-30
+
 ### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0
 
 - **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.22.1`, `ms-cli-v0.22.0` and `mk-cli-v0.18.0`** (were
