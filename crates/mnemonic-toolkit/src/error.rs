@@ -1210,6 +1210,21 @@ pub type Result<T> = std::result::Result<T, ToolkitError>;
 mod tests {
     use super::*;
 
+    /// R6 (FIX tk-bundle-index §3.4): the BundleMismatch text names the bug,
+    /// not an `--account` remedy; exit stays 101.
+    #[test]
+    fn bundle_mismatch_names_the_bug_and_the_remedy() {
+        let e = ToolkitError::BundleMismatch {
+            card: "self-check[mk1_xpub_binding[0]]".into(),
+            message: "m".into(),
+        };
+        assert_eq!(
+            e.to_string(),
+            "error: bundle mismatch on self-check[mk1_xpub_binding[0]]: m; the cards this run wrote do not read back as written (a bug; please report it): discard them"
+        );
+        assert_eq!(e.exit_code(), crate::exit_code::INTERNAL);
+    }
+
     /// Spec A unit 0: the network-rule variant exits 8 (N9); the variants it
     /// replaces keep their codes until their arm's unit.
     #[test]
