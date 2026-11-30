@@ -886,6 +886,16 @@ pub fn run<W: Write, E: Write>(
     // (once, only after the artifact is written; exit stays 0), and a warning
     // when the output file would not show in Edge's picker or, for the plain
     // form, would not make a valid Edge wallet name.
+    if args.format != CliExportFormat::ColdcardEdge {
+        let arm = if args.descriptor.is_none() {
+            crate::wallet_export::OriginArm::Scheme
+        } else {
+            crate::wallet_export::OriginArm::Descriptor
+        };
+        for line in crate::wallet_export::origin_warnings(&inputs, arm) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+    }
     if args.format == CliExportFormat::ColdcardEdge {
         for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
@@ -1193,6 +1203,14 @@ fn run_from_import_json<W: Write, E: Write>(
     } else {
         std::fs::write(&args.output, format!("{emitted}\n"))
             .map_err(|e| ToolkitError::IoFailure(format!("--output {}: {e}", args.output)))?;
+    }
+
+    // FIX_tk_export_1130: origin warnings after the write (this arm already
+    // refuses `coldcard-edge` above).
+    for line in
+        crate::wallet_export::origin_warnings(&inputs, crate::wallet_export::OriginArm::ImportJson)
+    {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
     Ok(())
 }
