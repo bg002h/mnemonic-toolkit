@@ -52,23 +52,30 @@ newer than these.
 ## When the installer is ahead of the GUI {#installer-ahead}
 
 The toolkit installer currently installs four CLI releases newer than
-this GUI was built against: `mnemonic-toolkit-v0.107.1` (the GUI's label
+this GUI was built against: `mnemonic-toolkit-v0.108.0` (the GUI's label
 reads `Pinned: mnemonic 0.105.1`), `descriptor-mnemonic-md-cli-v0.22.1`
 (label `Pinned: md 0.20.3`), `ms-cli-v0.22.0` (label
 `Pinned: ms 0.20.1`) and `mk-cli-v0.18.0` (label `Pinned: mk 0.13.0`).
-The forms run unchanged except two. On the `mk encode` form, the
+The forms run unchanged except these. On the `mk encode` form, the
 `--separator` dropdown's `hyphen` and `comma` are now refused (see
 below), so choose `space`. On the `md encode`, `md descriptor --emit
 md1`, `ms encode` and `mk encode` forms, this GUI does not send
 `--group-size 5` (its shown default), and these CLI releases print the
 unbroken string unless `--group-size` is given: to print groups of
-five, run the CLI with `--group-size 5`. The 0.107.1 `mnemonic` refuses a secret
-typed on the command line at exit 2 for five more flags
-(`ms-shares combine --share`, `slip39 combine --share`, `seed-xor
-combine --share`, `import-wallet --ms1`, `verify-bundle --ms1`), but
-no form is affected: the GUI sends each secret over a private channel
-(`-` or `@env:`) or, on an OS without one, adds `--allow-argv-secret`
-itself. `mnemonic --version`, `md --version`,
+five, run the CLI with `--group-size 5`. On the `bundle`,
+`verify-bundle`, `export-wallet`, `restore`, `convert`,
+`derive-child` and `xpub-search path-of-xpub` forms, some inputs now
+give a different wallet, a refusal or a different exit code; the
+`mnemonic` list below names each one and what to do. Where an error or
+a suggested command names `--scheme`, fill in the form's `--template`
+field: `--scheme` is the new name of that flag, and these releases
+still accept the `--template` this GUI sends. This `mnemonic` refuses
+a secret typed on the command line at exit 8, now also for five more
+flags (`ms-shares combine --share`, `slip39 combine --share`,
+`seed-xor combine --share`, `import-wallet --ms1`, `verify-bundle
+--ms1`), but no form is affected: the GUI sends each secret over a
+private channel (`-` or `@env:`) or, on an OS without one, adds
+`--allow-argv-secret` itself. `mnemonic --version`, `md --version`,
 `ms --version` and `mk --version` printing the newer versions is
 expected.
 
@@ -79,37 +86,37 @@ codes: 0 done; 64 a bad command line (nothing ran);
 101 an internal error; 130 stopped by the operator; otherwise a sum of
 1 (a check said no), 2 (an input is invalid), 4 (verify the result
 before trusting it), 8 (refused), 16 (a correction was applied) and 32
-(a file, device or helper failed). A `repair` that corrected a card now
-exits 16 or 20, not 5 or 4; a mismatch is 1, not 4; a secret typed on
-the command line is 8 in every CLI, where it was 2 in `mnemonic`, 1 in
-`ms`, 64 in `mk` and 3 in `me`. The output panel tells the two apart by
-the legend at the end of each binary's root `--help`: it decodes the
-new codes for a binary whose help ends with the legend, reads an older
-binary's code with that release's own meanings, and shows the code
-undecoded only when the binary could not be asked (see [Run and read
-the output panel](#run-and-read-the-output-panel)). The codes quoted for older releases on this page are
+(a file, device or helper failed). All four CLIs the installer installs
+use these codes. A `repair` that corrected a card now exits 16 or 20,
+not 5 or 4; a mismatch is 1, not 4; a secret typed on the command line
+is 8 in every CLI, where it was 2 in `mnemonic`, 1 in `ms`, 64 in `mk`
+and 3 in `me`. This GUI's output panel does not read the legend: it
+labels exit 4 `VERIFY-ME` and exit 5 `Repair Applied`, the older
+releases' meanings, and shows every other code as `exit: N`. Read the
+code with the legend instead: 4 still means verify the result before
+trusting it, but 5 now means a check said no and the result needs
+verifying (1 + 4), not a repair, and a repaired card shows `exit: 16`
+or `exit: 20`. The codes quoted for older releases on this page are
 those releases' own. The user manual's exit-code appendix has the full
 table.
 
-**mnemonic-gui's own exit codes.** The GUI process follows the same
-codes. It exits 0 when you close it (and for `--help` or `--version`),
-64 for a bad command line (it exited 2 before), and 32 when it cannot
-start, for example with no display or a graphics stack that will not
-initialize, after printing `mnemonic-gui: cannot start: …` (it exited
-1 before). 101 is an internal error, and 130 means it was stopped by a
-signal and the clean shutdown timed out. Its `--help` ends with a
-legend listing these five codes. If printing `--help` or `--version`
-fails for any reason but a closed pipe (`mnemonic-gui --help >
-/dev/full`), it exits 32; `| head -0` still exits 0.
+**mnemonic-gui's own exit codes.** This GUI release does not use the
+constellation codes for itself. It exits 0 for `--help` or
+`--version`, 2 for a bad command line, and 1 when it cannot start, for
+example with no display, after printing `Error: WinitEventLoop(…)`.
+Its `--help` ends with the option list, not an exit-code legend.
 
 Outputs differ, mostly on invalid or unusual input or on the recovery
 line of a card, and `md encode`, `ms encode` and `mk encode` now print
-each string once, on stdout; none changes a derived wallet. First `mnemonic`, three
-outputs:
+each string once, on stdout. Two `mnemonic` cases below give a
+different wallet for the same form input (`bundle` with `--descriptor`,
+seed slots and no `@N.path=`, and `restore` with `--origin`), and a
+third (a template `@N.xpub=` slot with no `@N.path=`) is now refused
+where it wrote a wrong origin. First `mnemonic`, twenty-two outputs:
 
 - **`bundle` with `--import-json`, and `export-wallet` with
   `--from-import-json`.** An envelope whose parts disagree is now
-  refused (exit 1, nothing on stdout, so the output panel shows only the
+  refused (exit 2, nothing on stdout, so the output panel shows only the
   error), where it printed wrong cards or wrong wallet files at exit 0.
   An envelope that `import-wallet --json` wrote still passes. If one is
   refused, run `import-wallet` again on the same wallet file to make a
@@ -126,6 +133,119 @@ outputs:
   `--threshold` field no longer sets K: the card takes K from the
   envelope's descriptor, so `--threshold 1` on a 2-of-3 envelope prints
   `# Threshold: 2 of 3`, where it printed `1 of 3`.
+- **`bundle` with `--descriptor`, seed slots and no `@N.path=`.** The
+  toolkit now picks a different origin for some descriptors, so the
+  cards hold different xpubs and a different wallet: a
+  `tr(@0,sortedmulti_a(…))` gets `m/87'/<coin>'/0'` (it got
+  `m/48'/<coin>'/0'/3'`), an `sh(sortedmulti(…))` gets
+  `m/87'/<coin>'/0'` (it got `m/48'/<coin>'/0'/1'`), and a
+  `wsh(sortedmulti(…))` gets `m/48'/<coin>'/0'/2'` (it got the master,
+  shown as `(no path)`). The form's own banner still says
+  `m/48'/coin'/acct'/2'`; the run's `warning: no origin was given for
+  @0,…; the toolkit chose …` names the real one, and the run exits 4
+  (`VERIFY-ME`). To make or check cards made before, add one
+  `@N.path=` slot per cosigner with the origin the old cards show (`m`
+  for `(no path)`); `verify-bundle` of the old cards then passes.
+- **`bundle` with a multisig `--template` and seed slots.** The cards
+  are the same, but the run exits 4 (`VERIFY-ME`) with `warning:
+  --multisig-path-family was not given, so the toolkit chose BIP-87
+  (m/87'/<coin>'/0')…`; set the form's `--multisig-path-family` field
+  to `bip87` to state it. On signet or testnet, seed runs also print
+  `warning: This rehearsal used your real seeds…`.
+- **`export-wallet` and `bundle` with a multisig `--template` and an
+  `@N.xpub=` slot with no `@N.path=`.** When the xpub's own header (its
+  depth and child number) does not match the template's default origin,
+  for example a BIP-48 `…/2'` xpub under the default `m/87'/<coin>'/0'`,
+  the run is refused (exit 2; the error says no `@0.path=` was given
+  and the default origin `m/87'/1'/0'` does not match the xpub's own
+  header), where it wrote that wrong origin into the wallet file or
+  cards at exit 0. Add the key's real origin as `@N.path=m/…`.
+- **`bundle` and `verify-bundle` with placeholders out of order** (for
+  example `@1` before `@0`). A matching set now passes (exit 0, `result:
+  ok`), where it failed the `mk1_xpub_binding` check at exit 4. A real
+  mismatch exits 1 (`exit: 1`, no `VERIFY-ME` badge); a repeated key is
+  exit 2.
+- **`bundle` with a multipath `<0;0>`.** Refused (exit 2; the error
+  says the multipath repeats the value 0, which BIP-389 forbids),
+  where it made cards at exit 0. Use `<0;1>`.
+- **`bundle` with an `@N.wif=` slot and a `--template`.** Refused
+  (exit 2, `error: --slot @0.wif is refused: a WIF is a single private
+  key with no chain code, …`), where it failed at exit 1 with `invalid
+  base58` on a valid WIF. Use a seed phrase, xprv or xpub slot.
+- **`export-wallet` with `--format sparrow`, and `restore --md1` with
+  `--format sparrow`, for a taproot script-path wallet** (a
+  `tr-sortedmulti-a` template or a `tr(…)` descriptor with leaves).
+  Refused (exit 2, `error: --format sparrow cannot hold this wallet:
+  Sparrow imports taproot (P2TR) only as a single-signature key-path
+  wallet …`), where the template printed a Sparrow file at exit 0. Use
+  `--format bitcoin-core` or `--format descriptor`.
+- **`export-wallet` with `--format coldcard` or `--format jade` for a
+  taproot template.** Still refused, now at exit 2. The Coldcard
+  message no longer suggests `--format sparrow` and adds `For a
+  Coldcard running Edge firmware, use --format coldcard-edge.`; this
+  GUI's dropdown has no `coldcard-edge`, so run the CLI for it.
+- **`export-wallet` with `--format sparrow` and `--descriptor`.**
+  Refused at exit 64 (it was exit 1); the message says it needs
+  `--scheme`, which is the form's `--template`.
+- **`export-wallet` with `--format bip388`.** A descriptor whose
+  taproot internal key is a literal key (a NUMS point) is refused
+  (exit 2, `error: --format bip388 cannot express the literal key …`),
+  where it printed at exit 0; use `--format descriptor` or `--format
+  bitcoin-core`. A key whose master fingerprint is `00000000` now adds
+  `warning: key [00000000/…] has master fingerprint 00000000; a signer
+  that checks key origins may refuse this wallet or fail to sign. …`;
+  give the key's real fingerprint.
+- **`export-wallet` and `convert` with `--network mainnet` and test
+  keys or a test coin type.** `tpub` keys under `--network mainnet`
+  (`error: network mismatch: keys @0, @1 and @2 are test-network keys
+  (tpub), but --network is mainnet. Nothing was written. …`), or a
+  `--path` with coin type `1'` under mainnet, are refused at exit 8,
+  where they printed at exit 0. Set `--network` to the keys' network.
+  The override the message names, `--accept-coin-type-mismatch`, is
+  not on this GUI's form. A signet or testnet run whose input names no
+  network now prints `warning: this run is on signet, a test network,
+  because --network says so; …`.
+- **`restore` with `--origin` and a single-key `--template`.** The
+  `--origin` now sets the account: `--template bip84 --origin
+  m/84'/1'/5'` prints the account-5 wallet, where it printed account 0
+  and ignored `--origin`. Clear `--origin` to get account 0.
+- **`restore --md1` of a taproot policy whose internal key is a
+  cosigner** (`tr(@0,sortedmulti_a(2,@1,@2))`). The header reads
+  `miniscript policy restore (3 cosigners)` with `note: cosigner @0 is
+  the internal key: it can spend alone by key path (general policy,
+  not k-of-n).`, where it read `2-of-3 multisig restore`; in `--json`,
+  `threshold` is `null` and each key gains `"origin_source":"card"`.
+- **`restore` with `--format` and no `--template`.** Refused at
+  exit 64 (it was exit 2); the message names `--scheme`, the form's
+  `--template`.
+- **`convert` with `--account` and no target that uses it** (for
+  example `--from xpub=`). Refused at exit 64 (`error: --account is not
+  used by any requested --to target …; drop --account.`), where it was
+  ignored at exit 0. Clear `--account`.
+- **`derive-child` with `--from xprv=` of a key that is not a master
+  key.** Refused (exit 2; the error gives the key's depth and says it
+  is not a master key (depth 0)), where it printed a child at exit 0.
+  Give the master xprv or the seed phrase.
+- **`build-descriptor`.** `--older` above 65535 is refused (exit 2),
+  and `--allow repeated-keys` with `--format bip388` is refused
+  (exit 2); both printed at exit 0. Valid input prints the same
+  descriptor and JSON.
+- **`import-wallet` and `inspect`.** A Coldcard file with a repeated
+  `Policy:` line is refused (exit 2; the error names the line of the
+  repeated `Policy:` header), where it imported at exit 0.
+  `inspect --md1` of a string with a
+  character outside the codex32 alphabet names it (`character 'š' not
+  in codex32 alphabet`, exit 2), where it reported a BCH checksum
+  failure at exit 1.
+- **`xpub-search` and `word-card --decode`.** `path-of-xpub` searches
+  161 candidate paths by default, where it searched 140, and a window
+  past account 2^31 − 1 (`--min-account` plus `--number-of-accounts`)
+  is refused at exit 64, where it crashed at exit 101.
+  `passphrase-of-xpub --json` reports `matched_candidate_line` but no
+  longer prints `matched_passphrase`. `word-card --decode` now reads a
+  plate whose last or second-to-last word was mis-copied (exit 0,
+  `truncated: false`), where it refused it (exit 2) or reported
+  `truncated: true`.
 
 Then `ms`, eight outputs:
 
@@ -175,7 +295,7 @@ Then `ms`, eight outputs:
   supported by this ms (no seed or xprv card can be read yet); nothing
   was checked`, exit 3.
 
-Then `mk`, seven outputs:
+Then `mk`, six outputs:
 
 - **`mk encode`.** stdout carries each unbroken string once, one per
   line, where it carried them in groups of five (with a blank line
@@ -187,23 +307,13 @@ Then `mk`, seven outputs:
 - **`mk encode` with `--separator`.** `hyphen` and `comma` (and the
   literals `-` and `,`) are now refused (exit 64), with a message
   naming `--separator space`.
-- **An invalid card.** `mk decode`, `mk verify`, `mk inspect`,
-  `mk derive` and `mk address` now exit 1 for an invalid card, where
-  they exited 2. `mk repair` still exits 2.
 - **A chunked card.** `mk inspect` now ends with a
-  `chunk_set_id: <id> (stamped)` line. When the stamped id is not the
-  one derived from the card's content, as on every mk1 card
-  `mnemonic bundle` makes, `mk decode`, `mk inspect`, `mk verify`,
-  `mk derive` and `mk address` print a stderr `warning: this key
-  card's stamped chunk-set id (…) was not derived from its content,
-  …` that ends by advising a re-mint, and `mk verify` repeats it on
-  stdout after its `OK:` line; exit codes are unchanged. A bundle card
-  is stamped from its wallet's policy id on purpose: do not re-mint
-  it.
+  `chunk_set_id: <id> (stamped)` line.
 - **A card that error correction repaired.** `mk decode` and
   `mk verify` now print a stderr `note: BCH error-correction repaired
   this card while decoding -- chunk <i>: <n> correction(s). …` that
-  names `mk repair`; exit codes and stdout are unchanged.
+  names `mk repair`, and `mk decode` then exits 16 (a correction was
+  applied), where it exited 0; stdout is unchanged.
 - **`mk verify` with several stubs.** `--policy-id-stub` (or
   `--from-md1`) values given in another order than the card's now
   pass (exit 0, with a stderr note), where they failed at exit 4.
