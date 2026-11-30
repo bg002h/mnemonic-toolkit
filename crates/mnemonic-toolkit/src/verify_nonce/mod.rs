@@ -2989,8 +2989,10 @@ fn finish(report: &mut Report) {
         .iter()
         .any(|s| s.verdict == "invalid-signature");
     if seed_sigs == 0 && !invalid_any {
+        // Nothing checked is exactly 2 (Brian Q6, 2026-11-29): no bit 4,
+        // since bit 4 says a check ran and could not confirm.
         report.no_seed_signature = true;
-        bits |= Bits::INVALID;
+        bits = Bits::INVALID;
     }
     if seed_sigs > 0 || invalid_any {
         report.seen.insert("nonce");

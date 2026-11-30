@@ -29,9 +29,9 @@ Exit codes add up: 0 all signatures match and the device changed
 nothing unexpected; 1 a mismatch (an ECDSA nonce that is not the
 expected one, a sighash you did not request, a signature on a taproot
 path the PSBT did not ask for); 2 an invalid signature or a PSBT the
-device changed in a way it may not; 4 something could not be verified
+device changed in a way it may not, or no signature from the seed at all (the message names each missing key and how to get it); 4 something could not be verified
 (a random-aux taproot signature, a seed key the PSBT asks to sign left
-unsigned, a weaker check without `--unsigned-psbt`, a field the device
+unsigned while another was checked, a weaker check without `--unsigned-psbt`, a field the device
 added, or a final stack whose script shape the command cannot check,
 note `unsupported-script-shape`); 8 a refused input such as a secret on argv; 32 an I/O
 error; 64 a usage error. The full table, the verdicts and

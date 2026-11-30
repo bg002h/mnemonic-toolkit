@@ -1,6 +1,6 @@
 # SPEC: `mnemonic verify-nonce` (signing-device deterministic-nonce check)
 
-Status: revision 10, 2026-11-28 (R0-R8 findings folded, §10). Decisions 1-5 accepted by
+Status: revision 11, 2026-11-28 (R0-R8 findings folded, §10). Decisions 1-5 accepted by
 Brian 2026-11-28, plus the explanation requirement (§6a). Decision 5 is refined by the
 R0 re-signing recommendation (§2, §8): still no new dependency, and now no home-grown
 nonce code either.
@@ -35,14 +35,16 @@ Decisions:
    and the variant is a property of the device, held constant across a run (§4.4, R0 C1).
 5. No new dependency (accepted). Refined: expected signatures come from libsecp256k1's
    own signing functions, not from a reimplementation of RFC 6979 or BIP 340.
-6. (Author's call, open to Brian.) An ECDSA signature matching no deterministic scheme is
+6. (Brian 2026-11-29, Q5: kept.) An ECDSA signature matching no deterministic scheme is
    NO (1), while a non-zero-aux taproot signature is UNVERIFIED (4). Reason: RFC 6979 is
    the norm for ECDSA and a non-deterministic ECDSA nonce is a definite "no, not
    deterministic", whereas BIP 340 itself recommends randomness, so for taproot the tool
    simply cannot say.
-7. (Author's call, open to Brian.) A seed key the operator's PSBT says should sign but
-   the device left unsigned is UNVERIFIED (4): which keys a device signs with is a free
-   choice that could carry bits, so a run with one cannot exit 0.
+7. (Brian 2026-11-29, Q6.) A seed key the operator's PSBT says should sign but the signed
+   input lacks is `unsigned`. If no seed signature was checked, the run is INVALID (exactly
+   2), like a typo; if some were, their results stand and each `unsigned` adds UNVERIFIED
+   (4), because which keys a device signs with is a free choice that could carry bits.
+   Either way stderr names each missing key and how to get its signature (§6).
 
 ## 2. Background
 
@@ -251,8 +253,8 @@ verifies against a non-seed key is `not-this-seed`; one that verifies against no
 - Taproot, internal key not a seed key: every (seed key, leaf) pair where the key is a
   `CHECKSIG*` operand of the leaf.
 
-A member of the signing set with no signature is `unsigned`: UNVERIFIED (4), because
-which keys a device chooses to sign with is itself a free choice (decision 7).
+A member of the signing set with no signature is `unsigned` (decision 7): UNVERIFIED (4)
+when a seed signature was checked, else the run is 2 (§6).
 
 ### 4.3 Bind the key to the coin, rebuild the message
 
@@ -357,7 +359,7 @@ owned buffers are `Zeroizing`, the keys are a test seed's.
 | `unverifiable` | taproot signature that is not the zero-aux one (variant not pinned) | 4 |
 | `invalid-signature` | does not verify against its bound seed key and the sighash, or a 65-byte taproot `…00` | 2 |
 | `not-this-seed` | made by a key that is not the seed's; listed, not counted | none |
-| `unsigned` | a member of the signing set (§4.2) with no signature | 4 |
+| `unsigned` | a member of the signing set (§4.2) with no signature | 4 (the run is 2 when nothing was checked, §6) |
 
 Notes that set 4 beside the verdicts: the §4.0 notes, `partial-leaf-set`, and
 `unsupported-script-shape` (a final stack whose script or leaf shape the verb cannot
@@ -398,17 +400,23 @@ Exit codes (constellation summable scheme, `SPEC_constellation_exit_codes.md` re
 | --- | --- | --- |
 | 0 | OK | ≥ 1 signature checked and all `match` |
 | 1 | NO | ≥ 1 `mismatch` |
-| 2 | INVALID | ≥ 1 `invalid-signature` or input error; malformed PSBT or transaction; ntxid differs; PSBT v2; no signature from this seed (the message gives the computed master fingerprint and suggests checking the passphrase); `--origin-path` disagreeing with a record, or `--input` out of range |
-| 4 | UNVERIFIED | ≥ 1 `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any §4.0 note (`device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`), `partial-leaf-set` or `unsupported-script-shape` (§4.2) |
+| 2 | INVALID | ≥ 1 `invalid-signature` or input error; malformed PSBT or transaction; ntxid differs; PSBT v2; no signature from this seed (the message gives the computed master fingerprint and suggests checking the passphrase); no seed signature checked because the signed input lacks them (every seed key `unsigned`); `--origin-path` disagreeing with a record, or `--input` out of range |
+| 4 | UNVERIFIED | ≥ 1 `unverifiable`, or ≥ 1 `unsigned` beside a checked seed signature; every run without `--unsigned-psbt`; any §4.0 note (`device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`), `partial-leaf-set` or `unsupported-script-shape` (§4.2) |
 | 8 | REFUSED | a secret on argv (argv guard) |
 | 32 | IO | unreadable file, unwritable stdout |
 | 64 | USAGE | bad command line, two stdin readers, neither or both of `--psbt` / `--signed-tx`, `--signed-tx` without `--unsigned-psbt`; never combined |
 | 101 | INTERNAL | a bug, e.g. the low-R cap reached or a zero scalar; never combined |
 
-Bits combine (mismatch + unverifiable = 5). Nothing checked is 2, never 0. A malformed
+Bits combine (mismatch + unverifiable = 5). Nothing checked is exactly 2: never 0, and a 4 note is still listed but adds no bit (bit 4 means a check ran and could not confirm). A malformed
 PSBT or another whole-run failure prints the error only: no report, no explanation.
 An `--origin-path` that disagrees with the PSBT's own record is 2, not 1: it says the
 inputs disagree with each other, not that the device failed.
+
+Missing signatures (decision 7). Stderr gives, for each `unsigned` row,
+`verify-nonce: missing signature: input <i>, key <pubkey> (<origin path>)`, then once
+`verify-nonce: to get a missing signature, sign the PSBT with the device that holds that key and give the PSBT it returns as --psbt (or its transaction as --signed-tx, with --unsigned-psbt)`.
+When nothing was checked these follow `verify-nonce: nothing checked: no seed key has signed (master fingerprint <fp>)`;
+the wrong-seed line (`...; check the seed, the passphrase and --origin-path`) is printed only when there is no `unsigned` row.
 
 New `ToolkitError` variants are added alphabetically and get rows in the R13 exit-code
 table test.
@@ -460,7 +468,7 @@ raw-low-s case; internal key, output key and nonce R each with odd and even y.
 - rewritten `witness_utxo` amount in the device PSBT, with `--unsigned-psbt` → 2
 - tampered signature in `partial_sigs` under a seed key → `invalid-signature` (2), not dropped; high-S in `partial_sigs` → `high-s` (1)
 - 65-byte taproot `…00` signature, in `tap_key_sig` and in a witness → `invalid-signature` (2)
-- two seed inputs, one signed and matching → 4 (`unsigned`); the same with `--input` naming only the signed one → 0
+- two seed inputs, one signed and matching → 4 (`unsigned`); stderr names input 1's key and the remedy; a random-nonce signature on input 0 instead → 5, a tampered one → 6; the same with `--input` naming only the signed one → 0
 - taproot input with a seed internal key and a seed leaf key: key-path signature only → 0; script-path signature only → `path-not-requested` (1)
 - no `--unsigned-psbt`, every signature matching → 4 (`expectations-from-device`)
 - operator PSBT already holding a cosigner's `partial_sigs`: device keeps it → 0; device drops or changes it → 2
@@ -484,7 +492,7 @@ raw-low-s case; internal key, output key and nonce R each with odd and even y.
 - signature with a non-requested sighash type → `sighash-not-requested`; taproot 65-byte ALL where DEFAULT implied → same
 - high-S signature → `high-s` (1)
 - later grind counter → `grind-not-first`; random-nonce ECDSA → `mismatch` and the run finishes in under 2 s
-- tampered signature → `invalid-signature` (2); no seed signature → 2 with the fingerprint in the message
+- tampered signature → `invalid-signature` (2); device PSBT with no seed signature, with and without `--unsigned-psbt` → exactly 2, stderr `nothing checked`, the key and the remedy, not the wrong-seed hint; the same via `--signed-tx` (2-of-3 finalized by the two cosigners) → 2; another seed without `--unsigned-psbt` → exactly 2 with the fingerprint and the wrong-seed hint; a binding error with nothing checked plus `utxo-from-device` → 2
 - `--unsigned-psbt` + `--signed-tx` P2SH-P2WPKH → `match` (ntxid); different ntxid → 2; neither or both of `--psbt` / `--signed-tx` → 64
 - finalized P2WSH 2-of-3 holding two seed keys, via `--origin-path @0=… @0=…` → two `match`es; finalized with no records and no path → `no-key-info` (2)
 - legacy SIGHASH_SINGLE bug; `non_witness_utxo` hash mismatch → 2; missing taproot prevout → 2, and with ACP → checked
@@ -507,7 +515,6 @@ mnemonic-gui PR updates `src/schema/mnemonic.rs`.
 
 - Which devices use which scheme: a measurement for the tool, not a vendor claim.
 - PSBT v2, anti-exfil sessions, MuSig2: out of scope for v1.
-- Decision 6 (ECDSA no-match 1 versus taproot 4) awaits Brian's confirmation.
 
 ## 10. Review record
 
@@ -571,3 +578,5 @@ sign-without-finalizing; N1 signature fields named.
 R8 fold (text only): I1 a held cosigner's signature must be byte-identical, other
 verifying operand signatures stay `not-this-seed`, test rewritten; M1 forced drops not
 counted; M2 §4.1 wording; N1 §8 lines repaired.
+
+Brian 2026-11-29: Q5 keeps decision 6; Q6 rewrites decision 7 and makes nothing-checked exactly 2 (architect-tk237-q6-1130).

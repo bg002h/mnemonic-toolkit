@@ -3779,7 +3779,7 @@ two is a usage error (64).
 | `unverifiable` | a taproot signature that is not the zero-aux one (BIP 340 recommends random aux, so nothing outside the device can predict its nonce) | 4 |
 | `invalid-signature` | does not verify against its seed key and the sighash, or a 65-byte taproot signature ending `00` | 2 |
 | `not-this-seed` | a verifying signature by a cosigner key of the input's script or leaf; on a taproot key path, only the key-path signature your `--unsigned-psbt` already held (any other key-path signature by a key the seed does not derive is 2, `unexpected-signature`); listed, not counted | — |
-| `unsigned` | a seed key the operator's PSBT says should sign, left unsigned (which keys a device signs with is a free choice) | 4 |
+| `unsigned` | a seed key the operator's PSBT says should sign, left unsigned (which keys a device signs with is a free choice); stderr names it and how to get its signature | 4; the run is 2 when no seed signature was checked |
 
 **The sighash type.** The requested type is the input's `sighash_type`
 in `--unsigned-psbt`; absent, it is ALL for ECDSA and DEFAULT (a 64-byte
@@ -3808,17 +3808,30 @@ an unverifiable signature is 5).
 |---|---|
 | 0 | at least one signature checked, and every one `match` |
 | 1 | at least one `mismatch` |
-| 2 | an `invalid-signature` or an input error (`device-altered-psbt`, `unexpected-signature`, `unexpected-witness-data`, `derivation-mismatch`, `merkle-root-missing`, `no-key-info`, a binding failure, a missing prevout, OP_CODESEPARATOR, an uncompressed key, a leaf version other than 0xc0); a malformed PSBT or transaction; a different ntxid; PSBT v2; no signature from this seed (stderr gives the computed master fingerprint: check the passphrase); `--origin-path` disagreeing with a record; `--input` out of range |
-| 4 | an `unverifiable` or `unsigned`; every run without `--unsigned-psbt`; any of the notes `device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`, `partial-leaf-set`, `unsupported-script-shape` |
+| 2 | an `invalid-signature` or an input error (`device-altered-psbt`, `unexpected-signature`, `unexpected-witness-data`, `derivation-mismatch`, `merkle-root-missing`, `no-key-info`, a binding failure, a missing prevout, OP_CODESEPARATOR, an uncompressed key, a leaf version other than 0xc0); a malformed PSBT or transaction; a different ntxid; PSBT v2; no signature from this seed (stderr gives the computed master fingerprint: check the passphrase); no seed signature checked because the PSBT or transaction lacks them (every seed key `unsigned`); `--origin-path` disagreeing with a record; `--input` out of range |
+| 4 | an `unverifiable`, or an `unsigned` beside a checked signature; every run without `--unsigned-psbt`; any of the notes `device-completed-psbt`, `utxo-from-device`, `record-from-device`, `cosigner-signature-omitted`, `device-finalized-psbt`, `partial-leaf-set`, `unsupported-script-shape` |
 | 8 | a secret on argv (nothing is read or printed) |
 | 32 | an unreadable file, an unwritable stdout |
 | 64 | a bad command line, two stdin readers, neither or both of `--psbt` / `--signed-tx`, `--signed-tx` without `--unsigned-psbt` |
 | 101 | a bug (for example the low-R loop's cap of 256 reached) |
 
-Nothing checked is 2, never 0. A malformed PSBT or another whole-run
+Nothing checked is exactly 2: never 0, and a note still listed adds no 4. A malformed PSBT or another whole-run
 failure prints the error only, with no report. An input error stops
 that input only; the others are still reported. The JSON `exit_code`
 field equals the process exit.
+
+A missing seed signature is named on stderr, in text and JSON mode:
+
+```text
+verify-nonce: nothing checked: no seed key has signed (master fingerprint <fp>)
+verify-nonce: missing signature: input <i>, key <pubkey> (<origin path>)
+verify-nonce: to get a missing signature, sign the PSBT with the device that holds that key and give the PSBT it returns as --psbt (or its transaction as --signed-tx, with --unsigned-psbt)
+```
+
+With some signature checked, the first line is left out and the run
+adds 4. With no `unsigned` key (a wrong seed or passphrase) stderr
+instead says `verify-nonce: no signature from this seed was found (master
+fingerprint <fp>); check the seed, the passphrase and --origin-path`.
 
 ### What a pass proves, and what it cannot
 

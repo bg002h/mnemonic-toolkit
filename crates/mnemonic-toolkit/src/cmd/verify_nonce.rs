@@ -329,13 +329,38 @@ pub fn run<R: Read, W: Write, E: Write>(
     } else {
         write_text(&report, args, stdout)?;
     }
-    if report.no_seed_signature {
+    let missing: Vec<&engine::SigReport> = report
+        .signatures
+        .iter()
+        .filter(|s| s.verdict == "unsigned")
+        .collect();
+    if report.no_seed_signature && missing.is_empty() {
         writeln!(
             stderr,
             "verify-nonce: no signature from this seed was found (master fingerprint {}); check the seed, the passphrase and --origin-path",
             report.fingerprint
         )
         .map_err(ToolkitError::Io)?;
+    } else if report.no_seed_signature {
+        writeln!(
+            stderr,
+            "verify-nonce: nothing checked: no seed key has signed (master fingerprint {})",
+            report.fingerprint
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+    for s in &missing {
+        writeln!(
+            stderr,
+            "verify-nonce: missing signature: input {}, key {} ({})",
+            s.input,
+            s.pubkey.as_deref().unwrap_or("?"),
+            s.origin_path.as_deref().unwrap_or("?")
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+    if !missing.is_empty() {
+        writeln!(stderr, "{MISSING_REMEDY}").map_err(ToolkitError::Io)?;
     }
     if args.show_nonce {
         crate::secret_advisory::emit_output_class_advisory(
@@ -345,6 +370,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
     Ok(code)
 }
+
+const MISSING_REMEDY: &str = "verify-nonce: to get a missing signature, sign the PSBT with the device that holds that key and give the PSBT it returns as --psbt (or its transaction as --signed-tx, with --unsigned-psbt)";
 
 const NO_UNSIGNED_LINE: &str =
     "expectations taken from the device's own PSBT; give --unsigned-psbt to check against yours";

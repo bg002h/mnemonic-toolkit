@@ -2611,8 +2611,9 @@ fn invalid_p2tr_program_is_2() {
         sighash_type: TapSighashType::Default,
     });
     let o = check(&ser(&dev.psbt), Some(&op), &[]);
-    // 2 for the input, plus 4 for the device-supplied `witness_utxo`.
-    assert_eq!(o.code, 6, "{}\n{}", o.stdout, o.stderr);
+    // 2 for the input; nothing was checked, so the device-supplied
+    // `witness_utxo` note is listed but adds no 4 (Q6: nothing checked is exactly 2).
+    assert_eq!(o.code, 2, "{}\n{}", o.stdout, o.stderr);
     assert_eq!(errors(&o), vec!["binding".to_string()]);
     assert!(notes(&o).contains(&"utxo-from-device".to_string()));
 }
@@ -2962,4 +2963,131 @@ fn multi_a_forced_and_surplus_drop() {
     let o = run_signed_tx(&op, &as_signed_tx(&fx, &[(ScriptBuf::new(), w)]), &[]);
     assert_eq!(o.code, 4, "surplus drop: {}", o.stdout);
     assert!(notes(&o).contains(&"cosigner-signature-omitted".to_string()));
+}
+
+// ----- Q6 (Brian 2026-11-29): a seed signature the PSBT lacks -----
+
+const Q6_REMEDY: &str = "verify-nonce: to get a missing signature, sign the PSBT with the device that holds that key and give the PSBT it returns as --psbt (or its transaction as --signed-tx, with --unsigned-psbt)";
+
+fn q6_missing(i: usize, pubkey: &str, p: &str) -> String {
+    format!("verify-nonce: missing signature: input {i}, key {pubkey} ({p})")
+}
+
+/// Q6: no seed signature to check because the PSBT lacks it → exactly 2,
+/// naming each missing key and how to get it; never the wrong-seed hint.
+#[test]
+fn q6_nothing_checked_missing_signature_is_2() {
+    let a = Key::Seed(P0);
+    let fx = Fx::new(vec![Kind::Wpkh(a.clone())], 1);
+    let op = ser(&fx.psbt);
+    for with_op in [true, false] {
+        let o = check(&op, if with_op { Some(&op) } else { None }, &[]);
+        assert_eq!(o.code, 2, "op={with_op}\n{}\n{}", o.stdout, o.stderr);
+        assert!(
+            o.stderr.contains(&format!(
+                "verify-nonce: nothing checked: no seed key has signed (master fingerprint {})",
+                fp()
+            )),
+            "{}",
+            o.stderr
+        );
+        assert!(
+            o.stderr.contains(&q6_missing(0, &a.pk().to_string(), P0)),
+            "{}",
+            o.stderr
+        );
+        assert!(o.stderr.contains(Q6_REMEDY), "{}", o.stderr);
+        assert!(
+            !o.stderr.contains("check the seed, the passphrase"),
+            "{}",
+            o.stderr
+        );
+        assert_eq!(verdicts(&o), vec![("unsigned".into(), None)]);
+    }
+    // Without --unsigned-psbt the note is still listed; it adds no bit.
+    let o = check(&op, None, &[]);
+    assert!(notes(&o).contains(&"expectations-from-device".to_string()));
+}
+
+/// Q6, --signed-tx: the transaction carries only the cosigners' signatures → 2.
+#[test]
+fn q6_signed_tx_without_seed_signature_is_2() {
+    let a = Key::Cos(1);
+    let b = Key::Seed(P0);
+    let c = Key::Cos(2);
+    let mut fx = Fx::new(vec![wsh_2of3(a.clone(), b.clone(), c.clone())], 1);
+    let op = ser(&fx.psbt);
+    put_ecdsa(&mut fx, 0, &a, N::C(0), 1);
+    put_ecdsa(&mut fx, 0, &c, N::C(0), 1);
+    let fin = finalize(&fx, 0, &ordered_sigs(&fx, 0, &[a.clone(), c.clone()]));
+    let o = run_signed_tx(&op, &as_signed_tx(&fx, &[fin]), &[]);
+    assert_eq!(o.code, 2, "{}\n{}", o.stdout, o.stderr);
+    assert!(
+        o.stderr.contains(&q6_missing(0, &b.pk().to_string(), P0)),
+        "{}",
+        o.stderr
+    );
+    assert!(o.stderr.contains(Q6_REMEDY), "{}", o.stderr);
+}
+
+/// Q6: some seed signatures checked → their results, plus 4 for the missing
+/// one with the same note (4; 5 with a mismatch; 6 with an invalid signature).
+#[test]
+fn q6_some_checked_missing_signature_adds_4() {
+    let a = Key::Seed(P0);
+    let b = Key::Seed(P1);
+    for (n, want) in [(N::LowR, 4), (N::Rand(7), 5)] {
+        let mut fx = Fx::new(vec![Kind::Wpkh(a.clone()), Kind::Wpkh(b.clone())], 1);
+        let op = ser(&fx.psbt);
+        put_ecdsa(&mut fx, 0, &a, n, 1);
+        let o = check(&ser(&fx.psbt), Some(&op), &[]);
+        assert_eq!(o.code, want, "{}\n{}", o.stdout, o.stderr);
+        assert!(
+            o.stderr.contains(&q6_missing(1, &b.pk().to_string(), P1)),
+            "{}",
+            o.stderr
+        );
+        assert!(o.stderr.contains(Q6_REMEDY), "{}", o.stderr);
+        assert!(!o.stderr.contains("nothing checked"), "{}", o.stderr);
+    }
+    // An invalid signature on input 0 is checked: 2 + 4 = 6.
+    let mut fx = Fx::new(vec![Kind::Wpkh(a.clone()), Kind::Wpkh(b.clone())], 1);
+    let op = ser(&fx.psbt);
+    let sig = put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    let mut c = sig.serialize_compact();
+    c[40] ^= 1;
+    fx.psbt.inputs[0].partial_sigs.insert(
+        a.pk(),
+        bitcoin::ecdsa::Signature {
+            signature: ecdsa::Signature::from_compact(&c).unwrap(),
+            sighash_type: EcdsaSighashType::All,
+        },
+    );
+    let o = check(&ser(&fx.psbt), Some(&op), &[]);
+    assert_eq!(o.code, 6, "{}\n{}", o.stdout, o.stderr);
+    assert!(
+        o.stderr.contains(&q6_missing(1, &b.pk().to_string(), P1)),
+        "{}",
+        o.stderr
+    );
+}
+
+/// Q6 rule "nothing checked is exactly 2": the wrong seed without
+/// --unsigned-psbt is 2 (not 6) and keeps its own hint.
+#[test]
+fn q6_wrong_seed_nothing_checked_is_exactly_2() {
+    let a = Key::Seed(P0);
+    let mut fx = Fx::new(vec![Kind::Wpkh(a.clone())], 1);
+    put_ecdsa(&mut fx, 0, &a, N::LowR, 1);
+    let f = Files::new();
+    let p = f.put("d", &ser(&fx.psbt));
+    let o = run_with(OTHER_ENTROPY, &["--psbt", &p], true);
+    assert_eq!(o.code, 2, "{}\n{}", o.stdout, o.stderr);
+    assert!(
+        o.stderr
+            .contains("check the seed, the passphrase and --origin-path"),
+        "{}",
+        o.stderr
+    );
+    assert!(!o.stderr.contains("missing signature"), "{}", o.stderr);
 }
