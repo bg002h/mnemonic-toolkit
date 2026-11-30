@@ -74,6 +74,84 @@ Re-invoke with all missing fields supplied.
 
 **Per-slot vs global field ordering:** when the missing set contains both global fields (e.g., `Threshold`, `WalletName`) and per-slot fields (e.g., per-cosigner `MasterFingerprint` for slots 0, 1, 2), the deterministic order is: ALL global-discriminant entries first in enum-discriminant order; THEN per-slot entries in (enum-discriminant, slot-index) tuple order. For example, a missing-set of {`Threshold` (global), `MasterFingerprint` for slots @0/@1, `DerivationPath` for slots @0/@1} emits in order: `Threshold`, `MasterFingerprint for slot @0`, `MasterFingerprint for slot @1`, `DerivationPath for slot @0`, `DerivationPath for slot @1` — globals first, then per-slot entries **grouped by enum discriminant, then ordered by slot index within each discriminant** (NOT interleaved across slots). Pin this ordering in `tests/export_wallet/multi_missing_fields_aggregate_refusal.stderr` (Phase 1).
 
+### Origin warnings (every format but coldcard-edge)
+
+Source: `design/FIX_tk_export_1130.md` sections 2.1 and 2.2 (the rule and the texts are ruled; the paragraphs below are those sections).
+
+#### Texts Texts (byte-exact stderr lines, each ending in a newline)
+
+`{label}` is the key's origin as `[fp/path]` (`[fp]` when the origin path is empty); a key with no origin is named by
+its own text (a hex key by its hex, row R16), with ` (@N)` appended on the `--scheme` / `--slot` arm (rule 2.2 item
+6). `{unit}` is `step` when `{steps}` is 1, else `steps`. `{n}` is the slot number of the key (rule 2.2 item 6).
+`{depth}` is the xpub's depth byte; `{dunit}` is `step` when `{depth}` is 1, else `steps`. `{where}` is
+`in its [fingerprint/path] in the descriptor` on the `--descriptor` arm and `in its [fingerprint/path] in the imported
+wallet` on the `--from-import-json` arm. The backticks below are literal (they match the existing `--scheme` refusal
+"Supply the key's real origin with `--slot @0.path=m/...`."). `[fingerprint/path]` is literal text.
+
+- **W-ZERO, `--scheme` arm:**
+  `` warning: key {label} has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint with `--slot @{n}.fingerprint=` (the signer holding the key shows it as its master fingerprint or XFP). ``
+- **W-ZERO, other arms:**
+  `warning: key {label} has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint {where} (the signer holding the key shows it as its master fingerprint or XFP).`
+- **W-DEPTH, `--scheme` arm:**
+  `` warning: key {label} has an origin path of {steps} {unit} but its xpub is at depth {depth}; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path ({depth} {dunit}) with `--slot @{n}.path=m/...`. ``
+- **W-DEPTH, other arms:**
+  `warning: key {label} has an origin path of {steps} {unit} but its xpub is at depth {depth}; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path ({depth} {dunit}) {where}.`
+- **W-DUP (two keys, neither the taproot internal key):**
+  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
+- **W-DUP (the first key of the pair is the taproot internal key):**
+  `warning: the internal key {label_a} and the leaf key {label_b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.`
+  (The threshold clause is omitted: the internal key is not in the leaf threshold.)
+
+No `convert` command is printed: `mnemonic convert --from phrase=- --to fingerprint` exits 64 without `--scheme`, so
+the way to learn the fingerprint is the signer's own display, as the text says.
+
+#### The rules The rules
+
+1. **Formats.** The warnings run for every `--format` value except `coldcard-edge`: `bitcoin-core`,
+   `bitcoin-core-addresses`, `bip388`, `coldcard`, `coldcard-multisig`, `jade`, `sparrow`, `specter`, `electrum`,
+   `green`, `bsms`, `descriptor` (12 values).
+2. **Arms.** Both `export-wallet` arms: `run` (`--descriptor`, and `--scheme` with `--slot`) and
+   `run_from_import_json` (`--from-import-json`, which passes the import arm: the remedy says `in the imported
+   wallet`). `restore --format` is not covered (S5: not in this PR; it gets the same warnings in its own small fix).
+3. **When.** Only after the wallet is written: after the stdout line and its watch-only note, or after the
+   `--output FILE` write. A call that refuses (any exit other than 0) prints none of them. The exit code is
+   unchanged (0). Stdout and the `--output` file are byte-identical to today.
+4. **Which keys.** The keys of the canonical descriptor (the text the format emits from), in this order: for `tr`,
+   the internal key, then every leaf's keys in leaf order; otherwise every key in descriptor order (miniscript
+   `for_each_key`). Each occurrence of a key expression is one key. Keys with or without an origin are enumerated.
+   W-ZERO applies to every key that has an origin, extended or single (hex or x-only public key). W-DEPTH applies
+   only to extended keys (xpub/tpub, single or multipath) that have an origin (it needs the depth byte). W-DUP
+   applies to every key, with or without an origin, extended or single. A key with no origin gives neither W-ZERO
+   nor W-DEPTH. Single-sig wallets are covered (S3).
+5. **Conditions.**
+   - W-ZERO: the origin fingerprint is `00000000`.
+   - W-DEPTH: the number of steps in the origin path differs from the xpub's depth byte (an empty path counts as 0
+     steps). A depth-0 master key written `[fp]xpub` is 0 = 0 and gives no warning. The child-number,
+     depth-0 own-fingerprint and depth-1 parent-fingerprint checks of `coldcard-edge` are not part of this rule.
+   - W-DUP (S4, I-1): two keys (i < j) are a duplicate when they have the same public key (the key's
+     own public key before any derivation: the single key itself, or the xpub's public key; inside `tr()` keys are
+     compared by their x-only form, so the 66-hex and the 64-hex spelling of one key are the same key; elsewhere as
+     points) AND at least one derived path in common. The derived
+     paths of an extended key are the concrete paths after the xpub, after expanding `<a;b>` into one path per
+     alternative, each path together with its wildcard (`*` and `*'` are distinct); a single key has one, the empty path with no wildcard. Origins
+     do not matter (one key under two fingerprints or two origin paths warns, R7). So `A/<0;1>/*` with `A/<1;2>/*`
+     is a duplicate (both derive `A/1/i`, R15), `A/0/*` with `A/0/*` is a duplicate, and `A/<0;1>/*` with
+     `A/<2;3>/*` is not (BIP-388 L195 allows it, G5). Two identical single (hex) keys are a duplicate (R16), and so are a single key and an xpub with that public key and no derivation suffix (R21), or the two spellings of one key inside `tr()` (R22); the same xpub with `/0/*` is not (G6).
+6. **Labels.** `{label}` gets ` (@N)` only on the `run` arm with `--scheme` (no `--descriptor`): for a `tr-*`
+   scheme with `--taproot-internal-key @K` the internal key is `@K` and the leaf keys are the other slots in
+   ascending order; with `--taproot-internal-key nums` the internal key is not an extended key (no warning) and
+   the leaf keys are `@0`, `@1`, ...; for every other scheme key j is `@j`. `--descriptor` and
+   `--from-import-json` labels have no ` (@N)`, and those arms print no `--slot` remedy.
+7. **Count and order.** One line per (key, condition) and one line per offending pair. Per key in key order:
+   W-ZERO, then W-DEPTH. After the last key, the W-DUP lines in (i, j) order. No line is printed twice; no
+   summary line follows.
+8. **Unchanged.** `--format coldcard-edge` (its refusals, texts, exit 2, and its four success warnings);
+   `--format bip388`'s repeated-key refusal (exit 2, S2) and every other refusal of every format, including the
+   `--scheme` refusal for a slot with no `@N.path=` whose default origin does not fit the xpub (exit 2: ``error: slot
+   @0: no `@0.path=` was given, and the default origin m/84'/0'/0' does not match the xpub's own header (depth 4,
+   child number 2') ...``; case (b) of the source FOLLOWUPS entry was already refused, so it is not a warning);
+   the watch-only note; the `--allow` notes; the network warnings; `restore`; `bundle`; `build-descriptor`.
+
 ## §5 Coldcard format (`--format coldcard`)
 
 Two artifact flavors selected by the resolved template's multisig predicate:

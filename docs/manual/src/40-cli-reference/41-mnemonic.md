@@ -1595,8 +1595,18 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
   by key path, which Coldcard prefers; and to check the first receive
   address against `--format bitcoin-core-addresses --count 1`.
 
-Edge 6.4.0X and later also import a BIP-388 policy (`--format bip388`);
-that route skips the checks above.
+Edge 6.4.0X and later also import a BIP-388 policy (`--format bip388`); that route skips the
+checks above and prints the warnings below instead (and refuses a repeated public key, as BIP-388 requires).
+
+### Origin warnings (every format but coldcard-edge)
+
+Every other `--format` writes the wallet as given and exits 0, then prints one `warning:` line on stderr for
+each key whose master fingerprint is `00000000` (an omitted `--slot @N.fingerprint=`), each key whose origin path
+has a different number of steps from its xpub's depth, and each pair of keys that share a public key and
+derive at least one path in common (one key under two origins, or a cosigner repeated as the taproot internal key). A signer that
+checks key origins may refuse such a wallet or fail to sign; supply the real fingerprint and path. The keys are
+named by their `[fingerprint/path]`, plus `(@N)` with `--scheme`. `--format coldcard-edge` refuses each of
+these instead, and `--format bip388` refuses a repeated public key.
 
 ### Watching a wallet Core will not describe (`--format bitcoin-core-addresses`)
 

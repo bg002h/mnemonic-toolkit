@@ -22,6 +22,14 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - Manual: chapter 33 (any cosigner can hold the key-path; `md decode` and `restore --md1` number keys by first
   occurrence; the five-key example gains its `/*`). Technical manual: the troubleshooting `BundleMismatch` row.
 
+### `export-wallet` warns on a zero fingerprint, an origin that does not fit the xpub, or a repeated key
+
+- **`export-wallet`** (every `--format` but `coldcard-edge`, with `--descriptor`, `--scheme` or
+  `--from-import-json`): after the wallet is written, one `warning:` line on stderr per key with master
+  fingerprint `00000000`, per key whose origin path length differs from its xpub depth, and per pair of keys with
+  the same public key and at least one derived path in common. Output and exit code (0) are unchanged.
+  `--format coldcard-edge` still refuses each case; `--format bip388` still refuses a repeated public key.
+
 ### A named wallet scheme is `--scheme`; `--template` and `--archetype` stay as hidden aliases
 
 - **`bundle`, `verify-bundle`, `convert`, `export-wallet`, `restore`**: `--template NAME` is now `--scheme NAME`
@@ -107,7 +115,7 @@ this entry supersedes them.
 - **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
   `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
   experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
-  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 1)
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 2)
   what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
   internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
   (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
@@ -116,7 +124,7 @@ this entry supersedes them.
   Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
   cosigner, that the internal key can spend alone by key path, and to check the first receive address against
   `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
-  `--format coldcard-edge` (exit 1).
+  `--format coldcard-edge` (exit 2).
 - **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
   Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
 - The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
