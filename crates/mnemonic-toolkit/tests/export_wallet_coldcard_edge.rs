@@ -339,7 +339,9 @@ fn coldcard_edge_refuses_origin_without_path() {
 
 #[test]
 fn coldcard_edge_refuses_path_depth_mismatch() {
-    // No `.path=`: the depth-4 A gets the default 3-component 87'/0'/0'.
+    // No `.path=`: the depth-4 A would get the default 3-component 87'/0'/0'.
+    // With toolkit#4/#5 (#227) the slot resolver refuses that first (exit 2,
+    // kind "conflict"), before any coldcard-edge check runs.
     let slots = vec![
         (A_XPUB, Some(A_FP), None),
         (B_XPUB, Some(B_FP), None),
@@ -352,13 +354,55 @@ fn coldcard_edge_refuses_path_depth_mismatch() {
         "2",
         &slots,
     ));
+    assert_eq!(o.code, 2, "exit 2 expected; stderr:\n{}", o.stderr);
+    assert!(o.stdout.is_empty(), "a refusal writes nothing to stdout");
+    for n in ["slot @0", "no `@0.path=` was given", "depth 4"] {
+        assert!(
+            o.stderr.contains(n),
+            "stderr must carry {n:?}; got:\n{}",
+            o.stderr
+        );
+    }
+    assert!(
+        !o.stderr.contains("experimental Edge firmware"),
+        "no success warning on a refusal: {}",
+        o.stderr
+    );
+
+    // Sibling case that still reaches the coldcard-edge check: a typed
+    // 3-step `@0.path=` on the depth-4 A is not checked by the resolver, so
+    // coldcard-edge's own length rule (E8) refuses it.
+    let mut slots = abc();
+    slots[0].2 = Some("m/87'/0'/0'");
+    let o = run_owned(&template_args(
+        "tr-sortedmulti-a",
+        "coldcard-edge",
+        "@0",
+        "2",
+        &slots,
+    ));
     assert_refused(&o, &["depth 4", "3 steps", "@0"]);
 }
 
 #[test]
 fn coldcard_edge_refuses_slot_path_m_on_deep_xpub() {
+    // A typed `m` is honoured (not defaulted): a 0-step origin on a depth-4
+    // xpub is refused by coldcard-edge's no-derivation-path rule.
     let mut slots = abc();
     slots[0].2 = Some("m");
+    let o = run_owned(&template_args(
+        "tr-sortedmulti-a",
+        "coldcard-edge",
+        "@0",
+        "2",
+        &slots,
+    ));
+    assert_refused(&o, &["no derivation path", "depth-4", "@0"]);
+
+    // Sibling case: a typed 3-step path on the same depth-4 xpub reaches the
+    // length rule (E8).
+    let mut slots = abc();
+    slots[0].2 = Some("m/87'/0'/0'");
     let o = run_owned(&template_args(
         "tr-sortedmulti-a",
         "coldcard-edge",
@@ -631,6 +675,9 @@ fn bundle_md1(template: &str) -> Vec<String> {
         &format!("@2.phrase={C2}"),
         "--json",
         "--no-engraving-card",
+        // c8f1a387: a defaulted origin exits 4; state the family.
+        "--multisig-path-family",
+        "bip87",
     ]);
     assert_eq!(o.code, 0, "{}", o.stderr);
     let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
@@ -673,10 +720,16 @@ fn coldcard_edge_refuses_wsh_multisig_with_pointer() {
         &format!("@0.xpub={A_XPUB}"),
         "--slot",
         &format!("@0.fingerprint={A_FP}"),
+        // #227: a deep xpub needs its typed origin, or the slot resolver
+        // refuses before the coldcard-edge shape check.
+        "--slot",
+        &format!("@0.path=m/{A_PATH}"),
         "--slot",
         &format!("@1.xpub={B_XPUB}"),
         "--slot",
         &format!("@1.fingerprint={B_FP}"),
+        "--slot",
+        &format!("@1.path=m/{B_PATH}"),
     ]
     .iter()
     .map(|s| s.to_string())
