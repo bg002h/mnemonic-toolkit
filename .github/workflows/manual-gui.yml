@@ -24,7 +24,7 @@ name: manual-gui
 
 on:
   push:
-    branches: [master, 'ci/**']
+    branches: [master]
     tags:
       - 'manual-gui-v*'
   workflow_dispatch:
