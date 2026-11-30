@@ -32,7 +32,7 @@ inputs — [`--phrase`](#ms-split-phrase) XOR
 - [`--hex`](#ms-split-hex) — raw hex entropy to split (XOR with `--phrase`, secret-bearing)
 - [`--threshold`](#ms-split-threshold) — threshold K, minimum shares to recombine (required; `2..=9`)
 - [`--shares`](#ms-split-shares) — total shares N to produce (required; `K..=31`)
-- [`--language`](#ms-split-language) — BIP-39 wordlist for `--phrase` (default `english`; ignored under `--hex`)
+- [`--language`](#ms-split-language) — BIP-39 wordlist for `--phrase` (default `english`; a non-English value is refused under `--hex`)
 - [`--json`](#ms-split-json) — emit a single JSON object on stdout instead of multi-line text
 - [`--in`](#ms-split-in) — read the BIP-39 phrase from a file (never hex)
 - [`--out`](#ms-split-out) — write the artifact to a file (owner-only `0600`, overwrites)
@@ -115,7 +115,8 @@ Optional; defaults to `english`. Dropdown widget; 10 valid values,
 hyphenated Chinese tokens (see [§61 cross-tab
 divergence](#ms-per-tab-reference)). A non-English wordlist
 produces a `mnem` share-set (the language travels on the wire);
-ignored when [`--hex`](#ms-split-hex) is the chosen mode.
+a non-English value is refused (exit 64) when [`--hex`](#ms-split-hex)
+is the chosen mode, because a `--hex` card carries no language.
 
 ### Outline {#ms-split-language-outline}
 

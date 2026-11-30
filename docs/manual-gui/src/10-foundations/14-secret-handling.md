@@ -294,7 +294,16 @@ ones included, because those names belong to the GUI's own channels.
 - **Copy command.** The copied text never contains a secret value and
   never contains `--allow-argv-secret`. It is built from the Linux
   plan on **every** OS, with one comment line per secret telling you
-  how to supply it in your shell:
+  how to supply it in your shell. It starts with one more comment
+  line naming the CLI version it needs (`REM` instead of `#` in the
+  Windows copy), because an older CLI can read a reference as the
+  secret itself:
+
+  ```text
+  # Needs mnemonic <pinned version> or newer: an older mnemonic can take an @env:/stdin reference below literally as the secret.
+  ```
+
+  and then:
 
   ```text
   # --from phrase=: IFS= read -rs MNEMONIC_GUI_S0; export MNEMONIC_GUI_S0   (fish: read -s -x --delimiter \n MNEMONIC_GUI_S0)
@@ -383,14 +392,12 @@ the all-`abandon` phrase and the passphrase `TREZOR` (fingerprint
 - **At a terminal**, `--passphrase -` (or `--passphrase-stdin`) prints
   `Enter passphrase:` on stderr and reads one line without echoing it.
   Anything typed or pasted after that line is **discarded** rather than
-  left for your shell to run, and a masked preview of each discarded
-  line is printed:
+  left for your shell to run, and one line says how many lines were
+  discarded (none of their text is shown):
 
   ```text
   Enter passphrase:
-  note: discarded 2 line(s) typed after the passphrase (not run, not used):
-    curl exa… (2 words, 16 chars)
-    echo hel… (3 words, 16 chars)
+  note: discarded 2 line(s) typed after the passphrase (not run, not used; not shown)
   ```
 
 The GUI never relies on your typing `-` at such a prompt: it has no

@@ -147,7 +147,7 @@ impl WalletFormatEmitter for BsmsEmitter {
         Ok(body)
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "txt"
     }
 }

@@ -16,8 +16,9 @@ conditional-visibility engine at
 `mnemonic-gui/src/form/conditional::ms_encode` mirrors the rule:
 when neither is set, both are marked `Required`; when one is
 set, the other is `Disabled` (and `--language` is `Hidden` when
-`--hex` is the chosen mode, because the binary ignores it on the
-hex path).
+`--hex` is the chosen mode, because a `--hex` card carries no
+language and the binary refuses a non-English `--language` with
+`--hex`).
 
 > **GUI form:** see [GUI Forms › ms › encode](#gui-form-ms-encode).
 
@@ -94,9 +95,9 @@ bytes, corresponding to 12 / 15 / 18 / 21 / 24-word BIP-39
 phrases). The GUI renders this as a `SecretLineEdit` widget.
 
 When `--hex` is the chosen mode, the conditional-visibility
-engine `Hides` [`--language`](#ms-encode-language) because the
-binary ignores `--language` on the hex path (the wordlist only
-matters for phrase parsing, and hex skips that step).
+engine `Hides` [`--language`](#ms-encode-language): a hex card
+carries no wordlist language, and the binary refuses a non-English
+`--language` beside `--hex` (exit 64), so the GUI does not send one.
 
 ## `--language` {#ms-encode-language}
 

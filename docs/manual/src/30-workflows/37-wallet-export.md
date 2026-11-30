@@ -147,7 +147,7 @@ template:
 
 ```sh
 mnemonic export-wallet \
-  --descriptor 'tr(NUMS,sortedmulti_a(2,@0,@1,@2))' \
+  --descriptor 'tr(NUMS,sortedmulti_a(2,@0/*,@1/*,@2/*))' \
   --slot @0.xpub=<xpub-0> \
   --slot @1.xpub=<xpub-1> \
   --slot @2.xpub=<xpub-2> \
@@ -263,13 +263,17 @@ x1=xpub6DVvJu3xFotP7byMCoCa9B5EmDcCo9Yznz7kuEogMemnYTMumxxCnXhk1pfJZHPuoX79Hbjae
 
 mnemonic bundle \
   --network mainnet \
-  --descriptor 'wsh(sortedmulti(2,@0,@1))' \
+  --descriptor 'wsh(sortedmulti(2,@0/*,@1/*))' \
   --slot "@0.xpub=$x0" \
   --slot "@1.xpub=$x1"
 ```
 
 This emits the steel-engravable `md1` template card plus one `mk1` card
-per cosigner (no `ms1` — descriptor mode is watch-only). See
+per cosigner (no `ms1` — descriptor mode is watch-only). No `@N` names
+an origin, so the cards record this shape's canonical origin
+`m/48'/0'/0'/2'` (when each xpub's header agrees with it); `bundle`
+warns, prints the command that states it, and exits 4. Add
+`--slot @N.path=` with each cosigner's real path to state it. See
 [From a user-supplied descriptor](#from-a-user-supplied-descriptor) for
 the full bundle layout.
 
@@ -443,9 +447,14 @@ The same text is byte-identical to Jade's
 `--format jade` and the output is the same file. Both Coldcard and
 Jade firmware import this file via SD-card or QR-stream.
 
-Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not yet
-supported by either Coldcard or Jade firmware (tracked under
+Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not
+supported by mainline Coldcard or by Jade firmware (tracked under
 FOLLOWUPS `coldcard-tr-multi-a-pending-firmware` and
-`jade-tr-multi-a-pending-firmware`). For taproot multisig setup,
-use `--format bitcoin-core` (descriptor) or `--format sparrow`
+`jade-tr-multi-a-pending-firmware`). Coldcard's experimental **Edge**
+firmware does import it: use `--format coldcard-edge` with
+`--taproot-internal-key @N` (see "Coldcard Edge (taproot multisig)" in the
+`mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
+later also accept `--format bip388`, which skips the Edge checks
+`coldcard-edge` runs. For other taproot multisig setups, use
+`--format bitcoin-core` (descriptor) or `--format sparrow`
 (which supports taproot multisig via descriptor-passthrough).

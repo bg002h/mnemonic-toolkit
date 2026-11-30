@@ -84,7 +84,7 @@ enum Command {
     DecodeAddress(cmd::decode_address::DecodeAddressArgs),
     /// emit watch-only wallet artifacts (Bitcoin Core importdescriptors, BIP-388 wallet_policy)
     ExportWallet(cmd::export_wallet::ExportWalletArgs),
-    /// import a third-party wallet blob into an m-format bundle (v0.26.0 Phase 2: BSMS Round-2 only)
+    /// import a third-party wallet blob into an m-format bundle (BSMS, Bitcoin Core, Coldcard, descriptor, Electrum, Jade, Sparrow, Specter)
     ImportWallet(cmd::import_wallet::ImportWalletArgs),
     /// derive deterministic child entropy / keys from a master xprv (BIP-85)
     DeriveChild(cmd::derive_child::DeriveChildArgs),
@@ -118,7 +118,7 @@ enum Command {
     XpubSearch(cmd::xpub_search::XpubSearchArgs),
     /// verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
     VerifyMessage(cmd::verify_message::VerifyMessageArgs),
-    /// emit a watch-only restore document (single-sig) from a seed + optional passphrase
+    /// emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
     Restore(cmd::restore::RestoreArgs),
     /// build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
     BuildDescriptor(cmd::build_descriptor::BuildDescriptorArgs),
@@ -194,7 +194,7 @@ pub fn run() -> ExitCode {
     let stderr = &mut io::stderr();
 
     let result: Result<u8, ToolkitError> = match &cli.command {
-        Command::Bundle(args) => cmd::bundle::run(args, stdin, stdout, stderr).map(|_| 0),
+        Command::Bundle(args) => cmd::bundle::run(args, stdin, stdout, stderr),
         Command::VerifyBundle(args) => {
             cmd::verify_bundle::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
@@ -250,6 +250,11 @@ pub fn run() -> ExitCode {
         Command::WordCard(args) => cmd::word_card::run(args, stdin, stdout, stderr),
     };
 
+    // Brian's ruling of 2026-11-26: `bundle` (an origin the user did not supply)
+    // and `restore` (an origin the user asserted) exit 4 WITH their output; if
+    // that output never reached stdout, the run failed (1), as for repair/inspect.
+    let ok4_is_result =
+        matches!(result, Ok(4)) && matches!(cli.command, Command::Bundle(_) | Command::Restore(_));
     // The verb's own error line first (RepairShortCircuit prints nothing here), then the
     // write-error line from `finish_exit`.
     let code = match result {
@@ -266,7 +271,8 @@ pub fn run() -> ExitCode {
         }
     };
     let _ = sink.flush();
-    let exit4_is_result = matches!(cli.command, Command::Repair(_) | Command::Inspect(_));
+    let exit4_is_result =
+        ok4_is_result || matches!(cli.command, Command::Repair(_) | Command::Inspect(_));
     finish_exit(&sink, code, exit4_is_result)
 }
 
