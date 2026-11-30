@@ -1,5 +1,7 @@
 # `mnemonic` reference
 
+<!-- cspell:ignore Cbhr -->
+
 The integration-layer CLI for the m-format constellation. The subcommands:
 [`bundle`](#mnemonic-bundle), [`verify-bundle`](#mnemonic-verify-bundle),
 [`convert`](#mnemonic-convert), [`export-wallet`](#mnemonic-export-wallet),
@@ -1834,7 +1836,7 @@ of that fingerprint:
   single-key card) for such a key is consistent with it and gives the same
   result. Any other path stated for it, `--template` included, or an mk1
   card for it recording a path, is refused (exit 2,
-  `kind: "path-mismatch"`, "the key is the master key of <fp>"). A
+  `kind: "path-mismatch"`, "the key is the master key of `<fp>`"). A
   `--cosigner @N=<xpub>` for it must have depth 0. `--format coldcard`
   and `--format jade` refuse such a multisig (`a cosigner of this wallet
   sits on its master key (origin m), …`; exit 1) and name `sparrow`,
