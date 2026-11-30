@@ -62,7 +62,7 @@ impl WalletFormatEmitter for ElectrumEmitter {
             CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
         ) {
             return Err(ToolkitError::BadInput(format!(
-                "--format electrum does not yet support --scheme {} — Electrum's wallet-db does not currently ingest taproot multisig (tracked by FOLLOWUPS electrum-tr-multi-a-pending-libsecp-taproot). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+                "--format electrum does not yet support --scheme {} — Electrum's wallet-db does not currently ingest taproot multisig (tracked by FOLLOWUPS electrum-tr-multi-a-pending-libsecp-taproot). Use --format bitcoin-core or --format descriptor for taproot multisig watch-only setup (Sparrow cannot import taproot multisig).",
                 template.human_name(),
             )));
         }

@@ -23,7 +23,7 @@
 //!
 //! Taproot descriptors (`tr(...)`) are explicitly refused — BIP-386 is not in
 //! BIP-129 §1 prerequisites. The refusal points users at `--format
-//! bitcoin-core` or `--format sparrow` for taproot watch-only setup.
+//! bitcoin-core` or `--format descriptor` for taproot watch-only setup.
 //!
 //! v0.27.0 ingest does **not** add a 4-line lenient parser — closing the full
 //! round-trip with a 4-line-faithful parser is tracked by FOLLOWUP

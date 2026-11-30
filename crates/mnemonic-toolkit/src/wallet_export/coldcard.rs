@@ -270,7 +270,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
     ) {
         return Err(ToolkitError::BadInput(format!(
-            "--format coldcard does not yet support --scheme {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge.",
+            "--format coldcard does not yet support --scheme {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core or --format descriptor for taproot multisig watch-only setup (Sparrow cannot import taproot multisig). For a Coldcard running Edge firmware, use --format coldcard-edge.",
             template.human_name(),
         )));
     }

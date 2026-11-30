@@ -285,7 +285,7 @@ Format reference: <https://github.com/sparrowwallet/drongo/blob/master/src/main/
 - `masterFingerprint`: lowercase 8-hex (Sparrow convention).
 - `extendedPublicKey`: BIP-32 xpub form (Sparrow refuses SLIP-132 in import path).
 
-Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`): supported by Sparrow as descriptor-passthrough; emit `miniscript.script` from the canonical descriptor with the BIP-380 `#<8-char-checksum>` suffix STRIPPED. Sparrow's `defaultPolicy.miniscript.script` field is a bare miniscript policy expression (matching the `wpkh(@0/**)` / `wsh(sortedmulti(K,...))` shape used for every non-taproot template); the checksum is not valid miniscript grammar and Sparrow's policy parser would reject it (Phase 2 R1 fold C-1). Rides on existing v0.8 taproot-internal-key flag.
+Taproot script paths (FIX_tk_sparrow_taproot_1130): `--format sparrow` refuses `tr-multi-a`, `tr-sortedmulti-a`, and a `--descriptor` `tr(...)` with a script tree, on export-wallet and restore, with exit 2 (`BadInput`) and the line ``error: <T1>`` (T1 of the FIX, byte-exact), stdout empty. Sparrow imports P2TR only as single-signature (drongo ScriptType.java:1217-1218, Wallet.java:2327-2328). `--threshold` is not asked for first. Single-sig `bip86` is unchanged.
 
 ## §8 Specter Desktop format (`--format specter`)
 
@@ -454,7 +454,7 @@ pub(crate) enum WalletScriptType {
     P2shMulti,         // legacy multisig (sh-multi)
     P2shP2wshMulti,    // sh-wsh-multi / sh-wsh-sortedmulti
     P2wshMulti,        // wsh-multi / wsh-sortedmulti
-    P2trMulti,         // tr-multi-a / tr-sortedmulti-a (Sparrow + Specter only this cycle)
+    P2trMulti,         // tr-multi-a / tr-sortedmulti-a (refused by --format sparrow: FIX_tk_sparrow_taproot_1130)
 }
 
 pub(crate) fn script_type_from_template(t: &CliTemplate) -> WalletScriptType { ... }

@@ -864,8 +864,9 @@ impl ToolkitError {
                 "--format bsms does not support taproot import; BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real import support is tracked at FOLLOWUP \
                  `bsms-import-taproot-refusal-parity` (resolved v0.28.7). Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup."
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds single-signature \
+                 taproot only)."
                     .to_string()
             }
             // v0.28.0 P8B (plan-doc §S.8) — tightened BSMS taproot refusal.
@@ -875,13 +876,14 @@ impl ToolkitError {
             // class their input resolved to; the FOLLOWUP slug pointer
             // (`bsms-taproot-emit`) lets users tracking upstream BIP-129 work
             // grep the toolkit's tracker quickly; the alternative-format
-            // pointers ({bitcoin-core, sparrow}) match the prior text's hints.
+            // pointers ({bitcoin-core, descriptor}) match the prior text's hints.
             ToolkitError::BsmsTaprootRefused { script_type } => format!(
                 "--format bsms does not support taproot ({}); BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real emit support is tracked at FOLLOWUP \
                  `bsms-taproot-emit` and depends on a BIP-129 spec update. Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup.",
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds \
+                 single-signature taproot only).",
                 crate::wallet_export::script_type_short_name(script_type)
             ),
             ToolkitError::BuildDescriptorSpec(m) => m.clone(),
@@ -2122,7 +2124,7 @@ mod tests {
             "message must point at FOLLOWUP slug; got:\n{msg}"
         );
         assert!(
-            msg.contains("--format bitcoin-core") && msg.contains("--format sparrow"),
+            msg.contains("--format bitcoin-core") && msg.contains("--format descriptor"),
             "message must list both alternative formats; got:\n{msg}"
         );
     }

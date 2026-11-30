@@ -34,9 +34,14 @@ impl WalletFormatEmitter for GreenEmitter {
         // descriptor-mode invocations. See FOLLOWUP
         // `green-emitter-multisig-refusal-template-only` (resolved v0.28.7).
         if inputs.script_type.is_multisig() {
-            return Err(ToolkitError::BadInput(
-                "--format green does not support multisig — Blockstream Green's multisig setup is server-mediated (Green Multisig Shield) and not a file-import surface (tracked by FOLLOWUPS green-native-multisig-pending-server-support). Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only.".into(),
-            ));
+            let remedy = if inputs.script_type == WalletScriptType::P2trMulti {
+                "Use --format bitcoin-core or --format descriptor for taproot multisig watch-only (Sparrow cannot import taproot multisig)."
+            } else {
+                "Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only."
+            };
+            return Err(ToolkitError::BadInput(format!(
+                "--format green does not support multisig — Blockstream Green's multisig setup is server-mediated (Green Multisig Shield) and not a file-import surface (tracked by FOLLOWUPS green-native-multisig-pending-server-support). {remedy}"
+            )));
         }
         // v0.70.1 (Wave 1) — a general taproot POLICY (tap-script tree) is
         // classified P2tr but is not a Green-importable singlesig wallet.

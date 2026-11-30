@@ -457,5 +457,5 @@ firmware does import it: use `--format coldcard-edge` with
 `mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
 later also accept `--format bip388`, which skips the Edge checks
 `coldcard-edge` runs. For other taproot multisig setups, use
-`--format bitcoin-core` (descriptor) or `--format sparrow`
-(which supports taproot multisig via descriptor-passthrough).
+`--format bitcoin-core` (descriptor) or `--format descriptor`; Sparrow has no
+taproot multisig wallet type, so `--format sparrow` refuses it.
