@@ -289,6 +289,13 @@ pub enum ToolkitError {
     /// A nostr key (`npub`/`nsec` NIP-19 bech32 or 64-hex) failed to decode or
     /// validate (bad bech32/HRP/length, not-on-curve x-only, out-of-range scalar).
     NostrKeyParse(String),
+    /// `convert --phrase-out-dir`: an entry is already at the file's name and
+    /// it is not the same bytes (a different file, a symlink, a FIFO, a
+    /// directory, an oversized file). Nothing is written. Exit 1.
+    PhraseFileExists {
+        path: String,
+        reason: String,
+    },
     /// v0.75.0 `mnemonic inspect <md1>` — the canonical
     /// `md_codec::descriptor_to_template` renderer (relocated into md-codec
     /// 0.40.0) refused to render the keyless `@N` wallet-policy template for a
@@ -334,7 +341,8 @@ pub enum ToolkitError {
     /// Exit 2. Wired into `bundle_run` in Phase C.
     #[allow(dead_code)]
     SlotInputViolation {
-        /// "conflict" | "gap" | "invalid-set" | "duplicate-subkey" | "language-conflict".
+        /// "conflict" | "gap" | "invalid-set" | "duplicate-subkey" | "language-conflict"
+        /// | "path-mismatch" | "missing-origin".
         kind: &'static str,
         message: String,
     },
@@ -400,6 +408,19 @@ pub enum ToolkitError {
     /// not "widen --max-account". `candidates_tried` = #non-blank lines tried.
     XpubSearchPassphraseCandidatesExhausted {
         candidates_tried: usize,
+    },
+    /// `xpub-search address-of-seed`: a refusal that needs user input (a slot
+    /// without a key, more keys than slots, the same seed twice, private-key
+    /// material, a second stdin reader, a count above the ceiling, ...).
+    /// SPEC_xpub_search_address_of_seed §5. Also every xpub-search verb's
+    /// malformed `--add-path`. Exit 2. The message starts with the verb
+    /// (`address-of-seed: …`) and never carries a secret value.
+    XpubSearchRefusal(String),
+    /// `xpub-search address-of-seed`: a wallet was found but must be verified
+    /// (`twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown`,
+    /// `cap`). The report is already on stdout. Exit 4.
+    XpubSearchUnverified {
+        reasons: Vec<&'static str>,
     },
 }
 
@@ -672,6 +693,7 @@ impl ToolkitError {
             ToolkitError::MultisigConfig { .. } => 1,
             ToolkitError::NetworkRule { .. } => crate::network_rule::EXIT_NETWORK_MISMATCH,
             ToolkitError::NostrKeyParse(_) => 1,
+            ToolkitError::PhraseFileExists { .. } => 1,
             ToolkitError::Render(_) => 2,
             ToolkitError::Repair(_) => 2,
             ToolkitError::RepairShortCircuit { exit_code } => *exit_code,
@@ -684,6 +706,8 @@ impl ToolkitError {
             ToolkitError::WordCard(_) => 2,
             ToolkitError::XpubSearchNoMatch { .. } => 4,
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 4,
+            ToolkitError::XpubSearchRefusal(_) => 2,
+            ToolkitError::XpubSearchUnverified { .. } => 4,
         }
     }
 
@@ -741,6 +765,7 @@ impl ToolkitError {
             ToolkitError::MultisigConfig { .. } => "MultisigConfig",
             ToolkitError::NetworkRule { .. } => "NetworkRule",
             ToolkitError::NostrKeyParse(_) => "NostrKeyParse",
+            ToolkitError::PhraseFileExists { .. } => "PhraseFileExists",
             ToolkitError::Render(_) => "Render",
             ToolkitError::Repair(_) => "Repair",
             ToolkitError::RepairShortCircuit { .. } => "RepairShortCircuit",
@@ -755,6 +780,8 @@ impl ToolkitError {
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => {
                 "XpubSearchPassphraseCandidatesExhausted"
             }
+            ToolkitError::XpubSearchRefusal(_) => "XpubSearchRefusal",
+            ToolkitError::XpubSearchUnverified { .. } => "XpubSearchUnverified",
         }
     }
 
@@ -876,6 +903,10 @@ impl ToolkitError {
                 "{} reserved-not-emitted: {}; deferred to v0.2+",
                 source, detail,
             ),
+            ToolkitError::HrpMismatch { flag, expected, got } if got.is_empty() => format!(
+                "{flag} expects a value with HRP '{expected}', and this value does not start \
+                 with '{expected}1' (input withheld; HRP is not BCH-protected; re-type the prefix)"
+            ),
             ToolkitError::HrpMismatch { flag, expected, got } => {
                 format!(
                     "{flag} expects a value with HRP '{expected}', got '{got}' \
@@ -928,6 +959,10 @@ impl ToolkitError {
                     .unwrap_or(joined)
             }
             ToolkitError::NostrKeyParse(msg) => format!("nostr: {msg}"),
+            ToolkitError::PhraseFileExists { path, reason } => format!(
+                "--phrase-out-dir: {path} already exists and is not these words ({reason}); \
+                 nothing written. Move it aside or choose another directory"
+            ),
             // `RenderError`'s Display already carries a structural-guard message
             // ("malformed descriptor tree: …"); surface it via the source.
             ToolkitError::Render(e) => format!("inspect: template render failed: {e}"),
@@ -951,18 +986,20 @@ impl ToolkitError {
             ToolkitError::SlotInputViolation { message, .. } => message.clone(),
             ToolkitError::TemplateFormUnsupportedShape { message } => message.clone(),
             ToolkitError::UnknownHrp { got, expected_one_of } => {
-                // v0.53.3 (audit M11 rider): truncate the echo to the FIRST
-                // 12 chars + `…` (only when longer) — a near-miss secret-ish
-                // positional must never appear in full on stderr.
-                let shown = if got.chars().count() > 12 {
-                    let head: String = got.chars().take(12).collect();
-                    format!("{head}…")
-                } else {
-                    got.clone()
+                // Review r1 M1: name only the prefix before the last `1`, and
+                // only when `hrp_is_echoable` allows it. The positional may be
+                // a secret (a phrase, a hex seed, or a card whose payload
+                // follows the separator), so no payload character is shown.
+                let lower = got.to_lowercase();
+                let shown = match lower.rfind('1').map(|i| &lower[..i]) {
+                    Some(h) if crate::repair::hrp_is_echoable(h) => {
+                        format!("positional argument beginning '{h}1'")
+                    }
+                    _ => "positional argument (input withheld)".to_string(),
                 };
                 format!(
-                    "positional argument '{shown}' does not begin with a recognized \
-                     HRP prefix (expected one of: {})",
+                    "{shown} does not begin with a recognized HRP prefix \
+                     (expected one of: {})",
                     expected_one_of.join(", ")
                 )
             }
@@ -988,6 +1025,12 @@ impl ToolkitError {
                     )
                 }
             }
+            // The message starts with the verb (`address-of-seed: …`).
+            ToolkitError::XpubSearchRefusal(m) => format!("xpub-search {m}"),
+            ToolkitError::XpubSearchUnverified { reasons } => format!(
+                "a wallet was found but must be verified ({}); see the report above",
+                reasons.join(", ")
+            ),
         }
     }
 
@@ -1150,6 +1193,14 @@ mod tests {
             }
             .exit_code(),
             3,
+        );
+        assert_eq!(
+            ToolkitError::PhraseFileExists {
+                path: "d/seed.txt".into(),
+                reason: "x".into()
+            }
+            .exit_code(),
+            1,
         );
         assert_eq!(
             ToolkitError::BundleMismatch {
@@ -1490,6 +1541,14 @@ mod tests {
             }
             .kind(),
             "FutureFormat",
+        );
+        assert_eq!(
+            ToolkitError::PhraseFileExists {
+                path: "".into(),
+                reason: "".into()
+            }
+            .kind(),
+            "PhraseFileExists",
         );
     }
 }

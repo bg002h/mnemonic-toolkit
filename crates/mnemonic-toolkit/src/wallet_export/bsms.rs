@@ -149,7 +149,7 @@ impl WalletFormatEmitter for BsmsEmitter {
         Ok(body)
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "txt"
     }
 }
@@ -273,6 +273,7 @@ mod tests {
             master_xpub_at_0: None,
             wallet_name: "t",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
             timestamp: TimestampArg::Now,

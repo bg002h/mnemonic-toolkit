@@ -9,6 +9,7 @@
 //!   `PLAN_wallet_file_export.md` Phase 1b).
 //! - `bip388` — BIP-388 `wallet_policy` JSON emitter.
 //! - `coldcard` — Coldcard generic-wallet JSON + multisig text emitter.
+//! - `coldcard_edge` — taproot multisig descriptor for Coldcard Edge firmware.
 //! - `jade` — Blockstream Jade multisig-text emitter.
 //! - `sparrow` — Sparrow wallet JSON emitter.
 //! - `specter` — Specter Desktop wallet JSON emitter.
@@ -25,6 +26,7 @@ mod bitcoin_core;
 mod bitcoin_core_addresses;
 mod bsms;
 mod coldcard;
+mod coldcard_edge;
 mod descriptor;
 mod electrum;
 mod green;
@@ -39,6 +41,7 @@ pub(crate) use bitcoin_core::BitcoinCoreEmitter;
 pub(crate) use bitcoin_core_addresses::{BitcoinCoreAddressesEmitter, DEFAULT_ADDRESS_COUNT};
 pub(crate) use bsms::BsmsEmitter;
 pub use bsms::BsmsForm;
+pub(crate) use coldcard::EMPTY_ORIGIN_REFUSAL_PREFIX as COLDCARD_EMPTY_ORIGIN_REFUSAL_PREFIX;
 pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POLICY_NAME};
 // v0.28.0 P8B (plan-doc §S.8) — re-export the per-script-type discriminator
 // helper for use by `ToolkitError::BsmsTaprootRefused`'s message rendering
@@ -47,6 +50,7 @@ pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POL
 // minimum surface needed for `error.rs` to render the variant.
 pub(crate) use bsms::script_type_short_name;
 pub(crate) use coldcard::ColdcardEmitter;
+pub(crate) use coldcard_edge::{coldcard_edge_warnings, output_name_warning, ColdcardEdgeEmitter};
 pub(crate) use descriptor::DescriptorEmitter;
 pub(crate) use electrum::ElectrumEmitter;
 pub(crate) use green::GreenEmitter;
@@ -428,13 +432,14 @@ pub(crate) fn build_missing_fields_refusal(format: &str, missing: &[MissingField
 /// the returned bytes directly to stdout / `--output <path>`.
 ///
 /// `extension`: file-extension hint for `--output <path>` validation /
-/// suggestion. `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
+/// suggestion; it takes the inputs because a format may emit more than one
+/// form (`coldcard-edge`: text, or JSON with `--wallet-name`). `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
 /// Electrum / Coldcard generic; `"txt"` for Coldcard multisig / Jade / Green.
 #[allow(dead_code)] // Phase 0 adds the trait; cmd::export_wallet::run wires it next.
 pub(crate) trait WalletFormatEmitter {
     fn collect_missing(inputs: &EmitInputs) -> Vec<MissingField>;
     fn emit(inputs: &EmitInputs) -> Result<String, ToolkitError>;
-    fn extension() -> &'static str;
+    fn extension(inputs: &EmitInputs) -> &'static str;
 }
 
 /// v0.28.3 (A2): compile-time enforcement of the `EmitInputs.canonical_descriptor`
@@ -544,6 +549,10 @@ pub(crate) struct EmitInputs<'a> {
     /// silent `"imported-descriptor"` fallback (UX rationale per SPEC §13 R1-L1
     /// fold); both explicit and lifted sources satisfy "non-default."
     pub wallet_name_is_non_default: bool,
+    /// `true` only when the user passed `--wallet-name` (never for a lifted
+    /// or default name). `--format coldcard-edge` emits its named JSON form
+    /// only then (PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3).
+    pub wallet_name_user_supplied: bool,
     pub taproot_internal_key: Option<TaprootInternalKey>,
     pub range: (u32, u32),
     pub timestamp: TimestampArg,

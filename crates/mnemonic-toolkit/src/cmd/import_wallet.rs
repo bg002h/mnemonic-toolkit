@@ -5,12 +5,9 @@
 //! replacement):
 //!
 //!   --blob <FILE|->                                             required UNLESS --bsms-round1 supplied
-//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|electrum|jade|sparrow|specter>
-//!                                                               optional (sniff default).
-//!                                                               v0.28.0 Phase P0C pre-stubs the 6
-//!                                                               new formats (panic via
-//!                                                               `unimplemented!()` until per-parser
-//!                                                               P{N}C sub-phases wire real dispatch).
+//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter>
+//!                                                               optional (sniff default;
+//!                                                               `descriptor` is explicit-only).
 //!   --select-descriptor <N|active-receive|active-change|all>    default `all`
 //!   --ms1 <STRING>                                              repeatable (positional cosigner-index)
 //!   --slot @<N>.phrase=<STRING>                                 (existing slot infra)
@@ -134,9 +131,9 @@ pub struct ImportWalletArgs {
 
     /// Format override. If absent, the blob is auto-detected via sniff
     /// (SPEC §6). Supported values (alphabetical): `bitcoin-core`, `bsms`,
-    /// `coldcard`, `coldcard-multisig`, `electrum`, `jade`, `sparrow`,
-    /// `specter`. The 6 non-{bsms,bitcoin-core} formats are pre-stubbed at
-    /// v0.28.0 Phase P0C; per-parser dispatch ships in Phases P1C-P6C.
+    /// `coldcard`, `coldcard-multisig`, `descriptor`, `electrum`, `jade`,
+    /// `sparrow`, `specter`. `descriptor` is never sniffed: pass it
+    /// explicitly.
     #[arg(
         long = "format",
         value_name = "bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter",
@@ -504,6 +501,35 @@ pub fn run<R: Read, W: Write, E: Write>(
                 "--bsms-encryption-token=- and {pw_spelling} cannot both read from stdin"
             )));
         }
+    }
+
+    // Review r1 M3 of the echo/stdin fix: the checks above count only the
+    // `-` spelling. A path flag naming stdin (`/dev/stdin`, `/dev/fd/0`) is
+    // a reader too, so count every stdin reader once more by path.
+    {
+        let is_stdin =
+            |p: &std::path::Path| p.as_os_str() == "-" || crate::passphrase_input::path_is_stdin(p);
+        let mut readers: Vec<(bool, &str)> = Vec::new();
+        for t in &args.bsms_encryption_token {
+            readers.push((is_stdin(t), "--bsms-encryption-token"));
+        }
+        if let Some(b) = &args.blob {
+            readers.push((is_stdin(b), "--blob"));
+        }
+        for r in &args.bsms_round1 {
+            readers.push((is_stdin(r), "--bsms-round1"));
+        }
+        readers.push((
+            crate::passphrase_input::reads_stdin(
+                args.decrypt_password.as_deref(),
+                args.decrypt_password_stdin,
+            ) || args
+                .decrypt_password_file
+                .as_deref()
+                .is_some_and(crate::passphrase_input::path_is_stdin),
+            pw_spelling,
+        ));
+        crate::passphrase_input::refuse_second_stdin(&readers)?;
     }
 
     // v0.32.2 — gap-h guard (R0 I1): per-Signer tokens (N>1) require N
@@ -2561,17 +2587,19 @@ fn read_blob<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<Zeroizing<Vec<u8>
 /// Returns the lowercased + whitespace-stripped hex string. Mirrors
 /// `read_blob`'s `path.as_os_str() == "-"` precedent.
 fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, ToolkitError> {
+    // The raw file/stdin text is the token: scrub this copy on drop
+    // (secret row tk-bsms-token-not-zeroized).
     let raw = if path.as_os_str() == "-" {
-        let mut buf = String::new();
+        let mut buf = Zeroizing::new(String::new());
         stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
         buf
     } else {
-        fs::read_to_string(path).map_err(|e| {
+        Zeroizing::new(fs::read_to_string(path).map_err(|e| {
             ToolkitError::BadInput(format!(
                 "--bsms-encryption-token: cannot read token file {}: {e}",
                 path.display()
             ))
-        })?
+        })?)
     };
     Ok(raw.trim().to_lowercase())
 }
@@ -2581,6 +2609,7 @@ fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, Too
 /// Round-2 descriptor-decrypt block can share it without re-reading stdin.
 /// `hex` is the lowercase ASCII-hex form (the PBKDF2 salt is `raw`; the
 /// HMAC input prefix is `hex`).
+#[derive(zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 struct BsmsToken {
     hex: String,
     raw: Vec<u8>,
@@ -2598,15 +2627,18 @@ fn read_and_validate_bsms_token<R: Read>(
         ToolkitError::BadInput(format!(
             "--bsms-encryption-token: token file contents not valid hex: {e}"
         ))
-    })?;
-    if raw.len() != 8 && raw.len() != 16 {
+    });
+    // Build the scrubbing struct before the width check so the error path
+    // also scrubs `hex` and `raw` on drop.
+    let token = BsmsToken { raw: raw?, hex };
+    if token.raw.len() != 8 && token.raw.len() != 16 {
         return Err(ToolkitError::BadInput(format!(
             "--bsms-encryption-token: token must be 8 bytes STANDARD (16 hex chars) or 16 bytes EXTENDED (32 hex chars); got {} bytes ({} hex chars)",
-            raw.len(),
-            hex.len(),
+            token.raw.len(),
+            token.hex.len(),
         )));
     }
-    Ok(BsmsToken { hex, raw })
+    Ok(token)
 }
 
 /// True iff `text` is a BIP-129 encrypted record wire (hex `MAC || ciphertext`)
@@ -2895,6 +2927,14 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Secret row tk-bsms-token-not-zeroized: the BIP-129 token (hex + raw
+    /// bytes) must scrub on drop (compile-time witness).
+    #[test]
+    fn bsms_token_is_zeroize_on_drop() {
+        fn needs_zod<T: zeroize::ZeroizeOnDrop>() {}
+        needs_zod::<BsmsToken>();
+    }
 
     /// T4c (cycle-14, L22 → wave2 T3) — the `phrase_overlays` collection maps a
     /// `SlotInput` (whose `.value` is a `SecretString`) into the

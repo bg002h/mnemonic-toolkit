@@ -249,6 +249,59 @@ fn e1_minor_signet_override_accepts_testnet_tpub() {
 }
 
 // ===========================================================================
+// E2s — `xpub-search address-of-seed` (xpub_search/address_of_seed.rs): a
+// target address of another network is refused, its own network matches.
+// ===========================================================================
+
+#[test]
+fn e2s_testnet_target_address_of_seed_mainnet_rejects() {
+    let out = bin()
+        .env("AOS_PHRASE", PHRASE)
+        .args([
+            "xpub-search",
+            "address-of-seed",
+            "--phrase",
+            "@env:AOS_PHRASE",
+            "--target-address",
+            TESTNET_RECEIVE_0,
+            "--network",
+            "mainnet",
+        ])
+        .output()
+        .expect("spawn");
+    // Spec B unit 8a: TX-H3 for the target, exit 8.
+    assert_rule(
+        &out,
+        "E2s xpub-search address-of-seed",
+        &[&format!("error: network mismatch: --target-address {TESTNET_RECEIVE_0} is a signet or testnet address, but --network is mainnet. Nothing was written. Rerun with --network signet or --network testnet, or give an address of mainnet.")],
+    );
+}
+
+#[test]
+fn e2s_testnet_target_address_of_seed_testnet_agrees_ok() {
+    let out = bin()
+        .env("AOS_PHRASE", PHRASE)
+        .args([
+            "xpub-search",
+            "address-of-seed",
+            "--phrase",
+            "@env:AOS_PHRASE",
+            "--target-address",
+            TESTNET_RECEIVE_0,
+            "--network",
+            "testnet",
+        ])
+        .output()
+        .expect("spawn");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// ===========================================================================
 // E2 — `xpub-search address-of-xpub` (xpub_search/address_of_xpub.rs)
 // ===========================================================================
 
