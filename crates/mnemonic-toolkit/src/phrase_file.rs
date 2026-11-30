@@ -489,8 +489,12 @@ pub(crate) fn write_new(
     drop(tf);
 
     if faults.swap_temp {
-        let _ = fs::remove_file(&t);
-        let _ = fs::write(&t, b"attacker\n");
+        // Create the replacement while the old inode still exists, then
+        // rename it over T: a new inode number on every filesystem (a
+        // remove-then-create can reuse the number on ext4).
+        let t2 = dir.join(format!("seed-tmp-{pid}-swap.txt"));
+        let _ = fs::write(&t2, b"attacker\n");
+        let _ = fs::rename(&t2, &t);
     }
 
     // Step 2.
