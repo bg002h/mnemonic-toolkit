@@ -90,13 +90,15 @@ the way to learn the fingerprint is the signer's own display, as the text says.
    - W-DEPTH: the number of steps in the origin path differs from the xpub's depth byte (an empty path counts as 0
      steps). A depth-0 master key written `[fp]xpub` is 0 = 0 and gives no warning. The child-number,
      depth-0 own-fingerprint and depth-1 parent-fingerprint checks of `coldcard-edge` are not part of this rule.
-   - W-DUP (S4, I-1): two keys (i < j) are a duplicate when they have the same public key (for xpubs the same
-     33-byte public key; for two single keys the same key) AND at least one derived path in common. The derived
+   - W-DUP (S4, I-1): two keys (i < j) are a duplicate when they have the same public key (the key's
+     own public key before any derivation: the single key itself, or the xpub's public key; inside `tr()` keys are
+     compared by their x-only form, so the 66-hex and the 64-hex spelling of one key are the same key; elsewhere as
+     points) AND at least one derived path in common. The derived
      paths of an extended key are the concrete paths after the xpub, after expanding `<a;b>` into one path per
-     alternative, each path together with its wildcard (`*` and `*'` are distinct); a single key has none. Origins
+     alternative, each path together with its wildcard (`*` and `*'` are distinct); a single key has one, the empty path with no wildcard. Origins
      do not matter (one key under two fingerprints or two origin paths warns, R7). So `A/<0;1>/*` with `A/<1;2>/*`
      is a duplicate (both derive `A/1/i`, R15), `A/0/*` with `A/0/*` is a duplicate, and `A/<0;1>/*` with
-     `A/<2;3>/*` is not (BIP-388 L195 allows it, G5). Two identical single (hex) keys are a duplicate (R16).
+     `A/<2;3>/*` is not (BIP-388 L195 allows it, G5). Two identical single (hex) keys are a duplicate (R16), and so are a single key and an xpub with that public key and no derivation suffix (R21), or the two spellings of one key inside `tr()` (R22); the same xpub with `/0/*` is not (G6).
 6. **Labels.** `{label}` gets ` (@N)` only on the `run` arm with `--scheme` (no `--descriptor`): for a `tr-*`
    scheme with `--taproot-internal-key @K` the internal key is `@K` and the leaf keys are the other slots in
    ascending order; with `--taproot-internal-key nums` the internal key is not an extended key (no warning) and
@@ -144,8 +146,10 @@ reference only, not committed).
    new module as `pub(super)` and `coldcard_edge.rs` imports them, so both files read one definition. The
    W-DUP comparison uses a `derivations()` helper that returns the key's concrete paths, each with its wildcard:
    `derivation_path` + `wildcard` for `XPub`, one entry per alternative of `derivation_paths` + `wildcard` for
-   `MultiXPub`, none for a single key; two xpub keys are a duplicate when their `public_key` is equal and the two
-   lists share an entry (2.2 item 5); two single keys when their `key` is equal.
+   `MultiXPub`, the empty path with
+   `Wildcard::None` for a single key; two keys are a duplicate when their public keys (a `Single`'s key, x-only keys
+   lifted to the even point; an xpub's `public_key`; compared by x-only form inside `tr()`) are equal and the two lists
+   share an entry (2.2 item 5).
 3. The two call sites of section 2.3.
 
 No new `ToolkitError` variant, no new flag, no GUI schema change (no flag or value changes), no `gui-schema`
@@ -272,6 +276,9 @@ are the texts of 2.1 with the labels and numbers given; the byte-exact lines are
 | R17 | `--format descriptor --descriptor "wsh(sortedmulti(2,[00000000/48'/0'/0'/2'/0/0]$G,$ka,$kb))"` | WO | WO; W-ZERO, descriptor text, `[00000000/48'/0'/0'/2'/0/0]` (a single key with an origin) |
 | R18 | R3 (`--format bitcoin-core --from-import-json r3.json`) | WO | WO; W-ZERO, imported-wallet text: ends `Supply the key's real master fingerprint in its [fingerprint/path] in the imported wallet (the signer holding the key shows it as its master fingerprint or XFP).` |
 | R19 | R9 | WO | WO; `warning: the internal key [b8688df1/48'/0'/0'/2'] and the leaf key [b8688df1/48'/0'/0'/2'] use the same public key; a signer may refuse this wallet. Give each cosigner its own key.` |
+| R21 | `--format descriptor --descriptor "wsh(sortedmulti(2,$G,$XG,$kb))"`, `G` as R16, `XG=xpub661MyMwAqRbcEcVW3ed6UZE1cmFoVFxq4jLanmwzXi4WwKjMzhUQ3LLPd6wdxM5sgXS2y7LwWfHxJgfxHgXcEtXpzdetkzZVzqLM6NR7L6K` (public key `$G`, depth 0, no derivation suffix) | WO | WO; W-DUP (`the keys` text) with labels `$G` and `$XG` (the full hex, then the xpub text) |
+| R22 | `--format descriptor --descriptor "tr($NUMS,multi_a(2,$G,$GX,$kb))"`, `GX=79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798`, `NUMS=50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0` | WO | WO; W-DUP (`the keys` text) with labels `$G` and `$GX` (the 66-hex and the 64-hex spelling of one key) |
+| G6 | `--format descriptor --descriptor "wsh(sortedmulti(2,$G,$XG/0/*,$kb))"` | WO | WO (guard: the same xpub with `/0/*` is not the key itself; S4) |
 | R20 | `make -C docs/manual verify-examples` with `MNEMONIC_BIN` the GREEN build, S6 change applied (section 8) | with the old `@2` key and the GREEN build: `37-wallet-export-coldcard-multisig` and `37-wallet-export-sparrow` each drift by one W-DEPTH line; with the new `@2` key and the nine `.err` regenerated, on the base build: the nine regenerated `.err` fail (the base prints no warning) | both 37 transcripts pass with no `warning:` line; all nine regenerated `.err` pass; only the 4 pre-existing failures remain |
 
 Byte-exact "after" output of the architect's reference build (`rows-fix4.txt`; `E:` is one stderr line, the
@@ -329,6 +336,14 @@ and R9 blocks); R14 is below the block; R20 is a command row.
 [R17] exit=0 stdout_bytes=409
   E: note: stdout is watch-only — public keys only, cannot spend
   E: warning: key [00000000/48'/0'/0'/2'/0/0] has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint in its [fingerprint/path] in the descriptor (the signer holding the key shows it as its master fingerprint or XFP).
+[R21] exit=0 stdout_bytes=351
+  E: note: stdout is watch-only — public keys only, cannot spend
+  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and xpub661MyMwAqRbcEcVW3ed6UZE1cmFoVFxq4jLanmwzXi4WwKjMzhUQ3LLPd6wdxM5sgXS2y7LwWfHxJgfxHgXcEtXpzdetkzZVzqLM6NR7L6K use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+[R22] exit=0 stdout_bytes=364
+  E: note: stdout is watch-only — public keys only, cannot spend
+  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and 79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+[G6] exit=0 stdout_bytes=355
+  E: note: stdout is watch-only — public keys only, cannot spend
 ```
 
 ### 6.1 Current output (origin/master `3deff36b`, run by the fold agent on 2026-11-30)
@@ -383,6 +398,12 @@ captured whole (`E:` is one stderr line). Each R row prints only the watch-only 
 [R18] exit=0 stdout_bytes=1142
   E: note: stdout is watch-only — public keys only, cannot spend
 [R19] exit=0 stdout_bytes=459
+  E: note: stdout is watch-only — public keys only, cannot spend
+[R21] exit=0 stdout_bytes=351
+  E: note: stdout is watch-only — public keys only, cannot spend
+[R22] exit=0 stdout_bytes=364
+  E: note: stdout is watch-only — public keys only, cannot spend
+[G6] exit=0 stdout_bytes=355
   E: note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -463,11 +484,14 @@ absent):
 | R17 | `origin_warn_zero_fp_single_key_descriptor` | W-ZERO on a single key with an origin |
 | R18 | `origin_warn_zero_fp_import_arm_remedy` | R3's call: the import-arm remedy sentence |
 | R19 | `origin_warn_dup_internal_key_text` | R9's call: the internal-key text (no threshold clause) |
+| R21 | `origin_warn_dup_hex_and_bare_xpub` | a single key and an xpub with that public key and no suffix (I-1 of the FIX review) |
+| R22 | `origin_warn_dup_tr_two_spellings` | the 66-hex and the 64-hex spelling of one key inside `tr()` |
 | R20 | (no Rust test; the `docs/manual` `verify-examples` target in the gate) | S6: the two rendered transcripts carry no warning |
+| G6 | `origin_warn_guard_hex_and_derived_xpub` | pass before and after: the same xpub with `/0/*` is not the key itself |
 | G1-G5 | `origin_warn_guard_clean`, `origin_warn_guard_coldcard_edge_refuses`, `origin_warn_guard_bip388_dup_refuses`, `origin_warn_guard_depth0_master`, `origin_warn_guard_two_suffixes` | pass before and after |
 
-R1-R19 (and R20 at its stage) are seen to fail on `3deff36b` before the code lands (RED), then pass (GREEN); G1-G5
-pass before and after. The test names are the TRACE row names, exactly as in the table (R15-R19 take the architect's
+R1-R19, R21, R22 (and R20 at its stage) are seen to fail on `3deff36b` before the code lands (RED), then pass (GREEN); G1-G5
+and G6 pass before and after. The test names are the TRACE row names, exactly as in the table (R15-R19 take the architect's
 scratch test names `arch_dup_overlapping_multipath`, `arch_dup_single_hex_keys`, `arch_zero_fp_single_key`,
 `arch_zero_fp_import_arm_remedy`, `arch_internal_key_dup_text` with the `origin_warn_` prefix of the other rows; R15
 and R16 and R17 are the architect's extra rows X1, X7, X8).
@@ -479,7 +503,7 @@ and R16 and R17 are the architect's extra rows X1, X7, X8).
 | "formats other than coldcard-edge" | R14 (all 12), G2 |
 | "a zero cosigner fingerprint" | R1, R2, R3, R10, R12, R17, R18 |
 | "an origin length != key depth" | R4, R5, R6, R13, G4 |
-| "a duplicate key" | R7, R8, R9, R15, R16, R19, G3 (bip388, S2), G5 (S4) |
+| "a duplicate key" | R7, R8, R9, R15, R16, R19, R21, R22, G3 (bip388, S2), G5 (S4), G6 (S4) |
 | "WARN ONLY (keep exit 0 ...)" | every R row asserts exit 0 and unchanged stdout |
 | "one stderr warning per case" | R11 (three cases, three lines, fixed order) |
 | "coldcard-edge keeps refusing" | G2 and the existing `tests/export_wallet_coldcard_edge.rs` rows |
@@ -577,8 +601,7 @@ sentences of section 5 are the proposals; the texts of 2.1 are ruled (S1).
   (section 12).
 
 Sole remaining items the builder meets that the texts above do not spell out (none changes a holder-visible
-line): a hex key or an xpub with no origin is named in a W-DUP line by its own text (R16); an extended key and a
-single key are never compared for W-DUP (the architect's reference compares only like with like).
+line): a hex key or an xpub with no origin is named in a W-DUP line by its own text (R16).
 
 ## 12. FOLLOWUPS (not appended in this branch: RULES forbid FOLLOWUPS appends inside a PR; each line is pushed directly after the merge)
 
