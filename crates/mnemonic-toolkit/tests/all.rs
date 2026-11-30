@@ -255,6 +255,7 @@ mod cli_xpub_search_path_of_xpub;
 mod design_artifacts_presence;
 mod display_grouping_conformance;
 mod export_wallet_coldcard_edge;
+mod export_wallet_origin_warnings;
 mod lib_final_word;
 mod lib_seed_xor;
 mod lib_slip39_errors;
