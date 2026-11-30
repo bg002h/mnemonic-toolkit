@@ -83,7 +83,7 @@ fn sniff_ambiguous_with_specter_markers() {
         .write_stdin(blob.to_string())
         .assert()
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.contains("could not detect format"),
@@ -96,7 +96,7 @@ fn sniff_format_mismatch_explicit_override() {
     let p = fixture_path("core-bip84-mainnet.json");
     let assertion = run_import(&["--blob", p.to_str().unwrap(), "--format", "bsms"])
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.contains("--format bsms supplied but blob looks like bitcoin-core"),
@@ -113,7 +113,7 @@ fn sniff_no_match_random_text() {
         .write_stdin(blob.to_string())
         .assert()
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.contains("could not detect format"),
@@ -127,7 +127,8 @@ fn sniff_path_roundtrip() {
     // fixture (their flagship blob) WITHOUT `--format`. Sniff must route
     // to BSMS and parse cleanly.
     let p = fixture_path("bsms_2line_decaying_multisig_32768.txt");
-    let out = run_import(&["--blob", p.to_str().unwrap()]).success();
+    // Spec B unit 3: a test-network blob is imported on a test flag.
+    let out = run_import(&["--blob", p.to_str().unwrap(), "--network", "testnet"]).success();
     let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
     // The decaying-multisig flagship is testnet (path m/48'/1'/...);
     // sniff must still parse it cleanly end-to-end.

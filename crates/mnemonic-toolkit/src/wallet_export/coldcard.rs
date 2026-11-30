@@ -5,19 +5,18 @@
 //! - Multisig text (multisig templates; byte-identical bytes are accepted by
 //!   Jade per §6, so the §6 Jade emitter delegates here).
 //!
-//! Phase 1.2 lands the bip84 mainnet singlesig path only; bip44/bip49 land in
-//! Phase 1.3, multisig text lands in Phase 1.4. The single-flavor stubs that
-//! refuse with byte-exact pointers (§5.1 `bip86`, §5.2 `tr-multi-a`) land
-//! alongside their respective phases.
+//! `emit()` routes every multisig template to the multisig text emitter and
+//! the rest to the generic JSON emitter. Each refuses what Coldcard cannot
+//! ingest with a byte-exact pointer: `bip86` (§5.1) and the taproot multisig
+//! templates (§5.2).
 
 use super::{EmitInputs, MissingField, WalletFormatEmitter};
 use crate::error::ToolkitError;
 use serde::Serialize;
 
-/// SPEC v0.8 §5 — `WalletFormatEmitter` impl for `--format coldcard`.
-/// Phase 1.2: only the singlesig generic JSON skeleton (template bip44 /
-/// bip49 / bip84) is implemented; multisig + bip86 refusals + jade
-/// delegation arrive in later commits.
+/// SPEC v0.8 §5 — `WalletFormatEmitter` impl for `--format coldcard`:
+/// generic JSON for bip44 / bip49 / bip84, multisig text for the multisig
+/// templates (also used by the Jade emitter).
 pub(crate) struct ColdcardEmitter;
 
 impl WalletFormatEmitter for ColdcardEmitter {
@@ -54,7 +53,7 @@ impl WalletFormatEmitter for ColdcardEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }
@@ -109,7 +108,7 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
     use bitcoin::Address;
 
     let template = inputs.template.ok_or_else(|| {
-        ToolkitError::BadInput(
+        ToolkitError::Usage(
             "--format coldcard requires --scheme (bip44 / bip49 / bip84); pass a recognized template or use a different format for descriptor passthrough".into(),
         )
     })?;
@@ -127,19 +126,14 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         CliTemplate::Bip44 => ("p2pkh", ColdcardSubSlot::Bip44),
         CliTemplate::Bip49 => ("p2wpkh-p2sh", ColdcardSubSlot::Bip49),
         CliTemplate::Bip84 => ("p2wpkh", ColdcardSubSlot::Bip84),
-        // Multisig templates: Phase 1.4 wires the §5.2 multisig text emitter.
-        // Until then, refuse cleanly so the v0.7 byte-exact contract holds.
-        _ => {
-            return Err(ToolkitError::BadInput(format!(
-                "--format coldcard does not yet support --scheme {} (Phase 1.4 wires Coldcard multisig text)",
-                template.human_name(),
-            )));
-        }
+        _ => unreachable!(
+            "multisig templates routed to multisig text via emit(); bip86 refused above"
+        ),
     };
 
     // Single-slot input — singlesig templates have exactly one resolved slot.
     if inputs.resolved_slots.len() != 1 {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "--format coldcard + singlesig template expects exactly one --slot @0 input; got {}",
             inputs.resolved_slots.len(),
         )));
@@ -226,7 +220,7 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
     };
 
     serde_json::to_string_pretty(&top)
-        .map_err(|e| ToolkitError::BadInput(format!("--format coldcard: serialize: {e}")))
+        .map_err(|e| ToolkitError::Internal(format!("--format coldcard: serialize: {e}")))
 }
 
 /// Which `bipNN` field to populate in the top-level struct.
@@ -265,7 +259,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
     use crate::template::CliTemplate;
 
     let template = inputs.template.ok_or_else(|| {
-        ToolkitError::BadInput("--format coldcard multisig text requires --scheme".into())
+        ToolkitError::Usage("--format coldcard multisig text requires --scheme".into())
     })?;
 
     // tr-multi-a / tr-sortedmulti-a — refuse pending Coldcard firmware support
@@ -276,7 +270,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
     ) {
         return Err(ToolkitError::BadInput(format!(
-            "--format coldcard does not yet support --scheme {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+            "--format coldcard does not yet support --scheme {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup. For a Coldcard running Edge firmware, use --format coldcard-edge.",
             template.human_name(),
         )));
     }
@@ -291,16 +285,16 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
     };
 
     let threshold = inputs.threshold.ok_or_else(|| {
-        ToolkitError::BadInput("--format coldcard multisig text requires --threshold <K>".into())
+        ToolkitError::Usage("--format coldcard multisig text requires --threshold <K>".into())
     })?;
     let cosigner_count = inputs.resolved_slots.len();
     if cosigner_count < 2 {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "--format coldcard multisig text requires at least 2 cosigners (--slot @0..@N); got {cosigner_count}",
         )));
     }
     if (threshold as usize) < 1 || (threshold as usize) > cosigner_count {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "--threshold {threshold} out of range for {cosigner_count} cosigners",
         )));
     }
@@ -464,6 +458,7 @@ mod cycle13a_h11_tests {
             master_xpub_at_0: None,
             wallet_name: "t",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
             timestamp: TimestampArg::Now,
@@ -483,9 +478,9 @@ mod cycle13a_h11_tests {
                     "H11-d must never emit the m/0'/0' placeholder; got: {msg}"
                 );
             }
-            other => panic!("expected BadInput (exit 1), got: {other:?}"),
+            other => panic!("expected BadInput (exit 2), got: {other:?}"),
         }
-        // Exit-code class: BadInput → exit 1.
-        assert_eq!(err.exit_code(), 1, "BadInput must map to exit 1");
+        // Exit-code class: BadInput → exit 2.
+        assert_eq!(err.exit_code(), 2, "BadInput must map to exit 2");
     }
 }

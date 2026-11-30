@@ -124,6 +124,21 @@ pub(crate) fn classify_hrp_prefix(s: &str) -> Result<CardKind, ToolkitError> {
     }
 }
 
+/// HRPs an `HrpMismatch` may name: the constellation's card HRPs and the
+/// Bitcoin address HRPs. Any other prefix is withheld from the message.
+const ECHOABLE_HRPS: &[&str] = &["ms", "mk", "md", "mt", "mr", "bc", "tb", "bcrt"];
+
+/// May an error message name this found HRP? Only a known HRP, or exactly two
+/// ASCII letters (the shape of a mistyped card HRP, such as `mq` or `xs`);
+/// anything else may be the start of a secret typed into the wrong field, so
+/// it is withheld. Every HRP diagnostic uses this one rule. A two-letter echo
+/// shows at most two lower-cased letters (under 10 bits), and only for input
+/// with exactly two letters before its last `1`.
+pub(crate) fn hrp_is_echoable(found: &str) -> bool {
+    ECHOABLE_HRPS.contains(&found)
+        || (found.len() == 2 && found.bytes().all(|b| b.is_ascii_alphabetic()))
+}
+
 /// v0.24.0 §2.C.1 (D34/I5 fold) — per-flag HRP validation. Used by
 /// `repair::run` / `inspect::run` / `verify_bundle::run` to reject a typed
 /// `--ms1` / `--mk1` / `--md1` flag whose value's HRP prefix does not match
@@ -187,11 +202,17 @@ pub(crate) fn validate_flag_hrp(
     // `1` separator (BIP-173: the data charset excludes `1`, so the last `1`
     // is the separator) from the lowercased value for a clean error message
     // (lowercasing keeps `--ms1 MK1xxx` reading "expected 'ms', got 'mk'").
+    //
+    // The prefix is echoed ONLY when `hrp_is_echoable` allows it: the
+    // value is often a secret typed into the wrong field (a BIP-39 phrase
+    // pasted into `--ms1` has no `1`, so the whole phrase used to be echoed,
+    // even when it arrived on stdin). Anything else is withheld (`got` empty).
     let lower = value.to_lowercase();
     let got_hrp = lower
         .rfind('1')
         .map(|i| lower[..i].to_string())
-        .unwrap_or(lower);
+        .filter(|h| hrp_is_echoable(h))
+        .unwrap_or_default();
     Err(ToolkitError::HrpMismatch {
         flag,
         expected: canonical,
@@ -329,7 +350,7 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     }
 
     if ms1_vec.is_empty() && mk1_vec.is_empty() && md1_vec.is_empty() {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{subcmd_name}: at least one of --ms1 / --mk1 / --md1 (or positional STRING) is required"
         )));
     }
@@ -339,7 +360,7 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     // a single non-replayable stream).
     let total_dashes = count_dashes(args);
     if total_dashes > 1 {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{subcmd_name}: at most one `-` (stdin) value across all {subcmd_name} inputs"
         )));
     }
@@ -468,6 +489,39 @@ pub struct RepairOutcome {
     /// never `Ok` at all; it surfaces as
     /// `RepairError::SetReassemblyMismatch` from `repair_card` instead.
     pub set_verify: SetVerify,
+    /// One stderr line per printed string that does not decode as a card or
+    /// a chunk of one (exit-code spec decision 6: `mnemonic repair` adds 2).
+    /// mk1: a chunk whose header does not parse, or a corrected single
+    /// string that does not decode; md1: a corrected non-chunked string that
+    /// does not decode ([`md1_printed_despite_failure`]). An outcome with any
+    /// is never applied by auto-repair.
+    pub not_a_card: Vec<NotACard>,
+    /// Exit-code spec decision 7: the input is a short chunk set (or a lone
+    /// chunk of a larger one), clean or corrected; `--json` says
+    /// `"incomplete": true`, as `md repair` and `mk repair` do.
+    pub incomplete: bool,
+    /// A distributed K-of-N ms1 share: its threshold and index, as
+    /// `ms repair --json`'s `share` field.
+    pub share: Option<(u32, char)>,
+}
+
+/// Why a printed string is not a card (exit-code spec decision 6). `kind`
+/// is the codec error's variant name and `message` the stderr line, as the
+/// siblings' `--json` `not_a_card: {kind, message}`.
+#[derive(Debug, Clone)]
+pub struct NotACard {
+    pub kind: String,
+    pub message: String,
+}
+
+/// The variant name of a codec error (its `Debug` up to the first
+/// non-alphanumeric character), the `kind` the siblings print.
+pub(crate) fn error_kind<E: std::fmt::Debug>(e: &E) -> String {
+    format!("{e:?}")
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .next()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// See [`RepairOutcome::set_verify`].
@@ -487,6 +541,12 @@ pub enum SetVerify {
     /// chunk/content-id oracle either — see `repair_via_md_codec`).
     /// `reason` is the loud user-facing advisory text.
     Unverified { reason: String },
+    /// A corrected mk1 chunk_set_id group that is incomplete (a single-plate
+    /// or partial-set repair). D26 `REPAIR_APPLIED`, "verifiable by
+    /// reassembly later": `mnemonic repair` exits 16, not 20
+    /// (`SPEC_constellation_exit_codes.md` decision 7). Auto-repair still
+    /// never applies it (it is not `Blessed`). `reason` is the advisory text.
+    IncompleteSet { reason: String },
     /// F-642: a SINGLE-STRING md1 card whose wire version `got` this build
     /// cannot read, and which BCH correction (`md_codec::correct_chunks`,
     /// version-agnostic) DID correct. The correction is kept and reported;
@@ -569,6 +629,24 @@ pub enum RepairError {
     WireVersionUnsupported {
         got: u8,
     },
+    /// Exit-code spec decision 6 (review C1): a group that needed no
+    /// correction is complete but does not decode as a card. Atomic (2,
+    /// nothing printed), as `mk repair` / `md repair`; never an indel
+    /// trigger (every string already passed its checksum).
+    NotACard {
+        /// The group (as in [`RepairError::SetReassemblyMismatch`]).
+        group: String,
+        /// The codec's error text.
+        detail: String,
+    },
+    /// Brian's ruling of 2026-11-26 (exit-code spec §2b item 3): mk1 chunks
+    /// with different `chunk_set_id`s that together cover every index of a
+    /// set. A suspected miscorrection or two cards mixed, clean or
+    /// corrected: atomic (2, nothing printed), never an indel trigger.
+    MixedChunkSets {
+        /// Names the set ids and the set size.
+        detail: String,
+    },
     SetReassemblyMismatch {
         /// Human-readable identifier of the failing group (e.g.
         /// `"chunk_set_id 0x12345"` or `"single-string chunk 2"`), so a
@@ -622,12 +700,21 @@ impl std::fmt::Display for RepairError {
         match self {
             RepairError::EmptyInput => write!(f, "repair: no chunks supplied"),
             RepairError::HrpMismatch { chunk_index, expected, found } => {
-                let suggestion_suffix = suggest_hrp(found)
+                let suggestion = suggest_hrp(found);
+                let suggestion_suffix = suggestion
                     .map(|s| format!("; did you mean '{s}'?"))
                     .unwrap_or_default();
+                // Name the found prefix only when `hrp_is_echoable` allows
+                // it: the chunk may be a secret typed into the wrong field,
+                // and anything else is withheld.
+                let shown = if hrp_is_echoable(found) {
+                    format!("found '{found}'")
+                } else {
+                    "found a prefix that is not a card HRP (input withheld)".to_string()
+                };
                 write!(
                     f,
-                    "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', found '{found}' (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
+                    "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', {shown} (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
                 )
             }
             RepairError::IndelUnrecoverable { hrp, max_indel } => write!(
@@ -661,6 +748,11 @@ impl std::fmt::Display for RepairError {
                 "repair: post-correction decode failed: {}",
                 md_codec::Error::WireVersionMismatch { got: *got }
             ),
+            RepairError::NotACard { group, detail } => write!(
+                f,
+                "repair: nothing to correct, but the input ({group}) is not a card: {detail}"
+            ),
+            RepairError::MixedChunkSets { detail } => write!(f, "repair: {detail}"),
             RepairError::SetReassemblyMismatch { group, detail } => write!(
                 f,
                 "repair: each chunk corrected individually, but the set does not reassemble ({group}): {detail} — the correction(s) may have aliased to a DIFFERENT valid card; this output is NOT trustworthy"
@@ -799,6 +891,64 @@ fn encode_chunk(hrp: &str, data_with_checksum: &[u8]) -> String {
     out
 }
 
+/// Exit-code spec R6 (decision 5): a verb that USED a checksum-corrected value
+/// sets bit 16 (REPAIRED). mk-codec's `decode` BCH-corrects silently, and the
+/// verbs that decode an mk1 (inspect, convert, word-card, xpub-search, restore,
+/// verify-bundle) return their own code, so the fact is recorded here once per
+/// process and `cli::run` adds 16 (and prints a note) at exit.
+static CORRECTION_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Record that this run used a corrected value (R6).
+pub(crate) fn note_correction_used() {
+    CORRECTION_USED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// True when this run used a corrected value (R6).
+pub(crate) fn correction_used() -> bool {
+    CORRECTION_USED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The status `code` becomes once R6 is applied: 16 added when this run used a
+/// corrected value, below 64 (64, 101 and 130 never combine). The bit stays
+/// set on a later failure (the plate is damaged either way); `cli::run`
+/// applies it at exit, and a JSON object that states the status uses it too,
+/// so the two agree (R14, review M3).
+pub(crate) fn with_r6(code: u8) -> u8 {
+    if correction_used() && code < crate::exit_code::USAGE {
+        code | crate::exit_code::REPAIRED
+    } else {
+        code
+    }
+}
+
+/// True when this mk1 string's checksum is not valid as written, so a decode
+/// that succeeded on it used a BCH correction. A string that does not parse
+/// as a chunk reports false (its decode failed anyway).
+fn mk1_chunk_needs_correction(chunk_index: usize, chunk: &str) -> bool {
+    let kind = CardKind::Mk1;
+    let Ok((values, code)) = parse_chunk(chunk, chunk_index, kind) else {
+        return false;
+    };
+    let Some(target) = kind.target_residue(code) else {
+        return false;
+    };
+    polymod_residue(kind.hrp(), &values, target, code) != 0
+}
+
+/// `mk_codec::decode`, recording a silent BCH correction (R6). Every verb
+/// that decodes a user-supplied mk1 card calls this instead of the codec.
+pub(crate) fn decode_mk1(chunks: &[&str]) -> Result<mk_codec::KeyCard, mk_codec::Error> {
+    let card = mk_codec::decode(chunks)?;
+    if chunks
+        .iter()
+        .enumerate()
+        .any(|(i, c)| mk1_chunk_needs_correction(i, c))
+    {
+        note_correction_used();
+    }
+    Ok(card)
+}
+
 /// Attempt to repair a single chunk. Returns `Ok(Some(detail))` on
 /// repair-applied; `Ok(None)` on already-valid; `Err` on unrecoverable.
 fn repair_chunk_one(
@@ -886,22 +1036,20 @@ fn repair_chunk_one(
 // chunks belonging to the same card and re-verify the group as a whole.
 // ============================================================================
 
-/// Per-`chunk_set_id`-group verdict (SPEC §2). Only ever computed for a
-/// group that had AT LEAST ONE chunk corrected — a set of chunks that were
-/// already fully valid carries no aliasing risk, so it is never classified
-/// (see `verify_mk1_set`'s `touched` gate) and is treated as `Bless`-
-/// equivalent by omission.
+/// Per-`chunk_set_id`-group verdict (SPEC §2) for a group that had AT
+/// LEAST ONE chunk corrected. A complete group whose decode fails (THE
+/// FUNDS FIX, or a clean group that is no card) is not a verdict: it returns
+/// `Err` from `verify_mk1_set` at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GroupVerdict {
     /// `mk_codec::decode` on the exact supplied group returned `Ok`.
     Bless,
-    /// The group is complete-and-consistent (every index `0..total_chunks`
-    /// present exactly once, consistent `total_chunks`) but `decode`
-    /// returned `Err` — the per-chunk correction(s) aliased to a DIFFERENT
-    /// valid codeword. THE FUNDS FIX.
-    Reject,
-    /// The group is incomplete (a partial-set / single-plate repair) —
-    /// cannot set-verify; preserved as an unverified candidate.
+    /// The group is incomplete (a partial-set / single-plate repair) — it
+    /// cannot be set-verified NOW, but the rest of the set verifies it when
+    /// it is reassembled (D26 `REPAIR_APPLIED`; exit-code spec decision 7).
+    Incomplete,
+    /// No oracle exists for the correction at all (the encoder-unreachable
+    /// `SingleString` singleton) — preserved as an unverified candidate.
     Candidate,
 }
 
@@ -972,21 +1120,25 @@ fn parse_mk1_group_key(chunk: &str, idx: usize) -> Result<ParsedMk1Chunk, Repair
     Ok(ParsedMk1Chunk { key, header })
 }
 
-/// True iff `headers` (all members of ONE `GroupKey` group, in arbitrary
-/// order) form a complete, internally-consistent chunk set: every index
-/// `0..total_chunks` present EXACTLY once, with every member reporting the
-/// SAME `total_chunks`. Discriminates on the PARSED indices, never on the
-/// overloaded error string (SPEC §2 header-corruption note) — a substitution
-/// that corrupts `total_chunks` itself just misclassifies the group as
-/// incomplete, never as a false confident success.
-fn group_is_complete_and_consistent(headers: &[&StringLayerHeader]) -> bool {
+/// The shape of one `GroupKey` group (all its members, in arbitrary order),
+/// from the PARSED indices, never from the overloaded error string (SPEC §2
+/// header-corruption note).
+enum GroupShape {
+    /// Every index `0..total_chunks` exactly once (a single string alone).
+    Complete,
+    /// Fewer distinct indices than `total_chunks`, all in range, every member
+    /// agreeing on the total (decision 7).
+    Short,
+    /// Members that disagree on `total_chunks`, an index out of range, an
+    /// index twice, or more members than declared: not one card's set.
+    Malformed(String),
+}
+
+fn group_shape(headers: &[&StringLayerHeader]) -> GroupShape {
     match headers.first() {
-        Some(StringLayerHeader::SingleString { .. }) => headers.len() == 1,
+        Some(StringLayerHeader::SingleString { .. }) if headers.len() == 1 => GroupShape::Complete,
         Some(StringLayerHeader::Chunked { total_chunks, .. }) => {
             let total = *total_chunks as usize;
-            if headers.len() > total {
-                return false; // more members than total_chunks declares
-            }
             let mut seen = vec![false; total];
             for h in headers {
                 match h {
@@ -996,89 +1148,168 @@ fn group_is_complete_and_consistent(headers: &[&StringLayerHeader]) -> bool {
                         ..
                     } => {
                         if *t as usize != total {
-                            return false; // inconsistent total_chunks within one csid
+                            return GroupShape::Malformed(format!(
+                                "the chunks disagree on the set's size ({total} and {t})"
+                            ));
                         }
                         let idx = *chunk_index as usize;
-                        if idx >= total || seen[idx] {
-                            return false; // out-of-range or duplicate index
+                        if idx >= total {
+                            return GroupShape::Malformed(format!(
+                                "chunk index {idx} is out of range for a set of {total}"
+                            ));
+                        }
+                        if seen[idx] {
+                            return GroupShape::Malformed(format!(
+                                "chunk index {idx} appears twice"
+                            ));
                         }
                         seen[idx] = true;
                     }
-                    // Unreachable by construction — GroupKey partitions
-                    // Chunked from SingleString — but handled defensively
-                    // (fail-closed: NOT complete-and-consistent) rather
-                    // than panicking on a future grouping change or a
-                    // future `#[non_exhaustive]` variant.
-                    _ => return false,
+                    _ => return GroupShape::Malformed("mixed chunk header types".into()),
                 }
             }
-            seen.iter().all(|&done| done)
+            if seen.iter().all(|&done| done) {
+                GroupShape::Complete
+            } else {
+                GroupShape::Short
+            }
         }
-        // `None` (empty group) never occurs (built from ≥1 member); a future
-        // `#[non_exhaustive]` header variant fails closed (not complete).
-        _ => false,
+        _ => GroupShape::Malformed("an unknown chunk header".into()),
     }
 }
 
+/// Ruling 3 (exit-code spec §2b item 3): the incomplete chunked groups
+/// (each well formed and short of its total) that share one total, have
+/// different set ids, and together hold every index `0..total`. `Some`
+/// names the split; `None` when no such pair of groups or more exists. A
+/// complete group is a card by itself and takes no part; a malformed group
+/// is refused by its own shape check.
+fn mixed_set_ids_cover_a_set(
+    order: &[GroupKey],
+    members: &HashMap<GroupKey, Vec<usize>>,
+    parsed: &[Option<ParsedMk1Chunk>],
+) -> Option<String> {
+    // total -> (the set ids, in first-seen order; the indices they hold)
+    let mut by_total: Vec<(usize, Vec<u32>, Vec<bool>)> = Vec::new();
+    for key in order {
+        let GroupKey::Chunked(csid) = *key else {
+            continue;
+        };
+        let headers: Vec<&StringLayerHeader> = members[key]
+            .iter()
+            .filter_map(|&i| parsed[i].as_ref().map(|p| &p.header))
+            .collect();
+        if !matches!(group_shape(&headers), GroupShape::Short) {
+            continue;
+        }
+        let Some(StringLayerHeader::Chunked { total_chunks, .. }) = headers.first() else {
+            continue;
+        };
+        let total = *total_chunks as usize;
+        let slot = match by_total.iter().position(|(t, _, _)| *t == total) {
+            Some(p) => p,
+            None => {
+                by_total.push((total, Vec::new(), vec![false; total]));
+                by_total.len() - 1
+            }
+        };
+        let (_, ids, seen) = &mut by_total[slot];
+        ids.push(csid);
+        for h in &headers {
+            if let StringLayerHeader::Chunked { chunk_index, .. } = h {
+                seen[*chunk_index as usize] = true;
+            }
+        }
+    }
+    by_total
+        .into_iter()
+        .find(|(_, ids, seen)| ids.len() >= 2 && seen.iter().all(|&s| s))
+        .map(|(total, ids, _)| {
+            let ids: Vec<String> = ids.iter().map(|c| format!("0x{c:05x}")).collect();
+            format!(
+                "chunks with different chunk_set_id ({}) together cover every index of a set \
+                 of {total}; these strings are not one card's chunk set (a suspected \
+                 miscorrection, or chunks of two cards mixed)",
+                ids.join(", ")
+            )
+        })
+}
+
 /// Fold two `GroupVerdict`s to the dominant one across a multi-group batch
-/// (SPEC §2 — `reject > candidate > bless`).
+/// (SPEC §2 — `candidate > incomplete > bless`; a reject is an `Err`).
 fn fold_verdict(acc: Option<GroupVerdict>, v: GroupVerdict) -> GroupVerdict {
     match (acc, v) {
-        (Some(GroupVerdict::Reject), _) | (_, GroupVerdict::Reject) => GroupVerdict::Reject,
         (Some(GroupVerdict::Candidate), _) | (_, GroupVerdict::Candidate) => {
             GroupVerdict::Candidate
+        }
+        (Some(GroupVerdict::Incomplete), _) | (_, GroupVerdict::Incomplete) => {
+            GroupVerdict::Incomplete
         }
         _ => GroupVerdict::Bless,
     }
 }
 
 /// SPEC §2 tri-state re-verify over the FULL supplied mk1 `corrected_chunks`
-/// (already per-string BCH-corrected). Groups by `chunk_set_id`, classifies
-/// only the groups that had at least one chunk actually corrected (an
-/// all-already-valid group carries no aliasing risk — the task is
-/// specifically to re-verify a set AFTER a per-string correction, so an
-/// untouched group is left exactly as today: `Bless`-equivalent, no
-/// decode attempt, no advisory), then folds to the dominant outcome.
+/// (already per-string BCH-corrected), extended by the exit-code spec
+/// (decisions 6 and 7) to EVERY group, corrected or not: `repair` no longer
+/// calls a string clean that `mk decode` rejects (review C1). Mirrors
+/// `mk repair`'s `classify_mk1_set` (mnemonic-key `crates/mk-cli/src/cmd/
+/// repair.rs`) over the same `mk_codec` library:
 ///
-/// Returns `Ok(SetVerify::Blessed)` / `Ok(SetVerify::Unverified{..})` on
-/// Bless / Candidate; a dominant `Reject` returns `Err(RepairError::
-/// SetReassemblyMismatch)` — never `Ok` (plan-R0 PM-r2-2: a batch that folds
-/// to Reject suppresses ALL output, including any co-batched Bless group).
+/// - a chunk whose string-layer header does not parse is no chunk of the
+///   format: it is printed, with a line in [`Mk1SetCheck::not_a_card`]
+///   (INVALID, 2);
+/// - a **complete** group is reassembled through `mk_codec::decode`. Success
+///   after a correction is `Bless` (a single string: `Candidate`). Failure is
+///   atomic, nothing printed: a corrected chunked set is
+///   [`RepairError::SetReassemblyMismatch`] (THE FUNDS FIX), a clean group is
+///   [`RepairError::NotACard`]. A CORRECTED single (not chunked) string that
+///   fails is printed instead, as a candidate that is not a card (16 + 4 + 2);
+/// - an **incomplete** group with a correction is `Incomplete` (16: the rest
+///   of the set verifies it on reassembly); a clean one is left alone.
+///
+/// The verdicts fold to the dominant one (`candidate > incomplete > bless`);
+/// the first atomic failure in group order is returned as `Err`
+/// (plan-R0 PM-r2-1/2: it suppresses ALL output, including any co-batched
+/// good group).
 fn verify_mk1_set(
     corrected_chunks: &[SecretString],
     repairs: &[RepairDetail],
-) -> Result<SetVerify, RepairError> {
+) -> Result<Mk1SetCheck, RepairError> {
     let touched: HashSet<usize> = repairs.iter().map(|r| r.chunk_index).collect();
 
-    // Parse each corrected chunk's header for grouping. A header-region
-    // parse failure (e.g. a reserved/invalid type byte, or a malformed
-    // total_chunks/chunk_index) on a chunk that WAS corrected is itself one
-    // of the decode-Err shapes SPEC §2 rule 2 explicitly covers ("a
-    // header-region ChunkedHeaderMalformed/MixedHeaderTypes... failure from
-    // a hash-colliding miscorrection") — a per-string BCH correction landed
-    // on a valid CHECKSUM whose interpreted header is nonetheless garbage.
-    // Fold that in as an immediate Reject signal for this chunk rather than
-    // hard-aborting the whole classify via `?` (which would surface the
-    // wrong, more primitive `PostCorrectionDecodeFailed` instead of the
-    // funds-relevant `SetReassemblyMismatch`). An UNTOUCHED (already-valid)
-    // chunk failing to parse should never occur for genuine encoder output
-    // — skip it (ungrouped) rather than reject on something the toolkit
-    // never corrected.
     let mut parsed: Vec<Option<ParsedMk1Chunk>> = Vec::with_capacity(corrected_chunks.len());
     let mut dominant: Option<GroupVerdict> = None;
-    let mut first_reject: Option<(String, String)> = None;
+    let mut not_a_card: Vec<NotACard> = Vec::new();
+    let mut incomplete = false;
     for (i, c) in corrected_chunks.iter().enumerate() {
         match parse_mk1_group_key(c, i) {
             Ok(p) => parsed.push(Some(p)),
             Err(e) => {
                 parsed.push(None);
-                if touched.contains(&i) {
-                    if first_reject.is_none() {
-                        first_reject =
-                            Some((format!("chunk {i} (post-correction header)"), e.to_string()));
-                    }
-                    dominant = Some(fold_verdict(dominant, GroupVerdict::Reject));
+                let detail = match e {
+                    RepairError::PostCorrectionDecodeFailed { detail, .. } => detail,
+                    other => other.to_string(),
+                };
+                // Final-review ruling (a), as `mk repair`: no chunk of the
+                // format. Clean, it is refused with nothing printed;
+                // corrected, nothing checks the correction a second time, so
+                // it is printed at 16 + 4 + 2 = 22.
+                if !touched.contains(&i) {
+                    return Err(RepairError::NotACard {
+                        group: format!("chunk {i}"),
+                        detail: format!("it is not an mk1 chunk ({detail})"),
+                    });
                 }
+                dominant = Some(fold_verdict(dominant, GroupVerdict::Candidate));
+                not_a_card.push(NotACard {
+                    kind: mk1_header_error_kind(c),
+                    message: format!(
+                        "chunk {i} is not an mk1 chunk ({detail}). The corrected string passed \
+                         its checksum, but nothing checks the correction a second time. Do not \
+                         trust it."
+                    ),
+                });
             }
         }
     }
@@ -1100,12 +1331,18 @@ fn verify_mk1_set(
         }
     }
 
+    // Brian's ruling of 2026-11-26 (exit-code spec §2b item 3): incomplete
+    // groups whose set ids differ but whose indices together cover every
+    // index of a set are a suspected miscorrection or two cards mixed, as
+    // `md` refuses chunks of two cards: 2, nothing printed. Groups that do
+    // not cover every index between them stay incomplete sets (decision 7).
+    if let Some(reason) = mixed_set_ids_cover_a_set(&order, &members, &parsed) {
+        return Err(RepairError::MixedChunkSets { detail: reason });
+    }
+
     for key in &order {
         let idxs = &members[key];
-        if !idxs.iter().any(|i| touched.contains(i)) {
-            // Untouched group — no aliasing risk, skip re-verify entirely.
-            continue;
-        }
+        let corrected = idxs.iter().any(|i| touched.contains(i));
         let headers: Vec<&StringLayerHeader> = idxs
             .iter()
             .map(|&i| {
@@ -1115,55 +1352,117 @@ fn verify_mk1_set(
                     .header
             })
             .collect();
-        let verdict = if !group_is_complete_and_consistent(&headers) {
-            GroupVerdict::Candidate
-        } else {
-            let refs: Vec<&str> = idxs.iter().map(|&i| &*corrected_chunks[i]).collect();
-            match mk_codec::decode(&refs) {
-                // v0.86.0 (`toolkit-v0860-demote`) — a `GroupKey::
-                // SingleString` singleton has no cross-chunk reassembly
-                // oracle either (mirrors the md1 non-chunked demote):
-                // `mk_codec::decode` on a lone SingleString never touches
-                // chunk_set_id / cross-chunk hashing, so a >4-error
-                // correction could alias to a DIFFERENT valid card
-                // undetectably. DEFENSIVE / encoder-UNREACHABLE in v0.1:
-                // every real `KeyCard`'s bytecode carries a 73-byte
-                // compact xpub (`mk_codec::XPUB_COMPACT_BYTES`), which
-                // ALONE exceeds the 56-byte SingleString envelope
-                // (`mk_codec::SINGLE_STRING_LONG_BYTES` — locked by the
-                // `cell_4_7`-adjacent const-assertion in
-                // `cli_mk1_repair_reverify.rs`), so `Ok(_)` can never
-                // actually be reached here for a genuine card — no live
-                // fixture can hit this arm. Kept for defense-in-depth /
-                // documentation symmetry with the md1 fix, not for test
-                // coverage (SPEC `toolkit-v0860-demote` M3).
-                Ok(_) if matches!(key, GroupKey::SingleString(_)) => GroupVerdict::Candidate,
-                Ok(_) => GroupVerdict::Bless,
-                Err(e) => {
-                    if first_reject.is_none() {
-                        first_reject = Some((describe_group_key(*key), e.to_string()));
-                    }
-                    GroupVerdict::Reject
-                }
+        match group_shape(&headers) {
+            GroupShape::Complete => {}
+            // Final-review ruling (c), as `md repair` and `mk repair`: not
+            // one card's chunk set, so no later reassembly can verify it.
+            GroupShape::Malformed(reason) => {
+                return Err(RepairError::NotACard {
+                    group: describe_group_key(*key),
+                    detail: format!("{reason}; these strings are not one card's chunk set"),
+                });
             }
-        };
-        dominant = Some(fold_verdict(dominant, verdict));
+            // Decision 7: a short set is verified when the rest of it is
+            // reassembled (16 corrected, 0 clean).
+            GroupShape::Short => {
+                incomplete = true;
+                if corrected {
+                    dominant = Some(fold_verdict(dominant, GroupVerdict::Incomplete));
+                }
+                continue;
+            }
+        }
+        let refs: Vec<&str> = idxs.iter().map(|&i| &*corrected_chunks[i]).collect();
+        let single = matches!(key, GroupKey::SingleString(_));
+        match mk_codec::decode(&refs) {
+            // v0.86.0 (`toolkit-v0860-demote`) — a `GroupKey::SingleString`
+            // singleton has no cross-chunk reassembly oracle: a >4-error
+            // correction could alias to a DIFFERENT valid card undetectably.
+            // DEFENSIVE / encoder-UNREACHABLE in v0.1: every real `KeyCard`'s
+            // 73-byte compact xpub (`mk_codec::XPUB_COMPACT_BYTES`) alone
+            // exceeds the 56-byte SingleString envelope
+            // (`mk_codec::SINGLE_STRING_LONG_BYTES`), so no single string
+            // decodes (SPEC `toolkit-v0860-demote` M3).
+            Ok(_) if corrected && single => {
+                dominant = Some(fold_verdict(dominant, GroupVerdict::Candidate));
+            }
+            Ok(_) if corrected => {
+                dominant = Some(fold_verdict(dominant, GroupVerdict::Bless));
+            }
+            Ok(_) => {}
+            // Decision 6: a corrected string that is not chunked has no
+            // oracle, so it is printed although it does not decode, at
+            // 16 + 4 + 2 = 22 (as `mk repair`, `md repair`, `ms repair`).
+            Err(e) if corrected && single => {
+                dominant = Some(fold_verdict(dominant, GroupVerdict::Candidate));
+                not_a_card.push(NotACard {
+                    kind: error_kind(&e),
+                    message: format!(
+                        "the corrected string ({}) passed its checksum but is not a card mk can \
+                         decode: {e}. The string is not chunked, so nothing checks the \
+                         correction a second time. Do not trust it.",
+                        describe_group_key(*key)
+                    ),
+                });
+            }
+            Err(e) if corrected => {
+                return Err(RepairError::SetReassemblyMismatch {
+                    group: describe_group_key(*key),
+                    detail: e.to_string(),
+                });
+            }
+            Err(e) => {
+                return Err(RepairError::NotACard {
+                    group: describe_group_key(*key),
+                    detail: e.to_string(),
+                });
+            }
+        }
     }
 
-    match dominant.unwrap_or(GroupVerdict::Bless) {
-        GroupVerdict::Bless => Ok(SetVerify::Blessed),
-        GroupVerdict::Candidate => Ok(SetVerify::Unverified {
+    let set_verify = match dominant.unwrap_or(GroupVerdict::Bless) {
+        GroupVerdict::Bless => SetVerify::Blessed,
+        GroupVerdict::Incomplete => SetVerify::IncompleteSet {
+            reason: "correction applied to an INCOMPLETE mk1 chunk set — it is verified when \
+                the rest of the set is reassembled (`mk decode` / import the full set); until \
+                then, a >4-error correction could alias to a different card"
+                .to_string(),
+        },
+        GroupVerdict::Candidate => SetVerify::Unverified {
             reason: "correction UNVERIFIED — a >4-error correction can alias to a different card; \
                 reassemble the full card (`mk decode` / import the full set) to confirm; \
                 BIP-93 recommends confirmation"
                 .to_string(),
-        }),
-        GroupVerdict::Reject => {
-            let (group, detail) =
-                first_reject.expect("dominant Reject implies a recorded reject detail");
-            Err(RepairError::SetReassemblyMismatch { group, detail })
-        }
+        },
+    };
+    Ok(Mk1SetCheck {
+        set_verify,
+        not_a_card,
+        incomplete,
+    })
+}
+
+/// The mk-codec error variant that refuses `chunk`'s string-layer header
+/// (`--json`'s `not_a_card.kind`, as `mk repair` names it).
+fn mk1_header_error_kind(chunk: &str) -> String {
+    match decode_string(chunk) {
+        Err(e) => error_kind(&e),
+        Ok(d) => match StringLayerHeader::from_5bit_symbols(d.data()) {
+            Err(e) => error_kind(&e),
+            Ok(_) => "UnknownHeader".to_string(),
+        },
     }
+}
+
+/// What [`verify_mk1_set`] found over a batch that every string of which
+/// passed the BCH layer.
+struct Mk1SetCheck {
+    set_verify: SetVerify,
+    /// One entry per printed string that does not decode as a card or chunk
+    /// (exit-code spec decision 6: INVALID, 2).
+    not_a_card: Vec<NotACard>,
+    /// A short chunk set was supplied (decision 7).
+    incomplete: bool,
 }
 
 /// Primary entry point. Per-chunk atomic per D8: if ANY chunk fails, returns
@@ -1199,12 +1498,15 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
             // discarding corrected_chunks/repairs entirely (plan-R0
             // PM-r2-2 — a batch that folds to Reject suppresses ALL
             // output, not just the failing group).
-            let set_verify = verify_mk1_set(&corrected_chunks, &repairs)?;
+            let check = verify_mk1_set(&corrected_chunks, &repairs)?;
             Ok(RepairOutcome {
                 kind,
                 corrected_chunks,
                 repairs,
-                set_verify,
+                set_verify: check.set_verify,
+                not_a_card: check.not_a_card,
+                incomplete: check.incomplete,
+                share: None,
             })
         }
         CardKind::Ms1 => {
@@ -1288,11 +1590,44 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
                         .to_string(),
                 }
             };
+            // Final-review ruling (b), as `ms repair`: the string at share
+            // index `s` is the secret itself, not a card `repair` reads: a
+            // clean one is refused (2, nothing printed), a corrected one is
+            // printed at 22. A distributed share is named with its threshold
+            // and index.
+            let touched: HashSet<usize> = repairs.iter().map(|r| r.chunk_index).collect();
+            let mut not_a_card = Vec::new();
+            let mut share = None;
+            for (i, c) in corrected_chunks.iter().enumerate() {
+                if ms1_is_secret_share(c) {
+                    let threshold = ms1_share_fields(c).map_or('?', |(t, _)| t);
+                    let what = format!(
+                        "the secret share of a K-of-N set (threshold '{threshold}', index 's'): it \
+                         is the secret itself, not a distributed share, and `mnemonic ms-shares \
+                         combine` does not take it"
+                    );
+                    if !touched.contains(&i) {
+                        return Err(RepairError::NotACard {
+                            group: format!("chunk {i}"),
+                            detail: format!("it is {what}"),
+                        });
+                    }
+                    not_a_card.push(NotACard {
+                        kind: "IsShareNotSingleString".to_string(),
+                        message: format!("chunk {i} is {what}. Do not trust it as a card."),
+                    });
+                } else if share.is_none() && ms1_is_share(c) {
+                    share = ms1_share_fields(c).map(|(t, idx)| (t.to_digit(10).unwrap_or(0), idx));
+                }
+            }
             Ok(RepairOutcome {
                 kind,
                 corrected_chunks,
                 repairs,
                 set_verify,
+                not_a_card,
+                incomplete: false,
+                share,
             })
         }
         CardKind::Md1 => {
@@ -1444,6 +1779,14 @@ fn ms1_is_share(s: &str) -> bool {
         Some(sep) => lower[sep + 1..].chars().next().is_some_and(|c| c != '0'),
         None => false,
     }
+}
+
+/// A share's threshold and index characters (BIP-93: threshold at +1,
+/// index +6 after the separator), lower case.
+fn ms1_share_fields(s: &str) -> Option<(char, char)> {
+    let lower = s.to_lowercase();
+    let data = &lower[lower.rfind('1')? + 1..];
+    Some((data.chars().next()?, data.chars().nth(5)?))
 }
 
 /// A K-of-N share whose share index (BIP-93: threshold at +1, identifier
@@ -1736,13 +2079,15 @@ pub(crate) fn is_indel_trigger(e: &RepairError) -> bool {
         RepairError::EmptyInput
         | RepairError::UnsupportedCodeVariant { .. }
         | RepairError::IndelUnrecoverable { .. }
+        | RepairError::NotACard { .. }
+        | RepairError::MixedChunkSets { .. }
         | RepairError::SetReassemblyMismatch { .. } => false,
     }
 }
 
-/// Exit-code decision for the indel CLI path (§1.6). Precedence within the
-/// emitting outcomes: ambiguous-or-substitution(4) > recovered/repaired(5) >
-/// already-valid(0). `substitution_seen` is true when at least one candidate
+/// Exit-code decision for the indel CLI path (§1.6), in the exit-code spec's
+/// numbers: ambiguous-or-substitution 20 (16 + 4: corrected, verify before
+/// trusting) > recovered/repaired 16 > already-valid 0. `substitution_seen` is true when at least one candidate
 /// used a substitution beyond the placeholder positions (`subst_count >= 1`).
 /// (Unrecoverable(2) is handled out-of-band via the `Err` short-circuit in
 /// `run()`, so it never reaches this helper.)
@@ -1751,12 +2096,13 @@ pub(crate) fn indel_exit_code(
     substitution_seen: bool,
     total_repairs: usize,
 ) -> u8 {
+    use crate::exit_code::Bits;
     if ambiguous_seen || substitution_seen {
-        4
+        (Bits::REPAIRED | Bits::UNVERIFIED).to_exit_code()
     } else if total_repairs == 0 {
-        0
+        Bits::OK.to_exit_code()
     } else {
-        5
+        Bits::REPAIRED.to_exit_code()
     }
 }
 
@@ -1901,6 +2247,9 @@ fn repair_via_md_codec(chunks: &[String]) -> Result<RepairOutcome, RepairError> 
                 corrected_chunks,
                 repairs,
                 set_verify,
+                not_a_card: Vec::new(),
+                incomplete: false,
+                share: None,
             })
         }
         Err(MdErr::TooManyErrors { chunk_index, bound }) => Err(RepairError::TooManyErrors {
@@ -1972,7 +2321,227 @@ pub fn correct_unreadable_md1(chunks: &[String], got: u8) -> Option<RepairOutcom
         corrected_chunks,
         repairs,
         set_verify: SetVerify::UnreadableVersion { got },
+        // `--json`'s `not_a_card` (22), as `md repair --json`; the text form
+        // prints F-642's own two lines instead.
+        not_a_card: vec![NotACard {
+            kind: "WireVersionMismatch".to_string(),
+            message: md_codec::Error::WireVersionMismatch { got }.to_string(),
+        }],
+        incomplete: false,
+        share: None,
     })
+}
+
+/// Exit-code spec decisions 6 and 7 (review I1, I2): the md1 shapes
+/// `mnemonic repair` prints although they do not decode as a whole card, as
+/// `md repair` does (descriptor-mnemonic `crates/md-cli/src/cmd/repair.rs`).
+/// Called only by `mnemonic repair`, after [`repair_card`] failed; the
+/// auto-repair sites never see these outcomes.
+///
+/// - **An incomplete chunk set** (fewer chunks than its count, distinct
+///   indices below it; a lone chunk of a larger set counts): each chunk is
+///   corrected on its own (`md_codec::correct_chunks`) and printed, as
+///   [`SetVerify::IncompleteSet`]: 16 with a correction, 0 without (decision
+///   7). A set with too many, repeated or stray chunks is `Some(Err)` (2).
+/// - **A corrected single string that is not chunked** and does not decode:
+///   printed as a candidate that is not a card (decision 6), 16 + 4 + 2 = 22.
+///
+/// `None` for everything else (an uncorrectable chunk, a clean single string
+/// that does not decode, a complete set that does not reassemble, an
+/// unreadable wire version): the caller keeps `repair_card`'s error.
+pub fn md1_printed_despite_failure(
+    chunks: &[String],
+) -> Option<Result<RepairOutcome, RepairError>> {
+    let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
+    let (corrected, corrections) = md_codec::correct_chunks(&refs).ok()?;
+    let corrected_refs: Vec<&str> = corrected.iter().map(|s| s.as_str()).collect();
+    let single_unchunked = corrected.len() == 1 && is_non_chunked_md1(&corrected[0]);
+    let decoded = if single_unchunked {
+        md_codec::decode::decode_md1_string(&corrected[0])
+    } else {
+        md_codec::chunk::reassemble(&corrected_refs)
+    };
+    match decoded {
+        Err(md_codec::Error::ChunkSetIncomplete { got, expected }) => {
+            if let Err(why) = short_set_of_distinct_md1_chunks(&corrected, got, expected) {
+                return Some(Err(RepairError::PostCorrectionDecodeFailed {
+                    chunk_index: None,
+                    detail: why,
+                }));
+            }
+            let (corrected_chunks, repairs) = apply_md_corrections(chunks, &corrections);
+            let reason = if repairs.is_empty() {
+                format!("nothing to correct; the md1 chunk set is incomplete ({got} of {expected} chunks)")
+            } else {
+                format!(
+                    "the md1 chunk set is incomplete ({got} of {expected} chunks): each correction \
+                     passed its chunk's checksum, and is verified when the rest of the set is \
+                     reassembled (`mnemonic repair --md1` or `md decode` with every chunk)"
+                )
+            };
+            Some(Ok(RepairOutcome {
+                kind: CardKind::Md1,
+                corrected_chunks,
+                repairs,
+                set_verify: SetVerify::IncompleteSet { reason },
+                not_a_card: Vec::new(),
+                incomplete: true,
+                share: None,
+            }))
+        }
+        // An unreadable wire version keeps F-642's own path.
+        Err(md_codec::Error::WireVersionMismatch { .. }) => None,
+        Err(e) if single_unchunked && !corrections.is_empty() => {
+            let (corrected_chunks, repairs) = apply_md_corrections(chunks, &corrections);
+            Some(Ok(RepairOutcome {
+                kind: CardKind::Md1,
+                corrected_chunks,
+                repairs,
+                set_verify: SetVerify::Unverified {
+                    reason: "correction UNVERIFIED — a non-chunked single-string md1 has no \
+                        cross-chunk/content-id oracle, and a >4-error correction can alias to a \
+                        different string"
+                        .to_string(),
+                },
+                not_a_card: vec![NotACard {
+                    kind: error_kind(&e),
+                    message: format!(
+                        "the corrected string passed its checksum but is not a card md can \
+                         decode: {e}. Do not trust it."
+                    ),
+                }],
+                incomplete: false,
+                share: None,
+            }))
+        }
+        _ => None,
+    }
+}
+
+/// Exit-code spec decision 6 (review I2): a single ms1 string whose BCH
+/// correction succeeded but which then does not decode as an ms1 card is
+/// printed, as `ms repair` prints it (mnemonic-secret `crates/ms-cli/src/
+/// cmd/repair.rs`), at 16 + 4 + 2 = 22: a candidate with no oracle that is
+/// not a card. Called only by `mnemonic repair` after [`repair_card`]
+/// failed; `None` (keep the error) for a clean string, an uncorrectable one,
+/// or more than one string.
+pub fn ms1_printed_despite_failure(chunks: &[String]) -> Option<RepairOutcome> {
+    let [chunk] = chunks else {
+        return None;
+    };
+    let corrections = ms1_correct_only(chunk)?;
+    if corrections.is_empty() {
+        return None;
+    }
+    let (kind, detail) = match ms_codec::decode_with_correction(chunk) {
+        Ok((_tag, payload, _)) => {
+            // It decodes after all: not this function's case.
+            scrub_payload_husk(payload);
+            return None;
+        }
+        Err(e) => (error_kind(&e), e.to_string()),
+    };
+    let (corrected_chunk, corrected_positions) = apply_ms_corrections(chunk, &corrections);
+    Some(RepairOutcome {
+        kind: CardKind::Ms1,
+        corrected_chunks: vec![SecretString::new(corrected_chunk.clone())],
+        repairs: vec![RepairDetail {
+            chunk_index: 0,
+            original_chunk: SecretString::new(chunk.to_string()),
+            corrected_chunk: SecretString::new(corrected_chunk),
+            corrected_positions,
+        }],
+        set_verify: SetVerify::Unverified {
+            reason: "correction UNVERIFIED — a corrected codex32 string cannot be \
+                self-verified; BIP-93 recommends confirming a corrected codex32 string"
+                .to_string(),
+        },
+        not_a_card: vec![NotACard {
+            kind,
+            message: format!(
+                "the corrected string passed its checksum but is not an ms1 card this build \
+                 decodes: {detail}. Do not trust it."
+            ),
+        }],
+        incomplete: false,
+        share: None,
+    })
+}
+
+/// BCH-correct one ms1 string without decoding it: `Some(corrections)`
+/// (empty when the checksum already holds), `None` when it cannot be
+/// corrected or is not an `ms1` string. The symbol buffers are secret and
+/// are zeroized.
+fn ms1_correct_only(s: &str) -> Option<Vec<ms_codec::CorrectionDetail>> {
+    const ALPHA: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let lower = zeroize::Zeroizing::new(s.to_ascii_lowercase());
+    let rest = lower.strip_prefix("ms1")?;
+    let mut symbols: zeroize::Zeroizing<Vec<u8>> =
+        zeroize::Zeroizing::new(Vec::with_capacity(rest.len()));
+    for c in rest.bytes() {
+        symbols.push(ALPHA.iter().position(|&b| b == c)? as u8);
+    }
+    let residue = |data: &[u8]| {
+        let mut input = zeroize::Zeroizing::new(ms_codec::bch::hrp_expand("ms"));
+        input.extend_from_slice(data);
+        ms_codec::bch::polymod_run(&input) ^ ms_codec::bch::MS_REGULAR_CONST
+    };
+    let r = residue(&symbols);
+    if r == 0 {
+        return Some(Vec::new());
+    }
+    let (positions, magnitudes) = ms_codec::bch_decode::decode_regular_errors(r, symbols.len())?;
+    let mut details = Vec::with_capacity(positions.len());
+    for (&pos, &mag) in positions.iter().zip(&magnitudes) {
+        let was = *symbols.get(pos)?;
+        let now = was ^ mag;
+        details.push(ms_codec::CorrectionDetail {
+            position: pos,
+            was: ALPHA[(was & 0x1F) as usize] as char,
+            now: ALPHA[(now & 0x1F) as usize] as char,
+        });
+        symbols[pos] = now;
+    }
+    (residue(&symbols) == 0).then_some(details)
+}
+
+/// `Ok` when `chunks` are fewer than the `expected` count of their set, and
+/// their indices are distinct and below that count; otherwise what is wrong.
+/// The guard `md repair` applies before it calls a set incomplete
+/// (descriptor-mnemonic `short_set_of_distinct_chunks`).
+fn short_set_of_distinct_md1_chunks(
+    chunks: &[String],
+    got: usize,
+    expected: usize,
+) -> Result<(), String> {
+    if got > expected {
+        return Err(format!(
+            "{got} chunks were given, but the set holds {expected}; the set does not reassemble"
+        ));
+    }
+    let mut seen = vec![false; expected];
+    for (n, chunk) in chunks.iter().enumerate() {
+        let (bytes, bits) =
+            md_codec::codex32::unwrap_string(chunk).map_err(|e| format!("chunk {n}: {e}"))?;
+        let mut r = md_codec::bitstream::BitReader::with_bit_limit(&bytes, bits);
+        let h =
+            md_codec::chunk::ChunkHeader::read(&mut r).map_err(|e| format!("chunk {n}: {e}"))?;
+        let index = usize::from(h.index);
+        match seen.get_mut(index) {
+            None => {
+                return Err(format!(
+                    "chunk {n} claims index {index}, outside its set of {expected}"
+                ));
+            }
+            Some(true) => {
+                return Err(format!(
+                    "chunk {n} repeats index {index}; each chunk of the set is given once"
+                ));
+            }
+            Some(slot) => *slot = true,
+        }
+    }
+    Ok(())
 }
 
 /// F-642: the two stderr lines `mnemonic repair` prints after keeping a
@@ -2065,8 +2634,11 @@ fn apply_md_corrections(
 
 /// Auto-fire convenience wrapper. Returns `Ok(())` on repair-failure (caller
 /// falls through to its own typed-error path per §5 fallthrough discipline);
-/// returns `Err(ToolkitError::RepairShortCircuit { 5 })` on repair-success
-/// (caller's `?` short-circuits to exit 5).
+/// returns `Err(ToolkitError::RepairShortCircuit { 2 })` on repair-success
+/// (caller's `?` short-circuits to exit 2). Exit-code spec R7: the verb did
+/// NOT do its job on an invalid input, so it exits 2 on a terminal and in a
+/// pipe alike; the printed repair report is advice, and bits 16 and 4 belong
+/// only to a verb that USED a corrected value.
 ///
 /// `json_context = true` (v0.22.1 D20) routes the stdout report through
 /// `emit_repair_report_json` so callers invoked with `--json` get a
@@ -2100,7 +2672,7 @@ pub fn try_repair_and_short_circuit<O: Write + ?Sized, E: Write + ?Sized>(
     // surfaces — a partial mk1 card cannot convert/inspect/verify-bundle
     // anyway (SPEC §2 residual-partial-set-exposure note), and an
     // unverified ms1 candidate is never silently applied.
-    if !matches!(outcome.set_verify, SetVerify::Blessed) {
+    if !matches!(outcome.set_verify, SetVerify::Blessed) || !outcome.not_a_card.is_empty() {
         // Cycle F I2, widened v0.86.0 (`toolkit-v0860-demote` I4) — the
         // verify-bundle ms1 sites bypass this helper entirely (a direct
         // `repair_card` call feeds the ground-truth compare instead), so
@@ -2138,7 +2710,9 @@ pub fn try_repair_and_short_circuit<O: Write + ?Sized, E: Write + ?Sized>(
     }
 
     emit_repair_report(&outcome, stdout, stderr, json_context).map_err(ToolkitError::Io)?;
-    Err(ToolkitError::RepairShortCircuit { exit_code: 5 })
+    Err(ToolkitError::RepairShortCircuit {
+        exit_code: crate::exit_code::INVALID,
+    })
 }
 
 /// Render the repair report. Stdout = either the text-form comment lines +
@@ -2220,7 +2794,8 @@ fn emit_repair_report_text<O: Write + ?Sized>(
 /// JSON-envelope report (v0.22.1 D20). Schema reuses the standalone
 /// `cmd/repair.rs::RepairJson` shape (schema_version: "1", kind,
 /// corrected_chunks, repairs) plus two discriminator fields
-/// (`auto_repair_short_circuit: true`, `exit_code: 5`) marking the
+/// (`auto_repair_short_circuit: true`, `exit_code`: the process's exit
+/// status, 2 by R7 plus 16 when R6 applies, exit-code spec R14) marking the
 /// envelope as an auto-fire emission rather than a standalone subcommand
 /// invocation.
 fn emit_repair_report_json<O: Write + ?Sized>(
@@ -2235,7 +2810,8 @@ fn emit_repair_report_json<O: Write + ?Sized>(
     let envelope = AutoFireRepairJson {
         schema_version: "1",
         auto_repair_short_circuit: true,
-        exit_code: 5,
+        // R14 (review M3): the status the process will exit with, R6 included.
+        exit_code: with_r6(crate::exit_code::INVALID),
         kind: kind_str,
         corrected_chunks: &outcome.corrected_chunks,
         repairs: outcome
@@ -2352,7 +2928,9 @@ mod tests {
                 assert!(reason.contains("BIP-93"), "reason: {reason}");
                 assert!(reason.contains("self-verified"), "reason: {reason}");
             }
-            SetVerify::Blessed | SetVerify::UnreadableVersion { .. } => {
+            SetVerify::Blessed
+            | SetVerify::IncompleteSet { .. }
+            | SetVerify::UnreadableVersion { .. } => {
                 panic!("a touched ms1 correction must NOT be Blessed")
             }
         }
@@ -2764,7 +3342,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Deleted);
                 assert_eq!(c.region, crate::indel::IndelRegion::DataPart);
                 assert_eq!(c.indel_count, 1);
@@ -2782,7 +3360,7 @@ mod tests {
         s.insert(3 + 5, 'p'); // two inserted chars
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -2805,7 +3383,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Inserted);
                 assert_eq!(c.region, crate::indel::IndelRegion::DataPart);
                 assert_eq!(c.indel_count, 1);
@@ -2826,7 +3404,7 @@ mod tests {
         s.remove(3 + 8); // a 'q'
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -2865,7 +3443,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.subst_count, 1);
             }
             other => panic!("expected Unique, got {other:?}"),
@@ -2897,7 +3475,7 @@ mod tests {
         s.remove(3 + 1); // 'e' at data index 1
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -2914,7 +3492,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::Prefix);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Inserted);
                 assert_eq!(c.indel_count, 1);
@@ -2931,7 +3509,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::Prefix);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Deleted);
             }
@@ -2957,7 +3535,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::CrossRegion);
                 assert_eq!(c.indel_count, 2);
             }
@@ -2998,7 +3576,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::CrossRegion);
                 assert_eq!(c.subst_count, 1);
                 assert_eq!(c.indel_count, 2);
@@ -3046,7 +3624,7 @@ mod tests {
             failing_index: 1,
         };
         match crate::indel::recover_indel(&s, "mk", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MK1_CARD_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MK1_CARD_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3063,7 +3641,7 @@ mod tests {
             failing_index: 1,
         };
         match crate::indel::recover_indel(&s, "mk", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MK1_CARD_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MK1_CARD_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3087,7 +3665,7 @@ mod tests {
         };
         match crate::indel::recover_indel(&s, "mk", 1, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, MK1_CARD_C1);
+                assert_eq!(c.recovered.as_str(), MK1_CARD_C1);
                 assert_eq!(c.subst_count, 1);
             }
             other => panic!("expected Unique, got {other:?}"),
@@ -3108,7 +3686,7 @@ mod tests {
         let chunks = vec![MK1_CARD_C0.to_string(), bad_c1];
         match recover_indel_card(CardKind::Mk1, &chunks, 1, 0).expect("ok") {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, MK1_CARD_C1); // recovered chunk == original chunk 1
+                assert_eq!(c.recovered.as_str(), MK1_CARD_C1); // recovered chunk == original chunk 1
             }
             other => panic!("expected Unique, got {other:?}"),
         }
@@ -3143,11 +3721,11 @@ mod tests {
     #[test]
     fn indel_exit_code_precedence() {
         assert_eq!(indel_exit_code(false, false, 0), 0); // nothing recovered
-        assert_eq!(indel_exit_code(false, false, 5), 5); // recovered/repaired
-        assert_eq!(indel_exit_code(true, false, 0), 4); // ambiguous wins
-        assert_eq!(indel_exit_code(true, false, 5), 4);
-        assert_eq!(indel_exit_code(false, true, 1), 4); // substitution wins
-        assert_eq!(indel_exit_code(true, true, 0), 4); // ambiguous+subst wins
+        assert_eq!(indel_exit_code(false, false, 5), 16); // recovered/repaired
+        assert_eq!(indel_exit_code(true, false, 0), 20); // ambiguous wins
+        assert_eq!(indel_exit_code(true, false, 5), 20);
+        assert_eq!(indel_exit_code(false, true, 1), 20); // substitution wins
+        assert_eq!(indel_exit_code(true, true, 0), 20); // ambiguous+subst wins
     }
 
     /// `is_indel_trigger` set (§1.7 — HrpMismatch INCLUDED so a prefix-region
@@ -3230,7 +3808,7 @@ mod tests {
         bad.insert(3 + 12, 'q'); // insert one data char into chunk 1
         let chunks = vec![MD1_C0.to_string(), bad, MD1_C2.to_string()];
         match recover_indel_card(CardKind::Md1, &chunks, 1, 0).expect("ok") {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MD1_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MD1_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3241,7 +3819,7 @@ mod tests {
         bad.remove(3 + 12); // drop one data char
         let chunks = vec![MD1_C0.to_string(), bad, MD1_C2.to_string()];
         match recover_indel_card(CardKind::Md1, &chunks, 1, 0).expect("ok") {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MD1_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MD1_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3291,6 +3869,65 @@ mod tests {
                 other => panic!("expected clean HrpMismatch for {chunk:?}, got {other:?}"),
             }
         }
+    }
+
+    /// Review (address-of-seed GUI measurement, fable M1): a value typed
+    /// into an ms1 field that is not an ms1 card is withheld from the
+    /// HrpMismatch message; a known HRP or a two-letter typo is still named.
+    #[test]
+    fn hrp_mismatch_withholds_a_secret_typed_into_the_ms1_field() {
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon \
+                      abandon abandon abandon abandon about";
+        for v in [phrase, "7f1f7f7f7f7f7f7f", "secretword1qqqq"] {
+            let e = validate_flag_hrp("--ms1", "ms", v).unwrap_err();
+            let m = e.to_string();
+            assert!(m.contains("input withheld"), "{m}");
+            for word in ["abandon", "7f", "secretword"] {
+                assert!(!m.contains(word), "{v:?} leaked into {m}");
+            }
+        }
+        let m = validate_flag_hrp("--ms1", "ms", "mk1qqqq")
+            .unwrap_err()
+            .to_string();
+        assert!(m.contains("got 'mk'"), "{m}");
+        for found in ["7f", "aban", "secretword", "s", ""] {
+            let m = RepairError::HrpMismatch {
+                chunk_index: 0,
+                expected: "ms",
+                found: found.into(),
+            }
+            .to_string();
+            assert!(
+                !m.contains(&format!("found '{found}'")) && m.contains("input withheld"),
+                "{m}"
+            );
+        }
+        let m = RepairError::HrpMismatch {
+            chunk_index: 0,
+            expected: "ms",
+            found: "ns".into(),
+        }
+        .to_string();
+        assert!(
+            m.contains("found 'ns'") && m.contains("did you mean 'ms'"),
+            "{m}"
+        );
+        // A two-letter typo with no single nearest card HRP is still named,
+        // without a suggestion (review r1 M2).
+        let m = validate_flag_hrp("--ms1", "ms", "mq1qqqq")
+            .unwrap_err()
+            .to_string();
+        assert!(m.contains("got 'mq'"), "{m}");
+        let m = RepairError::HrpMismatch {
+            chunk_index: 0,
+            expected: "ms",
+            found: "mq".into(),
+        }
+        .to_string();
+        assert!(
+            m.contains("found 'mq'") && !m.contains("did you mean"),
+            "{m}"
+        );
     }
 
     /// Regression (ms-codec 0.4.4 pin bump): the `found` HRP that

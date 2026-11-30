@@ -186,6 +186,18 @@ pub struct BundleArgs {
     /// range → exit 2.
     #[arg(long = "import-json-index", value_name = "N", requires = "import_json")]
     pub import_json_index: Option<usize>,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
+}
+
+/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
+/// struct as a plain `String`; scrub it when the struct drops.
+impl Drop for BundleArgs {
+    fn drop(&mut self) {
+        crate::passphrase_input::scrub_passphrase(&mut self.passphrase);
+    }
 }
 
 /// SPEC §6.6 byte-exact mode-violation strings. Pinned for integration tests.
@@ -202,11 +214,30 @@ pub mod mode_text {
     pub const DESCRIPTOR_WITH_NONZERO_ACCOUNT: &str = "--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.";
 }
 
+/// The network rule for a bundle run (Spec B unit 8a): refuse (exit 8) or
+/// print its warnings. `--network` is required, so the run is always given.
+fn network_check<E: Write>(
+    args: &BundleArgs,
+    sources: Vec<crate::network_rule::Source>,
+    thing: crate::network_rule::Thing,
+    seed_only: bool,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let mut input = crate::network_rule::Input::new(
+        crate::network_rule::RunNet::new(args.network, true),
+        sources,
+        thing,
+    );
+    input.seed_only = seed_only;
+    input.accept_coin_type = args.accept_coin_type_mismatch;
+    crate::network_rule::enforce(&input, stderr)
+}
+
 /// Exit status of a successful `bundle` whose cards record an origin path the
 /// user did not supply (Brian's ruling of 2026-11-26,
 /// `tk-bh1125-decision-descriptor-vs-template-multisig`): the cards are
 /// written in full, and 4 says "verify before trusting".
-pub const EXIT_CHOSEN_ORIGIN: u8 = 4;
+pub const EXIT_CHOSEN_ORIGIN: u8 = crate::exit_code::UNVERIFIED;
 
 /// Returns the exit status: 0, or [`EXIT_CHOSEN_ORIGIN`].
 pub fn run<W: Write, E: Write>(
@@ -246,6 +277,12 @@ pub fn run<W: Write, E: Write>(
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
             "--descriptor-file /dev/stdin",
+        ),
+        // Final review (fable) M3 of the echo/stdin fix: a slot read from
+        // stdin is a reader too, against the two path flags above.
+        (
+            args.slot.iter().any(|s| s.is_stdin_sentinel()),
+            "--slot @N.<secret>=-",
         ),
     ])?;
 
@@ -354,6 +391,7 @@ pub fn run<W: Write, E: Write>(
         });
     }
 
+    let mut placeholder_coins: Vec<(u8, crate::network_rule::KeyCoin)> = Vec::new();
     if descriptor_mode {
         // Read the descriptor body here (the read inside bundle_run_unified_descriptor
         // is off the Concrete early-fork path).
@@ -361,7 +399,7 @@ pub fn run<W: Write, E: Write>(
             (Some(s), None) => s.clone(),
             (None, Some(p)) => std::fs::read_to_string(p)
                 .map_err(|e| {
-                    ToolkitError::DescriptorParse(format!("--descriptor-file {}: {e}", p.display()))
+                    crate::error::read_error(format!("--descriptor-file {}", p.display()), e)
                 })?
                 .trim_end()
                 .to_string(),
@@ -386,10 +424,77 @@ pub fn run<W: Write, E: Write>(
         };
         use crate::wallet_import::pipeline::{classify_descriptor_form, DescriptorForm};
         if classify_descriptor_form(&body)? == DescriptorForm::Concrete {
+            // The network rule (Spec B R8a.1, R8a.2): every key and origin
+            // coin type of the descriptor against the run, before any card.
+            let bare = body.split('#').next().unwrap_or(&body);
+            let expanded = crate::parse_descriptor::expand_literal_double_star(bare);
+            let sources = crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref())
+                .map(|d| crate::network_rule::descriptor_sources(expanded.as_ref(), &d))
+                .unwrap_or_default();
+            network_check(
+                args,
+                sources,
+                crate::network_rule::Thing::Descriptor,
+                false,
+                stderr,
+            )?;
             return bundle_run_concrete_descriptor(args, body, stdout, stderr).map(|()| 0);
         }
         // AtN: fall through to bundle_run_unified (re-reads the file as today).
+        // A placeholder's typed origin (`@N[fp/path]`, `[fp/path]@N`) is a
+        // coin source (as export-wallet --descriptor), named `key @N`; a lex
+        // failure is left to the descriptor path's own error.
+        let expanded = crate::parse_descriptor::expand_literal_double_star(&body);
+        placeholder_coins = crate::parse_descriptor::lex_placeholders(expanded.as_ref())
+            .map(|occs| {
+                occs.iter()
+                    .filter_map(|o| {
+                        let path = o.origin_path_anno.as_ref()?;
+                        crate::network_rule::key_coin(
+                            crate::network_rule::PathWho::Named(crate::network_rule::Who::key(
+                                o.i as usize,
+                            )),
+                            path,
+                        )
+                        .map(|c| (o.i, c))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
     }
+
+    // The network rule (Spec B R8a.10, R8a.12; 8b `--slot @N.xpub=`): each
+    // slot's key, WIF and typed `@N.path` coin type against the run, before
+    // the slots resolve. A run of seed slots only is a seed typed now (N6).
+    // A placeholder origin whose slot types a key is that key's coin (N8 key
+    // form, review M1); with no typed key it is a coin of its own (run form).
+    let mut sources = crate::network_rule::slot_sources(&args.slot);
+    for (i, coin) in placeholder_coins {
+        let slot_key = sources.iter_mut().find_map(|s| match s {
+            crate::network_rule::Source::Key(k)
+                if k.who.name == format!("--slot @{i}.xpub")
+                    || k.who.name == format!("--slot @{i}.xprv") =>
+            {
+                Some(k)
+            }
+            _ => None,
+        });
+        match slot_key {
+            // Then it is the key's own origin: §3's key form names the key
+            // ("--slot @N.xpub's path ...", "export the key again").
+            Some(k) => k.coins.push(crate::network_rule::KeyCoin {
+                path_who: crate::network_rule::PathWho::OwnKey,
+                ..coin
+            }),
+            None => sources.push(crate::network_rule::Source::Coin(coin)),
+        }
+    }
+    let thing = if descriptor_mode {
+        crate::network_rule::Thing::Descriptor
+    } else {
+        crate::network_rule::Thing::Key
+    };
+    network_check(args, sources, thing, !descriptor_mode, stderr)?;
 
     bundle_run_unified(args, stdin, stdout, stderr)
 }
@@ -448,7 +553,7 @@ fn bundle_run_unified<W: Write, E: Write>(
 
     let template = args
         .template
-        .ok_or_else(|| ToolkitError::BadInput("--scheme required for --slot dispatch".into()))?;
+        .ok_or_else(|| ToolkitError::Usage("--scheme required for --slot dispatch".into()))?;
 
     // Bug hunt 2026-11-25 X4: a `@N.wif=` slot is one fixed key, not an HD key.
     // Minting it wrote the WIF's public key as a depth-0 "xpub" with an all-zero
@@ -942,14 +1047,12 @@ pub(crate) fn resolve_slots(
                 .expect("contains() asserts presence");
             let priv_key = bitcoin::PrivateKey::from_wif(wif_str)
                 .map_err(|e| ToolkitError::BadInput(format!("--slot @{idx}.wif parse: {e}")))?;
-            // Bug hunt 2026-11-25 toolkit#8: a WIF carries its own network byte;
-            // refuse one that disagrees with --network (the xpub arm already
-            // checks), instead of re-stamping a mainnet key as a testnet wallet.
-            crate::network::assert_network_agrees(
-                priv_key.network,
-                network.network_kind(),
-                "--slot @N.wif",
-            )?;
+            // Bug hunt 2026-11-25 toolkit#8: a WIF carries its own network byte,
+            // which must agree with --network (instead of re-stamping a
+            // mainnet key as a testnet wallet). Under the network rule that
+            // check runs at each caller, before this function, as
+            // `Source::Wif` (`network_rule::slot_sources`): bundle,
+            // verify-bundle and export-wallet (exit 8).
             let pubkey = priv_key.public_key(&secp);
             // Build a depth-0 xpub from the WIF's pubkey + zero chain code.
             // The KeyCard accepts this via the standard mk-codec encoder; the
@@ -1260,6 +1363,12 @@ fn emit_unified<W: Write, E: Write>(
     // slot is non-empty (BIP-39 entropy on stdout); WatchOnly otherwise
     // (all ms1 == "" sentinels per §5.8). Always fires (Option never None).
     let cls = if bundle.any_secret_bearing() {
+        // N12: an ms1 on stdout comes from a seed read by this run.
+        crate::network_rule::record_secret_run(
+            crate::network_rule::RunNet::new(args.network, true),
+            true,
+            true,
+        );
         crate::secret_advisory::OutputClass::PrivateKeyMaterial
     } else {
         crate::secret_advisory::OutputClass::WatchOnly
@@ -1663,9 +1772,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     let descriptor_str = match (&args.descriptor, &args.descriptor_file) {
         (Some(s), None) => s.clone(),
         (None, Some(p)) => std::fs::read_to_string(p)
-            .map_err(|e| {
-                ToolkitError::DescriptorParse(format!("--descriptor-file {}: {e}", p.display()))
-            })?
+            .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
             .trim_end()
             .to_string(),
         _ => unreachable!("clap conflicts_with rules out both / pre-checks rule out neither"),
@@ -1718,7 +1825,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
 
     // v0.19.0 SPEC §4.12.g — DESCRIPTOR_WITH_NONZERO_ACCOUNT canonicity-gated.
     if !is_non_canonical && args.account != 0 {
-        return Err(ToolkitError::ModeViolation {
+        return Err(ToolkitError::ModeInputViolation {
             mode: "descriptor",
             flag: "--account",
             message: mode_text::DESCRIPTOR_WITH_NONZERO_ACCOUNT,
@@ -2429,6 +2536,20 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     })?;
     let descriptor_body = descriptor_body_no_csum(descriptor_with_csum, "--import-json")?;
 
+    // The network rule (Spec B unit 8a, I-7; 8b: FIX #45's refusal moves to
+    // TX-H4): the envelope's stated network against the run (TX-H4) and its
+    // own keys (TX-H4C), its keys' origin coin types against their keys
+    // (TX-S), before the mk1 cards decode.
+    if let Some(src) = crate::wallet_import::json_envelope::envelope_source(value, &envelope) {
+        network_check(
+            args,
+            vec![src],
+            crate::network_rule::Thing::Descriptor,
+            false,
+            stderr,
+        )?;
+    }
+
     // Decode mk1 chunks per §3.6.1 → ResolvedSlots (entropy=None). v0.27.1
     // Phase 2 I5 fold: stderr carries the origin_fingerprint substitution
     // NOTICE if any mk1 card omits the master fingerprint.
@@ -2440,27 +2561,6 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // mainnet on the bundle subcommand; we use envelope.network as the
     // source-of-truth for the consumer path).
     let envelope_network = cli_network_from_str(&envelope.bundle.network)?;
-    // FIX #45: the required --network must agree with the envelope.
-    if args.network != envelope_network {
-        let flag = args.network.human_name();
-        let env = envelope_network.human_name();
-        // An envelope imported without `--network` records every coin-type-1
-        // wallet as testnet, so signet/regtest against it gets the longer text.
-        let same_class = matches!(envelope_network, CliNetwork::Testnet)
-            && matches!(args.network, CliNetwork::Signet | CliNetwork::Regtest);
-        return Err(ToolkitError::BadInput(if same_class {
-            format!(
-                "--network {flag} disagrees with the --import-json envelope's bundle.network \
-                 ({env}); if the wallet is on {flag}, re-create the envelope with import-wallet \
-                 --network {flag} from the same blob, otherwise re-run with --network {env}"
-            )
-        } else {
-            format!(
-                "--network {flag} disagrees with the --import-json envelope's bundle.network \
-                 ({env}); re-run with --network {env}"
-            )
-        }));
-    }
     let secp = Secp256k1::new();
 
     // §3.6 — decode envelope's ms1[i] != "" entries first (envelope-
@@ -2522,7 +2622,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     {
         use crate::slot_input::SlotSubkey as K;
         let sub = s.subkey.as_str();
-        return Err(ToolkitError::BadInput(match s.subkey {
+        return Err(ToolkitError::Usage(match s.subkey {
             K::Entropy | K::Ms1 | K::Seedqr => format!(
                 "--slot @{n}.{sub}=: not supported with --import-json; only --slot @N.phrase= can \
                  add a seed to a watch-only cosigner. Get the phrase with: mnemonic convert \
@@ -2906,8 +3006,11 @@ pub(crate) fn bind_descriptor_mode_paths(
             && new_paths[*idx as usize] != user_origin
         {
             let inline_path = origin_to_derivation_path(&new_paths[*idx as usize])?;
+            // Exit 2 (Brian, 2026-11-26, exit-code spec §2b item 5): the
+            // slot's path and the inline path are two parts of one input that
+            // disagree, as a slot fingerprint against its annotation is.
             return Err(ToolkitError::SlotInputViolation {
-                kind: "path-mismatch",
+                kind: "path-conflict",
                 message: format!(
                     "slot @{idx} path mismatch: --slot says {user_path}, descriptor inline [.../{inline_path}] disagrees; supply consistent values or remove one source."
                 ),
@@ -3227,7 +3330,7 @@ fn write_explicit<E: Write>(
     forms: &[String],
     redacted: &mut bool,
 ) -> Result<(), ToolkitError> {
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     if !forms.is_empty() {
         let tail = if cmd.is_some() { ", and run:" } else { "." };
         writeln!(
@@ -3268,7 +3371,7 @@ fn emit_chosen_origin_warning<E: Write>(
     if chosen.is_empty() {
         return Ok(false);
     }
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     let idx_list = chosen
         .iter()
         .map(|c| format!("@{}", c.idx))
@@ -3372,7 +3475,7 @@ fn emit_template_family_warning<E: Write>(
     if defaulted.is_empty() {
         return Ok(false);
     }
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     let family = MultisigPathFamily::default();
     let path =
         family.default_origin_path(network, account, template.bip48_script_type().unwrap_or(0));
@@ -3883,7 +3986,7 @@ fn apply_stdin_substitutions(
     // written, before `@env:` resolution.
     let has_slot_stdin = !slot_stdin_idxs.is_empty();
     if pp_reads_stdin && has_slot_stdin {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{} cannot be used with --slot @N.<secret>=- (single stdin per invocation)",
             crate::passphrase_input::stdin_spelling(owned.passphrase_stdin)
         )));
@@ -3925,6 +4028,7 @@ mod self_check_ms1_tests {
             md1_form: crate::synthesize::Md1Form::Policy,
             import_json: None,
             import_json_index: None,
+            accept_coin_type_mismatch: false,
         }
     }
 
@@ -4114,6 +4218,7 @@ mod self_check_mk1_xpub_binding_tests {
             md1_form: crate::synthesize::Md1Form::Policy,
             import_json: None,
             import_json_index: None,
+            accept_coin_type_mismatch: false,
         }
     }
 
@@ -4417,11 +4522,16 @@ mod bughunt_1125_wif_network_tests {
 
     #[test]
     fn mainnet_wif_under_testnet_is_refused() {
-        let e = resolve(CliNetwork::Testnet).expect_err("network mismatch must refuse");
-        assert!(
-            matches!(e, ToolkitError::NetworkMismatch { .. }),
-            "got {e:?}"
-        );
+        // The WIF's network byte is judged by the network rule at the caller
+        // (`slot_sources` -> `evaluate`), exit 8, before `resolve_slots`.
+        use crate::network_rule::{evaluate, Input, RunNet, Thing, Verdict};
+        let sources = crate::network_rule::slot_sources(&wif_slot(MAINNET_WIF));
+        let v = evaluate(&Input::new(
+            RunNet::new(CliNetwork::Testnet, true),
+            sources,
+            Thing::Key,
+        ));
+        assert!(matches!(v, Verdict::Refuse(_)), "got {v:?}");
     }
 
     #[test]

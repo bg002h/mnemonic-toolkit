@@ -375,7 +375,7 @@ fn from_import_json_taproot_stays_refused_by_fix_alpha_with_or_without_allow() {
         ];
         args.extend(extra.iter().copied());
         let r = run(&args);
-        assert_eq!(r.code, 1, "stdout={} stderr={}", r.stdout, r.stderr);
+        assert_eq!(r.code, 2, "stdout={} stderr={}", r.stdout, r.stderr);
         assert!(
             r.stderr.contains(
                 "taproot descriptors are not yet supported on the export-from-envelope path"
@@ -926,7 +926,7 @@ fn the_sane_control_is_actually_sane() {
 //    format-specific verdict.
 // ============================================================================
 
-/// All eleven `--format` values, one sigless wallet, no flag: the gate's
+/// All thirteen `--format` values, one sigless wallet, no flag: the gate's
 /// message, every time. If any format ever answers with its own refusal here,
 /// something reached an emitter without passing the gate.
 ///
@@ -942,8 +942,9 @@ fn every_format_meets_the_same_gate_before_its_own_verdict() {
     // 12 since PLAN Phase 1b added `bitcoin-core-addresses`. That format is
     // the one whose ARTIFACT Core accepts, and it still meets the gate first:
     // the uniform gate is about the WALLET's spend policy, not about which
-    // file shape we are about to write.
-    const FORMATS: [&str; 12] = [
+    // file shape we are about to write. 13 with `coldcard-edge`, whose shape
+    // admission and Edge checks run inside its emitter, after the gate.
+    const FORMATS: [&str; 13] = [
         "bitcoin-core",
         "bitcoin-core-addresses",
         "bip388",
@@ -956,6 +957,7 @@ fn every_format_meets_the_same_gate_before_its_own_verdict() {
         "green",
         "bsms",
         "descriptor",
+        "coldcard-edge",
     ];
     let wsh = rcw_wsh();
     for f in FORMATS {
@@ -1036,7 +1038,7 @@ fn sparrow_descriptor_passthrough_refusal_is_untouched_for_a_sane_wallet() {
         "--format",
         "sparrow",
     ]);
-    assert_eq!(r.code, 1, "stdout={} stderr={}", r.stdout, r.stderr);
+    assert_eq!(r.code, 64, "stdout={} stderr={}", r.stdout, r.stderr);
     assert!(
         r.stderr
             .contains("requires --scheme; descriptor passthrough is not supported"),
@@ -1100,7 +1102,7 @@ fn phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers() {
             "sigless-branch",
         ]);
         assert_eq!(
-            r.code, 1,
+            r.code, 64,
             "{label}: must refuse, and at Sparrow's tier (1), not the gate's (2). \
              stdout={} stderr={}",
             r.stdout, r.stderr

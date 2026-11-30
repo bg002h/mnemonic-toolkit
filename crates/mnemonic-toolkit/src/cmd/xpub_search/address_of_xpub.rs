@@ -42,8 +42,8 @@ pub struct AddressOfXpubArgs {
     #[arg(long, value_name = "ADDR", required = true)]
     pub target_address: Vec<String>,
 
-    /// Per-chain BIP-44 gap-limit window. Scan covers `0..gap_limit` indices
-    /// on each chain. Default 20.
+    /// The index window `[0, N)` scanned on each chain (not BIP-44's "N
+    /// consecutive unused addresses" rule). Default 20.
     #[arg(long, default_value_t = 20)]
     pub gap_limit: u32,
 
@@ -59,10 +59,8 @@ pub struct AddressOfXpubArgs {
     #[arg(long, value_name = "TYPE", value_parser = parse_script_type_arg)]
     pub address_type: Option<ScriptType>,
 
-    /// Network selector. Defaults to network inferred from the xpub version
-    /// byte (mainnet ↔ xpub/ypub/Ypub/zpub/Zpub; testnet ↔ tpub/upub/Upub/
-    /// vpub/Vpub). `--network signet` or `--network regtest` overrides for
-    /// disambiguation (the version byte collapses test/signet/regtest).
+    /// Network selector. Defaults to mainnet; an xpub of another class is
+    /// refused.
     #[arg(long)]
     pub network: Option<CliNetwork>,
 
@@ -142,7 +140,7 @@ fn read_xpub_value<R: Read>(
         let mut buf = String::new();
         stdin
             .read_to_string(&mut buf)
-            .map_err(|e| ToolkitError::BadInput(format!("stdin read: {e}")))?;
+            .map_err(|e| crate::error::read_error("stdin read", e))?;
         let trimmed = buf.trim();
         if trimmed.is_empty() {
             return Err(ToolkitError::BadInput(
@@ -153,7 +151,7 @@ fn read_xpub_value<R: Read>(
     } else if let Some(v) = &args.xpub {
         Ok(v.clone())
     } else {
-        Err(ToolkitError::BadInput(
+        Err(ToolkitError::Usage(
             "supply --xpub <VALUE> or --xpub-stdin".into(),
         ))
     }
@@ -163,7 +161,7 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
     args: &AddressOfXpubArgs,
     stdin: &mut R,
     stdout: &mut W,
-    _stderr: &mut E,
+    stderr: &mut E,
     _no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
     // 1) Read xpub value.
@@ -210,21 +208,33 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
         },
     };
 
-    // 5) Network resolution: explicit --network wins; else inferred from the
-    //    xpub version byte. cycle-H F3: an explicit --network must agree with
-    //    the xpub's own version bytes; the inference arm (no --network) stays
-    //    unguarded (network.rs precondition).
-    let network = match args.network {
-        Some(n) => {
-            crate::network::assert_network_agrees(
-                xpub.network,
-                n.network_kind(),
-                "xpub-search address-of-xpub",
-            )?;
-            n
+    // 5) The network rule (Spec B R8a.8): the xpub and each
+    //    `--target-address` against the run (`--network`, default mainnet;
+    //    no inference from the xpub), one TX-H3 per address (B6), before any
+    //    search. The run network is the scan's network.
+    let run = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        use crate::network_rule::{xpub_key_source, AddrNet, Input, Source, Thing, Who};
+        let mut sources = vec![Source::Key(xpub_key_source(
+            Who::plain("--xpub"),
+            &xpub,
+            &xpub_value,
+            None,
+        ))];
+        for a in &args.target_address {
+            if let Some(net) = AddrNet::of_address(a.trim()) {
+                sources.push(Source::Address {
+                    who: "--target-address".into(),
+                    address: a.trim().to_string(),
+                    net,
+                });
+            }
         }
-        None => crate::address_render::network_from_xpub(&xpub),
-    };
+        let mut input = Input::new(run, sources, Thing::Key);
+        input.seed_only = true;
+        crate::network_rule::enforce(&input, stderr)?;
+    }
+    let network = run.net;
 
     // 6) Scan.
     let secp = Secp256k1::verification_only();
@@ -278,7 +288,7 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
             }),
         };
         let body = serde_json::to_string(&envelope)
-            .map_err(|e| ToolkitError::BadInput(format!("address-of-xpub JSON serialize: {e}")))?;
+            .map_err(|e| ToolkitError::Internal(format!("address-of-xpub JSON serialize: {e}")))?;
         writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
     } else {
         for m in &matches {
@@ -369,4 +379,5 @@ fn detect_multisig_prefix(s: &str) -> Option<&'static str> {
     }
 }
 
-// `network_from_xpub` moved to `crate::address_render` (de-duplicated).
+// `network_from_xpub` was deleted with the network rule (D1: the run is
+// `--network` or mainnet).

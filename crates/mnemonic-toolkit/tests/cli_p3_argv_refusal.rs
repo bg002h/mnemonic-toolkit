@@ -31,9 +31,9 @@ use mnemonic_toolkit::secret_taxonomy::{SECRET_NODE_TYPES_ARGV, SECRET_SLOT_SUBK
 const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
-/// `mnemonic`'s refusal family exit code. Not 64 (clap's usage code — this
-/// happens *instead of* parsing) and not 3 (already `FutureFormat` here).
-const EXIT_REFUSED: i32 = 2;
+/// `mnemonic`'s refusal exit code (REFUSED, constellation exit-code spec R2).
+/// Not 64 (clap's usage code — this happens *instead of* parsing).
+const EXIT_REFUSED: i32 = 8;
 
 fn run(args: &[&str]) -> (String, String, i32) {
     let out = Command::cargo_bin("mnemonic")
@@ -295,7 +295,7 @@ fn watch_only_material_still_travels_on_argv() {
 /// The invocation below is *also* invalid to clap: `--network` and `--scheme`
 /// are required on `bundle` and are absent. A guard that ran after the parser
 /// would produce clap's usage error at exit 64. A guard that runs before it
-/// produces the refusal at exit 2, and clap never sees the phrase.
+/// produces the refusal at exit 8, and clap never sees the phrase.
 #[test]
 fn the_refusal_wins_against_a_clap_error_on_the_same_argv() {
     let (_stdout, stderr, code) = run(&["bundle", "--slot", &format!("@0.phrase={PHRASE}")]);
@@ -410,10 +410,10 @@ fn the_refusal_carries_an_executable_purge_recipe() {
     assert!(stderr.contains("\\bmnemonic\\b"), "{stderr}");
 }
 
-/// The refusal reports the CLASS and the LENGTH, which is what makes it useful
+/// The refusal reports the CLASS (never the length), which is what makes it useful
 /// without being a second leak.
 #[test]
-fn the_refusal_reports_class_and_length_not_the_value() {
+fn the_refusal_reports_class_not_the_value_or_length() {
     let secret = "0123456789abcdef";
     let stderr = assert_refused(
         &[
@@ -430,10 +430,7 @@ fn the_refusal_reports_class_and_length_not_the_value() {
         stderr.contains("a BIP-32 extended PRIVATE key"),
         "class missing:\n{stderr}"
     );
-    assert!(
-        stderr.contains(&format!("{} characters", secret.len())),
-        "length missing:\n{stderr}"
-    );
+    assert!(!stderr.contains("characters"), "length given:\n{stderr}");
 }
 
 // ---------------------------------------------------------------------------

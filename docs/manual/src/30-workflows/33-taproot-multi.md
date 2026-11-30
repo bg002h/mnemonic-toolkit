@@ -67,17 +67,32 @@ The two key-path variants are selected differently in `bundle`:
 side; this flag does not exist on `bundle` or `verify-bundle`. See
 [the wallet-export workflow](#exporting-to-bitcoin-core-bip-388-sparrow-specter).)
 
+**Coldcard Edge caveat.** Coldcard's experimental Edge firmware, the only
+Coldcard firmware that imports taproot multisig, refuses a static internal
+key, so a NUMS wallet built here cannot be registered on current Edge
+(Edge's own NUMS form is an xpub with a random chain code: a different
+wallet). For Edge, designate a cosigner (`--taproot-internal-key @N`) and
+export with `mnemonic export-wallet --format coldcard-edge`.
+
 ## Step 1 — synthesise (NUMS internal key)
 
+As in the [2-of-3 flow](#multi-source-2-of-3-multisig), each cosigner's
+phrase comes from an environment variable (`--slot @N.phrase=@env:VAR`):
+a phrase typed on the command line is refused (exit 8).
+
 ```sh
+export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'
+export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter advice cage above'
+
 mnemonic bundle \
   --network mainnet \
   --scheme tr-sortedmulti-a \
   --threshold 2 \
   --multisig-path-family bip87 \
-  --slot @0.phrase="abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" \
-  --slot @1.phrase="legal winner thank year wave sausage worth useful legal winner thank yellow" \
-  --slot @2.phrase="letter advice cage absurd amount doctor acoustic avoid letter advice cage above" \
+  --slot @0.phrase=@env:SEED_0 \
+  --slot @1.phrase=@env:SEED_1 \
+  --slot @2.phrase=@env:SEED_2 \
   --self-check
 ```
 
@@ -90,10 +105,10 @@ the script path; the NUMS point cannot sign.
 ```sh
 mnemonic bundle \
   --network mainnet \
-  --descriptor 'tr(@2/*,sortedmulti_a(2,@0/*,@1/*))' \
-  --slot @0.phrase="abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" \
-  --slot @1.phrase="legal winner thank year wave sausage worth useful legal winner thank yellow" \
-  --slot @2.phrase="letter advice cage absurd amount doctor acoustic avoid letter advice cage above" \
+  --descriptor 'tr(@0/*,sortedmulti_a(2,@1/*,@2/*))' \
+  --slot @0.phrase=@env:SEED_0 \
+  --slot @1.phrase=@env:SEED_1 \
+  --slot @2.phrase=@env:SEED_2 \
   --self-check
 ```
 
@@ -104,14 +119,14 @@ command that states it, and `bundle` exits 4 (see
 `--slot @N.path=m/87'/0'/0'` for each key, or the path your cosigners
 really use, and it exits 0.
 
-Cosigner 2's xpub becomes the key-path. The script-path leaf is
-`sortedmulti_a(2, @0, @1)` — only cosigners 0 and 1 in the leaf,
-because cosigner 2 has been promoted out. With K=2 and two remaining
+Cosigner 0's xpub becomes the key-path. The script-path leaf is
+`sortedmulti_a(2, @1, @2)` — only cosigners 1 and 2 in the leaf,
+because cosigner 0 has been promoted out. (Put the designated cosigner at `@0`: with the internal key at any other index, `--self-check` currently fails at `mk1_xpub_binding[0]`, a toolkit bug.) With K=2 and two remaining
 cosigners, the script path requires unanimity of the script-path
 participants.
 
 For larger sets, write the descriptor to preserve the original K:
-e.g. `tr(@4,sortedmulti_a(3,@0,@1,@2,@3))` gives a script-path of
+e.g. `tr(@0,sortedmulti_a(3,@1,@2,@3,@4))` gives a script-path of
 3-of-4, still K=3, just over the remaining four cosigners.
 
 ## Step 3 — verify and stamp
@@ -132,14 +147,15 @@ D" — supply a user-defined BIP-388 wallet policy directly:
 mnemonic bundle \
   --network mainnet \
   --descriptor 'tr(@4/*,{multi_a(2,@0/*,@1/*,@2/*),and_v(v:older(52596),pk(@3/*))})' \
-  --slot @0.phrase=<…> \
-  --slot @1.phrase=<…> \
-  --slot @2.phrase=<…> \
-  --slot @3.phrase=<…> \
-  --slot @4.phrase=<…>
+  --slot @0.phrase=@env:SEED_0 \
+  --slot @1.phrase=@env:SEED_1 \
+  --slot @2.phrase=@env:SEED_2 \
+  --slot @3.phrase=@env:SEED_3 \
+  --slot @4.phrase=@env:SEED_4
 ```
 
-Two script-path leaves (cooperative-multisig + emergency-timelock)
+(`SEED_3` and `SEED_4` are exported like the first three.) Two
+script-path leaves (cooperative-multisig + emergency-timelock)
 and a key-path internal key. The toolkit emits the wallet policy
 bound to the five xpubs in the appropriate slots.
 

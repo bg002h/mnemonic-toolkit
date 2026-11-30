@@ -50,7 +50,7 @@ fn emit_import_line<W: Write>(
 ) -> Result<(), ToolkitError> {
     if let Some(recipe) = recipe {
         let line = serde_json::to_string(recipe)
-            .map_err(|e| ToolkitError::BadInput(format!("nostr: import recipe serialize: {e}")))?;
+            .map_err(|e| ToolkitError::Internal(format!("nostr: import recipe serialize: {e}")))?;
         writeln!(stdout, "  import:      importdescriptors '{line}'").map_err(ToolkitError::Io)?;
     }
     Ok(())
@@ -140,6 +140,18 @@ struct NostrJson {
 
 // Signature MUST match the sibling pattern (by-ref args, Result<u8>); the
 // dispatch is `match &cli.command`. Verify against cmd/electrum_decrypt.rs.
+/// The network rule for nostr (Spec B R8a.9, `nr8a_nostr_secret_prints_tx_n`):
+/// a nostr key names no network (D5), so a run prints TX-N (no `--network`)
+/// or TX-T (a test `--network`) after its key advisory, and never TX-R.
+fn nostr_network_notice<E: Write>(args: &NostrArgs, stderr: &mut E) -> Result<(), ToolkitError> {
+    let input = crate::network_rule::Input::new(
+        crate::network_rule::RunNet::from_defaulted(args.network),
+        vec![],
+        crate::network_rule::Thing::Key,
+    );
+    crate::network_rule::enforce(&input, stderr)
+}
+
 pub fn run<R: Read, W: Write, E: Write>(
     args: &NostrArgs,
     stdin: &mut R,
@@ -183,7 +195,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 import: import_recipe.clone(),
             };
             serde_json::to_writer_pretty(&mut *stdout, &envelope)
-                .map_err(|e| ToolkitError::BadInput(format!("nostr: json serialize: {e}")))?;
+                .map_err(|e| ToolkitError::Internal(format!("nostr: json serialize: {e}")))?;
             writeln!(stdout).map_err(ToolkitError::Io)?;
         } else {
             writeln!(stdout, "nostr key (public)").map_err(ToolkitError::Io)?;
@@ -196,6 +208,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             emit_import_line(stdout, &import_recipe)?;
         }
         emit_output_class_advisory(OutputClass::WatchOnly, stderr);
+        nostr_network_notice(args, stderr)?;
         return Ok(0);
     }
 
@@ -257,7 +270,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 import: import_recipe.clone(),
             };
             serde_json::to_writer_pretty(&mut *stdout, &envelope)
-                .map_err(|e| ToolkitError::BadInput(format!("nostr: json serialize: {e}")))?;
+                .map_err(|e| ToolkitError::Internal(format!("nostr: json serialize: {e}")))?;
             writeln!(stdout).map_err(ToolkitError::Io)?;
         } else {
             writeln!(stdout, "nostr key (secret)").map_err(ToolkitError::Io)?;
@@ -274,6 +287,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             emit_import_line(stdout, &import_recipe)?;
         }
         emit_output_class_advisory(OutputClass::PrivateKeyMaterial, stderr);
+        nostr_network_notice(args, stderr)?;
         return Ok(0);
     }
 

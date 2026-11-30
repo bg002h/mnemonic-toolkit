@@ -154,7 +154,7 @@ out-of-union values:
 - `<N>` (integer index) — select the N-th descriptor entry.
 - `active-receive` — filter to entries with
   `active: true, internal: false` (Core's external chain). Multiple
-  matches emit multiple bundles; zero matches yields exit 1.
+  matches emit multiple bundles; zero matches yields exit 2.
 - `active-change` — filter to entries with
   `active: true, internal: true` (Core's internal / change chain).
   Same multi/zero handling.
@@ -172,10 +172,10 @@ Seed overlay (SPEC §8.3). Repeatable flag; positional cosigner-index
 — the i-th `--ms1` applies to cosigner i. The toolkit derives the
 xpub from the supplied entropy at the cosigner's blob-declared
 origin path and asserts equality against the blob's xpub; mismatch
-yields exit 4. Three value shapes are accepted: an inline
+yields exit 1. Three value shapes are accepted: an inline
 `ms1xxx...` string (canonical `ms1` HRP form), the `@env:<VAR>`
 sentinel (resolved at clap-parse time via `std::env::var(VAR)`;
-whole-value only; missing → exit 1 `EnvVarMissing`), and the
+whole-value only; missing → exit 32 `EnvVarMissing`), and the
 empty-string sentinel `""` (preserves v0.25.1 watch-only semantics;
 stderr NOTICE; cosigner stays watch-only).
 
@@ -241,7 +241,7 @@ SINGLE token is SHARED (decrypts every encrypted Round-1 record AND the
 Round-2 blob); MULTIPLE tokens pair POSITIONALLY with `--bsms-round1`
 records (the Nth token decrypts the Nth record). Token file contents:
 lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED). A MAC verify
-failure → exit 2 (`BsmsMacMismatch`).
+failure → exit 1 (`BsmsMacMismatch`).
 
 The GUI renders this as a Path widget with `repeating: true` and
 `stdio_sentinel: true`. The token is BIP-129 key material; treat it as
@@ -279,7 +279,9 @@ auto-detects it and decrypts it to the wallet JSON (ECIES) BEFORE
 sniff/parse, then imports watch-only as usual. Only consumed when a
 `BIE1` blob is detected; ignored (with a stderr notice) otherwise. A
 wrong password → `decryption failed (wrong password or corrupted wallet
-file)`. Mutually exclusive with the other two `--decrypt-password*`
+file)`: exit 1 when the file's HMAC does not verify (the password is
+proven wrong, or the file altered), exit 2 when the HMAC verified but
+the decryption after it failed (the file is damaged). Mutually exclusive with the other two `--decrypt-password*`
 forms.
 
 Schema-`secret: true`. The GUI renders this as a `SecretLineEdit`; any
@@ -303,16 +305,12 @@ Boolean toggle (it routes the GUI's stdin to the subprocess).
 
 ## `--network` {#mnemonic-import-wallet-network}
 
-(v0.34.6) Re-bind the imported network to disambiguate **signet** /
-**regtest** from the coin-type-1→testnet collapse (BIP-129 BSMS +
-Bitcoin Core `listdescriptors` use coin-type `1` for testnet / signet
-/ regtest alike). Honored ONLY within the parsed coin-type class
-(testnet ↔ {testnet, signet, regtest}; mainnet ↔ mainnet) — a
-cross-class request (e.g. `--network mainnet` on a testnet-coin-type
-blob) is refused (exit 1, `ImportWalletNetworkClassMismatch`) because
-the blob's xpub prefix is coin-type-bound. Absent = use the
-coin-type-derived network. The GUI renders this flag as a Dropdown with
-a `?` help-icon.
+The network of the imported wallet. Absent = mainnet: nothing is
+inferred from the blob. Every key of the blob (and a Coldcard file's
+stated `chain`) must be of this network, so a testnet, signet or
+regtest export is imported with that network picked; a contradiction is
+refused (exit 8, nothing written). The GUI renders this flag as a
+Dropdown with a `?` help-icon.
 
 ### Outline {#mnemonic-import-wallet-network-outline}
 
@@ -323,23 +321,20 @@ a `?` help-icon.
 
 ### `mainnet` {#mnemonic-import-wallet-network-mainnet}
 
-Re-bind to mainnet. Only valid on a mainnet-coin-type blob (a
-cross-class request from a testnet-coin-type blob is refused).
+Mainnet, the default. A blob of test-network keys is refused.
 
 ### `testnet` {#mnemonic-import-wallet-network-testnet}
 
-The default for a coin-type-1 blob. See
+A testnet blob (test-network keys). See
 [`mnemonic bundle --network testnet`](#mnemonic-bundle-network-testnet).
 
 ### `signet` {#mnemonic-import-wallet-network-signet}
 
-Re-bind a coin-type-1 blob to signet. Signet shares testnet's address
-params (`tb1…`), so this changes only the network label.
+A signet blob. Signet shares testnet's address params (`tb1…`).
 
 ### `regtest` {#mnemonic-import-wallet-network-regtest}
 
-Re-bind a coin-type-1 blob to regtest; this changes the HRP to
-`bcrt1…`.
+A regtest blob; addresses use the `bcrt1…` HRP.
 
 ## `--no-auto-repair` {#iw-no-auto-repair}
 

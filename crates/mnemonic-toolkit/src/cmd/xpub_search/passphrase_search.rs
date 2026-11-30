@@ -54,7 +54,7 @@ pub(super) fn run_candidate_scan<W: Write, E: Write>(
     let searched_count = candidates.len();
 
     let file = std::fs::File::open(path).map_err(|e| {
-        ToolkitError::BadInput(format!(
+        ToolkitError::IoFailure(format!(
             "--passphrase-candidates-file {}: {e}",
             path.display()
         ))
@@ -65,9 +65,8 @@ pub(super) fn run_candidate_scan<W: Write, E: Write>(
     for (idx, line) in reader.lines().enumerate() {
         // `BufRead::lines` drops `\n`; strip a trailing `\r` for CRLF. NO other
         // trim — a passphrase is an exact byte string.
-        let mut raw = line.map_err(|e| {
-            ToolkitError::BadInput(format!("--passphrase-candidates-file read: {e}"))
-        })?;
+        let mut raw =
+            line.map_err(|e| crate::error::read_error("--passphrase-candidates-file read", e))?;
         if raw.ends_with('\r') {
             raw.pop();
         }
@@ -87,7 +86,6 @@ pub(super) fn run_candidate_scan<W: Write, E: Write>(
                 stdout,
                 &m,
                 line_no,
-                &candidate,
                 target_xpub_canonical,
                 target_variant,
                 searched_count,
@@ -107,7 +105,7 @@ pub(super) fn run_candidate_scan<W: Write, E: Write>(
             }),
         };
         let body = serde_json::to_string(&envelope)
-            .map_err(|e| ToolkitError::BadInput(format!("passphrase scan JSON serialize: {e}")))?;
+            .map_err(|e| ToolkitError::Internal(format!("passphrase scan JSON serialize: {e}")))?;
         writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
     }
     Err(ToolkitError::XpubSearchPassphraseCandidatesExhausted { candidates_tried })
@@ -119,13 +117,13 @@ fn emit_match<W: Write>(
     stdout: &mut W,
     m: &super::path_search::MatchedPath,
     line_no: usize,
-    candidate: &Zeroizing<String>,
     target_xpub_canonical: String,
     target_variant: Option<&'static str>,
     searched_count: usize,
 ) -> Result<u8, ToolkitError> {
     if args.json {
-        // `--json` opt-in: the matching passphrase IS emitted (machine use).
+        // `--json`: the hit is located by `matched_candidate_line`; the passphrase
+        // itself is never emitted (pp-s2-3, passphrase convention rule 9).
         let envelope = XpubSearchEnvelope {
             schema_version: "1",
             body: XpubSearchJson::PassphraseOfXpub(PassphraseOfXpubResult::Match {
@@ -136,11 +134,10 @@ fn emit_match<W: Write>(
                 target_xpub_variant: target_variant,
                 searched_count,
                 matched_candidate_line: Some(line_no),
-                matched_passphrase: Some(candidate.as_str().to_string()),
             }),
         };
         let body = serde_json::to_string(&envelope)
-            .map_err(|e| ToolkitError::BadInput(format!("passphrase scan JSON serialize: {e}")))?;
+            .map_err(|e| ToolkitError::Internal(format!("passphrase scan JSON serialize: {e}")))?;
         writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
     } else {
         // Default text: report the FILE LINE, NOT the passphrase (the secret is

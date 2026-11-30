@@ -6,7 +6,7 @@
 
 use crate::error::ToolkitError;
 use crate::{argv_guard, cmd, error, out_sink};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -20,8 +20,13 @@ use std::process::ExitCode;
 /// per the 2026-05-25 recon decision; guarded by
 /// `cli_help_fixtures::top_level_help_points_to_btcrecover_for_passphrase_recovery`
 /// and mirrored in `docs/manual/src/40-cli-reference/41-mnemonic.md`.
-const PASSPHRASE_RECOVERY_HELP: &str = "\
-RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:
+///
+/// The root `--help` footer: the passphrase pointer, then the
+/// constellation exit-code legend (`SPEC_constellation_exit_codes.md` R11,
+/// word for word; the text lives in `exit_code::HELP_LEGEND`). A `concat!` of
+/// literals because clap's `after_help` takes a `&'static str` here.
+const ROOT_AFTER_HELP: &str = concat!(
+    "RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:
   If you have your seed words (entropy) but not the BIP-39 passphrase
   (the optional \"25th word\"): if you have a LIST of likely passphrases,
   `mnemonic xpub-search passphrase-of-xpub --passphrase-candidates-file
@@ -34,14 +39,76 @@ RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:
     btcrecover (maintained):  https://github.com/3rdIteration/btcrecover
     original:                 https://github.com/gurnec/btcrecover
   Pointer current as of 2026-05-25. Run untrusted recovery tools
-  offline, on an air-gapped machine.";
+  offline, on an air-gapped machine.
+
+",
+    "Exit status: 0 = done, every check passed. 64 = bad command line, nothing
+ran. 101 = internal error. 130 = stopped by the operator. Other codes from
+128 up = killed by a signal. Otherwise the sum (1 to 63) of: 1 a check said
+no; 2 an input is invalid; 4 verify the result before trusting it; 8 refused
+(network mismatch, secret on the command line, unsafe output); 16 a
+correction was applied; 32 a file, device or helper failed."
+);
+
+/// The arguments whose VALUE is an input the verb works on, not a setting
+/// (`SPEC_constellation_exit_codes.md` decision 2): when clap's value parser
+/// rejects one of these, the run exits 2 (an input is invalid), not 64. "Who
+/// checks the value does not change its class": a fingerprint typo is 2 in
+/// every tool, and so is a malformed `--from`/`--slot` under
+/// `--allow-argv-secret` (without it the argv guard answers first, 8).
+const INPUT_VALUE_ARGS: &[&str] = &[
+    "--address",
+    "--cosigner",
+    "--descriptor",
+    "--descriptor-from",
+    "--expect-fingerprint",
+    "--expect-wallet-id",
+    "--expect-xpub",
+    "--fingerprint",
+    "--from",
+    "--master-fingerprint",
+    "--md1",
+    "--mk1",
+    "--ms1",
+    "--origin",
+    "--origin-path",
+    "--path",
+    "--scheme",
+    "--search-address",
+    "--share",
+    "--slot",
+    "--target-address",
+    "--target-xpub",
+    "--xpub",
+];
+
+/// The exit code for a clap parse error: 0 for `--help`/`--version`, 2 for a
+/// rejected value of an input argument ([`INPUT_VALUE_ARGS`]), 64 otherwise.
+fn clap_error_exit_code(e: &clap::Error) -> u8 {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if e.exit_code() == 0 {
+        return crate::exit_code::OK;
+    }
+    if matches!(
+        e.kind(),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation
+    ) {
+        if let Some(ContextValue::String(arg)) = e.get(ContextKind::InvalidArg) {
+            let name = arg.split([' ', '=']).next().unwrap_or("");
+            if INPUT_VALUE_ARGS.contains(&name) {
+                return crate::exit_code::INVALID;
+            }
+        }
+    }
+    crate::exit_code::USAGE
+}
 
 #[derive(Parser, Debug)]
 #[command(
     name = "mnemonic",
     about = "engraving-bundle CLI for the m-format star (ms1 + mk1 + md1)",
     version,
-    after_help = PASSPHRASE_RECOVERY_HELP
+    after_help = ROOT_AFTER_HELP
 )]
 struct Cli {
     /// v0.22.0 — skip auto-fire repair on decode failures; preserve
@@ -84,7 +151,7 @@ enum Command {
     DecodeAddress(cmd::decode_address::DecodeAddressArgs),
     /// emit watch-only wallet artifacts (Bitcoin Core importdescriptors, BIP-388 wallet_policy)
     ExportWallet(cmd::export_wallet::ExportWalletArgs),
-    /// import a third-party wallet blob into an m-format bundle (v0.26.0 Phase 2: BSMS Round-2 only)
+    /// import a third-party wallet blob into an m-format bundle (BSMS, Bitcoin Core, Coldcard, descriptor, Electrum, Jade, Sparrow, Specter)
     ImportWallet(cmd::import_wallet::ImportWalletArgs),
     /// derive deterministic child entropy / keys from a master xprv (BIP-85)
     DeriveChild(cmd::derive_child::DeriveChildArgs),
@@ -118,7 +185,9 @@ enum Command {
     XpubSearch(cmd::xpub_search::XpubSearchArgs),
     /// verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
     VerifyMessage(cmd::verify_message::VerifyMessageArgs),
-    /// emit a watch-only restore document (single-sig) from a seed + optional passphrase
+    /// check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
+    VerifyNonce(cmd::verify_nonce::VerifyNonceArgs),
+    /// emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
     Restore(cmd::restore::RestoreArgs),
     /// build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
     BuildDescriptor(cmd::build_descriptor::BuildDescriptorArgs),
@@ -154,7 +223,7 @@ pub fn run() -> ExitCode {
                 "error: argument {i} on argv (0 is `mnemonic` itself) is not valid UTF-8; \
                  refused (the value is not shown)"
             );
-            return ExitCode::from(64);
+            return ExitCode::from(crate::exit_code::USAGE);
         }
     };
     if let argv_guard::Verdict::Refuse(findings) = argv_guard::inspect(&argv) {
@@ -166,11 +235,25 @@ pub fn run() -> ExitCode {
         return ExitCode::from(argv_guard::EXIT_REFUSED);
     }
 
-    let cli = match Cli::try_parse() {
+    // `Cli::try_parse()`, split so the network rule learns whether `--network`
+    // was typed on the leaf subcommand (N2 `<run>`: "no --network given").
+    let parsed = Cli::command().try_get_matches().and_then(|mut m| {
+        crate::network_rule::set_network_given(arg_typed(&m, "network"));
+        let account_typed = arg_typed(&m, "account");
+        let mut cli =
+            Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
+        // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
+        if let Command::Restore(a) = &mut cli.command {
+            a.account_given = account_typed;
+        }
+        Ok(cli)
+    });
+    let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
-            // Override clap's default exit code 2 → 64 to keep format-violations distinct.
-            let base = if e.exit_code() == 0 { 0 } else { 64 };
+            // Exit-code spec decision 2: usage is 64 (clap's own 2 is the
+            // INVALID bit here), except a rejected input VALUE, which is 2.
+            let base = clap_error_exit_code(&e);
             if e.use_stderr() {
                 // A usage error goes to stderr as today; a failed stderr print stays ignored.
                 e.print().ok();
@@ -184,7 +267,7 @@ pub fn run() -> ExitCode {
                     sink.record(pe);
                 }
             }
-            return finish_exit(&sink, base, false);
+            return finish_exit(&sink, base);
         }
     };
 
@@ -240,6 +323,7 @@ pub fn run() -> ExitCode {
             cmd::compare_cost::run(args, stdin, stdout, stderr).map(|_| 0)
         }
         Command::VerifyMessage(args) => cmd::verify_message::run(args, stdin, stdout, stderr),
+        Command::VerifyNonce(args) => cmd::verify_nonce::run(args, stdin, stdout, stderr),
         Command::XpubSearch(args) => {
             cmd::xpub_search::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
@@ -251,38 +335,80 @@ pub fn run() -> ExitCode {
     };
 
     // Brian's ruling of 2026-11-26: `bundle` (an origin the user did not supply)
-    // and `restore` (an origin the user asserted) exit 4 WITH their output; if
-    // that output never reached stdout, the run failed (1), as for repair/inspect.
-    let ok4_is_result =
-        matches!(result, Ok(4)) && matches!(cli.command, Command::Bundle(_) | Command::Restore(_));
+    // and `restore` (an origin the user asserted) exit 4 (UNVERIFIED) WITH their
+    // output. If that output never reached stdout, R8 adds 32 in `finish_exit`
+    // (36), as for every other verb.
     // The verb's own error line first (RepairShortCircuit prints nothing here), then the
     // write-error line from `finish_exit`.
+    let mut trailer: Vec<String> = Vec::new();
     let code = match result {
-        Ok(code) => code,
+        Ok(code) => {
+            // N12: TX-R, the last line of a test-network run that printed
+            // secret material made from a seed, after every other line: it
+            // prints after `finish_exit` (the write-error line and the mlock
+            // summary), as the trailer below (review M3).
+            if let Some(line) = crate::network_rule::take_tx_r() {
+                trailer.push(line.text);
+            }
+            code
+        }
         // R2 I1: short-circuit fires a clean repair report on stderr inside
         // the helper; do NOT also emit the ToolkitError Display impl (which
         // would tack on "error: " noise). The exit code is carried in the
         // variant itself.
         Err(error::ToolkitError::RepairShortCircuit { exit_code }) => exit_code,
+        // The network rule: its lines print last on stderr (after
+        // `report_at_exit`), then the N10 machine line.
+        Err(error::ToolkitError::NetworkRule { lines }) => {
+            trailer = crate::network_rule::refusal_trailer(&lines);
+            crate::network_rule::EXIT_NETWORK_MISMATCH
+        }
         Err(e) => {
             // Emit error per SPEC §6.5 + §5.5.
             let _ = writeln!(io::stderr(), "{}", e);
             e.exit_code()
         }
     };
+    // R6 (decision 5): a verb that used a checksum-corrected value adds 16;
+    // the plate is damaged, so say so (mk-codec corrects silently).
+    let code = if crate::repair::correction_used() && code < crate::exit_code::USAGE {
+        let _ = writeln!(
+            io::stderr(),
+            "mnemonic: note: a damaged card was corrected by BCH error correction and the \
+             corrected value was used (exit bit 16); the plate is damaged -- run \
+             `mnemonic repair` on it and re-engrave it"
+        );
+        crate::repair::with_r6(code)
+    } else {
+        code
+    };
     let _ = sink.flush();
-    let exit4_is_result =
-        ok4_is_result || matches!(cli.command, Command::Repair(_) | Command::Inspect(_));
-    finish_exit(&sink, code, exit4_is_result)
+    let exit = finish_exit(&sink, code);
+    for line in trailer {
+        let _ = writeln!(io::stderr(), "{line}");
+    }
+    exit
+}
+
+/// Whether the argument `id` (`network`, `account`) was typed on the command
+/// line of the leaf subcommand (a clap default does not count).
+fn arg_typed(m: &clap::ArgMatches, id: &str) -> bool {
+    let mut m = m;
+    while let Some((_, sub)) = m.subcommand() {
+        m = sub;
+    }
+    m.ids().any(|i| i.as_str() == id)
+        && m.value_source(id) == Some(clap::parser::ValueSource::CommandLine)
 }
 
 /// Map the exit code once (T6): a recorded stdout write error prints
-/// `mnemonic: cannot write the output: <error>` on stderr and may turn the code into 1.
-fn finish_exit(sink: &out_sink::OutSink<io::Stdout>, code: u8, exit4_is_result: bool) -> ExitCode {
+/// `mnemonic: cannot write the output: <error>` on stderr and ADDS 32 to the
+/// code (exit-code spec R8); 64 and 101 are kept.
+fn finish_exit(sink: &out_sink::OutSink<io::Stdout>, code: u8) -> ExitCode {
     if let Some(err) = sink.error() {
         let _ = writeln!(io::stderr(), "mnemonic: cannot write the output: {err}");
     }
-    let exit = ExitCode::from(sink.exit_code(code, exit4_is_result));
+    let exit = ExitCode::from(sink.exit_code(code));
 
     // Cycle B SPEC §2 row 3 + §6 G2.5 — emit a 2-line stderr summary iff
     // any pin_pages_for call soft-failed during this invocation. No-op
@@ -290,4 +416,17 @@ fn finish_exit(sink: &out_sink::OutSink<io::Stdout>, code: u8, exit4_is_result: 
     mnemonic_toolkit::mlock::report_at_exit();
 
     exit
+}
+
+#[cfg(test)]
+mod tests {
+    /// R11: the root `--help` ends with the spec's legend, word for word.
+    #[test]
+    fn root_help_ends_with_the_exit_code_legend() {
+        // Final review N2: compared with whitespace normalised, so the legend
+        // may be wrapped or joined to one line without failing this test.
+        let norm = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(norm(super::ROOT_AFTER_HELP).ends_with(&norm(crate::exit_code::HELP_LEGEND)));
+        assert!(super::ROOT_AFTER_HELP.starts_with("RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:"));
+    }
 }

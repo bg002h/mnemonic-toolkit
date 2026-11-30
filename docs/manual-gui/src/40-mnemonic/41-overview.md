@@ -80,6 +80,8 @@ for its form-shape diagram, per-flag reference, and worked example.
     — derive a BIP-352 silent-payment `sp1…` receiver address.
   - [`mnemonic verify-message`](#mnemonic-verify-message)
     — verify a legacy `signmessage` or BIP-322 signature.
+  - [`mnemonic verify-nonce`](#mnemonic-verify-nonce)
+    — check a signing device's nonces with a test seed and the PSBT it signed.
   - [`mnemonic decode-address`](#mnemonic-decode-address)
     — decode an address to network / type / scriptPubKey.
   - [`mnemonic compare-cost`](#mnemonic-compare-cost)

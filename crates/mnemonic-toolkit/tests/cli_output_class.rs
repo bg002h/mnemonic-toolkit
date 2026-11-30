@@ -161,7 +161,9 @@ fn export_wallet_emits_watch_only() {
         .args([
             "export-wallet",
             "--descriptor",
-            "wpkh([704c7836/84h/0h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/0/*)",
+            // A test key at a coin-1 origin: a coin-0 origin under a tpub is a
+            // network contradiction (Spec A R1.5), not what this pins.
+            "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/0/*)",
             "--network",
             "testnet",
         ])
@@ -300,7 +302,8 @@ fn bundle_descriptor_emits_watch_only() {
         .args([
             "bundle",
             "--descriptor",
-            "wpkh([704c7836/84h/0h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
+            // Spec B unit 8a: a tpub at a coin-0 origin is TX-S; coin 1h here.
+            "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
             "--network",
             "testnet",
             "--no-engraving-card",
@@ -677,7 +680,7 @@ fn auto_repair_short_circuit_ms1_no_longer_applies_after_cycle_f_demotion() {
         .unwrap();
     assert_eq!(
         o.status.code(),
-        Some(1),
+        Some(2),
         "expected exit 1 (demoted candidate, no short-circuit): {}",
         stderr(&o)
     );
@@ -706,7 +709,7 @@ fn auto_repair_short_circuit_md1_emits_template() {
         ])
         .output()
         .unwrap();
-    assert_eq!(o.status.code(), Some(5), "expected exit 5: {}", stderr(&o));
+    assert_eq!(o.status.code(), Some(2), "expected exit 5: {}", stderr(&o));
     let s = stderr(&o);
     assert!(
         s.contains(T_LINE),
@@ -729,7 +732,7 @@ fn auto_repair_short_circuit_convert_ms1_no_longer_applies_after_cycle_f_demotio
         .unwrap();
     assert_eq!(
         o.status.code(),
-        Some(1),
+        Some(2),
         "expected exit 1 (demoted candidate, no short-circuit): {}",
         stderr(&o)
     );

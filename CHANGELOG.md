@@ -25,6 +25,141 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `--origin-path`) and 45 (`mr create`/`mr units --template-preset` → `--scheme`), the workflow chapters, quickstart,
   technical manual and transcripts.
 
+### [BREAKING] Constellation exit codes
+
+`mnemonic` now exits with the codes every constellation binary shares
+(`SPEC_constellation_exit_codes.md` rev 6 in mnemonic-engrave; the user
+manual's Appendix J). `$?`-gated scripts need updating. The codes quoted
+in the entries further down this Unreleased section are the old numbers;
+this entry supersedes them.
+
+- **The codes.** 0 done; 64 a bad command line (nothing ran); 101 an
+  internal error; 130 stopped by the operator; otherwise the sum of 1 (a
+  check said no), 2 (an input is invalid), 4 (verify the result before
+  trusting it), 8 (refused), 16 (a correction was applied) and 32 (a file,
+  device or helper failed). The root `--help` ends with a legend of these
+  codes, and a test pins it as the last text.
+- **Renumbered.** A mismatch (`verify-bundle`, `restore --expect-*`,
+  `--cosigner`, `--expect-wallet-id`, `import-wallet` seed overlay, BSMS
+  MAC and strict signature checks, `xpub-search` no match) is 1, was 4 or
+  2. An invalid input is 2, was 1 (and 3 for a future format). A network
+  mismatch, a secret on the command line and a `compare-cost
+  --max-conditions` cap are 8, were 2 or 3. A file, stdin, stdout, `@env:`
+  variable or `gen-man` failure is 32, was 1. A flag combination judged from
+  the command line alone (`convert --account`/`--path`/`--xpub-prefix`
+  refusals, `restore --format` without `--scheme`, `word-card` and
+  `slip39` settings) is 64, was 2 or 1.
+- **`repair`.** A verified correction is 16 (was 5); a correction with no
+  oracle or an ambiguous one is 20 (was 4); a correction in an incomplete
+  mk1 chunk set is 16 (was 4), since the rest of the set verifies it; a
+  corrected single-string md1 at an unreadable wire version is 22 (was 4).
+  The JSON `verdict` gains `"incomplete_set"`.
+- **A correction used anywhere adds 16.** A verb that decoded a damaged
+  card by correcting it (mk-codec corrects inside `decode`) exits with 16
+  set and says on stderr that the plate is damaged.
+- **Auto-repair is advice.** When `convert`, `inspect`, `verify-bundle` or
+  `import-wallet` prints a repair for a damaged card, the verb still exits
+  2, on a terminal and in a pipe (was 5 on a terminal). The JSON
+  auto-repair envelope's `exit_code` is 2.
+- **Stdout failures add 32** to the verb's own code (they replaced it with
+  1, and turned `repair`/`inspect` 4 into 1). A closed pipe keeps the
+  verb's code.
+- **JSON.** Every `exit_code` field holds the process's exit status. New
+  error `kind` values: `Internal`, `IoFailure`, `ModeInputViolation`,
+  `Refused` and `Usage`; a flag-combination refusal of `convert` reports
+  `Usage` where it reported `ConvertRefusal`.
+- **Brian's rulings of 2026-11-26 (spec §2b items 3 and 5).**
+  `repair --mk1` refuses (2, nothing printed) short chunk groups under
+  different `chunk_set_id`s that declare one size and together cover every
+  index of it, clean or corrected: a suspected miscorrection of a set id,
+  or chunks of two cards mixed, as `mk repair` does (they exited 0, or 16
+  corrected). Short groups that do not cover every index stay incomplete
+  sets, groups of different sizes never combine, and a complete card in
+  the same call never counts. `bundle`'s `--slot @N.path=` that disagrees
+  with the descriptor's inline path is 2 (was 1), as a slot fingerprint
+  that disagrees with its annotation is; its error `kind` is now
+  `path-conflict` (`restore`'s `path-mismatch` stays 1).
+- **Verbs added since the renumbering was written.** `convert
+  --phrase-out-dir`: `--phrase-out-dir` without `phrase` in `--to`, or
+  `--name-with-passphrase-fp` with no `--passphrase` given, is 64; a given but
+  empty passphrase for it is 2; a missing or non-directory `DIR` and a failed
+  write are 32; `DIR` named `-` is 64; an entry already at the file's name
+  that is not the same bytes (`PhraseFileExists`) is 8. `xpub-search
+  address-of-seed`: a refusal that needs user input is 2, a wallet found but to
+  be verified is 4, no match is 1, a network mismatch is 8 (the network rule).
+
+### `export-wallet --format coldcard-edge`: taproot multisig for Coldcard Edge firmware
+
+- **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
+  `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
+  experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 1)
+  what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
+  internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
+  (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
+  than `/<0;1>/*`, and a `--wallet-name` that is not 1-30 printable ASCII. Every other shape is refused with a
+  pointer (`coldcard-multisig`, `coldcard` or `descriptor`). On success it prints a four-line warning on stderr: the
+  Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
+  cosigner, that the internal key can spend alone by key path, and to check the first receive address against
+  `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
+  `--format coldcard-edge` (exit 1).
+- **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
+  Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
+- The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
+
+### `--json-out` of four more verbs is written owner-only and atomically
+
+- **`final-word`, `electrum-decrypt`, `slip39 combine`, `seed-xor combine`**: `--json-out` writes through
+  `mnemonic_io_lib::write::write_private`: a hidden temp file in the same folder (mode 0600, synced), then one rename.
+  The file is owner-only (mode 0600), an existing file's mode included, and a failed write leaves the old file
+  unchanged. Before, it was a truncating write at the umask (0644 under umask 022) with a world-readable advisory;
+  that advisory is gone for these four verbs. `slip39 split` and `seed-xor split` still write plainly and keep the
+  advisory until `write_private_new` exists. (tk-json-out-umask-secret, tk-bh-i3)
+
+### The resolved passphrase is wiped when its args struct drops
+
+- **`bundle`, `verify-bundle`, `derive-child`, `convert`**: the passphrase read from stdin or `@env:` is held in a
+  clone of the command's args as a plain `String`; the args struct now wipes it on drop. No printed text changes.
+  (pp-s2-1)
+
+### Argv refusal and typed-ahead note show less of what you typed
+
+- **Argv refusal**: the message gives the argument's position and class, no longer its length (`-- N characters`
+  is gone). (pp-s2-2)
+- **`xpub-search passphrase-of-xpub --passphrase-candidates-file --json`**: the `match` body no longer carries
+  `matched_passphrase`; `matched_candidate_line` locates the hit. (pp-s2-3)
+- **Typed-ahead note** (after a terminal prompt): the note is one line, `note: discarded N line(s) typed after the
+  <noun> (not run, not used; not shown)`; it no longer shows the first 8 characters of each discarded line or its
+  word and character counts. (pp-s2-4)
+- **`export-wallet --slot`**: a value that is not `@N.<public subkey>=...` (a bare word, a typo, or a secret subkey) is
+  refused before parsing, with `--slot @N.xpub=<xpub>   (export-wallet is watch-only; a secret goes to mnemonic
+  bundle)`, so clap no longer echoes it. (tk175-export-wallet-slot-echo)
+
+### `convert --phrase-out-dir` saves the words to an owner-only file
+
+- **`convert --phrase-out-dir <DIR>`** (new): writes the `phrase` output to a new `0600` file in an existing `DIR`
+  instead of stdout, named `seed-<local date>-<fp>[-<fp-pass>][-<language>].txt`, where `<fp>` is the master
+  fingerprint of the words with an empty passphrase (no `--scheme` needed) and `<language>` is the language the
+  words are in (an ms1 `mnem` card's wins over `--language`). The file holds the bare words and one newline, so
+  `bundle --slot @0.phrase=-` and `ms encode --in` read it back. It never replaces anything: the same words already
+  at the name print `already saved` (exit 0, untouched); anything else there (other contents, a symlink, a FIFO, a
+  directory) is refused with the new `PhraseFileExists` (exit 1). The phrase is not printed, the file is written
+  before any stdout byte, and `--group-size` groups only a printed card. Warnings for a mode the filesystem did not
+  restrict, for Windows, and for a group- or world-writable `DIR`; notes for another day's copy of the same seed and
+  a leftover `seed-tmp-*.txt`. Needs `--to phrase`; a missing `DIR`, a file or `-` is exit 1.
+- **`convert --name-with-passphrase-fp`** (new, requires `--phrase-out-dir`; exit 64 without it): adds the
+  passphrase-applied fingerprint after the raw one. Needs a non-empty `--passphrase` (exit 1). It gives anyone
+  holding the file an offline passphrase checker, which `--help` says.
+- **`convert --from phrase= --to phrase`** is admitted under `--phrase-out-dir` (the words re-rendered canonically).
+  Without the flag it stays refused, byte-identical (exit 2).
+- **`convert --json`**: under `--phrase-out-dir` the envelope's `schema_version` is `"2"` and the phrase entry is
+  `{"node":"phrase","path":…,"already_saved":…}` with no `value`. Without the flag the envelope is byte-identical
+  (`"1"`).
+- **`convert --from phrase=`/`seedqr=`** no longer panic (exit 101) on a phrase made only of words the English and
+  French lists share; the entropy is read in the parsed language (F-579, converged from ms-cli). Other verbs:
+  FOLLOWUP `f579-to-entropy-remaining-sites`.
+- Windows builds gain a direct `windows-sys` dependency (0.61.2, already locked and vendored) for `GetLocalTime`.
+
 ### Huge `--length` and account-window values are refused or streamed, not aborted
 
 - **`derive-child --application dice`**: the rolls are written as they are drawn, so every `--length` in

@@ -128,6 +128,8 @@ fn input_normalizer_testnet_vpub_to_xpub_normalizes_to_tpub() {
             &format!("xpub={TREZOR_12_BIP84_TESTNET_VPUB}"),
             "--to",
             "xpub",
+            "--network",
+            "testnet",
         ])
         .assert()
         .success();
@@ -146,6 +148,8 @@ fn input_normalizer_testnet_upub_to_xpub_normalizes_to_tpub() {
             &format!("xpub={TREZOR_12_BIP84_TESTNET_UPUB}"),
             "--to",
             "xpub",
+            "--network",
+            "testnet",
         ])
         .assert()
         .success();
@@ -308,7 +312,7 @@ fn refusal_xpub_prefix_non_default_without_network() {
         ])
         .assert()
         .failure()
-        .code(2);
+        .code(64);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.ends_with(        "error: --xpub-prefix <variant> requires explicit --network (cannot infer mainnet vs. testnet swap from defaults).\n"),
@@ -338,7 +342,7 @@ fn refusal_unknown_extended_key_version_prefix() {
         ])
         .assert()
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.ends_with("error: unknown extended-key version prefix: deadbeef\n"),

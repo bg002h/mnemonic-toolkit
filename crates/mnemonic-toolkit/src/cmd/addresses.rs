@@ -13,7 +13,7 @@ use bitcoin::secp256k1::Secp256k1;
 use clap::Args;
 use serde_json::json;
 
-use crate::address_render::{network_from_xpub, render_address_from_xpub};
+use crate::address_render::render_address_from_xpub;
 use crate::cmd::convert::read_stdin_to_string;
 use crate::cmd::convert::{parse_from_input, parse_script_type_arg, NodeType, ScriptType};
 use crate::derive_slot::derive_bip32_from_entropy;
@@ -51,8 +51,8 @@ pub struct AddressesArgs {
     #[arg(long, value_enum, default_value = "receive")]
     pub chain: ChainSel,
 
-    /// Network override. Defaults to the xpub's version bytes (xpub source) or
-    /// mainnet (seed source); must agree with an xpub's network kind.
+    /// Bitcoin network. Defaults to mainnet; an xpub of another class is
+    /// refused.
     #[arg(long, value_enum)]
     pub network: Option<CliNetwork>,
 
@@ -106,6 +106,16 @@ fn bad(s: impl Into<String>) -> ToolkitError {
     ToolkitError::BadInput(s.into())
 }
 
+/// Exit-code spec decision 2: the command line alone is wrong (64).
+fn usage(s: impl Into<String>) -> ToolkitError {
+    ToolkitError::Usage(s.into())
+}
+
+/// Exit-code spec R13: a bug (101).
+fn internal(s: impl Into<String>) -> ToolkitError {
+    ToolkitError::Internal(s.into())
+}
+
 /// Run `mnemonic addresses`.
 pub fn run<R: Read, W: Write, E: Write>(
     args: &AddressesArgs,
@@ -120,7 +130,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // exactly as `--passphrase-stdin` does, so it is counted here too.
     let pp_value = args.passphrase.as_deref();
     if crate::passphrase_input::reads_stdin(pp_value, args.passphrase_stdin) && from_uses_stdin {
-        return Err(bad(format!(
+        return Err(usage(format!(
             "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
             crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
         )));
@@ -141,6 +151,22 @@ pub fn run<R: Read, W: Write, E: Write>(
         crate::passphrase_input::emit_argv_note(pp_value, args.passphrase_stdin, stderr);
     }
 
+    // Final review M2 (spec R2): the settings are judged before any input is
+    // read, so a bad one is 64 whatever the input is.
+    let indices = resolve_indices(args.count, args.range.as_deref())?;
+    if from.node == NodeType::Xpub {
+        if args.account != 0 {
+            return Err(usage(
+                "--account does not apply to --from xpub= (the xpub is already an account key)",
+            ));
+        }
+        if args.passphrase.is_some() || args.passphrase_stdin {
+            return Err(usage(
+                "--passphrase / --passphrase-stdin do not apply to --from xpub= (no BIP-39 seed)",
+            ));
+        }
+    }
+
     // Effective BIP-39 passphrase (stdin / @env: / inline).
     // cycle-14 (L22): wrap the passphrase / --from secret in Zeroizing so the
     // handler-scope local scrubs on drop (mlock-pinned below; mlock != scrub).
@@ -157,31 +183,24 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Resolve the account xpub + effective network (+ the JSON `account` field).
     let (account_xpub, network, account_field): (Xpub, CliNetwork, Option<u32>) = match from.node {
         NodeType::Xpub => {
-            if args.account != 0 {
-                return Err(bad(
-                    "--account does not apply to --from xpub= (the xpub is already an account key)",
-                ));
-            }
-            if args.passphrase.is_some() || args.passphrase_stdin {
-                return Err(bad(
-                    "--passphrase / --passphrase-stdin do not apply to --from xpub= (no BIP-39 seed)",
-                ));
-            }
             let xpub = Xpub::from_str(&from_value)
                 .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-            let net = match args.network {
-                None => network_from_xpub(&xpub),
-                Some(n) => {
-                    if n.network_kind() != xpub.network {
-                        return Err(bad(format!(
-                            "--network {} disagrees with the xpub's network kind; refusing to render wrong-network addresses",
-                            n.human_name()
-                        )));
-                    }
-                    n
-                }
-            };
-            (xpub, net, None)
+            // The network rule (Spec B R8b.1, R8b.2): the run is `--network`
+            // or mainnet (D1); an xpub of the other class is refused (TX-H1).
+            let input = crate::network_rule::Input::new(
+                crate::network_rule::RunNet::from_opt(args.network),
+                crate::network_rule::KeySource::from_text(
+                    crate::network_rule::Who::plain("--from xpub"),
+                    from_value.trim(),
+                    vec![],
+                )
+                .map(crate::network_rule::Source::Key)
+                .into_iter()
+                .collect(),
+                crate::network_rule::Thing::Key,
+            );
+            crate::network_rule::enforce(&input, stderr)?;
+            (xpub, args.network.unwrap_or(CliNetwork::Mainnet), None)
         }
         NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr => {
             let language = args.language.unwrap_or_default();
@@ -219,7 +238,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // p2wpkh. The script type + derivation are fixed by the seed
             // version, so --address-type must match it and --account is N/A.
             if args.account != 0 {
-                return Err(bad(
+                return Err(usage(
                     "--account does not apply to --from electrum-phrase= (Electrum native derivation has no BIP-44 account level)",
                 ));
             }
@@ -265,13 +284,12 @@ pub fn run<R: Read, W: Write, E: Write>(
             (Xpub::from_priv(&secp_sign, &node), network, None)
         }
         other => {
-            return Err(bad(format!(
+            return Err(usage(format!(
                 "--from {other:?} is not supported by `addresses` (use xpub/phrase/entropy/seedqr/electrum-phrase)"
             )));
         }
     };
 
-    let indices = resolve_indices(args.count, args.range.as_deref())?;
     let secp = Secp256k1::verification_only();
 
     // (chain, index, address), chain-major (receive before change).
@@ -323,7 +341,7 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>, 
         (Some(_), Some(_)) => unreachable!("clap conflicts_with"),
         (Some(c), None) => {
             if c > MAX_PLUS1 {
-                return Err(bad(format!(
+                return Err(usage(format!(
                     "--count {c} exceeds the BIP-32 normal-index ceiling (max 2147483648)"
                 )));
             }
@@ -332,20 +350,20 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>, 
         (None, Some(r)) => {
             let (a, b) = r
                 .split_once(',')
-                .ok_or_else(|| bad(format!("--range expects `A,B`, got {r:?}")))?;
+                .ok_or_else(|| usage(format!("--range expects `A,B`, got {r:?}")))?;
             let a: u32 = a
                 .trim()
                 .parse()
-                .map_err(|e| bad(format!("--range start {a:?}: {e}")))?;
+                .map_err(|e| usage(format!("--range start {a:?}: {e}")))?;
             let b: u32 = b
                 .trim()
                 .parse()
-                .map_err(|e| bad(format!("--range end {b:?}: {e}")))?;
+                .map_err(|e| usage(format!("--range end {b:?}: {e}")))?;
             if a > b {
-                return Err(bad(format!("--range start {a} must be <= end {b}")));
+                return Err(usage(format!("--range start {a} must be <= end {b}")));
             }
             if b >= MAX_PLUS1 {
-                return Err(bad(format!(
+                return Err(usage(format!(
                     "--range end {b} exceeds the BIP-32 normal-index ceiling (2147483647)"
                 )));
             }
@@ -408,8 +426,8 @@ fn emit_json<W: Write>(
     if let Some(acct) = account {
         envelope["account"] = json!(acct);
     }
-    let s =
-        serde_json::to_string(&envelope).map_err(|e| bad(format!("json serialization: {e}")))?;
+    let s = serde_json::to_string(&envelope)
+        .map_err(|e| internal(format!("json serialization: {e}")))?;
     writeln!(stdout, "{s}").map_err(ToolkitError::Io)?;
     Ok(())
 }

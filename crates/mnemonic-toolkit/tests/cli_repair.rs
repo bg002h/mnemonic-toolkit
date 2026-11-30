@@ -56,7 +56,7 @@ fn cell_9_text_form_ms1_happy_path_exit_4_candidate_with_report() {
         .arg("--allow-argv-secret")
         .args(["repair", "--ms1", &bad])
         .assert()
-        .code(4)
+        .code(20)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(
             "ms1 chunk 0: 1 correction at position 17",
@@ -90,7 +90,7 @@ fn cell_10_json_form_ms1_happy_path_envelope_shape() {
         .arg("--allow-argv-secret")
         .args(["repair", "--json", "--ms1", &bad])
         .assert()
-        .code(4)
+        .code(20)
         .get_output()
         .stdout
         .clone();
@@ -190,7 +190,7 @@ fn cell_12b_ms1_repair_works_for_all_entropy_lengths() {
             .arg("--allow-argv-secret")
             .args(["repair", "--ms1", &bad])
             .assert()
-            .code(4)
+            .code(20)
             .stdout(predicate::str::contains("# Repair report"))
             .stdout(predicate::str::contains(valid.as_str()));
     }
@@ -212,7 +212,7 @@ fn cell_13_multi_chunk_mk1_one_corrupted_exit_5_both_emitted() {
             &bad_chunk1,
         ])
         .assert()
-        .code(5)
+        .code(16)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(
             "mk1 chunk 1: 1 correction at position 25",
@@ -233,7 +233,7 @@ fn cell_14_stdin_form_ms1_dash_reads_from_stdin() {
         .write_stdin(format!("{bad}\n"))
         .assert()
         // Cycle F FLIP — was exit 5.
-        .code(4)
+        .code(20)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(VALID_MS1));
 }
@@ -266,7 +266,7 @@ fn cell_b7_1_migrated_repair_byte_exact_with_pre_v0_23() {
         .arg("--allow-argv-secret")
         .args(["repair", "--ms1", &bad_ms1])
         .assert()
-        .code(4)
+        .code(20)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(
             "ms1 chunk 0: 1 correction at position 17",
@@ -309,7 +309,7 @@ fn cell_b7_1_migrated_repair_byte_exact_with_pre_v0_23() {
             &bad_chunk1,
         ])
         .assert()
-        .code(5)
+        .code(16)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(
             "mk1 chunk 1: 1 correction at position 25",
@@ -400,7 +400,7 @@ fn repair_inline_ms1_fires_secret_in_argv_advisory() {
         .assert()
         // Cycle F FLIP — was exit 5; a touched ms1 correction is now a
         // demoted exit-4 candidate. The argv advisory is unaffected.
-        .code(4)
+        .code(20)
         .get_output()
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
@@ -446,7 +446,7 @@ fn repair_ms1_stdin_dash_does_not_fire_argv_advisory() {
         .write_stdin(format!("{bad}\n"))
         .assert()
         // Cycle F FLIP — was exit 5; see repair_inline_ms1_fires_secret_in_argv_advisory.
-        .code(4)
+        .code(20)
         .get_output()
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
@@ -454,4 +454,379 @@ fn repair_ms1_stdin_dash_does_not_fire_argv_advisory() {
         !stderr.contains(ARGV_ADVISORY_PREFIX),
         "--ms1 - (stdin) must not fire the argv advisory; stderr: {stderr:?}"
     );
+}
+
+// ============================================================================
+// Exit-code spec decisions 6 and 7 (review I1, I2): `mnemonic repair` prints
+// an incomplete md1 set chunk by chunk (16, or 0 when clean) and a corrected
+// single string that is no card (22), as `md repair` / `ms repair` do. The
+// expected codes are the siblings' (measured with md-cli and ms-cli at their
+// exit-code cutover); with `MD_BIN` / `MS_BIN` set, each row also runs the
+// sibling and requires the same `(code, printed)`.
+// ============================================================================
+
+const PARITY_MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+const PARITY_MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
+const PARITY_MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+
+/// One substitution 8 characters from the end (inside the checksum).
+fn damage_near_end(s: &str) -> String {
+    let sep = s.rfind('1').unwrap();
+    flip_at(s, s.len() - sep - 1 - 8)
+}
+
+fn code_and_printed(bin: &std::path::Path, args: &[&str]) -> (i32, bool) {
+    code_and_printed_with_stdin(bin, args, "")
+}
+
+fn code_and_printed_with_stdin(bin: &std::path::Path, args: &[&str], stdin: &str) -> (i32, bool) {
+    use std::io::Write as _;
+    let mut child = std::process::Command::new(bin)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stdin.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().expect("run");
+    (
+        out.status.code().expect("exit code"),
+        !String::from_utf8_lossy(&out.stdout).trim().is_empty(),
+    )
+}
+
+/// `mnemonic repair --<flag> s ...` against `want`, and the sibling (`bin`
+/// from `env`, called with the strings on stdin, as
+/// `ms` refuses a secret on the command line) when the variable is set.
+fn assert_repair_parity(flag: &str, env: &str, label: &str, strings: &[String], want: (i32, bool)) {
+    let mnemonic = assert_cmd::cargo::cargo_bin("mnemonic");
+    let mut args: Vec<&str> = vec!["--allow-argv-secret", "repair"];
+    for s in strings {
+        args.push(flag);
+        args.push(s);
+    }
+    assert_eq!(
+        code_and_printed(&mnemonic, &args),
+        want,
+        "{label}: mnemonic"
+    );
+    if let Ok(bin) = std::env::var(env) {
+        let lines: String = strings.iter().fold(String::new(), |mut acc, s| {
+            acc.push_str(s);
+            acc.push('\n');
+            acc
+        });
+        assert_eq!(
+            code_and_printed_with_stdin(
+                std::path::Path::new(&bin),
+                &sibling_stdin_args(env),
+                &lines
+            ),
+            want,
+            "{label}: {env}"
+        );
+    }
+}
+
+/// The sibling's own way to take its strings on stdin.
+fn sibling_stdin_args(env: &str) -> Vec<&'static str> {
+    match env {
+        "MS_BIN" => vec!["repair", "--ms1", "-"],
+        _ => vec!["repair", "-"],
+    }
+}
+
+#[test]
+fn i1_md1_incomplete_sets_repair_as_md_does() {
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let rows: Vec<(&str, Vec<String>, (i32, bool))> = vec![
+        ("a lone chunk, clean", s(&[PARITY_MD1_C0]), (0, true)),
+        (
+            "a lone chunk, corrected",
+            vec![damage_near_end(PARITY_MD1_C0)],
+            (16, true),
+        ),
+        (
+            "a lone later chunk, corrected",
+            vec![damage_near_end(PARITY_MD1_C1)],
+            (16, true),
+        ),
+        (
+            "two of three, clean",
+            s(&[PARITY_MD1_C0, PARITY_MD1_C1]),
+            (0, true),
+        ),
+        (
+            "two of three, corrected",
+            vec![damage_near_end(PARITY_MD1_C0), PARITY_MD1_C1.to_string()],
+            (16, true),
+        ),
+        (
+            "a repeated index",
+            s(&[PARITY_MD1_C0, PARITY_MD1_C0]),
+            (2, false),
+        ),
+        (
+            "more chunks than the set",
+            s(&[PARITY_MD1_C0, PARITY_MD1_C0, PARITY_MD1_C1, PARITY_MD1_C2]),
+            (2, false),
+        ),
+        (
+            "the full set, clean",
+            s(&[PARITY_MD1_C0, PARITY_MD1_C1, PARITY_MD1_C2]),
+            (0, true),
+        ),
+        (
+            "the full set, corrected",
+            vec![
+                PARITY_MD1_C0.to_string(),
+                damage_near_end(PARITY_MD1_C1),
+                PARITY_MD1_C2.to_string(),
+            ],
+            (16, true),
+        ),
+    ];
+    for (label, strings, want) in rows {
+        assert_repair_parity("--md1", "MD_BIN", label, &strings, want);
+    }
+}
+
+#[test]
+fn i1_md1_incomplete_set_corrected_chunk_is_printed_with_the_advisory() {
+    let bad = damage_near_end(PARITY_MD1_C0);
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--md1", &bad, "--md1", PARITY_MD1_C1])
+        .assert()
+        .code(16)
+        .stdout(predicate::str::contains(PARITY_MD1_C0))
+        .stdout(predicate::str::contains(PARITY_MD1_C1))
+        .stderr(predicate::str::contains(
+            "the md1 chunk set is incomplete (2 of 3 chunks)",
+        ));
+}
+
+#[test]
+fn i2_corrected_single_string_that_is_no_card_is_printed_with_22() {
+    // md1: a non-chunked string (version 4, chunked bit 0) whose payload is
+    // no descriptor.
+    let md1 =
+        md_codec::codex32::wrap_payload(&[0x40, 0xff, 0xff, 0xff, 0xff, 0xff], 48).expect("wrap");
+    assert_repair_parity(
+        "--md1",
+        "MD_BIN",
+        "md1 not a card, clean",
+        &[md1.clone()],
+        (2, false),
+    );
+    assert_repair_parity(
+        "--md1",
+        "MD_BIN",
+        "md1 not a card, corrected",
+        &[damage_near_end(&md1)],
+        (22, true),
+    );
+    // ms1: a BIP-93 string with an unknown tag (`zzzz`), as ms-cli's test.
+    let mut data = vec![0x00u8];
+    data.extend_from_slice(&[0u8; 16]);
+    let ms1 = ms_codec::codex32::Codex32String::from_seed(
+        "ms",
+        0,
+        "zzzz",
+        ms_codec::codex32::Fe::S,
+        &data,
+    )
+    .unwrap()
+    .to_string();
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "ms1 not a card, clean",
+        &[ms1.clone()],
+        (2, false),
+    );
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "ms1 not a card, corrected",
+        &[damage_near_end(&ms1)],
+        (22, true),
+    );
+    // The printed string carries its warning.
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "--allow-argv-secret",
+            "repair",
+            "--ms1",
+            &damage_near_end(&ms1),
+        ])
+        .assert()
+        .code(22)
+        .stdout(predicate::str::contains(&ms1))
+        .stderr(predicate::str::contains(
+            "repair: error: the corrected string",
+        ));
+}
+
+/// Final review M1: a call with several card kinds decides every group
+/// before it prints anything, so one group's atomic failure prints nothing
+/// for any group (the whole call fails, as one card's failure does).
+#[test]
+fn final_m1_mixed_kind_repair_prints_nothing_when_a_group_fails() {
+    let mut uncorrectable = PARITY_MD1_C1.to_string();
+    for k in 0..6 {
+        uncorrectable = flip_at(&uncorrectable, 10 + 3 * k);
+    }
+    for order in [false, true] {
+        let mut args: Vec<String> = vec!["repair".into()];
+        let mk = [
+            "--mk1".to_string(),
+            damage_near_end(VALID_MK1_LONG_CHUNK0),
+            "--mk1".to_string(),
+            VALID_MK1_REG_CHUNK1.to_string(),
+        ];
+        let md = [
+            "--md1".to_string(),
+            PARITY_MD1_C0.to_string(),
+            "--md1".to_string(),
+            uncorrectable.clone(),
+            "--md1".to_string(),
+            PARITY_MD1_C2.to_string(),
+        ];
+        if order {
+            args.extend(md.iter().cloned());
+            args.extend(mk.iter().cloned());
+        } else {
+            args.extend(mk.iter().cloned());
+            args.extend(md.iter().cloned());
+        }
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "order {order}");
+        assert!(
+            out.stdout.is_empty(),
+            "order {order}: nothing printed, got {:?}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
+const SHARE_A2: &str = "ms12testaqqqqqqqqqqqqqqqqqqqqqqqqqqqqzfvk7urqpuwd0";
+const SHARE_S2: &str = "ms12testsqqqqqqqqqqqqqqqqqqqqqqqqqqqqkwe5qlrp6ykwa";
+
+/// Final-review ruling (b): a K-of-N share is repaired as `ms repair` does:
+/// a distributed share is echoed at 0 (corrected: 20), with a stderr line
+/// naming it a share and `share: {threshold, index}` in the JSON; the
+/// secret at index `s` is no card: 2 clean (nothing printed), 22 corrected.
+#[test]
+fn final_b_ms1_shares_repair_as_ms_does() {
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "share a, clean",
+        &[SHARE_A2.into()],
+        (0, true),
+    );
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "share a, corrected",
+        &[damage_near_end(SHARE_A2)],
+        (20, true),
+    );
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "share s, clean",
+        &[SHARE_S2.into()],
+        (2, false),
+    );
+    assert_repair_parity(
+        "--ms1",
+        "MS_BIN",
+        "share s, corrected",
+        &[damage_near_end(SHARE_S2)],
+        (22, true),
+    );
+    for (input, code) in [(SHARE_A2.to_string(), 0), (damage_near_end(SHARE_A2), 20)] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["--allow-argv-secret", "repair", "--json", "--ms1", &input])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        assert_eq!(v["share"]["threshold"], 2, "{v}");
+        assert_eq!(v["share"]["index"], "a", "{v}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("this is share 'a' of a 2-of-N set"),
+            "stderr names the share"
+        );
+    }
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "--allow-argv-secret",
+            "repair",
+            "--json",
+            "--ms1",
+            &damage_near_end(SHARE_S2),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(22));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    assert_eq!(v["not_a_card"]["kind"], "IsShareNotSingleString", "{v}");
+}
+
+/// Final-review ruling (d): `repair --json` at 22 carries
+/// `"not_a_card": {"kind", "message"}`, and an incomplete md1 set carries
+/// `"incomplete": true`, the names `ms`, `md` and `mk` use.
+#[test]
+fn final_d_json_not_a_card_and_incomplete() {
+    let md1 =
+        md_codec::codex32::wrap_payload(&[0x40, 0xff, 0xff, 0xff, 0xff, 0xff], 48).expect("wrap");
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--json", "--md1", &damage_near_end(&md1)])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(22));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    assert!(
+        v["not_a_card"]["kind"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()),
+        "{v}"
+    );
+    assert!(
+        v["not_a_card"]["message"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty()),
+        "{v}"
+    );
+    for (input, code) in [
+        (PARITY_MD1_C0.to_string(), 0),
+        (damage_near_end(PARITY_MD1_C0), 16),
+    ] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["repair", "--json", "--md1", &input])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        assert_eq!(v["incomplete"], true, "{v}");
+        assert!(v.get("not_a_card").is_none(), "{v}");
+    }
 }

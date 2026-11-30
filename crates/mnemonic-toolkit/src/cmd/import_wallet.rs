@@ -5,12 +5,9 @@
 //! replacement):
 //!
 //!   --blob <FILE|->                                             required UNLESS --bsms-round1 supplied
-//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|electrum|jade|sparrow|specter>
-//!                                                               optional (sniff default).
-//!                                                               v0.28.0 Phase P0C pre-stubs the 6
-//!                                                               new formats (panic via
-//!                                                               `unimplemented!()` until per-parser
-//!                                                               P{N}C sub-phases wire real dispatch).
+//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter>
+//!                                                               optional (sniff default;
+//!                                                               `descriptor` is explicit-only).
 //!   --select-descriptor <N|active-receive|active-change|all>    default `all`
 //!   --ms1 <STRING>                                              repeatable (positional cosigner-index)
 //!   --slot @<N>.phrase=<STRING>                                 (existing slot infra)
@@ -134,9 +131,9 @@ pub struct ImportWalletArgs {
 
     /// Format override. If absent, the blob is auto-detected via sniff
     /// (SPEC §6). Supported values (alphabetical): `bitcoin-core`, `bsms`,
-    /// `coldcard`, `coldcard-multisig`, `electrum`, `jade`, `sparrow`,
-    /// `specter`. The 6 non-{bsms,bitcoin-core} formats are pre-stubbed at
-    /// v0.28.0 Phase P0C; per-parser dispatch ships in Phases P1C-P6C.
+    /// `coldcard`, `coldcard-multisig`, `descriptor`, `electrum`, `jade`,
+    /// `sparrow`, `specter`. `descriptor` is never sniffed: pass it
+    /// explicitly.
     #[arg(
         long = "format",
         value_name = "bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter",
@@ -223,7 +220,7 @@ pub struct ImportWalletArgs {
     /// chars for EXTENDED mode); leading/trailing whitespace + newlines
     /// stripped. Encrypted blobs don't carry the `BSMS 1.0` header so
     /// they don't auto-sniff as BSMS; `--format bsms` is REQUIRED.
-    /// MAC verify failure → exit 2 (typed `BsmsMacMismatch`).
+    /// MAC verify failure → exit 1 (typed `BsmsMacMismatch`).
     /// v0.32.2 — repeatable: one TOKEN per Signer (BIP-129 line 74). A
     /// SINGLE `--bsms-encryption-token` is SHARED (decrypts all encrypted
     /// Round-1 records + the Round-2 blob; backward-compatible with
@@ -236,7 +233,7 @@ pub struct ImportWalletArgs {
     /// v0.27.0 — make BIP-129 Round-1 SIG verification failures fatal.
     /// Without this flag, verify mismatches emit a stderr NOTICE and proceed
     /// with `signature_verified: false`. With this flag, verify mismatch is
-    /// `BsmsSignatureMismatch` exit 2.
+    /// `BsmsSignatureMismatch` exit 1.
     #[arg(long = "bsms-verify-strict")]
     pub bsms_verify_strict: bool,
 
@@ -259,13 +256,132 @@ pub struct ImportWalletArgs {
     #[arg(long = "decrypt-password-stdin")]
     pub decrypt_password_stdin: bool,
 
-    /// v0.34.6: re-bind the imported network to disambiguate signet/regtest
-    /// from the coin-type-1→testnet collapse (SPEC §4.2 step 8). Honored ONLY
-    /// within the parsed coin-type class (testnet ↔ {testnet,signet,regtest};
-    /// mainnet ↔ mainnet); cross-class is refused. Absent = use the
-    /// coin-type-derived network. Closes `wallet-import-signet-regtest-disambiguation`.
+    /// The network of the run (default mainnet). The blob's keys, their
+    /// origin paths' coin types and a network the blob states are checked
+    /// against it: a contradiction is refused (exit 8).
     #[arg(long, value_name = "NETWORK")]
     pub network: Option<CliNetwork>,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
+}
+
+/// The entries of a JSON text's top-level object in the file's key order
+/// (empty when the text is not one object). serde_json's `Map` sorts its
+/// keys unless the crate-wide `preserve_order` feature is on, so this reads
+/// the object through its own visitor.
+fn top_level_entries_in_order(text: &str) -> Vec<(String, serde_json::Value)> {
+    struct Entries(Vec<(String, serde_json::Value)>);
+    impl<'de> serde::Deserialize<'de> for Entries {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            struct V;
+            impl<'de> serde::de::Visitor<'de> for V {
+                type Value = Entries;
+                fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    f.write_str("a JSON object")
+                }
+                fn visit_map<A: serde::de::MapAccess<'de>>(
+                    self,
+                    mut m: A,
+                ) -> Result<Entries, A::Error> {
+                    let mut out = Vec::new();
+                    while let Some(e) = m.next_entry::<String, serde_json::Value>()? {
+                        out.push(e);
+                    }
+                    Ok(Entries(out))
+                }
+            }
+            d.deserialize_map(V)
+        }
+    }
+    serde_json::from_str::<Entries>(text)
+        .map(|e| e.0)
+        .unwrap_or_default()
+}
+
+/// The network-rule sources of one ParsedImport (Spec B unit 3). Coldcard's
+/// generic JSON is a stated network (its `chain`, class grain) owning every
+/// section's key, sections in the file's key order; only the imported section's path
+/// coin is compared with its key (A17). Every other format's keys are the
+/// entry's cosigners, `<who>` per format (`jade key @N`,
+/// `coldcard-multisig key @N`, else `key @i`), each with its origin coin;
+/// `first` is the number of keys the blob's earlier entries hold, so the
+/// indices run on across entries (review I2).
+fn import_network_sources(
+    format: &str,
+    blob_text: &str,
+    file: &str,
+    p: &crate::wallet_import::ParsedImport,
+    first: usize,
+) -> Vec<crate::network_rule::Source> {
+    use crate::network_rule::{
+        key_coin, xpub_key_source, Class, Device, KeySource, PathWho, SectionKey, Source,
+        StatedNet, Who,
+    };
+    if let crate::wallet_import::ImportProvenance::Coldcard(meta) = &p.provenance {
+        use crate::wallet_import::coldcard::ColdcardChain;
+        let (text, class) = match meta.chain {
+            ColdcardChain::Btc => ("chain BTC (mainnet)", Class::Main),
+            ColdcardChain::Xtn => ("chain XTN (a test network)", Class::Test),
+            ColdcardChain::Xrt => ("chain XRT (a test network)", Class::Test),
+        };
+        let imported = meta.bip_derivation.as_json_key();
+        let mut keys: Vec<SectionKey> = Vec::new();
+        // The file's key order (Spec A §3 TX-H4C; review M8). serde_json's
+        // map sorts keys (no `preserve_order` here), so the top-level object
+        // is read entry by entry instead.
+        for (name, v) in top_level_entries_in_order(blob_text) {
+            if !matches!(
+                name.as_str(),
+                "bip44" | "bip48_1" | "bip48_2" | "bip49" | "bip84" | "bip86" | "xpub"
+            ) {
+                continue;
+            }
+            let name = &name;
+            let (xpub, deriv) = match &v {
+                serde_json::Value::String(x) => (Some(x.as_str()), None),
+                serde_json::Value::Object(o) => (
+                    o.get("xpub").and_then(|x| x.as_str()),
+                    o.get("deriv").and_then(|d| d.as_str()),
+                ),
+                _ => (None, None),
+            };
+            let Some(xpub) = xpub else { continue };
+            let coins = if name == imported {
+                deriv
+                    .and_then(|d| d.parse::<bitcoin::bip32::DerivationPath>().ok())
+                    .and_then(|d| key_coin(PathWho::OwnKey, &d))
+                    .into_iter()
+                    .collect()
+            } else {
+                vec![]
+            };
+            if let Some(key) = KeySource::from_text(Who::plain(name.as_str()), xpub, coins) {
+                keys.push(SectionKey {
+                    section: name.clone(),
+                    key,
+                });
+            }
+        }
+        return vec![Source::Stated {
+            file: file.to_string(),
+            text: text.to_string(),
+            net: StatedNet::Class(class),
+            device: Device::Coldcard,
+            keys,
+        }];
+    }
+    let who = |i: usize| match format {
+        "jade" => Who::stem("jade key", first + i),
+        "coldcard-multisig" => Who::stem("coldcard-multisig key", first + i),
+        _ => Who::key(first + i),
+    };
+    p.cosigners
+        .iter()
+        .enumerate()
+        .map(|(i, c)| Source::Key(xpub_key_source(who(i), &c.xpub, blob_text, Some(&c.path))))
+        .collect()
 }
 
 pub fn run<R: Read, W: Write, E: Write>(
@@ -316,7 +432,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // v0.27.0 — `--bsms-verify-strict` without `--bsms-round1` is meaningless;
     // reject explicitly so the user notices the typo.
     if args.bsms_verify_strict && args.bsms_round1.is_empty() {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--bsms-verify-strict requires `--bsms-round1` (the flag controls \
              BIP-129 Round-1 SIG verify strictness; there are no records to verify)"
                 .to_string(),
@@ -339,14 +455,14 @@ pub fn run<R: Read, W: Write, E: Write>(
         .filter(|p| p.as_os_str() == "-")
         .count();
     if token_stdin_count > 1 {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "at most one --bsms-encryption-token=- per invocation (single stdin per invocation)"
                 .to_string(),
         ));
     }
     if let Some(blob_p) = &args.blob {
         if blob_p.as_os_str() == "-" && token_stdin_count > 0 {
-            return Err(ToolkitError::BadInput(
+            return Err(ToolkitError::Usage(
                 "--blob=- and --bsms-encryption-token=- cannot both read from stdin".to_string(),
             ));
         }
@@ -375,16 +491,45 @@ pub fn run<R: Read, W: Write, E: Write>(
         if let Some(blob_p) = &args.blob {
             // F-687b fold 1 (review M2): a blob PATH that is stdin too.
             if blob_p.as_os_str() == "-" || crate::passphrase_input::path_is_stdin(blob_p) {
-                return Err(ToolkitError::BadInput(format!(
+                return Err(ToolkitError::Usage(format!(
                     "--blob=- and {pw_spelling} cannot both read from stdin"
                 )));
             }
         }
         if token_stdin_count > 0 {
-            return Err(ToolkitError::BadInput(format!(
+            return Err(ToolkitError::Usage(format!(
                 "--bsms-encryption-token=- and {pw_spelling} cannot both read from stdin"
             )));
         }
+    }
+
+    // Review r1 M3 of the echo/stdin fix: the checks above count only the
+    // `-` spelling. A path flag naming stdin (`/dev/stdin`, `/dev/fd/0`) is
+    // a reader too, so count every stdin reader once more by path.
+    {
+        let is_stdin =
+            |p: &std::path::Path| p.as_os_str() == "-" || crate::passphrase_input::path_is_stdin(p);
+        let mut readers: Vec<(bool, &str)> = Vec::new();
+        for t in &args.bsms_encryption_token {
+            readers.push((is_stdin(t), "--bsms-encryption-token"));
+        }
+        if let Some(b) = &args.blob {
+            readers.push((is_stdin(b), "--blob"));
+        }
+        for r in &args.bsms_round1 {
+            readers.push((is_stdin(r), "--bsms-round1"));
+        }
+        readers.push((
+            crate::passphrase_input::reads_stdin(
+                args.decrypt_password.as_deref(),
+                args.decrypt_password_stdin,
+            ) || args
+                .decrypt_password_file
+                .as_deref()
+                .is_some_and(crate::passphrase_input::path_is_stdin),
+            pw_spelling,
+        ));
+        crate::passphrase_input::refuse_second_stdin(&readers)?;
     }
 
     // v0.32.2 — gap-h guard (R0 I1): per-Signer tokens (N>1) require N
@@ -392,7 +537,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // count check in `verify_bsms_round1_files` would never fire, so guard
     // here before the token read.
     if args.bsms_encryption_token.len() > 1 && args.bsms_round1.is_empty() {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "per-Signer tokens (multiple --bsms-encryption-token) require matching --bsms-round1 records; none supplied".to_string(),
         ));
     }
@@ -1160,7 +1305,7 @@ electrum|jade|sparrow|specter>"
         // multiple tokens is ambiguous → refuse. (Reached only after the
         // Round-1 verify path above, per the error-precedence design.)
         if bsms_tokens.len() > 1 {
-            return Err(ToolkitError::BadInput(format!(
+            return Err(ToolkitError::Usage(format!(
                 "Round-2 --blob decrypt requires exactly one --bsms-encryption-token; got {} (per-Signer tokens pair with --bsms-round1 records only)",
                 bsms_tokens.len(),
             )));
@@ -1212,38 +1357,62 @@ electrum|jade|sparrow|specter>"
         }
     };
 
-    // v0.34.6: `--network` override (signet/regtest disambiguation). The
-    // override must stay WITHIN the parsed coin-type class — the blob's xpub
-    // prefix is coin-type-bound (parser yields only Bitcoin/coin-type-0 or
-    // Testnet/coin-type-1). Closes `wallet-import-signet-regtest-disambiguation`.
-    if let Some(override_net) = args.network {
-        // cycle-5 H9 (axis 1): the class-check must read the SAME per-entry
-        // network the rebind writes — checking `parsed.first()` only, then
-        // rebinding via `iter_mut()`, silently relabels a heterogeneous
-        // `[Bitcoin, Testnet]` Vec whose `first()` happens to match the
-        // override. Refuse if ANY entry's coin-type class disagrees with the
-        // requested override (reuse `ImportWalletNetworkClassMismatch`, exit
-        // 1 — the adjacent-sibling refusal; this is the SAME condition applied
-        // per-entry, NOT the xpub-version axis-2 `NetworkMismatch`/exit 2).
-        for p in parsed.iter() {
-            let parsed_coin_type: u32 = if p.network == bitcoin::Network::Bitcoin {
-                0
-            } else {
-                1
-            };
-            if override_net.coin_type() != parsed_coin_type {
-                return Err(ToolkitError::ImportWalletNetworkClassMismatch {
-                    requested: override_net.human_name().to_string(),
-                    parsed_coin_type,
-                });
+    // The network rule (Spec B unit 3; Spec A §4.1 "every parser"): the
+    // blob's keys, their origin coin types and (Coldcard) the stated chain
+    // are checked against the run (`--network`, default mainnet), before
+    // `--select-descriptor` (every descriptor of a blob is checked). A blob
+    // of several ParsedImports is one input, evaluated once (N8 order over
+    // all of it; review I2), its keys numbered across entries. After the
+    // check every entry is on the run network, and the BSMS first-address
+    // audit runs on it.
+    let run_net = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        let blob_text = String::from_utf8_lossy(&blob);
+        let file = if blob_path.as_os_str() == "-" {
+            "the blob on stdin".to_string()
+        } else {
+            blob_path.display().to_string()
+        };
+        let mut sources: Vec<crate::network_rule::Source> = Vec::new();
+        let mut first = 0usize;
+        for p in &parsed {
+            for src in import_network_sources(format_str, &blob_text, &file, p, first) {
+                // A Coldcard file's statement covers the whole file: once.
+                let stated = matches!(src, crate::network_rule::Source::Stated { .. });
+                if stated
+                    && sources
+                        .iter()
+                        .any(|s| matches!(s, crate::network_rule::Source::Stated { .. }))
+                {
+                    continue;
+                }
+                sources.push(src);
+            }
+            first += p.cosigners.len();
+        }
+        let mut input = crate::network_rule::Input::new(
+            run_net,
+            sources,
+            crate::network_rule::Thing::Descriptor,
+        );
+        input.accept_coin_type = args.accept_coin_type_mismatch;
+        match crate::network_rule::evaluate(&input) {
+            crate::network_rule::Verdict::Refuse(lines) => {
+                return Err(ToolkitError::NetworkRule { lines });
+            }
+            crate::network_rule::Verdict::Proceed(lines) => {
+                for w in &lines {
+                    writeln!(stderr, "{}", w.text).map_err(ToolkitError::Io)?;
+                }
             }
         }
-        // All entries are within the same coin-type class as the override; the
-        // override may only rebind WITHIN that homogeneous class.
-        let rebound = override_net.to_bitcoin_network();
-        for p in parsed.iter_mut() {
-            p.network = rebound;
-        }
+    }
+    let rebound = run_net.net.to_bitcoin_network();
+    for p in parsed.iter_mut() {
+        p.network = rebound;
+    }
+    for p in &parsed {
+        crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
@@ -1391,6 +1560,8 @@ electrum|jade|sparrow|specter>"
         .flat_map(|p| &p.cosigners)
         .any(|c| c.entropy.is_some())
     {
+        // N12: entropy on stdout comes from the seed overlay this run read.
+        crate::network_rule::record_secret_run(run_net, true, true);
         crate::secret_advisory::OutputClass::PrivateKeyMaterial
     } else {
         crate::secret_advisory::OutputClass::WatchOnly
@@ -1420,7 +1591,7 @@ fn parse_select(s: &str) -> Result<SelectDescriptor, ToolkitError> {
             if let Ok(n) = other.parse::<usize>() {
                 return Ok(SelectDescriptor::ByIndex(n));
             }
-            Err(ToolkitError::BadInput(format!(
+            Err(ToolkitError::Usage(format!(
                 "--select-descriptor: invalid value `{other}`; expected `N` (integer), `active-receive`, `active-change`, or `all`"
             )))
         }
@@ -1643,7 +1814,7 @@ fn emit_json_envelope<W: Write, E: Write>(
             privacy_preserving: false,
         };
         let bundle_value = serde_json::to_value(&bundle_json).map_err(|e| {
-            ToolkitError::BadInput(format!("import-wallet --json bundle serialize: {e}"))
+            ToolkitError::Internal(format!("import-wallet --json bundle serialize: {e}"))
         })?;
 
         // Round-trip per SPEC §7.4 + §7.3 — preserved from v0.26.0 wire
@@ -1917,6 +2088,7 @@ fn emit_json_envelope<W: Write, E: Write>(
             let chain_str = match meta.chain {
                 crate::wallet_import::coldcard::ColdcardChain::Btc => "BTC",
                 crate::wallet_import::coldcard::ColdcardChain::Xtn => "XTN",
+                crate::wallet_import::coldcard::ColdcardChain::Xrt => "XRT",
             };
             let bip_str = match meta.bip_derivation {
                 crate::wallet_import::coldcard::ColdcardBip::Bip44 => "bip44",
@@ -2093,7 +2265,7 @@ fn emit_json_envelope<W: Write, E: Write>(
     }
 
     let text = serde_json::to_string_pretty(&serde_json::Value::Array(envelopes))
-        .map_err(|e| ToolkitError::BadInput(format!("import-wallet --json serialize: {e}")))?;
+        .map_err(|e| ToolkitError::Internal(format!("import-wallet --json serialize: {e}")))?;
     writeln!(stdout, "{text}").map_err(ToolkitError::Io)?;
     Ok(())
 }
@@ -2363,10 +2535,10 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
     );
     if let Some(path) = &args.decrypt_password_file {
         let raw = std::fs::read_to_string(path).map_err(|e| {
-            ToolkitError::BadInput(format!(
-                "--decrypt-password-file: cannot read {}: {e}",
-                path.display()
-            ))
+            crate::error::read_error(
+                format!("--decrypt-password-file: cannot read {}", path.display()),
+                e,
+            )
         })?;
         Ok(Some(Zeroizing::new(
             raw.strip_suffix('\n').unwrap_or(&raw).to_string(),
@@ -2384,14 +2556,17 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
 /// Map a library-local `EciesDecryptError` to a CLI-boundary `ToolkitError`.
 /// The wrong-password / corruption modes (`HmacMismatch`, `AesDecryptFailure`)
 /// are UNIFIED into one non-leaky message (mirrors `electrum-decrypt`).
+///
+/// Review M5 ruling: the HMAC is the wallet's authentication check, so its
+/// failing is the password check coming out no (1, `PassphraseMismatch`), as
+/// a BSMS MAC or me's `OpenFailed`; an AES failure AFTER the HMAC verified is
+/// corrupt data (2). The message stays the same for both.
 fn map_ecies_storage_error(e: EciesDecryptError) -> ToolkitError {
+    const FAILED: &str =
+        "import-wallet: electrum: decryption failed (wrong password or corrupted wallet file)";
     match e {
-        EciesDecryptError::HmacMismatch | EciesDecryptError::AesDecryptFailure => {
-            ToolkitError::BadInput(
-                "import-wallet: electrum: decryption failed (wrong password or corrupted wallet file)"
-                    .to_string(),
-            )
-        }
+        EciesDecryptError::HmacMismatch => ToolkitError::PassphraseMismatch(FAILED.to_string()),
+        EciesDecryptError::AesDecryptFailure => ToolkitError::BadInput(FAILED.to_string()),
         other => ToolkitError::BadInput(format!("import-wallet: electrum: {other}")),
     }
 }
@@ -2415,17 +2590,22 @@ fn read_blob<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<Zeroizing<Vec<u8>
 /// Returns the lowercased + whitespace-stripped hex string. Mirrors
 /// `read_blob`'s `path.as_os_str() == "-"` precedent.
 fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, ToolkitError> {
+    // The raw file/stdin text is the token: scrub this copy on drop
+    // (secret row tk-bsms-token-not-zeroized).
     let raw = if path.as_os_str() == "-" {
-        let mut buf = String::new();
+        let mut buf = Zeroizing::new(String::new());
         stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
         buf
     } else {
-        fs::read_to_string(path).map_err(|e| {
-            ToolkitError::BadInput(format!(
-                "--bsms-encryption-token: cannot read token file {}: {e}",
-                path.display()
-            ))
-        })?
+        Zeroizing::new(fs::read_to_string(path).map_err(|e| {
+            crate::error::read_error(
+                format!(
+                    "--bsms-encryption-token: cannot read token file {}",
+                    path.display()
+                ),
+                e,
+            )
+        })?)
     };
     Ok(raw.trim().to_lowercase())
 }
@@ -2435,6 +2615,7 @@ fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, Too
 /// Round-2 descriptor-decrypt block can share it without re-reading stdin.
 /// `hex` is the lowercase ASCII-hex form (the PBKDF2 salt is `raw`; the
 /// HMAC input prefix is `hex`).
+#[derive(zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 struct BsmsToken {
     hex: String,
     raw: Vec<u8>,
@@ -2452,15 +2633,18 @@ fn read_and_validate_bsms_token<R: Read>(
         ToolkitError::BadInput(format!(
             "--bsms-encryption-token: token file contents not valid hex: {e}"
         ))
-    })?;
-    if raw.len() != 8 && raw.len() != 16 {
+    });
+    // Build the scrubbing struct before the width check so the error path
+    // also scrubs `hex` and `raw` on drop.
+    let token = BsmsToken { raw: raw?, hex };
+    if token.raw.len() != 8 && token.raw.len() != 16 {
         return Err(ToolkitError::BadInput(format!(
             "--bsms-encryption-token: token must be 8 bytes STANDARD (16 hex chars) or 16 bytes EXTENDED (32 hex chars); got {} bytes ({} hex chars)",
-            raw.len(),
-            hex.len(),
+            token.raw.len(),
+            token.hex.len(),
         )));
     }
-    Ok(BsmsToken { hex, raw })
+    Ok(token)
 }
 
 /// True iff `text` is a BIP-129 encrypted record wire (hex `MAC || ciphertext`)
@@ -2579,7 +2763,7 @@ fn verify_bsms_round1_files(
     // positional `token[i] ↔ record[i]` mapping is unambiguous.
     if tokens.len() > 1 {
         if tokens.len() != paths.len() {
-            return Err(ToolkitError::BadInput(format!(
+            return Err(ToolkitError::Usage(format!(
                 "per-Signer tokens: supplied {} --bsms-encryption-token but {} --bsms-round1 record(s); counts must match for positional pairing",
                 tokens.len(),
                 paths.len(),
@@ -2604,7 +2788,7 @@ fn verify_bsms_round1_files(
             // v0.27.0 first cut: stdin input for --bsms-round1 deferred. Future:
             // multi-record stdin (one record per blob, separated by sentinel)
             // or single-record-from-stdin (mutually exclusive with --blob -).
-            return Err(ToolkitError::BadInput(format!(
+            return Err(ToolkitError::Usage(format!(
                 "--bsms-round1 -: stdin input deferred in v0.27.0; supply a file path \
                  (record index {})",
                 i
@@ -2704,7 +2888,7 @@ fn emit_round1_only_envelope<W: Write>(
             .collect::<Vec<_>>(),
     });
     let body = serde_json::to_string(&payload)
-        .map_err(|e| ToolkitError::BadInput(format!("--bsms-round1 envelope serialize: {e}")))?;
+        .map_err(|e| ToolkitError::Internal(format!("--bsms-round1 envelope serialize: {e}")))?;
     writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
     Ok(())
 }
@@ -2749,6 +2933,14 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Secret row tk-bsms-token-not-zeroized: the BIP-129 token (hex + raw
+    /// bytes) must scrub on drop (compile-time witness).
+    #[test]
+    fn bsms_token_is_zeroize_on_drop() {
+        fn needs_zod<T: zeroize::ZeroizeOnDrop>() {}
+        needs_zod::<BsmsToken>();
+    }
 
     /// T4c (cycle-14, L22 → wave2 T3) — the `phrase_overlays` collection maps a
     /// `SlotInput` (whose `.value` is a `SecretString`) into the

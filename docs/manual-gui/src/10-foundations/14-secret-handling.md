@@ -383,7 +383,7 @@ the all-`abandon` phrase and the passphrase `TREZOR` (fingerprint
   EMPTY passphrase` (or `… from environment variable VAR is empty …`),
   and the run derives the no-passphrase wallet. An unset variable is
   refused: `error: --passphrase: env-var VAR referenced by sentinel is
-  not set`, exit 1.
+  not set`, exit 32.
 - **A passphrase typed on the command line** is refused before parsing
   unless you add `--allow-argv-secret`; with it, the CLI warns
   `warning: secret material on argv (--passphrase) — read it privately
@@ -392,14 +392,12 @@ the all-`abandon` phrase and the passphrase `TREZOR` (fingerprint
 - **At a terminal**, `--passphrase -` (or `--passphrase-stdin`) prints
   `Enter passphrase:` on stderr and reads one line without echoing it.
   Anything typed or pasted after that line is **discarded** rather than
-  left for your shell to run, and a masked preview of each discarded
-  line is printed:
+  left for your shell to run, and one line says how many lines were
+  discarded (none of their text is shown):
 
   ```text
   Enter passphrase:
-  note: discarded 2 line(s) typed after the passphrase (not run, not used):
-    curl exa… (2 words, 16 chars)
-    echo hel… (3 words, 16 chars)
+  note: discarded 2 line(s) typed after the passphrase (not run, not used; not shown)
   ```
 
 The GUI never relies on your typing `-` at such a prompt: it has no

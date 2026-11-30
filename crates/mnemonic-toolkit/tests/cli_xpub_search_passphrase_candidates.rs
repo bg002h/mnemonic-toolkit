@@ -89,7 +89,9 @@ fn candidates_hit_json_carries_line_and_passphrase() {
     // tagged enum: result == "match"
     assert_eq!(v["result"], "match");
     assert_eq!(v["matched_candidate_line"], 2);
-    assert_eq!(v["matched_passphrase"], SECRET);
+    // pp-s2-3 (T5): the scan JSON locates the hit by line, never echoes it.
+    assert!(v.get("matched_passphrase").is_none(), "{v}");
+    assert!(!String::from_utf8_lossy(&out.get_output().stdout).contains(SECRET));
 }
 
 // ── Cell 3 — miss: exit 4 (Exhausted), candidates_tried == non-blank lines ───
@@ -111,7 +113,7 @@ fn candidates_miss_exit4_candidates_tried() {
         ])
         .write_stdin(PHRASE)
         .assert()
-        .code(4);
+        .code(1);
     let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
     assert_eq!(v["result"], "no_match");
     assert_eq!(v["candidates_tried"], 3);
@@ -161,7 +163,7 @@ fn candidates_blank_lines_skipped() {
         ])
         .write_stdin(PHRASE)
         .assert()
-        .code(4);
+        .code(1);
     let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
     assert_eq!(v["candidates_tried"], 2);
 }
@@ -203,7 +205,7 @@ fn candidates_exact_bytes_trailing_space() {
         ])
         .write_stdin(PHRASE)
         .assert()
-        .code(4);
+        .code(1);
 }
 
 // ── Cell 7 — mutex: --passphrase + --passphrase-candidates-file → exit 64 ────
@@ -266,7 +268,7 @@ fn candidates_empty_file_exit4_zero_tried() {
         ])
         .write_stdin(PHRASE)
         .assert()
-        .code(4);
+        .code(1);
     let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
     assert_eq!(v["candidates_tried"], 0);
 }
@@ -314,7 +316,7 @@ fn candidates_missing_file_exit_1() {
         ])
         .write_stdin(PHRASE)
         .assert()
-        .code(1);
+        .code(32);
 }
 
 // ── Cell 12 — sensitivity advisory on stderr (impl-review I1 / SPEC §2) ──────

@@ -344,8 +344,11 @@ pub(crate) fn envelope_to_resolved_slots<E: std::io::Write>(
     let mut out = Vec::with_capacity(mk1_outer.len());
     for (i, chunks) in mk1_outer.iter().enumerate() {
         let chunk_refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
-        let card = mk_codec::decode(&chunk_refs).map_err(|e| {
-            ToolkitError::BadInput(format!("--import-json: mk1[{i}] decode failed: {e}"))
+        let card = crate::repair::decode_mk1(&chunk_refs).map_err(|e| {
+            ToolkitError::BadInput(format!(
+                "--import-json: mk1[{i}] decode failed: {}",
+                crate::friendly::friendly_mk_codec(&e)
+            ))
         })?;
         let mut slot = mk1_card_to_resolved_slot(&card, i, stderr)?;
         // v0.37.10: the mk1 card's origin_path is the account-consistent path (it
@@ -409,6 +412,70 @@ pub(crate) fn mk1_card_to_resolved_slot<E: std::io::Write>(
     })
 }
 
+/// The network rule's source for an envelope (Spec A §4.1 `--from-import-json`
+/// rows; also `bundle --import-json`, plan I-7): a stated network
+/// (`bundle.network`, exact grain) that owns the keys of `bundle.descriptor`
+/// and the cards of `bundle.mk1` (`<section>` `bundle.descriptor` /
+/// `bundle.mk1`, `<who>` `key @i`, `<device>` `signer`).
+/// `None` when the envelope names no network the toolkit knows (its own
+/// parse refuses that).
+pub(crate) fn envelope_source(
+    file: &str,
+    envelope: &ImportJsonEnvelope,
+) -> Option<crate::network_rule::Source> {
+    use crate::network_rule::{SectionKey, Source, StatedNet};
+    let net = cli_network_from_str(&envelope.bundle.network).ok()?;
+    let mut keys = Vec::new();
+    if let Some(desc) = envelope.bundle.descriptor.as_deref() {
+        let body = desc.split('#').next().unwrap_or(desc);
+        let expanded = crate::parse_descriptor::expand_literal_double_star(body);
+        if let Ok(d) = crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref()) {
+            for src in crate::network_rule::descriptor_sources(expanded.as_ref(), &d) {
+                if let Source::Key(key) = src {
+                    keys.push(SectionKey {
+                        section: "bundle.descriptor".into(),
+                        key,
+                    });
+                }
+            }
+        }
+    }
+    // Review I1: the mk1 cards are the keys the emitters use (decoded as
+    // `envelope_to_resolved_slots` does; a card that does not decode is left
+    // to that decode's own refusal). Card i is a key of its own only where
+    // it says more than `bundle.descriptor`'s key @i: a card of another
+    // class, or one with no descriptor key beside it (then with its own
+    // coin). A card that repeats its descriptor key adds nothing, so R1.21's
+    // `<section>` stays `bundle.descriptor`.
+    for (i, chunks) in envelope.bundle.mk1.iter().enumerate() {
+        let refs: Vec<&str> = chunks.iter().map(|c| c.as_str()).collect();
+        let Ok(card) = mk_codec::decode(&refs) else {
+            continue;
+        };
+        let mut key = crate::network_rule::mk1_key_source(crate::network_rule::Who::key(i), &card);
+        match keys.iter().find(|k| k.key.who == key.who) {
+            Some(d) if d.key.class == key.class => continue,
+            Some(_) => key.coins.clear(),
+            None => {}
+        }
+        keys.push(SectionKey {
+            section: "bundle.mk1".into(),
+            key,
+        });
+    }
+    Some(Source::Stated {
+        file: if file == "-" {
+            "the envelope on stdin".into()
+        } else {
+            file.into()
+        },
+        text: envelope.bundle.network.clone(),
+        net: StatedNet::Exact(net),
+        device: crate::network_rule::Device::Signer,
+        keys,
+    })
+}
+
 /// Inverse of `cmd::import_wallet::network_human_name`. Phase 4's emitter
 /// writes `bundle.network` as one of "mainnet" / "testnet" / "signet" /
 /// "regtest" / "unknown" (the "unknown" case never round-trips). Phase 5
@@ -464,7 +531,7 @@ pub(crate) fn read_import_json_arg<R: std::io::Read + ?Sized>(
         return Ok(buf);
     }
     std::fs::read_to_string(value)
-        .map_err(|e| ToolkitError::BadInput(format!("{flag_label}: read {value}: {e}")))
+        .map_err(|e| crate::error::read_error(format!("{flag_label}: read {value}"), e))
 }
 
 /// Parse the envelope's `descriptor` field, stripping the BIP-380

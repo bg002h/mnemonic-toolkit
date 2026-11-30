@@ -64,7 +64,7 @@ and `--passphrase-stdin`.
 An `ms1` card carrying BIP-39 entropy, supplied inline. Inline use
 emits the argv-leakage advisory; prefer `--ms1-stdin`. Auto-fire BCH
 repair applies only to the `--ms1` decode-failure path (a BIP-39
-phrase parse failure routes a direct exit 1 — phrases have no BCH
+phrase parse failure routes a direct exit 2 — phrases have no BCH
 primitive). The GUI renders this as a masked `SecretLineEdit`.
 
 ## `--ms1-stdin` {#mnemonic-xpub-search-account-of-descriptor-ms1-stdin}
@@ -237,7 +237,7 @@ renders this as a Number widget.
 An additional derivation-path template, repeatable. The literal token
 `account'` (or `account`) is substituted with each iterated account
 index; templates without an `account` token are searched once at the
-literal path. The search runs once per cosigner. The GUI renders this
+literal path. Hardened steps take `'` or `h`; a template that is not a derivation path (for example one with a typographic quote `’`, `H` or a trailing `/`) is refused with exit 2 and a message naming it, instead of being skipped. The search runs once per cosigner. The GUI renders this
 as a repeating Text input (one row per occurrence; the argv assembler
 emits one `--add-path` token per row).
 
@@ -274,16 +274,15 @@ matched cosigner indices: [0]
 searched: 161 candidates × 3 cosigners
 ```
 
-A no-cosigner-match result exits 4 (`ToolkitError::XpubSearchNoMatch`);
+A no-cosigner-match result exits 1 (`ToolkitError::XpubSearchNoMatch`);
 bad input (descriptor parse error, `@N` refusal, no-xpub-keys refusal)
-exits 1; a clap arg-parse error exits 64.
+exits 2; a clap arg-parse error exits 64.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | At least one cosigner matched |
-| 1 | Bad input (descriptor parse error, toolkit-`@N` refusal, no-xpub-keys refusal, seed-intake error) |
-| 4 | No cosigner matched |
-| 5 | Auto-fire BCH short-circuit on `--ms1` decode failure (TTY-gated) |
+| 1 | No cosigner matched |
+| 2 | Bad input (descriptor parse error, toolkit-`@N` refusal, no-xpub-keys refusal, seed-intake error) |
 | 64 | Clap arg-parse error |

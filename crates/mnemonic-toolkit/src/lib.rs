@@ -89,6 +89,7 @@ pub mod final_word;
 // windows-msvc cross-check and the release build both cover it.
 pub mod mlock;
 pub mod secret_taxonomy;
+pub mod zero_free;
 // v0.34.7: process-level argv-hardening (PR_SET_DUMPABLE). Unconditional —
 // the body is `#[cfg(target_os = "linux")]`-gated (no-op elsewhere), so this
 // compiles on the GUI's Windows lib consumption.
@@ -162,6 +163,9 @@ extern crate self as mnemonic_toolkit;
 mod cli;
 #[doc(hidden)]
 pub use cli::run;
+/// The binary's pre-`main` closed-stdout probe reports through this (`src/main.rs`). Not a library API.
+#[doc(hidden)]
+pub use out_sink::mark_stdout_closed_at_start;
 
 // ---------------------------------------------------------------------------
 // The modules that used to be declared in `main.rs` (binary-private).
@@ -208,6 +212,7 @@ mod env_sentinel;
 pub mod error;
 #[cfg(not(fuzzing))]
 mod error;
+pub mod exit_code;
 #[cfg(fuzzing)]
 pub mod format;
 #[cfg(not(fuzzing))]
@@ -228,6 +233,9 @@ mod language;
 pub mod network;
 #[cfg(not(fuzzing))]
 mod network;
+// The network rule (SPEC_network_rule.md). `pub` so the vector-table test
+// can run the helper (Spec A unit 0); re-exported from `network`.
+pub mod network_rule;
 mod nostr;
 mod out_sink;
 #[cfg(fuzzing)]
@@ -239,6 +247,7 @@ pub mod parse_descriptor;
 #[cfg(not(fuzzing))]
 mod parse_descriptor;
 mod passphrase_input;
+mod phrase_file;
 #[cfg(fuzzing)]
 pub mod repair;
 #[cfg(not(fuzzing))]
@@ -278,6 +287,7 @@ pub mod unrestorable_advisory;
 #[cfg(not(fuzzing))]
 mod unrestorable_advisory;
 mod verify_message;
+mod verify_nonce;
 #[cfg(fuzzing)]
 pub mod wallet_export;
 #[cfg(not(fuzzing))]

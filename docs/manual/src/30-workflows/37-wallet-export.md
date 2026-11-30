@@ -174,7 +174,7 @@ mnemonic export-wallet \
 ```
 
 For the cosigner-as-internal-key variant, use `--taproot-internal-key @N`; only that variant emits `--format bip388`
-(BIP-388 allows only `@N` key placeholders, so `bip388` refuses `nums`, exit 1).
+(BIP-388 allows only `@N` key placeholders, so `bip388` refuses `nums`, exit 2).
 See [Taproot multisig](#taproot-multisig) for the design choice.
 
 ## All four single-sig types from one seed
@@ -348,7 +348,7 @@ wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../<0;1>/*,[28645006/48'/0'/0
 
 - **An inconsistent envelope is refused.** If the envelope's
   md1, mk1 cards or descriptor disagree, both `--from-import-json` and
-  `bundle --import-json` exit 1 and ask you to re-create the envelope
+  `bundle --import-json` exit 2 and ask you to re-create the envelope
   with `import-wallet` from the same blob.
 
 - **`--format descriptor` vs `--format green`.** `descriptor` emits the
@@ -447,9 +447,14 @@ The same text is byte-identical to Jade's
 `--format jade` and the output is the same file. Both Coldcard and
 Jade firmware import this file via SD-card or QR-stream.
 
-Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not yet
-supported by either Coldcard or Jade firmware (tracked under
+Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not
+supported by mainline Coldcard or by Jade firmware (tracked under
 FOLLOWUPS `coldcard-tr-multi-a-pending-firmware` and
-`jade-tr-multi-a-pending-firmware`). For taproot multisig setup,
-use `--format bitcoin-core` (descriptor) or `--format sparrow`
+`jade-tr-multi-a-pending-firmware`). Coldcard's experimental **Edge**
+firmware does import it: use `--format coldcard-edge` with
+`--taproot-internal-key @N` (see "Coldcard Edge (taproot multisig)" in the
+`mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
+later also accept `--format bip388`, which skips the Edge checks
+`coldcard-edge` runs. For other taproot multisig setups, use
+`--format bitcoin-core` (descriptor) or `--format sparrow`
 (which supports taproot multisig via descriptor-passthrough).

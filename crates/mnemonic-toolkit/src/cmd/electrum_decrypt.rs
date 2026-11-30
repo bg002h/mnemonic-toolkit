@@ -16,7 +16,6 @@
 
 use crate::cmd::convert::read_stdin_to_string;
 use crate::error::ToolkitError;
-use crate::secret_advisory::warn_if_world_readable;
 use clap::{ArgGroup, Args};
 use mnemonic_toolkit::electrum_crypto::{decrypt_field, ElectrumDecryptError};
 use std::io::{Read, Write};
@@ -102,7 +101,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         .as_deref()
         .is_some_and(crate::passphrase_input::path_is_stdin);
     if ciphertext_uses_stdin && pw_reads_stdin {
-        return Err(ToolkitError::BadInput(if args.decrypt_password_stdin {
+        return Err(ToolkitError::Usage(if args.decrypt_password_stdin {
             "--ciphertext=- and --decrypt-password-stdin cannot both read from stdin".to_string()
         } else {
             "--ciphertext=- and --decrypt-password - (or a --decrypt-password-file that is stdin) \
@@ -123,10 +122,10 @@ pub fn run<R: Read, W: Write, E: Write>(
     );
     let password: zeroize::Zeroizing<String> = if let Some(path) = &args.decrypt_password_file {
         let raw = std::fs::read_to_string(path).map_err(|e| {
-            ToolkitError::BadInput(format!(
-                "--decrypt-password-file: cannot read {}: {e}",
-                path.display()
-            ))
+            crate::error::read_error(
+                format!("--decrypt-password-file: cannot read {}", path.display()),
+                e,
+            )
         })?;
         // Strip a single trailing newline (mirrors token/file conventions).
         zeroize::Zeroizing::new(raw.strip_suffix('\n').unwrap_or(&raw).to_string())
@@ -139,7 +138,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             args.decrypt_password_stdin,
             stdin,
         )?
-        .ok_or_else(|| ToolkitError::BadInput("electrum-decrypt: no password source".into()))?
+        .ok_or_else(|| ToolkitError::Usage("electrum-decrypt: no password source".into()))?
     };
     let _pin_pw = mnemonic_toolkit::mlock::pin_pages_for(password.as_bytes());
 
@@ -162,15 +161,14 @@ pub fn run<R: Read, W: Write, E: Write>(
             plaintext: plaintext.as_str(),
         };
         let json = serde_json::to_string_pretty(&envelope).map_err(|e| {
-            ToolkitError::BadInput(format!("electrum-decrypt: json serialize: {e}"))
+            ToolkitError::Internal(format!("electrum-decrypt: json serialize: {e}"))
         })?;
-        std::fs::write(path, json).map_err(|e| {
-            ToolkitError::BadInput(format!("electrum-decrypt: json-out write to {path:?}: {e}"))
+        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+            ToolkitError::IoFailure(format!("electrum-decrypt: json-out write to {path:?}: {e}"))
         })?;
-        warn_if_world_readable(path, stderr);
     } else {
         writeln!(stdout, "{}", plaintext.as_str())
-            .map_err(|e| ToolkitError::BadInput(format!("electrum-decrypt: stdout write: {e}")))?;
+            .map_err(|e| ToolkitError::IoFailure(format!("electrum-decrypt: stdout write: {e}")))?;
         crate::secret_advisory::emit_output_class_advisory(
             crate::secret_advisory::OutputClass::PrivateKeyMaterial,
             stderr,

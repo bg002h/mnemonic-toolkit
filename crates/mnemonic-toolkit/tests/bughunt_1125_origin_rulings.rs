@@ -519,7 +519,7 @@ fn ruling_restore_asserted_origin_is_checked_against_a_supplied_xpub_header() {
             &cos,
         ],
     );
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stdout.is_empty());
     assert!(
         !r.stderr.contains(ASSERTED),
@@ -543,7 +543,7 @@ fn ruling_restore_asserted_origin_is_checked_against_a_supplied_xpub_header() {
             &cos,
         ],
     );
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stderr.contains("2'"), "{}", r.stderr);
     // The right path: depth and child number agree; still exit 4.
     let r = restore(
@@ -768,7 +768,7 @@ fn review_r1_i1_origin_contradicting_the_mk1_card_is_refused() {
     extra.extend(cosigner_args(1, &mk1[1]));
     extra.push("--json".into());
     let r = restore_s(&md1, &extra);
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stdout.is_empty(), "{}", r.stdout);
     assert!(
         r.stderr.contains("m/86'/0'/0'/2'") && r.stderr.contains("m/48'/0'/0'/2'"),
@@ -846,7 +846,7 @@ fn review_r1_i1_mk1_fingerprint_contradicting_the_md1_is_refused() {
     let mut e = vec!["--origin".to_string(), "@0=m/48'/0'/0'/2'".to_string()];
     e.extend(cosigner_args(1, &chunks));
     let r = restore_s(&md1, &e);
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(
         r.stderr.contains("deadbeef") && r.stderr.contains(FP_B),
         "{}",
@@ -970,7 +970,7 @@ fn review_r1_i1_depth_one_xpub_parent_must_be_the_md1_fingerprint() {
         )
     };
     let r = run_with(forged("deadbeef"));
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(
         r.stderr.contains("parent fingerprint deadbeef") && r.stderr.contains(FP_B),
         "{}",
@@ -1101,7 +1101,7 @@ fn review_fable_i2_master_key_card_refuses_a_path_below_m() {
         vec!["--origin", "@0=m/84'/0'/0'"],
     ] {
         let r = restore(&md1, &extra);
-        assert_eq!(r.code, 2, "{extra:?}: {}", r.stderr);
+        assert_eq!(r.code, 1, "{extra:?}: {}", r.stderr);
         assert!(r.stdout.is_empty(), "{extra:?}: {}", r.stdout);
         assert!(
             r.stderr.contains("is the master key of 73c5da0a"),
@@ -1121,7 +1121,7 @@ fn review_fable_i2_master_key_card_refuses_a_path_below_m() {
             "@1=m/48'/0'/0'/2'",
         ],
     );
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stderr.contains("is the master key of"), "{}", r.stderr);
 }
 
@@ -1263,7 +1263,7 @@ fn ruling_master_check_for_a_non_master_key_prints_m_not_m_slash() {
     // N1: the refusal of `m` for a key that is not the master key.
     let md1 = empty_origin_wpkh();
     let r = restore(&md1, &["--origin", "m"]);
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(
         r.stderr.contains("states m for md1 cosigner @0"),
         "{}",
@@ -1342,7 +1342,7 @@ fn review_fable_m2_m3_asserted_exit_4_is_told_apart_from_a_mismatch() {
     let mut extra = cosigner_args(0, &mk1[1]);
     extra.extend(["--origin".into(), "@1=m/48'/0'/0'/2'".into()]);
     let r = restore_s(&md1, &extra);
-    assert_eq!(r.code, 4, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stdout.is_empty(), "{}", r.stdout);
     assert!(r.stderr.contains("✗ MISMATCH"), "{}", r.stderr);
     assert!(r.stderr.contains("error: restore: "), "{}", r.stderr);
@@ -1382,7 +1382,7 @@ fn rulings2_m2_coldcard_refusal_on_a_master_key_card_names_no_slot_flag() {
     let md1 = master_key_card(empty_origin_multisig());
     for format in ["coldcard", "jade"] {
         let r = restore(&md1, &["--origin", "@1=m/48'/0'/0'/2'", "--format", format]);
-        assert_eq!(r.code, 1, "{format}: {}", r.stderr);
+        assert_eq!(r.code, 2, "{format}: {}", r.stderr);
         assert!(r.stdout.is_empty(), "{format}: {}", r.stdout);
         assert!(!r.stderr.contains("--slot"), "{format}: {}", r.stderr);
         assert!(
@@ -1400,7 +1400,7 @@ fn rulings2_m3_seed_found_m_refusal_prints_m_and_no_warning_first() {
     let md1 = master_key_wpkh();
     let from = format!("phrase={A}");
     let r = restore(&md1, &["--from", &from, "--origin", "m/84'/0'/0'"]);
-    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert_eq!(r.code, 1, "{}", r.stderr);
     assert!(r.stdout.is_empty(), "{}", r.stdout);
     assert!(
         r.stderr
@@ -1449,7 +1449,7 @@ fn rulings2_fable_m1_xprv_slot_in_descriptor_mode_is_refused_as_unsupported_firs
             "--slot",
             &s,
         ]);
-        assert_eq!(r.code, 1, "{d}: {}", r.stderr);
+        assert_eq!(r.code, 2, "{d}: {}", r.stderr);
         assert!(r.stdout.is_empty(), "{d}: {}", r.stdout);
         assert!(
             r.stderr

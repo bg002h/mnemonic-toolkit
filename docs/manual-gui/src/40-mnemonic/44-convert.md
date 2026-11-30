@@ -293,8 +293,8 @@ disambiguates which SegWit / Taproot derivation path applies).
 ## `--network` {#mnemonic-convert-network}
 
 Same 4 values as [`mnemonic bundle --network`](#mnemonic-bundle-network).
-Optional; defaults vary by `--to` node (mainnet for most;
-inferred from the source for some pivots).
+Optional; default `mainnet` for every `--to` node. A key source
+(xpub, xprv, mk1, WIF) of another network is refused (exit 8).
 
 ### Outline {#mnemonic-convert-network-outline}
 
@@ -473,7 +473,7 @@ preserving). Schema-`secret: true`. XOR with `--passphrase`.
 
 BIP-32 account index (default 0). Range 0..2_147_483_647.
 Read only by `--to xpub` / `--to xprv` from a phrase, SeedQR or entropy source without `--path`; a non-zero
-value is refused (exit 2) together with `--path`, or where no requested target reads it.
+value is refused (exit 64) together with `--path`, or where no requested target reads it.
 
 ## `--fingerprint` {#mnemonic-convert-fingerprint}
 
@@ -550,6 +550,33 @@ Boolean. Emit each `--to` output as a JSON envelope instead of
 plain stdout. The envelope shape is `{"node": "<name>", "value":
 "<...>"}` per output, joined as a JSON array when multiple
 `--to` rows are present.
+Under the CLI's `--phrase-out-dir` (below) the envelope's
+`schema_version` is `"2"` and the phrase entry is `{"node":
+"phrase", "path": "<file>", "already_saved": <bool>}` with no
+`value`; without it the envelope is unchanged (`"1"`).
+
+## Saving the words to a file (CLI) {#convert-cli-phrase-out-dir}
+
+The `mnemonic` CLI (toolkit, unreleased) adds two `convert` flags
+that the GUI form does not show yet; the form gains them with
+mnemonic-gui's schema-mirror update, and this chapter then gains
+their `--phrase-out-dir` and `--name-with-passphrase-fp` flag
+sections.
+
+- `--phrase-out-dir <DIR>` writes the `phrase` output to a new
+  owner-only (`0600`) file in an existing directory instead of
+  stdout, named `seed-<YYYY-MM-DD>-<fingerprint>[-<language>].txt`
+  (local date; the master fingerprint of the words with an empty
+  passphrase). The file holds the bare words and one newline, so
+  `bundle --slot @0.phrase=-` reads it back. It never replaces
+  anything: the same words already there print `already saved`;
+  anything else there is refused (exit 8). It needs `--to phrase`.
+- `--name-with-passphrase-fp` (only with `--phrase-out-dir` and a
+  non-empty `--passphrase`) adds the passphrase-applied fingerprint
+  to the name. It gives anyone holding the file an offline
+  passphrase checker.
+
+The full rules are in the user manual's `mnemonic convert` chapter.
 
 ## Worked example — phrase → ms1
 

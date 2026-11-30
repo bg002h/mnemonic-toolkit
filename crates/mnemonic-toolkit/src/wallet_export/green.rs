@@ -72,7 +72,7 @@ impl WalletFormatEmitter for GreenEmitter {
         ))
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "txt"
     }
 }
