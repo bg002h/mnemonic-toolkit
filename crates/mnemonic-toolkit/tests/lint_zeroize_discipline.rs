@@ -558,13 +558,13 @@ fn canonical_zeroize_list_has_expected_row_count() {
     // completed: DerivedAccount.entropy + ResolvedSlot.entropy now
     // Zeroizing<Vec<u8>> typed; closes FOLLOWUP
     // `resolved-slot-derived-account-zeroizing-field`).
-    // Loose bound (24..=35) so adding/removing a polished site doesn't
+    // Loose bound (18..=90) so adding/removing a polished site doesn't
     // trip the lint; the per-row evidence test below is the
     // authoritative check.
     let n = ZEROIZE_ROWS.len();
     assert!(
-        (18..=72).contains(&n),
-        "ZEROIZE_ROWS row count = {n}; expected 18..=72. The upper bound carries headroom \
+        (18..=90).contains(&n),
+        "ZEROIZE_ROWS row count = {n}; expected 18..=90. The upper bound carries headroom \
          above the current canonical-row count for near-term secret-site additions — widen \
          it deliberately when a cycle exceeds it. This count is a coarse drift tripwire; the \
          per-row evidence test below is authoritative. Survey §1 toolkit table is canonical."
