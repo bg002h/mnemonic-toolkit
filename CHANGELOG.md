@@ -8,6 +8,21 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### `restore`: a taproot card whose internal key is a cosigner is a general policy, not k-of-n
+
+- **`restore --md1`** of a taproot multisig whose internal key is a cosigner (for example
+  `tr(@0,sortedmulti_a(2,@1,@2))`) printed `2-of-3 multisig restore`, `--json` `"threshold": 2` and
+  `"wallet_type": "2-of-3 multisig"`, though @0 can spend alone by key path. It now prints
+  `miniscript policy restore (3 cosigners)`, `"threshold": null` and `"wallet_type": "miniscript-policy"`, as
+  `bundle` reports for the same card. The descriptor, addresses, cosigner table, `--format` list and exit codes
+  are unchanged.
+- Every taproot restore whose internal key is a cosigner (that multisig and general policies such as
+  `tr(@0,and_v(v:pk(@1),older(144)))`) prints, right after the header line,
+  `note: cosigner @N is the internal key: it can spend alone by key path (general policy, not k-of-n).`
+  It goes to stdout, or to stderr with `--format`, and is not in `--json`.
+- NUMS taproot multisig (`--scheme tr-sortedmulti-a`, `tr(NUMS,sortedmulti_a(...))`) is unchanged.
+- Manual: chapter 41 (`restore`, general wallet policies).
+
 ### `bundle --self-check` and `verify-bundle` accept placeholders typed out of first-occurrence order
 
 - **`bundle --self-check`, `verify-bundle`**: a descriptor whose placeholders are not numbered in the order they

@@ -2052,7 +2052,9 @@ slot is a hard error (`✗ MISMATCH`, exit 1, `RestoreMismatch`) unless
 **faithfully**, preserving the full policy (it is no longer collapsed to
 plain multisig). These are labeled `miniscript policy restore (N cosigners)`
 (and `--json` `wallet_type: "miniscript-policy"` with a null top-level
-`threshold`, since a general policy has no single k-of-n threshold).
+`threshold`, since a general policy has no single k-of-n threshold; a
+taproot card whose internal key is a cosigner is labeled the same way, see
+below).
 Descriptor-driven `--format`s (`bitcoin-core` / `descriptor`) emit the
 faithful descriptor (`bsms` for the non-taproot arms; `bip388` for a
 multipath `/<0;1>/*` non-taproot card — it refuses a wildcard-only one);
@@ -2081,7 +2083,14 @@ Since v0.55.3 the trunk (internal) key may also be a **real cosigner key**
 depth-1 policy (e.g. `tr(D,and_v(v:pk(K),older(N)))`) and a distinct-trunk
 multisig (e.g. `tr(D,multi_a(2,K0,K1))`, trunk `D` not one of the leaf keys)
 both reconstruct faithfully, with the live key-path internal key rendered as
-its x-only xpub. The one shape that stays **refused** (exit 2) is `@-in-both`
+its x-only xpub. Both are labeled general policies, the distinct-trunk
+multisig included (`miniscript policy restore (N cosigners)`, `--json`
+`wallet_type: "miniscript-policy"`, null `threshold`), because the trunk
+cosigner can spend alone by key path. Right after the header line (on stderr
+with `--format`; not in `--json`) restore prints `note: cosigner @N is the
+internal key: it can spend alone by key path (general policy, not k-of-n).`
+The distinct-trunk multisig keeps its `--format` list (below). The one shape
+that stays **refused** (exit 2) is `@-in-both`
 — the trunk key is *also* one of the leaf keys (e.g. `tr(@0,multi_a(2,@0,@1))`)
 — because reconstructing it needs a leaf-membership-aware rebuild not yet
 supported; the toolkit refuses rather than emit a silently-different multisig
