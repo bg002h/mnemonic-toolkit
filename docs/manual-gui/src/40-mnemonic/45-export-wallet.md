@@ -325,7 +325,7 @@ because the file holds addresses, not the descriptor.
 Bare BIP-388 wallet-policy JSON without the Bitcoin-Core-specific
 wrapper. Use for descriptor-aware tooling that consumes the
 upstream BIP-388 standard format directly.
-It refuses (exit 1) a policy BIP-388 calls invalid: a NUMS taproot internal key, or one public key used twice; see Refusals below.
+It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key, or one public key used twice; see Refusals below.
 
 ### `coldcard` {#mnemonic-export-wallet-format-coldcard}
 
@@ -352,7 +352,7 @@ Accepts only `tr-multi-a` / `tr-sortedmulti-a` with
 `--taproot-internal-key @N`, or a `--descriptor` of the same shape (one
 `multi_a` / `sortedmulti_a` leaf). Emits the same one-line descriptor as
 `descriptor`, or `{"name","desc"}` JSON when `--wallet-name` is set (1-30
-printable ASCII). Refuses (exit 1) what Edge would refuse or register
+printable ASCII). Refuses (exit 2) what Edge would refuse or register
 differently: a NUMS or bare-key internal key, a missing or `00000000`
 fingerprint, an origin path that does not fit the xpub, a repeated key,
 more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by

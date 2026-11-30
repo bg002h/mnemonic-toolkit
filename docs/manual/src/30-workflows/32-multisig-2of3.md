@@ -66,7 +66,7 @@ For taproot multisig, see [Taproot multisig](#taproot-multisig).
 
 The three phrases go in environment variables, and each `--slot` names
 its variable with `@env:`. `mnemonic` refuses a phrase typed on the
-command line (exit 2), where other processes could read it; stdin
+command line (exit 8), where other processes could read it; stdin
 (`--slot @N.phrase=-`) carries only one phrase, so a multi-seed bundle
 uses `@env:`. See [Secret material on argv is REFUSED](#argv-refusal).
 

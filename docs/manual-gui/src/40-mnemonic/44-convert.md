@@ -473,7 +473,7 @@ preserving). Schema-`secret: true`. XOR with `--passphrase`.
 
 BIP-32 account index (default 0). Range 0..2_147_483_647.
 Read only by `--to xpub` / `--to xprv` from a phrase, SeedQR or entropy source without `--path`; a non-zero
-value is refused (exit 2) together with `--path`, or where no requested target reads it.
+value is refused (exit 64) together with `--path`, or where no requested target reads it.
 
 ## `--fingerprint` {#mnemonic-convert-fingerprint}
 
@@ -570,7 +570,7 @@ sections.
   passphrase). The file holds the bare words and one newline, so
   `bundle --slot @0.phrase=-` reads it back. It never replaces
   anything: the same words already there print `already saved`;
-  anything else there is refused (exit 1). It needs `--to phrase`.
+  anything else there is refused (exit 8). It needs `--to phrase`.
 - `--name-with-passphrase-fp` (only with `--phrase-out-dir` and a
   non-empty `--passphrase`) adds the passphrase-applied fingerprint
   to the name. It gives anyone holding the file an offline

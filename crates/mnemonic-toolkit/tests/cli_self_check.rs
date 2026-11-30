@@ -65,5 +65,5 @@ fn bundle_wif_slot_refused_before_self_check() {
         ])
         .assert()
         .failure()
-        .code(1);
+        .code(2);
 }

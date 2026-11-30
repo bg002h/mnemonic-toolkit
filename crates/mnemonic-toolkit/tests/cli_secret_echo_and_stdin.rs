@@ -167,7 +167,7 @@ fn candidates_file_on_stdin_is_a_second_reader() {
             ],
             Some(PHRASE),
         );
-        assert_eq!(code, 1, "{path}: {err}");
+        assert_eq!(code, 64, "{path}: {err}");
         assert!(
             err.contains("--passphrase-candidates-file /dev/stdin") && err.contains("stdin"),
             "{path}: {err}"

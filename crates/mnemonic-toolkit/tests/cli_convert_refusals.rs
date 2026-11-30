@@ -117,7 +117,7 @@ fn refusal_wif_with_path_chain_code_destroyed() {
         ])
         .assert()
         .failure()
-        .code(2);
+        .code(64);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.ends_with(        "error: --from wif does not retain a chain code; --path-driven derivation is impossible.\n"),
@@ -170,7 +170,7 @@ fn refusal_phrase_to_wif_missing_path() {
         ])
         .assert()
         .failure()
-        .code(2);
+        .code(64);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.ends_with(        "error: --to wif requires explicit --path; supply a BIP-32 path producing a leaf privkey (the toolkit does not auto-default a path from --template/--account).\n"),
@@ -195,7 +195,7 @@ fn refusal_entropy_to_wif_missing_path() {
         ])
         .assert()
         .failure()
-        .code(2);
+        .code(64);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.ends_with(        "error: --to wif requires explicit --path; supply a BIP-32 path producing a leaf privkey (the toolkit does not auto-default a path from --template/--account).\n"),
@@ -219,4 +219,35 @@ fn refusal_fingerprint_as_source() {
         stderr.contains("primary value-bearing"),
         "stderr should reject fingerprint as primary source; got: {stderr}"
     );
+}
+
+/// R2 (review I6): a setting judged from argv alone exits 64 before the input
+/// is read, so the code does not depend on the input: garbage on stdin and
+/// a valid phrase give the same 64.
+#[test]
+fn r2_convert_setting_refusals_do_not_depend_on_the_input() {
+    const PHRASE: &str =
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    for to in [
+        &["--to", "xpub"][..],
+        &["--to", "wif"][..],
+        &["--to", "address"][..],
+        &["--to", "fingerprint"][..],
+    ] {
+        for input in [PHRASE, "garbage"] {
+            let out = Command::cargo_bin("mnemonic")
+                .unwrap()
+                .args(["convert", "--from", "phrase=-"])
+                .args(to)
+                .write_stdin(format!("{input}\n"))
+                .output()
+                .unwrap();
+            assert_eq!(
+                out.status.code(),
+                Some(64),
+                "{to:?} with {input:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
 }

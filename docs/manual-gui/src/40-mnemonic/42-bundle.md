@@ -528,8 +528,9 @@ suppressed.
 
 Boolean flag. When set, the CLI re-parses the freshly-emitted
 bundle (`ms1`/`mk1`/`md1`) end-to-end and asserts that the
-re-derivation produces byte-identical card strings. Exits non-zero
-on any drift. This is a runtime safety check; recommended for
+re-derivation produces byte-identical card strings. Exits 101 (an
+internal error: please report it) on any drift, with the cards
+already written. This is a runtime safety check; recommended for
 production engraving workflows.
 
 ## `--threshold` {#mnemonic-bundle-threshold}
@@ -669,7 +670,7 @@ SPEC §6.6 / §6.9 byte-pinned and integration-test-gated.
 | `--descriptor*` with a canonical `@i` shape AND `--account != 0` | exit 2: `--account != 0 is meaningful only with --template; descriptor mode encodes account index in the @i origin path.` |
 | `--threshold` AND single-sig template | `--threshold is meaningful only with a multisig --template; single-sig templates ignore threshold.` |
 | `--multisig-path-family` AND single-sig template | `--multisig-path-family is meaningful only with a multisig --template.` |
-| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI's run adds `--allow-argv-secret`; without it the CLI's argv-secret refusal fires first, exit 2) |
+| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI's run adds `--allow-argv-secret`; without it the CLI's argv-secret refusal fires first, exit 8) |
 
 The conditional-visibility engine pre-disables several of these
 combinations in the GUI form (`--descriptor` disables
@@ -690,6 +691,7 @@ region after the run completes.
 | Inline `--passphrase <value>` | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | `--self-check` failure (re-derivation drift) | exits non-zero with `self-check failed: round-trip drift on <card-class>` |
 | Descriptor mode: an `@N` with no inline `[fp/path]@N` and no `@N.path` slot, so the toolkit chose the origin (a canonical shape's canonical origin, or the BIP-48 / BIP-87 default; a BIP-48 origin, canonical or default, only for a descriptor with two or more keys) | `warning: no origin was given for @N; the toolkit chose m/<path> (<why>) and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.`, then `warning: to state this path explicitly, run:` and the command with the path stated (secrets typed inline shown as `<...>`). The cards and JSON are written as usual and the run **exits 4** (Brian's ruling of 2026-11-26) |
+| Descriptor mode: an `@N.path` slot that disagrees with the inline `[fp/path]@N` path, or an `@N.fingerprint` slot that disagrees with the inline fingerprint | refused with `error: slot @N path mismatch: …` (or the fingerprint form); nothing is written and the run **exits 2**: the input disagrees with itself (Brian's ruling of 2026-11-26; the path case was 1 before) |
 | Multisig `--template` with `--multisig-path-family` cleared | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4**. The GUI seeds the field with `bip48` on a multisig template, so a run that keeps it records BIP-48 (`m/48'/<coin>'/<account>'/2'` and the like), not the CLI's BIP-87 default, and exits 0 |
 
 Note that the GUI's command-line preview always uses the inline

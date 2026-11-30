@@ -817,13 +817,13 @@ fn nr8a_verify_bundle_network_refused_exit_8() {
 #[test]
 fn nr8a_verify_bundle_cause_line() {
     // Positive: coin 5 is no source, the key is a mainnet xpub; exactly the
-    // four network rows fail, then TX-V; exit 4 unchanged.
+    // four network rows fail, then TX-V; exit 1 (a comparison came out no; was 4).
     let ms1 = ms1_of_signet_bundle();
     let o = verify(
         "vb_mainnet_coin5.txt",
         &["--network", "mainnet", "--ms1", &ms1],
     );
-    assert_eq!(o.status.code(), Some(4), "{}", err(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
     let s = out(&o);
     let failed: Vec<&str> = s
         .lines()
@@ -842,9 +842,10 @@ fn nr8a_verify_bundle_cause_line() {
     );
     assert!(out(&o).contains("result: mismatch"), "{}", out(&o));
     assert_eq!(last_stderr_line(&o), TX_V_MAINNET);
-    // Negative: only ms1_decode fails (no --ms1): no TX-V.
+    // Negative: only ms1_decode fails (no --ms1): no TX-V. Exit 2: a card row
+    // that does not decode is INVALID (spec §7f).
     let o = verify("vb_signet_bip84.txt", &["--network", "signet"]);
-    assert_eq!(o.status.code(), Some(4), "{}", err(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", err(&o));
     assert!(
         !err(&o).contains("note: every mismatch above"),
         "{}",
@@ -1184,7 +1185,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     let at = bad_p.iter().position(|s| s == "m/84h/1h/5h").unwrap();
     bad_p[at] = "m/45h/1h/5h".into();
     let o = run_s(&bad_p);
-    assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+    assert_eq!(o.status.code(), Some(64), "{}", err(&o));
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
@@ -1194,7 +1195,7 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
     let mut a = base.to_vec();
     a.extend(["--account".into(), "0".into()]);
     let o = run_s(&a);
-    assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+    assert_eq!(o.status.code(), Some(64), "{}", err(&o));
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),

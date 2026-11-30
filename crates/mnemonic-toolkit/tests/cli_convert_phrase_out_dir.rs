@@ -321,13 +321,15 @@ fn passphrase_with_the_flag_both_fingerprints_raw_first_no_warning() {
 }
 
 #[test]
-fn the_flag_with_an_empty_or_absent_passphrase_is_exit_1() {
-    for extra in [&[][..], &["--passphrase", ""][..]] {
+fn the_flag_with_an_empty_or_absent_passphrase_is_refused() {
+    // Absent: judged from argv, 64 (test 1). Given but empty: an input value
+    // that cannot serve the verb, 2 (test 6).
+    for (extra, code) in [(&[][..], 64), (&["--passphrase", ""][..], 2)] {
         let d = tempfile::tempdir().unwrap();
         let mut a = vec!["--name-with-passphrase-fp"];
         a.extend_from_slice(extra);
         let r = save_entropy(&d, &a);
-        assert_eq!(r.code, 1, "{extra:?}: {}", r.stderr);
+        assert_eq!(r.code, code, "{extra:?}: {}", r.stderr);
         assert!(
             r.stderr
                 .contains("--name-with-passphrase-fp needs a non-empty --passphrase"),
@@ -504,7 +506,8 @@ fn a_0644_result_gets_the_permissions_warning() {
 
 fn expect_exists_refusal(d: &tempfile::TempDir, before: &[String]) {
     let r = save_entropy(d, &["--to", "ms1"]);
-    assert_eq!(r.code, 1, "{}", r.stderr);
+    // An output that exists and would be overwritten: refused, 8 (test 5).
+    assert_eq!(r.code, 8, "{}", r.stderr);
     assert!(
         r.stderr.contains("already exists and is not these words"),
         "{}",
@@ -584,15 +587,17 @@ fn stale_copies_and_leftover_temps_are_noted() {
 // ------------------------------------------------------------------ DIR
 
 #[test]
-fn dir_missing_a_file_or_dash_is_exit_1_and_nothing_created() {
+fn dir_missing_a_file_or_dash_is_refused_and_nothing_created() {
     let d = tempfile::tempdir().unwrap();
     let missing = d.path().join("nope");
     let file = d.path().join("afile");
     fs::write(&file, b"").unwrap();
-    for (dir, want) in [
-        (missing.to_str().unwrap(), "no such directory"),
-        (file.to_str().unwrap(), "not a directory"),
-        ("-", "stdout is not accepted"),
+    // Exit-code spec: a directory the system lacks is 32 (test 2); `-` is a
+    // bad setting judged from argv, 64 (test 1).
+    for (dir, want, code) in [
+        (missing.to_str().unwrap(), "no such directory", 32),
+        (file.to_str().unwrap(), "not a directory", 32),
+        ("-", "stdout is not accepted", 64),
     ] {
         let r = run(
             &[
@@ -606,7 +611,7 @@ fn dir_missing_a_file_or_dash_is_exit_1_and_nothing_created() {
             ],
             Some(ZERO16),
         );
-        assert_eq!(r.code, 1, "{dir}: {}", r.stderr);
+        assert_eq!(r.code, code, "{dir}: {}", r.stderr);
         assert!(
             r.stderr.contains("--phrase-out-dir") && r.stderr.contains(want),
             "{}",
@@ -634,7 +639,7 @@ fn world_writable_dir_warns() {
 }
 
 #[test]
-fn phrase_out_dir_without_phrase_target_is_exit_1() {
+fn phrase_out_dir_without_phrase_target_is_exit_64() {
     let d = tempfile::tempdir().unwrap();
     let dir = dir_arg(&d);
     let r = run(
@@ -649,7 +654,7 @@ fn phrase_out_dir_without_phrase_target_is_exit_1() {
         ],
         Some(ZERO16),
     );
-    assert_eq!(r.code, 1, "{}", r.stderr);
+    assert_eq!(r.code, 64, "{}", r.stderr);
     assert!(
         r.stderr.contains("--phrase-out-dir needs --to phrase"),
         "{}",

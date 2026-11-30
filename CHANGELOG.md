@@ -8,6 +8,69 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+### [BREAKING] Constellation exit codes
+
+`mnemonic` now exits with the codes every constellation binary shares
+(`SPEC_constellation_exit_codes.md` rev 6 in mnemonic-engrave; the user
+manual's Appendix J). `$?`-gated scripts need updating. The codes quoted
+in the entries further down this Unreleased section are the old numbers;
+this entry supersedes them.
+
+- **The codes.** 0 done; 64 a bad command line (nothing ran); 101 an
+  internal error; 130 stopped by the operator; otherwise the sum of 1 (a
+  check said no), 2 (an input is invalid), 4 (verify the result before
+  trusting it), 8 (refused), 16 (a correction was applied) and 32 (a file,
+  device or helper failed). The root `--help` ends with a legend of these
+  codes, and a test pins it as the last text.
+- **Renumbered.** A mismatch (`verify-bundle`, `restore --expect-*`,
+  `--cosigner`, `--expect-wallet-id`, `import-wallet` seed overlay, BSMS
+  MAC and strict signature checks, `xpub-search` no match) is 1, was 4 or
+  2. An invalid input is 2, was 1 (and 3 for a future format). A network
+  mismatch, a secret on the command line and a `compare-cost
+  --max-conditions` cap are 8, were 2 or 3. A file, stdin, stdout, `@env:`
+  variable or `gen-man` failure is 32, was 1. A flag combination judged from
+  the command line alone (`convert --account`/`--path`/`--xpub-prefix`
+  refusals, `restore --format` without `--template`, `word-card` and
+  `slip39` settings) is 64, was 2 or 1.
+- **`repair`.** A verified correction is 16 (was 5); a correction with no
+  oracle or an ambiguous one is 20 (was 4); a correction in an incomplete
+  mk1 chunk set is 16 (was 4), since the rest of the set verifies it; a
+  corrected single-string md1 at an unreadable wire version is 22 (was 4).
+  The JSON `verdict` gains `"incomplete_set"`.
+- **A correction used anywhere adds 16.** A verb that decoded a damaged
+  card by correcting it (mk-codec corrects inside `decode`) exits with 16
+  set and says on stderr that the plate is damaged.
+- **Auto-repair is advice.** When `convert`, `inspect`, `verify-bundle` or
+  `import-wallet` prints a repair for a damaged card, the verb still exits
+  2, on a terminal and in a pipe (was 5 on a terminal). The JSON
+  auto-repair envelope's `exit_code` is 2.
+- **Stdout failures add 32** to the verb's own code (they replaced it with
+  1, and turned `repair`/`inspect` 4 into 1). A closed pipe keeps the
+  verb's code.
+- **JSON.** Every `exit_code` field holds the process's exit status. New
+  error `kind` values: `Internal`, `IoFailure`, `ModeInputViolation`,
+  `Refused` and `Usage`; a flag-combination refusal of `convert` reports
+  `Usage` where it reported `ConvertRefusal`.
+- **Brian's rulings of 2026-11-26 (spec §2b items 3 and 5).**
+  `repair --mk1` refuses (2, nothing printed) short chunk groups under
+  different `chunk_set_id`s that declare one size and together cover every
+  index of it, clean or corrected: a suspected miscorrection of a set id,
+  or chunks of two cards mixed, as `mk repair` does (they exited 0, or 16
+  corrected). Short groups that do not cover every index stay incomplete
+  sets, groups of different sizes never combine, and a complete card in
+  the same call never counts. `bundle`'s `--slot @N.path=` that disagrees
+  with the descriptor's inline path is 2 (was 1), as a slot fingerprint
+  that disagrees with its annotation is; its error `kind` is now
+  `path-conflict` (`restore`'s `path-mismatch` stays 1).
+- **Verbs added since the renumbering was written.** `convert
+  --phrase-out-dir`: `--phrase-out-dir` without `phrase` in `--to`, or
+  `--name-with-passphrase-fp` with no `--passphrase` given, is 64; a given but
+  empty passphrase for it is 2; a missing or non-directory `DIR` and a failed
+  write are 32; `DIR` named `-` is 64; an entry already at the file's name
+  that is not the same bytes (`PhraseFileExists`) is 8. `xpub-search
+  address-of-seed`: a refusal that needs user input is 2, a wallet found but to
+  be verified is 4, no match is 1, a network mismatch is 8 (the network rule).
+
 ### `export-wallet --format coldcard-edge`: taproot multisig for Coldcard Edge firmware
 
 - **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with

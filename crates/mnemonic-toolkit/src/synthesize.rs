@@ -642,15 +642,15 @@ pub fn synthesize_multisig_watch_only(
 
     // 2. SPEC §4.3 per-cosigner network/xpub cross-check.
     for (i, c) in cosigners.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
         if c.xpub.network != network.network_kind() {
-            return Err(ToolkitError::CosignerSpec {
-                cosigner_idx: i,
-                message: format!(
-                    "xpub network {:?} does not match --network {}",
-                    c.xpub.network,
-                    network.human_name()
-                ),
-            });
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                c.xpub.network,
+                network.human_name()
+            )));
         }
     }
 
@@ -897,15 +897,15 @@ pub fn synthesize_unified(
     }
     // SPEC §4.3 per-slot network/xpub cross-check.
     for (i, s) in slots.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
         if s.xpub.network != network.network_kind() {
-            return Err(ToolkitError::CosignerSpec {
-                cosigner_idx: i,
-                message: format!(
-                    "xpub network {:?} does not match --network {}",
-                    s.xpub.network,
-                    network.human_name()
-                ),
-            });
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                s.xpub.network,
+                network.human_name()
+            )));
         }
     }
 

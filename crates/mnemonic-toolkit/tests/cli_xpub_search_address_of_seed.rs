@@ -283,7 +283,7 @@ fn s9_one_key_at_bip48() {
 #[test]
 fn s10_refugium_seat_needs_the_flag() {
     let o = run_a(&["--target-address", S10, "--json"]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert_eq!(o.json()["result"], "no_match");
     let o = run_a(&["--target-address", S10, "--refugium-seats", "--json"]);
     assert_eq!(o.code, 0, "{}", o.stderr);
@@ -343,7 +343,7 @@ fn p1_passphrase_changes_the_fingerprint() {
     assert_eq!(v["searched"]["passphrase_supplied"], true);
     assert_eq!(check_printed(&v, &envs(), None), 1);
     let o = run_a(&["--target-address", P1]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert!(
         o.stdout.contains("--passphrase"),
         "no-match names the passphrase: {}",
@@ -449,7 +449,7 @@ fn m3_unsorted_no_twin_exit_0() {
 #[test]
 fn m4_independent_paths() {
     let o = run_az(&["--descriptor", SORTED, "--target-address", M4, "--json"]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert_eq!(o.json()["result"], "no_match");
     let o = run_az(&[
         "--descriptor",
@@ -900,8 +900,9 @@ fn g1_bare_at_n_refused() {
 fn refusals_exit_2() {
     let (_, zx) = xpub_at(Z, "m/48'/0'/0'/2'");
     let zs = zx.to_string();
-    // --cosigner without --descriptor.
-    assert_eq!(run_a(&["--cosigner", &zs, "--target-address", S1]).code, 2);
+    // --cosigner without --descriptor is a command-line conflict: 64 (see
+    // fold_i1_cosigner_without_descriptor_exits_64).
+    assert_eq!(run_a(&["--cosigner", &zs, "--target-address", S1]).code, 64);
     // Hardened wildcard.
     assert_eq!(
         run_a(&["--descriptor", "wpkh(@0/*h)", "--target-address", S1]).code,
@@ -944,7 +945,7 @@ fn refusals_exit_2() {
     );
     // A lone 32-byte v0 target without a descriptor.
     assert_eq!(run_a(&["--target-address", M1]).code, 2);
-    // A second stdin reader.
+    // A second stdin reader is a command-line conflict: 64.
     assert_eq!(
         run_with(
             &[
@@ -959,7 +960,7 @@ fn refusals_exit_2() {
             Some(A)
         )
         .code,
-        2
+        64
     );
     // Above the candidate ceiling (u64 range).
     let o = run_az(&[
@@ -1011,7 +1012,7 @@ fn private_keys_refused_and_not_echoed() {
 #[test]
 fn argv_guard_refuses_inline_phrase() {
     let o = run_with(&["--phrase", A, "--target-address", S1], &[], None);
-    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert_eq!(o.code, 8, "{}", o.stderr);
 }
 
 // ---------------------------------------------------------------------------
@@ -1031,7 +1032,7 @@ fn gap_edges() {
     let t19 = bip84_receive(19);
     let t20 = bip84_receive(20);
     assert_eq!(run_a(&["--target-address", &t19]).code, 0);
-    assert_eq!(run_a(&["--target-address", &t20]).code, 4);
+    assert_eq!(run_a(&["--target-address", &t20]).code, 1);
     assert_eq!(
         run_a(&["--target-address", &t20, "--gap-limit", "21"]).code,
         0
@@ -1041,7 +1042,7 @@ fn gap_edges() {
 #[test]
 fn external_only_skips_change() {
     let o = run_a(&["--target-address", S2, "--external-only", "--json"]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert_eq!(o.json()["result"], "no_match");
 }
 
@@ -1140,7 +1141,7 @@ fn no_match_reports_the_searched_set() {
         0,
     );
     let o = run_a(&["--target-address", &other]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert!(
         o.stdout
             .contains("m/45' (the bundle bare-sh default, not BIP-45 cosigner branches)"),
@@ -1596,7 +1597,7 @@ fn i1_keyless_md1_divergent_paths_either_seed_order() {
     }
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     let o = run_with(&a, &envs(), None);
-    assert_eq!(o.code, 4, "{}", o.stderr);
+    assert_eq!(o.code, 1, "{}", o.stderr);
     assert!(
         o.stdout.contains("the paths came from the md1 card"),
         "{}",
@@ -1714,7 +1715,7 @@ fn i6_mk1_cosigner_placed_and_unplaced_chunks() {
 #[test]
 fn no_match_json_reasons_empty() {
     let o = run_a(&["--target-address", S10, "--json"]);
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     let v = o.json();
     assert_eq!(v["result"], "no_match");
     assert_eq!(v["reasons"], serde_json::json!([]));
@@ -1874,7 +1875,7 @@ fn p2tr_no_match_carries_the_internal_key_hint() {
         &envs(),
         None,
     );
-    assert_eq!(o.code, 4);
+    assert_eq!(o.code, 1);
     assert!(
         o.stdout.contains("internal key is not the toolkit's NUMS"),
         "{}",
@@ -1913,7 +1914,7 @@ fn second_stdin_reader_via_descriptor_from_md1() {
         &[],
         Some(A),
     );
-    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert_eq!(o.code, 64, "{}", o.stderr);
     assert!(o.stderr.contains("stdin"), "{}", o.stderr);
 }
 
@@ -1937,7 +1938,7 @@ fn second_stdin_reader_via_descriptor_file_dev_stdin() {
             &envs(),
             Some("wpkh(@0/<0;1>/*)\n"),
         );
-        assert_eq!(o.code, 2, "{path}: {}", o.stderr);
+        assert_eq!(o.code, 64, "{path}: {}", o.stderr);
         assert!(
             o.stderr.contains("--descriptor-file /dev/stdin"),
             "{path}: {}",
@@ -2161,7 +2162,7 @@ fn argv_guard_table_for_this_verb() {
             .envs(envs())
             .output()
             .unwrap();
-        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        assert_eq!(o.status.code(), Some(8), "{args:?}");
         let err = String::from_utf8_lossy(&o.stderr);
         assert!(
             !err.contains("abandon") && !err.contains("Sw0rdf1sh") && !err.contains(A_MS1),
@@ -2232,7 +2233,7 @@ fn refusal_wording() {
         &[],
         Some(A),
     );
-    assert_eq!(o.code, 2);
+    assert_eq!(o.code, 64);
     assert_eq!(o.stderr.matches("error:").count(), 1, "{}", o.stderr);
     let o = run_with(
         &["--from", "entropy=@env:E", "--target-address", S1],
@@ -2527,4 +2528,59 @@ fn fable_n3_bad_seedqr_not_echoed() {
         "{}",
         o.stderr
     );
+}
+
+// fold-tk228-w3-1130 I1: command-line conflicts and bad settings are Usage (64).
+#[test]
+fn fold_i1_two_stdin_readers_exit_64() {
+    let o = run_with(
+        &[
+            "--phrase-stdin",
+            "--passphrase-stdin",
+            "--target-address",
+            S1,
+        ],
+        &envs(),
+        Some("x\n"),
+    );
+    assert_eq!(o.code, 64, "{}", o.stderr);
+}
+
+#[test]
+fn fold_i1_cosigner_without_descriptor_exits_64() {
+    let (_, zx) = xpub_at(Z, "m/48'/0'/0'/2'");
+    let zs = zx.to_string();
+    let o = run_a(&["--cosigner", &zs, "--target-address", S1]);
+    assert_eq!(o.code, 64, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("xpub-search address-of-seed: --cosigner needs --descriptor"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn fold_i1_gap_limit_out_of_range_exits_64() {
+    let o = run_a(&["--gap-limit", "0", "--target-address", S1]);
+    assert_eq!(o.code, 64, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("xpub-search address-of-seed: --gap-limit must be between 1 and 2147483648"),
+        "{}",
+        o.stderr
+    );
+}
+
+// fold-tk228-w3-1130 I2: an unreadable input file is IO (32).
+#[test]
+fn fold_i2_missing_descriptor_file_exits_32() {
+    let o = run_a(&[
+        "--descriptor-file",
+        "/nonexistent/fold-i2/x.txt",
+        "--target-address",
+        S1,
+    ]);
+    assert_eq!(o.code, 32, "{}", o.stderr);
+    assert!(o.stderr.contains("--descriptor-file:"), "{}", o.stderr);
 }

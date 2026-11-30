@@ -48,7 +48,7 @@ for every secret-bearing invocation.
 - [`--count`](#mnemonic-restore-count) — number of first-receive addresses to show per wallet type (default 1)
 - [`--origin`](#mnemonic-restore-origin) — explicit BIP-32 origin path for a keyless single-sig template `md1`, or `@N=m/...` for a keyed `md1` key whose card carries none
 - [`--expect-wallet-id`](#mnemonic-restore-expect-wallet-id) — expected `WalletPolicyId` hex prefix for template-completion
-- [`--expect-fingerprint`](#mnemonic-restore-expect-fingerprint) — reference master fingerprint (mismatch → exit 4)
+- [`--expect-fingerprint`](#mnemonic-restore-expect-fingerprint) — reference master fingerprint (mismatch → exit 1)
 - [`--expect-xpub`](#mnemonic-restore-expect-xpub) — reference account xpub (requires `--template`)
 - [`--allow-mismatch`](#mnemonic-restore-allow-mismatch) — emit descriptors even when a reference does not match
 - [`--passphrase`](#mnemonic-restore-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
@@ -94,7 +94,7 @@ Emit an importable wallet-software payload via an
 [`export-wallet`](#mnemonic-export-wallet) emitter, instead of the
 plain restore document. Dropdown; thirteen values. For single-sig this
 REQUIRES a single `--template` (one-descriptor-in / one-out);
-`--format` with no `--template` → exit 2. For multisig (`--md1`) mode
+`--format` with no `--template` → exit 64. For multisig (`--md1`) mode
 the payload class matches `export-wallet --template <multisig>
 --format <X>`, built from the reconstructed cosigner keys + threshold —
 `--md1` mode needs NO `--template` for `--format` (the multisig shape
@@ -140,7 +140,7 @@ BIP-388 wallet-policy JSON. See
 For a general taproot policy card this format refuses (no named-template
 form); such a card emits `descriptor` / `bitcoin-core` only.
 A NUMS taproot multisig card, and a card whose policy uses one public key more than
-once, refuse it too (exit 1): BIP-388 allows only `@N` key placeholders and requires pairwise distinct keys.
+once, refuse it too (exit 2): BIP-388 allows only `@N` key placeholders and requires pairwise distinct keys.
 
 ### `coldcard` {#mnemonic-restore-format-coldcard}
 
@@ -154,7 +154,7 @@ Coldcard multisig text. See
 
 ### `coldcard-edge` {#mnemonic-restore-format-coldcard-edge}
 
-Refused by restore (exit 1): restore does not run the Coldcard Edge
+Refused by restore (exit 2): restore does not run the Coldcard Edge
 checks. Restore with `descriptor`, then pass that descriptor to
 [`export-wallet --format coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge).
 
@@ -429,15 +429,14 @@ or you state its path: `--origin @N=m/...` (repeat it per key; a bare
 `m/...` for a single-key card), or, for a single-key card, the
 single-sig `--template` the card was made with. Restore checks the path
 against the depth and child number of any `--cosigner @N` xpub given
-(exit 2 on a mismatch), renders the key at that path, marks it
+(exit 1 on a mismatch), renders the key at that path, marks it
 "asserted by you, not on the card" on stderr and beside the key in the
 output (`--json`: `origin_source: "asserted"`, status `unverified`), and
-exits 4; stderr's `UNVERIFIED:` line tells this exit 4 from a refused
-cross-check (`✗ MISMATCH`, nothing written). An mk1 card given with
+exits 4; a refused cross-check (`✗ MISMATCH`, nothing written) exits 1. An mk1 card given with
 `--cosigner @N` whose key is the md1's key supplies its recorded path
 instead (labelled `origin from its mk1 card`, exit 0 when every
 origin is on a card); a `--origin @N` that differs from it is refused
-(exit 2). A key whose
+(exit 1). A key whose
 card carries an origin cannot be given one (exit 2). An empty or
 malformed value is refused (exit 2), never read as `m`.
 
@@ -454,8 +453,8 @@ mistake) matches too, so the warning asks you to confirm with
 `--cosigner @N=<the master xpub from your wallet>` (depth 0) or
 `--from` (the addresses are the same either way). `--origin @N=m` for it
 gives the same result; any other path for it, `--template` included, is
-refused (exit 2). `--format coldcard` and `--format jade` refuse such a
-wallet (their multisig file is not written for a cosigner at the master
+refused (exit 1). `--format coldcard` and `--format jade` refuse such a
+wallet (exit 2; their multisig file is not written for a cosigner at the master
 node) and point to `sparrow`, `bitcoin-core` or `descriptor`. The CLI takes
 `--origin` more than once in this form; the GUI's Text widget passes one
 value (FOLLOWUP `gui-restore-origin-repeating`).
@@ -465,7 +464,7 @@ value (FOLLOWUP `gui-restore-origin-repeating`).
 (#28) Expected `WalletPolicyId` hex prefix for template-completion
 (single-sig phase 1 **and** multisig phase 2 id-search). Restore
 recomputes the id from the completed, fully-keyed wallet and matches
-its leading bytes; a **mismatch refuses loudly** (exit 4). Any-length
+its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length
 prefix (an advisory warns when shorter than 4 bytes — a collision
 footgun). For multisig the prefix must be **strong** (sized to the
 realized search space) or the search refuses an ambiguous match. **NOT**
@@ -475,7 +474,7 @@ widget.
 ## `--expect-fingerprint` {#mnemonic-restore-expect-fingerprint}
 
 Reference master fingerprint (8 lowercase hex). When the derived
-material does not match → **hard error, exit 4** (`RestoreMismatch`),
+material does not match → **hard error, exit 1** (`RestoreMismatch`),
 the wrong-passphrase / wrong-seed guard; the verification block prints
 derived-vs-expected under a `✗ MISMATCH` banner and no descriptors are
 emitted (unless `--allow-mismatch`). The GUI renders this as a Text
@@ -484,7 +483,7 @@ widget.
 ## `--expect-xpub` {#mnemonic-restore-expect-xpub}
 
 Reference account xpub. Requires `--template` (single-sig only).
-Mismatch → exit 4 unless `--allow-mismatch`. The GUI renders this as a
+Mismatch → exit 1 unless `--allow-mismatch`. The GUI renders this as a
 Text widget.
 
 ## `--allow-mismatch` {#mnemonic-restore-allow-mismatch}
@@ -549,7 +548,7 @@ renders this as a Text widget with `repeating: true`.
 (v0.44.0; multisig mode) A cross-check assertion `@N=<mk1-chunk|xpub>`
 — cosigner at position `N` is this public key. Repeat the same `@N=`
 for each chunk of a multi-chunk `mk1`. A mismatch against the md1's
-slot is a hard error (exit 4) unless `--allow-mismatch`. For
+slot is a hard error (exit 1) unless `--allow-mismatch`. For
 multisig-template completion the bare form (no `@N=`) supplies an
 UNASSIGNED cosigner the search places; the `@N=` form assigns it
 explicitly. Watch-only (non-secret). The GUI renders this as a Text
@@ -671,18 +670,19 @@ advisory (`note: stdout is watch-only — public keys only, cannot
 spend`) on stderr. The seed is never echoed in any output mode.
 
 A wrong `--expect-fingerprint` prints `✗ MISMATCH`, emits no
-descriptor, and exits 4 — add `--allow-mismatch` to override only when
+descriptor, and exits 1 — add `--allow-mismatch` to override only when
 you know the reference itself is wrong.
 
 ## Refusals
 
 | Trigger | Refusal |
 |---|---|
-| `--from` with a non-seed node (`xpub` / `xprv` / `wif`) | exit 1 — restore needs a master secret |
-| `--format` without `--template` (single-sig) | exit 2 — `--format` needs one `--template` (one-in/one-out) |
+| `--from` with a non-seed node (`xpub` / `xprv` / `wif`) | exit 2 (an invalid input: `--from xpub is not a seed source for restore`) — restore needs a master secret |
+| `--format` without `--template` (single-sig) | exit 64 — `--format` needs one `--template` (one-in/one-out) |
 | `--template <multisig value>` (single-sig restore) | refused — reconstruct multisig via `--md1` |
-| `--expect-fingerprint` / `--expect-xpub` mismatch | exit 4 (`RestoreMismatch`) unless `--allow-mismatch` |
-| `--cosigner @N=` mismatch against the md1 slot | exit 4 unless `--allow-mismatch` |
+| `--expect-fingerprint` / `--expect-xpub` mismatch | exit 1 (`RestoreMismatch`) unless `--allow-mismatch` |
+| `--expect-fingerprint` not 8 hex digits, or `--expect-xpub` not an extended public key | exit 2, even with `--allow-mismatch` |
+| `--cosigner @N=` mismatch against the md1 slot | exit 1 unless `--allow-mismatch` |
 | `--md1` `@-in-both` taproot shape | exit 2 (faithful card preserved) |
 | `--language` conflicting with a `mnem`-kind ms1's wire language | refused |
 

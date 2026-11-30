@@ -49,7 +49,7 @@ fn bundle_wif_slot_refused_at_mint() {
         ])
         .assert()
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stderr.contains("@0.wif is refused"), "stderr: {stderr}");
 }

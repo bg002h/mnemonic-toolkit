@@ -36,8 +36,8 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--origin-path <PATH>` | derivation path (e.g., `m/84'/0'/0'`) |
 | `--policy-id-stub <HEX>` | 8 hex chars (4 bytes) for one stub; repeatable |
 | `--from-md1 <MD1-STRING>` | derive a stub from an md1 wallet-policy string; repeatable |
-| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 64) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set` |
-| `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 64) naming the line |
+| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set` |
+| `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
 | `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`, or standard input): that is refused (exit `64`) before anything is read or written |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
@@ -53,7 +53,7 @@ underlying `KeyCard.policy_id_stubs` slot must be non-empty).
 
 A depth-0 xpub (`--origin-path m`, or a key record with no path) must be a valid BIP 32 master: its parent
 fingerprint must be `00000000`, and a declared origin fingerprint must be the key's own. At depth 1 a declared
-origin fingerprint must be the xpub's parent fingerprint. `mk encode` refuses any of these with exit 64 and mints
+origin fingerprint must be the xpub's parent fingerprint. `mk encode` refuses any of these with exit 2 and mints
 nothing.
 
 ### Worked example
@@ -118,7 +118,7 @@ In mk1 the script type is conveyed by the card's origin path
 BIP-48 multisig), not by the key prefix. When `--origin-path` is
 supplied and the prefix's implied script type contradicts it (for
 example a `zpub` with an `m/49'/…` path), `mk` refuses the input with
-a `UsageError` (exit 64) and an actionable message naming the
+an `InvalidInput` error (exit 2) and an actionable message naming the
 expected path and the alternative prefix to use.
 
 ---
@@ -261,28 +261,26 @@ mk repair [OPTIONS] [MK1_STRINGS]...
 | Code | Meaning |
 |---|---|
 | `0` | all strings already valid (no repair applied; input echoed to stdout unchanged) |
-| `5` | at least one string corrected (`REPAIR_APPLIED`); stdout = repair report + corrected strings. If the supplied strings are an INCOMPLETE `chunk_set_id` group (e.g. a single chunk of a multi-chunk card), stderr additionally carries an `UNVERIFIED` advisory — see [Set-level re-verify](#set-level-re-verify) below |
-| `2` | unrepairable (per-chunk `RepairError`; e.g. too many errors, HRP mismatch) **or** a COMPLETE `chunk_set_id` group whose correction fails cross-chunk reassembly (`SetReassemblyMismatch` — the per-chunk correction aliased to a different, wrong card; see [Set-level re-verify](#set-level-re-verify) below) |
-| `1` | I/O error or other generic failure |
+| `16` | at least one string corrected (`REPAIR_APPLIED`), and the corrected group decodes; stdout = repair report + corrected strings. If the supplied strings are an INCOMPLETE `chunk_set_id` group (e.g. a single chunk of a multi-chunk card: fewer chunks than the set holds, each index given once and inside the set), stderr additionally carries a `warning:` line saying the correction is verifiable when the rest of the set is reassembled, and telling you to run `mk decode` with every chunk — see [Set-level re-verify](#set-level-re-verify) below. A clean incomplete group is echoed at `0`. Short groups under different `chunk_set_id`s that declare one size and together cover every index of it are not incomplete: they are refused (`2`) |
+| `18` | `16 + 2`: a corrected group that decodes to a card that then fails validation (`KeyCard::validate`). It is printed, with an error line; a clean card that fails validation is printed at `2`. (`mnemonic repair --mk1` does not run this check yet; see [Appendix J](#appendix-j-exit-codes).) |
+| `22` | `16 + 4 + 2`: a corrected string that is not a card — a corrected single (not chunked) string that does not decode, or a corrected string whose chunk header does not parse as an mk1 chunk. It is still printed, with an error line telling you not to trust it. (A corrected single string that decodes, `20`, cannot occur in mk: a single string cannot hold a 65-byte xpub.) |
+| `2` | unrepairable (per-chunk `RepairError`; e.g. too many errors, HRP mismatch); a clean string `mk decode` rejects, or a clean string whose chunk header does not parse; a COMPLETE `chunk_set_id` group whose correction fails cross-chunk reassembly (`SetReassemblyMismatch` — the per-chunk correction aliased to a different, wrong card; see [Set-level re-verify](#set-level-re-verify) below); **or** a malformed group: an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on the set's size; **or** short groups under different `chunk_set_id`s that declare one size and together cover every index of it (a suspected miscorrection of a set id, or chunks of two cards mixed). Nothing is printed, and the reason is on stderr |
+| `32` | a file or stream could not be read or written |
+| `64` | the command line is wrong; nothing ran |
 
-**Asymmetry vs. the toolkit (read before relying on `exit == 5`
-uniformly):** this standalone `mk repair` binary reports exit `5` for
-ANY correction — including an INCOMPLETE `chunk_set_id` group, where it
-adds the `UNVERIFIED` advisory above but does NOT change the exit code.
-`mnemonic repair --mk1` (the toolkit's own copy of this same engine)
-instead **demotes** that identical incomplete-group case to exit `4`
-`VERIFY-ME` (see `41-mnemonic.md`'s [mk1 set-level
-re-verify](#mnemonic-repair-mk1-set-level-reverify)) — the two surfaces
-diverge on this one case; both share every other exit code. The
-principled rule across all four CLIs (D26 of the v0.22.x follow-ups
-cycle, refined by Cycle E + Cycle F): exit-5 `REPAIR_APPLIED` means a
-correction is **verified now** (a complete, cleanly-reassembling
-`chunk_set_id` group) **or verifiable-by-reassembly later** (this
-binary's own incomplete-group case, above) — never "an oracle verified
-it" standing alone. Exit-4 `VERIFY-ME` means a substitution correction
-that spent the checksum's error-detection budget and has **no
-self-oracle** — always true for `ms1` (see `43-ms.md`), and true for an
-incomplete `mk1` group specifically in `mnemonic repair --mk1`.
+**The same codes as the toolkit.** `mk repair` and `mnemonic repair
+--mk1` give the same code, and print the same strings, on mk-codec's
+negative test vectors N6 to N21, each clean and with one substitution
+(the toolkit's tests compare the two when `MK_BIN` names an `mk`
+build). Bit 16 means a correction
+was applied: it is **verified now** (a complete, cleanly-reassembling
+`chunk_set_id` group) or **verifiable by reassembly later** (an
+incomplete group, whose `warning:` line tells you to reassemble the
+full card; short groups under different set ids that together cover
+every index of one size are refused, `2`, instead). A corrected single (not chunked) string that does not decode
+is printed at `22`; a chunked set of one follows the complete-set rule
+(`2`, nothing printed). See
+[Appendix J](#appendix-j-exit-codes).
 
 ### Set-level re-verify {#set-level-re-verify}
 
@@ -308,7 +306,7 @@ looks exactly like a confident fix.
 reporting a confident fix:
 
 - **A COMPLETE group (every chunk of the card supplied) reassembles
-  cleanly** — reported as repaired, exit `5`, as before.
+  cleanly** — reported as repaired, exit `16`.
 - **A COMPLETE group's correction FAILS reassembly** — the per-chunk
   correction has aliased to a different card. `mk repair` REJECTS it
   outright: exit `2` (`SetReassemblyMismatch`), no corrected string is
@@ -319,10 +317,24 @@ reporting a confident fix:
   card, or otherwise fewer chunks than the card's `total_chunks` — the
   documented per-plate recovery workflow in the worked example below) —
   reassembly cannot be checked, because the other chunks aren't
-  present. `mk repair` still corrects and reports the chunk (exit `5`,
-  unchanged), but adds a loud `UNVERIFIED` advisory on stderr instructing
-  the operator to reassemble the full card before trusting the
-  correction.
+  present. `mk repair` still corrects and reports the chunk (exit `16`:
+  the rest of the set verifies it when reassembled), and adds a `warning:`
+  line on stderr: the correction is verifiable when the rest of the set is
+  reassembled, so run `mk decode` with every chunk of the card to confirm
+  it. `--json` marks such a group `"incomplete": true`.
+- **The chunks are not one card's set** (an index given twice, an index
+  outside the set, more chunks than the set declares, or chunks that
+  disagree on its size): exit `2`, nothing printed, the reason on
+  stderr. Such a group is not an incomplete set.
+- **Short groups under different `chunk_set_id`s cover one set**: two
+  or more incomplete groups that declare the same size and whose
+  indices together cover every index of it (overlap allowed) are a
+  suspected miscorrection of a set id, or chunks of two cards mixed
+  (`md` refuses chunks of two cards the same way): exit `2`, nothing
+  printed, clean or corrected. Groups that declare different sizes never
+  combine, and a complete card in the same batch never counts: a whole
+  card beside a lone chunk of another card is a card plus an incomplete
+  set.
 
 BIP-93 itself recommends confirming a corrected codex32 string before
 relying on it; this advisory operationalizes that recommendation for
@@ -339,7 +351,7 @@ valid one.
 # This is ONE chunk of a 2-chunk mk1 card — the documented single-plate
 # recovery workflow (only this plate is legible; the sibling chunk is
 # not being supplied) — so the group is INCOMPLETE and the correction
-# below is an UNVERIFIED candidate per Set-level re-verify above.
+# below is verifiable only by reassembly, per Set-level re-verify above.
 mk repair mk1qpu9e2pqqsqaatd7aqeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv
 ```
 
@@ -356,15 +368,18 @@ so reassemble the full card with `mk decode` before trusting the fix):
 ```{.text include="44-mk-repair-text.err"}
 ```
 
-Exit code: `5`.
+Exit code: `16`.
 
 ### JSON output
 
 `mk repair --json` emits the shared `RepairJson` fields (`kind` is
 `"mk1"`); toolkit's `mnemonic repair --mk1 --json` is a superset of this
 since Cycle F (it adds a `verdict` field after `kind` that this NO-BUMP
-envelope omits — shared-field-parser compatible). The `UNVERIFIED`
-advisory (same wording as the text mode above) is still emitted on
+envelope omits — shared-field-parser compatible). Two fields follow `kind`
+and are absent unless they apply: `"not_a_card": {"kind": "<error
+kind>", "message": "<reason>"}` at exit `22`, and `"incomplete": true`
+for an incomplete group (exit `0` or `16`). The incomplete-set `warning:`
+line (same wording as the text mode above) is still emitted on
 stderr — `--json` only changes stdout:
 
 ```{.json include="44-mk-repair-json.out"}
@@ -448,9 +463,12 @@ mk verify \
   mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx
 ```
 
-Exits 0 with `OK: mk1 string(s) decode cleanly ...` on success. Exits 1 when the card breaks one of the key-origin rules in `mk encode` (kind
-`MasterParentFingerprintNonzero`, `MasterFingerprintMismatch` or `OriginParentFingerprintMismatch`), before any expected-\* comparison. Exits 4 with a
-`ContentMismatch` error envelope when an expected-* flag disagrees with the decoded value.
+Exits 0 with `OK: mk1 string(s) decode cleanly ...` on success. Exits 2 when the card breaks one of the key-origin rules in `mk encode` (kind
+`MasterParentFingerprintNonzero`, `MasterFingerprintMismatch` or `OriginParentFingerprintMismatch`), before any expected-\* comparison. Exits 1 with a
+`ContentMismatch` error envelope when an expected-* flag disagrees with the decoded value. A card that
+decoded only after BCH correction adds 16 (17 for a mismatch on a corrected card), and the OK line reads
+`decode after BCH correction` instead of `decode cleanly`, and
+the `--json` report carries an additive `"corrected": true|false` field.
 For a chunked card the `--json` envelope also carries `chunk_set_id`: `declared`, `derived`,
 `matches`, and `bundle_stamped` (true when the stamped id is the bundle id `mnemonic bundle` stamps).
 
@@ -495,7 +513,7 @@ The address type is inferred from the origin-path purpose **at canonical
 single-sig account depth** (`m/44'`→`p2pkh`, `49'`→`p2sh-p2wpkh`, `84'`→`p2wpkh`,
 `86'`→`p2tr`) and is overridable with `--address-type`. A card whose origin is
 not at account depth requires the explicit flag (and prints a stderr advisory
-that addresses are derived relative to the card's xpub). A card that holds one fixed key (depth 0 with an all-zero chain code — how the toolkit writes a WIF key) is **refused** before anything else is checked (exit 64): it has no child keys that any wallet watches. The refusal prints the `mnemonic convert` command that renders the key's own address; a key in a multisig wallet takes its addresses from the md1 policy card with `md address`. Multisig-cosigner cards
+that addresses are derived relative to the card's xpub). A card that holds one fixed key (depth 0 with an all-zero chain code — how the toolkit writes a WIF key) is **refused** before anything else is checked (exit 2): it has no child keys that any wallet watches. The refusal prints the `mnemonic convert` command that renders the key's own address; a key in a multisig wallet takes its addresses from the md1 policy card with `md address`. Multisig-cosigner cards
 (`m/48'`/`m/87'`) are **refused** — single-key addresses would not match the
 wallet; derive its addresses with `md address <MD1>... --from-mk1-file FILE` (the md1 policy card, and every cosigner's mk1 card in FILE; for testnet cards add `--network testnet`, `--network signet` or `--network regtest`) instead.
 
@@ -599,7 +617,7 @@ In `--json` mode, errors are emitted as a structured envelope:
   "error": {
     "kind": "<error-kind-name>",
     "message": "<human-readable>",
-    "exit_code": 1,
+    "exit_code": 2,
     "details": { }
   }
 }
@@ -608,25 +626,37 @@ In `--json` mode, errors are emitted as a structured envelope:
 Error `kind` values map 1:1 to mk-codec's `Error` enum variants
 (e.g., `InvalidHrp`, `MixedCase`, `BchUncorrectable`,
 `ChunkSetIdMismatch`, `PathTooDeep`) plus mk-cli-only kinds:
-`UsageError`, `ContentMismatch`, `IoError`, `MdCodec` (`--from-md1`
-parse failures), and `FutureFormat` (reserved for v0.3+ when mk-codec
-distinguishes future-version strings from currently-unsupported ones).
+`UsageError`, `InvalidInput`, `ContentMismatch`, `Mismatch`, `Refused`,
+`IoError`, `Internal`, `MdCodec` (`--from-md1` parse failures),
+`SetReassemblyMismatch`, and `FutureFormat` (reserved for v0.3+ when
+mk-codec distinguishes future-version strings from currently-unsupported
+ones). The envelope's `exit_code` is the process's exit status.
 The `details` field is kind-specific (e.g., `ContentMismatch` carries
 `{field, expected, actual}`).
 
 ## Exit codes
 
+`mk` uses the constellation codes of [Appendix J](#appendix-j-exit-codes);
+codes 1 to 63 are sums of the bits below.
+
 | Code | Meaning |
 |---|---|
 | 0 | Success. |
-| 1 | mk1 format violation; codec rejected the input. Maps to `Error::*` kinds except `UnsupportedVersion`. Also an I/O error reading stdin, or writing `mk encode --out` / `mk vectors --out` / `mk gen-man --out` (an unreadable `--in FILE` is `64`). |
-| 2 | `mk repair` only: unrepairable, or a reassembly mismatch (see [`mk repair`](#mk-repair)'s exit codes). |
-| 3 | FutureFormat — string is well-formed but its declared version is newer than this tool. Maps to `Error::UnsupportedVersion`. |
-| 4 | Verify content mismatch (only `mk verify` with expected-* flags emits this). |
-| 5 | `mk repair` only: at least one string corrected (see [`mk repair`](#mk-repair)'s exit codes). |
-| 64 | CLI usage error per clap convention (unrecognized flag, missing required argument, etc.). |
+| 1 | A check said no: `mk verify` content mismatch with an expected-* flag, a key that is not a cosigner of the policy, an origin that contradicts its policy, a `--keys` batch membership failure. |
+| 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode, a bad stub, fingerprint, origin path or SLIP-132 xpub, a bad key record, an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A bad `--xpub` is not echoed: the error names the flag and the version bytes, and says when they belong to a private key. |
+| 8 | Refused: an output file that is also an input, or a card of the other network given to `address`. |
+| 16 | A BCH correction was applied and the corrected value used: `mk repair`, and also `decode`, `verify`, `inspect`, `address` and `derive` on a damaged card (re-engrave it). |
+| 18 | `16 + 2`: a corrected card that is still invalid for the verb, for example one that fails validation (`mk repair` prints it with an error line). |
+| 22 | `16 + 4 + 2`: `mk repair` corrected a string that is not a card — a single (not chunked) string that does not decode, or a chunk whose header does not parse; it is printed. |
+| 32 | A file, stdin or stdout failed: an unreadable `--in FILE` or `--keys FILE`, an unwritable `--out`. |
+| 64 | The command line is wrong (unrecognized flag, missing required argument, a bad setting, no input named at all: no positional, no `--in`, no `-`); nothing ran. |
+| 101 | An internal error. |
 
-A reader that closes the pipe early (`mk address … | head -3`) only stops the output: the exit code is the verb's own. Any other write error on stdout (a full disk, `> /dev/full`), from a verb or `--help`, prints `mk: cannot write the output: <error>` on stderr and exits 1; a verb that was already failing keeps its own code. A write error on `mk encode --out FILE` (a full disk, a directory that does not exist or cannot be written) prints `mk: cannot write the output: FILE: <error>`, followed by `. FILE is unchanged.` or `. Nothing was written.` when mk can see that is so, and exits 1. `mk encode` refuses (exit 64, before reading anything) an `--out` FILE or a redirected stdout that is the same file as one of its inputs, naming both.
+**Per-verb exit status.** Every `mk` verb's `-h` and `--help` ends with one `Exit status: ...` line
+that names the codes that verb can give (for example `mk repair --help`); the root
+`--help` ends with the shared legend of [Appendix J](#appendix-j-exit-codes).
+
+A reader that closes the pipe early (`mk address … | head -3`) only stops the output: the exit code is the verb's own. Any other write error on stdout (a full disk, `> /dev/full`), from a verb or `--help`, prints `mk: cannot write the output: <error>` on stderr and adds 32 to the verb's code (0 becomes 32, 16 becomes 48, a `verify` mismatch that prints its report, 1, becomes 33); a verb that fails before writing anything keeps its code (an invalid input stays 2); 64 and 101 are kept. A write error on `mk encode --out FILE` (a full disk, a directory that does not exist or cannot be written) prints `mk: cannot write the output: FILE: <error>`, followed by `. FILE is unchanged.` or `. Nothing was written.` when mk can see that is so, and exits 32. `mk encode` refuses (exit 8, before reading anything) an `--out` FILE or a redirected stdout that is the same file as one of its inputs, naming both.
 
 ## `mk gui-schema`
 
@@ -667,4 +697,4 @@ mk gen-man --out <DIR>
 | Condition | Exit |
 |---|---|
 | success | `0` |
-| output-dir create / write I/O error | `1` |
+| output-dir create / write I/O error | `32` |

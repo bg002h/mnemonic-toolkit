@@ -118,7 +118,7 @@ fn bundle_slot_wif_stdin_refused_at_mint() {
         .write_stdin(MAINNET_WIF.as_bytes())
         .assert()
         .failure()
-        .code(1);
+        .code(2);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stderr.contains("@0.wif is refused"), "stderr: {stderr}");
 }

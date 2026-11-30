@@ -537,13 +537,13 @@ fn refusal_xpub_to_mk1() -> ToolkitError {
 }
 
 fn refusal_phrase_entropy_to_wif_no_path() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--to wif requires explicit --path; supply a BIP-32 path producing a leaf privkey (the toolkit does not auto-default a path from --template/--account).".into(),
     )
 }
 
 fn refusal_xpub_prefix_no_network() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--xpub-prefix <variant> requires explicit --network (cannot infer mainnet vs. testnet swap from defaults).".into(),
     )
 }
@@ -559,14 +559,14 @@ fn reads_path(from: NodeType, to: NodeType) -> bool {
 }
 
 fn refusal_path_unused() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--path is not used by any requested --to target from this --from source; drop --path."
             .into(),
     )
 }
 
 fn refusal_account_with_path() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--account has no effect when --path is given; put the account in --path (e.g. m/84'/1'/3') or drop --path."
             .into(),
     )
@@ -580,21 +580,21 @@ fn reads_account(from: NodeType, to: NodeType) -> bool {
 }
 
 fn refusal_account_unused() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--account is not used by any requested --to target from this --from source (only --to xpub or --to xprv from a phrase, seedqr or entropy reads it); drop --account."
             .into(),
     )
 }
 
 fn refusal_wif_with_path() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--from wif does not retain a chain code; --path-driven derivation is impossible.".into(),
     )
 }
 
 // SPEC v0.7 §3.d, v0.8 §12.b
 fn refusal_bip38_no_passphrase() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--from <bip38|wif> --to <wif|bip38> requires --passphrase or --bip38-passphrase (BIP-38 encryption is passphrase-driven).".into(),
     )
 }
@@ -605,13 +605,15 @@ fn refusal_bip38_no_passphrase() -> ToolkitError {
 /// arm, and the "ignored passphrase" warning is suppressed on BIP-38 edges).
 /// Refuse fail-closed; the explicit empty path is `--bip38-passphrase ""`.
 fn refusal_composite_bip38_no_bip38_passphrase() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "composite (seedqr|phrase|entropy)→bip38 requires --bip38-passphrase (or --bip38-passphrase-stdin); on this edge --passphrase feeds only BIP-39 PBKDF2 and the BIP-38 layer would be encrypted with the empty passphrase. To deliberately use an empty BIP-38 passphrase, pass --bip38-passphrase \"\" explicitly.".into(),
     )
 }
 
+/// Review M5 ruling: the key passed its base58check checksum, so a failed
+/// address-hash check is a wrong passphrase, not corrupt data (1, NO).
 fn refusal_bip38_passphrase_mismatch() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::PassphraseMismatch(
         "BIP-38 decryption failed: passphrase does not match the encrypted key (per BIP-38 §\"Decryption\" address-hash check).".into(),
     )
 }
@@ -695,19 +697,19 @@ fn parse_literal_path(s: &str) -> Result<bip32::DerivationPath, ToolkitError> {
 
 // SPEC v0.7 §10.a / §3.d — Address derivation refusals.
 fn refusal_address_no_path() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--to address requires --path (xpub does not carry an origin path; supply BIP-32 derivation explicitly).".into(),
     )
 }
 
 fn refusal_address_no_script_type() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--to address requires --script-type <p2pkh|p2wpkh|p2sh-p2wpkh|p2tr> or --template (script-type inferred from template).".into(),
     )
 }
 
 fn refusal_address_script_type_unknown_template() -> ToolkitError {
-    ToolkitError::ConvertRefusal(
+    ToolkitError::Usage(
         "--template does not infer a single-sig --script-type for --to address (bip44/bip49/bip84/bip86 supported; multisig templates require explicit --script-type).".into(),
     )
 }
@@ -851,7 +853,7 @@ pub(crate) fn read_stdin_to_string<R: Read>(stdin: &mut R) -> Result<String, Too
     let mut buf = zeroize::Zeroizing::new(String::new());
     stdin
         .read_to_string(&mut buf)
-        .map_err(|e| ToolkitError::BadInput(format!("stdin read: {e}")))?;
+        .map_err(|e| crate::error::read_error("stdin read", e))?;
     Ok(buf.trim().to_string())
 }
 
@@ -877,7 +879,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // gate; unset → runtime `is_terminal()` detection. Computed once at
     // function entry and threaded to the downstream auto-fire call so
     // piped consumers (no TTY) see the typed decode error instead of
-    // exit 5 short-circuit.
+    // the repair short-circuit (which exits with the repair's own status).
     let effective_no_auto_repair = crate::repair::resolve_no_auto_repair(no_auto_repair);
 
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure (advisories first).
@@ -912,12 +914,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         .filter(|(f, _)| !f.node.is_side_input_only())
         .collect();
     if primaries.is_empty() {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--from requires at least one primary value-bearing node (phrase, entropy, xpub, xprv, wif, ms1, mk1)".into(),
         ));
     }
     if primaries.len() > 1 {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "--from accepts at most one primary value-bearing node in v0.6; got {} ({})",
             primaries.len(),
             primaries
@@ -940,7 +942,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     let pp_reads_stdin = crate::passphrase_input::reads_stdin(pp_argv, args.passphrase_stdin);
     let pp_spelling = crate::passphrase_input::stdin_spelling(args.passphrase_stdin);
     if pp_reads_stdin && primary_uses_stdin {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{pp_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); supply the value-bearing source via argv",
         )));
     }
@@ -951,73 +953,30 @@ pub fn run<R: Read, W: Write, E: Write>(
         args.bip38_passphrase_stdin,
     );
     if bip38_reads_stdin && primary_uses_stdin {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{bip38_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); supply the value-bearing source via argv",
         )));
     }
     if pp_reads_stdin && bip38_reads_stdin {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{pp_spelling} and {bip38_spelling} cannot both be set (single stdin per invocation); pick the channel that needs the NULL-byte-preserving route",
         )));
     }
-    // cycle-14 (L22): wrap the stdin/argv passphrase secret in Zeroizing so it
-    // scrubs on drop (these handler-scope locals linger for the whole run() and
-    // are mlock-pinned below — mlock prevents swap-out but does NOT scrub).
-    // `args.passphrase` is already `@env:`-resolved (above); `pp_argv` is the
-    // value as the operator wrote it, which is what decides stdin-vs-literal.
-    let effective_passphrase: Option<zeroize::Zeroizing<String>> = if pp_reads_stdin {
-        Some(zeroize::Zeroizing::new(read_stdin_passphrase(stdin)?))
-    } else {
-        args.passphrase.clone().map(zeroize::Zeroizing::new)
-    };
-
-    // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the
-    // BIP-38 Scrypt passphrase channel from stdin (preserves NULLs).
-    let effective_bip38_passphrase: Option<zeroize::Zeroizing<String>> = if bip38_reads_stdin {
-        Some(zeroize::Zeroizing::new(
-            crate::passphrase_input::read_stdin_secret(
-                &crate::passphrase_input::BIP38_PASSPHRASE,
-                stdin,
-            )?,
-        ))
-    } else {
-        args.bip38_passphrase.clone().map(zeroize::Zeroizing::new)
-    };
-
-    // 2.b) Stdin if `--from <node>=-`.
-    let primary_value: zeroize::Zeroizing<String> = if primary_uses_stdin {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
-    } else {
-        zeroize::Zeroizing::new(primary.value.clone())
-    };
-
-    // Cycle B Phase 3a Site 1 — pin secret-bearing heap pages for the
-    // remainder of the handler scope. convert.rs has no apply_stdin_substitutions;
-    // instead three local secret-bearing String bindings (effective_passphrase,
-    // effective_bip38_passphrase, primary_value) are populated above. Pin
-    // each post-binding so the pin covers the actual secret bytes consumed
-    // downstream (per SPEC §4 P3a + per-handler anchor lock).
-    let _pin_pp = effective_passphrase
-        .as_ref()
-        .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.as_bytes()));
-    let _pin_bip38 = effective_bip38_passphrase
-        .as_ref()
-        .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.as_bytes()));
-    let _pin_primary = mnemonic_toolkit::mlock::pin_pages_for(primary_value.as_bytes());
-
+    // Steps 3-5 judge the command line alone (R2: a usage error exits 64
+    // before any input is read), so they run before stdin is read.
     // 3) Parse `--to`.
     let mut targets: Vec<NodeType> = Vec::new();
     for chunk in &args.to {
         for tok in chunk.split(',') {
             let t = tok.trim();
             if t.is_empty() {
-                return Err(ToolkitError::BadInput(format!(
+                return Err(ToolkitError::Usage(format!(
                     "--to value contains an empty token; got {:?}",
                     chunk
                 )));
             }
             let n = NodeType::from_token(t).ok_or_else(|| {
-                ToolkitError::BadInput(format!(
+                ToolkitError::Usage(format!(
                     "unknown --to node {:?}; expected one of: phrase, entropy, xpub, xprv, wif, fingerprint, path, ms1, mk1, bip38, minikey, electrum-phrase, address",
                     t
                 ))
@@ -1032,7 +991,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
     if targets.is_empty() {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--to requires at least one node".into(),
         ));
     }
@@ -1083,30 +1042,95 @@ pub fn run<R: Read, W: Write, E: Write>(
     //      (`--passphrase`, `--passphrase-stdin`, or `--bip38-passphrase`).
     let bip38_edge =
         primary.node == NodeType::Bip38 || targets.iter().any(|t| *t == NodeType::Bip38);
-    if bip38_edge && effective_passphrase.is_none() && effective_bip38_passphrase.is_none() {
+    // Whether each passphrase channel will be set, judged from argv (the
+    // values themselves are read below).
+    let pp_given = pp_reads_stdin || args.passphrase.is_some();
+    let bip38_pp_given = bip38_reads_stdin || args.bip38_passphrase.is_some();
+    if bip38_edge && !pp_given && !bip38_pp_given {
         return Err(refusal_bip38_no_passphrase());
     }
 
-    // 5.c) SPEC_convert_phrase_out_dir §2.5 — `--phrase-out-dir` refusals,
-    //      before anything is computed or written.
+    // 5.c) R2 (review I6): the per-target setting checks `compute_outputs`
+    //      makes, run here so they exit 64 before any input is read.
+    precheck_target_settings(primary.node, &targets, args, bip38_pp_given)?;
+
+    // 5.d) SPEC_convert_phrase_out_dir §2.5 — `--phrase-out-dir` refusals,
+    //      before anything is computed or written. Exit-code spec: the flag
+    //      combinations are judged from argv (64, test 1); a directory that is
+    //      missing or not a directory is a system failure (32, test 2). A
+    //      passphrase that is given but empty is an input value, checked
+    //      once the passphrase is read (below).
     if let Some(dir) = out_dir {
         if !targets.contains(&NodeType::Phrase) {
-            return Err(ToolkitError::BadInput(
+            return Err(ToolkitError::Usage(
                 "--phrase-out-dir needs --to phrase (it saves the phrase output to a file)".into(),
             ));
         }
-        if args.name_with_passphrase_fp
-            && effective_passphrase.as_deref().is_none_or(|p| p.is_empty())
-        {
-            return Err(ToolkitError::BadInput(
-                "--name-with-passphrase-fp needs a non-empty --passphrase (the second fingerprint is the passphrase-applied one)".into(),
-            ));
+        if args.name_with_passphrase_fp && !pp_given {
+            return Err(ToolkitError::Usage(NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into()));
         }
         crate::phrase_file::check_dir(dir)?;
         if let Some(w) = crate::phrase_file::dir_writable_warning(dir) {
             let _ = writeln!(stderr, "{w}");
         }
     }
+
+    // cycle-14 (L22): wrap the stdin/argv passphrase secret in Zeroizing so it
+    // scrubs on drop (these handler-scope locals linger for the whole run() and
+    // are mlock-pinned below — mlock prevents swap-out but does NOT scrub).
+    // `args.passphrase` is already `@env:`-resolved (above); `pp_argv` is the
+    // value as the operator wrote it, which is what decides stdin-vs-literal.
+    let effective_passphrase: Option<zeroize::Zeroizing<String>> = if pp_reads_stdin {
+        Some(zeroize::Zeroizing::new(read_stdin_passphrase(stdin)?))
+    } else {
+        args.passphrase.clone().map(zeroize::Zeroizing::new)
+    };
+
+    // SPEC_convert_phrase_out_dir §2.5 — the passphrase was given on argv
+    // (checked above) but its value is empty: an input that cannot serve the
+    // verb (spec test 6, exit 2).
+    if args.name_with_passphrase_fp
+        && out_dir.is_some()
+        && effective_passphrase.as_deref().is_none_or(|p| p.is_empty())
+    {
+        return Err(ToolkitError::BadInput(
+            NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into(),
+        ));
+    }
+
+    // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the
+    // BIP-38 Scrypt passphrase channel from stdin (preserves NULLs).
+    let effective_bip38_passphrase: Option<zeroize::Zeroizing<String>> = if bip38_reads_stdin {
+        Some(zeroize::Zeroizing::new(
+            crate::passphrase_input::read_stdin_secret(
+                &crate::passphrase_input::BIP38_PASSPHRASE,
+                stdin,
+            )?,
+        ))
+    } else {
+        args.bip38_passphrase.clone().map(zeroize::Zeroizing::new)
+    };
+
+    // 2.b) Stdin if `--from <node>=-`.
+    let primary_value: zeroize::Zeroizing<String> = if primary_uses_stdin {
+        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+    } else {
+        zeroize::Zeroizing::new(primary.value.clone())
+    };
+
+    // Cycle B Phase 3a Site 1 — pin secret-bearing heap pages for the
+    // remainder of the handler scope. convert.rs has no apply_stdin_substitutions;
+    // instead three local secret-bearing String bindings (effective_passphrase,
+    // effective_bip38_passphrase, primary_value) are populated above. Pin
+    // each post-binding so the pin covers the actual secret bytes consumed
+    // downstream (per SPEC §4 P3a + per-handler anchor lock).
+    let _pin_pp = effective_passphrase
+        .as_ref()
+        .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.as_bytes()));
+    let _pin_bip38 = effective_bip38_passphrase
+        .as_ref()
+        .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.as_bytes()));
+    let _pin_primary = mnemonic_toolkit::mlock::pin_pages_for(primary_value.as_bytes());
 
     // 6) §8 --passphrase warning when not on PBKDF2 edge.
     //    SPEC-A v0.6.1: `Wif` joins the PBKDF2-bearing target set so
@@ -1194,7 +1218,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             Ok(o) => o,
             Err(orig) => {
                 // v0.22.0 auto-fire — on Ms1 / Mk1 sibling-codec decode failures,
-                // attempt BCH correction and short-circuit with exit 5 on success.
+                // attempt BCH correction and short-circuit with the repair's status on success.
                 // Falls through to typed `orig` if repair fails or the original
                 // error wasn't a decode-class failure. Per D6 / §2.5 standalone
                 // `repair` subcommand ignores --no-auto-repair; here we honor it.
@@ -1221,7 +1245,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                         };
                         // try_repair_and_short_circuit is always-Err on
                         // repair-success; `?` propagates RepairShortCircuit
-                        // (exit 5) up to main.rs's special-case. v0.22.1 D20:
+                        // (the repair's status) up to main.rs's special-case. v0.22.1 D20:
                         // pass `args.json` so the auto-fire emits a JSON
                         // envelope on stdout when the caller expected JSON.
                         crate::repair::try_repair_and_short_circuit(
@@ -1686,7 +1710,7 @@ fn compute_outputs(
                 // refusal names --template alone there.
                 let reads_path = targets.iter().any(|t| matches!(t, Xpub | Xprv));
                 let template = args.template.ok_or_else(|| {
-                    ToolkitError::BadInput(if reads_path {
+                    ToolkitError::Usage(if reads_path {
                         "--template or --path is required for derivation targets (xpub/xprv/fingerprint)"
                             .into()
                     } else {
@@ -1775,7 +1799,7 @@ fn compute_outputs(
                         pk.to_wif()
                     }
                     Path => {
-                        return Err(ToolkitError::BadInput(
+                        return Err(ToolkitError::Usage(
                             "--to path is informational; not emitted as a value".into(),
                         ))
                     }
@@ -2070,7 +2094,7 @@ fn compute_outputs(
             // served by `mk decode`; here space delimits chunks.)
             let cleaned: String = value.chars().filter(|c| *c != '-' && *c != ',').collect();
             let tokens: Vec<&str> = cleaned.split_whitespace().collect();
-            let card = mk_codec::decode(&tokens).map_err(ToolkitError::from)?;
+            let card = crate::repair::decode_mk1(&tokens).map_err(ToolkitError::from)?;
             let mut out = Vec::with_capacity(targets.len());
             for &t in targets {
                 let v = match t {
@@ -2105,7 +2129,7 @@ fn compute_outputs(
             };
             Ok((out, None, None, path_hint, None))
         }
-        Fingerprint | Path => Err(ToolkitError::BadInput(format!(
+        Fingerprint | Path => Err(ToolkitError::Usage(format!(
             "--from {} is not a primary value-bearing node",
             from.as_str()
         ))),
@@ -2185,6 +2209,73 @@ fn map_bip38_error(e: bip38::Error) -> ToolkitError {
 /// Electrum native seed."
 fn map_electrum_error(_e: electrum::ElectrumError) -> ToolkitError {
     refusal_electrum_invalid_format()
+}
+
+/// R2 (review I6): the setting checks `compute_outputs` makes per target,
+/// judged from argv alone, so `run` can refuse before reading any input.
+/// Each mirrors the check at its use site (which stays, as a backstop) in
+/// the same order, with the same error.
+const NAME_WITH_PP_FP_NEEDS_PASSPHRASE: &str = "--name-with-passphrase-fp needs a non-empty --passphrase (the second fingerprint is the passphrase-applied one)";
+
+fn precheck_target_settings(
+    from: NodeType,
+    targets: &[NodeType],
+    args: &ConvertArgs,
+    bip38_pp_given: bool,
+) -> Result<(), ToolkitError> {
+    use NodeType::*;
+    match from {
+        Seedqr | Phrase | Entropy => {
+            let needs_derive = targets
+                .iter()
+                .any(|t| matches!(t, Xpub | Xprv | Fingerprint));
+            if needs_derive && args.path.is_none() && args.template.is_none() {
+                let reads_path = targets.iter().any(|t| matches!(t, Xpub | Xprv));
+                return Err(ToolkitError::Usage(if reads_path {
+                    "--template or --path is required for derivation targets (xpub/xprv/fingerprint)"
+                        .into()
+                } else {
+                    "--template is required for --to fingerprint (the master fingerprint; --path is not read)"
+                        .into()
+                }));
+            }
+            for &t in targets {
+                match t {
+                    Wif if args.path.is_none() => {
+                        return Err(refusal_phrase_entropy_to_wif_no_path())
+                    }
+                    Path => {
+                        return Err(ToolkitError::Usage(
+                            "--to path is informational; not emitted as a value".into(),
+                        ))
+                    }
+                    Bip38 if !bip38_pp_given => {
+                        return Err(refusal_composite_bip38_no_bip38_passphrase())
+                    }
+                    Bip38 if args.path.is_none() => {
+                        return Err(refusal_phrase_entropy_to_wif_no_path())
+                    }
+                    Address if args.path.is_none() => return Err(refusal_address_no_path()),
+                    Address => {
+                        resolve_script_type(args)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Xpub => {
+            for &t in targets {
+                if t == Address {
+                    if args.path.is_none() {
+                        return Err(refusal_address_no_path());
+                    }
+                    resolve_script_type(args)?;
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// SPEC v0.7 §10.a — resolve the `--script-type` from explicit flag, then

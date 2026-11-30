@@ -62,7 +62,7 @@ printf '%s' '<your phrase>' \
 
 The toolkit accepts any BIP-388-conformant descriptor. Every command in
 this chapter reads the phrase from stdin (`=-`): a phrase typed on the
-command line is refused (exit 2). See
+command line is refused (exit 8). See
 [Secret material on argv is REFUSED](#argv-refusal).
 
 ## Step 2 — build the bundle

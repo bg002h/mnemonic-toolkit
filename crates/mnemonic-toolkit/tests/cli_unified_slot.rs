@@ -208,7 +208,7 @@ fn unified_slot_wif_refused_in_every_template_context() {
             .args(["--network", "mainnet", "--json", "--no-engraving-card"])
             .assert()
             .failure()
-            .code(1);
+            .code(2);
         let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
         let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
         assert!(stdout.is_empty(), "{name}: no card on stdout; got {stdout}");

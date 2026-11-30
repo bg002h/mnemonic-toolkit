@@ -147,7 +147,7 @@ fn s8_single_sig_unparseable_path_gets_its_parse_error() {
 #[test]
 fn s9_single_sig_purpose_without_type_refused() {
     let o = single(&["--origin", "@0=m/45'/1'/0'"]);
-    refused(&o, 2, "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>");
+    refused(&o, 64, "error: --origin names no single-sig type (its purpose is not 44h, 49h, 84h or 86h); add --template <bip44|bip49|bip84|bip86>");
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn s10_single_sig_account_beside_origin_refused() {
     let o = single(&["--origin", "@0=m/84'/1'/5'", "--account", "5"]);
     refused(
         &o,
-        2,
+        64,
         "error: --origin gives the whole path, account included; drop --account or drop --origin.",
     );
 }
@@ -297,7 +297,7 @@ fn k5_cosigner_without_equals_withholds_the_value() {
     let o = restore(MU, &["--network", "mainnet", "--cosigner", "SECRETVALUE"]);
     refused(
         &o,
-        1,
+        2,
         "error: --cosigner expects @N=<mk1|xpub>; the value has no `=` (input withheld)",
     );
     assert!(!o.stderr.contains("SECRETVALUE"), "{}", o.stderr);

@@ -47,7 +47,7 @@ printf '%s' '<your phrase>' \
 
 (The phrase comes on stdin and both passphrases from the environment:
 `mnemonic` refuses a phrase or passphrase typed on the command line,
-exit 2. See [Secret material on argv is REFUSED](#argv-refusal).)
+exit 8. See [Secret material on argv is REFUSED](#argv-refusal).)
 
 The two arguments are now independent. On a composite
 `(seedqr|phrase|entropy) → bip38` edge, `--bip38-passphrase` is

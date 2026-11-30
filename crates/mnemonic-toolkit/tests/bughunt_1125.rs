@@ -780,7 +780,7 @@ fn x4_wif_slot_is_refused_at_mint() {
             args.extend(["--slot", &seed_slot]);
         }
         let o = run(&args);
-        assert_eq!(o.code, 1, "{template}: {}", o.stderr);
+        assert_eq!(o.code, 2, "{template}: {}", o.stderr);
         assert!(o.stderr.contains("@0.wif is refused"), "{}", o.stderr);
         assert!(o.stdout.is_empty(), "nothing minted");
     }

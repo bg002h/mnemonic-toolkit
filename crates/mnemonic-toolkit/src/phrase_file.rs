@@ -589,24 +589,26 @@ pub(crate) fn write_new(
     })
 }
 
-/// Validate `--phrase-out-dir <DIR>` (spec §2.5).
+/// Validate `--phrase-out-dir <DIR>` (spec §2.5). Exit-code spec: `-` is a
+/// bad command-line setting (64); a directory that is missing, not a
+/// directory or unreadable is a system failure (32).
 pub(crate) fn check_dir(dir: &Path) -> Result<(), ToolkitError> {
     if dir.as_os_str() == "-" {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--phrase-out-dir -: stdout is not accepted; give an existing directory".into(),
         ));
     }
     match fs::metadata(dir) {
         Ok(m) if m.is_dir() => Ok(()),
-        Ok(_) => Err(ToolkitError::BadInput(format!(
+        Ok(_) => Err(ToolkitError::IoFailure(format!(
             "--phrase-out-dir {}: not a directory",
             dir.display()
         ))),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(ToolkitError::BadInput(format!(
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(ToolkitError::IoFailure(format!(
             "--phrase-out-dir {}: no such directory (it is never created)",
             dir.display()
         ))),
-        Err(e) => Err(ToolkitError::BadInput(format!(
+        Err(e) => Err(ToolkitError::IoFailure(format!(
             "--phrase-out-dir {}: {e}",
             dir.display()
         ))),
@@ -770,7 +772,7 @@ mod tests {
             ..Faults::default()
         };
         let e = write_new(d.path(), "seed-x.txt", WORDS, faults).unwrap_err();
-        assert_eq!(e.exit_code(), 1);
+        assert_eq!(e.exit_code(), crate::exit_code::IO);
         assert!(matches!(e, ToolkitError::Io(_)), "{e:?}");
         assert!(entries(d.path()).is_empty(), "{:?}", entries(d.path()));
     }

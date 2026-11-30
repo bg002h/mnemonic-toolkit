@@ -157,7 +157,7 @@ fn assert_four_warnings(stderr: &str, internal_phrase: &str) {
 
 /// A refusal: exit 1, nothing on stdout, `needle` in stderr.
 fn assert_refused(o: &Out, needles: &[&str]) {
-    assert_eq!(o.code, 1, "exit 1 expected; stderr:\n{}", o.stderr);
+    assert_eq!(o.code, 2, "exit 2 expected; stderr:\n{}", o.stderr);
     assert!(
         o.stdout.is_empty(),
         "a refusal writes nothing to stdout: {}",
@@ -824,7 +824,7 @@ fn coldcard_taproot_refusal_points_to_edge() {
             "2",
             &abc(),
         ));
-        assert_eq!(o.code, 1, "{}", o.stderr);
+        assert_eq!(o.code, 2, "{}", o.stderr);
         assert!(
             o.stderr
                 .contains("For a Coldcard running Edge firmware, use --format coldcard-edge."),

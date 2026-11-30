@@ -46,7 +46,7 @@ The four required flags:
   (BIP-85 canonical) or `--from phrase=-` (with `--language`, and
   `--passphrase @env:VAR` for a passphrase: stdin is already taken,
   so `--passphrase -` and `--passphrase-stdin` cannot be used). An
-  inline value is refused (exit 2); see
+  inline value is refused (exit 8); see
   [Secret material on argv is REFUSED](#argv-refusal).
 - **`--application`** — what kind of child secret to derive. Listed
   below.

@@ -232,7 +232,7 @@ fn network_check<E: Write>(
 /// user did not supply (Brian's ruling of 2026-11-26,
 /// `tk-bh1125-decision-descriptor-vs-template-multisig`): the cards are
 /// written in full, and 4 says "verify before trusting".
-pub const EXIT_CHOSEN_ORIGIN: u8 = 4;
+pub const EXIT_CHOSEN_ORIGIN: u8 = crate::exit_code::UNVERIFIED;
 
 /// Returns the exit status: 0, or [`EXIT_CHOSEN_ORIGIN`].
 pub fn run<W: Write, E: Write>(
@@ -394,7 +394,7 @@ pub fn run<W: Write, E: Write>(
             (Some(s), None) => s.clone(),
             (None, Some(p)) => std::fs::read_to_string(p)
                 .map_err(|e| {
-                    ToolkitError::DescriptorParse(format!("--descriptor-file {}: {e}", p.display()))
+                    crate::error::read_error(format!("--descriptor-file {}", p.display()), e)
                 })?
                 .trim_end()
                 .to_string(),
@@ -548,7 +548,7 @@ fn bundle_run_unified<W: Write, E: Write>(
 
     let template = args
         .template
-        .ok_or_else(|| ToolkitError::BadInput("--template required for --slot dispatch".into()))?;
+        .ok_or_else(|| ToolkitError::Usage("--template required for --slot dispatch".into()))?;
 
     // Bug hunt 2026-11-25 X4: a `@N.wif=` slot is one fixed key, not an HD key.
     // Minting it wrote the WIF's public key as a depth-0 "xpub" with an all-zero
@@ -1767,9 +1767,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     let descriptor_str = match (&args.descriptor, &args.descriptor_file) {
         (Some(s), None) => s.clone(),
         (None, Some(p)) => std::fs::read_to_string(p)
-            .map_err(|e| {
-                ToolkitError::DescriptorParse(format!("--descriptor-file {}: {e}", p.display()))
-            })?
+            .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
             .trim_end()
             .to_string(),
         _ => unreachable!("clap conflicts_with rules out both / pre-checks rule out neither"),
@@ -1822,7 +1820,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
 
     // v0.19.0 SPEC §4.12.g — DESCRIPTOR_WITH_NONZERO_ACCOUNT canonicity-gated.
     if !is_non_canonical && args.account != 0 {
-        return Err(ToolkitError::ModeViolation {
+        return Err(ToolkitError::ModeInputViolation {
             mode: "descriptor",
             flag: "--account",
             message: mode_text::DESCRIPTOR_WITH_NONZERO_ACCOUNT,
@@ -2619,7 +2617,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     {
         use crate::slot_input::SlotSubkey as K;
         let sub = s.subkey.as_str();
-        return Err(ToolkitError::BadInput(match s.subkey {
+        return Err(ToolkitError::Usage(match s.subkey {
             K::Entropy | K::Ms1 | K::Seedqr => format!(
                 "--slot @{n}.{sub}=: not supported with --import-json; only --slot @N.phrase= can \
                  add a seed to a watch-only cosigner. Get the phrase with: mnemonic convert \
@@ -3003,8 +3001,11 @@ pub(crate) fn bind_descriptor_mode_paths(
             && new_paths[*idx as usize] != user_origin
         {
             let inline_path = origin_to_derivation_path(&new_paths[*idx as usize])?;
+            // Exit 2 (Brian, 2026-11-26, exit-code spec §2b item 5): the
+            // slot's path and the inline path are two parts of one input that
+            // disagree, as a slot fingerprint against its annotation is.
             return Err(ToolkitError::SlotInputViolation {
-                kind: "path-mismatch",
+                kind: "path-conflict",
                 message: format!(
                     "slot @{idx} path mismatch: --slot says {user_path}, descriptor inline [.../{inline_path}] disagrees; supply consistent values or remove one source."
                 ),
@@ -3324,7 +3325,7 @@ fn write_explicit<E: Write>(
     forms: &[String],
     redacted: &mut bool,
 ) -> Result<(), ToolkitError> {
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     if !forms.is_empty() {
         let tail = if cmd.is_some() { ", and run:" } else { "." };
         writeln!(
@@ -3365,7 +3366,7 @@ fn emit_chosen_origin_warning<E: Write>(
     if chosen.is_empty() {
         return Ok(false);
     }
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     let idx_list = chosen
         .iter()
         .map(|c| format!("@{}", c.idx))
@@ -3469,7 +3470,7 @@ fn emit_template_family_warning<E: Write>(
     if defaulted.is_empty() {
         return Ok(false);
     }
-    let w = |e: std::io::Error| ToolkitError::BadInput(format!("stderr write: {e}"));
+    let w = |e: std::io::Error| ToolkitError::IoFailure(format!("stderr write: {e}"));
     let family = MultisigPathFamily::default();
     let path =
         family.default_origin_path(network, account, template.bip48_script_type().unwrap_or(0));
@@ -3974,7 +3975,7 @@ fn apply_stdin_substitutions(
     // written, before `@env:` resolution.
     let has_slot_stdin = !slot_stdin_idxs.is_empty();
     if pp_reads_stdin && has_slot_stdin {
-        return Err(ToolkitError::BadInput(format!(
+        return Err(ToolkitError::Usage(format!(
             "{} cannot be used with --slot @N.<secret>=- (single stdin per invocation)",
             crate::passphrase_input::stdin_spelling(owned.passphrase_stdin)
         )));

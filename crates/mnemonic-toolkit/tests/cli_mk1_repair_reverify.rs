@@ -446,16 +446,17 @@ fn cell_4_1d_auto_repair_does_not_short_circuit_on_miscorrection() {
 /// workflow (`44-mk-cli.md:247`-style single-plate repair) at the toolkit
 /// `mnemonic repair` surface.
 #[test]
-fn cell_4_2_partial_set_single_plate_repair_exit_4_unverified() {
+fn cell_4_2_partial_set_single_plate_repair_exit_16_incomplete_set() {
     let bad_chunk1 = flip_at(CHUNK1, 25); // genuine 1-substitution — within t<=4
     Command::cargo_bin("mnemonic")
         .unwrap()
         .args(["repair", "--mk1", &bad_chunk1])
         .assert()
-        .code(4)
+        .code(16)
         .stdout(predicate::str::contains(CHUNK1))
-        .stderr(predicate::str::contains("UNVERIFIED"))
-        .stderr(predicate::str::contains("BIP-93"));
+        // Decision 7: an incomplete set is 16, not 20; the rest of the set
+        // verifies it on reassembly, and stderr says so.
+        .stderr(predicate::str::contains("INCOMPLETE mk1 chunk set"));
 }
 
 /// Auto-repair on a partial (single-chunk) mk1 correction must NOT
@@ -499,7 +500,7 @@ fn cell_4_3_genuine_t4_full_set_correction_still_blesses_exit_5() {
         .unwrap()
         .args(["repair", "--mk1", CHUNK0, "--mk1", &bad_chunk1])
         .assert()
-        .code(5)
+        .code(16)
         .stdout(predicate::str::contains("# Repair report"))
         .stdout(predicate::str::contains(CHUNK0))
         .stdout(predicate::str::contains(CHUNK1))
@@ -762,3 +763,301 @@ const _: () = assert!(
 // payload. No live fixture can therefore reach `Ok(_)` here at all; the
 // demote is kept for defense-in-depth / documentation symmetry with the
 // md1 fix, not for test coverage.
+
+/// Constellation exit codes R6 (decision 5): a verb that decodes a damaged
+/// card by correcting it, and uses the corrected value, exits with bit 16 set
+/// and says on stderr that the plate is damaged. mk-codec corrects inside
+/// `decode`, so without this the damage would pass unnoticed.
+#[test]
+fn r6_inspect_with_a_corrected_mk1_sets_bit_16_and_says_so() {
+    let bad_chunk1 = flip_at(CHUNK1, 25);
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .env("MNEMONIC_FORCE_TTY", "0")
+        .args(["inspect", "--mk1", CHUNK0, "--mk1", &bad_chunk1])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(16), "stderr: {stderr}");
+    assert!(
+        stderr.contains("a damaged card was corrected by BCH error correction"),
+        "stderr: {stderr}"
+    );
+    // The clean set decodes with no note and exit 0.
+    let clean = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .env("MNEMONIC_FORCE_TTY", "0")
+        .args(["inspect", "--mk1", CHUNK0, "--mk1", CHUNK1])
+        .output()
+        .unwrap();
+    let clean_err = String::from_utf8(clean.stderr).unwrap();
+    assert_eq!(clean.status.code(), Some(0), "stderr: {clean_err}");
+    assert!(!clean_err.contains("damaged card"), "stderr: {clean_err}");
+}
+
+// ============================================================================
+// Exit-code spec decision 6 (review C1, I2): `mnemonic repair --mk1` decodes
+// every group, touched or not, and prints a corrected single string or an
+// unparseable chunk with INVALID, exactly as `mk repair` does. The table holds
+// `mk repair`'s codes on mk-codec's negative vectors N6..N21 (measured with
+// mk-cli at its exit-code cutover), clean and with one substitution in the
+// first string; `true` when the strings are printed. With `MK_BIN` set to an
+// `mk` binary, the test also runs it on every row and requires the same.
+// ============================================================================
+
+/// mk-codec's corpus as this build resolves it (`vendor/mk-codec`).
+fn mk_negative_vectors() -> Vec<(String, Vec<String>)> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vendor/mk-codec/src/test_vectors/v0.1.json"
+    );
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("read mk vectors"))
+            .expect("parse mk vectors");
+    v["vectors"]
+        .as_array()
+        .expect("vectors")
+        .iter()
+        .filter_map(|e| {
+            let name = e["name"].as_str()?.to_string();
+            let n: u32 = name.strip_prefix('N')?.split('_').next()?.parse().ok()?;
+            if !(6..=21).contains(&n) {
+                return None;
+            }
+            let strings = e["input"]["strings"]
+                .as_array()?
+                .iter()
+                .map(|s| s.as_str().unwrap().to_string())
+                .collect();
+            Some((name, strings))
+        })
+        .collect()
+}
+
+/// One substitution 8 characters from the end of `s` (inside the checksum
+/// of every vector, so the header and payload stay as the vector has them).
+fn substitute_near_end(s: &str) -> String {
+    let i = s.len() - 8;
+    let c = s.as_bytes()[i] as char;
+    let next = ALPHABET[(char_to_5bit(c) as usize + 1) % 32] as char;
+    format!("{}{}{}", &s[..i], next, &s[i + 1..])
+}
+
+fn run_codes(bin: &str, args: &[String]) -> (i32, bool) {
+    let out = std::process::Command::new(bin)
+        .args(args)
+        .output()
+        .expect("run");
+    (
+        out.status.code().expect("exit code"),
+        !String::from_utf8_lossy(&out.stdout).trim().is_empty(),
+    )
+}
+
+/// (exit code, whether anything was printed on stdout)
+type CodePrinted = (i32, bool);
+
+#[test]
+fn c1_mk_negative_vectors_repair_as_mk_does() {
+    // name prefix -> ((clean code, printed), (one substitution, printed))
+    let expected: &[(&str, CodePrinted, CodePrinted)] = &[
+        // Final-review ruling (a): a chunk whose header does not parse is
+        // refused clean (nothing printed) and printed at 22 when corrected.
+        ("N6_", (2, false), (22, true)),
+        ("N7_", (2, false), (22, true)),
+        // N8 is two chunks under different chunk_set_ids covering both
+        // indices: Brian's ruling of 2026-11-26 (spec §2b item 3) refuses
+        // it, clean or corrected (it was 0 / 16, two incomplete groups).
+        ("N8_", (2, false), (2, false)),
+        ("N9_", (2, false), (22, true)),
+        ("N10_", (2, false), (22, true)),
+        ("N11_", (2, false), (2, false)),
+        ("N12_", (2, false), (2, false)),
+        ("N13_", (2, false), (2, false)),
+        ("N14_", (2, false), (2, false)),
+        ("N15_", (2, false), (2, false)),
+        ("N16_", (2, false), (2, false)),
+        ("N17_", (2, false), (2, false)),
+        ("N18_", (2, false), (2, false)),
+        ("N19_", (2, false), (2, false)),
+        ("N20_", (2, false), (2, false)),
+        ("N21_", (2, false), (2, false)),
+    ];
+    let vectors = mk_negative_vectors();
+    assert_eq!(vectors.len(), expected.len(), "N6..N21 all present");
+    let mnemonic = assert_cmd::cargo::cargo_bin("mnemonic");
+    let mk = std::env::var("MK_BIN").ok();
+    for (name, strings) in &vectors {
+        let row = expected
+            .iter()
+            .find(|(p, _, _)| name.starts_with(p))
+            .unwrap_or_else(|| panic!("no expected row for {name}"));
+        let mut damaged = strings.clone();
+        damaged[0] = substitute_near_end(&strings[0]);
+        for (label, input, want) in [
+            ("clean", strings, row.1),
+            ("one substitution", &damaged, row.2),
+        ] {
+            let args: Vec<String> = std::iter::once("repair".to_string())
+                .chain(input.iter().flat_map(|s| ["--mk1".to_string(), s.clone()]))
+                .collect();
+            let got = run_codes(mnemonic.to_str().unwrap(), &args);
+            assert_eq!(got, want, "{name} {label}: mnemonic repair --mk1");
+            if let Some(mk) = &mk {
+                let mk_args: Vec<String> = std::iter::once("repair".to_string())
+                    .chain(input.iter().cloned())
+                    .collect();
+                assert_eq!(run_codes(mk, &mk_args), got, "{name} {label}: mk repair");
+            }
+        }
+    }
+}
+
+/// Final-review ruling (c): a malformed mk1 chunk set (an index twice, more
+/// chunks than declared) is not one card's set, so nothing later can verify
+/// it: 2 with nothing printed, clean or corrected, as `md repair` and
+/// `mk repair` do.
+#[test]
+fn final_c_malformed_mk1_set_is_2_with_nothing_printed() {
+    let mnemonic = assert_cmd::cargo::cargo_bin("mnemonic");
+    let mk = std::env::var("MK_BIN").ok();
+    let cases: Vec<(&str, Vec<String>)> = vec![
+        ("an index twice", vec![CHUNK0.into(), CHUNK0.into()]),
+        (
+            "an index twice, one corrected",
+            vec![CHUNK0.into(), substitute_near_end(CHUNK0)],
+        ),
+        (
+            "more chunks than declared",
+            vec![CHUNK0.into(), CHUNK1.into(), CHUNK1.into()],
+        ),
+    ];
+    for (label, strings) in cases {
+        let args: Vec<String> = std::iter::once("repair".to_string())
+            .chain(
+                strings
+                    .iter()
+                    .flat_map(|s| ["--mk1".to_string(), s.clone()]),
+            )
+            .collect();
+        let got = run_codes(mnemonic.to_str().unwrap(), &args);
+        assert_eq!(got, (2, false), "{label}: mnemonic repair --mk1");
+        if let Some(mk) = &mk {
+            let mk_args: Vec<String> = std::iter::once("repair".to_string())
+                .chain(strings.iter().cloned())
+                .collect();
+            assert_eq!(run_codes(mk, &mk_args), got, "{label}: mk repair");
+        }
+    }
+}
+
+/// Final-review ruling (d): `repair --json` marks an incomplete mk1 set with
+/// `"incomplete": true` (the field `mk repair --json` and `md repair --json`
+/// use), clean or corrected; a complete card's envelope has no such field.
+#[test]
+fn final_d_json_marks_an_incomplete_mk1_set() {
+    for (label, chunk, code) in [
+        ("clean lone chunk", CHUNK0.to_string(), 0),
+        ("corrected lone chunk", substitute_near_end(CHUNK0), 16),
+    ] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["repair", "--json", "--mk1", &chunk])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{label}");
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        assert_eq!(v["incomplete"], true, "{label}: {v}");
+    }
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--json", "--mk1", CHUNK0, "--mk1", CHUNK1])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    assert!(v.get("incomplete").is_none(), "complete card: {v}");
+}
+
+/// Brian's ruling of 2026-11-26 on exit-code spec §2b item 3: chunks with
+/// different `chunk_set_id`s whose indices together cover every index of
+/// the set are refused as INVALID (2) with nothing printed, clean or
+/// corrected, as a suspected miscorrection or two cards mixed (`md` refuses
+/// chunks of two cards the same way). Decision 7 is kept: groups that do not
+/// cover every index between them stay incomplete sets (0 clean, 16
+/// corrected), and a complete card beside another card's lone chunk is a
+/// card plus an incomplete set.
+#[test]
+fn ruling_3_mixed_set_ids_covering_every_index_is_2() {
+    let mnemonic = assert_cmd::cargo::cargo_bin("mnemonic");
+    let mk = std::env::var("MK_BIN").ok();
+    let cases: Vec<(&str, Vec<String>, CodePrinted)> = vec![
+        (
+            "two ids, indices 0 and 1, clean",
+            vec![CHUNK0.into(), SECOND_CHUNK1.into()],
+            (2, false),
+        ),
+        (
+            "two ids, indices 1 and 0, clean",
+            vec![SECOND_CHUNK1.into(), CHUNK0.into()],
+            (2, false),
+        ),
+        (
+            "two ids, indices 0 and 1, one corrected",
+            vec![substitute_near_end(CHUNK0), SECOND_CHUNK1.into()],
+            (2, false),
+        ),
+        (
+            "two ids, both index 0 (no cover): two incomplete sets",
+            vec![CHUNK0.into(), SECOND_CHUNK0.into()],
+            (0, true),
+        ),
+        (
+            "two ids, both index 0, one corrected: two incomplete sets",
+            vec![substitute_near_end(CHUNK0), SECOND_CHUNK0.into()],
+            (16, true),
+        ),
+        (
+            "a complete card and another card's lone chunk",
+            vec![CHUNK0.into(), CHUNK1.into(), SECOND_CHUNK1.into()],
+            (0, true),
+        ),
+    ];
+    for (label, strings, want) in cases {
+        let args: Vec<String> = std::iter::once("repair".to_string())
+            .chain(
+                strings
+                    .iter()
+                    .flat_map(|s| ["--mk1".to_string(), s.clone()]),
+            )
+            .collect();
+        let got = run_codes(mnemonic.to_str().unwrap(), &args);
+        assert_eq!(got, want, "{label}: mnemonic repair --mk1");
+        let json_args: Vec<String> = ["repair".to_string(), "--json".to_string()]
+            .into_iter()
+            .chain(args.iter().skip(1).cloned())
+            .collect();
+        assert_eq!(
+            run_codes(mnemonic.to_str().unwrap(), &json_args),
+            want,
+            "{label}: mnemonic repair --json --mk1"
+        );
+        if let Some(mk) = &mk {
+            let mk_args: Vec<String> = std::iter::once("repair".to_string())
+                .chain(strings.iter().cloned())
+                .collect();
+            assert_eq!(run_codes(mk, &mk_args), want, "{label}: mk repair");
+        }
+    }
+    // The refusal names the split.
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--mk1", CHUNK0, "--mk1", SECOND_CHUNK1])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("different chunk_set_id"),
+        "the refusal names the split: {stderr}"
+    );
+}
