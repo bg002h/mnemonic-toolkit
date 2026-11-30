@@ -23,13 +23,7 @@ fn rows() -> Vec<(&'static str, Via, Vec<&'static str>)> {
             "convert --from phrase=-",
             Stdin,
             vec![
-                "convert",
-                "--from",
-                "phrase=-",
-                "--to",
-                "xpub",
-                "--scheme",
-                "bip84",
+                "convert", "--from", "phrase=-", "--to", "xpub", "--scheme", "bip84",
             ],
         ),
         (

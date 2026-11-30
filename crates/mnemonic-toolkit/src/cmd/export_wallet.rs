@@ -592,8 +592,7 @@ pub fn run<W: Write, E: Write>(
         )
     {
         return Err(ToolkitError::Usage(
-            "--taproot-internal-key applies only to --scheme tr-multi-a / tr-sortedmulti-a"
-                .into(),
+            "--taproot-internal-key applies only to --scheme tr-multi-a / tr-sortedmulti-a".into(),
         ));
     }
 

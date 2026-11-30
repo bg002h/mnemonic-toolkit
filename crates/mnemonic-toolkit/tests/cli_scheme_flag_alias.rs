@@ -378,7 +378,7 @@ fn origin_ruling_refusals_name_scheme_under_either_spelling() {
     args.extend(["{flag}".into(), "bip84".into()]);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let o = assert_alias_identical(&args, "--template");
-    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert_eq!(o.code, 64, "{}", o.stderr);
     assert!(o.stdout.is_empty(), "{}", o.stdout);
     assert!(
         o.stderr
