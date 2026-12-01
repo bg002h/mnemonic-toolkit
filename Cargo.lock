@@ -740,7 +740,7 @@ checksum = "82f069b781d77f77f7f35fc4e3bca2b88995e5f6235222f3a6aecc988b5127be"
 
 [[package]]
 name = "mnemonic-toolkit"
-version = "0.109.0"
+version = "0.110.0"
 dependencies = [
  "aes",
  "assert_cmd",

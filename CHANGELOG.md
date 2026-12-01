@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.110.0] — 2026-12-01
+
 - **`export-wallet --language` is hidden and ignored with a note.** export-wallet reads
   only public keys, so no wordlist applies. `--help` and `gui-schema` no longer list it; a run that passes it prints
   `note: export-wallet ignores --language: ...`. A later release refuses it. (dead-code sweep tk-6)
