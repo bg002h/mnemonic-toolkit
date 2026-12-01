@@ -1,0 +1,23 @@
+{
+  "wallet_name": "core2",
+  "descriptors": [
+    {
+      "desc": "wpkh([b8688df1/84'/1'/0']xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX/<0;1>/*)#kp2zyfzl",
+      "active": true,
+      "internal": false,
+      "range": [
+        0,
+        1000
+      ]
+    },
+    {
+      "desc": "wpkh([73c5da0a/84'/1'/0']tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#gwycrcrh",
+      "active": true,
+      "internal": false,
+      "range": [
+        0,
+        1000
+      ]
+    }
+  ]
+}

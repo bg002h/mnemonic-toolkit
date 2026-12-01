@@ -177,13 +177,8 @@ fn a_failing_run_contributes_nothing_to_stdout() {
             "input that is not a transaction",
             vec!["encode".into(), "--qr".into()],
         ),
-        (
-            "a transaction on argv (§8.2f)",
-            vec![
-                "encode".into(),
-                even()["raw_hex"].as_str().unwrap().to_string(),
-            ],
-        ),
+        // FIX_mt_argv_1130: a transaction on argv (§8.2f) is used as given and
+        // succeeds, so it is no longer a failing case.
     ];
     for (name, args) in cases {
         let mut c = mt();

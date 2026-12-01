@@ -7,8 +7,8 @@ entropy bytes in a BIP-93 / codex32 envelope — the seed card that
 recovers the wallet on its own.
 
 The `ms` tab's pinned upstream version is
-`ms-cli v0.20.1` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: ms 0.20.1`.
+`ms-cli v0.22.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: ms 0.22.0`.
 
 ## Subcommand index
 
@@ -29,7 +29,7 @@ The eleven subcommands group into six families:
     validity (and optional `--phrase` round-trip).
 - **Derive + repair.** Public derivation + BCH error correction.
   - [`ms derive`](#ms-derive)\index{ms derive} — read-only master
-    fingerprint and (with `--template`) an account xpub. No
+    fingerprint and (with `--origin-path`) an account xpub. No
     private keys reach stdout.
   - [`ms repair`](#ms-repair)\index{ms repair} — BCH error-correct
     a single corrupted `ms1` (up to four substitutions).
@@ -54,7 +54,7 @@ The eleven subcommands group into six families:
 
 All eleven subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form
-`Pinned: ms 0.20.1` label + subcommand selector ComboBox +
+`Pinned: ms 0.22.0` label + subcommand selector ComboBox +
 per-subcommand `?` help-icon; per-flag widgets; an action bar
 with **Copy command**, **Run** buttons; an always-on `Preview:`
 line. None of the ms-tab subcommands accept slot input

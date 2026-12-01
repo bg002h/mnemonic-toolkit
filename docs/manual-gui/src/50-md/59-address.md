@@ -33,6 +33,7 @@ Required is widget-layer).
 - [`--from-mk1-file`](#md-address-from-mk1-file) — read `mk1` key cards from a file, one per line
 - [`--seat`](#md-address-seat) — assert which card seats a slot (`@i=<chunk-set-id>[#k]`; repeating)
 - [`--experimental`](#md-address-experimental) — accept a template with a signature-free spend path
+- [`--allow-invalid-miniscript`](#md-address-allow-invalid-miniscript) — render a card whose policy is not valid miniscript (asks you to confirm)
 
 ## `--template` {#md-address-template}
 
@@ -179,6 +180,20 @@ Boolean. Accept a template with a spend path that requires no
 signature, mirroring [`md encode --experimental`](#md-encode-experimental).
 Without it, a card authored with `--experimental` could be verified but
 never rendered to addresses.
+
+## `--allow-invalid-miniscript` {#md-address-allow-invalid-miniscript}
+
+Boolean (checkbox). Renders a card whose policy is not valid
+miniscript (an untyped tree, a tap leaf whose root is not B, or a tap
+leaf that can never be satisfied), which md refuses without it. md then
+warns: funds sent to such a wallet may be unspendable, or spendable
+without a signature. Ticking the box opens the dialog **Allow invalid
+miniscript?**, which says so; only its **Allow invalid miniscript**
+button ticks the box, and **Cancel**, Escape, Enter or a click outside
+leave it unchecked (Cancel has focus). The tick is never saved or
+restored, and it clears when **Run** is clicked with it set. A run that
+carries it shows md's stderr (its WARNING) even with **show stderr**
+off. A valid card and `--template` are unaffected.
 
 ## Positional `[PHRASES]`
 

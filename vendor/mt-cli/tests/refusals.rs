@@ -361,39 +361,6 @@ fn refuses_unrecognised_input_naming_what_was_seen() {
 
 // ── §8.2f — a bearer artifact on the command line ───────────────────────────
 
-#[test]
-fn refuses_a_transaction_passed_as_a_command_line_argument() {
-    let v = base();
-    let f = tmp(&s(&v, "finalized_psbt_b64"));
-    let out = mt()
-        .env("PATH", "/nonexistent")
-        .args(["encode", "--to-label", &s(&v, "raw_hex")])
-        .arg("--in")
-        .arg(f.path())
-        .output()
-        .unwrap();
-    let err = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert_refused(
-        &String::from_utf8_lossy(&out.stdout),
-        &err,
-        out.status.code(),
-        REFUSED,
-        "§8.2f",
-    );
-    // THE REFUSAL MUST NOT ECHO IT. Printing the argument back would put the
-    // bearer material in a second place -- the defect the refusal exists to name.
-    let raw = s(&v, "raw_hex");
-    assert!(
-        !err.contains(&raw[..64]),
-        "the refusal echoed the transaction it was refusing:\n{err}"
-    );
-    assert!(
-        err.contains("shell history"),
-        "the leak is not named: {err}"
-    );
-    assert!(err.contains("ps"), "the other leak is not named: {err}");
-}
-
 /// The narrowness is load-bearing in the other direction: an ordinary label must
 /// not be mistaken for a transaction, or §8.2f refuses valid invocations.
 #[test]
@@ -404,87 +371,6 @@ fn an_ordinary_label_is_not_mistaken_for_a_transaction() {
         &["--to-label", "cold storage, safe deposit box 12"],
     );
     assert_eq!(rc, Some(OK), "a plain label tripped §8.2f: {err}");
-}
-
-/// **F-274 — the guard must NORMALISE before it CLASSIFIES.**
-///
-/// `looks_like_a_transaction` lowercases for its `mt1` arm and never trims. A
-/// bearer artifact pasted with a stray space is therefore unrecognised, falls
-/// through to clap, and **clap echoes it verbatim to stderr** — the exact leak
-/// §8.2f exists to prevent, reached by the likeliest route there is. Copying a
-/// string off a terminal, out of a note, or from a chat window brings the
-/// whitespace with it.
-///
-/// **A GENERATED CROSS-PRODUCT, not a hand list:** 4 verbs × 2 carrier classes
-/// (an `mt1` string, a raw transaction) × 4 spellings (canonical,
-/// leading-space, trailing-space, UPPERCASE) = **32 rows**. Measured before the
-/// fix, exit codes read directly: **16 leaked** — both whitespace spellings, on
-/// every verb, for both classes, each at exit 2 with the material in clap's
-/// error.
-///
-/// The canonical and UPPERCASE rows are the **positive control**. They were
-/// already caught, so without them a "fix" that refused every argument would be
-/// indistinguishable from one that recognises the carrier — and the narrowness
-/// is what `a_filename_beginning_mt1_is_not_mistaken_for_a_bearer_string`
-/// guards from the other side.
-#[test]
-fn no_spelling_of_a_bearer_argument_reaches_stderr() {
-    let corpus: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../mt-codec/src/test_vectors/mt1_v1.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
-    let mt1 = corpus["vectors"][0]["strings"][0].as_str().unwrap();
-    let raw = corpus["vectors"][0]["raw_hex"].as_str().unwrap();
-
-    let mut rows = 0;
-    for verb in ["encode", "decode", "verify", "inspect", "repair"] {
-        for (class, carrier) in [("an mt1 string", mt1), ("a raw transaction", raw)] {
-            for (spelling, arg) in [
-                ("canonical", carrier.to_string()),
-                ("leading-space", format!(" {carrier}")),
-                ("trailing-space", format!("{carrier} ")),
-                ("UPPERCASE", carrier.to_uppercase()),
-            ] {
-                rows += 1;
-                let out = mt()
-                    .env("PATH", "/nonexistent")
-                    .args([verb])
-                    .arg(&arg)
-                    .output()
-                    .unwrap();
-                let err = String::from_utf8_lossy(&out.stderr).into_owned();
-                let where_ = format!("{verb} / {class} / {spelling}");
-
-                // The material never reaches stderr, by ANY route -- the
-                // refusal's own text, or clap's echo of an argument the guard
-                // failed to recognise.
-                assert!(
-                    !err.contains(arg.trim()),
-                    "{where_}: the bearer material reached stderr\n{err}"
-                );
-                // ...and the guard is what stopped it. Absence alone would also
-                // be satisfied by a tool that accepted the argument in silence.
-                assert!(
-                    err.contains("§8.2f"),
-                    "{where_}: no §8.2f refusal; exit {:?}\n{err}",
-                    out.status.code()
-                );
-                assert_eq!(
-                    out.status.code(),
-                    Some(REFUSED),
-                    "{where_}: §8.2f is an mt refusal, so REFUSED (8) and not usage (64)"
-                );
-            }
-        }
-    }
-    assert_eq!(
-        rows, 40,
-        "the cross-product is 5 verbs x 2 classes x 4 spellings"
-    );
 }
 
 // ── §6d: `--allow-argv-secret` is a CHANNEL, not a flag ─────────────────────
@@ -640,15 +526,12 @@ fn the_argv_override_alone_is_the_bare_invocation() {
     );
 }
 
-/// **Two sources for one channel is WARNED about, never silent.**
-///
-/// `--in FILE` and admitted argv material both offer the bytes. The file wins —
-/// it is the private channel and the explicit one — but an operator whose typed
-/// argument was discarded in silence would have no way to know which of the two
-/// mt engraved. The warning names the length and the file, and never the
-/// material.
+/// **Two sources for one channel on `encode` is the §10.10 two-inputs refusal**
+/// (FIX_mt_argv_1130, ruling S3): `encode` reads exactly one transaction, and a
+/// silent or warned pick could cut a plate of the wrong one. The reading verbs
+/// join the two into one set instead (`argv_accept_warn.rs`, aw_17 and aw_25).
 #[test]
-fn material_on_argv_beside_an_in_file_is_warned_about_not_dropped() {
+fn material_on_argv_beside_an_in_file_is_the_two_inputs_refusal() {
     let v = corpus_vector();
     let raw = v["raw_hex"].as_str().unwrap().to_string();
     let other = v["raw_hex"].as_str().unwrap().to_string();
@@ -663,18 +546,19 @@ fn material_on_argv_beside_an_in_file_is_warned_about_not_dropped() {
         .output()
         .unwrap();
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert!(out.status.success(), "{err}");
+    assert_eq!(out.status.code(), Some(USAGE), "{err}");
+    assert!(out.stdout.is_empty());
     assert!(
-        err.contains("--in was given too"),
-        "the discarded argv material was not mentioned:\n{err}"
+        err.contains("mt encode: REFUSED — §10.10, --in and argument 3 name two different inputs"),
+        "{err}"
+    );
+    assert!(
+        !err.contains("--in was given too"),
+        "the two-source warning is deleted:\n{err}"
     );
     assert!(
         !err.contains(&raw),
-        "the warning echoed the material:\n{err}"
-    );
-    assert!(
-        err.contains(&f.path().display().to_string()),
-        "the warning does not say WHICH source was read:\n{err}"
+        "the refusal echoed the material:\n{err}"
     );
 }
 
@@ -950,6 +834,89 @@ fn refuses_ms1_without_echoing_any_of_it() {
             "{verb}: a secret refusal wrote to stdout"
         );
     }
+}
+
+/// The `even` corpus set (design/vectors/mt1_v1_vectors.md), a valid 6-string
+/// mt1 set that `decode` and `verify` read clean.
+const EVEN_MT1: &str = "\
+mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax
+mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp
+mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5
+mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz
+mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve
+mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf
+";
+
+/// Bug hunt 2026-11-25 T2: §8.9 looked only at the first 64 bytes, so an ms1
+/// string after a valid mt1 set (or after a long comment line) was not refused:
+/// `verify` printed `OK` and exited 0. Every verb must refuse it by §8.9,
+/// wherever it sits, and echo none of it.
+#[test]
+fn bh1125_t2_ms1_anywhere_in_the_input_is_refused() {
+    let after_set = format!("{EVEN_MT1}{MS1}\n");
+    let after_comment =
+        format!("# backup of my seed, written 2026-11-25, keep safe and never share!!\n{MS1}\n");
+    let mid_line = format!("{EVEN_MT1}seed: {} plate 1\n", MS1.to_uppercase());
+    for (label, body) in [
+        ("after-set", &after_set),
+        ("after-comment", &after_comment),
+        ("mid-line", &mid_line),
+    ] {
+        for verb in ["encode", "decode", "verify", "inspect"] {
+            let f = tmp(body);
+            let out = mt().args([verb, "--in"]).arg(f.path()).output().unwrap();
+            let err = String::from_utf8_lossy(&out.stderr).into_owned();
+            assert_eq!(
+                out.status.code(),
+                Some(INVALID),
+                "{label}/{verb} accepted ms1:\n{err}"
+            );
+            assert!(
+                err.contains("REFUSED — §8.9,"),
+                "{label}/{verb}: expected §8.9, got:\n{err}"
+            );
+            assert!(
+                !err.to_ascii_lowercase().contains(&MS1[3..11]),
+                "{label}/{verb}: echoed the secret:\n{err}"
+            );
+            assert!(out.stdout.is_empty(), "{label}/{verb} wrote to stdout");
+        }
+    }
+
+    // The control: the same set with no ms1 still verifies.
+    let f = tmp(EVEN_MT1);
+    mt().args(["verify", "--in"])
+        .arg(f.path())
+        .assert()
+        .success();
+}
+
+/// The T2 scan must not refuse a BINARY PSBT whose bytes happen to hold
+/// `\nms1…`: binary is recognised before any whitespace handling (§8.2e), and
+/// no "line" of it is text. Whatever `encode` says about these bytes, it is not
+/// §8.9.
+#[test]
+fn bh1125_t2_a_binary_psbt_is_not_scanned_for_ms1() {
+    let mut bytes = b"psbt\xff\x01\x00\x0a".to_vec();
+    bytes.extend_from_slice(format!("\n{}\n", &MS1).as_bytes());
+    let mut f = tempfile::NamedTempFile::new().unwrap();
+    f.write_all(&bytes).unwrap();
+    f.flush().unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(f.path(), std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let out = mt()
+        .args(["encode", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(
+        !err.contains("§8.9"),
+        "a binary PSBT was read as text:\n{err}"
+    );
 }
 
 // ── shared ──────────────────────────────────────────────────────────────────
@@ -1367,27 +1334,6 @@ fn a_filename_beginning_mt1_is_not_mistaken_for_a_bearer_string() {
         !String::from_utf8_lossy(&out.stderr).contains("§8.2f"),
         "the relative filename was refused"
     );
-}
-
-/// The control, in the other direction: a REAL `mt1` string on the command line
-/// must still be refused. Only the pair proves the charset test narrowed the
-/// recogniser rather than disabling it.
-#[test]
-fn a_real_mt1_string_on_the_command_line_is_still_refused() {
-    let corpus: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../mt-codec/src/test_vectors/mt1_v1.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
-    let string = corpus["vectors"][0]["strings"][0].as_str().unwrap();
-    let out = mt().args(["verify", string]).output().unwrap();
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(REFUSED));
-    assert!(err.contains("REFUSED — §8.2f,"), "got: {err}");
-    assert!(err.contains("an mt1 set"), "got: {err}");
 }
 
 /// **The legend would have engraved an amount nobody is sent.** It printed the
@@ -2305,88 +2251,6 @@ fn grouped(s: &str, n: usize, sep: &str) -> String {
         .join(sep)
 }
 
-/// **Every grouped and elided spelling of an mt1 string, on every verb, is the
-/// §8.2f refusal, and none of it reaches stderr.**
-///
-/// A GENERATED CROSS-PRODUCT like F-274's: 5 verbs x 11 spellings. The
-/// spellings are the ones `mt encode` itself prints (`--group-size` with the
-/// default space, a tab, `--elide-prefix` with and without grouping), the ones
-/// an operator copying a plate types (dashes, UPPERCASE, the `1` misread as
-/// `l`), the whole set in one quoted token, and the material as a flag value
-/// (`--in <x>`, `--in=<x>`), whose "cannot read" refusal would echo it too.
-#[test]
-fn grouped_and_elided_mt1_on_argv_is_refused_and_never_echoed() {
-    let v = corpus_vector();
-    let full = v["strings"][0].as_str().unwrap().to_string();
-    let elided = v["strings_elided"][1].as_str().unwrap().to_string();
-    assert!(!elided.starts_with("mt1"), "the corpus elides strings 2..n");
-    let all: Vec<String> = v["strings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| grouped(s.as_str().unwrap(), 4, " "))
-        .collect();
-
-    let spellings: Vec<(&str, Vec<String>)> = vec![
-        ("grouped 4, space", vec![grouped(&full, 4, " ")]),
-        ("grouped 5, tab", vec![grouped(&full, 5, "\t")]),
-        ("grouped 4, dash", vec![grouped(&full, 4, "-")]),
-        (
-            "grouped, UPPERCASE",
-            vec![grouped(&full, 4, " ").to_uppercase()],
-        ),
-        (
-            "grouped, `1` read as `l`",
-            vec![grouped(&full.replacen("mt1", "mtl", 1), 4, " ")],
-        ),
-        ("elided", vec![elided.clone()]),
-        ("elided, grouped 4", vec![grouped(&elided, 4, " ")]),
-        (
-            "elided, grouped, UPPERCASE",
-            vec![grouped(&elided, 6, " ").to_uppercase()],
-        ),
-        ("the whole set, one token", vec![all.join(" ")]),
-        (
-            "--in <grouped>",
-            vec!["--in".into(), grouped(&full, 4, " ")],
-        ),
-        (
-            "--in=<grouped>",
-            vec![format!("--in={}", grouped(&full, 4, " "))],
-        ),
-    ];
-
-    let mut rows = 0;
-    for verb in ["encode", "decode", "verify", "inspect", "repair"] {
-        for (spelling, args) in &spellings {
-            rows += 1;
-            let out = mt().arg(verb).args(args).output().unwrap();
-            let err = String::from_utf8_lossy(&out.stderr).into_owned();
-            let where_ = format!("{verb} / {spelling}");
-            let material = args.last().unwrap();
-            assert!(
-                !leaks(material, &err),
-                "{where_}: the bearer material reached stderr\n{err}"
-            );
-            assert_eq!(
-                out.status.code(),
-                Some(REFUSED),
-                "{where_}: §8.2f is REFUSED (8), not usage (64)\n{err}"
-            );
-            assert!(
-                err.starts_with(&format!("mt {verb}: REFUSED — §8.2f")),
-                "{where_}: the refusal must name `mt {verb}`\n{err}"
-            );
-            assert!(
-                err.contains("shell history") && err.contains(&format!("mt {verb}")),
-                "{where_}: the purge remedy is missing\n{err}"
-            );
-            assert!(out.stdout.is_empty(), "{where_}: printed on stdout");
-        }
-    }
-    assert_eq!(rows, 55, "the cross-product is 5 verbs x 11 spellings");
-}
-
 /// **`--allow-argv-secret` admits the grouped and elided spellings exactly as
 /// it admits a plain mt1 string**: the same bytes `--in` would read, so stdout
 /// equals the `--in` control's, byte for byte, and nothing is echoed.
@@ -2567,68 +2431,22 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
 // zero-width characters or typographic dashes. The C2 classifier took none of
 // these, so each reached clap and was echoed whole at exit 64, and
 // `--allow-argv-secret` could not admit them. Two grids, from one table
-// (`common::argv_spellings`): what the classifier now names is REFUSED; what it
-// still does not reaches clap, whose error must not carry it.
+// (`common::argv_spellings`): what the classifier now names is WARNED about and
+// used (the first grid moved to `argv_accept_warn.rs`, aw_22; FIX_mt_argv_1130);
+// what it still does not reaches clap, whose error must not carry it.
 
 use common::argv_spellings;
 
 const VERBS: [&str; 5] = ["encode", "decode", "verify", "inspect", "repair"];
 
-/// **Every spelling the classifier names is the §8.2f refusal on every verb,
-/// and `--allow-argv-secret` admits it; none of it reaches stderr.**
-///
-/// 23 spellings x 5 verbs x {plain, with the override}.
-#[test]
-fn reader_spellings_on_argv_are_refused_and_never_echoed() {
-    let mut rows = 0;
-    for sp in argv_spellings::bearer()
-        .into_iter()
-        .filter(|s| s.classified)
-    {
-        for verb in VERBS {
-            for allow in [false, true] {
-                rows += 1;
-                let mut c = mt();
-                c.arg(verb);
-                if allow {
-                    c.arg("--allow-argv-secret");
-                }
-                let out = c.arg(&sp.token).output().unwrap();
-                let err = String::from_utf8_lossy(&out.stderr).into_owned();
-                let where_ = format!("{verb} / {} / override {allow}", sp.name);
-                assert!(
-                    !leaks(&sp.token, &err),
-                    "{where_}: the bearer material reached stderr\n{err}"
-                );
-                if allow {
-                    assert!(
-                        !err.contains("§8.2f") && !err.starts_with("error:"),
-                        "{where_}: the override must admit it, not refuse it or \
-                         hand it to the parser\n{err}"
-                    );
-                } else {
-                    assert_eq!(
-                        out.status.code(),
-                        Some(REFUSED),
-                        "{where_}: §8.2f is REFUSED (8)\n{err}"
-                    );
-                    assert!(
-                        err.starts_with(&format!("mt {verb}: REFUSED — §8.2f")),
-                        "{where_}: the refusal must name `mt {verb}`\n{err}"
-                    );
-                    assert!(out.stdout.is_empty(), "{where_}: printed on stdout");
-                }
-            }
-        }
-    }
-    assert_eq!(rows, 23 * 5 * 2, "the cross-product is 23 x 5 x 2");
-}
-
 /// **What the classifier does not name reaches clap, and clap's error does
 /// not carry it**: exit 64, the argument named by position and length, the
 /// purge recipe, on every verb, with and without the override.
 ///
-/// 7 spellings x 5 verbs x {plain, with the override}.
+/// 7 spellings x 5 verbs x {plain, with the override}, less one: `five
+/// confusables` is `mt1`-prefixed, so on decode, verify, inspect and repair it
+/// is warned about and read (S4) and leaves this grid for those four verbs
+/// (7x1 + 6x4 rows, each with and without the override).
 #[test]
 fn unclassified_bearer_spellings_reach_clap_and_are_never_echoed() {
     let mut rows = 0;
@@ -2637,6 +2455,9 @@ fn unclassified_bearer_spellings_reach_clap_and_are_never_echoed() {
         .filter(|s| !s.classified)
     {
         for verb in VERBS {
+            if sp.name == "five confusables" && verb != "encode" {
+                continue;
+            }
             for allow in [false, true] {
                 rows += 1;
                 let mut c = mt();
@@ -2671,7 +2492,7 @@ fn unclassified_bearer_spellings_reach_clap_and_are_never_echoed() {
             }
         }
     }
-    assert_eq!(rows, 7 * 5 * 2, "the cross-product is 7 x 5 x 2");
+    assert_eq!(rows, (7 + 6 * 4) * 2, "the grid is 7x1 + 6x4, each x 2");
 }
 
 /// **clap's errors carry no argument value, and keep their meaning.** A flag

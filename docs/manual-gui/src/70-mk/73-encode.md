@@ -3,7 +3,7 @@
 Encode an extended public key (xpub) plus origin metadata
 (master fingerprint, derivation path) plus at least one
 `policy_id_stub` into one or more `mk1` strings. The largest
-mk-tab subcommand: 9 flags + 0 positionals. The encoder may emit
+mk-tab subcommand: 15 flags + 0 positionals. The encoder may emit
 a single `mk1` (regular BCH variant) or split the payload across
 multiple chunks (chunked-with-long-leading-code variant) when the
 single-string size would exceed the BCH budget.
@@ -28,8 +28,8 @@ runtime UsageError surfaces if both are empty.
 
 ## Outline {#mk-encode-outline}
 
-- [`--group-size`](#mk-encode-group-size) — display grouping width, characters per group (default 5; 0 = unbroken)
-- [`--separator`](#mk-encode-separator) — display-grouping separator keyword (`space`|`hyphen`|`comma`; default `space`)
+- [`--group-size`](#mk-encode-group-size) — display grouping width, characters per group (default 0 = unbroken)
+- [`--separator`](#mk-encode-separator) — display-grouping separator (`space` only; default `space`)
 - [`--xpub`](#mk-encode-xpub) — BIP-32 extended public key (required)
 - [`--origin-fingerprint`](#mk-encode-origin-fingerprint) — master fingerprint (XOR with `--privacy-preserving`)
 - [`--origin-path`](#mk-encode-origin-path) — BIP-32 derivation path (required)
@@ -40,13 +40,16 @@ runtime UsageError surfaces if both are empty.
 - [`--force-long-code`](#mk-encode-force-long-code) — force long-code BCH variant (reserved for v0.2)
 - [`--json`](#mk-encode-json) — emit a single JSON object instead of one mk1 string per line
 - [`--chunk-set-id`](#mk-encode-chunk-set-id) — pin the 20-bit `chunk_set_id` (conformance fixtures only)
+- [`--in`](#mk-encode-in) — read the key records from a file (one `[fingerprint/path]xpub` per line)
+- [`--out`](#mk-encode-out) — write the `mk1` artifact to a file instead of stdout
+- [`--from-md1-set`](#mk-encode-from-md1-set) — derive `--policy-id-stub` from `md1` strings in a file (repeating)
 
 ## `--group-size` {#mk-encode-group-size}
 
-Number widget (range 0–65535; default `5`). mstring display
+Number widget (range 0–65535; default `0`). mstring display
 grouping: break each emitted `mk1` string into groups of N
 characters separated by [`--separator`](#mk-encode-separator).
-`0` emits an unbroken single line. **Cosmetic only** — intake
+`0` (the default) emits an unbroken single line. **Cosmetic only** — intake
 strips separators, so a grouped card and an unbroken card both
 re-ingest identically on [`mk decode`](#mk-decode) / inspect /
 verify. Display grouping is suppressed under `--json`: the JSON
@@ -54,34 +57,20 @@ verify. Display grouping is suppressed under `--json`: the JSON
 
 ## `--separator` {#mk-encode-separator}
 
-Dropdown (`space`|`hyphen`|`comma`; default `space`). The grouping
-character inserted every [`--group-size`](#mk-encode-group-size)
-characters. Non-load-bearing — like `--group-size` it affects only
-the rendered card, not the decoded bytes. The CLI also accepts the
-literal `-` / `,` / space; the GUI narrows the surface to the three
-keyword values.
+Dropdown (`space` only; default `space`). The grouping character
+inserted every [`--group-size`](#mk-encode-group-size) characters.
+`hyphen` and `comma` were retired. Non-load-bearing — like
+`--group-size` it affects only the rendered card, not the decoded
+bytes.
 
 ### Outline {#mk-encode-separator-outline}
 
 - [`space`](#mk-encode-separator-space) — ASCII space (default)
-- [`hyphen`](#mk-encode-separator-hyphen) — ASCII hyphen `-`
-- [`comma`](#mk-encode-separator-comma) — ASCII comma `,`
 
 ### `space` {#mk-encode-separator-space}
 
 ASCII space (`U+0020`). The default. Groups read as
 `mk1qp ydzkp qqsqu …`.
-
-### `hyphen` {#mk-encode-separator-hyphen}
-
-ASCII hyphen-minus (`U+002D`). Groups read as
-`mk1qp-ydzkp-qqsqu-…`. Useful when the card is copied into a
-context where runs of spaces collapse.
-
-### `comma` {#mk-encode-separator-comma}
-
-ASCII comma (`U+002C`). Groups read as
-`mk1qp,ydzkp,qqsqu,…`.
 
 ## `--xpub` {#mk-encode-xpub}
 
@@ -193,6 +182,25 @@ instead of deriving it from the payload. Chunked output only —
 single-string encodings carry no such field. It exists for vector
 regeneration and conformance fixtures; the derived default is already
 deterministic, so ordinary encoding never needs it.
+
+## `--in` {#mk-encode-in}
+
+Path. Reads the key records from FILE: `mk encode`'s own input
+material, one `[fingerprint/path]xpub` per line. Mutually exclusive
+with `--xpub`, `--origin-path`, `--origin-fingerprint` and
+`--privacy-preserving`.
+
+## `--out` {#mk-encode-out}
+
+Path. Writes the `mk1` artifact to FILE, created `0600`, instead of
+to stdout. It **overwrites** an existing file.
+
+## `--from-md1-set` {#mk-encode-from-md1-set}
+
+Path, repeating. Reads `md1` strings from FILE (what `md encode --out`
+writes) and binds their stubs exactly as repeated
+[`--from-md1`](#mk-encode-from-md1) does. Lines that are not `md1`
+strings are skipped; a file with no `md1` string is refused.
 
 ## Worked example — typical mainnet mk1 with fingerprint
 

@@ -1,0 +1,1 @@
+error: --format sparrow cannot hold this wallet: Sparrow imports taproot (P2TR) only as a single-signature key-path wallet, and this wallet has a taproot script path (taproot multisig or another tap-script policy). Use --format bitcoin-core or --format descriptor for a watch-only import.

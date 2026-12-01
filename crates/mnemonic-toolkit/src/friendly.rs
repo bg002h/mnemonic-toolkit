@@ -37,7 +37,6 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
 pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     match e {
         BitcoinErrorKind::Bip32(b) => format!("BIP-32 error: {}", b),
-        BitcoinErrorKind::XpubParse(s) => format!("--xpub parse error: {}", s),
         BitcoinErrorKind::FingerprintParse(s) => format!("--master-fingerprint parse error: {}", s),
     }
 }
@@ -95,8 +94,12 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
             )
         }
         ms_codec::Error::Codex32(c) => format!("ms1 codex32: {:?}", c),
-        ms_codec::Error::WrongHrp { got } => {
+        ms_codec::Error::WrongHrp { got } if crate::repair::hrp_is_echoable(got) => {
             format!("ms1 wrong HRP: got {:?}, expected \"ms\"", got)
+        }
+        ms_codec::Error::WrongHrp { .. } => {
+            "ms1 wrong HRP: expected \"ms\"; the value does not start with \"ms1\" (input withheld)"
+                .to_string()
         }
         ms_codec::Error::ThresholdNotZero { got } => format!(
             "ms1 threshold not 0 (got '{}'); v0.1 single-string only",
@@ -175,7 +178,16 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
 pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
     use mk_codec::Error as E;
     match e {
-        E::InvalidHrp(s) => format!("mk1 wrong HRP: got {:?}, expected \"mk\"", s),
+        // mk-codec puts the whole lowercased input here when it has no `1`, so
+        // the value is named only when `hrp_is_echoable` allows it (a secret
+        // pasted into an mk1 field must not be echoed; review r1 I1).
+        E::InvalidHrp(s) if crate::repair::hrp_is_echoable(s) => {
+            format!("mk1 wrong HRP: got {:?}, expected \"mk\"", s)
+        }
+        E::InvalidHrp(_) => {
+            "mk1 wrong HRP: expected \"mk\"; the value does not start with \"mk1\" (input withheld)"
+                .to_string()
+        }
         E::MixedCase => "mk1 mixed case in input string".to_string(),
         E::InvalidStringLength(n) => format!(
             "mk1 data-part length {} not valid (regular code: 14-93; long code: 95-108; the gap at 94 is reserved-invalid)",
@@ -527,10 +539,38 @@ mod tests {
     }
 
     #[test]
+    fn ms_codec_wrong_hrp_withholds_a_non_hrp_prefix() {
+        let m = friendly_ms_codec(&ms_codec::Error::WrongHrp { got: "aban".into() });
+        assert!(!m.contains("aban"), "{m}");
+        assert!(m.contains("input withheld"), "{m}");
+    }
+
+    #[test]
     fn ms_codec_wrong_hrp() {
         let m = friendly_ms_codec(&ms_codec::Error::WrongHrp { got: "mq".into() });
         assert!(m.contains("ms1"));
         assert!(m.contains("\"ms\""));
+        assert!(m.contains("got \"mq\""), "a two-letter typo is named: {m}");
+    }
+
+    /// Review r1 N3: a real card HRP in the wrong field is still named.
+    #[test]
+    fn ms_codec_wrong_hrp_names_a_real_hrp() {
+        let m = friendly_ms_codec(&ms_codec::Error::WrongHrp { got: "md".into() });
+        assert!(m.contains("got \"md\""), "{m}");
+        assert!(!m.contains("withheld"), "{m}");
+    }
+
+    /// Review r1 I1: mk-codec's InvalidHrp carries the whole input when it
+    /// has no `1`; a phrase pasted into an mk1 field is withheld.
+    #[test]
+    fn mk_codec_invalid_hrp_withholds_a_non_hrp_value() {
+        let m = friendly_mk_codec(&mk_codec::Error::InvalidHrp(
+            "abandon abandon abandon about".into(),
+        ));
+        assert!(!m.contains("aband") && m.contains("input withheld"), "{m}");
+        let m = friendly_mk_codec(&mk_codec::Error::InvalidHrp("ms".into()));
+        assert!(m.contains("got \"ms\""), "{m}");
     }
 
     #[test]
@@ -1248,16 +1288,15 @@ mod tests {
     fn bitcoin_all_arms_render_prose() {
         use crate::error::BitcoinErrorKind as B;
         // friendly_bitcoin has no uniform codec tag across arms: only the Bip32
-        // arm carries "BIP-32"; XpubParse/FingerprintParse carry the flag name.
+        // arm carries "BIP-32"; FingerprintParse carries the flag name.
         // The tag is folded into the per-row needle accordingly.
-        let rows: [(B, &str, &str); 3] = [
+        let rows: [(B, &str, &str); 2] = [
             (
                 // A UNIT bip32 variant — avoids wrapper variants with payloads.
                 B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
                 "BIP-32",
                 "Bip32",
             ),
-            (B::XpubParse("bad base58".into()), "--xpub", "XpubParse"),
             (
                 B::FingerprintParse("bad hex".into()),
                 "--master-fingerprint",

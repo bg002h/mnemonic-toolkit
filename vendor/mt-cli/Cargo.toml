@@ -38,6 +38,10 @@ name = "arg_intake"
 path = "tests/arg_intake.rs"
 
 [[test]]
+name = "argv_accept_warn"
+path = "tests/argv_accept_warn.rs"
+
+[[test]]
 name = "bh1119_mt20_review_rows"
 path = "tests/bh1119_mt20_review_rows.rs"
 

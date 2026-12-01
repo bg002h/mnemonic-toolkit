@@ -31,7 +31,7 @@ longer the load-bearing element of the on-screen security model.
 - [`--group-size`](#mnemonic-bundle-group-size) — mstring display grouping width (default 0 = unbroken; `5` for engraving blocks)
 - [`--separator`](#mnemonic-bundle-separator) — grouping separator for `--group-size` (default `space`)
 - [`--network`](#mnemonic-bundle-network) — Bitcoin network for derivations + address encoding (required)
-- [`--template`](#mnemonic-bundle-template) — pre-built descriptor template (required unless `--descriptor*`)
+- [`--scheme`](#mnemonic-bundle-scheme) — named wallet scheme (required unless `--descriptor*`)
 - [`--descriptor`](#mnemonic-bundle-descriptor) — user-supplied BIP-388 descriptor (XOR with `--descriptor-file`)
 - [`--descriptor-file`](#mnemonic-bundle-descriptor-file) — descriptor read from a single-line UTF-8 file
 - [`--import-json`](#mnemonic-bundle-import-json) — synthesize a bundle from an `import-wallet --json` envelope
@@ -125,9 +125,9 @@ A locally-controlled regression-test network. Coin-type 1. HRP
 `bitcoind -regtest` or Polar). Use for offline integration tests
 that need a controllable chain.
 
-## `--template` {#mnemonic-bundle-template}
+## `--scheme` {#mnemonic-bundle-scheme}
 
-The pre-built descriptor template the bundle materialises. Marked
+The named wallet scheme the bundle materialises. Marked
 **required** by the conditional-visibility engine unless
 `--descriptor` or `--descriptor-file` is set; clap-level
 `required_unless_present_any` enforces the same constraint.
@@ -141,39 +141,39 @@ The 10 templates split into two families: 4 single-sig (`bip44`,
 templates, `--threshold` and the `--slot` editor's per-cosigner
 rows become required.
 
-### Outline {#mnemonic-bundle-template-outline}
+### Outline {#mnemonic-bundle-scheme-outline}
 
-- [`bip44`](#mnemonic-bundle-template-bip44)
-- [`bip49`](#mnemonic-bundle-template-bip49)
-- [`bip84`](#mnemonic-bundle-template-bip84)
-- [`bip86`](#mnemonic-bundle-template-bip86)
-- [`wsh-multi`](#mnemonic-bundle-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-bundle-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a)
+- [`bip44`](#mnemonic-bundle-scheme-bip44)
+- [`bip49`](#mnemonic-bundle-scheme-bip49)
+- [`bip84`](#mnemonic-bundle-scheme-bip84)
+- [`bip86`](#mnemonic-bundle-scheme-bip86)
+- [`wsh-multi`](#mnemonic-bundle-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a)
 
-### `bip44` {#mnemonic-bundle-template-bip44}
+### `bip44` {#mnemonic-bundle-scheme-bip44}
 
 Legacy P2PKH single-sig (`m/44'/<coin>'/<account>'/...`). Address
 prefix `1` on mainnet. Used for compatibility with very old wallet
 software; new wallets should prefer `bip84` (native SegWit) for
 lower fees.
 
-### `bip49` {#mnemonic-bundle-template-bip49}
+### `bip49` {#mnemonic-bundle-scheme-bip49}
 
 Nested P2SH-P2WPKH single-sig (`m/49'/<coin>'/<account>'/...`).
 Address prefix `3` on mainnet. SegWit benefits with backwards
 compatibility to non-SegWit-aware wallets.
 
-### `bip84` {#mnemonic-bundle-template-bip84}
+### `bip84` {#mnemonic-bundle-scheme-bip84}
 
 Native SegWit P2WPKH single-sig (`m/84'/<coin>'/<account>'/...`).
 Address prefix `bc1q` on mainnet. The current default for most
 single-sig wallets; lowest fee, modern address format.
 
-### `bip86` {#mnemonic-bundle-template-bip86}
+### `bip86` {#mnemonic-bundle-scheme-bip86}
 
 Taproot single-sig P2TR (`m/86'/<coin>'/<account>'/...`). Address
 prefix `bc1p` on mainnet. Privacy-preserving (key-path spends
@@ -181,14 +181,14 @@ indistinguishable from script-path spends to outside observers);
 cooperative-spend-only at the GUI level (no scripts beyond the
 internal-key path).
 
-### `wsh-multi` {#mnemonic-bundle-template-wsh-multi}
+### `wsh-multi` {#mnemonic-bundle-scheme-wsh-multi}
 
 Native P2WSH multisig with a *strict-order* `multi(...)`
 descriptor. Cosigner order is fixed by `--slot` index. Used when
 script reproduction across implementations must be deterministic
 relative to a known cosigner ordering.
 
-### `wsh-sortedmulti` {#mnemonic-bundle-template-wsh-sortedmulti}
+### `wsh-sortedmulti` {#mnemonic-bundle-scheme-wsh-sortedmulti}
 
 Native P2WSH multisig with `sortedmulti(...)`. Cosigner pubkeys
 are lexicographically sorted at script-construction time, so
@@ -196,26 +196,26 @@ cosigner ordering at backup time is irrelevant for spending. The
 preferred multisig variant for human-engraved backups; recovery
 does not require remembering slot order.
 
-### `sh-wsh-multi` {#mnemonic-bundle-template-sh-wsh-multi}
+### `sh-wsh-multi` {#mnemonic-bundle-scheme-sh-wsh-multi}
 
 Nested P2SH-P2WSH multisig with strict-order `multi(...)`. Use
 for backwards compatibility with cosigner wallets that don't
 emit native-SegWit multisig descriptors. Strictly higher fees
 than `wsh-multi`.
 
-### `sh-wsh-sortedmulti` {#mnemonic-bundle-template-sh-wsh-sortedmulti}
+### `sh-wsh-sortedmulti` {#mnemonic-bundle-scheme-sh-wsh-sortedmulti}
 
 Nested P2SH-P2WSH multisig with `sortedmulti(...)`. The legacy
 backwards-compatible variant of `wsh-sortedmulti`.
 
-### `tr-multi-a` {#mnemonic-bundle-template-tr-multi-a}
+### `tr-multi-a` {#mnemonic-bundle-scheme-tr-multi-a}
 
 Taproot multisig with `multi_a(...)` (script-path spend; cosigner
 order fixed). Privacy-preserving on cooperative spends (single
 Schnorr signature aggregated from all cosigners); falls back to
 script-path on uncooperative spends.
 
-### `tr-sortedmulti-a` {#mnemonic-bundle-template-tr-sortedmulti-a}
+### `tr-sortedmulti-a` {#mnemonic-bundle-scheme-tr-sortedmulti-a}
 
 Taproot multisig with `sortedmulti_a(...)`. The order-agnostic
 variant of `tr-multi-a`; preferred for human-engraved backups
@@ -224,7 +224,7 @@ where cosigner slot-ordering may drift.
 ## `--descriptor` {#mnemonic-bundle-descriptor}
 
 A user-supplied BIP-388 descriptor string. Mutually-required-one-of
-with `--template` (and clap-level conflicts with both `--template`
+with `--scheme` (and clap-level conflicts with both `--scheme`
 and `--descriptor-file`). When used, the conditional-visibility
 engine disables `--descriptor-file`. Several other flags become
 refused under descriptor-mode: `--threshold` and
@@ -254,10 +254,10 @@ is a plain Text widget that accepts a filesystem path string. No
 ## `--import-json` {#mnemonic-bundle-import-json}
 
 Synthesize a bundle from an [`import-wallet --json`](#mnemonic-import-wallet-json)
-envelope instead of from `--template` / `--descriptor`. The envelope's
+envelope instead of from `--scheme` / `--descriptor`. The envelope's
 `bundle.descriptor` carries the descriptor and the `bundle.mk1` chunks
 decode to per-cosigner xpubs + fingerprints + paths. Mutually exclusive
-with `--template`, `--descriptor`, and `--descriptor-file` (the
+with `--scheme`, `--descriptor`, and `--descriptor-file` (the
 conditional-visibility engine disables those when this has a value).
 A seed overlay (`--slot @N.phrase=`) applies to slots where the
 envelope's `ms1[N] == ""` (watch-only); supplying an overlay for an
@@ -380,12 +380,17 @@ With a descriptor (`--descriptor` or `--descriptor-file`), a non-zero
 
 - A canonical `@i` shape (`wpkh(@0/<0;1>/*)`,
   `wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))`, …) is refused, exit `2`:
-  `--account != 0 is meaningful only with --template; descriptor mode encodes account index in the @i origin path.`
+  `--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.`
   (`mode_text::DESCRIPTOR_WITH_NONZERO_ACCOUNT` in
   `crates/mnemonic-toolkit/src/cmd/bundle.rs`).
-- A non-canonical shape (`wsh(pk(@0/<0;1>/*))`) accepts it as the
-  account in the default origin it infers (`--account 1` →
-  `m/48'/0'/1'/2'`).
+- A non-canonical shape with two or more keys
+  (`wsh(or_d(pk(@0/<0;1>/*),and_v(v:pk(@1/<0;1>/*),older(144))))`)
+  accepts it as the account in the default origin it infers
+  (`--account 1` → `m/48'/0'/1'/2'`). The pinned 0.104.0 did the same
+  for a single-key `wsh(pk(@0/<0;1>/*))`; since Brian's ruling of
+  2026-11-26 (`tk-bh1125-rr1-m3-bip48-thresh-scope`) a single-key
+  descriptor takes no default origin, and the CLI refuses it (exit `2`)
+  unless each key's origin is given.
 - A key written with its own origin (`[73c5da0a/84'/0'/0']xpub…`) keeps
   that origin; `--account` does not change it.
 
@@ -533,10 +538,10 @@ production engraving workflows.
 Number widget. Multisig threshold K — for a K-of-N bundle, set
 this to K. Allowed range 1 to 16 inclusive. Refused under
 descriptor mode AND under single-sig templates (the CLI emits
-`--threshold is meaningful only with a multisig --template; single-sig templates ignore threshold.`
+`--threshold is meaningful only with a multisig --scheme; single-sig templates ignore threshold.`
 under a single-sig template — byte-exact mirror of
 `mode_text::THRESHOLD_WITHOUT_MULTISIG`; under descriptor mode it
-emits `--threshold is meaningful only with a multisig --template; descriptor mode encodes K directly.`
+emits `--threshold is meaningful only with a multisig --scheme; descriptor mode encodes K directly.`
 mirroring `mode_text::DESCRIPTOR_WITH_THRESHOLD`).
 
 For multisig templates, the GUI's slot editor expects N cosigner
@@ -591,7 +596,7 @@ have the cosigner's public material only).
 
 1. Switch to **mnemonic** tab; pick **Bundle (emit 3-card)** in
    the subcommand selector.
-2. Set `--network` to `mainnet`, `--template` to `bip84`. Leave
+2. Set `--network` to `mainnet`, `--scheme` to `bip84`. Leave
    `--account` (defaults to 0), `--language`, and `--passphrase`
    empty.
 3. **Clear `--multisig-path-family`** (it is seeded to `bip87`
@@ -613,7 +618,7 @@ have the cosigner's public material only).
 6. The `Preview:` line should resemble:
 
    ```text
-   mnemonic bundle --network mainnet --template bip84 --slot "@0.phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+   mnemonic bundle --network mainnet --scheme bip84 --slot "@0.phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
    ```
 
 7. Click **Run**. The run-confirm modal appears with the full
@@ -657,13 +662,14 @@ SPEC §6.6 / §6.9 byte-pinned and integration-test-gated.
 
 | Trigger | Refusal message |
 |---|---|
-| `--descriptor` AND `--template` | `--descriptor and --template are mutually exclusive; pick descriptor passthrough or template, not both.` |
+| `--descriptor` AND `--scheme` | `--descriptor and --scheme are mutually exclusive; pick descriptor passthrough or template, not both.` |
 | `--descriptor` AND `--descriptor-file` | clap `conflicts_with`, exit 64: `the argument '--descriptor <DESCRIPTOR>' cannot be used with '--descriptor-file <DESCRIPTOR_FILE>'` |
-| `--descriptor*` AND `--threshold` | `--threshold is meaningful only with a multisig --template; descriptor mode encodes K directly.` |
-| `--descriptor*` AND `--multisig-path-family` | `--multisig-path-family is meaningful only with --template; descriptor mode encodes paths directly via @i/path syntax.` |
-| `--descriptor*` with a canonical `@i` shape AND `--account != 0` | exit 2: `--account != 0 is meaningful only with --template; descriptor mode encodes account index in the @i origin path.` |
-| `--threshold` AND single-sig template | `--threshold is meaningful only with a multisig --template; single-sig templates ignore threshold.` |
-| `--multisig-path-family` AND single-sig template | `--multisig-path-family is meaningful only with a multisig --template.` |
+| `--descriptor*` AND `--threshold` | `--threshold is meaningful only with a multisig --scheme; descriptor mode encodes K directly.` |
+| `--descriptor*` AND `--multisig-path-family` | `--multisig-path-family is meaningful only with --scheme; descriptor mode encodes paths directly via @i/path syntax.` |
+| `--descriptor*` with a non-canonical descriptor that holds only one key (for example `wsh(and_v(v:pk(@0/<0;1>/*),older(144)))`, `sh(wsh(pk(@0/<0;1>/*)))`, `tr(NUMS,and_v(v:pk(@0/<0;1>/*),after(N)))`), or a canonical 1-of-1 `wsh` / `sh(wsh)` of `multi` / `sortedmulti` (for example `wsh(sortedmulti(1,@0/<0;1>/*))`), AND an `@N` with no origin | exit 2: `no origin was given for @N, and this descriptor holds only one key. BIP-48 (m/48'/...) is for wallets with two or more keys, so no default origin is assumed. Give each key's real origin with --slot @N.path=m/... or inline [fp/path]@N in the descriptor.` (`BIP-87 (m/87'/...)` for a `tr(...)` or bare `sh(...)`; on a canonical 1-of-1 a phrase, SeedQR or `ms1` slot adds that it takes only the inline form). Two or more distinct keys make a multisig whatever the fragments (`thresh`, `or_d`, taproot leaves), and those take the default |
+| `--descriptor*` with a canonical `@i` shape AND `--account != 0` | exit 2: `--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.` |
+| `--threshold` AND single-sig template | `--threshold is meaningful only with a multisig --scheme; single-sig templates ignore threshold.` |
+| `--multisig-path-family` AND single-sig template | `--multisig-path-family is meaningful only with a multisig --scheme.` |
 | `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI's run adds `--allow-argv-secret`; without it the CLI's argv-secret refusal fires first, exit 8) |
 
 The conditional-visibility engine pre-disables several of these
@@ -684,9 +690,9 @@ region after the run completes.
 | Inline `--slot @N.<secret>=<value>` (any of `phrase`, `entropy`, `wif`, `xprv`) | `warning: secret material on argv (--slot @N.<subkey>=) — pipe via --slot @N.<subkey>=- to avoid /proc/$PID/cmdline exposure` |
 | Inline `--passphrase <value>` | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | `--self-check` failure (re-derivation drift) | exits non-zero with `self-check failed: round-trip drift on <card-class>` |
-| Descriptor mode: an `@N` with no inline `[fp/path]@N` and no `@N.path` slot, so the toolkit chose the origin (a canonical shape's canonical origin, or the BIP-48 / BIP-87 default) | `warning: no origin was given for @N; the toolkit chose m/<path> (<why>) and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.`, then `warning: to state this path explicitly, run:` and the command with the path stated (secrets typed inline shown as `<...>`). The cards and JSON are written as usual and the run **exits 4** (Brian's ruling of 2026-11-26) |
+| Descriptor mode: an `@N` with no inline `[fp/path]@N` and no `@N.path` slot, so the toolkit chose the origin (a canonical shape's canonical origin, or the BIP-48 / BIP-87 default; a BIP-48 origin, canonical or default, only for a descriptor with two or more keys) | `warning: no origin was given for @N; the toolkit chose m/<path> (<why>) and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.`, then `warning: to state this path explicitly, run:` and the command with the path stated (secrets typed inline shown as `<...>`). The cards and JSON are written as usual and the run **exits 4** (Brian's ruling of 2026-11-26) |
 | Descriptor mode: an `@N.path` slot that disagrees with the inline `[fp/path]@N` path, or an `@N.fingerprint` slot that disagrees with the inline fingerprint | refused with `error: slot @N path mismatch: …` (or the fingerprint form); nothing is written and the run **exits 2**: the input disagrees with itself (Brian's ruling of 2026-11-26; the path case was 1 before) |
-| Multisig `--template` with `--multisig-path-family` cleared | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4**. The GUI seeds the field with `bip48` on a multisig template, so a run that keeps it records BIP-48 (`m/48'/<coin>'/<account>'/2'` and the like), not the CLI's BIP-87 default, and exits 0 |
+| Multisig `--scheme` with `--multisig-path-family` cleared | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4**. The GUI seeds the field with `bip48` on a multisig template, so a run that keeps it records BIP-48 (`m/48'/<coin>'/<account>'/2'` and the like), not the CLI's BIP-87 default, and exits 0 |
 
 Note that the GUI's command-line preview always uses the inline
 form (the GUI does not pipe argv via stdin by default); the

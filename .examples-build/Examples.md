@@ -1,6 +1,6 @@
 ---
 title: "m-format constellation -- Command-line Examples"
-subtitle: "mnemonic-toolkit v0.107.1 -- worked examples (Linux), exact verbatim I/O"
+subtitle: "mnemonic-toolkit v0.108.0 -- worked examples (Linux), exact verbatim I/O"
 date: "2026-07-05"
 geometry: margin=1.8cm
 fontsize: 10pt
@@ -17,7 +17,7 @@ monofont: "DejaVu Sans Mono"
 This document shows real, copy-pasteable command lines for the **m-format
 constellation** -- a steel-engravable Bitcoin backup system built around four
 CLIs (`mnemonic`, `md`, `ms`, `mk`). Every command below was executed against
-`mnemonic` **v0.107.1** on Linux and **both the command and its full output are
+`mnemonic` **v0.108.0** on Linux and **both the command and its full output are
 reproduced verbatim** -- no abbreviations, no ellipses, no elided keys or
 addresses. Long lines wrap with a grey hook-arrow continuation marker in the
 left margin.
@@ -37,7 +37,7 @@ redirect:
 
 
 ```
-$ mnemonic bundle --template bip84 --network mainnet --slot @0.phrase=- < seed.txt
+$ mnemonic bundle --scheme bip84 --network mainnet --slot @0.phrase=- < seed.txt
 ```
 
 This is the **secure** idiom: the phrase travels on stdin, so it never appears
@@ -104,11 +104,11 @@ $ sh "$REPO/scripts/install.sh" --list
 platform: linux-x86_64-gnu
 COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                              BINARY
 ---------       -------------        --------       -------                              ------
-mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.107.1            mnemonic-0.107.1-x86_64-linux-musl.tar.gz
-md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.21.0   md-0.21.0-linux-amd64.tar.gz
-ms              ms-cli               (none)         ms-cli-v0.21.0                       ms-0.21.0-x86_64-linux-musl.tar.gz
-mk              mk-cli               (none)         mk-cli-v0.17.0                       mk-0.17.0-x86_64-linux-musl.tar.gz
-mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.63.0                 mnemonic-gui-v0.63.0-x86_64-linux.tar.gz
+mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.108.0            mnemonic-0.108.0-x86_64-linux-musl.tar.gz
+md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.22.1   md-0.22.1-linux-amd64.tar.gz
+ms              ms-cli               (none)         ms-cli-v0.22.0                       ms-0.22.0-x86_64-linux-musl.tar.gz
+mk              mk-cli               (none)         mk-cli-v0.18.0                       mk-0.18.0-x86_64-linux-musl.tar.gz
+mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.64.0                 mnemonic-gui-v0.64.0-x86_64-linux.tar.gz
 ```
 
 ```
@@ -118,32 +118,32 @@ install root: /home/user/.cargo (binaries in /home/user/.cargo/bin)
 platform: linux-x86_64-gnu
 source: pinned GitHub release binaries, sha256-verified
 
-install  mnemonic (release mnemonic-toolkit-v0.107.1: mnemonic-0.107.1-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.107.1/mnemonic-0.107.1-x86_64-linux-musl.tar.gz
+install  mnemonic (release mnemonic-toolkit-v0.108.0: mnemonic-0.108.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.108.0/mnemonic-0.108.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.107.1'
+  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.108.0'
   [dry-run] install /home/user/.cargo/bin/mnemonic
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mnemonic" gen-man --out "/home/user/.local/share/man/man1"
-install  md (release descriptor-mnemonic-md-cli-v0.21.0: md-0.21.0-linux-amd64.tar.gz)
-  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.21.0/md-0.21.0-linux-amd64.tar.gz
+install  md (release descriptor-mnemonic-md-cli-v0.22.1: md-0.22.1-linux-amd64.tar.gz)
+  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.22.1/md-0.22.1-linux-amd64.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'md --version'; refuse unless it prints 'md 0.21.0'
+  [dry-run] run 'md --version'; refuse unless it prints 'md 0.22.1'
   [dry-run] install /home/user/.cargo/bin/md
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/md" gen-man --out "/home/user/.local/share/man/man1"
-install  ms (release ms-cli-v0.21.0: ms-0.21.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-secret/releases/download/ms-cli-v0.21.0/ms-0.21.0-x86_64-linux-musl.tar.gz
+install  ms (release ms-cli-v0.22.0: ms-0.22.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-secret/releases/download/ms-cli-v0.22.0/ms-0.22.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.21.0'
+  [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.22.0'
   [dry-run] install /home/user/.cargo/bin/ms
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/ms" gen-man --out "/home/user/.local/share/man/man1"
-install  mk (release mk-cli-v0.17.0: mk-0.17.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.17.0/mk-0.17.0-x86_64-linux-musl.tar.gz
+install  mk (release mk-cli-v0.18.0: mk-0.18.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.18.0/mk-0.18.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.17.0'
+  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.18.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
 skip     mnemonic-gui
@@ -163,7 +163,7 @@ Verify the install and list every subcommand:
 
 ```
 $ mnemonic --version
-mnemonic 0.107.1
+mnemonic 0.108.0
 ```
 
 ```
@@ -196,6 +196,7 @@ Commands:
   compare-cost      compare wsh-vs-tr per-spending-condition cost for a miniscript or descriptor
   xpub-search       search for a target (xpub, descriptor, address, or passphrase) under a seed or xpub
   verify-message    verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
+  verify-nonce      check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
   restore           emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
   build-descriptor  build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
   word-card         encode an mk1/md1 card as an engravable BIP-39 Word Card (+ optional RAID), or --decode one back
@@ -221,6 +222,13 @@ RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:
     original:                 https://github.com/gurnec/btcrecover
   Pointer current as of 2026-05-25. Run untrusted recovery tools
   offline, on an air-gapped machine.
+
+Exit status: 0 = done, every check passed. 64 = bad command line, nothing
+ran. 101 = internal error. 130 = stopped by the operator. Other codes from
+128 up = killed by a signal. Otherwise the sum (1 to 63) of: 1 a check said
+no; 2 an input is invalid; 4 verify the result before trusting it; 8 refused
+(network mismatch, secret on the command line, unsafe output); 16 a
+correction was applied; 32 a file, device or helper failed.
 ```
 
 \newpage
@@ -241,12 +249,12 @@ $ cat seed0.txt
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
 ```
 
-(`--template` choices for single-sig: `bip44`, `bip49`, `bip84`, `bip86`.) Run
+(`--scheme` choices for single-sig: `bip44`, `bip49`, `bip84`, `bip86`.) Run
 the bundle. stdout carries the three cards to engrave; stderr carries the
 human-readable engraving panel and the secret-material warning:
 
 ```
-$ mnemonic bundle --template bip84 --network mainnet --slot @0.phrase=- < seed0.txt
+$ mnemonic bundle --scheme bip84 --network mainnet --slot @0.phrase=- < seed0.txt
 # ms1 (entropy, BCH-checksummed)
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
@@ -300,7 +308,7 @@ $ printf '%s\n' 'letter advice cage absurd amount doctor acoustic avoid letter a
 ```
 
 On each device, derive that cosigner's BIP-87 multisig fingerprint and account
-xpub (`--template wsh-sortedmulti` implies the `m/87'/0'/0'` path) from the seed
+xpub (`--scheme wsh-sortedmulti` implies the `m/87'/0'/0'` path) from the seed
 file. Cosigner @0:
 
 ```
@@ -309,12 +317,12 @@ abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed0.txt
+$ mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed0.txt
 fingerprint: 73c5da0a
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed0.txt
+$ mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed0.txt
 xpub: xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM
 note: stdout is watch-only — public keys only, cannot spend
 ```
@@ -327,12 +335,12 @@ legal winner thank year wave sausage worth useful legal winner thank yellow
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed1.txt
+$ mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed1.txt
 fingerprint: b8688df1
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed1.txt
+$ mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed1.txt
 xpub: xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9
 note: stdout is watch-only — public keys only, cannot spend
 ```
@@ -345,12 +353,12 @@ letter advice cage absurd amount doctor acoustic avoid letter advice cage above
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed2.txt
+$ mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed2.txt
 fingerprint: 28645006
 ```
 
 ```
-$ mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed2.txt
+$ mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed2.txt
 xpub: xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z
 note: stdout is watch-only — public keys only, cannot spend
 ```
@@ -457,7 +465,10 @@ $ export SEED0="$(cat seed0.txt)" SEED1="$(cat seed1.txt)" SEED2="$(cat seed2.tx
 ```
 
 ```
-$ mnemonic bundle --template wsh-sortedmulti --threshold 2 --network mainnet --slot "@0.phrase=@env:SEED0" --slot "@1.phrase=@env:SEED1" --slot "@2.phrase=@env:SEED2"
+$ mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot "@0.phrase=@env:SEED0" --slot "@1.phrase=@env:SEED1" --slot "@2.phrase=@env:SEED2"
+warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/0'/0') for @0,@1,@2 and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.
+warning: to state this choice explicitly, run:
+  mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=@env:SEED0 --slot @1.phrase=@env:SEED1 --slot @2.phrase=@env:SEED2 --multisig-path-family bip87
 # ms1[0] (entropy, BCH-checksummed)
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
@@ -503,7 +514,7 @@ Only one secret may arrive on stdin, so you cannot replace more than one
 substitution with the `=-` file-redirect form -- a second `=-` is rejected:
 
 ```
-$ mnemonic bundle --template wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=- --slot @1.phrase=- --slot "@2.phrase=@env:SEED2" < seed0.txt
+$ mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=- --slot @1.phrase=- --slot "@2.phrase=@env:SEED2" < seed0.txt
 error: at most one --slot @N.<secret>=- per invocation (single stdin per invocation)
 ```
 
@@ -1101,6 +1112,7 @@ md1f40gpvx92k0c250h62ypsarcmrl7tgutcg8uf4m7gfcd8lfv33knprwthl06am5gdw9aqnfqzkhq0
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" taproot.md1)
 miniscript policy restore (12 cosigners)
+note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
 CONFIRM: verify each cosigner fingerprint against your records before importing.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6BemYiVNp19aAkxPb7RiNKfFcv2N53fpgri5KJuuXjnAvKYFdzeMeSs34DBUBBE5LevKb7H7uCu1YU91HJJixLUk3Y5SsirrLZBoYTVyQoP/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6BemYiVNp19ZzsXfZEitq3w1XJmqRCJcSbxPVjjkZEbmdd445fc9CJ9qiRzFf5MLa3KsF6tb8rWoVUfQW489vNiYJUAYvfiaDBP3Tq1adUC/<0;1>/*,[73c5da0a/84'/0'/1']xpub6BemYiVNp19a4ixx5zcrcQkt1gzKUazQNvK4TNzJYiHrYwoEyi5EC6qmA4dLYWirABF9dDyK8rAAS31QTiwXRhVsUQmWgMeQd9gF7tjL9dt/<0;1>/*,[73c5da0a/84'/0'/2']xpub6BemYiVNp19a7bMHMXMQUWSspcbUW3T2SzDafViz32y9EKG5WETsBC6tQsjE7f9y96XimKaqdcqA2b5ooMFdBxFtDrpDCv7t2i8bm8hR53S/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6BemYiVNp19a9WzJAv9BMDh5bVp9VnhJyVp6gZGvdE37B9EpzbtmieK8mZQctqvUNBY3ex39Pb3LTnU8VL2AsegpnCE9UGDoC31XR3WAZWn/<0;1>/*,[b8688df1/84'/0'/0']xpub6BemYiVNp19a2Q7Yh4tnz2XbBSE35qiWtfWyoeiSrU3mRgMJASFzwWD6fi3MJXtmV7xqxGfEjCEzwQh76naRg9tj5j29BzPMi9enXJFp5Hh/<0;1>/*,[b8688df1/84'/0'/1']xpub6BemYiVNp19a343cgJCEF4Lkbz61QiXFPaa7Q3Rcmmbacr3v8th7sNkDpPwQmHBku82zLVT2Vzj6dsmQr1NmP5pBzgsmTYqzKb4yD6T84ZT/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6BemYiVNp19a6oMpxVHJM3SvYfRbYk6V9DGTQtNJH8Pgf5MKmPaJfkqFSzzzpgFfEtTsFb5gvixxRd5McNK5uJ2gqzETwCT92i1kisSt5xi/<0;1>/*,[b8688df1/84'/0'/3']xpub6BemYiVNp19a7qVHXgYnaRWBxd2iuERgnUveoyZCxSqoZSWkXiy5W1aTogfMyUULvRHxYJCzvqkZ11DNqsYjBmFYJQexF2bqZnpjqBDvs3W/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6BemYiVNp19ZzDMyfc6TFHCG9DFcjBi9ft6Xq4LpA4aqbZPXLkCe9SNyY2cGHFenn8aXMkcbQdivJ8Y6YGLvr9H42vRCA7ua5veGXuAqXM8/<0;1>/*,[28645006/84'/0'/1']xpub6BemYiVNp19a5AWWtzBFix2VP5eTzxDBozA3Pg7K1wp97MjKmoVtVbv19cuVqN4Wbn7NXYT9MZXoj8BD7UJpSQjU8kNcpqj3QTWRSrBAVBj/<0;1>/*,[28645006/84'/0'/2']xpub6BemYiVNp19a7XSHF8DWSNTjGEo7oijwpuzPV9o2oefm2n6BB6NecnLJQ56sxUUmyFKDcVWUhJePqY65wkJ5RuDPRAZmzSGCnyUL2gQgfkg/<0;1>/*)))})#9nr7mke2
   first recv: bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
@@ -1167,7 +1179,7 @@ the toolkit says so and points you elsewhere:
 
 ```
 $ mnemonic export-wallet --descriptor "$(cat taproot.desc)" --format bsms --network mainnet
-error: --format bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do not yet include BIP-386. Real emit support is tracked at FOLLOWUP `bsms-taproot-emit` and depends on a BIP-129 spec update. Use --format bitcoin-core (Core-importable) or --format sparrow (Sparrow JSON, taproot-capable) for taproot watch-only setup.
+error: --format bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do not yet include BIP-386. Real emit support is tracked at FOLLOWUP `bsms-taproot-emit` and depends on a BIP-129 spec update. Use --format bitcoin-core (Core-importable) or --format descriptor for taproot watch-only setup (a Sparrow file holds single-signature taproot only).
 ```
 
 ## 6.5 Adding a condition: which depth? (a spending-cost comparison)
@@ -1332,7 +1344,7 @@ external oracle sees it.
 
 These are world-known BIP-39 vectors with no funds. Sections 5-6 derive their
 keys from these same three seeds at distinct `m/84'/0'/N'` accounts. Generated
-with `mnemonic` v0.107.1 on Linux. See the in-repo manual (`docs/manual/`) for
+with `mnemonic` v0.108.0 on Linux. See the in-repo manual (`docs/manual/`) for
 the authoritative per-flag reference.
 
 \newpage
@@ -1406,6 +1418,7 @@ And the shipped `mnemonic` reconstructs it -- depth-2 taptree and all:
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" depth2.md1)
 miniscript policy restore (12 cosigners)
+note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
 CONFIRM: verify each cosigner fingerprint against your records before importing.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6BemYiVNp19aAkxPb7RiNKfFcv2N53fpgri5KJuuXjnAvKYFdzeMeSs34DBUBBE5LevKb7H7uCu1YU91HJJixLUk3Y5SsirrLZBoYTVyQoP/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6BemYiVNp19ZzsXfZEitq3w1XJmqRCJcSbxPVjjkZEbmdd445fc9CJ9qiRzFf5MLa3KsF6tb8rWoVUfQW489vNiYJUAYvfiaDBP3Tq1adUC/<0;1>/*,[73c5da0a/84'/0'/1']xpub6BemYiVNp19a4ixx5zcrcQkt1gzKUazQNvK4TNzJYiHrYwoEyi5EC6qmA4dLYWirABF9dDyK8rAAS31QTiwXRhVsUQmWgMeQd9gF7tjL9dt/<0;1>/*,[73c5da0a/84'/0'/2']xpub6BemYiVNp19a7bMHMXMQUWSspcbUW3T2SzDafViz32y9EKG5WETsBC6tQsjE7f9y96XimKaqdcqA2b5ooMFdBxFtDrpDCv7t2i8bm8hR53S/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6BemYiVNp19a9WzJAv9BMDh5bVp9VnhJyVp6gZGvdE37B9EpzbtmieK8mZQctqvUNBY3ex39Pb3LTnU8VL2AsegpnCE9UGDoC31XR3WAZWn/<0;1>/*,[b8688df1/84'/0'/0']xpub6BemYiVNp19a2Q7Yh4tnz2XbBSE35qiWtfWyoeiSrU3mRgMJASFzwWD6fi3MJXtmV7xqxGfEjCEzwQh76naRg9tj5j29BzPMi9enXJFp5Hh/<0;1>/*,[b8688df1/84'/0'/1']xpub6BemYiVNp19a343cgJCEF4Lkbz61QiXFPaa7Q3Rcmmbacr3v8th7sNkDpPwQmHBku82zLVT2Vzj6dsmQr1NmP5pBzgsmTYqzKb4yD6T84ZT/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6BemYiVNp19a6oMpxVHJM3SvYfRbYk6V9DGTQtNJH8Pgf5MKmPaJfkqFSzzzpgFfEtTsFb5gvixxRd5McNK5uJ2gqzETwCT92i1kisSt5xi/<0;1>/*,[b8688df1/84'/0'/3']xpub6BemYiVNp19a7qVHXgYnaRWBxd2iuERgnUveoyZCxSqoZSWkXiy5W1aTogfMyUULvRHxYJCzvqkZ11DNqsYjBmFYJQexF2bqZnpjqBDvs3W/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6BemYiVNp19ZzDMyfc6TFHCG9DFcjBi9ft6Xq4LpA4aqbZPXLkCe9SNyY2cGHFenn8aXMkcbQdivJ8Y6YGLvr9H42vRCA7ua5veGXuAqXM8/<0;1>/*,[28645006/84'/0'/1']xpub6BemYiVNp19a5AWWtzBFix2VP5eTzxDBozA3Pg7K1wp97MjKmoVtVbv19cuVqN4Wbn7NXYT9MZXoj8BD7UJpSQjU8kNcpqj3QTWRSrBAVBj/<0;1>/*,[28645006/84'/0'/2']xpub6BemYiVNp19a7XSHF8DWSNTjGEo7oijwpuzPV9o2oefm2n6BB6NecnLJQ56sxUUmyFKDcVWUhJePqY65wkJ5RuDPRAZmzSGCnyUL2gQgfkg/<0;1>/*))}})#3p0ljhgy
   first recv: bc1p6yc7kzttzsafprr6hwsaefuyqxvee4j48zdrqt4kl9ers68mhcestwvn66

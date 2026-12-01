@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generator for docs/Examples.pdf — emits Examples.md to stdout with EXACT,
-# verbatim command input + output captured from the real `mnemonic` v0.107.1
+# verbatim command input + output captured from the real `mnemonic` v0.108.0
 # binary. No eliding: every command is run and its full combined output shown.
 #
 # Prose is ASCII-only (the body roman font lacks math glyphs); real command
@@ -47,7 +47,7 @@ done
 
 # Pin to the real, non-experimental shipped binary.
 VER=$(mnemonic --version 2>/dev/null)
-[ "$VER" = "mnemonic 0.107.1" ] || { echo "FATAL: expected mnemonic 0.107.1, got '$VER'" >&2; exit 1; }
+[ "$VER" = "mnemonic 0.108.0" ] || { echo "FATAL: expected mnemonic 0.108.0, got '$VER'" >&2; exit 1; }
 
 rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK" || exit 1
 
@@ -112,7 +112,7 @@ show() { printf '\n```\n'; for c in "$@"; do printf '$ %s\n' "$c"; done; printf 
 cat <<'MD'
 ---
 title: "m-format constellation -- Command-line Examples"
-subtitle: "mnemonic-toolkit v0.107.1 -- worked examples (Linux), exact verbatim I/O"
+subtitle: "mnemonic-toolkit v0.108.0 -- worked examples (Linux), exact verbatim I/O"
 date: "2026-07-05"
 geometry: margin=1.8cm
 fontsize: 10pt
@@ -129,7 +129,7 @@ monofont: "DejaVu Sans Mono"
 This document shows real, copy-pasteable command lines for the **m-format
 constellation** -- a steel-engravable Bitcoin backup system built around four
 CLIs (`mnemonic`, `md`, `ms`, `mk`). Every command below was executed against
-`mnemonic` **v0.107.1** on Linux and **both the command and its full output are
+`mnemonic` **v0.108.0** on Linux and **both the command and its full output are
 reproduced verbatim** -- no abbreviations, no ellipses, no elided keys or
 addresses. Long lines wrap with a grey hook-arrow continuation marker in the
 left margin.
@@ -148,7 +148,7 @@ secret from stdin"**, which you point at a file with the shell's `< file`
 redirect:
 
 MD
-show "mnemonic bundle --template bip84 --network mainnet --slot @0.phrase=- < seed.txt"
+show "mnemonic bundle --scheme bip84 --network mainnet --slot @0.phrase=- < seed.txt"
 cat <<'MD'
 
 This is the **secure** idiom: the phrase travels on stdin, so it never appears
@@ -232,11 +232,11 @@ run "printf '%s\n' '$S0' > seed0.txt"
 run 'cat seed0.txt'
 cat <<'MD'
 
-(`--template` choices for single-sig: `bip44`, `bip49`, `bip84`, `bip86`.) Run
+(`--scheme` choices for single-sig: `bip44`, `bip49`, `bip84`, `bip86`.) Run
 the bundle. stdout carries the three cards to engrave; stderr carries the
 human-readable engraving panel and the secret-material warning:
 MD
-run 'mnemonic bundle --template bip84 --network mainnet --slot @0.phrase=- < seed0.txt'
+run 'mnemonic bundle --scheme bip84 --network mainnet --slot @0.phrase=- < seed0.txt'
 cat <<'MD'
 
 Each card is printed once, grouped into 5-character blocks
@@ -260,34 +260,34 @@ run "printf '%s\n' '$S2' > seed2.txt"
 cat <<'MD'
 
 On each device, derive that cosigner's BIP-87 multisig fingerprint and account
-xpub (`--template wsh-sortedmulti` implies the `m/87'/0'/0'` path) from the seed
+xpub (`--scheme wsh-sortedmulti` implies the `m/87'/0'/0'` path) from the seed
 file. Cosigner @0:
 MD
 run 'cat seed0.txt'
-run 'mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed0.txt'
-run 'mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed0.txt'
+run 'mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed0.txt'
+run 'mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed0.txt'
 cat <<'MD'
 
 Cosigner @1:
 MD
 run 'cat seed1.txt'
-run 'mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed1.txt'
-run 'mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed1.txt'
+run 'mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed1.txt'
+run 'mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed1.txt'
 cat <<'MD'
 
 Cosigner @2:
 MD
 run 'cat seed2.txt'
-run 'mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed2.txt'
-run 'mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed2.txt'
+run 'mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed2.txt'
+run 'mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed2.txt'
 
 # Assemble the descriptor from the captured public keys (no secrets involved).
-FP0=$(mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed0.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
-XP0=$(mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed0.txt 2>/dev/null | sed -n 's/^xpub: //p')
-FP1=$(mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed1.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
-XP1=$(mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed1.txt 2>/dev/null | sed -n 's/^xpub: //p')
-FP2=$(mnemonic convert --from phrase=- --to fingerprint --template wsh-sortedmulti --network mainnet < seed2.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
-XP2=$(mnemonic convert --from phrase=- --to xpub        --template wsh-sortedmulti --network mainnet < seed2.txt 2>/dev/null | sed -n 's/^xpub: //p')
+FP0=$(mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed0.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
+XP0=$(mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed0.txt 2>/dev/null | sed -n 's/^xpub: //p')
+FP1=$(mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed1.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
+XP1=$(mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed1.txt 2>/dev/null | sed -n 's/^xpub: //p')
+FP2=$(mnemonic convert --from phrase=- --to fingerprint --scheme wsh-sortedmulti --network mainnet < seed2.txt 2>/dev/null | sed -n 's/^fingerprint: //p')
+XP2=$(mnemonic convert --from phrase=- --to xpub        --scheme wsh-sortedmulti --network mainnet < seed2.txt 2>/dev/null | sed -n 's/^xpub: //p')
 K0="[$FP0/87'/0'/0']$XP0"
 K1="[$FP1/87'/0'/0']$XP1"
 K2="[$FP2/87'/0'/0']$XP2"
@@ -340,13 +340,13 @@ set** -- one `ms1` per cosigner -- not the watch-only placeholders of 3.3:
 MD
 export SEED0="$(cat seed0.txt)" SEED1="$(cat seed1.txt)" SEED2="$(cat seed2.txt)"
 run 'export SEED0="$(cat seed0.txt)" SEED1="$(cat seed1.txt)" SEED2="$(cat seed2.txt)"'
-run 'mnemonic bundle --template wsh-sortedmulti --threshold 2 --network mainnet --slot "@0.phrase=@env:SEED0" --slot "@1.phrase=@env:SEED1" --slot "@2.phrase=@env:SEED2"'
+run 'mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot "@0.phrase=@env:SEED0" --slot "@1.phrase=@env:SEED1" --slot "@2.phrase=@env:SEED2"'
 cat <<'MD'
 
 Only one secret may arrive on stdin, so you cannot replace more than one
 substitution with the `=-` file-redirect form -- a second `=-` is rejected:
 MD
-run 'mnemonic bundle --template wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=- --slot @1.phrase=- --slot "@2.phrase=@env:SEED2" < seed0.txt'
+run 'mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=- --slot @1.phrase=- --slot "@2.phrase=@env:SEED2" < seed0.txt'
 
 cat <<'MD'
 
@@ -718,7 +718,7 @@ cat <<'MD'
 
 These are world-known BIP-39 vectors with no funds. Sections 5-6 derive their
 keys from these same three seeds at distinct `m/84'/0'/N'` accounts. Generated
-with `mnemonic` v0.107.1 on Linux. See the in-repo manual (`docs/manual/`) for
+with `mnemonic` v0.108.0 on Linux. See the in-repo manual (`docs/manual/`) for
 the authoritative per-flag reference.
 
 \newpage

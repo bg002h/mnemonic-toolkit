@@ -25,9 +25,9 @@ const FIXTURE_SINGLE_TR: &str = "tests/export_wallet/sparrow_single_tr.json";
 const FIXTURE_MULTI_2OF3_WSH: &str = "tests/export_wallet/sparrow_multi_2of3_wsh_sortedmulti.json";
 const FIXTURE_REFUSAL_MISSING_THRESHOLD: &str =
     "tests/export_wallet/sparrow_missing_threshold_refusal.stderr";
-const FIXTURE_TR_MULTI_A_NUMS_2OF3: &str = "tests/export_wallet/sparrow_tr_multi_a_nums_2of3.json";
+const FIXTURE_REFUSAL_TR_MULTI_A: &str = "tests/export_wallet/sparrow_refusal_tr_multi_a.stderr";
 
-/// SPEC §7 cell 1 — `--format sparrow --template bip84 --network mainnet`
+/// SPEC §7 cell 1 — `--format sparrow --scheme bip84 --network mainnet`
 /// emits the canonical Sparrow wallet JSON for the BIP-84 mainnet account.
 #[test]
 fn cell_1_sparrow_single_wpkh_byte_exact() {
@@ -37,7 +37,7 @@ fn cell_1_sparrow_single_wpkh_byte_exact() {
             "export-wallet",
             "--format",
             "sparrow",
-            "--template",
+            "--scheme",
             "bip84",
             "--network",
             "mainnet",
@@ -58,7 +58,7 @@ fn cell_1_sparrow_single_wpkh_byte_exact() {
     );
 }
 
-/// SPEC §7 cell 2 — `--format sparrow --template bip86` emits the p2tr
+/// SPEC §7 cell 2 — `--format sparrow --scheme bip86` emits the p2tr
 /// singlesig shape with `scriptType: P2TR` and `script: tr(@0/**)`.
 #[test]
 fn cell_2_sparrow_single_tr_byte_exact() {
@@ -68,7 +68,7 @@ fn cell_2_sparrow_single_tr_byte_exact() {
             "export-wallet",
             "--format",
             "sparrow",
-            "--template",
+            "--scheme",
             "bip86",
             "--network",
             "mainnet",
@@ -100,7 +100,7 @@ fn cell_3_sparrow_multi_2of3_wsh_sortedmulti_byte_exact() {
             "export-wallet",
             "--format",
             "sparrow",
-            "--template",
+            "--scheme",
             "wsh-sortedmulti",
             "--threshold",
             "2",
@@ -156,7 +156,7 @@ fn cell_4_sparrow_missing_threshold_refusal_byte_exact() {
             "export-wallet",
             "--format",
             "sparrow",
-            "--template",
+            "--scheme",
             "wsh-sortedmulti",
             // Note: NO --threshold supplied.
             "--multisig-path-family",
@@ -194,16 +194,13 @@ fn cell_4_sparrow_missing_threshold_refusal_byte_exact() {
     );
 }
 
-/// SPEC §7 cell 5 — Sparrow + tr-multi-a uses descriptor-passthrough for the
-/// miniscript script. Phase 2 R1 C-1 fold: the `#checksum` suffix is stripped
-/// before placement in `defaultPolicy.miniscript.script` (Sparrow's policy
-/// parser expects a bare miniscript expression, not a BIP-380 descriptor).
-/// Byte-exact assertion against the pinned fixture (R1-I1 fold: the earlier
-/// structural-only rationale was factually incorrect — BIP-380 checksums are
-/// deterministic over fixed xpub inputs and the fixture is perfectly
-/// byte-pinneable).
+/// SPEC §7 cell 5 — `--format sparrow` refuses taproot multisig (exit 2, no
+/// file). Sparrow 2.5.7 (drongo aa75a9b8) allows P2TR only for SINGLE_HD /
+/// SINGLE_SP (ScriptType.java:1217-1218) and `Wallet.checkWallet` rejects any
+/// other pairing on import (Wallet.java:2327-2328), so the `MULTI` + `P2TR`
+/// file this cell used to pin was unimportable (architect-tk-sparrow-taproot-1130).
 #[test]
-fn cell_5_sparrow_tr_multi_a_nums_2of3_byte_exact() {
+fn cell_5_sparrow_tr_multi_a_nums_2of3_refused_byte_exact() {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .args([
@@ -212,7 +209,7 @@ fn cell_5_sparrow_tr_multi_a_nums_2of3_byte_exact() {
             "export-wallet",
             "--format",
             "sparrow",
-            "--template",
+            "--scheme",
             "tr-multi-a",
             "--threshold",
             "2",
@@ -242,22 +239,17 @@ fn cell_5_sparrow_tr_multi_a_nums_2of3_byte_exact() {
             "-",
         ])
         .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    let expected =
-        std::fs::read_to_string(FIXTURE_TR_MULTI_A_NUMS_2OF3).expect(FIXTURE_TR_MULTI_A_NUMS_2OF3);
-    assert_eq!(
-        stdout, expected,
-        "Sparrow tr-multi-a NUMS 2-of-3 must match fixture byte-exact (with #checksum stripped per C-1).\n--- got ---\n{stdout}\n--- expected ---\n{expected}"
-    );
-    // Additional invariant: SPEC §7 says script must NOT include BIP-380
-    // `#checksum` suffix (Sparrow's policy parser would reject it).
-    let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
-    let script = json["defaultPolicy"]["miniscript"]["script"]
-        .as_str()
-        .unwrap();
+        .failure()
+        .code(2);
     assert!(
-        !script.contains('#'),
-        "miniscript.script must NOT include BIP-380 #checksum suffix (Phase 2 R1 C-1); got {script:?}",
+        out.get_output().stdout.is_empty(),
+        "a refusal writes no file"
+    );
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    let expected =
+        std::fs::read_to_string(FIXTURE_REFUSAL_TR_MULTI_A).expect(FIXTURE_REFUSAL_TR_MULTI_A);
+    assert_eq!(
+        stderr, expected,
+        "Sparrow tr-multi-a refusal must match fixture byte-exact"
     );
 }

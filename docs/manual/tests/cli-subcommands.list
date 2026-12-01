@@ -30,6 +30,7 @@ mnemonic nostr
 mnemonic silent-payment
 mnemonic decode-address
 mnemonic verify-message
+mnemonic verify-nonce
 mnemonic electrum-decrypt
 mnemonic seedqr encode
 mnemonic seedqr decode
@@ -37,6 +38,7 @@ mnemonic xpub-search path-of-xpub
 mnemonic xpub-search account-of-descriptor
 mnemonic xpub-search address-of-xpub
 mnemonic xpub-search passphrase-of-xpub
+mnemonic xpub-search address-of-seed
 mnemonic build-descriptor
 mnemonic gen-man
 mnemonic word-card

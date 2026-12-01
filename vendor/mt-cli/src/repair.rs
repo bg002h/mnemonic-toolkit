@@ -275,7 +275,7 @@ fn repair(
             Some(p) => mnemonic_io_lib::write::Endpoint::Path(p),
             None => mnemonic_io_lib::write::Endpoint::Stdout,
         },
-        input_endpoint(req.input.as_deref(), material.is_some()),
+        input_endpoint(req.input.as_deref(), material.is_some(), req.stdin_dash),
     )?;
     // §8.2h where `encode` judges it (stdout redirected), but BEFORE reading,
     // so it is 8 alone.
@@ -292,6 +292,7 @@ fn repair(
     let bytes = read_input_bytes_from(
         &req.input,
         material,
+        req.stdin_dash,
         VERB,
         &mut *call.io.stdin,
         &mut *call.io.stderr,

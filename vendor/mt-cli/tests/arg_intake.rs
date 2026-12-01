@@ -372,7 +372,7 @@ fn bh1119_mt_i24_names_the_first_non_utf8_argument() {
     assert_refusal(rc, &out, &err, USAGE, &u_verdict("decode", 3), U_PHRASE);
 }
 
-/// Before `argv_intake`: the override's admitted material is never echoed and
+/// The override's admitted material is stripped before the guard, and is never echoed and
 /// never read.
 #[cfg(unix)]
 #[test]
@@ -385,7 +385,48 @@ fn bh1119_mt_i24_refused_before_allow_argv_secret() {
         b"--in",
         b"\xff",
     ]);
-    assert_refusal(rc, &out, &err, USAGE, &u_verdict("encode", 5), U_PHRASE);
+    // FIX_mt_argv_1130: the §8.2f warning is written first (the override changes
+    // nothing), then the U1 refusal; the refusal is judged from its own line.
+    assert!(
+        err.starts_with("warning: argument 3 ("),
+        "the warning comes first:\n{err}"
+    );
+    let at = err
+        .find(&u_verdict("encode", 5))
+        .expect("U1 refusal missing");
+    assert_refusal(
+        rc,
+        &out,
+        &err[at..],
+        USAGE,
+        &u_verdict("encode", 5),
+        U_PHRASE,
+    );
+    assert!(!err.contains(&raw[..16]), "material echoed:\n{err}");
+}
+
+/// X2 (mt-u1-before-argv-guard-no-purge), as FIX_mt_argv_1130 keeps it: the
+/// §8.2f warning and its purge block are written BEFORE the U1 non-UTF-8
+/// refusal (64), so bearer material typed beside a non-UTF-8 argument still
+/// gets its purge recipe on that run.
+#[cfg(unix)]
+#[test]
+fn secmn_mt_u1_after_command_line_guard_purge_recipe() {
+    let raw = raw_hex();
+    let (rc, out, err) = run_os(&[b"encode", raw.as_bytes(), b"--in", b"\xff"]);
+    assert_eq!(rc, Some(64), "stderr:\n{err}");
+    assert!(out.is_empty(), "a refusal wrote to stdout:\n{out}");
+    assert!(
+        err.starts_with(&format!(
+            "warning: argument 2 ({} characters) looks like a bearer string",
+            raw.chars().count()
+        )),
+        "the warning comes first:\n{err}"
+    );
+    let warned = err.find("looks like a bearer string").unwrap();
+    let utf8 = err.find("is not valid UTF-8").expect("U1 refusal missing");
+    assert!(warned < utf8, "U1 ran before the warning:\n{err}");
+    assert!(flat(&err).contains("history"), "no purge recipe:\n{err}");
     assert!(!err.contains(&raw[..16]), "material echoed:\n{err}");
 }
 

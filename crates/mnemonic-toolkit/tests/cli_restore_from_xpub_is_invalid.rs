@@ -68,12 +68,12 @@ fn args(v: &[&str]) -> Vec<String> {
 fn final_m3_restore_from_xpub_is_2_on_every_path() {
     let from = format!("xpub={XPUB}");
 
-    let mut plain = args(&["restore", "--template", "bip84", "--from"]);
+    let mut plain = args(&["restore", "--scheme", "bip84", "--from"]);
     plain.push(from.clone());
     assert_invalid("plain restore", &plain);
 
     let single = bundle_json(&[
-        "--template",
+        "--scheme",
         "bip84",
         "--md1-form",
         "template",
@@ -86,7 +86,7 @@ fn final_m3_restore_from_xpub_is_2_on_every_path() {
     assert_invalid("restore --md1 <single-sig template>", &a);
 
     let policy = bundle_json(&[
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",
@@ -101,7 +101,7 @@ fn final_m3_restore_from_xpub_is_2_on_every_path() {
     assert_invalid("restore --md1 <multisig policy>", &a);
 
     let template = bundle_json(&[
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",

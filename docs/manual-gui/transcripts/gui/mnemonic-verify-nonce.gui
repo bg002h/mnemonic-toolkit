@@ -1,0 +1,16 @@
+[ mnemonic > verify-nonce ]
+  --from              text  (required) -> <empty>
+  --passphrase        text  (secret) -> <masked> [reveal]
+  --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
+  --language          dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
+  --psbt              text  -> <empty>
+  --unsigned-psbt     text  -> <empty>
+  --signed-tx         text  -> <empty>
+  --origin-path       text  (repeating) -> <empty>
+  --input             number  (repeating) -> <unset>
+  --variant           dropdown[auto,rfc6979,rfc6979-low-r,bip340-zero-aux]  -> auto
+  --show-nonce        checkbox  -> [ ] off
+  --json              checkbox  -> [ ] off
+  --no-explain        checkbox  -> [ ] off
+  --no-auto-repair    checkbox  -> [ ] off
+  [ Run ]

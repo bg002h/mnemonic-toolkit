@@ -109,16 +109,21 @@ pub struct AccountOfDescriptorArgs {
     #[arg(long)]
     pub max_account: Option<u32>,
 
-    /// Additional derivation-path template. Repeatable. The literal token
+    /// Additional derivation path pattern. Repeatable. The literal token
     /// `account'` (or `account`) is substituted with each iterated account
-    /// index. Templates without an `account` token are searched once at the
-    /// literal path.
-    #[arg(long, value_name = "TEMPLATE")]
+    /// index. Patterns without an `account` token are searched once at the
+    /// literal path. Hardened steps take `'` or `h`; a pattern that is not a
+    /// path is refused (exit 2).
+    #[arg(long, value_name = "PATH")]
     pub add_path: Vec<String>,
 
     /// Emit a JSON envelope on stdout instead of the text-form report.
     #[arg(long)]
     pub json: bool,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
 
     /// Positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT
     /// accepted positionally (no HRP for autodetect) — use --phrase /
@@ -241,6 +246,13 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
         args.number_of_accounts,
         args.max_account,
     )?;
+    super::candidate_paths::check_add_paths(
+        "account-of-descriptor",
+        args.min_account,
+        args.number_of_accounts,
+        args.max_account,
+        &args.add_path,
+    )?;
     // F-687: one stdin per invocation. Before this, `--phrase-stdin
     // --passphrase-stdin` let the seed read drain stdin and searched with the
     // EMPTY passphrase (a false "no match", exit 4).
@@ -296,6 +308,19 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
         let value = args.descriptor.as_deref().expect("checked above");
         intake_from_descriptor_value(value, args.network, args.min_account, stderr)?
     };
+
+    // The network rule (Spec B R8a.20): the descriptor's keys and origin
+    // coin types against the run (`--network`, default mainnet), before any
+    // search; `--descriptor-from` too.
+    {
+        let mut input = crate::network_rule::Input::new(
+            crate::network_rule::RunNet::from_defaulted(args.network),
+            descriptor_intake.rule_sources.clone(),
+            crate::network_rule::Thing::Descriptor,
+        );
+        input.accept_coin_type = args.accept_coin_type_mismatch;
+        crate::network_rule::enforce(&input, stderr)?;
+    }
 
     // 2) Resolve seed intake.
     let mnemonic = resolve_seed(args, stdin, stdout, stderr, no_auto_repair)?;

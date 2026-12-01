@@ -37,7 +37,7 @@ pub enum MkField {
 
 impl MkField {
     /// Read out the single-sig payload. Panics if `Multi`.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn as_single(&self) -> Option<&Vec<String>> {
         match self {
             MkField::Single(v) => Some(v),
@@ -46,7 +46,7 @@ impl MkField {
     }
 
     /// Read out the multisig per-cosigner payload. Panics if `Single`.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn as_multi(&self) -> Option<&Vec<Vec<String>>> {
         match self {
             MkField::Multi(v) => Some(v),
@@ -243,7 +243,7 @@ pub struct BundleInputForCard {
     pub n: u8,
     pub language: Option<&'static str>,
     pub passphrase_used: bool,
-    #[allow(dead_code)]
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub privacy_preserving: bool,
     pub per_slot: Vec<SlotCardBlock>,
     pub md1_chunk_set_id: String,
@@ -252,7 +252,7 @@ pub struct BundleInputForCard {
 #[derive(Debug, Clone)]
 pub enum TemplateOrDescriptor {
     Template(&'static str),
-    #[allow(dead_code)]
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     Descriptor(String),
 }
 
@@ -405,7 +405,6 @@ pub fn engraving_card_unified(input: &BundleInputForCard) -> String {
 ///
 /// Used by verify-bundle multisig grouping: cosigners' mk1 chunks are grouped
 /// by `chunk_set_id` to recover per-cosigner card sets from a flat input list.
-#[allow(dead_code)]
 pub fn chunk_set_id_extract(s: &str) -> Option<u32> {
     use mk_codec::string_layer::{decode_string, StringLayerHeader};
     let decoded = decode_string(s).ok()?;

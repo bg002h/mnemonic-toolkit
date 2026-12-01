@@ -30,7 +30,7 @@ explicitly; the default is `0` — see the Timestamp note under Tips):
 
 ```sh
 mnemonic export-wallet \
-  --template bip84 \
+  --scheme bip84 \
   --slot @0.xpub=<xpub> \
   --network mainnet \
   --range 0,999 \
@@ -42,7 +42,7 @@ Output is a JSON array with the descriptor, its `range`, the
 into `bitcoin-cli`:
 
 ```sh
-bitcoin-cli importdescriptors "$(mnemonic export-wallet --template bip84 --slot @0.xpub=<xpub>)"
+bitcoin-cli importdescriptors "$(mnemonic export-wallet --scheme bip84 --slot @0.xpub=<xpub>)"
 ```
 
 For a multisig wallet, repeat `--slot @N.xpub` and add `--threshold K`.
@@ -58,7 +58,7 @@ wallets accept BIP-388 wallet policies:
 
 ```sh
 mnemonic export-wallet \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --slot @0.xpub=<xpub-0> \
   --slot @1.xpub=<xpub-1> \
@@ -98,7 +98,7 @@ derivation, and watch-only extended public key (`source: SW_WATCH`):
 ```sh
 mnemonic export-wallet \
   --format sparrow \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --multisig-path-family bip48 \
   --network mainnet \
@@ -164,7 +164,7 @@ Taproot multisig requires the `--taproot-internal-key` flag (mirrors
 
 ```sh
 mnemonic export-wallet \
-  --template tr-sortedmulti-a \
+  --scheme tr-sortedmulti-a \
   --threshold 2 \
   --taproot-internal-key nums \
   --slot @0.xpub=<xpub-0> \
@@ -194,15 +194,15 @@ derivation path, so it is the same for all four types — derive it once:
 read -rs PHRASE   # read from stdin: keeps the seed off argv / out of /proc
 
 mfp=$(printf '%s' "$PHRASE" \
-  | mnemonic convert --from phrase=- --to fingerprint --template bip84 \
+  | mnemonic convert --from phrase=- --to fingerprint --scheme bip84 \
   | sed 's/^fingerprint: //')
 
 for t in bip44 bip49 bip84 bip86; do
   xpub=$(printf '%s' "$PHRASE" \
-    | mnemonic convert --from phrase=- --to xpub --template "$t" \
+    | mnemonic convert --from phrase=- --to xpub --scheme "$t" \
     | sed 's/^xpub: //')
   mnemonic export-wallet \
-    --template "$t" \
+    --scheme "$t" \
     --slot "@0.xpub=$xpub" \
     --slot "@0.fingerprint=$mfp" \
     --format bitcoin-core \
@@ -286,7 +286,7 @@ alike.
 
 The most direct form binds an account xpub straight to a template. Add
 `--slot @N.fingerprint=<mfp>` for a real key origin — without it the
-origin defaults to the all-zeros `[00000000/…]` placeholder (derive the
+origin defaults to the all-zeros `[00000000/…]` placeholder and `export-wallet` prints a warning naming that key (derive the
 master fingerprint once with `convert`, exactly as in the four-types
 recipe above):
 
@@ -294,14 +294,14 @@ recipe above):
 read -rs PHRASE
 
 mfp=$(printf '%s' "$PHRASE" \
-  | mnemonic convert --from phrase=- --to fingerprint --template bip84 \
+  | mnemonic convert --from phrase=- --to fingerprint --scheme bip84 \
   | sed 's/^fingerprint: //')
 xpub=$(printf '%s' "$PHRASE" \
-  | mnemonic convert --from phrase=- --to xpub --template bip84 \
+  | mnemonic convert --from phrase=- --to xpub --scheme bip84 \
   | sed 's/^xpub: //')
 
 mnemonic export-wallet \
-  --template bip84 \
+  --scheme bip84 \
   --slot "@0.xpub=$xpub" \
   --slot "@0.fingerprint=$mfp" \
   --format descriptor
@@ -382,13 +382,14 @@ exactly five line-types: `Name:`, `Policy:`, `Derivation:`,
 shape is accepted byte-for-byte by Blockstream Jade
 (`--format jade` delegates to Coldcard's emitter).
 
-The 2-of-3 wsh-sortedmulti export below uses three Trezor-style test
-xpubs at the BIP-48 wsh path `m/48'/0'/0'/2'`:
+The 2-of-3 wsh-sortedmulti export below uses three test
+xpubs at the BIP-48 wsh path `m/48'/0'/0'/2'` (the third is the all-zeros BIP-39 test
+seed's, master fingerprint `73c5da0a`):
 
 ```sh
 mnemonic export-wallet \
   --format coldcard \
-  --template wsh-sortedmulti \
+  --scheme wsh-sortedmulti \
   --threshold 2 \
   --multisig-path-family bip48 \
   --network mainnet \
@@ -399,8 +400,8 @@ mnemonic export-wallet \
   --slot @1.xpub=xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6 \
   --slot @1.fingerprint=28645006 \
   --slot @1.path=m/48\'/0\'/0\'/2\' \
-  --slot @2.xpub=xpub6Buxw9MmbkJr4iAw8SACNci2hQNuPCMwt9P7HkK62ZQAW9UcJaQ2bc6ARD892TToQQ9Rp6AHujHxBLXqAsvn5fRnLfnhKSRfz8qtaoyKUYx \
-  --slot @2.fingerprint=5436d724 \
+  --slot @2.xpub=xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf \
+  --slot @2.fingerprint=73c5da0a \
   --slot @2.path=m/48\'/0\'/0\'/2\' \
   --output coldcard-multisig.txt
 ```
@@ -447,9 +448,14 @@ The same text is byte-identical to Jade's
 `--format jade` and the output is the same file. Both Coldcard and
 Jade firmware import this file via SD-card or QR-stream.
 
-Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not yet
-supported by either Coldcard or Jade firmware (tracked under
+Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) is not
+supported by mainline Coldcard or by Jade firmware (tracked under
 FOLLOWUPS `coldcard-tr-multi-a-pending-firmware` and
-`jade-tr-multi-a-pending-firmware`). For taproot multisig setup,
-use `--format bitcoin-core` (descriptor) or `--format sparrow`
-(which supports taproot multisig via descriptor-passthrough).
+`jade-tr-multi-a-pending-firmware`). Coldcard's experimental **Edge**
+firmware does import it: use `--format coldcard-edge` with
+`--taproot-internal-key @N` (see "Coldcard Edge (taproot multisig)" in the
+`mnemonic` reference; Edge refuses a NUMS internal key). Edge 6.4.0X and
+later also accept `--format bip388`, which skips the Edge checks
+`coldcard-edge` runs. For other taproot multisig setups, use
+`--format bitcoin-core` (descriptor) or `--format descriptor`; Sparrow has no
+taproot multisig wallet type, so `--format sparrow` refuses it.

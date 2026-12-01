@@ -17,8 +17,8 @@
 //!     card (exit 0, kind: ms1) with NO full-string echo as an error
 //!   - verify-bundle uppercase positionals round-trip (uppercase ms1 now
 //!     `ms1_decode: ok`)
-//!   - decision-2 RIDER: UnknownHrp Display truncates `got` to its first 12
-//!     chars + `…` so a near-miss secret-ish positional never echoes in full
+//!   - decision-2 RIDER: UnknownHrp Display names at most the HRP prefix, so a
+//!     near-miss secret-ish positional never echoes its payload
 //!   - silent-payment --secret <UPPER ms1> → derives the SAME address as the
 //!     lowercase twin (correctness pin)
 //!   - ms-shares combine --share <UPPER secret-at-S> → REFUSED (the 0.4.2
@@ -89,7 +89,7 @@ fn bundle_multisig() -> (Vec<String>, Vec<Vec<String>>) {
         .arg("--allow-argv-secret")
         .args([
             "bundle",
-            "--template",
+            "--scheme",
             "wsh-sortedmulti",
             "--threshold",
             "2",
@@ -361,7 +361,7 @@ fn verify_bundle_positional_uppercase_ms1_decodes_ok() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--slot",
             "@0.xpub=xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V",
@@ -530,7 +530,7 @@ fn verify_bundle_positional_uppercase_mk1_md1_round_trip() {
         format!("@0.fingerprint={fp_str}"),
         "--network".into(),
         "mainnet".into(),
-        "--template".into(),
+        "--scheme".into(),
         "bip84".into(),
     ];
     for s in &mk1 {
@@ -613,11 +613,12 @@ fn inspect_mixed_case_md1_rejected() {
 // decision-2 RIDER — UnknownHrp echo truncation
 // ============================================================================
 
-/// A LONG unknown-HRP positional (51-char `xs1…`, secret-shaped) must NOT be
-/// echoed in full by `UnknownHrp`'s Display: only the first 12 chars + `…`
-/// appear, alongside the existing "does not begin with a recognized HRP
-/// prefix" prose. (Pre-fix, error.rs formatted the full `{got}` — a
-/// near-miss secret-ish positional leaked verbatim to stderr.)
+/// A LONG unknown-HRP positional (51-char `xs1…`, secret-shaped) must NOT
+/// have its payload echoed by `UnknownHrp`'s Display: only the `xs1` prefix
+/// is named, alongside the "does not begin with a recognized HRP prefix"
+/// prose. A positional with no echoable prefix (a pasted phrase) is withheld
+/// entirely. (The v0.53.3 rider showed the first 12 chars, which is 9
+/// payload characters; review r1 M1 of the echo fix.)
 #[test]
 fn unknown_hrp_long_positional_echo_truncated() {
     let long = format!("xs1{}", "q".repeat(48)); // 51 chars, secret-shaped
@@ -630,8 +631,8 @@ fn unknown_hrp_long_positional_echo_truncated() {
         .code(2);
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        !stderr.contains(&long),
-        "the full unknown-HRP string must not be echoed; got stderr: {stderr}"
+        !stderr.contains("xs1q"),
+        "no payload character may be echoed; got stderr: {stderr}"
     );
     // design/SPEC_repair_move.md §3.2 item 7: not even the 12-character head
     // is echoed now; the value is named by position and length.
@@ -646,5 +647,18 @@ fn unknown_hrp_long_positional_echo_truncated() {
     assert!(
         stderr.contains("does not begin with a recognized HRP prefix"),
         "UnknownHrp prose must be preserved; got stderr: {stderr}"
+    );
+    let phrase = "abandon abandon abandon abandon abandon abandon abandon \
+                  abandon abandon abandon abandon about";
+    let assert = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .arg("--allow-argv-secret")
+        .args(["repair", phrase])
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
+    assert!(
+        !stderr.contains("aband") && stderr.contains("the value is not shown"),
+        "a pasted phrase is withheld; got stderr: {stderr}"
     );
 }

@@ -79,6 +79,9 @@ const HELP_BITS_REPAIR: &str = "Exit status: 0, 64 or 101, or the sum of: 2 the 
 invalid; 8 refused; 16 a correction was applied or a damaged copy needs re-cutting; 32 a file or \
 device failed.";
 
+/// `--allow-argv-secret` help, on every verb (FIX_mt_argv_1130 §4, exact).
+const ARGV_SECRET_HELP: &str = "Accepted for compatibility; it changes nothing. A transaction, PSBT or mt1 string given as an argument is used as given, with a warning (§8.2f).";
+
 /// Arguments shared by the two reading verbs.
 #[derive(clap::Args)]
 struct ReadArgs {
@@ -100,26 +103,12 @@ struct ReadArgs {
     /// share this struct. Same `value_parser` as `EncodeArgs`: it admits the
     /// literal `-` and NOTHING else, so this does not open a general
     /// positional — a mistyped argument is still an error, and bearer material
-    /// still dies earlier in `validate::command_line_guard`, which runs on raw
-    /// argv before clap (§8.2f).
+    /// is used as given with a warning before clap runs (§8.2f).
     #[arg(value_name = "-", value_parser = ["-"], hide = true)]
     stdin_dash: Option<String>,
 
-    /// Proceed even though bearer material was passed on the command line
-    /// (§8.2f).
-    ///
-    /// **Declared here so `--help` documents it; it is HONOURED before clap
-    /// runs.** §6d rules that the override's own parse happens on raw argv,
-    /// because a decision reached by parsing first has already let the parser
-    /// echo the material. `mt` strips both the override and the token it
-    /// admits out of the argv clap sees, and reads the material as if it had
-    /// arrived by `--in` — so this field is always `false` by the time clap
-    /// fills it in, and that is the design rather than an oversight.
-    ///
-    /// Say it only where argv is not a public channel: a single-user
-    /// air-gapped box, an amnesic Tails session. It is greppable, so a
-    /// reviewer can find it in a script.
-    #[arg(long)]
+    /// Accepted for compatibility; it changes nothing.
+    #[arg(long, help = ARGV_SECRET_HELP, long_help = ARGV_SECRET_HELP)]
     allow_argv_secret: bool,
 
     /// Compare against a transaction, by FULL txid. Takes a **PATH**.
@@ -169,9 +158,10 @@ struct ReadArgs {
 struct EncodeArgs {
     /// Read the transaction from a file. Defaults to stdin.
     ///
-    /// Never a command-line argument: §8.2f refuses that, because a finalized
-    /// transaction is a bearer artifact and an argument lands in shell history
-    /// and in `ps` output for every user on the machine.
+    /// A transaction given as a command-line argument is used with a warning
+    /// (§8.2f), because a finalized transaction is a bearer artifact and an
+    /// argument lands in shell history and in `ps` output for every user on
+    /// the machine.
     #[arg(long, value_name = "PATH")]
     r#in: Option<std::path::PathBuf>,
 
@@ -283,26 +273,13 @@ struct EncodeArgs {
     ///
     /// **`value_parser` admits the literal `-` and NOTHING else**, so this does
     /// not open a general positional. A mistyped argument still fails, and any
-    /// bearer material still dies earlier: `validate::command_line_guard` runs on
-    /// raw argv BEFORE clap (§8.2f), so it is unaffected by what is declared here.
+    /// bearer material is taken out of argv BEFORE clap (§8.2f, used as given
+    /// with a warning), so it is unaffected by what is declared here.
     #[arg(value_name = "-", value_parser = ["-"], hide = true)]
     stdin_dash: Option<String>,
 
-    /// Proceed even though bearer material was passed on the command line
-    /// (§8.2f).
-    ///
-    /// **Declared here so `--help` documents it; it is HONOURED before clap
-    /// runs.** §6d rules that the override's own parse happens on raw argv,
-    /// because a decision reached by parsing first has already let the parser
-    /// echo the material. `mt` strips both the override and the token it
-    /// admits out of the argv clap sees, and reads the material as if it had
-    /// arrived by `--in` — so this field is always `false` by the time clap
-    /// fills it in, and that is the design rather than an oversight.
-    ///
-    /// Say it only where argv is not a public channel: a single-user
-    /// air-gapped box, an amnesic Tails session. It is greppable, so a
-    /// reviewer can find it in a script.
-    #[arg(long)]
+    /// Accepted for compatibility; it changes nothing.
+    #[arg(long, help = ARGV_SECRET_HELP, long_help = ARGV_SECRET_HELP)]
     allow_argv_secret: bool,
 
     /// Proceed even though stdout is a world-readable file (§8.2h).
@@ -389,10 +366,8 @@ struct RepairArgs {
     #[arg(long)]
     allow_world_readable: bool,
 
-    /// Proceed even though bearer material was passed on the command line
-    /// (§8.2f). Honoured before clap runs, as on every verb; say it only where
-    /// argv is not a public channel.
-    #[arg(long)]
+    /// Accepted for compatibility; it changes nothing.
+    #[arg(long, help = ARGV_SECRET_HELP, long_help = ARGV_SECRET_HELP)]
     allow_argv_secret: bool,
 }
 
@@ -408,7 +383,7 @@ struct RepairArgs {
 /// value is found next to its flag, so an equal argument earlier does not
 /// take its number (r2 m5). When the argument is 16 or more characters the
 /// text carries the purge recipe, matched on the command as
-/// `command_line_guard`'s is.
+/// `argv_intake`'s is.
 ///
 /// **What is kept** (r2 m1-m3): a missing value is named as missing; what clap
 /// adds from mt's own definitions (possible values, a suggested option, verb
@@ -547,7 +522,7 @@ pub fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
             text.push_str(&format!("  tip: {t}\n"));
         }
     }
-    if token.is_some_and(|t| !word(t) && t.chars().count() >= 16) {
+    if !refusal::argv_warned() && token.is_some_and(|t| !word(t) && t.chars().count() >= 16) {
         text.push_str(
             "\n  mt does not print the argument back. If it held a transaction or an\n  \
              mt1 string, it is now in your shell history: purge it as below, and\n  \
@@ -607,51 +582,49 @@ fn edit_distance(a: &str, b: &str) -> usize {
 /// fd 1 was closed at exec (`mt ... >&-`), before std plugged it.
 pub fn main(stdout_closed_at_start: bool) -> std::process::ExitCode {
     out::set_stdout_closed_at_start(stdout_closed_at_start);
-    // T22 (I24): argv is read as OsString and refused by position if any
-    // argument is not UTF-8 (exit 64), before anything else looks at it.
-    let argv: Vec<String> = match validate::utf8_argv_guard(std::env::args_os().collect()) {
-        Ok(argv) => argv,
-        Err(refusal) => {
-            out::stderr_write(format_args!("{refusal}"));
-            return std::process::ExitCode::from(refusal.class.to_exit_code());
+    // The raw argv is read as OsString and converted LOSSILY first, so the
+    // §8.2f warning below sees every argument, including one that is not
+    // UTF-8: a non-UTF-8 token cannot match a transaction (U+FFFD never does),
+    // so lossy text is safe to inspect, and bearer material typed beside a bad
+    // argument still gets its warning and purge recipe. T22 (I24)'s UTF-8
+    // refusal (exit 64) is written AFTER the warning.
+    let raw_argv: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let argv: Vec<String> = raw_argv
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+
+    // §8.2f (FIX_mt_argv_1130; Brian, Batch 5/5b) -- A bearer string on argv is
+    // USED AS GIVEN, WITH A WARNING, and the intake runs HERE, on raw argv,
+    // before clap. The classified tokens mt takes as input are stripped and
+    // carried to the verb as `--in` content: leaving one in argv would meet the
+    // hidden `[-]`, whose `value_parser` rejects it, and a clap error that
+    // carried it would echo the material. A classified token that is an
+    // option's value stays and is that option's value; it is warned about and
+    // not taken.
+    let value_opts = argv
+        .get(1)
+        .filter(|v| validate::VERBS.contains(&v.as_str()))
+        .map(|v| value_options(v))
+        .unwrap_or_default();
+    let intake = validate::argv_intake(&argv, &value_opts, mt1_prefixed);
+    if !intake.warned.is_empty() {
+        crate::refusal::set_argv_warned();
+    }
+    let print_warnings = |reading: bool| {
+        let block = validate::warning_block(&intake.warned, intake.verb.as_deref(), &argv, reading);
+        if !block.is_empty() {
+            out::stderr_write(format_args!("{block}"));
         }
     };
 
-    // §6d — THE OVERRIDE'S OWN PARSE RUNS HERE, ON RAW ARGV, and so does the
-    // ROUTING of what it admits. `--allow-argv-secret` is a CHANNEL on `mt`,
-    // not a flag: it strips itself and every token it admits out of the argv
-    // clap sees, and carries the material in as if it had arrived by `--in`.
-    //
-    // Wiring it as an ordinary clap flag is the obvious implementation and it
-    // reinstates the leak. `me` gets away with it because `me sysw pack` has a
-    // `records` positional to hand the token to; NO `mt` verb takes material
-    // positionally, so an admitted transaction left in argv meets the hidden
-    // `[-]`, whose value_parser rejects it -- `error: invalid value '<the whole
-    // transaction>' for '[-]'`, exit 2, the material echoed. That is strictly
-    // worse than the refusal it replaced.
-    let intake = validate::argv_intake(&argv);
-
-    // §8.2f RUNS BEFORE CLAP, and that ordering is the whole refusal.
-    //
-    // `mt encode <hex>` never reached this guard when it sat inside `encode`:
-    // clap rejects the unexpected positional argument first, and **clap's error
-    // message echoes the entire bearer transaction back to stderr**. So the
-    // refusal written to stop a bearer artifact leaking into `ps` and shell
-    // history leaked it itself, through the argument parser, with no refusal, no
-    // purge command and no warning. The guard was correct about what it looked
-    // at; it was simply downstream of something that had already printed.
-    //
-    // `mt verify mt1…` is the same hole reached by a likelier route: `md verify
-    // <STRINGS>…` and `mk verify [MK1_STRINGS]…` both take their material
-    // POSITIONALLY, so an operator carrying that habit across hits this on their
-    // first try — and `mt1` strings, unlike `md1`/`mk1`, are bearer.
-    //
-    // It inspects the STRIPPED argv, which is what makes the override
-    // "proceed": what the override admitted is no longer there to be refused,
-    // and anything it did not admit still is.
-    if let Err(refusal) = validate::command_line_guard(&intake.argv) {
+    // T22 (I24): every argument must be valid UTF-8, refused by position
+    // (exit 64). The warning is written first, and on the raw argv, so the
+    // material is never echoed and never read from a run that is refused here.
+    if let Err(refusal) = validate::utf8_argv_guard(raw_argv) {
+        print_warnings(false);
         out::stderr_write(format_args!("{refusal}"));
-        return std::process::ExitCode::from(out::exit_code(refusal.class));
+        return std::process::ExitCode::from(refusal.class.to_exit_code());
     }
 
     let parsed = Cli::command()
@@ -660,6 +633,8 @@ pub fn main(stdout_closed_at_start: bool) -> std::process::ExitCode {
     let (cli, matches) = match parsed {
         Ok(p) => p,
         Err(e) => {
+            // A clap error: nothing was read, so every ending is "not taken".
+            print_warnings(false);
             // §8.2f (L1 review r1 C1): clap's own text for an error that
             // carries an argument's value prints the value, so it is never
             // used. What the classifier did not name (a string grouped with
@@ -691,6 +666,15 @@ pub fn main(stdout_closed_at_start: bool) -> std::process::ExitCode {
             return std::process::ExitCode::from(out::exit_code(outcome));
         }
     };
+    // `encode` reads one transaction: argv material beside `--in` or `-` is the
+    // §10.10 two-inputs refusal, before any read, so the warning is "not taken".
+    let two_inputs = match &cli.command {
+        Command::Encode(a) => {
+            intake.material.is_some() && (a.r#in.is_some() || a.stdin_dash.is_some())
+        }
+        _ => false,
+    };
+    print_warnings(!two_inputs);
     // R9: a `--bitcoin-cli` the operator NAMED is a helper they asked for, so
     // its failure, absence included, is IO (32). The default is not: its
     // absence is the offline path.
@@ -713,31 +697,96 @@ pub fn main(stdout_closed_at_start: bool) -> std::process::ExitCode {
             node::go_offline();
         }
     }
-    match cli.command {
-        Command::Encode(args) => run(encode(args, intake.material)),
+    let first_taken = intake.first_taken;
+    let code = match cli.command {
+        Command::Encode(args) => run(encode(args, intake.material, first_taken)),
         Command::Decode(args) => run(decode(args, intake.material)),
         Command::Verify(args) => run(verify(args, intake.material)),
         Command::Inspect(args) => run(inspect(args, intake.material)),
         Command::Repair(args) => repair(args, intake.material),
+    };
+    // Ruling S5, last of all: the reader refused (2) a call that holds a warned
+    // positional and a later one that was not.
+    if intake.quote_remedy && code < exit::USAGE && code & exit::INVALID != 0 {
+        if let Some(verb) = &intake.verb {
+            out::stderr_write(format_args!("{}", validate::quote_remedy_line(verb)));
+        }
     }
+    std::process::ExitCode::from(code)
+}
+
+/// The long options the typed verb defines as taking a value, read from its
+/// clap definition: a classified token that follows one of these (or is the
+/// `=` part of one) is that option's value (engrave I-5).
+fn value_options(verb: &str) -> Vec<String> {
+    let mut cmd = Cli::command();
+    cmd.build();
+    cmd.find_subcommand(verb)
+        .map(|c| {
+            c.get_arguments()
+                .filter(|a| a.get_action().takes_values())
+                .filter_map(|a| a.get_long().map(|l| format!("--{l}")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// §3.2 item 8 (toolkit `argv_shape::mt1_prefixed`, copied): squashed as
+/// `argv_carrier` squashes and lowercased, the token starts `mt1`, `mtl` or
+/// `mti` and continues in bech32 or the reader's confusables (`1`, `b`, `i`,
+/// `o`). Any length: on the reading verbs a positional is a card, and no card
+/// begins `mt`. Streams; allocates nothing but the trimmed bounds.
+pub(crate) fn mt1_prefixed(t: &str) -> bool {
+    fn squashed_out(c: char) -> bool {
+        c.is_whitespace()
+            || matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{FEFF}')
+            || ('\u{200B}'..='\u{200F}').contains(&c)
+            || ('\u{202A}'..='\u{202E}').contains(&c)
+            || ('\u{2060}'..='\u{2064}').contains(&c)
+            || ('\u{2066}'..='\u{206F}').contains(&c)
+            || matches!(c, '-' | '\u{2212}' | '\u{FE63}' | '\u{FF0D}')
+            || ('\u{2010}'..='\u{2015}').contains(&c)
+    }
+    fn edge_punctuation(c: char) -> bool {
+        "'\"`\u{2018}\u{2019}\u{201C}\u{201D}()[]<>.,;:".contains(c)
+    }
+    let t = t.trim_matches(|c: char| squashed_out(c) || edge_punctuation(c));
+    let mut n = 0usize;
+    for c in t
+        .chars()
+        .filter(|c| !squashed_out(*c))
+        .map(|c| c.to_ascii_lowercase())
+    {
+        let ok = match n {
+            0 => c == 'm',
+            1 => c == 't',
+            2 => matches!(c, '1' | 'l' | 'i'),
+            _ => "qpzry9x8gf2tvdw0s3jn54khce6mua7l1bio".contains(c),
+        };
+        if !ok {
+            return false;
+        }
+        n += 1;
+    }
+    n >= 4
 }
 
 /// Exit 0 means every check passed; non-zero otherwise. `mt decode`'s
 /// documented pipeline depends on it. A refusal exits with its class, plus
 /// every bit the run reported before it (exit-code spec R1).
-fn run(r: Result<(), Refusal>) -> std::process::ExitCode {
+fn run(r: Result<(), Refusal>) -> u8 {
     match r {
-        Ok(()) => std::process::ExitCode::from(out::exit_code(Exit::OK)),
+        Ok(()) => out::exit_code(Exit::OK),
         Err(refusal) => {
             out::stderr_write(format_args!("{refusal}"));
-            std::process::ExitCode::from(out::exit_code(refusal.class))
+            out::exit_code(refusal.class)
         }
     }
 }
 
 /// `mt repair`: the library's [`crate::repair::run`] on the process's own
 /// streams, with the probe's facts, then the write-failure line, last.
-fn repair(args: RepairArgs, material: Option<Vec<u8>>) -> std::process::ExitCode {
+fn repair(args: RepairArgs, material: Option<Vec<u8>>) -> u8 {
     let mut req = crate::repair::RepairRequest::new(crate::repair::MT_REPAIR);
     req.input = args.r#in;
     req.stdin_dash = args.stdin_dash.is_some();
@@ -761,7 +810,7 @@ fn repair(args: RepairArgs, material: Option<Vec<u8>>) -> std::process::ExitCode
     if let Some(e) = &outcome.write_error {
         out::stderr_write(format_args!("mt: cannot write the output: {e}\n"));
     }
-    std::process::ExitCode::from(outcome.code)
+    outcome.code
 }
 
 /// `encode`'s `--in` arm, lifted so the two `--in` branches of the intake match
@@ -785,15 +834,56 @@ fn read_encode_file(path: &std::path::Path) -> Result<Vec<u8>, Refusal> {
 pub fn input_endpoint(
     path: Option<&std::path::Path>,
     has_argv_material: bool,
+    stdin_dash: bool,
 ) -> Option<mnemonic_io_lib::write::Endpoint<'_>> {
     match path {
         Some(p) => Some(mnemonic_io_lib::write::Endpoint::Path(p)),
-        None if has_argv_material => None,
+        // `-` typed beside argv material reads stdin too (§3 item 3).
+        None if has_argv_material && !stdin_dash => None,
         None => Some(mnemonic_io_lib::write::Endpoint::Stdin),
     }
 }
 
-fn encode(args: EncodeArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusal> {
+/// §10.10 (ruling S3): `encode` reads one transaction, so argv material beside
+/// `--in` or `-` is a refusal before any read. `first` is (position, characters)
+/// of the first token taken as input.
+fn argv_two_inputs_guard(
+    has_in: bool,
+    dash: bool,
+    material: bool,
+    first: Option<(usize, usize)>,
+) -> Result<(), Refusal> {
+    let (true, Some((n, l))) = (material && (has_in || dash), first) else {
+        return Ok(());
+    };
+    let (head_s, shown, d, f) = if has_in {
+        ("--in", "--in", "`--in` names a file", "the file")
+    } else {
+        ("`-`", "`-`", "`-` names standard input", "standard input")
+    };
+    Err(Refusal::new(
+        Exit::USAGE,
+        "encode",
+        "§10.10",
+        format!("{head_s} and argument {n} name two different inputs"),
+        format!(
+            "{d} and argument {n} ({l} characters) is a transaction typed on the command \
+             line, and mt reads exactly one input. Picking either one silently could give \
+             you the answer for the input you did not mean, at exit 0.\n\
+             \n\
+             mt refuses rather than choosing for you."
+        ),
+    )
+    .with_remedy(format!(
+        "Drop argument {n} to read {f}, or drop {shown} to read argument {n}."
+    )))
+}
+
+fn encode(
+    args: EncodeArgs,
+    argv_material: Option<Vec<u8>>,
+    first_taken: Option<(usize, usize)>,
+) -> Result<(), Refusal> {
     let mut stderr = std::io::stderr();
     json_unsupported_guard(args.json, "encode")?;
     offline_with_bitcoin_cli_guard(args.offline, node::is_named(), "encode")?;
@@ -801,6 +891,12 @@ fn encode(args: EncodeArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusa
     // read (exit-code spec R2).
     separator_guard(&args.separator, "encode")?;
     in_with_dash_guard(args.r#in.is_some(), args.stdin_dash.is_some(), "encode")?;
+    argv_two_inputs_guard(
+        args.r#in.is_some(),
+        args.stdin_dash.is_some(),
+        argv_material.is_some(),
+        first_taken,
+    )?;
     // §8.2i: the output is never one of the inputs (Q1c: before any read).
     // After every command-line check: it stats files (R2).
     validate::same_file_guard(
@@ -809,23 +905,16 @@ fn encode(args: EncodeArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusa
             Some(p) => mnemonic_io_lib::write::Endpoint::Path(p),
             None => mnemonic_io_lib::write::Endpoint::Stdout,
         },
-        input_endpoint(args.r#in.as_deref(), argv_material.is_some()),
+        input_endpoint(
+            args.r#in.as_deref(),
+            argv_material.is_some(),
+            args.stdin_dash.is_some(),
+        ),
     )?;
 
     let raw = match (&args.r#in, argv_material) {
-        // Two sources offered for ONE channel. `--in` wins -- it is the private
-        // one and the explicit one -- and the WARNING is what stops that from
-        // being silent: the argument the operator typed and mt did not read is
-        // bearer material sitting in their shell history.
-        (Some(path), Some(material)) => {
-            let _ = writeln!(
-                stderr,
-                "{}",
-                validate::argv_material_unused_warning(material.len(), path)
-            );
-            read_encode_file(path)?
-        }
-        (Some(path), None) => read_encode_file(path)?,
+        // Material beside `--in` was refused above (§10.10): one input only.
+        (Some(path), _) => read_encode_file(path)?,
         // §6d: admitted material reaches the tool through THE SAME INTERNAL
         // PATH as `--in` content, and is never re-presented to clap.
         (None, Some(material)) => material,
@@ -1704,9 +1793,10 @@ fn finding_texts(f: &validate::PsbtFinding) -> (String, String) {
 fn read_input(
     path: &Option<std::path::PathBuf>,
     argv_material: Option<Vec<u8>>,
+    stdin_dash: bool,
     verb: &str,
 ) -> Result<String, Refusal> {
-    let bytes = read_input_bytes(path, argv_material, verb)?;
+    let bytes = read_input_bytes(path, argv_material, stdin_dash, verb)?;
     input_text(bytes, verb)
 }
 
@@ -1716,11 +1806,13 @@ fn read_input(
 fn read_input_bytes(
     path: &Option<std::path::PathBuf>,
     argv_material: Option<Vec<u8>>,
+    stdin_dash: bool,
     verb: &str,
 ) -> Result<Vec<u8>, Refusal> {
     read_input_bytes_from(
         path,
         argv_material,
+        stdin_dash,
         verb,
         &mut std::io::stdin(),
         &mut std::io::stderr(),
@@ -1731,9 +1823,10 @@ fn read_input_bytes(
 pub fn read_input_bytes_from(
     path: &Option<std::path::PathBuf>,
     argv_material: Option<Vec<u8>>,
+    stdin_dash: bool,
     verb: &str,
     stdin: &mut dyn Read,
-    stderr: &mut dyn Write,
+    _stderr: &mut dyn Write,
 ) -> Result<Vec<u8>, Refusal> {
     let read_file = |p: &std::path::PathBuf| -> Result<Vec<u8>, Refusal> {
         std::fs::read(p).map_err(|e| {
@@ -1748,19 +1841,33 @@ pub fn read_input_bytes_from(
         })
     };
     let bytes = match (path, argv_material) {
-        // Two sources for one channel -- see `encode`. `--in` wins, and the
-        // warning is what keeps the loss from being silent.
+        // `--in` with argv material: ONE set (§3 item 3), the file's lines
+        // first, then the argument lines. No precedence, no warning of loss.
         (Some(p), Some(material)) => {
-            let _ = writeln!(
-                stderr,
-                "{}",
-                validate::argv_material_unused_warning(material.len(), p)
-            );
-            read_file(p)?
+            let mut b = read_file(p)?;
+            if !b.is_empty() && !b.ends_with(b"\n") {
+                b.push(b'\n');
+            }
+            b.extend_from_slice(&material);
+            b
         }
         (Some(p), None) => read_file(p)?,
         // §6d: the admitted material arrives here, by the `--in` path, rather
         // than going back to clap as a positional.
+        // With `-` typed beside it (and no `--in`) standard input is read to
+        // the end and its lines follow the argument lines; with `-` omitted
+        // stdin is not read.
+        (None, Some(mut material)) if stdin_dash => {
+            let mut buf = Vec::new();
+            stdin.read_to_end(&mut buf).map_err(|e| {
+                Refusal::new(Exit::IO, verb, "§1.1e", "cannot read stdin", format!("{e}"))
+            })?;
+            if !material.is_empty() && !material.ends_with(b"\n") && !buf.is_empty() {
+                material.push(b'\n');
+            }
+            material.extend_from_slice(&buf);
+            material
+        }
         (None, Some(material)) => material,
         (None, None) => {
             let mut buf = Vec::new();
@@ -2158,9 +2265,18 @@ fn decode(args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusal>
     validate::same_file_guard(
         "decode",
         mnemonic_io_lib::write::Endpoint::Stdout,
-        input_endpoint(args.r#in.as_deref(), argv_material.is_some()),
+        input_endpoint(
+            args.r#in.as_deref(),
+            argv_material.is_some(),
+            args.stdin_dash.is_some(),
+        ),
     )?;
-    let text = read_input(&args.r#in, argv_material, "decode")?;
+    let text = read_input(
+        &args.r#in,
+        argv_material,
+        args.stdin_dash.is_some(),
+        "decode",
+    )?;
     let read = read_strings::read(&text, "decode")?;
     let strings = read.strings.clone();
     let set = pipeline::decode(&strings).map_err(|e| explain_failure(&strings, "decode", &e))?;
@@ -2318,7 +2434,12 @@ fn verify(args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusal>
     bitcoin_cli_unsupported_guard(node::is_named(), "verify")?;
     offline_unsupported_guard(args.offline, "verify")?;
     in_with_dash_guard(args.r#in.is_some(), args.stdin_dash.is_some(), "verify")?;
-    let text = read_input(&args.r#in, argv_material, "verify")?;
+    let text = read_input(
+        &args.r#in,
+        argv_material,
+        args.stdin_dash.is_some(),
+        "verify",
+    )?;
     let read = read_strings::read(&text, "verify")?;
     let strings = read.strings.clone();
     let set = pipeline::decode(&strings).map_err(|e| explain_failure(&strings, "verify", &e))?;
@@ -2623,7 +2744,11 @@ fn inspect(args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusal
     validate::same_file_guard(
         "inspect",
         mnemonic_io_lib::write::Endpoint::Stdout,
-        input_endpoint(args.r#in.as_deref(), argv_material.is_some()),
+        input_endpoint(
+            args.r#in.as_deref(),
+            argv_material.is_some(),
+            args.stdin_dash.is_some(),
+        ),
     )?;
     // `inspect` reads BYTES and routes on what they ARE (I5, I6), in order:
     // empty input stays on the strings path ("no strings found in the input"
@@ -2632,7 +2757,12 @@ fn inspect(args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refusal
     // it carries `m` and `t` and never decodes to `psbt\xff`) is a transaction
     // subject; otherwise UTF-8 text that opens like a set goes to the strings
     // reader; otherwise the sniffer's own refusal, naming `inspect`.
-    let bytes = read_input_bytes(&args.r#in, argv_material, "inspect")?;
+    let bytes = read_input_bytes(
+        &args.r#in,
+        argv_material,
+        args.stdin_dash.is_some(),
+        "inspect",
+    )?;
     let text = if bytes.iter().all(|b| b.is_ascii_whitespace()) {
         input_text(bytes, "inspect")?
     } else {
@@ -3560,7 +3690,19 @@ fn parse_btc(v: &str) -> Result<u64, Refusal> {
 
 #[cfg(test)]
 mod tests {
-    use super::strings_subject;
+    use super::{mt1_prefixed, strings_subject};
+
+    /// §3.2 item 8: the copied toolkit predicate, its seven rows.
+    #[test]
+    fn mt1_prefix_any_length_and_confusables() {
+        assert!(mt1_prefixed("mt1p"));
+        assert!(mt1_prefixed("MTLp9h8"));
+        assert!(mt1_prefixed("mti-p9h8"));
+        assert!(mt1_prefixed("mt1o0b1"));
+        assert!(!mt1_prefixed("mt1"));
+        assert!(!mt1_prefixed("md1qq"));
+        assert!(!mt1_prefixed("mt1-backup.txt"));
+    }
 
     /// P5 M-5 and review r1 I1 -- the inspect routing predicate, pinned
     /// directly. A unit test rather than a CLI one on purpose: constructing a

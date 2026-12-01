@@ -1,7 +1,7 @@
 [ mnemonic > restore ]
   --from                    text  (required) -> <empty>
-  --format                  dropdown[bitcoin-core,bitcoin-core-addresses,bip388,coldcard,coldcard-multisig,jade,sparrow,specter,electrum,green,bsms,descriptor]  -> bitcoin-core
-  --template                dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a,(none)]  -> bip44
+  --format                  dropdown[bitcoin-core,bitcoin-core-addresses,bip388,coldcard,coldcard-multisig,jade,sparrow,specter,electrum,green,bsms,descriptor,coldcard-edge]  -> bitcoin-core
+  --scheme                  dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a,(none)]  -> bip44
   --network                 dropdown[mainnet,testnet,signet,regtest]  -> mainnet
   --language                dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --account                 number  -> <unset>

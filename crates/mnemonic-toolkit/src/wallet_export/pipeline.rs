@@ -2,7 +2,8 @@
 //! plus the SPEC v0.8 §6 `--descriptor` → BIP-388 `wallet_policy` interop
 //! transformer.
 
-use super::{TaprootInternalKey, NUMS_XONLY_HEX};
+use super::TaprootInternalKey;
+use crate::cost::NUMS_XONLY_HEX;
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
 use crate::synthesize::ResolvedSlot;
@@ -28,7 +29,7 @@ pub(crate) fn build_descriptor_string(
     // DELIBERATELY STRICT, and the only strict descriptor parse left on the
     // `export-wallet` path (PLAN `PLAN_wallet_file_export.md` Phase 1). It is
     // NOT an admission point for `sigless-branch`: this canonicalizes the
-    // BUILDER's own output for the `--template`/`--slot` arm, and a
+    // BUILDER's own output for the `--scheme`/`--slot` arm, and a
     // builder-produced descriptor cannot carry a sigless branch — every
     // template is a `pk`/`multi`/`multi_a`/`sortedmulti` quorum. The uniform
     // admission gate still runs on the result, and simply never fires there.

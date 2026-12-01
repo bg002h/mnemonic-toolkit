@@ -89,6 +89,7 @@ pub mod final_word;
 // windows-msvc cross-check and the release build both cover it.
 pub mod mlock;
 pub mod secret_taxonomy;
+pub mod zero_free;
 // v0.34.7: process-level argv-hardening (PR_SET_DUMPABLE). Unconditional —
 // the body is `#[cfg(target_os = "linux")]`-gated (no-op elsewhere), so this
 // compiles on the GUI's Windows lib consumption.
@@ -99,12 +100,10 @@ pub mod secret_taxonomy;
 /// `SearchError`. SPEC `design/SPEC_bundle_md1_template_multisig_2026-06-20.md`
 /// §6 + §7 floors 2/5.
 ///
-/// Mounted in the LIB only (not `mod`-declared in `main.rs`): a second bin-crate
-/// copy would be entirely unconsumed until P3 and would trip `-D warnings`
-/// dead-code on every public item. The P3/P4 call sites
+/// Mounted in the lib only (`main.rs` holds no modules). The call sites
 /// (`cmd/restore.rs`, `cmd/verify_bundle.rs`) reach the engine via the
 /// external-self path `mnemonic_toolkit::permutation_search::*` (the same path
-/// the bin already uses for `mnemonic_toolkit::mlock::*`).
+/// the bin uses for `mnemonic_toolkit::mlock::*`).
 pub mod config;
 pub mod permutation_search;
 pub mod process_hardening;
@@ -124,13 +123,13 @@ pub mod slip39;
 // `cfg(fuzzing)`-ONLY mount of the `parse_descriptor` closure.
 // ---------------------------------------------------------------------------
 //
-// The fuzz target at `fuzz/fuzz_targets/descriptor_parse.rs` drives the
-// binary-private `parse_descriptor::parse_descriptor` (the toolkit's untrusted
-// descriptor-string intake). That function and the 19 modules its transitive
-// `crate::` paths reference are declared in `main.rs` (the bin crate), NOT in
-// this lib — per the locked Option C crate shape
-// (`SPEC_secret_memory_hygiene_v0_9_B.md` §4 P2). A path-dep fuzz crate can
-// only reach lib-crate items, so we mount the closure here UNDER `cfg(fuzzing)`.
+// The fuzz target at `fuzz/fuzz_targets/descriptor_parse.rs` drives
+// `parse_descriptor::parse_descriptor` (the toolkit's untrusted
+// descriptor-string intake). That function and the modules its transitive
+// `crate::` paths reference are private in this lib (the bin crate `main.rs`
+// holds no modules; per the locked Option C crate shape,
+// `SPEC_secret_memory_hygiene_v0_9_B.md` §4 P2). A path-dep fuzz crate can
+// only reach `pub` lib items, so the closure is `pub` UNDER `cfg(fuzzing)`.
 //
 // `cfg(fuzzing)` is set ONLY by cargo-fuzz (it passes `--cfg fuzzing` via
 // RUSTFLAGS). In EVERY normal build — `cargo build`/`cargo test`, CI rust.yml,
@@ -138,13 +137,6 @@ pub mod slip39;
 // zero effect on the shipped surface. The lone normal-build-visible change is
 // the `[lints.rust] unexpected_cfgs` line in `Cargo.toml`, which only stops
 // clippy `-D warnings` from flagging the otherwise-unknown `cfg(fuzzing)`.
-//
-// `extern crate self as mnemonic_toolkit;` (load-bearing): three shared
-// bin+lib files in the closure (`derive.rs`, `synthesize.rs`, `derive_slot.rs`)
-// reach `mlock` via the EXTERNAL-crate self-name path
-// (`mnemonic_toolkit::mlock::…`) because `main.rs` reaches `mlock` only via that
-// path. Aliasing self under `cfg(fuzzing)` makes the self-name resolve inside
-// the lib too, with zero edits to the shared files.
 //
 // `error.rs` is mounted here, so `ToolkitError` becomes `pub` UNDER
 // `cfg(fuzzing)` ONLY. It remains binary-private in every normal/shipped build,
@@ -233,6 +225,9 @@ mod language;
 pub mod network;
 #[cfg(not(fuzzing))]
 mod network;
+// The network rule (SPEC_network_rule.md). `pub` so the vector-table test
+// can run the helper (Spec A unit 0); re-exported from `network`.
+pub mod network_rule;
 mod nostr;
 mod out_sink;
 #[cfg(fuzzing)]
@@ -244,6 +239,7 @@ pub mod parse_descriptor;
 #[cfg(not(fuzzing))]
 mod parse_descriptor;
 mod passphrase_input;
+mod phrase_file;
 #[cfg(fuzzing)]
 pub mod repair;
 #[cfg(not(fuzzing))]
@@ -283,6 +279,7 @@ pub mod unrestorable_advisory;
 #[cfg(not(fuzzing))]
 mod unrestorable_advisory;
 mod verify_message;
+mod verify_nonce;
 #[cfg(fuzzing)]
 pub mod wallet_export;
 #[cfg(not(fuzzing))]

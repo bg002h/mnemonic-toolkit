@@ -508,7 +508,9 @@ fn bh1119_mt_i20_encode_names_a_damaged_long_key_base64_psbt() {
 }
 
 #[test]
-fn bh1119_mt_i20_argv_classifier_refuses_long_key_base64() {
+fn bh1119_mt_i20_argv_classifier_warns_and_reads_long_key_base64() {
+    // FIX_mt_argv_1130: the argv PSBT is warned about and READ; the result is
+    // the verb's own (the same as the file form's), never 8.
     let text = b64(&long_key_psbt());
     let out = mt()
         .env("PATH", "/nonexistent")
@@ -516,16 +518,21 @@ fn bh1119_mt_i20_argv_classifier_refuses_long_key_base64() {
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(REFUSED));
+    let control = run("encode", &[], text.as_bytes());
+    assert_ne!(out.status.code(), Some(REFUSED), "{stderr}");
+    assert_eq!(out.status.code(), control.code, "{stderr}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), control.stdout);
     assert!(
-        stderr.contains("mt encode: REFUSED — §8.2f,"),
-        "expected the §8.2f argv refusal:\n{stderr}"
+        stderr.starts_with(&format!(
+            "warning: argument 2 ({} characters) looks like a bearer string",
+            text.chars().count()
+        )),
+        "expected the argv warning first:\n{stderr}"
     );
     assert!(
         !stderr.contains(&text[..40]),
         "the PSBT was echoed:\n{stderr}"
     );
-    assert!(out.stdout.is_empty());
 }
 
 /// The trailing-byte set really carries `even`'s txid, so only the end check

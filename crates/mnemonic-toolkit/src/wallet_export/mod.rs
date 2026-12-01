@@ -9,6 +9,7 @@
 //!   `PLAN_wallet_file_export.md` Phase 1b).
 //! - `bip388` — BIP-388 `wallet_policy` JSON emitter.
 //! - `coldcard` — Coldcard generic-wallet JSON + multisig text emitter.
+//! - `coldcard_edge` — taproot multisig descriptor for Coldcard Edge firmware.
 //! - `jade` — Blockstream Jade multisig-text emitter.
 //! - `sparrow` — Sparrow wallet JSON emitter.
 //! - `specter` — Specter Desktop wallet JSON emitter.
@@ -17,14 +18,17 @@
 //!
 //! This module-root file holds the cross-format shared surface: byte-exact
 //! refusal text constants, watch-only validators, `TaprootInternalKey` /
-//! `TimestampArg` shared types, and the `NUMS_XONLY_HEX` BIP-341 reference
-//! NUMS point.
+//! `TimestampArg` shared types; the BIP-341 reference NUMS point is
+//! `crate::cost::NUMS_XONLY_HEX`.
 
 mod bip388;
 mod bitcoin_core;
 mod bitcoin_core_addresses;
 mod bsms;
 mod coldcard;
+mod coldcard_edge;
+mod origin_warnings;
+pub(crate) use origin_warnings::{origin_warnings, OriginArm};
 mod descriptor;
 mod electrum;
 mod green;
@@ -39,7 +43,9 @@ pub(crate) use bitcoin_core::BitcoinCoreEmitter;
 pub(crate) use bitcoin_core_addresses::{BitcoinCoreAddressesEmitter, DEFAULT_ADDRESS_COUNT};
 pub(crate) use bsms::BsmsEmitter;
 pub use bsms::BsmsForm;
+pub(crate) use coldcard::EMPTY_ORIGIN_REFUSAL_PREFIX as COLDCARD_EMPTY_ORIGIN_REFUSAL_PREFIX;
 pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POLICY_NAME};
+pub(crate) use sparrow::TAPROOT_SCRIPT_PATH_REFUSAL as SPARROW_TAPROOT_SCRIPT_PATH_REFUSAL;
 // v0.28.0 P8B (plan-doc §S.8) — re-export the per-script-type discriminator
 // helper for use by `ToolkitError::BsmsTaprootRefused`'s message rendering
 // at `error.rs::message`. Keeping the helper next to `bsms.rs::emit` (the
@@ -47,6 +53,7 @@ pub(crate) use pipeline::{descriptor_to_bip388_wallet_policy, DEFAULT_BIP388_POL
 // minimum surface needed for `error.rs` to render the variant.
 pub(crate) use bsms::script_type_short_name;
 pub(crate) use coldcard::ColdcardEmitter;
+pub(crate) use coldcard_edge::{coldcard_edge_warnings, output_name_warning, ColdcardEdgeEmitter};
 pub(crate) use descriptor::DescriptorEmitter;
 pub(crate) use electrum::ElectrumEmitter;
 pub(crate) use green::GreenEmitter;
@@ -67,25 +74,6 @@ use serde_json::{json, Value};
 pub const REFUSAL_SECRET_INPUT: &str =
     "mnemonic export-wallet is watch-only by definition; supply only xpub/fingerprint/path slots. To produce an artifact that includes secret material, use 'mnemonic bundle'.";
 
-/// SPEC §7 byte-exact refusal text for sparrow/specter format stubs.
-pub fn format_stub_message(name: &str) -> String {
-    format!(
-        "--format <{name}> is deferred to v0.8 if user demand surfaces; use --format bitcoin-core or --format bip388 instead."
-    )
-}
-
-/// Refusal text for `tr-multi-a` / `tr-sortedmulti-a` templates under
-/// `export-wallet`. v0.8 unblocked these templates via `--taproot-internal-key`;
-/// this helper is retained for the (now-unreachable) `ToolkitError`
-/// variant message and preserves the v0.7 byte-exact refusal text in case a
-/// downstream consumer parses it.
-#[allow(dead_code)]
-pub fn taproot_multisig_unsupported_message(name: &str) -> String {
-    format!(
-        "--template <{name}> is not yet supported by 'mnemonic export-wallet' (taproot internal-key designation deferred to v0.8); use 'mnemonic bundle' for taproot multisig artifacts."
-    )
-}
-
 /// SPEC v0.8 §7 — taproot internal-key designation for `tr-multi-a` /
 /// `tr-sortedmulti-a` templates. Selected by `--taproot-internal-key`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,14 +87,6 @@ pub enum TaprootInternalKey {
     /// (k-of-(n-1)) script path.
     Cosigner(u8),
 }
-
-/// SPEC v0.8 §7 — BIP-341 reference NUMS x-only point. Format used in
-/// descriptor expressions: 64-char lowercase hex (32 raw x-only bytes).
-/// Origin: this is the canonical NUMS point published in the BIP-341
-/// supplementary material and adopted by Bitcoin wallets that produce
-/// unspendable taproot key-path keys.
-pub(crate) const NUMS_XONLY_HEX: &str =
-    "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
 
 /// SPEC §3: refuse phrase / entropy / xprv / wif subkeys. Pre-`resolve_slots`
 /// fast path — runs on the user-supplied raw slot inputs to short-circuit
@@ -165,7 +145,6 @@ impl TimestampArg {
 /// per-format emitters dispatch on this enum (single vs multisig + envelope
 /// flavor) to decide `chain`/`format`/SLIP-132 variant per format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // Phase 0 adds the enum; Phase 1+ emitters consume it.
 pub(crate) enum WalletScriptType {
     P2pkh,          // bip44
     P2shP2wpkh,     // bip49
@@ -193,7 +172,7 @@ impl WalletScriptType {
 }
 
 /// SPEC v0.8 §12 — map a `CliTemplate` to the corresponding `WalletScriptType`.
-/// Used by emitters that operate on the template path (`--template`).
+/// Used by emitters that operate on the template path (`--scheme`).
 pub(crate) fn script_type_from_template(t: &CliTemplate) -> WalletScriptType {
     match t {
         CliTemplate::Bip44 => WalletScriptType::P2pkh,
@@ -338,7 +317,7 @@ pub(crate) fn descriptor_is_general_policy(d: &MsDescriptor<DescriptorPublicKey>
 /// entries grouped by enum discriminant (1, 2, 3) and ordered by slot index
 /// within each discriminant.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)] // Phase 0 adds the enum; Phase 1+ emitters populate it.
+#[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
 pub(crate) enum MissingField {
     MasterFingerprint { slot: u8 },
     DerivationPath { slot: u8 },
@@ -373,12 +352,12 @@ impl MissingField {
                 "master_fingerprint for slot @{slot} (supply via --slot @{slot}.fingerprint=<8-hex>)"
             ),
             MissingField::DerivationPath { slot } => format!(
-                "derivation_path for slot @{slot} (supply via --slot @{slot}.path=<m/...> or use --template)"
+                "derivation_path for slot @{slot} (supply via --slot @{slot}.path=<m/...> or use --scheme)"
             ),
             MissingField::Xpub { slot } => format!(
                 "xpub for slot @{slot} (supply via --slot @{slot}.xpub=<base58>)"
             ),
-            MissingField::ScriptType => "script_type (supply --template <bip44|bip49|bip84|bip86|wsh-sortedmulti|...> or --descriptor)".to_string(),
+            MissingField::ScriptType => "script_type (supply --scheme <bip44|bip49|bip84|bip86|wsh-sortedmulti|...> or --descriptor)".to_string(),
             MissingField::Threshold => "threshold (multisig templates require --threshold <K>)".to_string(),
             MissingField::WalletName => "wallet_name (supply --wallet-name <STRING>)".to_string(),
             MissingField::IncompatibleFormatForTemplate => "format_template_compatibility (this format does not represent the resolved template)".to_string(),
@@ -393,7 +372,6 @@ impl MissingField {
 /// SPEC-pinned refusal shape. `user_text()` for `ToolkitError::ExportWalletMissingFields`
 /// calls this directly and does NOT concatenate per-format header constants
 /// separately — the SPEC mandates this is the unique construction site.
-#[allow(dead_code)] // Phase 0 adds the function; Phase 1+ emitters route through ExportWalletMissingFields.
 pub(crate) fn build_missing_fields_refusal(format: &str, missing: &[MissingField]) -> String {
     let mut sorted: Vec<&MissingField> = missing.iter().collect();
     sorted.sort_by_key(|f| f.sort_key());
@@ -428,13 +406,14 @@ pub(crate) fn build_missing_fields_refusal(format: &str, missing: &[MissingField
 /// the returned bytes directly to stdout / `--output <path>`.
 ///
 /// `extension`: file-extension hint for `--output <path>` validation /
-/// suggestion. `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
+/// suggestion; it takes the inputs because a format may emit more than one
+/// form (`coldcard-edge`: text, or JSON with `--wallet-name`). `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
 /// Electrum / Coldcard generic; `"txt"` for Coldcard multisig / Jade / Green.
-#[allow(dead_code)] // Phase 0 adds the trait; cmd::export_wallet::run wires it next.
 pub(crate) trait WalletFormatEmitter {
     fn collect_missing(inputs: &EmitInputs) -> Vec<MissingField>;
     fn emit(inputs: &EmitInputs) -> Result<String, ToolkitError>;
-    fn extension() -> &'static str;
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
+    fn extension(inputs: &EmitInputs) -> &'static str;
 }
 
 /// v0.28.3 (A2): compile-time enforcement of the `EmitInputs.canonical_descriptor`
@@ -476,7 +455,7 @@ impl<'a> CheckedDescriptor<'a> {
     }
 
     /// Return the underlying descriptor string (with `#<csum>` suffix).
-    #[allow(dead_code)] // Available for future callers; not used by current emitters (Deref covers them).
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub(crate) fn as_str(&self) -> &'a str {
         self.0
     }
@@ -499,7 +478,6 @@ impl std::fmt::Display for CheckedDescriptor<'_> {
 /// carrying all data each per-format emitter needs.
 /// Built in `cmd::export_wallet::run` after template + slot resolution and
 /// watch-only validation; the resulting reference is borrowed by emitters.
-#[allow(dead_code)] // Phase 0 adds the struct; Phase 1+ emitters consume it.
 pub(crate) struct EmitInputs<'a> {
     /// Canonical descriptor with BIP-380 `#<8-char-csum>` suffix. The
     /// `CheckedDescriptor<'_>` newtype (defined above) enforces the
@@ -508,9 +486,9 @@ pub(crate) struct EmitInputs<'a> {
     /// `bsms.rs`).
     pub canonical_descriptor: CheckedDescriptor<'a>,
     /// Resolved slots in slot-index order. Empty when `--descriptor` was used
-    /// without `--template` (descriptor-passthrough path).
+    /// without `--scheme` (descriptor-passthrough path).
     pub resolved_slots: &'a [ResolvedSlot],
-    /// `None` when `--descriptor` was used without `--template`.
+    /// `None` when `--descriptor` was used without `--scheme`.
     pub template: Option<CliTemplate>,
     /// Derived via `script_type_from_template` or `script_type_from_descriptor`.
     pub script_type: WalletScriptType,
@@ -544,6 +522,10 @@ pub(crate) struct EmitInputs<'a> {
     /// silent `"imported-descriptor"` fallback (UX rationale per SPEC §13 R1-L1
     /// fold); both explicit and lifted sources satisfy "non-default."
     pub wallet_name_is_non_default: bool,
+    /// `true` only when the user passed `--wallet-name` (never for a lifted
+    /// or default name). `--format coldcard-edge` emits its named JSON form
+    /// only then (PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3).
+    pub wallet_name_user_supplied: bool,
     pub taproot_internal_key: Option<TaprootInternalKey>,
     pub range: (u32, u32),
     pub timestamp: TimestampArg,

@@ -16,8 +16,9 @@ conditional-visibility engine at
 `mnemonic-gui/src/form/conditional::ms_encode` mirrors the rule:
 when neither is set, both are marked `Required`; when one is
 set, the other is `Disabled` (and `--language` is `Hidden` when
-`--hex` is the chosen mode, because the binary ignores it on the
-hex path).
+`--hex` is the chosen mode, because a `--hex` card carries no
+language and the binary refuses a non-English `--language` with
+`--hex`).
 
 > **GUI form:** see [GUI Forms › ms › encode](#gui-form-ms-encode).
 

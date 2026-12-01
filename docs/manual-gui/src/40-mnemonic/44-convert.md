@@ -32,7 +32,7 @@ when `--passphrase` / `--bip38-passphrase` is non-empty.
 - [`--from`](#mnemonic-convert-from) — source node `<name>=<value>` (required; secrecy is value-dependent)
 - [`--to`](#mnemonic-convert-to) — destination node (required, repeating)
 - [`--network`](#mnemonic-convert-network) — Bitcoin network
-- [`--template`](#mnemonic-convert-template) — template (when `--to` involves derivation)
+- [`--scheme`](#mnemonic-convert-scheme) — named wallet scheme (when `--to` involves derivation)
 - [`--path`](#mnemonic-convert-path) — explicit BIP-32 derivation path
 - [`--language`](#mnemonic-convert-language) — BIP-39 wordlist (default `english`)
 - [`--passphrase`](#mnemonic-convert-passphrase) — BIP-39 PBKDF2 passphrase (XOR with `--passphrase-stdin`)
@@ -45,6 +45,8 @@ when `--passphrase` / `--bip38-passphrase` is non-empty.
 - [`--electrum-version`](#mnemonic-convert-electrum-version) — Electrum seed-version selector
 - [`--electrum-language`](#mnemonic-convert-electrum-language) — Electrum wordlist (distinct from `--language`)
 - [`--script-type`](#mnemonic-convert-script-type) — script-type selector for `(Xpub, Address)` derivation
+- [`--phrase-out-dir`](#mnemonic-convert-phrase-out-dir) — save the `phrase` output to a new owner-only file in this directory
+- [`--name-with-passphrase-fp`](#mnemonic-convert-name-with-passphrase-fp) — add the passphrase-applied fingerprint to that file's name
 - [`--json`](#mnemonic-convert-json) — emit JSON-shaped output
 
 ## `--group-size` {#mnemonic-convert-group-size}
@@ -262,7 +264,7 @@ is refused outright with the byte-exact message at
 `crates/mnemonic-toolkit/src/cmd/convert.rs::refusal_xpub_to_mk1`:
 `--to mk1 requires a policy descriptor binding (mk1 cards bind
 xpubs to specific policies via policy_id_stubs). Use 'mnemonic
-bundle --slot @0.xpub=... --template ...' to emit a complete
+bundle --slot @0.xpub=... --scheme ...' to emit a complete
 bundle.` Supplying `--fingerprint` and `--path` does NOT unblock
 this refusal; the operation requires a full descriptor binding
 that only `mnemonic bundle` provides.
@@ -293,8 +295,8 @@ disambiguates which SegWit / Taproot derivation path applies).
 ## `--network` {#mnemonic-convert-network}
 
 Same 4 values as [`mnemonic bundle --network`](#mnemonic-bundle-network).
-Optional; defaults vary by `--to` node (mainnet for most;
-inferred from the source for some pivots).
+Optional; default `mainnet` for every `--to` node. A key source
+(xpub, xprv, mk1, WIF) of another network is refused (exit 8).
 
 ### Outline {#mnemonic-convert-network-outline}
 
@@ -319,69 +321,69 @@ See [`mnemonic bundle --network signet`](#mnemonic-bundle-network-signet).
 
 See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
 
-## `--template` {#mnemonic-convert-template}
+## `--scheme` {#mnemonic-convert-scheme}
 
-Same 10 values as [`mnemonic bundle --template`](#mnemonic-bundle-template).
+Same 10 values as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme).
 Used when `--to` involves derivation (e.g., `--to address` or
 `--to xpub`) to disambiguate the BIP-32 path family.
 
-### Outline {#mnemonic-convert-template-outline}
+### Outline {#mnemonic-convert-scheme-outline}
 
-- [`bip44`](#mnemonic-convert-template-bip44)
-- [`bip49`](#mnemonic-convert-template-bip49)
-- [`bip84`](#mnemonic-convert-template-bip84)
-- [`bip86`](#mnemonic-convert-template-bip86)
-- [`wsh-multi`](#mnemonic-convert-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-convert-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-convert-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-convert-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-convert-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-convert-template-tr-sortedmulti-a)
+- [`bip44`](#mnemonic-convert-scheme-bip44)
+- [`bip49`](#mnemonic-convert-scheme-bip49)
+- [`bip84`](#mnemonic-convert-scheme-bip84)
+- [`bip86`](#mnemonic-convert-scheme-bip86)
+- [`wsh-multi`](#mnemonic-convert-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-convert-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-convert-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-convert-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-convert-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-convert-scheme-tr-sortedmulti-a)
 
-### `bip44` {#mnemonic-convert-template-bip44}
+### `bip44` {#mnemonic-convert-scheme-bip44}
 
-See [`mnemonic bundle --template bip44`](#mnemonic-bundle-template-bip44).
+See [`mnemonic bundle --scheme bip44`](#mnemonic-bundle-scheme-bip44).
 
-### `bip49` {#mnemonic-convert-template-bip49}
+### `bip49` {#mnemonic-convert-scheme-bip49}
 
-See [`mnemonic bundle --template bip49`](#mnemonic-bundle-template-bip49).
+See [`mnemonic bundle --scheme bip49`](#mnemonic-bundle-scheme-bip49).
 
-### `bip84` {#mnemonic-convert-template-bip84}
+### `bip84` {#mnemonic-convert-scheme-bip84}
 
-See [`mnemonic bundle --template bip84`](#mnemonic-bundle-template-bip84).
+See [`mnemonic bundle --scheme bip84`](#mnemonic-bundle-scheme-bip84).
 
-### `bip86` {#mnemonic-convert-template-bip86}
+### `bip86` {#mnemonic-convert-scheme-bip86}
 
-See [`mnemonic bundle --template bip86`](#mnemonic-bundle-template-bip86).
+See [`mnemonic bundle --scheme bip86`](#mnemonic-bundle-scheme-bip86).
 
-### `wsh-multi` {#mnemonic-convert-template-wsh-multi}
+### `wsh-multi` {#mnemonic-convert-scheme-wsh-multi}
 
-See [`mnemonic bundle --template wsh-multi`](#mnemonic-bundle-template-wsh-multi).
+See [`mnemonic bundle --scheme wsh-multi`](#mnemonic-bundle-scheme-wsh-multi).
 
-### `wsh-sortedmulti` {#mnemonic-convert-template-wsh-sortedmulti}
+### `wsh-sortedmulti` {#mnemonic-convert-scheme-wsh-sortedmulti}
 
-See [`mnemonic bundle --template wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti).
+See [`mnemonic bundle --scheme wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti).
 
-### `sh-wsh-multi` {#mnemonic-convert-template-sh-wsh-multi}
+### `sh-wsh-multi` {#mnemonic-convert-scheme-sh-wsh-multi}
 
-See [`mnemonic bundle --template sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi).
+See [`mnemonic bundle --scheme sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi).
 
-### `sh-wsh-sortedmulti` {#mnemonic-convert-template-sh-wsh-sortedmulti}
+### `sh-wsh-sortedmulti` {#mnemonic-convert-scheme-sh-wsh-sortedmulti}
 
-See [`mnemonic bundle --template sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti).
+See [`mnemonic bundle --scheme sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti).
 
-### `tr-multi-a` {#mnemonic-convert-template-tr-multi-a}
+### `tr-multi-a` {#mnemonic-convert-scheme-tr-multi-a}
 
-See [`mnemonic bundle --template tr-multi-a`](#mnemonic-bundle-template-tr-multi-a).
+See [`mnemonic bundle --scheme tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a).
 
-### `tr-sortedmulti-a` {#mnemonic-convert-template-tr-sortedmulti-a}
+### `tr-sortedmulti-a` {#mnemonic-convert-scheme-tr-sortedmulti-a}
 
-See [`mnemonic bundle --template tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a).
+See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a).
 
 ## `--path` {#mnemonic-convert-path}
 
 An explicit BIP-32 derivation path string (e.g., `m/84'/0'/0'`).
-Overrides the path derived from `--template` + `--account` +
+Overrides the path derived from `--scheme` + `--account` +
 `--script-type`. Use when the destination edge needs a non-default
 path (e.g., for cosigner-derivation pivots).
 
@@ -488,7 +490,7 @@ SLIP-0132 prefix override for `--to xpub`. Allowed values
 include the BIP-44 family (`xpub`, `ypub`, `zpub`, `Ypub`,
 `Zpub`) and the testnet equivalents (`tpub`, `upub`, `vpub`,
 `Upub`, `Vpub`). When omitted, defaults to the prefix that
-matches the active `--template` + `--network`.
+matches the active `--scheme` + `--network`.
 
 ## `--electrum-version` {#mnemonic-convert-electrum-version}
 
@@ -550,6 +552,30 @@ Boolean. Emit each `--to` output as a JSON envelope instead of
 plain stdout. The envelope shape is `{"node": "<name>", "value":
 "<...>"}` per output, joined as a JSON array when multiple
 `--to` rows are present.
+Under the CLI's `--phrase-out-dir` (below) the envelope's
+`schema_version` is `"2"` and the phrase entry is `{"node":
+"phrase", "path": "<file>", "already_saved": <bool>}` with no
+`value`; without it the envelope is unchanged (`"1"`).
+
+## `--phrase-out-dir` {#mnemonic-convert-phrase-out-dir}
+
+Path. Writes the `phrase` output to a new owner-only (`0600`) file in
+an existing directory instead of stdout, named
+`seed-<YYYY-MM-DD>-<fingerprint>[-<language>].txt` (local date; the
+master fingerprint of the words with an empty passphrase). The file
+holds the bare words and one newline, so `bundle --slot @0.phrase=-`
+reads it back. It never replaces anything: the same words already
+there print `already saved`; anything else there is refused (exit 8).
+It needs `--to phrase`. The full rules are in the user manual's
+`mnemonic convert` chapter.
+
+## `--name-with-passphrase-fp` {#mnemonic-convert-name-with-passphrase-fp}
+
+Boolean. Adds the passphrase-applied master fingerprint to the
+`--phrase-out-dir` file name, after the raw one. It needs
+`--phrase-out-dir` and a non-empty `--passphrase`, which is never
+written to the file or the name. It gives anyone holding the file an
+offline passphrase checker.
 
 ## Worked example — phrase → ms1
 
@@ -608,7 +634,7 @@ conversions. The toolkit emits specific refusal classes:
 |---|---|
 | `--to <X>` from a `--from <Y>` where the edge is cryptographically one-way | `--to X is cryptographically unrecoverable from --from Y (one-way derivation barrier)` (per `cmd/convert.rs::refusal_one_way`) |
 | `--from <X> --to <Y>` is a sibling-format pivot (multi-output bundle) | `--from X --to Y is a sibling-format pivot, not a single-format conversion. Use 'mnemonic bundle' instead.` (per `refusal_sibling_pivot`) |
-| `--from xpub --to mk1` (any arguments) | `--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --template ...' to emit a complete bundle.` (byte-exact per `refusal_xpub_to_mk1`) |
+| `--from xpub --to mk1` (any arguments) | `--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.` (byte-exact per `refusal_xpub_to_mk1`) |
 | `--to address` from `phrase`/`entropy` without `--script-type` | `refusal_address_no_script_type` — directs the user to supply `--script-type p2wpkh` / `p2sh-p2wpkh` / `p2tr` |
 | `--electrum-version standard-2fa` (or `segwit-2fa` / `101` / `102`) | `electrum 2FA seed-versions are not supported` (per `convert.rs:272-286`) |
 | `--passphrase` AND `--passphrase-stdin` | clap-level `conflicts_with` |

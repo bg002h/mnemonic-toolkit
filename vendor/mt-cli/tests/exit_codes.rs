@@ -494,11 +494,21 @@ fn a_named_node_giving_real_null_answers_is_ok() {
 // ── 8: refused ───────────────────────────────────────────────────────────────
 
 #[test]
-fn bearer_material_on_argv_is_refused() {
+fn bearer_material_on_argv_gets_the_verbs_normal_exit() {
+    // FIX_mt_argv_1130: used as given, with a warning; the exit code is the
+    // one the same input in a file gets, never 8 for the argument's sake.
     let s = strings("even");
+    let f = tmp(&s[0]);
+    let path = f.path().to_str().unwrap();
     for verb in ["encode", "decode", "verify", "inspect", "repair"] {
         let (code, _, err) = run(&[verb, &s[0]], "");
-        assert_eq!(code, Some(REFUSED), "{verb}: {err}");
+        let (want, _, _) = run(&[verb, "--in", path], "");
+        assert_eq!(code, want, "{verb}: {err}");
+        assert_ne!(code, Some(REFUSED), "{verb}: {err}");
+        assert!(
+            err.starts_with("warning: argument 2 (87 characters)"),
+            "{verb}: {err}"
+        );
     }
 }
 

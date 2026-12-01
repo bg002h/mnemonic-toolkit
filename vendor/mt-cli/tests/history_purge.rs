@@ -81,7 +81,8 @@ fn require(bin: &str, why: &str) -> String {
 }
 
 /// Run `mt` with `args` and return its stderr. The material is passed on argv
-/// **on purpose**: that is the invocation §8.2f exists to refuse.
+/// **on purpose**: that is the invocation §8.2f exists to warn about (FIX_mt_argv_1130:
+/// it is used as given, with a warning and the purge block).
 fn mt_stderr(args: &[&str]) -> String {
     let out = Command::new(assert_cmd::cargo::cargo_bin("mt"))
         .args(args)
@@ -89,8 +90,8 @@ fn mt_stderr(args: &[&str]) -> String {
         .unwrap();
     let err = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(
-        err.contains("§8.2f"),
-        "the guard did not fire for `mt {}`, so there is no emitted recipe to run:\n{err}",
+        err.contains("looks like a bearer string"),
+        "the warning did not fire for `mt {}`, so there is no emitted recipe to run:\n{err}",
         args.join(" ")
     );
     assert!(

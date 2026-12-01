@@ -138,20 +138,29 @@ fn symbols_of(s: &str) -> Vec<u8> {
 // ── R0: refused before anything is read ─────────────────────────────────────
 
 /// `mt repair mt1…` is the md/mk habit (`md repair <STRINGS>…`); an `mt1`
-/// string is bearer, so it is refused before clap, naming `mt repair`.
+/// string is bearer, so it is used as given with a warning, and the purge
+/// recipe names `mt repair` (FIX_mt_argv_1130).
 #[test]
-fn repair_r0_argv_material_is_refused_naming_mt_repair() {
+fn repair_r0_argv_material_is_warned_naming_mt_repair() {
     let s = strings("even");
     let o = mt().args(["repair", &s[0]]).output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
-    assert_eq!(o.status.code(), Some(REFUSED), "{err}");
-    assert!(o.stdout.is_empty());
-    assert!(
-        err.starts_with("mt repair: REFUSED — §8.2f"),
-        "the refusal must name `mt repair`: {err}"
+    assert_ne!(o.status.code(), Some(REFUSED), "{err}");
+    assert_eq!(
+        o.stdout.iter().filter(|b| **b == b'\n').count(),
+        1,
+        "the one chunk is printed back"
     );
     assert!(
-        err.contains("mt repair"),
+        err.starts_with("warning: argument 2 (87 characters) looks like a bearer string"),
+        "{err}"
+    );
+    assert!(
+        err.contains("mt repair --in FILE   (or mt repair < FILE)"),
+        "the channel line must name `mt repair`: {err}"
+    );
+    assert!(
+        err.contains(&mnemonic_io_lib::remedy::history_purge_block("mt repair")),
         "the purge recipe must match `mt repair`: {err}"
     );
     assert!(!err.contains(&s[0]), "the material was echoed");

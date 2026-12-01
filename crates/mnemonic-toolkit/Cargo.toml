@@ -1,6 +1,6 @@
 [package]
 name = "mnemonic-toolkit"
-version = "0.107.1"
+version = "0.108.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -69,20 +69,12 @@ mk-codec = "0.4.1"
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# e11b4ce1 is descriptor-mnemonic tag md-codec-v0.48.7 (md-cli 0.21.1), the
-# release that follows cf35d61a (md-codec 0.47.0, F-449 stage 2: wire version 8
-# and the wire-kind-1 Liana unspendable internal key, whose five Error variants
-# are routed in error.rs/friendly.rs). 0.47.0 -> 0.48.7 adds one more Error
-# variant, `TlvUnknownTagOutOfRange` (an unknown TLV tag outside 0x04..=0x1f,
-# refused on the encode side), routed the same way; the other md-codec changes in
-# the range (FIX-B codec fixes, the coordinator and descriptor-route library
-# routes, per-network key rendering, `split_unadmitted`) change no toolkit
-# output on a previously accepted input, with one exception: an md1 string
-# that contains a non-ASCII character is now refused (exit 1, "not in codex32
-# alphabet"); 0.47.0 read U+0161 as the symbol 'a'. 0.48.6 and 0.48.7 change
-# only mint-side behaviour (out-of-order slot numbering now mints a decodable
-# card; `encode_payload` decodes its own output and returns the decoder's error).
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e11b4ce10ff35bb2a65999e37d1c6815c3b699a0" }
+# e4b37cb1 is descriptor-mnemonic tag md-codec-v0.49.0 (md-cli 0.22.0 and 0.22.1 build on it),
+# the release that follows e11b4ce1 (tag md-codec-v0.48.7). 0.48.7 -> 0.49.0 makes
+# `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
+# `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
+# `ComposeError::PresetShape` now displays `scheme: <why>`.
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e4b37cb1a28649a99cf80a9ba661b6dc80059455" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
@@ -92,11 +84,9 @@ md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e11b4
 # (mnemonic-io-lib 0.1.3, bitcoin 0.32, clap 4, serde_json; mt-codec needs
 # bitcoin and thiserror).
 #
-# DRAFT PIN: ca92b7a5 is the head of mnemonic-transaction PR #36's branch
-# (claude/project-thread-ddw4xm, L1 folded through review r3). T1 is a draft
-# on an integration branch until #36 merges; the merge pin is L1's tag
-# `mt-cli-v0.3.0` (by its commit), never a PR-branch rev.
-mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "ca92b7a543570b8c9ab4aab65b31ba937920150a" }
+# PINNED to mnemonic-transaction tag `mt-cli-v0.3.0` (L1 and the argv
+# accept-and-warn release), by its commit 480bf3a3.
+mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "480bf3a3a3c9618242539c6ceb276ad1e402e994" }
 # Word-Card value engine (P6) — the in-workspace RS/RAID/sync/word codec. The
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
@@ -128,7 +118,7 @@ rand_core = { version = "0.6", features = ["std", "getrandom"] }
 regex = "1"
 sha2 = "0.10"
 bip38 = "1.1"
-bip39 = { version = "2", features = ["all-languages"] }
+bip39 = { version = "2", features = ["all-languages", "zeroize"] }
 # v0.36.0 `mnemonic verify-message` — BIP-322 simple/full message-signature
 # VERIFY (rust-bitcoin org crate; depends on bitcoin ^0.32.5 → shares our
 # bitcoin 0.32.8, no duplicate). Exact-pinned (0.0.x churn). Legacy
@@ -143,10 +133,17 @@ hex = "0.4"
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha3 = "0.10"
+sha3 = { version = "0.10", features = ["zeroize"] }
 similar = "2"
 unicode-normalization = "0.1"
-zeroize = { version = "1.8", features = ["derive"] }
+# zero_free.rs calls zeroize::optimization_barrier, which needs zeroize >= 1.9.
+zeroize = { version = "1.9", features = ["derive"] }
+
+# `convert --phrase-out-dir` names its file with the LOCAL date; on Windows that
+# is `GetLocalTime` (Unix uses `libc::localtime_r`). 0.61.2 is already locked and
+# vendored (a transitive dependency); this only adds the direct edge.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_SystemInformation"] }
 
 [features]
 # Test-only: lets slip39 split read MNEMONIC_SLIP39_TEST_RNG /
@@ -168,7 +165,7 @@ rand = "0.8"
 # `tests/cli_repair_mt1.rs` (design/SPEC_repair_move.md §7 item 2): the public
 # mt1 corpus (`mt_codec::VECTORS_V1_JSON`) and its alphabet, from the SAME git
 # rev as `mt-cli` above (one Cargo.lock entry; test-only).
-mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "ca92b7a543570b8c9ab4aab65b31ba937920150a" }
+mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "480bf3a3a3c9618242539c6ceb276ad1e402e994" }
 
 [[test]]
 name = "cli_slip39_refusals"

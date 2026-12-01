@@ -49,19 +49,19 @@ set -eu
 component_info() {
     case "$1" in
         mnemonic)
-            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.107.1|mnemonic|"
+            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.108.0|mnemonic|"
             ;;
         md)
-            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.21.0|md|cli-compiler"
+            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.22.1|md|cli-compiler"
             ;;
         ms)
-            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.21.0|ms|"
+            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.22.0|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.17.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.18.0|mk|"
             ;;
         mnemonic-gui)
-            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.63.0|mnemonic-gui|"
+            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.64.0|mnemonic-gui|"
             ;;
         *)
             return 1
@@ -81,8 +81,9 @@ component_info() {
 #   * md: x86_64 Linux ships only a glibc build (md-<v>-linux-amd64), so a
 #     musl x86_64 host builds md from source; aarch64 Linux uses the static
 #     musl build.
-#   * mnemonic-gui: glibc builds per arch, `v`-prefixed version. The releases
-#     also carry static musl GUI builds, but a static binary cannot dlopen the
+#   * mnemonic-gui: glibc builds per arch, `v`-prefixed version. Releases up
+#     to 0.63.1 also carried static musl GUI builds; 0.64.0 does not. A static
+#     binary cannot dlopen the
 #     X11/Wayland libraries, so it passes --version and then cannot open a
 #     window (measured: "Dynamic loading not supported"). A musl host builds
 #     the GUI from source instead, as the pre-F-676 installer did.
@@ -182,9 +183,9 @@ trusted_keys() {
 # release that publishes a .minisig while its entry is empty or above the pin
 # (otherwise a stripped signature on it would pass as "unsigned"). ms 0.20.2
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
-# first signed mk release, and the pinned mk 0.17.0 is signed too. Only
-# mnemonic-gui's entry is empty (the entries for mnemonic and md were filled
-# by their own pin moves). Bare versions only, never tags: the pin gates grep this file for the
+# first signed mk release, and the pinned mk 0.18.0 is signed too.
+# mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
+# the release; 0.63.0 and earlier carry none), and the pinned 0.64.0 is signed. Bare versions only, never tags: the pin gates grep this file for the
 # first `<name>-v<x.y.z>`.
 first_signed() {
     case "$1" in
@@ -192,7 +193,7 @@ first_signed() {
         md)           echo "0.20.4" ;;
         ms)           echo "0.20.2" ;;
         mk)           echo "0.14.0" ;;
-        mnemonic-gui) echo "" ;;
+        mnemonic-gui) echo "0.63.1" ;;
     esac
 }
 

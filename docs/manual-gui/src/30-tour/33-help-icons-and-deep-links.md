@@ -34,7 +34,7 @@ active and **Convert (between formats)** selected, clicking the `?`
 opens `…/manual-gui/#mnemonic-convert`.
 
 ```text
-Pinned: mnemonic 0.105.1  |  subcommand: convert ▾  [?]
+Pinned: mnemonic 0.108.0  |  subcommand: convert ▾  [?]
                                                    ↑
                          per-subcommand `?` button
 ```
@@ -48,7 +48,7 @@ One `?` button immediately to the right of every flag label whose
 value-set is enumerated: `FlagKind::Dropdown`, `FlagKind::NodeValueComposite`,
 `FlagKind::TaggedOrIndexed`. Click → opens this manual at the
 section for that flag. The class includes any flag where the user
-must pick from a list — `--from`, `--to`, `--network`, `--template`,
+must pick from a list — `--from`, `--to`, `--network`, `--scheme`,
 `--language`, etc.
 
 ```text

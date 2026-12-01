@@ -710,119 +710,306 @@ pub fn legacy_unbound_warning(
 
 // ── §8.2f — a bearer artifact passed as a command-line argument ──────────────
 
-/// §8.2f: **refuse** a PSBT or transaction passed as a command-line argument,
-/// and tell the operator how to clean up.
+/// §8.2f: a PSBT, transaction or `mt1` string passed as a command-line
+/// argument is **used as given, with a warning** (Brian, Batch 5/5b,
+/// 2026-11-29; FIX_mt_argv_1130).
 ///
-/// A finalized transaction is a **bearer** artifact — anyone holding it can
+/// A finalized transaction is a **bearer** artifact: anyone holding it can
 /// broadcast it, exactly like the plate it becomes. As an argument it lands in
 /// the shell's history file in plaintext and in `ps` output for every user on
-/// the machine.
+/// the machine. mt no longer refuses it (the refusal was exit 8); it warns,
+/// never printing the value, names the private channel and the purge recipe,
+/// and gives the verb's normal output and exit code.
 ///
-/// **The siblings' precedent does not transfer, and the reason is the whole
-/// point.** `md verify <STRINGS>…` takes its material positionally — but
-/// `md1`/`mk1` strings are watch-only public material, where a leak costs
-/// privacy. A finalized transaction is bearer, where it costs the money.
-/// The `--allow-argv-secret` OVERRIDE, and the material it admits — §6d.
-///
-/// **It is a CHANNEL, not a flag, and on `mt` that is forced rather than
-/// chosen.** §6d rules that the override's own parse runs on raw argv, and that
-/// *"admitted material is passed to the tool through the same internal path as
-/// `--in` content, and never re-presented to clap as a positional, because a
-/// later, unrelated clap error would echo it."*
-///
-/// `me` can honour that with an ordinary clap flag because `me sysw pack` HAS a
-/// `records` positional to hand the admitted token to. **`mt` has none: no verb
-/// takes material positionally.** The only positional on any `mt` verb is the
-/// hidden `[-]`, whose `value_parser` admits the literal `-` and nothing else.
-/// So an override that admitted a transaction and left it in argv would turn a
-/// clean exit-1 refusal into `error: invalid value '<the whole transaction>'
-/// for '[-]'` at exit 2 — trading a refusal for the leak it exists to prevent.
-///
-/// Hence: **strip the override AND every token it admits, then hand what is
-/// left to clap.**
+/// **It is still a CHANNEL on raw argv, and that is forced rather than
+/// chosen.** No `mt` verb takes material positionally: the only positional on
+/// any verb is the hidden `[-]`, whose `value_parser` admits the literal `-`
+/// and nothing else, and a token left in argv would reach clap, whose error
+/// would echo it. Hence: **strip every token mt uses as input, hand it to the
+/// verb as `--in` content, and give clap what is left.** A classified token
+/// that is the value of an option the verb defines stays in argv and is that
+/// option's value (engrave I-5); it is warned about and not taken.
 pub struct ArgvIntake {
-    /// argv with the override and every admitted token removed. This is what
-    /// clap parses, and what `command_line_guard` inspects.
+    /// argv with every token mt takes as input removed. This is what clap
+    /// parses.
     pub argv: Vec<String>,
-    /// The admitted material, in argv order, newline-joined — the bytes the
-    /// verb reads, exactly as if they had arrived by `--in`. `None` when the
-    /// override was absent or admitted nothing.
+    /// The material taken from argv, in argument order, newline-joined: the
+    /// bytes the verb reads, as if they had arrived by `--in`. `None` when
+    /// nothing was taken.
     pub material: Option<Vec<u8>>,
+    /// One entry per warned token, in argument order.
+    pub warned: Vec<Warned>,
+    /// The verb, when argv[1] is one of [`VERBS`].
+    pub verb: Option<String>,
+    /// (position, characters) of the first token taken as input: what the
+    /// encode §10.10 refusal names.
+    pub first_taken: Option<(usize, usize)>,
+    /// §3.3 / ruling S5: the call holds a warned positional and a later one
+    /// that was not warned (a continuation group), so a reader refusal (2)
+    /// is followed by the quote-them-as-one-argument line.
+    pub quote_remedy: bool,
 }
 
-/// Compute the intake from raw argv. **Runs before `command_line_guard` and
-/// before clap**, and does not parse.
-///
-/// **Declared on all five verbs, so there is no surface to spoof.** `me` has to
-/// check WHICH surface the override was typed on, because it declares the flag
-/// on 2 of its 6 and a flag value was found impersonating a subcommand word
-/// (pre-publish review, Minor 1). Every `mt` verb reads bearer material and
-/// every one declares the flag, so the presence of the token is the whole
-/// decision.
-pub fn argv_intake(args: &[String]) -> ArgvIntake {
-    const OVERRIDE: &str = "--allow-argv-secret";
-    if !args.iter().skip(1).any(|a| a == OVERRIDE) {
-        return ArgvIntake {
-            argv: args.to_vec(),
-            material: None,
-        };
+/// What a warned token is, for the channel line it earns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WarnKind {
+    /// An mt1 string, an elided chunk, or an `mt1` prefix of any length.
+    Mt1,
+    /// A raw transaction or a PSBT.
+    Transaction,
+}
+
+/// One warned argument. The value is never kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Warned {
+    /// Position in the raw command line (argv[0] is 0).
+    pub n: usize,
+    /// `chars().count()` of the whole raw token.
+    pub len: usize,
+    pub kind: WarnKind,
+    /// Stripped from argv and handed to the verb as input (so "taken" once
+    /// the call is read); false for the value of an option.
+    pub handed: bool,
+    /// The long option whose value this token is, when it is one.
+    pub option: Option<String>,
+}
+
+/// The reading verbs, whose positionals `mt1_prefixed` also judges.
+fn reads_mt1(verb: Option<&str>) -> bool {
+    matches!(verb, Some("decode" | "verify" | "inspect" | "repair"))
+}
+
+/// Compute the intake from raw argv. **Runs before clap**, and does not parse
+/// beyond naming each token's role. `value_options` is the typed verb's list
+/// of long options that take a value (read from its clap definition), and
+/// `prefixed` is `cli::mt1_prefixed`.
+pub fn argv_intake(
+    args: &[String],
+    value_options: &[String],
+    prefixed: fn(&str) -> bool,
+) -> ArgvIntake {
+    #[derive(Clone, PartialEq)]
+    enum Role {
+        Verb,
+        Option,
+        /// The value of this option (the next token, or the `=` part).
+        Value(String),
+        Positional,
+        Dash,
     }
-    let mut kept: Vec<String> = Vec::with_capacity(args.len());
-    let mut admitted: Vec<String> = Vec::new();
+    let verb = args.get(1).filter(|a| VERBS.contains(&a.as_str())).cloned();
+    let reading = reads_mt1(verb.as_deref());
+    let takes_value = |name: &str| verb.is_some() && value_options.iter().any(|o| o == name);
+
+    let mut roles: Vec<Role> = Vec::with_capacity(args.len());
+    let mut pending: Option<String> = None;
     for (i, a) in args.iter().enumerate() {
-        // argv[0] is the program name; `command_line_guard` skips it for the
-        // same reason and the two must agree about what is a candidate.
-        if i == 0 {
-            kept.push(a.clone());
-            continue;
-        }
-        if a == OVERRIDE {
-            continue;
-        }
-        // EXACTLY the tokens the guard would have refused, by construction:
-        // one recogniser, `argv_carrier`, consulted on the same raw token. A
-        // second predicate here would drift, and the drift would be silent in
-        // the dangerous direction -- a token the guard refuses that this does
-        // not strip is a token clap gets to echo.
-        let Some(carrier) = argv_carrier(a) else {
-            kept.push(a.clone());
-            continue;
+        let role = if i == 0 {
+            Role::Option // argv[0] is never judged
+        } else if let Some(opt) = pending.take() {
+            Role::Value(opt)
+        } else if i == 1 && verb.is_some() {
+            Role::Verb
+        } else if a == "-" {
+            Role::Dash
+        } else if a.starts_with("--") {
+            match a.split_once('=') {
+                Some((name, _)) if takes_value(name) => Role::Value(name.to_string()),
+                Some(_) => Role::Option,
+                None => {
+                    if takes_value(a) {
+                        pending = Some(a.clone());
+                    }
+                    Role::Option
+                }
+            }
+        } else if a.starts_with('-') {
+            Role::Option
+        } else {
+            Role::Positional
         };
-        let (flag, value) = split_flag_value(a);
-        // `--in=<material>`: the material is admitted and the FLAG stays, so
-        // clap sees exactly what `--in <material>` leaves it (a flag with no
-        // value, which it refuses without echoing anything).
-        // A `name=value` with no `--` (`in=<material>`) is no flag clap
-        // knows; the whole token goes.
-        if let Some(flag) = flag.filter(|f| f.starts_with("--")) {
-            kept.push(flag.to_string());
-        }
-        admitted.push(admitted_form(carrier, value));
+        roles.push(role);
     }
+
+    // Pass 1: which tokens warn, and which of them mt takes.
+    let mut warned: Vec<Warned> = Vec::new();
+    // For each token: Some(input form) when it goes to the verb as input.
+    let mut taken: Vec<Option<String>> = vec![None; args.len()];
+    let mut flag_kept: Vec<Option<String>> = vec![None; args.len()];
+    for (i, a) in args.iter().enumerate().skip(1) {
+        let carrier = match roles[i] {
+            Role::Verb | Role::Dash => None,
+            _ => argv_carrier(a),
+        };
+        match (&roles[i], carrier) {
+            (Role::Value(opt), Some(c)) => warned.push(Warned {
+                n: i,
+                len: a.chars().count(),
+                kind: kind_of(c),
+                handed: false,
+                option: Some(opt.clone()),
+            }),
+            (Role::Value(_), None) => {}
+            (_, Some(c)) => {
+                let (flag, value) = split_flag_value(a);
+                // `--in=<material>` on a flag that takes no value: the
+                // material goes and the FLAG stays, so clap sees what
+                // `--in <material>` leaves it. `in=<material>` (no `--`) is no
+                // flag clap knows: the whole token goes.
+                if let Some(flag) = flag.filter(|f| f.starts_with("--")) {
+                    flag_kept[i] = Some(flag.to_string());
+                }
+                taken[i] = Some(admitted_form(c, value));
+                warned.push(Warned {
+                    n: i,
+                    len: a.chars().count(),
+                    kind: kind_of(c),
+                    handed: true,
+                    option: None,
+                });
+            }
+            (Role::Positional, None) if reading && prefixed(a) => {
+                taken[i] = Some(a.clone());
+                warned.push(Warned {
+                    n: i,
+                    len: a.chars().count(),
+                    kind: WarnKind::Mt1,
+                    handed: true,
+                    option: None,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    // Pass 2 (decode, verify, inspect, repair): once any token is taken, every
+    // positional except a bare `-` is a line of the one set (S3, S5).
+    let any_handed = warned.iter().any(|w| w.handed);
+    let mut quote_remedy = false;
+    if reading && any_handed {
+        let first_warned_positional =
+            (1..args.len()).find(|&i| roles[i] == Role::Positional && taken[i].is_some());
+        for i in 1..args.len() {
+            if roles[i] == Role::Positional && taken[i].is_none() {
+                taken[i] = Some(args[i].clone());
+                if first_warned_positional.is_some_and(|f| i > f) {
+                    quote_remedy = true;
+                }
+            }
+        }
+    }
+
+    let mut kept: Vec<String> = Vec::with_capacity(args.len());
+    let mut lines: Vec<String> = Vec::new();
+    for (i, a) in args.iter().enumerate() {
+        match (&taken[i], &flag_kept[i]) {
+            (Some(form), flag) => {
+                if let Some(f) = flag {
+                    kept.push(f.clone());
+                }
+                lines.push(form.clone());
+            }
+            _ => kept.push(a.clone()),
+        }
+    }
+    let first_taken = (1..args.len())
+        .find(|&i| warned.iter().any(|w| w.n == i && w.handed))
+        .map(|i| (i, args[i].chars().count()));
     ArgvIntake {
         argv: kept,
-        material: (!admitted.is_empty()).then(|| admitted.join("\n").into_bytes()),
+        material: (!lines.is_empty()).then(|| lines.join("\n").into_bytes()),
+        warned,
+        verb,
+        first_taken,
+        quote_remedy,
     }
 }
 
-/// The warning for the one ambiguous invocation: material on argv AND `--in`.
-///
-/// Two sources for one channel. `--in` wins — it is the private channel and the
-/// explicit one — but **saying nothing is the defect**: the operator typed
-/// something that was not used, and the thing that was not used is bearer
-/// material now sitting in their shell history. The length is named; the
-/// material never is.
-pub fn argv_material_unused_warning(n: usize, path: &std::path::Path) -> Warning {
-    Warning::new(
-        format!(
-            "--allow-argv-secret admitted {n} bytes on argv, and --in was given too. \
-             mt read {}.",
-            shown_path("--in", path)
-        ),
-        "Two sources were offered for one channel, and the FILE won: it is the \
-         private one, and it is the one you named explicitly. Nothing from argv \
-         was read.\n\nThe material you typed is still in your shell history and \
-         was visible in `ps` while this ran. Drop the argument, or drop --in.",
+fn kind_of(c: Carrier) -> WarnKind {
+    match c {
+        Carrier::Transaction => WarnKind::Transaction,
+        Carrier::Mt1 | Carrier::ElidedMt1 => WarnKind::Mt1,
+    }
+}
+
+const WARNING_HEAD: &str = "warning: argument";
+
+/// The stderr block for a call that warned (FIX_mt_argv_1130 §3 items 5, 6):
+/// every warning, in argument order, then once the channel header and one line
+/// per warned kind (sorted, deduplicated), a blank line, the purge block for
+/// `argv`'s surface and one blank line. `reading` is true when the call went
+/// on to read what it took (the "taken" endings); false for a clap error, a
+/// UTF-8 refusal, a call with no verb or a refusal before any read.
+pub fn warning_block(
+    warned: &[Warned],
+    verb: Option<&str>,
+    argv: &[String],
+    reading: bool,
+) -> String {
+    if warned.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut channels: Vec<String> = Vec::new();
+    for w in warned {
+        let ending = if reading && w.handed {
+            if verb == Some("encode") {
+                "It was taken as transaction or PSBT input."
+            } else {
+                "It was taken as mt1 input."
+            }
+        } else {
+            match w.kind {
+                WarnKind::Mt1 => {
+                    "It was not taken as mt1 input; the channel below names what reads it."
+                }
+                WarnKind::Transaction => {
+                    "It was not taken as a transaction or PSBT; the channel below names what reads it."
+                }
+            }
+        };
+        out.push_str(&format!(
+            "{WARNING_HEAD} {} ({} characters) looks like a bearer string (a signed \
+             transaction, a PSBT or an mt1 string); it is now in your shell history. {ending}\n",
+            w.n, w.len
+        ));
+        channels.push(match w.kind {
+            WarnKind::Mt1 => {
+                let v = match verb {
+                    Some(v) if reads_mt1(Some(v)) => v,
+                    _ => "decode",
+                };
+                format!("mt {v} --in FILE   (or mt {v} < FILE)")
+            }
+            WarnKind::Transaction => {
+                if verb == Some("verify") && w.option.as_deref() == Some("--transaction") {
+                    "mt verify --transaction FILE --in SET   (or mt verify --transaction FILE < SET)"
+                        .to_string()
+                } else {
+                    "mt encode --in FILE   (or mt encode < FILE)".to_string()
+                }
+            }
+        });
+    }
+    channels.sort();
+    channels.dedup();
+    out.push_str("  Use a private channel next time:\n");
+    for c in &channels {
+        out.push_str(&format!("        {c}\n"));
+    }
+    out.push('\n');
+    out.push_str(&mnemonic_io_lib::remedy::history_purge_block(
+        &purge_surface(argv),
+    ));
+    out.push_str("\n\n");
+    out
+}
+
+/// The line that follows a reader refusal (2) when the call held a warned
+/// positional and a later one that was not (ruling S5).
+pub fn quote_remedy_line(verb: &str) -> String {
+    format!(
+        "if these are groups of one string, quote them as one argument: mt {verb} '<group> <group> …'\n"
     )
 }
 
@@ -838,7 +1025,8 @@ pub const VERBS: [&str; 5] = ["encode", "decode", "verify", "inspect", "repair"]
 /// The standard `env::args` iterator PANICS on a non-UTF-8 argument (exit 101,
 /// a backtrace pointing into the standard library). This takes the raw `OsString`s instead
 /// and refuses the first bad one BY POSITION, exit 64 (decided by the caller),
-/// before `argv_intake` and `command_line_guard` see anything.
+/// AFTER `argv_intake` has inspected the lossy argv (X2), so bearer
+/// material beside a bad argument still gets its purge recipe.
 ///
 /// argv[0] (the program path) is converted lossily and never refused: it is not
 /// an argument the holder typed, and clap's name is fixed to `mt`. Arguments
@@ -855,7 +1043,7 @@ pub fn utf8_argv_guard(args: Vec<std::ffi::OsString>) -> Result<Vec<String>, Ref
         match a.into_string() {
             Ok(s) => out.push(s),
             Err(_) => {
-                // The verb as `command_line_guard` chooses it: argv[1] if it is
+                // The verb as `argv_intake` chooses it: argv[1] if it is
                 // valid UTF-8 and one of the verbs, otherwise `encode`.
                 let verb = out
                     .get(1)
@@ -884,116 +1072,13 @@ pub fn utf8_argv_guard(args: Vec<std::ffi::OsString>) -> Result<Vec<String>, Ref
 }
 
 /// The command a purge recipe matches on: `mt`, plus the verb only if one
-/// of [`VERBS`] was typed as argv[1] (see `command_line_guard`). Shared with
+/// of [`VERBS`] was typed as argv[1] (see `argv_intake`). Shared with
 /// `cli::clap_error_text`, whose recipe has to match the same history line.
 pub fn purge_surface(args: &[String]) -> String {
     match args.get(1).filter(|a| VERBS.contains(&a.as_str())) {
         Some(v) => format!("mt {v}"),
         None => "mt".to_string(),
     }
-}
-
-pub fn command_line_guard(args: &[String]) -> Result<(), Refusal> {
-    // The verb, read from argv — this guard runs BEFORE clap, so nothing has
-    // parsed one yet, and a refusal that says `mt mt:` tells the operator less
-    // than one that names what they typed.
-    let typed_verb = args.get(1).filter(|a| VERBS.contains(&a.as_str())).cloned();
-    let verb = typed_verb.unwrap_or_else(|| "encode".to_string());
-
-    // THE PURGE SURFACE: `mt`, plus the verb ONLY IF ONE WAS TYPED.
-    //
-    // This is `me`'s `argv_surface` rule reflected, and both halves of it
-    // matter. The recipes match on the COMMAND and never on the secret --
-    // quoting the secret into a `sed` pattern is how an operator types it into
-    // history a second time -- so the pattern has to match the line that
-    // actually leaked, and it must be incapable of carrying material itself.
-    //
-    // The words come from a five-item ALLOWLIST (`VERBS`), which is the whole safety
-    // argument: deriving them instead ("the leading token, whatever it is")
-    // would put a TRUNCATED or misspelt transaction straight into the pattern.
-    //
-    // And the fallback is bare `mt` rather than `mt encode`, because `verb`
-    // above DEFAULTS to encode for an argv that never named one. §8.2f runs
-    // before clap, so `mt <transaction>` fires this guard on an argv clap would
-    // have rejected -- and it is not an exotic spelling, it is the shape `md
-    // verify <STRINGS>` and `mk verify [MK1_STRINGS]` teach. Interpolating the
-    // DEFAULTED verb would emit `sed '/\bmt encode\b/d'` for a history line
-    // reading `mt <transaction>`: a recipe that matches nothing, reports
-    // success, and purges nothing. That is the exact defect this row exists to
-    // remove, reintroduced by the fix for it.
-    let purge_surface = purge_surface(args);
-
-    for a in args.iter().skip(1) {
-        // NORMALISE BEFORE CLASSIFYING -- F-274, and the ordering is the fix.
-        //
-        // The recogniser below lowercases for its `mt1` arm and pins the hex
-        // arm to an even length of hex digits, so a SINGLE stray space made a
-        // bearer artifact unrecognisable: it fell through to clap, and clap
-        // echoed it verbatim to stderr. Measured over a generated grid of 4
-        // verbs x 2 carrier classes x 4 spellings, 16 of the 32 rows leaked --
-        // both whitespace spellings, on every verb, for both classes.
-        //
-        // This is not a hypothetical spelling. Copying a string off a terminal,
-        // out of a note, or from a chat window brings the whitespace with it,
-        // and the operator who does that is the operator §8.2f exists for.
-        //
-        // C2 (2026-11-28) widened "normalise" from one outer trim to the
-        // reader's own: EVERY whitespace character and `-` removed, the value
-        // of a `--flag=value` token read on its own, and an ELIDED chunk (no
-        // `mt1`) recognised -- see `argv_carrier`. A grouped string, as
-        // `encode --group-size` prints it, and strings 2..n of an
-        // `--elide-prefix` set were both unrecognised and echoed by clap.
-        let Some(carrier) = argv_carrier(a) else {
-            continue;
-        };
-        // NEVER echo the argument. Printing it back into the refusal would put
-        // the bearer material in a SECOND place -- the same defect the refusal
-        // exists to name.
-        let what = match carrier {
-            Carrier::Mt1 => "an mt1 set",
-            Carrier::ElidedMt1 => "what reads as an mt1 string with its prefix elided",
-            Carrier::Transaction => "a transaction",
-        };
-        let material = squash(split_flag_value(a).1);
-        return Err(Refusal::new(
-            Exit::REFUSED,
-            verb,
-            "§8.2f",
-            format!(
-                "{what} was passed as a command-line argument ({} characters)",
-                // The NORMALISED length: padding is not part of the material,
-                // and quoting the raw count would tell an operator comparing it
-                // against what they pasted a number that matches nothing.
-                material.chars().count()
-            ),
-            "It is now in your shell history and was visible in `ps` while this \
-             ran. A finalized transaction — and the mt1 strings it becomes — is \
-             BEARER: anyone who reads it can broadcast it. mt reads from a FILE \
-             or STDIN only, and does not print the argument back, which would \
-             put it in a second place. (md and mk DO take their strings as \
-             arguments; md1/mk1 are watch-only, so a leak there costs privacy \
-             rather than the money.)",
-        )
-        .with_remedy(
-            "Get it out of your shell history. Run the recipe for YOUR shell, \
-             below, and run it in the SHELL THAT LEAKED IT — that shell is \
-             still holding the entry in memory, so editing the history file \
-             from anywhere else changes nothing.\n\nThe zsh and bash recipes \
-             match on the command shown in them and remove nothing else. \
-             fish's takes the whole session with it, and says so.\n\nThen \
-             re-run:  mt <verb> < file",
-        )
-        // THE BLOCK GOES THROUGH `verbatim`, NOT THROUGH THE REMEDY, and the
-        // choice is load-bearing rather than stylistic. `Refusal`'s remedy is
-        // re-wrapped at 68 columns by splitting on whitespace and rejoining --
-        // which would break `sed -i '/\bmt\b/d' "$HISTFILE"; h=$HISTSIZE; ...`
-        // across lines and collapse its runs of spaces. An operator cannot
-        // paste a recipe that has been reflowed, and `tests/history_purge.rs`
-        // takes the recipe it RUNS out of this stderr, so a re-wrapped block
-        // turns every gate in that file red rather than shipping a broken one.
-        .with_verbatim(mnemonic_io_lib::remedy::history_purge_block(&purge_surface)));
-    }
-    Ok(())
 }
 
 /// What a raw argv token carries, as §8.2f classifies it.
@@ -1257,7 +1342,7 @@ pub fn admitted_form(carrier: Carrier, value: &str) -> String {
 /// **ONE normalisation, here, for both callers** (F-274, widened by C2 and by
 /// the L1 review's C1): the value of a `--flag=value` or `name=value` token,
 /// squashed of whitespace, format characters and dashes, edge punctuation
-/// trimmed. `argv_intake` and `command_line_guard` both call this on the raw
+/// trimmed. `argv_intake` calls this on the raw
 /// token, so they cannot disagree about what a candidate is.
 pub fn argv_carrier(a: &str) -> Option<Carrier> {
     const ALPHABET: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -2114,6 +2199,39 @@ pub fn chunk_ceiling_guard(chunks: usize) -> Result<(), Refusal> {
 
 // ── §8.9 — secrets ───────────────────────────────────────────────────────────
 
+/// Bug hunt 2026-11-25 T2: the 64-byte head above missed an ms1 string later
+/// in the input (after a set of mt1 strings, or after a long comment line).
+/// This scans EVERY whitespace-separated token of a text input for an `ms1`
+/// codex32 string: the token, lowercased, starts `ms1` and the rest is
+/// non-empty and all bech32 characters. The charset test keeps a line of
+/// wrapped base64 (whose start is random) from tripping it.
+///
+/// The scan only reads the bytes; nothing is stripped from what `sniff`
+/// receives. A binary PSBT never reaches it: see [`is_binary_psbt`].
+fn ms1_token_anywhere(raw: &[u8]) -> bool {
+    const BECH32: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    raw.split(|b| b.is_ascii_whitespace()).any(|t| {
+        t.len() > 3
+            && t[..3].eq_ignore_ascii_case(b"ms1")
+            && t[3..]
+                .iter()
+                .all(|b| BECH32.contains(&b.to_ascii_lowercase()))
+    })
+}
+
+/// **A binary PSBT is not scanned for ms1 text.** It is recognised first,
+/// exactly as §8.2e's sniff does (outer whitespace trim only, then the magic
+/// `psbt\xff`), because `0x09`, `0x0a` and `0x20` are ordinary bytes inside one
+/// and no "line" or "token" of it is text: bytes that happened to read
+/// `\nms1` inside a PSBT would otherwise refuse a valid transaction.
+fn is_binary_psbt(raw: &[u8]) -> bool {
+    let start = raw
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(raw.len());
+    raw[start..].starts_with(b"psbt\xff")
+}
+
 /// §8.9: **refuse secret material, as `me` already does for `ms1`.**
 ///
 /// **This must run BEFORE §8.2e names what it saw.** §8.2e's step 4 refusal
@@ -2124,14 +2242,16 @@ pub fn chunk_ceiling_guard(chunks: usize) -> Result<(), Refusal> {
 /// would print its intact secret body to stderr."* Same defect, same fix, and
 /// ordering is the whole of it.
 pub fn secret_guard(raw: &[u8], verb: &str) -> Result<(), Refusal> {
+    if is_binary_psbt(raw) {
+        return Ok(());
+    }
     let head: String = raw
         .iter()
         .take(64)
         .map(|&b| (b as char).to_ascii_lowercase())
         .collect();
-    let looks_secret = head.trim_start().starts_with("ms1")
-        || head.contains("\nms1")
-        || head.trim_start().starts_with("ms1");
+    let looks_secret =
+        head.trim_start().starts_with("ms1") || head.contains("\nms1") || ms1_token_anywhere(raw);
     if !looks_secret {
         return Ok(());
     }

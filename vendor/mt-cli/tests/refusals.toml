@@ -127,12 +127,6 @@ check = "src/input.rs::hex_psbt_guard"
 class = "INVALID"
 
 [[refusal]]
-spec  = "§8.2f"
-test  = "refuses_a_transaction_passed_as_a_command_line_argument"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
-
-[[refusal]]
 spec  = "§8.3"
 test  = "refuses_an_unsigned_raw_transaction"
 check = "src/validate.rs::finalized_guard_raw"
@@ -165,6 +159,16 @@ class = "INVALID"
 [[refusal]]
 spec  = "§8.9"
 test  = "refuses_ms1_without_echoing_any_of_it"
+check = "src/validate.rs::secret_guard"
+class = "INVALID"
+
+# Bug hunt 2026-11-25 T2: secret_guard looked only at the first 64 bytes, so an
+# ms1 string after a valid mt1 set, after a long comment line, or mid-line was
+# not refused (`verify` printed OK). The same §8.9 rule ("Secrets -> refuse"),
+# now held wherever ms1 sits in the input, on every verb.
+[[refusal]]
+spec  = "§8.9"
+test  = "bh1125_t2_ms1_anywhere_in_the_input_is_refused"
 check = "src/validate.rs::secret_guard"
 class = "INVALID"
 
@@ -252,50 +256,6 @@ spec  = "§8.2c"
 test  = "an_input_value_index_that_names_no_input_is_refused"
 check = "src/cli.rs::input_index_range_guard"
 class = "INVALID"
-
-# THE CONTROL for §8.2f's charset test. My own widening of the recogniser
-# refused a legitimate FILENAME beginning `mt1`; this asserts the fix narrowed
-# it rather than disabling it, so it belongs beside the rule it guards.
-[[refusal]]
-spec  = "§8.2f"
-test  = "a_real_mt1_string_on_the_command_line_is_still_refused"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
-
-# F-274, added 2026-08-27 (P1 step 3). The guard classified BEFORE it
-# normalised, so a bearer artifact pasted with one stray space was
-# unrecognised, reached clap, and was echoed verbatim to stderr. A generated
-# grid -- 4 verbs x 2 carrier classes x 4 spellings -- leaked on 16 of 32 rows.
-# Listed rather than left as a plain test because it is the widest coverage
-# §8.2f has, and the mutation control is exactly the one that matters: neuter
-# `command_line_guard` and all 32 rows leak.
-[[refusal]]
-spec  = "§8.2f"
-test  = "no_spelling_of_a_bearer_argument_reaches_stderr"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
-
-# C2, added 2026-11-28 (repair-move review-plan-r1-opus.md C2; FOLLOWUPS
-# mt-argv-grouped-elided-leak). F-274 normalised by ONE outer trim, so a
-# GROUPED string (`encode --group-size`) and an ELIDED chunk (`--elide-prefix`,
-# no `mt1`) were unrecognised, reached clap, and were echoed at exit 64 on every
-# verb. The grid is 5 verbs x 11 spellings; neuter the guard and all 55 leak.
-[[refusal]]
-spec  = "§8.2f"
-test  = "grouped_and_elided_mt1_on_argv_is_refused_and_never_echoed"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
-
-# The L1 review r1 C1, added 2026-11-29 (FOLLOWUPS mt-argv-reader-spellings-leak).
-# The reader autocorrects `1`/`i`/`o`/`b`, and an operator pastes strings in
-# quotes, with trailing punctuation, zero-width characters or typographic
-# dashes: each reached clap and was echoed whole at exit 64. 23 spellings x 5
-# verbs x {plain, --allow-argv-secret}; neuter the guard and the plain rows leak.
-[[refusal]]
-spec  = "§8.2f"
-test  = "reader_spellings_on_argv_are_refused_and_never_echoed"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
 
 # §8.2c's ACTUAL per-input requirement -- `require_psbt_input_values`, which is
 # called on every PSBT and had NO test and NO entry. An entry I added earlier
@@ -518,12 +478,6 @@ spec  = "§8.2e"
 test  = "bh1119_mt_i20_encode_names_a_damaged_long_key_base64_psbt"
 check = "src/input.rs::base64_psbt_guard"
 class = "INVALID"
-
-[[refusal]]
-spec  = "§8.2f"
-test  = "bh1119_mt_i20_argv_classifier_refuses_long_key_base64"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
 
 # bughunt-1119 FIX-D (design/FIX_bh1119_mt_inspect_routing.md): bh-mt-I3, I5, I6.
 # `inspect` routes on the bytes, so input that is neither a transaction nor
@@ -764,12 +718,6 @@ class = "REFUSED"
 # refusals, judged before input; and it refuses after a correction at 2, never
 # 18, because it prints nothing (exit-code spec R1). Tests: tests/repair.rs.
 [[refusal]]
-spec  = "§8.2f"
-test  = "repair_r0_argv_material_is_refused_naming_mt_repair"
-check = "src/validate.rs::command_line_guard"
-class = "REFUSED"
-
-[[refusal]]
 spec  = "§8.2i"
 test  = "repair_r0_output_onto_its_own_input_is_refused"
 check = "src/validate.rs::same_file_guard"
@@ -804,3 +752,18 @@ spec  = "§1.1"
 test  = "refuses_a_string_whose_padding_does_not_round_trip"
 check = "src/repair.rs::padding_guard"
 class = "INVALID"
+
+# §10.10, FIX_mt_argv_1130 (Brian, Batch 5/5b): `encode` reads one transaction,
+# so a transaction typed on the command line beside `--in` or `-` is refused
+# before any read rather than one of them winning silently.
+[[refusal]]
+spec  = "§10.10"
+test  = "mt_argv_aw_23_encode_argv_with_in_is_two_inputs"
+check = "src/cli.rs::argv_two_inputs_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "mt_argv_aw_24_encode_argv_with_dash_is_two_inputs"
+check = "src/cli.rs::argv_two_inputs_guard"
+class = "USAGE"

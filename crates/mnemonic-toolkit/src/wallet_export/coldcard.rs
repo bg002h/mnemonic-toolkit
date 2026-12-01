@@ -53,7 +53,7 @@ impl WalletFormatEmitter for ColdcardEmitter {
         }
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }
@@ -109,7 +109,7 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
 
     let template = inputs.template.ok_or_else(|| {
         ToolkitError::Usage(
-            "--format coldcard requires --template (bip44 / bip49 / bip84); pass a recognized template or use a different format for descriptor passthrough".into(),
+            "--format coldcard requires --scheme (bip44 / bip49 / bip84); pass a recognized template or use a different format for descriptor passthrough".into(),
         )
     })?;
 
@@ -246,6 +246,11 @@ fn sub_clone<'a>(s: &ColdcardSubDerivation<'a>) -> ColdcardSubDerivation<'a> {
     }
 }
 
+/// The start of the empty-origin refusal of [`emit_coldcard_multisig_text`],
+/// so a caller with other advice (restore has no `--slot`) can recognise it.
+pub(crate) const EMPTY_ORIGIN_REFUSAL_PREFIX: &str =
+    "--format coldcard multisig text: at least one cosigner has an empty origin";
+
 /// SPEC v0.8 §5.2 — Coldcard multisig text emitter. Format reference:
 /// <https://coldcard.com/docs/multisig>. Jade's `register_multisig.multisig_file`
 /// accepts byte-identical text (SPEC §6); Phase 1.5 wires `JadeEmitter` to
@@ -254,7 +259,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
     use crate::template::CliTemplate;
 
     let template = inputs.template.ok_or_else(|| {
-        ToolkitError::Usage("--format coldcard multisig text requires --template".into())
+        ToolkitError::Usage("--format coldcard multisig text requires --scheme".into())
     })?;
 
     // tr-multi-a / tr-sortedmulti-a — refuse pending Coldcard firmware support
@@ -265,7 +270,7 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA
     ) {
         return Err(ToolkitError::BadInput(format!(
-            "--format coldcard does not yet support --template {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core (descriptor) or --format sparrow for taproot multisig watch-only setup.",
+            "--format coldcard does not yet support --scheme {} — Coldcard firmware does not currently ingest taproot multisig text exports (tracked by FOLLOWUPS coldcard-tr-multi-a-pending-firmware). Use --format bitcoin-core or --format descriptor for taproot multisig watch-only setup (Sparrow cannot import taproot multisig). For a Coldcard running Edge firmware, use --format coldcard-edge.",
             template.human_name(),
         )));
     }
@@ -337,14 +342,12 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         .iter()
         .any(|s| normalize_path(&s.origin_path_bare()).is_empty())
     {
-        return Err(ToolkitError::BadInput(
-            "--format coldcard multisig text: at least one cosigner has an empty origin \
-             derivation path — a faithful per-cosigner export is not possible. Supply each \
-             cosigner's origin path (`--slot @N.path=m/...`) so the exported `Derivation:` \
-             line is correct; the toolkit refuses to substitute a placeholder origin into a \
-             multisig wallet file."
-                .to_string(),
-        ));
+        return Err(ToolkitError::BadInput(format!(
+            "{EMPTY_ORIGIN_REFUSAL_PREFIX} derivation path — a faithful per-cosigner export is \
+             not possible. Supply each cosigner's origin path (`--slot @N.path=m/...`) so the \
+             exported `Derivation:` line is correct; the toolkit refuses to substitute a \
+             placeholder origin into a multisig wallet file."
+        )));
     }
 
     // cycle-13a H11-a/b/c: emit a single shared `Derivation:` line when ALL
@@ -455,6 +458,7 @@ mod cycle13a_h11_tests {
             master_xpub_at_0: None,
             wallet_name: "t",
             wallet_name_is_non_default: false,
+            wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
             timestamp: TimestampArg::Now,

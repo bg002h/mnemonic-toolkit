@@ -21,6 +21,7 @@
 //!   3. contains `@\d+` outside string-literal context → toolkit-@N (refused).
 //!   4. else → external literal-xpub.
 
+use crate::cost::NUMS_XONLY_HEX;
 use crate::error::ToolkitError;
 use bitcoin::bip32::{DerivationPath, Fingerprint};
 use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
@@ -35,7 +36,6 @@ use std::str::FromStr;
 /// drives the search), but they're preserved for future use (e.g. early-prune
 /// optimization when the descriptor annotation matches a candidate path).
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct CosignerExtract {
     /// Cosigner position (`@0`, `@1`, …) in source order.
     pub idx: usize,
@@ -43,6 +43,7 @@ pub struct CosignerExtract {
     /// compressed pubkey`) per SPEC §4.6.1. None for NUMS sentinel.
     pub xpub_65: Option<[u8; 65]>,
     /// Origin fingerprint annotation when present.
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub fingerprint_anno: Option<Fingerprint>,
     /// Derivation-path annotation when present.
     pub derivation_path_anno: Option<DerivationPath>,
@@ -73,13 +74,14 @@ pub struct DescriptorIntake {
     /// Indices reference the position in `cosigners`. Currently informational
     /// after the notice is emitted; preserved for future telemetry / JSON
     /// envelope extension.
-    #[allow(dead_code)]
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub defaulted_indices: Vec<u8>,
+    /// The network-rule sources of the descriptor as given (Spec B R8a.20):
+    /// each extended key `key @i` with its origin coin; an md1 slot's origin
+    /// coin as a coin with no key (md1 keys carry no version). Default paths
+    /// the intake fills in are no source (B1).
+    pub rule_sources: Vec<crate::network_rule::Source>,
 }
-
-/// NUMS H-point x-only key (mirrors `parse_descriptor::NUMS_H_POINT_X_ONLY_HEX`).
-const NUMS_H_POINT_X_ONLY_HEX: &str =
-    "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
 
 /// Parse the `--descriptor <value>` form with auto-detected shape.
 pub fn intake_from_descriptor_value(
@@ -135,11 +137,26 @@ fn intake_from_shape(
     account: u32,
     stderr: &mut impl std::io::Write,
 ) -> Result<DescriptorIntake, ToolkitError> {
-    match shape {
+    let mut intake = match shape {
         DescriptorShape::Bip388Json => parse_bip388_json(payload, network, account, stderr),
         DescriptorShape::Md1 => parse_md1(payload, stderr),
         DescriptorShape::LiteralXpub => parse_literal_xpub(payload, network, account, stderr),
+    }?;
+    let concrete = match shape {
+        DescriptorShape::Bip388Json => {
+            crate::wallet_import::pipeline::expand_bip388_policy(payload).ok()
+        }
+        DescriptorShape::LiteralXpub => Some(payload.trim().to_string()),
+        DescriptorShape::Md1 => None,
+    };
+    if let Some(c) = concrete {
+        let bare = c.split('#').next().unwrap_or(&c);
+        let expanded = crate::parse_descriptor::expand_literal_double_star(bare);
+        if let Ok(d) = crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref()) {
+            intake.rule_sources = crate::network_rule::descriptor_sources(expanded.as_ref(), &d);
+        }
     }
+    Ok(intake)
 }
 
 /// Auto-detect descriptor shape per plan §4.2 tie-break order.
@@ -279,10 +296,23 @@ fn parse_md1(
             is_nums: false,
         });
     }
+    let rule_sources = cosigners
+        .iter()
+        .filter_map(|c| {
+            c.derivation_path_anno.as_ref().and_then(|p| {
+                crate::network_rule::key_coin(
+                    crate::network_rule::PathWho::Named(crate::network_rule::Who::key(c.idx)),
+                    p,
+                )
+            })
+        })
+        .map(crate::network_rule::Source::Coin)
+        .collect();
     Ok(DescriptorIntake {
         cosigners,
         shape: DescriptorShape::Md1,
         defaulted_indices: Vec::new(),
+        rule_sources,
     })
 }
 
@@ -380,12 +410,12 @@ fn parse_literal_xpub(
             }
             DescriptorPublicKey::Single(single) => {
                 // Non-xpub key. Common case: taproot NUMS internal key.
-                // Detect via x-only pubkey hex equal to NUMS_H_POINT_X_ONLY_HEX.
+                // Detect via x-only pubkey hex equal to NUMS_XONLY_HEX.
                 let is_nums = match &single.key {
                     miniscript::descriptor::SinglePubKey::XOnly(xonly) => {
                         let serialized = xonly.serialize();
                         let hex_str = hex_encode_lower(&serialized);
-                        hex_str == NUMS_H_POINT_X_ONLY_HEX
+                        hex_str == NUMS_XONLY_HEX
                     }
                     _ => false,
                 };
@@ -407,8 +437,13 @@ fn parse_literal_xpub(
         ));
     }
     // Emit the v0.19.0 default-path notice (mirrors `cmd/bundle.rs:1367-1388`
-    // ~6 LOC inline per plan §4.3 step 4 + R0 I7 lock).
-    if !defaulted_indices.is_empty() {
+    // ~6 LOC inline per plan §4.3 step 4 + R0 I7 lock). Review rulings2-r1
+    // N-4: a descriptor with fewer than two distinct keys is no multisig
+    // (Brian's ruling of 2026-11-26), so the notice naming a multisig
+    // hierarchy is not printed for it; the search itself is unchanged.
+    let distinct_keys: std::collections::BTreeSet<[u8; 65]> =
+        cosigners.iter().filter_map(|c| c.xpub_65).collect();
+    if !defaulted_indices.is_empty() && distinct_keys.len() >= 2 {
         let idx_list = defaulted_indices
             .iter()
             .map(|i| format!("@{i}"))
@@ -426,6 +461,7 @@ fn parse_literal_xpub(
         cosigners,
         shape: DescriptorShape::LiteralXpub,
         defaulted_indices,
+        rule_sources: Vec::new(),
     })
 }
 
@@ -503,9 +539,8 @@ mod tests {
         let mut sink = Vec::new();
         // Origin-elided taproot multisig → default-inference fires; BIP-87
         // (script-agnostic), not a BIP-48 3' leaf BIP-48 does not define.
-        let desc = format!(
-            "tr({NUMS_H_POINT_X_ONLY_HEX},multi_a(2,{H12_XPUB_A}/<0;1>/*,{H12_XPUB_B}/<0;1>/*))"
-        );
+        let desc =
+            format!("tr({NUMS_XONLY_HEX},multi_a(2,{H12_XPUB_A}/<0;1>/*,{H12_XPUB_B}/<0;1>/*))");
         let intake = parse_literal_xpub(&desc, crate::network::CliNetwork::Mainnet, 0, &mut sink)
             .expect("origin-elided taproot multisig must parse");
         let xpub_cosigners: Vec<&CosignerExtract> = intake

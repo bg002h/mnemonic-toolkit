@@ -24,10 +24,11 @@ pub mod translate;
 
 /// SPEC §2.3 — BIP-341 H-point NUMS x-only key.
 ///
-/// Phase 1 source-checked existing toolkit constants (`MS_NUMS_TARGET`,
-/// `MD_NUMS_TARGET`, `NUMS_XONLY_HEX`); the literal already appears at
-/// `wallet_export/bip388.rs::NUMS_XONLY_HEX`. We re-declare here to avoid
-/// a tight coupling to wallet_export internals.
+/// The single definition of this constant in the toolkit source: 64-char
+/// lowercase hex (32 raw x-only bytes), the canonical NUMS point published in
+/// the BIP-341 supplementary material. Used in descriptor expressions
+/// (`tr(<NUMS>,...)`), to detect a NUMS internal key, and for the
+/// `NUMS` sentinel substitution.
 pub const NUMS_XONLY_HEX: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
 
 /// Subcommand-local errors. Wrapped by [`ToolkitError::CompareCost`] for the

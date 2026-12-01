@@ -101,6 +101,23 @@ impl Refusal {
     }
 }
 
+/// Set once per process when the call warned about a bearer argument
+/// (FIX_mt_argv_1130 §3 item 6): the warning's channel lines and purge block
+/// have run, so a later message that names a value (a refusal's own purge
+/// block, clap's purge paragraph) prints without its own. One purge block per
+/// call. A library caller (`repair::run`) never sets it.
+static ARGV_WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Record that this call printed the argv warning block.
+pub fn set_argv_warned() {
+    ARGV_WARNED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Did this call already print the argv warning block?
+pub fn argv_warned() -> bool {
+    ARGV_WARNED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// What a refusal that named a typed value by position adds before the recipe.
 pub const PURGE_LEAD: &str = "mt does not print that value back. If it held a transaction or an \
      mt1 string, it is now in your shell history: purge it as below, and re-run with the \
@@ -149,7 +166,7 @@ impl fmt::Display for Refusal {
                 writeln!(f, "  {line}")?;
             }
         }
-        if self.purge {
+        if self.purge && !argv_warned() {
             writeln!(f)?;
             for line in wrap(PURGE_LEAD, 68) {
                 writeln!(f, "  {line}")?;

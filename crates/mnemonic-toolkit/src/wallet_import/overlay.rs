@@ -25,13 +25,9 @@
 //! for the cryptographic operation; the error report uses
 //! `.origin_path_bare()`" (v0.37.9 — formerly the deleted `.path_raw`).
 //!
-//! Re-uses `synthesize::derive_xpub_at_path` shape (an existing
-//! toolkit-side derivation helper) by inlining the master-xpriv +
-//! `derive_priv` invocation here. We deliberately call
+//! Inlines the master-xpriv + `derive_priv` invocation here: we call
 //! `master.derive_priv(secp, &path)` directly (path is already typed
-//! `DerivationPath`) rather than going through `derive_xpub_at_path` —
-//! the latter takes a string path-spec that we'd need to reformat from
-//! the typed path. Both routes produce the same xpub.
+//! `DerivationPath`).
 
 use super::ParsedImport;
 use crate::error::ToolkitError;

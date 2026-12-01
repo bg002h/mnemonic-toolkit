@@ -137,6 +137,21 @@ pub(crate) fn unknown_hrp(s: &str) -> ToolkitError {
     }
 }
 
+/// HRPs an `HrpMismatch` may name: the constellation's card HRPs and the
+/// Bitcoin address HRPs. Any other prefix is withheld from the message.
+const ECHOABLE_HRPS: &[&str] = &["ms", "mk", "md", "mt", "mr", "bc", "tb", "bcrt"];
+
+/// May an error message name this found HRP? Only a known HRP, or exactly two
+/// ASCII letters (the shape of a mistyped card HRP, such as `mq` or `xs`);
+/// anything else may be the start of a secret typed into the wrong field, so
+/// it is withheld. Every HRP diagnostic uses this one rule. A two-letter echo
+/// shows at most two lower-cased letters (under 10 bits), and only for input
+/// with exactly two letters before its last `1`.
+pub(crate) fn hrp_is_echoable(found: &str) -> bool {
+    ECHOABLE_HRPS.contains(&found)
+        || (found.len() == 2 && found.bytes().all(|b| b.is_ascii_alphabetic()))
+}
+
 /// The HRPs an `HrpMismatch` may print back (m-r4-1): the constellation's and
 /// Bitcoin's. Anything else before a `1` is data, not an HRP.
 const PRINTABLE_HRPS: &[&str] = &["md", "mk", "ms", "mt", "mr", "bc", "tb"];
@@ -741,14 +756,15 @@ impl std::fmt::Display for RepairError {
         match self {
             RepairError::EmptyInput => write!(f, "repair: no chunks supplied"),
             RepairError::HrpMismatch { chunk_index, expected, found } => {
-                let suggestion_suffix = suggest_hrp(found)
+                let suggestion = suggest_hrp(found);
+                let suggestion_suffix = suggestion
                     .map(|s| format!("; did you mean '{s}'?"))
                     .unwrap_or_default();
                 // m-r4-2: `found` is the text before the last `1`, which for a
-                // damaged or misrouted string can be long data. It is printed
-                // only at HRP length (at most 4 characters); longer, it is named
-                // by length.
-                let shown = if found.chars().count() <= 4 {
+                // damaged or misrouted string can be data. It is printed only
+                // when it is a known HRP (the m-r4-1 rule, SPEC_repair_move
+                // §3.3 "Resolved in T1"); otherwise it is named by length.
+                let shown = if PRINTABLE_HRPS.contains(&found.as_str()) {
                     format!("found '{found}'")
                 } else {
                     format!("found a {}-character prefix (not shown)", found.chars().count())
@@ -3225,7 +3241,7 @@ mod tests {
     /// repaired (the xpub-bearing first chunk).
     #[test]
     fn mk_long_target_is_stable_across_distinct_valid_strings() {
-        // Generated 2026-05-17 by `mnemonic bundle --template bip84
+        // Generated 2026-05-17 by `mnemonic bundle --scheme bip84
         // --network mainnet --slot @0.phrase=... --json --no-engraving-card`
         // for 3 distinct BIP-39 test phrases. Each is chunk 0 (108-char
         // data-part → long code).
@@ -3277,22 +3293,6 @@ mod tests {
     // was deleted because MD_NUMS_TARGET no longer exists in the toolkit.
     // The equivalent invariant is enforced upstream by md-codec's own test
     // suite (`md_codec::decode_with_correction` + bch::MD_REGULAR_CONST).
-
-    /// R1 N1 parity smoke: toolkit's repair_card(Mk1, …) must produce the
-    /// same correction as mk_codec::string_layer::bch_correct_regular for any
-    /// mk1 chunk corrupted within t=4 capacity. Catches divergence between
-    /// our parameterized wrapper and mk-codec's native API.
-    #[test]
-    fn parity_smoke_repair_card_mk1_matches_mk_codec_bch_correct_regular() {
-        // Build a mk1 single-string by encoding a test KeyCard via mk-codec,
-        // then comparing repair behavior. We don't have a stable VALID_MK1
-        // literal handy; instead skip this cell when mk-codec is not in scope.
-        // (Phase 1 R0 reviewer can flesh this out with a real mk1 from the
-        // toolkit's existing test fixtures.)
-        let _ = MK_REGULAR_TARGET; // suppress unused warning
-        let _ = MK_LONG_TARGET;
-        // TODO Phase 1 R0: implement parity smoke against tests/fixtures/v0_20_0_single_sig_bip84_bundle.json
-    }
 
     // ============================================================================
     // v0.22.1 D19 — HRP Levenshtein-1 "did you mean" cells
@@ -3383,7 +3383,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Deleted);
                 assert_eq!(c.region, crate::indel::IndelRegion::DataPart);
                 assert_eq!(c.indel_count, 1);
@@ -3401,7 +3401,7 @@ mod tests {
         s.insert(3 + 5, 'p'); // two inserted chars
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3424,7 +3424,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Inserted);
                 assert_eq!(c.region, crate::indel::IndelRegion::DataPart);
                 assert_eq!(c.indel_count, 1);
@@ -3445,7 +3445,7 @@ mod tests {
         s.remove(3 + 8); // a 'q'
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3484,7 +3484,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.subst_count, 1);
             }
             other => panic!("expected Unique, got {other:?}"),
@@ -3516,7 +3516,7 @@ mod tests {
         s.remove(3 + 1); // 'e' at data index 1
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, VALID_MS1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), VALID_MS1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3533,7 +3533,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::Prefix);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Inserted);
                 assert_eq!(c.indel_count, 1);
@@ -3550,7 +3550,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 1, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::Prefix);
                 assert_eq!(c.direction, crate::indel::IndelDirection::Deleted);
             }
@@ -3576,7 +3576,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 0, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::CrossRegion);
                 assert_eq!(c.indel_count, 2);
             }
@@ -3617,7 +3617,7 @@ mod tests {
         let oracle = Ms1IndelOracle;
         match crate::indel::recover_indel(&s, "ms", 2, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, VALID_MS1);
+                assert_eq!(c.recovered.as_str(), VALID_MS1);
                 assert_eq!(c.region, crate::indel::IndelRegion::CrossRegion);
                 assert_eq!(c.subst_count, 1);
                 assert_eq!(c.indel_count, 2);
@@ -3665,7 +3665,7 @@ mod tests {
             failing_index: 1,
         };
         match crate::indel::recover_indel(&s, "mk", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MK1_CARD_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MK1_CARD_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3682,7 +3682,7 @@ mod tests {
             failing_index: 1,
         };
         match crate::indel::recover_indel(&s, "mk", 1, 0, &oracle) {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MK1_CARD_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MK1_CARD_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3706,7 +3706,7 @@ mod tests {
         };
         match crate::indel::recover_indel(&s, "mk", 1, 1, &oracle) {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, MK1_CARD_C1);
+                assert_eq!(c.recovered.as_str(), MK1_CARD_C1);
                 assert_eq!(c.subst_count, 1);
             }
             other => panic!("expected Unique, got {other:?}"),
@@ -3727,7 +3727,7 @@ mod tests {
         let chunks = vec![MK1_CARD_C0.to_string(), bad_c1];
         match recover_indel_card(CardKind::Mk1, &chunks, 1, 0).expect("ok") {
             crate::indel::IndelOutcome::Unique(c) => {
-                assert_eq!(c.recovered, MK1_CARD_C1); // recovered chunk == original chunk 1
+                assert_eq!(c.recovered.as_str(), MK1_CARD_C1); // recovered chunk == original chunk 1
             }
             other => panic!("expected Unique, got {other:?}"),
         }
@@ -3849,7 +3849,7 @@ mod tests {
         bad.insert(3 + 12, 'q'); // insert one data char into chunk 1
         let chunks = vec![MD1_C0.to_string(), bad, MD1_C2.to_string()];
         match recover_indel_card(CardKind::Md1, &chunks, 1, 0).expect("ok") {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MD1_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MD1_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3860,7 +3860,7 @@ mod tests {
         bad.remove(3 + 12); // drop one data char
         let chunks = vec![MD1_C0.to_string(), bad, MD1_C2.to_string()];
         match recover_indel_card(CardKind::Md1, &chunks, 1, 0).expect("ok") {
-            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered, MD1_C1),
+            crate::indel::IndelOutcome::Unique(c) => assert_eq!(c.recovered.as_str(), MD1_C1),
             other => panic!("expected Unique, got {other:?}"),
         }
     }
@@ -3910,6 +3910,68 @@ mod tests {
                 other => panic!("expected clean HrpMismatch for {chunk:?}, got {other:?}"),
             }
         }
+    }
+
+    /// Review (address-of-seed GUI measurement, fable M1): a value typed
+    /// into an ms1 field that is not an ms1 card is withheld from the
+    /// HrpMismatch message; only a known HRP is named (SPEC_repair_move
+    /// §3.3 "Resolved in T1", m-r4-1), a two-letter typo is named by length.
+    #[test]
+    fn hrp_mismatch_withholds_a_secret_typed_into_the_ms1_field() {
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon \
+                      abandon abandon abandon abandon about";
+        for v in [phrase, "7f1f7f7f7f7f7f7f", "secretword1qqqq"] {
+            let e = validate_flag_hrp("--ms1", "ms", v).unwrap_err();
+            let m = e.to_string();
+            assert!(m.contains("the value is not shown"), "{m}");
+            for word in ["abandon", "7f", "secretword"] {
+                assert!(!m.contains(word), "{v:?} leaked into {m}");
+            }
+        }
+        let m = validate_flag_hrp("--ms1", "ms", "mk1qqqq")
+            .unwrap_err()
+            .to_string();
+        assert!(m.contains("got 'mk'"), "{m}");
+        for found in ["7f", "aban", "secretword", "s", ""] {
+            let m = RepairError::HrpMismatch {
+                chunk_index: 0,
+                expected: "ms",
+                found: found.into(),
+            }
+            .to_string();
+            assert!(
+                !m.contains(&format!("found '{found}'")) && m.contains("(not shown)"),
+                "{m}"
+            );
+        }
+        let m = RepairError::HrpMismatch {
+            chunk_index: 0,
+            expected: "ms",
+            found: "ns".into(),
+        }
+        .to_string();
+        assert!(
+            !m.contains("'ns'")
+                && m.contains("found a 2-character prefix (not shown)")
+                && m.contains("did you mean 'ms'"),
+            "{m}"
+        );
+        // A two-letter typo with no single nearest card HRP is named by
+        // length, without a suggestion (m-r4-1: known HRPs only).
+        let m = validate_flag_hrp("--ms1", "ms", "mq1qqqq")
+            .unwrap_err()
+            .to_string();
+        assert!(!m.contains("'mq'") && m.contains("not shown"), "{m}");
+        let m = RepairError::HrpMismatch {
+            chunk_index: 0,
+            expected: "ms",
+            found: "mq".into(),
+        }
+        .to_string();
+        assert!(
+            !m.contains("'mq'") && m.contains("(not shown)") && !m.contains("did you mean"),
+            "{m}"
+        );
     }
 
     /// Regression (ms-codec 0.4.4 pin bump): the `found` HRP that

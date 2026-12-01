@@ -1,7 +1,8 @@
 //! SPEC §6 + v0.8 §7 — BIP-388 `wallet_policy` JSON emitter.
 
 use super::pipeline::{descriptor_to_bip388_wallet_policy, key_origin_str};
-use super::{EmitInputs, MissingField, TaprootInternalKey, WalletFormatEmitter, NUMS_XONLY_HEX};
+use super::{EmitInputs, MissingField, TaprootInternalKey, WalletFormatEmitter};
+use crate::cost::NUMS_XONLY_HEX;
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
 use crate::synthesize::ResolvedSlot;
@@ -55,7 +56,7 @@ impl WalletFormatEmitter for Bip388Emitter {
             .map_err(|e| ToolkitError::Internal(format!("export-wallet json: {e}")))
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

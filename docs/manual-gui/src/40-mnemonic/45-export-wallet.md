@@ -20,8 +20,8 @@ whatever shape your spending wallet imports.
 
 ## Outline {#mnemonic-export-wallet-outline}
 
-- [`--template`](#mnemonic-export-wallet-template) — pre-built descriptor template (mutually-required-one-of with `--descriptor`)
-- [`--descriptor`](#mnemonic-export-wallet-descriptor) — user-supplied BIP-388 descriptor (XOR with `--template`)
+- [`--scheme`](#mnemonic-export-wallet-scheme) — named wallet scheme (mutually-required-one-of with `--descriptor`)
+- [`--descriptor`](#mnemonic-export-wallet-descriptor) — user-supplied BIP-388 descriptor (XOR with `--scheme`)
 - [`--threshold`](#mnemonic-export-wallet-threshold) — multisig threshold K (1 ≤ K ≤ N)
 - [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) — `bip48` or `bip87` (default `bip87`)
 - [`--network`](#mnemonic-export-wallet-network) — Bitcoin network (default `mainnet`)
@@ -41,99 +41,99 @@ whatever shape your spending wallet imports.
 - [`--allow`](#mnemonic-export-wallet-allow) — reviewed opt-out of one funds-safety rule (repeating; only `sigless-branch` is enforced here)
 - [`--count`](#mnemonic-export-wallet-count) — addresses per chain for `--format bitcoin-core-addresses` (default 20)
 
-## `--template` {#mnemonic-export-wallet-template}
+## `--scheme` {#mnemonic-export-wallet-scheme}
 
-The descriptor template the bundle was emitted under. Mutually-
+The named wallet scheme the bundle was emitted under. Mutually-
 required-one-of with `--descriptor` (the conditional-visibility
 engine marks both as `Required` when neither is set, and
 `Disabled` for the other when one has a value). The same 10 values
-as [`mnemonic bundle --template`](#mnemonic-bundle-template), **plus**
+as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme), **plus**
 the GUI-only `(none)` unset sentinel below — export-wallet's dropdown
-appends an empty entry so the reader can clear `--template` and drive
+appends an empty entry so the reader can clear `--scheme` and drive
 `--descriptor` instead. On a fresh form the dropdown materialises to
-`bip44` (the first option — `--template` has no schema default),
+`bip44` (the first option — `--scheme` has no schema default),
 so `--descriptor` starts `Disabled` and the reader chooses `(none)`
-to unlock it. `bundle`'s `--template` has no such sentinel — the
+to unlock it. `bundle`'s `--scheme` has no such sentinel — the
 11-vs-10 asymmetry is intended: **export-wallet and
-[restore](#mnemonic-restore-template-) carry the sentinel; bundle /
+[restore](#mnemonic-restore-scheme-) carry the sentinel; bundle /
 verify-bundle / convert stay at 10.**
 
-### Outline {#mnemonic-export-wallet-template-outline}
+### Outline {#mnemonic-export-wallet-scheme-outline}
 
-- [`bip44`](#mnemonic-export-wallet-template-bip44)
-- [`bip49`](#mnemonic-export-wallet-template-bip49)
-- [`bip84`](#mnemonic-export-wallet-template-bip84)
-- [`bip86`](#mnemonic-export-wallet-template-bip86)
-- [`wsh-multi`](#mnemonic-export-wallet-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-export-wallet-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-export-wallet-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-export-wallet-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-export-wallet-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-export-wallet-template-tr-sortedmulti-a)
-- [`(none)`](#mnemonic-export-wallet-template-)
+- [`bip44`](#mnemonic-export-wallet-scheme-bip44)
+- [`bip49`](#mnemonic-export-wallet-scheme-bip49)
+- [`bip84`](#mnemonic-export-wallet-scheme-bip84)
+- [`bip86`](#mnemonic-export-wallet-scheme-bip86)
+- [`wsh-multi`](#mnemonic-export-wallet-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-export-wallet-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-export-wallet-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-export-wallet-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-export-wallet-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-export-wallet-scheme-tr-sortedmulti-a)
+- [`(none)`](#mnemonic-export-wallet-scheme-)
 
-### `bip44` {#mnemonic-export-wallet-template-bip44}
+### `bip44` {#mnemonic-export-wallet-scheme-bip44}
 
-See [`mnemonic bundle --template bip44`](#mnemonic-bundle-template-bip44).
+See [`mnemonic bundle --scheme bip44`](#mnemonic-bundle-scheme-bip44).
 
-### `bip49` {#mnemonic-export-wallet-template-bip49}
+### `bip49` {#mnemonic-export-wallet-scheme-bip49}
 
-See [`mnemonic bundle --template bip49`](#mnemonic-bundle-template-bip49).
+See [`mnemonic bundle --scheme bip49`](#mnemonic-bundle-scheme-bip49).
 
-### `bip84` {#mnemonic-export-wallet-template-bip84}
+### `bip84` {#mnemonic-export-wallet-scheme-bip84}
 
-See [`mnemonic bundle --template bip84`](#mnemonic-bundle-template-bip84).
+See [`mnemonic bundle --scheme bip84`](#mnemonic-bundle-scheme-bip84).
 
-### `bip86` {#mnemonic-export-wallet-template-bip86}
+### `bip86` {#mnemonic-export-wallet-scheme-bip86}
 
-See [`mnemonic bundle --template bip86`](#mnemonic-bundle-template-bip86).
+See [`mnemonic bundle --scheme bip86`](#mnemonic-bundle-scheme-bip86).
 
-### `wsh-multi` {#mnemonic-export-wallet-template-wsh-multi}
+### `wsh-multi` {#mnemonic-export-wallet-scheme-wsh-multi}
 
-See [`mnemonic bundle --template wsh-multi`](#mnemonic-bundle-template-wsh-multi).
+See [`mnemonic bundle --scheme wsh-multi`](#mnemonic-bundle-scheme-wsh-multi).
 
-### `wsh-sortedmulti` {#mnemonic-export-wallet-template-wsh-sortedmulti}
+### `wsh-sortedmulti` {#mnemonic-export-wallet-scheme-wsh-sortedmulti}
 
-See [`mnemonic bundle --template wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti).
+See [`mnemonic bundle --scheme wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti).
 
-### `sh-wsh-multi` {#mnemonic-export-wallet-template-sh-wsh-multi}
+### `sh-wsh-multi` {#mnemonic-export-wallet-scheme-sh-wsh-multi}
 
-See [`mnemonic bundle --template sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi).
+See [`mnemonic bundle --scheme sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi).
 
-### `sh-wsh-sortedmulti` {#mnemonic-export-wallet-template-sh-wsh-sortedmulti}
+### `sh-wsh-sortedmulti` {#mnemonic-export-wallet-scheme-sh-wsh-sortedmulti}
 
-See [`mnemonic bundle --template sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti).
+See [`mnemonic bundle --scheme sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti).
 
-### `tr-multi-a` {#mnemonic-export-wallet-template-tr-multi-a}
+### `tr-multi-a` {#mnemonic-export-wallet-scheme-tr-multi-a}
 
-See [`mnemonic bundle --template tr-multi-a`](#mnemonic-bundle-template-tr-multi-a).
+See [`mnemonic bundle --scheme tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a).
 
-### `tr-sortedmulti-a` {#mnemonic-export-wallet-template-tr-sortedmulti-a}
+### `tr-sortedmulti-a` {#mnemonic-export-wallet-scheme-tr-sortedmulti-a}
 
-See [`mnemonic bundle --template tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a).
+See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a).
 
-### `(none)` {#mnemonic-export-wallet-template-}
+### `(none)` {#mnemonic-export-wallet-scheme-}
 
 The empty-string unset sentinel — **no template selected**. Unlike
-[`build-descriptor --archetype`](#mnemonic-build-descriptor-archetype),
+[`build-descriptor --scheme`](#mnemonic-build-descriptor-scheme),
 where `(none)` is the Dropdown's *default*, here `(none)` is an
 **appended** entry the reader selects deliberately: export-wallet's
-`--template` still materialises to `bip44` on load, so choosing
-`(none)` clears `--template` from the assembled argv, flips
-`has_value("--template")` to false, and lets the conditional-visibility
+`--scheme` still materialises to `bip44` on load, so choosing
+`(none)` clears `--scheme` from the assembled argv, flips
+`has_value("--scheme")` to false, and lets the conditional-visibility
 engine stop marking [`--descriptor`](#mnemonic-export-wallet-descriptor)
 as `Disabled` — the required/enabled field then becomes `--descriptor`.
 This is the honest "clear Template to unlock Descriptor" affordance the
-GUI presents; it emits no `--template` token and never leaks an empty
+GUI presents; it emits no `--scheme` token and never leaks an empty
 string into the argv echo or the masked copy-command string. It is a
 GUI-render-scoped affordance only — the toolkit's projected conditional
 rules are unchanged (the `--descriptor` mutex simply does not fire when
-`--template` has no value).
+`--scheme` has no value).
 
 ## `--descriptor` {#mnemonic-export-wallet-descriptor}
 
 User-supplied BIP-388 descriptor. Mutually-required-one-of with
-`--template`. The conditional-visibility engine (per
+`--scheme`. The conditional-visibility engine (per
 `mnemonic-gui/src/form/conditional::export_wallet`) implements
 both the clap `conflicts_with` and the runtime pre-check
 (`crates/mnemonic-toolkit/src/cmd/export_wallet.rs:215-219`):
@@ -282,8 +282,12 @@ add-on documented at
 
 ## `--format` {#mnemonic-export-wallet-format}
 
-The output format. Default `bitcoin-core`. Twelve allowed values
+The output format. Default `bitcoin-core`. Thirteen allowed values
 covering the major spending-wallet ecosystems.
+
+Every format but `coldcard-edge` writes the wallet and exits 0 but prints a warning for each key with master
+fingerprint `00000000`, each key whose origin path does not fit its xpub's depth, and each pair of keys that share a
+public key and derive at least one path in common; `coldcard-edge` refuses these, and `bip388` refuses a repeated key.
 
 ### Outline {#mnemonic-export-wallet-format-outline}
 
@@ -299,6 +303,7 @@ covering the major spending-wallet ecosystems.
 - [`bsms`](#mnemonic-export-wallet-format-bsms)
 - [`descriptor`](#mnemonic-export-wallet-format-descriptor)
 - [`bitcoin-core-addresses`](#mnemonic-export-wallet-format-bitcoin-core-addresses)
+- [`coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge)
 
 ### `bitcoin-core` {#mnemonic-export-wallet-format-bitcoin-core}
 
@@ -341,6 +346,21 @@ The Coldcard multisig text export, selected explicitly (the plain
 `coldcard` format auto-routes single-sig to JSON and multisig to this
 text shape; `coldcard-multisig` forces the multisig text form). Same
 20-codepoint `Name:` cap as `coldcard` / `jade`.
+
+### `coldcard-edge` {#mnemonic-export-wallet-format-coldcard-edge}
+
+Taproot multisig for Coldcard's **experimental Edge firmware** (Coinkite:
+"DO NOT use for large Bitcoin amounts"); mainline Coldcard firmware cannot
+import taproot multisig, so `coldcard` / `coldcard-multisig` refuse it.
+Accepts only `tr-multi-a` / `tr-sortedmulti-a` with
+`--taproot-internal-key @N`, or a `--descriptor` of the same shape (one
+`multi_a` / `sortedmulti_a` leaf). Emits the same one-line descriptor as
+`descriptor`, or `{"name","desc"}` JSON when `--wallet-name` is set (1-30
+printable ASCII). Refuses (exit 2) what Edge would refuse or register
+differently: a NUMS or bare-key internal key, a missing or `00000000`
+fingerprint, an origin path that does not fit the xpub, a repeated key,
+more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by
+`--from-import-json` or `restore`. Prints a four-line warning on stderr.
 
 ### `jade` {#mnemonic-export-wallet-format-jade}
 
@@ -448,10 +468,10 @@ The `?` help-icon deep-links here per
 
 **Required for tr-multi-a and tr-sortedmulti-a** (per
 `cmd/export_wallet.rs::BadInput`):
-`--template <T> requires --taproot-internal-key (use 'nums' for
+`--scheme <T> requires --taproot-internal-key (use 'nums' for
 an unspendable BIP-341 NUMS point, or '@N' to designate cosigner
 N as the key-path internal key)`. Refused for non-Taproot
-templates: `--taproot-internal-key applies only to --template
+templates: `--taproot-internal-key applies only to --scheme
 tr-multi-a / tr-sortedmulti-a`.
 
 ### `nums` {#mnemonic-export-wallet-taproot-internal-key-nums}
@@ -497,16 +517,16 @@ The BIP-129-canonical 4-line shape. Default.
 
 (v0.27.0) Emit a per-format wallet config from an
 [`import-wallet --json`](#mnemonic-import-wallet-json) envelope instead
-of from `--template` / `--descriptor`. The envelope's
+of from `--scheme` / `--descriptor`. The envelope's
 `bundle.descriptor` becomes the canonical descriptor, cosigner xpubs
 decode from `bundle.mk1`, and the network derives from
-`bundle.network`. Mutually exclusive with `--template` and
+`bundle.network`. Mutually exclusive with `--scheme` and
 `--descriptor`; `--account` is rejected (the envelope's
 `bundle.account` is authoritative). Since v0.37.0, for
 template-requiring file-import formats (`sparrow` / `coldcard` /
-`jade` / `electrum`) the `--template` is **auto-derived** from the
+`jade` / `electrum`) the `--scheme` is **auto-derived** from the
 envelope descriptor, so those now round-trip via `--from-import-json`
-(you still cannot pass `--template` explicitly — it remains mutually
+(you still cannot pass `--scheme` explicitly — it remains mutually
 exclusive).
 
 Two value shapes: a filesystem path or `-` (stdin). The GUI renders
@@ -581,7 +601,7 @@ format.
 ## Worked example — Bitcoin Core watch-only from canonical bundle
 
 1. **mnemonic** tab; pick **Export Wallet (watch-only)**.
-2. Set `--template` to `bip84`, `--network` to `mainnet`.
+2. Set `--scheme` to `bip84`, `--network` to `mainnet`.
 3. Clear `--multisig-path-family` (single-sig template; same
    FOLLOWUP as `bundle`).
 4. In the slot editor, change `@0.xpub` to the canonical mainnet
@@ -618,10 +638,10 @@ format.
 
 | Trigger | Refusal |
 |---|---|
-| neither `--template` nor `--descriptor` | `export-wallet requires either --template or --descriptor` (per `cmd/export_wallet.rs:215-219`) |
-| `--template` AND `--descriptor` | clap-level `conflicts_with` |
-| Taproot-multisig template without `--taproot-internal-key` | `--template <T> requires --taproot-internal-key (use 'nums' for an unspendable BIP-341 NUMS point, or '@N' to designate cosigner N as the key-path internal key)` |
-| `--taproot-internal-key` with non-Taproot template | `--taproot-internal-key applies only to --template tr-multi-a / tr-sortedmulti-a` |
+| neither `--scheme` nor `--descriptor` | `export-wallet requires either --scheme or --descriptor` (per `cmd/export_wallet.rs:215-219`) |
+| `--scheme` AND `--descriptor` | clap-level `conflicts_with` |
+| Taproot-multisig template without `--taproot-internal-key` | `--scheme <T> requires --taproot-internal-key (use 'nums' for an unspendable BIP-341 NUMS point, or '@N' to designate cosigner N as the key-path internal key)` |
+| `--taproot-internal-key` with non-Taproot template | `--taproot-internal-key applies only to --scheme tr-multi-a / tr-sortedmulti-a` |
 | `--range start > end` | `--range start <START> must be <= end <END>` |
 | `--timestamp <negative integer>` | `--timestamp unix seconds must be >= 0; got <N>` |
 | Slot row with secret-bearing subkey (`phrase` / `entropy` / `wif` / `xprv`) | watch-only-validator refusal: secret material rejected |

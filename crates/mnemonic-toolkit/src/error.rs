@@ -3,6 +3,7 @@
 //! Realizes SPEC §6.1 (exit-code table), §6.2 (ToolkitError enum),
 //! §6.3 (exit-code mapping), §6.4.0 (routing principle).
 
+#[cfg(test)]
 use serde_json::json;
 
 #[derive(Debug)]
@@ -151,13 +152,6 @@ pub enum ToolkitError {
         var: String,
         reason: EnvVarMissingReason,
     },
-    /// SPEC_export_wallet_v0_7.md §7 — sparrow / specter format stub. Exit 2.
-    /// v0.8.1 Phase 2 + Phase 3 promoted Sparrow + Specter to real formats;
-    /// no construction site remains in the codebase. Variant retained for
-    /// future per-vendor stub introductions (would otherwise be a breaking
-    /// removal from a `#[non_exhaustive]` enum).
-    #[allow(dead_code)]
-    ExportWalletFormatStub(&'static str),
     /// SPEC_export_wallet_v0_8.md §4 — missing-info refusal. Each per-format
     /// emitter's `collect_missing` returns the set of `MissingField` entries
     /// it cannot synthesize from the supplied slots/descriptor; this variant
@@ -172,14 +166,6 @@ pub enum ToolkitError {
     /// SPEC_export_wallet_v0_7.md §3 watch-only refusal — phrase / entropy /
     /// xprv / wif slot supplied to `export-wallet`. Exit 2.
     ExportWalletSecretInput,
-    #[allow(dead_code)]
-    /// SPEC_export_wallet_v0_7.md §4 — taproot multisig templates
-    /// (`tr-multi-a`, `tr-sortedmulti-a`) are not yet supported by
-    /// `mnemonic export-wallet` because constructing `tr(<internal-key>,
-    /// multi_a(...))` requires picking an internal-key designation (NUMS vs
-    /// key-path key); deferred to v0.8. Exit 2. The `&'static str` payload is
-    /// the offending template name (`"tr-multi-a"` or `"tr-sortedmulti-a"`).
-    ExportWalletTaprootMultisigUnsupported(&'static str),
     /// SPEC cycle-2 H10 — the electrum / coldcard / jade multisig file formats
     /// are BIP-67 sortedmulti-only (no field to express literal `multi(...)`
     /// key order), so exporting an UNSORTED `wsh-multi` / `sh-wsh-multi` to them
@@ -230,15 +216,6 @@ pub enum ToolkitError {
     ImportWalletFormatMismatch {
         supplied: String,
         sniffed: String,
-    },
-    /// v0.34.6 — `import-wallet --network <X>` requested a network in a
-    /// different coin-type class than the imported blob's coin-type-derived
-    /// network. The blob's xpub prefix is coin-type-bound (coin-type-1 ↔
-    /// testnet/signet/regtest; coin-type-0 ↔ mainnet), so cross-class
-    /// re-binding would contradict the key material. Tier-1 (exit 1).
-    ImportWalletNetworkClassMismatch {
-        requested: String,
-        parsed_coin_type: u32,
     },
     /// v0.26.0 wallet-import cycle — blob parse failed (BIP-380 checksum,
     /// header line, descriptor body, JSON shape, etc.). Tier-2 (exit 2) per
@@ -299,7 +276,7 @@ pub enum ToolkitError {
     /// decision 2): the input is wrong or insufficient for this verb. Same
     /// message as `ModeViolation`. Exit 2.
     ModeInputViolation {
-        // mode/flag are read by `details()` for SPEC §5.5 JSON output.
+        // mode/flag are read only by the test-only `details()`.
         #[allow(dead_code)]
         mode: &'static str,
         #[allow(dead_code)]
@@ -307,7 +284,7 @@ pub enum ToolkitError {
         message: &'static str,
     },
     ModeViolation {
-        // mode/flag are read by `details()` for SPEC §5.5 JSON output (wired in v0.1+ JSON path).
+        // mode/flag are read only by the test-only `details()`.
         #[allow(dead_code)]
         mode: &'static str,
         #[allow(dead_code)]
@@ -321,15 +298,11 @@ pub enum ToolkitError {
     MultisigConfig {
         message: String,
     },
-    /// A decoded key's NetworkKind (mainnet vs testnet/signet/regtest)
-    /// disagrees with the asserted network (coin-type-derived, `--network`, or
-    /// a WIF's own network byte). cycle-5 S-NET: fail-closed network-provenance
-    /// invariant, wired at import/convert/export sites via
-    /// `network::assert_network_agrees`. Exit 8 (a network mismatch, exit-code spec decision 1).
-    NetworkMismatch {
-        decoded_network: &'static str,
-        expected_network: &'static str,
-        context: &'static str,
+    /// The network rule (SPEC_network_rule.md): a source of one network
+    /// contradicts the run's network or another source. Exit 8. `cli.rs`
+    /// prints the lines (and the N10 machine line) last on stderr.
+    NetworkRule {
+        lines: Vec<crate::network_rule::Line>,
     },
     /// A nostr key (`npub`/`nsec` NIP-19 bech32 or 64-hex) failed to decode or
     /// validate (bad bech32/HRP/length, not-on-curve x-only, out-of-range scalar).
@@ -347,6 +320,13 @@ pub enum ToolkitError {
     /// policy rule that a flag, network, channel or different destination
     /// would waive, or a network mismatch. Exit 8.
     Refused(String),
+    /// `convert --phrase-out-dir`: an entry is already at the file's name and
+    /// it is not the same bytes (a different file, a symlink, a FIFO, a
+    /// directory, an oversized file). Nothing is written. Exit 8 (spec §3 test 5).
+    PhraseFileExists {
+        path: String,
+        reason: String,
+    },
     /// v0.75.0 `mnemonic inspect <md1>` — the canonical
     /// `md_codec::descriptor_to_template` renderer (relocated into md-codec
     /// 0.40.0) refused to render the keyless `@N` wallet-policy template for a
@@ -376,7 +356,7 @@ pub enum ToolkitError {
     /// `restore` reference cross-check failed: derived material ≠ supplied
     /// `--expect-*` (or, future, cosigner slot). Exit 1 (a comparison that came out no,
     /// alongside `BundleMismatch`/`ImportWalletSeedMismatch`). Surfaced via
-    /// `message()` only (no `details()` JSON-error envelope — SPEC I3).
+    /// `message()` only (SPEC I3).
     RestoreMismatch {
         reference: &'static str,
         derived: String,
@@ -435,6 +415,11 @@ pub enum ToolkitError {
     /// signature that simply does NOT verify is NOT this error — that path
     /// emits a structured `valid:false` result. Public-data, no secrets.
     VerifyMessage(String),
+    /// `mnemonic verify-nonce` (`SPEC_verify_nonce.md` §6): a whole-run
+    /// failure — a malformed PSBT or transaction, a PSBT v2, a different
+    /// ntxid or unsigned transaction, `--input` out of range. The error only,
+    /// no report. Exit 2. A finished check returns its bit sum instead.
+    VerifyNonce(String),
     /// P6 `mnemonic word-card` — the Word-Card value engine (`wc-codec`)
     /// refused to encode or decode. Wraps every [`wc_codec::WcError`] variant
     /// (header-CRC / integrity-tag / RS-budget / sync / RAID refusals, unknown
@@ -472,6 +457,19 @@ pub enum ToolkitError {
     XpubSearchPassphraseCandidatesExhausted {
         candidates_tried: usize,
     },
+    /// `xpub-search address-of-seed`: a refusal that needs user input (a slot
+    /// without a key, more keys than slots, the same seed twice, private-key
+    /// material, a second stdin reader, a count above the ceiling, ...).
+    /// SPEC_xpub_search_address_of_seed §5. Also every xpub-search verb's
+    /// malformed `--add-path`. Exit 2. The message starts with the verb
+    /// (`address-of-seed: …`) and never carries a secret value.
+    XpubSearchRefusal(String),
+    /// `xpub-search address-of-seed`: a wallet was found but must be verified
+    /// (`twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown`,
+    /// `cap`). The report is already on stdout. Exit 4.
+    XpubSearchUnverified {
+        reasons: Vec<&'static str>,
+    },
 }
 
 /// v0.26.0 — reason discriminant for `ToolkitError::EnvVarMissing`. Drives the
@@ -497,8 +495,6 @@ impl From<crate::repair::RepairError> for ToolkitError {
 #[derive(Debug)]
 pub enum BitcoinErrorKind {
     Bip32(bitcoin::bip32::Error),
-    #[allow(dead_code)]
-    XpubParse(String),
     FingerprintParse(String),
 }
 
@@ -648,7 +644,7 @@ impl ToolkitError {
     /// `exit_code_every_variant_has_its_class`. A verb that prints a result
     /// despite a failure returns its bit sum as `Ok(code)` instead.
     pub fn exit_code(&self) -> u8 {
-        use crate::exit_code::{INTERNAL, INVALID, IO, NO, REFUSED, USAGE};
+        use crate::exit_code::{INTERNAL, INVALID, IO, NO, REFUSED, UNVERIFIED, USAGE};
         match self {
             // Mostly a malformed or insufficient input value (test 6). The
             // flag-combination, file and network cases that were BadInput
@@ -690,19 +686,15 @@ impl ToolkitError {
                 EnvVarMissingReason::InvalidName => USAGE,
                 EnvVarMissingReason::NotUnicode => INVALID,
             },
-            ToolkitError::ExportWalletFormatStub(_) => INVALID,
             ToolkitError::ExportWalletMissingFields { .. } => INVALID,
             // §7f: export is watch-only by definition, so no flag clears it.
             ToolkitError::ExportWalletSecretInput => INVALID,
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => INVALID,
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => INVALID,
             // §7f: a newer wire version is an invalid input (was 3).
             ToolkitError::FutureFormat { .. } => INVALID,
             ToolkitError::HrpMismatch { .. } => INVALID,
             ToolkitError::ImportWalletAmbiguousFormat(_) => INVALID,
             ToolkitError::ImportWalletFormatMismatch { .. } => INVALID,
-            // A network mismatch (test 3).
-            ToolkitError::ImportWalletNetworkClassMismatch { .. } => REFUSED,
             ToolkitError::ImportWalletParse(_) => INVALID,
             ToolkitError::ImportWalletSeedMismatch { .. } => NO,
             // "watch-only invariant violated (internal bug)".
@@ -721,9 +713,12 @@ impl ToolkitError {
             ToolkitError::ModeViolation { .. } => USAGE,
             ToolkitError::MsCodec(e) => ms_codec_exit_code(e),
             ToolkitError::MultisigConfig { .. } => INVALID,
-            ToolkitError::NetworkMismatch { .. } => REFUSED,
+            ToolkitError::NetworkRule { .. } => crate::network_rule::EXIT_NETWORK_MISMATCH,
             ToolkitError::NostrKeyParse(_) => INVALID,
             ToolkitError::PassphraseMismatch(_) => NO,
+            // Spec §3 test 5 (an output that exists and would be overwritten:
+            // a different destination waives it).
+            ToolkitError::PhraseFileExists { .. } => REFUSED,
             ToolkitError::Refused(_) => REFUSED,
             ToolkitError::Render(_) => INVALID,
             ToolkitError::Repair(_) => INVALID,
@@ -743,15 +738,20 @@ impl ToolkitError {
             ToolkitError::UnknownHrp { .. } => INVALID,
             ToolkitError::Usage(_) => USAGE,
             ToolkitError::VerifyMessage(_) => INVALID,
+            ToolkitError::VerifyNonce(_) => INVALID,
             ToolkitError::WordCard(_) => INVALID,
             ToolkitError::XpubSearchNoMatch { .. } => NO,
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => NO,
+            // SPEC_xpub_search_address_of_seed.md §5: refusals that need user
+            // input are INVALID; a found-but-verify result is UNVERIFIED.
+            ToolkitError::XpubSearchRefusal(_) => INVALID,
+            ToolkitError::XpubSearchUnverified { .. } => UNVERIFIED,
         }
     }
 
-    /// Stable discriminant for JSON `kind` field (SPEC §5.5).
-    /// Reserved for the §5.5 JSON-error envelope path (covered by tests in v0.1).
-    #[allow(dead_code)]
+    /// Stable variant name, used only by tests. No JSON error envelope
+    /// exists; production errors reach the holder through `message()`.
+    #[cfg(test)]
     pub fn kind(&self) -> &'static str {
         match self {
             ToolkitError::BadInput(_) => "BadInput",
@@ -777,12 +777,8 @@ impl ToolkitError {
             ToolkitError::DescriptorParse(_) => "DescriptorParse",
             ToolkitError::DescriptorReparseFailed { .. } => "DescriptorReparseFailed",
             ToolkitError::EnvVarMissing { .. } => "EnvVarMissing",
-            ToolkitError::ExportWalletFormatStub(_) => "ExportWalletFormatStub",
             ToolkitError::ExportWalletMissingFields { .. } => "ExportWalletMissingFields",
             ToolkitError::ExportWalletSecretInput => "ExportWalletSecretInput",
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => {
-                "ExportWalletTaprootMultisigUnsupported"
-            }
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => {
                 "ExportWalletUnsortedMultisigUnsupported"
             }
@@ -790,9 +786,6 @@ impl ToolkitError {
             ToolkitError::HrpMismatch { .. } => "HrpMismatch",
             ToolkitError::ImportWalletAmbiguousFormat(_) => "ImportWalletAmbiguousFormat",
             ToolkitError::ImportWalletFormatMismatch { .. } => "ImportWalletFormatMismatch",
-            ToolkitError::ImportWalletNetworkClassMismatch { .. } => {
-                "ImportWalletNetworkClassMismatch"
-            }
             ToolkitError::ImportWalletParse(_) => "ImportWalletParse",
             ToolkitError::ImportWalletSeedMismatch { .. } => "ImportWalletSeedMismatch",
             ToolkitError::ImportWalletWatchOnlyViolation(_) => "ImportWalletWatchOnlyViolation",
@@ -807,9 +800,10 @@ impl ToolkitError {
             ToolkitError::ModeViolation { .. } => "ModeViolation",
             ToolkitError::MsCodec(_) => "MsCodec",
             ToolkitError::MultisigConfig { .. } => "MultisigConfig",
-            ToolkitError::NetworkMismatch { .. } => "NetworkMismatch",
+            ToolkitError::NetworkRule { .. } => "NetworkRule",
             ToolkitError::NostrKeyParse(_) => "NostrKeyParse",
             ToolkitError::PassphraseMismatch(_) => "PassphraseMismatch",
+            ToolkitError::PhraseFileExists { .. } => "PhraseFileExists",
             ToolkitError::Refused(_) => "Refused",
             ToolkitError::Render(_) => "Render",
             ToolkitError::Repair(_) => "Repair",
@@ -821,11 +815,14 @@ impl ToolkitError {
             ToolkitError::UnknownHrp { .. } => "UnknownHrp",
             ToolkitError::Usage(_) => "Usage",
             ToolkitError::VerifyMessage(_) => "VerifyMessage",
+            ToolkitError::VerifyNonce(_) => "VerifyNonce",
             ToolkitError::WordCard(_) => "WordCard",
             ToolkitError::XpubSearchNoMatch { .. } => "XpubSearchNoMatch",
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => {
                 "XpubSearchPassphraseCandidatesExhausted"
             }
+            ToolkitError::XpubSearchRefusal(_) => "XpubSearchRefusal",
+            ToolkitError::XpubSearchUnverified { .. } => "XpubSearchUnverified",
         }
     }
 
@@ -861,8 +858,9 @@ impl ToolkitError {
                 "--format bsms does not support taproot import; BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real import support is tracked at FOLLOWUP \
                  `bsms-import-taproot-refusal-parity` (resolved v0.28.7). Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup."
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds single-signature \
+                 taproot only)."
                     .to_string()
             }
             // v0.28.0 P8B (plan-doc §S.8) — tightened BSMS taproot refusal.
@@ -872,19 +870,19 @@ impl ToolkitError {
             // class their input resolved to; the FOLLOWUP slug pointer
             // (`bsms-taproot-emit`) lets users tracking upstream BIP-129 work
             // grep the toolkit's tracker quickly; the alternative-format
-            // pointers ({bitcoin-core, sparrow}) match the prior text's hints.
+            // pointers ({bitcoin-core, descriptor}) match the prior text's hints.
             ToolkitError::BsmsTaprootRefused { script_type } => format!(
                 "--format bsms does not support taproot ({}); BIP-129 §1 prerequisites \
                  do not yet include BIP-386. Real emit support is tracked at FOLLOWUP \
                  `bsms-taproot-emit` and depends on a BIP-129 spec update. Use \
-                 --format bitcoin-core (Core-importable) or --format sparrow \
-                 (Sparrow JSON, taproot-capable) for taproot watch-only setup.",
+                 --format bitcoin-core (Core-importable) or --format descriptor \
+                 for taproot watch-only setup (a Sparrow file holds \
+                 single-signature taproot only).",
                 crate::wallet_export::script_type_short_name(script_type)
             ),
             ToolkitError::BuildDescriptorSpec(m) => m.clone(),
             ToolkitError::BundleMismatch { card, message } => {
-                format!("bundle mismatch on {}: {}; if the engraved bundle was produced at a non-zero BIP-32 account, pass --account <N> to match (default 0)",
-                    card, message)
+                format!("bundle mismatch on {}: {}; the cards this run wrote do not read back as written (a bug; please report it): discard them", card, message)
             }
             ToolkitError::CompareCost(e) => format!("{e}"),
             ToolkitError::ConvertRefusal(m) => m.clone(),
@@ -932,14 +930,10 @@ impl ToolkitError {
                     format!("{flag}: invalid env-var name `{var}`")
                 }
             },
-            ToolkitError::ExportWalletFormatStub(name) => crate::wallet_export::format_stub_message(name),
             ToolkitError::ExportWalletMissingFields { format, missing } => {
                 crate::wallet_export::build_missing_fields_refusal(format, missing)
             }
             ToolkitError::ExportWalletSecretInput => crate::wallet_export::REFUSAL_SECRET_INPUT.to_string(),
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(name) => {
-                crate::wallet_export::taproot_multisig_unsupported_message(name)
-            }
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
                 "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor, --format bitcoin-core, or --format sparrow (which preserve literal multi(...) key order), or use a sortedmulti template if BIP-67 ordering is intended."
             ),
@@ -968,12 +962,6 @@ impl ToolkitError {
             ToolkitError::ImportWalletAmbiguousFormat(detail) => detail.clone(),
             ToolkitError::ImportWalletFormatMismatch { supplied, sniffed } => format!(
                 "import-wallet: --format {supplied} supplied but blob looks like {sniffed}"
-            ),
-            ToolkitError::ImportWalletNetworkClassMismatch { requested, parsed_coin_type } => format!(
-                "import-wallet: --network {requested} is incompatible with the imported \
-                 wallet's coin-type-{parsed_coin_type} network. The blob's xpub prefix is \
-                 coin-type-bound (coin-type-1 ↔ testnet/signet/regtest; coin-type-0 ↔ mainnet); \
-                 omit --network to use the coin-type-derived network."
             ),
             ToolkitError::ImportWalletParse(detail) => detail.clone(),
             ToolkitError::ImportWalletSeedMismatch {
@@ -1014,17 +1002,20 @@ impl ToolkitError {
             ToolkitError::ModeViolation { message, .. } => (*message).to_owned(),
             ToolkitError::MsCodec(e) => crate::friendly::friendly_ms_codec(e),
             ToolkitError::MultisigConfig { message } => message.clone(),
-            ToolkitError::NetworkMismatch {
-                decoded_network,
-                expected_network,
-                context,
-            } => format!(
-                "network mismatch: {context}: key encodes {decoded_network} but \
-                 {expected_network} was asserted (xpub version bytes distinguish \
-                 mainnet vs testnet/signet/regtest only)"
-            ),
+            ToolkitError::NetworkRule { lines } => {
+                let joined: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+                let joined = joined.join("\n");
+                joined
+                    .strip_prefix("error: ")
+                    .map(str::to_owned)
+                    .unwrap_or(joined)
+            }
             ToolkitError::NostrKeyParse(msg) => format!("nostr: {msg}"),
             ToolkitError::PassphraseMismatch(m) => m.clone(),
+            ToolkitError::PhraseFileExists { path, reason } => format!(
+                "--phrase-out-dir: {path} already exists and is not these words ({reason}); \
+                 nothing written. Move it aside or choose another directory"
+            ),
             ToolkitError::Refused(m) => m.clone(),
             // `RenderError`'s Display already carries a structural-guard message
             // ("malformed descriptor tree: …"); surface it via the source.
@@ -1064,13 +1055,14 @@ impl ToolkitError {
             }
             ToolkitError::Usage(m) => m.clone(),
             ToolkitError::VerifyMessage(m) => format!("verify-message: {m}"),
+            ToolkitError::VerifyNonce(m) => format!("verify-nonce: {m}"),
             // `WcError`'s own Display already carries the `word-card: …` prefix
             // and a refuse/repair-aware message; surface it verbatim.
             ToolkitError::WordCard(e) => format!("{e}"),
             ToolkitError::XpubSearchNoMatch { mode, searched } => format!(
                 "no match in searched set: mode={mode}, paths searched={searched}; \
                  widen the range with --max-account / --number-of-accounts, or supply \
-                 additional templates via --add-path"
+                 additional derivation path patterns via --add-path"
             ),
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { candidates_tried } => {
                 if *candidates_tried == 0 {
@@ -1085,12 +1077,18 @@ impl ToolkitError {
                     )
                 }
             }
+            // The message starts with the verb (`address-of-seed: …`).
+            ToolkitError::XpubSearchRefusal(m) => format!("xpub-search {m}"),
+            ToolkitError::XpubSearchUnverified { reasons } => format!(
+                "a wallet was found but must be verified ({}); see the report above",
+                reasons.join(", ")
+            ),
         }
     }
 
-    /// JSON `details` field (SPEC §5.5).
-    /// Reserved for the §5.5 JSON-error envelope path.
-    #[allow(dead_code)]
+    /// Structured detail fields, used only by tests. No JSON error envelope
+    /// exists.
+    #[cfg(test)]
     pub fn details(&self) -> Option<serde_json::Value> {
         match self {
             ToolkitError::Bip388Distinctness { i, j } => Some(json!({ "i": i, "j": j })),
@@ -1106,15 +1104,6 @@ impl ToolkitError {
             | ToolkitError::ModeViolation { mode, flag, .. } => Some(json!({
                 "mode": mode,
                 "flag": flag,
-            })),
-            ToolkitError::NetworkMismatch {
-                decoded_network,
-                expected_network,
-                context,
-            } => Some(json!({
-                "decoded_network": decoded_network,
-                "expected_network": expected_network,
-                "context": context,
             })),
             ToolkitError::SlotInputViolation { kind, .. } => Some(json!({ "kind": kind })),
             _ => None,
@@ -1216,11 +1205,38 @@ pub type Result<T> = std::result::Result<T, ToolkitError>;
 mod tests {
     use super::*;
 
+    /// R6 (FIX tk-bundle-index §3.4): the BundleMismatch text names the bug,
+    /// not an `--account` remedy; exit stays 101.
+    #[test]
+    fn bundle_mismatch_names_the_bug_and_the_remedy() {
+        let e = ToolkitError::BundleMismatch {
+            card: "self-check[mk1_xpub_binding[0]]".into(),
+            message: "m".into(),
+        };
+        assert_eq!(
+            e.to_string(),
+            "error: bundle mismatch on self-check[mk1_xpub_binding[0]]: m; the cards this run wrote do not read back as written (a bug; please report it): discard them"
+        );
+        assert_eq!(e.exit_code(), crate::exit_code::INTERNAL);
+    }
+
+    /// Spec A unit 0: the network-rule variant exits 8 (N9); the variants it
+    /// replaces keep their codes until their arm's unit.
+    #[test]
+    fn nr0_exit_code_8_is_network_mismatch() {
+        let e = network_rule_error();
+        assert_eq!(e.exit_code(), 8);
+        assert_eq!(e.kind(), "NetworkRule");
+        assert!(e
+            .to_string()
+            .starts_with("error: network mismatch: the WIF key"));
+    }
+
     /// R13 (exit-code spec): every variant maps to its §3 class. The
     /// exhaustive `match` in `sample_count_is_every_variant` fails to compile
     /// when a variant is added, so a new one cannot skip this table.
     fn class_table() -> Vec<(ToolkitError, u8)> {
-        use crate::exit_code::{INTERNAL, INVALID, IO, NO, REFUSED, USAGE};
+        use crate::exit_code::{INTERNAL, INVALID, IO, NO, REFUSED, UNVERIFIED, USAGE};
         vec![
             (ToolkitError::BadInput("x".into()), INVALID),
             (ToolkitError::Bip39(bip39::Error::BadWordCount(5)), INVALID),
@@ -1323,7 +1339,6 @@ mod tests {
                 },
                 INVALID,
             ),
-            (ToolkitError::ExportWalletFormatStub("x"), INVALID),
             (
                 ToolkitError::ExportWalletMissingFields {
                     format: "x",
@@ -1332,10 +1347,6 @@ mod tests {
                 INVALID,
             ),
             (ToolkitError::ExportWalletSecretInput, INVALID),
-            (
-                ToolkitError::ExportWalletTaprootMultisigUnsupported("x"),
-                INVALID,
-            ),
             (
                 ToolkitError::ExportWalletUnsortedMultisigUnsupported { format: "x" },
                 INVALID,
@@ -1368,13 +1379,6 @@ mod tests {
                     sniffed: "y".into(),
                 },
                 INVALID,
-            ),
-            (
-                ToolkitError::ImportWalletNetworkClassMismatch {
-                    requested: "mainnet".into(),
-                    parsed_coin_type: 1,
-                },
-                REFUSED,
             ),
             (ToolkitError::ImportWalletParse("x".into()), INVALID),
             (
@@ -1421,7 +1425,7 @@ mod tests {
             (
                 ToolkitError::ModeViolation {
                     mode: "x",
-                    flag: "--template",
+                    flag: "--scheme",
                     message: "x",
                 },
                 USAGE,
@@ -1436,16 +1440,16 @@ mod tests {
                 },
                 INVALID,
             ),
+            (network_rule_error(), REFUSED),
+            (ToolkitError::NostrKeyParse("x".into()), INVALID),
+            (ToolkitError::PassphraseMismatch("x".into()), NO),
             (
-                ToolkitError::NetworkMismatch {
-                    decoded_network: "mainnet",
-                    expected_network: "testnet",
-                    context: "x",
+                ToolkitError::PhraseFileExists {
+                    path: "d/seed.txt".into(),
+                    reason: "x".into(),
                 },
                 REFUSED,
             ),
-            (ToolkitError::NostrKeyParse("x".into()), INVALID),
-            (ToolkitError::PassphraseMismatch("x".into()), NO),
             (ToolkitError::Refused("x".into()), REFUSED),
             (
                 ToolkitError::Render(md_codec::RenderError::MalformedTree("x".into())),
@@ -1515,6 +1519,7 @@ mod tests {
             ),
             (ToolkitError::Usage("x".into()), USAGE),
             (ToolkitError::VerifyMessage("x".into()), INVALID),
+            (ToolkitError::VerifyNonce("x".into()), INVALID),
             (
                 ToolkitError::WordCard(wc_codec::WcError::HeaderCrcMismatch),
                 INVALID,
@@ -1532,7 +1537,30 @@ mod tests {
                 },
                 NO,
             ),
+            (ToolkitError::XpubSearchRefusal("x".into()), INVALID),
+            (
+                ToolkitError::XpubSearchUnverified {
+                    reasons: vec!["twin"],
+                },
+                UNVERIFIED,
+            ),
         ]
+    }
+
+    /// A network-rule refusal, built the way `network_rule`'s own tests do.
+    fn network_rule_error() -> ToolkitError {
+        use crate::network_rule::{evaluate, CliNetwork, Input, RunNet, Thing, Verdict};
+        let Verdict::Refuse(lines) = evaluate(&Input::new(
+            RunNet::new(CliNetwork::Mainnet, false),
+            vec![crate::network_rule::Source::Wif {
+                class: crate::network_rule::Class::Test,
+                version: 239,
+            }],
+            Thing::Key,
+        )) else {
+            panic!("a test WIF on a mainnet run refuses");
+        };
+        ToolkitError::NetworkRule { lines }
     }
 
     /// Compile-time completeness of `class_table`: adding a variant breaks this
@@ -1563,50 +1591,51 @@ mod tests {
             ToolkitError::DescriptorParse(_) => 20,
             ToolkitError::DescriptorReparseFailed { .. } => 21,
             ToolkitError::EnvVarMissing { .. } => 22,
-            ToolkitError::ExportWalletFormatStub(_) => 23,
-            ToolkitError::ExportWalletMissingFields { .. } => 24,
-            ToolkitError::ExportWalletSecretInput => 25,
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => 26,
-            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 27,
-            ToolkitError::FutureFormat { .. } => 28,
-            ToolkitError::HrpMismatch { .. } => 29,
-            ToolkitError::ImportWalletAmbiguousFormat(_) => 30,
-            ToolkitError::ImportWalletFormatMismatch { .. } => 31,
-            ToolkitError::ImportWalletNetworkClassMismatch { .. } => 32,
-            ToolkitError::ImportWalletParse(_) => 33,
-            ToolkitError::ImportWalletSeedMismatch { .. } => 34,
-            ToolkitError::ImportWalletWatchOnlyViolation(_) => 35,
-            ToolkitError::ImportWalletXprvForbidden => 36,
-            ToolkitError::Internal(_) => 37,
-            ToolkitError::Io(_) => 38,
-            ToolkitError::IoFailure(_) => 39,
-            ToolkitError::Md1CardNotADescriptor { .. } => 40,
-            ToolkitError::MdCodec(_) => 41,
-            ToolkitError::MkCodec(_) => 42,
-            ToolkitError::ModeInputViolation { .. } => 43,
-            ToolkitError::ModeViolation { .. } => 44,
-            ToolkitError::MsCodec(_) => 45,
-            ToolkitError::MultisigConfig { .. } => 46,
-            ToolkitError::NetworkMismatch { .. } => 47,
-            ToolkitError::NostrKeyParse(_) => 48,
-            ToolkitError::PassphraseMismatch(_) => 49,
-            ToolkitError::Refused(_) => 50,
-            ToolkitError::Render(_) => 51,
-            ToolkitError::Repair(_) => 52,
-            ToolkitError::RepairShortCircuit { .. } => 53,
-            ToolkitError::RestoreMismatch { .. } => 54,
-            ToolkitError::SilentPayment(_) => 55,
-            ToolkitError::SlotInputViolation { .. } => 56,
-            ToolkitError::TemplateFormUnsupportedShape { .. } => 57,
-            ToolkitError::UnknownHrp { .. } => 58,
-            ToolkitError::Usage(_) => 59,
-            ToolkitError::VerifyMessage(_) => 60,
-            ToolkitError::WordCard(_) => 61,
-            ToolkitError::XpubSearchNoMatch { .. } => 62,
-            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 63,
+            ToolkitError::ExportWalletMissingFields { .. } => 23,
+            ToolkitError::ExportWalletSecretInput => 24,
+            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 25,
+            ToolkitError::FutureFormat { .. } => 26,
+            ToolkitError::HrpMismatch { .. } => 27,
+            ToolkitError::ImportWalletAmbiguousFormat(_) => 28,
+            ToolkitError::ImportWalletFormatMismatch { .. } => 29,
+            ToolkitError::ImportWalletParse(_) => 30,
+            ToolkitError::ImportWalletSeedMismatch { .. } => 31,
+            ToolkitError::ImportWalletWatchOnlyViolation(_) => 32,
+            ToolkitError::ImportWalletXprvForbidden => 33,
+            ToolkitError::Internal(_) => 34,
+            ToolkitError::Io(_) => 35,
+            ToolkitError::IoFailure(_) => 36,
+            ToolkitError::Md1CardNotADescriptor { .. } => 37,
+            ToolkitError::MdCodec(_) => 38,
+            ToolkitError::MkCodec(_) => 39,
+            ToolkitError::ModeInputViolation { .. } => 40,
+            ToolkitError::ModeViolation { .. } => 41,
+            ToolkitError::MsCodec(_) => 42,
+            ToolkitError::MultisigConfig { .. } => 43,
+            ToolkitError::NetworkRule { .. } => 44,
+            ToolkitError::NostrKeyParse(_) => 45,
+            ToolkitError::PassphraseMismatch(_) => 46,
+            ToolkitError::PhraseFileExists { .. } => 47,
+            ToolkitError::Refused(_) => 48,
+            ToolkitError::Render(_) => 49,
+            ToolkitError::Repair(_) => 50,
+            ToolkitError::RepairShortCircuit { .. } => 51,
+            ToolkitError::RestoreMismatch { .. } => 52,
+            ToolkitError::SilentPayment(_) => 53,
+            ToolkitError::SlotInputViolation { .. } => 54,
+            ToolkitError::TemplateFormUnsupportedShape { .. } => 55,
+            ToolkitError::UnknownHrp { .. } => 56,
+            ToolkitError::Usage(_) => 57,
+            ToolkitError::VerifyMessage(_) => 58,
+            ToolkitError::VerifyNonce(_) => 59,
+            ToolkitError::WordCard(_) => 60,
+            ToolkitError::XpubSearchNoMatch { .. } => 61,
+            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 62,
+            ToolkitError::XpubSearchRefusal(_) => 63,
+            ToolkitError::XpubSearchUnverified { .. } => 64,
         }
     }
-    const VARIANT_COUNT: usize = 64;
+    const VARIANT_COUNT: usize = 65;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {
@@ -2087,7 +2116,7 @@ mod tests {
             "message must point at FOLLOWUP slug; got:\n{msg}"
         );
         assert!(
-            msg.contains("--format bitcoin-core") && msg.contains("--format sparrow"),
+            msg.contains("--format bitcoin-core") && msg.contains("--format descriptor"),
             "message must list both alternative formats; got:\n{msg}"
         );
     }
@@ -2135,6 +2164,14 @@ mod tests {
             }
             .kind(),
             "FutureFormat",
+        );
+        assert_eq!(
+            ToolkitError::PhraseFileExists {
+                path: "".into(),
+                reason: "".into()
+            }
+            .kind(),
+            "PhraseFileExists",
         );
     }
 }

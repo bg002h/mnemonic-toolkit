@@ -76,7 +76,9 @@ fn gui_schema_lists_all_subcommands() {
     // v0.50.0 adds `build-descriptor` (JSON policy-tree → validated wsh(...)
     // descriptor + BIP-388 policy); total was 30. v0.73.0 adds `gen-man`
     // (roff man-page generation; sorts between `final-word` and
-    // `import-wallet`); total is now 31. NOTE: `build_schema` filters by NAME
+    // `import-wallet`); total was 31. `verify-nonce` (device nonce check against
+    // RFC 6979 / BIP 340 with a test seed) makes it 33 (`word-card` brought it
+    // to 32). NOTE: `build_schema` filters by NAME
     // only (never `is_hide_set()`), so `gen-man` enters this vector whether
     // visible or hidden.
     // gui-schema + help filtered out.
@@ -110,13 +112,15 @@ fn gui_schema_lists_all_subcommands() {
             "slip39-split",
             "verify-bundle",
             "verify-message",
+            "verify-nonce",
             "word-card",
             "xpub-search-account-of-descriptor",
+            "xpub-search-address-of-seed",
             "xpub-search-address-of-xpub",
             "xpub-search-passphrase-of-xpub",
             "xpub-search-path-of-xpub",
         ],
-        "all 32 user-facing subcommands must appear (nested split/combine \
+        "all 33 user-facing subcommands must appear (nested split/combine \
          flattened to hyphenated names); gui-schema + help filtered out"
     );
 }
@@ -175,7 +179,7 @@ fn bundle_subcommand_has_network_flag_as_dropdown() {
 fn bundle_subcommand_has_template_dropdown_with_v0_2_multisig_templates() {
     let v = run_gui_schema();
     let bundle = find_sub(&v, "bundle");
-    let template = find_flag(bundle, "--template");
+    let template = find_flag(bundle, "--scheme");
     assert_eq!(template["kind"], "dropdown");
     let choices: Vec<&str> = template["choices"]
         .as_array()
@@ -292,7 +296,8 @@ fn export_wallet_has_format_dropdown_with_eight_vendors() {
     // `descriptor` (bare canonical `<descriptor>#<checksum>`) for a total of 11;
     // PLAN_wallet_file_export.md Phase 1b adds `bitcoin-core-addresses` (an
     // `addr()` watch list — the one Core route a signatureless wallet
-    // survives) for a total of 12.
+    // survives) for a total of 12; `coldcard-edge` (taproot multisig for
+    // Coldcard's Edge firmware) makes 13.
     for vendor in [
         "bitcoin-core",
         "bitcoin-core-addresses",
@@ -306,10 +311,11 @@ fn export_wallet_has_format_dropdown_with_eight_vendors() {
         "green",
         "bsms",
         "descriptor",
+        "coldcard-edge",
     ] {
         assert!(choices.contains(&vendor), "format must include {vendor}");
     }
-    assert_eq!(choices.len(), 12);
+    assert_eq!(choices.len(), 13);
 }
 
 #[test]

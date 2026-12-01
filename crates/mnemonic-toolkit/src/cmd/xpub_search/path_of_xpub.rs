@@ -97,11 +97,12 @@ pub struct PathOfXpubArgs {
     #[arg(long)]
     pub max_account: Option<u32>,
 
-    /// Additional derivation-path template. Repeatable. The literal token
+    /// Additional derivation path pattern. Repeatable. The literal token
     /// `account'` (or `account`) is substituted with each iterated account
-    /// index. Templates without an `account` token are searched once at the
-    /// literal path.
-    #[arg(long, value_name = "TEMPLATE")]
+    /// index. Patterns without an `account` token are searched once at the
+    /// literal path. Hardened steps take `'` or `h`; a pattern that is not a
+    /// path is refused (exit 2).
+    #[arg(long, value_name = "PATH")]
     pub add_path: Vec<String>,
 
     /// Emit a JSON envelope on stdout instead of the text-form report.
@@ -231,6 +232,13 @@ pub fn run_path_of_xpub<R: Read, W: Write, E: Write>(
         args.number_of_accounts,
         args.max_account,
     )?;
+    super::candidate_paths::check_add_paths(
+        "path-of-xpub",
+        args.min_account,
+        args.number_of_accounts,
+        args.max_account,
+        &args.add_path,
+    )?;
     // F-687: one stdin per invocation. Before this, `--phrase-stdin
     // --passphrase-stdin` let the seed read drain stdin and searched with the
     // EMPTY passphrase (a false "no match", exit 4).
@@ -244,6 +252,9 @@ pub fn run_path_of_xpub<R: Read, W: Write, E: Write>(
             crate::passphrase_input::stdin_spelling(args.passphrase_stdin),
         ),
     ])?;
+    // The network rule (Spec B R8a.7): the target against the run, before
+    // any search.
+    super::target_xpub_network_check(&args.target_xpub, args.network, stderr)?;
     // 1) Resolve seed (mutex + parse + ms1 auto-fire attempt). Cycle F: a
     //    touched ms1 correction no longer short-circuits here — it falls
     //    through to the original decode error, with a stderr advisory.

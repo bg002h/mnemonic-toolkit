@@ -7,15 +7,20 @@
 use crate::error::ToolkitError;
 use crate::format::{MkField, MsField};
 use crate::network::CliNetwork;
+#[cfg(test)]
 use crate::parse::{CosignerSpec, MultisigPathFamily};
 use crate::template::CliTemplate;
-use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpriv, Xpub};
+#[cfg(test)]
+use bitcoin::bip32::Xpriv;
+use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
+#[cfg(test)]
 use bitcoin::secp256k1::Secp256k1;
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::use_site_path::UseSitePath;
 use md_codec::{Descriptor, TlvSection};
 use mnemonic_toolkit::mlock::PinnedPageRange;
 use std::rc::Rc;
+#[cfg(test)]
 use std::str::FromStr;
 
 #[derive(Debug)]
@@ -86,7 +91,7 @@ pub(crate) fn derive_mk1_chunk_set_id(stub: &[u8; 4]) -> u32 {
 /// I10). XOR is injective in `slot` ⇒ pairwise-distinct csi for distinct slots.
 ///
 /// The slot index runs 0..=31 (md1 caps a policy at 32 keys; the descriptor
-/// path mints every slot, only `--template` multisig caps at 16 cosigners), so it
+/// path mints every slot, only `--scheme` multisig caps at 16 cosigners), so it
 /// touches bits 4..0: the 5th hex char and the lowest bit of the 4th. The
 /// **leading 15 bits** (bits 19..5, the bundle-binding prefix shared with md1)
 /// are preserved across all cosigners. For slots 0..=15 the leading 16 bits
@@ -96,6 +101,38 @@ pub(crate) fn derive_mk1_chunk_set_id(stub: &[u8; 4]) -> u32 {
 /// (resolves the prior n=1-stub vs n≥2-fingerprint inconsistency).
 pub(crate) fn derive_mk1_chunk_set_id_for_slot(stub: &[u8; 4], slot: u32) -> u32 {
     derive_mk1_chunk_set_id(stub) ^ slot
+}
+
+/// FIX tk-bundle-index §3.1 — the index md1 stores for the holder's typed
+/// `@i`. md-codec's encoder renumbers placeholders by first occurrence
+/// (`canonicalize_placeholder_indices`); the mk1/ms1 cards and the bundle
+/// header keep the typed numbers. Entry `i` of the result is md1's stored
+/// index for typed `@i`. Probes a clone with per-slot fingerprint markers
+/// (the TLV section cleared first), so the map depends only on the tree and
+/// md-codec's own function, never on the keys. A first-occurrence spelling
+/// gives the identity.
+pub(crate) fn typed_to_wire(d: &Descriptor) -> Result<Vec<usize>, ToolkitError> {
+    let n = d.n as usize;
+    let mut probe = d.clone();
+    probe.tlv = TlvSection::new_empty();
+    probe.tlv.fingerprints = Some((0..d.n).map(|i| (i, [i, 0, 0, 0])).collect());
+    md_codec::canonicalize_placeholder_indices(&mut probe).map_err(ToolkitError::from)?;
+    let mut map: Vec<Option<usize>> = vec![None; n];
+    for (new_idx, fp) in probe.tlv.fingerprints.iter().flatten() {
+        let old = fp[0] as usize;
+        if old < n {
+            map[old] = Some(*new_idx as usize);
+        }
+    }
+    map.into_iter()
+        .map(|m| {
+            m.ok_or_else(|| {
+                ToolkitError::Internal(
+                    "typed_to_wire: md-codec dropped a placeholder marker".into(),
+                )
+            })
+        })
+        .collect()
 }
 
 /// Convert a `bitcoin::bip32::DerivationPath` to md-codec's `OriginPath`.
@@ -382,7 +419,7 @@ pub fn cli_template_from_tree(tree: &md_codec::tree::Node) -> Option<CliTemplate
 
 /// Synthesize a full-mode bundle (entropy known).
 /// SPEC §4.4-§4.7. Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn synthesize_full(
     entropy: &[u8],
     fingerprint: Fingerprint,
@@ -425,7 +462,7 @@ pub fn synthesize_full(
 
 /// Synthesize a watch-only bundle (no entropy known; ms1 omitted).
 /// SPEC §4 watch-only path. Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn synthesize_watch_only(
     fingerprint: Fingerprint,
     xpub: Xpub,
@@ -584,28 +621,10 @@ pub fn synthesize_descriptor(
     Ok(Bundle { ms1, mk1, md1 })
 }
 
-/// SPEC §4.1 multisig: derive xpub at a path string from the master xpriv.
-/// Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
-pub(crate) fn derive_xpub_at_path(
-    master: &Xpriv,
-    secp: &Secp256k1<bitcoin::secp256k1::All>,
-    path_str: &str,
-) -> Result<Xpub, ToolkitError> {
-    let path = DerivationPath::from_str(path_str)
-        .map_err(|e| ToolkitError::BadInput(format!("path parse {}: {}", path_str, e)))?;
-    // SAFETY: third-party-blocked — `bitcoin::bip32::Xpriv` is Copy + no
-    // Drop; tracked by FOLLOWUP `rust-bitcoin-xpriv-zeroize-upstream`.
-    let xpriv = master
-        .derive_priv(secp, &path)
-        .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
-    Ok(Xpub::from_priv(secp, &xpriv))
-}
-
-#[allow(dead_code)]
 /// Synthesize a watch-only multisig bundle from cosigner xpubs.
 /// SPEC §4.1, §4.3, §4.5 multisig, §4.6 multisig.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn synthesize_multisig_watch_only(
     cosigners: &[CosignerSpec],
     network: CliNetwork,
@@ -641,14 +660,17 @@ pub fn synthesize_multisig_watch_only(
     }
 
     // 2. SPEC §4.3 per-cosigner network/xpub cross-check.
-    for c in cosigners {
-        // Final review I2: a key of the other network is refused (8), as
-        // the WIF arm and import-wallet already do, not a bad spec (2).
-        crate::network::assert_network_agrees(
-            c.xpub.network,
-            network.network_kind(),
-            "--slot @N.xpub",
-        )?;
+    for (i, c) in cosigners.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
+        if c.xpub.network != network.network_kind() {
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                c.xpub.network,
+                network.human_name()
+            )));
+        }
     }
 
     // 3. Per-cosigner path resolution (default to family).
@@ -804,7 +826,7 @@ pub struct ResolvedSlot {
 }
 
 impl ResolvedSlot {
-    #[allow(dead_code)]
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub fn is_secret_bearing(&self) -> bool {
         self.entropy.is_some()
     }
@@ -893,14 +915,17 @@ pub fn synthesize_unified(
         });
     }
     // SPEC §4.3 per-slot network/xpub cross-check.
-    for s in slots {
-        // Final review I2: a key of the other network is refused (8), as
-        // the WIF arm and import-wallet already do, not a bad spec (2).
-        crate::network::assert_network_agrees(
-            s.xpub.network,
-            network.network_kind(),
-            "--slot @N.xpub",
-        )?;
+    for (i, s) in slots.iter().enumerate() {
+        // A key of the other network is a network mismatch: exit 8 (spec §3
+        // test 3), as the network rule gives. The rule refuses first; this
+        // is the backstop, with the text this check always had.
+        if s.xpub.network != network.network_kind() {
+            return Err(ToolkitError::Refused(format!(
+                "--cosigner[{i}]: xpub network {:?} does not match --network {}",
+                s.xpub.network,
+                network.human_name()
+            )));
+        }
     }
 
     // Path family check (single-sig N=1: use template default; multisig: use

@@ -156,7 +156,7 @@ fn bughunt_tk_04_electrum_passphrase_strips_space_between_hangul() {
 }
 
 // ===========================================================================
-// #5 -- `export-wallet --format electrum --template bip86` writes a plain
+// #5 -- `export-wallet --format electrum --scheme bip86` writes a plain
 // "standard" xpub keystore, which Electrum reads as p2pkh
 // (electrum/wallet.py:4241 `self.txin_type = 'p2pkh' if xtype == 'standard'
 // else xtype`). Correct: refuse, as for taproot multisig.
@@ -170,7 +170,7 @@ fn bughunt_tk_05_electrum_export_bip86_refused() {
         "export-wallet",
         "--format",
         "electrum",
-        "--template",
+        "--scheme",
         "bip86",
         "--network",
         "mainnet",
@@ -190,7 +190,7 @@ fn bughunt_tk_05_electrum_export_bip86_refused() {
     ]);
     assert!(
         !o.status.success(),
-        "export-wallet --format electrum --template bip86 exited 0 and wrote a plain-xpub \
+        "export-wallet --format electrum --scheme bip86 exited 0 and wrote a plain-xpub \
          \"standard\" wallet that Electrum reads as p2pkh (wrong addresses). stdout:\n{}",
         out_s(&o)
     );
@@ -198,7 +198,7 @@ fn bughunt_tk_05_electrum_export_bip86_refused() {
     assert!(out_s(&o).is_empty(), "nothing on stdout:\n{}", out_s(&o));
     assert!(
         err_s(&o).contains(
-            "error: --format electrum does not support --template bip86 (P2TR): a plain xpub \"standard\" wallet is read by Electrum as p2pkh. Use --format bitcoin-core (descriptor) or --format sparrow for taproot watch-only setup."
+            "error: --format electrum does not support --scheme bip86 (P2TR): a plain xpub \"standard\" wallet is read by Electrum as p2pkh. Use --format bitcoin-core (descriptor) or --format sparrow for taproot watch-only setup."
         ),
         "stderr:\n{}",
         err_s(&o)
@@ -469,7 +469,11 @@ fn bughunt_tk_45_import_json_testnet_envelope_not_labelled_mainnet() {
         a.push("--json");
         mn(&a)
     };
-    let imported = import(None);
+    // Spec B unit 3 (R3.9): the run is `--network` or mainnet, so the
+    // testnet blob is imported on `--network testnet` (with no flag its
+    // tpubs are refused, exit 8).
+    assert_eq!(import(None).status.code(), Some(8));
+    let imported = import(Some("testnet"));
     assert!(
         imported.status.success(),
         "import-wallet: {}",
@@ -494,14 +498,16 @@ fn bughunt_tk_45_import_json_testnet_envelope_not_labelled_mainnet() {
         ])
     };
 
-    // mainnet against a testnet envelope: refused.
+    // mainnet against a testnet envelope: refused (Spec B unit 8a: TX-H4,
+    // exit 8).
+    let f = env_path.display();
     let o = bundle("mainnet", &env_path);
     assert_eq!(o.status.code(), Some(8), "stdout:\n{}", out_s(&o));
     assert!(out_s(&o).is_empty(), "stdout:\n{}", out_s(&o));
     assert!(
-        err_s(&o).contains(
-            "error: --network mainnet disagrees with the --import-json envelope's bundle.network (testnet); re-run with --network testnet"
-        ),
+        err_s(&o).lines().any(|l| l == format!(
+            "error: network mismatch: {f} says network testnet, but --network is mainnet. Nothing was written. Rerun with --network testnet, or use the file made for mainnet."
+        )),
         "stderr:\n{}",
         err_s(&o)
     );
@@ -511,14 +517,14 @@ fn bughunt_tk_45_import_json_testnet_envelope_not_labelled_mainnet() {
     assert_eq!(o.status.code(), Some(0), "stderr:\n{}", err_s(&o));
     assert_eq!(json(&o)["network"], "testnet");
 
-    // signet against a default (testnet) envelope: the longer text.
+    // signet against a testnet envelope: TX-H4 too.
     let o = bundle("signet", &env_path);
     assert_eq!(o.status.code(), Some(8), "stdout:\n{}", out_s(&o));
     assert!(out_s(&o).is_empty(), "stdout:\n{}", out_s(&o));
     assert!(
-        err_s(&o).contains(
-            "error: --network signet disagrees with the --import-json envelope's bundle.network (testnet); if the wallet is on signet, re-create the envelope with import-wallet --network signet from the same blob, otherwise re-run with --network testnet"
-        ),
+        err_s(&o).lines().any(|l| l == format!(
+            "error: network mismatch: {f} says network testnet, but --network is signet. Nothing was written. Rerun with --network testnet, or use the file made for signet."
+        )),
         "stderr:\n{}",
         err_s(&o)
     );
@@ -663,7 +669,7 @@ fn bundle_args(form: &str) -> Vec<String> {
         "bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",

@@ -364,10 +364,10 @@ fn l1_the_binary_prints_the_write_failure_line_once_and_last() {
     );
 }
 
-/// §1.2: the classifier is exported unchanged, and the binary refuses
-/// exactly the tokens it classifies.
+/// §1.2: the classifier is exported unchanged, and the binary warns about
+/// exactly the tokens it classifies (FIX_mt_argv_1130: accept + warn).
 #[test]
-fn l1_the_exported_classifier_is_the_one_mt_refuses_with() {
+fn l1_the_exported_classifier_is_the_one_mt_warns_with() {
     use mt_cli::argv::{Carrier, argv_carrier};
     let s = strings("even");
     let grouped: String = s[0]
@@ -390,17 +390,16 @@ fn l1_the_exported_classifier_is_the_one_mt_refuses_with() {
     ];
     for (token, want) in rows {
         assert_eq!(argv_carrier(&token), want, "{token:?}");
-        let code = mt()
-            .args(["verify", &token])
-            .output()
-            .unwrap()
-            .status
-            .code();
-        if want.is_some() {
-            assert_eq!(code, Some(REFUSED), "{token:?}");
-        } else {
-            assert_ne!(code, Some(REFUSED), "{token:?}");
-        }
+        let out = mt().args(["verify", &token]).output().unwrap();
+        let code = out.status.code();
+        let err = String::from_utf8_lossy(&out.stderr);
+        // Never 8 for the argument's sake; warned exactly when classified.
+        assert_ne!(code, Some(REFUSED), "{token:?}: {err}");
+        assert_eq!(
+            err.contains("looks like a bearer string"),
+            want.is_some(),
+            "{token:?}: {err}"
+        );
     }
     // The display rule is exported for the toolkit's own messages.
     assert!(mt_cli::argv::dense_value(&s[0].replace('q', ".")));
@@ -448,12 +447,24 @@ fn l1_the_library_holds_no_link_section_static() {
     assert!(seen_in_main, "the probe must stay in the binary's main.rs");
 }
 
-/// L1 review r1 M6: **the binary refuses exactly the tokens the exported
-/// classifier names**, over every spelling of the C1 table and the controls,
-/// and no token reaches stderr whatever the exit.
+/// L1 review r1 M6: **the binary warns about exactly the tokens the exported
+/// classifier names, and on `verify` the `mt1`-prefixed ones** (S4: an `mt1`,
+/// `mtl` or `mti` prefix of any length on the four reading verbs), over every
+/// spelling of the C1 table and the controls, and no token reaches stderr
+/// whatever the exit.
 #[test]
-fn l1_the_binary_refuses_exactly_what_the_classifier_names() {
+fn l1_the_binary_warns_on_what_the_classifier_or_the_mt1_prefix_names() {
     use mt_cli::argv::argv_carrier;
+    // The seven tokens of the table and controls that `mt1_prefixed` names
+    // and `argv_carrier` does not (no new export).
+    const PREFIXED: [&str; 6] = [
+        "mt1-2026-08-23-cold-storage-transfer-copy-for-the-bank-box",
+        "mt1-plates-scanned-twenty-third-august-at-the-bank",
+        "mtl-transfer-to-the-cold-wallet-at-the-safe-deposit",
+        "MTL quarterly payment and the rent due next week sent at dawn",
+        "mt1 quarterly payment and the rent due next week sent at dawn",
+        "m t 1 quarterly payment and the rent due next week sent at dawn",
+    ];
     let mut tokens: Vec<String> = argv_spellings::bearer()
         .into_iter()
         .map(|s| s.token)
@@ -463,11 +474,18 @@ fn l1_the_binary_refuses_exactly_what_the_classifier_names() {
     for (i, t) in tokens.iter().enumerate() {
         let o = mt().args(["verify", t]).output().unwrap();
         let err = String::from_utf8_lossy(&o.stderr);
+        // `five confusables` (an unclassified bearer spelling) is also
+        // `mt1`-prefixed.
+        let prefixed = PREFIXED.contains(&t.as_str())
+            || argv_spellings::bearer()
+                .iter()
+                .any(|s| s.name == "five confusables" && s.token == *t);
         assert_eq!(
-            o.status.code() == Some(REFUSED),
-            argv_carrier(t).is_some(),
-            "{t:?}: the classifier and the binary disagree\n{err}"
+            err.contains("looks like a bearer string"),
+            argv_carrier(t).is_some() || prefixed,
+            "{t:?}: the classifier, the prefix and the binary disagree\n{err}"
         );
+        assert_ne!(o.status.code(), Some(REFUSED), "{t:?}\n{err}");
         if i < bearer {
             assert!(
                 !argv_spellings::leaks(t, &err),
@@ -475,6 +493,10 @@ fn l1_the_binary_refuses_exactly_what_the_classifier_names() {
             );
         } else {
             assert!(argv_carrier(t).is_none(), "control {t:?} is classified");
+            assert!(
+                !err.contains("looks like a bearer string") || PREFIXED.contains(&t.as_str()),
+                "control {t:?} is warned\n{err}"
+            );
         }
     }
 }

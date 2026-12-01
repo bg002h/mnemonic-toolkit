@@ -79,7 +79,7 @@ Bundle construction. The current unified entrypoint is `synthesize_unified` (`sy
 | `build_descriptor`\index{build\_descriptor} | `pub fn` | template → `md_codec::Descriptor`; `synthesize.rs::build_descriptor` |
 | `synthesize_unified`\index{synthesize\_unified} | `pub fn` | the unified entrypoint; `synthesize.rs::synthesize_unified` |
 | `synthesize_descriptor` | `pub fn` | live v0.47.1 delegation target of `synthesize_unified` (`synthesize.rs::synthesize_descriptor`); CLI reaches it via that delegation, not directly |
-| `synthesize_full` / `synthesize_watch_only` / `synthesize_multisig_*` | `pub fn` | legacy variants; all `#[allow(dead_code)]`; the CLI no longer calls them directly |
+| `synthesize_full` / `synthesize_watch_only` / `synthesize_multisig_*` | `pub fn` | legacy variants; compiled for tests only (`#[cfg(test)]`); the CLI does not call them |
 
 ### V.4.3.4 `parse_descriptor`\index{parse\_descriptor (module)} (`src/parse_descriptor.rs`)
 
@@ -91,7 +91,6 @@ The descriptor pipeline: BIP-388 placeholder lexing → key-vector resolution �
 | `PlaceholderOccurrence`\index{PlaceholderOccurrence} | `pub struct` | `i`, `fingerprint_anno`, `origin_path_anno`, `multipath_alts`, `wildcard_hardened`; `parse_descriptor.rs::PlaceholderOccurrence` |
 | `ResolvedPlaceholders`\index{ResolvedPlaceholders} | `pub struct` | `n`, `path_decl`, `fingerprint_annos`, `use_site_path`, `use_site_path_overrides`; `parse_descriptor.rs::ResolvedPlaceholders` |
 | `ParsedKey` / `ParsedFingerprint`\index{ParsedKey}\index{ParsedFingerprint} | `pub struct` | `(i, payload [u8;65])` and `(i, fp [u8;4])`; `parse_descriptor.rs::ParsedKey, parse_descriptor.rs::ParsedFingerprint` |
-| `DescriptorMode`\index{DescriptorMode} | `pub enum` | `SingleSig` or `MultiSig`; `parse_descriptor.rs::DescriptorMode` |
 | `DescriptorBinding`\index{DescriptorBinding} | `pub struct` | resolved keys + fingerprints + cosigners; `parse_descriptor.rs::DescriptorBinding` |
 | `lex_placeholders`\index{lex\_placeholders} | `pub fn` | placeholder enumeration; `parse_descriptor.rs::lex_placeholders` |
 | `resolve_placeholders`\index{resolve\_placeholders} | `pub fn` | reconcile annotations across occurrences; `parse_descriptor.rs::resolve_placeholders` |
@@ -99,7 +98,6 @@ The descriptor pipeline: BIP-388 placeholder lexing → key-vector resolution �
 | `walk_root`\index{walk\_root} | `pub fn` | `miniscript::Descriptor` → `md_codec::tree::Node`; `parse_descriptor.rs::walk_root` |
 | `parse_descriptor`\index{parse\_descriptor (function)} | `pub fn` | top-level pipeline driver; `parse_descriptor.rs::parse_descriptor` |
 | `synthetic_xpub_for`\index{synthetic\_xpub\_for} | `pub fn` | deterministic synthetic xpub for `@i`; seed prefix `b"toolkit-v0.3"`; `parse_descriptor.rs::synthetic_xpub_for` |
-| `bind_descriptor_keys`\index{bind\_descriptor\_keys} | `pub fn` | bind resolved placeholders to entropy + cosigners; `parse_descriptor.rs::bind_descriptor_keys` |
 | `check_key_vector_distinctness`\index{check\_key\_vector\_distinctness} | `pub fn` | SPEC §4.11.b typed-`DerivationPath` distinctness; `parse_descriptor.rs::check_key_vector_distinctness` |
 
 ### V.4.3.5 `derive`\index{derive (module)} (`src/derive.rs`)
@@ -161,12 +159,12 @@ The submodules under `src/cmd/` (`bundle`, `verify_bundle`, `convert`, `export_w
 | Variant | Exit | `kind()` | Display summary | Emitted by |
 |---|---|---|---|---|
 | `BadInput(String)` | 1 | `BadInput` | generic exit-1 user-input failure | `parse::read_phrase_input`, `parse::parse_master_fingerprint`, `parse::check_no_concurrent_stdin` |
-| `Bip39(bip39::Error)` | 1 | `Bip39` | BIP-39 mnemonic parse or validate failure | `derive_full`, `bind_full_mode` |
-| `Bitcoin(BitcoinErrorKind)` | 1 | `Bitcoin` | bitcoin-crate wrapper | `parse::parse_master_fingerprint`, `synthesize::derive_xpub_at_path` |
+| `Bip39(bip39::Error)` | 1 | `Bip39` | BIP-39 mnemonic parse or validate failure | `derive_full` |
+| `Bitcoin(BitcoinErrorKind)` | 1 | `Bitcoin` | bitcoin-crate wrapper | `parse::parse_master_fingerprint` |
 | `MsCodec(ms_codec::Error)` | 1 or 2 | `MsCodec` | ms1 codec error | `synthesize_*`, `emit_verify_checks` |
 | `MkCodec(mk_codec::Error)` | 1 or 2 | `MkCodec` | mk1 codec error | `synthesize_*` |
 | `MdCodec(md_codec::Error)` | 1, 2 or 3 | `MdCodec` | md1 codec error | `synthesize_*` |
-| `ModeViolation { mode, flag, message }` | 2 | `ModeViolation` | SPEC §5.5 flag-vs-mode violation | `cmd::bundle::run`, `parse_descriptor::bind_descriptor_keys` |
+| `ModeViolation { mode, flag, message }` | 2 | `ModeViolation` | SPEC §5.5 flag-vs-mode violation | `cmd::bundle::run` |
 | `BundleMismatch { card, message }` | 4 | `BundleMismatch` | SPEC §6.1 verify-bundle string mismatch | `cmd::verify_bundle::run` |
 | `NetworkMismatch { xpub_network, expected }` | 2 | `NetworkMismatch` | SPEC §4.3 xpub network mismatch | `synthesize_multisig_watch_only`, `synthesize_unified` |
 | `FutureFormat { source, detail }` | 3 | `FutureFormat` | reserved-not-emitted-in-this-version | `From<ms_codec::Error>` / `mk_codec` / `md_codec` lifts |
@@ -180,8 +178,6 @@ The submodules under `src/cmd/` (`bundle`, `verify_bundle`, `convert`, `export_w
 | `SlotInputViolation { kind, message }` | 2 | `SlotInputViolation` | SPEC §6.6 unified slot input | `slot_input::validate_slot_set`, `bundle_unified::detect_bundle_mode` |
 | `ConvertRefusal(String)` | 2 | `ConvertRefusal` | SPEC\_convert §3 or §4 refusal | `cmd::convert::refusal_*` family |
 | `ExportWalletSecretInput` | 2 | `ExportWalletSecretInput` | SPEC\_export\_wallet §3 watch-only refusal | `wallet_export::validate_watch_only` |
-| `ExportWalletFormatStub(&'static str)` | 2 | `ExportWalletFormatStub` | SPEC\_export\_wallet §7 sparrow or specter stub | `cmd::export_wallet::run` |
-| `ExportWalletTaprootMultisigUnsupported(&'static str)` | 2 | `ExportWalletTaprootMultisigUnsupported` | SPEC\_export\_wallet §4 (unreachable post-v0.8 NUMS) | (variant retained for back-compat) |
 | `ExportWalletMissingFields { format, missing }` | 2 | `ExportWalletMissingFields` | SPEC\_export\_wallet §4 missing-fields refusal | `SparrowEmitter::collect_missing`, `SpecterEmitter::collect_missing` (re-emitted by `cmd::export_wallet::run` at `cmd/export_wallet.rs::emit_payload`) |
 | `DeriveChildUnsupportedApp` | 2 | `DeriveChildUnsupportedApp` | SPEC\_derive\_child §7 rsa or rsa-gpg deferred | `cmd::derive_child::run` |
 | `DeriveChildLengthOutOfRange { app, length, valid_text }` | 2 | `DeriveChildLengthOutOfRange` | SPEC\_derive\_child §7 length range | `cmd::derive_child::run` |
@@ -356,7 +352,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 | `template` | `&'static str` | template name (multisig only) |
 | `threshold` | `Option<u8>` | `K` in `K-of-N` for a plain k-of-n bundle; `None` (`null`) for a general policy (SPEC §5.5) |
 | `cosigner_count` | `usize` | `N` |
-| `path_family` | `&'static str` | `"bip48"` or `"bip87"` (`--template` mode); `"descriptor"` in descriptor mode (`--descriptor`, `--descriptor-file`, `--import-json`), per SPEC v0.3 §5.3 |
+| `path_family` | `&'static str` | `"bip48"` or `"bip87"` (`--scheme` mode); `"descriptor"` in descriptor mode (`--descriptor`, `--descriptor-file`, `--import-json`), per SPEC v0.3 §5.3 |
 | `cosigners` | `Vec<CosignerEntry>` | per-cosigner descriptor |
 
 (Source: `format.rs::MultisigInfo`.)
@@ -440,7 +436,7 @@ The `mk1` field deserialises as `Vec<String>` for single-sig (the `MkField::Sing
 
 Eight vendor formats are wired at HEAD; their `--format` selector values come from the `CliExportFormat` enum at `cmd/export_wallet.rs::CliExportFormat`. The eight sub-sub-sections below cover each format in selector-enum-declaration order. The matrix in §V.4.5.10 cross-tabulates accept / refuse by descriptor shape.
 
-`EmitInputs` field reference (per `wallet_export/mod.rs::EmitInputs`): `canonical_descriptor: &str` (BIP-380 form with `#checksum`); `resolved_slots: &[ResolvedSlot]` (slot-index order; empty when `--descriptor` was supplied without `--template`); `template: Option<CliTemplate>`; `script_type: WalletScriptType`\index{WalletScriptType} (`wallet_export/mod.rs::WalletScriptType`; eight variants — `P2pkh`, `P2shP2wpkh`, `P2wpkh`, `P2tr`, `P2shMulti`, `P2shP2wshMulti`, `P2wshMulti`, `P2trMulti`); `network: CliNetwork`; `account: u32`; `threshold: Option<u8>`; `threshold_user_supplied: bool` (Sparrow consults this); `master_xpub_at_0: Option<bitcoin::bip32::Xpub>` (`@0.master_xpub=<base58>` plumbing — Coldcard only); `wallet_name: &str`; `wallet_name_was_user_supplied: bool` (Specter consults this); `taproot_internal_key: Option<TaprootInternalKey>`\index{TaprootInternalKey} (`Nums` or `Cosigner(u8)`; `wallet_export/mod.rs::TaprootInternalKey`); `range: (u32, u32)`; `timestamp: TimestampArg`\index{TimestampArg} (`wallet_export/mod.rs::TimestampArg`; `Now` or `Unix(i64)`); `bitcoin_core_version: u8`.
+`EmitInputs` field reference (per `wallet_export/mod.rs::EmitInputs`): `canonical_descriptor: &str` (BIP-380 form with `#checksum`); `resolved_slots: &[ResolvedSlot]` (slot-index order; empty when `--descriptor` was supplied without `--scheme`); `template: Option<CliTemplate>`; `script_type: WalletScriptType`\index{WalletScriptType} (`wallet_export/mod.rs::WalletScriptType`; eight variants — `P2pkh`, `P2shP2wpkh`, `P2wpkh`, `P2tr`, `P2shMulti`, `P2shP2wshMulti`, `P2wshMulti`, `P2trMulti`); `network: CliNetwork`; `account: u32`; `threshold: Option<u8>`; `threshold_user_supplied: bool` (Sparrow consults this); `master_xpub_at_0: Option<bitcoin::bip32::Xpub>` (`@0.master_xpub=<base58>` plumbing — Coldcard only); `wallet_name: &str`; `wallet_name_was_user_supplied: bool` (Specter consults this); `taproot_internal_key: Option<TaprootInternalKey>`\index{TaprootInternalKey} (`Nums` or `Cosigner(u8)`; `wallet_export/mod.rs::TaprootInternalKey`); `range: (u32, u32)`; `timestamp: TimestampArg`\index{TimestampArg} (`wallet_export/mod.rs::TimestampArg`; `Now` or `Unix(i64)`); `bitcoin_core_version: u8`.
 
 #### V.4.5.9.1 `--format bitcoin-core`
 
@@ -514,7 +510,7 @@ Representative output for a `wsh(sortedmulti(2, @0/**, @1/**, @2/**))` template 
 | Output | JSON (singlesig generic-wallet-export) or text (multisig) |
 | `extension()` | `"json"` (returned uniformly; multisig output is text-bodied) |
 | Accepted shapes | singlesig `bip44` / `bip49` / `bip84` (JSON); multisig `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti` (text) |
-| Refused shapes | `bip86` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`); descriptor passthrough without `--template` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`) |
+| Refused shapes | `bip86` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`) |
 | `collect_missing` | always empty (`wallet_export/coldcard.rs::ColdcardEmitter::collect_missing`) — refusals surface as `BadInput` with byte-exact pointer text (more helpful than the generic §4 bullet) |
 | Vendor-specific flags | `--slot @0.master_xpub=<base58>` (singlesig only; top-level `xpub` field) |
 
@@ -559,7 +555,7 @@ Notes: `Format: P2WSH` for `wsh-multi` / `wsh-sortedmulti`; `Format: P2SH-P2WSH`
 | Output | text (delegates to `emit_coldcard_multisig_text`) |
 | `extension()` | `"txt"` |
 | Accepted shapes | `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti` (delegates byte-identical to Coldcard's §5.2 multisig text — `wallet_export/jade.rs::JadeEmitter::emit`) |
-| Refused shapes | `bip44` / `bip49` / `bip84` / `bip86` → `BadInput` ("multisig wallet config only; for singlesig setups Jade reads the seed on-device"; `wallet_export/jade.rs::JadeEmitter::emit`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending firmware support, FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`); descriptor passthrough without `--template` → `BadInput` (`wallet_export/jade.rs::JadeEmitter::emit`) |
+| Refused shapes | `bip44` / `bip49` / `bip84` / `bip86` → `BadInput` ("multisig wallet config only; for singlesig setups Jade reads the seed on-device"; `wallet_export/jade.rs::JadeEmitter::emit`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending firmware support, FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/jade.rs::JadeEmitter::emit`) |
 | `collect_missing` | always empty (`wallet_export/jade.rs::JadeEmitter::collect_missing`) — refusals route through `BadInput` |
 | Vendor-specific flags | none beyond `--wallet-name` |
 
@@ -574,7 +570,7 @@ The emitted text is byte-identical to the Coldcard `--format coldcard` multisig 
 | Output | JSON object (`name`, `network`, `policyType`, `scriptType`, `defaultPolicy`, `keystores`) |
 | `extension()` | `"json"` |
 | Accepted shapes | every template (bip44 / bip49 / bip84 / bip86 / wsh-multi / wsh-sortedmulti / sh-wsh-multi / sh-wsh-sortedmulti / tr-multi-a / tr-sortedmulti-a) |
-| Refused shapes | descriptor passthrough without `--template` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
+| Refused shapes | a taproot script path (`tr-multi-a`, `tr-sortedmulti-a`, or a `tr(...)` with a tap tree, on export-wallet or restore) → `BadInput` `TAPROOT_SCRIPT_PATH_REFUSAL`, exit 2, checked first (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); non-taproot multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | `collect_missing` | returns `[Threshold]` when `template.is_multisig() && !inputs.threshold_user_supplied` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | Vendor-specific flags | `--wallet-name <STRING>` (wallet `name`; every keystore `label` is `Keystore <n>`, 1-based slot order); `--threshold <K>` (required for multisig — Sparrow publishes `K` in `defaultPolicy.miniscript.script`'s `multi(K,...)` / `sortedmulti(K,...)` argument, so silent K=N defaulting would emit a wallet that bypasses the K-of-N rule) |
 
@@ -605,9 +601,9 @@ Representative singlesig output (`emit_sparrow_wallet_json` at `wallet_export/sp
 }
 ```
 
-`policyType` is `"SINGLE"` / `"MULTI"`. `scriptType` is one of `P2PKH` / `P2SH_P2WPKH` / `P2WPKH` / `P2TR` / `P2SH` / `P2SH_P2WSH` / `P2WSH` (`sparrow_script_type` at `wallet_export/sparrow.rs::sparrow_script_type`); taproot multisig keeps `P2TR` because Sparrow conveys the script-path `multi_a` / `sortedmulti_a` via the `defaultPolicy.miniscript.script` field, not via a separate discriminant. `masterFingerprint` is lowercase 8-hex; `extendedPublicKey` is BIP-32 base58 form (never SLIP-132). The `defaultPolicy.miniscript.script` field carries `@N/**` placeholder expressions (`pkh(@0/**)` / `sh(wpkh(@0/**))` / `wpkh(@0/**)` / `tr(@0/**)` / `wsh(multi(K,@0/**,...))` / etc.) for non-taproot-multisig templates, and the canonical descriptor (with `#checksum` stripped — see Note below) for `tr-multi-a` / `tr-sortedmulti-a`.
+`policyType` is `"SINGLE"` / `"MULTI"`. `scriptType` is one of `P2PKH` / `P2SH_P2WPKH` / `P2WPKH` / `P2TR` / `P2SH` / `P2SH_P2WSH` / `P2WSH` (`sparrow_script_type` at `wallet_export/sparrow.rs::sparrow_script_type`). `masterFingerprint` is lowercase 8-hex; `extendedPublicKey` is BIP-32 base58 form (never SLIP-132). The `defaultPolicy.miniscript.script` field carries `@N/**` placeholder expressions (`pkh(@0/**)` / `sh(wpkh(@0/**))` / `wpkh(@0/**)` / `tr(@0/**)` / `wsh(multi(K,@0/**,...))` / etc.).
 
-> **Note (Sparrow taproot-multisig checksum stripping).** Sparrow's `defaultPolicy.miniscript.script` is a bare miniscript policy expression, **not** a BIP-380 descriptor with checksum. For `tr-multi-a` / `tr-sortedmulti-a`, `build_miniscript_script` strips the trailing `#<8-char>` suffix from the canonical descriptor before emitting (`wallet_export/sparrow.rs::build_miniscript_script`) — keeping the checksum breaks Sparrow's policy parser, which substring-matches on `script` for policy detection. (Folded in commit `a890881` per v0.8.1 Phase 2 R1 review.)
+> **Note.** Taproot script paths are refused (`TAPROOT_SCRIPT_PATH_REFUSAL`).
 
 #### V.4.5.9.6 `--format specter`
 
@@ -644,7 +640,7 @@ Representative 2-of-3 `wsh-sortedmulti` output (`emit_specter_wallet_json` at `w
 | Output | JSON object (`seed_version`, `wallet_type`, `use_encryption`, `keystore` for singlesig; `seed_version`, `wallet_type`, `use_encryption`, `x1/`, `x2/`, ... for multisig) |
 | `extension()` | `"json"` |
 | Accepted shapes | every template **except** `tr-multi-a` / `tr-sortedmulti-a` (`bip44` / `bip49` / `bip84` / `bip86` / `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti`) |
-| Refused shapes | `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending Electrum libsecp-taproot support, FOLLOWUPS `electrum-tr-multi-a-pending-libsecp-taproot`; `wallet_export/electrum.rs::ElectrumEmitter::emit`); descriptor passthrough without `--template` → `BadInput` (`wallet_export/electrum.rs::ElectrumEmitter::emit`) |
+| Refused shapes | `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending Electrum libsecp-taproot support, FOLLOWUPS `electrum-tr-multi-a-pending-libsecp-taproot`; `wallet_export/electrum.rs::ElectrumEmitter::emit`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/electrum.rs::ElectrumEmitter::emit`) |
 | `collect_missing` | always empty (`wallet_export/electrum.rs::ElectrumEmitter::collect_missing`) — `keystore.label` defaults to `""` when `--wallet-name` is absent |
 | Vendor-specific flags | `--wallet-name <STRING>` (label; defaults to `<template>-<account>`) |
 | Schema-version pin | `ELECTRUM_SEED_VERSION_PIN: u32 = 17`\index{ELECTRUM\_SEED\_VERSION\_PIN} (`wallet_export/electrum.rs::ELECTRUM_SEED_VERSION_PIN`) — empirically validated 2026-05-12 against Electrum 4.5.5; the loader walks `_convert_version_<N>` migrations forward to FINAL\_SEED\_VERSION on first save |
@@ -719,20 +715,20 @@ The matrix below cross-tabulates the 8 vendor formats against the 7 descriptor s
 
 | Shape | `bitcoin-core` | `bip388` | `coldcard` | `jade` | `sparrow` | `specter` | `electrum` | `green` |
 |---|---|---|---|---|---|---|---|---|
-| `wpkh` (bip84) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ [c] | ✓ [d] | ✓ | ✓ |
-| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b], [c] | ✓ [d] | ✓ | R:multisig |
-| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b], [c] | ✓ [d] | ✓ | R:multisig |
-| `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | ✓ [b], [c] | ✓ [d] | R:libsecp [g] | R:multisig |
-| `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | ✓ [b], [c] | ✓ [d] | R:libsecp [g] | R:multisig |
+| `wpkh` (bip84) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
+| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
+| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
+| `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
+| `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 
 Footnotes (each cell-level refusal text comes from `wallet_export/<file>.rs`):
 
 - **[a]** Coldcard generic-wallet-export schema documents only `bip44`/`bip49`/`bip84`; BIP-86 refuses with byte-exact `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`).
 - **[b]** Sparrow refuses multisig templates without explicit `--threshold` — `collect_missing` returns `[MissingField::Threshold]` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (exit 2).
-- **[c]** Sparrow strips the BIP-380 `#checksum` from the embedded miniscript only for `tr-multi-a` / `tr-sortedmulti-a` (Note in §V.4.5.9.5).
+- **[c]** Sparrow refuses a taproot script path (`TAPROOT_SCRIPT_PATH_REFUSAL`, `BadInput`, exit 2): Sparrow allows P2TR only for single-signature wallets (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`).
 - **[d]** Specter requires explicit `--wallet-name` — `collect_missing` returns `[MissingField::WalletName]` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (exit 2).
 - **[e]** Coldcard firmware does not ingest taproot multisig text exports (FOLLOWUPS `coldcard-tr-multi-a-pending-firmware`; `wallet_export/coldcard.rs::emit_coldcard_multisig_text`).
 - **[f]** Blockstream Jade firmware does not ingest taproot multisig wallet config (FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`).

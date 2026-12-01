@@ -145,7 +145,7 @@ fn r4_bundle_dev_full_exits_1() {
         Out::Full,
         &[
             "bundle",
-            "--template",
+            "--scheme",
             "bip84",
             "--network",
             "signet",
@@ -154,7 +154,14 @@ fn r4_bundle_dev_full_exits_1() {
         ],
     );
     assert_eq!(r.rc, 32, "{}", r.stderr);
-    assert_eq!(r.last(), W);
+    // Network rule N12 (review M3): on a test network TX-R is the run's last
+    // stderr line, so the write-error line is the one before it.
+    let lines: Vec<&str> = r.stderr.lines().collect();
+    assert_eq!(lines[lines.len() - 2], W, "{}", r.stderr);
+    assert_eq!(
+        r.last(),
+        "warning: This rehearsal used your real seeds. Everything it engraved or printed from them is as secret as your real kit: destroy it, do not discard it."
+    );
 }
 
 #[test]
@@ -252,7 +259,7 @@ fn vb() -> Vec<&'static str> {
     vec![
         "verify-bundle",
         "--allow-argv-secret",
-        "--template",
+        "--scheme",
         "bip84",
         "--network",
         "signet",
@@ -393,7 +400,7 @@ fn r26_export_wallet_output_file_closed_fd_exits_0() {
             "export-wallet",
             "--format",
             "coldcard",
-            "--template",
+            "--scheme",
             "bip84",
             "--network",
             "mainnet",

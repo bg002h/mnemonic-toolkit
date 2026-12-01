@@ -177,7 +177,7 @@ fn verify_bundle_ms1_on_argv_is_refused() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--ms1",
             MS1_DUMMY,
@@ -272,7 +272,7 @@ fn ms1_env_channel_is_not_refused_on_import_wallet_and_verify_bundle() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--ms1",
             "@env:F688_MS1",
@@ -294,7 +294,7 @@ fn verify_bundle_ms1_stdin_channel_is_not_refused() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--ms1",
             "-",
@@ -377,4 +377,535 @@ fn the_named_channels_do_not_warn_about_argv() {
     );
     assert_eq!(code, 0, "{err}");
     assert!(!err.contains("secret material on argv"), "{err}");
+}
+
+// ---------------------------------------------------------------------------
+// R-tk5: the channel a refusal prints is one the verb itself reads
+// (design/FIX_tk_seedxor_argv_channel.md; architect Q-tk5b, M1)
+// ---------------------------------------------------------------------------
+
+const P11: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
+const ARCH_P2: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
+const ADDR: &str = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+
+/// Public signet values, one per `SECRET_NODE_TYPES_ARGV` token (the
+/// abandon/about vector and its derivations only).
+fn val(token: &str) -> &'static str {
+    match token {
+        "phrase" => PHRASE,
+        "entropy" => "00000000000000000000000000000000",
+        "ms1" => MS1_DUMMY,
+        "xprv" => "tprv8ZgxMBicQKsPe5YMU9gHen4Ez3ApihUfykaqUorj9t6FDqy3nP6eoXiAo2ssvpAjoLroQxHqr3R5nE3a5dU3DHTjTgJDd7zrbniJr6nrCzd",
+        "wif" => "cTGhosGriPpuGA586jemcuH9pE9spwUmneMBmYYzrQEbY92DJrbo",
+        "bip38" => "6PYNKZ1EAgYgmQfmNVamxyXVWHzK5s6DGhwP4J5o44cvXdoY7sRzhtpUeo",
+        "electrum-phrase" => {
+            "wild father tree among universe such mobile favorite target dynamic credit identify"
+        }
+        "seedqr" => "000000000000000000000000000000000000000000000003",
+        "minikey" => "S6c56bnXQiBjk9mqSYE7ykVQ7NzrRy",
+        "xpub" => "tpubD6NzVbkrYhZ4XYa9MoLt4BiMZ4gkt2faZ4BcmKu2a9te4LDpQmvEz2L2yDERivHxFPnxXXhqDRkUNnQCpZggCyEZLBktV7VaSmwayqMJy1s",
+        other => panic!("no test value for {other}"),
+    }
+}
+
+/// Exit 8, empty stdout, `want` is a whole stderr line (trimmed), the OLD
+/// channel is NOT a stderr line (the hint text itself contains `--from t=-`,
+/// so the whole line is compared), and the value is not echoed.
+fn assert_channel_row(args: &[&str], material: &str, want: &str, old: &str, envs: &[(&str, &str)]) {
+    let (stdout, stderr, code) = run_with(args, "", envs);
+    assert_eq!(code, EXIT_REFUSED, "{args:?}: stderr:\n{stderr}");
+    assert!(stdout.is_empty(), "{args:?}: stdout:\n{stdout}");
+    assert!(
+        stderr.lines().any(|l| l.trim() == want),
+        "{args:?}: no stderr line equals `{want}`:\n{stderr}"
+    );
+    assert!(
+        !stderr.lines().any(|l| l.trim() == old),
+        "{args:?}: the old channel `{old}` is still printed:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains(material),
+        "{args:?}: echoed the value:\n{stderr}"
+    );
+}
+
+/// A `--share <t>=<value>` row on `seed-xor combine`.
+fn share_row(token: &str, want: &str) {
+    let v = val(token);
+    let arg = format!("{token}={v}");
+    let old = format!(
+        "--share {token}=-   (stdin, one share; or --share {token}=@env:VAR, once per share)"
+    );
+    assert_channel_row(
+        &[
+            "seed-xor", "combine", "--share", &arg, "--share", "phrase=-", "--shares", "2",
+        ],
+        v,
+        want,
+        &old,
+        &[],
+    );
+}
+
+/// A `--from <t>=<value>` row: `prefix` is the verb and its own flags.
+fn from_row(prefix: &[&str], token: &str, want: &str, envs: &[(&str, &str)]) {
+    let v = val(token);
+    let arg = format!("{token}={v}");
+    let mut a = prefix.to_vec();
+    a.extend_from_slice(&["--from", &arg]);
+    assert_channel_row(&a, v, want, &format!("--from {token}=-"), envs);
+}
+
+#[test]
+fn rtk5_seed_xor_entropy_share_channel_says_phrase() {
+    share_row(
+        "entropy",
+        "--share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+    );
+}
+
+#[test]
+fn rtk5_seed_xor_ms1_share_channel_says_phrase() {
+    share_row(
+        "ms1",
+        "--share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
+    );
+}
+
+#[test]
+fn rtk5_seed_xor_xprv_share_channel_says_phrase() {
+    share_row(
+        "xprv",
+        "--share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not xprv=)",
+    );
+}
+
+#[test]
+fn rtk5f_seed_xor_split_entropy() {
+    from_row(
+        &["seed-xor", "split", "--shares", "2"],
+        "entropy",
+        "--from phrase=-   (seed-xor split reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_seed_xor_split_xprv() {
+    from_row(
+        &["seed-xor", "split", "--shares", "2"],
+        "xprv",
+        "--from phrase=-   (seed-xor split reads phrase= only, not xprv=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_final_word_entropy() {
+    from_row(
+        &["final-word"],
+        "entropy",
+        "--from phrase=-   (final-word reads phrase= only, not entropy=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_seedqr_encode_entropy() {
+    from_row(
+        &["seedqr", "encode"],
+        "entropy",
+        "--from phrase=-   (seedqr encode reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_ms_shares_split_ms1() {
+    from_row(
+        &["ms-shares", "split", "--threshold", "2", "--shares", "3"],
+        "ms1",
+        "--from phrase=-   (ms-shares split reads phrase= or entropy=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_slip39_split_xprv() {
+    from_row(
+        &[
+            "slip39",
+            "split",
+            "--group-threshold",
+            "1",
+            "--group",
+            "3,2",
+        ],
+        "xprv",
+        "--from phrase=-   (slip39 split reads phrase= or entropy=, not xprv=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_seedqr_decode_phrase() {
+    from_row(
+        &["seedqr", "decode"],
+        "phrase",
+        "--from seedqr=-   (seedqr decode reads seedqr= only, not phrase=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_derive_child_entropy() {
+    from_row(
+        &[
+            "derive-child", "--application", "bip39", "--length", "12", "--index", "0",
+            "--network", "signet",
+        ],
+        "entropy",
+        "--from phrase=-   (derive-child reads phrase= or xprv=, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_addresses_ms1() {
+    from_row(
+        &[
+            "addresses", "--address-type", "p2wpkh", "--network", "signet", "--count", "1",
+        ],
+        "ms1",
+        "--from phrase=-   (addresses reads phrase=, entropy=, seedqr=, electrum-phrase= or xpub=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_restore_xprv() {
+    from_row(
+        &["restore", "--network", "signet"],
+        "xprv",
+        "--from phrase=-   (restore reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_verify_bundle_xprv() {
+    from_row(
+        &["verify-bundle", "--network", "signet"],
+        "xprv",
+        "--from phrase=-   (verify-bundle reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_verify_nonce_xprv() {
+    from_row(
+        &["verify-nonce", "--psbt", "arch-no-such.psbt"],
+        "xprv",
+        "--from phrase=-   (verify-nonce reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_xpub_search_address_of_seed_xprv() {
+    from_row(
+        &[
+            "xpub-search", "address-of-seed", "--target-address", ADDR, "--network", "signet",
+            "--from", "phrase=@env:ARCH_P2",
+        ],
+        "xprv",
+        "--from phrase=-   (xpub-search address-of-seed reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
+        &[("ARCH_P2", ARCH_P2)],
+    );
+}
+
+#[test]
+fn rtk5f_word_card_phrase() {
+    from_row(
+        &["word-card"],
+        "phrase",
+        "none on `mnemonic word-card`; see `mnemonic word-card --help`",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_bundle_phrase() {
+    from_row(
+        &["bundle", "--network", "signet"],
+        "phrase",
+        "none on `mnemonic bundle`; see `mnemonic bundle --help`",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_inspect_phrase() {
+    from_row(
+        &["inspect"],
+        "phrase",
+        "none on `mnemonic inspect`; see `mnemonic inspect --help`",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_xpub_search_path_of_xpub_phrase() {
+    from_row(
+        &["xpub-search", "path-of-xpub"],
+        "phrase",
+        "none on `mnemonic xpub-search path-of-xpub`; see `mnemonic xpub-search path-of-xpub --help`",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_no_verb_entropy() {
+    from_row(
+        &[],
+        "entropy",
+        "none on `mnemonic`; see `mnemonic --help`",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_bundle_shapeless_from() {
+    assert_channel_row(
+        &["bundle", "--network", "signet", "--from", PHRASE],
+        PHRASE,
+        "none on `mnemonic bundle`; see `mnemonic bundle --help`",
+        "--from phrase=-",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_no_verb_shapeless_from() {
+    assert_channel_row(
+        &["--from", PHRASE],
+        PHRASE,
+        "none on `mnemonic`; see `mnemonic --help`",
+        "--from phrase=-",
+        &[],
+    );
+}
+
+#[test]
+fn rtk5f_convert_unchanged() {
+    // Guard: `convert` reads every form, so its channel is the typed token.
+    let v = val("xprv");
+    let arg = format!("xprv={v}");
+    assert_refused(
+        &[
+            "convert",
+            "--to",
+            "fingerprint",
+            "--scheme",
+            "bip84",
+            "--network",
+            "signet",
+            "--from",
+            &arg,
+        ],
+        v,
+        "--from xprv=-",
+        "convert --from xprv=",
+    );
+}
+
+/// The refusal's own printed channel line, from a run of `args`.
+fn printed_channel(args: &[&str], envs: &[(&str, &str)]) -> String {
+    let (_, stderr, code) = run_with(args, "", envs);
+    assert_eq!(code, EXIT_REFUSED, "{args:?}:\n{stderr}");
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("--from ") || l.starts_with("none on "))
+        .unwrap_or_else(|| panic!("{args:?}: no channel line:\n{stderr}"))
+        .to_string()
+}
+
+/// `accepted` = exit is not 64 and no stderr line is a form rejection.
+fn accepted(code: i32, stderr: &str) -> bool {
+    let rej = regex::Regex::new(
+        "recognized HRP prefix|only accepts|accepts only|not a seed|not supported by|must be xprv=|unexpected argument|word count|got [0-9]+ words",
+    )
+    .unwrap();
+    code != 64 && !stderr.lines().any(|l| rej.is_match(l))
+}
+
+/// Port of the architect's `tkfrom-matrix2.sh` (R-tk5): for every V x token
+/// except `verify-bundle`, `--from t=-` with a valid value on stdin is
+/// accepted iff t is in FORMS(V); then each printed channel and hint is run
+/// the same way and must be accepted. `verify-bundle` is excluded from the run
+/// half (no template cards here); the unit test
+/// `rtk5f_verify_bundle_forms_match_restore_nodes` pins its form set.
+#[test]
+fn rtk5f_from_matrix_accept_iff_in_forms() {
+    const TOKENS: [&str; 9] = [
+        "phrase",
+        "entropy",
+        "ms1",
+        "xprv",
+        "wif",
+        "bip38",
+        "electrum-phrase",
+        "seedqr",
+        "minikey",
+    ];
+    let all = &TOKENS[..];
+    let rd = &["phrase", "entropy", "ms1", "seedqr"][..];
+    let xp = &["phrase", "entropy", "seedqr", "electrum-phrase", "xpub"][..];
+    let ph = &["phrase"][..];
+    let phe = &["phrase", "entropy"][..];
+    let none: &[&str] = &[];
+    // (V args, accepted forms)
+    let rows: Vec<(Vec<&str>, &[&str])> = vec![
+        (vec!["seed-xor", "split", "--shares", "2"], ph),
+        (vec!["final-word"], ph),
+        (vec!["seedqr", "encode"], ph),
+        (vec!["seedqr", "decode"], &["seedqr"][..]),
+        (
+            vec!["ms-shares", "split", "--threshold", "2", "--shares", "3"],
+            phe,
+        ),
+        (
+            vec![
+                "slip39",
+                "split",
+                "--group-threshold",
+                "1",
+                "--group",
+                "3,2",
+            ],
+            phe,
+        ),
+        (
+            vec![
+                "derive-child",
+                "--application",
+                "bip39",
+                "--length",
+                "12",
+                "--index",
+                "0",
+                "--network",
+                "signet",
+            ],
+            &["phrase", "xprv"][..],
+        ),
+        (
+            vec![
+                "addresses",
+                "--address-type",
+                "p2wpkh",
+                "--network",
+                "signet",
+                "--count",
+                "1",
+            ],
+            xp,
+        ),
+        (
+            vec![
+                "convert",
+                "--to",
+                "fingerprint",
+                "--scheme",
+                "bip84",
+                "--network",
+                "signet",
+            ],
+            all,
+        ),
+        (vec!["restore", "--network", "signet"], rd),
+        (vec!["verify-nonce", "--psbt", "arch-no-such.psbt"], rd),
+        (
+            vec![
+                "xpub-search",
+                "address-of-seed",
+                "--target-address",
+                ADDR,
+                "--network",
+                "signet",
+                "--from",
+                "phrase=@env:ARCH_P2",
+            ],
+            rd,
+        ),
+        (vec!["word-card"], none),
+        (vec!["bundle", "--network", "signet"], none),
+        (vec!["inspect"], none),
+        (vec!["seed-xor", "combine", "--shares", "2"], none),
+        (vec!["xpub-search", "path-of-xpub"], none),
+        (vec![], none),
+    ];
+    let envs = [("ARCH_P2", ARCH_P2)];
+    let stdin_for = |v: &[&str], t: &str| -> String {
+        let s = if v == ["final-word"] && t == "phrase" {
+            P11
+        } else {
+            val(t)
+        };
+        format!("{s}\n")
+    };
+    let mut cells = 0;
+    for (v, forms) in &rows {
+        for t in TOKENS {
+            // The typed form, with the value on stdin.
+            let mut a = v.clone();
+            let from = format!("{t}=-");
+            a.extend_from_slice(&["--from", &from]);
+            let (_, err, code) = run_with(&a, &stdin_for(v, t), &envs);
+            assert_eq!(
+                accepted(code, &err),
+                forms.contains(&t),
+                "{v:?} --from {t}=-: rc {code}\n{err}"
+            );
+            // The refusal for a value on argv; run what it prints.
+            let arg = format!("{t}={}", val(t));
+            let mut r = v.clone();
+            r.extend_from_slice(&["--from", &arg]);
+            let ch = printed_channel(&r, &envs);
+            if let Some(rest) = ch.strip_prefix("none on ") {
+                // `none on `mnemonic V`; see `mnemonic V --help``
+                let help = rest.rsplit('`').nth(1).unwrap();
+                let words: Vec<&str> = help.split(' ').skip(1).collect();
+                let (_, e, c) = run_with(&words, "", &[]);
+                assert_eq!(c, 0, "{ch}: {e}");
+            } else {
+                let form = ch.split_whitespace().nth(1).unwrap().to_string();
+                let ft = form.trim_end_matches("=-");
+                let mut a = v.clone();
+                a.extend_from_slice(&["--from", &form]);
+                let stdin = {
+                    let s = if v.as_slice() == ["final-word"] && ft == "phrase" {
+                        P11
+                    } else {
+                        val(ft)
+                    };
+                    format!("{s}\n")
+                };
+                let (_, e, c) = run_with(&a, &stdin, &envs);
+                assert!(accepted(c, &e), "{v:?} printed `{ch}`: rc {c}\n{e}");
+                if let Some(h) = ch.split("; mnemonic convert ").nth(1) {
+                    let h = h.trim_end_matches(')').trim_end_matches(" prints one");
+                    let mut words: Vec<&str> = vec!["convert"];
+                    words.extend(h.split(' '));
+                    let (o, e, c) = run_with(&words, &format!("{}\n", val(t)), &[]);
+                    assert!(c == 0 && o.contains("phrase: "), "hint `{h}`: rc {c}\n{e}");
+                }
+            }
+            cells += 1;
+        }
+    }
+    assert_eq!(cells, 18 * 9);
 }

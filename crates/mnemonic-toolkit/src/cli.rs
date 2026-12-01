@@ -6,7 +6,7 @@
 
 use crate::error::ToolkitError;
 use crate::{argv_guard, argv_shape, cmd, error, out_sink};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -79,13 +79,14 @@ const INPUT_VALUE_ARGS: &[&str] = &[
     "--mk1",
     "--ms1",
     "--origin",
+    "--origin-path",
     "--path",
+    "--scheme",
     "--search-address",
     "--share",
     "--slot",
     "--target-address",
     "--target-xpub",
-    "--template",
     "--xpub",
 ];
 
@@ -117,7 +118,7 @@ fn clap_error_exit_code(e: &clap::Error) -> u8 {
     version,
     after_help = ROOT_AFTER_HELP
 )]
-struct Cli {
+pub(crate) struct Cli {
     /// v0.22.0 — skip auto-fire repair on decode failures; preserve
     /// pre-v0.22 exit policy. Global flag. Honored by `convert`,
     /// `inspect`, and (v0.22.1+) `verify-bundle`. For `verify-bundle`,
@@ -193,6 +194,8 @@ enum Command {
     XpubSearch(cmd::xpub_search::XpubSearchArgs),
     /// verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
     VerifyMessage(cmd::verify_message::VerifyMessageArgs),
+    /// check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
+    VerifyNonce(cmd::verify_nonce::VerifyNonceArgs),
     /// emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
     Restore(cmd::restore::RestoreArgs),
     /// build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
@@ -210,7 +213,7 @@ pub fn run() -> ExitCode {
     // SPEC_constellation_cli_uniformity 6d, and THE ORDERING IS THE FIX: this
     // must decide before `Cli::try_parse()`. Measured on this binary, clap
     // echoes a stray positional verbatim -- `mnemonic convert --to xpub
-    // --template bip84 "<a 12-word phrase>"` prints the whole phrase back at
+    // --scheme bip84 "<a 12-word phrase>"` prints the whole phrase back at
     // exit 64 -- so a guard placed one line lower has already lost for any
     // shape clap has no declared flag to blame. Nothing below this point runs
     // when the guard refuses: no file is read, no environment variable is
@@ -253,7 +256,20 @@ pub fn run() -> ExitCode {
             }
         };
 
-    let cli = match Cli::try_parse_from(&intake.argv) {
+    // `Cli::try_parse()`, split so the network rule learns whether `--network`
+    // was typed on the leaf subcommand (N2 `<run>`: "no --network given").
+    let parsed = Cli::command().try_get_matches_from(&intake.argv).and_then(|mut m| {
+        crate::network_rule::set_network_given(arg_typed(&m, "network"));
+        let account_typed = arg_typed(&m, "account");
+        let mut cli =
+            Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
+        // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
+        if let Command::Restore(a) = &mut cli.command {
+            a.account_given = account_typed;
+        }
+        Ok(cli)
+    });
+    let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
             // Exit-code spec decision 2: usage is 64 (clap's own 2 is the
@@ -348,6 +364,7 @@ pub fn run() -> ExitCode {
             cmd::compare_cost::run(args, stdin, stdout, stderr).map(|_| 0)
         }
         Command::VerifyMessage(args) => cmd::verify_message::run(args, stdin, stdout, stderr),
+        Command::VerifyNonce(args) => cmd::verify_nonce::run(args, stdin, stdout, stderr),
         Command::XpubSearch(args) => {
             cmd::xpub_search::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
@@ -364,13 +381,29 @@ pub fn run() -> ExitCode {
     // (36), as for every other verb.
     // The verb's own error line first (RepairShortCircuit prints nothing here), then the
     // write-error line from `finish_exit`.
+    let mut trailer: Vec<String> = Vec::new();
     let code = match result {
-        Ok(code) => code,
+        Ok(code) => {
+            // N12: TX-R, the last line of a test-network run that printed
+            // secret material made from a seed, after every other line: it
+            // prints after `finish_exit` (the write-error line and the mlock
+            // summary), as the trailer below (review M3).
+            if let Some(line) = crate::network_rule::take_tx_r() {
+                trailer.push(line.text);
+            }
+            code
+        }
         // R2 I1: short-circuit fires a clean repair report on stderr inside
         // the helper; do NOT also emit the ToolkitError Display impl (which
         // would tack on "error: " noise). The exit code is carried in the
         // variant itself.
         Err(error::ToolkitError::RepairShortCircuit { exit_code }) => exit_code,
+        // The network rule: its lines print last on stderr (after
+        // `report_at_exit`), then the N10 machine line.
+        Err(error::ToolkitError::NetworkRule { lines }) => {
+            trailer = crate::network_rule::refusal_trailer(&lines);
+            crate::network_rule::EXIT_NETWORK_MISMATCH
+        }
         Err(e) => {
             // Emit error per SPEC §6.5 + §5.5.
             let _ = writeln!(io::stderr(), "{}", e);
@@ -391,7 +424,22 @@ pub fn run() -> ExitCode {
         code
     };
     let _ = sink.flush();
-    finish_exit(&sink, code)
+    let exit = finish_exit(&sink, code);
+    for line in trailer {
+        let _ = writeln!(io::stderr(), "{line}");
+    }
+    exit
+}
+
+/// Whether the argument `id` (`network`, `account`) was typed on the command
+/// line of the leaf subcommand (a clap default does not count).
+fn arg_typed(m: &clap::ArgMatches, id: &str) -> bool {
+    let mut m = m;
+    while let Some((_, sub)) = m.subcommand() {
+        m = sub;
+    }
+    m.ids().any(|i| i.as_str() == id)
+        && m.value_source(id) == Some(clap::parser::ValueSource::CommandLine)
 }
 
 /// Every subcommand name `mnemonic` defines (the purge surface's allowlist).

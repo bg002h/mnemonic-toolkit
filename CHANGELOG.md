@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
+
 ### `mnemonic repair` takes every format; argv refuses more (design/SPEC_repair_move.md, T1)
 
 - **`repair --mt1`.** `mnemonic repair` now repairs an `mt1` set: a
@@ -69,10 +71,89 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   still gets the parser's reason.
 - **Exit codes** are unchanged apart from the refusals above.
 
+## mnemonic-toolkit [0.108.0] — 2026-11-30
+
+### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0
+
+- **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.22.1`, `ms-cli-v0.22.0` and `mk-cli-v0.18.0`** (were
+  0.21.0, 0.21.0 and 0.17.0). The toolkit and GUI pins are unchanged, and `first_signed` is unchanged (md 0.20.4,
+  ms 0.20.2, mk 0.14.0; all three new releases carry a `.minisig`). The CI installs in `manual.yml`, `quickstart.yml`,
+  `technical-manual.yml` and `cross-tool-differential.yml`, the manual's mk-cli install line, the Examples golden and
+  the GUI manual's `[installer-ahead]` table and `{#installer-ahead}` section tags move with them.
+- **The md-codec pin moves from `e11b4ce1` (0.48.7) to `e4b37cb1` (tag `md-codec-v0.49.0`)**, with `Cargo.lock`,
+  `fuzz/Cargo.lock` (which also moves `mnemonic-io-lib` 0.1.0 -> 0.1.3 and `zeroize` 1.8.2 -> 1.9.2 under it) and
+  `vendor/md-codec`. No toolkit source changed.
+- **Transcripts re-pinned to the new md.** `md decode` prints one more stderr note, that the fingerprints it shows are
+  privacy-sensitive (md-cli 0.22.0), in `24-recover-md1` and `qs-26-recover-md1`; and no longer prints
+  `md address ... --path m` for a card whose origin is empty (md-cli 0.22.0, never advise `--path m`), in the
+  technical manual's `md1-decode-wsh-multi-2of3`. The manual's `(unreleased: ...)` markers on `md compose --scheme`,
+  `md address --allow-invalid-miniscript` and `ms derive --origin-path` are dropped: those flags are now released.
+
+### `--format sparrow` refuses a taproot script path
+
+- `--format sparrow` refuses a taproot script path (tr-multi-a, tr-sortedmulti-a, and tap-tree descriptors or md1
+  cards) with exit 2 and a remedy, on export-wallet and restore (restore refuses before reading a seed). Sparrow
+  imports P2TR only as single-signature, so these files were unimportable. The coldcard, jade, electrum, green and bsms
+  taproot remedies no longer name `--format sparrow`.
+
+### `restore`: a taproot card whose internal key is a cosigner is a general policy, not k-of-n
+
+- **`restore --md1`** of a taproot multisig whose internal key is a cosigner (for example
+  `tr(@0,sortedmulti_a(2,@1,@2))`) printed `2-of-3 multisig restore`, `--json` `"threshold": 2` and
+  `"wallet_type": "2-of-3 multisig"`, though @0 can spend alone by key path. It now prints
+  `miniscript policy restore (3 cosigners)`, `"threshold": null` and `"wallet_type": "miniscript-policy"`, as
+  `bundle` reports for the same card. The descriptor, addresses, cosigner table, `--format` list and exit codes
+  are unchanged.
+- Every taproot restore whose internal key is a cosigner (that multisig and general policies such as
+  `tr(@0,and_v(v:pk(@1),older(144)))`) prints, right after the header line,
+  `note: cosigner @N is the internal key: it can spend alone by key path (general policy, not k-of-n).`
+  It goes to stdout, or to stderr with `--format`, and is not in `--json`.
+- NUMS taproot multisig (`--scheme tr-sortedmulti-a`, `tr(NUMS,sortedmulti_a(...))`) is unchanged.
+- Manual: chapter 41 (`restore`, general wallet policies).
+
+### `bundle --self-check` and `verify-bundle` accept placeholders typed out of first-occurrence order
+
+- **`bundle --self-check`, `verify-bundle`**: a descriptor whose placeholders are not numbered in the order they
+  first appear, such as `tr(@2/<0;1>/*,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*))`, now passes. md1 numbers the keys
+  by first occurrence; the self-check compared each card with md1's key of the same number and exited 101 at
+  `self-check[mk1_xpub_binding[0]]`, and `verify-bundle` read a correct bundle as `result: mismatch` (exit 1). Both
+  now bind the `@N` you typed to md1's number for that key. No card changes: the cards and the bundle header keep
+  the numbers you typed, byte for byte, and a card bound to the wrong slot still fails.
+- **`BundleMismatch`**: the hint no longer says to pass `--account <N>`, which never fixed a self-check failure. It
+  now ends `the cards this run wrote do not read back as written (a bug; please report it): discard them`. The
+  exit code stays 101.
+- Manual: chapter 33 (any cosigner can hold the key-path; `md decode` and `restore --md1` number keys by first
+  occurrence; the five-key example gains its `/*`). Technical manual: the troubleshooting `BundleMismatch` row.
+
+### `export-wallet` warns on a zero fingerprint, an origin that does not fit the xpub, or a repeated key
+
+- **`export-wallet`** (every `--format` but `coldcard-edge`, with `--descriptor`, `--scheme` or
+  `--from-import-json`): after the wallet is written, one `warning:` line on stderr per key with master
+  fingerprint `00000000`, per key whose origin path length differs from its xpub depth, and per pair of keys with
+  the same public key and at least one derived path in common. Output and exit code (0) are unchanged.
+  `--format coldcard-edge` still refuses each case; `--format bip388` still refuses a repeated public key.
+
+### A named wallet scheme is `--scheme`; `--template` and `--archetype` stay as hidden aliases
+
+- **`bundle`, `verify-bundle`, `convert`, `export-wallet`, `restore`**: `--template NAME` is now `--scheme NAME`
+  (same values: `bip44` … `tr-sortedmulti-a`). `--template` is still accepted as a hidden alias with identical
+  output and exit codes, and no longer appears in `--help`. `--template` is kept for BIP 388 wallet descriptor
+  template text (`md`, `mr`); a name such as `bip84` also picks a derivation path, and the flag name now shows that.
+- **`build-descriptor`**: `--archetype NAME` is now `--scheme NAME` (a named wallet scheme); `--archetype` is a
+  hidden alias.
+- **`xpub-search --add-path`**: the value is shown as `<PATH>` (a derivation path pattern), not `<TEMPLATE>`. The
+  no-match hint says "additional derivation path patterns via --add-path".
+- Every error, remedy and note that named `--template` or `--archetype` now prints `--scheme`. `gui-schema` lists
+  `--scheme` (its conditional rules name `--scheme`); the hidden aliases are not listed. JSON keys are unchanged
+  (FOLLOWUPS `scheme-name-json-keys`). `.examples-build` (Examples.md) types `--scheme`.
+- Manual: chapter 41 (`mnemonic`), 42 (`md compose --preset` → `--scheme`), 43 (`ms derive --template` →
+  `--origin-path`) and 45 (`mr create`/`mr units --template-preset` → `--scheme`), the workflow chapters, quickstart,
+  technical manual and transcripts.
+
 ### [BREAKING] Constellation exit codes
 
 `mnemonic` now exits with the codes every constellation binary shares
-(`SPEC_constellation_exit_codes.md` rev 5 in mnemonic-engrave; the user
+(`SPEC_constellation_exit_codes.md` rev 6 in mnemonic-engrave; the user
 manual's Appendix J). `$?`-gated scripts need updating. The codes quoted
 in the entries further down this Unreleased section are the old numbers;
 this entry supersedes them.
@@ -91,7 +172,7 @@ this entry supersedes them.
   --max-conditions` cap are 8, were 2 or 3. A file, stdin, stdout, `@env:`
   variable or `gen-man` failure is 32, was 1. A flag combination judged from
   the command line alone (`convert --account`/`--path`/`--xpub-prefix`
-  refusals, `restore --format` without `--template`, `word-card` and
+  refusals, `restore --format` without `--scheme`, `word-card` and
   `slip39` settings) is 64, was 2 or 1.
 - **`repair`.** A verified correction is 16 (was 5); a correction with no
   oracle or an ambiguous one is 20 (was 4); a correction in an incomplete
@@ -123,6 +204,86 @@ this entry supersedes them.
   with the descriptor's inline path is 2 (was 1), as a slot fingerprint
   that disagrees with its annotation is; its error `kind` is now
   `path-conflict` (`restore`'s `path-mismatch` stays 1).
+- **Verbs added since the renumbering was written.** `convert
+  --phrase-out-dir`: `--phrase-out-dir` without `phrase` in `--to`, or
+  `--name-with-passphrase-fp` with no `--passphrase` given, is 64; a given but
+  empty passphrase for it is 2; a missing or non-directory `DIR` and a failed
+  write are 32; `DIR` named `-` is 64; an entry already at the file's name
+  that is not the same bytes (`PhraseFileExists`) is 8. `xpub-search
+  address-of-seed`: a refusal that needs user input is 2, a wallet found but to
+  be verified is 4, no match is 1, a network mismatch is 8 (the network rule).
+
+### `export-wallet --format coldcard-edge`: taproot multisig for Coldcard Edge firmware
+
+- **`export-wallet --format coldcard-edge`** (new): writes a `tr-multi-a` / `tr-sortedmulti-a` wallet with
+  `--taproot-internal-key @N`, or a `--descriptor` of the same one-leaf shape, as the descriptor file Coldcard's
+  experimental **Edge** firmware imports (Settings > Miniscript > Import from file). The output is the one-line
+  descriptor `--format descriptor` emits, or `{"name","desc"}` JSON when `--wallet-name` is given. It refuses (exit 2)
+  what Edge refuses or would register differently: a NUMS or bare-key internal key (current Edge refuses a static
+  internal key), a missing or `00000000` fingerprint, an origin path whose length or last step does not fit the xpub
+  (and, at depth 0/1, a fingerprint that does not match it), a repeated public key, more than 32 keys, a suffix other
+  than `/<0;1>/*`, and a `--wallet-name` that is not 1-30 printable ASCII. Every other shape is refused with a
+  pointer (`coldcard-multisig`, `coldcard` or `descriptor`). On success it prints a four-line warning on stderr: the
+  Edge caveat ("DO NOT use for large Bitcoin amounts"), the import path and that the Coldcard's own key must be a
+  cosigner, that the internal key can spend alone by key path, and to check the first receive address against
+  `--format bitcoin-core-addresses --count 1`. `export-wallet --from-import-json` and `restore` refuse
+  `--format coldcard-edge` (exit 2).
+- **`export-wallet --format coldcard` / `coldcard-multisig`**: the taproot multisig refusal adds "For a Coldcard running
+  Edge firmware, use --format coldcard-edge." The rest of the text is unchanged.
+- The `--format` dropdown has 13 values (`gui-schema`); mnemonic-gui's `EXPORT_FORMATS` mirror needs the same value.
+
+### `--json-out` of four more verbs is written owner-only and atomically
+
+- **`final-word`, `electrum-decrypt`, `slip39 combine`, `seed-xor combine`**: `--json-out` writes through
+  `mnemonic_io_lib::write::write_private`: a hidden temp file in the same folder (mode 0600, synced), then one rename.
+  The file is owner-only (mode 0600), an existing file's mode included, and a failed write leaves the old file
+  unchanged. Before, it was a truncating write at the umask (0644 under umask 022) with a world-readable advisory;
+  that advisory is gone for these four verbs. `slip39 split` and `seed-xor split` still write plainly and keep the
+  advisory until `write_private_new` exists. (tk-json-out-umask-secret, tk-bh-i3)
+
+### The resolved passphrase is wiped when its args struct drops
+
+- **`bundle`, `verify-bundle`, `derive-child`, `convert`**: the passphrase read from stdin or `@env:` is held in a
+  clone of the command's args as a plain `String`; the args struct now wipes it on drop. No printed text changes.
+  (pp-s2-1)
+
+### Argv refusal and typed-ahead note show less of what you typed
+
+- **Argv refusal**: the message gives the argument's position and class, no longer its length (`-- N characters`
+  is gone). (pp-s2-2)
+- **`xpub-search passphrase-of-xpub --passphrase-candidates-file --json`**: the `match` body no longer carries
+  `matched_passphrase`; `matched_candidate_line` locates the hit. (pp-s2-3)
+- **Typed-ahead note** (after a terminal prompt): the note is one line, `note: discarded N line(s) typed after the
+  <noun> (not run, not used; not shown)`; it no longer shows the first 8 characters of each discarded line or its
+  word and character counts. (pp-s2-4)
+- **`export-wallet --slot`**: a value that is not `@N.<public subkey>=...` (a bare word, a typo, or a secret subkey) is
+  refused before parsing, with `--slot @N.xpub=<xpub>   (export-wallet is watch-only; a secret goes to mnemonic
+  bundle)`, so clap no longer echoes it. (tk175-export-wallet-slot-echo)
+
+### `convert --phrase-out-dir` saves the words to an owner-only file
+
+- **`convert --phrase-out-dir <DIR>`** (new): writes the `phrase` output to a new `0600` file in an existing `DIR`
+  instead of stdout, named `seed-<local date>-<fp>[-<fp-pass>][-<language>].txt`, where `<fp>` is the master
+  fingerprint of the words with an empty passphrase (no `--scheme` needed) and `<language>` is the language the
+  words are in (an ms1 `mnem` card's wins over `--language`). The file holds the bare words and one newline, so
+  `bundle --slot @0.phrase=-` and `ms encode --in` read it back. It never replaces anything: the same words already
+  at the name print `already saved` (exit 0, untouched); anything else there (other contents, a symlink, a FIFO, a
+  directory) is refused with the new `PhraseFileExists` (exit 1). The phrase is not printed, the file is written
+  before any stdout byte, and `--group-size` groups only a printed card. Warnings for a mode the filesystem did not
+  restrict, for Windows, and for a group- or world-writable `DIR`; notes for another day's copy of the same seed and
+  a leftover `seed-tmp-*.txt`. Needs `--to phrase`; a missing `DIR`, a file or `-` is exit 1.
+- **`convert --name-with-passphrase-fp`** (new, requires `--phrase-out-dir`; exit 64 without it): adds the
+  passphrase-applied fingerprint after the raw one. Needs a non-empty `--passphrase` (exit 1). It gives anyone
+  holding the file an offline passphrase checker, which `--help` says.
+- **`convert --from phrase= --to phrase`** is admitted under `--phrase-out-dir` (the words re-rendered canonically).
+  Without the flag it stays refused, byte-identical (exit 2).
+- **`convert --json`**: under `--phrase-out-dir` the envelope's `schema_version` is `"2"` and the phrase entry is
+  `{"node":"phrase","path":…,"already_saved":…}` with no `value`. Without the flag the envelope is byte-identical
+  (`"1"`).
+- **`convert --from phrase=`/`seedqr=`** no longer panic (exit 101) on a phrase made only of words the English and
+  French lists share; the entropy is read in the parsed language (F-579, converged from ms-cli). Other verbs:
+  FOLLOWUP `f579-to-entropy-remaining-sites`.
+- Windows builds gain a direct `windows-sys` dependency (0.61.2, already locked and vendored) for `GetLocalTime`.
 
 ### Huge `--length` and account-window values are refused or streamed, not aborted
 

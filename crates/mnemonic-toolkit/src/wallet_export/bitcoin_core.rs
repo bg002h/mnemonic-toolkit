@@ -30,7 +30,7 @@ impl WalletFormatEmitter for BitcoinCoreEmitter {
             .map_err(|e| ToolkitError::Internal(format!("export-wallet json: {e}")))
     }
 
-    fn extension() -> &'static str {
+    fn extension(_inputs: &EmitInputs) -> &'static str {
         "json"
     }
 }

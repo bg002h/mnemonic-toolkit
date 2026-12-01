@@ -2,16 +2,13 @@
 //!
 //! Phase C.6 wired `descriptor_mode_run` to the full pipeline; module-level
 //! `#![allow(dead_code)]` was lifted at end-of-phase C per FOLLOWUP
-//! `parse-descriptor-allow-dead-code-audit`. Items reachable only from tests
-//! carry an inline `#[allow(dead_code)]`.
+//! `parse-descriptor-allow-dead-code-audit`.
 
-use crate::error::{BitcoinErrorKind, ToolkitError};
-use crate::language::CliLanguage;
-use crate::network::CliNetwork;
-use crate::parse::CosignerSpec;
-use crate::synthesize::{xpub_to_65, CosignerKeyInfo};
+use crate::cost::NUMS_XONLY_HEX;
+use crate::error::ToolkitError;
+use crate::synthesize::CosignerKeyInfo;
 use bitcoin::base58;
-use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpriv, Xpub};
+use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint};
 use bitcoin::hashes::{sha256, Hash};
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
@@ -392,13 +389,6 @@ fn to_origin_path(p: Option<&DerivationPath>) -> OriginPath {
     OriginPath { components }
 }
 
-/// BIP-341 NUMS H-point as x-only hex (32 bytes). Used by:
-/// (1) `substitute_nums_sentinel` to replace the user-facing `NUMS` token,
-/// (2) `walk_tr` to detect the NUMS internal key and set `Body::Tr.is_nums = true`.
-/// Mirrors md-codec's `NUMS_H_POINT_X_ONLY_HEX` (`to_miniscript.rs`).
-pub const NUMS_H_POINT_X_ONLY_HEX: &str =
-    "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
-
 /// v0.19.0 SPEC §4.12.e — substitute the literal token `NUMS` appearing as
 /// the first argument of `tr(...)` with the BIP-341 unspendable-key hex.
 ///
@@ -412,7 +402,7 @@ pub const NUMS_H_POINT_X_ONLY_HEX: &str =
 pub fn substitute_nums_sentinel(input: &str) -> String {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| Regex::new(r"tr\(NUMS\b").expect("static regex compiles"));
-    re.replace_all(input, format!("tr({NUMS_H_POINT_X_ONLY_HEX}").as_str())
+    re.replace_all(input, format!("tr({NUMS_XONLY_HEX}").as_str())
         .into_owned()
 }
 
@@ -717,7 +707,7 @@ fn walk_tr(
     // never emits `LianaUnspendable` (wire version 8) -- that kind is spelled
     // only by md-codec's own compose/encode path, not by a miniscript walk.
     let internal_key_str = t.internal_key().to_string();
-    let internal_key = if internal_key_str == NUMS_H_POINT_X_ONLY_HEX {
+    let internal_key = if internal_key_str == NUMS_XONLY_HEX {
         md_codec::tree::InternalKey::NumsPoint
     } else {
         md_codec::tree::InternalKey::Slot(lookup_key(&internal_key_str, km)?)
@@ -1073,28 +1063,6 @@ pub fn parse_descriptor(
     })
 }
 
-/// SPEC §4.10 mode determination: `n == 1` → SingleSig regardless of outer
-/// wrapper; `n ≥ 2` → MultiSig. The mode controls key sourcing, mk1 cardinality,
-/// and verify-bundle's check-element count — NOT the descriptor's structural tree.
-/// CLI dispatch delegates mode determination to `bind_descriptor_keys`'s
-/// internal `n`-based branching; this enum remains for downstream callers
-/// (Phase D verify-bundle re-parse + tests) needing an explicit mode value.
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-#[allow(dead_code)]
-pub enum DescriptorMode {
-    SingleSig,
-    MultiSig,
-}
-
-#[allow(dead_code)]
-pub fn determine_mode(d: &MdDescriptor) -> DescriptorMode {
-    if d.n == 1 {
-        DescriptorMode::SingleSig
-    } else {
-        DescriptorMode::MultiSig
-    }
-}
-
 // ctx_for_descriptor retired Phase C.6 r2; classification is post-resolve n-based.
 
 /// Synthetic xpub for placeholder `@i` under `ctx`. Deterministic; never wire-emitted.
@@ -1119,8 +1087,8 @@ pub fn synthetic_xpub_for(i: u8, ctx: ScriptCtx) -> String {
     base58::encode_check(&bytes)
 }
 
-/// Output of `bind_descriptor_keys`: per-`@N` key/fp pairs for `parse_descriptor`,
-/// per-`@N` cosigner triples for `synthesize_descriptor`, and entropy if full mode.
+/// Per-`@N` key/fp pairs for `parse_descriptor` and per-`@N` cosigner triples for
+/// `synthesize_descriptor`; input to `check_key_vector_distinctness`.
 #[derive(Debug)]
 pub struct DescriptorBinding {
     #[allow(dead_code)]
@@ -1132,324 +1100,9 @@ pub struct DescriptorBinding {
     // lives on `binding.cosigners[i].entropy` (added in v0.4.3 Phase N's
     // CosignerKeyInfo→ResolvedSlot type alias merge). v0.10.1: field type
     // is `Option<Zeroizing<Vec<u8>>>`; callers that need "is binding @0
-    // secret-bearing?" use `DescriptorBinding::entropy_at_0()` (defined
-    // below), or `binding.cosigners.first().and_then(|c| c.entropy.as_ref()
-    // .map(|z| z.as_slice()))` directly — bare `.as_deref()` returns
+    // secret-bearing?" use `binding.cosigners.first().and_then(|c|
+    // c.entropy.as_ref().map(|z| z.as_slice()))` — bare `.as_deref()` returns
     // `Option<&Vec<u8>>` (single-step Zeroizing Deref).
-}
-
-impl DescriptorBinding {
-    #[allow(dead_code)]
-    /// v0.4.4 Phase S compatibility shim — returns the @0 slot's entropy
-    /// for callers transitioning from the retired `binding.entropy` field.
-    /// New code reads `binding.cosigners[0].entropy` directly.
-    pub fn entropy_at_0(&self) -> Option<&[u8]> {
-        // v0.10.1: ResolvedSlot.entropy migrated to Option<Zeroizing<Vec<u8>>>.
-        // `Option::as_deref` is single-step (Zeroizing::Deref::Target = Vec<u8>);
-        // chain through `.as_ref().map(|z| z.as_slice())` to reach &[u8].
-        self.cosigners
-            .first()
-            .and_then(|c| c.entropy.as_ref().map(|z| z.as_slice()))
-    }
-}
-
-#[allow(dead_code)]
-/// SPEC §4.11 binding logic. Resolves the four descriptor-mode key sources:
-/// full single-sig (--phrase + n=1), watch-only single-sig (--xpub + n=1),
-/// full multisig (--phrase + n-1 cosigners), watch-only multisig (no phrase /
-/// xpub + n cosigners). Annotation cross-checks per SPEC §4.11. Phase C.2+C.3.
-#[allow(clippy::too_many_arguments)]
-pub fn bind_descriptor_keys(
-    resolved: &ResolvedPlaceholders,
-    network: CliNetwork,
-    phrase: Option<&str>,
-    passphrase: &str,
-    language: CliLanguage,
-    xpub_arg: Option<&str>,
-    master_fp_arg: Option<&str>,
-    cosigner_specs: &[CosignerSpec],
-) -> Result<DescriptorBinding, ToolkitError> {
-    let n = resolved.n;
-    if let Some(p) = phrase {
-        bind_full_mode(resolved, network, p, passphrase, language, cosigner_specs)
-    } else if let Some(x) = xpub_arg {
-        if n == 1 {
-            bind_watch_only_singlesig(resolved, x, master_fp_arg)
-        } else {
-            Err(ToolkitError::ModeInputViolation {
-                mode: "watch-only-multisig",
-                flag: "--xpub",
-                message: "--xpub is single-sig watch-only; for multisig watch-only, use --cosigner / --cosigners-file with no --phrase / --xpub.",
-            })
-        }
-    } else if !cosigner_specs.is_empty() && n >= 2 {
-        bind_watch_only_multisig(resolved, cosigner_specs)
-    } else {
-        Err(ToolkitError::ModeInputViolation {
-            mode: "descriptor",
-            flag: "--phrase / --xpub / --cosigner",
-            message: "descriptor uses @0 but no key source provided; supply --phrase OR a cosigner triple bound to @0.",
-        })
-    }
-}
-
-#[allow(dead_code)]
-fn bind_full_mode(
-    resolved: &ResolvedPlaceholders,
-    network: CliNetwork,
-    phrase: &str,
-    passphrase: &str,
-    language: CliLanguage,
-    cosigner_specs: &[CosignerSpec],
-) -> Result<DescriptorBinding, ToolkitError> {
-    let n = resolved.n;
-    // SAFETY: third-party-blocked — `bip39::Mnemonic` + `bitcoin::bip32::Xpriv`
-    // have no Drop+Zeroize. FOLLOWUPS: `rust-bip39-mnemonic-zeroize-upstream`,
-    // `rust-bitcoin-xpriv-zeroize-upstream`. The seed buffer is
-    // `Zeroizing<[u8; 64]>` via `derive_master_seed`; the entropy Vec is
-    // wrapped in `Zeroizing<Vec<u8>>` below.
-    let mnemonic =
-        bip39::Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-    let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
-    let seed = crate::derive_slot::derive_master_seed(&mnemonic, passphrase);
-    let secp = Secp256k1::new();
-    let master = Xpriv::new_master(network.network_kind(), &seed[..])
-        .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-    let master_fp = master.fingerprint(&secp);
-
-    // SPEC §4.11: full mode requires @0 [fp/path] annotation.
-    let at0_fp = resolved.fingerprint_annos[0].ok_or_else(|| {
-        let mode_label = if n == 1 { "single-sig" } else { "multisig" };
-        ToolkitError::DescriptorParse(format!(
-            "@0 in full {mode_label} descriptor mode requires explicit [fp/path] origin annotation."
-        ))
-    })?;
-    if at0_fp.to_bytes() != master_fp.to_bytes() {
-        return Err(ToolkitError::DescriptorParse(
-            "@0 origin fingerprint annotation does not match seed master fingerprint".into(),
-        ));
-    }
-    let at0_path = path_from_decl(resolved, 0)?;
-    // SAFETY: third-party-blocked — `bitcoin::bip32::Xpriv` is Copy + no
-    // Drop; tracked by FOLLOWUP `rust-bitcoin-xpriv-zeroize-upstream`.
-    let at0_xpriv = master
-        .derive_priv(&secp, &at0_path)
-        .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-    let at0_xpub = Xpub::from_priv(&secp, &at0_xpriv);
-
-    let mut keys = Vec::with_capacity(n as usize);
-    let mut fps = Vec::with_capacity(n as usize);
-    let mut cosigners = Vec::with_capacity(n as usize);
-
-    push_binding(
-        &mut keys,
-        &mut fps,
-        &mut cosigners,
-        0,
-        &at0_xpub,
-        master_fp,
-        at0_path,
-    );
-
-    if n >= 2 {
-        // Full multisig: cosigner_specs.len() must be n - 1 (SPEC §6.9 row 14).
-        if cosigner_specs.len() != (n as usize) - 1 {
-            return Err(ToolkitError::DescriptorParse(format!(
-                "full multisig descriptor mode requires {}-1 = {} cosigner triples (--phrase supplies @0); got {} --cosigner triple(s).",
-                n,
-                (n as usize) - 1,
-                cosigner_specs.len()
-            )));
-        }
-        for (k, spec) in cosigner_specs.iter().enumerate() {
-            let i = (k + 1) as u8;
-            let path = spec.path.clone().ok_or_else(|| {
-                ToolkitError::DescriptorParse(format!(
-                    "cosigner @{i}: descriptor mode requires explicit path in --cosigner triple"
-                ))
-            })?;
-            check_anno_match(resolved, i, Some(spec.master_fingerprint), Some(&path))?;
-            push_binding(
-                &mut keys,
-                &mut fps,
-                &mut cosigners,
-                i,
-                &spec.xpub,
-                spec.master_fingerprint,
-                path,
-            );
-        }
-    }
-
-    // v0.4.4 Phase S: per-slot entropy on the @0 cosigner; bundle-level
-    // entropy field retired.
-    //
-    // v0.10.1: c0.entropy is Option<Zeroizing<Vec<u8>>>. Local `entropy`
-    // here is owned Zeroizing<Vec<u8>> (bound earlier in this function via
-    // mnemonic.to_entropy() wrapped in Zeroizing::new); deref-clone yields
-    // a bare Vec<u8>, re-wrap to match the field type.
-    if let Some(c0) = cosigners.first_mut() {
-        c0.entropy = Some(zeroize::Zeroizing::new((*entropy).clone()));
-    }
-    Ok(DescriptorBinding {
-        keys,
-        fingerprints: fps,
-        cosigners,
-    })
-}
-
-#[allow(dead_code)]
-fn bind_watch_only_singlesig(
-    resolved: &ResolvedPlaceholders,
-    xpub_str: &str,
-    master_fp_arg: Option<&str>,
-) -> Result<DescriptorBinding, ToolkitError> {
-    let xpub = Xpub::from_str(xpub_str)
-        .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::XpubParse(format!("{e}"))))?;
-    let fp_arg = master_fp_arg.ok_or(ToolkitError::ModeViolation {
-        mode: "watch-only",
-        flag: "--master-fingerprint",
-        message: "--xpub requires --master-fingerprint (xpub mode needs the master fingerprint to populate mk1's origin)",
-    })?;
-    let fp = Fingerprint::from_str(fp_arg)
-        .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::FingerprintParse(format!("{e}"))))?;
-    if let Some(anno_fp) = resolved.fingerprint_annos[0] {
-        if anno_fp.to_bytes() != fp.to_bytes() {
-            return Err(ToolkitError::DescriptorParse(
-                "@0 origin fingerprint annotation does not match --master-fingerprint".into(),
-            ));
-        }
-    }
-    let path = path_from_decl(resolved, 0).unwrap_or(DerivationPath::master());
-    let mut keys = Vec::new();
-    let mut fps = Vec::new();
-    let mut cosigners = Vec::new();
-    push_binding(&mut keys, &mut fps, &mut cosigners, 0, &xpub, fp, path);
-    Ok(DescriptorBinding {
-        keys,
-        fingerprints: fps,
-        cosigners,
-    })
-}
-
-#[allow(dead_code)]
-fn bind_watch_only_multisig(
-    resolved: &ResolvedPlaceholders,
-    cosigner_specs: &[CosignerSpec],
-) -> Result<DescriptorBinding, ToolkitError> {
-    let n = resolved.n as usize;
-    if cosigner_specs.len() != n {
-        return Err(ToolkitError::DescriptorParse(format!(
-            "watch-only multisig descriptor mode requires {n} cosigner triples (one per @N); got {} --cosigner triple(s).",
-            cosigner_specs.len()
-        )));
-    }
-    let mut keys = Vec::with_capacity(n);
-    let mut fps = Vec::with_capacity(n);
-    let mut cosigners = Vec::with_capacity(n);
-    for (k, spec) in cosigner_specs.iter().enumerate() {
-        let i = k as u8;
-        let path = spec.path.clone().ok_or_else(|| {
-            ToolkitError::DescriptorParse(format!(
-                "cosigner @{i}: descriptor mode requires explicit path in --cosigner triple"
-            ))
-        })?;
-        check_anno_match(resolved, i, Some(spec.master_fingerprint), Some(&path))?;
-        push_binding(
-            &mut keys,
-            &mut fps,
-            &mut cosigners,
-            i,
-            &spec.xpub,
-            spec.master_fingerprint,
-            path,
-        );
-    }
-    Ok(DescriptorBinding {
-        keys,
-        fingerprints: fps,
-        cosigners,
-    })
-}
-
-#[allow(dead_code)]
-fn path_from_decl(resolved: &ResolvedPlaceholders, i: u8) -> Result<DerivationPath, ToolkitError> {
-    let origin = match &resolved.path_decl.paths {
-        PathDeclPaths::Shared(p) => p,
-        PathDeclPaths::Divergent(v) => v.get(i as usize).ok_or_else(|| {
-            ToolkitError::DescriptorParse(format!(
-                "internal: @{i} path index out of bounds (Divergent.len()={})",
-                v.len()
-            ))
-        })?,
-    };
-    if origin.components.is_empty() {
-        return Err(ToolkitError::DescriptorParse(format!(
-            "@{i} requires explicit [fp/path] origin annotation in descriptor mode"
-        )));
-    }
-    let path_str = origin
-        .components
-        .iter()
-        .map(|c| {
-            if c.hardened {
-                format!("{}'", c.value)
-            } else {
-                format!("{}", c.value)
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/");
-    DerivationPath::from_str(&path_str)
-        .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))
-}
-
-#[allow(dead_code)]
-fn check_anno_match(
-    resolved: &ResolvedPlaceholders,
-    i: u8,
-    spec_fp: Option<Fingerprint>,
-    spec_path: Option<&DerivationPath>,
-) -> Result<(), ToolkitError> {
-    if let Some(anno_fp) = resolved.fingerprint_annos[i as usize] {
-        if let Some(sf) = spec_fp {
-            if anno_fp.to_bytes() != sf.to_bytes() {
-                return Err(ToolkitError::DescriptorParse(format!(
-                    "@{i} origin annotation does not match cosigner-triple at index {i}"
-                )));
-            }
-        }
-    }
-    let anno_path = match &resolved.path_decl.paths {
-        PathDeclPaths::Shared(p) => Some(p),
-        PathDeclPaths::Divergent(v) => v.get(i as usize),
-    };
-    if let (Some(anno), Some(sp)) = (anno_path, spec_path) {
-        if !anno.components.is_empty() {
-            // bitcoin's DerivationPath::from_str normalizes both ' and h hardened
-            // markers, so cosigner-spec paths using either form compare correctly.
-            let anno_str = anno
-                .components
-                .iter()
-                .map(|c| {
-                    if c.hardened {
-                        format!("{}'", c.value)
-                    } else {
-                        format!("{}", c.value)
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("/");
-            let anno_dp = DerivationPath::from_str(&anno_str)
-                .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-            if anno_dp != *sp {
-                return Err(ToolkitError::DescriptorParse(format!(
-                    "@{i} origin annotation path does not match cosigner-triple path"
-                )));
-            }
-        }
-    }
-    Ok(())
 }
 
 /// SPEC §4.11.b BIP-388 distinct-key conformance (v0.5: typed-DerivationPath equality).
@@ -1481,46 +1134,10 @@ pub fn check_key_vector_distinctness(binding: &DescriptorBinding) -> Result<(), 
     Ok(())
 }
 
-#[allow(dead_code)]
-fn push_binding(
-    keys: &mut Vec<ParsedKey>,
-    fps: &mut Vec<ParsedFingerprint>,
-    cosigners: &mut Vec<CosignerKeyInfo>,
-    i: u8,
-    xpub: &Xpub,
-    fp: Fingerprint,
-    path: DerivationPath,
-) {
-    keys.push(ParsedKey {
-        i,
-        payload: xpub_to_65(xpub),
-    });
-    fps.push(ParsedFingerprint {
-        i,
-        fp: fp.to_bytes(),
-    });
-    // Per v0.4.3 Phase N: per-slot entropy lives on ResolvedSlot. Legacy
-    // descriptor-mode binding sets entropy: None for all slots; @0's entropy
-    // (when --phrase is supplied) is set separately in bind_full_mode after
-    // this push (see entropy field assignment below) — no, actually this
-    // helper is shared across all binding modes and ALWAYS sets entropy: None.
-    // The bundle-level binding.entropy field carries the @0 entropy in the
-    // legacy v0.3 binding API; v0.4.3 N retires that field and sets
-    // cosigners[0].entropy directly in bind_full_mode after this push.
-    cosigners.push(CosignerKeyInfo {
-        xpub: *xpub,
-        fingerprint: fp,
-        path,
-        entropy: None,
-        master_xpub: None,
-        language: None,
-        _entropy_pin: None,
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bitcoin::bip32::Xpub;
 
     #[test]
     fn synthetic_xpub_0_singlesig_pinned() {
@@ -2348,256 +1965,6 @@ mod tests {
         assert!(tree.is_none());
     }
 
-    // ---- A.8: mode-determination (6 tests) ----
-
-    fn parse_for_mode(template: &str, ctx: ScriptCtx, n: u8) -> MdDescriptor {
-        let (keys, fps) = keys_and_fps_for(n, ctx);
-        parse_descriptor(template, &keys, &fps).unwrap()
-    }
-
-    #[test]
-    fn mode_n1_wpkh_singlesig() {
-        let d = parse_for_mode("wpkh(@0/<0;1>/*)", ScriptCtx::SingleSig, 1);
-        assert_eq!(determine_mode(&d), DescriptorMode::SingleSig);
-    }
-
-    #[test]
-    fn mode_n1_pkh_singlesig() {
-        let d = parse_for_mode("pkh(@0/<0;1>/*)", ScriptCtx::SingleSig, 1);
-        assert_eq!(determine_mode(&d), DescriptorMode::SingleSig);
-    }
-
-    #[test]
-    fn mode_n1_tr_keypath_singlesig() {
-        let d = parse_for_mode("tr(@0/<0;1>/*)", ScriptCtx::SingleSig, 1);
-        assert_eq!(determine_mode(&d), DescriptorMode::SingleSig);
-    }
-
-    #[test]
-    fn mode_n1_wsh_pk_singlesig() {
-        // wsh(pk(@0)) has n=1; mode is SingleSig regardless of outer wrapper.
-        let d = parse_for_mode("wsh(pk(@0/<0;1>/*))", ScriptCtx::MultiSig, 1);
-        assert_eq!(determine_mode(&d), DescriptorMode::SingleSig);
-    }
-
-    #[test]
-    fn mode_n1_degenerate_wsh_multi_singlesig() {
-        // wsh(multi(1,@0)) is structurally multi but n=1 → SingleSig (degenerate).
-        // Tree-faithfulness invariant: tree shape is preserved (Multi node remains).
-        let d = parse_for_mode("wsh(multi(1,@0/<0;1>/*))", ScriptCtx::MultiSig, 1);
-        assert_eq!(determine_mode(&d), DescriptorMode::SingleSig);
-        // Verify tree faithfulness: tree still contains Multi(k=1, n=1), not collapsed to PkK.
-        let inner = match &d.tree.body {
-            Body::Children(kids) => &kids[0],
-            _ => panic!("expected Wsh+Children"),
-        };
-        assert_eq!(inner.tag, Tag::Multi);
-    }
-
-    #[test]
-    fn mode_n2_wsh_sortedmulti_multisig() {
-        let d = parse_for_mode(
-            "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
-            ScriptCtx::MultiSig,
-            2,
-        );
-        assert_eq!(determine_mode(&d), DescriptorMode::MultiSig);
-    }
-
-    // ---- C.2+C.3: bind_descriptor_keys (8 tests) ----
-
-    const TREZOR_24: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
-
-    fn trezor_master_fp() -> Fingerprint {
-        let m = bip39::Mnemonic::parse_in(bip39::Language::English, TREZOR_24).unwrap();
-        let seed = m.to_seed("");
-        let secp = Secp256k1::new();
-        let master = Xpriv::new_master(CliNetwork::Mainnet.network_kind(), &seed).unwrap();
-        master.fingerprint(&secp)
-    }
-
-    fn trezor_master_fp_hex() -> String {
-        let fp = trezor_master_fp();
-        hex_fp(&fp.to_bytes())
-    }
-
-    fn hex_fp(bytes: &[u8; 4]) -> String {
-        format!(
-            "{:02x}{:02x}{:02x}{:02x}",
-            bytes[0], bytes[1], bytes[2], bytes[3]
-        )
-    }
-
-    fn lex_resolve(template: &str) -> ResolvedPlaceholders {
-        let occs = lex_placeholders(template).unwrap();
-        resolve_placeholders(&occs).unwrap()
-    }
-
-    #[test]
-    fn bind_full_singlesig_with_correct_annotation() {
-        let fp_hex = trezor_master_fp_hex();
-        let template = format!("wpkh(@0[{fp_hex}/84'/0'/0']/<0;1>/*)");
-        let resolved = lex_resolve(&template);
-        let b = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[],
-        )
-        .unwrap();
-        assert_eq!(b.cosigners.len(), 1);
-        assert_eq!(b.keys.len(), 1);
-        assert!(b.entropy_at_0().is_some(), "full mode emits entropy");
-    }
-
-    #[test]
-    fn bind_full_singlesig_rejects_fp_mismatch() {
-        let template = "wpkh(@0[deadbeef/84'/0'/0']/<0;1>/*)";
-        let resolved = lex_resolve(template);
-        let err = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[],
-        )
-        .unwrap_err();
-        assert!(matches!(err, ToolkitError::DescriptorParse(_)));
-        assert!(err.message().contains("seed master fingerprint"));
-    }
-
-    #[test]
-    fn bind_full_singlesig_rejects_missing_annotation() {
-        let template = "wpkh(@0/<0;1>/*)";
-        let resolved = lex_resolve(template);
-        let err = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[],
-        )
-        .unwrap_err();
-        assert!(err.message().contains("origin annotation"));
-    }
-
-    #[test]
-    fn bind_watch_only_singlesig_with_xpub() {
-        // Use a valid xpub from existing test vectors.
-        let xpub = "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz";
-        let template = "wpkh(@0/<0;1>/*)";
-        let resolved = lex_resolve(template);
-        let b = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            None,
-            "",
-            CliLanguage::English,
-            Some(xpub),
-            Some("deadbeef"),
-            &[],
-        )
-        .unwrap();
-        assert!(b.entropy_at_0().is_none(), "watch-only mode omits entropy");
-        assert_eq!(b.cosigners.len(), 1);
-    }
-
-    #[test]
-    fn bind_watch_only_singlesig_rejects_anno_fp_mismatch() {
-        let xpub = "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz";
-        // Annotation fp `deadbeef` but --master-fingerprint is `cafef00d` → mismatch.
-        let template = "wpkh(@0[deadbeef/84'/0'/0']/<0;1>/*)";
-        let resolved = lex_resolve(template);
-        let err = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            None,
-            "",
-            CliLanguage::English,
-            Some(xpub),
-            Some("cafef00d"),
-            &[],
-        )
-        .unwrap_err();
-        assert!(err.message().contains("--master-fingerprint"));
-    }
-
-    #[test]
-    fn bind_full_multisig_n_minus_1_cosigners() {
-        let fp_hex = trezor_master_fp_hex();
-        // n=2 multisig: phrase supplies @0; --cosigner supplies @1.
-        let template = format!(
-            "wsh(sortedmulti(2,@0[{fp_hex}/48'/0'/0'/2']/<0;1>/*,@1[cafef00d/48'/0'/0'/2']/<0;1>/*))"
-        );
-        let resolved = lex_resolve(&template);
-        let xpub = Xpub::from_str(
-            "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz",
-        )
-        .unwrap();
-        let cosigner = CosignerSpec {
-            xpub,
-            master_fingerprint: Fingerprint::from_str("cafef00d").unwrap(),
-            path: Some(DerivationPath::from_str("48'/0'/0'/2'").unwrap()),
-        };
-        let b = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[cosigner],
-        )
-        .unwrap();
-        assert_eq!(b.cosigners.len(), 2);
-        assert!(b.entropy_at_0().is_some());
-    }
-
-    #[test]
-    fn bind_watch_only_multisig_n_cosigners() {
-        let template = "wsh(sortedmulti(2,@0[deadbeef/48'/0'/0'/2']/<0;1>/*,@1[cafef00d/48'/0'/0'/2']/<0;1>/*))";
-        let resolved = lex_resolve(template);
-        let xpub = Xpub::from_str(
-            "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz",
-        )
-        .unwrap();
-        let path = Some(DerivationPath::from_str("48'/0'/0'/2'").unwrap());
-        let c0 = CosignerSpec {
-            xpub,
-            master_fingerprint: Fingerprint::from_str("deadbeef").unwrap(),
-            path: path.clone(),
-        };
-        let c1 = CosignerSpec {
-            xpub,
-            master_fingerprint: Fingerprint::from_str("cafef00d").unwrap(),
-            path,
-        };
-        let b = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            None,
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[c0, c1],
-        )
-        .unwrap();
-        assert_eq!(b.cosigners.len(), 2);
-        assert!(b.entropy_at_0().is_none());
-    }
-
     // ---- A.2 (v0.4): BIP-388 distinct-key conformance ----
 
     fn ckd(cosigners: Vec<CosignerKeyInfo>) -> Result<(), ToolkitError> {
@@ -2743,125 +2110,6 @@ mod tests {
         ));
     }
 
-    // ---- C.5: descriptor-mode wire-bit-identical to template-mode (3 fixtures) ----
-
-    fn parse_synth_descriptor(template: &str, network: CliNetwork) -> crate::synthesize::Bundle {
-        let resolved = lex_resolve(template);
-        let binding = bind_descriptor_keys(
-            &resolved,
-            network,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[],
-        )
-        .unwrap();
-        let descriptor = parse_descriptor(template, &binding.keys, &binding.fingerprints).unwrap();
-        crate::synthesize::synthesize_descriptor(
-            &descriptor,
-            &binding.cosigners,
-            false,
-            bip39::Language::English,
-            crate::synthesize::Md1Form::Policy,
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn descriptor_bip84_matches_template_bip84_md1() {
-        use crate::derive::derive_full;
-        use crate::template::CliTemplate;
-        let acc = derive_full(
-            TREZOR_24,
-            "",
-            CliLanguage::English,
-            CliNetwork::Mainnet,
-            CliTemplate::Bip84,
-            0,
-        )
-        .unwrap();
-        let template_bundle = crate::synthesize::synthesize_full(
-            &acc.entropy,
-            acc.master_fingerprint,
-            acc.account_xpub,
-            CliTemplate::Bip84,
-            CliNetwork::Mainnet,
-            0,
-        )
-        .unwrap();
-        let fp_hex = trezor_master_fp_hex();
-        let descriptor_template = format!("wpkh(@0[{fp_hex}/84'/0'/0']/<0;1>/*)");
-        let descriptor_bundle = parse_synth_descriptor(&descriptor_template, CliNetwork::Mainnet);
-        assert_eq!(
-            descriptor_bundle.md1, template_bundle.md1,
-            "md1 must be byte-identical for descriptor expression of bip84 template"
-        );
-    }
-
-    #[test]
-    fn descriptor_bip86_matches_template_bip86_md1() {
-        use crate::derive::derive_full;
-        use crate::template::CliTemplate;
-        let acc = derive_full(
-            TREZOR_24,
-            "",
-            CliLanguage::English,
-            CliNetwork::Mainnet,
-            CliTemplate::Bip86,
-            0,
-        )
-        .unwrap();
-        let template_bundle = crate::synthesize::synthesize_full(
-            &acc.entropy,
-            acc.master_fingerprint,
-            acc.account_xpub,
-            CliTemplate::Bip86,
-            CliNetwork::Mainnet,
-            0,
-        )
-        .unwrap();
-        let fp_hex = trezor_master_fp_hex();
-        let descriptor_template = format!("tr(@0[{fp_hex}/86'/0'/0']/<0;1>/*)");
-        let descriptor_bundle = parse_synth_descriptor(&descriptor_template, CliNetwork::Mainnet);
-        assert_eq!(
-            descriptor_bundle.md1, template_bundle.md1,
-            "md1 must be byte-identical for descriptor expression of bip86 template"
-        );
-    }
-
-    #[test]
-    fn descriptor_bip44_matches_template_bip44_md1() {
-        use crate::derive::derive_full;
-        use crate::template::CliTemplate;
-        let acc = derive_full(
-            TREZOR_24,
-            "",
-            CliLanguage::English,
-            CliNetwork::Mainnet,
-            CliTemplate::Bip44,
-            0,
-        )
-        .unwrap();
-        let template_bundle = crate::synthesize::synthesize_full(
-            &acc.entropy,
-            acc.master_fingerprint,
-            acc.account_xpub,
-            CliTemplate::Bip44,
-            CliNetwork::Mainnet,
-            0,
-        )
-        .unwrap();
-        let fp_hex = trezor_master_fp_hex();
-        let descriptor_template = format!("pkh(@0[{fp_hex}/44'/0'/0']/<0;1>/*)");
-        let descriptor_bundle = parse_synth_descriptor(&descriptor_template, CliNetwork::Mainnet);
-        assert_eq!(
-            descriptor_bundle.md1, template_bundle.md1,
-            "md1 must be byte-identical for descriptor expression of bip44 template"
-        );
-    }
-
     // ---- v0.3.1: sortedmulti_a in tap-leaves (post-#910 + #915) ----
 
     #[test]
@@ -2899,162 +2147,6 @@ mod tests {
         };
         assert_eq!(*k, 2);
         assert_eq!(indices.len(), 2);
-    }
-
-    #[test]
-    fn descriptor_tr_sortedmulti_a_matches_template_tr_sortedmulti_a_md1() {
-        // Wire-bit-identical regression: descriptor-mode tr(@0, sortedmulti_a(...))
-        // must produce md1 byte-identical to template-mode --template tr-sortedmulti-a
-        // for matching keys/cosigners. This confirms the new Terminal::SortedMultiA
-        // walker arm produces the same Tag::SortedMultiA tree the template encoder
-        // has been producing since v0.3.0 (template-mode bypasses rust-miniscript).
-        use crate::parse::{CosignerSpec, MultisigPathFamily};
-        use crate::synthesize::synthesize_multisig_watch_only;
-        use crate::template::CliTemplate;
-
-        // Template-mode self-multisig bundle (v0.3.0 path: bypasses miniscript).
-        let mnemonic = bip39::Mnemonic::parse_in(bip39::Language::English, TREZOR_24).unwrap();
-        // Built from EXPLICIT per-account cosigners since
-        // `synthesize_multisig_full` was deleted -- same two keys the
-        // descriptor half derives below, so the byte-equality this cell
-        // asserts still compares like with like.
-        let tpl_secp = Secp256k1::new();
-        let tpl_master =
-            Xpriv::new_master(CliNetwork::Mainnet.network_kind(), &mnemonic.to_seed("")).unwrap();
-        let tpl_script = CliTemplate::TrSortedMultiA.bip48_script_type().unwrap_or(0);
-        let tpl_cosigners: Vec<CosignerSpec> = (0..2u32)
-            .map(|acct| {
-                let ps = MultisigPathFamily::Bip48.default_origin_path(
-                    CliNetwork::Mainnet,
-                    acct,
-                    tpl_script,
-                );
-                let path = DerivationPath::from_str(&ps).unwrap();
-                CosignerSpec {
-                    xpub: Xpub::from_priv(
-                        &tpl_secp,
-                        &tpl_master.derive_priv(&tpl_secp, &path).unwrap(),
-                    ),
-                    master_fingerprint: tpl_master.fingerprint(&tpl_secp),
-                    path: Some(path),
-                }
-            })
-            .collect();
-        let template_bundle = synthesize_multisig_watch_only(
-            &tpl_cosigners,
-            CliNetwork::Mainnet,
-            CliTemplate::TrSortedMultiA,
-            2, // threshold
-            0, // account
-            MultisigPathFamily::Bip48,
-            false, // privacy_preserving
-        )
-        .unwrap();
-
-        // Derive the same PER-SLOT xpubs the template produces: cosigner `i` at
-        // account `i`, one seed, distinct keys.
-        //
-        // This used to bind ONE xpub to both @0 and @1, mirroring what
-        // `synthesize_multisig_full` then did. That helper replicated a single
-        // key across every slot, which is a degenerate `sortedmulti_a(2, K, K)`
-        // -- satisfiable twice by one signer -- and it now derives per-account
-        // keys instead (operator ruling 2026-09-19: reusing a seed for
-        // different keys at different keypaths is fine, reusing a KEY is not).
-        // The fixture follows, because its whole job is to mirror the template.
-        let script_type = CliTemplate::TrSortedMultiA.bip48_script_type().unwrap_or(0);
-        let seed = mnemonic.to_seed("");
-        let secp = Secp256k1::new();
-        let master = Xpriv::new_master(CliNetwork::Mainnet.network_kind(), &seed).unwrap();
-        let master_fp = master.fingerprint(&secp);
-        let path_at = |account: u32| -> DerivationPath {
-            let p = MultisigPathFamily::Bip48.default_origin_path(
-                CliNetwork::Mainnet,
-                account,
-                script_type,
-            );
-            DerivationPath::from_str(&p).unwrap()
-        };
-        let xpub_at = |path: &DerivationPath| -> Xpub {
-            Xpub::from_priv(&secp, &master.derive_priv(&secp, path).unwrap())
-        };
-        let path = path_at(0);
-        let path1 = path_at(1);
-        let cosigner = CosignerSpec {
-            xpub: xpub_at(&path1),
-            master_fingerprint: master_fp,
-            path: Some(path1.clone()),
-        };
-
-        let anno_of = |p: &DerivationPath| -> String {
-            p.into_iter()
-                .map(|c| match c {
-                    ChildNumber::Hardened { index } => format!("{}'", index),
-                    ChildNumber::Normal { index } => format!("{}", index),
-                })
-                .collect::<Vec<_>>()
-                .join("/")
-        };
-        let path_anno = anno_of(&path);
-        let path_anno1 = anno_of(&path1);
-        let fp_hex = hex_fp(&master_fp.to_bytes());
-        // v0.48.0 (`toolkit-trmultia-nums-internal-key`): template-mode now emits
-        // the BIP-388 NUMS internal key, so the equivalent descriptor uses
-        // `tr(NUMS, sortedmulti_a(...))` (was `tr(@0, sortedmulti_a(@0,...))` —
-        // cosigner @0 doubling as the internal key, the pre-v0.48.0 shape).
-        let descriptor = format!(
-            "tr(NUMS,\
-             sortedmulti_a(2,@0[{fp_hex}/{path_anno}]/<0;1>/*,\
-             @1[{fp_hex}/{path_anno1}]/<0;1>/*))"
-        );
-
-        // Drive bind_descriptor_keys directly (descriptor n=2 → full multisig
-        // mode requires n-1 = 1 cosigner triple alongside --phrase for @0).
-        let resolved = lex_resolve(&descriptor);
-        let binding = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            Some(TREZOR_24),
-            "",
-            CliLanguage::English,
-            None,
-            None,
-            &[cosigner],
-        )
-        .unwrap();
-        let parsed = parse_descriptor(&descriptor, &binding.keys, &binding.fingerprints).unwrap();
-        let descriptor_bundle = crate::synthesize::synthesize_descriptor(
-            &parsed,
-            &binding.cosigners,
-            false,
-            bip39::Language::English,
-            crate::synthesize::Md1Form::Policy,
-        )
-        .unwrap();
-
-        assert_eq!(
-            descriptor_bundle.md1, template_bundle.md1,
-            "md1 must be byte-identical between descriptor-mode and template-mode \
-             tr-sortedmulti-a synthesis"
-        );
-    }
-
-    #[test]
-    fn bind_rejects_xpub_with_multisig() {
-        let template = "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))";
-        let resolved = lex_resolve(template);
-        let xpub = "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz";
-        let err = bind_descriptor_keys(
-            &resolved,
-            CliNetwork::Mainnet,
-            None,
-            "",
-            CliLanguage::English,
-            Some(xpub),
-            Some("deadbeef"),
-            &[],
-        )
-        .unwrap_err();
-        assert!(matches!(err, ToolkitError::ModeInputViolation { .. }));
     }
 
     // ---- A.7: parse_descriptor top-level orchestration (4 tests) ----
@@ -3603,9 +2695,8 @@ mod tests {
     fn substitute_nums_sentinel_replaces_tr_nums_with_hex() {
         let input = "tr(NUMS,and_v(v:pk([deadbeef/86h/0h/0h]@0),after(12000000)))";
         let out = substitute_nums_sentinel(input);
-        let expected = format!(
-            "tr({NUMS_H_POINT_X_ONLY_HEX},and_v(v:pk([deadbeef/86h/0h/0h]@0),after(12000000)))"
-        );
+        let expected =
+            format!("tr({NUMS_XONLY_HEX},and_v(v:pk([deadbeef/86h/0h/0h]@0),after(12000000)))");
         assert_eq!(out, expected);
     }
 
@@ -3616,7 +2707,7 @@ mod tests {
         // pattern-only.
         let input = "tr(NUMS)";
         let out = substitute_nums_sentinel(input);
-        let expected = format!("tr({NUMS_H_POINT_X_ONLY_HEX})");
+        let expected = format!("tr({NUMS_XONLY_HEX})");
         assert_eq!(out, expected);
     }
 
@@ -3754,9 +2845,7 @@ mod tests {
     #[test]
     fn detect_bare_tr_rejects_valid_internal_key_forms() {
         // After NUMS substitution: hex internal key.
-        assert!(!detect_bare_tr(&format!(
-            "tr({NUMS_H_POINT_X_ONLY_HEX},pk(@0))"
-        )));
+        assert!(!detect_bare_tr(&format!("tr({NUMS_XONLY_HEX},pk(@0))")));
         // Placeholder internal key.
         assert!(!detect_bare_tr("tr(@0)"));
         assert!(!detect_bare_tr("tr(@0,pk(@1))"));

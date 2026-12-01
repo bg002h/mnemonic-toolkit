@@ -85,7 +85,7 @@ fn every_vector_case_holds() {
         "phrase=@env:F687_SEED",
         "--to",
         "fingerprint",
-        "--template",
+        "--scheme",
         "bip84",
     ]);
     let cases = v["cases"].as_array().unwrap();
@@ -208,7 +208,7 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
             "@0.phrase=@env:F687_SEED",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--passphrase-stdin",
             "--json",
@@ -266,10 +266,10 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "restore",
                 "--from",
                 "phrase=@env:F687_SEED",
-                "--template",
+                "--scheme",
                 "bip84",
             ]),
-            s(&["restore", "--from", "phrase=-", "--template", "bip84"]),
+            s(&["restore", "--from", "phrase=-", "--scheme", "bip84"]),
         ),
         (
             "derive-child",
@@ -304,7 +304,7 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "@0.phrase=@env:F687_SEED",
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
             ]),
             s(&[
@@ -313,7 +313,7 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "@0.phrase=-",
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
             ]),
         ),
@@ -325,17 +325,11 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "phrase=@env:F687_SEED",
                 "--to",
                 "xpub",
-                "--template",
+                "--scheme",
                 "bip84",
             ]),
             s(&[
-                "convert",
-                "--from",
-                "phrase=-",
-                "--to",
-                "xpub",
-                "--template",
-                "bip84",
+                "convert", "--from", "phrase=-", "--to", "xpub", "--scheme", "bip84",
             ]),
         ),
         (
@@ -373,7 +367,7 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "verify-bundle",
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
                 "--slot",
                 "@0.phrase=@env:F687_SEED",
@@ -384,7 +378,7 @@ fn commands(dir: &std::path::Path) -> Vec<(&'static str, Vec<String>, Vec<String
                 "verify-bundle",
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
                 "--slot",
                 "@0.phrase=-",
@@ -645,7 +639,7 @@ fn verify_bundle_template_completion_takes_every_passphrase_form() {
             &format!("phrase=@env:{env}"),
             "--to",
             "xpub,fingerprint",
-            "--template",
+            "--scheme",
             "wsh-sortedmulti",
         ]);
         if pw.is_some() {
@@ -669,7 +663,7 @@ fn verify_bundle_template_completion_takes_every_passphrase_form() {
         "bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "wsh-sortedmulti",
         "--threshold",
         "2",
@@ -831,7 +825,7 @@ fn a_path_that_is_stdin_is_a_second_stdin_reader() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--slot",
             "@0.phrase=@env:F687_SEED",
@@ -898,7 +892,7 @@ fn non_utf8_input_is_refused_by_name_not_panicked() {
             "phrase=@env:F687_SEED",
             "--to",
             "fingerprint",
-            "--template",
+            "--scheme",
             "bip84",
             "--passphrase",
             "@env:F687_PP",
@@ -920,7 +914,7 @@ fn non_utf8_input_is_refused_by_name_not_panicked() {
             "phrase=@env:F687_SEED",
             "--to",
             "fingerprint",
-            "--template",
+            "--scheme",
             "bip84",
             "--allow-argv-secret",
             "--passphrase",
@@ -1235,7 +1229,7 @@ fn bip38_passphrase_takes_every_form() {
             "phrase=@env:F687_SEED",
             "--to",
             "bip38",
-            "--template",
+            "--scheme",
             "bip84",
             "--passphrase",
             "-",
@@ -1371,7 +1365,7 @@ fn verify_bundle_ms1_dash_reads_stdin() {
             "@0.phrase=@env:F687_SEED",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
         ]),
         b"",
@@ -1390,7 +1384,7 @@ fn verify_bundle_ms1_dash_reads_stdin() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         "@0.phrase=@env:F687_SEED",
@@ -1452,7 +1446,7 @@ fn a_terminal_gets_a_prompt_and_no_echo() {
         "phrase=@env:F687_SEED",
         "--to",
         "fingerprint",
-        "--template",
+        "--scheme",
         "bip84",
     ];
     for pp in [&["--passphrase", "-"][..], &["--passphrase-stdin"][..]] {
@@ -1519,7 +1513,7 @@ fn ctrl_c_and_ctrl_d_at_the_prompt_leave_a_working_terminal() {
         "phrase=@env:F687_SEED",
         "--to",
         "fingerprint",
-        "--template",
+        "--scheme",
         "bip84",
         "--passphrase",
         "-",
@@ -1559,7 +1553,7 @@ fn verify_bundle_ms1_dash_prompts_on_a_terminal() {
             "@0.phrase=@env:F687_SEED",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
         ]),
         b"",
@@ -1575,7 +1569,7 @@ fn verify_bundle_ms1_dash_prompts_on_a_terminal() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         "@0.phrase=@env:F687_SEED",
@@ -1620,7 +1614,7 @@ fn fold1_stdin_gaps_are_refused() {
                 "verify-bundle",
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
                 "--slot",
                 "@0.phrase=@env:F687_SEED",
@@ -1696,7 +1690,7 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
         "phrase=@env:F687_SEED",
         "--to",
         "fingerprint",
-        "--template",
+        "--scheme",
         "bip84",
         "--passphrase",
         "-",
@@ -1704,7 +1698,7 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
     let env = [("F687_SEED", SEED)];
     let p = "Enter passphrase: ";
     let label = "note: discarded";
-    for (what, writes, lines, text) in [
+    for (what, writes, lines, _masked_before) in [
         // F-687d: each discarded line is MASKED (<= 8 chars shown as is,
         // two-space indent); see drain_preview.json.
         ("paste", vec![&b"TREZOR\nline2\nline3\n"[..]], 2usize, "  line2\n  line3"),
@@ -1733,7 +1727,7 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
         );
         assert!(
             r.stderr.contains(&format!(
-                "{label} {lines} line(s) typed after the passphrase (not run, not used):\n{text}\n"
+                "{label} {lines} line(s) typed after the passphrase (not run, not used; not shown)\n"
             )),
             "{what}: {:?}",
             r.stderr
@@ -1743,7 +1737,10 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
             "{what}: left for the shell: {:?}",
             r.left_for_shell
         );
-        // Masked: never the seed's tail, never a raw escape byte.
+        // pp-s2-4 (T6): nothing typed is shown, not even a masked head.
+        assert!(!r.stderr.contains("abandon"), "{what}: text shown: {}", r.stderr);
+        assert!(!r.stderr.contains("chars)"), "{what}: counts shown: {}", r.stderr);
+        // Never the seed's tail, never a raw escape byte.
         assert!(!r.stderr.contains("about"), "{what}: the full line leaked: {}", r.stderr);
         assert!(!r.stderr.contains('\u{1b}'), "{what}: a raw ESC reached stderr");
         assert!(r.echo_after, "{what}: echo left off");
@@ -1803,7 +1800,7 @@ fn verify_bundle_ms1_prompt_drains_a_paste() {
             "@0.phrase=@env:F687_SEED",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
         ]),
         b"",
@@ -1819,7 +1816,7 @@ fn verify_bundle_ms1_prompt_drains_a_paste() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--template",
+        "--scheme",
         "bip84",
         "--slot",
         "@0.phrase=@env:F687_SEED",
@@ -1851,7 +1848,7 @@ fn verify_bundle_ms1_prompt_drains_a_paste() {
     );
     assert!(
         r.stderr
-            .contains("1 line(s) typed after the ms1 (not run, not used):\n  echo pwn\n"),
+            .contains("1 line(s) typed after the ms1 (not run, not used; not shown)\n"),
         "{}",
         r.stderr
     );
@@ -1897,7 +1894,7 @@ fn drain_target() -> (std::path::PathBuf, Vec<String>, Vec<(String, String)>) {
             "phrase=@env:F687_SEED",
             "--to",
             "fingerprint",
-            "--template",
+            "--scheme",
             "bip84",
             "--passphrase",
             "-",

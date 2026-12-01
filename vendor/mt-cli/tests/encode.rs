@@ -333,14 +333,22 @@ fn a_missing_bitcoin_cli_does_not_crash() {
     );
 }
 
-/// §8.2f: a transaction passed as a command-line argument lands in shell history
-/// and in `ps` for every user on the machine. `mt` reads from a file or stdin.
+/// §8.2f (FIX_mt_argv_1130, Brian Batch 5): a transaction passed as a
+/// command-line argument lands in shell history and in `ps` for every user on
+/// the machine. `mt` uses it as given and says so on stderr.
 #[test]
-fn there_is_no_way_to_pass_a_transaction_as_an_argument() {
+fn a_transaction_as_an_argument_is_used_and_warned() {
     let out = mt().args(["encode", &raw_hex()]).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
     assert!(
-        !out.status.success(),
-        "a positional transaction argument was accepted — §8.2f refuses this"
+        out.status.success(),
+        "a positional transaction argument is used as given: {err}"
+    );
+    assert!(
+        err.starts_with("warning: argument 2 (")
+            && err.contains("looks like a bearer string")
+            && err.contains("It was taken as transaction or PSBT input."),
+        "{err}"
     );
 }
 

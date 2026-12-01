@@ -41,7 +41,7 @@ for every secret-bearing invocation.
 
 - [`--from`](#mnemonic-restore-from) — seed source `ms1=`/`phrase=`/`entropy=`/`seedqr=` (required for single-sig)
 - [`--format`](#mnemonic-restore-format) — importable wallet-software payload via an `export-wallet` emitter
-- [`--template`](#mnemonic-restore-template) — restrict to a single single-sig wallet type
+- [`--scheme`](#mnemonic-restore-scheme) — restrict to a single single-sig wallet scheme
 - [`--network`](#mnemonic-restore-network) — Bitcoin network (default `mainnet`)
 - [`--language`](#mnemonic-restore-language) — BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`)
 - [`--account`](#mnemonic-restore-account) — BIP-32 account index(es) (default 0)
@@ -49,7 +49,7 @@ for every secret-bearing invocation.
 - [`--origin`](#mnemonic-restore-origin) — explicit BIP-32 origin path for a keyless single-sig template `md1`, or `@N=m/...` for a keyed `md1` key whose card carries none
 - [`--expect-wallet-id`](#mnemonic-restore-expect-wallet-id) — expected `WalletPolicyId` hex prefix for template-completion
 - [`--expect-fingerprint`](#mnemonic-restore-expect-fingerprint) — reference master fingerprint (mismatch → exit 1)
-- [`--expect-xpub`](#mnemonic-restore-expect-xpub) — reference account xpub (requires `--template`)
+- [`--expect-xpub`](#mnemonic-restore-expect-xpub) — reference account xpub (requires `--scheme`)
 - [`--allow-mismatch`](#mnemonic-restore-allow-mismatch) — emit descriptors even when a reference does not match
 - [`--passphrase`](#mnemonic-restore-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
 - [`--passphrase-stdin`](#mnemonic-restore-passphrase-stdin) — read `--passphrase` from stdin
@@ -92,14 +92,14 @@ typed `-` is refused.
 
 Emit an importable wallet-software payload via an
 [`export-wallet`](#mnemonic-export-wallet) emitter, instead of the
-plain restore document. Dropdown; twelve values. For single-sig this
-REQUIRES a single `--template` (one-descriptor-in / one-out);
-`--format` with no `--template` → exit 64. For multisig (`--md1`) mode
-the payload class matches `export-wallet --template <multisig>
+plain restore document. Dropdown; thirteen values. For single-sig this
+REQUIRES a single `--scheme` (one-descriptor-in / one-out);
+`--format` with no `--scheme` → exit 64. For multisig (`--md1`) mode
+the payload class matches `export-wallet --scheme <multisig>
 --format <X>`, built from the reconstructed cosigner keys + threshold —
-`--md1` mode needs NO `--template` for `--format` (the multisig shape
-comes from the card; a single-sig `--template` there is refused, so
-select [`(none)`](#mnemonic-restore-template-)).
+`--md1` mode needs NO `--scheme` for `--format` (the multisig shape
+comes from the card; a single-sig `--scheme` there is refused, so
+select [`(none)`](#mnemonic-restore-scheme-)).
 When set, the importable payload goes to stdout and the verification
 block goes to stderr so the payload pipes cleanly; with `--json` the
 payload is embedded as the `import_payload` field. The GUI renders this
@@ -119,6 +119,7 @@ flag with a `?` help-icon.
 - [`bsms`](#mnemonic-restore-format-bsms)
 - [`descriptor`](#mnemonic-restore-format-descriptor)
 - [`bitcoin-core-addresses`](#mnemonic-restore-format-bitcoin-core-addresses)
+- [`coldcard-edge`](#mnemonic-restore-format-coldcard-edge)
 
 ### `bitcoin-core` {#mnemonic-restore-format-bitcoin-core}
 
@@ -150,6 +151,12 @@ Coldcard generic JSON. See
 
 Coldcard multisig text. See
 [`export-wallet --format coldcard-multisig`](#mnemonic-export-wallet-format-coldcard-multisig).
+
+### `coldcard-edge` {#mnemonic-restore-format-coldcard-edge}
+
+Refused by restore (exit 2): restore does not run the Coldcard Edge
+checks. Restore with `descriptor`, then pass that descriptor to
+[`export-wallet --format coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge).
 
 ### `jade` {#mnemonic-restore-format-jade}
 
@@ -190,99 +197,99 @@ non-taproot multisig arms. See
 A bare BIP-380 descriptor. See
 [`export-wallet --format descriptor`](#mnemonic-export-wallet-format-descriptor).
 
-## `--template` {#mnemonic-restore-template}
+## `--scheme` {#mnemonic-restore-scheme}
 
 Restrict single-sig restore to a single wallet type; omit to emit all
 four (`bip44` / `bip49` / `bip84` / `bip86`). In single-sig mode a
 multisig template is refused (single-sig restore reconstructs multisig
-from `--md1`, not `--template`). The same 10 values as
-[`bundle --template`](#mnemonic-bundle-template), **plus** the GUI-only
+from `--md1`, not `--scheme`). The same 10 values as
+[`bundle --scheme`](#mnemonic-bundle-scheme), **plus** the GUI-only
 `(none)` unset sentinel below; for restore only the four single-sig
 values are meaningful (a multisig value refuses in single-sig mode). On
 a fresh form the dropdown materialises to `bip44` (the first option —
-`--template` has no schema default), so the reader selects `(none)` to
-clear it. `bundle`'s `--template` has no such sentinel — export-wallet
+`--scheme` has no schema default), so the reader selects `(none)` to
+clear it. `bundle`'s `--scheme` has no such sentinel — export-wallet
 and restore carry it; bundle / verify-bundle / convert stay at 10. The
 GUI renders this flag with a `?` help-icon.
 
-### Outline {#mnemonic-restore-template-outline}
+### Outline {#mnemonic-restore-scheme-outline}
 
-- [`bip44`](#mnemonic-restore-template-bip44)
-- [`bip49`](#mnemonic-restore-template-bip49)
-- [`bip84`](#mnemonic-restore-template-bip84)
-- [`bip86`](#mnemonic-restore-template-bip86)
-- [`wsh-multi`](#mnemonic-restore-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-restore-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-restore-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-restore-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-restore-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-restore-template-tr-sortedmulti-a)
-- [`(none)`](#mnemonic-restore-template-)
+- [`bip44`](#mnemonic-restore-scheme-bip44)
+- [`bip49`](#mnemonic-restore-scheme-bip49)
+- [`bip84`](#mnemonic-restore-scheme-bip84)
+- [`bip86`](#mnemonic-restore-scheme-bip86)
+- [`wsh-multi`](#mnemonic-restore-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-restore-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-restore-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-restore-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-restore-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-restore-scheme-tr-sortedmulti-a)
+- [`(none)`](#mnemonic-restore-scheme-)
 
-### `bip44` {#mnemonic-restore-template-bip44}
+### `bip44` {#mnemonic-restore-scheme-bip44}
 
-See [`bundle --template bip44`](#mnemonic-bundle-template-bip44).
+See [`bundle --scheme bip44`](#mnemonic-bundle-scheme-bip44).
 
-### `bip49` {#mnemonic-restore-template-bip49}
+### `bip49` {#mnemonic-restore-scheme-bip49}
 
-See [`bundle --template bip49`](#mnemonic-bundle-template-bip49).
+See [`bundle --scheme bip49`](#mnemonic-bundle-scheme-bip49).
 
-### `bip84` {#mnemonic-restore-template-bip84}
+### `bip84` {#mnemonic-restore-scheme-bip84}
 
-See [`bundle --template bip84`](#mnemonic-bundle-template-bip84).
+See [`bundle --scheme bip84`](#mnemonic-bundle-scheme-bip84).
 
-### `bip86` {#mnemonic-restore-template-bip86}
+### `bip86` {#mnemonic-restore-scheme-bip86}
 
-See [`bundle --template bip86`](#mnemonic-bundle-template-bip86).
+See [`bundle --scheme bip86`](#mnemonic-bundle-scheme-bip86).
 
-### `wsh-multi` {#mnemonic-restore-template-wsh-multi}
+### `wsh-multi` {#mnemonic-restore-scheme-wsh-multi}
 
 A multisig value — refused for single-sig restore (reconstruct multisig
-via `--md1`). See [`bundle --template wsh-multi`](#mnemonic-bundle-template-wsh-multi).
+via `--md1`). See [`bundle --scheme wsh-multi`](#mnemonic-bundle-scheme-wsh-multi).
 
-### `wsh-sortedmulti` {#mnemonic-restore-template-wsh-sortedmulti}
-
-Multisig — refused for single-sig restore. See
-[`bundle --template wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti).
-
-### `sh-wsh-multi` {#mnemonic-restore-template-sh-wsh-multi}
+### `wsh-sortedmulti` {#mnemonic-restore-scheme-wsh-sortedmulti}
 
 Multisig — refused for single-sig restore. See
-[`bundle --template sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi).
+[`bundle --scheme wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti).
 
-### `sh-wsh-sortedmulti` {#mnemonic-restore-template-sh-wsh-sortedmulti}
-
-Multisig — refused for single-sig restore. See
-[`bundle --template sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti).
-
-### `tr-multi-a` {#mnemonic-restore-template-tr-multi-a}
+### `sh-wsh-multi` {#mnemonic-restore-scheme-sh-wsh-multi}
 
 Multisig — refused for single-sig restore. See
-[`bundle --template tr-multi-a`](#mnemonic-bundle-template-tr-multi-a).
+[`bundle --scheme sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi).
 
-### `tr-sortedmulti-a` {#mnemonic-restore-template-tr-sortedmulti-a}
+### `sh-wsh-sortedmulti` {#mnemonic-restore-scheme-sh-wsh-sortedmulti}
 
 Multisig — refused for single-sig restore. See
-[`bundle --template tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a).
+[`bundle --scheme sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti).
 
-### `(none)` {#mnemonic-restore-template-}
+### `tr-multi-a` {#mnemonic-restore-scheme-tr-multi-a}
+
+Multisig — refused for single-sig restore. See
+[`bundle --scheme tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a).
+
+### `tr-sortedmulti-a` {#mnemonic-restore-scheme-tr-sortedmulti-a}
+
+Multisig — refused for single-sig restore. See
+[`bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a).
+
+### `(none)` {#mnemonic-restore-scheme-}
 
 The empty-string unset sentinel — **no template selected**. Like
-[`export-wallet --template (none)`](#mnemonic-export-wallet-template-),
+[`export-wallet --scheme (none)`](#mnemonic-export-wallet-scheme-),
 it is an **appended** entry the reader selects deliberately: restore's
-`--template` still materialises to `bip44` on load, so choosing `(none)`
-clears `--template` from the assembled argv and flips
-`has_value("--template")` to false. Its restore semantics differ from
+`--scheme` still materialises to `bip44` on load, so choosing `(none)`
+clears `--scheme` from the assembled argv and flips
+`has_value("--scheme")` to false. Its restore semantics differ from
 export-wallet's, and depend on the restore mode:
 
 - **Single-sig restore** (`--from <seed>`, no `--md1`): `(none)` is the
-  honest "emit all four" affordance — with no `--template`, restore
+  honest "emit all four" affordance — with no `--scheme`, restore
   emits the full `bip44` / `bip49` / `bip84` / `bip86` descriptor set
   (the flag's own omit-to-emit-all default), rather than restricting to
   one wallet type.
 - **Multisig-cosigner restore** (`--md1 <card>`): `(none)` **removes a
-  single-sig template the CLI refuses**. A single-sig `--template` in
-  `--md1` mode is a mode violation — `mnemonic restore --md1 … --template
+  single-sig template the CLI refuses**. A single-sig `--scheme` in
+  `--md1` mode is a mode violation — `mnemonic restore --md1 … --scheme
   bip84` **exits 2** — but the GUI form materialises `bip44` on load, so
   a reader driving a multisig restore had to know to change it.
   Selecting `(none)` clears the inert, refused flag so the multisig
@@ -293,7 +300,7 @@ export-wallet's, and depend on the restore mode:
 
 Like export-wallet's, it is a GUI-render-scoped affordance only — the
 toolkit's projected conditional rules are unchanged; it emits no
-`--template` token and never leaks an empty string into the argv echo or
+`--scheme` token and never leaks an empty string into the argv echo or
 the masked copy-command string.
 
 ## `--network` {#mnemonic-restore-network}
@@ -404,23 +411,25 @@ The GUI renders this as a Number widget; no `?` help-icon.
 
 ## `--origin` {#mnemonic-restore-origin}
 
-(#28) Explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for completing a
-**keyless single-sig template** `md1`
-([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template));
-overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
-default. Only meaningful for keyless single-sig template restore;
-ignored otherwise. When supplied, `--expect-wallet-id` is NOT checked
+Explicit BIP-32 origin path of the account key (e.g. `m/84'/0'/7'`),
+overriding the template's canonical `m/<purpose>'/<coin>'/<account>'`
+default. Single-sig restore (no `--md1`) derives at it as one wallet
+(its purpose, `44'`/`49'`/`84'`/`86'`, names the type when `--scheme`
+is not given; another purpose needs `--scheme`) and refuses a typed
+`--account`; completing a **keyless
+template** `md1`
+([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template))
+takes it as the own key's origin (`m/...` only for a multisig template). A one-key wallet's key is `@0`, so `@0=m/...` is the same path; the same path given twice is one path, and two different paths are refused (exit 2). Its coin type (`0h`/`1h`) must agree
+with `--network`. When supplied, `--expect-wallet-id` is NOT checked
 (a different preimage). The GUI renders this as a Text widget.
 
 **Keyed `--md1` (Brian's ruling of 2026-11-26).** A key whose card
 carries NO origin is refused (exit 2) unless a seed (`--from`) finds it
 or you state its path: `--origin @N=m/...` (repeat it per key; a bare
 `m/...` for a single-key card), or, for a single-key card, the
-single-sig `--template` the card was made with. Restore checks the path
+single-sig `--scheme` the card was made with. Restore checks the path
 against the depth and child number of any `--cosigner @N` xpub given
-(exit 1 on a mismatch), refuses any path but `m` for a key the card
-proves to be the master key (exit 1; its own fingerprint is the card's), renders
-the key at that path, marks it
+(exit 1 on a mismatch), renders the key at that path, marks it
 "asserted by you, not on the card" on stderr and beside the key in the
 output (`--json`: `origin_source: "asserted"`, status `unverified`), and
 exits 4; a refused cross-check (`✗ MISMATCH`, nothing written) exits 1. An mk1 card given with
@@ -428,7 +437,25 @@ exits 4; a refused cross-check (`✗ MISMATCH`, nothing written) exits 1. An mk1
 instead (labelled `origin from its mk1 card`, exit 0 when every
 origin is on a card); a `--origin @N` that differs from it is refused
 (exit 1). A key whose
-card carries an origin cannot be given one (exit 2). The CLI takes
+card carries an origin cannot be given one (exit 2). An empty or
+malformed value is refused (exit 2), never read as `m`.
+
+A key the card proves to be the master key (its own fingerprint, the
+first 4 bytes of the hash160 of its public key, is the fingerprint the
+card records for it; Brian's ruling of 2026-11-26 17:33Z) needs no
+`--origin`: restore resolves it to `m`, shows the origin as `m`, warns
+that the wallet sits on the master key, labels it `--json`
+`origin_source: "master"`, and exits 0 unless another key's origin is
+asserted. The proof is only as good as the card's fingerprint field: a
+card that records the key's own fingerprint instead of the seed's
+master fingerprint (forged, or minted with that fingerprint typed by
+mistake) matches too, so the warning asks you to confirm with
+`--cosigner @N=<the master xpub from your wallet>` (depth 0) or
+`--from` (the addresses are the same either way). `--origin @N=m` for it
+gives the same result; any other path for it, `--scheme` included, is
+refused (exit 1). `--format coldcard` and `--format jade` refuse such a
+wallet (exit 2; their multisig file is not written for a cosigner at the master
+node) and point to `sparrow`, `bitcoin-core` or `descriptor`. The CLI takes
 `--origin` more than once in this form; the GUI's Text widget passes one
 value (FOLLOWUP `gui-restore-origin-repeating`).
 
@@ -455,7 +482,7 @@ widget.
 
 ## `--expect-xpub` {#mnemonic-restore-expect-xpub}
 
-Reference account xpub. Requires `--template` (single-sig only).
+Reference account xpub. Requires `--scheme` (single-sig only).
 Mismatch → exit 1 unless `--allow-mismatch`. The GUI renders this as a
 Text widget.
 
@@ -629,7 +656,7 @@ the recorded value looks wrong.
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
    ```
 
-3. Set `--template` to `bip84`, `--network` to `mainnet`. Optionally
+3. Set `--scheme` to `bip84`, `--network` to `mainnet`. Optionally
    set `--expect-fingerprint` to `73c5da0a` to hard-gate the
    passphrase-correctness oracle.
 4. Click **Run**. The run-confirm modal appears; on Linux its argv
@@ -651,8 +678,8 @@ you know the reference itself is wrong.
 | Trigger | Refusal |
 |---|---|
 | `--from` with a non-seed node (`xpub` / `xprv` / `wif`) | exit 2 (an invalid input: `--from xpub is not a seed source for restore`) — restore needs a master secret |
-| `--format` without `--template` (single-sig) | exit 64 — `--format` needs one `--template` (one-in/one-out) |
-| `--template <multisig value>` (single-sig restore) | refused — reconstruct multisig via `--md1` |
+| `--format` without `--scheme` (single-sig) | exit 64 — `--format` needs one `--scheme` (one-in/one-out) |
+| `--scheme <multisig value>` (single-sig restore) | refused — reconstruct multisig via `--md1` |
 | `--expect-fingerprint` / `--expect-xpub` mismatch | exit 1 (`RestoreMismatch`) unless `--allow-mismatch` |
 | `--expect-fingerprint` not 8 hex digits, or `--expect-xpub` not an extended public key | exit 2, even with `--allow-mismatch` |
 | `--cosigner @N=` mismatch against the md1 slot | exit 1 unless `--allow-mismatch` |

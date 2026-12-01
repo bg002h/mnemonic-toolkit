@@ -161,7 +161,9 @@ fn export_wallet_emits_watch_only() {
         .args([
             "export-wallet",
             "--descriptor",
-            "wpkh([704c7836/84h/0h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/0/*)",
+            // A test key at a coin-1 origin: a coin-0 origin under a tpub is a
+            // network contradiction (Spec A R1.5), not what this pins.
+            "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/0/*)",
             "--network",
             "testnet",
         ])
@@ -278,7 +280,7 @@ fn bundle_seed_emits_private_key_material() {
             &slot,
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--no-engraving-card",
         ])
@@ -300,7 +302,8 @@ fn bundle_descriptor_emits_watch_only() {
         .args([
             "bundle",
             "--descriptor",
-            "wpkh([704c7836/84h/0h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
+            // Spec B unit 8a: a tpub at a coin-0 origin is TX-S; coin 1h here.
+            "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
             "--network",
             "testnet",
             "--no-engraving-card",
@@ -320,13 +323,7 @@ fn convert_to_xprv_emits_private_key_material() {
     let s = stderr(
         &mnemonic()
             .args([
-                "convert",
-                "--from",
-                &from_arg,
-                "--to",
-                "xprv",
-                "--template",
-                "bip84",
+                "convert", "--from", &from_arg, "--to", "xprv", "--scheme", "bip84",
             ])
             .output()
             .unwrap(),
@@ -340,13 +337,7 @@ fn convert_to_xpub_emits_watch_only() {
     let w = stderr(
         &mnemonic()
             .args([
-                "convert",
-                "--from",
-                &from_arg,
-                "--to",
-                "xpub",
-                "--template",
-                "bip84",
+                "convert", "--from", &from_arg, "--to", "xpub", "--scheme", "bip84",
             ])
             .output()
             .unwrap(),
@@ -360,13 +351,7 @@ fn convert_to_path_only_is_inert() {
     let s = stderr(
         &mnemonic()
             .args([
-                "convert",
-                "--from",
-                &from_arg,
-                "--to",
-                "path",
-                "--template",
-                "bip84",
+                "convert", "--from", &from_arg, "--to", "path", "--scheme", "bip84",
             ])
             .output()
             .unwrap(),
@@ -577,7 +562,7 @@ fn verify_bundle_normal_is_inert() {
                 &format!("@0.phrase={ABANDON}"),
                 "--network",
                 "mainnet",
-                "--template",
+                "--scheme",
                 "bip84",
                 "--json",
                 "--no-engraving-card",
@@ -595,7 +580,7 @@ fn verify_bundle_normal_is_inert() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--template",
+            "--scheme",
             "bip84",
             "--slot",
             &format!("@0.phrase={ABANDON}"),

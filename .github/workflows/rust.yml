@@ -29,7 +29,7 @@ on:
     # agents, not the human. There is no `paths:` filter: every job runs and
     # reports, and ci/docs-only.sh skips the build and test steps when every
     # changed file is documentation (ci/docs-only-paths.txt).
-    branches: [master]
+    branches: [master, 'ci/**']
   workflow_dispatch:
     inputs:
       full:
@@ -524,6 +524,12 @@ jobs:
       - name: cargo clippy --all-targets -- -D warnings
         if: steps.docs.outputs.docs_only != 'true'
         run: cargo clippy --all-targets -- -D warnings
+
+      # Secret row tk-slip39-ci-clippy-feature-on: the feature-on slip39 test-RNG
+      # code is cfg-gated out of the default lint above; lint it with the feature on.
+      - name: cargo clippy --all-targets --features slip39-test-rng -- -D warnings
+        if: steps.docs.outputs.docs_only != 'true'
+        run: cargo clippy -p mnemonic-toolkit --all-targets --features slip39-test-rng -- -D warnings
 
   lib-cross-platform:
     # v0.14.1 — added after the v0.14.0 release because the GUI's Windows

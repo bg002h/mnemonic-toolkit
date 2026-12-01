@@ -230,11 +230,20 @@ pub struct ConvertArgs {
     #[arg(long)]
     pub network: Option<CliNetwork>,
 
-    #[arg(long)]
+    /// Named wallet scheme (single-sig BIP-44/49/84/86 derivation schemes, or the
+    /// BIP-388 common multisig schemes); picks the derivation path (with
+    /// --account) and, for --to address, the script type.
+    // `--scheme` stays accepted as a hidden alias (renamed 2026-11-26).
+    #[arg(
+        id = "scheme",
+        long = "scheme",
+        value_name = "SCHEME",
+        alias = "template"
+    )]
     pub template: Option<CliTemplate>,
 
     /// BIP-32 derivation path from the master key, literal form `m/...`. Overrides the
-    /// --template/--account path for --to xpub/xprv; required for --to wif, --to address
+    /// --scheme/--account path for --to xpub/xprv; required for --to wif, --to address
     /// (from a seed) and composite --to bip38. Refused where no requested target uses it.
     #[arg(long, verbatim_doc_comment)]
     pub path: Option<String>,
@@ -343,7 +352,7 @@ pub struct ConvertArgs {
     ///   p2sh-p2wpkh  nested-segwit single-sig
     ///   p2tr         taproot single-sig
     ///
-    /// If absent and `--template` is supplied, inferred from the
+    /// If absent and `--scheme` is supplied, inferred from the
     /// template (`bip44` → p2pkh, `bip84` → p2wpkh, `bip49` → p2sh-p2wpkh,
     /// `bip86` → p2tr); else refused. (SPEC v0.7 §10.a; P2PKH added v0.26.0)
     #[arg(long = "script-type", value_parser = parse_script_type_arg, verbatim_doc_comment)]
@@ -363,6 +372,43 @@ pub struct ConvertArgs {
     /// Emit a single JSON object on stdout instead of multi-line text.
     #[arg(long)]
     pub json: bool,
+
+    /// Write the `phrase` output to a NEW owner-only (0600 on Unix; Windows
+    /// and some mounts cannot restrict it, and say so) file in DIR instead of
+    /// stdout, named `seed-<local date>-<fingerprint>[-<passphrase
+    /// fingerprint>][-<language>].txt`.
+    /// Needs `--to phrase`. DIR must already exist and is never created; a
+    /// symlink to a directory is followed. The file holds the bare words and
+    /// one newline (`bundle --slot @0.phrase=- < FILE` and `ms encode --in
+    /// FILE` read it back). Nothing is ever replaced: the same words already at
+    /// the name are left as they are ("already saved"); anything else there is
+    /// refused. The fingerprint in the name links the file to the wallet for
+    /// anyone who sees the name. The file is a plaintext seed on disk: backups,
+    /// sync, root and any process running as you can read it; for a durable
+    /// backup, encode it with `ms encode` and engrave the card.
+    #[arg(long = "phrase-out-dir", value_name = "DIR")]
+    pub phrase_out_dir: Option<std::path::PathBuf>,
+
+    /// Add the passphrase-applied master fingerprint to the --phrase-out-dir
+    /// file name, after the raw one. Needs a non-empty --passphrase, which is
+    /// never written to the file or the name. WARNING: it gives anyone holding
+    /// the file an offline passphrase checker (the file holds the words and the
+    /// name holds the target), so a weak passphrase stops protecting a stolen
+    /// file.
+    #[arg(long = "name-with-passphrase-fp", requires = "phrase_out_dir")]
+    pub name_with_passphrase_fp: bool,
+
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
+    #[arg(long = "accept-coin-type-mismatch")]
+    pub accept_coin_type_mismatch: bool,
+}
+
+/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
+/// struct as a plain `String`; scrub it when the struct drops.
+impl Drop for ConvertArgs {
+    fn drop(&mut self) {
+        crate::passphrase_input::scrub_passphrase(&mut self.passphrase);
+    }
 }
 
 /// SPEC v0.7 §10.a — script-type selector for the `(Xpub, Address)` edge.
@@ -402,7 +448,7 @@ pub fn parse_script_type_arg(s: &str) -> Result<ScriptType, String> {
     }
 }
 
-/// SPEC v0.7 §10.a — infer script-type from `--template` when `--script-type`
+/// SPEC v0.7 §10.a — infer script-type from `--scheme` when `--script-type`
 /// is absent. Single-sig templates (`bip44` / `bip49` / `bip84` / `bip86`)
 /// map cleanly; multisig templates return None (refused upstream as
 /// `refusal_address_script_type_unknown_template`).
@@ -464,7 +510,13 @@ struct ConvertJson<'a> {
 #[derive(Serialize)]
 struct ConvertJsonEntry<'a> {
     node: &'a str,
-    value: String,
+    // `None` only for the `--phrase-out-dir` phrase entry (schema "2").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    already_saved: Option<bool>,
 }
 
 // ============================================================================
@@ -489,13 +541,13 @@ fn refusal_sibling_pivot(from: NodeType, to: NodeType) -> ToolkitError {
 
 fn refusal_xpub_to_mk1() -> ToolkitError {
     ToolkitError::ConvertRefusal(
-        "--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --template ...' to emit a complete bundle.".into(),
+        "--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.".into(),
     )
 }
 
 fn refusal_phrase_entropy_to_wif_no_path() -> ToolkitError {
     ToolkitError::Usage(
-        "--to wif requires explicit --path; supply a BIP-32 path producing a leaf privkey (the toolkit does not auto-default a path from --template/--account).".into(),
+        "--to wif requires explicit --path; supply a BIP-32 path producing a leaf privkey (the toolkit does not auto-default a path from --scheme/--account).".into(),
     )
 }
 
@@ -661,13 +713,13 @@ fn refusal_address_no_path() -> ToolkitError {
 
 fn refusal_address_no_script_type() -> ToolkitError {
     ToolkitError::Usage(
-        "--to address requires --script-type <p2pkh|p2wpkh|p2sh-p2wpkh|p2tr> or --template (script-type inferred from template).".into(),
+        "--to address requires --script-type <p2pkh|p2wpkh|p2sh-p2wpkh|p2tr> or --scheme (script-type inferred from template).".into(),
     )
 }
 
 fn refusal_address_script_type_unknown_template() -> ToolkitError {
     ToolkitError::Usage(
-        "--template does not infer a single-sig --script-type for --to address (bip44/bip49/bip84/bip86 supported; multisig templates require explicit --script-type).".into(),
+        "--scheme does not infer a single-sig --script-type for --to address (bip44/bip49/bip84/bip86 supported; multisig templates require explicit --script-type).".into(),
     )
 }
 
@@ -953,8 +1005,16 @@ pub fn run<R: Read, W: Write, E: Write>(
         ));
     }
 
+    // SPEC_convert_phrase_out_dir §2.1 — `(Phrase, Phrase)` is admitted only
+    // under `--phrase-out-dir` (it re-renders the typed words canonically);
+    // without the flag the identity-barrier refusal stays byte-identical.
+    let out_dir: Option<&std::path::Path> = args.phrase_out_dir.as_deref();
+
     // 4) §3 refusal pre-check.
     for &t in &targets {
+        if out_dir.is_some() && primary.node == NodeType::Phrase && t == NodeType::Phrase {
+            continue;
+        }
         if let Some(e) = classify_edge(primary.node, t) {
             return Err(e);
         }
@@ -1003,6 +1063,27 @@ pub fn run<R: Read, W: Write, E: Write>(
     //      makes, run here so they exit 64 before any input is read.
     precheck_target_settings(primary.node, &targets, args, bip38_pp_given)?;
 
+    // 5.d) SPEC_convert_phrase_out_dir §2.5 — `--phrase-out-dir` refusals,
+    //      before anything is computed or written. Exit-code spec: the flag
+    //      combinations are judged from argv (64, test 1); a directory that is
+    //      missing or not a directory is a system failure (32, test 2). A
+    //      passphrase that is given but empty is an input value, checked
+    //      once the passphrase is read (below).
+    if let Some(dir) = out_dir {
+        if !targets.contains(&NodeType::Phrase) {
+            return Err(ToolkitError::Usage(
+                "--phrase-out-dir needs --to phrase (it saves the phrase output to a file)".into(),
+            ));
+        }
+        if args.name_with_passphrase_fp && !pp_given {
+            return Err(ToolkitError::Usage(NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into()));
+        }
+        crate::phrase_file::check_dir(dir)?;
+        if let Some(w) = crate::phrase_file::dir_writable_warning(dir) {
+            let _ = writeln!(stderr, "{w}");
+        }
+    }
+
     // cycle-14 (L22): wrap the stdin/argv passphrase secret in Zeroizing so it
     // scrubs on drop (these handler-scope locals linger for the whole run() and
     // are mlock-pinned below — mlock prevents swap-out but does NOT scrub).
@@ -1013,6 +1094,18 @@ pub fn run<R: Read, W: Write, E: Write>(
     } else {
         args.passphrase.clone().map(zeroize::Zeroizing::new)
     };
+
+    // SPEC_convert_phrase_out_dir §2.5 — the passphrase was given on argv
+    // (checked above) but its value is empty: an input that cannot serve the
+    // verb (spec test 6, exit 2).
+    if args.name_with_passphrase_fp
+        && out_dir.is_some()
+        && effective_passphrase.as_deref().is_none_or(|p| p.is_empty())
+    {
+        return Err(ToolkitError::BadInput(
+            NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into(),
+        ));
+    }
 
     // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the
     // BIP-38 Scrypt passphrase channel from stdin (preserves NULLs).
@@ -1070,7 +1163,9 @@ pub fn run<R: Read, W: Write, E: Write>(
     });
     // SPEC v0.7 §12 — BIP-38 uses Scrypt (not PBKDF2) but the passphrase IS
     // meaningful; suppress the "ignored" warning for BIP-38 edges.
-    let edge_uses_passphrase = edge_uses_pbkdf2 || bip38_edge;
+    // SPEC_convert_phrase_out_dir §2.4 — `--name-with-passphrase-fp` uses the
+    // passphrase for the file name's second fingerprint.
+    let edge_uses_passphrase = edge_uses_pbkdf2 || bip38_edge || args.name_with_passphrase_fp;
     if effective_passphrase.is_some() && !edge_uses_passphrase {
         let _ = writeln!(
             stderr,
@@ -1084,6 +1179,24 @@ pub fn run<R: Read, W: Write, E: Write>(
             stderr,
             "warning: --bip38-passphrase ignored on this edge (no BIP-38 source/target)",
         );
+    }
+
+    // 7.b) The network rule (Spec B unit 8a, R8a.3-R8a.5, R8a.13-R8a.17,
+    // R8a.24): a key source's version against the run (every `--to`, N4), an
+    // mk1's own origin coin type against its key, a seed's `--path` coin type
+    // against the run. Before any output and before step 7's advisory.
+    let rule_run = crate::network_rule::RunNet::from_opt(args.network);
+    {
+        let sources = convert_network_sources(primary.node, &primary_value, args.path.as_deref());
+        let mut input =
+            crate::network_rule::Input::new(rule_run, sources, crate::network_rule::Thing::Key);
+        // A seed typed now names no network (N6); no other input of convert
+        // is read as a kept artifact without a network (reading in the plan's
+        // implementation notes).
+        input.reads_kept = false;
+        input.seed_only = true;
+        input.accept_coin_type = args.accept_coin_type_mismatch;
+        crate::network_rule::enforce(&input, stderr)?;
     }
 
     // 7) §2 wif→xpub sentinel warning (chain-code zeroed; not BIP-32 derivable).
@@ -1109,48 +1222,49 @@ pub fn run<R: Read, W: Write, E: Write>(
         pbkdf2_passphrase,
         bip38_passphrase,
     );
-    let (mut outputs, input_variant, electrum_seed_version, path_hint) = match computed {
-        Ok(o) => o,
-        Err(orig) => {
-            // v0.22.0 auto-fire — on Ms1 / Mk1 sibling-codec decode failures,
-            // attempt BCH correction and short-circuit with the repair's status on success.
-            // Falls through to typed `orig` if repair fails or the original
-            // error wasn't a decode-class failure. Per D6 / §2.5 standalone
-            // `repair` subcommand ignores --no-auto-repair; here we honor it.
-            // v0.25.0 §2.B — use `effective_no_auto_repair` (TTY-aware) so
-            // piped invocations skip auto-fire by default; see top-of-fn.
-            if !effective_no_auto_repair {
-                let repair_kind = match primary.node {
-                    NodeType::Ms1 => Some(crate::repair::CardKind::Ms1),
-                    NodeType::Mk1 => Some(crate::repair::CardKind::Mk1),
-                    _ => None,
-                };
-                let is_codec_decode_err =
-                    matches!(&orig, ToolkitError::MsCodec(_) | ToolkitError::MkCodec(_));
-                if let (Some(kind), true) = (repair_kind, is_codec_decode_err) {
-                    let chunks: Vec<String> = if kind == crate::repair::CardKind::Mk1 {
-                        primary_value
-                            .split_whitespace()
-                            .map(|s| s.to_string())
-                            .collect()
-                    } else {
-                        // cycle-14 (L22): Deref Zeroizing<String> → owned String
-                        // so both arms unify to Vec<String> (no behavior change).
-                        vec![primary_value.to_string()]
+    let (mut outputs, input_variant, electrum_seed_version, path_hint, phrase_language) =
+        match computed {
+            Ok(o) => o,
+            Err(orig) => {
+                // v0.22.0 auto-fire — on Ms1 / Mk1 sibling-codec decode failures,
+                // attempt BCH correction and short-circuit with the repair's status on success.
+                // Falls through to typed `orig` if repair fails or the original
+                // error wasn't a decode-class failure. Per D6 / §2.5 standalone
+                // `repair` subcommand ignores --no-auto-repair; here we honor it.
+                // v0.25.0 §2.B — use `effective_no_auto_repair` (TTY-aware) so
+                // piped invocations skip auto-fire by default; see top-of-fn.
+                if !effective_no_auto_repair {
+                    let repair_kind = match primary.node {
+                        NodeType::Ms1 => Some(crate::repair::CardKind::Ms1),
+                        NodeType::Mk1 => Some(crate::repair::CardKind::Mk1),
+                        _ => None,
                     };
-                    // try_repair_and_short_circuit is always-Err on
-                    // repair-success; `?` propagates RepairShortCircuit
-                    // (the repair's status) up to main.rs's special-case. v0.22.1 D20:
-                    // pass `args.json` so the auto-fire emits a JSON
-                    // envelope on stdout when the caller expected JSON.
-                    crate::repair::try_repair_and_short_circuit(
-                        kind, &chunks, stdout, stderr, args.json,
-                    )?;
+                    let is_codec_decode_err =
+                        matches!(&orig, ToolkitError::MsCodec(_) | ToolkitError::MkCodec(_));
+                    if let (Some(kind), true) = (repair_kind, is_codec_decode_err) {
+                        let chunks: Vec<String> = if kind == crate::repair::CardKind::Mk1 {
+                            primary_value
+                                .split_whitespace()
+                                .map(|s| s.to_string())
+                                .collect()
+                        } else {
+                            // cycle-14 (L22): Deref Zeroizing<String> → owned String
+                            // so both arms unify to Vec<String> (no behavior change).
+                            vec![primary_value.to_string()]
+                        };
+                        // try_repair_and_short_circuit is always-Err on
+                        // repair-success; `?` propagates RepairShortCircuit
+                        // (the repair's status) up to main.rs's special-case. v0.22.1 D20:
+                        // pass `args.json` so the auto-fire emits a JSON
+                        // envelope on stdout when the caller expected JSON.
+                        crate::repair::try_repair_and_short_circuit(
+                            kind, &chunks, stdout, stderr, args.json,
+                        )?;
+                    }
                 }
+                return Err(orig);
             }
-            return Err(orig);
-        }
-    };
+        };
 
     // v0.37.11 — non-English BIP-39 wordlist advisory (path A of the `mnem`
     // footgun): a language-agnostic target — raw entropy OR an ms1 card — drops
@@ -1231,21 +1345,28 @@ pub fn run<R: Read, W: Write, E: Write>(
                 if *node == NodeType::Xpub {
                     let xpub = bip32::Xpub::from_str(value)
                         .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-                    // cycle-5 S-NET (M14): the only existing guard requires
-                    // --network to be PRESENT (§5.a), not to AGREE with the
-                    // xpub's own version bytes. Re-emitting a tpub into a
-                    // mainnet `--network zpub` family would mint a wrong-network
-                    // artifact — refuse fail-closed before the prefix swap.
-                    crate::network::assert_network_agrees(
-                        xpub.network,
-                        network.network_kind(),
-                        "convert: --xpub-prefix",
-                    )?;
+                    // M14: the network rule (step 7.b) refused a key source
+                    // of another class than the run, so this xpub agrees.
                     *value = apply_xpub_prefix(&xpub, prefix, network);
                 }
             }
         }
     }
+
+    // 8.b) SPEC_convert_phrase_out_dir §2.2 — the file write (or the "already
+    //      saved" verdict) happens before a single stdout byte. The phrase
+    //      leaves `outputs`, so it is never printed and the stdout
+    //      private-material advisory below no longer counts it.
+    let saved = match out_dir {
+        Some(dir) => Some(save_phrase_file(
+            dir,
+            &mut outputs,
+            phrase_language,
+            args.name_with_passphrase_fp.then_some(pbkdf2_passphrase),
+            stderr,
+        )?),
+        None => None,
+    };
 
     // 9) Emit.
     if args.json {
@@ -1257,15 +1378,30 @@ pub fn run<R: Read, W: Write, E: Write>(
         } else {
             Some(primary_value.as_str())
         };
-        let entries: Vec<ConvertJsonEntry> = outputs
+        let mut entries: Vec<ConvertJsonEntry> = outputs
             .iter()
             .map(|(node, value)| ConvertJsonEntry {
                 node: node.as_str(),
-                value: value.clone(),
+                value: Some(value.clone()),
+                path: None,
+                already_saved: None,
             })
             .collect();
+        // One phrase entry however many times `--to phrase` was given, at the
+        // first phrase target's position; schema "2" only under the flag.
+        if let Some(sv) = &saved {
+            entries.insert(
+                sv.index.min(entries.len()),
+                ConvertJsonEntry {
+                    node: NodeType::Phrase.as_str(),
+                    value: None,
+                    path: Some(sv.path.clone()),
+                    already_saved: Some(sv.already_saved),
+                },
+            );
+        }
         let env = ConvertJson {
-            schema_version: "1",
+            schema_version: if saved.is_some() { "2" } else { "1" },
             from_node: primary.node.as_str(),
             from_value,
             to: entries,
@@ -1297,10 +1433,184 @@ pub fn run<R: Read, W: Write, E: Write>(
         .filter_map(|(n, _)| convert_target_class(*n))
         .collect();
     if let Some(c) = crate::secret_advisory::worst_class_on_stdout(&classes) {
+        if c == crate::secret_advisory::OutputClass::PrivateKeyMaterial {
+            // N12: secret output can only come from secret input here.
+            crate::network_rule::record_secret_run(rule_run, true, true);
+        }
         crate::secret_advisory::emit_output_class_advisory(c, stderr);
     }
 
     Ok(0)
+}
+
+/// What `--phrase-out-dir` did, for the JSON envelope.
+struct SavedPhrase {
+    path: String,
+    already_saved: bool,
+    /// Position of the first `phrase` target among the outputs.
+    index: usize,
+}
+
+/// SPEC_convert_phrase_out_dir §3/§4: take the `phrase` outputs out of
+/// `outputs`, name the file, write it (never replacing anything) and report on
+/// stderr. `passphrase` is `Some` only under `--name-with-passphrase-fp`.
+fn save_phrase_file<E: Write>(
+    dir: &std::path::Path,
+    outputs: &mut Vec<Output>,
+    language: Option<bip39::Language>,
+    passphrase: Option<&str>,
+    stderr: &mut E,
+) -> Result<SavedPhrase, ToolkitError> {
+    use crate::phrase_file;
+    let index = outputs
+        .iter()
+        .position(|(n, _)| *n == NodeType::Phrase)
+        .ok_or_else(|| ToolkitError::BadInput("--phrase-out-dir needs --to phrase".into()))?;
+    let mut words: Option<zeroize::Zeroizing<String>> = None;
+    let mut kept = Vec::with_capacity(outputs.len());
+    for (n, v) in outputs.drain(..) {
+        if n == NodeType::Phrase {
+            let v = zeroize::Zeroizing::new(v);
+            if words.is_none() {
+                words = Some(v);
+            }
+        } else {
+            kept.push((n, v));
+        }
+    }
+    *outputs = kept;
+    let words = words.expect("index found a phrase output");
+    let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(words.as_bytes());
+    let language = language.ok_or_else(|| {
+        ToolkitError::BadInput("--phrase-out-dir: no wordlist for the phrase output".into())
+    })?;
+
+    // §3: the fingerprints are of the words actually written.
+    let fp = crate::derive_slot::master_fingerprint_of_words(&words, language, "")?;
+    let fp_pass = match passphrase {
+        Some(p) => Some(crate::derive_slot::master_fingerprint_of_words(
+            &words, language, p,
+        )?),
+        None => None,
+    };
+    let suffix = (language != bip39::Language::English)
+        .then(|| crate::language::wire_code_to_cli(crate::language::bip39_to_wire_code(language)))
+        .flatten()
+        .and_then(|l| clap::ValueEnum::to_possible_value(&l))
+        .map(|v| v.get_name().to_string());
+    let (date, note) = phrase_file::today();
+    if let Some(n) = note {
+        let _ = writeln!(stderr, "{n}");
+    }
+    let name = phrase_file::file_name(&date, &fp, fp_pass.as_deref(), suffix.as_deref());
+    for n in phrase_file::stale_copy_notes(dir, &fp, &name) {
+        let _ = writeln!(stderr, "{n}");
+    }
+
+    // §4: the words as rust-bip39 renders them, then one `\n`.
+    let mut bytes: zeroize::Zeroizing<Vec<u8>> =
+        zeroize::Zeroizing::new(Vec::with_capacity(words.len() + 1));
+    bytes.extend_from_slice(words.as_bytes());
+    bytes.push(b'\n');
+    let _pin_bytes = mnemonic_toolkit::mlock::pin_pages_for(&bytes);
+
+    let outcome = phrase_file::write_new(dir, &name, &bytes, phrase_file::Faults::default())?;
+    let path = dir.join(&name);
+    let (already_saved, mode) = match outcome {
+        phrase_file::Outcome::Written { mode, leftover } => {
+            let _ = match &fp_pass {
+                None => writeln!(
+                    stderr,
+                    "saved phrase to {} (fingerprint {fp}, without passphrase)",
+                    path.display()
+                ),
+                Some(fpp) => writeln!(
+                    stderr,
+                    "saved phrase to {} (fingerprint {fp} without passphrase, {fpp} with it)",
+                    path.display()
+                ),
+            };
+            if let Some(t) = leftover {
+                let _ = writeln!(
+                    stderr,
+                    "warning: could not remove the temporary copy {}; delete it (it holds the words)",
+                    t.display()
+                );
+            }
+            (false, mode)
+        }
+        phrase_file::Outcome::AlreadySaved { mode } => {
+            let _ = writeln!(stderr, "already saved: {}", path.display());
+            (true, mode)
+        }
+    };
+    if let Some(w) = phrase_file::permissions_warning(phrase_file::Platform::current(), mode, &path)
+    {
+        let _ = writeln!(stderr, "{w}");
+    }
+    Ok(SavedPhrase {
+        path: path.display().to_string(),
+        already_saved,
+        index,
+    })
+}
+
+/// The network-rule sources of a convert input (Spec B unit 8a): `--from
+/// xpub=`/`xprv=`/`mk1=` is a key (`--from xpub`, ...; an mk1 carries its own
+/// origin coin), `--from wif=` a WIF, and a seed with `--path` a coin with no
+/// key (`the path <p> given with --path`). A value that does not decode is no
+/// source: compute reports it as today.
+fn convert_network_sources(
+    node: NodeType,
+    value: &str,
+    path: Option<&str>,
+) -> Vec<crate::network_rule::Source> {
+    use crate::network_rule::{key_coin, mk1_key_source, KeySource, PathWho, Source, Who};
+    let value = value.trim();
+    match node {
+        NodeType::Xpub | NodeType::Xprv => {
+            let who = format!("--from {}", node.as_str());
+            KeySource::from_text(Who::plain(who), value, vec![])
+                .map(Source::Key)
+                .into_iter()
+                .collect()
+        }
+        NodeType::Mk1 => {
+            let cleaned: String = value.chars().filter(|c| *c != '-' && *c != ',').collect();
+            let tokens: Vec<&str> = cleaned.split_whitespace().collect();
+            mk_codec::decode(&tokens)
+                .ok()
+                .map(|card| Source::Key(mk1_key_source(Who::plain("--from mk1"), &card)))
+                .into_iter()
+                .collect()
+        }
+        NodeType::Wif => {
+            // Only the version byte is kept; the decoded buffer is scrubbed.
+            let data = bitcoin::base58::decode_check(value).map(zeroize::Zeroizing::new);
+            match data.as_ref().ok().and_then(|d| d.first()) {
+                Some(128) => vec![Source::Wif {
+                    class: crate::network_rule::Class::Main,
+                    version: 128,
+                }],
+                Some(239) => vec![Source::Wif {
+                    class: crate::network_rule::Class::Test,
+                    version: 239,
+                }],
+                _ => vec![],
+            }
+        }
+        NodeType::Phrase
+        | NodeType::Seedqr
+        | NodeType::Entropy
+        | NodeType::Ms1
+        | NodeType::ElectrumPhrase => path
+            .and_then(|p| bitcoin::bip32::DerivationPath::from_str(p).ok())
+            .and_then(|p| key_coin(PathWho::Flag("--path".into()), &p))
+            .map(Source::Coin)
+            .into_iter()
+            .collect(),
+        _ => vec![],
+    }
 }
 
 /// Map a convert output NodeType to its advisory class.
@@ -1333,11 +1643,14 @@ type Output = (NodeType, String);
 // 4th element (C6): the SLIP-0132 variant the source mk1 card's path conventionally
 // implies, when `--to xpub` was requested and the path is non-neutral. `run()`
 // renders it as a stderr hint (stdout stays the neutral xpub).
+// 5th element: the wordlist a `phrase` output is written in (the ms1 Mnem
+// card's wire language wins over `--language`), for `--phrase-out-dir`.
 type ComputeOutputsResult = (
     Vec<Output>,
     Option<&'static str>,
     Option<SeedVersion>,
     Option<crate::slip0132::XpubPrefix>,
+    Option<bip39::Language>,
 );
 
 fn compute_outputs(
@@ -1369,12 +1682,17 @@ fn compute_outputs(
                     })?;
                     let m = Mnemonic::parse_in(language.into(), &phrase)
                         .map_err(ToolkitError::Bip39)?;
-                    zeroize::Zeroizing::new(m.to_entropy())
+                    // F-579: not `m.to_entropy()`, which re-detects the
+                    // language and panics on an English/French-ambiguous phrase.
+                    crate::derive_slot::entropy_in_language(&m, language.into())
                 }
                 Phrase => {
+                    // SAFETY: third-party-blocked — `bip39::Mnemonic` has no
+                    // Drop+Zeroize; FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`.
                     let m =
                         Mnemonic::parse_in(language.into(), value).map_err(ToolkitError::Bip39)?;
-                    zeroize::Zeroizing::new(m.to_entropy())
+                    // F-579 (see the seedqr arm).
+                    crate::derive_slot::entropy_in_language(&m, language.into())
                 }
                 _ => zeroize::Zeroizing::new(hex::decode(value).map_err(|e| {
                     ToolkitError::BadInput(format!("--from entropy hex-decode: {e}"))
@@ -1398,14 +1716,14 @@ fn compute_outputs(
                 )?)
             } else if needs_derive {
                 // A fingerprint-only request does not read --path (R4), so the
-                // refusal names --template alone there.
+                // refusal names --scheme alone there.
                 let reads_path = targets.iter().any(|t| matches!(t, Xpub | Xprv));
                 let template = args.template.ok_or_else(|| {
                     ToolkitError::Usage(if reads_path {
-                        "--template or --path is required for derivation targets (xpub/xprv/fingerprint)"
+                        "--scheme or --path is required for derivation targets (xpub/xprv/fingerprint)"
                             .into()
                     } else {
-                        "--template is required for --to fingerprint (the master fingerprint; --path is not read)"
+                        "--scheme is required for --to fingerprint (the master fingerprint; --path is not read)"
                             .into()
                     })
                 })?;
@@ -1467,7 +1785,7 @@ fn compute_outputs(
                     Wif => {
                         // SPEC-A v0.6.1: phrase/entropy → wif requires explicit
                         // --path. `needs_derive` deliberately does NOT include
-                        // Wif, so --template is not required for this edge.
+                        // Wif, so --scheme is not required for this edge.
                         let path_str = args
                             .path
                             .as_deref()
@@ -1563,7 +1881,7 @@ fn compute_outputs(
                         // relative to a template-derived account xpub), matching
                         // the semantics of the `phrase|entropy → wif` edge:
                         // the user supplies a path that derives directly to the
-                        // leaf pubkey. `--script-type` (or `--template`-inferred)
+                        // leaf pubkey. `--script-type` (or `--scheme`-inferred)
                         // selects the address dispatch.
                         let path_str = args.path.as_deref().ok_or_else(refusal_address_no_path)?;
                         let path = parse_literal_path(path_str)?;
@@ -1586,7 +1904,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, Some(language.into())))
         }
         Xprv => {
             let xprv = bip32::Xpriv::from_str(value)
@@ -1606,7 +1924,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, None))
         }
         Xpub => {
             // SPEC v0.6.1 §11 — accept SLIP-0132 prefix variants on input.
@@ -1623,28 +1941,17 @@ fn compute_outputs(
                     Xpub => xpub.to_string(),
                     Address => {
                         // SPEC v0.7 §10.a — derive child xpub at --path,
-                        // build address per --script-type. Network is
-                        // inferred from the xpub when --network is absent.
+                        // build address per --script-type, on the run
+                        // network.
                         let path_str = args.path.as_deref().ok_or_else(refusal_address_no_path)?;
                         let path = parse_literal_path(path_str)?;
                         let script_type = resolve_script_type(args)?;
                         let child = xpub
                             .derive_pub(&secp, &path)
                             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-                        // cycle-H F3: an explicit --network must agree with the
-                        // xpub's own version bytes; the inference arm (no
-                        // --network) stays unguarded (network.rs precondition).
-                        let net = match args.network {
-                            Some(n) => {
-                                crate::network::assert_network_agrees(
-                                    xpub.network,
-                                    n.network_kind(),
-                                    "convert: xpub→address",
-                                )?;
-                                n
-                            }
-                            None => crate::address_render::network_from_xpub(&xpub),
-                        };
+                        // The run network (D1): the network rule (step 7.b)
+                        // refused an xpub of another class.
+                        let net = network;
                         crate::address_render::render_address_from_xpub(
                             &secp,
                             &child,
@@ -1661,22 +1968,13 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, input_variant, None, None))
+            Ok((out, input_variant, None, None, None))
         }
         Wif => {
             let pk = PrivateKey::from_wif(value)
                 .map_err(|e| ToolkitError::BadInput(format!("--from wif parse: {e}")))?;
-            // cycle-5 S-NET (L11): a WIF carries its OWN network byte
-            // (`pk.network`); the sentinel xpub below was built from `--network`
-            // (default mainnet), silently discarding it — so a testnet WIF
-            // emitted a mainnet `xpub…`. Cross-check the WIF's true network
-            // against the asserted `--network` and refuse on disagreement (the
-            // user can pass the matching `--network` to get the intended prefix).
-            crate::network::assert_network_agrees(
-                pk.network,
-                network.network_kind(),
-                "convert: wif→xpub",
-            )?;
+            // L11: the network rule (step 7.b, TX-H5) refused a WIF of
+            // another class than the run, so the sentinel's network agrees.
             let pubkey = pk.public_key(&secp);
             let sentinel_xpub = bip32::Xpub {
                 network: network.network_kind(),
@@ -1708,7 +2006,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, None))
         }
         Bip38 => {
             // SPEC v0.7 §12 + v0.8 §12.b — decrypt to raw key + compress flag,
@@ -1741,7 +2039,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, None))
         }
         Ms1 => {
             // mstring display-grouping (SPEC §3.2): strip separators (ms1 is
@@ -1795,7 +2093,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, Some(payload_lang)))
         }
         Mk1 => {
             // mstring display-grouping (SPEC §3.2): mk1 multi-chunk input is
@@ -1838,7 +2136,7 @@ fn compute_outputs(
             } else {
                 None
             };
-            Ok((out, None, None, path_hint))
+            Ok((out, None, None, path_hint, None))
         }
         Fingerprint | Path => Err(ToolkitError::Usage(format!(
             "--from {} is not a primary value-bearing node",
@@ -1879,7 +2177,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, None, None))
+            Ok((out, None, None, None, None))
         }
         ElectrumPhrase => {
             // SPEC v0.7 §14 + v0.8 §14 — validate via HMAC-SHA512 prefix;
@@ -1900,7 +2198,7 @@ fn compute_outputs(
                 };
                 out.push((t, v));
             }
-            Ok((out, None, detected_version, None))
+            Ok((out, None, detected_version, None, None))
         }
         Address => unreachable!("classify_edge intercepts (Address, *) as one-way"),
     }
@@ -1926,6 +2224,8 @@ fn map_electrum_error(_e: electrum::ElectrumError) -> ToolkitError {
 /// judged from argv alone, so `run` can refuse before reading any input.
 /// Each mirrors the check at its use site (which stays, as a backstop) in
 /// the same order, with the same error.
+const NAME_WITH_PP_FP_NEEDS_PASSPHRASE: &str = "--name-with-passphrase-fp needs a non-empty --passphrase (the second fingerprint is the passphrase-applied one)";
+
 fn precheck_target_settings(
     from: NodeType,
     targets: &[NodeType],
@@ -1941,10 +2241,10 @@ fn precheck_target_settings(
             if needs_derive && args.path.is_none() && args.template.is_none() {
                 let reads_path = targets.iter().any(|t| matches!(t, Xpub | Xprv));
                 return Err(ToolkitError::Usage(if reads_path {
-                    "--template or --path is required for derivation targets (xpub/xprv/fingerprint)"
+                    "--scheme or --path is required for derivation targets (xpub/xprv/fingerprint)"
                         .into()
                 } else {
-                    "--template is required for --to fingerprint (the master fingerprint; --path is not read)"
+                    "--scheme is required for --to fingerprint (the master fingerprint; --path is not read)"
                         .into()
                 }));
             }
@@ -1988,7 +2288,7 @@ fn precheck_target_settings(
 }
 
 /// SPEC v0.7 §10.a — resolve the `--script-type` from explicit flag, then
-/// `--template` inference, then refuse. Callers reach this only on the
+/// `--scheme` inference, then refuse. Callers reach this only on the
 /// `(*, Address)` edge where the resolved type is mandatory.
 fn resolve_script_type(args: &ConvertArgs) -> Result<ScriptType, ToolkitError> {
     if let Some(st) = args.script_type {
@@ -2001,9 +2301,9 @@ fn resolve_script_type(args: &ConvertArgs) -> Result<ScriptType, ToolkitError> {
     Err(refusal_address_no_script_type())
 }
 
-// `build_address_from_xpub` + `network_from_xpub` moved to `crate::address_render`
-// (de-duplicated with the former xpub-search copies). Call sites below use
-// `crate::address_render::{render_address_from_xpub, network_from_xpub}`.
+// `build_address_from_xpub` moved to `crate::address_render` (de-duplicated
+// with the former xpub-search copies); `network_from_xpub` was deleted with
+// the network rule (D1).
 
 // ============================================================================
 // SPEC v0.9.0 §1 item 1 — argv-leakage closure helpers
@@ -2065,7 +2365,7 @@ fn needs_env_sentinel_resolution(args: &ConvertArgs) -> bool {
     let from = args
         .from
         .iter()
-        .any(|f| f.node.is_secret_bearing() && f.value.starts_with("@env:"));
+        .any(|f| f.node.is_argv_secret_bearing() && f.value.starts_with("@env:"));
     pp || bip38_pp || from
 }
 
@@ -2092,7 +2392,10 @@ fn resolve_env_sentinels(args: &ConvertArgs) -> Result<ConvertArgs, ToolkitError
         }
     }
     for f in owned.from.iter_mut() {
-        if f.node.is_secret_bearing() {
+        // `is_argv_secret_bearing` (not `is_secret_bearing`): it adds MiniKey, so
+        // `--from minikey=@env:VAR` resolves like every other secret node
+        // (secret row tk-bughunt-g2-25-minikey-env-sentinel).
+        if f.node.is_argv_secret_bearing() {
             let flag = format!("--from {}=", f.node.as_str());
             f.value = resolve_env_var_sentinel(&f.value, &flag)?;
         }

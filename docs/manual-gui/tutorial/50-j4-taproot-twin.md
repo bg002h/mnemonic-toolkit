@@ -123,17 +123,10 @@ xpubs the result is watch-only (no `ms1`, one `mk1` per key, one shared
 (captured transcript — included at build time)
 ```
 
-> **Do not follow this card's `# Threshold` and `# Recovery` lines.**
-> The pinned toolkit prints `# Threshold: 3 of 12` and
-> `# Recovery: any 3 of 12 signing keys + md1 (template card).` for
-> this vault, and both are wrong: it is not a 3-of-12. The internal key
-> `Kint` alone can spend at any time, by the key path. Tiers 1 to 3
-> each need their own keys, so three keys taken one from each of tiers
-> 1, 2 and 3 spend nothing, and tiers 1 and 2 also need the secret
-> word; after tier 4's lock any one of its three keys spends alone. Keep all twelve
-> signing keys, the secret word and the `md1` card. Toolkit releases
-> after 0.105.1 print no `# Threshold` line for this policy, and the
-> Recovery line `# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 12 signing keys, any hash preimages it names, and md1 (template card).`
+> **Reading this card's `# Recovery` line.** The pinned toolkit prints
+> no `# Threshold` line for this vault, and its Recovery line reads
+> `# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 12 signing keys, any hash preimages it names, and md1 (template card).`
+> The vault is not a 3-of-12: the internal key `Kint` alone can spend at any time, by the key path. Tiers 1 to 3 each need their own keys, so three keys taken one from each of tiers 1, 2 and 3 spend nothing, and tiers 1 and 2 also need the secret word; after tier 4's lock any one of its three keys spends alone. Keep all twelve signing keys, the secret word and the `md1` card.
 
 **Exit code:**
 
@@ -213,8 +206,7 @@ A teaching refusal. Ask `export-wallet` for **`--format`** `bsms`
 on the Taproot descriptor and it declines with exit 2: `error: --format
 bsms does not support taproot (P2trMulti); BIP-129 §1 prerequisites do
 not yet include BIP-386…` The message points you at the working paths
-— `--format bitcoin-core` (Core-importable) or `--format sparrow`
-(Sparrow's Taproot-capable JSON). BSMS simply has no Taproot encoding
+— `--format bitcoin-core` (Core-importable) or `--format descriptor`. BSMS simply has no Taproot encoding
 yet; this is expected, not a bug in your descriptor. The filled form is
 below.
 
@@ -250,8 +242,7 @@ spending condition)** and paste the folded miniscript into
 The panel (standard output only — this subcommand prints no standard
 error) tabulates, per spend condition, the witness size in virtual
 bytes and satoshis for `wsh` against `tr`, and the delta. Every
-condition costs **more** on the script-path (`+68` to `+71` vB) because
-a Taproot script-path spend reveals a leaf plus its control block — the
+condition costs **more** on the script-path (`+3` to `+6` vB) — the
 trade Taproot makes is a *much* cheaper, private cooperative key-path
 against slightly dearer fallbacks. The closing notes flag that
 per-condition vbytes are rounded individually and that preimage-known
