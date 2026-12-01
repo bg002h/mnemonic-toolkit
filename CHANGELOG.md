@@ -10,6 +10,20 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
 
+### Fixed: `--format sparrow` refuses an unsorted multisig; template formats refuse a non-standard envelope use-site; Sparrow import reads an unsorted file as sorted
+
+- `--format sparrow` refuses an unsorted multisig (`wsh-multi`, `sh-wsh-multi`, and unsorted `multi(...)` descriptors
+  or md1 cards) with exit 2, on export-wallet and restore (restore refuses before reading a seed). Sparrow builds
+  every multisig address from BIP-67 sorted keys, so these files made Sparrow watch addresses that are not the
+  wallet's. The unsorted-multisig refusal of electrum, coldcard, coldcard-multisig and jade, and the green multisig
+  refusal, no longer name `--format sparrow` except for a sorted `--scheme`, and say that Sparrow sorts an imported
+  descriptor too.
+- `export-wallet --from-import-json` with `--format sparrow`, `coldcard`, `coldcard-multisig`, `jade` or `electrum`
+  refuses (exit 2) an envelope whose descriptor uses a use-site path other than `<0;1>/*`. These formats write every
+  address at `<0;1>/*`, so the file watched other addresses.
+- `import-wallet --format sparrow` reads a multisig file whose script says `multi(...)` (0.108.0 and earlier wrote
+  these) as `sortedmulti(...)`, the wallet Sparrow watched, and warns that coins may also be on the unsorted script.
+
 ### `mnemonic repair` takes every format; argv refuses more (design/SPEC_repair_move.md, T1)
 
 - **`repair --mt1`.** `mnemonic repair` now repairs an `mt1` set: a

@@ -353,6 +353,8 @@ the single cosigner xpub and whose `md1` slot carries the descriptor
 fixture `sparrow-multisig-2of3-p2wsh-sortedmulti.json`, three
 cosigners populate `mk1` and the descriptor wraps `sortedmulti(2,...)`.
 
+A Sparrow multisig file whose script says `multi(...)` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as `sortedmulti(...)`, because Sparrow builds every multisig address from BIP-67 sorted keys whatever the file says. The import exits 0 and prints one warning naming both scripts: coins received in Sparrow are on the sorted script, but coins may also be on the unsorted one.
+
 ### Provenance metadata
 
 The `--json` envelope's `bundle.import_provenance.sparrow` field
@@ -425,7 +427,7 @@ the existing pipeline. Closes FOLLOWUP
 `sparrow-taproot-singlesig-template-mode-import`.
 
 The direct export-wallet path requires a recognized `--scheme` (no
-descriptor-passthrough); `--scheme tr-multi-a` / `tr-sortedmulti-a` are refused. **On the `--from-import-json`
+descriptor-passthrough); `--scheme tr-multi-a` / `tr-sortedmulti-a` are refused, and so are `wsh-multi` / `sh-wsh-multi` and an unsorted `multi(...)` descriptor on any path (exit 2): Sparrow builds every multisig address from BIP-67 sorted keys. Sparrow cannot watch an unsorted multisig in any form: it sorts the keys of an imported descriptor or BIP-388 policy too. **On the `--from-import-json`
 path (v0.37.0+) the `--scheme` is auto-derived from the envelope's
 descriptor**, so you omit it (passing `--scheme` there is a clap
 conflict). Import auto-sniff still fires (sniff is `policyType`-based, not

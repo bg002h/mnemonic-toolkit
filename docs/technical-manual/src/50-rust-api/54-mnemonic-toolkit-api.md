@@ -569,8 +569,8 @@ The emitted text is byte-identical to the Coldcard `--format coldcard` multisig 
 | Emitter | `SparrowEmitter` (`wallet_export/sparrow.rs::SparrowEmitter`) |
 | Output | JSON object (`name`, `network`, `policyType`, `scriptType`, `defaultPolicy`, `keystores`) |
 | `extension()` | `"json"` |
-| Accepted shapes | every template (bip44 / bip49 / bip84 / bip86 / wsh-multi / wsh-sortedmulti / sh-wsh-multi / sh-wsh-sortedmulti / tr-multi-a / tr-sortedmulti-a) |
-| Refused shapes | a taproot script path (`tr-multi-a`, `tr-sortedmulti-a`, or a `tr(...)` with a tap tree, on export-wallet or restore) → `BadInput` `TAPROOT_SCRIPT_PATH_REFUSAL`, exit 2, checked first (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); non-taproot multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
+| Accepted shapes | single-sig (bip44 / bip49 / bip84 / bip86) and sorted multisig (wsh-sortedmulti / sh-wsh-sortedmulti) |
+| Refused shapes | a taproot script path (`tr-multi-a`, `tr-sortedmulti-a`, or a `tr(...)` with a tap tree, on export-wallet or restore) → `BadInput` `TAPROOT_SCRIPT_PATH_REFUSAL`, exit 2, checked first (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); an unsorted multisig (`wsh-multi` / `sh-wsh-multi`, or a `wsh(multi(...))` / `sh(wsh(multi(...)))` descriptor or md1 card) → `ExportWalletUnsortedMultisigUnsupported { format: "sparrow" }`, exit 2, at the H10 guard (`cmd/export_wallet.rs::emit_payload`; restore refuses it before any seed is read, `cmd/restore.rs::run_multisig`); on `--from-import-json`, an envelope descriptor at a use-site other than `<0;1>/*` → `BadInput`, exit 2, for every template format (`cmd/export_wallet.rs::run_from_import_json`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/sparrow.rs::emit_sparrow_wallet_json`); non-taproot multisig templates without `--threshold` → `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | `collect_missing` | returns `[Threshold]` when `template.is_multisig() && !inputs.threshold_user_supplied` (`wallet_export/sparrow.rs::SparrowEmitter::collect_missing`) |
 | Vendor-specific flags | `--wallet-name <STRING>` (wallet `name`; every keystore `label` is `Keystore <n>`, 1-based slot order); `--threshold <K>` (required for multisig — Sparrow publishes `K` in `defaultPolicy.miniscript.script`'s `multi(K,...)` / `sortedmulti(K,...)` argument, so silent K=N defaulting would emit a wallet that bypasses the K-of-N rule) |
 
@@ -719,8 +719,8 @@ The matrix below cross-tabulates the 8 vendor formats against the 7 descriptor s
 | `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
 | `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
 | `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
-| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
-| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b] | ✓ [d] | ✓ | R:multisig |
+| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ | R:multisig |
+| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ | R:multisig |
 | `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 | `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 
@@ -733,6 +733,7 @@ Footnotes (each cell-level refusal text comes from `wallet_export/<file>.rs`):
 - **[e]** Coldcard firmware does not ingest taproot multisig text exports (FOLLOWUPS `coldcard-tr-multi-a-pending-firmware`; `wallet_export/coldcard.rs::emit_coldcard_multisig_text`).
 - **[f]** Blockstream Jade firmware does not ingest taproot multisig wallet config (FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`).
 - **[g]** Electrum's wallet-db does not ingest taproot multisig (FOLLOWUPS `electrum-tr-multi-a-pending-libsecp-taproot`; `wallet_export/electrum.rs::ElectrumEmitter::emit`).
+- **[h]** Sparrow builds every multisig address from BIP-67 sorted keys (drongo `Wallet.java`, `ScriptType.MULTISIG.getOutputScript`), so an unsorted `multi(...)` is refused (`ExportWalletUnsortedMultisigUnsupported`, exit 2; `cmd/export_wallet.rs::emit_payload`).
 - Jade refuses every singlesig template ("multisig wallet config only; for singlesig setups Jade reads the seed on-device"; `wallet_export/jade.rs::JadeEmitter::emit`).
 - Green refuses every multisig template ("Green's multisig setup is server-mediated"; `wallet_export/green.rs::GreenEmitter::emit`).
 - For `tr-multi-a` / `tr-sortedmulti-a`, `cmd::export_wallet::run` requires `--taproot-internal-key <nums|@N>` (`cmd/export_wallet.rs::run`) before any emitter is reached; the matrix rows are conditioned on that flag being present.

@@ -299,6 +299,8 @@ Vendor markers are sufficient to disambiguate Sparrow from Bitcoin Core / Specte
 
 **Parse contract:** Decode `keystores[i]` → cosigners (extract `xpub`, derivation path, optional label). Extract descriptor from `defaultPolicy.miniscript.script` (Sparrow's stored form is miniscript; convert to descriptor via standard `wsh(...)` / `sh(wsh(...))` wrapping based on `scriptType`).
 
+**Unsorted multisig (FIX_tk_sparrow_unsorted_multi rule 8, Brian 2026-12-01).** Sparrow builds every `MULTI` address from BIP-67 sorted keys, whatever its `multi(...)` text says (drongo `ScriptType.java:323`). So a non-taproot `MULTI` file whose script contains a `multi(` that is not part of `sortedmulti(` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as sorted: every such `multi(` becomes `sortedmulti(` before the `@N/**` substitution. The parser prints one stderr warning naming both scripts, `warning: import-wallet: sparrow: the file's script is "<file>", but Sparrow sorts multisig keys (BIP-67), so it is read as "<sorted>", the script Sparrow watched; coins may also be on the unsorted "<file>" script.`, with each script escaped as Rust's `{:?}` prints a string. When the script holds a private key (an xprv/tprv-style key or a WIF), each quoted script is replaced by `<script contains a private key; not shown>`. The import then exits 0 unless a later parse step fails. The `--json` envelope gains no field.
+
 **Provenance:** `ImportProvenance::Sparrow(SparrowSourceMetadata)`:
 
 ```rust
