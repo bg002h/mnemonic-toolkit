@@ -1379,4 +1379,13 @@ mod tests {
         local_ids.insert("my_test_flag".to_string());
         assert_global_local_id_disjointness(&global_ids, &local_ids, "synthetic-subcmd");
     }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "global flag id collides with local id")]
+    fn hidden_local_arg_still_trips_the_disjointness_guard() {
+        let g = clap::Arg::new("dup").long("dup").global(true);
+        let sub = clap::Command::new("s").arg(clap::Arg::new("dup").long("dup").hide(true));
+        let _ = super::build_subcommand(&sub, &[&g]);
+    }
 }
