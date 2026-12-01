@@ -700,3 +700,19 @@ fn sp_import_w1_escapes_the_script() {
         "error: import-wallet: sparrow: parse error: descriptor parse failed: invalid character '\u{1b}' (position 355)\n"
     );
 }
+
+#[test]
+fn sp_green_descriptor_unsorted_remedy_does_not_name_sparrow() {
+    for d in [desc_multi(), format!("sh(wsh(multi(2,{})))", k("<0;1>/*"))] {
+        let o = run(&s(&["export-wallet","--format","green","--descriptor",&d,"--network","signet","--output","-"]), "");
+        assert_refused(&d, &o, 2, U2);
+    }
+    let o = from_envelope(&envelope(&desc_multi()), "green");
+    assert_refused("envelope", &o, 2, U2);
+}
+
+#[test]
+fn sp_unsorted_restore_sh_wsh_refuses_before_reading_the_seed() {
+    let o = restore("sh-wsh-multi", "sparrow", &["--from", "phrase=-"], "");
+    assert_refused("R7b", &o, 2, &u1("sparrow"));
+}
