@@ -1,4 +1,4 @@
-# `mnemonic seed-xor-split` {#mnemonic-seed-xor-split}
+# Seed XOR Split (Coldcard all-or-nothing splitter) {#mnemonic-seed-xor-split}
 
 Coldcard-compatible BIP-39 ↔ BIP-39 all-or-nothing XOR splitter
 (per Coldcard's `xor_seed.py`). Splits a master BIP-39 phrase into
