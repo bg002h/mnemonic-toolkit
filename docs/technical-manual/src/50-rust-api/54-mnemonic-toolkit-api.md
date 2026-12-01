@@ -79,7 +79,7 @@ Bundle construction. The current unified entrypoint is `synthesize_unified` (`sy
 | `build_descriptor`\index{build\_descriptor} | `pub fn` | template → `md_codec::Descriptor`; `synthesize.rs::build_descriptor` |
 | `synthesize_unified`\index{synthesize\_unified} | `pub fn` | the unified entrypoint; `synthesize.rs::synthesize_unified` |
 | `synthesize_descriptor` | `pub fn` | live v0.47.1 delegation target of `synthesize_unified` (`synthesize.rs::synthesize_descriptor`); CLI reaches it via that delegation, not directly |
-| `synthesize_full` / `synthesize_watch_only` / `synthesize_multisig_*` | `pub fn` | legacy variants; all `#[allow(dead_code)]`; the CLI no longer calls them directly |
+| `synthesize_full` / `synthesize_watch_only` / `synthesize_multisig_*` | `pub fn` | legacy variants; compiled for tests only (`#[cfg(test)]`); the CLI does not call them |
 
 ### V.4.3.4 `parse_descriptor`\index{parse\_descriptor (module)} (`src/parse_descriptor.rs`)
 
@@ -91,7 +91,6 @@ The descriptor pipeline: BIP-388 placeholder lexing → key-vector resolution �
 | `PlaceholderOccurrence`\index{PlaceholderOccurrence} | `pub struct` | `i`, `fingerprint_anno`, `origin_path_anno`, `multipath_alts`, `wildcard_hardened`; `parse_descriptor.rs::PlaceholderOccurrence` |
 | `ResolvedPlaceholders`\index{ResolvedPlaceholders} | `pub struct` | `n`, `path_decl`, `fingerprint_annos`, `use_site_path`, `use_site_path_overrides`; `parse_descriptor.rs::ResolvedPlaceholders` |
 | `ParsedKey` / `ParsedFingerprint`\index{ParsedKey}\index{ParsedFingerprint} | `pub struct` | `(i, payload [u8;65])` and `(i, fp [u8;4])`; `parse_descriptor.rs::ParsedKey, parse_descriptor.rs::ParsedFingerprint` |
-| `DescriptorMode`\index{DescriptorMode} | `pub enum` | `SingleSig` or `MultiSig`; `parse_descriptor.rs::DescriptorMode` |
 | `DescriptorBinding`\index{DescriptorBinding} | `pub struct` | resolved keys + fingerprints + cosigners; `parse_descriptor.rs::DescriptorBinding` |
 | `lex_placeholders`\index{lex\_placeholders} | `pub fn` | placeholder enumeration; `parse_descriptor.rs::lex_placeholders` |
 | `resolve_placeholders`\index{resolve\_placeholders} | `pub fn` | reconcile annotations across occurrences; `parse_descriptor.rs::resolve_placeholders` |
@@ -99,7 +98,6 @@ The descriptor pipeline: BIP-388 placeholder lexing → key-vector resolution �
 | `walk_root`\index{walk\_root} | `pub fn` | `miniscript::Descriptor` → `md_codec::tree::Node`; `parse_descriptor.rs::walk_root` |
 | `parse_descriptor`\index{parse\_descriptor (function)} | `pub fn` | top-level pipeline driver; `parse_descriptor.rs::parse_descriptor` |
 | `synthetic_xpub_for`\index{synthetic\_xpub\_for} | `pub fn` | deterministic synthetic xpub for `@i`; seed prefix `b"toolkit-v0.3"`; `parse_descriptor.rs::synthetic_xpub_for` |
-| `bind_descriptor_keys`\index{bind\_descriptor\_keys} | `pub fn` | bind resolved placeholders to entropy + cosigners; `parse_descriptor.rs::bind_descriptor_keys` |
 | `check_key_vector_distinctness`\index{check\_key\_vector\_distinctness} | `pub fn` | SPEC §4.11.b typed-`DerivationPath` distinctness; `parse_descriptor.rs::check_key_vector_distinctness` |
 
 ### V.4.3.5 `derive`\index{derive (module)} (`src/derive.rs`)
@@ -161,12 +159,12 @@ The submodules under `src/cmd/` (`bundle`, `verify_bundle`, `convert`, `export_w
 | Variant | Exit | `kind()` | Display summary | Emitted by |
 |---|---|---|---|---|
 | `BadInput(String)` | 1 | `BadInput` | generic exit-1 user-input failure | `parse::read_phrase_input`, `parse::parse_master_fingerprint`, `parse::check_no_concurrent_stdin` |
-| `Bip39(bip39::Error)` | 1 | `Bip39` | BIP-39 mnemonic parse or validate failure | `derive_full`, `bind_full_mode` |
-| `Bitcoin(BitcoinErrorKind)` | 1 | `Bitcoin` | bitcoin-crate wrapper | `parse::parse_master_fingerprint`, `synthesize::derive_xpub_at_path` |
+| `Bip39(bip39::Error)` | 1 | `Bip39` | BIP-39 mnemonic parse or validate failure | `derive_full` |
+| `Bitcoin(BitcoinErrorKind)` | 1 | `Bitcoin` | bitcoin-crate wrapper | `parse::parse_master_fingerprint` |
 | `MsCodec(ms_codec::Error)` | 1 or 2 | `MsCodec` | ms1 codec error | `synthesize_*`, `emit_verify_checks` |
 | `MkCodec(mk_codec::Error)` | 1 or 2 | `MkCodec` | mk1 codec error | `synthesize_*` |
 | `MdCodec(md_codec::Error)` | 1, 2 or 3 | `MdCodec` | md1 codec error | `synthesize_*` |
-| `ModeViolation { mode, flag, message }` | 2 | `ModeViolation` | SPEC §5.5 flag-vs-mode violation | `cmd::bundle::run`, `parse_descriptor::bind_descriptor_keys` |
+| `ModeViolation { mode, flag, message }` | 2 | `ModeViolation` | SPEC §5.5 flag-vs-mode violation | `cmd::bundle::run` |
 | `BundleMismatch { card, message }` | 4 | `BundleMismatch` | SPEC §6.1 verify-bundle string mismatch | `cmd::verify_bundle::run` |
 | `NetworkMismatch { xpub_network, expected }` | 2 | `NetworkMismatch` | SPEC §4.3 xpub network mismatch | `synthesize_multisig_watch_only`, `synthesize_unified` |
 | `FutureFormat { source, detail }` | 3 | `FutureFormat` | reserved-not-emitted-in-this-version | `From<ms_codec::Error>` / `mk_codec` / `md_codec` lifts |
@@ -180,8 +178,6 @@ The submodules under `src/cmd/` (`bundle`, `verify_bundle`, `convert`, `export_w
 | `SlotInputViolation { kind, message }` | 2 | `SlotInputViolation` | SPEC §6.6 unified slot input | `slot_input::validate_slot_set`, `bundle_unified::detect_bundle_mode` |
 | `ConvertRefusal(String)` | 2 | `ConvertRefusal` | SPEC\_convert §3 or §4 refusal | `cmd::convert::refusal_*` family |
 | `ExportWalletSecretInput` | 2 | `ExportWalletSecretInput` | SPEC\_export\_wallet §3 watch-only refusal | `wallet_export::validate_watch_only` |
-| `ExportWalletFormatStub(&'static str)` | 2 | `ExportWalletFormatStub` | SPEC\_export\_wallet §7 sparrow or specter stub | `cmd::export_wallet::run` |
-| `ExportWalletTaprootMultisigUnsupported(&'static str)` | 2 | `ExportWalletTaprootMultisigUnsupported` | SPEC\_export\_wallet §4 (unreachable post-v0.8 NUMS) | (variant retained for back-compat) |
 | `ExportWalletMissingFields { format, missing }` | 2 | `ExportWalletMissingFields` | SPEC\_export\_wallet §4 missing-fields refusal | `SparrowEmitter::collect_missing`, `SpecterEmitter::collect_missing` (re-emitted by `cmd::export_wallet::run` at `cmd/export_wallet.rs::emit_payload`) |
 | `DeriveChildUnsupportedApp` | 2 | `DeriveChildUnsupportedApp` | SPEC\_derive\_child §7 rsa or rsa-gpg deferred | `cmd::derive_child::run` |
 | `DeriveChildLengthOutOfRange { app, length, valid_text }` | 2 | `DeriveChildLengthOutOfRange` | SPEC\_derive\_child §7 length range | `cmd::derive_child::run` |

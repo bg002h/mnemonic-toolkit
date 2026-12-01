@@ -3,6 +3,7 @@
 //! Realizes SPEC §6.1 (exit-code table), §6.2 (ToolkitError enum),
 //! §6.3 (exit-code mapping), §6.4.0 (routing principle).
 
+#[cfg(test)]
 use serde_json::json;
 
 #[derive(Debug)]
@@ -151,13 +152,6 @@ pub enum ToolkitError {
         var: String,
         reason: EnvVarMissingReason,
     },
-    /// SPEC_export_wallet_v0_7.md §7 — sparrow / specter format stub. Exit 2.
-    /// v0.8.1 Phase 2 + Phase 3 promoted Sparrow + Specter to real formats;
-    /// no construction site remains in the codebase. Variant retained for
-    /// future per-vendor stub introductions (would otherwise be a breaking
-    /// removal from a `#[non_exhaustive]` enum).
-    #[allow(dead_code)]
-    ExportWalletFormatStub(&'static str),
     /// SPEC_export_wallet_v0_8.md §4 — missing-info refusal. Each per-format
     /// emitter's `collect_missing` returns the set of `MissingField` entries
     /// it cannot synthesize from the supplied slots/descriptor; this variant
@@ -172,14 +166,6 @@ pub enum ToolkitError {
     /// SPEC_export_wallet_v0_7.md §3 watch-only refusal — phrase / entropy /
     /// xprv / wif slot supplied to `export-wallet`. Exit 2.
     ExportWalletSecretInput,
-    #[allow(dead_code)]
-    /// SPEC_export_wallet_v0_7.md §4 — taproot multisig templates
-    /// (`tr-multi-a`, `tr-sortedmulti-a`) are not yet supported by
-    /// `mnemonic export-wallet` because constructing `tr(<internal-key>,
-    /// multi_a(...))` requires picking an internal-key designation (NUMS vs
-    /// key-path key); deferred to v0.8. Exit 2. The `&'static str` payload is
-    /// the offending template name (`"tr-multi-a"` or `"tr-sortedmulti-a"`).
-    ExportWalletTaprootMultisigUnsupported(&'static str),
     /// SPEC cycle-2 H10 — the electrum / coldcard / jade multisig file formats
     /// are BIP-67 sortedmulti-only (no field to express literal `multi(...)`
     /// key order), so exporting an UNSORTED `wsh-multi` / `sh-wsh-multi` to them
@@ -281,7 +267,7 @@ pub enum ToolkitError {
     /// decision 2): the input is wrong or insufficient for this verb. Same
     /// message as `ModeViolation`. Exit 2.
     ModeInputViolation {
-        // mode/flag are read by `details()` for SPEC §5.5 JSON output.
+        // mode/flag are read only by the test-only `details()`.
         #[allow(dead_code)]
         mode: &'static str,
         #[allow(dead_code)]
@@ -289,7 +275,7 @@ pub enum ToolkitError {
         message: &'static str,
     },
     ModeViolation {
-        // mode/flag are read by `details()` for SPEC §5.5 JSON output (wired in v0.1+ JSON path).
+        // mode/flag are read only by the test-only `details()`.
         #[allow(dead_code)]
         mode: &'static str,
         #[allow(dead_code)]
@@ -361,7 +347,7 @@ pub enum ToolkitError {
     /// `restore` reference cross-check failed: derived material ≠ supplied
     /// `--expect-*` (or, future, cosigner slot). Exit 1 (a comparison that came out no,
     /// alongside `BundleMismatch`/`ImportWalletSeedMismatch`). Surfaced via
-    /// `message()` only (no `details()` JSON-error envelope — SPEC I3).
+    /// `message()` only (SPEC I3).
     RestoreMismatch {
         reference: &'static str,
         derived: String,
@@ -493,8 +479,6 @@ impl From<crate::repair::RepairError> for ToolkitError {
 #[derive(Debug)]
 pub enum BitcoinErrorKind {
     Bip32(bitcoin::bip32::Error),
-    #[allow(dead_code)]
-    XpubParse(String),
     FingerprintParse(String),
 }
 
@@ -686,11 +670,9 @@ impl ToolkitError {
                 EnvVarMissingReason::InvalidName => USAGE,
                 EnvVarMissingReason::NotUnicode => INVALID,
             },
-            ToolkitError::ExportWalletFormatStub(_) => INVALID,
             ToolkitError::ExportWalletMissingFields { .. } => INVALID,
             // §7f: export is watch-only by definition, so no flag clears it.
             ToolkitError::ExportWalletSecretInput => INVALID,
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => INVALID,
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => INVALID,
             // §7f: a newer wire version is an invalid input (was 3).
             ToolkitError::FutureFormat { .. } => INVALID,
@@ -751,9 +733,9 @@ impl ToolkitError {
         }
     }
 
-    /// Stable discriminant for JSON `kind` field (SPEC §5.5).
-    /// Reserved for the §5.5 JSON-error envelope path (covered by tests in v0.1).
-    #[allow(dead_code)]
+    /// Stable variant name, used only by tests. No JSON error envelope
+    /// exists; production errors reach the holder through `message()`.
+    #[cfg(test)]
     pub fn kind(&self) -> &'static str {
         match self {
             ToolkitError::BadInput(_) => "BadInput",
@@ -779,12 +761,8 @@ impl ToolkitError {
             ToolkitError::DescriptorParse(_) => "DescriptorParse",
             ToolkitError::DescriptorReparseFailed { .. } => "DescriptorReparseFailed",
             ToolkitError::EnvVarMissing { .. } => "EnvVarMissing",
-            ToolkitError::ExportWalletFormatStub(_) => "ExportWalletFormatStub",
             ToolkitError::ExportWalletMissingFields { .. } => "ExportWalletMissingFields",
             ToolkitError::ExportWalletSecretInput => "ExportWalletSecretInput",
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => {
-                "ExportWalletTaprootMultisigUnsupported"
-            }
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => {
                 "ExportWalletUnsortedMultisigUnsupported"
             }
@@ -936,14 +914,10 @@ impl ToolkitError {
                     format!("{flag}: invalid env-var name `{var}`")
                 }
             },
-            ToolkitError::ExportWalletFormatStub(name) => crate::wallet_export::format_stub_message(name),
             ToolkitError::ExportWalletMissingFields { format, missing } => {
                 crate::wallet_export::build_missing_fields_refusal(format, missing)
             }
             ToolkitError::ExportWalletSecretInput => crate::wallet_export::REFUSAL_SECRET_INPUT.to_string(),
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(name) => {
-                crate::wallet_export::taproot_multisig_unsupported_message(name)
-            }
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
                 "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor, --format bitcoin-core, or --format sparrow (which preserve literal multi(...) key order), or use a sortedmulti template if BIP-67 ordering is intended."
             ),
@@ -1092,9 +1066,9 @@ impl ToolkitError {
         }
     }
 
-    /// JSON `details` field (SPEC §5.5).
-    /// Reserved for the §5.5 JSON-error envelope path.
-    #[allow(dead_code)]
+    /// Structured detail fields, used only by tests. No JSON error envelope
+    /// exists.
+    #[cfg(test)]
     pub fn details(&self) -> Option<serde_json::Value> {
         match self {
             ToolkitError::Bip388Distinctness { i, j } => Some(json!({ "i": i, "j": j })),
@@ -1345,7 +1319,6 @@ mod tests {
                 },
                 INVALID,
             ),
-            (ToolkitError::ExportWalletFormatStub("x"), INVALID),
             (
                 ToolkitError::ExportWalletMissingFields {
                     format: "x",
@@ -1354,10 +1327,6 @@ mod tests {
                 INVALID,
             ),
             (ToolkitError::ExportWalletSecretInput, INVALID),
-            (
-                ToolkitError::ExportWalletTaprootMultisigUnsupported("x"),
-                INVALID,
-            ),
             (
                 ToolkitError::ExportWalletUnsortedMultisigUnsupported { format: "x" },
                 INVALID,
@@ -1597,53 +1566,51 @@ mod tests {
             ToolkitError::DescriptorParse(_) => 20,
             ToolkitError::DescriptorReparseFailed { .. } => 21,
             ToolkitError::EnvVarMissing { .. } => 22,
-            ToolkitError::ExportWalletFormatStub(_) => 23,
-            ToolkitError::ExportWalletMissingFields { .. } => 24,
-            ToolkitError::ExportWalletSecretInput => 25,
-            ToolkitError::ExportWalletTaprootMultisigUnsupported(_) => 26,
-            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 27,
-            ToolkitError::FutureFormat { .. } => 28,
-            ToolkitError::HrpMismatch { .. } => 29,
-            ToolkitError::ImportWalletAmbiguousFormat(_) => 30,
-            ToolkitError::ImportWalletFormatMismatch { .. } => 31,
-            ToolkitError::ImportWalletParse(_) => 32,
-            ToolkitError::ImportWalletSeedMismatch { .. } => 33,
-            ToolkitError::ImportWalletWatchOnlyViolation(_) => 34,
-            ToolkitError::ImportWalletXprvForbidden => 35,
-            ToolkitError::Internal(_) => 36,
-            ToolkitError::Io(_) => 37,
-            ToolkitError::IoFailure(_) => 38,
-            ToolkitError::Md1CardNotADescriptor { .. } => 39,
-            ToolkitError::MdCodec(_) => 40,
-            ToolkitError::MkCodec(_) => 41,
-            ToolkitError::ModeInputViolation { .. } => 42,
-            ToolkitError::ModeViolation { .. } => 43,
-            ToolkitError::MsCodec(_) => 44,
-            ToolkitError::MultisigConfig { .. } => 45,
-            ToolkitError::NetworkRule { .. } => 46,
-            ToolkitError::NostrKeyParse(_) => 47,
-            ToolkitError::PassphraseMismatch(_) => 48,
-            ToolkitError::PhraseFileExists { .. } => 49,
-            ToolkitError::Refused(_) => 50,
-            ToolkitError::Render(_) => 51,
-            ToolkitError::Repair(_) => 52,
-            ToolkitError::RepairShortCircuit { .. } => 53,
-            ToolkitError::RestoreMismatch { .. } => 54,
-            ToolkitError::SilentPayment(_) => 55,
-            ToolkitError::SlotInputViolation { .. } => 56,
-            ToolkitError::TemplateFormUnsupportedShape { .. } => 57,
-            ToolkitError::UnknownHrp { .. } => 58,
-            ToolkitError::Usage(_) => 59,
-            ToolkitError::VerifyMessage(_) => 60,
-            ToolkitError::VerifyNonce(_) => 61,
-            ToolkitError::WordCard(_) => 62,
-            ToolkitError::XpubSearchNoMatch { .. } => 63,
-            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 64,
-            ToolkitError::XpubSearchRefusal(_) => 65,
-            ToolkitError::XpubSearchUnverified { .. } => 66,
+            ToolkitError::ExportWalletMissingFields { .. } => 23,
+            ToolkitError::ExportWalletSecretInput => 24,
+            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 25,
+            ToolkitError::FutureFormat { .. } => 26,
+            ToolkitError::HrpMismatch { .. } => 27,
+            ToolkitError::ImportWalletAmbiguousFormat(_) => 28,
+            ToolkitError::ImportWalletFormatMismatch { .. } => 29,
+            ToolkitError::ImportWalletParse(_) => 30,
+            ToolkitError::ImportWalletSeedMismatch { .. } => 31,
+            ToolkitError::ImportWalletWatchOnlyViolation(_) => 32,
+            ToolkitError::ImportWalletXprvForbidden => 33,
+            ToolkitError::Internal(_) => 34,
+            ToolkitError::Io(_) => 35,
+            ToolkitError::IoFailure(_) => 36,
+            ToolkitError::Md1CardNotADescriptor { .. } => 37,
+            ToolkitError::MdCodec(_) => 38,
+            ToolkitError::MkCodec(_) => 39,
+            ToolkitError::ModeInputViolation { .. } => 40,
+            ToolkitError::ModeViolation { .. } => 41,
+            ToolkitError::MsCodec(_) => 42,
+            ToolkitError::MultisigConfig { .. } => 43,
+            ToolkitError::NetworkRule { .. } => 44,
+            ToolkitError::NostrKeyParse(_) => 45,
+            ToolkitError::PassphraseMismatch(_) => 46,
+            ToolkitError::PhraseFileExists { .. } => 47,
+            ToolkitError::Refused(_) => 48,
+            ToolkitError::Render(_) => 49,
+            ToolkitError::Repair(_) => 50,
+            ToolkitError::RepairShortCircuit { .. } => 51,
+            ToolkitError::RestoreMismatch { .. } => 52,
+            ToolkitError::SilentPayment(_) => 53,
+            ToolkitError::SlotInputViolation { .. } => 54,
+            ToolkitError::TemplateFormUnsupportedShape { .. } => 55,
+            ToolkitError::UnknownHrp { .. } => 56,
+            ToolkitError::Usage(_) => 57,
+            ToolkitError::VerifyMessage(_) => 58,
+            ToolkitError::VerifyNonce(_) => 59,
+            ToolkitError::WordCard(_) => 60,
+            ToolkitError::XpubSearchNoMatch { .. } => 61,
+            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 62,
+            ToolkitError::XpubSearchRefusal(_) => 63,
+            ToolkitError::XpubSearchUnverified { .. } => 64,
         }
     }
-    const VARIANT_COUNT: usize = 67;
+    const VARIANT_COUNT: usize = 65;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

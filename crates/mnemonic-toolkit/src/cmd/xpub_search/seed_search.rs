@@ -15,9 +15,10 @@
 //! - [`Expr`]: a small expression tree over the template text, used for the
 //!   sorted collapse test (pruning 4), the twin (§5) and the symmetry merge.
 
+use crate::cost::NUMS_XONLY_HEX;
 use crate::parse_descriptor::{
     expand_literal_double_star, lex_placeholders, parse_descriptor_lenient, resolve_placeholders,
-    substitute_nums_sentinel, substitute_synthetic, ScriptCtx, NUMS_H_POINT_X_ONLY_HEX,
+    substitute_nums_sentinel, substitute_synthetic, ScriptCtx,
 };
 use crate::permutation_search::{factorial, unrank_permutation};
 use bitcoin::bip32::{ChildNumber, Xpub};
@@ -1067,7 +1068,7 @@ pub fn sorted_collapse_applies(tpl: &Template) -> bool {
             }
         }
         Expr::Node { name, args } if name == "tr" && args.len() == 2 => match &args[0] {
-            Expr::Leaf(k) if k == "NUMS" || k == NUMS_H_POINT_X_ONLY_HEX => &args[1],
+            Expr::Leaf(k) if k == "NUMS" || k == NUMS_XONLY_HEX => &args[1],
             _ => return false,
         },
         _ => return false,

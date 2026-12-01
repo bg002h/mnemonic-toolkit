@@ -117,35 +117,35 @@ enum Predicate {
         flag: String,
         values: Vec<String>,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     CompositeNodeIs {
         flag: String,
         node: String,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     PositionalPresent {
         index: usize,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     AllOf {
         predicates: Vec<Predicate>,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     AnyOf {
         predicates: Vec<Predicate>,
     },
     Not {
         predicate: Box<Predicate>,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     SlotCountEq {
         value: usize,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     SlotCountGte {
         value: usize,
     },
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     SlotCountLte {
         value: usize,
     },
@@ -177,7 +177,7 @@ struct Effect {
 /// `PinValue` as a tagged-object `{"pin_value": {"value": V}}`.
 #[derive(Debug, Clone)]
 enum VisibilityProjection {
-    #[allow(dead_code)]
+    #[allow(dead_code)] // SPEC §6.10.3 grammar variant; no rule uses it yet (see above)
     Hidden,
     Disabled,
     Required,
