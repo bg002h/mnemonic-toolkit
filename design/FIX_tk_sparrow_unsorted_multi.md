@@ -542,7 +542,7 @@ The builder runs the test file on the unmodified base first (RED: 20 FAIL, 9 PAS
      and that stderr contains "UNSORTED multisig".
    - The C4 header comment (:430-436) names sparrow as refused.
 
-6. `src/wallet_import/sparrow.rs` unit test `fixture_multisig_2of3_multi_ordered_parses_clean` (:1101). It stays
+6. `src/wallet_import/sparrow.rs` unit test `fixture_multisig_2of3_multi_ordered_parses_clean` (:1084). It stays
    green under the prototype but does not check that `multi(` survives, so it would not see rule 8 (r1). Use
    `parse_capturing_stderr`; also assert that `parsed[0].original_descriptor` starts with `wsh(sortedmulti(2,` and that
    stderr is exactly W1(`wsh(multi(2,@0/**,@1/**,@2/**))`) and a newline. The fixture
