@@ -150,7 +150,10 @@ Rendered for the R1 file (measured on the round-2 prototype, row R18):
 file's script text matches the toolkit's existing private-key detector `private_key_re()`
 (src/cmd/xpub_search/address_of_seed.rs:389-395 at `42aca54c`: an `xprv`/`tprv`-style extended private key, or a
 WIF), each of the three script slots is the fixed text `<script contains a private key; not shown>`, unquoted. The
-detector is run on `{file}`; `{sorted}` holds the same keys.
+detector is run on `{file}`; `{sorted}` holds the same keys. The detector needs the letters `prv` after one letter,
+or a WIF of 51 or 52 characters bounded by non-base58 characters; it does not catch other coins' extended-key prefixes
+(`Ltpv`, `dgpv`, `drkv`), a WIF glued to other base58 characters, or a raw hex key, and W1 then prints the script as
+written (measured, r3).
 
 Rendered (measured on the round-2 prototype, row R23, for a `tprv` and for a WIF):
 `warning: import-wallet: sparrow: the file's script is <script contains a private key; not shown>, but Sparrow sorts multisig keys (BIP-67), so it is read as <script contains a private key; not shown>, the script Sparrow watched; coins may also be on the unsorted <script contains a private key; not shown> script.`
