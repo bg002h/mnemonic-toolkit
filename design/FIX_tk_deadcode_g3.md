@@ -182,7 +182,7 @@ Deleted: the outline line `:28`
 
 and the whole section `:201-262` (from `## \`--language\` {#mnemonic-export-wallet-language}` through the
 `### \`spanish\`` subsection and its "See ..." line, up to but not including `## \`--account\``). No replacement: the GUI no longer shows the flag. In
-the same PR: delete the line `[`--language`](#mnemonic-export-wallet-language) ·` at
+the same PR: delete the line ``[`--language`](#mnemonic-export-wallet-language) ·`` at
 `src/90-appendices/92-flag-index.md:78`; in `src/90-appendices/93-dropdown-reference.md:56` the line
 `` `export-wallet` / `derive-child` / `final-word` / `` becomes `` `derive-child` / `final-word` / ``; regenerate `transcripts/gui/mnemonic-export-wallet.gui` and
 `tests/expected_gui_schema_inventory.json` from the pinned GUI; byte-copy `figures/gui/mnemonic-export-wallet.png`
@@ -192,14 +192,14 @@ carried in that repin's toolkit PR.
 
 ## 6. Tests that change
 
-New file `crates/mnemonic-toolkit/tests/cli_export_wallet_language_refused.rs` (signet data only; the tpub,
+New file `crates/mnemonic-toolkit/tests/cli_export_wallet_language_ignored_with_note.rs` (signet data only; the tpub,
 fingerprint and ms1 of section 7):
 
 | Test | Asserts |
 |---|---|
-| T1 `export_wallet_language_refused_exit64` | row R2's command: exit 0, stdout == R1's stdout, stderr == the 3.2 line + "\n" + R1's stderr |
-| T2 `export_wallet_language_any_value_refused` | row R3's command (`--language klingon`): same as T1 |
-| T3 `export_wallet_language_refused_before_from_import_json` | row R9's command: exit 32, stderr == the 3.2 line + "\n" + R9's error line + "\n" |
+| T1 `export_wallet_language_ignored_with_note_exit0` | row R2's command: exit 0, stdout == R1's stdout, stderr == the 3.2 line + "\n" + R1's stderr |
+| T2 `export_wallet_language_any_value_ignored_with_note` | row R3's command (`--language klingon`): same as T1 |
+| T3 `export_wallet_language_ignored_with_note_before_from_import_json` | row R9's command: exit 32, stderr == the 3.2 line + "\n" + R9's error line + "\n" |
 | T4 `export_wallet_help_omits_language` | `export-wallet --help` stdout does not contain `--language` (row R10) |
 | T5 `gui_schema_export_wallet_omits_language` | `gui-schema` JSON: no flag named `--language` under subcommand `export-wallet` (row R4); `bundle` still has `--language` |
 | T6 `export_wallet_without_language_unchanged` | row R1's command: exit 0, stdout == R1's pasted stdout |

@@ -1075,6 +1075,10 @@ fn build_subcommand(sub: &Command, global_args: &[&clap::Arg]) -> Subcommand {
     assert_global_local_id_disjointness(&global_ids, &local_ids, sub.get_name());
 
     for arg in sub.get_arguments() {
+        // A hidden arg is not part of the CLI's surface (D5; same rule as mk-cli's).
+        if arg.is_hide_set() {
+            continue;
+        }
         if arg.is_positional() {
             positionals.push(Positional {
                 name: arg.get_id().to_string(),
