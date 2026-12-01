@@ -4324,8 +4324,8 @@ recognised HRP is refused (`2`) by position and length, never echoed; when
 it could be an elided `mt1` chunk the refusal adds a hint and the purge
 recipe. If the unquoted groups of one grouped `mt1` string arrive as several
 positionals, the reader's parse error stands and one line follows it: *if
-these are groups of one string, quote them as one argument: mnemonic repair
-'<group> <group> …'* (the angle-bracket words and the `…` are literal).
+these are groups of one string, quote them as one argument: `mnemonic repair
+'<group> <group> …'`* (the angle-bracket words and the `…` are literal).
 `--md1`/`--mk1` values whose HRP does not match name the HRP only when it is
 a known one (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`).
 

@@ -191,7 +191,7 @@ Commands:
   ms-shares         split a secret into BIP-93 codex32 K-of-N (ms1) shares OR combine shares back
   gen-man           emit roff man pages for the whole CLI tree into a directory (clap-faithful)
   gui-schema        emit SPEC §7 GUI-overlay flag-surface schema JSON (companion to `mnemonic-gui` v0.2)
-  repair            BCH error-correct a corrupted m-format card (ms1 / mk1 / md1)
+  repair            BCH error-correct a corrupted m-format card (ms1 / mk1 / md1 / mt1)
   inspect           describe the contents of an m-format card (ms1 / mk1 / md1)
   compare-cost      compare wsh-vs-tr per-spending-condition cost for a miniscript or descriptor
   xpub-search       search for a target (xpub, descriptor, address, or passphrase) under a seed or xpub
