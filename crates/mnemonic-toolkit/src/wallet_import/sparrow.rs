@@ -350,6 +350,38 @@ impl WalletFormatParser for SparrowParser {
             .is_match(&script_template);
         let is_descriptor_passthrough = has_tr && !has_at_placeholder;
 
+        // An unsorted `multi(...)` MULTI file (toolkit 0.108.0 and earlier
+        // wrote these) is read as `sortedmulti`, the wallet Sparrow watched:
+        // Sparrow builds every multisig address from BIP-67 sorted keys
+        // (drongo ScriptType.java:323). Brian 2026-12-01;
+        // FIX_tk_sparrow_unsorted_multi rule 8.
+        let unsorted_multi = regex::Regex::new(r"(^|[^d])multi\(").expect("fixed regex");
+        let script_template = if policy_type == SparrowPolicyType::Multi
+            && !has_tr
+            && unsorted_multi.is_match(&script_template)
+        {
+            let sorted = unsorted_multi
+                .replace_all(&script_template, "${1}sortedmulti(")
+                .into_owned();
+            let (file_txt, sorted_txt) =
+                if crate::cmd::xpub_search::address_of_seed::private_key_re()
+                    .is_match(&script_template)
+                {
+                    let hidden = "<script contains a private key; not shown>".to_string();
+                    (hidden.clone(), hidden)
+                } else {
+                    (format!("{script_template:?}"), format!("{sorted:?}"))
+                };
+            writeln!(
+                stderr,
+                "warning: import-wallet: sparrow: the file's script is {file_txt}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted_txt}, the script Sparrow watched; coins may also be on the unsorted {file_txt} script."
+            )
+            .map_err(ToolkitError::Io)?;
+            sorted
+        } else {
+            script_template
+        };
+
         // Step 5: substitute `@i/**` → `[fp/derivation_no_m]xpub/<0;1>/*`.
         // Apply longest-N first to avoid prefix collisions when N ≥ 10
         // (`@1` is a prefix of `@10`). Mirrors
@@ -1083,10 +1115,23 @@ mod tests {
     #[test]
     fn fixture_multisig_2of3_multi_ordered_parses_clean() {
         let blob = load_fixture("sparrow-multisig-2of3-p2wsh-multi-ordered.json");
-        let parsed = parse(&blob).unwrap();
+        let (res, stderr) = parse_capturing_stderr(&blob);
+        let parsed = res.unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].cosigners.len(), 3);
         assert_eq!(parsed[0].threshold, Some(2));
+        // FIX_tk_sparrow_unsorted_multi rule 8: read as sortedmulti, with W1.
+        assert!(
+            parsed[0]
+                .original_descriptor
+                .starts_with("wsh(sortedmulti(2,"),
+            "got: {}",
+            parsed[0].original_descriptor
+        );
+        assert_eq!(
+            stderr,
+            "warning: import-wallet: sparrow: the file's script is \"wsh(multi(2,@0/**,@1/**,@2/**))\", but Sparrow sorts multisig keys (BIP-67), so it is read as \"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\", the script Sparrow watched; coins may also be on the unsorted \"wsh(multi(2,@0/**,@1/**,@2/**))\" script.\n"
+        );
     }
 
     #[test]

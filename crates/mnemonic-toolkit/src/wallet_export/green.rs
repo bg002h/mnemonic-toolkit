@@ -18,6 +18,7 @@
 
 use super::{EmitInputs, MissingField, WalletFormatEmitter, WalletScriptType};
 use crate::error::ToolkitError;
+use crate::template::CliTemplate;
 
 /// SPEC v0.8 §10 — `WalletFormatEmitter` impl for `--format green`.
 pub(crate) struct GreenEmitter;
@@ -36,8 +37,25 @@ impl WalletFormatEmitter for GreenEmitter {
         if inputs.script_type.is_multisig() {
             let remedy = if inputs.script_type == WalletScriptType::P2trMulti {
                 "Use --format bitcoin-core or --format descriptor for taproot multisig watch-only (Sparrow cannot import taproot multisig)."
-            } else {
+            } else if matches!(
+                inputs.template,
+                Some(CliTemplate::WshMulti | CliTemplate::ShWshMulti)
+            ) || (inputs.canonical_descriptor.contains("multi(")
+                && !inputs.canonical_descriptor.contains("sortedmulti("))
+            {
+                // Unsorted multisig: Sparrow sorts the keys, so it is no
+                // remedy (FIX_tk_sparrow_unsorted_multi U2).
+                "Use --format bitcoin-core or --format descriptor for unsorted multisig watch-only (Sparrow sorts multisig keys)."
+            } else if matches!(
+                inputs.template,
+                Some(CliTemplate::WshSortedMulti | CliTemplate::ShWshSortedMulti)
+            ) {
                 "Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only."
+            } else {
+                // `--descriptor` / `--from-import-json` sorted multisig, legacy
+                // `sh(sortedmulti(...))`, general wsh policy: `--format sparrow`
+                // refuses all of these (FIX_tk_sparrow_unsorted_multi U3).
+                "Use --format bitcoin-core or --format descriptor for multisig watch-only."
             };
             return Err(ToolkitError::BadInput(format!(
                 "--format green does not support multisig — Blockstream Green's multisig setup is server-mediated (Green Multisig Shield) and not a file-import surface (tracked by FOLLOWUPS green-native-multisig-pending-server-support). {remedy}"

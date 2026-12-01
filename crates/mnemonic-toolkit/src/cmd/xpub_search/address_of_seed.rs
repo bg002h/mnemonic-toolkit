@@ -386,7 +386,7 @@ fn network_name(n: CliNetwork) -> String {
         .unwrap_or_else(|| "mainnet".into())
 }
 
-fn private_key_re() -> &'static Regex {
+pub(crate) fn private_key_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r"[a-zA-Z]prv[1-9A-HJ-NP-Za-km-z]{20,}|(^|[^1-9A-HJ-NP-Za-km-z])[5KLc9][1-9A-HJ-NP-Za-km-z]{50,51}([^1-9A-HJ-NP-Za-km-z]|$)")
