@@ -619,6 +619,8 @@ struct Warning {
 struct Pending {
     warnings: Vec<Warning>,
     verb: Option<String>,
+    /// The verb's own subcommand word, as typed (`ms-shares combine`).
+    sub: Option<String>,
     surface: String,
 }
 
@@ -702,7 +704,7 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
                  transaction or a finalized PSBT",
                 p.surface
             ),
-            WarnKind::Ms1 => ms1_channel(p.verb.as_deref()),
+            WarnKind::Ms1 => ms1_channel(p.verb.as_deref(), p.sub.as_deref()),
         });
     }
     lines.sort_unstable();
@@ -722,7 +724,7 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
 /// The ms1 channel that exists on this verb, or, on a verb that takes no
 /// ms1, the verbs that read one (a remedy never names a channel the verb
 /// does not have, uniformity §6h).
-fn ms1_channel(verb: Option<&str>) -> String {
+fn ms1_channel(verb: Option<&str>, sub: Option<&str>) -> String {
     match verb {
         Some("xpub-search") => "--ms1-stdin".into(),
         Some("import-wallet") => "--ms1 @env:VAR".into(),
@@ -731,9 +733,11 @@ fn ms1_channel(verb: Option<&str>) -> String {
         Some("verify-bundle") => "--ms1 -   (stdin, one card; or --ms1 @env:VAR)".into(),
         Some("inspect") => "--ms1 -   (stdin)".into(),
         Some("repair") => "--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)".into(),
-        Some("ms-shares") => "mnemonic ms-shares combine --share -   (stdin, one share; or \
+        Some("ms-shares") if sub == Some("combine") => {
+            "mnemonic ms-shares combine --share -   (stdin, one share; or \
                               --share @env:VAR, once per share)"
-            .into(),
+                .into()
+        }
         Some(v) => format!(
             "none on `mnemonic {v}`, which takes no ms1 card; `mnemonic inspect --ms1 -` and \
              `mnemonic repair --ms1 -` read one from stdin"
@@ -975,9 +979,17 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         v.extend(admitted_ms1);
     }
     if let Ok(mut g) = PENDING.lock() {
+        let sub = scan
+            .roles
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| **r == Role::Subcommand)
+            .nth(1)
+            .map(|(i, _)| argv[i].clone());
         *g = Some(Pending {
             warnings,
             verb: verb.clone(),
+            sub,
             surface,
         });
     }

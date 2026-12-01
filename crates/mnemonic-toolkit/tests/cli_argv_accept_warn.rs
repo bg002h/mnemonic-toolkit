@@ -157,6 +157,35 @@ fn r_tk3() {
     assert!(!leaks(S, &err), "{err}");
 }
 
+/// tk#239 s2 I-3: the `ms-shares` channel line is chosen by the verb's
+/// subcommand, wherever a global flag sits before it.
+#[test]
+fn r_tk3_global_flag_before_the_verb() {
+    let (code, _out, err) = run(
+        &["--allow-argv-secret", "ms-shares", "combine", "--share", S],
+        "",
+    );
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains(MS_SHARES_LINE), "{err}");
+    let arg = format!("ms1={S}");
+    let (_, _out, err) = run(
+        &[
+            "--allow-argv-secret",
+            "ms-shares",
+            "split",
+            "--threshold",
+            "2",
+            "--shares",
+            "3",
+            "--from",
+            &arg,
+        ],
+        "",
+    );
+    assert!(!err.contains(MS_SHARES_LINE), "{err}");
+    assert!(err.contains("none on `mnemonic ms-shares`"), "{err}");
+}
+
 #[test]
 fn r_tk4() {
     let share = format!("ms1={S}");

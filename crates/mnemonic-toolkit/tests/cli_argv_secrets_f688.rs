@@ -579,7 +579,7 @@ fn rtk5f_seedqr_encode_entropy() {
 #[test]
 fn rtk5f_ms_shares_split_ms1() {
     let arg = format!("ms1={MS1_DUMMY}");
-    assert_ms1_warned(
+    let (_, code) = assert_ms1_warned(
         &[
             "ms-shares",
             "split",
@@ -591,9 +591,10 @@ fn rtk5f_ms_shares_split_ms1() {
             &arg,
         ],
         MS1_DUMMY,
-        "mnemonic ms-shares combine --share -",
+        "none on `mnemonic ms-shares`",
         "ms-shares split --from ms1=",
     );
+    assert_eq!(code, 64);
 }
 
 #[test]
@@ -639,7 +640,7 @@ fn rtk5f_derive_child_entropy() {
 #[test]
 fn rtk5f_addresses_ms1() {
     let arg = format!("ms1={MS1_DUMMY}");
-    assert_ms1_warned(
+    let (_, code) = assert_ms1_warned(
         &[
             "addresses",
             "--address-type",
@@ -655,6 +656,7 @@ fn rtk5f_addresses_ms1() {
         "none on `mnemonic addresses`",
         "addresses --from ms1=",
     );
+    assert_eq!(code, 64);
 }
 
 #[test]

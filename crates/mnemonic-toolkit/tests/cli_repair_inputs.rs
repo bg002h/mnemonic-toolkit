@@ -271,3 +271,16 @@ fn out_does_not_write_a_substitution_candidate() {
     assert!(err.contains("substitution"), "{err}");
     assert!(stdout.contains(MS1), "the candidate is on stdout: {stdout}");
 }
+
+/// `--out` may not overwrite the `--in` file of an ms1 repair (§2.1): the
+/// damaged copy is the evidence, and the refusal comes before any read.
+#[test]
+fn ms1_out_may_not_name_the_in_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let damaged = format!("{}z{}", &MS1[..20], &MS1[21..]);
+    let p = private_file(dir.path(), "in.txt", &format!("{damaged}\n"));
+    let ps = p.to_str().unwrap();
+    let (code, _, err) = run(&["repair", "--ms1", "--in", ps, "--out", ps], "");
+    assert_eq!(code, Some(REFUSED), "{err}");
+    assert_eq!(std::fs::read_to_string(&p).unwrap().trim(), damaged);
+}
