@@ -217,7 +217,8 @@ pub fn lex_placeholders(descriptor: &str) -> Result<Vec<PlaceholderOccurrence>, 
         // — `@0/0/*` would lex identically to bare `@0`, encoding a bare
         // `/*` use-site instead of the user's `/0/*` — a DIFFERENT wallet
         // (wrong-address / funds-loss). Mirrors md-cli
-        // `descriptor-mnemonic/crates/md-cli/src/parse/template.rs:128-137`,
+        // `descriptor-mnemonic/crates/md-cli/src/parse/template.rs:361-392`
+        // (M5 residue reject; line numbers at descriptor-mnemonic 4e6e3c52),
         // ADAPTED: the toolkit regex has no bare-origin capture group (origin
         // paths are recognized ONLY inside `[...]`), so a bare post-`@N` `/0`
         // here is use-site residue, not an origin path — do NOT add one.
@@ -836,7 +837,8 @@ fn walk_miniscript_node<C: miniscript::ScriptContext>(
         // (was gated on `tap_context`, keeping Tag::Check(PkK) in wsh/sh — a
         // non-canonical wire form). descriptor-mnemonic SPEC v0.30 §5.1
         // mandates bare PkK/PkH "regardless of context; Tag::Check is never
-        // emitted wrapping a key leaf on the wire", and md-cli (template.rs:607)
+        // emitted wrapping a key leaf on the wire", and md-cli (template.rs:1666-1685,
+        // at descriptor-mnemonic 4e6e3c52)
         // collapses unconditionally. Resolves FOLLOWUP
         // `toolkit-check-pkk-non-tap-non-canonical`. The fall-through Tag::Check
         // emit is PRESERVED for Check-over-non-key.

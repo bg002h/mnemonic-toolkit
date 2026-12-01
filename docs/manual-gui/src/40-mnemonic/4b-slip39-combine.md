@@ -1,4 +1,4 @@
-# `mnemonic slip39-combine` {#mnemonic-slip39-combine}
+# SLIP-39 Combine (reconstruct from shares) {#mnemonic-slip39-combine}
 
 The reconstruction companion to
 [`mnemonic slip39-split`](#mnemonic-slip39-split). Combines K

@@ -132,7 +132,7 @@ Structural render of the `mnemonic inspect` form — every flag and positional w
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic ms-shares-combine` {#gui-form-mnemonic-ms-shares-combine}
+## ms-shares Combine (recombine >=K codex32 shares) {#gui-form-mnemonic-ms-shares-combine}
 
 ![mnemonic ms-shares-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-combine.png)
 
@@ -142,7 +142,7 @@ Structural render of the `mnemonic ms-shares-combine` form — every flag and po
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic ms-shares-split` {#gui-form-mnemonic-ms-shares-split}
+## ms-shares Split (BIP-93 codex32 K-of-N share splitter) {#gui-form-mnemonic-ms-shares-split}
 
 ![mnemonic ms-shares-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-split.png)
 
@@ -182,7 +182,7 @@ Structural render of the `mnemonic restore` form — every flag and positional w
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic seed-xor-combine` {#gui-form-mnemonic-seed-xor-combine}
+## Seed XOR Combine (reconstruct from XOR shares) {#gui-form-mnemonic-seed-xor-combine}
 
 ![mnemonic seed-xor-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-combine.png)
 
@@ -192,7 +192,7 @@ Structural render of the `mnemonic seed-xor-combine` form — every flag and pos
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic seed-xor-split` {#gui-form-mnemonic-seed-xor-split}
+## Seed XOR Split (Coldcard all-or-nothing splitter) {#gui-form-mnemonic-seed-xor-split}
 
 ![mnemonic seed-xor-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-split.png)
 
@@ -202,7 +202,7 @@ Structural render of the `mnemonic seed-xor-split` form — every flag and posit
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic seedqr-decode` {#gui-form-mnemonic-seedqr-decode}
+## SeedQR Decode (SeedQR numeric string → BIP-39 phrase) {#gui-form-mnemonic-seedqr-decode}
 
 ![mnemonic seedqr-decode — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-decode.png)
 
@@ -212,7 +212,7 @@ Structural render of the `mnemonic seedqr-decode` form — every flag and positi
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic seedqr-encode` {#gui-form-mnemonic-seedqr-encode}
+## SeedQR Encode (BIP-39 phrase → SeedQR numeric string) {#gui-form-mnemonic-seedqr-encode}
 
 ![mnemonic seedqr-encode — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-encode.png)
 
@@ -232,7 +232,7 @@ Structural render of the `mnemonic silent-payment` form — every flag and posit
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic slip39-combine` {#gui-form-mnemonic-slip39-combine}
+## SLIP-39 Combine (reconstruct from shares) {#gui-form-mnemonic-slip39-combine}
 
 ![mnemonic slip39-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-combine.png)
 
@@ -242,7 +242,7 @@ Structural render of the `mnemonic slip39-combine` form — every flag and posit
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic slip39-split` {#gui-form-mnemonic-slip39-split}
+## SLIP-39 Split (K-of-N share splitter) {#gui-form-mnemonic-slip39-split}
 
 ![mnemonic slip39-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-split.png)
 

@@ -1,4 +1,4 @@
-# `mnemonic ms-shares-combine` {#mnemonic-ms-shares-combine}
+# ms-shares Combine (recombine >=K codex32 shares) {#mnemonic-ms-shares-combine}
 
 Recombine ≥K codex32 (BIP-93) shares back into the recovered secret —
 the inverse of [`mnemonic ms-shares-split`](#mnemonic-ms-shares-split).

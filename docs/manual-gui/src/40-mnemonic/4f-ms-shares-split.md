@@ -1,4 +1,4 @@
-# `mnemonic ms-shares-split` {#mnemonic-ms-shares-split}
+# ms-shares Split (BIP-93 codex32 K-of-N share splitter) {#mnemonic-ms-shares-split}
 
 Split an `ms1` secret into N codex32 (BIP-93) K-of-N shares using
 codex32's native `threshold(k)`+`index` Shamir mechanism over `GF(32)`.
