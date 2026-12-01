@@ -37,7 +37,6 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
 pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     match e {
         BitcoinErrorKind::Bip32(b) => format!("BIP-32 error: {}", b),
-        BitcoinErrorKind::XpubParse(s) => format!("--xpub parse error: {}", s),
         BitcoinErrorKind::FingerprintParse(s) => format!("--master-fingerprint parse error: {}", s),
     }
 }
@@ -1289,16 +1288,15 @@ mod tests {
     fn bitcoin_all_arms_render_prose() {
         use crate::error::BitcoinErrorKind as B;
         // friendly_bitcoin has no uniform codec tag across arms: only the Bip32
-        // arm carries "BIP-32"; XpubParse/FingerprintParse carry the flag name.
+        // arm carries "BIP-32"; FingerprintParse carries the flag name.
         // The tag is folded into the per-row needle accordingly.
-        let rows: [(B, &str, &str); 3] = [
+        let rows: [(B, &str, &str); 2] = [
             (
                 // A UNIT bip32 variant — avoids wrapper variants with payloads.
                 B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
                 "BIP-32",
                 "Bip32",
             ),
-            (B::XpubParse("bad base58".into()), "--xpub", "XpubParse"),
             (
                 B::FingerprintParse("bad hex".into()),
                 "--master-fingerprint",

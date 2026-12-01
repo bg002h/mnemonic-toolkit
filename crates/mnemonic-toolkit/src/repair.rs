@@ -3237,22 +3237,6 @@ mod tests {
     // The equivalent invariant is enforced upstream by md-codec's own test
     // suite (`md_codec::decode_with_correction` + bch::MD_REGULAR_CONST).
 
-    /// R1 N1 parity smoke: toolkit's repair_card(Mk1, …) must produce the
-    /// same correction as mk_codec::string_layer::bch_correct_regular for any
-    /// mk1 chunk corrupted within t=4 capacity. Catches divergence between
-    /// our parameterized wrapper and mk-codec's native API.
-    #[test]
-    fn parity_smoke_repair_card_mk1_matches_mk_codec_bch_correct_regular() {
-        // Build a mk1 single-string by encoding a test KeyCard via mk-codec,
-        // then comparing repair behavior. We don't have a stable VALID_MK1
-        // literal handy; instead skip this cell when mk-codec is not in scope.
-        // (Phase 1 R0 reviewer can flesh this out with a real mk1 from the
-        // toolkit's existing test fixtures.)
-        let _ = MK_REGULAR_TARGET; // suppress unused warning
-        let _ = MK_LONG_TARGET;
-        // TODO Phase 1 R0: implement parity smoke against tests/fixtures/v0_20_0_single_sig_bip84_bundle.json
-    }
-
     // ============================================================================
     // v0.22.1 D19 — HRP Levenshtein-1 "did you mean" cells
     // ============================================================================

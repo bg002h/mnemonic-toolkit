@@ -2,7 +2,8 @@
 //! plus the SPEC v0.8 §6 `--descriptor` → BIP-388 `wallet_policy` interop
 //! transformer.
 
-use super::{TaprootInternalKey, NUMS_XONLY_HEX};
+use super::TaprootInternalKey;
+use crate::cost::NUMS_XONLY_HEX;
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
 use crate::synthesize::ResolvedSlot;

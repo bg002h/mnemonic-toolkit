@@ -22,7 +22,6 @@ use zeroize::Zeroizing;
 /// - `derive_slot::derive_bip32_from_entropy` (this file)
 /// - `derive_slot::derive_bip32_at_path` (this file)
 /// - `synthesize::synthesize_unified` (the multisig emit path)
-/// - `parse_descriptor::bind_full_mode`
 /// - `cmd::bundle::bundle_run_unified_descriptor` (Phrase + Entropy arms)
 /// - `cmd::derive_child::run` (Phrase master)
 ///
@@ -247,13 +246,10 @@ pub(crate) fn derive_bip32_at_path(
 //
 // P0 (this phase) is ADDITIVE — `ScrubbedXpriv` + the xpub-only helpers have
 // no production caller yet; P2 (own-only subset-search in `cmd/restore.rs`)
-// consumes `derive_account_xpub_only`/`derive_accounts_xpub_only`. Until then
-// they are exercised only by `scrub_tests`, so the binary build sees them as
-// dead code; the `#[allow(dead_code)]` is removed when P2 wires the consumer.
-#[allow(dead_code)]
+// consumes `derive_accounts_xpub_only` (live). The single-path
+// `derive_account_xpub_only` is compiled for tests only (`scrub_tests`).
 pub struct ScrubbedXpriv(Xpriv);
 
-#[allow(dead_code)] // P0-additive; consumed by P2 (see struct note).
 impl ScrubbedXpriv {
     /// Take ownership of `xpriv` by value, confining it inside the move-only
     /// wrapper. The scrub runs when the returned `ScrubbedXpriv` drops.
@@ -268,6 +264,7 @@ impl ScrubbedXpriv {
     }
 
     /// Read the master/account fingerprint. `&self`-borrowing.
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub fn fingerprint(&self, secp: &Secp256k1<All>) -> Fingerprint {
         self.0.fingerprint(secp)
     }
@@ -328,7 +325,7 @@ impl Drop for ScrubbedXpriv {
 /// `Xpriv`s). ADDITIVE — does not touch `DerivedAccount.account_xpriv` or the
 /// existing `derive_bip32_from_entropy_at_path` callers (the broader 7-site
 /// lift is FOLLOWUP `derive-slot-account-xpriv-scrub-confinement`).
-#[allow(dead_code)] // P0-additive; consumed by P2 (see ScrubbedXpriv note).
+#[cfg(test)]
 pub fn derive_account_xpub_only(
     entropy: &[u8],
     passphrase: &str,
@@ -377,7 +374,6 @@ pub fn derive_accounts_xpub_only(
 /// wrapped in [`ScrubbedXpriv`] (so it scrubs at the caller's fn exit) plus
 /// the master fingerprint. The seed buffer is `Zeroizing` via
 /// [`derive_master_seed`].
-#[allow(dead_code)] // P0-additive; consumed by P2 (see ScrubbedXpriv note).
 fn derive_master_for_xpub_only(
     entropy: &[u8],
     passphrase: &str,
@@ -401,7 +397,6 @@ fn derive_master_for_xpub_only(
 /// PUBLIC `(account_xpub, master_fingerprint)`. The account `Xpriv` is wrapped
 /// in [`ScrubbedXpriv`] for its read and scrubbed before return. Keeps the
 /// network-mismatch guard from [`derive_bip32_from_entropy_at_path`].
-#[allow(dead_code)] // P0-additive; consumed by P2 (see ScrubbedXpriv note).
 fn derive_one_xpub_only(
     master: &ScrubbedXpriv,
     secp: &Secp256k1<All>,

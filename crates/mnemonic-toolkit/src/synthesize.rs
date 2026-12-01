@@ -7,15 +7,20 @@
 use crate::error::ToolkitError;
 use crate::format::{MkField, MsField};
 use crate::network::CliNetwork;
+#[cfg(test)]
 use crate::parse::{CosignerSpec, MultisigPathFamily};
 use crate::template::CliTemplate;
-use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpriv, Xpub};
+#[cfg(test)]
+use bitcoin::bip32::Xpriv;
+use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
+#[cfg(test)]
 use bitcoin::secp256k1::Secp256k1;
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::use_site_path::UseSitePath;
 use md_codec::{Descriptor, TlvSection};
 use mnemonic_toolkit::mlock::PinnedPageRange;
 use std::rc::Rc;
+#[cfg(test)]
 use std::str::FromStr;
 
 #[derive(Debug)]
@@ -414,7 +419,7 @@ pub fn cli_template_from_tree(tree: &md_codec::tree::Node) -> Option<CliTemplate
 
 /// Synthesize a full-mode bundle (entropy known).
 /// SPEC §4.4-§4.7. Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn synthesize_full(
     entropy: &[u8],
     fingerprint: Fingerprint,
@@ -457,7 +462,7 @@ pub fn synthesize_full(
 
 /// Synthesize a watch-only bundle (no entropy known; ms1 omitted).
 /// SPEC §4 watch-only path. Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn synthesize_watch_only(
     fingerprint: Fingerprint,
     xpub: Xpub,
@@ -616,28 +621,10 @@ pub fn synthesize_descriptor(
     Ok(Bundle { ms1, mk1, md1 })
 }
 
-/// SPEC §4.1 multisig: derive xpub at a path string from the master xpriv.
-/// Test-only helper after v0.4.2 Phase M.
-#[allow(dead_code)]
-pub(crate) fn derive_xpub_at_path(
-    master: &Xpriv,
-    secp: &Secp256k1<bitcoin::secp256k1::All>,
-    path_str: &str,
-) -> Result<Xpub, ToolkitError> {
-    let path = DerivationPath::from_str(path_str)
-        .map_err(|e| ToolkitError::BadInput(format!("path parse {}: {}", path_str, e)))?;
-    // SAFETY: third-party-blocked — `bitcoin::bip32::Xpriv` is Copy + no
-    // Drop; tracked by FOLLOWUP `rust-bitcoin-xpriv-zeroize-upstream`.
-    let xpriv = master
-        .derive_priv(secp, &path)
-        .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
-    Ok(Xpub::from_priv(secp, &xpriv))
-}
-
-#[allow(dead_code)]
 /// Synthesize a watch-only multisig bundle from cosigner xpubs.
 /// SPEC §4.1, §4.3, §4.5 multisig, §4.6 multisig.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn synthesize_multisig_watch_only(
     cosigners: &[CosignerSpec],
     network: CliNetwork,
@@ -839,7 +826,7 @@ pub struct ResolvedSlot {
 }
 
 impl ResolvedSlot {
-    #[allow(dead_code)]
+    #[allow(dead_code)] // tk-5 sweep 2026-12-01: no production reader; not in the delete list
     pub fn is_secret_bearing(&self) -> bool {
         self.entropy.is_some()
     }

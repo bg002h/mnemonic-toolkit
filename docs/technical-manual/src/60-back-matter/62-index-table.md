@@ -24,7 +24,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `bech32` | [codex32 and BCH](#codex32-and-bch) |
 | `bifurcation (BIP-388 enforcement)` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `binary-only crate` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
-| `bind_descriptor_keys` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `bip388 (format alias)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `BIP-173` | [codex32 and BCH](#codex32-and-bch) |
 | `BIP-32` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
@@ -131,7 +130,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Descriptor::is_wallet_policy` | [md-codec Rust API](#md-codec-rust-api) |
 | `Descriptor::key_index_width` | [md-codec Rust API](#md-codec-rust-api) |
 | `Descriptor (md-codec)` | [md-codec Rust API](#md-codec-rust-api) |
-| `DescriptorMode` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `DescriptorPublicKey` | [Shape Coverage](#shape-coverage) |
 | `descriptor truncation` | [Bundle Anatomy](#bundle-anatomy) |
 | `detect_bundle_mode` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |

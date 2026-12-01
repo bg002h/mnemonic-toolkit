@@ -349,7 +349,7 @@ mod export_allow_tests {
 
     const K: &str = "[11111111/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
     const K2: &str = "[22222222/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    const NUMS: &str = crate::cost::NUMS_XONLY_HEX;
     const H: &str = "4743d7c47df21d29e3ed3dfec5d0c0a884ccc2708637dddf771c36d214056954";
 
     /// The enforced-rule partition IS ruling (b): exactly one rule, and it is

@@ -51,7 +51,6 @@ impl CliLanguage {
 /// SimplifiedChinese, TraditionalChinese, Czech, French, Italian, Japanese,
 /// Korean, Portuguese, Spanish), so `as u8` is WRONG — use this explicit table.
 // Used by Step 5 (emit sites); Step 4 (derive sites) uses wire_code_to_bip39.
-#[allow(dead_code)]
 pub fn cli_language_to_wire_code(l: CliLanguage) -> u8 {
     match l {
         CliLanguage::English => 0,
