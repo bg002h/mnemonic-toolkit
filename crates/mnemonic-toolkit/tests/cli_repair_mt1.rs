@@ -941,3 +941,26 @@ fn argv_card_help_no_longer_says_refused() {
         );
     }
 }
+
+// ---- tk#239 whole-diff review s1 M-1 ----------------------------------------
+
+#[test]
+fn in_equals_dense_value_prints_one_purge_block() {
+    // §2.1 `--in` row: a value the call's warning already named prints alone.
+    // The inline `--in=<value>` form gets the same: one purge block (the
+    // warning's), and the open error without a second hint.
+    let s = &strings("even")[0];
+    for args in [
+        vec!["repair".to_string(), format!("--in={s}")],
+        vec!["repair".to_string(), "--in".to_string(), s.clone()],
+    ] {
+        let a: Vec<&str> = args.iter().map(String::as_str).collect();
+        let (code, _, err) = binary(&a, "");
+        assert_eq!(code, Some(IO), "{a:?}: {err}");
+        assert_eq!(
+            err.matches("TO PURGE WHAT ALREADY LEAKED").count(),
+            1,
+            "{a:?}: {err}"
+        );
+    }
+}

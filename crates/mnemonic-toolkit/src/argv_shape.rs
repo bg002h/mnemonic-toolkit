@@ -939,7 +939,9 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         };
         // A Transaction token in an mt1 call is handed to the mt1 reader.
         let taken = taken || (kind == WarnKind::Transaction && is_repair && in_call(h.position));
-        if matches!(role, Role::Value { id } if id == "input") {
+        if matches!(role, Role::Value { id } if id == "input")
+            || matches!(role, Role::Flag { id: Some(id), inline: true } if id == "input")
+        {
             IN_VALUE_WARNED.store(true, Ordering::Relaxed);
         }
         warnings.push(Warning {
