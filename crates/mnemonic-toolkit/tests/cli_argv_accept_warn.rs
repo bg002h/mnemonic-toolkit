@@ -44,7 +44,10 @@ fn mt1_set() -> Vec<String> {
 
 fn raw_hex() -> String {
     let corpus: serde_json::Value = serde_json::from_str(mt_codec::VECTORS_V1_JSON).unwrap();
-    corpus["vectors"][0]["raw_hex"].as_str().unwrap().to_string()
+    corpus["vectors"][0]["raw_hex"]
+        .as_str()
+        .unwrap()
+        .to_string()
 }
 
 /// The bearer warning for argument `n` of `l` characters; `ending` is the
@@ -146,7 +149,7 @@ fn r_tk3() {
     let (code, _out, err) = run(&["ms-shares", "combine", "--share", S], "");
     assert_eq!(code, Some(2), "{err}");
     assert!(
-        err.starts_with(&block(&[w_s(3, 50, true)], &[MS_SHARES_LINE])),
+        err.starts_with(&block(&[w_s(4, 50, true)], &[MS_SHARES_LINE])),
         "{err}"
     );
     assert!(err.contains("the secret share (index 's')"), "{err}");
@@ -165,7 +168,7 @@ fn r_tk4() {
     let fallback = "none on `mnemonic seed-xor`, which takes no ms1 card; \
                     `mnemonic inspect --ms1 -` and `mnemonic repair --ms1 -` read one from stdin";
     assert!(
-        err.starts_with(&block(&[w_s(3, 54, false)], &[fallback])),
+        err.starts_with(&block(&[w_s(4, 54, false)], &[fallback])),
         "{err}"
     );
     assert!(
@@ -233,11 +236,11 @@ fn r_tk7() {
     assert_eq!(code, Some(8), "{err}");
     assert!(out.is_empty(), "{out}");
     let head = format!(
-        "{}\n  Use a private channel next time:\n        --slot @N.ms1=-\n\nmnemonic: argument 5 on ARGV (--slot @1.phrase=)",
+        "{}\n  Use a private channel next time:\n        --slot @N.ms1=-\n\nmnemonic: argument 4 on ARGV (--slot @1.phrase=)",
         w_s(3, 57, false)
     );
     assert!(err.starts_with(&head), "{err}");
-    assert!(!err.contains("argument 3 on ARGV"), "{err}");
+    assert!(!err.contains("argument 2 on ARGV"), "{err}");
     assert_eq!(purge_blocks(&err), 1, "{err}");
     assert!(!leaks(S, &err) && !err.contains("abandon"), "{err}");
 }
@@ -264,10 +267,7 @@ fn r_tk9() {
     let (code, out, err) = run(&args, "");
     assert_eq!(code, Some(0), "{err}");
     let want: Vec<String> = (0..6).map(|i| w_b(2 + i, 87, MT1_TAKEN)).collect();
-    assert!(
-        err.starts_with(&block(&want, &[REPAIR_MT1_LINE])),
-        "{err}"
-    );
+    assert!(err.starts_with(&block(&want, &[REPAIR_MT1_LINE])), "{err}");
     assert_eq!(out.lines().count(), 6, "{out}");
     assert_eq!(purge_blocks(&err), 1, "{err}");
     assert!(!leaks(&set[0], &err), "{err}");
@@ -288,7 +288,11 @@ fn r_tk10() {
         "{err}"
     );
     assert_eq!(out.lines().count(), 6, "{out}");
-    assert_eq!(err.matches("looks like a bearer string").count(), 1, "{err}");
+    assert_eq!(
+        err.matches("looks like a bearer string").count(),
+        1,
+        "{err}"
+    );
 }
 
 #[test]
@@ -300,7 +304,9 @@ fn r_tk11() {
         "{err}"
     );
     assert!(
-        err.contains("error: repair: the --in value (argument 3, 50 characters) could not be opened: "),
+        err.contains(
+            "error: repair: the --in value (argument 3, 50 characters) could not be opened: "
+        ),
         "{err}"
     );
     assert!(!err.contains("hint:"), "{err}");

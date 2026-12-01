@@ -434,12 +434,13 @@ fn inspect_inline_ms1_fires_secret_in_argv_advisory() {
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        stderr.contains("warning: secret material on argv (--ms1)"),
-        "inline --ms1 must fire the argv advisory; stderr: {stderr:?}"
+        stderr
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "inline --ms1 must fire the argv warning; stderr: {stderr:?}"
     );
     assert!(
-        stderr.contains("pipe via --ms1 -"),
-        "advisory must point at the --ms1 - stdin alternative; stderr: {stderr:?}"
+        stderr.contains("--ms1 -   (stdin)"),
+        "the warning must point at the --ms1 - stdin channel; stderr: {stderr:?}"
     );
 }
 
@@ -457,20 +458,26 @@ fn inspect_mixed_inline_flag_and_positional_ms1_fire_per_occurrence() {
         .get_output()
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert_eq!(
+    // Batch 5b: one warning per occurrence, in argument order (4, then 5),
+    // one channel block and one purge block for the call.
+    assert!(
         stderr
-            .matches("warning: secret material on argv (--ms1)")
-            .count(),
-        1,
-        "flag occurrence fires exactly once; stderr: {stderr:?}"
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "flag occurrence first; stderr: {stderr:?}"
+    );
+    assert_eq!(
+        stderr.matches("looks like a secret (an ms1 share)").count(),
+        2,
+        "each occurrence is warned once; stderr: {stderr:?}"
     );
     assert_eq!(
         stderr
-            .matches("warning: secret material on argv (positional ms1)")
+            .matches("warning: argument 5 (50 characters)")
             .count(),
         1,
         "positional occurrence fires exactly once; stderr: {stderr:?}"
     );
+    assert_eq!(stderr.matches("TO PURGE").count(), 1, "{stderr:?}");
 }
 
 /// Guard (M3): `--ms1 -` (stdin route — the advisory's own recommendation)

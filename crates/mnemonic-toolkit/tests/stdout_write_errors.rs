@@ -281,14 +281,18 @@ fn vb() -> Vec<&'static str> {
 fn r13_verify_bundle_ok_dev_full_exits_1() {
     let r = run(P, Out::Full, &vb());
     assert_eq!(r.rc, 32, "{}", r.stderr);
-    assert_eq!(r.stderr.trim_end(), W);
+    // The `--ms1 MS` literal is warned about first (§3.2 item 4); the write
+    // error is the last line.
+    assert!(r.stderr.starts_with("warning: argument "), "{}", r.stderr);
+    assert!(r.stderr.trim_end().ends_with(W), "{}", r.stderr);
 }
 
 #[test]
 fn r14_verify_bundle_mismatch_dev_full() {
     let r = run(Z, Out::Full, &vb());
     assert_eq!(r.rc, 33, "{}", r.stderr);
-    assert_eq!(r.stderr.trim_end(), W);
+    assert!(r.stderr.starts_with("warning: argument "), "{}", r.stderr);
+    assert!(r.stderr.trim_end().ends_with(W), "{}", r.stderr);
 }
 
 #[test]

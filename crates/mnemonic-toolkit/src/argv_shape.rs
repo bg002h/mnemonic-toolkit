@@ -31,7 +31,9 @@
 //! (§2.1 "Finding positionals before clap").
 
 use clap::Command;
-use mt_cli::argv::{admitted_form, argv_carrier, split_flag_value, Carrier};
+use mt_cli::argv::{argv_carrier, split_flag_value, Carrier};
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use zeroize::Zeroizing;
 
@@ -542,22 +544,34 @@ pub(crate) fn admitted_index(s: &str) -> Option<usize> {
         .and_then(|n| n.parse::<usize>().ok())
 }
 
-/// What the layer hands on when it does not refuse.
-pub(crate) struct Intake {
-    /// The argv clap parses: admitted material stripped.
-    pub argv: Vec<String>,
-    /// `mt1` material admitted under the override, one string per line.
-    pub mt1_material: Option<Vec<u8>>,
-    /// The scan of the raw argv.
-    pub scan: Scan,
+/// One mt1 argument of a call that holds an mt1 input (§2.1): its argv
+/// position and value. `-` stays in the list (stdin, at its place).
+pub(crate) struct Mt1Arg {
+    pub position: usize,
+    pub value: Zeroizing<String>,
 }
 
-/// The layer's verdict.
-pub(crate) enum Outcome {
-    /// Nothing refused.
-    Proceed(Intake),
-    /// Refused before clap: the exit code and the whole text for stderr.
-    Refuse { code: u8, text: String },
+/// An mt1 call on `repair`: `--mt1` typed, or a positional that §3.2 item 8
+/// routes. Its positionals and `--mt1=<value>` tokens are the set; they never
+/// reach clap (item 6).
+pub(crate) struct Mt1Call {
+    /// `--mt1` was typed.
+    pub typed: bool,
+    /// The set's arguments in argument order (positionals and `--mt1=` values).
+    pub args: Vec<Mt1Arg>,
+    /// The first argument item 8 routed, when `--mt1` was not typed.
+    pub routed_by: Option<usize>,
+}
+
+/// What the layer hands on. It never refuses: an ms1, mt1 or transaction
+/// value on argv is accepted with a warning (§3.2 items 2 and 4).
+pub(crate) struct Intake {
+    /// The argv clap parses: material taken as input stripped.
+    pub argv: Vec<String>,
+    /// The mt1 call, on `repair`.
+    pub mt1: Option<Mt1Call>,
+    /// The scan of the raw argv.
+    pub scan: Scan,
 }
 
 /// One value-shape finding.
@@ -580,8 +594,129 @@ enum HitKind {
     Mt1Prefix,
 }
 
-fn chars(n: usize) -> String {
+pub(crate) fn chars(n: usize) -> String {
     format!("{n} character{}", if n == 1 { "" } else { "s" })
+}
+
+/// The kind a warning names, which picks its channel line.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WarnKind {
+    Mt1,
+    Transaction,
+    Ms1,
+}
+
+/// One warning, ready to print once the call's reader is known.
+struct Warning {
+    position: usize,
+    length: usize,
+    kind: WarnKind,
+    /// The token is handed to the reader of its kind.
+    taken: bool,
+}
+
+/// The call's warnings, held from the layer until the first output.
+struct Pending {
+    warnings: Vec<Warning>,
+    verb: Option<String>,
+    surface: String,
+}
+
+static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
+static PURGE_PRINTED: AtomicBool = AtomicBool::new(false);
+static SECRET_WARNED: AtomicBool = AtomicBool::new(false);
+static IN_VALUE_WARNED: AtomicBool = AtomicBool::new(false);
+/// §3.3's remedy line, set when the call holds a warned `mt1` group and a
+/// later positional that may be a continuation group.
+static REMEDY: AtomicBool = AtomicBool::new(false);
+
+/// Print §3.3's remedy line, once, after the verb's own error (the reader's
+/// parse error on `repair`, `UnknownHrp` on the other routing verbs). No
+/// value is echoed; the angle-bracket words and the `…` are literal. Every
+/// verb that reads an mt1 string is `mnemonic repair`.
+pub(crate) fn print_remedy_once() {
+    if REMEDY.swap(false, Ordering::Relaxed) {
+        let _ = writeln!(
+            std::io::stderr(),
+            "if these are groups of one string, quote them as one argument: mnemonic repair \
+             '<group> <group> \u{2026}'"
+        );
+    }
+}
+
+/// Item 4 warned an ms1 argument: the old `secret material on argv` advisory
+/// for an ms1 value stays silent (Q5).
+pub(crate) fn secret_warned() -> bool {
+    SECRET_WARNED.load(Ordering::Relaxed)
+}
+
+/// The `--in` value itself was warned about: the read error prints alone
+/// (§2.1, the `--in` row), since the warning's channel lines and purge block
+/// have run.
+pub(crate) fn in_value_warned() -> bool {
+    IN_VALUE_WARNED.load(Ordering::Relaxed)
+}
+
+/// Whether the call's purge block has printed (one per call).
+pub(crate) fn purge_printed() -> bool {
+    PURGE_PRINTED.load(Ordering::Relaxed)
+}
+
+/// Print the pending warnings, once. `taken` is the call's verdict: false
+/// forces every ending to the "not taken" one (a clap error or a refusal
+/// before any read); true keeps each warning's own. `with_purge` prints the
+/// channel lines' blank line and the purge block; the guard's refusal (8)
+/// carries the call's one purge block itself.
+pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
+    let Some(p) = PENDING.lock().ok().and_then(|mut g| g.take()) else {
+        return;
+    };
+    if p.warnings.is_empty() {
+        return;
+    }
+    let mut s = String::new();
+    let mut lines: Vec<String> = Vec::new();
+    for w in &p.warnings {
+        let taken = taken && w.taken;
+        let bearer = "a bearer string (a signed transaction, a PSBT or an mt1 string)";
+        let (what, reader) = match w.kind {
+            WarnKind::Ms1 => ("a secret (an ms1 share)", "ms1 input"),
+            WarnKind::Mt1 => (bearer, "mt1 input"),
+            WarnKind::Transaction if taken => (bearer, "mt1 input"),
+            WarnKind::Transaction => (bearer, "a transaction or PSBT"),
+        };
+        let ending = if taken {
+            format!("It was taken as {reader}.")
+        } else {
+            format!("It was not taken as {reader}; the channel below names what reads it.")
+        };
+        s.push_str(&format!(
+            "warning: argument {} ({}) looks like {what}; it is now in your shell history. {ending}\n",
+            w.position,
+            chars(w.length)
+        ));
+        lines.push(match w.kind {
+            WarnKind::Mt1 => "mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)".to_string(),
+            WarnKind::Transaction => format!(
+                "none on `{}`; `mt encode --in FILE` (or `mt encode < FILE`) reads a signed raw \
+                 transaction or a finalized PSBT",
+                p.surface
+            ),
+            WarnKind::Ms1 => ms1_channel(p.verb.as_deref()),
+        });
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    s.push_str("  Use a private channel next time:\n");
+    for l in lines {
+        s.push_str(&format!("        {l}\n"));
+    }
+    s.push('\n');
+    if with_purge {
+        s.push_str(&purge_block(&p.surface));
+        PURGE_PRINTED.store(true, Ordering::Relaxed);
+    }
+    let _ = std::io::stderr().write_all(s.as_bytes());
 }
 
 /// The ms1 channel that exists on this verb, or, on a verb that takes no
@@ -596,6 +731,9 @@ fn ms1_channel(verb: Option<&str>) -> String {
         Some("verify-bundle") => "--ms1 -   (stdin, one card; or --ms1 @env:VAR)".into(),
         Some("inspect") => "--ms1 -   (stdin)".into(),
         Some("repair") => "--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)".into(),
+        Some("ms-shares") => "mnemonic ms-shares combine --share -   (stdin, one share; or \
+                              --share @env:VAR, once per share)"
+            .into(),
         Some(v) => format!(
             "none on `mnemonic {v}`, which takes no ms1 card; `mnemonic inspect --ms1 -` and \
              `mnemonic repair --ms1 -` read one from stdin"
@@ -604,49 +742,68 @@ fn ms1_channel(verb: Option<&str>) -> String {
     }
 }
 
+/// Whether the verb reads an ms1 value at this token's role (the "taken"
+/// ending of item 4): the verbs `ms1_channel` names a real channel for, and
+/// never an `--in` or `--out` value.
+fn reads_ms1(verb: Option<&str>, role: &Role) -> bool {
+    let id = match role {
+        Role::Value { id } => Some(id.as_str()),
+        Role::Flag {
+            id: Some(id),
+            inline: true,
+        } => Some(id.as_str()),
+        _ => None,
+    };
+    if matches!(id, Some("input" | "out")) {
+        return false;
+    }
+    // `ms-shares` reads an ms1 only as `combine --share`; `split --from ms1=`
+    // does not read one.
+    if verb == Some("ms-shares") {
+        return id == Some("share");
+    }
+    // `convert` reads `--from ms1=`; `bundle`, `verify-bundle` and
+    // `import-wallet` read `--slot @N.ms1=` and `--ms1`.
+    matches!(
+        verb,
+        Some(
+            "xpub-search"
+                | "import-wallet"
+                | "bundle"
+                | "convert"
+                | "verify-bundle"
+                | "inspect"
+                | "repair"
+        )
+    )
+}
+
 /// Run the layer over the raw argv. `flag_values` are the positions the
-/// flag-keyed guard judged SECRET (`argv_guard::value_positions`: refused
-/// there, or admitted there under the override): they keep that guard's
-/// verdict and are not judged again. Every other token after `argv[0]` is
-/// judged (§3.2 "Which tokens"): positionals, flag values (a table value that
-/// guard judged public included), `--flag=value` tokens, and dash-led tokens
-/// that name no flag, which `argv_carrier` reads without their dashes.
-pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) -> Outcome {
+/// flag-keyed guard judged SECRET (`argv_guard::value_positions`): they keep
+/// that guard's verdict and are not judged again. Every other token after
+/// `argv[0]` is judged (§3.2 "Which tokens"): positionals, flag values (a
+/// table value that guard judged public included), `--flag=value` tokens, and
+/// dash-led tokens that name no flag, which `argv_carrier` reads without
+/// their dashes. Nothing is refused: a hit is warned about (item 2, item 4),
+/// the warning held until the call's reader is known (`flush_warnings`).
+pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) -> Intake {
     let scan = scan(argv, root);
     let verb = scan.verb.clone();
     let verb_s = verb.as_deref();
     let is_repair = verb_s == Some("repair");
     let routing = verb_s.is_some_and(|v| HRP_ROUTING_VERBS.contains(&v));
-    let mt1_switch = is_repair && scan.typed("mt1");
-    let overridden = scan.typed("allow_argv_secret");
+    let typed_mt1 = is_repair && scan.typed("mt1");
     let surface = purge_surface(argv, root);
 
-    // `--mt1=<anything>` (§2.1): a switch with a value is refused, whatever
-    // the value, before anything else is said about it.
-    if is_repair {
-        for (i, t) in argv.iter().enumerate().skip(1) {
-            if matches!(scan.roles[i], Role::Flag { .. }) {
-                if let Some(v) = t.strip_prefix("--mt1=") {
-                    let classified = argv_carrier(t).is_some() || mt1_prefixed(v);
-                    let mut text = format!(
-                        "mnemonic repair: refused: `--mt1` takes no value, and argument {i} gave it one \
-                         ({} after `=`). The value is not shown.\n  \
-                         `--mt1` reads the set only from a file or stdin: `mnemonic repair --mt1 < FILE` \
-                         or `mnemonic repair --mt1 --in FILE`.\n  Nothing was read and nothing was written.\n",
-                        chars(v.chars().count())
-                    );
-                    if classified {
-                        text.push_str(BEARER_SENTENCE);
-                        text.push_str(&purge_block(&surface));
-                    }
-                    return Outcome::Refuse {
-                        code: crate::exit_code::REFUSED,
-                        text,
-                    };
-                }
-            }
-        }
-    }
+    // An mt1 call (§2.1): `--mt1` typed, or a positional item 8 routes.
+    let routed_by = (is_repair && !typed_mt1)
+        .then(|| {
+            scan.positionals()
+                .into_iter()
+                .find(|&i| mt1_prefixed(&argv[i]))
+        })
+        .flatten();
+    let mt1_call = typed_mt1 || routed_by.is_some();
 
     let mut hits: Vec<Hit> = Vec::new();
     for (i, arg) in argv.iter().enumerate().skip(1) {
@@ -670,7 +827,7 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
                 continue;
             }
             Some(Carrier::ElidedMt1) => {
-                if mt1_switch {
+                if mt1_call {
                     hits.push(Hit {
                         position: i,
                         kind: HitKind::ElidedWithMt1,
@@ -717,159 +874,133 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         }
     }
 
-    // Under the override, the mt1 and ms1 tokens are admitted and stripped
-    // (item 6). An item-8 prefix is never admitted (`argv_carrier` does not
-    // name it), so it stays a refusal.
+    // The mt1 set (item 6): on an mt1 call every positional and every
+    // `--mt1=<value>` token is input, in argument order, and never reaches
+    // clap. A routed call gets `--mt1` in clap's argv, as if it were typed.
     let mut clap_argv = argv.to_vec();
-    let mut mt1_lines: Vec<String> = Vec::new();
-    let mut admitted_ms1: Vec<(usize, Zeroizing<String>)> = Vec::new();
-    let mut strip: Vec<usize> = Vec::new();
-    let mut refused: Vec<&Hit> = Vec::new();
-    for h in &hits {
-        let admit = overridden && h.kind != HitKind::Mt1Prefix;
-        if !admit {
-            refused.push(h);
-            continue;
-        }
-        let t = &argv[h.position];
-        match h.kind {
-            HitKind::Mt1 | HitKind::ElidedWithMt1 | HitKind::Transaction => {
-                let (carrier, value) = carrier_of(t).unwrap_or((Carrier::Mt1, t.as_str()));
-                mt1_lines.push(admitted_form(carrier, value));
-                match (&scan.roles[h.position], split_flag_value(t).0) {
-                    (Role::Flag { inline: true, .. }, Some(flag)) if flag.starts_with("--") => {
-                        clap_argv[h.position] = flag.to_string();
-                    }
-                    _ => strip.push(h.position),
+    let mut drop: Vec<usize> = Vec::new();
+    let mut call: Option<Mt1Call> = None;
+    if mt1_call {
+        let mut args: Vec<Mt1Arg> = Vec::new();
+        for (i, t) in argv.iter().enumerate().skip(1) {
+            match &scan.roles[i] {
+                Role::Positional => {
+                    args.push(Mt1Arg {
+                        position: i,
+                        value: Zeroizing::new(t.clone()),
+                    });
+                    drop.push(i);
                 }
+                Role::Flag {
+                    id: Some(id),
+                    inline: true,
+                } if id == "mt1" => {
+                    let v = t.split_once('=').map_or("", |(_, v)| v);
+                    args.push(Mt1Arg {
+                        position: i,
+                        value: Zeroizing::new(v.to_string()),
+                    });
+                    clap_argv[i] = "--mt1".to_string();
+                }
+                _ => {}
             }
+        }
+        call = Some(Mt1Call {
+            typed: typed_mt1,
+            args,
+            routed_by,
+        });
+    }
+
+    // Warnings, in argument order. An ms1 positional on a verb that reads one
+    // is replaced by a placeholder (item 6); everything else stays in argv.
+    let in_call = |i: usize| {
+        call.as_ref()
+            .is_some_and(|c| c.args.iter().any(|a| a.position == i))
+    };
+    let mut warnings: Vec<Warning> = Vec::new();
+    let mut admitted_ms1: Vec<(usize, Zeroizing<String>)> = Vec::new();
+    for h in &hits {
+        let t = &argv[h.position];
+        let role = &scan.roles[h.position];
+        let (kind, taken) = match h.kind {
+            HitKind::Mt1 | HitKind::ElidedWithMt1 | HitKind::Mt1Prefix => {
+                (WarnKind::Mt1, is_repair && in_call(h.position))
+            }
+            HitKind::Transaction => (WarnKind::Transaction, false),
             HitKind::Ms1 => {
-                admitted_ms1.push((h.position, Zeroizing::new(t.clone())));
-                clap_argv[h.position] = format!("{PLACEHOLDER}{}", h.position);
+                let taken = !mt1_call && reads_ms1(verb_s, role);
+                if taken && routing && *role == Role::Positional {
+                    admitted_ms1.push((h.position, Zeroizing::new(t.clone())));
+                    clap_argv[h.position] = format!("{PLACEHOLDER}{}", h.position);
+                }
+                (WarnKind::Ms1, taken)
             }
-            HitKind::Mt1Prefix => unreachable!("never admitted"),
-        }
-    }
-
-    if !refused.is_empty() {
-        return Outcome::Refuse {
-            code: crate::exit_code::REFUSED,
-            text: shape_refusal(argv, &refused, verb_s, &surface),
         };
-    }
-
-    // `--mt1` with a positional other than one bare `-` (§2.1): refused
-    // whatever its shape or length. What the override admitted is no longer a
-    // positional.
-    if mt1_switch {
-        let left: Vec<usize> = scan
-            .positionals()
-            .into_iter()
-            .filter(|i| !strip.contains(i))
-            .collect();
-        let dashes = left.iter().filter(|&&i| argv[i] == "-").count();
-        let bad: Vec<usize> = left.iter().copied().filter(|&i| argv[i] != "-").collect();
-        if !bad.is_empty() || dashes > 1 {
-            let i = bad.first().copied().unwrap_or_else(|| left[1]);
-            let t = &argv[i];
-            let mut text = format!(
-                "mnemonic repair: refused: a value was given on the command line with `--mt1` \
-                 (argument {i}, {}); `--mt1` reads only `--in FILE` or stdin.\n  \
-                 The value is not shown. Nothing was read and nothing was written.\n",
-                chars(t.chars().count())
-            );
-            if argv_carrier(t).is_some() || mt1_prefixed(t) {
-                text.push_str(BEARER_SENTENCE);
-                text.push_str(&purge_block(&surface));
-            }
-            return Outcome::Refuse {
-                code: crate::exit_code::REFUSED,
-                text,
-            };
+        // A Transaction token in an mt1 call is handed to the mt1 reader.
+        let taken = taken || (kind == WarnKind::Transaction && is_repair && in_call(h.position));
+        if matches!(role, Role::Value { id } if id == "input") {
+            IN_VALUE_WARNED.store(true, Ordering::Relaxed);
         }
+        warnings.push(Warning {
+            position: h.position,
+            length: t.chars().count(),
+            kind,
+            taken,
+        });
     }
-
-    if !mt1_lines.is_empty() && !mt1_switch {
-        return Outcome::Refuse {
-            code: crate::exit_code::USAGE,
-            text: "mnemonic: mt1 or transaction material was admitted by --allow-argv-secret, but \
-                   `--mt1` was not given: only `mnemonic repair --mt1` reads mt1 strings, and no \
-                   mnemonic verb takes a transaction. Nothing was read.\n"
-                .to_string(),
-        };
-    }
-
+    // §3.3: a warned `mt1` group followed by a positional that reads as no
+    // card (no md1, mk1, ms1 or mt1 prefix) may be a continuation group.
+    let warned_mt1_positional = hits
+        .iter()
+        .any(|h| h.kind != HitKind::Ms1 && scan.roles[h.position] == Role::Positional);
+    let continuation = scan.positionals().into_iter().any(|i| {
+        let t = argv[i].as_str();
+        t != "-"
+            && !mt1_prefixed(t)
+            && !hits.iter().any(|h| h.position == i)
+            && crate::repair::classify_hrp_prefix(t).is_err()
+    });
+    REMEDY.store(
+        routing && warned_mt1_positional && continuation,
+        Ordering::Relaxed,
+    );
+    SECRET_WARNED.store(
+        warnings.iter().any(|w| w.kind == WarnKind::Ms1),
+        Ordering::Relaxed,
+    );
     if let Ok(mut v) = ADMITTED_MS1.lock() {
         v.extend(admitted_ms1);
     }
-    let clap_argv: Vec<String> = clap_argv
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _)| !strip.contains(i))
-        .map(|(_, t)| t)
-        .collect();
-    let mt1_material = (!mt1_lines.is_empty()).then(|| {
-        let mut b = mt1_lines.join("\n").into_bytes();
-        b.push(b'\n');
-        b
-    });
-    Outcome::Proceed(Intake {
-        argv: clap_argv,
-        mt1_material,
+    if let Ok(mut g) = PENDING.lock() {
+        *g = Some(Pending {
+            warnings,
+            verb: verb.clone(),
+            surface,
+        });
+    }
+
+    let mut out: Vec<String> = Vec::with_capacity(clap_argv.len() + 1);
+    for (i, t) in clap_argv.into_iter().enumerate() {
+        if drop.contains(&i) {
+            continue;
+        }
+        out.push(t);
+        if routed_by.is_some()
+            && i == scan
+                .roles
+                .iter()
+                .position(|r| *r == Role::Subcommand)
+                .unwrap_or(1)
+        {
+            out.push("--mt1".to_string());
+        }
+    }
+    Intake {
+        argv: out,
+        mt1: call,
         scan,
-    })
-}
-
-const BEARER_SENTENCE: &str =
-    "  It reads as an mt1 string, which is BEARER: anyone who reads it can broadcast \
-the transaction. It is now in your shell history; purge it:\n\n";
-
-fn shape_refusal(argv: &[String], hits: &[&Hit], verb: Option<&str>, surface: &str) -> String {
-    let mut s = String::from("mnemonic: refused:\n");
-    let mut channels: Vec<String> = Vec::new();
-    for h in hits {
-        let t = &argv[h.position];
-        let what = match h.kind {
-            HitKind::Mt1 | HitKind::ElidedWithMt1 | HitKind::Mt1Prefix => {
-                channels.push("mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)".into());
-                "an mt1 string -- BEARER: anyone who reads it can broadcast the transaction"
-            }
-            HitKind::Transaction => {
-                channels.push(
-                    "none: no mnemonic verb takes a transaction. Keep it in a FILE and hand \
-                     the file (or stdin) to the tool that reads it"
-                        .into(),
-                );
-                "a raw transaction or PSBT -- BEARER: anyone who reads it can broadcast it"
-            }
-            HitKind::Ms1 => {
-                channels.push(ms1_channel(verb));
-                "a codex32 (ms1) card -- seed-equivalent"
-            }
-        };
-        s.push_str(&format!(
-            "  argument {} on ARGV reads as {what} -- {}. Nothing about it is printed here.\n",
-            h.position,
-            chars(t.chars().count())
-        ));
     }
-    channels.sort_unstable();
-    channels.dedup();
-    s.push_str(
-        "  Refused BEFORE the command line was parsed; nothing was read and nothing was written.\n  \
-         argv is public: /proc, `ps` and your shell history all keep a copy.\n  \
-         Use a private channel instead:\n",
-    );
-    for c in channels {
-        s.push_str(&format!("        {c}\n"));
-    }
-    s.push('\n');
-    s.push_str(&purge_block(surface));
-    s.push_str(
-        "\n  If argv is safe where you are -- a single-user air-gapped box, an amnesic Tails \
-         session -- `--allow-argv-secret` proceeds (an mt1 string then needs `repair --mt1`).\n",
-    );
-    s
 }
 
 #[cfg(test)]

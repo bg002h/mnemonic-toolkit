@@ -235,7 +235,13 @@ pub fn run() -> ExitCode {
             return ExitCode::from(crate::exit_code::USAGE);
         }
     };
+    // The value-shape layer (design/SPEC_repair_move.md §2.1, §3.2): mt1, ms1
+    // and transaction VALUES anywhere in argv are accepted with a warning,
+    // held until the call's reader is known. It runs before the guard speaks,
+    // so a guard refusal (8) follows the warnings' channel lines.
+    let intake = argv_shape::inspect(&argv, &Cli::command(), &argv_guard::value_positions(&argv));
     if let argv_guard::Verdict::Refuse(findings) = argv_guard::inspect(&argv) {
+        argv_shape::flush_warnings(false, false);
         let _ = writeln!(
             io::stderr(),
             "mnemonic: {}",
@@ -244,31 +250,21 @@ pub fn run() -> ExitCode {
         return ExitCode::from(argv_guard::EXIT_REFUSED);
     }
 
-    // The value-shape layer (design/SPEC_repair_move.md §2.1, §3.2): mt1 and
-    // ms1 VALUES anywhere in argv, `repair --mt1`'s argv rules, and what the
-    // override admits, stripped from the argv clap sees. Also before clap.
-    let intake =
-        match argv_shape::inspect(&argv, &Cli::command(), &argv_guard::value_positions(&argv)) {
-            argv_shape::Outcome::Proceed(i) => i,
-            argv_shape::Outcome::Refuse { code, text } => {
-                let _ = io::stderr().write_all(text.as_bytes());
-                return ExitCode::from(code);
-            }
-        };
-
     // `Cli::try_parse()`, split so the network rule learns whether `--network`
     // was typed on the leaf subcommand (N2 `<run>`: "no --network given").
-    let parsed = Cli::command().try_get_matches_from(&intake.argv).and_then(|mut m| {
-        crate::network_rule::set_network_given(arg_typed(&m, "network"));
-        let account_typed = arg_typed(&m, "account");
-        let mut cli =
-            Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
-        // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
-        if let Command::Restore(a) = &mut cli.command {
-            a.account_given = account_typed;
-        }
-        Ok(cli)
-    });
+    let parsed = Cli::command()
+        .try_get_matches_from(&intake.argv)
+        .and_then(|mut m| {
+            crate::network_rule::set_network_given(arg_typed(&m, "network"));
+            let account_typed = arg_typed(&m, "account");
+            let mut cli =
+                Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
+            // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
+            if let Command::Restore(a) = &mut cli.command {
+                a.account_given = account_typed;
+            }
+            Ok(cli)
+        });
     let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
@@ -276,6 +272,9 @@ pub fn run() -> ExitCode {
             // INVALID bit here), except a rejected input VALUE, which is 2.
             let base = clap_error_exit_code(&e);
             if e.use_stderr() {
+                // A clap error is a refusal before any read: every warning's
+                // ending is "not taken" (§3.2 item 2).
+                argv_shape::flush_warnings(false, true);
                 // §3.2 item 3 (L1 review r1 I1): no clap error prints an
                 // argument's value, on any verb. A usage error goes to stderr;
                 // a failed stderr print stays ignored.
@@ -306,12 +305,18 @@ pub fn run() -> ExitCode {
     // the exit status is mt's, so it returns here.
     if let Command::Repair(args) = &cli.command {
         if args.mt1 {
-            let code = cmd::repair::run_mt1(args, intake.mt1_material, &intake.scan);
+            let code = cmd::repair::run_mt1(args, intake.mt1.as_ref(), &intake.scan);
             mnemonic_toolkit::mlock::report_at_exit();
             return ExitCode::from(code);
         }
     }
 
+    // Every other verb: the warnings print before any other output, each
+    // ending by whether the verb reads the token (`repair` flushes its own,
+    // after the refusals judged before any read).
+    if !matches!(&cli.command, Command::Repair(_)) {
+        argv_shape::flush_warnings(true, true);
+    }
     let stdin = &mut io::stdin();
     let mut sink = out_sink::OutSink::stdout();
     let stdout = &mut sink;
@@ -405,8 +410,13 @@ pub fn run() -> ExitCode {
             crate::network_rule::EXIT_NETWORK_MISMATCH
         }
         Err(e) => {
+            // A refusal before any read: the warnings' endings are "not taken".
+            argv_shape::flush_warnings(false, true);
             // Emit error per SPEC §6.5 + §5.5.
             let _ = writeln!(io::stderr(), "{}", e);
+            if matches!(e, error::ToolkitError::UnknownHrp { .. }) {
+                argv_shape::print_remedy_once();
+            }
             e.exit_code()
         }
     };
@@ -643,11 +653,15 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
     if token.is_some_and(|t| !word(t) && t.chars().count() >= 16) {
         text.push_str("\n  mnemonic does not print the argument back.\n  hint: ");
         text.push_str(argv_shape::ELIDED_HINT);
-        text.push_str(".\n\n");
-        text.push_str(&argv_shape::purge_block(&argv_shape::purge_surface(
-            argv,
-            &Cli::command(),
-        )));
+        text.push_str(".\n");
+        // One purge block per call: the warnings' flush may have printed it.
+        if !argv_shape::purge_printed() {
+            text.push('\n');
+            text.push_str(&argv_shape::purge_block(&argv_shape::purge_surface(
+                argv,
+                &Cli::command(),
+            )));
+        }
     }
     text.push_str("\nFor more information, try '--help'.\n");
     Some(text)

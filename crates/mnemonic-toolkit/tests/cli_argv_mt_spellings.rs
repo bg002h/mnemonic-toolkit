@@ -3,15 +3,16 @@
 //! `tests/common/mod.rs`, included from `vendor/` so it is the table at the
 //! pinned rev and moves with the pin.
 //!
-//! - Every `classified` row (mt1 and transaction spellings alike) is refused
-//!   on every toolkit verb (8).
+//! - Every `classified` row (mt1 and transaction spellings alike) is ACCEPTED
+//!   with a warning on every toolkit verb, never refused (8): Batch 5/5b,
+//!   §3.2 items 2 and 4 (Brian 2026-11-29).
 //! - Every other row is answered without its value: the toolkit's redacted
-//!   clap error (64), or on the HRP-routing verbs `UnknownHrp`'s 2 or §3.2
-//!   item 8's 8 for an `mt1` prefix, or `decode-address`'s 2 for a rejected
-//!   input value.
-//! - No 16-symbol window of any row reaches stdout or stderr.
+//!   clap error (64), or on the HRP-routing verbs `UnknownHrp`'s 2, or
+//!   `decode-address`'s 2 for a rejected input value.
+//! - No 16-symbol window of any row reaches stderr, or stdout (but a
+//!   `repair` call prints the repaired strings: that is its output).
 //! - The table's controls are not refused on the verbs that route nothing by
-//!   HRP (on the four that do, §3.2 item 8 refuses an `mt1` prefix of any
+//!   HRP (on the four that do, §3.2 item 8 warns about an `mt1` prefix of any
 //!   length, a stated difference, mt-3).
 //!
 //! Public vectors only (the corpus's `even` vector and `p5_base.json`).
@@ -64,18 +65,22 @@ fn mt_argv_spellings_on_every_verb() {
             let mut a = verb.clone();
             a.push(&row.token);
             let (code, out, err) = run(&a);
-            if leaks(&row.token, &err) || leaks(&row.token, &out) {
+            // `repair` reads the strings and prints them corrected: its stdout
+            // is the output, not an echo.
+            let out_leaks = verb[0] != "repair" && leaks(&row.token, &out);
+            if leaks(&row.token, &err) || out_leaks {
                 failures.push(format!("{} on {verb:?}: echoed (exit {code:?})", row.name));
                 continue;
             }
-            // Unclassified rows: the redacted clap error (64), or on the
-            // HRP-routing verbs `UnknownHrp` (2) or §3.2 item 8's refusal of
-            // an `mt1` prefix at any length (8, a stated difference, mt-3).
+            // Classified rows: a warning first, never 8. Unclassified rows: the
+            // redacted clap error (64), or on the HRP-routing verbs
+            // `UnknownHrp` (2).
             let ok = if row.classified {
-                code == Some(REFUSED)
+                code != Some(REFUSED) && err.starts_with("warning: argument ")
             } else {
-                code == Some(USAGE)
-                    || (routing && (code == Some(INVALID) || code == Some(REFUSED)))
+                code != Some(REFUSED)
+                    && (code == Some(USAGE)
+                        || (routing && code == Some(INVALID)))
                     // `decode-address` takes its positional as the input
                     // value: a rejected input value is 2 (exit-code
                     // decision 2), and the value is not shown.

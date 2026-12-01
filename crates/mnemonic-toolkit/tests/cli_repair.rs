@@ -405,12 +405,13 @@ fn repair_inline_ms1_fires_secret_in_argv_advisory() {
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        stderr.contains("warning: secret material on argv (--ms1)"),
-        "inline --ms1 must fire the argv advisory; stderr: {stderr:?}"
+        stderr
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "inline --ms1 must fire the argv warning; stderr: {stderr:?}"
     );
     assert!(
-        stderr.contains("pipe via --ms1 -"),
-        "advisory must point at the --ms1 - stdin alternative; stderr: {stderr:?}"
+        stderr.contains("--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)"),
+        "the warning must point at the --ms1 - stdin channel; stderr: {stderr:?}"
     );
 }
 

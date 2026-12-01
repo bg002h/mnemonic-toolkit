@@ -462,11 +462,11 @@ fn decode_json_envelope_shape_is_stable() {
 }
 
 #[test]
-fn ms1_input_refused_on_argv_exit_8() {
+fn ms1_input_on_argv_is_warned_and_unreadable_exit_2() {
     // ms1 is a SECRET entropy card — intentionally NOT word-card-able. On
-    // argv it is refused before the verb runs (SPEC_repair_move §3.2 "Which
-    // tokens", T1 review r1 I1; it was the verb's UnknownHrp, 2, before),
-    // and the remedy names no channel word-card lacks.
+    // argv it is warned about (SPEC_repair_move §3.2 item 4, Batch 5b), not
+    // refused; the verb's own UnknownHrp (2) answers, and the channel line
+    // names no channel word-card lacks.
     mnemonic()
         .args([
             "word-card",
@@ -475,7 +475,10 @@ fn ms1_input_refused_on_argv_exit_8() {
         ])
         .assert()
         .failure()
-        .code(8)
+        .code(2)
+        .stderr(predicate::str::starts_with(
+            "warning: argument 3 (50 characters)",
+        ))
         .stderr(predicate::str::contains("none on `mnemonic word-card`"))
         .stderr(predicate::str::contains("qqqqcj9sx").not());
 }

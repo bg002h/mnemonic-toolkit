@@ -31,7 +31,9 @@ fn assert_withheld(label: &str, needle: &str, (code, out, err): (i32, String, St
         assert!(!s.contains(needle), "{label} echoed the secret: {s}");
     }
     assert!(
-        ["withheld", "not shown"].iter().any(|w| out.contains(w) || err.contains(w)),
+        ["withheld", "not shown"]
+            .iter()
+            .any(|w| out.contains(w) || err.contains(w)),
         "{label} did not reach the HRP diagnostic: {err}"
     );
 }

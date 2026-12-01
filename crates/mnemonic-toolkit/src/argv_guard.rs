@@ -592,6 +592,14 @@ fn shapeless(
     })
 }
 
+/// An ms1 share is not this guard's (Brian 2026-11-29, Batch 5b): a table
+/// value that holds one is judged by `argv_shape` (§3.2 item 4), accepted with
+/// a warning. Only the `ms1` token's value counts, so `--from phrase=<ms1>`
+/// stays refused.
+fn ms1_card(token: &str, material: &str) -> bool {
+    token == "ms1" && crate::argv_shape::looks_like_ms1(material)
+}
+
 fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Option<Finding> {
     let sub = subcommand_word(argv);
     match entry.shape {
@@ -605,7 +613,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             if !SECRET_NODE_TYPES_ARGV.contains(&token) {
                 return None;
             }
-            if is_private_channel_value(material, true) {
+            if is_private_channel_value(material, true) || ms1_card(token, material) {
                 return None;
             }
             Some(Finding {
@@ -633,7 +641,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             if !SECRET_SLOT_SUBKEYS.contains(&subkey) {
                 return None;
             }
-            if is_private_channel_value(material, true) {
+            if is_private_channel_value(material, true) || ms1_card(subkey, material) {
                 return None;
             }
             Some(Finding {
@@ -654,7 +662,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 if !SECRET_NODE_TYPES_ARGV.contains(&token) {
                     return None;
                 }
-                if is_private_channel_value(material, true) {
+                if is_private_channel_value(material, true) || ms1_card(token, material) {
                     return None;
                 }
                 return Some(Finding {
@@ -664,7 +672,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                     position,
                 });
             }
-            if is_private_channel_value(value, true) {
+            if is_private_channel_value(value, true) || crate::argv_shape::looks_like_ms1(value) {
                 return None;
             }
             Some(Finding {
@@ -675,7 +683,9 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             })
         }
         Shape::Whole { class, sentinel } => {
-            if is_private_channel_value(value, sentinel) {
+            if is_private_channel_value(value, sentinel)
+                || (entry.flag == "--ms1" && crate::argv_shape::looks_like_ms1(value))
+            {
                 return None;
             }
             Some(Finding {

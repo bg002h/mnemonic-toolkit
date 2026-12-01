@@ -306,18 +306,26 @@ fn mt1_admitted_material_is_the_set() {
 
 // ---- §2.1 and §3.2: the argv grid -----------------------------------------
 
-fn assert_refused_no_echo(args: &[&str], secret: &str) {
+/// Batch 5b (§3.2 item 2): an mt1 string on argv is ACCEPTED with a warning,
+/// never refused (8) for being there; stderr holds the warning first and
+/// never the token. A call `repair` reads prints the repaired set, which is
+/// its output, not an echo, so stdout is checked only on the other verbs.
+fn assert_warned_no_echo(args: &[&str], secret: &str) {
     let (code, out, err) = binary(args, "");
-    assert_eq!(code, Some(REFUSED), "{args:?}: {err}");
-    assert!(out.is_empty(), "{args:?}: nothing on stdout");
+    assert_ne!(code, Some(REFUSED), "{args:?}: {err}");
+    assert!(err.starts_with("warning: argument "), "{args:?}: {err}");
     assert!(
         !err.contains(secret),
-        "{args:?}: the refusal must not echo the token:\n{err}"
+        "{args:?}: the warning must not echo the token:\n{err}"
     );
+    if args.first() != Some(&"repair") {
+        let out = String::from_utf8_lossy(&out);
+        assert!(!out.contains(secret), "{args:?}: stdout echoes:\n{out}");
+    }
 }
 
 #[test]
-fn mt1_on_argv_is_refused_on_every_verb() {
+fn mt1_on_argv_is_accepted_with_a_warning_on_every_verb() {
     let s = &strings("even")[0];
     let grouped = s
         .chars()
@@ -341,29 +349,30 @@ fn mt1_on_argv_is_refused_on_every_verb() {
         for shape in &shapes {
             let mut a = verb.clone();
             a.push(shape);
-            assert_refused_no_echo(&a, &s[12..40]);
+            assert_warned_no_echo(&a, &s[12..40]);
         }
         let mut a = verb.clone();
         a.push(&eq);
-        assert_refused_no_echo(&a, &s[12..40]);
+        assert_warned_no_echo(&a, &s[12..40]);
         let mut a = verb.clone();
         a.extend(["--in", s.as_str()]);
-        assert_refused_no_echo(&a, &s[12..40]);
+        assert_warned_no_echo(&a, &s[12..40]);
     }
 }
 
 #[test]
-fn mt1_on_argv_refusal_carries_the_purge_block() {
+fn mt1_on_argv_warning_carries_the_purge_block() {
     let s = &strings("even")[0];
     let (code, _, err) = binary(&["inspect", s], "");
-    assert_eq!(code, Some(REFUSED));
-    assert!(err.contains("BEARER"), "{err}");
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains("looks like a bearer string"), "{err}");
+    assert!(err.contains("It was not taken as mt1 input"), "{err}");
     assert!(err.contains("TO PURGE"), "{err}");
     assert!(err.contains("mnemonic"), "{err}");
 }
 
 #[test]
-fn mt1_prefix_of_any_length_is_refused_on_the_hrp_routing_verbs() {
+fn mt1_prefix_of_any_length_is_warned_on_the_hrp_routing_verbs() {
     for verb in [
         vec!["repair"],
         vec!["inspect"],
@@ -374,16 +383,19 @@ fn mt1_prefix_of_any_length_is_refused_on_the_hrp_routing_verbs() {
             let mut a = verb.clone();
             a.push(token);
             let (code, _, err) = binary(&a, "");
-            assert_eq!(code, Some(REFUSED), "{a:?}: {err}");
+            assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
+            assert!(err.starts_with("warning: argument "), "{a:?}: {err}");
             assert!(!err.contains(token), "{a:?}: {err}");
         }
     }
 }
 
 #[test]
-fn mt1_unquoted_groups_are_refused_on_the_hrp_routing_verbs() {
+fn mt1_unquoted_groups_are_warned_on_the_hrp_routing_verbs() {
     // §3.3: an unquoted grouped string arrives one group per token; the first
-    // group `mt1p…` is 8 by item 8, after `--mt1` every group is 8 by §2.1.
+    // group `mt1p…` is warned (item 8), after `--mt1` or an item 8 group every
+    // later group is a line of the one set (§2.1), the reader's parse error
+    // stands, and the remedy line follows it once.
     let s = &strings("even")[0];
     let groups: Vec<String> = s
         .chars()
@@ -395,7 +407,14 @@ fn mt1_unquoted_groups_are_refused_on_the_hrp_routing_verbs() {
         let mut a: Vec<&str> = lead.clone();
         a.extend(groups.iter().map(String::as_str));
         let (code, _, err) = binary(&a, "");
-        assert_eq!(code, Some(REFUSED), "{a:?}: {err}");
+        assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
+        assert!(err.starts_with("warning: argument "), "{a:?}: {err}");
+        assert_eq!(
+            err.matches("if these are groups of one string, quote them as one argument: mnemonic repair '<group> <group> \u{2026}'")
+                .count(),
+            1,
+            "{a:?}: {err}"
+        );
         for g in &groups[1..] {
             if g.len() == 5 {
                 assert!(!err.contains(&format!(" {g} ")), "{err}");
@@ -404,27 +423,35 @@ fn mt1_unquoted_groups_are_refused_on_the_hrp_routing_verbs() {
     }
 }
 
+/// §2.1: `--mt1=<value>` is `--mt1` followed by `<value>` as a positional of
+/// the one set, whatever the value (`-` included); no switch takes a value.
 #[test]
-fn mt1_with_a_value_is_refused_whatever_the_value() {
+fn mt1_with_a_value_is_read_as_a_positional_of_the_set() {
     for v in ["-", "x", "", "mt1p9h8"] {
         let flag = format!("--mt1={v}");
         let (code, out, err) = binary(&["repair", &flag], "");
-        assert_eq!(code, Some(REFUSED), "{flag}: {err}");
+        assert_eq!(code, Some(INVALID), "{flag}: {err}");
         assert!(out.is_empty());
-        assert!(err.contains("`--mt1` takes no value"), "{err}");
+        assert!(!err.contains("takes no value"), "{err}");
     }
-    // A positional other than one bare `-`, whatever its shape.
-    for extra in [vec!["foo"], vec!["-", "-"], vec!["ms1"], vec!["0123"]] {
+    // A positional other than a bare `-` is a line of the set, whatever its
+    // shape: the reader's own answer. Two bare `-` are one stdin read too many.
+    for extra in [vec!["foo"], vec!["0123"]] {
         let mut a = vec!["repair", "--mt1"];
         a.extend(extra.iter());
         let (code, _, err) = binary(&a, "");
-        assert_eq!(code, Some(REFUSED), "{a:?}: {err}");
+        assert_eq!(code, Some(INVALID), "{a:?}: {err}");
         assert!(
-            err.contains("a value was given on the command line with `--mt1`"),
-            "{a:?}: {err}"
+            !err.contains("a value was given on the command line"),
+            "{err}"
         );
-        assert!(!err.contains("foo"), "{err}");
     }
+    let (code, _, err) = binary(&["repair", "--mt1", "-", "-"], "");
+    assert_eq!(code, Some(USAGE), "{err}");
+    assert!(
+        err.contains("repair: `-` was given twice; stdin can be read once. Give `-` once."),
+        "{err}"
+    );
 }
 
 #[test]
@@ -443,11 +470,16 @@ fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_purge_block() {
 }
 
 #[test]
-fn admitted_mt1_without_mt1_is_usage() {
+fn mt1_positional_without_mt1_is_routed_by_its_hrp() {
+    // §2.1 (Batch 5b): an mt1 positional makes the call an mt1 call as if
+    // `--mt1` were given; the override changes nothing for it.
     let s = &strings("even")[0];
-    let (code, out, err) = binary(&["--allow-argv-secret", "repair", s], "");
-    assert_eq!(code, Some(USAGE), "{err}");
-    assert!(out.is_empty());
+    let (code, _, err) = binary(&["--allow-argv-secret", "repair", s], "");
+    assert_ne!(code, Some(USAGE), "{err}");
+    assert!(
+        err.starts_with("warning: argument 3 (87 characters)"),
+        "{err}"
+    );
     assert!(!err.contains(&s[12..40]), "{err}");
 }
 
@@ -674,14 +706,13 @@ fn hrp_mismatch_does_not_echo_the_value() {
 
 #[test]
 fn in_file_lines_are_routed_and_never_echoed() {
-    // An mt1 line without `--mt1` is refused by line number and length.
+    // An mt1 line in a file is read as an mt1 line (a file is a private
+    // channel, §2.1): the reader's own answer, nothing echoed on stderr.
     let s = &strings("even")[0];
     let f = tmp(&format!("{s}\n"));
-    let (code, out, err) = binary(&["repair", "--in", f.path().to_str().unwrap()], "");
-    assert_ne!(code, Some(OK), "{err}");
-    assert!(out.is_empty());
+    let (code, _, err) = binary(&["repair", "--in", f.path().to_str().unwrap()], "");
+    assert_ne!(code, Some(REFUSED), "{err}");
     assert!(!err.contains(&s[12..40]), "{err}");
-    assert!(err.contains("line 1"), "{err}");
     // An unroutable line: UnknownHrp, by line number.
     let f = tmp("zzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n");
     let (code, _, err) = binary(&["repair", "--in", f.path().to_str().unwrap()], "");

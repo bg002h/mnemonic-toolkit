@@ -14,7 +14,6 @@
 use assert_cmd::Command;
 
 const REFUSED: i32 = 8;
-const USAGE: i32 = 64;
 
 const MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 
@@ -59,14 +58,26 @@ fn leaks(material: &str, text: &str) -> bool {
         .any(|w| t.contains(&w.iter().collect::<String>()))
 }
 
-fn assert_refused(args: &[&str], material: &str) {
+/// Batch 5/5b (SPEC_repair_move §3.2 items 2 and 4): a bearer or secret value
+/// on argv is ACCEPTED with a warning, never refused for its shape (8): the
+/// warning comes first, the purge block follows, and nothing is echoed. A
+/// `repair` call prints the repaired strings, which are its output, not an
+/// echo.
+fn assert_warned(args: &[&str], material: &str) {
     let (code, out, err) = run(args);
-    assert_eq!(code, Some(REFUSED), "{args:?}: {err}");
-    assert!(out.is_empty(), "{args:?}: nothing on stdout");
+    assert_ne!(code, Some(REFUSED), "{args:?}: {err}");
+    assert!(err.starts_with("warning: argument "), "{args:?}: {err}");
+    assert!(
+        err.contains("looks like a bearer string") || err.contains("looks like a secret"),
+        "{args:?}: {err}"
+    );
     assert!(
         !leaks(material, &err),
-        "{args:?}: the refusal echoes:\n{err}"
+        "{args:?}: the warning echoes:\n{err}"
     );
+    if args.first() != Some(&"repair") {
+        assert!(!leaks(material, &out), "{args:?}: stdout echoes:\n{out}");
+    }
     assert!(
         err.contains("TO PURGE"),
         "{args:?}: the purge block:\n{err}"
@@ -104,7 +115,7 @@ fn public_table_values_are_judged() {
     let s = mt1();
     for (args, material) in public_table_rows(&s) {
         let a: Vec<&str> = args.iter().map(String::as_str).collect();
-        assert_refused(&a, &material);
+        assert_warned(&a, &material);
     }
 }
 
@@ -120,9 +131,6 @@ fn public_table_values_admitted_never_echo() {
             !leaks(&material, &err) && !leaks(&material, &out),
             "{a:?}: admitted material echoed:\n{err}"
         );
-        if material == s {
-            assert_eq!(code, Some(USAGE), "{a:?}: mt1 without --mt1: {err}");
-        }
     }
 }
 
@@ -147,7 +155,7 @@ fn dash_led_tokens_are_judged() {
         ] {
             let mut a = verb.clone();
             a.push(t);
-            assert_refused(&a, m);
+            assert_warned(&a, m);
         }
     }
 }
@@ -168,14 +176,15 @@ fn raw_transactions_on_argv_are_bearer() {
         for t in [&hex, &quoted, &joined] {
             let mut a = verb.clone();
             a.push(t);
-            assert_refused(&a, &hex);
+            assert_warned(&a, &hex);
             let (_, _, err) = run(&a);
             assert!(err.contains("transaction"), "{a:?}: names the kind:\n{err}");
         }
     }
-    // Admitted without `--mt1`: nothing reads it (64), nothing echoed.
+    // With the override too: the same warning, nothing reads it, nothing echoed.
     let (code, _, err) = run(&["inspect", &hex, "--allow-argv-secret"]);
-    assert_eq!(code, Some(USAGE), "{err}");
+    assert_ne!(code, Some(REFUSED), "{err}");
+    assert!(err.starts_with("warning: argument 2"), "{err}");
     assert!(!leaks(&hex, &err), "{err}");
 }
 
@@ -199,7 +208,7 @@ fn long_hex_is_bearer_except_on_verify_message() {
             &hex,
         ],
     ] {
-        assert_refused(&a, &hex);
+        assert_warned(&a, &hex);
     }
     let mut a = verify_message_args();
     a.push(&hex);
@@ -209,17 +218,17 @@ fn long_hex_is_bearer_except_on_verify_message() {
     assert!(!leaks(&hex, &err), "{a:?}: echoes:\n{err}");
 }
 
-/// m4: the transaction refusal's remedy is verb-neutral: it names no
-/// `mnemonic` channel and no particular `mt` verb.
+/// m4 (Batch 5b): the transaction warning's channel line names no
+/// `mnemonic` channel (no verb takes a transaction): it says so for the
+/// verb the call ran, and names `mt encode --in FILE`, which reads one.
 #[test]
 fn transaction_refusal_remedy_is_verb_neutral() {
     let hex = raw_hex();
     for verb in ["repair", "verify-message", "convert"] {
         let (code, _, err) = run(&[verb, &hex]);
-        assert_eq!(code, Some(REFUSED), "{verb}: {err}");
-        assert!(!err.contains("mt encode"), "{verb}: {err}");
+        assert_ne!(code, Some(REFUSED), "{verb}: {err}");
         assert!(
-            err.contains("no mnemonic verb takes a transaction"),
+            err.contains(&format!("none on `mnemonic {verb}`; `mt encode --in FILE`")),
             "{verb}: {err}"
         );
     }
@@ -308,7 +317,8 @@ fn r3_shapes_on_echoing_flags_never_echo() {
                 let (code, out, err) = run(&a);
                 let what = format!("{verb} {flag} <{name}>");
                 if classified {
-                    assert_eq!(code, Some(REFUSED), "{what}: {err}");
+                    assert_ne!(code, Some(REFUSED), "{what}: {err}");
+                    assert!(err.starts_with("warning: argument "), "{what}: {err}");
                 }
                 assert!(!leaks(&v, &err), "{what}: stderr echoes:\n{err}");
                 assert!(!leaks(&v, &out), "{what}: stdout echoes:\n{out}");
@@ -339,7 +349,7 @@ fn r3_shapes_on_verify_message_never_echo() {
     let psbt = p5()["finalized_psbt_b64"].as_str().unwrap().to_string();
     let mut a = verify_message_args();
     a.push(&psbt);
-    assert_refused(&a, &psbt);
+    assert_warned(&a, &psbt);
 }
 
 /// Item 2: a dense value those five flags cannot use is named by argument

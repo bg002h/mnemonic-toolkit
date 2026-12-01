@@ -70,6 +70,35 @@ fn assert_refused(args: &[&str], material: &str, channel: &str, what: &str) {
     );
 }
 
+/// An ms1 value on argv is ACCEPTED with a warning (§3.2 item 4, Brian
+/// 2026-11-29 Batch 5b): the verb's own exit, never 8; the warning names the
+/// position and length, the channel, and echoes nothing.
+fn assert_ms1_warned(args: &[&str], material: &str, channel: &str, what: &str) -> (String, i32) {
+    let (stdout, stderr, code) = run(args);
+    assert_ne!(
+        code, EXIT_REFUSED,
+        "{what}: ms1 on argv is no longer refused:\n{stderr}"
+    );
+    assert!(
+        stderr.starts_with("warning: argument ")
+            && stderr.contains("looks like a secret (an ms1 share)"),
+        "{what}: {stderr}"
+    );
+    assert!(
+        stderr.contains(channel),
+        "{what}: names `{channel}`:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains(material),
+        "{what}: echoed the secret:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains("Refused BEFORE the command line was parsed"),
+        "{what}: {stderr}"
+    );
+    (stdout, code)
+}
+
 fn ms_shares() -> Vec<String> {
     mint(&[
         "ms-shares",
@@ -115,14 +144,16 @@ fn xor_shares() -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn ms_shares_combine_share_on_argv_is_refused() {
+fn ms_shares_combine_share_on_argv_is_accepted_with_a_warning() {
     let s = ms_shares();
-    assert_refused(
+    let (out, code) = assert_ms1_warned(
         &["ms-shares", "combine", "--share", &s[0], "--share", &s[1]],
         &s[0],
         "--share @env:VAR",
         "ms-shares combine --share",
     );
+    assert_eq!(code, 0);
+    assert!(out.contains(PHRASE), "{out}");
 }
 
 #[test]
@@ -153,8 +184,8 @@ fn seed_xor_combine_share_on_argv_is_refused() {
 }
 
 #[test]
-fn import_wallet_ms1_on_argv_is_refused() {
-    assert_refused(
+fn import_wallet_ms1_on_argv_is_accepted_with_a_warning() {
+    assert_ms1_warned(
         &[
             "import-wallet",
             "--blob",
@@ -171,8 +202,8 @@ fn import_wallet_ms1_on_argv_is_refused() {
 }
 
 #[test]
-fn verify_bundle_ms1_on_argv_is_refused() {
-    assert_refused(
+fn verify_bundle_ms1_on_argv_is_accepted_with_a_warning() {
+    assert_ms1_warned(
         &[
             "verify-bundle",
             "--network",
@@ -465,12 +496,21 @@ fn rtk5_seed_xor_entropy_share_channel_says_phrase() {
     );
 }
 
+/// R-tk4 (Batch 5b): an ms1 share on `seed-xor combine --share ms1=` is
+/// warned about, not refused: seed-xor reads phrase= only, so its own 64
+/// answers and the warning's ending is "not taken".
 #[test]
 fn rtk5_seed_xor_ms1_share_channel_says_phrase() {
-    share_row(
-        "ms1",
-        "--share phrase=-   (stdin, one share; or --share phrase=@env:VAR, once per share; seed-xor combine reads phrase= only, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
+    let arg = format!("ms1={MS1_DUMMY}");
+    let (_, code) = assert_ms1_warned(
+        &[
+            "seed-xor", "combine", "--share", &arg, "--share", "phrase=-", "--shares", "2",
+        ],
+        MS1_DUMMY,
+        "none on `mnemonic seed-xor`",
+        "seed-xor combine --share ms1=",
     );
+    assert_eq!(code, 64);
 }
 
 #[test]
@@ -523,11 +563,21 @@ fn rtk5f_seedqr_encode_entropy() {
 
 #[test]
 fn rtk5f_ms_shares_split_ms1() {
-    from_row(
-        &["ms-shares", "split", "--threshold", "2", "--shares", "3"],
-        "ms1",
-        "--from phrase=-   (ms-shares split reads phrase= or entropy=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
-        &[],
+    let arg = format!("ms1={MS1_DUMMY}");
+    assert_ms1_warned(
+        &[
+            "ms-shares",
+            "split",
+            "--threshold",
+            "2",
+            "--shares",
+            "3",
+            "--from",
+            &arg,
+        ],
+        MS1_DUMMY,
+        "mnemonic ms-shares combine --share -",
+        "ms-shares split --from ms1=",
     );
 }
 
@@ -573,13 +623,22 @@ fn rtk5f_derive_child_entropy() {
 
 #[test]
 fn rtk5f_addresses_ms1() {
-    from_row(
+    let arg = format!("ms1={MS1_DUMMY}");
+    assert_ms1_warned(
         &[
-            "addresses", "--address-type", "p2wpkh", "--network", "signet", "--count", "1",
+            "addresses",
+            "--address-type",
+            "p2wpkh",
+            "--network",
+            "signet",
+            "--count",
+            "1",
+            "--from",
+            &arg,
         ],
-        "ms1",
-        "--from phrase=-   (addresses reads phrase=, entropy=, seedqr=, electrum-phrase= or xpub=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)",
-        &[],
+        MS1_DUMMY,
+        "none on `mnemonic addresses`",
+        "addresses --from ms1=",
     );
 }
 
@@ -870,6 +929,10 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
                 forms.contains(&t),
                 "{v:?} --from {t}=-: rc {code}\n{err}"
             );
+            // An ms1 value on argv is warned about, not refused (Batch 5b).
+            if t == "ms1" {
+                continue;
+            }
             // The refusal for a value on argv; run what it prints.
             let arg = format!("{t}={}", val(t));
             let mut r = v.clone();
@@ -907,5 +970,6 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
             cells += 1;
         }
     }
-    assert_eq!(cells, 18 * 9);
+    // ms1 is warned about, not refused (Batch 5b): its column is skipped.
+    assert_eq!(cells, 18 * 8);
 }

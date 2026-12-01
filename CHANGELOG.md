@@ -20,7 +20,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `--group-size`, `--separator` and `--allow-world-readable` describe its
   output and need `--mt1` (else 64). `--mt1` with `--ms1`, `--mk1`,
   `--md1`, `--json`, `--max-indel` or `--max-subst` is 64. `--mt1=<v>`, or
-  any positional but one `-`, is refused (8), echoing nothing.
+  any positional but one `-`, is refused (8), echoing nothing. (Superseded
+  below: Batch 5/5b, accept and warn.)
 - **New `repair` inputs.** `--in FILE` (lines routed by HRP; an `mt1`
   line or an unroutable one is refused by line number and length), a
   positional `-` (stdin lines routed the same way; one stdin reader per
@@ -36,6 +37,24 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   refused (8). Every verb refuses an `mt1` string on argv. Under
   `--allow-argv-secret` such strings never reach the parser and become the
   input; an admitted `mt1` without `repair --mt1` is 64.
+- **[BEHAVIOUR CHANGE] Batch 5/5b, accept and warn (Brian 2026-11-29;
+  supersedes the two items above).** An `ms1` share, an `mt1` string or
+  prefix, or a raw transaction or PSBT on argv is no longer refused (8) on
+  any verb. It is used as given (an `ms1` as ms1 input; on `repair`, an
+  `mt1` string, prefix or `--mt1=<value>` is a line of the call's one mt1
+  set, together with every positional and the `--in` lines, with `--mt1`
+  typed or implied by the first `mt1`-led positional or line); the verb's
+  own output and exit code stand. stderr leads with one warning per
+  argument, in argument order (`warning: argument N (L characters) looks
+  like a secret (an ms1 share) | a bearer string (...)`, ending `It was
+  taken as ...` or `It was not taken as ...`), then `  Use a private channel
+  next time:` with one channel line per kind, then one purge block per call;
+  nothing is echoed. A later positional that may be a continuation group of
+  an unquoted grouped `mt1` string gets the reader's parse error plus one
+  remedy line. A flag-keyed guard refusal (a phrase, a passphrase) still
+  exits 8 and follows the channel lines with the call's one purge block.
+  `--allow-argv-secret` changes nothing for these values. `mt-cli` and
+  `mt-codec` are pinned to the release tag `mt-cli-v0.3.0`.
 - **[BEHAVIOUR CHANGE] Nothing typed is echoed in errors.** `UnknownHrp`
   names the argument's position and length, never its text; `HrpMismatch`
   names the HRP only when it is a known one (`md`, `mk`, `ms`, `mt`, `mr`,

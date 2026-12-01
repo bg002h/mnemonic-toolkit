@@ -331,8 +331,9 @@ fn inspect_positional_uppercase_ms1_advisory_fires_decodes_no_echo() {
     let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("warning: secret material on argv (positional ms1)"),
-        "M3 positional-ms1 advisory must fire for an uppercase card; got stderr: {stderr}"
+        stderr
+            .starts_with("warning: argument 3 (50 characters) looks like a secret (an ms1 share)"),
+        "M3 positional-ms1 warning must fire for an uppercase card; got stderr: {stderr}"
     );
     assert!(
         stdout.contains("kind: ms1") && stdout.contains("tag: entr"),
@@ -409,8 +410,9 @@ fn repair_ms1_flag_uppercase_passes_through() {
         "a valid uppercase card passes through repair unchanged; got stdout: {stdout}"
     );
     assert!(
-        stderr.contains("warning: secret material on argv (--ms1)"),
-        "the --ms1 secret-argv advisory must fire; got stderr: {stderr}"
+        stderr
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "the --ms1 secret-argv warning must fire; got stderr: {stderr}"
     );
 }
 

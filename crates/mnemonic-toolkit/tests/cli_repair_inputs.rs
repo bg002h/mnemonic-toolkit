@@ -40,10 +40,10 @@ fn private_file(dir: &std::path::Path, name: &str, body: &str) -> std::path::Pat
     p
 }
 
-/// §3.2 item 4, §4.2 ms-6: a positional ms1 is 8 on the four HRP-routing
-/// verbs, echoing nothing, where it used to warn and print.
+/// §3.2 item 4 (Batch 5b): a positional ms1 is taken as given on the four
+/// HRP-routing verbs with a warning, never refused (8), echoing nothing.
 #[test]
-fn positional_ms1_is_refused_on_the_four_verbs() {
+fn positional_ms1_is_warned_on_the_four_verbs() {
     for verb in [
         vec!["repair"],
         vec!["inspect"],
@@ -53,8 +53,16 @@ fn positional_ms1_is_refused_on_the_four_verbs() {
         let mut a = verb.clone();
         a.push(MS1);
         let (code, out, err) = run(&a, "");
-        assert_eq!(code, Some(REFUSED), "{a:?}: {err}");
-        assert!(out.is_empty(), "{a:?}");
+        assert_ne!(code, Some(REFUSED), "{a:?}: {err}");
+        assert!(
+            err.starts_with("warning: argument ")
+                && err.contains("looks like a secret (an ms1 share)"),
+            "{a:?}: {err}"
+        );
+        // `repair` prints the card it read: its output, not an echo.
+        if a[0] != "repair" {
+            assert!(!out.contains(&MS1[4..30]), "{a:?}");
+        }
         assert!(!err.contains(&MS1[4..30]), "{a:?}: {err}");
         assert!(err.contains("TO PURGE"), "{a:?}: {err}");
     }

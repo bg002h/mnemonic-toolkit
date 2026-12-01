@@ -1743,6 +1743,19 @@ fn add_path_master_match_prints_no_command() {
     assert!(reasons(&v).contains(&"path_unrecordable".to_string()));
 }
 
+#[test]
+fn inline_ms1_is_warned_not_refused() {
+    let o = run_with(&["--ms1", A_MS1, "--target-address", S1], &[], None);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "{}",
+        o.stderr
+    );
+    assert!(!o.stderr.contains(A_MS1), "{}", o.stderr);
+}
+
 /// Minor M3 (review r1): a positional ms1 on argv gets the argv advisory,
 /// on this verb and on path-of-xpub (the shared intake).
 #[test]
@@ -1752,7 +1765,7 @@ fn positional_ms1_gets_the_argv_advisory() {
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(
         o.stderr
-            .contains("secret material on argv (positional ms1)"),
+            .starts_with("warning: argument 3 (50 characters) looks like a secret (an ms1 share)"),
         "{}",
         o.stderr
     );
@@ -1769,7 +1782,7 @@ fn positional_ms1_gets_the_argv_advisory() {
         .output()
         .unwrap();
     assert_eq!(o.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("secret material on argv (positional ms1)"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("looks like a secret (an ms1 share)"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2129,20 +2142,15 @@ fn no_secret_on_any_stream() {
     }
 }
 
-/// SPEC §7: the argv guard refuses inline `--from`, `--ms1` and
-/// `--passphrase` on this verb (exit 2) and echoes none of them.
+/// SPEC §7: the argv guard refuses inline `--from` and `--passphrase` on this
+/// verb (8) and echoes none of them. An inline `--ms1` is warned about, not
+/// refused (Batch 5b): see `inline_ms1_is_warned_not_refused`.
 #[test]
 fn argv_guard_table_for_this_verb() {
     for args in [
         vec![
             "--from".to_string(),
             format!("phrase={A}"),
-            "--target-address".into(),
-            S1.into(),
-        ],
-        vec![
-            "--ms1".to_string(),
-            A_MS1.into(),
             "--target-address".into(),
             S1.into(),
         ],
