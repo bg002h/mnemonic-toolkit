@@ -122,3 +122,13 @@ toolkit-tag-implied = "mnemonic-toolkit-v0.108.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.22.1"
 ms-cli-tag-implied  = "ms-cli-v0.22.0"
 mk-cli-tag-implied  = "mk-cli-v0.18.0"
+
+# The installer runs AHEAD of mnemonic-gui v0.64.0 on one CLI: toolkit
+# 0.109.0 shipped after the GUI pinned 0.108.0. This manual keeps
+# documenting the GUI's tier above; the installer installs the tag below,
+# and src/80-troubleshooting/82-binary-and-launch.md's {#installer-ahead}
+# section tells the reader what differs. Read by tests/check_cli_pins.py:
+# each entry must equal install.sh's pin and be newer than [manual-gui]'s.
+# Delete this table (and that section) when the GUI re-pins.
+[installer-ahead]
+toolkit-tag-implied = "mnemonic-toolkit-v0.109.0"
