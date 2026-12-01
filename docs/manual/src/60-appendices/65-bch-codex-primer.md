@@ -83,9 +83,8 @@ Each format has two BCH codes:
 
 The toolkit picks the right code automatically based on payload
 size; no user flag is needed. (`md encode --force-long-code` is
-accepted on the binary as a forward-compat scaffold but is a
-documented no-op since md-codec v0.12.0; long-code mode for md1
-was dropped on the codec side.)
+refused with exit 64: md1 dropped its long code in md-codec
+v0.12.0.)
 
 ## Error detection and correction guarantees per card
 

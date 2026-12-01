@@ -9,7 +9,7 @@ integrating mk1 into a non-toolkit pipeline.
 
 `mk-cli` ships in the `bg002h/mnemonic-key` repo as a separate
 binary alongside the `mk-codec` library; install with
-`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.18.0 mk-cli`.
+`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.19.0 mk-cli`.
 
 Every subcommand below accepts `--help` (`-h`) for inline help.
 
@@ -41,8 +41,6 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
 | `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`, or standard input): that is refused (exit `64`) before anything is read or written |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
-| `--force-chunked` | force chunked output (reserved; codec auto-dispatches) |
-| `--force-long-code` | force long-code BCH variant (reserved; codec auto-dispatches) |
 | `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. Rarely needed: since mk-codec 0.5.0 the derived default is already deterministic, so re-encoding a card reproduces its strings byte for byte. |
 | `--group-size <N>` | group each mk1 string on stdout every N characters, for hand engraving (default `0` = unbroken). `--out` receives the same bytes; `--json` stays unbroken. Separator-stripping on intake means grouped and unbroken cards both re-ingest on `decode`/`verify`/etc. |
 | `--separator <space>` | the separator for `--group-size`: `space` (keyword, the default) or the literal `" "`. Whitespace only: `hyphen` and `comma` (and the literals `-` and `,`) are refused (exit 64); a card already grouped with them still decodes |
@@ -50,6 +48,11 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 
 At least one of `--policy-id-stub` or `--from-md1` is required (the
 underlying `KeyCard.policy_id_stubs` slot must be non-empty).
+
+`--force-chunked` and `--force-long-code` are refused (exit 64) and no longer
+listed in `mk encode --help`: mk always picks single-string or chunked output,
+and the regular or long BCH code, from the card's size, so neither flag ever
+changed a card.
 
 A depth-0 xpub (`--origin-path m`, or a key record with no path) must be a valid BIP 32 master: its parent
 fingerprint must be `00000000`, and a declared origin fingerprint must be the key's own. At depth 1 a declared

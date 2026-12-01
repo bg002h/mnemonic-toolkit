@@ -192,14 +192,15 @@ Top-level encoder + `Descriptor` struct (SPEC §13.3; `encode.rs`).
 | `Descriptor::key_index_width`\index{Descriptor::key\_index\_width} | `fn key_index_width(&self) -> u8` | `⌈log₂(n)⌉`; clamped to 0 at n∈{0,1} | `encode.rs::Descriptor::key_index_width` |
 | `Descriptor::is_wallet_policy`\index{Descriptor::is\_wallet\_policy} | `fn is_wallet_policy(&self) -> bool` | `true` iff `tlv.pubkeys.is_some()` with non-empty vec | `encode.rs::Descriptor::is_wallet_policy` |
 | `encode_payload`\index{encode\_payload} | `fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error>` | encode descriptor → (bytes, total_bit_count). Self-canonicalises internally; runs three `validate::*` checks before write | `encode.rs::encode_payload` |
-| `render_codex32_grouped`\index{render\_codex32\_grouped} | `fn render_codex32_grouped(s: &str, group_size: usize) -> String` | hyphen-grouped rendering for human display; `group_size = 0` returns input unchanged | `encode.rs::render_codex32_grouped` |
+| `render_grouped`\index{render\_grouped} | `fn render_grouped(s: &str, group_size: usize, separator: char) -> String` | insert `separator` after every `group_size` characters, single line; `group_size = 0` returns input unchanged. Display grouping is whitespace-only, so pass `' '` | `encode.rs::render_grouped` |
+| `render_codex32_grouped`\index{render\_codex32\_grouped} | `fn render_codex32_grouped(s: &str, group_size: usize) -> String` | **deprecated**: hyphen-grouped rendering, a form no tool prints; use `render_grouped(s, group_size, ' ')` | `encode.rs::render_codex32_grouped` |
 | `encode_md1_string`\index{encode\_md1\_string} | `fn encode_md1_string(d: &Descriptor) -> Result<String, Error>` | `encode_payload` + `codex32::wrap_payload` | `encode.rs::encode_md1_string` |
 
 ```rust
 use md_codec::{Descriptor, encode_md1_string};
-use md_codec::encode::render_codex32_grouped;
+use md_codec::encode::render_grouped;
 let card: String = encode_md1_string(&d)?;
-let grouped = render_codex32_grouped(&card, 4); // "md1y-qpqq-xqq8-xtwh-w4xw-n4qh"
+let grouped = render_grouped(&card, 4, ' '); // "md1y qpqq xqq8 xtwh w4xw n4qh"
 ```
 
 ### V.1.3.9 `error`\index{md\_codec::error}
