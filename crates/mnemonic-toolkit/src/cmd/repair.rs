@@ -466,11 +466,14 @@ pub fn run_mt1(
             return mt1_refusal(&text, crate::exit_code::USAGE);
         }
     }
+    // The set in argument order: each positional is a line, and a bare `-`
+    // is a place its stdin lines take (`None`).
     let mut dashes = 0usize;
-    let mut set: Vec<String> = Vec::new();
+    let mut items: Vec<Option<String>> = Vec::new();
     for a in call.map(|c| c.args.as_slice()).unwrap_or_default() {
         if a.value.as_str() == "-" {
             dashes += 1;
+            items.push(None);
             continue;
         }
         // A positional that reads as md1, mk1 or ms1 is another kind, known
@@ -491,7 +494,7 @@ pub fn run_mt1(
             }
         }
         if !a.value.is_empty() {
-            set.push(a.value.to_string());
+            items.push(Some(a.value.to_string()));
         }
     }
     if dashes > 1 {
@@ -508,13 +511,87 @@ pub fn run_mt1(
             );
         }
     }
-    let material = (!set.is_empty()).then(|| {
-        let mut b = set.join("\n").into_bytes();
-        b.push(b'\n');
-        b
-    });
+    let has_positional = items.iter().any(Option::is_some);
+    // §2.1: the positionals first, in argument order, a `-` at its place, then
+    // the `--in` lines. With a positional beside exactly one of `-` and
+    // `--in`, the toolkit reads that input itself, so the order is the call's
+    // and, without `--mt1` typed, each line is routed by its HRP (§2.1
+    // "another kind in an mt1 call"). Otherwise `mt`'s reader reads it as it
+    // always did (`--in` with `-` is its own refusal; an unreadable file is
+    // its own 32).
+    let mut input = args.input.clone();
+    let mut stdin_dash = dashes == 1;
+    let mut material: Option<Vec<u8>> = None;
+    if has_positional && (dashes == 1) != args.input.is_some() {
+        // `None` when the file cannot be read: left to `mt`'s reader.
+        let file = args.input.as_ref().map(std::fs::read);
+        if !matches!(file, Some(Err(_))) {
+            let mut body: Vec<u8> = Vec::new();
+            // (source, start, end) of each read input inside `body`.
+            let mut spans: Vec<(&str, usize, usize)> = Vec::new();
+            for it in &items {
+                match it {
+                    Some(v) => {
+                        body.extend_from_slice(v.as_bytes());
+                        body.push(b'\n');
+                    }
+                    None => {
+                        let start = body.len();
+                        if let Err(e) = std::io::stdin().read_to_end(&mut body) {
+                            let e = crate::error::read_error("repair: stdin", e);
+                            return mt1_refusal(&e.to_string(), e.exit_code());
+                        }
+                        spans.push(("stdin", start, body.len()));
+                        if !body.ends_with(b"\n") {
+                            body.push(b'\n');
+                        }
+                    }
+                }
+            }
+            if let Some(Ok(b)) = file {
+                let start = body.len();
+                body.extend_from_slice(&b);
+                spans.push(("--in", start, body.len()));
+                if !body.ends_with(b"\n") {
+                    body.push(b'\n');
+                }
+            }
+            if !typed {
+                for (source, start, end) in spans {
+                    let text = String::from_utf8_lossy(&body[start..end]);
+                    for (n, line) in text_lines(&text).iter().enumerate() {
+                        if crate::argv_shape::mt1_prefixed(line) {
+                            continue;
+                        }
+                        if let Ok(kind) = repair::classify_hrp_prefix(line) {
+                            let b = format!(
+                                "line {} of {source} ({})",
+                                n + 1,
+                                crate::argv_shape::chars(line.chars().count())
+                            );
+                            return mt1_refusal(
+                                &other_kind_text(&b, kind_str(kind), &reason),
+                                crate::exit_code::INVALID,
+                            );
+                        }
+                    }
+                }
+            }
+            material = Some(body);
+            input = None;
+            stdin_dash = false;
+        }
+    }
+    if material.is_none() && has_positional {
+        let mut b: Vec<u8> = Vec::new();
+        for v in items.iter().flatten() {
+            b.extend_from_slice(v.as_bytes());
+            b.push(b'\n');
+        }
+        material = Some(b);
+    }
     crate::argv_shape::flush_warnings(true, true);
-    let code = mt1_read_and_repair(args, material, args.input.clone(), dashes == 1, false);
+    let code = mt1_read_and_repair(args, material, input, stdin_dash, false);
     // §3.3: the remedy line follows the reader's parse error, once.
     if code != 0 {
         crate::argv_shape::print_remedy_once();

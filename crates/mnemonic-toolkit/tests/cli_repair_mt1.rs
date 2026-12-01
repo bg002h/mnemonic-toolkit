@@ -812,3 +812,85 @@ fn out_conflict_names_the_out_argument() {
         assert!(err.contains("stdout"), "{args:?}: {err}");
     }
 }
+
+// ---- tk#239 whole-diff review s1 I-1: positionals first, routed lines -------
+
+/// `even`'s chunk `i`, with six characters changed (more than the code
+/// corrects).
+fn unreadable(i: usize) -> String {
+    damage_at(&strings("even")[i], &[10, 20, 30, 40, 50, 60])
+}
+
+#[test]
+fn mt1_positionals_come_before_the_in_lines() {
+    // §2.1 / Batch 5b (2): the positionals first, in argument order, then the
+    // `--in` lines. The unreadable plate is argument 2 and the first string,
+    // not the last one (the file's).
+    let e = strings("even");
+    let f = tmp(&lines(&e[1..]));
+    let bad = unreadable(0);
+    for extra in [&["repair", "--mt1"][..], &["repair"][..]] {
+        let mut a = extra.to_vec();
+        a.push(&bad);
+        a.extend(["--in", f.path().to_str().unwrap()]);
+        let (code, out, err) = binary(&a, "");
+        assert_eq!(code, Some(INVALID), "{a:?}: {err}");
+        assert!(out.is_empty(), "{a:?}");
+        assert!(err.contains("string 1 could not be read"), "{a:?}: {err}");
+        assert!(!err.contains("string 6"), "{a:?}: {err}");
+    }
+}
+
+#[test]
+fn mt1_dash_puts_its_stdin_lines_at_its_place() {
+    // §2.1: a bare `-` is a positional and puts its stdin lines at its place:
+    // `E0 - BAD5` is E0, the four stdin lines, then BAD5 as string 6.
+    let e = strings("even");
+    let bad = unreadable(5);
+    let (code, _, err) = binary(&["repair", "--mt1", &e[0], "-", &bad], &lines(&e[1..5]));
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains("string 6 could not be read"), "{err}");
+}
+
+#[test]
+fn mt1_other_kind_in_an_in_file_is_refused_alone() {
+    // §2.1 "another kind in an mt1 call": without `--mt1` typed, an `--in`
+    // line the toolkit routes as md1 is refused (2, after the read) with the
+    // "alone" text, and nothing is repaired.
+    let e = strings("even");
+    let md1 = format!("md1{}", "q".repeat(64));
+    let mut body = lines(&e[1..]);
+    body.push_str(&format!("{md1}\n"));
+    let f = tmp(&body);
+    let (code, out, err) = binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(out.is_empty());
+    assert!(
+        err.contains(
+            "repair: an mt1 set is repaired alone, and line 6 of --in (67 characters) is md1 \
+             input (argument 2 is an mt1 string); nothing was repaired. Run `mnemonic repair` \
+             once for the mt1 strings and once for the others."
+        ),
+        "{err}"
+    );
+    assert!(!err.contains(&md1), "{err}");
+}
+
+#[test]
+fn mt1_other_kind_on_stdin_is_refused_alone() {
+    // The same row for a `-` line: "line K of stdin".
+    let e = strings("even");
+    let md1 = format!("md1{}", "q".repeat(64));
+    let (code, out, err) = binary(
+        &["repair", &e[0], "-"],
+        &format!("{}{md1}\n", lines(&e[1..])),
+    );
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(out.is_empty());
+    assert!(
+        err.contains(
+            "and line 6 of stdin (67 characters) is md1 input (argument 2 is an mt1 string)"
+        ),
+        "{err}"
+    );
+}
