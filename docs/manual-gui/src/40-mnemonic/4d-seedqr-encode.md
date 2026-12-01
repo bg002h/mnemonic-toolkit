@@ -1,4 +1,4 @@
-# `mnemonic seedqr-encode` {#mnemonic-seedqr-encode}
+# SeedQR Encode (BIP-39 phrase → SeedQR numeric string) {#mnemonic-seedqr-encode}
 
 Encode a BIP-39 phrase as a SeedQR numeric payload — the open
 [SeedSigner](https://seedsigner.com/seedqr-instructions/) QR encoding

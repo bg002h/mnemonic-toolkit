@@ -1,4 +1,4 @@
-# `mnemonic seed-xor-combine` {#mnemonic-seed-xor-combine}
+# Seed XOR Combine (reconstruct from XOR shares) {#mnemonic-seed-xor-combine}
 
 The reconstruction companion to
 [`mnemonic seed-xor-split`](#mnemonic-seed-xor-split). Combines

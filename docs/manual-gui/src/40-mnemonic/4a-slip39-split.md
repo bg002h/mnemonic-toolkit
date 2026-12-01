@@ -1,4 +1,4 @@
-# `mnemonic slip39-split` {#mnemonic-slip39-split}
+# SLIP-39 Split (K-of-N share splitter) {#mnemonic-slip39-split}
 
 Trezor-compatible SLIP-0039 K-of-N threshold share splitter.
 Splits a master secret (BIP-39 phrase or hex entropy) into a

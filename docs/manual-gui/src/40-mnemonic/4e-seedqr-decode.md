@@ -1,4 +1,4 @@
-# `mnemonic seedqr-decode` {#mnemonic-seedqr-decode}
+# SeedQR Decode (SeedQR numeric string → BIP-39 phrase) {#mnemonic-seedqr-decode}
 
 Decode a SeedQR numeric payload back to its BIP-39 phrase. The inverse
 of [`mnemonic seedqr-encode`](#mnemonic-seedqr-encode). The GUI exposes
