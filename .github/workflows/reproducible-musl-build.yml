@@ -144,6 +144,15 @@ on:
         type: string
         required: false
         default: ""
+      git_sources:
+        description: >-
+          Further git dependencies to replace with vendored-sources, one
+          `<url>@<rev>` per whitespace-separated word (e.g. the toolkit's
+          mt-cli + mt-codec, which share one source key). Default "" adds
+          nothing.
+        type: string
+        required: false
+        default: ""
       toolkit_ref:
         description: >-
           The mnemonic-toolkit ref (SHA/tag/branch) to source the centralized
@@ -222,6 +231,15 @@ on:
       git_source_rev:
         description: >-
           F-324: its pinned rev, as it appears after `?rev=` in Cargo.lock.
+        type: string
+        required: false
+        default: ""
+      git_sources:
+        description: >-
+          Further git dependencies to replace with vendored-sources, one
+          `<url>@<rev>` per whitespace-separated word (e.g. the toolkit's
+          mt-cli + mt-codec, which share one source key). Default "" adds
+          nothing.
         type: string
         required: false
         default: ""
@@ -389,6 +407,7 @@ jobs:
       MINISCRIPT_REV: ${{ inputs.miniscript_rev }}
       GIT_SOURCE_URL: ${{ inputs.git_source_url }}
       GIT_SOURCE_REV: ${{ inputs.git_source_rev }}
+      GIT_SOURCES: ${{ inputs.git_sources }}
     steps:
       - uses: actions/checkout@v4
 
@@ -422,6 +441,14 @@ jobs:
               --config "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".replace-with=\"vendored-sources\""
             )
           fi
+          for gs in ${GIT_SOURCES:-}; do
+            u="${gs%@*}"; r="${gs##*@}"
+            SRC_CONFIG+=(
+              --config "source.\"git+${u}?rev=${r}\".git=\"${u}\""
+              --config "source.\"git+${u}?rev=${r}\".rev=\"${r}\""
+              --config "source.\"git+${u}?rev=${r}\".replace-with=\"vendored-sources\""
+            )
+          done
           SRC_CONFIG+=( --config 'source.vendored-sources.directory="vendor"' )
           cargo build --locked --offline \
             -p "$CRATE" --bin "$BIN" \
@@ -461,6 +488,14 @@ jobs:
               --config "source.\"git+${GIT_SOURCE_URL}?rev=${GIT_SOURCE_REV}\".replace-with=\"vendored-sources\""
             )
           fi
+          for gs in ${GIT_SOURCES:-}; do
+            u="${gs%@*}"; r="${gs##*@}"
+            NEG_CONFIG+=(
+              --config "source.\"git+${u}?rev=${r}\".git=\"${u}\""
+              --config "source.\"git+${u}?rev=${r}\".rev=\"${r}\""
+              --config "source.\"git+${u}?rev=${r}\".replace-with=\"vendored-sources\""
+            )
+          done
           # NOTE: source.vendored-sources.directory is DELIBERATELY omitted.
           if cargo build --locked --offline \
                -p "$CRATE" --bin "$BIN" \
@@ -505,6 +540,7 @@ jobs:
       # F-324: optional SECOND git-source stanza (both empty ⇒ no-op).
       GIT_SOURCE_URL: ${{ inputs.git_source_url }}
       GIT_SOURCE_REV: ${{ inputs.git_source_rev }}
+      GIT_SOURCES: ${{ inputs.git_sources }}
     steps:
       # The CALLER's checkout (path: src) provides the crate source + the
       # committed vendor/ tree the --offline build resolves against.
@@ -669,6 +705,7 @@ jobs:
       # F-324: optional SECOND git-source stanza (both empty ⇒ no-op).
       GIT_SOURCE_URL: ${{ inputs.git_source_url }}
       GIT_SOURCE_REV: ${{ inputs.git_source_rev }}
+      GIT_SOURCES: ${{ inputs.git_sources }}
     steps:
       # The CALLER's checkout (path: src) provides the crate source + the
       # committed vendor/ AND the caller's committed Cross.toml (cross reads it

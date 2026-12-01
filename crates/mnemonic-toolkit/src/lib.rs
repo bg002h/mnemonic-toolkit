@@ -176,6 +176,7 @@ pub use out_sink::mark_stdout_closed_at_start;
 // binary-private in every normal/shipped build.
 mod address_render;
 mod argv_guard;
+mod argv_shape;
 mod bip85;
 mod bundle_unified;
 mod cmd;

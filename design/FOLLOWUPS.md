@@ -6189,6 +6189,7 @@ screen printed. Print the values.
   `--ms1 -` reads one chunk, so the second line is silently ignored. This fails closed: no wrong string, and the printed command works on a card typed as the text says ("its one `ms1` string, … one per line"). Likelihood-test conditions: (a) the holder types an engraved `ms1` string over two lines because the plate wraps, against "one per line"; (b) the holder takes way 1. The same holds for a wrapped `mk1` or `md1` string, which becomes an extra chunk. Fix (for later, FOLLOWUPS `deferred-minor`): in 5.6.6, after "one per line (not only the damaged one)", add "; type each string on a single line even where the plate wraps it". Optionally, `mnemonic repair --ms1 -` could refuse a second non-empty stdin line rather than ignore it.
 
 - **Re-scoped (FIX_bughunt_tk_g2, X5 residual):** the bug hunt's X5 ("second stdin line ignored") is a FALSE POSITIVE: `repair.rs:360` `expand_dashes` repairs every stdin line as its own string (row `bughunt_tk_x5_repair_ms1_stdin_second_line_not_ignored` pins it). The residual is a card wrapped over two lines, which is read as two strings ("too many errors", exit 2). Ruled fix (owning phase: the erasure-fill spec): when `--ms1 -` reads 2 or more non-empty lines, join them only if no line alone has a valid ms1 length and their concatenation does; otherwise each line stays its own string, as today. The manual's "use `-` to read one chunk from stdin" (the `--ms1` rows of `mnemonic repair` and `mnemonic inspect` in `41-mnemonic.md`) is decided in the same spec.
+- **Resolved (`--ms1` channels) by T1 of `design/SPEC_repair_move.md`** (§4.2 ms-3, branch `claude/repair-move-t1`): `--ms1 -` and `--ms1 --in FILE` join a wrapped card when no line alone has a valid ms1 length and the joined text does (row `cli_repair_inputs::wrapped_ms1_joins`). A wrapped card read through the bare `-` positional is still routed line by line (the second line is refused as an unknown HRP, exit 2, nothing echoed).
 
 ### `toolkit-repair-mk1-max-indel-4-slow-vs-few-seconds` — `mnemonic repair --mk1 - --max-indel 4` took 75 s on the 111-character mk1 string, against the tool's own "this may take a few seconds" note (repo: **mnemonic-toolkit**; owning phase: **none — ownerless residue**)
 
@@ -6377,12 +6378,64 @@ screen printed. Print the values.
 - **Status:** `deferred-minor`
 - **Tier:** `toolkit`
 
+### `argv-admitted-flag-secrets-reach-clap` — under `--allow-argv-secret`, flag-keyed secrets (`--phrase`, `--passphrase` and the rest) still reach clap's argv (repo: **mnemonic-toolkit**; owning phase: **none yet**)
+
+- **Surfaced:** `design/SPEC_repair_move.md` §3.2 item 6 (filed with T1, 2026-11-29).
+- **What:** T1 strips admitted `mt1` and `ms1` shapes from the argv clap sees and routes them as input (`@argv:<N>` placeholders for ms1). The flag-keyed secrets keep today's behaviour: under the override their literal values are parsed by clap and live in its matches. Decide whether they get the same stripping.
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-argv-unquoted-groups` — an unquoted grouped string arrives as one token per group (repo: **mnemonic-toolkit**; companion: mnemonic-transaction `mt-argv-unquoted-groups`)
+
+- **Surfaced:** `design/SPEC_repair_move.md` §3.3 (filed with T1, 2026-11-29).
+- **What:** on the four HRP-routing verbs the first group `mt1p` is refused (8) and after `--mt1` every group is (8). The residue: strings 2 to n typed unquoted alone get `UnknownHrp` (2), nothing echoed, no purge block. On verbs that route nothing by HRP, clap's error names the stray group by position and length.
+- **Closes when:** mt picks its run-of-tokens rule and `mt_cli::argv` exports it; the toolkit then adopts it.
+- **Status:** `open`
+- **Tier:** `cross-repo`
+
+### `toolkit-repair-parity-ci-job` — the `repair-parity` CI job that runs `tests/cli_repair_parity.rs` (repo: **mnemonic-toolkit**; owning phase: **T2 or the first hide PR**)
+
+- **Surfaced:** T1 whole-diff review r1 I4 (2026-11-29); `design/SPEC_repair_move.md` §7 item 1.
+- **What:** the harness is `#[ignore]`d and needs `md`, `mk`, `ms` and `mt` built at their pins (`MD_BIN`, `MK_BIN`, `MS_BIN`, `MT_BIN`). A job that builds four sibling binaries from git is not cheap, so T1 did not add it; T1's fold ran the harness by hand against the hide branches' builds (md `d9218553`, mk `8eaabbd`, mt `b7bdad3`) and ms at `ba72a5c`: 275 paired runs, no difference.
+- **Closes when:** a CI job builds the four binaries at the pins the toolkit's manual uses and runs the harness, at the latest before the first hide PR merges (§6.2).
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-lib-mt-cli-dependency-for-gui` — the toolkit LIBRARY now depends on mt-cli and mt-codec (repo: **mnemonic-gui**; companion: none yet; owner: **G1**)
+
+- **Surfaced:** T1 whole-diff review r1 M7 (2026-11-29).
+- **What:** `argv_shape` (and `cli`) live in the `mnemonic_toolkit` library crate, so every consumer of the library, mnemonic-gui included, gains two git sources (mnemonic-transaction's `mt-cli` and `mt-codec`, at the toolkit's pin), with their `Cargo.lock` rows and, where vendored, `vendor/` rows, at its next toolkit bump. Their transitive crates are already in the toolkit's tree (mnemonic-io-lib, bitcoin 0.32, clap 4, serde_json, thiserror).
+- **Action for G1:** expect the two new git sources at the GUI's toolkit bump; mirror the toolkit's `[patch]`-free git pin (no new `[patch.crates-io]` line is needed); re-run the GUI's vendor and reproducibility checks. Moving `argv_shape` behind a feature would remove the edge for library-only consumers, if G1 prefers that.
+- **Status:** `open`
+- **Tier:** `cross-repo`
+
+### `toolkit-admitted-values-plain-copies` — admitted argv values are copied into plain `String` buckets (repo: **mnemonic-toolkit**; owning phase: **none yet**)
+
+- **Surfaced:** T1 whole-diff review r1 M10, re-review r2 m7 (2026-11-29).
+- **What:** `argv_shape::resolve_admitted` returns `Zeroizing<String>`, but its four callers (`repair::resolve_groups` twice, `cmd/repair.rs` `gather`, `verify_bundle`'s positional routing) copy it into the `Vec<String>` buckets that carry every card string through `resolve_groups`, `repair_card` and `VerifyBundleArgs`, as typed `--ms1` literals already are. Keeping it zeroized means making those buckets `Zeroizing`/`SecretString` end to end, which is not a local change. The value is one the operator chose to put on argv (`--allow-argv-secret`), and it is in `/proc/PID/cmdline` for the run, so the gain is small. `xpub-search`'s seed intake keeps it zeroized.
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-admitted-inline-flag-clap-tip` — an admitted `--x=<mt1>` gets clap's "similar argument" tip, which `mt` does not print (repo: **mnemonic-toolkit**; owning phase: **none yet**)
+
+- **Surfaced:** T1 re-review r2 m6 (2026-11-29).
+- **What:** under `--allow-argv-secret`, `mnemonic repair --mt1 --x=<mt1>` strips the material and keeps `--x` (as `mt`'s `argv_intake` does), so both exit 64, but the toolkit's redacted clap error adds `tip: a similar argument exists: '--max-subst'`. Nothing is echoed and the exit matches. Either list it as a stated difference in `SPEC_repair_move.md` §4.2 or drop clap's suggestion for a flag kept from an admitted token (`clap_error_text` would need the admitted positions from the scan).
+- **Status:** `open`
+- **Tier:** `toolkit`
+
+### `toolkit-repair-parity-mk1-uncorrectable-chunk` — the parity harness cannot compare which mk1 chunk is uncorrectable (repo: **mnemonic-key** / **mnemonic-toolkit**)
+
+- **Surfaced:** T1 re-review r2 m2 (2026-11-29).
+- **What:** the harness now keeps the chunk index in the uncorrectable line for md1 and ms1, but `mk repair`'s line ("BCH uncorrectable: regular code: …") names no chunk, while the toolkit's names it. For mk1 the line is normalised whole. Closes when `mk repair` names the chunk, or `mk repair` is removed (§6.4).
+- **Status:** `open`
+- **Tier:** `cross-repo`
+
 ### `toolkit-repair-inspect-ms1-env-sentinel` — `mnemonic repair --ms1 @env:VAR` (and `inspect`) never resolves the sentinel (repo: **mnemonic-toolkit**; owning phase: **the erasure-fill spec**)
 
 - **Surfaced:** 2026-10-31 bug hunt X2; graded Minor: fails closed; secret-channel class; no toolkit text advertises it, and the GUI reads the variable itself (`mnemonic-gui src/schema/mnemonic.rs:2545-2547`).
 - **Fix (ruled):** resolve `@env:VAR` for `--ms1` on `repair` and `inspect` (triage fix-x2); no argv advisory for an `@env:` value; no GUI change.
-- **Row:** `bughunt_tk_x2_repair_ms1_resolves_env_sentinel` (ignored).
-- **Status:** `deferred-minor`
+- **Row:** `bughunt_tk_x2_repair_ms1_resolves_env_sentinel` (un-ignored by T1; passes).
+- **Status:** `deferred-minor` — **repair half resolved** by T1 of `design/SPEC_repair_move.md` (§2.1: `--ms1 @env:VAR` on `repair`, branch `claude/repair-move-t1`); `inspect --ms1 @env:VAR` still refuses (exit 2) and stays open.
 - **Tier:** `toolkit`
 
 ### `specter-export-devices-strings-vs-objects` — Specter's importer indexes `devices[i]["label"]` / `["type"]` as objects; `export-wallet --format specter` writes plain strings `"unknown"` (repo: **mnemonic-toolkit**; owning phase: **the next tk triage pass**)
@@ -6864,7 +6917,7 @@ screen printed. Print the values.
 - [compare-cost-concrete-keys-mixed-input] status=open grade=N kind=ux owner=none filed=2026-10-31 src=coordinator/agent-reports/bughunt-1119-mn-regrade/tk-grade.md#bh-tk-mn14 :: compare-cost omits the concrete-keys note for mixed abstract-label and hex input; numbers are right (2026-11-24: regraded N).
 - [friendly-ms1-length-set-uses-allowed] status=open grade=N kind=ux owner=none filed=2026-10-31 src=coordinator/agent-reports/bughunt-1119-mn-regrade/tk-grade.md#bh-tk-mn15 :: friendly ms1 UnexpectedStringLength prints the entr length set, not the error's allowed set; latent (2026-11-24: regraded N).
 - [verify-message-legacy-signature-trim] status=open grade=M kind=input owner=none filed=2026-10-31 src=coordinator/agent-reports/bughunt-1119-mn-regrade/tk-grade.md#bh-tk-mn16 :: verify-message legacy/auto refuses a genuine signature with a trailing newline (verify_message.rs from_base64 untrimmed); trim as the BIP-322 path does (2026-11-24: regraded M).
-- [toolkit-repair-inspect-ms1-env-sentinel] status=open grade=M kind=secret owner=erasure-fill-spec filed=2026-10-31 src=coordinator/agent-reports/bughunt-1119-mn-regrade/tk-grade.md#bh-tk-mn17 :: repair and inspect --ms1 @env:VAR never resolve the sentinel (refused as invalid HRP); resolve it on both verbs (2026-11-24: regraded M, secret-handling).
+- [toolkit-repair-inspect-ms1-env-sentinel] status=open grade=M kind=secret owner=erasure-fill-spec filed=2026-10-31 src=coordinator/agent-reports/bughunt-1119-mn-regrade/tk-grade.md#bh-tk-mn17 :: (repair half resolved by T1 SPEC_repair_move, claude/repair-move-t1; inspect open) repair and inspect --ms1 @env:VAR never resolve the sentinel (refused as invalid HRP); resolve it on both verbs (2026-11-24: regraded M, secret-handling).
 - [addresses-count-unbounded-allocation] status=open grade=M kind=perf owner=none filed=2026-11-22 src=coordinator/agent-reports/bughunt-1119/grade-tk.md#bh-tk-I8 refs=xpub-search-max-account-unbounded-allocation :: addresses --count near 2^31 collects every index into a Vec before deriving (cmd/addresses.rs:330) and aborts on allocation failure; stream the index range (2026-11-24: Minor confirmed by tk-grade).
 - [tk-wc-ledger-misstamp-truncated-flag] status=open grade=M kind=ux owner=none filed=2026-11-23 src=design/FIX_tk_word_card_stop_sign_recovery.md#2 repo=tk :: wc-codec decode: a ledger-slot mis-stamp that keeps a valid 7-bit checksum (about 1 in 128) raises the recorded length, so an intact card can decode with truncated=true; payload correct; the stop-sign fix (bh-tk-I6) does not change this.
 - [tk-wc-stop-marker-broken-indel] status=open grade=M kind=input owner=none filed=2026-11-23 src=design/FIX_tk_word_card_stop_sign_recovery.md#2 repo=tk :: wc-codec decode: a second-to-last stop-sign word mis-stamped so its 0b1111 marker breaks (15 of 16 substitutes), plus one upstream insertion or deletion, refuses (rule 2b needs words-present == ledger length); measured on the FIX prototype, m=4 U=3: 2 of 44 deletions and 0 of 39 insertions recover, against 201 of 249 single deletions alone and 34 of 36 with a last-word mis-stamp.

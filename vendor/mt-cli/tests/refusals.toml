@@ -1,0 +1,769 @@
+# Every refusal `mt` v0.1 can emit, and the test that proves it fires.
+#
+# THIS FILE IS THE INPUT TO THE EXHAUSTIVENESS GATE, and it is a LIST rather
+# than a parser over §8, for three reasons that are each a defect somebody hit:
+#
+#   1. §8's numbering contains NON-refusals. §8.2 (script validity, removed) and
+#      §8.8 are numbered items that are not v0.1 refusals; §8.7 and §8.7c are
+#      pointers to deferred `mt qr` material. A script counting `^\d+[a-z]?\. `
+#      in §8 would demand tests for four things that cannot fire.
+#   2. A REAL REFUSAL LIVES OUTSIDE §8's NUMBERING. §6a's value-mismatch refusal
+#      is normative and is not a numbered §8 item, so a §8-numbering script is
+#      STRUCTURALLY UNABLE TO SEE IT — the one class an exhaustiveness gate
+#      exists to prevent. It is the last entry here for exactly that reason.
+#   3. The spec is in a DIFFERENT REPOSITORY (mnemonic-engrave/design/) from the
+#      crate under test, so a parser had no file to read either.
+#
+# A parser over prose in another repo breaks on a heading edit. A checked-in
+# list breaks only when someone adds a refusal and forgets its entry — which is
+# exactly the failure to catch. Adding a refusal to the spec therefore requires
+# touching this file, and THE COUPLING IS THE MECHANISM, not an inconvenience.
+#
+# FOUR FIELDS, and the third and fourth are not decoration:
+#
+#   spec   where it is ruled
+#   test   the test that proves it fires, in tests/refusals.rs
+#   check  path::symbol -- the function `scripts/mutate-refusals.sh` neuters to
+#          prove the test is not vacuous. A two-field schema would name the rule
+#          and the test and give the mutation script nothing to point at, so the
+#          locating mechanism would get invented: grep for a message string,
+#          match a test name to a function, or edit by line number. All three
+#          break silently on a refactor, and the last mutates whatever has moved
+#          into that line.
+#
+#   class  the refusal's exit-code class (mnemonic-engrave
+#          SPEC_constellation_exit_codes.md §3, rule R13): NO, INVALID,
+#          REFUSED, IO or USAGE. The named test asserts that code by the same
+#          name (tests/common/mod.rs `exit`), and check-refusal-coverage.sh
+#          fails a row whose test does not, so every refusal row maps to its
+#          class in an executed assertion.
+#
+# EVERY `check` IS A `fn(..) -> Result<(), Refusal>`, so one mutation shape --
+# insert `return Ok(());` at the top of the body -- neuters any of them.
+
+[[refusal]]
+spec  = "§8.1"
+test  = "refuses_an_unfinalized_psbt"
+check = "src/validate.rs::finalized_guard_psbt"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "refuses_an_absurd_fee_rate"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+# §8.2b RULES FOUR CHECKS UNDER ONE NUMBER, so it carries four entries. The
+# spec's own minimum is "inputs >= outputs", "an absurdly HIGH fee", "no
+# duplicate outpoints", and "vin non-empty" -- and the last two are the ones a
+# reader skims past, because they sound impossible rather than merely rare.
+[[refusal]]
+spec  = "§8.2b"
+test  = "refuses_outputs_that_exceed_inputs"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "refuses_a_duplicate_outpoint"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "refuses_an_empty_vin"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2d"
+test  = "refuses_a_non_witness_utxo_that_does_not_hash_to_its_input"
+check = "src/validate.rs::non_witness_utxo_guard"
+class = "INVALID"
+
+# bughunt-1119 FIX-E (T17): §8.2b's output range, in Core's CheckTransaction
+# order -- vout non-empty, each output at most 21,000,000 BTC, the running
+# total at most 21,000,000 BTC. Three checks, three entries.
+[[refusal]]
+spec  = "§8.2b"
+test  = "bh1119_mt_i16_encode_refuses_zero_outputs"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "bh1119_mt_i16_encode_refuses_output_above_money_range"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "bh1119_mt_i16_encode_refuses_output_total_above_money_range"
+check = "src/validate.rs::value_guard"
+class = "INVALID"
+
+# bughunt-1119 FIX-E (T16): a txid-bound record with no output at the input's
+# vout proves the outpoint does not exist. Refused always.
+[[refusal]]
+spec  = "§8.2d"
+test  = "a_record_with_no_output_at_the_inputs_vout_is_not_txid_bound"
+check = "src/validate.rs::non_witness_utxo_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "refuses_unrecognised_input_naming_what_was_seen"
+check = "src/input.rs::recognised_guard"
+class = "INVALID"
+
+# The one genuinely AMBIGUOUS input: valid hex and a PSBT at once. It had a
+# test in encode.rs and no entry here for the whole of P5 -- and the coverage
+# gate could not see it, because it scanned only refusals.rs. Both halves fixed:
+# the gate now reads every suite, and this rule now has a check to mutate.
+[[refusal]]
+spec  = "§8.2e"
+test  = "refuses_a_hex_encoded_psbt_by_name"
+check = "src/input.rs::hex_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.3"
+test  = "refuses_an_unsigned_raw_transaction"
+check = "src/validate.rs::finalized_guard_raw"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.5"
+test  = "refuses_a_spent_input_whose_parent_confirmed"
+check = "src/validate.rs::spent_input_guard"
+class = "NO"
+
+[[refusal]]
+spec  = "§8.6a"
+test  = "refuses_a_signature_that_is_not_sighash_all"
+check = "src/validate.rs::sighash_all_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.6b"
+test  = "refuses_a_satisfaction_carrying_no_signature"
+check = "src/validate.rs::has_signature_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.7b"
+test  = "refuses_over_the_chunk_ceiling"
+check = "src/validate.rs::chunk_ceiling_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.9"
+test  = "refuses_ms1_without_echoing_any_of_it"
+check = "src/validate.rs::secret_guard"
+class = "INVALID"
+
+# Bug hunt 2026-11-25 T2: secret_guard looked only at the first 64 bytes, so an
+# ms1 string after a valid mt1 set, after a long comment line, or mid-line was
+# not refused (`verify` printed OK). The same §8.9 rule ("Secrets -> refuse"),
+# now held wherever ms1 sits in the input, on every verb.
+[[refusal]]
+spec  = "§8.9"
+test  = "bh1125_t2_ms1_anywhere_in_the_input_is_refused"
+check = "src/validate.rs::secret_guard"
+class = "INVALID"
+
+# NORMATIVE AND OUTSIDE §8's NUMBERING. §6a rules that mt compares the value
+# gettxout returns against the PSBT's own UTXO record and refuses on mismatch,
+# naming both numbers. Since §8.2's removal the chain's answer is the only value
+# check mt has for a segwit input, and an earlier draft acted only on whether
+# the result was null -- throwing it away.
+[[refusal]]
+spec  = "§6a"
+test  = "refuses_a_value_that_disagrees_with_the_chain"
+check = "src/validate.rs::value_mismatch_guard"
+class = "NO"
+
+# BOTH FOUND BY WIDENING THE COVERAGE GATE TO EVERY SUITE, 2026-08-24. Each had
+# a passing test in another file and no entry here, so neither had ever been
+# mutation-controlled. They are refusals mt emits; the seeded list could not
+# contain them because it was drawn from the plan's §8 table.
+[[refusal]]
+spec  = "§3b"
+test  = "decode_refuses_all_elided_input"
+check = "src/read_strings.rs::restore_elided"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2c"
+test  = "input_value_must_be_per_input"
+check = "src/cli.rs::parse_input_values"
+class = "INVALID"
+
+# A second §8.2e test, in encode.rs. Same rule, same check, different input --
+# and the ledger keys on the TEST, so both are declared rather than one hidden.
+[[refusal]]
+spec  = "§8.2e"
+test  = "unrecognised_input_shows_the_bytes"
+check = "src/input.rs::recognised_guard"
+class = "INVALID"
+
+# §1.1's LAST CHECK, and the one with no code behind it until two independent
+# reviews found it from opposite directions. verify printed "transaction
+# re-derives" on every run without ever deriving it, and decode emitted the
+# WRONG transaction's broadcastable hex for a forged set.
+[[refusal]]
+spec  = "§1.1"
+test  = "verify_refuses_a_set_that_does_not_re_derive_its_id"
+check = "src/cli.rs::content_id_guard"
+class = "INVALID"
+
+# §8.2c's AMOUNT parsing, a distinct guard from its per-input requirement:
+# `--input-value 0:inf` panicked, and `-5`/`NaN` produced a silent nonsense
+# value that tripped §8.2b, so the operator got a refusal about their outputs
+# when the fault was what they had just typed.
+[[refusal]]
+spec  = "§8.2c"
+test  = "a_hostile_input_value_is_refused_by_name_and_never_panics"
+check = "src/cli.rs::parse_btc"
+class = "INVALID"
+
+# §1.1e's LENGTH CHECK. A dropped character reported `chunk 3 of 6 is missing` --
+# an accusation about the operator's steel, sending them to hunt for a plate
+# sitting in front of them. BCH repairs substitutions; it cannot repair a length.
+[[refusal]]
+spec  = "§1.1e"
+test  = "a_dropped_character_is_named_as_a_length_error_not_a_missing_plate"
+check = "src/read_strings.rs::length_report"
+class = "INVALID"
+
+# THE FLAGS THAT QUIETLY DID NOTHING. All three were found by an adversarial
+# review typing what a person mistypes, and each was silent rather than wrong --
+# which is why no test had ever caught them.
+[[refusal]]
+spec  = "§1.1e"
+test  = "a_non_whitespace_separator_is_refused_before_anything_is_cut"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§8.2c"
+test  = "a_repeated_input_value_index_is_refused"
+check = "src/cli.rs::check_input_value_indices"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2c"
+test  = "an_input_value_index_that_names_no_input_is_refused"
+check = "src/cli.rs::input_index_range_guard"
+class = "INVALID"
+
+# §8.2c's ACTUAL per-input requirement -- `require_psbt_input_values`, which is
+# called on every PSBT and had NO test and NO entry. An entry I added earlier
+# claimed to cover it and named `parse_input_values`, a DIFFERENT guard with a
+# confusingly similar name. A ledger whose entries are not read back is a
+# ledger, not a gate.
+[[refusal]]
+spec  = "§8.2c"
+test  = "refuses_a_psbt_input_with_no_utxo_record_and_no_supplied_value"
+check = "src/validate.rs::require_psbt_input_values"
+class = "INVALID"
+
+# §10.10: a pasted TXID is recognisable as such. 64 hex characters is an easy
+# thing to reach for -- it is what an explorer shows and what mt's own TX row
+# prints -- and it fell through to "valid hex but does not parse", which sends
+# the operator to look at the wrong thing.
+[[refusal]]
+spec  = "§10.10"
+test  = "refuses_a_pasted_txid_by_name"
+check = "src/cli.rs::txid_paste_guard"
+class = "INVALID"
+
+# §10.10's txid guard on the READING verbs. A txid reaches them as easily as
+# encode -- more easily, since `inspect` is the verb a recoverer is pointed at
+# and a txid is what a block explorer shows them.
+[[refusal]]
+spec  = "§10.10"
+test  = "a_pasted_txid_is_named_on_every_verb"
+check = "src/cli.rs::txid_paste_guard"
+class = "INVALID"
+
+# A flag that cannot work must REFUSE rather than sit inert. `--json` was wired
+# into `inspect` alone, so on three verbs it parsed and did nothing -- and a
+# caller who asks for machine output and gets prose with exit 0 will parse
+# something out of the prose.
+[[refusal]]
+spec  = "§10.10"
+test  = "json_works_where_there_is_a_report_and_refuses_where_there_is_not"
+check = "src/cli.rs::json_unsupported_guard"
+class = "USAGE"
+
+# §8.2g's OTHER HALF, ruled 2026-08-24 from the Goal 1 journey walk (F-244).
+# `mt` warned that the INPUT file was readable by others and then wrote the
+# strings -- the engraving itself -- to a file it never mentioned again.
+#
+# WARN ON INPUT, REFUSE ON OUTPUT: an input's exposure has already happened, so
+# refusing prevents nothing; an output's has not, so declining to create it badly
+# is the whole remedy.
+[[refusal]]
+spec  = "§8.2h"
+test  = "refuses_a_world_readable_stdout"
+check = "src/validate.rs::world_readable_stdout_guard"
+class = "REFUSED"
+
+# The SECOND §8.2h entry, same check, different destination -- R0 round 0 (I3).
+# The first guard keyed on `is_file()` and exempted every FIFO, on the stated
+# grounds that a FIFO "is not a file whose mode means anything". Measured false:
+# a NAMED fifo is 0666 and a third party reading it receives the bytes. Only the
+# ANONYMOUS pipe is 0600. Two destinations, one guard, two tests.
+[[refusal]]
+spec  = "§8.2h"
+test  = "refuses_a_world_readable_named_fifo"
+check = "src/validate.rs::world_readable_stdout_guard"
+class = "REFUSED"
+
+# THE THIRD §8.2h entry, added 2026-08-27 (P1 row 9). The first two pin a
+# world-readable file and a world-readable FIFO; neither can tell mt's `0o077`
+# from me's `0o044`, because 0644 trips both. **0620 trips only mt's**, since
+# `0620 & 0o044 == 0` -- a group-WRITABLE destination with no read bit outside
+# the owner. Row 9 moves the fd MECHANISM into the shared crate and keeps the
+# MASK at mt's own call site, and this is the entry that goes red if the weaker
+# mask ever comes across with it.
+[[refusal]]
+spec  = "§8.2h"
+test  = "refuses_a_group_writable_stdout_no_read_mask_can_see"
+check = "src/validate.rs::world_readable_stdout_guard"
+class = "REFUSED"
+
+# R3 (SPEC_engrave §2.2 -- "the record form has NO DEFAULT, and the refusal must
+# TEACH") is RETIRED, not merely untested. It refused `--record` without a form
+# because two forms existed to choose between; `--chunks` then turned out to be
+# a byte-for-byte no-op -- it re-emitted exactly what bare `mt encode` already
+# gives you -- so the choice had one side and the guard had nothing to guard.
+# The family collapsed to a single `--qr`. `the_retired_record_family_is_unknown
+# _to_the_parser` in tests/tx_record.rs is what now holds the line: all three
+# dead flags must be UNKNOWN to clap rather than silently accepted as aliases.
+
+[[refusal]]
+spec  = "§1.1"
+test  = "bughunt_mt_07c_non_ascii_in_the_prefix_line_with_elided_lines_refuses"
+check = "src/read_strings.rs::restore_elided"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bughunt_mt_11b_decode_json_quiet_is_refused"
+check = "src/cli.rs::json_quiet_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bughunt_mt_r11_quiet_on_inspect_and_verify_is_refused"
+check = "src/cli.rs::quiet_unsupported_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bughunt_mt_r11_json_quiet_on_inspect_and_verify_gets_the_quiet_refusal"
+check = "src/cli.rs::quiet_unsupported_guard"
+class = "USAGE"
+
+# bughunt-1119 FIX-C (design/FIX_bh1119_mt_input_parsing.md): bh-mt-I1, I2, I20.
+# One input is exactly one PSBT or one transaction, base64 is decoded whole,
+# and a base64 PSBT is recognised by decoding (T23).
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i1_encode_refuses_raw_then_even_hex"
+check = "src/input.rs::tx_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i1_encode_refuses_even_then_raw_hex"
+check = "src/input.rs::tx_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i1_encode_refuses_one_trailing_byte_on_hex"
+check = "src/input.rs::tx_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i1_inspect_refuses_one_trailing_byte_on_hex"
+check = "src/input.rs::tx_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i1_verify_refuses_trailing_byte_on_transaction_file"
+check = "src/input.rs::tx_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "bh1119_mt_i1_decode_refuses_set_with_trailing_byte"
+check = "src/cli.rs::set_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "bh1119_mt_i1_verify_refuses_set_with_trailing_byte"
+check = "src/cli.rs::set_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "bh1119_mt_i1_inspect_refuses_set_with_trailing_byte"
+check = "src/cli.rs::set_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_two_binary_psbts"
+check = "src/input.rs::psbt_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_two_unpadded_base64_psbts"
+check = "src/input.rs::psbt_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_inspect_refuses_two_base64_psbts"
+check = "src/input.rs::psbt_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_verify_refuses_two_psbts_as_transaction_file"
+check = "src/input.rs::psbt_end_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_padded_base64_then_second_record"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_text_after_padding"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_equals_then_junk"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_nonzero_padding_bits"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i2_encode_refuses_dangling_base64_character"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i20_encode_names_a_damaged_long_key_base64_psbt"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+# bughunt-1119 FIX-D (design/FIX_bh1119_mt_inspect_routing.md): bh-mt-I3, I5, I6.
+# `inspect` routes on the bytes, so input that is neither a transaction nor
+# an `mt1` set reaches the sniffer's refusals. (It REPORTS an unfinalized PSBT
+# and a mismatched non_witness_utxo, by Brian's ruling of 2026-11-23, so the
+# §8.1 and §8.2d guards are not called at `inspect` and have no entry here.)
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i5_inspect_names_non_text_junk_by_the_sniffer"
+check = "src/input.rs::recognised_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i6_foreign_text_keeps_the_sniffer_refusal"
+check = "src/input.rs::recognised_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i6_damaged_base64_psbt_containing_mt1_keeps_the_psbt_refusal"
+check = "src/input.rs::base64_psbt_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "bh1119_mt_i6_wrapped_base64_containing_mt1_keeps_the_sniffer_refusal"
+check = "src/input.rs::recognised_guard"
+class = "INVALID"
+
+# Q3 (Brian 2026-11-24): inspect REPORTS a matching non_witness_utxo with no
+# output at the input's vout; every encode path (plain and --qr) refuses it.
+[[refusal]]
+spec  = "§8.2d"
+test  = "bh1119_mt_i3_encode_refuses_a_non_witness_utxo_without_the_spent_output"
+check = "src/validate.rs::non_witness_utxo_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2d"
+test  = "bh1119_mt_i3_encode_qr_refuses_a_non_witness_utxo_without_the_spent_output"
+check = "src/validate.rs::non_witness_utxo_guard"
+class = "INVALID"
+
+# bughunt-1119 FIX-H (design/FIX_bh1119_mt_arg_intake.md), rows in tests/arg_intake.rs.
+# I9 (T20): a separator holding a newline is refused; encode and the reader
+# share read_strings::is_grouping_whitespace.
+[[refusal]]
+spec  = "§1.1e"
+test  = "bh1119_mt_i9_encode_refuses_lf_separator"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§1.1e"
+test  = "bh1119_mt_i9_encode_refuses_crlf_separator"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§1.1e"
+test  = "bh1119_mt_i9_encode_refuses_separator_ending_in_lf"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§1.1e"
+test  = "bh1119_mt_i9_non_whitespace_wins_over_newline"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+# I11 (T12): --transaction is refused on decode and inspect.
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i11_decode_refuses_transaction"
+check = "src/cli.rs::transaction_unsupported_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i11_inspect_refuses_transaction"
+check = "src/cli.rs::transaction_unsupported_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i11_inspect_raw_tx_refuses_existing_transaction"
+check = "src/cli.rs::transaction_unsupported_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i11_transaction_refusal_precedes_dash_refusal"
+check = "src/cli.rs::transaction_unsupported_guard"
+class = "USAGE"
+
+# `verify` never asks a node (§1.1): a named --bitcoin-cli would be accepted
+# and never run. Usage, like --transaction on decode (review 2026-11-26 M2).
+[[refusal]]
+spec  = "§10.10"
+test  = "verify_refuses_a_named_bitcoin_cli"
+check = "src/cli.rs::bitcoin_cli_unsupported_guard"
+class = "USAGE"
+
+# `--offline` (ruling 2026-11-26, exit-code spec §2b item 1) never asks a node;
+# a named --bitcoin-cli makes the node required (R9). Both on one command line
+# is usage. And `verify` never asks a node, so --offline there is accepted and
+# ignored: usage, like --bitcoin-cli on verify.
+[[refusal]]
+spec  = "§10.10"
+test  = "offline_with_a_named_bitcoin_cli_is_usage"
+check = "src/cli.rs::offline_with_bitcoin_cli_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "verify_refuses_offline"
+check = "src/cli.rs::offline_unsupported_guard"
+class = "USAGE"
+
+# The existing --json/--quiet refusal keeps precedence over both new ones.
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i11_existing_flag_refusals_keep_precedence"
+check = "src/cli.rs::json_quiet_guard"
+class = "USAGE"
+
+# I12 (T13): --in together with the positional `-` is refused on every verb.
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i12_decode_refuses_in_with_dash"
+check = "src/cli.rs::in_with_dash_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i12_verify_refuses_in_with_dash"
+check = "src/cli.rs::in_with_dash_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i12_inspect_refuses_in_with_dash"
+check = "src/cli.rs::in_with_dash_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i12_encode_refuses_in_with_dash"
+check = "src/cli.rs::in_with_dash_guard"
+class = "USAGE"
+
+# I24 (T22): a non-UTF-8 argument is refused, exit 64, before argv_intake.
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i24_non_utf8_argument_is_refused_exit_64"
+check = "src/validate.rs::utf8_argv_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i24_names_the_first_non_utf8_argument"
+check = "src/validate.rs::utf8_argv_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i24_refused_before_allow_argv_secret"
+check = "src/validate.rs::utf8_argv_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "bh1119_mt_i24_untyped_verb_falls_back_to_encode"
+check = "src/validate.rs::utf8_argv_guard"
+class = "USAGE"
+
+# bughunt-1119 FIX-B (design/FIX_bh1119_mt_output_writes.md): bh-mt-I4.
+# The output is never one of the inputs (Brian 2026-11-23 Q2; io-lib same_file).
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_encode_in_equals_out_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_encode_out_hard_link_to_in_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_encode_out_symlink_to_in_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_encode_out_equals_stdin_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_encode_stdout_appends_to_in_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_decode_stdout_appends_to_in_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_inspect_stdout_appends_to_in_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_decode_stdin_and_stdout_one_file_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "bh1119_mt_i4_refused_before_the_input_is_read"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+# `mt repair` (SPEC_mt_v0_1.md decision 1f, Brian's ruling 2026-11-28). The
+# verb's output is bearer strings to engrave, so it carries encode's channel
+# refusals, judged before input; and it refuses after a correction at 2, never
+# 18, because it prints nothing (exit-code spec R1). Tests: tests/repair.rs.
+[[refusal]]
+spec  = "§8.2i"
+test  = "repair_r0_output_onto_its_own_input_is_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2h"
+test  = "repair_r0_world_readable_stdout_is_refused_naming_repair"
+check = "src/validate.rs::world_readable_stdout_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§1.1e"
+test  = "repair_r0_a_separator_mt_cannot_read_back_is_usage"
+check = "src/cli.rs::separator_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "repair_r3_content_id_failure_after_correction_is_2_not_18"
+check = "src/cli.rs::content_id_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "repair_r7_an_unreadable_string_in_a_partial_set_is_2"
+check = "src/repair.rs::partial_unreadable_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "refuses_a_string_whose_padding_does_not_round_trip"
+check = "src/repair.rs::padding_guard"
+class = "INVALID"
+
+# §10.10, FIX_mt_argv_1130 (Brian, Batch 5/5b): `encode` reads one transaction,
+# so a transaction typed on the command line beside `--in` or `-` is refused
+# before any read rather than one of them winning silently.
+[[refusal]]
+spec  = "§10.10"
+test  = "mt_argv_aw_23_encode_argv_with_in_is_two_inputs"
+check = "src/cli.rs::argv_two_inputs_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "mt_argv_aw_24_encode_argv_with_dash_is_two_inputs"
+check = "src/cli.rs::argv_two_inputs_guard"
+class = "USAGE"

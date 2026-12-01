@@ -763,6 +763,8 @@ dependencies = [
  "mk-codec",
  "mnemonic-io-lib",
  "ms-codec",
+ "mt-cli",
+ "mt-codec",
  "pbkdf2",
  "predicates",
  "proptest",
@@ -790,6 +792,27 @@ checksum = "7a249cc9a48f049ae3ac27abd642a20be1fc9a55cceb0c90b3c0014cdee44788"
 dependencies = [
  "getrandom 0.3.4",
  "zeroize",
+]
+
+[[package]]
+name = "mt-cli"
+version = "0.3.0"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994#480bf3a3a3c9618242539c6ceb276ad1e402e994"
+dependencies = [
+ "bitcoin",
+ "clap",
+ "mnemonic-io-lib",
+ "mt-codec",
+ "serde_json",
+]
+
+[[package]]
+name = "mt-codec"
+version = "0.3.0"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994#480bf3a3a3c9618242539c6ceb276ad1e402e994"
+dependencies = [
+ "bitcoin",
+ "thiserror",
 ]
 
 [[package]]

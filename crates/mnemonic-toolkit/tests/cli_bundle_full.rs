@@ -126,7 +126,7 @@ fn bundle_default_text_is_unbroken_print_once() {
         .failure();
     let stderr = String::from_utf8(hyphen.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("invalid value 'hyphen' for '--separator")
+        stderr.contains("(6 characters) is not a value mnemonic accepts for '--separator")
             && stderr.contains("whitespace only"),
         "6c: --separator hyphen must be refused, naming what replaced it; got:\n{stderr}"
     );

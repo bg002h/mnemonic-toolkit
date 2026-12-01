@@ -5,7 +5,7 @@
 //! `main.rs` is a one-line shim over [`run`].
 
 use crate::error::ToolkitError;
-use crate::{argv_guard, cmd, error, out_sink};
+use crate::{argv_guard, argv_shape, cmd, error, out_sink};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -49,6 +49,14 @@ no; 2 an input is invalid; 4 verify the result before trusting it; 8 refused
 (network mismatch, secret on the command line, unsafe output); 16 a
 correction was applied; 32 a file, device or helper failed."
 );
+
+/// `mnemonic repair --help`'s bits line (`SPEC_constellation_exit_codes.md`
+/// R11: once `mnemonic repair` takes `mt1`, "its line names 2, 4, 8, 16, 32
+/// and 64"; design/SPEC_repair_move.md §4.2). The GUI reads this legend, so a
+/// change here is a change to its contract.
+pub(crate) const REPAIR_AFTER_HELP: &str = "Exit status: 0, 64 or 101, or the sum of: 2 an input \
+is invalid; 4 verify the result before trusting it; 8 refused; 16 a correction was applied or a \
+damaged copy needs re-cutting; 32 a file or device failed.";
 
 /// The arguments whose VALUE is an input the verb works on, not a setting
 /// (`SPEC_constellation_exit_codes.md` decision 2): when clap's value parser
@@ -175,7 +183,8 @@ enum Command {
     GenMan(cmd::gen_man::GenManArgs),
     /// emit SPEC §7 GUI-overlay flag-surface schema JSON (companion to `mnemonic-gui` v0.2)
     GuiSchema(cmd::gui_schema::GuiSchemaArgs),
-    /// BCH error-correct a corrupted m-format card (ms1 / mk1 / md1)
+    /// BCH error-correct a corrupted m-format card (ms1 / mk1 / md1 / mt1)
+    #[command(after_help = REPAIR_AFTER_HELP)]
     Repair(cmd::repair::RepairArgs),
     /// describe the contents of an m-format card (ms1 / mk1 / md1)
     Inspect(cmd::inspect::InspectArgs),
@@ -226,7 +235,13 @@ pub fn run() -> ExitCode {
             return ExitCode::from(crate::exit_code::USAGE);
         }
     };
+    // The value-shape layer (design/SPEC_repair_move.md §2.1, §3.2): mt1, ms1
+    // and transaction VALUES anywhere in argv are accepted with a warning,
+    // held until the call's reader is known. It runs before the guard speaks,
+    // so a guard refusal (8) follows the warnings' channel lines.
+    let intake = argv_shape::inspect(&argv, &Cli::command(), &argv_guard::value_positions(&argv));
     if let argv_guard::Verdict::Refuse(findings) = argv_guard::inspect(&argv) {
+        argv_shape::flush_warnings(false, false);
         let _ = writeln!(
             io::stderr(),
             "mnemonic: {}",
@@ -237,17 +252,19 @@ pub fn run() -> ExitCode {
 
     // `Cli::try_parse()`, split so the network rule learns whether `--network`
     // was typed on the leaf subcommand (N2 `<run>`: "no --network given").
-    let parsed = Cli::command().try_get_matches().and_then(|mut m| {
-        crate::network_rule::set_network_given(arg_typed(&m, "network"));
-        let account_typed = arg_typed(&m, "account");
-        let mut cli =
-            Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
-        // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
-        if let Command::Restore(a) = &mut cli.command {
-            a.account_given = account_typed;
-        }
-        Ok(cli)
-    });
+    let parsed = Cli::command()
+        .try_get_matches_from(&intake.argv)
+        .and_then(|mut m| {
+            crate::network_rule::set_network_given(arg_typed(&m, "network"));
+            let account_typed = arg_typed(&m, "account");
+            let mut cli =
+                Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
+            // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
+            if let Command::Restore(a) = &mut cli.command {
+                a.account_given = account_typed;
+            }
+            Ok(cli)
+        });
     let cli = match parsed {
         Ok(c) => c,
         Err(e) => {
@@ -255,8 +272,20 @@ pub fn run() -> ExitCode {
             // INVALID bit here), except a rejected input VALUE, which is 2.
             let base = clap_error_exit_code(&e);
             if e.use_stderr() {
-                // A usage error goes to stderr as today; a failed stderr print stays ignored.
-                e.print().ok();
+                // A clap error is a refusal before any read: every warning's
+                // ending is "not taken" (§3.2 item 2).
+                argv_shape::flush_warnings(false, true);
+                // §3.2 item 3 (L1 review r1 I1): no clap error prints an
+                // argument's value, on any verb. A usage error goes to stderr;
+                // a failed stderr print stays ignored.
+                match clap_error_text(&e, &argv) {
+                    Some(text) => {
+                        let _ = io::stderr().write_all(text.as_bytes());
+                    }
+                    None => {
+                        e.print().ok();
+                    }
+                }
                 return ExitCode::from(base);
             }
             // `--help` / `--version` on stdout: a failed write follows the T6 contract.
@@ -271,6 +300,23 @@ pub fn run() -> ExitCode {
         }
     };
 
+    // `mnemonic repair --mt1` (§1): mt's own code, on the raw process streams,
+    // with this binary's probe facts. The sink sees no write for this call and
+    // the exit status is mt's, so it returns here.
+    if let Command::Repair(args) = &cli.command {
+        if args.mt1 {
+            let code = cmd::repair::run_mt1(args, intake.mt1.as_ref(), &intake.scan);
+            mnemonic_toolkit::mlock::report_at_exit();
+            return ExitCode::from(code);
+        }
+    }
+
+    // Every other verb: the warnings print before any other output, each
+    // ending by whether the verb reads the token (`repair` flushes its own,
+    // after the refusals judged before any read).
+    if !matches!(&cli.command, Command::Repair(_)) {
+        argv_shape::flush_warnings(true, true);
+    }
     let stdin = &mut io::stdin();
     let mut sink = out_sink::OutSink::stdout();
     let stdout = &mut sink;
@@ -315,7 +361,7 @@ pub fn run() -> ExitCode {
             let root = Cli::command();
             cmd::gui_schema::run(args, &root, stdout).map(|_| 0)
         }
-        Command::Repair(args) => cmd::repair::run(args, stdin, stdout, stderr),
+        Command::Repair(args) => cmd::repair::run(args, &intake.scan, stdin, stdout, stderr),
         Command::Inspect(args) => {
             cmd::inspect::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
@@ -364,8 +410,13 @@ pub fn run() -> ExitCode {
             crate::network_rule::EXIT_NETWORK_MISMATCH
         }
         Err(e) => {
+            // A refusal before any read: the warnings' endings are "not taken".
+            argv_shape::flush_warnings(false, true);
             // Emit error per SPEC §6.5 + §5.5.
             let _ = writeln!(io::stderr(), "{}", e);
+            if matches!(e, error::ToolkitError::UnknownHrp { .. }) {
+                argv_shape::print_remedy_once();
+            }
             e.exit_code()
         }
     };
@@ -401,6 +452,221 @@ fn arg_typed(m: &clap::ArgMatches, id: &str) -> bool {
         && m.value_source(id) == Some(clap::parser::ValueSource::CommandLine)
 }
 
+/// Every subcommand name `mnemonic` defines (the purge surface's allowlist).
+pub(crate) fn verb_names() -> Vec<String> {
+    Cli::command()
+        .get_subcommands()
+        .map(|s| s.get_name().to_string())
+        .collect()
+}
+
+/// Every verb name (at any depth) and every `--long` option name `mnemonic`
+/// defines: the names a mistyped token may be echoed beside.
+fn toolkit_names() -> Vec<String> {
+    fn walk(c: &clap::Command, names: &mut Vec<String>) {
+        for a in c.get_arguments() {
+            if let Some(l) = a.get_long() {
+                names.push(format!("--{l}"));
+            }
+        }
+        for sub in c.get_subcommands() {
+            names.push(sub.get_name().to_string());
+            walk(sub, names);
+        }
+    }
+    let mut names = Vec::new();
+    walk(&Cli::command(), &mut names);
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Levenshtein distance, by characters.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != *cb)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// `design/SPEC_repair_move.md` §3.2 item 3: the toolkit's own text for a clap
+/// error that carries an argument's value, or `None` for one clap may print
+/// (`--help`, `--version`, and the kinds whose text names only `mnemonic`'s
+/// own arguments). This is `mt`'s `cli::clap_error_text` rule (mt-cli
+/// `ca92b7a`), with `mnemonic`'s names.
+///
+/// **Fails closed**: a kind not listed as safe is replaced. The argument is
+/// named by its position in the RAW argv (before the override strips
+/// anything) and its length, with the option it was given to. At 16 or more
+/// characters the text adds §3.2 item 3's hint and the purge block naming
+/// `mnemonic <verb>`. A mistyped option (`--` and at most 10 lowercase letters
+/// and dashes, `-x`, or within two edits of one of `mnemonic`'s option or verb
+/// names) is still named as clap names it; what clap adds from `mnemonic`'s
+/// own definitions (possible values, suggestions) stays, and so does clap's
+/// reason for a value under 16 characters.
+fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    let ctx = |k: ContextKind| match e.get(k) {
+        Some(ContextValue::String(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    if matches!(
+        e.kind(),
+        ErrorKind::DisplayHelp
+            | ErrorKind::DisplayVersion
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            | ErrorKind::MissingRequiredArgument
+            | ErrorKind::MissingSubcommand
+            | ErrorKind::ArgumentConflict
+    ) {
+        return None;
+    }
+    let names = toolkit_names();
+    // A mistyped option: `--` and lowercase letters and dashes with fewer
+    // than 25 letters (mt's limit is 10; `mnemonic`'s options are longer, and
+    // 24 letters cannot hold a 37-symbol elided chunk), `-x`, or a near name.
+    let word = |t: &str| {
+        let lower_dash = |s: &str| {
+            s.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+                && s.chars().filter(char::is_ascii_lowercase).count() < 25
+        };
+        (t.len() > 2 && t.starts_with("--") && lower_dash(&t[2..]))
+            || (t.len() == 2
+                && t.starts_with('-')
+                && t[1..].chars().all(|c| c.is_ascii_alphabetic()))
+            || (t.len() <= 32 && names.iter().any(|n| edit_distance(n, t) <= 2))
+    };
+    let characters = |n: usize| format!("{n} character{}", if n == 1 { "" } else { "s" });
+    let flag = ctx(ContextKind::InvalidArg);
+    let long = flag
+        .and_then(|f| f.split_whitespace().next())
+        .filter(|f| f.starts_with("--"));
+    let position = |t: &str| {
+        let beside_flag = long.and_then(|l| {
+            let joined = format!("{l}={t}");
+            argv.iter()
+                .enumerate()
+                .skip(1)
+                .find(|(i, a)| **a == joined || (a.as_str() == t && argv[i - 1] == l))
+        });
+        beside_flag
+            .or_else(|| {
+                argv.iter().enumerate().skip(1).find(|(_, a)| {
+                    a.as_str() == t
+                        || a.split_once('=')
+                            .is_some_and(|(f, v)| f.starts_with('-') && v == t)
+                })
+            })
+            .map(|(i, _)| i)
+    };
+    let named = |t: &str| {
+        // An admitted placeholder (`@argv:<N>`, §3.2 item 6) stands for
+        // argument N: name that one, by its own length (T1 review r1 M9).
+        if let Some(i) = argv_shape::admitted_index(t).filter(|&i| i < argv.len()) {
+            return format!("argument {i} ({})", characters(argv[i].chars().count()));
+        }
+        let n = characters(t.chars().count());
+        match position(t) {
+            Some(i) => format!("argument {i} ({n})"),
+            None => format!("an argument ({n})"),
+        }
+    };
+    let (line, token) = match e.kind() {
+        ErrorKind::UnknownArgument => match ctx(ContextKind::InvalidArg) {
+            Some(t) if word(t) => (format!("unexpected argument '{t}' found"), Some(t)),
+            Some(t) => (format!("unexpected {} found", named(t)), Some(t)),
+            None => ("unexpected argument found".to_string(), None),
+        },
+        ErrorKind::InvalidSubcommand => match ctx(ContextKind::InvalidSubcommand) {
+            Some(t) if word(t) => (format!("unrecognized subcommand '{t}'"), Some(t)),
+            Some(t) => (format!("unrecognized subcommand: {}", named(t)), Some(t)),
+            None => ("unrecognized subcommand".to_string(), None),
+        },
+        _ => match ctx(ContextKind::InvalidValue) {
+            Some("") => (
+                match flag {
+                    Some(f) => format!("a value is required for '{f}' but none was supplied"),
+                    None => "a value is required but none was supplied".to_string(),
+                },
+                None,
+            ),
+            Some(t) => {
+                let mut line = match flag {
+                    Some(f) => format!("{} is not a value mnemonic accepts for '{f}'", named(t)),
+                    None => format!("{} is not a value mnemonic accepts", named(t)),
+                };
+                if t.chars().count() < 16 {
+                    if let Some(reason) = std::error::Error::source(e) {
+                        line.push_str(&format!(": {reason}"));
+                    }
+                }
+                (line, Some(t))
+            }
+            None => (
+                match flag {
+                    Some(f) => format!("the value given for '{f}' is not one mnemonic accepts"),
+                    None => "the command line is not one mnemonic accepts".to_string(),
+                },
+                None,
+            ),
+        },
+    };
+    let mut text = format!("error: {line}\n");
+    if let Some(ContextValue::Strings(v)) = e.get(ContextKind::ValidValue) {
+        text.push_str(&format!("  [possible values: {}]\n", v.join(", ")));
+    }
+    let mut tips: Vec<String> = Vec::new();
+    match e.get(ContextKind::SuggestedArg) {
+        Some(ContextValue::String(s)) => tips.push(format!("a similar argument exists: '{s}'")),
+        Some(ContextValue::Strings(v)) if !v.is_empty() => {
+            tips.push(format!("a similar argument exists: '{}'", v.join("', '")));
+        }
+        _ => {}
+    }
+    match e.get(ContextKind::SuggestedSubcommand) {
+        Some(ContextValue::String(s)) => tips.push(format!("a similar subcommand exists: '{s}'")),
+        Some(ContextValue::Strings(v)) if !v.is_empty() => {
+            tips.push(format!(
+                "some similar subcommands exist: '{}'",
+                v.join("', '")
+            ));
+        }
+        _ => {}
+    }
+    if let Some(ContextValue::String(s)) = e.get(ContextKind::SuggestedValue) {
+        tips.push(format!("a similar value exists: '{s}'"));
+    }
+    if !tips.is_empty() {
+        text.push('\n');
+        for t in tips {
+            text.push_str(&format!("  tip: {t}\n"));
+        }
+    }
+    if token.is_some_and(|t| !word(t) && t.chars().count() >= 16) {
+        text.push_str("\n  mnemonic does not print the argument back.\n  hint: ");
+        text.push_str(argv_shape::ELIDED_HINT);
+        text.push_str(".\n");
+        // One purge block per call: the warnings' flush may have printed it.
+        if !argv_shape::purge_printed() {
+            text.push('\n');
+            text.push_str(&argv_shape::purge_block(&argv_shape::purge_surface(
+                argv,
+                &Cli::command(),
+            )));
+        }
+    }
+    text.push_str("\nFor more information, try '--help'.\n");
+    Some(text)
+}
+
 /// Map the exit code once (T6): a recorded stdout write error prints
 /// `mnemonic: cannot write the output: <error>` on stderr and ADDS 32 to the
 /// code (exit-code spec R8); 64 and 101 are kept.
@@ -428,5 +694,77 @@ mod tests {
         let norm = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(norm(super::ROOT_AFTER_HELP).ends_with(&norm(crate::exit_code::HELP_LEGEND)));
         assert!(super::ROOT_AFTER_HELP.starts_with("RECOVERING A FORGOTTEN BIP-39 PASSPHRASE:"));
+    }
+
+    /// design/SPEC_repair_move.md §2.1 "Finding positionals before clap": the
+    /// pre-clap scan finds exactly the positionals clap's `get_many` returns,
+    /// on the §7 item 2 and 2a argv shapes (public test strings only).
+    #[test]
+    fn scan_agrees_with_clap_on_the_repair_rows() {
+        use clap::CommandFactory;
+        let mk1 =
+            "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+        let rows: Vec<Vec<&str>> = vec![
+            vec!["repair", "--mt1"],
+            vec!["repair", "--mt1", "-"],
+            vec!["repair", "--mt1", "--in", "f.txt"],
+            vec![
+                "repair",
+                "--mt1",
+                "--group-size",
+                "5",
+                "--separator",
+                " ",
+                "-",
+            ],
+            vec![
+                "repair",
+                "--mt1",
+                "--elide-prefix",
+                "--out",
+                "o",
+                "--allow-world-readable",
+            ],
+            vec!["repair", "--ms1", "--in", "f.txt"],
+            vec!["repair", "--ms1", "-", "x", "y"],
+            vec!["repair", "--ms1=-", "x"],
+            vec!["repair", "--mk1", mk1, "--max-indel", "1", "x"],
+            vec!["repair", "--md1", "-", "--mk1", "-", "x", "--", "--json"],
+            vec!["repair", "--json", mk1, "-"],
+            vec!["inspect", "--mk1", mk1, "x", "y"],
+            vec!["inspect", "x", "--md1", "a", "b"],
+            vec![
+                "verify-bundle",
+                "--network",
+                "mainnet",
+                "--md1",
+                "a",
+                "--mk1",
+                "b",
+                "x",
+            ],
+            vec!["--allow-argv-secret", "repair", "x", "--no-auto-repair"],
+        ];
+        for row in rows {
+            let mut argv = vec!["mnemonic".to_string()];
+            argv.extend(row.iter().map(|s| s.to_string()));
+            let root = super::Cli::command();
+            let scan = crate::argv_shape::scan(&argv, &root);
+            let found: Vec<&str> = scan
+                .positionals()
+                .iter()
+                .map(|&i| argv[i].as_str())
+                .collect();
+            let m = root
+                .clone()
+                .try_get_matches_from(&argv)
+                .unwrap_or_else(|e| panic!("{row:?}: {e}"));
+            let (_, sub) = m.subcommand().unwrap();
+            let clap: Vec<&str> = sub
+                .get_many::<String>("extra_strings")
+                .map(|v| v.map(String::as_str).collect())
+                .unwrap_or_default();
+            assert_eq!(found, clap, "{row:?}");
+        }
     }
 }

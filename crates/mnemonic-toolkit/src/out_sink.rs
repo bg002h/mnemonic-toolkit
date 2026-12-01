@@ -19,6 +19,31 @@ pub fn mark_stdout_closed_at_start() {
     STDOUT_CLOSED_AT_START.store(true, Ordering::Relaxed);
 }
 
+/// Whether fd 1 was closed at exec (the pre-`main` probe's fact), for
+/// `mnemonic repair --mt1`'s `StdoutFacts` (`design/SPEC_repair_move.md` §1.1).
+pub(crate) fn stdout_closed_at_start() -> bool {
+    STDOUT_CLOSED_AT_START.load(Ordering::Relaxed)
+}
+
+/// Whether fd 1 is open but not writable (`fcntl(F_GETFL)`), measured before
+/// any write, for `mnemonic repair --mt1`'s `StdoutFacts`. Unlike
+/// [`fd1_read_only`] it does not fold in the closed-at-start fact.
+#[cfg(unix)]
+pub(crate) fn fd1_not_writable() -> bool {
+    // SAFETY: `fcntl(F_GETFL)` reads the status flags of fd 1 and touches no memory.
+    let flags = unsafe { libc::fcntl(1, libc::F_GETFL) };
+    if flags < 0 {
+        return false;
+    }
+    let mode = flags & libc::O_ACCMODE;
+    mode != libc::O_WRONLY && mode != libc::O_RDWR
+}
+
+#[cfg(not(unix))]
+pub(crate) fn fd1_not_writable() -> bool {
+    false
+}
+
 /// A read-only fd 1 (`1</dev/null`): std's `Stdout` reports `EBADF` as a successful write, so check it once.
 /// A fd 1 that was closed at exec (see `STDOUT_CLOSED_AT_START`) is the same `EBADF`.
 /// A failing `fcntl` is not an error here. Non-unix: no check.

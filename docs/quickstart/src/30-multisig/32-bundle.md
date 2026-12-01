@@ -80,7 +80,7 @@ Four flags carry the multisig-specific work:
   cosigner index in the BIP-388 wallet policy. Single-sig used only
   `@0`; multisig adds `@1`, `@2`, etc. Each phrase comes from the
   environment variable it names (`@env:`): `mnemonic` refuses a phrase
-  typed on the command line (exit 2), and stdin (`=-`) carries only
+  typed on the command line (exit 8), and stdin (`=-`) carries only
   one phrase per command.
 - **`--self-check`** — re-parses the emitted bundle and verifies it
   round-trips. A built-in sanity check that catches encode/decode

@@ -188,10 +188,19 @@ pub enum ToolkitError {
     /// after entering the repair pipeline); this variant reports the
     /// offending flag name so the user sees `--ms1` vs `--mk1` in the error.
     /// Exit 2 (user-input class).
+    ///
+    /// `design/SPEC_repair_move.md` §3.2 item 3 (I-C, m-r4-1): `got` is the
+    /// prefix before the last `1` ONLY when it is a known HRP (`md`, `mk`,
+    /// `ms`, `mt`, `mr`, `bc`, `tb`); otherwise `None`, and the value is named
+    /// by `at` and `len`, never shown. `hint` is §3.2 item 3's hint (and the
+    /// purge block for an elided `mt1` chunk), or empty.
     HrpMismatch {
         flag: &'static str,
         expected: &'static str,
-        got: String,
+        got: Option<&'static str>,
+        at: String,
+        len: usize,
+        hint: String,
     },
     /// v0.26.0 — sniff returned 0 or ≥2 format matches; user must supply
     /// `--format`. Tier-1 (exit 1). Emitted by `cmd::import_wallet::run` via
@@ -385,8 +394,15 @@ pub enum ToolkitError {
     },
     /// v0.24.0 §2.C.1 (D34/I5 fold) — a positional `<STRING>` argument did
     /// not begin with a recognized HRP prefix (`ms1` / `mk1` / `md1`). Exit 2.
+    ///
+    /// `design/SPEC_repair_move.md` §3.2 item 7: the value is never shown; `at`
+    /// names where it was (`argument 3`, `line 2 of --in`) and `len` its length.
+    /// `hint` is §3.2 item 3's hint and purge block for an elided `mt1` chunk,
+    /// or empty.
     UnknownHrp {
-        got: String,
+        at: String,
+        len: usize,
+        hint: String,
         expected_one_of: Vec<&'static str>,
     },
     /// Exit-code spec decision 2: the command line alone is wrong (a flag
@@ -925,16 +941,24 @@ impl ToolkitError {
                 "{} reserved-not-emitted: {}; deferred to v0.2+",
                 source, detail,
             ),
-            ToolkitError::HrpMismatch { flag, expected, got } if got.is_empty() => format!(
-                "{flag} expects a value with HRP '{expected}', and this value does not start \
-                 with '{expected}1' (input withheld; HRP is not BCH-protected; re-type the prefix)"
-            ),
-            ToolkitError::HrpMismatch { flag, expected, got } => {
-                format!(
+            ToolkitError::HrpMismatch {
+                flag,
+                expected,
+                got,
+                at,
+                len,
+                hint,
+            } => match got {
+                Some(got) => format!(
                     "{flag} expects a value with HRP '{expected}', got '{got}' \
                      (HRP is not BCH-protected; re-type the prefix)"
-                )
-            }
+                ),
+                None => format!(
+                    "{flag} expects a value with HRP '{expected}'; {at} ({len} character{}) has no \
+                     recognisable HRP; the value is not shown{hint}",
+                    if *len == 1 { "" } else { "s" }
+                ),
+            },
             ToolkitError::ImportWalletAmbiguousFormat(detail) => detail.clone(),
             ToolkitError::ImportWalletFormatMismatch { supplied, sniffed } => format!(
                 "import-wallet: --format {supplied} supplied but blob looks like {sniffed}"
@@ -1015,21 +1039,17 @@ impl ToolkitError {
             ToolkitError::SilentPayment(msg) => format!("silent-payment: {msg}"),
             ToolkitError::SlotInputViolation { message, .. } => message.clone(),
             ToolkitError::TemplateFormUnsupportedShape { message } => message.clone(),
-            ToolkitError::UnknownHrp { got, expected_one_of } => {
-                // Review r1 M1: name only the prefix before the last `1`, and
-                // only when `hrp_is_echoable` allows it. The positional may be
-                // a secret (a phrase, a hex seed, or a card whose payload
-                // follows the separator), so no payload character is shown.
-                let lower = got.to_lowercase();
-                let shown = match lower.rfind('1').map(|i| &lower[..i]) {
-                    Some(h) if crate::repair::hrp_is_echoable(h) => {
-                        format!("positional argument beginning '{h}1'")
-                    }
-                    _ => "positional argument (input withheld)".to_string(),
-                };
+            ToolkitError::UnknownHrp {
+                at,
+                len,
+                hint,
+                expected_one_of,
+            } => {
+                // §3.2 item 7: no character of the value is printed.
                 format!(
-                    "{shown} does not begin with a recognized HRP prefix \
-                     (expected one of: {})",
+                    "{at} ({len} character{}) does not begin with a recognized HRP prefix \
+                     (expected one of: {}); the value is not shown{hint}",
+                    if *len == 1 { "" } else { "s" },
                     expected_one_of.join(", ")
                 )
             }
@@ -1342,7 +1362,10 @@ mod tests {
                 ToolkitError::HrpMismatch {
                     flag: "--md1",
                     expected: "md",
-                    got: "mk".into(),
+                    got: Some("mk"),
+                    at: "argument 2".into(),
+                    len: 4,
+                    hint: String::new(),
                 },
                 INVALID,
             ),
@@ -1487,7 +1510,9 @@ mod tests {
             ),
             (
                 ToolkitError::UnknownHrp {
-                    got: "x".into(),
+                    at: "argument 2".into(),
+                    len: 1,
+                    hint: String::new(),
                     expected_one_of: vec!["md"],
                 },
                 INVALID,

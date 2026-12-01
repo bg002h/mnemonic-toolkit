@@ -38,6 +38,11 @@ use std::path::Path;
 /// swallowed (advisory is best-effort; users get a degraded warning if
 /// stderr is closed, never a fatal).
 pub fn secret_in_argv_warning<W: Write>(stderr: &mut W, flag: &str, alternative: &str) {
+    // §3.2 item 4 (Batch 5b, Q5): an ms1 argument the value-shape layer already
+    // warned about gets no second line from this advisory.
+    if flag.contains("ms1") && crate::argv_shape::secret_warned() {
+        return;
+    }
     let _ = writeln!(
         stderr,
         "warning: secret material on argv ({flag}) — pipe via {alternative} to avoid /proc/$PID/cmdline exposure",

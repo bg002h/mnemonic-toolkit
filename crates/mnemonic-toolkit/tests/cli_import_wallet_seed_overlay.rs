@@ -548,8 +548,9 @@ fn ms1_inline_value_fires_argv_advisory() {
         .success();
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("secret material on argv (--ms1)"),
-        "inline --ms1 must fire the argv-leak advisory; got: {stderr:?}"
+        stderr.starts_with("warning: argument 8 (")
+            && stderr.contains("looks like a secret (an ms1 share)"),
+        "inline --ms1 must fire the argv-leak warning; got: {stderr:?}"
     );
 }
 

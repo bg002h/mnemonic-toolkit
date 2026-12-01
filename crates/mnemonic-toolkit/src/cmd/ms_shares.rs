@@ -171,7 +171,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // `--allow-argv-secret`), judged on the value AS TYPED: `-` and
             // `@env:VAR` are private channels and must not warn.
             for sh in &a.share {
-                if sh != "-" && !sh.starts_with("@env:") {
+                if sh != "-" && !sh.starts_with("@env:") && !crate::argv_shape::secret_warned() {
                     secret_in_argv_warning(stderr, "--share", "--share -");
                 }
             }
