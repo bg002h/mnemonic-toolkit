@@ -38,7 +38,7 @@ line an `ms1` card or an `mt1` string given as a positional is accepted
 and read as given on `repair`, `inspect`, `verify-bundle` and
 `xpub-search`, with a warning on stderr that it is now in your shell
 history (use stdin or `--in FILE` instead), and a string with no
-recognised HRP is refused (exit 2) without being printed back; see the user manual's `mnemonic repair`
+recognized HRP is refused (exit 2) without being printed back; see the user manual's `mnemonic repair`
 chapter.
 
 **At-least-one input (not a conjunction).** The `(required)` markers on `--ms1` / `--mk1` / `--md1` in the GUI form linked above are conditional-sourced: the form marks all three required only until you fill *any one* of them. Supply at least one card to run; you need not provide all three.
