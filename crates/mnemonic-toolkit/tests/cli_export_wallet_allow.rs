@@ -998,10 +998,7 @@ fn with_the_flag_each_format_falls_through_to_its_own_verdict() {
     for (f, needle) in [
         ("green", "does not support multisig"),
         ("specter", "requires the following missing fields"),
-        (
-            "sparrow",
-            "requires --scheme; descriptor passthrough is not supported",
-        ),
+        ("sparrow", "cannot faithfully export an UNSORTED multisig"),
     ] {
         let r = run(&[
             "export-wallet",
@@ -1101,10 +1098,12 @@ fn phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers() {
             "--allow",
             "sigless-branch",
         ]);
-        // wsh: the template-only refusal (64). tr: the taproot script-path
-        // refusal (2) fires first, since Sparrow holds no taproot script path
-        // (architect-tk-sparrow-taproot-1130). Either way it is Sparrow's own.
-        let want = if label == "tr" { 2 } else { 64 };
+        // wsh: the unsorted-multisig refusal (2; this descriptor holds an
+        // unsorted `multi(`, FIX_tk_sparrow_unsorted_multi rule 6). tr: the
+        // taproot script-path refusal (2) fires first, since Sparrow holds no
+        // taproot script path (architect-tk-sparrow-taproot-1130). Either way
+        // it is Sparrow's own.
+        let want = 2;
         assert_eq!(
             r.code, want,
             "{label}: must refuse at Sparrow's own emitter, not the gate. \
@@ -1127,7 +1126,7 @@ fn phase3_sparrow_refuses_this_wallet_past_the_gate_both_wrappers() {
         let own = if label == "tr" {
             "--format sparrow cannot hold this wallet: Sparrow imports taproot (P2TR) only"
         } else {
-            "requires --scheme; descriptor passthrough is not supported"
+            "cannot faithfully export an UNSORTED multisig"
         };
         assert!(
             r.stderr.contains(own),

@@ -168,11 +168,13 @@ pub enum ToolkitError {
     ExportWalletSecretInput,
     /// SPEC cycle-2 H10 — the electrum / coldcard / jade multisig file formats
     /// are BIP-67 sortedmulti-only (no field to express literal `multi(...)`
-    /// key order), so exporting an UNSORTED `wsh-multi` / `sh-wsh-multi` to them
-    /// would silently coerce to sortedmulti → different witnessScript/address.
-    /// Refuse, pointing to a faithful format (descriptor / bitcoin-core /
-    /// sparrow). Exit 2. The `format` payload is the offending format name
-    /// (`"electrum"` / `"coldcard"` / `"coldcard-multisig"` / `"jade"`).
+    /// key order), and Sparrow builds every multisig address from BIP-67 sorted
+    /// keys whatever its `multi(...)` text says, so exporting an UNSORTED
+    /// `wsh-multi` / `sh-wsh-multi` to them would silently coerce to
+    /// sortedmulti → different witnessScript/address. Refuse, pointing to a
+    /// faithful format (descriptor / bitcoin-core). Exit 2. The `format`
+    /// payload is the offending format name (`"electrum"` / `"coldcard"` /
+    /// `"coldcard-multisig"` / `"jade"` / `"sparrow"`).
     ExportWalletUnsortedMultisigUnsupported {
         format: &'static str,
     },
@@ -935,7 +937,7 @@ impl ToolkitError {
             }
             ToolkitError::ExportWalletSecretInput => crate::wallet_export::REFUSAL_SECRET_INPUT.to_string(),
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
-                "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor, --format bitcoin-core, or --format sparrow (which preserve literal multi(...) key order), or use a sortedmulti template if BIP-67 ordering is intended."
+                "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Or use a sortedmulti scheme if BIP-67 ordering is intended."
             ),
             ToolkitError::FutureFormat { source, detail } => format!(
                 "{} reserved-not-emitted: {}; deferred to v0.2+",

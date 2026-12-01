@@ -346,7 +346,7 @@ Alternative BIP-32 extended-key version bytes (`zpub`/`zprv`, `ypub`/`yprv`, `Zp
 
 ## Sparrow (wallet-export format)
 
-The `--format sparrow` selector for `mnemonic export-wallet`, emitting a Sparrow wallet-import JSON (`name`, `network`, `policyType`, `scriptType`, `defaultPolicy`, `keystores`). `policyType` is `"SINGLE"` / `"MULTI"`; `defaultPolicy.miniscript.script` carries the placeholder miniscript (e.g., `wsh(sortedmulti(2,@0/**,@1/**,@2/**))`) — `tr-multi-a` / `tr-sortedmulti-a` are refused. Requires `--threshold` for multisig templates (refusal: `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }`). Emitter: `wallet_export/sparrow.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.5 (output shape) and §V.4.5.10 (compatibility matrix).
+The `--format sparrow` selector for `mnemonic export-wallet`, emitting a Sparrow wallet-import JSON (`name`, `network`, `policyType`, `scriptType`, `defaultPolicy`, `keystores`). `policyType` is `"SINGLE"` / `"MULTI"`; `defaultPolicy.miniscript.script` carries the placeholder miniscript (e.g., `wsh(sortedmulti(2,@0/**,@1/**,@2/**))`) — `tr-multi-a` / `tr-sortedmulti-a` and the unsorted `wsh-multi` / `sh-wsh-multi` are refused. Requires `--threshold` for multisig templates (refusal: `ExportWalletMissingFields { format: "sparrow", missing: [Threshold] }`). Emitter: `wallet_export/sparrow.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.5 (output shape) and §V.4.5.10 (compatibility matrix).
 
 ## Specter (wallet-export format)
 

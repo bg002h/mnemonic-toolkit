@@ -429,7 +429,8 @@ fn c3_multisig_sh_wsh_sortedmulti_converges_across_formats() {
 
 // ===========================================================================
 // C4 — wsh-MULTI (UNSORTED) 2-of-3: order-preserving formats converge WITH
-// declaration order; coldcard-multisig is probed for reorder/coercion.
+// declaration order; coldcard-multisig and sparrow (which sorts every
+// multisig itself) are probed for reorder/coercion and must refuse.
 //
 // Cycle A interim bitcoin-core limitation — see C2's header comment above;
 // `bitcoin-core` REMOVED from this convergence set for the same reason.
@@ -440,7 +441,9 @@ fn c4_unsorted_multi_order_preservation() {
         .iter()
         .map(|p| derive(p, "m/48'/0'/0'/2'"))
         .collect();
-    let order_preserving = ["bsms", "sparrow", "specter"];
+    // sparrow is NOT order-preserving: the toolkit round trip kept its order,
+    // but Sparrow itself sorts every multisig (FIX_tk_sparrow_unsorted_multi).
+    let order_preserving = ["bsms", "specter"];
 
     let anchor_b = export_then_import_bundle(
         order_preserving[0],
@@ -508,6 +511,28 @@ fn c4_unsorted_multi_order_preservation() {
     assert!(
         stderr.contains("UNSORTED multisig") && stderr.contains("sortedmulti-only"),
         "C4 (H10): refusal must explain the unsorted→sortedmulti hazard; got: {stderr}"
+    );
+
+    // Sparrow probe: same argv with `--format sparrow` (Sparrow sorts every
+    // multisig, so an unsorted export would watch other addresses).
+    let sp: Vec<String> = probe
+        .iter()
+        .map(|a| {
+            if a == "coldcard-multisig" {
+                "sparrow".to_string()
+            } else {
+                a.clone()
+            }
+        })
+        .collect();
+    let (ok, _stdout, stderr) = run(&sp, None);
+    assert!(
+        !ok,
+        "C4: sparrow must REFUSE an unsorted wsh-multi; got success"
+    );
+    assert!(
+        stderr.contains("UNSORTED multisig"),
+        "C4: sparrow refusal must explain the hazard; got: {stderr}"
     );
 }
 

@@ -54,7 +54,7 @@ default) is current.
 ## BIP-388 wallet policy
 
 Bitcoin Core 24+, Sparrow, Specter, Coldcard, and most modern
-wallets accept BIP-388 wallet policies:
+wallets accept BIP-388 wallet policies (Sparrow only for sorted multisig: it sorts the keys of an imported policy):
 
 ```sh
 mnemonic export-wallet \
@@ -119,6 +119,8 @@ Output (`sparrow-wallet.json`):
 
 ```{.text include="37-wallet-export-sparrow.out"}
 ```
+
+For multisig, `--format sparrow` takes the sorted schemes only (`wsh-sortedmulti`, `sh-wsh-sortedmulti`). Sparrow builds every multisig address from BIP-67 sorted keys, so it refuses `wsh-multi` and `sh-wsh-multi` (exit 2); use `--format descriptor` or `--format bitcoin-core` for those. Sparrow cannot watch an unsorted multisig in any form: it sorts the keys of an imported descriptor or BIP-388 policy too.
 
 Like every `export-wallet` format the payload is **watch-only** —
 public keys only, no secret material. When the JSON is written to

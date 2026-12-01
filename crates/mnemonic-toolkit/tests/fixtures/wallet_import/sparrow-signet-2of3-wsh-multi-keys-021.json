@@ -1,0 +1,44 @@
+{
+  "name": "wsh-multi-0",
+  "network": "signet",
+  "policyType": "MULTI",
+  "scriptType": "P2WSH",
+  "defaultPolicy": {
+    "name": "Default",
+    "miniscript": {
+      "script": "wsh(multi(2,@0/**,@1/**,@2/**))"
+    }
+  },
+  "keystores": [
+    {
+      "label": "Keystore 1",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "73c5da0a",
+        "derivation": "m/48'/1'/0'/2'"
+      },
+      "extendedPublicKey": "tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ"
+    },
+    {
+      "label": "Keystore 2",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "28645006",
+        "derivation": "m/48'/1'/0'/2'"
+      },
+      "extendedPublicKey": "tpubDEwqCvJxKwKWX9xvRe48uofWJn1Y89Jn8UeH1Efrjb1UEVjUDy3URYTiqWaVCW7WdvHrL8XrSihHEhTwv5H3VDJoakjuCHiAnr6xcF2Xm4s"
+    },
+    {
+      "label": "Keystore 3",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "b8688df1",
+        "derivation": "m/48'/1'/0'/2'"
+      },
+      "extendedPublicKey": "tpubDEfobrrtptRTbKf4gysDhoabneABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQNZcxodiPf2tSJ"
+    }
+  ]
+}

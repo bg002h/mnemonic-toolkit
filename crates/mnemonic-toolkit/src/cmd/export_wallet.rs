@@ -188,9 +188,11 @@ pub(crate) fn emit_payload(
 
     // SPEC cycle-2 H10 — refuse an UNSORTED multisig (`wsh-multi` /
     // `sh-wsh-multi`) to the field-less electrum / coldcard(-multisig) / jade
-    // vendors. Those file formats are BIP-67 sortedmulti-only (no field to
-    // express literal `multi(...)` key order), so emitting an unsorted multisig
-    // would silently coerce to sortedmulti → different witnessScript / address
+    // / sparrow formats. Those file formats are BIP-67 sortedmulti-only (no
+    // field to express literal `multi(...)` key order; Sparrow carries the
+    // `multi(...)` text but builds every multisig address from BIP-67 sorted
+    // keys, drongo Wallet.java:734-737, ScriptType.java:323), so emitting an
+    // unsorted multisig would silently coerce to sortedmulti → different witnessScript / address
     // (oracle-proven by `tests/bitcoind_differential.rs`'s
     // `wsh-multi-2of3-divergent` row). STRUCTURED check on the resolved typed
     // `CliTemplate` — immune to the `sortedmulti(`-as-substring false-match a
@@ -198,9 +200,11 @@ pub(crate) fn emit_payload(
     // taproot guard (matches only the two unsorted-`Wsh`/`ShWsh` variants), so
     // `tr-multi-a` / `tr-sortedmulti-a` pass through to their existing taproot
     // refusal unshadowed. Sorted variants + single-sig + the faithful formats
-    // (descriptor / sparrow / bitcoin-core) are unaffected. Restore's
+    // (descriptor / bitcoin-core) are unaffected. Restore's
     // `build_multisig_import_payload` calls this same chokepoint, so the guard
-    // also covers `restore --md1 --format electrum/coldcard/jade` for free.
+    // also covers `restore --md1 --format electrum/coldcard/jade/sparrow`
+    // (sparrow is also refused earlier, before any seed is read:
+    // `run_multisig`).
     if matches!(
         inputs.template,
         Some(CliTemplate::WshMulti | CliTemplate::ShWshMulti)
@@ -210,6 +214,7 @@ pub(crate) fn emit_payload(
             | CliExportFormat::Coldcard
             | CliExportFormat::ColdcardMultisig
             | CliExportFormat::Jade
+            | CliExportFormat::Sparrow
     ) {
         return Err(ToolkitError::ExportWalletUnsortedMultisigUnsupported {
             format: format_name,
@@ -237,6 +242,7 @@ pub(crate) fn emit_payload(
                 | CliExportFormat::Coldcard
                 | CliExportFormat::ColdcardMultisig
                 | CliExportFormat::Jade
+                | CliExportFormat::Sparrow
         )
         && inputs.canonical_descriptor.contains("multi(")
         && !inputs.canonical_descriptor.contains("sortedmulti(")
@@ -1102,7 +1108,7 @@ fn run_from_import_json<W: Write, E: Write>(
     // descriptor cannot put a foreign K on the emitted script. The descriptor
     // is encoded the way `bundle --import-json` encodes it; if that fails the
     // export refuses rather than falling back to no K.
-    let threshold: Option<u8> = {
+    let (threshold, envelope_use_site_is_standard): (Option<u8>, bool) = {
         let (placeholder_form, parsed_keys, parsed_fps) =
             crate::wallet_import::pipeline::concrete_keys_to_placeholders(
                 &canonical_descriptor_body,
@@ -1130,7 +1136,11 @@ fn run_from_import_json<W: Write, E: Write>(
             false,
             "--from-import-json",
         )?;
-        crate::cmd::bundle::plain_multisig_threshold(&md_desc.tree)
+        (
+            crate::cmd::bundle::plain_multisig_threshold(&md_desc.tree),
+            md_desc.use_site_path == md_codec::use_site_path::UseSitePath::standard_multipath()
+                && md_desc.tlv.use_site_path_overrides.is_none(),
+        )
     };
 
     // SPEC v0.37 §2.3 — derive the template from the envelope descriptor for
@@ -1157,6 +1167,23 @@ fn run_from_import_json<W: Write, E: Write>(
                  policy (timelocks/hashlocks/non-multisig miniscript); it is a plain k-of-n \
                  multisig format. Use --format descriptor / bitcoin-core / bip388 for faithful \
                  descriptor passthrough."
+            )));
+        }
+        // Every template format writes `<0;1>/*` (`@N/**`), so an envelope at
+        // another use-site would watch other addresses
+        // (FIX_tk_sparrow_unsorted_multi rule 10).
+        if !envelope_use_site_is_standard {
+            use clap::ValueEnum;
+            let format_name = args
+                .format
+                .to_possible_value()
+                .map(|v| v.get_name().to_string())
+                .unwrap_or_default();
+            return Err(ToolkitError::BadInput(format!(
+                "--from-import-json: --format {format_name} derives every address at <0;1>/* \
+                 (receive 0, change 1), and this envelope's descriptor uses another use-site \
+                 path, so the file would watch other addresses. Use --format descriptor for a \
+                 watch-only import."
             )));
         }
         Some(crate::wallet_export::template_from_descriptor(&parsed_ms)?)
@@ -1263,7 +1290,7 @@ mod format_requires_template_tests {
 
 /// SPEC cycle-2 H10 — the structured `emit_payload` guard that refuses an
 /// UNSORTED `wsh-multi` / `sh-wsh-multi` template to the field-less
-/// electrum / coldcard(-multisig) / jade vendors (which are BIP-67
+/// electrum / coldcard(-multisig) / jade / sparrow formats (which are BIP-67
 /// sortedmulti-only and would silently reorder the keys → wrong
 /// witnessScript/address). Tests assert on the typed `kind()` /
 /// `exit_code()` of the returned `ToolkitError`, the dimension the
@@ -1410,16 +1437,29 @@ mod h10_unsorted_multi_refusal_tests {
         }
     }
 
-    /// FAITHFUL formats (descriptor / sparrow / bitcoin-core) STILL accept an
+    /// Sparrow builds every multisig address from BIP-67 sorted keys, so it
+    /// takes both H10 arms (FIX_tk_sparrow_unsorted_multi rule 1).
+    #[test]
+    fn sparrow_unsorted_multi_hits_h10_guard() {
+        let cases = [
+            inputs_with_template(Some(CliTemplate::WshMulti)),
+            inputs_with_template(Some(CliTemplate::ShWshMulti)),
+            inputs_with_template(None),
+        ];
+        for inputs in &cases {
+            let err = emit_payload(inputs, CliExportFormat::Sparrow)
+                .expect_err("sparrow must refuse an unsorted multisig");
+            assert_eq!(err.kind(), "ExportWalletUnsortedMultisigUnsupported");
+            assert_eq!(err.exit_code(), 2);
+        }
+    }
+
+    /// FAITHFUL formats (descriptor / bitcoin-core) STILL accept an
     /// unsorted `wsh-multi` — they carry the literal `multi(` token and preserve
     /// key order, so the H10 guard must never fire for them.
     #[test]
     fn faithful_formats_not_refused_for_unsorted_multi() {
-        for fmt in [
-            CliExportFormat::Descriptor,
-            CliExportFormat::Sparrow,
-            CliExportFormat::BitcoinCore,
-        ] {
+        for fmt in [CliExportFormat::Descriptor, CliExportFormat::BitcoinCore] {
             let res = emit_payload(&inputs_with_template(Some(CliTemplate::WshMulti)), fmt);
             if let Err(e) = &res {
                 assert_ne!(

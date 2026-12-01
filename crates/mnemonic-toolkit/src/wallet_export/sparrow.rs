@@ -43,9 +43,16 @@ impl WalletFormatEmitter for SparrowEmitter {
         if let Some(t) = inputs.template {
             // A taproot multisig is refused in `emit` whatever its threshold;
             // asking for `--threshold` first would send the holder round twice.
+            // An unsorted multisig is refused in `emit_payload` (H10) whatever
+            // its threshold.
             if t.is_multisig()
                 && !inputs.threshold_user_supplied
                 && inputs.script_type != WalletScriptType::P2trMulti
+                && !matches!(
+                    t,
+                    crate::template::CliTemplate::WshMulti
+                        | crate::template::CliTemplate::ShWshMulti
+                )
             {
                 out.push(MissingField::Threshold);
             }

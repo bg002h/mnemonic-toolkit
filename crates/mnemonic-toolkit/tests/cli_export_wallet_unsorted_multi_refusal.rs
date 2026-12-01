@@ -1,9 +1,10 @@
 //! SPEC cycle-2 H10 — `mnemonic export-wallet` refuses an UNSORTED
 //! `wsh-multi` / `sh-wsh-multi` template to the field-less
-//! electrum / coldcard(-multisig) / jade vendors.
+//! electrum / coldcard(-multisig) / jade vendors and to `--format sparrow`.
 //!
-//! Those three vendor file formats are BIP-67 sortedmulti-only (no field to
-//! express literal `multi(...)` key order), so exporting an unsorted multisig
+//! Those vendor file formats are BIP-67 sortedmulti-only (no field to
+//! express literal `multi(...)` key order; Sparrow builds every multisig
+//! address from BIP-67 sorted keys whatever its `multi(...)` text says), so exporting an unsorted multisig
 //! to them would silently coerce to `sortedmulti` → different
 //! witnessScript / address (oracle-proven by the `wsh-multi-2of3-divergent`
 //! row in `tests/bitcoind_differential.rs`). The fix is a PURE REFUSAL (no
@@ -193,9 +194,7 @@ fn direct_descriptor_unsorted_multi_refused_not_silently_coerced() {
         "direct-descriptor unsorted multi must surface the typed unsorted-multi message; got: {stderr}"
     );
     assert!(
-        stderr.contains("descriptor")
-            || stderr.contains("bitcoin-core")
-            || stderr.contains("sparrow"),
+        stderr.contains("descriptor") || stderr.contains("bitcoin-core"),
         "typed message must point to a faithful format; got: {stderr}"
     );
 }
@@ -326,8 +325,9 @@ fn faithful_formats_still_export_unsorted_multi() {
         stdout.contains("multi("),
         "--format descriptor must emit the literal unsorted multi(...); got: {stdout}"
     );
-    // sparrow + bitcoin-core also faithful.
-    export_template("sparrow", "wsh-multi").success();
+    // bitcoin-core also faithful. sparrow is NOT: Sparrow builds every
+    // multisig address from BIP-67 sorted keys (refused, exit 2).
+    export_template("sparrow", "wsh-multi").failure().code(2);
     export_template("bitcoin-core", "wsh-multi").success();
 }
 

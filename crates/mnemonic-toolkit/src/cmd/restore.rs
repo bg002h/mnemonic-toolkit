@@ -4830,6 +4830,28 @@ fn set_origin_on_descriptor(d: &mut md_codec::Descriptor, ci: usize, found: &Der
     d.path_decl.paths = PathDeclPaths::Divergent(v);
 }
 
+/// `true` iff the card is a non-taproot `wsh` / `sh(wsh)` whose tree holds a
+/// `Tag::Multi` node and no `Tag::SortedMulti` node: exactly the set the two
+/// H10 arms of `emit_payload` refuse (FIX_tk_sparrow_unsorted_multi rule 5).
+fn unsorted_multi_tree(root: &md_codec::tree::Node) -> bool {
+    use md_codec::tree::Body;
+    use md_codec::Tag;
+    fn has(n: &md_codec::tree::Node, tag: Tag) -> bool {
+        n.tag == tag
+            || match &n.body {
+                Body::Children(c) => c.iter().any(|x| has(x, tag)),
+                Body::Variable { children, .. } => children.iter().any(|x| has(x, tag)),
+                _ => false,
+            }
+    }
+    let below = match (&root.tag, &root.body) {
+        (Tag::Wsh, Body::Children(c)) if c.len() == 1 => &c[0],
+        (Tag::Sh, Body::Children(c)) if c.len() == 1 && c[0].tag == Tag::Wsh => &c[0],
+        _ => return false,
+    };
+    has(below, Tag::Multi) && !has(below, Tag::SortedMulti)
+}
+
 /// `mnemonic restore --md1 …` — reconstruct the concrete watch-only multisig
 /// descriptor from a wallet-policy md1; cross-check `--from`/`--cosigner`.
 fn run_multisig<R: Read, W: Write, E: Write>(
@@ -4971,7 +4993,12 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // now, before any seed is read, with the emitter's own text.
     // FIX_tk_sparrow_taproot_1130 rule 6: the one argv-only usage conflict
     // (exit 64) is still checked first, before any input is read.
-    if is_taproot && args.format == Some(CliExportFormat::Sparrow) {
+    // Also an unsorted multisig card (Sparrow sorts multisig keys;
+    // FIX_tk_sparrow_unsorted_multi rule 5).
+    let sparrow_unsorted = !is_taproot
+        && args.format == Some(CliExportFormat::Sparrow)
+        && unsorted_multi_tree(&d.tree);
+    if (is_taproot && args.format == Some(CliExportFormat::Sparrow)) || sparrow_unsorted {
         if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
             && args
                 .from
@@ -4984,6 +5011,11 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
                 crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
             )));
+        }
+        if sparrow_unsorted {
+            return Err(ToolkitError::ExportWalletUnsortedMultisigUnsupported {
+                format: "sparrow",
+            });
         }
         return Err(ToolkitError::BadInput(
             crate::wallet_export::SPARROW_TAPROOT_SCRIPT_PATH_REFUSAL.into(),
