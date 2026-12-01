@@ -704,7 +704,20 @@ fn sp_import_w1_escapes_the_script() {
 #[test]
 fn sp_green_descriptor_unsorted_remedy_does_not_name_sparrow() {
     for d in [desc_multi(), format!("sh(wsh(multi(2,{})))", k("<0;1>/*"))] {
-        let o = run(&s(&["export-wallet","--format","green","--descriptor",&d,"--network","signet","--output","-"]), "");
+        let o = run(
+            &s(&[
+                "export-wallet",
+                "--format",
+                "green",
+                "--descriptor",
+                &d,
+                "--network",
+                "signet",
+                "--output",
+                "-",
+            ]),
+            "",
+        );
         assert_refused(&d, &o, 2, U2);
     }
     let o = from_envelope(&envelope(&desc_multi()), "green");
