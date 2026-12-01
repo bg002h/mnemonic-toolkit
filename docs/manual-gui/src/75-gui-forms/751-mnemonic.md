@@ -272,6 +272,16 @@ Structural render of the `mnemonic verify-message` form — every flag and posit
 (structural form render — generated from the pinned renderer at build time)
 ```
 
+## `mnemonic verify-nonce` {#gui-form-mnemonic-verify-nonce}
+
+![mnemonic verify-nonce — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-verify-nonce.png)
+
+Structural render of the `mnemonic verify-nonce` form — every flag and positional with its control kind and on-load default value (secret fields masked).
+
+```{.text include="gui/mnemonic-verify-nonce.gui"}
+(structural form render — generated from the pinned renderer at build time)
+```
+
 ## `mnemonic word-card` {#gui-form-mnemonic-word-card}
 
 ![mnemonic word-card — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-word-card.png)
@@ -289,6 +299,16 @@ Structural render of the `mnemonic word-card` form — every flag and positional
 Structural render of the `mnemonic xpub-search-account-of-descriptor` form — every flag and positional with its control kind and on-load default value (secret fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-account-of-descriptor.gui"}
+(structural form render — generated from the pinned renderer at build time)
+```
+
+## `mnemonic xpub-search-address-of-seed` {#gui-form-mnemonic-xpub-search-address-of-seed}
+
+![mnemonic xpub-search-address-of-seed — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-address-of-seed.png)
+
+Structural render of the `mnemonic xpub-search-address-of-seed` form — every flag and positional with its control kind and on-load default value (secret fields masked).
+
+```{.text include="gui/mnemonic-xpub-search-address-of-seed.gui"}
 (structural form render — generated from the pinned renderer at build time)
 ```
 

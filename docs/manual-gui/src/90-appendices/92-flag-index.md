@@ -26,7 +26,7 @@ syntax and refusal table at the matching per-flag section.
 [`--privacy-preserving`](#mnemonic-bundle-privacy-preserving) ·
 [`--self-check`](#mnemonic-bundle-self-check) ·
 [`--slot`](#mnemonic-bundle-slot) ·
-[`--template`](#mnemonic-bundle-template) ·
+[`--scheme`](#mnemonic-bundle-scheme) ·
 [`--threshold`](#mnemonic-bundle-threshold)
 
 ### `mnemonic verify-bundle` {#flag-index-mnemonic-verify-bundle}
@@ -46,7 +46,7 @@ syntax and refusal table at the matching per-flag section.
 [`--passphrase-stdin`](#mnemonic-verify-bundle-passphrase-stdin) ·
 [`--privacy-preserving`](#mnemonic-verify-bundle-privacy-preserving) ·
 [`--slot`](#mnemonic-verify-bundle-slot) ·
-[`--template`](#mnemonic-verify-bundle-template) ·
+[`--scheme`](#mnemonic-verify-bundle-scheme) ·
 [`--threshold`](#mnemonic-verify-bundle-threshold)
 
 ### `mnemonic convert` {#flag-index-mnemonic-convert}
@@ -65,7 +65,7 @@ syntax and refusal table at the matching per-flag section.
 [`--passphrase-stdin`](#mnemonic-convert-passphrase-stdin) ·
 [`--path`](#mnemonic-convert-path) ·
 [`--script-type`](#mnemonic-convert-script-type) ·
-[`--template`](#mnemonic-convert-template) ·
+[`--scheme`](#mnemonic-convert-scheme) ·
 [`--to`](#mnemonic-convert-to) ·
 [`--xpub-prefix`](#mnemonic-convert-xpub-prefix)
 
@@ -82,7 +82,7 @@ syntax and refusal table at the matching per-flag section.
 [`--range`](#mnemonic-export-wallet-range) ·
 [`--slot`](#mnemonic-export-wallet-slot) ·
 [`--taproot-internal-key`](#mnemonic-export-wallet-taproot-internal-key) ·
-[`--template`](#mnemonic-export-wallet-template) ·
+[`--scheme`](#mnemonic-export-wallet-scheme) ·
 [`--threshold`](#mnemonic-export-wallet-threshold) ·
 [`--timestamp`](#mnemonic-export-wallet-timestamp) ·
 [`--wallet-name`](#mnemonic-export-wallet-wallet-name)
@@ -207,7 +207,7 @@ syntax and refusal table at the matching per-flag section.
 [`--json`](#md-compose-json) ·
 [`--md-only`](#md-compose-md-only) ·
 [`--path`](#md-compose-path) ·
-[`--preset`](#md-compose-preset) ·
+[`--scheme`](#md-compose-scheme) ·
 [`--unspendable`](#md-compose-unspendable) ·
 [`--wrapper`](#md-compose-wrapper)
 

@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
+
 ## mnemonic-toolkit [0.108.0] — 2026-11-30
 
 ### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0

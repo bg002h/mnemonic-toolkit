@@ -1,4 +1,5 @@
 [ mk > address ]
+  --in            path  -> <empty>
   --address-type  dropdown[p2pkh,p2sh-p2wpkh,p2wpkh,p2tr]  -> p2pkh
   --count         text  -> <empty>
   --range         text  -> <empty>

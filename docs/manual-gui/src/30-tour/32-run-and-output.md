@@ -20,20 +20,24 @@ the bottom of the window updates in place:
 ```text
 +--------------------------------------------------------------+
 | ☑ show command-line  ☑ show stdout  ☑ show stderr            |
-| argv: mk inspect mk1qprsqhpqqsq3cqtsleeutks...854wq4         |
+| argv: mk inspect mk1qprsqhpqqsq3cqtsleeutks...854wq4 mk1q... |
 | exit: 0 — done, every check passed                           |
 | stdout:                                                      |
 |   xpub:                xpub6CatWdiZiodmU...VMrjPC7PW6V       |
 |   origin_fingerprint:  73c5da0a                              |
-|   origin_path:         m/84'/0'/0'                           |
-|   policy_id_stubs:     deadbeef                              |
-|   chunks:              2 (regular)                           |
-|   xpub_fingerprint:    73c5da0a                              |
+|   xpub_fingerprint:    fd13aac9                              |
+|   origin_path:         84'/0'/0'                             |
 |     component[0]:      84h (hardened)                        |
 |     component[1]:      0h (hardened)                         |
 |     component[2]:      0h (hardened)                         |
-|     chunk[0]:          regular (BCH variant)                 |
+|   policy_id_stubs:     1c0170fe                              |
+|   chunks:              2                                     |
+|     chunk[0]:          long (BCH variant)                    |
 |     chunk[1]:          regular (BCH variant)                 |
+|   chunk_set_id:        1c017 (stamped)                       |
+| stderr:                                                      |
+|   note: stdout is watch-only — public keys only, cannot     |
+|   spend                                                      |
 +--------------------------------------------------------------+
 ```
 
@@ -186,7 +190,9 @@ updates with the `ms1` encoding of the test vector:
 ```text
 exit: 0 — done, every check passed
 stdout:
-  ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
+  ms1: ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
+stderr:
+  warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
 ```
 
 That same `ms1` string is the canonical worked-example seed-secret

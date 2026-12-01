@@ -28,7 +28,7 @@ built from a hand-authored policy.
 
 - [`--spec`](#mnemonic-build-descriptor-spec) — the JSON node-tree spec (file path or `-` for stdin)
 - [`--spec-schema`](#mnemonic-build-descriptor-spec-schema) — dump the node-tree grammar JSON and exit
-- [`--archetype`](#mnemonic-build-descriptor-archetype) — build from a curated preset instead of a `--spec` tree
+- [`--scheme`](#mnemonic-build-descriptor-scheme) — build from a named wallet scheme instead of a `--spec` tree
 - [`--key`](#mnemonic-build-descriptor-key) — primary-path cosigner key (repeat per cosigner; argv order preserved)
 - [`--threshold`](#mnemonic-build-descriptor-threshold) — primary quorum k
 - [`--recovery-key`](#mnemonic-build-descriptor-recovery-key) — recovery-path cosigner key (repeating)
@@ -51,7 +51,7 @@ document `{"schema_version": 1, "wrapper": "wsh", "root": <node>}`
 (`deny_unknown_fields`). Each `<node>` is an externally-tagged object
 (`pk` / `pkh` / `multi` / `sortedmulti` / `older` / `after` / hashlocks
 / `and_v` / `or_d` / `or_i` / `or_b` / `andor` / `thresh` / `wrap`).
-Conflicts with `--archetype`. If omitted, stdin is read when it is not
+Conflicts with `--scheme`. If omitted, stdin is read when it is not
 a TTY. The GUI renders this as a Path widget; `stdio_sentinel: true`.
 
 ## `--spec-schema` {#mnemonic-build-descriptor-spec-schema}
@@ -61,31 +61,31 @@ consume) and exit; ignores all other inputs. Since v0.51.0 it also
 carries an `archetypes` section: per-preset parameter field-specs. The
 GUI renders this as a Boolean toggle (it is an action flag).
 
-## `--archetype` {#mnemonic-build-descriptor-archetype}
+## `--scheme` {#mnemonic-build-descriptor-scheme}
 
-Build from a curated archetype preset instead of a `--spec` node-tree
-(conflicts with `--spec`). Five curated vault shapes over the same
+Build from a named wallet scheme (a curated archetype preset) instead of
+a `--spec` node-tree (conflicts with `--spec`). Five curated vault shapes over the same
 engine — no JSON authoring; parameters come from the preset flags
 below, and the lowered tree flows through the SAME validation gate. The
 Dropdown's default value is the empty sentinel `(none)` (no preset).
 The GUI renders this flag with a `?` help-icon.
 
-### Outline {#mnemonic-build-descriptor-archetype-outline}
+### Outline {#mnemonic-build-descriptor-scheme-outline}
 
-- [`(none)`](#mnemonic-build-descriptor-archetype-)
-- [`decaying-multisig`](#mnemonic-build-descriptor-archetype-decaying-multisig)
-- [`hashlock-gated`](#mnemonic-build-descriptor-archetype-hashlock-gated)
-- [`kofn-recovery`](#mnemonic-build-descriptor-archetype-kofn-recovery)
-- [`simple-timelocked-inheritance`](#mnemonic-build-descriptor-archetype-simple-timelocked-inheritance)
-- [`tiered-recovery`](#mnemonic-build-descriptor-archetype-tiered-recovery)
+- [`(none)`](#mnemonic-build-descriptor-scheme-)
+- [`decaying-multisig`](#mnemonic-build-descriptor-scheme-decaying-multisig)
+- [`hashlock-gated`](#mnemonic-build-descriptor-scheme-hashlock-gated)
+- [`kofn-recovery`](#mnemonic-build-descriptor-scheme-kofn-recovery)
+- [`simple-timelocked-inheritance`](#mnemonic-build-descriptor-scheme-simple-timelocked-inheritance)
+- [`tiered-recovery`](#mnemonic-build-descriptor-scheme-tiered-recovery)
 
-### `(none)` {#mnemonic-build-descriptor-archetype-}
+### `(none)` {#mnemonic-build-descriptor-scheme-}
 
 The empty-string sentinel — no archetype preset selected. This is the
 Dropdown's default; in this state the form expects a `--spec` tree
 rather than the per-preset parameter flags.
 
-### `decaying-multisig` {#mnemonic-build-descriptor-archetype-decaying-multisig}
+### `decaying-multisig` {#mnemonic-build-descriptor-scheme-decaying-multisig}
 
 `andor(multi(k1,T1…), older(N1), andor(multi(k2,T2…), older(N2),
 and_v(v:pk(F), after(T))))` — a quorum decays through a recovery quorum
@@ -94,25 +94,25 @@ to a final key. Parameters: `--key` ×n (≥2), `--threshold`, `--older`,
 (> `--older`), `--final-key` ×1, `--after`. Here `--older` is the
 **tier-1** timelock.
 
-### `hashlock-gated` {#mnemonic-build-descriptor-archetype-hashlock-gated}
+### `hashlock-gated` {#mnemonic-build-descriptor-scheme-hashlock-gated}
 
 `andor(pk(A), sha256(H), and_v(v:pk(B), older(N)))` — primary key +
 SHA-256 preimage; recovery key after `N` blocks. Parameters: `--key`
 ×1, `--hash`, `--recovery-key` ×1, `--older`.
 
-### `kofn-recovery` {#mnemonic-build-descriptor-archetype-kofn-recovery}
+### `kofn-recovery` {#mnemonic-build-descriptor-scheme-kofn-recovery}
 
 `or_d(multi(k,K…), and_v(v:pk(R), older(N)))` — k-of-n multisig; a
 single recovery key after `N` blocks. Parameters: `--key` ×n (≥2),
 `--threshold`, `--recovery-key` ×1, `--older`.
 
-### `simple-timelocked-inheritance` {#mnemonic-build-descriptor-archetype-simple-timelocked-inheritance}
+### `simple-timelocked-inheritance` {#mnemonic-build-descriptor-scheme-simple-timelocked-inheritance}
 
 `or_d(pk(P), and_v(v:pkh(H), older(N)))` — owner spends anytime; heir
 after `N` blocks. Parameters: `--key` ×1, `--recovery-key` ×1,
 `--older`.
 
-### `tiered-recovery` {#mnemonic-build-descriptor-archetype-tiered-recovery}
+### `tiered-recovery` {#mnemonic-build-descriptor-scheme-tiered-recovery}
 
 `or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
 a primary sorted multisig OR a timelocked recovery threshold of
@@ -296,7 +296,7 @@ Boolean toggle.
 
 1. Switch to **mnemonic** tab; pick **Build Descriptor
    (vault policy)** in the subcommand selector.
-2. Set `--archetype` to `kofn-recovery`.
+2. Set `--scheme` to `kofn-recovery`.
 3. Add three `--key` rows (the primary 2-of-3 quorum) and set
    `--threshold` to `2`. Add one `--recovery-key` row and set
    `--older` to `52560` (~1 year of blocks).
@@ -318,7 +318,7 @@ of `--format`; the lowered spec JSON prints to stdout (feed it back via
 | Trigger | Refusal |
 |---|---|
 | an `xprv` / WIF in a key node | exit 2 — watch-only screen; the key is never echoed |
-| `--spec` AND `--archetype` | clap-level `conflicts_with` |
+| `--spec` AND `--scheme` | clap-level `conflicts_with` |
 | a parameter not belonging to the chosen archetype, or a missing required one | `param`-kind diagnostic naming the flag (exit 2) |
 | `--recovery-older` ≤ `--older` | `param`-kind diagnostic (tiers must unlock progressively later) |
 | a fired sanity rule without a matching `--allow` | node-addressed diagnostic naming the rule + token (exit 2) |

@@ -19,6 +19,7 @@ Exactly one of [`--path`](#mk-derive-path) or
 - [`--path`](#mk-derive-path) — relative unhardened derivation path (e.g. `m/0/5`)
 - [`--index`](#mk-derive-index) — single external-chain index (sugar for `--path m/0/<N>`)
 - [`--json`](#mk-derive-json) — emit structured JSON instead of text
+- [`--in`](#mk-derive-in) — read `mk1` strings from a file, one per line
 
 ## `--path` {#mk-derive-path}
 
@@ -38,6 +39,12 @@ with [`--path`](#mk-derive-path).
 Boolean. Emit a structured JSON object
 (`{ "schema_version": 1, … "child_xpub": … }`) instead of the
 text form. Default off.
+
+## `--in` {#mk-derive-in}
+
+Path. Reads `mk1` strings from FILE, one per line, instead of (or in
+addition to) the positional `mk1-strings`. Display separators are
+stripped, so a card transcribed in grouped form re-ingests.
 
 ## Worked example
 

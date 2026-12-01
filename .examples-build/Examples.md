@@ -108,7 +108,7 @@ mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.108.0   
 md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.22.1   md-0.22.1-linux-amd64.tar.gz
 ms              ms-cli               (none)         ms-cli-v0.22.0                       ms-0.22.0-x86_64-linux-musl.tar.gz
 mk              mk-cli               (none)         mk-cli-v0.18.0                       mk-0.18.0-x86_64-linux-musl.tar.gz
-mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.63.0                 mnemonic-gui-v0.63.0-x86_64-linux.tar.gz
+mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.64.0                 mnemonic-gui-v0.64.0-x86_64-linux.tar.gz
 ```
 
 ```

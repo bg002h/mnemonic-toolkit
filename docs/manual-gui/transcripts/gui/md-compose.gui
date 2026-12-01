@@ -1,7 +1,7 @@
 [ md > compose ]
   --wrapper       dropdown[tr,wsh,sh-wsh,sh]  (required) -> tr
   --path          text  (required, repeating) -> <empty>
-  --preset        text  (required) -> <empty>
+  --scheme        text  (required) -> <empty>
   --experimental  checkbox  -> [ ] off
   --json          checkbox  -> [ ] off
   --unspendable   dropdown[(none),nums,liana]  -> <empty>
