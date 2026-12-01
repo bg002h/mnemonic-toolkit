@@ -9,3 +9,4 @@ policy_id_stubs:     c0ffee00
 chunks:              2
   chunk[0]:           long (BCH variant)
   chunk[1]:           regular (BCH variant)
+chunk_set_id:        23456 (stamped)

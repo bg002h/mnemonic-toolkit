@@ -10,8 +10,8 @@ as a subprocess, streaming stdout and stderr back into an output panel.
 
 The GUI is **not** a re-implementation. It runs the same binaries the
 CLI manual documents, at the releases this GUI is built against —
-`mnemonic-toolkit-v0.105.1`, `descriptor-mnemonic-md-cli-v0.20.3`,
-`ms-cli-v0.20.1`, `mk-cli-v0.13.0` (per `pinned-upstream.toml`; see
+`mnemonic-toolkit-v0.108.0`, `descriptor-mnemonic-md-cli-v0.22.1`,
+`ms-cli-v0.22.0`, `mk-cli-v0.18.0` (per `pinned-upstream.toml`; see
 [Version pinning](#version-pinning) for the minimums). Anything the
 CLI does, the GUI exposes the same way; anything the GUI shows in a
 dropdown corresponds 1:1 to a CLI flag value.

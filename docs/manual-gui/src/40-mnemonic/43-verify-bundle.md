@@ -29,7 +29,7 @@ load-bearing element of the on-screen security model.
 ## Outline {#mnemonic-verify-bundle-outline}
 
 - [`--network`](#mnemonic-verify-bundle-network) — Bitcoin network (required)
-- [`--template`](#mnemonic-verify-bundle-template) — pre-built descriptor template (required unless `--descriptor*`)
+- [`--scheme`](#mnemonic-verify-bundle-scheme) — named wallet scheme (required unless `--descriptor*`)
 - [`--descriptor`](#mnemonic-verify-bundle-descriptor) — user-supplied BIP-388 descriptor (XOR with `--descriptor-file`)
 - [`--descriptor-file`](#mnemonic-verify-bundle-descriptor-file) — descriptor read from file
 - [`--language`](#mnemonic-verify-bundle-language) — BIP-39 wordlist (default `english`)
@@ -87,71 +87,71 @@ See [`mnemonic bundle --network signet`](#mnemonic-bundle-network-signet).
 
 See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
 
-## `--template` {#mnemonic-verify-bundle-template}
+## `--scheme` {#mnemonic-verify-bundle-scheme}
 
-The descriptor template the bundle was emitted under. Same 10
-values as [`mnemonic bundle --template`](#mnemonic-bundle-template).
+The named wallet scheme the bundle was emitted under. Same 10
+values as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme).
 Marked `Required` by the conditional-visibility engine when
 neither `--descriptor` nor `--descriptor-file` is set.
 
-### Outline {#mnemonic-verify-bundle-template-outline}
+### Outline {#mnemonic-verify-bundle-scheme-outline}
 
-- [`bip44`](#mnemonic-verify-bundle-template-bip44)
-- [`bip49`](#mnemonic-verify-bundle-template-bip49)
-- [`bip84`](#mnemonic-verify-bundle-template-bip84)
-- [`bip86`](#mnemonic-verify-bundle-template-bip86)
-- [`wsh-multi`](#mnemonic-verify-bundle-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-verify-bundle-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-verify-bundle-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-verify-bundle-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-verify-bundle-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-verify-bundle-template-tr-sortedmulti-a)
+- [`bip44`](#mnemonic-verify-bundle-scheme-bip44)
+- [`bip49`](#mnemonic-verify-bundle-scheme-bip49)
+- [`bip84`](#mnemonic-verify-bundle-scheme-bip84)
+- [`bip86`](#mnemonic-verify-bundle-scheme-bip86)
+- [`wsh-multi`](#mnemonic-verify-bundle-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-verify-bundle-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-verify-bundle-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-verify-bundle-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-verify-bundle-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-verify-bundle-scheme-tr-sortedmulti-a)
 
-### `bip44` {#mnemonic-verify-bundle-template-bip44}
+### `bip44` {#mnemonic-verify-bundle-scheme-bip44}
 
-See [`mnemonic bundle --template bip44`](#mnemonic-bundle-template-bip44).
+See [`mnemonic bundle --scheme bip44`](#mnemonic-bundle-scheme-bip44).
 
-### `bip49` {#mnemonic-verify-bundle-template-bip49}
+### `bip49` {#mnemonic-verify-bundle-scheme-bip49}
 
-See [`mnemonic bundle --template bip49`](#mnemonic-bundle-template-bip49).
+See [`mnemonic bundle --scheme bip49`](#mnemonic-bundle-scheme-bip49).
 
-### `bip84` {#mnemonic-verify-bundle-template-bip84}
+### `bip84` {#mnemonic-verify-bundle-scheme-bip84}
 
-See [`mnemonic bundle --template bip84`](#mnemonic-bundle-template-bip84).
+See [`mnemonic bundle --scheme bip84`](#mnemonic-bundle-scheme-bip84).
 
-### `bip86` {#mnemonic-verify-bundle-template-bip86}
+### `bip86` {#mnemonic-verify-bundle-scheme-bip86}
 
-See [`mnemonic bundle --template bip86`](#mnemonic-bundle-template-bip86).
+See [`mnemonic bundle --scheme bip86`](#mnemonic-bundle-scheme-bip86).
 
-### `wsh-multi` {#mnemonic-verify-bundle-template-wsh-multi}
+### `wsh-multi` {#mnemonic-verify-bundle-scheme-wsh-multi}
 
-See [`mnemonic bundle --template wsh-multi`](#mnemonic-bundle-template-wsh-multi).
+See [`mnemonic bundle --scheme wsh-multi`](#mnemonic-bundle-scheme-wsh-multi).
 
-### `wsh-sortedmulti` {#mnemonic-verify-bundle-template-wsh-sortedmulti}
+### `wsh-sortedmulti` {#mnemonic-verify-bundle-scheme-wsh-sortedmulti}
 
-See [`mnemonic bundle --template wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti).
+See [`mnemonic bundle --scheme wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti).
 
-### `sh-wsh-multi` {#mnemonic-verify-bundle-template-sh-wsh-multi}
+### `sh-wsh-multi` {#mnemonic-verify-bundle-scheme-sh-wsh-multi}
 
-See [`mnemonic bundle --template sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi).
+See [`mnemonic bundle --scheme sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi).
 
-### `sh-wsh-sortedmulti` {#mnemonic-verify-bundle-template-sh-wsh-sortedmulti}
+### `sh-wsh-sortedmulti` {#mnemonic-verify-bundle-scheme-sh-wsh-sortedmulti}
 
-See [`mnemonic bundle --template sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti).
+See [`mnemonic bundle --scheme sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti).
 
-### `tr-multi-a` {#mnemonic-verify-bundle-template-tr-multi-a}
+### `tr-multi-a` {#mnemonic-verify-bundle-scheme-tr-multi-a}
 
-See [`mnemonic bundle --template tr-multi-a`](#mnemonic-bundle-template-tr-multi-a).
+See [`mnemonic bundle --scheme tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a).
 
-### `tr-sortedmulti-a` {#mnemonic-verify-bundle-template-tr-sortedmulti-a}
+### `tr-sortedmulti-a` {#mnemonic-verify-bundle-scheme-tr-sortedmulti-a}
 
-See [`mnemonic bundle --template tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a).
+See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a).
 
 ## `--descriptor` {#mnemonic-verify-bundle-descriptor}
 
 User-supplied BIP-388 descriptor for the re-parse path. XOR with
 `--descriptor-file` (the GUI disables one when the other has a
-value). Mutually-required-one-of with `--template`. Same semantics
+value). Mutually-required-one-of with `--scheme`. Same semantics
 as [`mnemonic bundle --descriptor`](#mnemonic-bundle-descriptor).
 
 ## `--descriptor-file` {#mnemonic-verify-bundle-descriptor-file}
@@ -492,7 +492,7 @@ multisig). The slot editor renders identically.
 ## Worked example — verify the canonical single-sig bundle
 
 1. Switch to **mnemonic** tab; pick **Verify Bundle (round-trip)**.
-2. Set `--network` to `mainnet`, `--template` to `bip84`.
+2. Set `--network` to `mainnet`, `--scheme` to `bip84`.
 3. Clear `--multisig-path-family` (same single-sig caveat as
    bundle; FOLLOWUP `gui-bundle-multisig-flags-conditional`).
 4. In the slot editor, change the seeded `@0.xpub` row to

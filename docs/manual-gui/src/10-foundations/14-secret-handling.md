@@ -207,7 +207,7 @@ The command line then carries only these references. For example,
 `restore` with a typed phrase and passphrase runs as
 
 ```text
-mnemonic restore --from 'phrase=@env:MNEMONIC_GUI_S0' --format bitcoin-core --template bip84 --network mainnet --language english --passphrase-stdin
+mnemonic restore --from 'phrase=@env:MNEMONIC_GUI_S0' --format bitcoin-core --scheme bip84 --network mainnet --language english --passphrase-stdin
 ```
 
 with no `--allow-argv-secret` and no CLI warning about argv.

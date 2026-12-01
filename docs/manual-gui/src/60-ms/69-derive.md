@@ -2,7 +2,7 @@
 
 \index{ms derive}Derive the **master fingerprint** (the cheapest
 "did I recover the right seed?" check) and, with
-[`--template`](#ms-derive-template), an **account xpub** for
+[`--origin-path`](#ms-derive-origin-path), an **account xpub** for
 watch-only setup (ms-cli v0.5+). This is **read-only public
 derivation** — no master seed, root xprv, or private keys reach
 stdout, and `ms` never signs. For secret-bearing outputs use the
@@ -22,8 +22,8 @@ depend on [`--language`](#ms-derive-language); when omitted,
 
 - [`--hex`](#ms-derive-hex) — raw entropy hex (alternative to the `ms1`, secret-bearing)
 - [`--phrase`](#ms-derive-phrase) — BIP-39 mnemonic (alternative to the `ms1`, secret-bearing)
-- [`--template`](#ms-derive-template) — account-path template (`bip44`|`bip49`|`bip84`|`bip86`); emits an account xpub
-- [`--account`](#ms-derive-account) — account index for `--template` (default `0`)
+- [`--origin-path`](#ms-derive-origin-path) — account origin path, by derivation scheme name; emits an account xpub
+- [`--account`](#ms-derive-account) — account index for `--origin-path` (default `0`)
 - [`--network`](#ms-derive-network) — `mainnet` (default) or `testnet`; coin-type + xpub/tpub serialization
 - [`--passphrase`](#ms-derive-passphrase) — BIP-39 passphrase (secret-bearing)
 - [`--passphrase-stdin`](#ms-derive-passphrase-stdin) — read the BIP-39 passphrase from stdin
@@ -65,23 +65,30 @@ A BIP-39 mnemonic phrase, an alternative to the positional `ms1`.
 as a `SecretLineEdit` widget; a non-empty value fires the
 run-confirm modal. Parsed under [`--language`](#ms-derive-language).
 
-## `--template` {#ms-derive-template}
+## `--origin-path` {#ms-derive-origin-path}
 
-Account-path template. Dropdown widget. When supplied, `ms derive`
-additionally emits an **account xpub** at
-`m/<purpose>'/<coin>'/<account>'`; without it, only the master
-fingerprint is emitted. The four templates select the BIP purpose:
-`bip44` (legacy P2PKH), `bip49` (P2SH-P2WPKH), `bip84` (native
-P2WPKH), `bip86` (P2TR). The coin index follows
+Account origin path, by derivation scheme name. Dropdown widget. When
+supplied, `ms derive` additionally emits an **account xpub**; without
+it, only the master fingerprint is emitted. `bip44` (legacy P2PKH),
+`bip49` (P2SH-P2WPKH), `bip84` (native P2WPKH) and `bip86` (P2TR) are
+single-sig account paths at `m/<purpose>'/<coin>'/<account>'`. The
+`bip48-*` values are multisig account paths
+(`m/48'/<coin>'/<account>'/<script>'`): `bip48-p2wsh` is native segwit
+(script 2', the BIP's recommended default), `bip48-p2sh-p2wsh` is
+nested segwit (script 1'), `bip48` names no script type and assumes 2'
+(p2wsh) and says so, and `bip48-p2tr` is the taproot multisig
+convention (script 3'). `bg002h-tr` and `bg002h-wsh` are the
+constellation's own paths for taproot and wsh keys,
+`m/270028'/<coin>'/<account>'/0'` and `/1'`. The coin index follows
 [`--network`](#ms-derive-network); the account index follows
 [`--account`](#ms-derive-account).
 
 ## `--account` {#ms-derive-account}
 
-Account index for [`--template`](#ms-derive-template). Text widget
+Account index for [`--origin-path`](#ms-derive-origin-path). Text widget
 (`u32`); default `0`. Selects the hardened account level in
 `m/<purpose>'/<coin>'/<account>'`. Has no effect without
-`--template`.
+`--origin-path`.
 
 ## `--network` {#ms-derive-network}
 
@@ -178,7 +185,7 @@ Boolean. Emit a single JSON object on stdout instead of the
 labeled-text form. Default off. Fields: `schema_version`,
 `master_fingerprint`, `network`, `account_path?`, `account_xpub?`,
 `language`, `language_defaulted` (the `account_*` fields are
-present only with [`--template`](#ms-derive-template)).
+present only with [`--origin-path`](#ms-derive-origin-path)).
 
 ## Worked example — master fingerprint + bip84 account xpub
 
@@ -196,7 +203,7 @@ derived from it.
    ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
    ```
 
-3. [`--template`](#ms-derive-template): `bip84`.
+3. [`--origin-path`](#ms-derive-origin-path): `bip84`.
 4. Leave [`--account`](#ms-derive-account) at `0`,
    [`--network`](#ms-derive-network) at `mainnet`,
    [`--language`](#ms-derive-language) at default `english`.
@@ -219,6 +226,6 @@ language:            english (DEFAULT)
 | No entropy source (`ms1` / `--hex` / `--phrase`) | clap refusal: required input not provided |
 | More than one entropy source | clap-group refusal: mutually-exclusive |
 | `--passphrase` and `--passphrase-stdin` together | clap conflict refusal |
-| `--account` without `--template` | the account index is ignored (master-fingerprint-only output) |
+| `--account` without `--origin-path` | the account index is ignored (master-fingerprint-only output) |
 | `--phrase` with invalid BIP-39 checksum | exit 2 with `error: <bip39 error>` |
 | `--language <token>` not in the 10-value set | clap value-parser refusal |

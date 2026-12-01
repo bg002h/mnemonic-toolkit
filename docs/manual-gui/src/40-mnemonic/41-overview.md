@@ -54,6 +54,8 @@ for its form-shape diagram, per-flag reference, and worked example.
     — find the derivation path that reproduces a known xpub.
   - [`mnemonic xpub-search-address-of-xpub`](#mnemonic-xpub-search-address-of-xpub)
     — find the chain/index that produces a known address from an xpub.
+  - [`mnemonic xpub-search address-of-seed`](#mnemonic-xpub-search-address-of-seed)
+    — find the wallet of one or more seeds from addresses it holds.
   - [`mnemonic addresses`](#mnemonic-addresses)
     — derive a range of receive/change addresses from a seed or xpub.
 - **Phrase repair and completion.**

@@ -39,3 +39,6 @@ tutorial/50-j4-taproot-twin.md	revision pinned since toolkit 0.104.0 carries tha
 
 src/60-ms/6a-repair.md	(from `ms-cli v0.14.0`), and before `ms-cli v0.14.0` as a confident
 src/70-mk/79-repair.md	**Version scoping.** Set-level re-verify shipped in `mk-cli v0.12.0`
+src/10-foundations/14-secret-handling.md	mnemonic-toolkit v0.105.1 and ms-cli v0.20.1 and later. Measured with
+src/90-appendices/94-release-history.md	tag pins `mnemonic-toolkit-v0.105.1`, `descriptor-mnemonic-md-cli-v0.20.3`,
+src/90-appendices/94-release-history.md	`ms-cli-v0.20.1` and `mk-cli-v0.13.0`, the installer's own tags, so the

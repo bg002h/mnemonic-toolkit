@@ -61,7 +61,7 @@ component_info() {
             echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.18.0|mk|"
             ;;
         mnemonic-gui)
-            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.63.0|mnemonic-gui|"
+            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.64.0|mnemonic-gui|"
             ;;
         *)
             return 1
@@ -182,9 +182,9 @@ trusted_keys() {
 # release that publishes a .minisig while its entry is empty or above the pin
 # (otherwise a stripped signature on it would pass as "unsigned"). ms 0.20.2
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
-# first signed mk release, and the pinned mk 0.18.0 is signed too. Only
-# mnemonic-gui's entry is empty (the entries for mnemonic and md were filled
-# by their own pin moves). Bare versions only, never tags: the pin gates grep this file for the
+# first signed mk release, and the pinned mk 0.18.0 is signed too.
+# mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
+# the release; 0.63.0 and earlier carry none), and the pinned 0.64.0 is signed. Bare versions only, never tags: the pin gates grep this file for the
 # first `<name>-v<x.y.z>`.
 first_signed() {
     case "$1" in
@@ -192,7 +192,7 @@ first_signed() {
         md)           echo "0.20.4" ;;
         ms)           echo "0.20.2" ;;
         mk)           echo "0.14.0" ;;
-        mnemonic-gui) echo "" ;;
+        mnemonic-gui) echo "0.63.1" ;;
     esac
 }
 

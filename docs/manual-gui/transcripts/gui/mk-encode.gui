@@ -1,11 +1,14 @@
 [ mk > encode ]
   --group-size          number  -> <unset>
-  --separator           dropdown[space,hyphen,comma]  -> space
+  --separator           dropdown[space]  -> space
   --xpub                text  (required) -> <empty>
   --origin-fingerprint  text  -> <empty>
   --origin-path         text  (required) -> <empty>
+  --in                  path  -> <empty>
+  --out                 path  -> <empty>
   --policy-id-stub      text  (repeating) -> <empty>
   --from-md1            text  (repeating) -> <empty>
+  --from-md1-set        path  (repeating) -> <empty>
   --privacy-preserving  checkbox  -> [ ] off
   --chunk-set-id        text  -> <empty>
   --force-chunked       checkbox  -> [ ] off

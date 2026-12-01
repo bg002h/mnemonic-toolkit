@@ -37,8 +37,7 @@ note `unsupported-script-shape`); 8 a refused input such as a secret on argv; 32
 error; 64 a usage error. The full table, the verdicts and
 the JSON shape are in the CLI manual's `mnemonic verify-nonce` section.
 
-> **GUI form:** the form for this command arrives with the matching
-> mnemonic-gui release; until then run it from a terminal.
+> **GUI form:** see [GUI Forms › mnemonic › verify-nonce](#gui-form-mnemonic-verify-nonce).
 
 ## Outline {#mnemonic-verify-nonce-outline}
 
@@ -75,7 +74,60 @@ Boolean flag. Emit one JSON object instead of the text report; its
 ## `--language` {#mnemonic-verify-nonce-language}
 
 The BIP-39 wordlist language for `phrase=` and `seedqr=` (default
-English).
+English). The GUI renders this as a Dropdown widget.
+
+### Outline {#mnemonic-verify-nonce-language-outline}
+
+- [`english`](#mnemonic-verify-nonce-language-english)
+- [`simplifiedchinese`](#mnemonic-verify-nonce-language-simplifiedchinese)
+- [`traditionalchinese`](#mnemonic-verify-nonce-language-traditionalchinese)
+- [`czech`](#mnemonic-verify-nonce-language-czech)
+- [`french`](#mnemonic-verify-nonce-language-french)
+- [`italian`](#mnemonic-verify-nonce-language-italian)
+- [`japanese`](#mnemonic-verify-nonce-language-japanese)
+- [`korean`](#mnemonic-verify-nonce-language-korean)
+- [`portuguese`](#mnemonic-verify-nonce-language-portuguese)
+- [`spanish`](#mnemonic-verify-nonce-language-spanish)
+
+### `english` {#mnemonic-verify-nonce-language-english}
+
+BIP-39 wordlist.
+
+### `simplifiedchinese` {#mnemonic-verify-nonce-language-simplifiedchinese}
+
+BIP-39 wordlist.
+
+### `traditionalchinese` {#mnemonic-verify-nonce-language-traditionalchinese}
+
+BIP-39 wordlist.
+
+### `czech` {#mnemonic-verify-nonce-language-czech}
+
+BIP-39 wordlist.
+
+### `french` {#mnemonic-verify-nonce-language-french}
+
+BIP-39 wordlist.
+
+### `italian` {#mnemonic-verify-nonce-language-italian}
+
+BIP-39 wordlist.
+
+### `japanese` {#mnemonic-verify-nonce-language-japanese}
+
+BIP-39 wordlist.
+
+### `korean` {#mnemonic-verify-nonce-language-korean}
+
+BIP-39 wordlist.
+
+### `portuguese` {#mnemonic-verify-nonce-language-portuguese}
+
+BIP-39 wordlist.
+
+### `spanish` {#mnemonic-verify-nonce-language-spanish}
+
+BIP-39 wordlist.
 
 ## `--no-explain` {#mnemonic-verify-nonce-no-explain}
 
@@ -125,7 +177,31 @@ returned and cannot exit 0.
 The expected nonce scheme: `auto` (default), `rfc6979`,
 `rfc6979-low-r` or `bip340-zero-aux`. `auto` infers the ECDSA variant
 from the signatures that can tell the two apart and prints it; pin
-that value on later runs of the same device.
+that value on later runs of the same device. The GUI renders this as a
+Dropdown widget.
+
+### Outline {#mnemonic-verify-nonce-variant-outline}
+
+- [`auto`](#mnemonic-verify-nonce-variant-auto)
+- [`rfc6979`](#mnemonic-verify-nonce-variant-rfc6979)
+- [`rfc6979-low-r`](#mnemonic-verify-nonce-variant-rfc6979-low-r)
+- [`bip340-zero-aux`](#mnemonic-verify-nonce-variant-bip340-zero-aux)
+
+### `auto` {#mnemonic-verify-nonce-variant-auto}
+
+The default. Infers the ECDSA variant from the signatures that can tell the two apart and prints it.
+
+### `rfc6979` {#mnemonic-verify-nonce-variant-rfc6979}
+
+ECDSA with the RFC 6979 nonce, no low-R grinding.
+
+### `rfc6979-low-r` {#mnemonic-verify-nonce-variant-rfc6979-low-r}
+
+ECDSA with the RFC 6979 nonce and low-R grinding.
+
+### `bip340-zero-aux` {#mnemonic-verify-nonce-variant-bip340-zero-aux}
+
+Taproot: BIP 340 with all-zero auxiliary data.
 
 ## Worked example — check a device's signatures
 

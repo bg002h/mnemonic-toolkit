@@ -1,4 +1,5 @@
 [ mk > verify ]
+  --in                  path  -> <empty>
   --xpub                text  -> <empty>
   --origin-fingerprint  text  -> <empty>
   --origin-path         text  -> <empty>

@@ -2,7 +2,7 @@
   [ build-descriptor mode selector: generic ]
   --spec                path(stdio)  -> <empty>
   --spec-schema         checkbox  -> [ ] off
-  --archetype           dropdown[(none),decaying-multisig,hashlock-gated,kofn-recovery,simple-timelocked-inheritance,tiered-recovery]  -> <empty>
+  --scheme              dropdown[(none),decaying-multisig,hashlock-gated,kofn-recovery,simple-timelocked-inheritance,tiered-recovery]  -> <empty>
   --key                 text  (repeating) -> <empty>
   --threshold           number  -> <unset>
   --recovery-key        text  (repeating) -> <empty>

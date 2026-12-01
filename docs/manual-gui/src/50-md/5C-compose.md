@@ -15,11 +15,11 @@ run-confirm modal does not fire.
 
 Two input modes, one of which you must choose: a list of
 [`--path`](#md-compose-path) rows **or** one
-[`--preset`](#md-compose-preset). The conditional-visibility engine
+[`--scheme`](#md-compose-scheme). The conditional-visibility engine
 (`form::conditional::md_compose`) marks both **Required** while
 neither has a value, and greys out the other once you fill one (the
 CLI refuses the pair: `error: the argument '--path <PATH>' cannot be
-used with '--preset <PRESET>'`, exit 64).
+used with '--scheme <PRESET>'`, exit 64).
 [`--unspendable`](#md-compose-unspendable) is greyed unless
 [`--wrapper`](#md-compose-wrapper) is `tr`, because md refuses it for
 the other wrappers (exit 2).
@@ -29,8 +29,8 @@ the other wrappers (exit 2).
 ## Outline {#md-compose-outline}
 
 - [`--wrapper`](#md-compose-wrapper) — script wrapper: `tr`, `wsh`, `sh-wsh` or `sh` (required)
-- [`--path`](#md-compose-path) — one spend path; repeating, in the order you list them (XOR with `--preset`)
-- [`--preset`](#md-compose-preset) — one of the six named archetypes (XOR with `--path`)
+- [`--path`](#md-compose-path) — one spend path; repeating, in the order you list them (XOR with `--scheme`)
+- [`--scheme`](#md-compose-scheme) — one of the six named wallet schemes (XOR with `--path`)
 - [`--experimental`](#md-compose-experimental) — admit key-less paths and unsorted-where-sorted-was-legal, with a warning
 - [`--json`](#md-compose-json) — emit the template, slot map and marks as JSON
 - [`--unspendable`](#md-compose-unspendable) — which unspendable taproot internal key to use (`tr` only)
@@ -82,9 +82,9 @@ where `<hash>` is `sha256` / `hash256` (64 hex) or `ripemd160` /
 term comes from [`ms hashlock`](#ms-hashlock), whose engraving card
 prints a ready-made `--path keyless,<kind>=<digest>` line.
 
-## `--preset` {#md-compose-preset}
+## `--scheme` {#md-compose-scheme}
 
-Text widget. One of the six named archetypes,
+Text widget. One of the six named wallet schemes,
 `<name>[,<k>of<n>]*[,<param>=<value>]*`, for example
 `kofn-recovery,2of3,older=26280`. Mutually exclusive with
 [`--path`](#md-compose-path).
@@ -101,7 +101,8 @@ it, a key-less path is refused (`md: this policy needs
 Boolean. Emit one JSON object on stdout: the origin-less `template`,
 the inline-origin `template_with_origins`, the `slots` map, the
 taproot `internal_key_path`, the `experimental` marks, and with
-`--preset` the resolved preset.
+`--scheme` the resolved scheme name and parameters (JSON key
+`preset`, unchanged).
 
 ## `--unspendable` {#md-compose-unspendable}
 
@@ -170,8 +171,8 @@ an `or_d` script.
 
 | Trigger | Refusal |
 |---|---|
-| Neither `--path` nor `--preset` | clap, exit 64 (the GUI marks both Required first) |
-| Both `--path` and `--preset` | clap `cannot be used with`, exit 64 (the GUI greys the other) |
+| Neither `--path` nor `--scheme` | clap, exit 64 (the GUI marks both Required first) |
+| Both `--path` and `--scheme` | clap `cannot be used with`, exit 64 (the GUI greys the other) |
 | `--unspendable` with a wrapper other than `tr` | md, exit 2 (the GUI greys the dropdown) |
 | A key-less path without `--experimental` | `md: this policy needs --experimental`, exit 8 |
 | Every known coordinator refuses the policy | md, exit 8, until `--md-only` |

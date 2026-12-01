@@ -14,11 +14,10 @@ manual.
 > terms. See the `LICENSE` file in the source repository.
 
 This manual (released under its own `manual-gui-v*` tags) tracks
-`mnemonic-gui v0.63.0` and the CLI versions that release pinned
-(toolkit `v0.105.1`, md-cli `v0.20.3`, ms-cli `v0.20.1`, mk-cli
-`v0.13.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
-toolkit installer may pin newer CLIs; see
-[the installer-ahead note](#installer-ahead). The manual is a *living document*:
+`mnemonic-gui v0.64.0` and the CLI versions that release pinned
+(toolkit `v0.108.0`, md-cli `v0.22.1`, ms-cli `v0.22.0`, mk-cli
+`v0.18.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
+toolkit installer pins the same releases. The manual is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the
 corresponding GitHub release and pushes the rendered HTML to
 `https://bg002h.github.io/mnemonic-toolkit/manual-gui/`.

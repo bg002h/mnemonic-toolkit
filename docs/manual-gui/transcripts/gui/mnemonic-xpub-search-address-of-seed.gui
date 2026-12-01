@@ -1,0 +1,26 @@
+[ mnemonic > xpub-search-address-of-seed ]
+  --target-address      text  (required, repeating) -> <empty>
+  --phrase              text  (secret) -> <masked> [reveal]
+  --phrase-stdin        checkbox  (secret) -> [ ] off [disabled]
+  --ms1                 text  (secret) -> <masked> [reveal]
+  --ms1-stdin           checkbox  (secret) -> [ ] off [disabled]
+  --from                composite[phrase,ms1,entropy,seedqr]  (repeating) -> phrase=<empty>
+  --passphrase          text  (secret) -> <masked> [reveal]
+  --passphrase-stdin    checkbox  (secret) -> [ ] off [disabled]
+  --language            dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
+  --descriptor          text  -> <empty>
+  --descriptor-file     path  -> <empty>
+  --descriptor-from     text  (repeating) -> <empty>
+  --cosigner            text  (repeating) -> <empty>
+  --min-account         number  -> <unset>
+  --number-of-accounts  number  -> <unset>
+  --max-account         number  -> <unset>
+  --add-path            text  (repeating) -> <empty>
+  --gap-limit           number  -> <unset>
+  --external-only       checkbox  -> [ ] off
+  --independent-paths   checkbox  -> [ ] off
+  --refugium-seats      checkbox  -> [ ] off
+  --network             dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --json                checkbox  -> [ ] off
+  --no-auto-repair      checkbox  -> [ ] off
+  [ Run ]

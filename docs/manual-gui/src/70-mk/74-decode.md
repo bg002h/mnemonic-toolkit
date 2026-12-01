@@ -8,6 +8,17 @@ fingerprint, per-chunk BCH variant) use
 
 > **GUI form:** see [GUI Forms › mk › decode](#gui-form-mk-decode).
 
+## Outline {#mk-decode-outline}
+
+- [`--in`](#mk-decode-in) — read `mk1` strings from a file, one per line
+- [`--json`](#mk-decode-json) — emit structured JSON on stdout
+
+## `--in` {#mk-decode-in}
+
+Path. Reads `mk1` strings from FILE, one per line, instead of (or in
+addition to) the positional `mk1-strings`. Display separators are
+stripped, so a card transcribed in grouped form re-ingests.
+
 ## `--json` {#mk-decode-json}
 
 Boolean. Emit a structured JSON object on stdout (fields:

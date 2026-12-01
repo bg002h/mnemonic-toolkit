@@ -29,11 +29,11 @@ those chrome elements are out of the generated form render and are
 described in prose below.
 
 The `Pinned: <cli> <version>` banner the GUI shows above each form
-(e.g. `Pinned: mnemonic 0.105.1`) is the CLI release the GUI was
+(e.g. `Pinned: mnemonic 0.108.0`) is the CLI release the GUI was
 **built against**, written in the same format as that CLI's
 `--version` output. The GUI does not read the installed binary's
 version; compare it yourself (`mnemonic --version`). The banner is
-distinct from the git-tag form `mnemonic-toolkit-v0.105.1` that lives
+distinct from the git-tag form `mnemonic-toolkit-v0.108.0` that lives
 in `docs/manual-gui/pinned-upstream.toml` and drives CI install. The
 two artifacts pin the same release; only their string formats
 differ.
@@ -63,7 +63,7 @@ you click **Run** for the first time.
 The first time you open the GUI, the active tab is `mnemonic` and
 the subcommand selector is set to `bundle`. The bundle form opens on
 the seeded defaults shown in the render above — `--network mainnet`
-and a `bip44` single-sig `--template`, with the multisig-only
+and a `bip44` single-sig `--scheme`, with the multisig-only
 `--multisig-path-family` (default `bip48`) and `--threshold` greyed
 out because the template is single-sig, `--account` left unset, and an
 empty slot editor (0 rows). These defaults are visible scaffolding so
@@ -95,11 +95,12 @@ option corresponds to `mk encode`.
 
 ## Fill in a positional — paste the canonical mk1
 
-Paste the canonical worked-example mk1 string into the
-`mk1-strings` text field:
+Paste the canonical worked-example `mk1` card, both of its chunks, into
+the `mk1-strings` text field (one string per row):
 
 ```text
 mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
+mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
 ```
 
 This mk1 is the *master-key card* derived from the canonical
@@ -110,7 +111,7 @@ authority on their own. As you type, the `Preview:` line updates
 in real time:
 
 ```text
-Preview: mk inspect mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
+Preview: mk inspect mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
 ```
 
 The argv assembly rules are the same ones the CLI manual documents;

@@ -1,0 +1,12 @@
+warning: argument 4 (50 characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.
+  Use a private channel next time:
+        ms verify --in FILE      # read the ms1 from a file
+        ms verify -              # or pipe it on stdin
+
+      TO PURGE WHAT ALREADY LEAKED -- match on the COMMAND, never on the secret, or you type it into history a second time. Run ALL of the steps: your shell is still holding that entry in MEMORY, so editing the history FILE alone changes nothing and the entry is written back when you exit.
+          zsh:    fc -W; sed -i '/\bms verify\b/d' "$HISTFILE"; h=$HISTSIZE; HISTSIZE=0; HISTSIZE=$h; fc -R
+          bash:   history -w; sed -i '/\bms verify\b/d' "$HISTFILE"; history -c; history -r
+          fish:   history clear-session
+          (fish's recipe clears the whole session's history, not just the leaked line -- unrelated commands from this shell go with it, and entries from EARLIER fish sessions are not reached, so run it in the shell that leaked. Every `history delete` spelling has to be handed the secret to match on at a prompt that records it, and --prefix blocks on that prompt without deleting anything.)
+          and `shred -u` any file you pasted it from.
+      (On zsh, `history -d` does NOT delete -- -d prints timestamps. It would report success and purge nothing. Editing the file on its own is the SAME trap, measured on stock zsh 5.9.2 and bash 5: the entry is only in memory, sed exits 0 having changed a file that never held it, and the shell saves it at exit anyway.)

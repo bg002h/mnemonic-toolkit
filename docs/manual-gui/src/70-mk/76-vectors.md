@@ -55,7 +55,7 @@ mode.
 The output panel renders the indented JSON corpus on stdout. The
 top-level object has fields `family_token`, `schema`, and
 `vectors`; the `vectors` array carries one entry per fixture
-(41 fixtures at the pinned `mk-cli v0.13.0`, whose `family_token`
+(41 fixtures at the pinned `mk-cli v0.18.0`, whose `family_token`
 reads `mk-codec 0.5`).
 
 ## Worked example — per-fixture files
