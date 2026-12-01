@@ -29,24 +29,24 @@ for this manual:
 - `mk-cli-v0.18.0`
 
 The toolkit installer installs these, except a newer `mnemonic` (next
-section). Run each binary with `--version` to compare. The GUI checks only before a **Run that
-carries a secret**: it asks the binary for `--version` and refuses the
-Run unless the binary is the expected CLI at the pinned version or
-newer. The refusal says why (for example *"the `ms` this GUI runs is
-version 0.21.0, older than the pinned ms 0.22.0"*), names the channel
-this OS's Run uses (private channels on Linux; the command line with
-`--allow-argv-secret` on macOS and Windows), warns that the copied
-command (Copy buttons) is not safe with that binary either, and asks
-you to install the pinned version or newer so that it is the one found
-first on the search path. A Run with no secret is not checked. The
-GUI's secret channels were measured against exactly these binaries, so
-an older release can misread or refuse the channel spellings the GUI
-writes (for example `ms derive --passphrase @env:…` before `ms`
-0.20); below `mnemonic` 0.104.0 even the macOS/Windows interim path
-fails (older releases reject its `--allow-argv-secret`). See
-[Version pinning](#version-pinning). Re-run the toolkit installer to
-put its releases in place; the next section lists the one it installs
-newer than these.
+section). Run each binary with `--version` to compare. The GUI checks
+only before a **Run that carries a secret**: it asks the binary for
+`--version` and refuses the Run unless the binary is the expected CLI
+at the pinned version or newer. The refusal says why (for example
+*"the `ms` this GUI runs is version 0.21.0, older than the pinned ms
+0.22.0"*), names the channel this OS's Run uses (private channels on
+Linux; the command line with `--allow-argv-secret` on macOS and
+Windows), warns that the copied command (Copy buttons) is not safe
+with that binary either, and asks you to install the pinned version or
+newer so that it is the one found first on the search path. A Run with
+no secret is not checked. The GUI's secret channels were measured
+against exactly these binaries, so an older release can misread or
+refuse the channel spellings the GUI writes (for example `ms derive
+--passphrase @env:…` before `ms` 0.20); below `mnemonic` 0.104.0 even
+the macOS/Windows interim path fails (older releases reject its
+`--allow-argv-secret`). See [Version pinning](#version-pinning).
+Re-run the toolkit installer to put its releases in place; the next
+section lists the one it installs newer than these.
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
@@ -60,13 +60,15 @@ Repair form does not offer; use them in a terminal.
 
 - **Export Wallet and Restore with `--format sparrow` on an unsorted
   multisig.** On Export Wallet, a `wsh-multi` or `sh-wsh-multi`
-  `--scheme`, and on Restore, `md1` cards of such a wallet, are now
-  refused (exit 2, nothing on stdout; the error begins `error: --format
+  `--scheme`, or a `--from-import-json` envelope or `--descriptor` whose
+  script is `multi(…)`, and on Restore, `md1` cards of such a wallet, are
+  now refused (exit 2, nothing on stdout; the error begins `error: --format
   sparrow cannot faithfully export an UNSORTED multisig`), where 0.108.0
-  wrote a Sparrow file at exit 0. Sparrow sorts the keys of every
+  wrote a Sparrow file at exit 0 (a `--descriptor` was refused there too,
+  with exit 64). Sparrow sorts the keys of every
   multisig it imports, so that file watched addresses that are not the
   wallet's. Choose `descriptor` or `bitcoin-core` in the `--format`
-  dropdown, or a `sortedmulti` scheme if the wallet is sorted. The same
+  dropdown, or, on the `--scheme` path, a `sortedmulti` scheme if the wallet is sorted. The same
   refusal for `electrum`, `coldcard`, `coldcard-multisig`, `jade` and
   `green` no longer suggests `--format sparrow`.
 - **Export Wallet with `--from-import-json` and a use-site other than
@@ -98,15 +100,23 @@ Repair form does not offer; use them in a terminal.
   channel next time:` and a shell-history purge recipe. The run's
   output and exit code are unchanged. The GUI does not run the CLI
   through a shell, so nothing reached a shell history and the recipe
-  does not apply. A seed phrase gets the one line as before. On Linux
-  the GUI sends the share over a private channel, and nothing changes.
-- **Errors no longer repeat what you typed.** An error about a value
+  does not apply. A seed phrase gets the one line as before. On Restore and Verify Nonce
+  the block says instead `It was not taken as ms1 input` and that the verb
+  `takes no ms1 card`. Both are wrong: the share was used, and the output
+  is what 0.108.0 printed. On Linux
+  the GUI sends the share over a private channel, and nothing changes. On any system, a share typed into a field that is
+  not secret (for example the Repair or Inspect form's `--mk1` or `--md1`)
+  went on the command line with 0.108.0 too; 0.109.0 now adds the same
+  block before its error. Its `It was taken as ms1 input` is wrong there:
+  the run refused the value (exit 2). Move the share to the `--ms1` field.
+- **Some errors no longer repeat what you typed.** An error about a value
   names its place on the command line and its length instead of the
-  value. On the Repair form, an `--mk1` value with an unknown prefix
+  value (others, such as a bad `--origin` path, still quote it). On the Repair form, an `--mk1` value with an unknown prefix
   now gives `error: --mk1 expects a value with HRP 'mk'; argument N (L
   characters) has no recognisable HRP; the value is not shown` and a
-  `hint:` line, where 0.108.0 printed `got 'zz'` (the prefix typed);
-  on Export Wallet, a `--descriptor` that does not parse now names `the
+  `hint:` line (its commands are for a terminal; the recipe it mentions is not
+  printed), where 0.108.0 printed `got 'zz'` (the prefix typed);
+  on Export Wallet, a long `--descriptor` that does not parse now names `the
   --descriptor value (argument N, L characters)`. The exit codes are
   unchanged.
 
