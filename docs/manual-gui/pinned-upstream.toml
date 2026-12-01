@@ -122,3 +122,6 @@ toolkit-tag-implied = "mnemonic-toolkit-v0.108.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.22.1"
 ms-cli-tag-implied  = "ms-cli-v0.22.0"
 mk-cli-tag-implied  = "mk-cli-v0.18.0"
+
+[installer-ahead]
+toolkit-tag-implied = "mnemonic-toolkit-v0.109.0"
