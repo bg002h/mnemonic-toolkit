@@ -412,7 +412,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `REGULAR_MASK` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `REGULAR_SHIFT` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `render_codex32_grouped` | [md-codec Rust API](#md-codec-rust-api) |
-| `render_grouped` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
+| `render_grouped` | [md-codec Rust API](#md-codec-rust-api), [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `RESERVED_NOT_EMITTED_V01` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `reserved-prefix byte (ms1)` | [ms1 Wire Format](#ms1-wire-format) |
 | `reserved-prefix byte (v0.2)` | [Future Shares](#future-shares) |

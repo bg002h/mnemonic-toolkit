@@ -53,7 +53,7 @@ restore).
 ### `LANGUAGES` (`mnemonic` tab, 10 values, fused tokens) {#dropdown-languages-mnemonic}
 
 Used by `mnemonic bundle` / `verify-bundle` / `convert` /
-`export-wallet` / `derive-child` / `final-word` /
+`derive-child` / `final-word` /
 `seed-xor-split` / `seed-xor-combine` / `slip39-split` /
 `slip39-combine` `--language`.
 

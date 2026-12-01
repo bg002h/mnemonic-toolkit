@@ -1,5 +1,0 @@
-[ mk > repair ]
-  --in         path  -> <empty>
-  --json       checkbox  -> [ ] off
-  mk1-strings  positional...  -> <empty>
-  [ Run ]

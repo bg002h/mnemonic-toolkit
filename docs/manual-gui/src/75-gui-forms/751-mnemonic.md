@@ -1,6 +1,6 @@
 # `mnemonic` GUI forms {#gui-forms-mnemonic}
 
-Screenshots and structural form renders for all 32 subcommands on the **`mnemonic`** tab. See the [GUI Forms reference overview](#gui-forms-reference) for how to read a screenshot and a render and what `<masked>`, `(required)`, and `[disabled]` mean. Each form's prose, per-flag reference, and worked example live in its own subcommand chapter, reached from the `> **GUI form:**` cross-link there.
+Screenshots and structural form renders for all 34 subcommands on the **`mnemonic`** tab. See the [GUI Forms reference overview](#gui-forms-reference) for how to read a screenshot and a render and what `<masked>`, `(required)`, and `[disabled]` mean. Each form's prose, per-flag reference, and worked example live in its own subcommand chapter, reached from the `> **GUI form:**` cross-link there.
 
 ## `mnemonic addresses` {#gui-form-mnemonic-addresses}
 

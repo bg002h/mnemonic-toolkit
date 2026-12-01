@@ -109,7 +109,7 @@ What the BCH does *not* protect against:
 
 ## Note on the retired long code
 
-md1 carried a long code in v0.x — used for payloads exceeding the regular envelope. v0.12 introduced bit-aligned chunking (multiple regular-code cards carrying a chunked payload), which subsumed the long code's role; the long-code path was dropped at the same time. The `md` CLI retains `--force-long-code` as a no-op flag for backward-compat in pipelines that pass it; the flag has no effect at v0.30+.
+md1 carried a long code in v0.x — used for payloads exceeding the regular envelope. v0.12 introduced bit-aligned chunking (multiple regular-code cards carrying a chunked payload), which subsumed the long code's role; the long-code path was dropped at the same time. The `md` CLI refuses `--force-long-code` with exit 64.
 
 ms1 inherits BIP-93's regular + long codes unchanged. mk1's situation mirrors md1's (regular only).
 

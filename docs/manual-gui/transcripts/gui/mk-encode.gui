@@ -11,7 +11,5 @@
   --from-md1-set        path  (repeating) -> <empty>
   --privacy-preserving  checkbox  -> [ ] off
   --chunk-set-id        text  -> <empty>
-  --force-chunked       checkbox  -> [ ] off
-  --force-long-code     checkbox  -> [ ] off
   --json                checkbox  -> [ ] off
   [ Run ]

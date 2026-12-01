@@ -214,13 +214,19 @@ def extract(upstream_root: Path) -> dict:
     if not schema_dir.is_dir():
         raise SystemExit(f"schema dir not found: {schema_dir}")
 
+    # Slices shared by every tab live in mod.rs and reach each tab file
+    # through `use super::NAME;` (SEPARATORS since mnemonic-gui v0.65.0).
+    # A tab file's own decl of the same name wins.
+    mod_rs = schema_dir / "mod.rs"
+    shared_slices = _collect_named_slices(_read(mod_rs)) if mod_rs.is_file() else {}
+
     out = {"tabs": {}}
     for tab in TAB_FILES:
         rs = schema_dir / f"{tab}.rs"
         if not rs.is_file():
             raise SystemExit(f"schema file not found: {rs}")
         src = _read(rs)
-        named_slices = _collect_named_slices(src)
+        named_slices = {**shared_slices, **_collect_named_slices(src)}
         subcommands = _collect_subcommands(src)
 
         tab_entry = {"subcommands": {}}

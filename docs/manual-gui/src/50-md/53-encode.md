@@ -30,7 +30,6 @@ is chosen).
 - [`--fingerprint`](#md-encode-fingerprint) — master fingerprint for `@i` (repeating)
 - [`--network`](#md-encode-network) — Bitcoin network (default `mainnet`)
 - [`--force-chunked`](#md-encode-force-chunked) — force chunked encoding even for short policies
-- [`--force-long-code`](#md-encode-force-long-code) — force the long BCH code even when regular suffices
 - [`--policy-id-fingerprint`](#md-encode-policy-id-fingerprint) — print the freshly-computed PolicyId fingerprint after the phrase
 - [`--json`](#md-encode-json) — emit JSON output
 - [`--in`](#md-encode-in) — read the BIP 388 template from a file
@@ -48,7 +47,7 @@ range minimum, `0`) for an explicit value.
 
 **Cosmetic only — non-load-bearing.** Intake strips separators, so
 a grouped card and an unbroken card both re-ingest identically on
-[`md decode`](#md-decode), [`md repair`](#md-repair), and every
+[`md decode`](#md-decode), `md repair`, and every
 other md-tab consumer. `--json` output always stays unbroken
 regardless of this setting.
 
@@ -192,17 +191,6 @@ single-chunk size threshold).
 Use case: cross-implementation conformance testing — verifies
 that downstream parsers accept the multi-chunk form even when
 the canonical encoding would have used a single chunk.
-
-## `--force-long-code` {#md-encode-force-long-code}
-
-Boolean. **No-op since md-cli v0.12.0** — the long-code mode was
-dropped upstream. The flag is accepted for forward-compat but
-has no effect (status: wont-fix at md-cli v0.15.2 per
-`crates/md-cli/src/cmd/encode.rs:90-94`). Default off.
-
-Originally intended to force the long BCH error-correcting code
-variant even when the policy fit within the regular-code budget;
-the regular code is now used unconditionally.
 
 ## `--policy-id-fingerprint` {#md-encode-policy-id-fingerprint}
 

@@ -75,7 +75,6 @@ syntax and refusal table at the matching per-flag section.
 [`--bitcoin-core-version`](#mnemonic-export-wallet-bitcoin-core-version) ·
 [`--descriptor`](#mnemonic-export-wallet-descriptor) ·
 [`--format`](#mnemonic-export-wallet-format) ·
-[`--language`](#mnemonic-export-wallet-language) ·
 [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) ·
 [`--network`](#mnemonic-export-wallet-network) ·
 [`--output`](#mnemonic-export-wallet-output) ·
@@ -155,7 +154,6 @@ syntax and refusal table at the matching per-flag section.
 [`--context`](#md-encode-context) ·
 [`--fingerprint`](#md-encode-fingerprint) ·
 [`--force-chunked`](#md-encode-force-chunked) ·
-[`--force-long-code`](#md-encode-force-long-code) ·
 [`--from-policy`](#md-encode-from-policy) ·
 [`--json`](#md-encode-json) ·
 [`--key`](#md-encode-key) ·
@@ -206,8 +204,8 @@ syntax and refusal table at the matching per-flag section.
 [`--experimental`](#md-compose-experimental) ·
 [`--json`](#md-compose-json) ·
 [`--md-only`](#md-compose-md-only) ·
-[`--path`](#md-compose-path) ·
 [`--scheme`](#md-compose-scheme) ·
+[`--spend-path`](#md-compose-spend-path) ·
 [`--unspendable`](#md-compose-unspendable) ·
 [`--wrapper`](#md-compose-wrapper)
 
@@ -302,8 +300,6 @@ syntax and refusal table at the matching per-flag section.
 
 ### `mk encode` {#flag-index-mk-encode}
 
-[`--force-chunked`](#mk-encode-force-chunked) ·
-[`--force-long-code`](#mk-encode-force-long-code) ·
 [`--from-md1`](#mk-encode-from-md1) ·
 [`--json`](#mk-encode-json) ·
 [`--origin-fingerprint`](#mk-encode-origin-fingerprint) ·

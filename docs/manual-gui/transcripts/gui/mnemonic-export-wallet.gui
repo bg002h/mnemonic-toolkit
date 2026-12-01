@@ -4,7 +4,6 @@
   --threshold               number  -> <unset> [disabled]
   --multisig-path-family    dropdown[bip48,bip87]  -> bip48 [disabled]
   --network                 dropdown[mainnet,testnet,signet,regtest]  -> mainnet
-  --language                dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --account                 number  -> <unset>
   --format                  dropdown[bitcoin-core,bitcoin-core-addresses,bip388,coldcard,coldcard-multisig,jade,sparrow,specter,electrum,green,bsms,descriptor,coldcard-edge]  -> bitcoin-core
   --allow                   dropdown[malleable,mixed-timelock,repeated-keys,resource-limit,sigless-branch]  (repeating) -> malleable

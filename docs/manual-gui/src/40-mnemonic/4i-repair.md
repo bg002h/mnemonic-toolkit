@@ -19,8 +19,9 @@ The worked example repairs a deliberately-corrupted zero-entropy `ms1`
 card. **Never engrave or fund** any wallet recovered from a
 demonstration card. A corrected `ms1` is master key material; the
 `--ms1` field is secret-bearing. The card is never drawn on
-screen — on Linux it goes over stdin (`--ms1 -`), on macOS and Windows
-the modal masks it as `••••` (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
+screen — on Linux it goes through the GUI's own environment variable
+(`--ms1 @env:MNEMONIC_GUI_S0`), on macOS and Windows the modal masks it
+as `••••` (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › repair](#gui-form-mnemonic-repair).
@@ -29,10 +30,9 @@ the modal masks it as `••••` (see [Secret channels](#secret-channels)). 
 command-line `mnemonic repair` also repairs an `mt1` set (`--mt1`, read
 from `--in FILE` or stdin) and gained `--in`, `--out`, `--elide-prefix`,
 `--group-size`, `--separator` and `--allow-world-readable`, plus
-positional strings routed by HRP. This form does not show them yet: it
-follows the pinned GUI schema, and the GUI release that pins this
-toolkit adds them (an `mt1` set and an `ms1` card are sent on stdin,
-never on the command line). `md repair`, `mk repair` and `mt repair`
+positional strings routed by HRP. This form shows `--mt1` and those
+six flags (sections below); it does not take positional strings.
+`md repair`, `mk repair` and `mt repair`
 are hidden and deprecated in favour of `mnemonic repair`. On the command
 line an `ms1` card or an `mt1` string given as a positional is accepted
 and read as given on `repair`, `inspect`, `verify-bundle` and
@@ -51,6 +51,13 @@ chapter.
 - [`--json`](#mnemonic-repair-json) — emit a single JSON envelope instead of the text repair report
 - [`--max-indel`](#mnemonic-repair-max-indel) — insert/delete recovery budget for length-mismatch chunks (0..=4; default 0)
 - [`--max-subst`](#mnemonic-repair-max-subst) — substitution budget alongside the indels (0..=4; default 0)
+- [`--mt1`](#mnemonic-repair-mt1) — repair an `mt1` set with `mt`'s own repair
+- [`--in`](#mnemonic-repair-in) — read the strings from FILE
+- [`--out`](#mnemonic-repair-out) — also write the repaired `ms1` (or `mt1` set) to FILE, created `0600`; overwrites
+- [`--elide-prefix`](#mnemonic-repair-elide-prefix) — with `--mt1`: elide every chunk but chunk 1
+- [`--group-size`](#mnemonic-repair-group-size) — with `--mt1`: group each printed `mt1` string (0..=65535; default 0)
+- [`--separator`](#mnemonic-repair-separator) — with `--mt1`: the group separator (`space` only)
+- [`--allow-world-readable`](#mnemonic-repair-allow-world-readable) — with `--mt1`: proceed even though stdout is a world-readable file
 
 ## `--ms1` {#mnemonic-repair-ms1}
 
@@ -108,6 +115,55 @@ A recovery that consumed a substitution is printed as a **VERIFY-ME**
 candidate (exit 20) rather than a confident correction — verify each
 candidate against an independent source before trusting it.
 
+## `--mt1` {#mnemonic-repair-mt1}
+
+Boolean flag. Repair an `mt1` set (a transaction's strings) with `mt`'s
+own repair: the same output, refusals and exit status as `mt repair`. A
+plain switch: the set is the positionals, then the `--in FILE` lines.
+Alone in a call: no other kind, `--json`, `--max-indel` or
+`--max-subst`.
+
+## `--in` {#mnemonic-repair-in}
+
+Path widget. Read the strings from FILE. Without `--mt1`: `md1`, `mk1`
+and `ms1` strings, one per line, combinable with typed strings. With
+`--mt1`: the `mt1` set.
+
+## `--out` {#mnemonic-repair-out}
+
+Path widget. Also write the repaired `ms1` (or, with `--mt1`, the
+repaired `mt1` set) to FILE, created `0600`. **Overwrites** an existing
+file. Only with `--ms1` or `--mt1`.
+
+## `--elide-prefix` {#mnemonic-repair-elide-prefix}
+
+Boolean flag. With `--mt1`: elide every chunk but chunk 1, by chunk
+number (as `mt repair --elide-prefix`).
+
+## `--group-size` {#mnemonic-repair-group-size}
+
+Number widget (0..=65535; default 0). With `--mt1`: group each printed
+`mt1` string in groups of N characters; `0` (the default) prints it
+unbroken.
+
+## `--separator` {#mnemonic-repair-separator}
+
+Dropdown widget with one value, `space` (the default). With `--mt1`:
+the group separator.
+
+### Outline {#mnemonic-repair-separator-outline}
+
+- [`space`](#mnemonic-repair-separator-space)
+
+### `space` {#mnemonic-repair-separator-space}
+
+Default. The only separator offered.
+
+## `--allow-world-readable` {#mnemonic-repair-allow-world-readable}
+
+Boolean flag. With `--mt1`: proceed even though stdout is a
+world-readable file.
+
 ## Exit codes
 
 The GUI surfaces the toolkit exit code in the output panel:
@@ -131,8 +187,8 @@ appendix). Bit 16 in any code means a correction was applied: the
 plate is damaged, so re-engrave it. Bit 4 means nothing checked the
 correction a second time — always true for `--ms1` (a bearer secret
 with no cross-chunk hash) and for a single non-chunked `--md1` string —
-so verify it before trusting it. See [`ms repair`](#ms-repair), [`mk
-repair`](#mk-repair), and [`md repair`](#md-repair) for each sibling
+so verify it before trusting it. See [`ms repair`](#ms-repair), `mk
+repair`, and `md repair` for each sibling
 CLI's own table.
 
 **Version scoping.** A `mnemonic` released before the constellation
@@ -155,12 +211,13 @@ output panel](#run-and-read-the-output-panel)).
 
 3. Leave `--max-indel` and `--max-subst` at `0` (a single substitution
    is within the base BCH correction budget).
-4. On Linux the `Preview:` line resembles (on macOS and Windows the
-   card shows as `--ms1 ••••`):
+4. On Linux the `Preview:` line resembles (the card goes through the
+   GUI's own environment variable; on macOS and Windows it shows as
+   `--ms1 ••••`):
 
    ```text
-   mnemonic repair --ms1 -
-     --ms1 ← stdin via `-` (typed)
+   mnemonic repair --ms1 @env:MNEMONIC_GUI_S0
+     --ms1 ← env MNEMONIC_GUI_S0 (typed)
    ```
 
 5. Click **Run**; redact-confirm in the modal.

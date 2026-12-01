@@ -1,5 +1,0 @@
-[ md > repair ]
-  --json       checkbox  -> [ ] off
-  --in         path  -> <empty>
-  md1-strings  positional...  -> <empty>
-  [ Run ]

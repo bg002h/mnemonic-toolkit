@@ -36,8 +36,6 @@ runtime UsageError surfaces if both are empty.
 - [`--policy-id-stub`](#mk-encode-policy-id-stub) — explicit 4-byte hex policy-id stub (repeating)
 - [`--from-md1`](#mk-encode-from-md1) — derive `--policy-id-stub` from an `md1` (repeating)
 - [`--privacy-preserving`](#mk-encode-privacy-preserving) — omit fingerprint from the mk1 (XOR with `--origin-fingerprint`)
-- [`--force-chunked`](#mk-encode-force-chunked) — force chunked output even when single-string would fit (reserved for v0.2)
-- [`--force-long-code`](#mk-encode-force-long-code) — force long-code BCH variant (reserved for v0.2)
 - [`--json`](#mk-encode-json) — emit a single JSON object instead of one mk1 string per line
 - [`--chunk-set-id`](#mk-encode-chunk-set-id) — pin the 20-bit `chunk_set_id` (conformance fixtures only)
 - [`--in`](#mk-encode-in) — read the key records from a file (one `[fingerprint/path]xpub` per line)
@@ -149,21 +147,6 @@ under the same master) and the operator prefers a wallet-policy-only
 binding via `--policy-id-stub` or `--from-md1`. The decoded card
 shows `origin_fingerprint: (omitted, privacy-preserving mode)`
 for these.
-
-## `--force-chunked` {#mk-encode-force-chunked}
-
-Boolean. **Reserved for v0.2 — no-op at v0.3.1.** mk-codec
-auto-dispatches the chunked-vs-single decision based on payload
-size at v0.3.1 (see help string at
-`crates/mk-cli/src/cmd/encode.rs:42-43`). The flag remains in the
-schema for forward-compatibility.
-
-## `--force-long-code` {#mk-encode-force-long-code}
-
-Boolean. **Reserved for v0.2 — no-op at v0.3.1.** mk-codec
-auto-dispatches the BCH-code variant (regular vs long) based on
-chunk count today. The flag remains in the schema for
-forward-compatibility.
 
 ## `--json` {#mk-encode-json}
 
