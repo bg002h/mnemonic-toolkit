@@ -72,9 +72,11 @@ pub struct RepairArgs {
 
     /// Repair an mt1 set (a transaction's strings) with `mt`'s own repair:
     /// the same output, refusals and exit status as `mt repair`. A plain
-    /// switch: the set is read from `--in FILE`, else from stdin, never from
-    /// the command line (mt1 strings are bearer). Alone in a call: no other
-    /// kind, `--json`, `--max-indel` or `--max-subst`.
+    /// switch: the set is the positionals (a `-` reads stdin at its place),
+    /// then the `--in FILE` lines. An mt1 string on the command line is used
+    /// as given, with a warning that it is in your shell history (mt1 strings
+    /// are bearer). Alone in a call: no other kind, `--json`, `--max-indel` or
+    /// `--max-subst`.
     #[arg(long)]
     pub mt1: bool,
 
@@ -84,9 +86,10 @@ pub struct RepairArgs {
     #[arg(long = "in", value_name = "FILE")]
     pub input: Option<std::path::PathBuf>,
 
-    /// Write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE,
-    /// created 0600, instead of stdout; the report stays on stdout. Only with
-    /// --ms1 or --mt1. A corrected string that is not a card is not written.
+    /// Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE,
+    /// created 0600. With --ms1, stdout still carries the report and the repaired
+    /// string, as `ms repair --out` does; with --mt1, nothing goes to stdout. Only
+    /// with --ms1 or --mt1. A corrected string that is not a card is not written.
     #[arg(long, value_name = "FILE")]
     pub out: Option<std::path::PathBuf>,
 

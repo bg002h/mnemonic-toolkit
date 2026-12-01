@@ -894,3 +894,50 @@ fn mt1_other_kind_on_stdin_is_refused_alone() {
         "{err}"
     );
 }
+
+// ---- tk#239 whole-diff review s1 I-2, M-2: help texts say what runs -------
+
+/// The `--help` text of `args`, whitespace-normalised.
+fn help(args: &[&str]) -> String {
+    let (code, out, err) = binary(args, "");
+    assert_eq!(code, Some(OK), "{err}");
+    String::from_utf8(out)
+        .unwrap()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[test]
+fn repair_out_help_says_where_the_ms1_goes() {
+    // I-2 (SECRET): with --ms1 the repaired string is also on stdout, as `ms
+    // repair --out` does; the help may not say "instead of stdout".
+    let h = help(&["repair", "--help"]);
+    assert!(!h.contains("instead of stdout"), "{h}");
+    assert!(
+        h.contains(
+            "Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE, \
+             created 0600. With --ms1, stdout still carries the report and the repaired \
+             string, as `ms repair --out` does; with --mt1, nothing goes to stdout. Only \
+             with --ms1 or --mt1. A corrected string that is not a card is not written"
+        ),
+        "{h}"
+    );
+}
+
+#[test]
+fn argv_card_help_no_longer_says_refused() {
+    // M-2 (SECRET): an inline card or mt1 string on argv is used as given,
+    // with a warning (Batch 5/5b); no help says it is refused or never read
+    // from the command line.
+    let h = help(&["repair", "--help"]);
+    assert!(!h.contains("never from the command line"), "{h}");
+    for verb in ["verify-bundle", "import-wallet"] {
+        let h = help(&[verb, "--help"]);
+        assert!(!h.contains("REFUSED"), "{verb}: {h}");
+        assert!(
+            h.contains("An inline card on argv is used as given, with a warning"),
+            "{verb}: {h}"
+        );
+    }
+}
