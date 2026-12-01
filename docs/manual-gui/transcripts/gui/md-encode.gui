@@ -9,7 +9,6 @@
   --fingerprint            text  (repeating) -> <empty>
   --network                dropdown[mainnet,testnet,signet,regtest]  -> mainnet
   --force-chunked          checkbox  -> [ ] off
-  --force-long-code        checkbox  -> [ ] off
   --policy-id-fingerprint  checkbox  -> [ ] off
   --json                   checkbox  -> [ ] off
   --in                     path  -> <empty>

@@ -14,12 +14,12 @@ descriptions and hash digests, never keys or preimages. The
 run-confirm modal does not fire.
 
 Two input modes, one of which you must choose: a list of
-[`--path`](#md-compose-path) rows **or** one
+[`--spend-path`](#md-compose-spend-path) rows **or** one
 [`--scheme`](#md-compose-scheme). The conditional-visibility engine
 (`form::conditional::md_compose`) marks both **Required** while
 neither has a value, and greys out the other once you fill one (the
-CLI refuses the pair: `error: the argument '--path <PATH>' cannot be
-used with '--scheme <PRESET>'`, exit 64).
+CLI refuses the pair: `error: the argument '--spend-path <SPEND_PATH>' cannot be
+used with '--scheme <SCHEME>'`, exit 64).
 [`--unspendable`](#md-compose-unspendable) is greyed unless
 [`--wrapper`](#md-compose-wrapper) is `tr`, because md refuses it for
 the other wrappers (exit 2).
@@ -29,8 +29,8 @@ the other wrappers (exit 2).
 ## Outline {#md-compose-outline}
 
 - [`--wrapper`](#md-compose-wrapper) — script wrapper: `tr`, `wsh`, `sh-wsh` or `sh` (required)
-- [`--path`](#md-compose-path) — one spend path; repeating, in the order you list them (XOR with `--scheme`)
-- [`--scheme`](#md-compose-scheme) — one of the six named wallet schemes (XOR with `--path`)
+- [`--spend-path`](#md-compose-spend-path) — one spend path; repeating, in the order you list them (XOR with `--scheme`)
+- [`--scheme`](#md-compose-scheme) — one of the six named wallet schemes (XOR with `--spend-path`)
 - [`--experimental`](#md-compose-experimental) — admit key-less paths and unsorted-where-sorted-was-legal, with a warning
 - [`--json`](#md-compose-json) — emit the template, slot map and marks as JSON
 - [`--unspendable`](#md-compose-unspendable) — which unspendable taproot internal key to use (`tr` only)
@@ -69,25 +69,26 @@ address format.
 
 Legacy P2SH.
 
-## `--path` {#md-compose-path}
+## `--spend-path` {#md-compose-spend-path}
 
 Repeating Text widget, one spend path per row, **in the order you
 list them** — the order is meaningful, and the GUI passes the rows in
-that order (`--path 2of3 --path 1of1,older=26280`). The grammar is
+that order (`--spend-path 2of3 --spend-path 1of1,older=26280`). The grammar is
 `<k>of<n>[,older=N|older=Nu|after=H|after=Tt][,<hash>=HEX][,unsorted]`,
 or `keyless,<hash>=HEX[,older=..|after=..]` for a path with no key,
 where `<hash>` is `sha256` / `hash256` (64 hex) or `ripemd160` /
 `hash160` (40 hex), at most one per path. A key-less path needs
 [`--experimental`](#md-compose-experimental). A digest for a `<hash>=`
 term comes from [`ms hashlock`](#ms-hashlock), whose engraving card
-prints a ready-made `--path keyless,<kind>=<digest>` line.
+prints a ready-made `--path keyless,<kind>=<digest>` line (`--path` is
+md's hidden alias for `--spend-path`).
 
 ## `--scheme` {#md-compose-scheme}
 
 Text widget. One of the six named wallet schemes,
 `<name>[,<k>of<n>]*[,<param>=<value>]*`, for example
 `kofn-recovery,2of3,older=26280`. Mutually exclusive with
-[`--path`](#md-compose-path).
+[`--spend-path`](#md-compose-spend-path).
 
 ## `--experimental` {#md-compose-experimental}
 
@@ -145,11 +146,11 @@ sign, so you need some other way to spend from it.
 
 1. **md** tab; pick **Compose (spend paths -> wallet policy)**.
 2. `--wrapper`: `wsh`.
-3. Add a `--path` row: `2of3`.
+3. Add a `--spend-path` row: `2of3`.
 4. **Run** (no confirm dialog; nothing here is secret).
 
 ```text
-argv: md compose --wrapper wsh --path 2of3
+argv: md compose --wrapper wsh --spend-path 2of3
 exit: 0 — done, every check passed
 stdout:
 wsh(sortedmulti(2,@0/48'/0'/0'/2'/<0;1>/*,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))
@@ -171,8 +172,8 @@ an `or_d` script.
 
 | Trigger | Refusal |
 |---|---|
-| Neither `--path` nor `--scheme` | clap, exit 64 (the GUI marks both Required first) |
-| Both `--path` and `--scheme` | clap `cannot be used with`, exit 64 (the GUI greys the other) |
+| Neither `--spend-path` nor `--scheme` | clap, exit 64 (the GUI marks both Required first) |
+| Both `--spend-path` and `--scheme` | clap `cannot be used with`, exit 64 (the GUI greys the other) |
 | `--unspendable` with a wrapper other than `tr` | md, exit 2 (the GUI greys the dropdown) |
 | A key-less path without `--experimental` | `md: this policy needs --experimental`, exit 8 |
 | Every known coordinator refuses the policy | md, exit 8, until `--md-only` |

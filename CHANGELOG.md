@@ -8,6 +8,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.23.0` and `mk-cli-v0.19.0`** (were 0.22.1 and
+  0.18.0). The toolkit and ms pins are unchanged, and `first_signed` is unchanged (md 0.20.4, mk 0.14.0; both new
+  releases carry a `.minisig`). The manual's mk-cli install line and the Examples golden move with them.
+- `scripts/install.sh` installs `mnemonic-gui-v0.65.0` (was v0.64.0); `first_signed` for the GUI is 0.63.1; the v0.65.0 release has no musl GUI archive (a musl host still builds the GUI from source).
+
 ## mnemonic-toolkit [0.110.0] — 2026-12-01
 
 - **`export-wallet --language` is hidden and ignored with a note.** export-wallet reads

@@ -62,12 +62,50 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--path",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--from-mk1",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--from-mk1-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--experimental",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-invalid-miniscript",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
           "repeating_flags": [
             "--key",
-            "--fingerprint"
+            "--fingerprint",
+            "--from-mk1",
+            "--seat"
           ]
         },
         "bytecode": {
@@ -75,6 +113,12 @@
             {
               "kind": "Boolean",
               "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
               "repeating": false,
               "variants": []
             }
@@ -109,6 +153,65 @@
           "has_dropdown_or_composite": true,
           "repeating_flags": []
         },
+        "compose": {
+          "flags": [
+            {
+              "kind": "Dropdown",
+              "name": "--wrapper",
+              "repeating": false,
+              "variants": [
+                "tr",
+                "wsh",
+                "sh-wsh",
+                "sh"
+              ]
+            },
+            {
+              "kind": "Text",
+              "name": "--spend-path",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--scheme",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--experimental",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--unspendable",
+              "repeating": false,
+              "variants": [
+                "",
+                "nums",
+                "liana"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--md-only",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--spend-path"
+          ]
+        },
         "decode": {
           "flags": [
             {
@@ -116,10 +219,181 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": false,
           "repeating_flags": []
+        },
+        "decompose": {
+          "flags": [
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--emit",
+              "repeating": false,
+              "variants": [
+                "all",
+                "template",
+                "keys",
+                "fingerprints",
+                "descriptor",
+                "commands"
+              ]
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": [
+                "mainnet",
+                "testnet",
+                "signet",
+                "regtest"
+              ]
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
+        "descriptor": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--template",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--key",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--fingerprint",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--path",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--from-mk1",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--from-mk1-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": [
+                "mainnet",
+                "testnet",
+                "signet",
+                "regtest"
+              ]
+            },
+            {
+              "kind": "Number",
+              "name": "--chain",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--change",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--emit",
+              "repeating": false,
+              "variants": [
+                "",
+                "md1"
+              ]
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--group-size",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--separator",
+              "repeating": false,
+              "variants": [
+                "space"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--verify-against",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--experimental",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-invalid-miniscript",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--key",
+            "--fingerprint",
+            "--from-mk1",
+            "--seat"
+          ]
         },
         "encode": {
           "flags": [
@@ -134,9 +408,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -197,12 +469,6 @@
             },
             {
               "kind": "Boolean",
-              "name": "--force-long-code",
-              "repeating": false,
-              "variants": []
-            },
-            {
-              "kind": "Boolean",
               "name": "--policy-id-fingerprint",
               "repeating": false,
               "variants": []
@@ -210,6 +476,24 @@
             {
               "kind": "Boolean",
               "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--experimental",
               "repeating": false,
               "variants": []
             }
@@ -239,16 +523,22 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": false,
           "repeating_flags": []
         },
-        "repair": {
+        "shape-key": {
           "flags": [
             {
-              "kind": "Boolean",
-              "name": "--json",
+              "kind": "Text",
+              "name": "--descriptor",
               "repeating": false,
               "variants": []
             }
@@ -298,6 +588,24 @@
                 "signet",
                 "regtest"
               ]
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--path",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--experimental",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -312,6 +620,12 @@
       "subcommands": {
         "address": {
           "flags": [
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
             {
               "kind": "Dropdown",
               "name": "--address-type",
@@ -355,6 +669,12 @@
         "decode": {
           "flags": [
             {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
               "kind": "Boolean",
               "name": "--json",
               "repeating": false,
@@ -366,6 +686,12 @@
         },
         "derive": {
           "flags": [
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
             {
               "kind": "Text",
               "name": "--path",
@@ -401,9 +727,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -425,6 +749,18 @@
               "variants": []
             },
             {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
               "kind": "Text",
               "name": "--policy-id-stub",
               "repeating": true,
@@ -437,20 +773,20 @@
               "variants": []
             },
             {
+              "kind": "Path",
+              "name": "--from-md1-set",
+              "repeating": true,
+              "variants": []
+            },
+            {
               "kind": "Boolean",
               "name": "--privacy-preserving",
               "repeating": false,
               "variants": []
             },
             {
-              "kind": "Boolean",
-              "name": "--force-chunked",
-              "repeating": false,
-              "variants": []
-            },
-            {
-              "kind": "Boolean",
-              "name": "--force-long-code",
+              "kind": "Text",
+              "name": "--chunk-set-id",
               "repeating": false,
               "variants": []
             },
@@ -464,7 +800,8 @@
           "has_dropdown_or_composite": true,
           "repeating_flags": [
             "--policy-id-stub",
-            "--from-md1"
+            "--from-md1",
+            "--from-md1-set"
           ]
         },
         "gen-man": {
@@ -482,17 +819,11 @@
         "inspect": {
           "flags": [
             {
-              "kind": "Boolean",
-              "name": "--json",
+              "kind": "Path",
+              "name": "--in",
               "repeating": false,
               "variants": []
-            }
-          ],
-          "has_dropdown_or_composite": false,
-          "repeating_flags": []
-        },
-        "repair": {
-          "flags": [
+            },
             {
               "kind": "Boolean",
               "name": "--json",
@@ -523,6 +854,12 @@
         },
         "verify": {
           "flags": [
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
             {
               "kind": "Text",
               "name": "--xpub",
@@ -674,7 +1011,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--archetype",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "",
@@ -804,9 +1141,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -822,7 +1157,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "bip44",
@@ -1005,9 +1340,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -1064,7 +1397,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "bip44",
@@ -1168,6 +1501,18 @@
                 "p2sh-p2wpkh",
                 "p2tr"
               ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--name-with-passphrase-fp",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--phrase-out-dir",
+              "repeating": false,
+              "variants": []
             },
             {
               "kind": "Boolean",
@@ -1322,7 +1667,7 @@
           "flags": [
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "bip44",
@@ -1371,23 +1716,6 @@
               ]
             },
             {
-              "kind": "Dropdown",
-              "name": "--language",
-              "repeating": false,
-              "variants": [
-                "english",
-                "simplifiedchinese",
-                "traditionalchinese",
-                "czech",
-                "french",
-                "italian",
-                "japanese",
-                "korean",
-                "portuguese",
-                "spanish"
-              ]
-            },
-            {
               "kind": "Number",
               "name": "--account",
               "repeating": false,
@@ -1405,6 +1733,7 @@
               "repeating": false,
               "variants": [
                 "bitcoin-core",
+                "bitcoin-core-addresses",
                 "bip388",
                 "coldcard",
                 "coldcard-multisig",
@@ -1417,6 +1746,24 @@
                 "descriptor",
                 "coldcard-edge"
               ]
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--allow",
+              "repeating": true,
+              "variants": [
+                "malleable",
+                "mixed-timelock",
+                "repeated-keys",
+                "resource-limit",
+                "sigless-branch"
+              ]
+            },
+            {
+              "kind": "Number",
+              "name": "--count",
+              "repeating": false,
+              "variants": []
             },
             {
               "kind": "Path",
@@ -1480,7 +1827,8 @@
           ],
           "has_dropdown_or_composite": true,
           "repeating_flags": [
-            "--slot"
+            "--slot",
+            "--allow"
           ]
         },
         "final-word": {
@@ -1687,9 +2035,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -1750,9 +2096,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -1911,9 +2255,53 @@
               "name": "--max-subst",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--mt1",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--elide-prefix",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--group-size",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--separator",
+              "repeating": false,
+              "variants": [
+                "space"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-world-readable",
+              "repeating": false,
+              "variants": []
             }
           ],
-          "has_dropdown_or_composite": false,
+          "has_dropdown_or_composite": true,
           "repeating_flags": [
             "--mk1",
             "--md1"
@@ -1933,6 +2321,7 @@
               "repeating": false,
               "variants": [
                 "bitcoin-core",
+                "bitcoin-core-addresses",
                 "bip388",
                 "coldcard",
                 "coldcard-multisig",
@@ -1948,7 +2337,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "bip44",
@@ -2113,6 +2502,12 @@
             {
               "kind": "Text",
               "name": "--accept-search-time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--recalibrate-threads",
               "repeating": false,
               "variants": []
             }
@@ -2497,7 +2892,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--scheme",
               "repeating": false,
               "variants": [
                 "bip44",
@@ -2748,6 +3143,109 @@
           "has_dropdown_or_composite": true,
           "repeating_flags": []
         },
+        "verify-nonce": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--from",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--passphrase",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--passphrase-stdin",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--language",
+              "repeating": false,
+              "variants": [
+                "english",
+                "simplifiedchinese",
+                "traditionalchinese",
+                "czech",
+                "french",
+                "italian",
+                "japanese",
+                "korean",
+                "portuguese",
+                "spanish"
+              ]
+            },
+            {
+              "kind": "Text",
+              "name": "--psbt",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--unsigned-psbt",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--signed-tx",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--origin-path",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--input",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--variant",
+              "repeating": false,
+              "variants": [
+                "auto",
+                "rfc6979",
+                "rfc6979-low-r",
+                "bip340-zero-aux"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--show-nonce",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--no-explain",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--origin-path",
+            "--input"
+          ]
+        },
         "word-card": {
           "flags": [
             {
@@ -2916,6 +3414,177 @@
             "--add-path"
           ]
         },
+        "xpub-search-address-of-seed": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--target-address",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--phrase",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--phrase-stdin",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--ms1",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--ms1-stdin",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "NodeValueComposite",
+              "name": "--from",
+              "repeating": true,
+              "variants": [
+                "phrase",
+                "ms1",
+                "entropy",
+                "seedqr"
+              ]
+            },
+            {
+              "kind": "Text",
+              "name": "--passphrase",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--passphrase-stdin",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--language",
+              "repeating": false,
+              "variants": [
+                "english",
+                "simplifiedchinese",
+                "traditionalchinese",
+                "czech",
+                "french",
+                "italian",
+                "japanese",
+                "korean",
+                "portuguese",
+                "spanish"
+              ]
+            },
+            {
+              "kind": "Text",
+              "name": "--descriptor",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--descriptor-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--descriptor-from",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--cosigner",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--min-account",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--number-of-accounts",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--max-account",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--add-path",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--gap-limit",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--external-only",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--independent-paths",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--refugium-seats",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": [
+                "mainnet",
+                "testnet",
+                "signet",
+                "regtest"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--target-address",
+            "--from",
+            "--descriptor-from",
+            "--cosigner",
+            "--add-path"
+          ]
+        },
         "xpub-search-address-of-xpub": {
           "flags": [
             {
@@ -2953,6 +3622,7 @@
               "name": "--address-type",
               "repeating": false,
               "variants": [
+                "",
                 "p2pkh",
                 "p2sh-p2wpkh",
                 "p2wpkh",
@@ -2964,6 +3634,7 @@
               "name": "--network",
               "repeating": false,
               "variants": [
+                "",
                 "mainnet",
                 "testnet",
                 "signet",
@@ -3225,6 +3896,12 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -3254,6 +3931,12 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -3275,7 +3958,7 @@
             },
             {
               "kind": "Dropdown",
-              "name": "--template",
+              "name": "--origin-path",
               "repeating": false,
               "variants": []
             },
@@ -3325,6 +4008,12 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -3343,9 +4032,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -3388,6 +4075,18 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -3405,11 +4104,119 @@
           "has_dropdown_or_composite": false,
           "repeating_flags": []
         },
+        "hashlock": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--hashlock-phrase",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--hashlock-phrase-stdin",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--kind",
+              "repeating": false,
+              "variants": [
+                "",
+                "sha256",
+                "hash256",
+                "ripemd160",
+                "hash160",
+                "all kinds \u2014 lookup only"
+              ]
+            },
+            {
+              "kind": "Text",
+              "name": "--hex",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--random",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--method",
+              "repeating": false,
+              "variants": [
+                "hardened",
+                "sha256"
+              ]
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--no-engraving-card",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--emit-record",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--group-size",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--separator",
+              "repeating": false,
+              "variants": [
+                "space"
+              ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--phrase-looks-like-digest-ok",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
         "inspect": {
           "flags": [
             {
               "kind": "Boolean",
               "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
               "repeating": false,
               "variants": []
             }
@@ -3430,6 +4237,18 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": false,
@@ -3448,9 +4267,7 @@
               "name": "--separator",
               "repeating": false,
               "variants": [
-                "space",
-                "hyphen",
-                "comma"
+                "space"
               ]
             },
             {
@@ -3499,6 +4316,18 @@
               "name": "--json",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -3544,6 +4373,12 @@
             {
               "kind": "Boolean",
               "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
               "repeating": false,
               "variants": []
             }

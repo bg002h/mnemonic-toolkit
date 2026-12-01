@@ -110,25 +110,25 @@
 # mnemonic verify-nonce: 66 -> 68 renders and figures); the gallery
 # figures, the .gui renders and the tutorial corpus re-sync to the tag.
 #
+# v0.64.0 -> v0.65.0: NOT pin-neutral. The tag (9e64a90) pins
+# mnemonic-toolkit-v0.110.0 / descriptor-mnemonic-md-cli-v0.23.0 /
+# ms-cli-v0.22.0 / mk-cli-v0.19.0 (verified against the tag's own
+# pinned-upstream.toml), which are exactly the installer's pins, so the
+# [installer-ahead] table and its section in
+# src/80-troubleshooting/82-binary-and-launch.md are gone again. The
+# schema drops two forms (md repair and mk repair: 68 -> 66 renders and
+# figures) and renames md compose --path to --spend-path; the gallery
+# figures, the .gui renders and the tutorial corpus re-sync to the tag.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.64.0"
+tag = "mnemonic-gui-v0.65.0"
 
 [manual-gui]
-toolkit-tag-implied = "mnemonic-toolkit-v0.108.0"
-md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.22.1"
-ms-cli-tag-implied  = "ms-cli-v0.22.0"
-mk-cli-tag-implied  = "mk-cli-v0.18.0"
-
-# The installer runs AHEAD of mnemonic-gui v0.64.0 on one CLI: toolkit
-# 0.109.0 shipped after the GUI pinned 0.108.0. This manual keeps
-# documenting the GUI's tier above; the installer installs the tag below,
-# and src/80-troubleshooting/82-binary-and-launch.md's {#installer-ahead}
-# section tells the reader what differs. Read by tests/check_cli_pins.py:
-# each entry must equal install.sh's pin and be newer than [manual-gui]'s.
-# Delete this table (and that section) when the GUI re-pins.
-[installer-ahead]
 toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"
+md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.23.0"
+ms-cli-tag-implied  = "ms-cli-v0.22.0"
+mk-cli-tag-implied  = "mk-cli-v0.19.0"

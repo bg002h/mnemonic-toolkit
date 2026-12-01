@@ -30,7 +30,6 @@ versa) fails the lint.
 | `md encode` | [`md encode`](#md-encode) |
 | `md gen-man` | [`md gen-man`](#md-gen-man) |
 | `md inspect` | [`md inspect`](#md-inspect) |
-| `md repair` | [`md repair`](#md-repair) |
 | `md shape-key` | [`md shape-key`](#md-shape-key) |
 | `md vectors` | [`md vectors`](#md-vectors) |
 | `md verify` | [`md verify`](#md-verify) |
@@ -42,7 +41,6 @@ versa) fails the lint.
 | `mk encode` | [`mk encode`](#mk-encode) |
 | `mk gen-man` | [`mk gen-man`](#mk-gen-man) |
 | `mk inspect` | [`mk inspect`](#mk-inspect) |
-| `mk repair` | [`mk repair`](#mk-repair) |
 | `mk vectors` | [`mk vectors`](#mk-vectors) |
 | `mk verify` | [`mk verify`](#mk-verify) |
 | `mnemonic addresses` | [`mnemonic addresses`](#mnemonic-addresses) |

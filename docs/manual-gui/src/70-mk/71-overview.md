@@ -1,6 +1,6 @@
 # `mk` — per-tab reference
 
-The `mk` tab covers the BIP-32-xpub CLI (`mk-cli`), nine
+The `mk` tab covers the BIP-32-xpub CLI (`mk-cli`), eight
 subcommands that operate on `mk1` cards (the public-key card of
 the m-format constellation bundle). The `mk1` encodes an xpub
 plus origin metadata (master fingerprint, derivation path) plus
@@ -8,12 +8,12 @@ one or more `policy_id_stub` bytes that bind the card to a
 matching `md1` wallet-policy template.
 
 The `mk` tab's pinned upstream version is
-`mk-cli v0.18.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: mk 0.18.0`.
+`mk-cli v0.19.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: mk 0.19.0`.
 
 ## Subcommand index
 
-The nine subcommands group into four families:
+The eight subcommands group into four families:
 
 - **Encode + decode.** Round-trip from xpub + origin metadata to
   `mk1` and back.
@@ -32,9 +32,6 @@ The nine subcommands group into four families:
   - [`mk verify`](#mk-verify)\index{mk verify} — BCH-check the
     cards and optionally content-match the decoded fields against
     user-supplied expected values.
-  - [`mk repair`](#mk-repair)\index{mk repair} — BCH error-correct
-    up to four substitution errors per chunk, with a per-position
-    fix report.
 - **Read-only derivation.** Public-watch surfaces over the card's
   xpub — no private keys, no signing.
   - [`mk address`](#mk-address)\index{mk address} — render the
@@ -51,13 +48,13 @@ The nine subcommands group into four families:
 
 ## Form shape
 
-All nine subcommands follow the same form scaffolding described
+All eight subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form
-`Pinned: mk 0.18.0` label + subcommand selector ComboBox +
+`Pinned: mk 0.19.0` label + subcommand selector ComboBox +
 per-subcommand `?` help-icon; per-flag widgets; an action bar
 with **Copy command**, **Run** buttons; an always-on `Preview:`
 line. None of the mk-tab subcommands accept slot input
-(`allows_slots: false` for all 9).
+(`allows_slots: false` for all 8).
 
 The `mk` subcommands operate on **public** material throughout.
 None of the schema flags is `secret: true`. The run-confirm modal

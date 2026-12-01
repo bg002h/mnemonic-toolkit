@@ -1,9 +1,16 @@
 [ mnemonic > repair ]
-  --ms1             text  (required, secret) -> <masked> [reveal]
-  --mk1             text  (required, repeating) -> <empty>
-  --md1             text  (required, repeating) -> <empty>
-  --json            checkbox  -> [ ] off
-  --max-indel       number  -> <unset>
-  --max-subst       number  -> <unset>
-  --no-auto-repair  checkbox  -> [ ] off
+  --ms1                   text  (required, secret) -> <masked> [reveal]
+  --mk1                   text  (required, repeating) -> <empty>
+  --md1                   text  (required, repeating) -> <empty>
+  --json                  checkbox  -> [ ] off
+  --max-indel             number  -> <unset>
+  --max-subst             number  -> <unset>
+  --mt1                   checkbox  -> [ ] off
+  --in                    path  -> <empty>
+  --out                   path  -> <empty>
+  --elide-prefix          checkbox  -> [ ] off
+  --group-size            number  -> <unset>
+  --separator             dropdown[space]  -> space
+  --allow-world-readable  checkbox  -> [ ] off
+  --no-auto-repair        checkbox  -> [ ] off
   [ Run ]

@@ -25,7 +25,6 @@ whatever shape your spending wallet imports.
 - [`--threshold`](#mnemonic-export-wallet-threshold) — multisig threshold K (1 ≤ K ≤ N)
 - [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) — `bip48` or `bip87` (default `bip87`)
 - [`--network`](#mnemonic-export-wallet-network) — Bitcoin network (default `mainnet`)
-- [`--language`](#mnemonic-export-wallet-language) — BIP-39 wordlist (ignored; kept for slot-parser symmetry)
 - [`--account`](#mnemonic-export-wallet-account) — BIP-32 account index (default 0)
 - [`--slot`](#mnemonic-export-wallet-slot) — repeating slot input (the public material)
 - [`--format`](#mnemonic-export-wallet-format) — output format (default `bitcoin-core`)
@@ -197,68 +196,6 @@ See [`mnemonic bundle --network signet`](#mnemonic-bundle-network-signet).
 ### `regtest` {#mnemonic-export-wallet-network-regtest}
 
 See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
-
-## `--language` {#mnemonic-export-wallet-language}
-
-BIP-39 wordlist. **Ignored** by export-wallet (watch-only outputs
-do not need a phrase wordlist) but kept in the schema for slot-
-parser symmetry — the slot editor's `phrase=` subkey would still
-need a language to validate against, even though such slot rows
-are refused by the watch-only validator. Same 10 values as
-[`mnemonic bundle --language`](#mnemonic-bundle-language).
-
-### Outline {#mnemonic-export-wallet-language-outline}
-
-- [`english`](#mnemonic-export-wallet-language-english)
-- [`simplifiedchinese`](#mnemonic-export-wallet-language-simplifiedchinese)
-- [`traditionalchinese`](#mnemonic-export-wallet-language-traditionalchinese)
-- [`czech`](#mnemonic-export-wallet-language-czech)
-- [`french`](#mnemonic-export-wallet-language-french)
-- [`italian`](#mnemonic-export-wallet-language-italian)
-- [`japanese`](#mnemonic-export-wallet-language-japanese)
-- [`korean`](#mnemonic-export-wallet-language-korean)
-- [`portuguese`](#mnemonic-export-wallet-language-portuguese)
-- [`spanish`](#mnemonic-export-wallet-language-spanish)
-
-### `english` {#mnemonic-export-wallet-language-english}
-
-See [`mnemonic bundle --language english`](#mnemonic-bundle-language-english).
-
-### `simplifiedchinese` {#mnemonic-export-wallet-language-simplifiedchinese}
-
-See [`mnemonic bundle --language simplifiedchinese`](#mnemonic-bundle-language-simplifiedchinese).
-
-### `traditionalchinese` {#mnemonic-export-wallet-language-traditionalchinese}
-
-See [`mnemonic bundle --language traditionalchinese`](#mnemonic-bundle-language-traditionalchinese).
-
-### `czech` {#mnemonic-export-wallet-language-czech}
-
-See [`mnemonic bundle --language czech`](#mnemonic-bundle-language-czech).
-
-### `french` {#mnemonic-export-wallet-language-french}
-
-See [`mnemonic bundle --language french`](#mnemonic-bundle-language-french).
-
-### `italian` {#mnemonic-export-wallet-language-italian}
-
-See [`mnemonic bundle --language italian`](#mnemonic-bundle-language-italian).
-
-### `japanese` {#mnemonic-export-wallet-language-japanese}
-
-See [`mnemonic bundle --language japanese`](#mnemonic-bundle-language-japanese).
-
-### `korean` {#mnemonic-export-wallet-language-korean}
-
-See [`mnemonic bundle --language korean`](#mnemonic-bundle-language-korean).
-
-### `portuguese` {#mnemonic-export-wallet-language-portuguese}
-
-See [`mnemonic bundle --language portuguese`](#mnemonic-bundle-language-portuguese).
-
-### `spanish` {#mnemonic-export-wallet-language-spanish}
-
-See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
 
 ## `--account` {#mnemonic-export-wallet-account}
 

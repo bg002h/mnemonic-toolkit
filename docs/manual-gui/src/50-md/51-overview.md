@@ -1,14 +1,14 @@
 # `md` — per-tab reference
 
-The `md` tab covers the descriptor-mnemonic CLI (`md-cli`), fourteen
+The `md` tab covers the descriptor-mnemonic CLI (`md-cli`), thirteen
 subcommands that operate on `md1` cards (the descriptor card of
 the m-format constellation bundle). The `md1` encodes a BIP-388
 wallet-policy template plus the bound public-key references that
 the bundle's `mk1` cards carry.
 
 The `md` tab's pinned upstream version is
-`md-cli v0.22.1` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: md 0.22.1`.
+`md-cli v0.23.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: md 0.23.0`.
 
 ## Subcommand index
 
@@ -47,21 +47,18 @@ The subcommands group into six families:
   - [`md vectors`](#md-vectors)\index{md vectors} — regenerate
     the test-vector corpus (typically used by md-cli developers,
     not end users).
-  - [`md repair`](#md-repair)\index{md repair} — BCH
-    error-correct one or more `md1` strings (per-chunk repair
-    report; sibling of [`mnemonic repair`](#mnemonic-repair)).
   - [`md gen-man`](#md-gen-man)\index{md gen-man} — emit `roff`
     man pages for the whole `md` CLI tree into a directory.
 
 ## Form shape
 
-All fourteen subcommands follow the same form scaffolding described
+All thirteen subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form `Pinned:
-md 0.22.1` label + subcommand selector ComboBox + per-subcommand
+md 0.23.0` label + subcommand selector ComboBox + per-subcommand
 `?` help-icon; per-flag widgets; an action bar with **Copy
 command**, **Run** buttons; an always-on `Preview:` line. None of
 the md-tab subcommands accept slot input (`allows_slots: false`
-for all 14).
+for all 13).
 
 The `md` subcommands operate on **public** material throughout.
 None of the schema flags is `secret: true`, and the run-confirm modal

@@ -222,7 +222,7 @@ preimage (ms1):  ms10h ashsq 0p7ja f9gsj jpkjv ll2l2 74w8a 388xg qzlew p73sc ptw
 source:          phrase (stdin)
 ```
 
-The `for md compose:` line is the [`md compose --path`](#md-compose-path)
+The `for md compose:` line is the [`md compose --path`](#md-compose-spend-path)
 term to paste. Engrave the preimage `ms1`; the digest is public.
 
 ## Refusals

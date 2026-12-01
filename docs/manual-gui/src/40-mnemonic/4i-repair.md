@@ -131,8 +131,8 @@ appendix). Bit 16 in any code means a correction was applied: the
 plate is damaged, so re-engrave it. Bit 4 means nothing checked the
 correction a second time — always true for `--ms1` (a bearer secret
 with no cross-chunk hash) and for a single non-chunked `--md1` string —
-so verify it before trusting it. See [`ms repair`](#ms-repair), [`mk
-repair`](#mk-repair), and [`md repair`](#md-repair) for each sibling
+so verify it before trusting it. See [`ms repair`](#ms-repair), `mk
+repair`, and `md repair` for each sibling
 CLI's own table.
 
 **Version scoping.** A `mnemonic` released before the constellation
