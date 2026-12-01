@@ -154,12 +154,10 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     // directly above. The wrapping moved from a call site to a field type,
     // which is a STRONGER guarantee (structural rather than per-call), so the
     // discipline is intact and this row simply had nothing left to point at.
-    // ---- parse_descriptor.rs ----
-    ZeroizeRow {
-        label: "bind_full_mode seed wrapped via derive_master_seed",
-        source_file: "src/parse_descriptor.rs",
-        evidence: &["derive_master_seed(&mnemonic, passphrase)"],
-    },
+    // ROW REMOVED 2026-12-01 with the dead-code sweep (tk-1): it anchored on
+    // `derive_master_seed(&mnemonic, passphrase)` inside parse_descriptor.rs's
+    // `bind_full_mode`, a test-only function that was deleted. The surviving
+    // production paths call the same helper (see the derive_slot.rs rows).
     // ---- cmd/bundle.rs ----
     ZeroizeRow {
         label: "bundle Phrase descriptor arm wraps passphrase + entropy",
