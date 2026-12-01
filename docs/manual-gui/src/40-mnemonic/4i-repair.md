@@ -34,10 +34,11 @@ follows the pinned GUI schema, and the GUI release that pins this
 toolkit adds them (an `mt1` set and an `ms1` card are sent on stdin,
 never on the command line). `md repair`, `mk repair` and `mt repair`
 are hidden and deprecated in favour of `mnemonic repair`. On the command
-line an `ms1` card or an `mt1` string given as a positional is now
-refused (exit 8) on `repair`, `inspect`, `verify-bundle` and
-`xpub-search`, and a string with no recognised HRP is refused (exit 2)
-without being printed back; see the user manual's `mnemonic repair`
+line an `ms1` card or an `mt1` string given as a positional is accepted
+and read as given on `repair`, `inspect`, `verify-bundle` and
+`xpub-search`, with a warning on stderr that it is now in your shell
+history (use stdin or `--in FILE` instead), and a string with no
+recognised HRP is refused (exit 2) without being printed back; see the user manual's `mnemonic repair`
 chapter.
 
 **At-least-one input (not a conjunction).** The `(required)` markers on `--ms1` / `--mk1` / `--md1` in the GUI form linked above are conditional-sourced: the form marks all three required only until you fill *any one* of them. Supply at least one card to run; you need not provide all three.

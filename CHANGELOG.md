@@ -63,9 +63,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   shell-history purge recipe). A mistyped option is still named.
 - **[BEHAVIOUR CHANGE] Every argument is judged, and transactions are
   bearer** (T1 review r1). A raw transaction or PSBT on argv (100 or more
-  hex digits, `0x` or `0X` stripped, and PSBTs) is refused (8) on every
-  verb; only `verify-message --message`, which may hold long hex, takes
-  such hex, and never prints it. The parse errors of `compare-cost
+  hex digits, `0x` or `0X` stripped, and PSBTs) is warned about on every
+  verb and used as given (Batch 5/5b above; the verb's own exit code
+  stands); `verify-message --message`, which may hold long hex, takes
+  such hex without a warning, and never prints it. The parse errors of `compare-cost
   --descriptor`/`--miniscript` and `export-wallet --descriptor`, and the
   unreadable-path errors of `export-wallet --from-import-json` and
   `build-descriptor --spec`, name a dense value by argument and length
@@ -74,8 +75,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   --from xpub=…`, `bundle --slot @0.xpub=…` or `@0.fingerprint=…`,
   `seed-xor combine --share xpub=…`), on each `=`-separated part, and on
   a dash-led argument that names no flag (`-mt1…`, `--ms1…`); these used to
-  reach the verb (2) or clap (64) without the purge recipe. `word-card
-  --from <ms1>` is now 8 (was the verb's 2).
+  reach the verb (2) or clap (64) without the purge recipe.
 - **`repair --help`** ends with its exit-status line (2, 4, 8, 16, 32 and
   64), and the verb's description names `mt1`.
 - **`repair --out`** does not write an `--max-indel` candidate that needed
