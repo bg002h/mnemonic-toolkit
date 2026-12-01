@@ -964,3 +964,17 @@ fn in_equals_dense_value_prints_one_purge_block() {
         );
     }
 }
+
+// ---- tk#239 whole-diff review s1 N-2 ----------------------------------------
+
+#[test]
+fn bare_dash_twice_prints_the_spec_text_without_mt1() {
+    // §2.1 bare-`-` row: 64, printed exactly as the mt1 path prints it.
+    let (code, out, err) = binary(&["repair", "-", "-"], "");
+    assert_eq!(code, Some(USAGE), "{err}");
+    assert!(out.is_empty());
+    assert!(
+        err.contains("repair: `-` was given twice; stdin can be read once. Give `-` once."),
+        "{err}"
+    );
+}

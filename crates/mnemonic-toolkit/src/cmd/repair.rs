@@ -661,6 +661,9 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
             mt1_first: None,
             other_first: None,
         });
+    if dash_positionals > 1 {
+        return usage("repair: `-` was given twice; stdin can be read once. Give `-` once.".into());
+    }
     if readers > 1 {
         return usage(
             "repair: at most one stdin reader per call (`-`, --ms1 -, --mk1 -, --md1 -)".into(),

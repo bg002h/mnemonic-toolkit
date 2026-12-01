@@ -128,6 +128,8 @@ fn r_tk1() {
     );
     assert!(!err.contains("secret material on argv"), "{err}");
     assert_eq!(purge_blocks(&err), 1, "{err}");
+    // The purge recipe names the verb the holder typed (s2 M-3).
+    assert!(err.contains("\\bmnemonic inspect\\b"), "{err}");
     assert!(!leaks(S, &err) && !leaks(S, &out), "{err}");
 }
 
