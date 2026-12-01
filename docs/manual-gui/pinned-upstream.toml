@@ -131,4 +131,4 @@ mk-cli-tag-implied  = "mk-cli-v0.18.0"
 # each entry must equal install.sh's pin and be newer than [manual-gui]'s.
 # Delete this table (and that section) when the GUI re-pins.
 [installer-ahead]
-toolkit-tag-implied = "mnemonic-toolkit-v0.109.0"
+toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"
