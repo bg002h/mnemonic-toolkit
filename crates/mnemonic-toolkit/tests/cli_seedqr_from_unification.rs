@@ -122,7 +122,8 @@ fn convert_to_seedqr_rejected_by_clap() {
         .code(64); // EX_USAGE (clap parse error via the sysexits main wrapper)
     let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("invalid value 'seedqr' for '--to"),
+        stderr.contains("(6 characters) is not a value mnemonic accepts for '--to")
+            && stderr.contains("[possible values:"),
         "expected clap possible-values rejection; got: {stderr}"
     );
 }

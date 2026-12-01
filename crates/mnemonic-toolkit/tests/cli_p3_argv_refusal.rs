@@ -333,8 +333,11 @@ fn every_channel_the_refusal_advises_actually_exists() {
         .filter(|(_, flags)| flags.iter().any(|f| f == "--in"))
         .map(|(name, _)| name)
         .collect();
-    assert!(
-        in_carriers.is_empty(),
+    // design/SPEC_repair_move.md §2.1: `--in` exists on `repair` alone, where
+    // it IS a channel (`--ms1 --in FILE`, `--mt1 --in FILE`).
+    assert_eq!(
+        in_carriers,
+        vec!["repair"],
         "`--in` now exists on {in_carriers:?}; the refusal's channel list must \
          be revisited before it may advise it"
     );

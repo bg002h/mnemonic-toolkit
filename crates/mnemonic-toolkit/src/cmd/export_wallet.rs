@@ -663,7 +663,15 @@ pub fn run<W: Write, E: Write>(
         // so a `tr` form could never reach the gate at all. Admission now
         // happens in exactly one place; see the module docs.
         let d = parse_descriptor_lenient(expanded_desc.as_ref()).map_err(|e| {
-            ToolkitError::DescriptorParse(format!("export-wallet --descriptor: {e}"))
+            // T1 re-review r3 item 2: the parser's error quoted the value.
+            ToolkitError::DescriptorParse(format!(
+                "export-wallet --descriptor: {}",
+                crate::argv_shape::parse_detail(
+                    "--descriptor",
+                    args.descriptor.as_deref().unwrap_or_default(),
+                    &e.to_string()
+                )
+            ))
         })?;
         // The network rule (Spec A unit 1): every key and origin coin type
         // against the run, before any format renders.
@@ -962,8 +970,15 @@ fn run_from_import_json<W: Write, E: Write>(
             .map_err(ToolkitError::Io)?;
         buf
     } else {
-        std::fs::read_to_string(value)
-            .map_err(|e| crate::error::read_error(format!("--from-import-json: read {value}"), e))?
+        std::fs::read_to_string(value).map_err(|e| {
+            crate::error::read_error(
+                format!(
+                    "--from-import-json: read {}",
+                    crate::argv_shape::shown("--from-import-json", value)
+                ),
+                e,
+            )
+        })?
     };
     let envelope =
         parse_import_json_envelopes(&raw, args.from_import_json_index, "--from-import-json")?;

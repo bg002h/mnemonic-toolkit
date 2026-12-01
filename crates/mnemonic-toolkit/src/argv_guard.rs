@@ -491,7 +491,10 @@ pub fn inspect(argv: &[String]) -> Verdict {
                 break;
             }
             if token == e.flag {
-                if let Some(v) = argv.get(i + 1) {
+                if let Some(v) = argv
+                    .get(i + 1)
+                    .filter(|v| !ms1_without_value(e.flag, v, argv))
+                {
                     consumed_as_value[i + 1] = true;
                     matched = Some((e, v.clone()));
                 }
@@ -520,6 +523,50 @@ pub fn inspect(argv: &[String]) -> Verdict {
     }
 }
 
+/// `repair --ms1` with its value omitted (`--ms1 --in FILE` reads the ms1
+/// from the file, `design/SPEC_repair_move.md` §2.1): the next token is a
+/// `--flag`, so it is not `--ms1`'s value.
+fn ms1_without_value(flag: &str, next: &str, argv: &[String]) -> bool {
+    flag == "--ms1"
+        && subcommand_word(argv) == Some("repair")
+        && next.starts_with("--")
+        && next.len() > 2
+}
+
+/// The argv positions this guard judged SECRET (a finding): each table flag's
+/// `--flag=value` token, or the value token after a bare table flag, whose
+/// value [`classify`] refuses. The value-shape layer (`argv_shape`) leaves
+/// those to this guard, so a flag-keyed secret keeps today's verdict,
+/// `Admitted` included (`design/SPEC_repair_move.md` §3.2 item 6). A table
+/// value this guard judged clean (a public node such as `--from xpub=`, a
+/// public slot subkey, `--share xpub=`) is NOT listed: the value-shape tests
+/// still run on it (T1 review r1 I1).
+pub fn value_positions(argv: &[String]) -> Vec<usize> {
+    let mut out = Vec::new();
+    for (i, token) in argv.iter().enumerate().skip(1) {
+        for e in TABLE {
+            if let Some(v) = inline_value(token, e.flag) {
+                if classify(e, v, argv, i).is_some() {
+                    out.push(i);
+                }
+                break;
+            }
+            if token == e.flag {
+                if let Some(v) = argv
+                    .get(i + 1)
+                    .filter(|v| !ms1_without_value(e.flag, v, argv))
+                {
+                    if classify(e, v, argv, i).is_some() {
+                        out.push(i + 1);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// A value with no `=` on a node-shaped flag. The flag's own value parser
 /// rejects it and clap's exit-64 error ECHOES the whole value, so the guard
 /// cannot tell material from a typo and refuses it, with the flag's own channel
@@ -545,6 +592,14 @@ fn shapeless(
     })
 }
 
+/// An ms1 share is not this guard's (Brian 2026-11-29, Batch 5b): a table
+/// value that holds one is judged by `argv_shape` (§3.2 item 4), accepted with
+/// a warning. Only the `ms1` token's value counts, so `--from phrase=<ms1>`
+/// stays refused.
+fn ms1_card(token: &str, material: &str) -> bool {
+    token == "ms1" && crate::argv_shape::looks_like_ms1(material)
+}
+
 fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Option<Finding> {
     let sub = subcommand_word(argv);
     match entry.shape {
@@ -558,7 +613,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             if !SECRET_NODE_TYPES_ARGV.contains(&token) {
                 return None;
             }
-            if is_private_channel_value(material, true) {
+            if is_private_channel_value(material, true) || ms1_card(token, material) {
                 return None;
             }
             Some(Finding {
@@ -586,7 +641,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             if !SECRET_SLOT_SUBKEYS.contains(&subkey) {
                 return None;
             }
-            if is_private_channel_value(material, true) {
+            if is_private_channel_value(material, true) || ms1_card(subkey, material) {
                 return None;
             }
             Some(Finding {
@@ -607,7 +662,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 if !SECRET_NODE_TYPES_ARGV.contains(&token) {
                     return None;
                 }
-                if is_private_channel_value(material, true) {
+                if is_private_channel_value(material, true) || ms1_card(token, material) {
                     return None;
                 }
                 return Some(Finding {
@@ -617,7 +672,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                     position,
                 });
             }
-            if is_private_channel_value(value, true) {
+            if is_private_channel_value(value, true) || crate::argv_shape::looks_like_ms1(value) {
                 return None;
             }
             Some(Finding {
@@ -628,7 +683,9 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
             })
         }
         Shape::Whole { class, sentinel } => {
-            if is_private_channel_value(value, sentinel) {
+            if is_private_channel_value(value, sentinel)
+                || (entry.flag == "--ms1" && crate::argv_shape::looks_like_ms1(value))
+            {
                 return None;
             }
             Some(Finding {

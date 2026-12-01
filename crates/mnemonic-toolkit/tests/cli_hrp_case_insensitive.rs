@@ -331,8 +331,9 @@ fn inspect_positional_uppercase_ms1_advisory_fires_decodes_no_echo() {
     let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("warning: secret material on argv (positional ms1)"),
-        "M3 positional-ms1 advisory must fire for an uppercase card; got stderr: {stderr}"
+        stderr
+            .starts_with("warning: argument 3 (50 characters) looks like a secret (an ms1 share)"),
+        "M3 positional-ms1 warning must fire for an uppercase card; got stderr: {stderr}"
     );
     assert!(
         stdout.contains("kind: ms1") && stdout.contains("tag: entr"),
@@ -409,8 +410,9 @@ fn repair_ms1_flag_uppercase_passes_through() {
         "a valid uppercase card passes through repair unchanged; got stdout: {stdout}"
     );
     assert!(
-        stderr.contains("warning: secret material on argv (--ms1)"),
-        "the --ms1 secret-argv advisory must fire; got stderr: {stderr}"
+        stderr
+            .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
+        "the --ms1 secret-argv warning must fire; got stderr: {stderr}"
     );
 }
 
@@ -622,6 +624,7 @@ fn inspect_mixed_case_md1_rejected() {
 #[test]
 fn unknown_hrp_long_positional_echo_truncated() {
     let long = format!("xs1{}", "q".repeat(48)); // 51 chars, secret-shaped
+    let truncated_head: String = long.chars().take(12).collect();
     let assert = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -633,9 +636,15 @@ fn unknown_hrp_long_positional_echo_truncated() {
         !stderr.contains("xs1q"),
         "no payload character may be echoed; got stderr: {stderr}"
     );
+    // design/SPEC_repair_move.md §3.2 item 7: not even the 12-character head
+    // is echoed now; the value is named by position and length.
     assert!(
-        stderr.contains("beginning 'xs1'"),
-        "the HRP prefix is still named; got stderr: {stderr}"
+        !stderr.contains(&truncated_head),
+        "no character run of the value may be echoed; got stderr: {stderr}"
+    );
+    assert!(
+        stderr.contains("argument 3 (51 characters)"),
+        "expected position and length; got stderr: {stderr}"
     );
     assert!(
         stderr.contains("does not begin with a recognized HRP prefix"),
@@ -651,7 +660,7 @@ fn unknown_hrp_long_positional_echo_truncated() {
         .code(2);
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        !stderr.contains("aband") && stderr.contains("input withheld"),
+        !stderr.contains("aband") && stderr.contains("the value is not shown"),
         "a pasted phrase is withheld; got stderr: {stderr}"
     );
 }

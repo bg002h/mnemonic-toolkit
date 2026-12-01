@@ -103,7 +103,20 @@ pub fn run<R: Read, W: Write, E: Write>(
         max_conditions: args.max_conditions,
         json: args.json,
     };
-    cost::run_compare_cost(&engine_args, stdout, stderr)
+    // T1 re-review r3 item 2: the parser's error quoted the typed value.
+    let typed = match (&args.miniscript, &args.descriptor) {
+        (Some(m), _) => Some(("--miniscript", m)),
+        (None, Some(d)) => Some(("--descriptor", d)),
+        (None, None) => None,
+    };
+    cost::run_compare_cost(&engine_args, stdout, stderr).map_err(|e| match (e, typed) {
+        (ToolkitError::CompareCost(cost::CompareCostError::Parse(m)), Some((flag, v))) => {
+            ToolkitError::CompareCost(cost::CompareCostError::Parse(
+                crate::argv_shape::parse_detail(flag, v, &m),
+            ))
+        }
+        (e, _) => e,
+    })
 }
 
 /// Read the first non-blank line from stdin and classify it as either a

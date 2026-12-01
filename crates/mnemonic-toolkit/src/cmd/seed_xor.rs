@@ -125,7 +125,15 @@ pub fn run<R: Read, W: Write, E: Write>(
             // judged on the value AS TYPED (`-` and `@env:VAR` are private).
             for sh in &a.share {
                 if sh.value != "-" && !sh.value.starts_with("@env:") {
-                    secret_in_argv_warning(stderr, "--share phrase=", "--share phrase=-");
+                    // An `ms1=` share is named by the flag as typed, so the
+                    // value-shape warning that already covers it (Q5, §3.2
+                    // item 4) suppresses this line.
+                    let flag = if sh.node.as_str() == "ms1" {
+                        "--share ms1="
+                    } else {
+                        "--share phrase="
+                    };
+                    secret_in_argv_warning(stderr, flag, "--share phrase=-");
                 }
             }
             // v0.26.0 §3 — resolve `@env:<VAR>` sentinels on `--share`

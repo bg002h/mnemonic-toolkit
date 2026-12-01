@@ -3,3 +3,5 @@
 # Row: <vendor dir>|<url exactly as in Cargo.lock>|<crate dir in upstream, or .>
 md-codec|https://github.com/bg002h/descriptor-mnemonic|crates/md-codec
 miniscript|https://github.com/rust-bitcoin/rust-miniscript|.
+mt-cli|https://github.com/bg002h/mnemonic-transaction|crates/mt-cli
+mt-codec|https://github.com/bg002h/mnemonic-transaction|crates/mt-codec

@@ -47,7 +47,7 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 `--slot @0.phrase=-` reads the phrase from stdin. `mnemonic` refuses a seed
-phrase, an `ms1` card or a passphrase typed on the command line (exit 2),
+phrase, an `ms1` card or a passphrase typed on the command line (exit 8),
 because other processes can read a command line.
 
 Output: three card strings (`ms1…`, `mk1…`, `md1…`) plus a chunked-form

@@ -10,6 +10,86 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
 
+### `mnemonic repair` takes every format; argv refuses more (design/SPEC_repair_move.md, T1)
+
+- **`repair --mt1`.** `mnemonic repair` now repairs an `mt1` set: a
+  switch, reading the set from `--in FILE` or stdin (a lone `-` is
+  allowed). It runs the code `mt repair` runs (`mt_cli::repair`, from
+  mnemonic-transaction by git rev) and prints exactly its stdout, stderr
+  and exit status under the self-name `mnemonic repair`. `--elide-prefix`,
+  `--group-size`, `--separator` and `--allow-world-readable` describe its
+  output and need `--mt1` (else 64). `--mt1` with `--ms1`, `--mk1`,
+  `--md1`, `--json`, `--max-indel` or `--max-subst` is 64. `--mt1=<v>`, or
+  any positional but one `-`, is refused (8), echoing nothing. (Superseded
+  below: Batch 5/5b, accept and warn.)
+- **New `repair` inputs.** `--in FILE` (lines routed by HRP; an `mt1`
+  line or an unroutable one is refused by line number and length), a
+  positional `-` (stdin lines routed the same way; one stdin reader per
+  call), `--ms1 @env:VAR`, `--ms1` with no value (read from `--in`), and
+  `--out FILE` (with `--ms1` or `--mt1`; a `0600` file; never stdout or
+  the `--in` file, 8). A wrapped `ms1` card joins when no line alone has a
+  valid length and the joined text does. A non-ASCII character in an
+  `ms1`, `mk1` or `md1` string is refused before decoding (2).
+- **[BEHAVIOUR CHANGE] `repair`, `inspect`, `verify-bundle`,
+  `xpub-search`:** a positional `ms1` card (48 or more bech32 characters)
+  is refused (8) before parsing, where it used to warn and run; an `mt1`
+  string, and on these four verbs an `mt1` prefix of any length, is
+  refused (8). Every verb refuses an `mt1` string on argv. Under
+  `--allow-argv-secret` such strings never reach the parser and become the
+  input; an admitted `mt1` without `repair --mt1` is 64.
+- **[BEHAVIOUR CHANGE] Batch 5/5b, accept and warn (Brian 2026-11-29;
+  supersedes the two items above).** An `ms1` share, an `mt1` string or
+  prefix, or a raw transaction or PSBT on argv is no longer refused (8) on
+  any verb. It is used as given (an `ms1` as ms1 input; on `repair`, an
+  `mt1` string, prefix or `--mt1=<value>` is a line of the call's one mt1
+  set, together with every positional and the `--in` lines, with `--mt1`
+  typed or implied by the first `mt1`-led positional or line); the verb's
+  own output and exit code stand. stderr leads with one warning per
+  argument, in argument order (`warning: argument N (L characters) looks
+  like a secret (an ms1 share) | a bearer string (...)`, ending `It was
+  taken as ...` or `It was not taken as ...`), then `  Use a private channel
+  next time:` with one channel line per kind, then one purge block per call;
+  nothing is echoed. A later positional that may be a continuation group of
+  an unquoted grouped `mt1` string gets the reader's parse error plus one
+  remedy line. A flag-keyed guard refusal (a phrase, a passphrase) still
+  exits 8 and follows the channel lines with the call's one purge block.
+  `--allow-argv-secret` changes nothing for these values. `mt-cli` and
+  `mt-codec` are pinned to the release tag `mt-cli-v0.3.0`.
+- **[BEHAVIOUR CHANGE] Nothing typed is echoed in errors.** `UnknownHrp`
+  names the argument's position and length, never its text; `HrpMismatch`
+  names the HRP only when it is a known one (`md`, `mk`, `ms`, `mt`, `mr`,
+  `bc`, `tb`); clap's errors that carry a value are rewritten to name the
+  position and length (a value of 16 or more characters adds a hint and a
+  shell-history purge recipe). A mistyped option is still named.
+- **[BEHAVIOUR CHANGE] Every argument is judged, and transactions are
+  bearer** (T1 review r1). A raw transaction or PSBT on argv (100 or more
+  hex digits, `0x` or `0X` stripped, and PSBTs) is warned about on every
+  verb and used as given (Batch 5/5b above; the verb's own exit code
+  stands); `verify-message --message`, which may hold long hex, takes
+  such hex without a warning, and never prints it. The parse errors of `compare-cost
+  --descriptor`/`--miniscript` and `export-wallet --descriptor`, and the
+  unreadable-path errors of `export-wallet --from-import-json` and
+  `build-descriptor --spec`, name a dense value by argument and length
+  instead of printing it. The
+  `ms1`/`mt1`/transaction tests also run on a public flag value (`convert
+  --from xpub=…`, `bundle --slot @0.xpub=…` or `@0.fingerprint=…`,
+  `seed-xor combine --share xpub=…`), on each `=`-separated part, and on
+  a dash-led argument that names no flag (`-mt1…`, `--ms1…`); these used to
+  reach the verb (2) or clap (64) without the purge recipe.
+- **`repair --help`** ends with its exit-status line (2, 4, 8, 16, 32 and
+  64), and the verb's description names `mt1`.
+- **`repair --out`** does not write an `--max-indel` candidate that needed
+  a substitution (`--max-subst`); the candidate stays on stdout and stderr
+  says why. A refused `--out` (stdout, or the `--in` file) names the
+  `--out` argument by its own position.
+- **The cost of redaction.** Because clap errors no longer print what was
+  typed, a mistyped PUBLIC value is named by position too (`--to seedqr`
+  becomes "argument 7 (6 characters) is not a value mnemonic accepts"),
+  and a mistyped public positional of 16 or more characters (a descriptor,
+  say) also gets the elided-`mt1` hint and the purge recipe. A short value
+  still gets the parser's reason.
+- **Exit codes** are unchanged apart from the refusals above.
+
 ## mnemonic-toolkit [0.108.0] — 2026-11-30
 
 ### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0

@@ -36,7 +36,7 @@ use crate::secret_string::SecretString;
 use clap::{ArgGroup, Args};
 use std::io::{Read, Write};
 
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 #[command(group(
     // v0.24.0 §2.C.1 (D35 fold) — drop cross-HRP `conflicts_with_all` on
     // the three flag args. Cards self-identify by HRP; mixed-HRP invocations
@@ -50,11 +50,13 @@ use std::io::{Read, Write};
         .multiple(true),
 ))]
 pub struct RepairArgs {
-    /// Single ms1 chunk to repair. Use `-` to read one chunk from stdin.
-    /// May be combined with --mk1 / --md1 (per-HRP cards can repair in
-    /// the same invocation per D35).
-    #[arg(long, value_name = "MS1")]
-    pub ms1: Option<String>,
+    /// One ms1 string to repair. `-` reads it from stdin, `@env:VAR` from the
+    /// environment, and `--ms1` with no value reads it from `--in FILE`. A
+    /// card wrapped over two lines is joined when no single line is a whole
+    /// ms1. A literal value is secret material on argv: it is used as
+    /// given, with a warning. May be combined with --mk1 / --md1.
+    #[arg(long, value_name = "MS1", num_args = 0..=1)]
+    pub ms1: Option<Option<String>>,
 
     /// One or more mk1 chunks to repair (repeating flag). Use `-` on a
     /// single occurrence to read chunks from stdin (one per line).
@@ -67,6 +69,48 @@ pub struct RepairArgs {
     /// May be combined with --ms1 / --mk1 per D35.
     #[arg(long, value_name = "MD1")]
     pub md1: Vec<String>,
+
+    /// Repair an mt1 set (a transaction's strings) with `mt`'s own repair:
+    /// the same output, refusals and exit status as `mt repair`. A plain
+    /// switch: the set is the positionals (a `-` reads stdin at its place),
+    /// then the `--in FILE` lines. An mt1 string on the command line is used
+    /// as given, with a warning that it is in your shell history (mt1 strings
+    /// are bearer). Alone in a call: no other kind, `--json`, `--max-indel` or
+    /// `--max-subst`.
+    #[arg(long)]
+    pub mt1: bool,
+
+    /// Read the strings from FILE. Without --mt1: md1, mk1 and ms1 strings,
+    /// one per line, routed by HRP, combinable with typed strings; with
+    /// `--ms1` and no value, FILE holds that one ms1. With --mt1: the mt1 set.
+    #[arg(long = "in", value_name = "FILE")]
+    pub input: Option<std::path::PathBuf>,
+
+    /// Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE,
+    /// created 0600. With --ms1, stdout still carries the report and the repaired
+    /// string, as `ms repair --out` does; with --mt1, nothing goes to stdout. Only
+    /// with --ms1 or --mt1. A corrected string that is not a card is not written.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<std::path::PathBuf>,
+
+    /// With --mt1: elide every chunk but chunk 1, by chunk number (as `mt
+    /// repair --elide-prefix`).
+    #[arg(long)]
+    pub elide_prefix: bool,
+
+    /// With --mt1: group each printed mt1 string in groups of N characters
+    /// (as `mt repair --group-size`); 0 (the default) prints it unbroken.
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    pub group_size: usize,
+
+    /// With --mt1: the group separator, whitespace only and never a newline:
+    /// the keyword `space` (the default) or the literal whitespace.
+    #[arg(long, value_name = "SEPARATOR", default_value = "space", value_parser = parse_mt_separator)]
+    pub separator: String,
+
+    /// With --mt1: proceed even though stdout is a world-readable file.
+    #[arg(long)]
+    pub allow_world_readable: bool,
 
     /// Emit a single JSON envelope on stdout instead of the text-form
     /// report (D14 — auto-fire short-circuit ALWAYS emits text-form
@@ -86,22 +130,73 @@ pub struct RepairArgs {
     #[arg(long, value_name = "E", default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=4))]
     pub max_subst: u8,
 
-    /// v0.24.0 §2.C.1 — positional `<STRING>...` intake. Each value
-    /// self-identifies by HRP prefix (`ms1` / `mk1` / `md1`) and is routed
-    /// to the same internal storage as the matching typed flag. Unknown
-    /// HRPs are rejected with `ToolkitError::UnknownHrp`. At least one of
-    /// {--ms1, --mk1, --md1, positional} is required.
+    /// Strings to repair, each routed by its HRP (`ms1` / `mk1` / `md1`);
+    /// `-` reads them from stdin, one per line. A positional ms1 is secret
+    /// material on argv: it is used as given, with a warning. An mt1 string
+    /// makes the call an mt1 call, as if --mt1 were given.
     #[arg(
         value_name = "STRING",
         num_args = 0..,
-        required_unless_present_any = ["ms1", "mk1", "md1"],
+        required_unless_present_any = ["ms1", "mk1", "md1", "mt1", "input"],
     )]
     pub extra_strings: Vec<String>,
 }
 
-impl CardArgs for RepairArgs {
+/// `--separator` for `--mt1`: `space`, or a literal of whitespace with no
+/// newline (mt's own rule, `separator_guard`). `hyphen` and `comma` are refused
+/// here as on every grouping carrier (`SPEC_constellation_cli_uniformity` 6c).
+fn parse_mt_separator(s: &str) -> Result<String, String> {
+    if s == "space" {
+        return Ok(" ".to_string());
+    }
+    if !s.is_empty() && s.chars().all(char::is_whitespace) && !s.contains(['\n', '\r']) {
+        return Ok(s.to_string());
+    }
+    Err("the mt1 separator is whitespace only, never a newline -- pass `space` or the literal \" \". \
+         `hyphen` and `comma` were retired (SPEC_constellation_cli_uniformity 6c): mt's decoder \
+         strips whitespace and nothing else"
+        .to_string())
+}
+
+/// The inputs `resolve_groups` routes, after `--in`, the `-` positional,
+/// `@env:VAR` and admitted argv material are read (§2.1).
+struct Inputs {
+    ms1: Option<String>,
+    mk1: Vec<String>,
+    md1: Vec<String>,
+    extra: Vec<String>,
+    /// ms1 strings read from stdin, `--in` or `@env:VAR`.
+    private_ms1: Vec<String>,
+    /// Lines that read as mt1 (§3.2 item 8), from `-` or `--in`: they make
+    /// the call an mt1 call (§2.1).
+    mt1_lines: Vec<String>,
+    /// The first mt1 line: its number and source.
+    mt1_first: Option<(usize, String)>,
+    /// The first line routed as another kind: number, source, length, kind.
+    other_first: Option<(usize, String, usize, &'static str)>,
+}
+
+impl CardArgs for Inputs {
     fn ms1(&self) -> Option<&String> {
         self.ms1.as_ref()
+    }
+    fn mk1(&self) -> &[String] {
+        &self.mk1
+    }
+    fn md1(&self) -> &[String] {
+        &self.md1
+    }
+    fn extra_strings(&self) -> &[String] {
+        &self.extra
+    }
+    fn private_ms1(&self) -> &[String] {
+        &self.private_ms1
+    }
+}
+
+impl CardArgs for RepairArgs {
+    fn ms1(&self) -> Option<&String> {
+        self.ms1.as_ref().and_then(|o| o.as_ref())
     }
     fn mk1(&self) -> &[String] {
         &self.mk1
@@ -114,17 +209,669 @@ impl CardArgs for RepairArgs {
     }
 }
 
+/// BIP-93's whole-string lengths: 48 to 93 characters, or 125 to 127.
+fn valid_ms1_length(n: usize) -> bool {
+    (48..=93).contains(&n) || (125..=127).contains(&n)
+}
+
+/// FOLLOWUP `toolkit-repair-ms1-stdin-second-line-ignored`'s ruled rule: the
+/// lines of an ms1 read from stdin or a file are joined only when no single
+/// line has a valid ms1 length and the joined text does; otherwise each line
+/// is its own string.
+fn join_wrapped_ms1(lines: Vec<String>) -> Vec<String> {
+    let stripped: Vec<String> = lines
+        .iter()
+        .map(|l| crate::display_grouping::strip_display_separators(l))
+        .collect();
+    let any_whole = stripped.iter().any(|l| valid_ms1_length(l.chars().count()));
+    let joined: String = stripped.concat();
+    if lines.len() > 1 && !any_whole && valid_ms1_length(joined.chars().count()) {
+        vec![joined]
+    } else {
+        lines
+    }
+}
+
+/// The non-blank lines of `text`, trimmed.
+fn text_lines(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Read `--in FILE` as text. A path is named only when it is not dense
+/// (§2.1's `--in` row, §3.2 item 9); a dense one is named by position, with
+/// the hint and the purge block. Unreadable: 32.
+fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
+    let shown_path = path.to_string_lossy();
+    std::fs::read(path)
+        .map_err(|e| {
+            let p = crate::argv_shape::shown("--in", &shown_path);
+            if mt_cli::argv::dense_value(&shown_path) {
+                // §2.1, the `--in` row: a value the call's warning already
+                // named prints alone; the warning's channel lines and purge
+                // block have run.
+                let hint = if crate::argv_shape::in_value_warned() {
+                    String::new()
+                } else {
+                    crate::argv_shape::elided_hint(&shown_path, true)
+                };
+                ToolkitError::IoFailure(format!("repair: {p} could not be opened: {e}{hint}"))
+            } else {
+                ToolkitError::IoFailure(format!("repair: cannot read --in {p}: {e}"))
+            }
+        })
+        .and_then(|b| {
+            String::from_utf8(b).map_err(|_| {
+                ToolkitError::BadInput(format!(
+                    "repair: --in {}: the input is not UTF-8 text",
+                    crate::argv_shape::shown("--in", &shown_path)
+                ))
+            })
+        })
+}
+
+/// Route the lines of `--in` or the `-` positional by HRP. A line that begins
+/// `mt1` (any length, §3.2 item 8) makes the call an mt1 call: it is kept for
+/// the set, with no warning (it is not in shell history). A line that cannot
+/// be routed is refused by line number and length, never by its text (2).
+fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
+    for (n, line) in lines.iter().enumerate() {
+        let len = line.chars().count();
+        if crate::argv_shape::mt1_prefixed(line) {
+            if into.mt1_first.is_none() {
+                into.mt1_first = Some((n + 1, source.to_string()));
+            }
+            into.mt1_lines.push(line.clone());
+            continue;
+        }
+        let kind = match repair::classify_hrp_prefix(line) {
+            Ok(CardKind::Ms1) => {
+                into.ms1_lines_push(line);
+                "ms1"
+            }
+            Ok(CardKind::Mk1) => {
+                into.mk1.push(line.clone());
+                "mk1"
+            }
+            Ok(CardKind::Md1) => {
+                into.md1.push(line.clone());
+                "md1"
+            }
+            Err(_) => {
+                return Err(ToolkitError::UnknownHrp {
+                    at: format!("line {} of {source}", n + 1),
+                    len,
+                    hint: String::new(),
+                    expected_one_of: vec!["ms1", "mk1", "md1"],
+                })
+            }
+        };
+        if into.other_first.is_none() {
+            into.other_first = Some((n + 1, source.to_string(), len, kind));
+        }
+    }
+    Ok(())
+}
+
+impl Inputs {
+    fn ms1_lines_push(&mut self, line: &str) {
+        // A routed ms1 line came through a private channel.
+        self.private_ms1.push(line.to_string());
+    }
+}
+
+/// The device and inode of a regular file, where the platform has them.
+#[cfg(unix)]
+fn file_id(m: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    m.is_file().then(|| (m.dev(), m.ino()))
+}
+
+#[cfg(not(unix))]
+fn file_id(_m: &std::fs::Metadata) -> Option<(u64, u64)> {
+    None
+}
+
+/// Whether `out` names the regular file stdout is already writing to.
+#[cfg(unix)]
+fn same_file_as_stdout(out: &std::path::Path) -> bool {
+    use std::os::fd::AsFd;
+    let Ok(fd) = std::io::stdout().as_fd().try_clone_to_owned() else {
+        return false;
+    };
+    let stdout = std::fs::File::from(fd).metadata().ok();
+    let out = std::fs::metadata(out).ok();
+    matches!(
+        (stdout.as_ref().and_then(file_id), out.as_ref().and_then(file_id)),
+        (Some(a), Some(b)) if a == b
+    )
+}
+
+#[cfg(not(unix))]
+fn same_file_as_stdout(_out: &std::path::Path) -> bool {
+    false
+}
+
+/// Whether two paths name the same existing regular file.
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let a = std::fs::metadata(a).ok();
+    let b = std::fs::metadata(b).ok();
+    matches!(
+        (a.as_ref().and_then(file_id), b.as_ref().and_then(file_id)),
+        (Some(x), Some(y)) if x == y
+    )
+}
+
+/// §2.1: `--out` may be neither stdout nor the `--in` file (8, before any
+/// read). The value is shown by §3.2 item 9's rule, named by its OWN argument
+/// number (the scan's, not the first equal token's: `--in P --out P`), with
+/// the purge block when it is dense (T1 review r1 M1).
+fn out_conflict(
+    out: &std::path::Path,
+    input: Option<&std::path::Path>,
+    scan: &crate::argv_shape::Scan,
+) -> Option<String> {
+    let alias = matches!(
+        out.to_str(),
+        Some("-" | "/dev/stdout" | "/dev/fd/1" | "/proc/self/fd/1")
+    );
+    let why = if alias || same_file_as_stdout(out) {
+        "is stdout, which already carries the output; the repaired strings go to \
+         stdout or to a separate --out file, never to both"
+    } else if input.is_some_and(|i| same_file(out, i)) {
+        "is the --in file, which the input is read from; the repaired strings may not \
+         overwrite it"
+    } else {
+        return None;
+    };
+    let raw = out.to_string_lossy();
+    let mut text = format!(
+        "{} {why}. Nothing was read and nothing was written.",
+        crate::argv_shape::shown_at("--out", &raw, scan.value_position("out"))
+    );
+    if mt_cli::argv::dense_value(&raw) {
+        text.push('\n');
+        text.push_str(&crate::argv_shape::purge_block(
+            &crate::argv_shape::process_purge_surface(),
+        ));
+    }
+    Some(text)
+}
+
+/// The §2.1 "another kind in an mt1 call" refusal text for an input of
+/// another kind: `b` names it, `kind` is md1, mk1 or ms1, `a` says which
+/// string made the call an mt1 call.
+fn other_kind_text(b: &str, kind: &str, a: &str) -> String {
+    format!(
+        "repair: an mt1 set is repaired alone, and {b} is {kind} input ({a}); nothing was \
+         repaired. Run `mnemonic repair` once for the mt1 strings and once for the others."
+    )
+}
+
+/// The "{A}" of the refusals above: what made the call an mt1 call.
+fn mt1_reason(call: Option<&crate::argv_shape::Mt1Call>) -> String {
+    match call {
+        Some(c) if !c.typed => match c.routed_by {
+            Some(n) => format!("argument {n} is an mt1 string"),
+            None => "--mt1 was given".to_string(),
+        },
+        _ => "--mt1 was given".to_string(),
+    }
+}
+
+/// Print a refusal of a call that holds an mt1 input, after the warnings
+/// (every ending "not taken", §3.2 item 2).
+fn mt1_refusal(text: &str, code: u8) -> u8 {
+    crate::argv_shape::flush_warnings(false, true);
+    let _ = writeln!(std::io::stderr(), "{text}");
+    code
+}
+
+/// `mnemonic repair --mt1` (`design/SPEC_repair_move.md` §1, §2.1): `mt`'s
+/// own repair, `mt_cli::repair::run`, on the raw process streams with this
+/// binary's probe facts. The set is the call's positionals and `--mt1=<value>`
+/// tokens in argument order, then `--in` lines (`call.args`; §2.1). Returns
+/// the whole exit status; prints the one write-failure line, last, under
+/// `mnemonic:`.
+pub fn run_mt1(
+    args: &RepairArgs,
+    call: Option<&crate::argv_shape::Mt1Call>,
+    scan: &crate::argv_shape::Scan,
+) -> u8 {
+    let typed = call.is_none_or(|c| c.typed);
+    let reason = mt1_reason(call);
+    // mt1 is alone in a call: its stdout is the strings themselves.
+    for (id, flag) in [
+        ("ms1", "--ms1"),
+        ("mk1", "--mk1"),
+        ("md1", "--md1"),
+        ("json", "--json"),
+        ("max_indel", "--max-indel"),
+        ("max_subst", "--max-subst"),
+    ] {
+        if scan.typed(id) {
+            let text = if typed {
+                format!(
+                    "error: repair: --mt1 cannot be combined with {flag}: an mt1 set is repaired \
+                     alone, and its stdout is the strings themselves (no --json, no indel search)"
+                )
+            } else if matches!(id, "json" | "max_indel" | "max_subst") {
+                format!(
+                    "repair: `{flag}` does not apply to an mt1 set, which is repaired alone \
+                     ({reason}); nothing was repaired. Drop `{flag}`."
+                )
+            } else {
+                other_kind_text(&format!("`{flag}`"), id, &reason)
+            };
+            return mt1_refusal(&text, crate::exit_code::USAGE);
+        }
+    }
+    // The set in argument order: each positional is a line, and a bare `-`
+    // is a place its stdin lines take (`None`).
+    let mut dashes = 0usize;
+    let mut items: Vec<Option<String>> = Vec::new();
+    for a in call.map(|c| c.args.as_slice()).unwrap_or_default() {
+        if a.value.as_str() == "-" {
+            dashes += 1;
+            items.push(None);
+            continue;
+        }
+        // A positional that reads as md1, mk1 or ms1 is another kind, known
+        // before any read.
+        if !crate::argv_shape::mt1_prefixed(&a.value) {
+            if let Ok(kind) = repair::classify_hrp_prefix(&a.value) {
+                let b = format!(
+                    "argument {} ({})",
+                    a.position,
+                    crate::argv_shape::chars(a.value.chars().count())
+                );
+                let kind = match kind {
+                    CardKind::Ms1 => "ms1",
+                    CardKind::Mk1 => "mk1",
+                    CardKind::Md1 => "md1",
+                };
+                return mt1_refusal(&other_kind_text(&b, kind, &reason), crate::exit_code::USAGE);
+            }
+        }
+        if !a.value.is_empty() {
+            items.push(Some(a.value.to_string()));
+        }
+    }
+    if dashes > 1 {
+        return mt1_refusal(
+            "repair: `-` was given twice; stdin can be read once. Give `-` once.",
+            crate::exit_code::USAGE,
+        );
+    }
+    if let Some(out) = &args.out {
+        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
+            return mt1_refusal(
+                &format!("mnemonic repair: refused: {why}"),
+                crate::exit_code::REFUSED,
+            );
+        }
+    }
+    let has_positional = items.iter().any(Option::is_some);
+    // §2.1: the positionals first, in argument order, a `-` at its place, then
+    // the `--in` lines. With a positional beside exactly one of `-` and
+    // `--in`, the toolkit reads that input itself, so the order is the call's
+    // and, without `--mt1` typed, each line is routed by its HRP (§2.1
+    // "another kind in an mt1 call"). Otherwise `mt`'s reader reads it as it
+    // always did (`--in` with `-` is its own refusal; an unreadable file is
+    // its own 32).
+    let mut input = args.input.clone();
+    let mut stdin_dash = dashes == 1;
+    let mut material: Option<Vec<u8>> = None;
+    if has_positional && (dashes == 1) != args.input.is_some() {
+        // `None` when the file cannot be read: left to `mt`'s reader.
+        let file = args.input.as_ref().map(std::fs::read);
+        if !matches!(file, Some(Err(_))) {
+            let mut body: Vec<u8> = Vec::new();
+            // (source, start, end) of each read input inside `body`.
+            let mut spans: Vec<(&str, usize, usize)> = Vec::new();
+            for it in &items {
+                match it {
+                    Some(v) => {
+                        body.extend_from_slice(v.as_bytes());
+                        body.push(b'\n');
+                    }
+                    None => {
+                        let start = body.len();
+                        if let Err(e) = std::io::stdin().read_to_end(&mut body) {
+                            let e = crate::error::read_error("repair: stdin", e);
+                            return mt1_refusal(&e.to_string(), e.exit_code());
+                        }
+                        spans.push(("stdin", start, body.len()));
+                        if !body.ends_with(b"\n") {
+                            body.push(b'\n');
+                        }
+                    }
+                }
+            }
+            if let Some(Ok(b)) = file {
+                let start = body.len();
+                body.extend_from_slice(&b);
+                spans.push(("--in", start, body.len()));
+                if !body.ends_with(b"\n") {
+                    body.push(b'\n');
+                }
+            }
+            if !typed {
+                for (source, start, end) in spans {
+                    let text = String::from_utf8_lossy(&body[start..end]);
+                    for (n, line) in text_lines(&text).iter().enumerate() {
+                        if crate::argv_shape::mt1_prefixed(line) {
+                            continue;
+                        }
+                        if let Ok(kind) = repair::classify_hrp_prefix(line) {
+                            let b = format!(
+                                "line {} of {source} ({})",
+                                n + 1,
+                                crate::argv_shape::chars(line.chars().count())
+                            );
+                            return mt1_refusal(
+                                &other_kind_text(&b, kind_str(kind), &reason),
+                                crate::exit_code::INVALID,
+                            );
+                        }
+                    }
+                }
+            }
+            material = Some(body);
+            input = None;
+            stdin_dash = false;
+        }
+    }
+    if material.is_none() && has_positional {
+        let mut b: Vec<u8> = Vec::new();
+        for v in items.iter().flatten() {
+            b.extend_from_slice(v.as_bytes());
+            b.push(b'\n');
+        }
+        material = Some(b);
+    }
+    crate::argv_shape::flush_warnings(true, true);
+    let code = mt1_read_and_repair(args, material, input, stdin_dash, false);
+    // §3.3: the remedy line follows the reader's parse error, once.
+    if code != 0 {
+        crate::argv_shape::print_remedy_once();
+    }
+    code
+}
+
+/// Hand an mt1 set to `mt`'s repair. `line_routed`: the set came from `-` or
+/// `--in` lines with no `--mt1` typed (§2.1).
+fn mt1_read_and_repair(
+    args: &RepairArgs,
+    material: Option<Vec<u8>>,
+    input: Option<std::path::PathBuf>,
+    stdin_dash: bool,
+    line_routed: bool,
+) -> u8 {
+    let mut req = mt_cli::repair::RepairRequest::new("mnemonic repair");
+    req.input = input;
+    req.stdin_dash = stdin_dash;
+    req.out = args.out.clone();
+    req.elide_prefix = args.elide_prefix;
+    req.group_size = Some(args.group_size);
+    req.separator = args.separator.clone();
+    req.allow_world_readable = args.allow_world_readable;
+    req.material = material;
+    let mut stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    let mut stderr = std::io::stderr();
+    let facts = mt_cli::repair::StdoutFacts {
+        is_terminal: std::io::IsTerminal::is_terminal(&stdout),
+        closed_at_start: crate::out_sink::stdout_closed_at_start(),
+        read_only: crate::out_sink::fd1_not_writable(),
+    };
+    let mut io = mt_cli::repair::RepairIo::new(&mut stdin, &mut stdout, &mut stderr, facts);
+    let outcome = mt_cli::repair::run(req, &mut io);
+    if let Some(e) = &outcome.write_error {
+        let _ = writeln!(std::io::stderr(), "mnemonic: cannot write the output: {e}");
+    }
+    if line_routed && outcome.code == crate::exit_code::REFUSED {
+        let _ = writeln!(
+            std::io::stderr(),
+            "--out and --allow-world-readable need --mt1 when the mt1 set comes from - or --in: \
+             add --mt1 to the command."
+        );
+    }
+    outcome.code
+}
+
+/// Gather `repair`'s inputs (§2.1): `--in`, the `-` positional, `--ms1 -`,
+/// `--ms1 @env:VAR`, `--ms1` read from `--in`, and admitted argv material.
+fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitError> {
+    let usage = |m: String| Err(ToolkitError::Usage(m));
+    let dash_positionals = args.extra_strings.iter().filter(|s| *s == "-").count();
+    let ms1_dash = matches!(&args.ms1, Some(Some(v)) if v == "-");
+    let readers = dash_positionals
+        + usize::from(ms1_dash)
+        + repair::count_dashes(&Inputs {
+            ms1: None,
+            mk1: args.mk1.clone(),
+            md1: args.md1.clone(),
+            extra: Vec::new(),
+            private_ms1: Vec::new(),
+            mt1_lines: Vec::new(),
+            mt1_first: None,
+            other_first: None,
+        });
+    if dash_positionals > 1 {
+        return usage("repair: `-` was given twice; stdin can be read once. Give `-` once.".into());
+    }
+    if readers > 1 {
+        return usage(
+            "repair: at most one stdin reader per call (`-`, --ms1 -, --mk1 -, --md1 -)".into(),
+        );
+    }
+    let ms1_from_in = matches!(args.ms1, Some(None));
+    if ms1_from_in && args.input.is_none() {
+        return usage(
+            "repair: --ms1 with no value reads the ms1 from --in FILE; give --in FILE, \
+             --ms1 - (stdin) or --ms1 @env:VAR"
+                .into(),
+        );
+    }
+    let mut inputs = Inputs {
+        ms1: None,
+        mk1: args.mk1.clone(),
+        md1: args.md1.clone(),
+        extra: Vec::new(),
+        private_ms1: Vec::new(),
+        mt1_lines: Vec::new(),
+        mt1_first: None,
+        other_first: None,
+    };
+    // Positionals: admitted argv material is put back in place of its
+    // placeholder; the `-` reads stdin.
+    let read_stdin = |stdin: &mut R| -> Result<String, ToolkitError> {
+        let mut buf = String::new();
+        stdin
+            .read_to_string(&mut buf)
+            .map_err(|e| crate::error::read_error("repair: stdin", e))?;
+        Ok(buf)
+    };
+    for s in &args.extra_strings {
+        if s == "-" {
+            let text = read_stdin(stdin)?;
+            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+        } else {
+            inputs
+                .extra
+                .push(crate::argv_shape::resolve_admitted(s).to_string());
+        }
+    }
+    // A literal `--ms1 <value>` stays in `--ms1`'s place (its argv advisory
+    // and flag-HRP check run); every other ms1 came through a private channel.
+    let mut ms1_strings: Vec<String> = Vec::new();
+    match &args.ms1 {
+        None => {}
+        Some(None) => {}
+        Some(Some(v)) if v == "-" => {
+            let text = read_stdin(stdin)?;
+            ms1_strings = join_wrapped_ms1(text_lines(&text));
+            if ms1_strings.is_empty() {
+                return Err(ToolkitError::BadInput(
+                    "repair: stdin (`-`) yielded no non-blank chunks".into(),
+                ));
+            }
+        }
+        Some(Some(v)) if v.starts_with("@env:") => {
+            ms1_strings.push(crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?);
+        }
+        Some(Some(v)) => inputs.ms1 = Some(v.clone()),
+    }
+    if let Some(path) = &args.input {
+        let text = read_in(path)?;
+        if ms1_from_in {
+            ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
+        } else {
+            route_lines(&text_lines(&text), "--in", &mut inputs)?;
+        }
+    }
+    inputs.private_ms1.extend(ms1_strings);
+    if inputs.ms1.is_none()
+        && inputs.private_ms1.is_empty()
+        && inputs.mk1.is_empty()
+        && inputs.md1.is_empty()
+        && inputs.extra.is_empty()
+        && inputs.mt1_lines.is_empty()
+    {
+        return Err(ToolkitError::BadInput(
+            "repair: no strings were read (the input held no non-blank line)".into(),
+        ));
+    }
+    Ok(inputs)
+}
+
+/// Mk-3 (`design/SPEC_repair_move.md` §4.2): after separator stripping, a
+/// character outside ASCII in an md1, mk1 or ms1 string is refused before
+/// decoding, as `mk` and `ms` refuse it (U+212A KELVIN SIGN would otherwise
+/// lowercase to `k`). Named by string and position, never shown.
+fn refuse_non_ascii(groups: &[(CardKind, Vec<String>)]) -> Result<(), ToolkitError> {
+    for (kind, chunks) in groups {
+        for (n, c) in chunks.iter().enumerate() {
+            if let Some(p) = c.chars().position(|ch| !ch.is_ascii()) {
+                return Err(ToolkitError::BadInput(format!(
+                    "repair: {} string {} has a character outside ASCII at position {}; a card \
+                     string is ASCII only, so it is refused before decoding (re-type that character)",
+                    kind_str(*kind),
+                    n + 1,
+                    p + 1
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn run<R: Read, W: Write, E: Write>(
     args: &RepairArgs,
+    scan: &crate::argv_shape::Scan,
     stdin: &mut R,
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    // §2.1, judged before any read.
+    if args.elide_prefix
+        || scan.typed("group_size")
+        || scan.typed("separator")
+        || args.allow_world_readable
+    {
+        return Err(ToolkitError::Usage(
+            "repair: --elide-prefix, --group-size, --separator and --allow-world-readable describe mt1 output only; they need --mt1"
+                .into(),
+        ));
+    }
+    if args.out.is_some() && args.ms1.is_none() {
+        return Err(ToolkitError::Usage(
+            "repair: --out writes only a repaired secret or bearer string: give --ms1 (or --mt1)"
+                .into(),
+        ));
+    }
+    if let Some(out) = &args.out {
+        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
+            return Err(ToolkitError::Refused(format!("repair: {why}")));
+        }
+    }
+    // The warnings print before any read; an error above printed them "not
+    // taken" through `cli`'s error path.
+    crate::argv_shape::flush_warnings(true, true);
+    let inputs = gather(args, stdin)?;
+
+    // §2.1: a `-` or `--in` line that begins `mt1` makes the call an mt1 call,
+    // silently (a line is not in shell history). Its set is every such line;
+    // another kind in the call is refused, nothing repaired.
+    if let Some((k, source)) = &inputs.mt1_first {
+        let a = format!("line {k} of {source} is an mt1 string");
+        let other: Option<(String, &str, u8)> = if args.ms1.is_some() {
+            Some(("`--ms1`".to_string(), "ms1", crate::exit_code::USAGE))
+        } else if !args.mk1.is_empty() {
+            Some(("`--mk1`".to_string(), "mk1", crate::exit_code::USAGE))
+        } else if !args.md1.is_empty() {
+            Some(("`--md1`".to_string(), "md1", crate::exit_code::USAGE))
+        } else if args.json || scan.typed("max_indel") || scan.typed("max_subst") {
+            None
+        } else if let Some(s) = args.extra_strings.iter().find(|s| *s != "-") {
+            let pos = crate::argv_shape::argv_position(s);
+            let kind = repair::classify_hrp_prefix(s)
+                .map(kind_str)
+                .unwrap_or("unknown");
+            Some((
+                match pos {
+                    Some(i) => format!(
+                        "argument {i} ({})",
+                        crate::argv_shape::chars(s.chars().count())
+                    ),
+                    None => format!(
+                        "an argument ({})",
+                        crate::argv_shape::chars(s.chars().count())
+                    ),
+                },
+                kind,
+                crate::exit_code::USAGE,
+            ))
+        } else {
+            inputs.other_first.as_ref().map(|(n, src, len, kind)| {
+                (
+                    format!("line {n} of {src} ({})", crate::argv_shape::chars(*len)),
+                    *kind,
+                    crate::exit_code::INVALID,
+                )
+            })
+        };
+        for flag in ["json", "max_indel", "max_subst"] {
+            if flag == "json" && !args.json || flag != "json" && !scan.typed(flag) {
+                continue;
+            }
+            let f = format!("--{}", flag.replace('_', "-"));
+            let _ = writeln!(
+                std::io::stderr(),
+                "repair: `{f}` does not apply to an mt1 set, which is repaired alone ({a}); \
+                 nothing was repaired. Drop `{f}`."
+            );
+            return Ok(crate::exit_code::USAGE);
+        }
+        if let Some((b, kind, code)) = other {
+            let _ = writeln!(std::io::stderr(), "{}", other_kind_text(&b, kind, &a));
+            return Ok(code);
+        }
+        let mut material = inputs.mt1_lines.join("\n").into_bytes();
+        material.push(b'\n');
+        return Ok(mt1_read_and_repair(args, Some(material), None, false, true));
+    }
+
     // When indel search is active, relax the strict typed-flag HRP pre-gate so
     // a prefix-region indel (`--ms1 s10…` = `ms1…` minus 'm') reaches
     // `repair_card` and engages the indel trigger via `RepairError::HrpMismatch`
     // (§1.7). At `--max-indel 0` the gate stays strict — today's behavior.
-    let groups = repair::resolve_groups(args, "repair", stdin, stderr, args.max_indel >= 1)?;
+    let groups = repair::resolve_groups(&inputs, "repair", stdin, stderr, args.max_indel >= 1)?;
+    refuse_non_ascii(&groups)?;
 
     let mut total_repairs = 0usize;
     let mut kinds: Vec<crate::secret_advisory::OutputClass> = Vec::new();
@@ -234,6 +981,51 @@ pub fn run<R: Read, W: Write, E: Write>(
                 }
             }
             Err(e) => return Err(e.into()),
+        }
+    }
+
+    // `--out` (ms-1): the repaired ms1 line alone goes to the file, created
+    // 0600; the report stays on stdout. A corrected string that is not a card
+    // is shown, never filed (exit-code spec decision 6), as `ms repair` does.
+    if let Some(out) = &args.out {
+        let shown_out = crate::argv_shape::shown("--out", &out.to_string_lossy());
+        let ms1 = decided
+            .iter()
+            .find(|(k, _)| *k == CardKind::Ms1)
+            .map(|(_, d)| d);
+        let artifact: Result<String, &str> = match ms1 {
+            Some(Decided::Repaired(o)) if o.not_a_card.is_empty() => {
+                // Sized once, so no reallocation leaves a stray copy behind.
+                let len = o.corrected_chunks.iter().map(|c| c.len() + 1).sum();
+                let mut body = String::with_capacity(len);
+                for c in &o.corrected_chunks {
+                    body.push_str(c);
+                    body.push('\n');
+                }
+                Ok(body)
+            }
+            Some(Decided::Repaired(_)) => Err("the corrected string is not a card"),
+            // §4.2 ms-1 (T1 review r1 M11): a candidate that needed a
+            // substitution is a VERIFY-ME candidate, and a file would hold it
+            // without its warning. It stays on stdout only.
+            Some(Decided::Indel(IndelOutcome::Unique(c))) if c.subst_count >= 1 => Err(
+                "the recovered string is a candidate that needed a substitution (--max-subst), \
+                 not a confirmed correction; it is on stdout: verify it, then save it yourself",
+            ),
+            Some(Decided::Indel(IndelOutcome::Unique(c))) => Ok(format!("{}\n", *c.recovered)),
+            Some(Decided::Indel(_)) => Err("more than one candidate was found; choose one by hand"),
+            Some(Decided::Unreadable(..)) | None => Err("there is no repaired ms1"),
+        };
+        match artifact {
+            Ok(body) => {
+                let body = zeroize::Zeroizing::new(body);
+                mnemonic_io_lib::write::write_private(out, body.as_bytes()).map_err(|e| {
+                    ToolkitError::IoFailure(format!("repair: cannot write --out {shown_out}: {e}"))
+                })?;
+            }
+            Err(why) => {
+                writeln!(stderr, "repair: --out {shown_out} was not written: {why}").ok();
+            }
         }
     }
 

@@ -60,7 +60,7 @@ printf '%s' '<this cosigner phrase>' \
 ```
 
 The phrase is read from stdin (`--from phrase=-`); `mnemonic` refuses a
-phrase typed on the command line (exit 2).
+phrase typed on the command line (exit 8).
 
 The cosigner writes down the xpub plus master fingerprint and
 hand-carries them (paper, QR, USB) to the coordinator. The phrase

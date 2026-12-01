@@ -75,6 +75,18 @@ mk-codec = "0.4.1"
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
 md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e4b37cb1a28649a99cf80a9ba661b6dc80059455" }
+# `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
+# target `mt_cli`, the code `mt repair` runs, called in process, and its
+# exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
+# bg002h/mnemonic-transaction repository, by COMMIT for the reason md-codec is
+# (the offline repro build's `[source]` stanza is keyed on `git+URL?rev=`).
+# Neither is on crates.io. They add no crate the tree did not already hold
+# (mnemonic-io-lib 0.1.3, bitcoin 0.32, clap 4, serde_json; mt-codec needs
+# bitcoin and thiserror).
+#
+# PINNED to mnemonic-transaction tag `mt-cli-v0.3.0` (L1 and the argv
+# accept-and-warn release), by its commit 480bf3a3.
+mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "480bf3a3a3c9618242539c6ceb276ad1e402e994" }
 # Word-Card value engine (P6) — the in-workspace RS/RAID/sync/word codec. The
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
@@ -150,6 +162,10 @@ proptest = "1"
 # nameable dev-dependency for `rand::rngs::StdRng` — no new Cargo.lock
 # version, test-only (no production binary impact).
 rand = "0.8"
+# `tests/cli_repair_mt1.rs` (design/SPEC_repair_move.md §7 item 2): the public
+# mt1 corpus (`mt_codec::VECTORS_V1_JSON`) and its alphabet, from the SAME git
+# rev as `mt-cli` above (one Cargo.lock entry; test-only).
+mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "480bf3a3a3c9618242539c6ceb276ad1e402e994" }
 
 [[test]]
 name = "cli_slip39_refusals"

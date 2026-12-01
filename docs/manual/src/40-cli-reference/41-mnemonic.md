@@ -45,8 +45,9 @@ reference tracks the current release.
 
 ## Secret material on argv is REFUSED {#argv-refusal}
 
-**`mnemonic` will not accept secret material as a command-line argument.**
-It refuses at **exit 8**, before the command line is parsed — nothing is
+**`mnemonic` will not accept most secret material as a command-line
+argument** (a phrase, a passphrase, entropy, a key). It refuses at **exit
+8**, before the command line is parsed — nothing is
 read, nothing is written, and the argument parser never sees the value.
 
 Why the refusal exists: argv is **public**. It is visible in
@@ -72,11 +73,12 @@ nothing and the entry is written back when you exit.
 | `--phrase <value>` | `--phrase-stdin` |
 | `--secret <value>` | `--secret-stdin` |
 | `--digits <value>` | `--digits -` |
-| `--ms1 <value>` (on `inspect` / `repair`) | `--ms1 -` |
-| `--ms1 <value>` (on `xpub-search`) | `--ms1-stdin` |
-| `--ms1 <value>` (on `verify-bundle`) | `--ms1 -` (one card on stdin), or `--ms1 @env:VAR` |
-| `--ms1 <value>` (on `import-wallet`) | `--ms1 @env:VAR` |
-| `--share <value>` (on `ms-shares combine` / `slip39 combine`) | `--share -` (one share on stdin) and `--share @env:VAR` for each further share |
+| `--ms1 <value>` (on `inspect` / `repair`) | `--ms1 -` (warned, not refused, on argv) |
+| `--ms1 <value>` (on `xpub-search`) | `--ms1-stdin` (warned, not refused, on argv) |
+| `--ms1 <value>` (on `verify-bundle`) | `--ms1 -` (one card on stdin), or `--ms1 @env:VAR` (warned, not refused, on argv) |
+| `--ms1 <value>` (on `import-wallet`) | `--ms1 @env:VAR` (warned, not refused, on argv) |
+| `--share <value>` (on `ms-shares combine`) | `--share -` (one share on stdin) and `--share @env:VAR` for each further share (an ms1 share is warned, not refused, on argv) |
+| `--share <value>` (on `slip39 combine`) | `--share -` (one share on stdin) and `--share @env:VAR` for each further share |
 | `--share phrase=<value>` (on `seed-xor combine`) | `--share phrase=-` (one share on stdin) and `--share phrase=@env:VAR` for each further share |
 
 Only **one** input per invocation can come from stdin. When a command
@@ -89,6 +91,38 @@ the flag supports it, or `--allow-argv-secret`.
 
 Watch-only material (`--from xpub=`, `--slot @N.xpub=`, `mk1` and `md1`
 cards) is **not** refused: a leak there costs privacy, not the money.
+
+**An `ms1` share, an `mt1` string and a raw transaction on argv are warned
+about, not refused** (the value-shape layer). Any argument that reads as an
+`ms1` card (`ms1` and bech32 characters, 48 or more in all), an `mt1`
+string or prefix, or a raw transaction or PSBT (100 or more hex digits, `0x`
+or `0X` stripped, and PSBTs; only `verify-message --message` takes such hex)
+is used as given, exactly as if it had come from a private channel, and the
+verb answers with its own output and exit code, never `8` for the value
+being on argv. On stderr, before anything else, one line per argument, in
+argument order:
+
+```text
+warning: argument 3 (50 characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.
+  Use a private channel next time:
+        --ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)
+
+  TO PURGE WHAT ALREADY LEAKED -- ...
+```
+
+A bearer string (`mt1` or a transaction) reads `looks like a bearer string
+(a signed transaction, a PSBT or an mt1 string)`. The line ends `It was
+taken as ms1 input.` (or `mt1 input.`) when the value was handed to the
+reader that reads it, and `It was not taken as ...; the channel below names
+what reads it.` when it was not (a verb that reads no such card, or a refusal
+before the read, such as a clap error). The warning names only the
+position and the length, never the value, and a call prints the channel
+lines (sorted, one per kind) and **one** purge block. Where no channel
+reads the value it says so: ``none on `mnemonic <verb>`; `mt encode --in
+FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized
+PSBT``. If the flag-keyed guard then refuses the same call (`8`, for a
+phrase or passphrase on argv), its refusal follows the channel lines and
+carries the call's one purge block.
 
 A value with **no `=`** on `--from`, `--slot` or `seed-xor combine --share`
 (for example a bare phrase) is refused the same way, reported as "secret key
@@ -1127,12 +1161,20 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--accept-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0** (as on [`restore`](#mnemonic-restore)): accepted so existing scripts do not fail, but there is no search-time ceiling any more; the completion reports a measured estimate and progress instead |
 | `--slot <SLOT>` | repeating slot input `@N.<subkey>=<value>`; subkeys mirror `mnemonic bundle --slot` (`phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) decodes a 48- or 96-digit SeedQR string inline. `ms1` (v0.41.0+) decodes a raw BIP-93 codex32 secret inline (language-preserving; `--language` conflicting with the slot's wire language is refused with exit 2; a K-of-N share is rejected with a pointer to `ms-shares combine`, except the share at index `s`, the secret itself, which `ms-shares combine` does not take), mirroring `mnemonic bundle --slot @N.ms1=`. The same slot checks as `bundle --scheme` apply (since bug hunt 2026-11-25): `@N.path=` / `@N.fingerprint=` beside a seed slot is refused, and an `@N.xpub=` slot with no `@N.path=` whose header contradicts the default origin is refused (both exit 2). |
 | `--bundle-json <PATH>` | read the bundle from a JSON file emitted by `bundle --json` |
-| `--ms1 <STRING>` | repeating; one ms1 card. `--ms1 -` reads one card from stdin (at most one; empty or separator-only stdin is refused); `--ms1 @env:VAR` also works. An inline card on argv is refused unless `--allow-argv-secret` is given |
+| `--ms1 <STRING>` | repeating; one ms1 card. `--ms1 -` reads one card from stdin (at most one; empty or separator-only stdin is refused); `--ms1 @env:VAR` also works. An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)) |
 | `--mk1 <STRING>` | repeating; one mk1 card |
 | `--md1 <STRING>` | repeating; one md1 card |
 | `--json` | JSON output |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
 | `--help` | print help |
+
+**Positional strings** are routed by HRP (`mk1`, `md1`). A positional
+`ms1` card is read as given, with a warning (exit as the verb's own); an
+`mt1` string or an `mt1` prefix of any length gets the bearer warning (it
+is not an input of this verb); each names only its position and length. A
+positional with no recognised HRP is refused (exit 2) without being echoed. A
+`--md1`/`--mk1` value with the wrong HRP names that HRP only when it is a
+known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
 
 ### Non-representable use-site steps
 
@@ -2225,7 +2267,7 @@ mnemonic import-wallet --blob <FILE|-> [OPTIONS]
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
 | `--format <bitcoin-core\|bsms\|coldcard\|coldcard-multisig\|descriptor\|electrum\|jade\|sparrow\|specter>` | format override; if absent, auto-detected via sniff (SPEC §6). **`descriptor` (v0.58.0)** reads a watch-only descriptor from a text file, tolerating leading `#`-comment lines + blank lines (so it accepts `export-wallet --format green` / `--format descriptor` output and any hand-written/foreign commented descriptor); singlesig **and** multisig; the BIP-380 checksum is validated if present (tolerated if absent). `descriptor` is **explicit-only** — it is never auto-sniffed (a bare descriptor is too generic), so `--format descriptor` is required |
 | `--select-descriptor <N\|active-receive\|active-change\|all>` | multi-descriptor selector for Bitcoin Core blobs (SPEC §5.3); accepts integer index, `active-receive`, `active-change`, or `all` (default); BSMS blobs coerce non-default values to `all` with stderr NOTICE |
-| `--ms1 <STRING>` | seed overlay (SPEC §8.3): supply the secret material that matches the blob's declared xpub at the cosigner's origin path; repeatable + positional cosigner-index — the i-th `--ms1` applies to cosigner i; cosigners not addressed by any `--ms1[N]` flag remain watch-only (no entropy attached); accepts the `@env:VAR` sentinel; empty-string `""` preserves the v0.25.1 watch-only sentinel An inline card on argv is refused unless `--allow-argv-secret` is given; pass it as `@env:VAR`. |
+| `--ms1 <STRING>` | seed overlay (SPEC §8.3): supply the secret material that matches the blob's declared xpub at the cosigner's origin path; repeatable + positional cosigner-index — the i-th `--ms1` applies to cosigner i; cosigners not addressed by any `--ms1[N]` flag remain watch-only (no entropy attached); accepts the `@env:VAR` sentinel; empty-string `""` preserves the v0.25.1 watch-only sentinel An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)); pass it as `@env:VAR`. |
 | `--slot <@N.phrase=<phrase>>` | per-slot seed overlay; equivalent to `--ms1` but the phrase is converted to entropy and the derived xpub at the cosigner's origin path is compared against the blob's xpub; mutually exclusive with `--ms1[N]` for the same N; accepts `@env:VAR`; only the `phrase` subkey is accepted on `import-wallet` in v0.26.0 |
 | `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
 | `--bsms-encryption-token <FILE\|->` | (v0.31.0) BIP-129 §Encryption decrypt token; reads session TOKEN from PATH (or `-` for stdin); applies PBKDF2-SHA512 + AES-256-CTR + HMAC-SHA256 per BIP-129 §Encryption. Combine with `--format bsms` to decrypt encrypted Round-2 wallet shares (`--blob`), **OR (v0.32.1)** with `--bsms-round1` to decrypt encrypted Round-1 key records. **(v0.32.2) repeatable** (BIP-129 line 74: one shared TOKEN or one per Signer): a SINGLE `--bsms-encryption-token` is SHARED — it decrypts every encrypted Round-1 record AND the Round-2 blob (backward-compatible). MULTIPLE tokens are paired POSITIONALLY with `--bsms-round1` records (the Nth token decrypts the Nth record); per-Signer mode requires every `--bsms-round1` record to be encrypted, the token count to equal the record count, and NO encrypted Round-2 `--blob` in the same invocation (a single Round-2 share carries a single token → supplying multiple tokens with an encrypted blob is refused). Token file contents: lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED); whitespace stripped; uppercase normalized. At most one token may read from stdin (`-`). Encrypted Round-2 blobs lack the `BSMS 1.0` header so `--format bsms` is REQUIRED for the encrypted Round-2 path. MAC verify failure → exit 1 (typed `BsmsMacMismatch`). |
@@ -3278,7 +3320,7 @@ mnemonic ms-shares combine --share <ms1-share-or-> ... [OPTIONS]
 
 | Flag | Purpose |
 |---|---|
-| `--share <ms1-share-or->` | repeating share input; supply at least K. At most ONE may be `-` (stdin); use `@env:VAR` for each further share. An inline share on argv is refused unless `--allow-argv-secret` is given |
+| `--share <ms1-share-or->` | repeating share input; supply at least K. At most ONE may be `-` (stdin); use `@env:VAR` for each further share. An inline share on argv is used as given, with a warning (see [argv refusal](#argv-refusal)) |
 | `--to <phrase\|entropy\|ms1>` | output shape (default `phrase`); `phrase` emits a BIP-39 mnemonic (language per the recovered card / `--language`), `entropy` emits hex, `ms1` re-encodes a recovered single-string ms1 |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `--to phrase` when the recovered secret is a plain `entr` payload (no wire language); ignored for `mnem` payloads and for `--to entropy`/`--to ms1` |
 | `--json` | emit a JSON object on stdout instead of the plain secret line |
@@ -3954,7 +3996,7 @@ the drop is forced and not counted.
 
 | Flag | Purpose |
 |---|---|
-| `--from <node>=<value>` | **Required.** The test seed: `phrase=`, `entropy=`, `ms1=` or `seedqr=`, as on `restore`. The value is `-` (stdin) or `@env:VAR`; a literal secret on argv is refused (exit 8) unless `--allow-argv-secret` |
+| `--from <node>=<value>` | **Required.** The test seed: `phrase=`, `entropy=`, `ms1=` or `seedqr=`, as on `restore`. The value is `-` (stdin) or `@env:VAR`; a literal phrase, entropy or seedqr on argv is refused (exit 8) unless `--allow-argv-secret`; a literal `ms1=` card is used as given, with a warning |
 | `--passphrase <-\|@env:VAR>` | BIP-39 passphrase, as on `restore` (`-` reads stdin) |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin |
 | `--language <LANG>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default english) |
@@ -4209,8 +4251,8 @@ re-parsed client-side per the SPEC §7 lossy-mapping contract.
 
 ## `mnemonic repair`
 
-BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1`).
-All three formats share the BIP-93 codex32 BCH code family — regular
+BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1` /
+`mt1`). The `ms1`, `mk1` and `md1` formats share the BIP-93 codex32 BCH code family — regular
 `BCH(93,80,8)` for data-parts of 14–93 symbols (every `ms1`, every
 `md1`, and short `mk1` chunks), long `BCH(108,93,8)` for data-parts of
 96–108 symbols (the xpub-bearing first chunk of typical `mk1`
@@ -4225,8 +4267,19 @@ before committing to steel.
 ### Synopsis
 
 ```sh
-mnemonic repair [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md1 <MD1>...]] [--json]
+mnemonic repair [STRING|-]... [--ms1 [-|@env:VAR]] [--mk1 <MK1|->]... [--md1 <MD1|->]...
+                [--mt1] [--in FILE] [--json] [--max-indel N] [--max-subst E]
+                [--out FILE] [--elide-prefix] [--group-size N] [--separator S]
+                [--allow-world-readable]
 ```
+
+`repair` takes every format's strings: `ms1`, `mk1` and `md1` (with the
+flags below, from `--in FILE`, or as positionals routed by their HRP),
+and an `mt1` set with `--mt1`. `md repair`, `mk repair` and `mt repair`
+are deprecated in favour of this verb. They are hidden only from the `md`,
+`mk` and `mt` releases that follow the toolkit release carrying this verb;
+from then on they still run, and print one `note:` line on stderr saying
+so. Until then they are unchanged.
 
 ### Flags
 
@@ -4238,9 +4291,48 @@ mnemonic repair [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md1
 | `--json` | emit a single JSON envelope on stdout instead of the text-form repair report |
 | `--max-indel <N>` | search up to N (0–4, default 0) insert/delete edits to recover a chunk that failed normal repair — a single character added (too long) or dropped (too short) during transcription; ms1/mk1/md1 |
 | `--max-subst <E>` | also tolerate up to E (0–4, default 0) substitution errors alongside the indels; a recovery that used a substitution is printed as a VERIFY-ME candidate (exit 20), not a confident correction |
+| `--mt1` | repair an `mt1` set (a switch, no value): the set is the positionals and `--mt1=<value>` tokens, then the `--in FILE` lines; with neither, stdin (a lone `-` positional is allowed). This runs the code `mt repair` runs and prints exactly its stdout, stderr and exit status, with `mnemonic repair` as the self-name. `--mt1` is alone in a call: with `--ms1`, `--mk1`, `--md1`, `--json`, `--max-indel` or `--max-subst` it exits `64`. Every positional and `--mt1=<value>` is a line of the one set (a bare `-` puts its stdin lines at its place), whatever its shape or length, then the `--in` lines; a positional that reads as `md1`, `mk1` or `ms1` is refused (`64`) with the "alone" text, and without `--mt1` typed so is a `-` or `--in` line routed as `md1`, `mk1` or `ms1` (`2`, after the read, naming its line). An `mt1` string, a prefix or a transaction among them is warned about, not refused. A call whose first positional or line begins `mt1` is an `mt1` call as if `--mt1` were given |
+| `--in <FILE>` | read strings from FILE, one per line. Without `--mt1`, each line is routed by its HRP (`ms1`, `mk1`, `md1`) and combines with typed strings; a line that begins `mt1` makes the call an `mt1` call as if `--mt1` were given (a line in a file is not in shell history: no warning for it), and one that cannot be routed is refused by its line number and length, never by its text (`2`). A `--in` value that was already warned about as argv material prints its unopenable-file line alone. `--ms1` with no value reads the `ms1` from here. A file that cannot be read is `32` |
+| `--out <FILE>` | also write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; with `--ms1` stdout still carries the report and the repaired string, as `ms repair --out` does, and with `--mt1` nothing goes to stdout; nothing is written when the repair fails, nor for an `--max-indel` candidate that needed a substitution (`--max-subst`): that VERIFY-ME candidate stays on stdout, and stderr says why the file was not written. Without `--ms1` or `--mt1` it is `64`; FILE may be neither stdout nor the `--in` file (`8`, judged before any read, also under `--mt1`, where `mt repair` is less strict) |
+| `--elide-prefix` | (`--mt1` only, else `64`) print chunks 2 to n without the prefix they share with chunk 1, as `mt repair --elide-prefix` does |
+| `--group-size <N>` | (`--mt1` only, else `64`) group each printed string into runs of N characters; `0` (the default) prints it whole |
+| `--separator <S>` | (`--mt1` only, else `64`) the separator between groups: `space` (the default) or a run of whitespace without a newline; anything else is `64` |
+| `--allow-world-readable` | (`--mt1` only, else `64`) allow writing the bearer set to a stdout file that other users can read; without it that is refused (`8`) before anything is read |
+| `[STRING\|-]...` | positional strings routed by HRP (`mk1`, `md1`); a lone `-` reads routed lines from stdin (one stdin reader per call, else `64`). A positional `ms1` string is read as given, with a warning; an `mt1` string makes the call an `mt1` call (see `--mt1`), with the bearer warning; nothing is echoed |
 | `--help` | print help |
 
+**Secret and bearer strings do not belong on the command line.** Any
+argument that reads as an `ms1` card (`ms1` and bech32 characters, 48 or more
+in all, `ms1` included), an `mt1` string, or a raw transaction or PSBT (100
+or more hex digits, `0x` or `0X` stripped, and PSBTs; only `verify-message
+--message` takes such hex) is **accepted with a warning on every verb**,
+never refused for being there (Batch 5/5b): it is used as given where the
+verb reads such a value (an `ms1` as an ms1 input; an `mt1` string or prefix
+on `repair`, as a line of the one mt1 set), the verb's normal output and exit
+code stand, and stderr leads with one warning per such argument, naming only
+its position and length, then the private channel for each kind, then one
+purge block (see [Secret material on argv](#argv-refusal)). Every argument is
+judged: a positional, a flag's value (`--from xpub=…`, `--slot @0.xpub=…` and
+the other public values included, on each `=`-separated part) and a dash-led
+argument that names no flag (`-mt1…`). On `repair`, `inspect`,
+`verify-bundle` and `xpub-search`, which route positionals by HRP, an `mt1`
+prefix of any length is warned the same way. The override
+`--allow-argv-secret` changes nothing for these. A positional with no
+recognised HRP is refused (`2`) by position and length, never echoed; when
+it could be an elided `mt1` chunk the refusal adds a hint and the purge
+recipe. If the unquoted groups of one grouped `mt1` string arrive as several
+positionals, the reader's parse error stands and one line follows it: *if
+these are groups of one string, quote them as one argument: mnemonic repair
+'<group> <group> …'* (the angle-bracket words and the `…` are literal).
+`--md1`/`--mk1` values whose HRP does not match name the HRP only when it is
+a known one (`md`, `mk`, `ms`, `mt`, `mr`, `bc`, `tb`).
+
 ### Exit codes
+
+`mnemonic repair --help` ends with the line *Exit status: 0, 64 or 101,
+or the sum of: 2 an input is invalid; 4 verify the result before trusting
+it; 8 refused; 16 a correction was applied or a damaged copy needs
+re-cutting; 32 a file or device failed.*
 
 | Code | Meaning |
 |---|---|
@@ -4630,7 +4722,7 @@ consumed natively per the unchanged Mk1 branch).
 |---|---|
 | Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
+| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
 ### Recovering an incorrect-length card (`--max-indel`) {#mnemonic-repair-max-indel}
 
@@ -4839,6 +4931,14 @@ mnemonic inspect [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md
 | `--reveal-secret` | reveal `ms1` entropy hex on stdout (no effect for `mk1` / `md1`, which carry no secret material) |
 | `--help` | print help |
 
+**Positional strings** are routed by HRP (`mk1`, `md1`). A positional
+`ms1` card, an `mt1` string, or an `mt1` prefix of any length is refused
+(exit 8) before parsing, naming only its position and length (it used to
+warn and print); a positional with no recognised HRP is refused (exit 2)
+without being echoed, with a hint and a purge recipe when it could be an
+elided `mt1` chunk. A `--md1`/`--mk1` value with the wrong HRP names that
+HRP only when it is a known one.
+
 ### Worked example
 
 ```sh
@@ -4917,7 +5017,7 @@ the full per-error taxonomy.
 | Trigger | Stderr advisory |
 |---|---|
 | Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) — redirect or encrypt ...` |
-| An `ms1`-classified positional on argv (v0.53.2), or an inline `--ms1 <value>` **with `--allow-argv-secret`** (without it the inline `--ms1` is refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | `warning: secret material on argv (--ms1) — pipe via --ms1 - to avoid /proc/$PID/cmdline exposure` (per-occurrence; positionals are labelled `(positional ms1)`) |
+| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
 all-uppercase cards — the BIP-173 QR alphanumeric form — are routed to the
@@ -4961,9 +5061,9 @@ mnemonic xpub-search path-of-xpub \
 |---|---|
 | `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
-| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
+| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); used as given, with a warning (see [argv refusal](#argv-refusal)); use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
-| `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
+| `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is used as given, with a warning (see [argv refusal](#argv-refusal)). Use `--ms1-stdin`. An `mt1` string or prefix positional is warned about the same way and read by no mode here. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped) |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
@@ -5063,7 +5163,7 @@ demotion](#mnemonic-repair-ms1-substitution-demotion).
 | Trigger | Stderr advisory |
 |---|---|
 | Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
+| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one purge block |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
 #### Candidate path set
@@ -5323,9 +5423,9 @@ mnemonic xpub-search passphrase-of-xpub \
 |---|---|
 | `--phrase <PHRASE>` | master BIP-39 phrase (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--phrase-stdin` |
 | `--phrase-stdin` | read master BIP-39 phrase from stdin |
-| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory; use `--ms1-stdin` |
+| `--ms1 <MS1>` | ms1 card carrying BIP-39 entropy (inline); used as given, with a warning (see [argv refusal](#argv-refusal)); use `--ms1-stdin` |
 | `--ms1-stdin` | read ms1 card from stdin (single chunk) |
-| `<positional MS1>` | positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
+| `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is used as given, with a warning (see [argv refusal](#argv-refusal)). Use `--ms1-stdin`. An `mt1` string or prefix positional is warned about the same way and read by no mode here. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
 | `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line (passphrase only in `--json`); exit 1 if none match. One of the mandatory passphrase-source group |
@@ -5476,7 +5576,7 @@ substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion).
 | Trigger | Stderr advisory |
 |---|---|
 | Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--ms1) — pipe via --ms1-stdin to avoid /proc/$PID/cmdline exposure` |
+| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one purge block |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | Every invocation (before search starts) | `note: passphrase verification searches the standard BIP-44/49/84/86 + BIP-48 templates × account range; if the wallet uses a non-standard path, supply --add-path or use \`xpub-search path-of-xpub\` to find the path first.` |
 
@@ -5509,7 +5609,7 @@ mnemonic xpub-search address-of-seed \
 | Flag | Purpose |
 |---|---|
 | `--target-address <ADDR>` | an address the wallet holds; repeatable, at least one. Classified by its decoded scriptPubKey; one that does not belong to `--network` is refused (exit 8, the network rule) |
-| `--phrase <PHRASE>` / `--phrase-stdin` / `--ms1 <MS1>` / `--ms1-stdin` / `<MS1>` | one seed, as in the sibling modes. Inline `--phrase` / `--ms1` is refused by the argv guard unless `--allow-argv-secret`; a positional `<MS1>` is not seen by the guard and gets a stderr warning instead. Use `@env:VAR` or stdin |
+| `--phrase <PHRASE>` / `--phrase-stdin` / `--ms1 <MS1>` / `--ms1-stdin` / `<MS1>` | one seed, as in the sibling modes. Inline `--phrase` is refused by the argv guard unless `--allow-argv-secret`; an inline `--ms1` or a positional `<MS1>` is used as given and gets the stderr warning instead. Use `@env:VAR` or stdin |
 | `--from <node>=<value>` | two or more seeds: `phrase`, `ms1`, `entropy` or `seedqr`, each `=-` (stdin, at most one) or `=@env:VAR`; repeatable. Seeds are numbered from 0 in the order given. Conflicts with the one-seed flags |
 | `--passphrase <-\|@env:VAR>` / `--passphrase-stdin` | one BIP-39 passphrase, applied to every seed (see [How `--passphrase` is read](#mnemonic-cli-reference)). It changes the master fingerprint the output and the printed command use |
 | `--language <L>` | BIP-39 wordlist. Default `english`. One language for every seed: seeds of two languages cannot be combined in one run |

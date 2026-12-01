@@ -312,7 +312,7 @@ fn bughunt_tk_x1_repair_refuses_mixed_case_chunks() {
 /// Open product question: resolve `@env:` in `repair`/`inspect`, or drop the
 /// GUI claim (mnemonic-gui `src/schema/mnemonic.rs:2545`)?
 #[test]
-#[ignore = "deferred-minor: toolkit-repair-inspect-ms1-env-sentinel"]
+// repair half fixed by SPEC_repair_move §2.1 (T1); inspect stays open.
 fn bughunt_tk_x2_repair_ms1_resolves_env_sentinel() {
     let r = run(mnemonic()
         .env("S5_XCARD", VALID_MS1)

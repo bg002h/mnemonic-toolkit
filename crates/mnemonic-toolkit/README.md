@@ -37,7 +37,7 @@ The **[end-user manual](https://github.com/bg002h/mnemonic-toolkit/tree/master/d
 
 ```bash
 # Secret material (phrase, ms1, xprv, WIF, passphrase, ...) is never typed on
-# the command line: mnemonic refuses it there (exit 2). Pipe one value on stdin
+# the command line: mnemonic refuses it there (exit 8). Pipe one value on stdin
 # (`=-`) or name an environment variable (`@env:VAR`).
 PHRASE='abandon abandon ... about'
 
@@ -67,7 +67,7 @@ printf '%s' "$PHRASE" | MS1=ms1... mnemonic verify-bundle \
 
 ```bash
 # Secret material (phrase, ms1, xprv, WIF, passphrase, ...) is never typed on
-# the command line: mnemonic refuses it there (exit 2). Pipe one value on stdin
+# the command line: mnemonic refuses it there (exit 8). Pipe one value on stdin
 # (`=-`) or name an environment variable (`@env:VAR`).
 PHRASE='abandon abandon ... about'
 
@@ -127,7 +127,7 @@ printf '%s' "$PHRASE" | MS1=ms1... mnemonic verify-bundle \
 
 ```bash
 # Secret inputs come on stdin (`=-`) or from the environment (`@env:VAR`);
-# on the command line they are refused (exit 2).
+# on the command line they are refused (exit 8).
 PHRASE='abandon abandon ... about'
 
 # BIP-39 phrase ↔ entropy ↔ xpub.
