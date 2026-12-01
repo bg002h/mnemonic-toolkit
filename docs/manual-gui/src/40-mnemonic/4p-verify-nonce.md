@@ -58,8 +58,11 @@ the JSON shape are in the CLI manual's `mnemonic verify-nonce` section.
 ## `--from` {#mnemonic-verify-nonce-from}
 
 The test seed, in the same forms as `restore`: `phrase=`, `entropy=`,
-`ms1=` or `seedqr=`. Give the value as `-` (stdin) or `@env:VAR`; a
-literal secret typed into the command line is refused (exit 8).
+`ms1=` or `seedqr=`. In a GUI field type the value (the field is
+masked, the value is never saved and goes to `mnemonic` over a private
+channel on Linux) or `@env:VAR`, read by the GUI; `-` is refused (the
+GUI has no stdin to forward). On the command line `-` reads stdin and a
+literal secret on argv is refused (exit 8).
 
 ## `--input` {#mnemonic-verify-nonce-input}
 
@@ -142,7 +145,8 @@ record for. A bare `PATH` is tried on every input; `@i=PATH` on input
 ## `--passphrase` {#mnemonic-verify-nonce-passphrase}
 
 The test seed's BIP-39 passphrase. `-` reads it from stdin; `@env:VAR`
-from an environment variable.
+from an environment variable. In a GUI field type it or use `@env:VAR`;
+`-` is refused.
 
 ## `--passphrase-stdin` {#mnemonic-verify-nonce-passphrase-stdin}
 
@@ -209,8 +213,12 @@ Taproot: BIP 340 with all-zero auxiliary data.
    from one of its addresses.
 2. Keep a copy of that PSBT, have the device sign it, and save what it
    returns.
-3. Run `mnemonic verify-nonce --from phrase=- --unsigned-psbt
-   given.psbt --psbt signed.psbt`, typing the test phrase on stdin.
+3. In the form, put `phrase=` plus the test phrase (or
+   `phrase=@env:VAR`) in `--from`, the path of the PSBT you gave the
+   device in `--unsigned-psbt` and the path of what it returned in
+   `--psbt`, then click Run. On the command line: `mnemonic
+   verify-nonce --from phrase=- --unsigned-psbt given.psbt --psbt
+   signed.psbt`, typing the test phrase on stdin.
 
 Each signature gets a block naming its input, key, expected and
 observed nonce and a verdict. Then come the variant line (the variant

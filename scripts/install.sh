@@ -81,8 +81,9 @@ component_info() {
 #   * md: x86_64 Linux ships only a glibc build (md-<v>-linux-amd64), so a
 #     musl x86_64 host builds md from source; aarch64 Linux uses the static
 #     musl build.
-#   * mnemonic-gui: glibc builds per arch, `v`-prefixed version. The releases
-#     also carry static musl GUI builds, but a static binary cannot dlopen the
+#   * mnemonic-gui: glibc builds per arch, `v`-prefixed version. Releases up
+#     to 0.63.1 also carried static musl GUI builds; 0.64.0 does not. A static
+#     binary cannot dlopen the
 #     X11/Wayland libraries, so it passes --version and then cannot open a
 #     window (measured: "Dynamic loading not supported"). A musl host builds
 #     the GUI from source instead, as the pre-F-676 installer did.

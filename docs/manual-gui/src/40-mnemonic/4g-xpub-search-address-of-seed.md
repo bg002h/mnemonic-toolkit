@@ -9,9 +9,11 @@ exposes this as one form under the **mnemonic** tab's subcommand
 selector.
 \index{mnemonic xpub-search address-of-seed}
 
-**This mode takes seed material.** Use `@env:VAR` or stdin rather than
-a typed phrase: the pinned CLI refuses an inline secret on the command
-line unless `--allow-argv-secret` is given. The run-confirm modal fires.
+**This mode takes seed material.** In the GUI, type the phrase (masked,
+sent over a private channel on Linux) or use `@env:VAR`; the stdin
+checkboxes are greyed out because the GUI has no stdin. On the command
+line, use `@env:VAR` or stdin: the CLI refuses an inline secret unless
+`--allow-argv-secret` is given. The run-confirm modal fires.
 
 > **GUI form:** see [GUI Forms › mnemonic › xpub-search-address-of-seed](#gui-form-mnemonic-xpub-search-address-of-seed).
 
