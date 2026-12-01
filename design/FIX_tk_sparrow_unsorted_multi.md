@@ -126,19 +126,34 @@ The order of green's arms is: `P2trMulti` (unchanged), U2, sorted template (unch
 **U4, the non-standard envelope use-site refusal** (rule 10; `ToolkitError::BadInput`, exit 2; `{format}` is the
 format name, as in the general-policy refusal beside it at export_wallet.rs:1133-1146). DECIDED: the reviewer's run
 text, in the style of that refusal (`--from-import-json: --format {format} ...`, one sentence of reason, one of
-remedy).
+remedy). The remedy names `--format descriptor` only (r2 M3, coordinator ruling): `--format bitcoin-core` refuses a
+`<0;1;2>/*` envelope (exit 2, `error: expected 2 multipath splits (receive/change), got 3`), and `--format descriptor`
+exports every envelope shape (C7).
 
 New:
-`error: --from-import-json: --format {format} derives every address at <0;1>/* (receive 0, change 1), and this envelope's descriptor uses another use-site path, so the file would watch other addresses. Use --format descriptor or --format bitcoin-core for a watch-only import.`
+`error: --from-import-json: --format {format} derives every address at <0;1>/* (receive 0, change 1), and this envelope's descriptor uses another use-site path, so the file would watch other addresses. Use --format descriptor for a watch-only import.`
 
-**W1, the import warning** (rule 8; one stderr line, exit 0; `{file}` is the file's `defaultPolicy.miniscript.script`
-text as read, `{sorted}` is that text with every `multi(` replaced by `sortedmulti(`).
+**W1, the import warning** (rule 8; one stderr line; the import then exits 0 unless a later parse step fails). `{file}`
+is the file's `defaultPolicy.miniscript.script` text as read, and `{sorted}` is that text after rule 8's rewrite (every
+`multi(` that is not part of `sortedmulti(` becomes `sortedmulti(`; r2 I1). Each slot prints its script the way Rust's
+`{:?}` prints a `str`: in double quotes, with `"` and `\` backslash-escaped and control characters escaped (`\t`,
+`\n`, `\r`, otherwise `\u{..}`). This copies the toolkit's existing escaping of untrusted file text in errors, e.g.
+the bsms header refusal `got {:?}` (wallet_import/bsms.rs:98 at `42aca54c`) (r2 N2; section 14 item 21).
 
 New:
 `warning: import-wallet: sparrow: the file's script is {file}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted}, the script Sparrow watched; coins may also be on the unsorted {file} script.`
 
-Rendered for the R1 file (measured on the prototype, row R18):
-`warning: import-wallet: sparrow: the file's script is wsh(multi(2,@0/**,@1/**,@2/**)), but Sparrow sorts multisig keys (BIP-67), so it is read as wsh(sortedmulti(2,@0/**,@1/**,@2/**)), the script Sparrow watched; coins may also be on the unsorted wsh(multi(2,@0/**,@1/**,@2/**)) script.`
+Rendered for the R1 file (measured on the round-2 prototype, row R18):
+`warning: import-wallet: sparrow: the file's script is "wsh(multi(2,@0/**,@1/**,@2/**))", but Sparrow sorts multisig keys (BIP-67), so it is read as "wsh(sortedmulti(2,@0/**,@1/**,@2/**))", the script Sparrow watched; coins may also be on the unsorted "wsh(multi(2,@0/**,@1/**,@2/**))" script.`
+
+**W1 with a private key** (r2 M1, coordinator ruling). W1 keeps echoing a script that holds only public keys. When the
+file's script text matches the toolkit's existing private-key detector `private_key_re()`
+(src/cmd/xpub_search/address_of_seed.rs:389-395 at `42aca54c`: an `xprv`/`tprv`-style extended private key, or a
+WIF), each of the three script slots is the fixed text `<script contains a private key; not shown>`, unquoted. The
+detector is run on `{file}`; `{sorted}` holds the same keys.
+
+Rendered (measured on the round-2 prototype, row R23, for a `tprv` and for a WIF):
+`warning: import-wallet: sparrow: the file's script is <script contains a private key; not shown>, but Sparrow sorts multisig keys (BIP-67), so it is read as <script contains a private key; not shown>, the script Sparrow watched; coins may also be on the unsorted <script contains a private key; not shown> script.`
 
 ### 3.2 The rules
 
@@ -190,23 +205,31 @@ Rendered for the R1 file (measured on the prototype, row R18):
    - Unchanged: the bip86 remedies, coldcard.rs:121 and electrum.rs:76.
 8. **Import reads an unsorted Sparrow file as sorted, and warns** (Brian 12-01). `import-wallet --format sparrow`
    (or a sniffed Sparrow blob) of a file whose `policyType` is `MULTI`, whose `defaultPolicy.miniscript.script` does not
-   contain `tr(`, contains `multi(` and does not contain `sortedmulti(`:
-   - **Reads it as sorted.** Every `multi(` in the script text becomes `sortedmulti(` before the `@N/**` substitution
+   contain `tr(` and contains a `multi(` that is not part of `sortedmulti(` (the regex `(^|[^d])multi\(` matches; r2 I1):
+   - **Reads it as sorted.** Every `multi(` in the script text that is not part of `sortedmulti(` becomes
+     `sortedmulti(` (the regex replacement of section 4 item 6) before the `@N/**` substitution
      (wallet_import/sparrow.rs Step 5, :353). So `bundle.descriptor`, the md1 card and every later step (`bundle
      --import-json`, `export-wallet --from-import-json`) are the sortedmulti wallet, the one Sparrow watched. Keystore
      order is kept: the envelope equals the one for the same keystores written as `sortedmulti` (R18: descriptor and
      `md1` equal C8's, measured).
    - **Warns.** One stderr line, W1, before any other line the parse prints (the dropped-fields notice, then the
-     watch-only note follow as today). In `--json` mode too: the warning is on stderr only.
+     watch-only note follow as today). In `--json` mode too: the warning is on stderr only. Its scripts are printed
+     escaped (R24), or hidden when the script holds a private key (R23); section 3.1.
    - **Exit 0.** The import succeeds; stdout is the same shape as today.
-   - **No new JSON field.** DECIDED: the `--json` envelope gains no field. `bundle.descriptor` already shows
-     `sortedmulti`, `sparrow_source_metadata` keeps its four fields, and `roundtrip.diff` already shows the
-     `"script"` change (R18, `byte_exact` false, as it already is for every toolkit-written Sparrow file).
+   - **No new JSON field.** DECIDED: the `--json` envelope gains no field. `bundle.descriptor` shows `sortedmulti`,
+     and `sparrow_source_metadata` keeps its four fields (`dropped_fields`, `label`, `policy_type`, `script_type`).
+     `roundtrip.diff` does not show the change: its `"script"` line, `"script": "wsh(multi(2,@0/**,@1/**,@2/**))"`,
+     is a context line (R18; `byte_exact` false, as it already is for every toolkit-written Sparrow file, C8). The
+     warning is on stderr only (Brian's ruling).
    - **Shapes.** `wsh(multi(...))` (R18), `sh(wsh(multi(...)))` (R19) and legacy `sh(multi(...))` with `scriptType`
      `P2SH` (R20) all warn: Sparrow builds every `MULTI` address from sorted keys whatever the script type. A
-     `SINGLE` file, a taproot file (`tr(` present, including `multi_a`) and any file that already says `sortedmulti(`
-     are unchanged (C8 for a sorted file; the existing `cli_import_wallet_sparrow.rs` and unit tests for single-sig
-     and taproot, which pass on the prototype).
+     `SINGLE` file, a taproot file (`tr(` present, including `multi_a`) and any file in which every `multi(` is part
+     of `sortedmulti(` are unchanged (C8 for a sorted file; the existing `cli_import_wallet_sparrow.rs` and unit
+     tests for single-sig and taproot, which pass on the prototype).
+   - **Mixed file** (r2 I1). A `MULTI` file whose script holds both an unsorted `multi(` and a `sortedmulti(` (a
+     general policy; neither the toolkit nor Sparrow writes one) warns, and every unsorted `multi(` in it is read as
+     `sortedmulti(` (R22). Sparrow reads a `MULTI` file through the first `multi(` match of its threshold pattern and
+     builds a plain sorted k-of-n (r2), so it never watched the file's unsorted `multi(` part either.
    - **Key order already sorted.** DECIDED: a file whose keystores happen to be in BIP-67 order still warns and is
      still read as `sortedmulti` (R21). BIP-67 sorts the derived child keys at each address index, so a key order can
      be sorted at one index and not at another. Measured: of the six orders of the three signet keys, none gives the
@@ -219,14 +242,16 @@ Rendered for the R1 file (measured on the prototype, row R18):
     envelope's md1 descriptor does not use the standard use-site, that is when NOT
     (`md_desc.use_site_path == UseSitePath::standard_multipath()` AND `md_desc.tlv.use_site_path_overrides` is `None`).
     - **Covered:** `<2;3>/*` (R12, R13, R14, R15), `sh(wsh(...<2;3>/*))` (R12), a bare `/*` (R12, R13, R14, R15), one key
-      at `<2;3>/*` and the others at `<0;1>/*` (per-key overrides; R12), and single-sig `wpkh(.../<2;3>/*)` (R12,
-      R16 for `coldcard` and `electrum`).
+      at `<2;3>/*` and the others at `<0;1>/*` (per-key overrides; R12), single-sig `wpkh(.../<2;3>/*)` (R12,
+      R16 for `coldcard` and `electrum`), and a three-way multipath `<0;1;2>/*` (R12; r2 M3).
     - **Order.** The general-policy refusal (export_wallet.rs:1133-1146) is checked first and keeps its text; rule 10 runs
       next, before `template_from_descriptor` (:1147). Taproot is refused earlier, unchanged.
     - **Unchanged:** a `<0;1>/*` envelope exports byte for byte as today for all five formats (C6). The remedy runs:
-      `--format descriptor` and `--format bitcoin-core` on the `<2;3>/*` envelope exit 0 and keep `<2;3>/*` and `/2/*`
-      (C7). `--scheme` always builds `<0;1>/*`, and restore sends a non-standard card to its faithful arm (template
-      None, which every template format refuses), so neither needs rule 10.
+      `--format descriptor` exits 0 on the `<2;3>/*` and the `<0;1;2>/*` envelopes and keeps the path (C7).
+      `--format bitcoin-core` exits 0 on `<2;3>/*` (C7) but exits 2 on `<0;1;2>/*` (`error: expected 2 multipath
+      splits (receive/change), got 3`, on `origin/master` and the prototype alike), so U4 names only `--format
+      descriptor` (r2 M3). `--scheme` always builds `<0;1>/*`, and restore sends a non-standard card to its faithful
+      arm (template None, which every template format refuses), so neither needs rule 10.
 
 ### 3.3 Surfaces (grep of `emit_payload(`, `ExportWalletUnsortedMultisigUnsupported` and `is_taproot && args.format` at `c718e49e`)
 
@@ -243,6 +268,7 @@ Rendered for the R1 file (measured on the prototype, row R18):
 | `src/wallet_export/sparrow.rs:32-55` `collect_missing` | threshold check | rule 4 |
 | `src/cmd/export_wallet.rs:1090-1119` (threshold block of `run_from_import_json`) and `:1132-1147` | envelope template derivation | rule 10, U4 |
 | `src/wallet_import/sparrow.rs:347-353` (`is_descriptor_passthrough`, then Step 5) | Sparrow import | rule 8, W1 |
+| `src/cmd/xpub_search/address_of_seed.rs:389` (`private_key_re`, at `42aca54c`) | private-key detector | becomes `pub(crate)`; W1 uses it (r2 M1) |
 | `design/SPEC_wallet_import_v0_28_0.md:300` §11.1 parse contract | Sparrow import spec | section 5 |
 
 ## 4. Code delta (the builder writes it; the scratch patch below was run)
@@ -256,6 +282,12 @@ passed, 5 failed, 31 skipped". The 5 failures are exactly the tests of section 8
 Round 1: the prototype (`/scratch/cache/tksp-fold/proto.patch`, on `a7fecb7b`: the scratch patch, rule 10, U1 as
 reworded, U3 and item 6) gave the same "4968 tests run: 4963 passed, 5 failed, 31 skipped", with the same 5 failures
 (`/scratch/cache/tksp-fold/nextest-proto.log`). Rule 10, U3 and the import change fail no existing test.
+
+Round 2: the round-2 prototype (`/scratch/cache/tksp-fold/proto3.patch`, on `origin/master` `42aca54c`: the round-1
+prototype plus item 6 as rewritten below (the regex, the escaped slots, the private-key slots, `private_key_re` made
+`pub(crate)`) and U4's new remedy) gave, with `cargo nextest run --locked -p mnemonic-toolkit --build-jobs 8 -j 16
+--no-fail-fast`, "4968 tests run: 4963 passed, 5 failed, 31 skipped", the same 5 failures
+(`/scratch/cache/tksp-fold/nextest-proto3.log`).
 
 1. `src/cmd/export_wallet.rs`: add `| CliExportFormat::Sparrow` to both `matches!(format, ...)` lists (:208-213 and
    :235-240).
@@ -285,10 +317,20 @@ reworded, U3 and item 6) gave the same "4968 tests run: 4963 passed, 5 failed, 3
    (DECIDED, r1 N2; the scratch patch's `scratch_unsorted_multi_tree` renamed). The comment block above the `if` adds
    "or an unsorted multisig card (Sparrow sorts multisig keys; FIX_tk_sparrow_unsorted_multi rule 5)".
 6. `src/wallet_import/sparrow.rs` `parse`, between `is_descriptor_passthrough` (:351) and the Step 5 comment (:353):
-   rule 8. When `policy_type == SparrowPolicyType::Multi`, `!has_tr`, `script_template.contains("multi(")` and
-   `!script_template.contains("sortedmulti(")`, write W1 to the `stderr` the fn takes (`writeln!`, mapping the error
-   with `ToolkitError::Io` as Step 9 does) and rebind `script_template` to
-   `script_template.replace("multi(", "sortedmulti(")`. Steps 5-9 then run unchanged on the rebound text, so
+   rule 8 (r2 I1, M1, N2).
+   - **The regex.** First, beside `has_at_placeholder` (which builds its regex the same way), add
+     `let unsorted_multi = regex::Regex::new(r"(^|[^d])multi\(").expect("fixed regex");`. It matches a `multi(` that
+     is not part of `sortedmulti(`: `sortedmulti(` ends in `dmulti(`, and no other fragment does.
+   - **The guard.** `if policy_type == SparrowPolicyType::Multi && !has_tr && unsorted_multi.is_match(&script_template)`.
+   - **The sorted text.** Inside the guard, `let sorted = unsorted_multi.replace_all(&script_template,
+     "${1}sortedmulti(").into_owned();`.
+   - **The warning.** Write W1 to the `stderr` the fn takes (`writeln!`, mapping the error with `ToolkitError::Io` as
+     Step 9 does). Its `{file}` slots are `format!("{script_template:?}")` and its `{sorted}` slot is
+     `format!("{sorted:?}")`. When `crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(&script_template)`,
+     all three slots are `<script contains a private key; not shown>` instead. `private_key_re` changes from `fn` to
+     `pub(crate) fn` and nothing else.
+   - **The rebind.** `let script_template = if <the guard> { <the sorted text>; <the warning>; sorted } else {
+     script_template };`. Steps 5-9 then run unchanged on the rebound text, so
    `original_descriptor` (:485) and the threshold read the sorted script. Comment: "An unsorted `multi(...)` MULTI file
    (toolkit 0.108.0 and earlier wrote these) is read as `sortedmulti`, the wallet Sparrow watched: Sparrow builds every
    multisig address from BIP-67 sorted keys (drongo ScriptType.java:323). Brian 2026-12-01;
@@ -311,7 +353,7 @@ because brainstorms are records. The FIX document is the spec of record for the 
 **Import (rule 8).** `design/SPEC_wallet_import_v0_28_0.md` §11.1 states the Sparrow parse contract (:300). Insert one
 paragraph immediately after that line (a blank line before it):
 
-New: "**Unsorted multisig (FIX_tk_sparrow_unsorted_multi rule 8, Brian 2026-12-01).** Sparrow builds every `MULTI` address from BIP-67 sorted keys, whatever its `multi(...)` text says (drongo `ScriptType.java:323`). So a non-taproot `MULTI` file whose script contains `multi(` and not `sortedmulti(` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as `sortedmulti(...)`: every `multi(` becomes `sortedmulti(` before the `@N/**` substitution. The parser prints one stderr warning naming both scripts, `warning: import-wallet: sparrow: the file's script is <file>, but Sparrow sorts multisig keys (BIP-67), so it is read as <sorted>, the script Sparrow watched; coins may also be on the unsorted <file> script.`, and the import exits 0. The `--json` envelope gains no field."
+New: "**Unsorted multisig (FIX_tk_sparrow_unsorted_multi rule 8, Brian 2026-12-01).** Sparrow builds every `MULTI` address from BIP-67 sorted keys, whatever its `multi(...)` text says (drongo `ScriptType.java:323`). So a non-taproot `MULTI` file whose script contains a `multi(` that is not part of `sortedmulti(` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as sorted: every such `multi(` becomes `sortedmulti(` before the `@N/**` substitution. The parser prints one stderr warning naming both scripts, `warning: import-wallet: sparrow: the file's script is "<file>", but Sparrow sorts multisig keys (BIP-67), so it is read as "<sorted>", the script Sparrow watched; coins may also be on the unsorted "<file>" script.`, with each script escaped as Rust's `{:?}` prints a string. When the script holds a private key (an xprv/tprv-style key or a WIF), each quoted script is replaced by `<script contains a private key; not shown>`. The import then exits 0 unless a later parse step fails. The `--json` envelope gains no field."
 
 ## 6. Manual, technical-manual, GUI and CHANGELOG delta (lockstep, same PR in mnemonic-toolkit)
 
@@ -355,13 +397,13 @@ New: "A Sparrow multisig file whose script says `multi(...)` (mnemonic-toolkit 0
 **6.4b `docs/manual/src/40-cli-reference/41-mnemonic.md:2303`** (import-wallet, Stderr templates). After the row
 "`warning: import-wallet: roundtrip not byte-exact; ...`" add the row:
 
-New: "| WARNING (exit 0) | `warning: import-wallet: sparrow: the file's script is <file>, but Sparrow sorts multisig keys (BIP-67), so it is read as <sorted>, the script Sparrow watched; coins may also be on the unsorted <file> script.` (a Sparrow `MULTI` file whose script says `multi(...)`; `bundle.descriptor` is the `sortedmulti` one) |"
+New: "| WARNING (exit 0) | `warning: import-wallet: sparrow: the file's script is "<file>", but Sparrow sorts multisig keys (BIP-67), so it is read as "<sorted>", the script Sparrow watched; coins may also be on the unsorted "<file>" script.` (a Sparrow `MULTI` file whose script says `multi(...)`; `bundle.descriptor` is the `sortedmulti` one; each script is escaped, and a script that holds a private key is shown as `<script contains a private key; not shown>`) |"
 
 **6.4c `docs/manual/src/40-cli-reference/41-mnemonic.md:1501`** (export-wallet, the `--from-import-json` row; rule 10).
 
 Old: "you still cannot pass `--scheme` explicitly here (it remains mutually exclusive) **An inconsistent envelope is refused.**"
 
-New: "you still cannot pass `--scheme` explicitly here (it remains mutually exclusive). These formats write every address at `<0;1>/*`, so an envelope whose descriptor uses another use-site path (`<2;3>/*`, a bare `/*`, or a different path for one key) is refused (exit 2); use `--format descriptor` or `--format bitcoin-core`. **An inconsistent envelope is refused.**"
+New: "you still cannot pass `--scheme` explicitly here (it remains mutually exclusive). These formats write every address at `<0;1>/*`, so an envelope whose descriptor uses another use-site path (`<2;3>/*`, a bare `/*`, or a different path for one key) is refused (exit 2); use `--format descriptor`. **An inconsistent envelope is refused.**"
 
 **6.4d `docs/manual/src/30-workflows/37-wallet-export.md:56-57`** (BIP-388 section; r1 I1).
 
@@ -439,7 +481,13 @@ Round 1: every row was run again on a binary built from `origin/master` `a7fecb7
 prototype (fixed column), with `/scratch/cache/tksp-fold/runs2.sh` (R1-R11, C1-C5; the runner labels are this table's),
 `rows.sh` (R12-R17, C6, C7) and `imp.sh` (R18-R21, C8). Every master column below is what that run printed; R1-R11 and
 C1-C5 give the same exit codes and texts as on `c718e49e`, except that the fixed U1 is the round-1 text. Every fixed
-`R` row prints an empty stdout (checked). "U4(f)" is U4 with `{format}` = f; "W1(s)" is W1 for script s.
+`R` row prints an empty stdout (checked). "U4(f)" is U4 with `{format}` = f; "W1(s)" is W1 for script s, rendered
+as section 3.1 says (s quoted and escaped).
+
+Round 2: R18-R24 and C8 were run with `/scratch/cache/tksp-fold/imp3.sh` (inputs from `mix.sh`), and R12's sixth
+envelope and C7's third case with `rows3.sh`, on a binary built from `origin/master` `42aca54c` (master column; the
+`a7fecb7b` binary gives byte-identical logs and outputs) and on the round-2 prototype (fixed column). R12-R16
+were re-run with `rows.sh` on the round-2 prototype: the log equals round 1's with U4's remedy replaced (`diff`).
 
 New signet fixtures for R18-R21 and C8, under `tests/fixtures/wallet_import/` (DECIDED: committed files, because
 after this fix the toolkit no longer writes an unsorted Sparrow file). Each is the exact stdout of the `a7fecb7b`
@@ -453,6 +501,20 @@ signet --output -` with the R1 slots, copied from `/scratch/cache/tksp-fold/fx/`
 - `sparrow-signet-2of3-sh-multi.json`: `fx/wsh_multi.json` with `"scriptType": "P2SH"` and `"script":
   "sh(multi(2,@0/**,@1/**,@2/**))"`, written with Python `json.dump(..., indent=2)` (`fx/sh_multi.json`). No
   toolkit version writes it; it stands for a hand-made or other-tool legacy file.
+- `sparrow-signet-mixed-multi-sortedmulti.json` (r2 I1, R22; r2's "mixA"): the `a7fecb7b` stdout for `--scheme
+  wsh-sortedmulti --threshold 2` with four slots, the R1 slots and slot 3 = the fourth key below, then `"script":
+  "wsh(or_d(multi(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))"`, written with Python
+  `json.dump(..., indent=2)` (`fx/mixA.json`, built by `/scratch/cache/tksp-fold/mix.sh`). `policyType` `MULTI`,
+  `scriptType` `P2WSH`, four keystores. Hand-made: neither the toolkit nor Sparrow writes this file.
+
+R23 and R24 build their inputs in the test from `sparrow-signet-2of3-wsh-multi.json`, replacing only
+`defaultPolicy.miniscript.script` (serde_json, then piped as `--blob -`):
+- R23a: `wsh(multi(2,tprv8ib7VGxgWbXU6zZbacEkSs76QbrzoKX4oKsk2n86ws9fk4oxU5kF6BAy5iKYC2XM3X9GZApZM9B14B7JTXd77DXwmmNfh5cEWiw21CfyfPx/<0;1>/*,@1/**,@2/**))`. The key is the
+  first BIP-39 test phrase's signet `tprv` at m/48'/1'/0'/2' (`convert --from phrase=- --to xprv --network signet
+  --path "m/48'/1'/0'/2'"`).
+- R23b: `wsh(multi(2,cTGhosGriPpuGA586jemcuH9pE9spwUmneMBmYYzrQEbY92DJrbo,@1/**,@2/**))`. The key is that phrase's signet WIF at
+  m/84'/1'/0'/0/0 (`convert --from phrase=- --to wif --network signet --path "m/84'/1'/0'/0/0"`).
+- R24: `wsh(multi(2,@0/**,@1/**,@2/**))` followed by the four characters ESC (U+001B), `[`, `3`, `1`, `m`.
 
 The rule-10 envelopes (R12-R16, C6, C7) are made in the test the way R4's is: `import-wallet --network signet --format
 descriptor --json --blob -` of a descriptor with the three R1 keys at m/48'/1'/0'/2' (`K(u)` below: each key followed by
@@ -478,38 +540,45 @@ descriptor --json --blob -` of a descriptor with the three R1 keys at m/48'/1'/0
 | C3 `sp_unsorted_faithful_formats_still_export` | as R1 with `--format descriptor` and `--format bitcoin-core` | exit 0; descriptor stdout starts `wsh(multi(2,[73c5da0a/48'/1'/0'/2']tpubDFH9...` | exit 0, unchanged |
 | C4 `sp_sorted_green_remedy_unchanged` | as R1 with `--format green --scheme wsh-sortedmulti` | exit 2; today's text, ending `or --format sparrow for multisig watch-only.` | exit 2; the same |
 | C5 `sp_sorted_descriptor_sparrow_keeps_usage_refusal` | as R3 with `wsh(sortedmulti(...))` | exit 64; "requires --scheme" | exit 64; the same |
-| R12 `sp_from_import_json_nonstandard_use_site_refused` | `--format sparrow` with five envelopes: `wsh(sortedmulti(2,K(<2;3>/*)))`, `sh(wsh(sortedmulti(2,K(<2;3>/*))))`, `wsh(sortedmulti(2,K(*)))`, `wsh(sortedmulti(2,...))` with keys 0 and 2 at `<0;1>/*` and key 1 at `<2;3>/*`, and `wpkh(.../<2;3>/*)` | exit 0 for all five; a Sparrow JSON (1332, 1341, 1332, 1332, 591 bytes); the `<2;3>` and `wpkh <2;3>` files are byte-equal (`cmp`) to C6's `<0;1>` files | exit 2 for all five; stdout empty; stderr exactly U4(sparrow) |
+| R12 `sp_from_import_json_nonstandard_use_site_refused` | `--format sparrow` with six envelopes: `wsh(sortedmulti(2,K(<2;3>/*)))`, `sh(wsh(sortedmulti(2,K(<2;3>/*))))`, `wsh(sortedmulti(2,K(*)))`, `wsh(sortedmulti(2,...))` with keys 0 and 2 at `<0;1>/*` and key 1 at `<2;3>/*`, `wpkh(.../<2;3>/*)`, and `wsh(sortedmulti(2,K(<0;1;2>/*)))` (r2 M3) | exit 0 for all six; a Sparrow JSON (1332, 1341, 1332, 1332, 591, 1332 bytes); the `<2;3>` and `wpkh <2;3>` files are byte-equal (`cmp`) to C6's `<0;1>` files | exit 2 for all six; stdout empty; stderr exactly U4(sparrow) |
 | R13 `sp_from_import_json_nonstandard_use_site_refused_coldcard_multisig` | `--format coldcard-multisig`, envelopes `K(<2;3>/*)` and `K(*)` (wsh sortedmulti) | exit 0 (448 bytes each) | exit 2; exactly U4(coldcard-multisig) |
 | R14 `sp_from_import_json_nonstandard_use_site_refused_jade` | as R13 with `--format jade` | exit 0 (448 bytes each) | exit 2; exactly U4(jade) |
 | R15 `sp_from_import_json_nonstandard_use_site_refused_electrum` | as R13 with `--format electrum` | exit 0 (896 bytes each) | exit 2; exactly U4(electrum) |
 | R16 `sp_from_import_json_nonstandard_use_site_refused_single_sig` | envelope `wpkh(.../<2;3>/*)` with `--format coldcard` and `--format electrum` | exit 0 (461 and 354 bytes) | exit 2; exactly U4(coldcard), U4(electrum) |
 | C6 `sp_from_import_json_standard_use_site_exports` (control) | envelopes `wsh(sortedmulti(2,K(<0;1>/*)))` with sparrow, coldcard-multisig, jade, electrum, and `wpkh(.../<0;1>/*)` with sparrow and coldcard | exit 0 (1332, 448, 448, 896, 591, 461 bytes) | exit 0; stdout byte-identical to master (`cmp`) |
-| C7 `sp_from_import_json_nonstandard_use_site_faithful_formats_export` (control) | the `<2;3>` envelope with `--format descriptor` and `--format bitcoin-core` | exit 0; stdout holds `<2;3>` (3 times) and `/2/*` (3 times) | exit 0; byte-identical (`cmp`) |
+| C7 `sp_from_import_json_nonstandard_use_site_faithful_formats_export` (control) | the `<2;3>` envelope with `--format descriptor` and `--format bitcoin-core`; the `<0;1;2>` envelope with `--format descriptor` (r2 M3) | exit 0; the `<2;3>` outputs hold `<2;3>` (3 times) and `/2/*` (3 times); the `<0;1;2>` output (464 bytes) holds `<0;1;2>` (3 times) | exit 0; byte-identical (`cmp`) |
 | R17 `sp_green_descriptor_sorted_remedy_does_not_name_sparrow` | `export-wallet --format green --network signet --output -` with `--descriptor` `wsh(sortedmulti(2,K(<0;1>/*)))`, `sh(sortedmulti(2,K(<0;1>/*)))` and `wsh(and_v(v:pk(key0/<0;1>/*),pk(key1/<0;1>/*)))` | exit 2 for all three; remedy `Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only.` | exit 2 for all three; stdout empty; stderr exactly U3 |
 | R18 `sp_import_unsorted_wsh_multi_reads_as_sorted_with_warning` | `import-wallet --network signet --format sparrow --json --blob -` < `sparrow-signet-2of3-wsh-multi.json`; also without `--json` | exit 0; `bundle.descriptor` starts `wsh(multi(2,[73c5da0a/48'/1'/0'/2']`; stderr exactly `note: stdout is watch-only — public keys only, cannot spend` (both modes) | exit 0; `bundle.descriptor` starts `wsh(sortedmulti(2,[73c5da0a/48'/1'/0'/2']`, and it and `bundle.md1` equal C8's; stderr exactly W1(`wsh(multi(2,@0/**,@1/**,@2/**))`) then the note line (both modes) |
 | R19 `sp_import_unsorted_sh_wsh_multi_reads_as_sorted_with_warning` | as R18 (`--json`) with `sparrow-signet-2of3-sh-wsh-multi.json` | exit 0; `sh(wsh(multi(2,...`; the note only | exit 0; `sh(wsh(sortedmulti(2,[73c5da0a...`; W1(`sh(wsh(multi(2,@0/**,@1/**,@2/**)))`) then the note |
 | R20 `sp_import_unsorted_legacy_sh_multi_reads_as_sorted_with_warning` | as R18 (`--json`) with `sparrow-signet-2of3-sh-multi.json` | exit 0; `sh(multi(2,...`; the note only | exit 0; `sh(sortedmulti(2,[73c5da0a...`; W1(`sh(multi(2,@0/**,@1/**,@2/**))`) then the note |
 | R21 `sp_import_unsorted_multi_in_sorted_order_still_warns` | as R18 (`--json`) with `sparrow-signet-2of3-wsh-multi-keys-021.json` | exit 0; `wsh(multi(2,...`; the note only | exit 0; `wsh(sortedmulti(2,...` with fingerprints in file order 73c5da0a, 28645006, b8688df1; W1(`wsh(multi(2,@0/**,@1/**,@2/**))`) then the note |
 | C8 `sp_import_sorted_file_unchanged_no_warning` (control) | as R18 (`--json`) with `sparrow-signet-2of3-wsh-sortedmulti.json` | exit 0; `wsh(sortedmulti(2,...`; the note only | exit 0; stdout and stderr byte-identical to master (`cmp`) |
+| R22 `sp_import_mixed_multi_and_sortedmulti_reads_as_sorted_with_warning` (r2 I1) | `import-wallet --network signet --format sparrow --json --blob -` < `sparrow-signet-mixed-multi-sortedmulti.json` | exit 0; `bundle.descriptor` starts `wsh(or_d(multi(2,[73c5da0a/48'/1'/0'/2']`; stderr exactly `advisory: restore --md1 cannot reconstruct this descriptor — it places sortedmulti() inside a combinator (sortedmulti must be the sole child of wsh/sh). The engraved card is a faithful backup; keep the full descriptor to restore. Tracked: bundle-accepts-sortedmulti-in-combinator-restore-cannot` then `note: stdout is watch-only — public keys only, cannot spend` | exit 0; `bundle.descriptor` starts `wsh(or_d(sortedmulti(2,[73c5da0a/48'/1'/0'/2']`; stderr exactly W1(`wsh(or_d(multi(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))`) with `{sorted}` = `"wsh(or_d(sortedmulti(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))"`, then the same advisory line, then the note |
+| R23 `sp_import_w1_hides_a_script_with_a_private_key` (r2 M1) | as R18 (`--json`) with the R23a input (`tprv`) and with the R23b input (WIF) | exit 2 for both; stderr exactly `error: import-wallet: sparrow: parse error: descriptor parse failed: public keys must be 64, 66 or 130 characters in size` (a), `error: import-wallet: sparrow: parse error: descriptor parse failed: key too short` (b) | exit 2 for both; stdout empty; stderr exactly the private-key W1 of section 3.1, then the same error line; stderr contains neither key (the test asserts both) |
+| R24 `sp_import_w1_escapes_the_script` (r2 N2) | as R18 (`--json`) with the R24 input | exit 2; stderr exactly `error: import-wallet: sparrow: parse error: descriptor parse failed: invalid character '<ESC>' (position 349)` | exit 2; stdout empty; stderr line 1 exactly `warning: import-wallet: sparrow: the file's script is "wsh(multi(2,@0/**,@1/**,@2/**))\u{1b}[31m", but Sparrow sorts multisig keys (BIP-67), so it is read as "wsh(sortedmulti(2,@0/**,@1/**,@2/**))\u{1b}[31m", the script Sparrow watched; coins may also be on the unsorted "wsh(multi(2,@0/**,@1/**,@2/**))\u{1b}[31m" script.` (`\u{1b}` is the six characters as printed; line 1 holds no ESC byte), line 2 exactly `error: import-wallet: sparrow: parse error: descriptor parse failed: invalid character '<ESC>' (position 355)` |
 
-RED on master: R1-R10 and R12-R21 fail (R1, R2, R4, R5, R6 and R12-R16 by exit 0; R3 by exit 64; R7 and R10 by the
-wrong stderr; R8, R9 and R17 by the old remedy; R18-R21 by the `multi(` descriptor and the missing warning). R11 and
-C1-C8 pass on both. The tpubs are
+RED on master: R1-R10 and R12-R24 fail (R1, R2, R4, R5, R6 and R12-R16 by exit 0; R3 by exit 64; R7 and R10 by the
+wrong stderr; R8, R9 and R17 by the old remedy; R18-R22 by the `multi(` descriptor and the missing warning; R23 and R24
+by the missing warning line). R11 and C1-C8 pass on both. In R24, `<ESC>` is the raw byte 0x1B: the descriptor
+parser's existing error line prints it unescaped on master and after the fix (not this fix's text; section 11). The
+tpubs are
 `tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ`
 (73c5da0a), `tpubDEfobrrtptRTbKf4gysDhoabneABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQNZcxodiPf2tSJ`
 (b8688df1) and `tpubDEwqCvJxKwKWX9xvRe48uofWJn1Y89Jn8UeH1Efrjb1UEVjUDy3URYTiqWaVCW7WdvHrL8XrSihHEhTwv5H3VDJoakjuCHiAnr6xcF2Xm4s`
-(28645006), from `convert --from phrase=<phrase> --to xpub --network signet --path "m/48'/1'/0'/2'"`.
+(28645006), from `convert --from phrase=<phrase> --to xpub --network signet --path "m/48'/1'/0'/2'"`. R22's fourth key
+is `tpubDFPtPArj4GzBEFHohegg1Xatrc1Fi9oSox5LzuSRX91miwQxuUrEpBxpvDRsmZYJKYFhgdK3UStsjC8JKXfUbMinjFqiEM4uNwzVaCaHpys`
+(3f635a63), the same command with the BIP-39 test phrase `zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong`.
 
-The builder runs the test file on the unmodified base first (RED: 20 FAIL, 9 PASS), then GREEN.
+The builder runs the test file on the unmodified base first (RED: 23 FAIL, 9 PASS), then GREEN.
 
 **Build order.**
-1. Add the five fixtures and `tests/sparrow_unsorted_multi.rs` (all 29 rows), register it, run the row command on the
-   unmodified base: 20 FAIL, 9 PASS. Commit (RED).
+1. Add the six fixtures and `tests/sparrow_unsorted_multi.rs` (all 32 rows), register it, run the row command on the
+   unmodified base: 23 FAIL, 9 PASS. Commit (RED).
 2. Export side: section 4 items 1-5 (H10 arms, U1, U2/U3, `collect_missing`, restore guard `unsorted_multi_tree`),
    and section 8 tests 1-5.
 3. Rule 10: section 4 item 7.
 4. Import: section 4 item 6, and section 8 tests 6 and 7.
-5. Row command: 29 PASS. Full `cargo nextest run --locked -p mnemonic-toolkit`: no failure. Commit (GREEN).
+5. Row command: 32 PASS. Full `cargo nextest run --locked -p mnemonic-toolkit`: no failure. Commit (GREEN).
 6. Docs in one commit: section 6 (manual, technical manual, CHANGELOG) and the SPEC paragraph of section 5.
 7. The gate of section 10, once, on the head.
 
@@ -546,12 +615,16 @@ The builder runs the test file on the unmodified base first (RED: 20 FAIL, 9 PAS
    green under the prototype but does not check that `multi(` survives, so it would not see rule 8 (r1). Use
    `parse_capturing_stderr`; also assert that `parsed[0].original_descriptor` starts with `wsh(sortedmulti(2,` and that
    stderr is exactly W1(`wsh(multi(2,@0/**,@1/**,@2/**))`) and a newline. The fixture
-   `sparrow-multisig-2of3-p2wsh-multi-ordered.json` (mainnet, existing) is unchanged. Measured with the prototype
-   binary on that fixture: exit 0, descriptor `wsh(sortedmulti(2,[b8688df1...`, stderr W1 then the note line.
+   `sparrow-multisig-2of3-p2wsh-multi-ordered.json` (mainnet, existing) is unchanged. Measured with the round-2
+   prototype binary on that fixture: exit 0, descriptor `wsh(sortedmulti(2,[b8688df1...`, stderr W1 (its scripts in
+   double quotes, section 3.1) then the note line.
 7. `tests/cli_import_wallet_sparrow.rs::sparrow_multisig_2of3_multi_ordered_parses_clean` (:65). The same: it asserts
    only `cosigners=3` and `threshold=2`. Add: stderr contains W1(`wsh(multi(2,@0/**,@1/**,@2/**))`) as a whole line.
 
-No golden file changes. Five new fixture files (section 7).
+Round 2 adds no test to this list: the round-2 prototype fails the same 5 (section 4). No existing test pins W1's
+text, U4's remedy or `private_key_re`'s visibility.
+
+No golden file changes. Six new fixture files (section 7).
 
 ## 9. Coverage (rule → rows)
 
@@ -567,11 +640,14 @@ No golden file changes. Five new fixture files (section 7).
 | faithful formats still export | C3 |
 | 7 green: sorted template keeps sparrow, every other multisig gets U3 | R17, C4 |
 | 8 import reads unsorted as sorted, W1, exit 0, both modes | R18 (and without `--json`), R19, R20; section 8 tests 6, 7 |
+| 8 predicate and rewrite: a `multi(` not part of `sortedmulti(`; a mixed file warns and is sorted (r2 I1) | R22; C8 (a sorted file does not match) |
+| W1 scripts printed escaped and quoted (r2 N2) | R24 (control character); R18-R22 (quotes) |
+| W1 hides a script that holds a private key, `tprv` and WIF (r2 M1) | R23 |
 | 8 key order already sorted still warns | R21 |
 | 8 sorted file, single-sig and taproot unchanged | C8; existing `cli_import_wallet_sparrow` tests |
 | 8 no new JSON field | C8 (stdout byte-identical), R18 (its `bundle.descriptor` and `bundle.md1` equal C8's) |
-| 10 non-standard envelope use-site refused, U4, all five template formats | R12, R13, R14, R15, R16 |
-| 10 standard envelopes unchanged; the remedy runs | C6, C7 |
+| 10 non-standard envelope use-site refused, U4, all five template formats | R12 (including `<0;1;2>/*`), R13, R14, R15, R16 |
+| 10 standard envelopes unchanged; U4's remedy `--format descriptor` runs on `<2;3>/*` and `<0;1;2>/*` (r2 M3) | C6, C7 |
 
 ## 10. Review class and gate
 
@@ -605,6 +681,10 @@ Gate (the builder runs it once on the GREEN head, captured to a file and grepped
   `- [tk-h10-sortedmulti-remedy-on-restore] status=open grade=M kind=ux owner=none filed=2026-11-30 src=coordinator/agent-reports/rv-fix-tk-sparrow-unsorted-1201.md#M3 repo=tk :: the H10 refusal's "or use a sortedmulti scheme" cannot be followed on restore --md1 (the card fixes the scheme); fails closed.`
 - New, from r1 M4 (stale docs outside this fix's pages; no exact text in the review; not folded):
   `- [tk-docs-stale-sparrow-troubleshooting] status=open grade=M kind=docs owner=none filed=2026-11-30 src=coordinator/agent-reports/rv-fix-tk-sparrow-unsorted-1201.md#M4 repo=tk :: quickstart 52-troubleshooting.md:59,61 and manual 67-troubleshooting.md:45 call --format sparrow a reserved value / deferral stub and send Sparrow users to --format bip388, which Sparrow imports sorted.`
+- New, Minor (found while running R24; the parser's text, not this fix's):
+  `- [tk-import-parse-error-echoes-raw-control-char] status=open grade=M kind=ux owner=none filed=2026-12-01 src=design/FIX_tk_sparrow_unsorted_multi.md#7 repo=tk :: import-wallet --format sparrow of a file whose script holds a control character prints the descriptor parser's "invalid character '<c>' (position N)" with the raw byte (ESC reaches the terminal); master does the same. W1 escapes it after FIX_tk_sparrow_unsorted_multi; the error line does not.`
+- r2 I1, M1, M2, M3, N1 and N2 are folded (rule 8 and section 4 item 6, W1's private-key form, rule 8's JSON bullet,
+  U4, section 8 test 6, W1's escaping), so r2's proposed lines are not filed.
 - r1 C1, M1, M2, N1 and N2 are folded (rule 10, section 7 labels, R9, sections 6.2 and 6.4, section 4 item 5), so
   their proposed lines are not filed. The round-0 open question `tk-sparrow-import-unsorted-multi-reads-as-multi` is
   answered by the ruling (rule 8) and is not filed.
@@ -677,7 +757,9 @@ in section 14 (items 10-14).
 
 Round 1 (fold of r1 and the 12-01 ruling):
 
-10. Rule 8 fires on `policyType` `MULTI`, no `tr(`, `multi(` present and `sortedmulti(` absent. A `SINGLE` file and
+10. Rule 8 fires on `policyType` `MULTI`, no `tr(`, and a `multi(` that is not part of `sortedmulti(` (the regex
+    `(^|[^d])multi\(`; r2 I1, round 2). A file holding both an unsorted `multi(` and a `sortedmulti(` warns and has
+    every unsorted `multi(` sorted (R22), because Sparrow builds one sorted k-of-n for every `MULTI` file. A `SINGLE` file and
     any taproot file (including `multi_a`) are not touched: the ruling is about Sparrow's MULTI wallets, and Sparrow's
     sorting is the `MULTI` address path (section 1).
 11. W1 is one `warning:` line in the existing `warning: import-wallet: <format>:` style (the bsms warnings), naming the
@@ -700,3 +782,21 @@ Round 1 (fold of r1 and the 12-01 ruling):
 19. The restore predicate helper is named `unsorted_multi_tree` (r1 N2).
 20. The import rule goes into `SPEC_wallet_import_v0_28_0.md` §11.1 (section 5). That file is the spec of the Sparrow
     parse contract, unlike the brainstorm of item 9.
+
+Round 2 (fold of r2 and the coordinator's rulings on M1 and M3):
+
+21. W1 prints each script with Rust's `{:?}` (quoted, escaped; r2 N2). It copies the toolkit's existing escaping of
+    untrusted file text in errors (wallet_import/bsms.rs:98 `got {:?}`; the bsms_round1 and json_envelope refusals do
+    the same). The toolkit has no unquoted escaper (`git grep escape_debug` over `crates/` at `42aca54c` finds
+    nothing), and a second, hand-made escaper would be new code for a one-line notice.
+22. W1 keeps echoing a script that holds only public keys, and prints `<script contains a private key; not shown>`
+    in all three script slots when the script holds private-key material (r2 M1, coordinator ruling). The detector is
+    `private_key_re()` (cmd/xpub_search/address_of_seed.rs:389-395), the one existing detector that covers an
+    `xprv`/`tprv`-style key and a WIF. `wallet_import/bitcoin_core.rs:875` `xprv_prefix_regex` covers extended keys
+    only, so it is not used. The placeholder is unquoted, so it cannot be read as file text.
+23. U4's remedy names `--format descriptor` only (r2 M3, coordinator ruling): it exports every envelope shape U4
+    refuses, `<0;1;2>/*` included (C7), and `--format bitcoin-core` does not (exit 2 on `<0;1;2>/*`). Manual 6.4c
+    follows.
+24. R22's input is a committed fixture, like R18-R21's (item 18). R23's and R24's inputs are built in the test from
+    the committed `sparrow-signet-2of3-wsh-multi.json`, because they differ from it in the script only; R23's two
+    keys are the first BIP-39 test phrase's signet keys, pasted in section 7.
