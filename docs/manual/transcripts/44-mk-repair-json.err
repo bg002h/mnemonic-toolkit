@@ -1,2 +1,3 @@
 warning: corrected chunk(s) of an incomplete chunk set (chunk_set_id 0xe172a): the correction is verifiable when the rest of the set is reassembled — run `mk decode` with every chunk of the card to confirm it
 note: stdout is watch-only — public keys only, cannot spend
+note: `mk repair` is deprecated and will be removed in a later release; use `mnemonic repair`, which takes the same mk1 strings and exits the same way.
