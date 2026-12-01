@@ -1,0 +1,702 @@
+//! FIX_tk_sparrow_unsorted_multi: `--format sparrow` refuses an unsorted
+//! multisig (export-wallet and restore); the template formats refuse a
+//! non-standard `--from-import-json` use-site; `import-wallet --format sparrow`
+//! reads an unsorted `multi(...)` file as `sortedmulti(...)` and warns.
+//! Signet data only (BIP-39 test phrases' tpubs at m/48'/1'/0'/2').
+
+use assert_cmd::Command;
+use serde_json::Value;
+use std::path::PathBuf;
+
+const X0: &str = "tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ";
+const X1: &str = "tpubDEfobrrtptRTbKf4gysDhoabneABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQNZcxodiPf2tSJ";
+const X2: &str = "tpubDEwqCvJxKwKWX9xvRe48uofWJn1Y89Jn8UeH1Efrjb1UEVjUDy3URYTiqWaVCW7WdvHrL8XrSihHEhTwv5H3VDJoakjuCHiAnr6xcF2Xm4s";
+const X84: &str = "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M";
+const F: [&str; 3] = ["73c5da0a", "b8688df1", "28645006"];
+const XS: [&str; 3] = [X0, X1, X2];
+const NOTE: &str = "note: stdout is watch-only \u{2014} public keys only, cannot spend\n";
+
+struct Out {
+    code: i32,
+    stdout: String,
+    stderr: String,
+}
+
+fn run(args: &[String], stdin: &str) -> Out {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(args)
+        .write_stdin(stdin)
+        .output()
+        .unwrap();
+    Out {
+        code: o.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&o.stdout).into(),
+        stderr: String::from_utf8_lossy(&o.stderr).into(),
+    }
+}
+
+fn s(v: &[&str]) -> Vec<String> {
+    v.iter().map(|x| x.to_string()).collect()
+}
+
+fn u1(format: &str) -> String {
+    format!("error: --format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Or use a sortedmulti scheme if BIP-67 ordering is intended.\n")
+}
+
+fn u4(format: &str) -> String {
+    format!("error: --from-import-json: --format {format} derives every address at <0;1>/* (receive 0, change 1), and this envelope's descriptor uses another use-site path, so the file would watch other addresses. Use --format descriptor for a watch-only import.\n")
+}
+
+const U2: &str = "error: --format green does not support multisig \u{2014} Blockstream Green's multisig setup is server-mediated (Green Multisig Shield) and not a file-import surface (tracked by FOLLOWUPS green-native-multisig-pending-server-support). Use --format bitcoin-core or --format descriptor for unsorted multisig watch-only (Sparrow sorts multisig keys).\n";
+const U3: &str = "error: --format green does not support multisig \u{2014} Blockstream Green's multisig setup is server-mediated (Green Multisig Shield) and not a file-import surface (tracked by FOLLOWUPS green-native-multisig-pending-server-support). Use --format bitcoin-core or --format descriptor for multisig watch-only.\n";
+const GREEN_SORTED_TAIL: &str =
+    "Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only.\n";
+
+fn w1(file: &str, sorted: &str) -> String {
+    format!("warning: import-wallet: sparrow: the file's script is {file}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted}, the script Sparrow watched; coins may also be on the unsorted {file} script.\n")
+}
+
+const HIDDEN: &str = "<script contains a private key; not shown>";
+
+fn export_scheme(fmt: &str, scheme: &str, threshold: bool) -> Vec<String> {
+    let mut a = s(&["export-wallet", "--format", fmt, "--scheme", scheme]);
+    if threshold {
+        a.extend(s(&["--threshold", "2"]));
+    }
+    a.extend(s(&[
+        "--multisig-path-family",
+        "bip48",
+        "--network",
+        "signet",
+    ]));
+    for i in 0..3 {
+        a.extend([
+            "--slot".into(),
+            format!("@{i}.xpub={}", XS[i]),
+            "--slot".into(),
+            format!("@{i}.fingerprint={}", F[i]),
+            "--slot".into(),
+            format!("@{i}.path=m/48'/1'/0'/2'"),
+        ]);
+    }
+    a.extend(s(&["--output", "-"]));
+    a
+}
+
+/// `K(u)`: the three keys, each followed by `/u`.
+fn k(u: &str) -> String {
+    (0..3)
+        .map(|i| format!("[{}/48'/1'/0'/2']{}/{u}", F[i], XS[i]))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn assert_refused(label: &str, o: &Out, code: i32, stderr: &str) {
+    assert_eq!(
+        o.code, code,
+        "{label}: exit; stdout={} stderr={}",
+        o.stdout, o.stderr
+    );
+    assert!(o.stdout.is_empty(), "{label}: stdout: {}", o.stdout);
+    assert_eq!(o.stderr, stderr, "{label}: stderr");
+}
+
+fn md1_args(scheme: &str) -> Vec<String> {
+    let phrases = [
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "legal winner thank year wave sausage worth useful legal winner thank yellow",
+        "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+    ];
+    let mut a = s(&[
+        "--allow-argv-secret",
+        "bundle",
+        "--scheme",
+        scheme,
+        "--threshold",
+        "2",
+        "--multisig-path-family",
+        "bip48",
+        "--network",
+        "signet",
+    ]);
+    for (i, p) in phrases.iter().enumerate() {
+        a.extend(["--slot".into(), format!("@{i}.phrase={p}")]);
+    }
+    a.extend(s(&["--json", "--no-engraving-card"]));
+    let o = run(&a, "");
+    assert_eq!(o.code, 0, "bundle {scheme}: {}", o.stderr);
+    let v: Value = serde_json::from_str(&o.stdout).unwrap();
+    let mut r = s(&["restore", "--network", "signet"]);
+    for c in v["md1"].as_array().unwrap() {
+        r.push("--md1".into());
+        r.push(c.as_str().unwrap().into());
+    }
+    r
+}
+
+fn restore(scheme: &str, fmt: &str, extra: &[&str], stdin: &str) -> Out {
+    let mut a = md1_args(scheme);
+    a.extend(s(&["--format", fmt]));
+    a.extend(s(extra));
+    run(&a, stdin)
+}
+
+/// Import a descriptor to an envelope file; returns the tempfile.
+fn envelope(desc: &str) -> tempfile::NamedTempFile {
+    let o = run(
+        &s(&[
+            "import-wallet",
+            "--network",
+            "signet",
+            "--format",
+            "descriptor",
+            "--json",
+            "--blob",
+            "-",
+        ]),
+        desc,
+    );
+    assert_eq!(o.code, 0, "envelope {desc}: {}", o.stderr);
+    let f = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(f.path(), &o.stdout).unwrap();
+    f
+}
+
+fn from_envelope(env: &tempfile::NamedTempFile, fmt: &str) -> Out {
+    run(
+        &s(&[
+            "export-wallet",
+            "--from-import-json",
+            env.path().to_str().unwrap(),
+            "--network",
+            "signet",
+            "--format",
+            fmt,
+            "--output",
+            "-",
+        ]),
+        "",
+    )
+}
+
+fn desc_multi() -> String {
+    format!("wsh(multi(2,{}))", k("<0;1>/*"))
+}
+
+// ---------------------------------------------------------------- export side
+
+#[test]
+fn sp_unsorted_export_wsh_multi_refused() {
+    let o = run(&export_scheme("sparrow", "wsh-multi", true), "");
+    assert_refused("R1", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_export_sh_wsh_multi_refused() {
+    let o = run(&export_scheme("sparrow", "sh-wsh-multi", true), "");
+    assert_refused("R2", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_export_descriptor_wsh_multi_refused() {
+    let o = run(
+        &s(&[
+            "export-wallet",
+            "--format",
+            "sparrow",
+            "--descriptor",
+            &desc_multi(),
+            "--network",
+            "signet",
+            "--output",
+            "-",
+        ]),
+        "",
+    );
+    assert_refused("R3", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_export_from_import_json_refused() {
+    let env = envelope(&desc_multi());
+    let o = from_envelope(&env, "sparrow");
+    assert_refused("R4", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_restore_wsh_multi_card_refused() {
+    let o = restore("wsh-multi", "sparrow", &[], "");
+    assert_refused("R5", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_restore_sh_wsh_multi_card_refused() {
+    let o = restore("sh-wsh-multi", "sparrow", &[], "");
+    assert_refused("R6", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_restore_refuses_before_reading_the_seed() {
+    let o = restore("wsh-multi", "sparrow", &["--from", "phrase=-"], "");
+    assert_refused("R7", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_green_remedy_does_not_name_sparrow() {
+    let o = run(&export_scheme("green", "wsh-multi", true), "");
+    assert_refused("R8", &o, 2, U2);
+}
+
+#[test]
+fn sp_unsorted_h10_remedy_does_not_name_sparrow() {
+    for fmt in ["electrum", "coldcard-multisig", "jade"] {
+        let o = run(&export_scheme(fmt, "wsh-multi", true), "");
+        assert_refused(fmt, &o, 2, &u1(fmt));
+    }
+}
+
+#[test]
+fn sp_unsorted_export_without_threshold_gets_the_refusal() {
+    let o = run(&export_scheme("sparrow", "wsh-multi", false), "");
+    assert_refused("R10", &o, 2, &u1("sparrow"));
+}
+
+#[test]
+fn sp_unsorted_restore_stdin_conflict_stays_usage() {
+    let o = restore(
+        "wsh-multi",
+        "sparrow",
+        &["--from", "phrase=-", "--passphrase-stdin"],
+        "",
+    );
+    assert_refused(
+        "R11",
+        &o,
+        64,
+        "error: --passphrase-stdin cannot coexist with --from <node>=- (a single stdin cannot serve both)\n",
+    );
+}
+
+#[test]
+fn sp_sorted_export_still_exports() {
+    for scheme in ["wsh-sortedmulti", "sh-wsh-sortedmulti"] {
+        let o = run(&export_scheme("sparrow", scheme, true), "");
+        assert_eq!(o.code, 0, "{scheme}: {}", o.stderr);
+        assert!(
+            o.stdout.contains("sortedmulti(2,@0/**,@1/**,@2/**)"),
+            "{scheme}"
+        );
+    }
+}
+
+#[test]
+fn sp_sorted_restore_still_exports() {
+    let o = restore("wsh-sortedmulti", "sparrow", &[], "");
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(o.stdout.contains("wsh(sortedmulti(2,@0/**,@1/**,@2/**))"));
+}
+
+#[test]
+fn sp_unsorted_faithful_formats_still_export() {
+    for fmt in ["descriptor", "bitcoin-core"] {
+        let o = run(&export_scheme(fmt, "wsh-multi", true), "");
+        assert_eq!(o.code, 0, "{fmt}: {}", o.stderr);
+        assert!(
+            o.stdout
+                .contains("wsh(multi(2,[73c5da0a/48'/1'/0'/2']tpubDFH9"),
+            "{fmt}: {}",
+            o.stdout
+        );
+    }
+}
+
+#[test]
+fn sp_sorted_green_remedy_unchanged() {
+    let o = run(&export_scheme("green", "wsh-sortedmulti", true), "");
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(o.stdout.is_empty());
+    assert!(o.stderr.ends_with(GREEN_SORTED_TAIL), "{}", o.stderr);
+    assert!(o
+        .stderr
+        .starts_with("error: --format green does not support multisig"));
+}
+
+#[test]
+fn sp_sorted_descriptor_sparrow_keeps_usage_refusal() {
+    let o = run(
+        &s(&[
+            "export-wallet",
+            "--format",
+            "sparrow",
+            "--descriptor",
+            &format!("wsh(sortedmulti(2,{}))", k("<0;1>/*")),
+            "--network",
+            "signet",
+            "--output",
+            "-",
+        ]),
+        "",
+    );
+    assert_eq!(o.code, 64, "{}", o.stderr);
+    assert!(o.stdout.is_empty());
+    assert!(
+        o.stderr.contains("requires --scheme"),
+        "stderr: {}",
+        o.stderr
+    );
+}
+
+#[test]
+fn sp_green_descriptor_sorted_remedy_does_not_name_sparrow() {
+    let descs = [
+        format!("wsh(sortedmulti(2,{}))", k("<0;1>/*")),
+        format!("sh(sortedmulti(2,{}))", k("<0;1>/*")),
+        {
+            let ks: Vec<String> = (0..3)
+                .map(|i| format!("[{}/48'/1'/0'/2']{}/<0;1>/*", F[i], XS[i]))
+                .collect();
+            format!("wsh(and_v(v:pk({}),pk({})))", ks[0], ks[1])
+        },
+    ];
+    for d in descs {
+        let o = run(
+            &s(&[
+                "export-wallet",
+                "--format",
+                "green",
+                "--descriptor",
+                &d,
+                "--network",
+                "signet",
+                "--output",
+                "-",
+            ]),
+            "",
+        );
+        assert_refused(&d, &o, 2, U3);
+    }
+}
+
+// ------------------------------------------------- rule 10 (use-site refusal)
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_refused() {
+    let wov = format!(
+        "wsh(sortedmulti(2,[{}/48'/1'/0'/2']{}/<0;1>/*,[{}/48'/1'/0'/2']{}/<2;3>/*,[{}/48'/1'/0'/2']{}/<0;1>/*))",
+        F[0], X0, F[1], X1, F[2], X2
+    );
+    let descs = [
+        format!("wsh(sortedmulti(2,{}))", k("<2;3>/*")),
+        format!("sh(wsh(sortedmulti(2,{})))", k("<2;3>/*")),
+        format!("wsh(sortedmulti(2,{}))", k("*")),
+        wov,
+        format!("wpkh([73c5da0a/84'/1'/0']{X84}/<2;3>/*)"),
+        format!("wsh(sortedmulti(2,{}))", k("<0;1;2>/*")),
+    ];
+    for d in descs {
+        let env = envelope(&d);
+        let o = from_envelope(&env, "sparrow");
+        assert_refused(&d, &o, 2, &u4("sparrow"));
+    }
+}
+
+fn nonstandard_two(fmt: &str) {
+    for u in ["<2;3>/*", "*"] {
+        let env = envelope(&format!("wsh(sortedmulti(2,{}))", k(u)));
+        let o = from_envelope(&env, fmt);
+        assert_refused(&format!("{fmt} {u}"), &o, 2, &u4(fmt));
+    }
+}
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_refused_coldcard_multisig() {
+    nonstandard_two("coldcard-multisig");
+}
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_refused_jade() {
+    nonstandard_two("jade");
+}
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_refused_electrum() {
+    nonstandard_two("electrum");
+}
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_refused_single_sig() {
+    let env = envelope(&format!("wpkh([73c5da0a/84'/1'/0']{X84}/<2;3>/*)"));
+    for fmt in ["coldcard", "electrum"] {
+        let o = from_envelope(&env, fmt);
+        assert_refused(fmt, &o, 2, &u4(fmt));
+    }
+}
+
+#[test]
+fn sp_from_import_json_standard_use_site_exports() {
+    let w = envelope(&format!("wsh(sortedmulti(2,{}))", k("<0;1>/*")));
+    for fmt in ["sparrow", "coldcard-multisig", "jade", "electrum"] {
+        let o = from_envelope(&w, fmt);
+        assert_eq!(o.code, 0, "{fmt}: {}", o.stderr);
+        assert!(!o.stdout.is_empty(), "{fmt}");
+    }
+    let p = envelope(&format!("wpkh([73c5da0a/84'/1'/0']{X84}/<0;1>/*)"));
+    for fmt in ["sparrow", "coldcard"] {
+        let o = from_envelope(&p, fmt);
+        assert_eq!(o.code, 0, "{fmt}: {}", o.stderr);
+        assert!(!o.stdout.is_empty(), "{fmt}");
+    }
+}
+
+#[test]
+fn sp_from_import_json_nonstandard_use_site_faithful_formats_export() {
+    let w23 = envelope(&format!("wsh(sortedmulti(2,{}))", k("<2;3>/*")));
+    for fmt in ["descriptor", "bitcoin-core"] {
+        let o = from_envelope(&w23, fmt);
+        assert_eq!(o.code, 0, "{fmt}: {}", o.stderr);
+        // descriptor keeps `<2;3>`; bitcoin-core expands it to `/2/*` and `/3/*`.
+        let (needle, n) = if fmt == "descriptor" {
+            ("<2;3>", 3)
+        } else {
+            ("/2/*", 3)
+        };
+        assert_eq!(o.stdout.matches(needle).count(), n, "{fmt}: {}", o.stdout);
+    }
+    let w012 = envelope(&format!("wsh(sortedmulti(2,{}))", k("<0;1;2>/*")));
+    let o = from_envelope(&w012, "descriptor");
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(o.stdout.matches("<0;1;2>").count(), 3, "{}", o.stdout);
+}
+
+// ------------------------------------------------------------ import (rule 8)
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from("tests/fixtures/wallet_import").join(name)
+}
+
+fn import_text(text: &str) -> Out {
+    run(
+        &s(&[
+            "import-wallet",
+            "--network",
+            "signet",
+            "--format",
+            "sparrow",
+            "--json",
+            "--blob",
+            "-",
+        ]),
+        text,
+    )
+}
+
+fn import_fixture(name: &str, json: bool) -> Out {
+    let text = std::fs::read_to_string(fixture(name)).unwrap();
+    let mut a = s(&[
+        "import-wallet",
+        "--network",
+        "signet",
+        "--format",
+        "sparrow",
+    ]);
+    if json {
+        a.push("--json".into());
+    }
+    a.extend(s(&["--blob", "-"]));
+    run(&a, &text)
+}
+
+fn bundle_of(o: &Out) -> Value {
+    let v: Value = serde_json::from_str(&o.stdout).unwrap();
+    v[0]["bundle"].clone()
+}
+
+fn q(t: &str) -> String {
+    format!("{t:?}")
+}
+
+#[test]
+fn sp_import_unsorted_wsh_multi_reads_as_sorted_with_warning() {
+    let want = format!(
+        "{}{NOTE}",
+        w1(
+            &q("wsh(multi(2,@0/**,@1/**,@2/**))"),
+            &q("wsh(sortedmulti(2,@0/**,@1/**,@2/**))")
+        )
+    );
+    let name = "sparrow-signet-2of3-wsh-multi.json";
+    let o = import_fixture(name, true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(o.stderr, want);
+    let b = bundle_of(&o);
+    assert!(b["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("wsh(sortedmulti(2,[73c5da0a/48'/1'/0'/2']"));
+    let c = bundle_of(&import_fixture(
+        "sparrow-signet-2of3-wsh-sortedmulti.json",
+        true,
+    ));
+    assert_eq!(b["descriptor"], c["descriptor"]);
+    assert_eq!(b["md1"], c["md1"]);
+    let h = import_fixture(name, false);
+    assert_eq!(h.code, 0, "{}", h.stderr);
+    assert_eq!(h.stderr, want);
+}
+
+#[test]
+fn sp_import_unsorted_sh_wsh_multi_reads_as_sorted_with_warning() {
+    let o = import_fixture("sparrow-signet-2of3-sh-wsh-multi.json", true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(
+        o.stderr,
+        format!(
+            "{}{NOTE}",
+            w1(
+                &q("sh(wsh(multi(2,@0/**,@1/**,@2/**)))"),
+                &q("sh(wsh(sortedmulti(2,@0/**,@1/**,@2/**)))")
+            )
+        )
+    );
+    assert!(bundle_of(&o)["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("sh(wsh(sortedmulti(2,[73c5da0a"));
+}
+
+#[test]
+fn sp_import_unsorted_legacy_sh_multi_reads_as_sorted_with_warning() {
+    let o = import_fixture("sparrow-signet-2of3-sh-multi.json", true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(
+        o.stderr,
+        format!(
+            "{}{NOTE}",
+            w1(
+                &q("sh(multi(2,@0/**,@1/**,@2/**))"),
+                &q("sh(sortedmulti(2,@0/**,@1/**,@2/**))")
+            )
+        )
+    );
+    assert!(bundle_of(&o)["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("sh(sortedmulti(2,[73c5da0a"));
+}
+
+#[test]
+fn sp_import_unsorted_multi_in_sorted_order_still_warns() {
+    let o = import_fixture("sparrow-signet-2of3-wsh-multi-keys-021.json", true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(
+        o.stderr,
+        format!(
+            "{}{NOTE}",
+            w1(
+                &q("wsh(multi(2,@0/**,@1/**,@2/**))"),
+                &q("wsh(sortedmulti(2,@0/**,@1/**,@2/**))")
+            )
+        )
+    );
+    let d = bundle_of(&o)["descriptor"].as_str().unwrap().to_string();
+    assert!(d.starts_with("wsh(sortedmulti(2,"), "{d}");
+    let p0 = d.find("73c5da0a").unwrap();
+    let p1 = d.find("28645006").unwrap();
+    let p2 = d.find("b8688df1").unwrap();
+    assert!(
+        p0 < p1 && p1 < p2,
+        "file order 73c5da0a, 28645006, b8688df1: {d}"
+    );
+}
+
+#[test]
+fn sp_import_sorted_file_unchanged_no_warning() {
+    let o = import_fixture("sparrow-signet-2of3-wsh-sortedmulti.json", true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert_eq!(o.stderr, NOTE);
+    assert!(bundle_of(&o)["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("wsh(sortedmulti(2,[73c5da0a/48'/1'/0'/2']"));
+}
+
+#[test]
+fn sp_import_mixed_multi_and_sortedmulti_reads_as_sorted_with_warning() {
+    let o = import_fixture("sparrow-signet-mixed-multi-sortedmulti.json", true);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let adv = "advisory: restore --md1 cannot reconstruct this descriptor \u{2014} it places sortedmulti() inside a combinator (sortedmulti must be the sole child of wsh/sh). The engraved card is a faithful backup; keep the full descriptor to restore. Tracked: bundle-accepts-sortedmulti-in-combinator-restore-cannot\n";
+    assert_eq!(
+        o.stderr,
+        format!(
+            "{}{adv}{NOTE}",
+            w1(
+                &q("wsh(or_d(multi(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))"),
+                &q("wsh(or_d(sortedmulti(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))")
+            )
+        )
+    );
+    assert!(bundle_of(&o)["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("wsh(or_d(sortedmulti(2,[73c5da0a/48'/1'/0'/2']"));
+}
+
+fn with_script(script: &str) -> String {
+    let text = std::fs::read_to_string(fixture("sparrow-signet-2of3-wsh-multi.json")).unwrap();
+    let mut v: Value = serde_json::from_str(&text).unwrap();
+    v["defaultPolicy"]["miniscript"]["script"] = Value::String(script.into());
+    serde_json::to_string_pretty(&v).unwrap()
+}
+
+#[test]
+fn sp_import_w1_hides_a_script_with_a_private_key() {
+    let tprv = "tprv8ib7VGxgWbXU6zZbacEkSs76QbrzoKX4oKsk2n86ws9fk4oxU5kF6BAy5iKYC2XM3X9GZApZM9B14B7JTXd77DXwmmNfh5cEWiw21CfyfPx";
+    let wif = "cTGhosGriPpuGA586jemcuH9pE9spwUmneMBmYYzrQEbY92DJrbo";
+    let cases = [
+        (
+            format!("wsh(multi(2,{tprv}/<0;1>/*,@1/**,@2/**))"),
+            tprv,
+            "descriptor parse failed: public keys must be 64, 66 or 130 characters in size",
+        ),
+        (
+            format!("wsh(multi(2,{wif},@1/**,@2/**))"),
+            wif,
+            "descriptor parse failed: key too short",
+        ),
+    ];
+    for (script, key, err) in cases {
+        let o = import_text(&with_script(&script));
+        assert_refused(
+            key,
+            &o,
+            2,
+            &format!(
+                "{}error: import-wallet: sparrow: parse error: {err}\n",
+                w1(HIDDEN, HIDDEN)
+            ),
+        );
+        assert!(!o.stderr.contains(key));
+    }
+}
+
+#[test]
+fn sp_import_w1_escapes_the_script() {
+    let o = import_text(&with_script("wsh(multi(2,@0/**,@1/**,@2/**))\u{1b}[31m"));
+    assert_eq!(o.code, 2);
+    assert!(o.stdout.is_empty());
+    let mut lines = o.stderr.split_inclusive('\n');
+    let l1 = lines.next().unwrap();
+    assert_eq!(
+        l1,
+        w1(
+            "\"wsh(multi(2,@0/**,@1/**,@2/**))\\u{1b}[31m\"",
+            "\"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\\u{1b}[31m\""
+        )
+    );
+    assert!(!l1.contains('\u{1b}'));
+    assert_eq!(
+        lines.next().unwrap(),
+        "error: import-wallet: sparrow: parse error: descriptor parse failed: invalid character '\u{1b}' (position 355)\n"
+    );
+}
