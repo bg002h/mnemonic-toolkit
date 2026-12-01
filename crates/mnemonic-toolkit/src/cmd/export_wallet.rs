@@ -39,7 +39,6 @@ use crate::descriptor_builder::allow::{
     allow_set, emit_export_allow_notes, export_admission_gate, CliAllow, EmissionKind,
 };
 use crate::error::ToolkitError;
-use crate::language::CliLanguage;
 use crate::network::CliNetwork;
 use crate::parse::MultisigPathFamily;
 use crate::parse_descriptor::parse_descriptor_lenient;
@@ -323,9 +322,11 @@ pub struct ExportWalletArgs {
     #[arg(long, default_value = "mainnet")]
     pub network: CliNetwork,
 
-    /// Ignored (watch-only); kept for slot parser symmetry.
-    #[arg(long)]
-    pub language: Option<CliLanguage>,
+    /// Hidden and ignored with a note (dead-code sweep tk-6): export-wallet
+    /// reads only public keys, so no wordlist applies. Parsed only so `run`
+    /// can write the note; any value is accepted (a later release refuses it).
+    #[arg(long, hide = true, value_name = "LANGUAGE")]
+    pub language: Option<String>,
 
     /// BIP-32 account index (default 0).
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
@@ -548,6 +549,15 @@ pub fn run<W: Write, E: Write>(
 ) -> Result<(), ToolkitError> {
     // All six formats are now real (Phase 3 promoted Specter); no stubs.
 
+    // `--language` is hidden and ignored (tk-6); say so once, then run as without it.
+    if args.language.is_some() {
+        writeln!(
+            stderr,
+            "note: export-wallet ignores --language: it reads only public keys, so no wordlist applies. Drop --language; a later release refuses it."
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+
     // v0.27.0 — `--from-import-json` dispatch short-circuits before slot /
     // template / descriptor pre-checks. The envelope carries everything the
     // emitter needs (descriptor + per-cosigner xpubs/fingerprints/paths).
@@ -715,7 +725,7 @@ pub fn run<W: Write, E: Write>(
             template,
             args.network,
             args.account,
-            args.language,
+            None,
             None,
             args.multisig_path_family.unwrap_or_default(),
         )?;

@@ -8,6 +8,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`export-wallet --language` is hidden and ignored with a note.** export-wallet reads
+  only public keys, so no wordlist applies. `--help` and `gui-schema` no longer list it; a run that passes it prints
+  `note: export-wallet ignores --language: ...`. A later release refuses it. (dead-code sweep tk-6)
+- **`gui-schema` omits hidden subcommand-local args**, as mk-cli and ms-cli do.
+
 ## mnemonic-toolkit [0.109.0] — 2026-11-30
 
 - `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).

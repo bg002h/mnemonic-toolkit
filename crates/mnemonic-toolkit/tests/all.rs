@@ -106,6 +106,7 @@ mod cli_export_wallet_electrum;
 mod cli_export_wallet_from_import_json;
 mod cli_export_wallet_green;
 mod cli_export_wallet_jade;
+mod cli_export_wallet_language_ignored_with_note;
 mod cli_export_wallet_older_advisory;
 mod cli_export_wallet_seedqr_slot;
 mod cli_export_wallet_sparrow;
