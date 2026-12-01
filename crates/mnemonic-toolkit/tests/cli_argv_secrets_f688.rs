@@ -513,6 +513,21 @@ fn rtk5_seed_xor_ms1_share_channel_says_phrase() {
     assert_eq!(code, 64);
 }
 
+/// tk#239 whole-diff review s1 M-4 (SECRET): an ms1 share already warned about
+/// gets no second advisory naming `--share phrase=`, a flag not typed (Q5).
+#[test]
+fn rtk5_seed_xor_ms1_share_gets_no_second_advisory() {
+    let arg = format!("ms1={MS1_DUMMY}");
+    let (_, stderr, code) = run(&[
+        "seed-xor", "combine", "--share", &arg, "--share", "phrase=-", "--shares", "2",
+    ]);
+    assert_eq!(code, 64, "{stderr}");
+    assert!(
+        !stderr.contains("secret material on argv"),
+        "a second advisory names an untyped flag:\n{stderr}"
+    );
+}
+
 #[test]
 fn rtk5_seed_xor_xprv_share_channel_says_phrase() {
     share_row(
