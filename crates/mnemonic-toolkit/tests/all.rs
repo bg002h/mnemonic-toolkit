@@ -37,6 +37,7 @@ mod cli_argv_mt_spellings;
 mod cli_argv_secrets_f688;
 mod cli_argv_shapeless_echo;
 mod cli_argv_unknown_node_echo;
+mod cli_argv_accept_warn;
 mod cli_argv_value_shapes;
 mod cli_auto_repair;
 mod cli_bip388_distinctness;
