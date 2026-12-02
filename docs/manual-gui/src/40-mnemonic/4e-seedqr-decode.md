@@ -90,9 +90,9 @@ the field is retained only for backward compatibility — prefer the
 ## `--json-out` {#mnemonic-seedqr-decode-json-out}
 
 Path widget. When set, the toolkit writes a versioned JSON envelope to
-the given path instead of emitting the recovered phrase on stdout. The
-OS file picker is not yet wired (FOLLOWUP `gui-file-picker-affordance`);
-the field accepts a path string. The written file holds the recovered
+the given path instead of emitting the recovered phrase on stdout. A
+**Browse…** button beside the field opens the OS save dialog and writes
+the chosen path into the field, which stays editable. The written file holds the recovered
 seed phrase — emit it only to encrypted, access-controlled storage.
 
 ## Worked example — Standard decode

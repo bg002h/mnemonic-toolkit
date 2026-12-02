@@ -246,10 +246,10 @@ disables one when the other has a value). Useful for descriptors
 that exceed shell-quote-friendly length, or for sharing
 descriptors via filesystem rather than copy-paste.
 
-The GUI renders this flag as a Path widget; the OS file picker is
-not yet wired (FOLLOWUP `gui-file-picker-affordance`); the field
-is a plain Text widget that accepts a filesystem path string. No
-`?` help-icon.
+The GUI renders this flag as a Path widget: a text field that
+accepts a filesystem path string, with a **Browse…** button beside it
+that opens the OS open dialog and writes the chosen path into the field.
+No `?` help-icon.
 
 ## `--import-json` {#mnemonic-bundle-import-json}
 

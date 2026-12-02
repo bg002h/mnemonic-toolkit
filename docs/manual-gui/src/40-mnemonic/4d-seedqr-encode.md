@@ -88,8 +88,8 @@ Path widget. When set, the toolkit writes a versioned JSON envelope
 to the given filesystem path instead of emitting the SeedQR payload
 on stdout. The envelope's `variant` field reflects the selected
 variant; the `digits` field holds the payload (decimal for standard,
-hex for compact). The OS file picker is not yet wired (FOLLOWUP
-`gui-file-picker-affordance`); the field accepts a path string. The
+hex for compact). A **Browse…** button beside the field opens the OS save dialog and
+writes the chosen path into the field, which stays editable. The
 written file holds seed-equivalent material — emit it only to a path
 on encrypted, access-controlled storage.
 
