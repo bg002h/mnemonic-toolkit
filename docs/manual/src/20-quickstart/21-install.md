@@ -71,7 +71,7 @@ Linux where a binary needs a newer C library than yours:
 |---|---|
 | `mnemonic-gui`, Linux x86_64 and aarch64 | glibc ≥ 2.18 |
 | `md`, Linux x86_64 | glibc ≥ 2.34 |
-| `mnemonic`, `ms`, `mk`, and `md` on aarch64 | any Linux (static) |
+| `mnemonic`, `ms`, `mk`, `mt`, `me` (and `me-preview`), and `md` on aarch64 | any Linux (static) |
 
 So on Ubuntu 20.04 (glibc 2.31) or RHEL 8 (2.28) `md` is built from
 source; the GUI binary runs on any glibc from 2.18 (2013) on. On a musl system
@@ -173,10 +173,10 @@ standalone paper covering the GUI in depth is planned separately.
 This manual continues with the CLI surface.
 
 Building the GUI from source requires `rustc` ≥ 1.88 (its
-dependencies' MSRV); the four CLIs build on `rustc` ≥ 1.85. When the
+dependencies' MSRV); the six CLIs build on `rustc` ≥ 1.85. When the
 installer (`scripts/install.sh`) has to build the GUI from source, it
 skips it with a warning on an older toolchain and still installs the
-four CLIs — upgrade `rustc` and re-run to add the GUI.
+six CLIs — upgrade `rustc` and re-run to add the GUI.
 
 ## Verifying your install
 
