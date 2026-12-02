@@ -43,6 +43,7 @@ jobs:
     permissions:
       contents: write
       checks: read
+      actions: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:

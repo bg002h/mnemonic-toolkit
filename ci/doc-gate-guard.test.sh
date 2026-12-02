@@ -76,8 +76,13 @@ relevant() {
   fi
   out="$TMP/out.$$"; : > "$out"; ev="$TMP/ev.json"
   printf '{"before":"%s"}' "$before" > "$ev"
+  # A default-branch push asks gh for the last green run of this workflow;
+  # the stub answers FAKE_GREEN (default: BEFORE, i.e. the previous tip was green).
   ( cd "$dir" && env GITHUB_EVENT_NAME="$event" GITHUB_REF="$ref" GITHUB_BASE_REF="$base_ref" \
-      GITHUB_EVENT_PATH="$ev" GITHUB_OUTPUT="$out" bash -c "$cmd" >/dev/null 2>&1 )
+      GITHUB_EVENT_PATH="$ev" GITHUB_OUTPUT="$out" GITHUB_REPOSITORY=o/r \
+      GITHUB_WORKFLOW_REF="o/r/.github/workflows/$wf.yml@refs/heads/master" \
+      DOC_GATE_GH="$TMP/gh2" FAKE_GREEN="${FAKE_GREEN-$before}" FAKE_GREEN_RC="${FAKE_GREEN_RC-0}" \
+      bash -c "$cmd" >/dev/null 2>&1 )
   grep -oE '^relevant=(true|false)$' "$out" | tail -1 | cut -d= -f2 || true
   rm -f "$out"
 }
@@ -86,6 +91,21 @@ expect() { # LABEL WANT GOT   (GOT=n/a: a control whose pre-fix rev is absent)
   if [ "$3" = n/a ]; then printf 'skip %s (pre-fix rev not in history)\n' "$1"; return; fi
   if [ "$2" = "$3" ]; then ok "$1 -> $3"; else bad "$1: want $2, got ${3:-<none>}"; fi
 }
+
+# Stub gh for the default-branch push lookup: logs its arguments to
+# $TMP/gh2args, prints $FAKE_GREEN (the last green run's head_sha), exits
+# ${FAKE_GREEN_RC:-0}.
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'log=%q\n' "$TMP/gh2args"
+  cat <<'EOF2'
+printf '%s\n' "$@" >> "$log"
+[ -z "${FAKE_GREEN:-}" ] || printf '%s\n' "$FAKE_GREEN"
+exit "${FAKE_GREEN_RC:-0}"
+EOF2
+} > "$TMP/gh2"
+chmod +x "$TMP/gh2"
+: > "$TMP/gh2args"
 
 branch_from_master() { g checkout --quiet -B "$1" "$MASTER"; }
 
@@ -463,6 +483,33 @@ test_merge Mq "$MASTER" "$P2q"
 for wf in "${WFS_CRATES[@]}"; do
   expect "S12 AP $wf, only crates/é2.rs changed since P1" true "$(relevant_ap "$wf" pull_request "$P1" "$(check_name "$wf")")"
 done
+
+# ---- S13 (triage-tk-docs-ci-1130): a master push diffs against the last GREEN run ----
+# The defect: `before` (the previous tip) was the base even when that tip's
+# own run failed, so a README-only push on top of a red docs commit read
+# relevant=false (a vacuous green) and hid the red.
+branch_from_master s13
+for d in manual quickstart technical-manual manual-gui; do echo x > "$W/docs/$d/s13-red.txt"; done
+g add -A docs; g commit --quiet -m "s13 R: docs change whose run went red"
+S13R=$(g rev-parse HEAD)
+echo x > "$W/README-s13.txt"; g add README-s13.txt; g commit --quiet -m "s13 N: README-only on top of the red tip"
+: > "$TMP/gh2args"
+expect "G0 manual, master push on a red tip, last green is the older MASTER" true "$(FAKE_GREEN=$MASTER relevant manual push refs/heads/master "$S13R")"
+expect "G0-control manual with the pre-fix guard (the defect)" false "$(FAKE_GREEN=$MASTER relevant manual push refs/heads/master "$S13R" '' "$FIX1_REV")"
+for wf in "${WFS[@]}"; do
+  expect "G1 $wf, master push on a red tip, last green is the older MASTER" true "$(FAKE_GREEN=$MASTER relevant "$wf" push refs/heads/master "$S13R")"
+  expect "G1-control $wf with the pre-fix guard (the defect)" false "$(relevant "$wf" push refs/heads/master "$S13R" '' old)"
+done
+expect "G2 manual, master push, the previous tip IS the last green and README-only follows" false "$(FAKE_GREEN=$S13R relevant manual push refs/heads/master "$S13R")"
+expect "G3 manual, master push, no green run found" true "$(FAKE_GREEN='' relevant manual push refs/heads/master "$S13R")"
+expect "G4 manual, master push, gh fails" true "$(FAKE_GREEN=$S13R FAKE_GREEN_RC=1 relevant manual push refs/heads/master "$S13R")"
+expect "G5 manual, master push, last green is not a commit" true "$(FAKE_GREEN=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef relevant manual push refs/heads/master "$S13R")"
+expect "G6 manual, master push, last green answer is not a SHA" true "$(FAKE_GREEN='not a sha' relevant manual push refs/heads/master "$S13R")"
+: > "$TMP/gh2args"; relevant manual push refs/heads/master "$S13R" >/dev/null
+if grep -qx 'repos/o/r/actions/workflows/manual.yml/runs' "$TMP/gh2args" && grep -qx 'branch=master' "$TMP/gh2args" \
+   && grep -qx 'status=success' "$TMP/gh2args" && grep -qx 'event=push' "$TMP/gh2args"; then
+  ok "G7 manual, the guard asks for the latest success push run of manual.yml on master"
+else bad "G7 the gh query was: $(tr '\n' ' ' < "$TMP/gh2args")"; fi
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

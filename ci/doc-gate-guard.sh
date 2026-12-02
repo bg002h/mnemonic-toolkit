@@ -29,8 +29,10 @@
 #
 # WHAT IT DIFFS AGAINST (review I-3). The base must be a commit that already
 # PASSED this gate, or the diff can hide an ungated change underneath:
-#   * push to the default branch (master/main): the event's `before` — the
-#     previous tip of the protected branch;
+#   * push to the default branch (master/main): the head_sha of the latest
+#     SUCCESSFUL push run of the same workflow on that branch (gh api), never
+#     `before`: the previous tip's run may have failed. No such run, or any
+#     lookup failure: relevant=true;
 #   * push to ANY other branch (ci/staging, topics): the merge-base of HEAD and
 #     origin/<default>, never `before`. A ci/staging left behind by an
 #     interrupted push window may hold an unchecked commit; a README-only
@@ -232,10 +234,28 @@ case "$event" in
         fi
         { [ -n "$before" ] && [ "$before" != "$zero" ]; } \
           || decide true "default-branch push without a previous tip"
-        git cat-file -e "${before}^{commit}" 2>/dev/null \
-          || git fetch --no-tags --quiet --depth=1 origin "$before" 2>/dev/null \
-          || decide true "previous tip $before is unfetchable"
-        base="$before"
+        # The base is the head_sha of the latest SUCCESSFUL push run of this
+        # same workflow on the default branch, NOT `before`: the previous tip's
+        # own run may have failed, and diffing against it would read a later
+        # README-only push as irrelevant (a vacuous green over a red master).
+        # Anything unknown (no workflow ref, gh fails, no green run, not a SHA,
+        # unfetchable) runs the gate.
+        wf_file="${GITHUB_WORKFLOW_REF:-}"; wf_file="${wf_file%%@*}"; wf_file="${wf_file##*/}"
+        [ -n "$wf_file" ] || decide true "no GITHUB_WORKFLOW_REF: cannot name this workflow"
+        green=$("$GH" api -X GET "repos/${GITHUB_REPOSITORY:-}/actions/workflows/$wf_file/runs" \
+                  -f branch="$default" -f event=push -f status=success -f per_page=1 \
+                  --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null) \
+          || decide true "cannot read the last successful $wf_file run on $default"
+        [ -n "$green" ] || decide true "no successful $wf_file run on $default yet"
+        case "$green" in
+          *[!0-9a-f]*) decide true "last green head '$green' is not a commit SHA" ;;
+        esac
+        { [ "${#green}" -eq 40 ] || [ "${#green}" -eq 64 ]; } \
+          || decide true "last green head '$green' is not a commit SHA"
+        git cat-file -e "${green}^{commit}" 2>/dev/null \
+          || git fetch --no-tags --quiet --depth=1 origin "$green" 2>/dev/null \
+          || decide true "last green head $green is unfetchable"
+        base="$green"
         ;;
       *)
         base=$(merge_base_with "$default") \
