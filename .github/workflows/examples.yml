@@ -57,6 +57,7 @@ jobs:
     permissions:
       contents: write                 # release-asset upload on examples-v* tags
       checks: read
+      actions: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
