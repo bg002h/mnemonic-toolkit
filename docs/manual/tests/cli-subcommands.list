@@ -111,6 +111,7 @@ mt inspect
 mt repair
 
 # me (mnemonic-engrave) -- checked only when ME_BIN is set (tests/lint.sh).
+me ndef
 me bundle
 me sysw pack
 me sysw wipe
