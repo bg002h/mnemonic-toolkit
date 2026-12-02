@@ -8,6 +8,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`scripts/install.sh` installs `mt` and `me`** (pins `mt-cli-v0.3.0` and `v0.14.0`), both in the default set (now 7
+  components). `me` installs with its `me-preview` sidecar from the same archive; a source build installs `me` alone and
+  says so. Linux uses the musl archives on both arches. `first_signed` is mt 0.1.1 and me 0.3.0; the retired signing
+  key row is now keyed `me`. A bare `v0.14.0` tag parses to version `0.14.0`. The man-page hint prints only when a
+  CLI with man pages was installed. New harness `scripts/install-mtme.test.sh` runs in the `install-sh-harnesses` CI job
+  (a `.github/workflows/rust.yml` step). The Examples golden and the install docs move with it.
 - **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.23.0` and `mk-cli-v0.19.0`** (were 0.22.1 and
   0.18.0). The toolkit and ms pins are unchanged, and `first_signed` is unchanged (md 0.20.4, mk 0.14.0; both new
   releases carry a `.minisig`). The manual's mk-cli install line, the Examples golden and the CI workflows' md-cli and

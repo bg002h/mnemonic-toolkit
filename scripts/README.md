@@ -60,6 +60,7 @@ Full catalog: https://github.com/bg002h/mnemonic-refugium/blob/coordinator/coord
 | install-assets.test.sh | scripts/install-assets.test.sh | Checks every installer platform mapping names a real asset of the pinned release (needs network). | `sh scripts/install-assets.test.sh` |
 | install-man-step.test.sh | scripts/install-man-step.test.sh | Harness for the installer's man-page step: parse, the or-true guard, and zero *-help*.1 shadow pages. | `sh scripts/install-man-step.test.sh [mnemonic-binary]` |
 | install-msrv-guard.test.sh | scripts/install-msrv-guard.test.sh | Regression harness for the installer's GUI rustc-MSRV guard. | `sh scripts/install-msrv-guard.test.sh` |
+| install-mtme.test.sh | scripts/install-mtme.test.sh | Offline harness for the installer's mt and me components (version_of, me-preview sidecar, signing keys, default set, man-page hint). | `sh scripts/install-mtme.test.sh` |
 | install-signature.test.sh | scripts/install-signature.test.sh | Offline minisign signature checks for the installer (needs minisign). | `sh scripts/install-signature.test.sh` |
 | install-verify.test.sh | scripts/install-verify.test.sh | Offline harness for the installer's download, sha256 verify, install and cargo-fallback path. | `sh scripts/install-verify.test.sh` |
 | install.sh | scripts/install.sh | Constellation installer: mnemonic, md, ms, mk and mnemonic-gui at pinned versions, from a prebuilt binary (SHA256SUMS and minisign checked) else cargo. | `sh scripts/install.sh [--list] [--only LIST] [--root DIR] [--no-man] [-h]` |
