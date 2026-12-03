@@ -28,8 +28,8 @@ for this manual:
 - `ms-cli-v0.22.0`
 - `mk-cli-v0.19.0`
 
-The toolkit installer installs exactly these four releases. Run each
-binary with `--version` to compare. The GUI checks
+The toolkit installer installs these, except a newer `ms` (next
+section). Run each binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
 at the pinned version or newer. The refusal says why (for example
@@ -45,7 +45,33 @@ refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20); below `mnemonic` 0.104.0 even
 the macOS/Windows interim path fails (older releases reject its
 `--allow-argv-secret`). See [Version pinning](#version-pinning).
-Re-run the toolkit installer to put its releases in place.
+Re-run the toolkit installer to put its releases in place; the next
+section lists the one it installs newer than these.
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than
+this GUI was built against: `ms-cli-v0.23.0` (the GUI's label reads
+`Pinned: ms 0.22.0`). `mnemonic`, `md` and `mk` are the pinned
+releases. The forms run unchanged except as listed below, and
+`ms --version` printing 0.23.0 is expected. On Linux, where the GUI
+sends every secret over a private channel, no `ms` form's output
+differs apart from the first item; the rest concerns macOS and
+Windows, where the GUI puts the phrase on the command line with
+`--allow-argv-secret`.
+
+- **The version in a hashlock card.** The Hashlock form's output panel
+  (the card on stderr) says `try each method that shipped with the
+  version named on this card (ms-cli 0.23.0)` where 0.22.0 said `ms-cli
+  0.22.0`. The digest on stdout and the exit code are unchanged.
+- **Hashlock with a phrase that starts or ends with `-`, on macOS and
+  Windows.** A phrase of `-` followed by a space was refused
+  by the argument parser (exit 64, `error: unexpected argument '- '
+  found`); it is still refused at exit 64, now with `error:
+  --hashlock-phrase was given "- ", which is a flag and not a value.`
+  and the advice to use a private channel. A phrase of a space followed by
+  `-` is taken verbatim as before, at exit 0, with the same
+  card.
 
 ## When the GUI is older than the CLI
 
