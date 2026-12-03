@@ -1,6 +1,6 @@
 [ mnemonic > verify-nonce ]
   --from              text  (required) -> <empty>
-  --passphrase        text  (secret) -> <masked> [reveal]
+  --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
   --language          dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --psbt              text  -> <empty>

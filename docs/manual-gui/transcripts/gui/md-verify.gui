@@ -3,7 +3,7 @@
   --key           text  (repeating) -> <empty>
   --fingerprint   text  (repeating) -> <empty>
   --network       dropdown[mainnet,testnet,signet,regtest]  -> mainnet
-  --in            path  -> <empty>
+  --in            path  -> <empty> [browse:open]
   --path          text  -> <empty>
   --experimental  checkbox  -> [ ] off
   strings         positional...  -> <empty>

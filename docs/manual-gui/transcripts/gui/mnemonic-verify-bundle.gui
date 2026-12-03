@@ -2,9 +2,9 @@
   --network                 dropdown[mainnet,testnet,signet,regtest]  (required) -> mainnet
   --scheme                  dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  (required) -> bip44
   --descriptor              text  -> <empty>
-  --descriptor-file         path  -> <empty>
+  --descriptor-file         path  -> <empty> [browse:open]
   --language                dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
-  --passphrase              text  (secret) -> <masked> [reveal]
+  --passphrase              text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin        checkbox  (secret) -> [ ] off [disabled]
   --account                 number  -> <unset>
   --own-account-max         number  -> <unset>
@@ -18,14 +18,15 @@
   --search-addr-max         number  -> <unset>
   --search-chain            dropdown[receive,change,both]  -> receive
   --accept-search-time      text  -> <empty>
-  --ms1                     text  (secret, repeating) -> <masked> [reveal]
+  --ms1                     text  (secret, repeating) -> <masked> [reveal] [load]
   --mk1                     text  (required, repeating) -> <empty>
   --md1                     text  (required, repeating) -> <empty>
-  --bundle-json             path  -> <empty>
+  --bundle-json             path  -> <empty> [browse:open]
   --json                    checkbox  -> [ ] off
   --multisig-path-family    dropdown[bip48,bip87]  -> bip48
   --privacy-preserving      checkbox  -> [ ] off
   --threshold               number  -> <unset> [disabled]
   --no-auto-repair          checkbox  -> [ ] off
   [ slot editor: 0 rows ]
+  [ card intake: 0 rows ]
   [ Run ]

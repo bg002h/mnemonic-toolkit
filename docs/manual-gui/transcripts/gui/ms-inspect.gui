@@ -1,5 +1,5 @@
 [ ms > inspect ]
   --json  checkbox  -> [ ] off
-  --in    path  -> <empty>
-  ms1     positional  (secret) -> <masked> [reveal]
+  --in    path  -> <empty> [browse:open]
+  ms1     positional  (secret) -> <masked> [reveal] [load]
   [ Run ]

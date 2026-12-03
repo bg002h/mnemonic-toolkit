@@ -1,5 +1,5 @@
 [ md > inspect ]
   --json       checkbox  -> [ ] off
-  --in         path  -> <empty>
+  --in         path  -> <empty> [browse:open]
   md1-strings  positional...  -> <empty>
   [ Run ]

@@ -11,8 +11,8 @@
   --force-chunked          checkbox  -> [ ] off
   --policy-id-fingerprint  checkbox  -> [ ] off
   --json                   checkbox  -> [ ] off
-  --in                     path  -> <empty>
-  --out                    path  -> <empty>
+  --in                     path  -> <empty> [browse:open]
+  --out                    path  -> <empty> [browse:save]
   --experimental           checkbox  -> [ ] off
   template                 positional  -> <empty>
   [ Run ]

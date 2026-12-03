@@ -11,9 +11,9 @@
   --expect-fingerprint      text  -> <empty>
   --expect-xpub             text  -> <empty>
   --allow-mismatch          checkbox  -> [ ] off
-  --passphrase              text  (secret) -> <masked> [reveal]
+  --passphrase              text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin        checkbox  (secret) -> [ ] off [disabled]
-  --output                  path(stdio)  -> <hint:->
+  --output                  path(stdio)  -> <hint:-> [browse:save]
   --json                    checkbox  -> [ ] off
   --md1                     text  (repeating) -> <empty>
   --cosigner                text  (repeating) -> <empty>

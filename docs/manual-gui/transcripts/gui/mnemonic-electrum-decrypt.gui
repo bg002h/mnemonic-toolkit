@@ -1,8 +1,8 @@
 [ mnemonic > electrum-decrypt ]
   --ciphertext              text  (required) -> <empty>
-  --decrypt-password        text  (secret) -> <masked> [reveal]
-  --decrypt-password-file   path  -> <empty>
+  --decrypt-password        text  (secret) -> <masked> [reveal] [load]
+  --decrypt-password-file   path  -> <empty> [browse:open]
   --decrypt-password-stdin  checkbox  (secret) -> [ ] off [disabled]
-  --json-out                path  -> <empty>
+  --json-out                path  -> <empty> [browse:save]
   --no-auto-repair          checkbox  -> [ ] off
   [ Run ]
