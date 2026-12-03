@@ -56,16 +56,16 @@ component_info() {
             echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.23.0|md|cli-compiler"
             ;;
         ms)
-            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.22.0|ms|"
+            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.23.0|ms|"
             ;;
         mk)
             echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.19.0|mk|"
             ;;
         mt)
-            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.3.0|mt|"
+            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.4.0|mt|"
             ;;
         me)
-            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.14.0|me|"
+            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.15.0|me|"
             ;;
         mnemonic-gui)
             echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.65.0|mnemonic-gui|"
