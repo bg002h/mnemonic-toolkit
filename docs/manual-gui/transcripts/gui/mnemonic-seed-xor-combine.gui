@@ -2,6 +2,6 @@
   --share           composite[phrase]  (required, secret, repeating) -> <masked> [reveal]
   --shares          number  (required) -> <unset>
   --language        dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
-  --json-out        path  -> <empty>
+  --json-out        path  -> <empty> [browse:save]
   --no-auto-repair  checkbox  -> [ ] off
   [ Run ]

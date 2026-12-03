@@ -120,15 +120,27 @@
 # figures) and renames md compose --path to --spend-path; the gallery
 # figures, the .gui renders and the tutorial corpus re-sync to the tag.
 #
+# v0.65.0 -> v0.66.0: NOT pin-neutral. The tag (c78f3d0) pins
+# mnemonic-toolkit-v0.110.0 / descriptor-mnemonic-md-cli-v0.23.0 /
+# ms-cli-v0.23.0 / mk-cli-v0.19.0 (verified against the tag's own
+# pinned-upstream.toml), which are exactly the installer's pins, so the
+# [installer-ahead] table (ms-cli-v0.23.0) and its section in
+# src/80-troubleshooting/82-binary-and-launch.md are gone again. The
+# schema keeps 66 forms; in the renders every form with a path field gains
+# a Browse button ([browse:open|save|dir]), every secret field gains
+# [load], and mnemonic inspect, repair and verify-bundle gain the
+# [ card intake: N rows ] line. The gallery figures, the .gui renders and
+# the tutorial corpus re-sync to the tag.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.65.0"
+tag = "mnemonic-gui-v0.66.0"
 
 [manual-gui]
 toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.23.0"
-ms-cli-tag-implied  = "ms-cli-v0.22.0"
+ms-cli-tag-implied  = "ms-cli-v0.23.0"
 mk-cli-tag-implied  = "mk-cli-v0.19.0"

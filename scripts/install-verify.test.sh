@@ -383,19 +383,20 @@ else bad "SIGTERM (rc=$rc, downloads: $(cat "$T/curl.log" 2>/dev/null | tr '\n' 
 #     e.g. macOS arm64 given the amd64 build, or the GUI glibc/musl pair,
 #     must fail here). Expected names were checked with `file` against the
 #     real assets on 2026-09-24. Versions come from the pin table.
-pin_ver() { sed -n "s/.*|https:\/\/github.com\/bg002h\/$1|[^|]*-v\([0-9.]*\)|.*/\1/p" "$INSTALL_SH"; }
+pin_ver() { sed -n "s/.*|https:\/\/github.com\/bg002h\/$1|[^|]*v\([0-9.]*\)|.*/\1/p" "$INSTALL_SH"; }
 TV=$(pin_ver mnemonic-toolkit); DV=$(pin_ver descriptor-mnemonic); SV=$(pin_ver mnemonic-secret)
 KV=$(pin_ver mnemonic-key); GV=$(pin_ver mnemonic-gui)
+XV=$(pin_ver mnemonic-transaction); EV=$(pin_ver mnemonic-engrave)
 expect_map() {
     case "$1" in
-        linux-x86_64-gnu)   echo "mnemonic-$TV-x86_64-linux-musl.tar.gz md-$DV-linux-amd64.tar.gz ms-$SV-x86_64-linux-musl.tar.gz mk-$KV-x86_64-linux-musl.tar.gz mnemonic-gui-v$GV-x86_64-linux.tar.gz" ;;
-        linux-x86_64-musl)  echo "mnemonic-$TV-x86_64-linux-musl.tar.gz source ms-$SV-x86_64-linux-musl.tar.gz mk-$KV-x86_64-linux-musl.tar.gz source" ;;
-        linux-aarch64-gnu)  echo "mnemonic-$TV-aarch64-linux-musl.tar.gz md-$DV-aarch64-linux-musl.tar.gz ms-$SV-aarch64-linux-musl.tar.gz mk-$KV-aarch64-linux-musl.tar.gz mnemonic-gui-v$GV-aarch64-linux.tar.gz" ;;
-        linux-aarch64-musl) echo "mnemonic-$TV-aarch64-linux-musl.tar.gz md-$DV-aarch64-linux-musl.tar.gz ms-$SV-aarch64-linux-musl.tar.gz mk-$KV-aarch64-linux-musl.tar.gz source" ;;
-        macos-x86_64)       echo "mnemonic-$TV-macos-amd64.tar.gz md-$DV-macos-amd64.tar.gz ms-$SV-macos-amd64.tar.gz mk-$KV-macos-amd64.tar.gz mnemonic-gui-v$GV-x86_64-macos.tar.gz" ;;
-        macos-aarch64)      echo "mnemonic-$TV-macos-arm64.tar.gz md-$DV-macos-arm64.tar.gz ms-$SV-macos-arm64.tar.gz mk-$KV-macos-arm64.tar.gz mnemonic-gui-v$GV-aarch64-macos.tar.gz" ;;
-        windows-x86_64)     echo "mnemonic-$TV-windows-amd64.zip md-$DV-windows-amd64.zip ms-$SV-windows-amd64.zip mk-$KV-windows-amd64.zip mnemonic-gui-v$GV-x86_64-windows.zip" ;;
-        freebsd-x86_64)     echo "source source source source source" ;;
+        linux-x86_64-gnu)   echo "mnemonic-$TV-x86_64-linux-musl.tar.gz md-$DV-linux-amd64.tar.gz ms-$SV-x86_64-linux-musl.tar.gz mk-$KV-x86_64-linux-musl.tar.gz mt-$XV-x86_64-linux-musl.tar.gz mnemonic-engrave-v$EV-linux-musl-amd64.tar.gz mnemonic-gui-v$GV-x86_64-linux.tar.gz" ;;
+        linux-x86_64-musl)  echo "mnemonic-$TV-x86_64-linux-musl.tar.gz source ms-$SV-x86_64-linux-musl.tar.gz mk-$KV-x86_64-linux-musl.tar.gz mt-$XV-x86_64-linux-musl.tar.gz mnemonic-engrave-v$EV-linux-musl-amd64.tar.gz source" ;;
+        linux-aarch64-gnu)  echo "mnemonic-$TV-aarch64-linux-musl.tar.gz md-$DV-aarch64-linux-musl.tar.gz ms-$SV-aarch64-linux-musl.tar.gz mk-$KV-aarch64-linux-musl.tar.gz mt-$XV-aarch64-linux-musl.tar.gz mnemonic-engrave-v$EV-linux-musl-arm64.tar.gz mnemonic-gui-v$GV-aarch64-linux.tar.gz" ;;
+        linux-aarch64-musl) echo "mnemonic-$TV-aarch64-linux-musl.tar.gz md-$DV-aarch64-linux-musl.tar.gz ms-$SV-aarch64-linux-musl.tar.gz mk-$KV-aarch64-linux-musl.tar.gz mt-$XV-aarch64-linux-musl.tar.gz mnemonic-engrave-v$EV-linux-musl-arm64.tar.gz source" ;;
+        macos-x86_64)       echo "mnemonic-$TV-macos-amd64.tar.gz md-$DV-macos-amd64.tar.gz ms-$SV-macos-amd64.tar.gz mk-$KV-macos-amd64.tar.gz mt-$XV-macos-amd64.tar.gz mnemonic-engrave-v$EV-macos-amd64.tar.gz mnemonic-gui-v$GV-x86_64-macos.tar.gz" ;;
+        macos-aarch64)      echo "mnemonic-$TV-macos-arm64.tar.gz md-$DV-macos-arm64.tar.gz ms-$SV-macos-arm64.tar.gz mk-$KV-macos-arm64.tar.gz mt-$XV-macos-arm64.tar.gz mnemonic-engrave-v$EV-macos-arm64.tar.gz mnemonic-gui-v$GV-aarch64-macos.tar.gz" ;;
+        windows-x86_64)     echo "mnemonic-$TV-windows-amd64.zip md-$DV-windows-amd64.zip ms-$SV-windows-amd64.zip mk-$KV-windows-amd64.zip mt-$XV-windows-amd64.zip mnemonic-engrave-v$EV-windows-amd64.zip mnemonic-gui-v$GV-x86_64-windows.zip" ;;
+        freebsd-x86_64)     echo "source source source source source source source" ;;
     esac
 }
 mapbad=0
@@ -405,7 +406,7 @@ for p in linux-x86_64-gnu linux-x86_64-musl linux-aarch64-gnu linux-aarch64-musl
     want=$(expect_map "$p")
     [ "$got" = "$want" ] || { bad "mapping $p: got '$got', want '$want'"; mapbad=1; }
 done
-[ "$mapbad" -eq 0 ] && ok "every platform mapping matches the measured table (8 platforms x 5)"
+[ "$mapbad" -eq 0 ] && ok "every platform mapping matches the measured table (8 platforms x 7)"
 
 # 23. the run check applies to Windows CLI binaries too (only the Windows
 #     GUI is exempt).

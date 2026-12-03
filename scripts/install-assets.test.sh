@@ -28,7 +28,7 @@ bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
 PLATFORMS="linux-x86_64-gnu linux-x86_64-musl linux-aarch64-gnu linux-aarch64-musl macos-x86_64 macos-aarch64 windows-x86_64 freebsd-x86_64"
 # component@platform pairs that have NO binary in the pinned releases.
-EXPECT_NONE="md@linux-x86_64-musl mnemonic-gui@linux-x86_64-musl mnemonic-gui@linux-aarch64-musl mnemonic@freebsd-x86_64 md@freebsd-x86_64 ms@freebsd-x86_64 mk@freebsd-x86_64 mnemonic-gui@freebsd-x86_64"
+EXPECT_NONE="md@linux-x86_64-musl mnemonic-gui@linux-x86_64-musl mnemonic-gui@linux-aarch64-musl mnemonic@freebsd-x86_64 md@freebsd-x86_64 ms@freebsd-x86_64 mk@freebsd-x86_64 mt@freebsd-x86_64 me@freebsd-x86_64 mnemonic-gui@freebsd-x86_64"
 SUMS_FILES=$(sed -n 's/^SUMS_FILES="\(.*\)"$/\1/p' "$INSTALL_SH")
 [ -n "$SUMS_FILES" ] || { echo "cannot read SUMS_FILES from install.sh" >&2; exit 1; }
 
@@ -44,7 +44,7 @@ base_of() {
 #   * first_signed says the pin is signed -> the .minisig must be published.
 # signed_pin_gate is the rule; scripts/install-assets-gate.test.sh exercises
 # (and mutation-tests) it offline.
-eval "$(sed -n '/^first_signed() {/,/^}/p; /^version_ge() {/,/^}/p' "$INSTALL_SH")"
+eval "$(sed -n '/^first_signed() {/,/^}/p; /^version_ge() {/,/^}/p; /^version_of() {/,/^}/p; /^sidecars_of() {/,/^}/p' "$INSTALL_SH")"
 command -v first_signed >/dev/null 2>&1 && command -v version_ge >/dev/null 2>&1 \
     || { echo "cannot read first_signed / version_ge from install.sh" >&2; exit 1; }
 
@@ -75,7 +75,7 @@ checked=0
 for p in $PLATFORMS; do
     # glibc pinned high: this checks the mapping, not this host's glibc floor.
     MNEMONIC_INSTALL_PLATFORM="$p" MNEMONIC_INSTALL_GLIBC=99.0 sh "$INSTALL_SH" --list > "$T/list"
-    for n in mnemonic md ms mk mnemonic-gui; do
+    for n in mnemonic md ms mk mt me mnemonic-gui; do
         asset=$(awk -v n="$n" '$1 == n { print $NF }' "$T/list")
         case " $EXPECT_NONE " in
             *" $n@$p "*)
@@ -108,7 +108,7 @@ for p in $PLATFORMS; do
         if [ $# -eq 1 ]; then
             ok "$n@$p: $asset (listed in $1)"
             checked=$((checked + 1))
-            tag=${base##*/}; ver=${tag##*-v}
+            tag=${base##*/}; ver=$(version_of "$tag")
             if curl -fsSLI --proto '=https' -o /dev/null "$base/$1.minisig"; then pub=yes; else pub=no; fi
             verdict=$(signed_pin_gate "$n" "$ver" "$pub")
             case "$verdict" in
@@ -131,7 +131,7 @@ command -v glibc_floor >/dev/null 2>&1 || { bad "cannot read glibc_floor from in
 floors=0
 for p in linux-x86_64-gnu linux-aarch64-gnu linux-x86_64-musl linux-aarch64-musl; do
     MNEMONIC_INSTALL_PLATFORM="$p" MNEMONIC_INSTALL_GLIBC=99.0 sh "$INSTALL_SH" --list > "$T/list"
-    for n in mnemonic md ms mk mnemonic-gui; do
+    for n in mnemonic md ms mk mt me mnemonic-gui; do
         asset=$(awk -v n="$n" '$1 == n { print $NF }' "$T/list")
         [ "$asset" = "source)" ] && continue
         f="$T/dl/$asset"
@@ -142,6 +142,13 @@ for p in linux-x86_64-gnu linux-aarch64-gnu linux-x86_64-musl linux-aarch64-musl
         x="$T/x/$asset"; mkdir -p "$x"; tar -xzf "$f" -C "$x"
         b=$(find "$x" -type f -name "$n" | head -n1)
         [ -n "$b" ] || { bad "$n@$p: no '$n' in $asset"; continue; }
+        # A sidecar ships in the same archive and must be static.
+        for sc in $(sidecars_of "$n"); do
+            s=$(find "$x" -type f -name "$sc" | head -n1)
+            if [ -z "$s" ]; then bad "$n@$p: no '$sc' in $asset"
+            elif readelf -d "$s" 2>/dev/null | grep -q '(NEEDED)'; then bad "$n@$p: $sc in $asset is not static"
+            else ok "$n@$p: $sc static"; floors=$((floors + 1)); fi
+        done
         want=$(glibc_floor "$n" "$p")
         if readelf -d "$b" 2>/dev/null | grep -q '(NEEDED)'; then
             got=$(readelf -V "$b" 2>/dev/null | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' \
@@ -155,12 +162,13 @@ for p in linux-x86_64-gnu linux-aarch64-gnu linux-x86_64-musl linux-aarch64-musl
         floors=$((floors + 1))
     done
 done
-# 4 CLIs x 4 Linux platforms + 2 glibc GUIs, minus md on x86_64 musl.
-if [ "$floors" -eq 17 ]; then ok "$floors Linux assets checked for their glibc floor"
-else bad "only $floors of 17 Linux assets checked for their glibc floor"; fi
+# 6 CLIs x 4 Linux platforms + 2 glibc GUIs, minus md on x86_64 musl, plus
+# me's me-preview sidecar on the 4 Linux platforms.
+if [ "$floors" -eq 29 ]; then ok "$floors Linux binaries checked for their glibc floor"
+else bad "only $floors of 29 Linux binaries checked for their glibc floor"; fi
 
 # The count is the guard against a loop that checked nothing.
-want=$(( $(echo "$PLATFORMS" | wc -w) * 5 - $(echo "$EXPECT_NONE" | wc -w) ))
+want=$(( $(echo "$PLATFORMS" | wc -w) * 7 - $(echo "$EXPECT_NONE" | wc -w) ))
 if [ "$checked" -eq "$want" ]; then ok "$checked of $want mapped assets verified"
 else bad "only $checked of $want mapped assets verified"; fi
 if [ "$sigchecked" -eq "$want" ]; then ok "$sigchecked of $want mapped assets passed the signed-pin gate (both directions)"

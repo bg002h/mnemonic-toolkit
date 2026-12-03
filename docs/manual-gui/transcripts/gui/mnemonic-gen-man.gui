@@ -1,4 +1,4 @@
 [ mnemonic > gen-man ]
-  --out             path  (required) -> <empty>
+  --out             path  (required) -> <empty> [browse:dir]
   --no-auto-repair  checkbox  -> [ ] off
   [ Run ]

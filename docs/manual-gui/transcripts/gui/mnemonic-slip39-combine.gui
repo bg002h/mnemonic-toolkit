@@ -1,8 +1,8 @@
 [ mnemonic > slip39-combine ]
-  --share             text  (required, secret, repeating) -> <masked> [reveal]
-  --passphrase        text  (secret) -> <masked> [reveal]
+  --share             text  (required, secret, repeating) -> <masked> [reveal] [load]
+  --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
   --to                dropdown[entropy,phrase]  -> entropy
-  --json-out          path  -> <empty>
+  --json-out          path  -> <empty> [browse:save]
   --no-auto-repair    checkbox  -> [ ] off
   [ Run ]

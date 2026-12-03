@@ -6,8 +6,8 @@
   --no-auto-repair    checkbox  -> [ ] off
   --pubkey            text  -> <empty>
   --script-type       text  -> <empty>
-  --secret            text  (secret) -> <masked> [reveal]
-  --secret-file       path  -> <empty>
+  --secret            text  (secret) -> <masked> [reveal] [load]
+  --secret-file       path  -> <empty> [browse:open]
   --secret-stdin      checkbox  (secret) -> [ ] off [disabled]
   --timestamp         text  -> <hint:0>
   [ Run ]

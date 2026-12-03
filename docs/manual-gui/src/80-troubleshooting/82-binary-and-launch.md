@@ -25,7 +25,7 @@ for this manual:
 
 - `mnemonic-toolkit-v0.110.0`
 - `descriptor-mnemonic-md-cli-v0.23.0`
-- `ms-cli-v0.22.0`
+- `ms-cli-v0.23.0`
 - `mk-cli-v0.19.0`
 
 The toolkit installer installs exactly these four releases. Run each
@@ -34,7 +34,7 @@ only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
 at the pinned version or newer. The refusal says why (for example
 *"the `ms` this GUI runs is version 0.21.0, older than the pinned ms
-0.22.0"*), names the channel this OS's Run uses (private channels on
+0.23.0"*), names the channel this OS's Run uses (private channels on
 Linux; the command line with `--allow-argv-secret` on macOS and
 Windows), warns that the copied command (Copy buttons) is not safe
 with that binary either, and asks you to install the pinned version or

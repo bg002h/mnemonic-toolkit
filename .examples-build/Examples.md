@@ -87,7 +87,7 @@ to confirm the pinned version, and installs it into `~/.cargo/bin` (no `sudo`,
 no system files touched, no Rust toolchain needed). `--from-source` builds the
 same pinned tags with `cargo install --locked --git ... --tag ...` instead.
 
-Install all four CLIs (the output names this machine's paths, so it is not
+Install all six CLIs (the output names this machine's paths, so it is not
 reproduced here):
 
 ```
@@ -106,9 +106,11 @@ COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                     
 ---------       -------------        --------       -------                              ------
 mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.110.0            mnemonic-0.110.0-x86_64-linux-musl.tar.gz
 md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.23.0   md-0.23.0-linux-amd64.tar.gz
-ms              ms-cli               (none)         ms-cli-v0.22.0                       ms-0.22.0-x86_64-linux-musl.tar.gz
+ms              ms-cli               (none)         ms-cli-v0.23.0                       ms-0.23.0-x86_64-linux-musl.tar.gz
 mk              mk-cli               (none)         mk-cli-v0.19.0                       mk-0.19.0-x86_64-linux-musl.tar.gz
-mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.65.0                 mnemonic-gui-v0.65.0-x86_64-linux.tar.gz
+mt              mt-cli               (none)         mt-cli-v0.4.0                        mt-0.4.0-x86_64-linux-musl.tar.gz
+me              mnemonic-engrave     (none)         v0.15.0                              mnemonic-engrave-v0.15.0-linux-musl-amd64.tar.gz
+mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.66.0                 mnemonic-gui-v0.66.0-x86_64-linux.tar.gz
 ```
 
 ```
@@ -132,11 +134,11 @@ install  md (release descriptor-mnemonic-md-cli-v0.23.0: md-0.23.0-linux-amd64.t
   [dry-run] run 'md --version'; refuse unless it prints 'md 0.23.0'
   [dry-run] install /home/user/.cargo/bin/md
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/md" gen-man --out "/home/user/.local/share/man/man1"
-install  ms (release ms-cli-v0.22.0: ms-0.22.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-secret/releases/download/ms-cli-v0.22.0/ms-0.22.0-x86_64-linux-musl.tar.gz
+install  ms (release ms-cli-v0.23.0: ms-0.23.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-secret/releases/download/ms-cli-v0.23.0/ms-0.23.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.22.0'
+  [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.23.0'
   [dry-run] install /home/user/.cargo/bin/ms
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/ms" gen-man --out "/home/user/.local/share/man/man1"
 install  mk (release mk-cli-v0.19.0: mk-0.19.0-x86_64-linux-musl.tar.gz)
@@ -146,13 +148,28 @@ install  mk (release mk-cli-v0.19.0: mk-0.19.0-x86_64-linux-musl.tar.gz)
   [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.19.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
+install  mt (release mt-cli-v0.4.0: mt-0.4.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-transaction/releases/download/mt-cli-v0.4.0/mt-0.4.0-x86_64-linux-musl.tar.gz
+  [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
+  [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
+  [dry-run] run 'mt --version'; refuse unless it prints 'mt 0.4.0'
+  [dry-run] install /home/user/.cargo/bin/mt
+install  me (release v0.15.0: mnemonic-engrave-v0.15.0-linux-musl-amd64.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-engrave/releases/download/v0.15.0/mnemonic-engrave-v0.15.0-linux-musl-amd64.tar.gz
+  [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
+  [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
+  [dry-run] run 'me --version'; refuse unless it prints 'me 0.15.0'
+  [dry-run] run 'me-preview --version'; refuse unless it prints 'me-preview 0.15.0'
+  [dry-run] install /home/user/.cargo/bin/me
+  [dry-run] install /home/user/.cargo/bin/me-preview
 skip     mnemonic-gui
 
-4 installed.
+6 installed.
 
 verify:
     mnemonic --version       md --version
     ms --version             mk --version
+    mt --version             me --version
     mnemonic-gui --version
 
 man pages installed to /home/user/.local/share/man/man1;

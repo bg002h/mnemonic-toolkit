@@ -198,7 +198,7 @@ to confirm the pinned version, and installs it into `~/.cargo/bin` (no `sudo`,
 no system files touched, no Rust toolchain needed). `--from-source` builds the
 same pinned tags with `cargo install --locked --git ... --tag ...` instead.
 
-Install all four CLIs (the output names this machine's paths, so it is not
+Install all six CLIs (the output names this machine's paths, so it is not
 reproduced here):
 MD
 show 'sh -c "$(curl -fsSL https://raw.githubusercontent.com/bg002h/mnemonic-toolkit/master/scripts/install.sh)" -- --no-gui'

@@ -499,8 +499,9 @@ A refusal never names the path or shows a byte of the file. The answer
 applies only if the field is as it was when you clicked, and is dropped
 with a note otherwise. While a load is pending on a form, **Run**, both
 **Copy** buttons and the buttons that add or remove rows are disabled;
-**Cancel** stops the load, and a **Cancel loading** button beside the
-"Run disabled" line cancels every load on the form.
+the field's own **Cancel load** button stops that load, and a
+**Cancel loading** button beside the "Run disabled" line cancels every
+load on the form.
 
 After a load the field's undo history and reveal latch are cleared, and
 a line says the file is still on disk and your system may list it under

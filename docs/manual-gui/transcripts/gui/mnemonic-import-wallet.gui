@@ -1,14 +1,14 @@
 [ mnemonic > import-wallet ]
-  --blob                    path(stdio)  (required) -> <empty>
+  --blob                    path(stdio)  (required) -> <empty> [browse:open]
   --format                  dropdown[bitcoin-core,bsms,coldcard,coldcard-multisig,descriptor,electrum,jade,sparrow,specter]  -> bitcoin-core
   --select-descriptor       text  -> <hint:all>
-  --ms1                     text  (secret, repeating) -> <masked> [reveal]
+  --ms1                     text  (secret, repeating) -> <masked> [reveal] [load]
   --json                    checkbox  -> [ ] off
-  --bsms-encryption-token   path(stdio)  -> <empty>
+  --bsms-encryption-token   path(stdio)  -> <empty> [browse:open]
   --bsms-round1             path  (repeating) -> <empty>
   --bsms-verify-strict      checkbox  -> [ ] off
-  --decrypt-password        text  (secret) -> <masked> [reveal]
-  --decrypt-password-file   path  -> <empty>
+  --decrypt-password        text  (secret) -> <masked> [reveal] [load]
+  --decrypt-password-file   path  -> <empty> [browse:open]
   --decrypt-password-stdin  checkbox  (secret) -> [ ] off [disabled]
   --network                 dropdown[mainnet,testnet,signet,regtest]  -> mainnet
   --no-auto-repair          checkbox  -> [ ] off

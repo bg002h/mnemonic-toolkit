@@ -10,7 +10,7 @@
   --json                      checkbox  -> [ ] off
   --path                      text  -> <empty>
   --from-mk1                  text  (repeating) -> <empty>
-  --from-mk1-file             path  -> <empty>
+  --from-mk1-file             path  -> <empty> [browse:open]
   --seat                      text  (repeating) -> <empty>
   --experimental              checkbox  -> [ ] off
   --allow-invalid-miniscript  checkbox  -> [ ] off

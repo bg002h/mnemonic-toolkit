@@ -1,6 +1,6 @@
 [ mnemonic > build-descriptor ]
   [ build-descriptor mode selector: generic ]
-  --spec                path(stdio)  -> <empty>
+  --spec                path(stdio)  -> <empty> [browse:open]
   --spec-schema         checkbox  -> [ ] off
   --scheme              dropdown[(none),decaying-multisig,hashlock-gated,kofn-recovery,simple-timelocked-inheritance,tiered-recovery]  -> <empty>
   --key                 text  (repeating) -> <empty>

@@ -5,9 +5,9 @@
   --label             number  (repeating) -> <unset>
   --network           dropdown[mainnet,testnet,signet,regtest]  -> mainnet
   --no-auto-repair    checkbox  -> [ ] off
-  --passphrase        text  (secret) -> <masked> [reveal]
+  --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
-  --secret            text  (secret) -> <masked> [reveal]
-  --secret-file       path  -> <empty>
+  --secret            text  (secret) -> <masked> [reveal] [load]
+  --secret-file       path  -> <empty> [browse:open]
   --secret-stdin      checkbox  (secret) -> [ ] off [disabled]
   [ Run ]
