@@ -26,7 +26,7 @@ echo "[install-mtme.test] $REAL_SH"
 # ── version_of, signing_keys, trusted_keys: the real functions ───────────
 eval "$(sed -n '/^version_of() {/,/^}/p; /^version_ge() {/,/^}/p; /^signing_keys() {/,/^}/p; /^trusted_keys() {/,/^}/p' "$REAL_SH")"
 for row in mnemonic-toolkit-v0.110.0=0.110.0 descriptor-mnemonic-md-cli-v0.23.0=0.23.0 \
-           mnemonic-gui-v0.65.0=0.65.0 mt-cli-v0.3.0=0.3.0 v0.14.0=0.14.0 \
+           mnemonic-gui-v0.65.0=0.65.0 mt-cli-v0.4.0=0.4.0 v0.15.0=0.15.0 \
            mr-cli-v0.1.0-alpha.2=0.1.0-alpha.2; do
     got=$(version_of "${row%%=*}")
     if [ "$got" = "${row#*=}" ]; then ok "version_of ${row%%=*} = $got"
@@ -76,16 +76,16 @@ STUB
 printf '#!/bin/sh\necho "CARGO $*" >> "%s/cargo.log"\n' "$T" > "$T/stub/cargo"
 chmod +x "$T/stub/curl" "$T/stub/cargo"
 
-ME_REL="$T/fixture/mnemonic-engrave/v0.14.0"
-ME_ASSET=mnemonic-engrave-v0.14.0-linux-musl-amd64.tar.gz
-MT_REL="$T/fixture/mnemonic-transaction/mt-cli-v0.3.0"
-MT_ASSET=mt-0.3.0-x86_64-linux-musl.tar.gz
+ME_REL="$T/fixture/mnemonic-engrave/v0.15.0"
+ME_ASSET=mnemonic-engrave-v0.15.0-linux-musl-amd64.tar.gz
+MT_REL="$T/fixture/mnemonic-transaction/mt-cli-v0.4.0"
+MT_ASSET=mt-0.4.0-x86_64-linux-musl.tar.gz
 # me_release <me-preview version line, or "absent">
 me_release() {
     wipe "$T/fixture" "$T/pkg"; mkdir -p "$ME_REL" "$MT_REL" "$T/pkg"
-    printf '#!/bin/sh\necho "me 0.14.0"\n' > "$T/pkg/me"
+    printf '#!/bin/sh\necho "me 0.15.0"\n' > "$T/pkg/me"
     printf '#!/bin/sh\necho "%s"\n' "$1" > "$T/pkg/me-preview"
-    printf '#!/bin/sh\necho "mt 0.3.0"\n' > "$T/pkg/mt"
+    printf '#!/bin/sh\necho "mt 0.4.0"\n' > "$T/pkg/mt"
     chmod +x "$T/pkg/me" "$T/pkg/me-preview" "$T/pkg/mt"
     if [ "$1" = absent ]; then tar -czf "$ME_REL/$ME_ASSET" -C "$T/pkg" me
     else tar -czf "$ME_REL/$ME_ASSET" -C "$T/pkg" me me-preview; fi
@@ -100,10 +100,10 @@ run() {
 }
 there() { [ -x "$T/root/bin/$1" ]; }
 
-me_release "me-preview 0.14.0"
+me_release "me-preview 0.15.0"
 run --only me
-if [ "$rc" -eq 0 ] && there me && there me-preview && [ "$("$T/root/bin/me-preview" --version)" = "me-preview 0.14.0" ] \
-   && has "installed $T/root/bin/me-preview (me-preview 0.14.0)"; then ok "me installs with its me-preview sidecar"
+if [ "$rc" -eq 0 ] && there me && there me-preview && [ "$("$T/root/bin/me-preview" --version)" = "me-preview 0.15.0" ] \
+   && has "installed $T/root/bin/me-preview (me-preview 0.15.0)"; then ok "me installs with its me-preview sidecar"
 else bad "me + sidecar (rc=$rc): $out"; fi
 run --only mt
 if [ "$rc" -eq 0 ] && there mt && has "verified signature on SHA256SUMS.portable"; then ok "mt installs from SHA256SUMS.portable"
@@ -115,16 +115,16 @@ if [ "$rc" -ne 0 ] && ! there me && ! there me-preview && has "expected exactly 
 else bad "missing sidecar (rc=$rc): $out"; fi
 me_release "me-preview 0.13.0"
 run --only me
-if [ "$rc" -ne 0 ] && ! there me && ! there me-preview && has "did not print 'me-preview 0.14.0'"; then
+if [ "$rc" -ne 0 ] && ! there me && ! there me-preview && has "did not print 'me-preview 0.15.0'"; then
     ok "me-preview of another version: refused, nothing installed"
 else bad "sidecar version (rc=$rc): $out"; fi
 run --only me --from-source
-if [ "$rc" -eq 0 ] && grep -q -- '--tag v0.14.0 *mnemonic-engrave$' "$T/cargo.log" \
+if [ "$rc" -eq 0 ] && grep -q -- '--tag v0.15.0 *mnemonic-engrave$' "$T/cargo.log" \
    && has "note: a source build installs me alone; me-preview comes only in the release archive."; then
-    ok "source build: cargo builds mnemonic-engrave at v0.14.0, note printed"
+    ok "source build: cargo builds mnemonic-engrave at v0.15.0, note printed"
 else bad "source build (rc=$rc): $out / $(cat "$T/cargo.log" 2>/dev/null)"; fi
 run --dry-run
-if has "install  mt (release mt-cli-v0.3.0" && has "install  me (release v0.14.0" \
+if has "install  mt (release mt-cli-v0.4.0" && has "install  me (release v0.15.0" \
    && has "[dry-run] install $T/root/bin/me-preview"; then ok "default set plans mt, me and me-preview"
 else bad "default set (rc=$rc): $out"; fi
 out=$(PATH="$T/stub:$PATH" MNEMONIC_INSTALL_PLATFORM=linux-x86_64-gnu sh "$INSTALL_SH" --dry-run --only mt,me --root "$T/root" 2>&1)
