@@ -1,14 +1,16 @@
 # Installing the toolkit
 
-The m-format constellation ships as four crates across four sibling repositories,
-each with a standalone CLI binary (`mnemonic`, `md`, `ms`, `mk`).
-This chapter installs the four binaries.
+The m-format constellation ships as six CLIs across six repositories,
+each with a standalone binary (`mnemonic`, `md`, `ms`, `mk`, `mt`, `me`).
+This chapter installs the six binaries.
 
 :::primer
-**The four sibling repos** are `bg002h/mnemonic-toolkit` (CLI:
+**The first four repos** are `bg002h/mnemonic-toolkit` (CLI:
 `mnemonic`), `bg002h/descriptor-mnemonic` (CLI: `md`),
 `bg002h/mnemonic-secret` (CLI: `ms`), and `bg002h/mnemonic-key`
-(library `mk-codec` plus CLI `mk`, since v0.2). Each tags its releases
+(library `mk-codec` plus CLI `mk`, since v0.2). `mt` comes from
+`bg002h/mnemonic-transaction` and `me` (with its `me-preview` helper) from
+`bg002h/mnemonic-engrave`. Each tags its releases
 and attaches prebuilt binaries to them. The versions this manual
 documents are the ones pinned in the toolkit's installer,
 `scripts/install.sh` (`install.sh --list` prints them).
@@ -69,7 +71,7 @@ Linux where a binary needs a newer C library than yours:
 |---|---|
 | `mnemonic-gui`, Linux x86_64 and aarch64 | glibc ≥ 2.18 |
 | `md`, Linux x86_64 | glibc ≥ 2.34 |
-| `mnemonic`, `ms`, `mk`, and `md` on aarch64 | any Linux (static) |
+| `mnemonic`, `ms`, `mk`, `mt`, `me` (and `me-preview`), and `md` on aarch64 | any Linux (static) |
 
 So on Ubuntu 20.04 (glibc 2.31) or RHEL 8 (2.28) `md` is built from
 source; the GUI binary runs on any glibc from 2.18 (2013) on. On a musl system
@@ -79,7 +81,7 @@ static musl build cannot open a window.
 ### Building the pinned tags from source
 
 With a Rust toolchain you can build the same versions yourself. The
-four CLIs build on `rustc` ≥ 1.85 (the toolkit MSRV); the optional
+six CLIs build on `rustc` ≥ 1.85 (the toolkit MSRV); the optional
 `mnemonic-gui` overlay (Path D) needs `rustc` ≥ 1.88. Install the
 toolchain via `rustup` if you do not have it:
 
@@ -89,7 +91,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 Then run the installer with `--from-source` added: it builds each
 pinned tag with `cargo install --locked --git <repo> --tag <pin>`.
-To see those four commands, with their tags, without running them:
+To see those commands, with their tags, without running them:
 
 ```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/bg002h/mnemonic-toolkit/master/scripts/install.sh)" -- --no-gui --from-source --dry-run
@@ -105,7 +107,12 @@ mnemonic --version
 md --version
 ms --version
 mk --version
+mt --version
+me --version
 ```
+
+`me` installs together with `me-preview`, its sidecar, which comes only in
+`me`'s release archive; a source build installs `me` alone and says so.
 
 ## Path B — clone and build (for contributors)
 
@@ -166,20 +173,22 @@ standalone paper covering the GUI in depth is planned separately.
 This manual continues with the CLI surface.
 
 Building the GUI from source requires `rustc` ≥ 1.88 (its
-dependencies' MSRV); the four CLIs build on `rustc` ≥ 1.85. When the
+dependencies' MSRV); the six CLIs build on `rustc` ≥ 1.85. When the
 installer (`scripts/install.sh`) has to build the GUI from source, it
 skips it with a warning on an older toolchain and still installs the
-four CLIs — upgrade `rustc` and re-run to add the GUI.
+six CLIs — upgrade `rustc` and re-run to add the GUI.
 
 ## Verifying your install
 
-A trivial smoke check that all four CLIs respond:
+A trivial smoke check that all six CLIs respond:
 
 ```sh
 mnemonic --help | head -5
 md --help | head -5
 ms --help | head -5
 mk --help | head -5
+mt --help | head -5
+me --help | head -5
 ```
 
 You should see a short usage banner from each. Now read on to

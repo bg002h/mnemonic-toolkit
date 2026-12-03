@@ -418,6 +418,9 @@ jobs:
       - name: install-signature harness (offline)
         if: steps.docs.outputs.docs_only != 'true'
         run: sh scripts/install-signature.test.sh
+      - name: install-mtme harness (offline)
+        if: steps.docs.outputs.docs_only != 'true'
+        run: sh scripts/install-mtme.test.sh
       # install-assets.test.sh's signed-pin gate (a pinned release that
       # publishes a .minisig must have first_signed filled and <= the pin),
       # exercised offline, since no signed release exists yet to hit it live.

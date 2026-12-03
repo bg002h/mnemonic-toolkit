@@ -285,10 +285,10 @@ if [ "$rc" -ne 0 ] && ! installed mk && has "could not download SHA256SUMS.x86_6
 else bad "17 sig HTTP 500 (rc=$rc): $out"; fi
 
 # The shipped table: the rotated key for everything, and the previous key
-# only for the mnemonic-engrave releases it signed (<= 0.12.0).
+# only for the me (mnemonic-engrave) releases it signed (<= 0.12.0).
 if [ "$REALPUB" = "RWRUl0DYNI0r72HYC0ou+T/7pHEf0km3a8RWHwqGwZmIEMWtiSd4k0B5" ] \
-   && grep -qxF "mnemonic-engrave||0.12.0|RWQPmgBXsuw5yi8W0SfDr8KF+IqY/Z5U2p724emSODS1UPfJBP3agbKW" "$REAL_SH"; then
-    ok "install.sh trusts EF2B8D34D8409754 for all, CA39ECB257009A0F only for engrave <= 0.12.0"
+   && grep -qxF "me||0.12.0|RWQPmgBXsuw5yi8W0SfDr8KF+IqY/Z5U2p724emSODS1UPfJBP3agbKW" "$REAL_SH"; then
+    ok "install.sh trusts EF2B8D34D8409754 for all, CA39ECB257009A0F only for me <= 0.12.0"
 else bad "install.sh signing_keys is not the expected table (all-key: $REALPUB)"; fi
 
 if [ "$fail" -eq 0 ]; then

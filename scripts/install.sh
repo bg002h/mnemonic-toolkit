@@ -1,7 +1,7 @@
 #!/bin/sh
 # m-format constellation installer
 #
-# Installs the four constellation CLIs (mnemonic / md / ms / mk) and the
+# Installs the six constellation CLIs (mnemonic / md / ms / mk / mt / me) and the
 # mnemonic-gui overlay at the versions pinned in `component_info` below.
 #
 # DEFAULT: the PREBUILT BINARY attached to each pinned GitHub release,
@@ -44,7 +44,8 @@ set -eu
 # `<cargo-package>|<git-url>|<git-tag>|<bin>|<features>`: the package and
 # features are used only for a source build; <bin> is the executable name
 # inside the release archive and on disk. The version is the tag's suffix
-# after the last `-v`. KEEP THE FIVE-FIELD SHAPE: rust.yml and
+# after the last `-v`, or a bare `v<x.y.z>` tag (mnemonic-engrave's) without
+# its `v` (version_of). KEEP THE FIVE-FIELD SHAPE: rust.yml and
 # sibling-pin-check.yml parse these lines.
 component_info() {
     case "$1" in
@@ -55,10 +56,16 @@ component_info() {
             echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.23.0|md|cli-compiler"
             ;;
         ms)
-            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.22.0|ms|"
+            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.23.0|ms|"
             ;;
         mk)
             echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.19.0|mk|"
+            ;;
+        mt)
+            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.4.0|mt|"
+            ;;
+        me)
+            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.15.0|me|"
             ;;
         mnemonic-gui)
             echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.65.0|mnemonic-gui|"
@@ -90,7 +97,7 @@ component_info() {
 asset_for() {
     _n="$1"; _v="$2"; _p="$3"
     case "$_n" in
-        mnemonic|ms|mk)
+        mnemonic|ms|mk|mt)
             case "$_p" in
                 linux-x86_64-*)  echo "$_n-$_v-x86_64-linux-musl.tar.gz" ;;
                 linux-aarch64-*) echo "$_n-$_v-aarch64-linux-musl.tar.gz" ;;
@@ -108,6 +115,15 @@ asset_for() {
                 windows-x86_64)   echo "md-$_v-windows-amd64.zip" ;;
                 *) return 1 ;;
             esac ;;
+        me)
+            case "$_p" in
+                linux-x86_64-*)  echo "mnemonic-engrave-v$_v-linux-musl-amd64.tar.gz" ;;
+                linux-aarch64-*) echo "mnemonic-engrave-v$_v-linux-musl-arm64.tar.gz" ;;
+                macos-x86_64)    echo "mnemonic-engrave-v$_v-macos-amd64.tar.gz" ;;
+                macos-aarch64)   echo "mnemonic-engrave-v$_v-macos-arm64.tar.gz" ;;
+                windows-x86_64)  echo "mnemonic-engrave-v$_v-windows-amd64.zip" ;;
+                *) return 1 ;;
+            esac ;;
         mnemonic-gui)
             case "$_p" in
                 linux-x86_64-gnu)   echo "mnemonic-gui-v$_v-x86_64-linux.tar.gz" ;;
@@ -118,6 +134,15 @@ asset_for() {
                 *) return 1 ;;
             esac ;;
         *) return 1 ;;
+    esac
+}
+
+# `sidecars_of <short-name>`: further executables the component's release
+# archive carries and installs beside <bin>, each refused unless it prints
+# `<sidecar> <version>`. me finds me-preview only beside its own executable.
+sidecars_of() {
+    case "$1" in
+        me) echo "me-preview" ;;
     esac
 }
 
@@ -150,15 +175,14 @@ SUMS_FILES="SHA256SUMS.x86_64 SHA256SUMS.aarch64 SHA256SUMS.portable SHA256SUMS"
 # a key whose range covers that release BEFORE any digest in it is trusted.
 #   * EF2B8D34D8409754, the constellation key since the 2026-09-26 rotation:
 #     every component, every release.
-#   * CA39ECB257009A0F, the previous key: it signed mnemonic-engrave up to and
-#     including 0.12.0 and nothing else. The installer does not install
-#     mnemonic-engrave today; the entry keeps that one fact in the one table,
-#     so a key can never verify a release it did not sign.
+#   * CA39ECB257009A0F, the previous key: it signed mnemonic-engrave (me) up
+#     to and including 0.12.0 and nothing else, so a key can never verify a
+#     release it did not sign.
 # A rotation adds a line (and bounds the old one); nothing else changes.
 signing_keys() {
     cat <<'EOF'
 *|||RWRUl0DYNI0r72HYC0ou+T/7pHEf0km3a8RWHwqGwZmIEMWtiSd4k0B5
-mnemonic-engrave||0.12.0|RWQPmgBXsuw5yi8W0SfDr8KF+IqY/Z5U2p724emSODS1UPfJBP3agbKW
+me||0.12.0|RWQPmgBXsuw5yi8W0SfDr8KF+IqY/Z5U2p724emSODS1UPfJBP3agbKW
 EOF
 }
 
@@ -185,7 +209,10 @@ trusted_keys() {
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
 # first signed mk release, and the pinned mk 0.19.0 is signed too.
 # mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
-# the release; 0.63.0 and earlier carry none), and the pinned 0.64.0 is signed. Bare versions only, never tags: the pin gates grep this file for the
+# the release; 0.63.0 and earlier carry none), and the pinned 0.64.0 is signed.
+# mt 0.1.1 is the first signed mt release (0.1.0 has no .minisig); every me
+# release is signed, from v0.3.0, the first (CA39ECB257009A0F up to 0.12.0,
+# EF2B8D34D8409754 from 0.13.0; measured 2026-12-02). Bare versions only, never tags: the pin gates grep this file for the
 # first `<name>-v<x.y.z>`.
 first_signed() {
     case "$1" in
@@ -193,6 +220,8 @@ first_signed() {
         md)           echo "0.20.4" ;;
         ms)           echo "0.20.2" ;;
         mk)           echo "0.14.0" ;;
+        mt)           echo "0.1.1" ;;
+        me)           echo "0.3.0" ;;
         mnemonic-gui) echo "0.63.1" ;;
     esac
 }
@@ -206,7 +235,7 @@ first_signed() {
 # integer so the guard compares integers, never dotted strings.
 GUI_MIN_RUSTC_MINOR=88
 
-ALL="mnemonic md ms mk mnemonic-gui"
+ALL="mnemonic md ms mk mt me mnemonic-gui"
 
 # ── Defaults ────────────────────────────────────────────────────────────
 ONLY=""
@@ -231,12 +260,15 @@ m-format constellation installer
 USAGE:
     install.sh [OPTIONS]
 
-INSTALLS (default — all 5, at the versions in --list):
+INSTALLS (default — all 7, at the versions in --list):
     mnemonic       CLI: BIP-39 -> 3-card engraving bundle (mnemonic-toolkit)
     md             CLI: descriptor / wallet-policy (descriptor-mnemonic)
     ms             CLI: ms1 BIP-39 entropy codec (mnemonic-secret)
     mk             CLI: mk1 xpub codec (mnemonic-key)
-    mnemonic-gui   GUI: cross-platform overlay for the 4 CLIs
+    mt             CLI: mt1 signed-transaction codec (mnemonic-transaction)
+    me             CLI: SeedHammer II backups and transactions, with
+                   its me-preview sidecar (mnemonic-engrave)
+    mnemonic-gui   GUI: cross-platform overlay for the CLIs
 
 SOURCE (default behavior):
     The prebuilt binary from each component's pinned GitHub release. Each
@@ -254,8 +286,10 @@ SOURCE (default behavior):
     built from the same pinned tag with cargo instead (said on stderr).
     The same happens where a binary needs a newer glibc than this host
     has: on Linux the GUI needs glibc >= 2.18 and x86_64 md needs >= 2.34
-    (mnemonic, ms, mk, and md on aarch64, are static and run
+    (mnemonic, ms, mk, mt, me, and md on aarch64, are static and run
     on any Linux). A musl host always builds the GUI from source.
+    me-preview comes only in me's release archive; a source build of
+    me installs me alone.
 
 OPTIONS:
     --only LIST       Install only the comma-separated components
@@ -304,12 +338,12 @@ ENVIRONMENT:
                       2.35 (default: getconf GNU_LIBC_VERSION).
 
 EXAMPLES:
-    install.sh                            # install all 5 (release binaries)
-    install.sh --no-gui                   # install the 4 CLIs only
+    install.sh                            # install all 7 (release binaries)
+    install.sh --no-gui                   # install the 6 CLIs only
     install.sh --only mnemonic-gui        # install GUI only
-    install.sh --exclude md,ms,mk         # install mnemonic + GUI
+    install.sh --exclude md,ms,mk,mt,me   # install mnemonic + GUI
     install.sh --root /opt/m              # install into /opt/m/bin
-    install.sh --from-source              # build all 5 from their pinned tags
+    install.sh --from-source              # build all 7 from their pinned tags
     install.sh --dry-run --only mk        # see what would run
 
 REQUIREMENTS:
@@ -317,7 +351,7 @@ REQUIREMENTS:
     - Recommended: minisign (https://jedisct1.github.io/minisign/), to check
       each release's signature; required with --require-signature
     - Source builds only (--from-source, or a platform with no binary):
-      cargo (https://rustup.rs/), git and a C toolchain. The 4 CLIs build
+      cargo (https://rustup.rs/), git and a C toolchain. The 6 CLIs build
       on rustc >= 1.85; the mnemonic-gui overlay needs rustc >= 1.88, and
       on an older toolchain the installer skips the GUI with a warning.
     - Linux GUI: a few system libs for the wgpu/egui graphics stack; see
@@ -366,7 +400,16 @@ case "$PLATFORM" in
 esac
 
 field() { echo "$1" | cut -d'|' -f"$2"; }
-version_of() { echo "${1##*-v}"; }
+# version_of <tag>: the version a tag names: what follows its last `-v`, or,
+# for a tag with no `-v` (mnemonic-engrave's `v0.14.0`), the tag without its
+# leading `v`.
+version_of() {
+    case "$1" in
+        *-v*) echo "${1##*-v}" ;;
+        v*)   echo "${1#v}" ;;
+        *)    echo "$1" ;;
+    esac
+}
 
 # The host's glibc as "major.minor", or empty when unknown (not glibc, or no
 # getconf). Only consulted on linux-*-gnu platforms.
@@ -570,7 +613,7 @@ if selected mnemonic-gui && [ -z "$DRY_RUN" ] && [ -z "$(plan_for mnemonic-gui)"
        && [ "$rustc_minor" -lt "$GUI_MIN_RUSTC_MINOR" ] 2>/dev/null; then
         echo "warning: mnemonic-gui needs rustc >= 1.$GUI_MIN_RUSTC_MINOR to build from source;" >&2
         echo "         your rustc is $rustc_ver — skipping the GUI this run." >&2
-        echo "         The 4 CLIs install normally. Upgrade rustc and re-run" >&2
+        echo "         The CLIs install normally. Upgrade rustc and re-run" >&2
         echo "         to add the GUI (or this is expected if you only want the CLIs)." >&2
         # Drop mnemonic-gui from the selection on BOTH axes: appending to
         # $EXCLUDE covers the default/`--exclude` set; `selected()` consults
@@ -822,6 +865,23 @@ install_binary() {
         echo "  error: expected exactly one '$_bin$EXE' in $_asset, found: ${_found:-none}" >&2
         return 1
     fi
+    # Every sidecar is found and run before anything is installed, so a bad
+    # one leaves neither file behind.
+    for _sc in $(sidecars_of "$_name"); do
+        _scf=$(find "$_w/x" -type f -name "$_sc$EXE")
+        if [ -z "$_scf" ] || [ "$(printf '%s\n' "$_scf" | wc -l | tr -d ' ')" -ne 1 ]; then
+            echo "  error: expected exactly one '$_sc$EXE' in $_asset, found: ${_scf:-none}" >&2
+            return 1
+        fi
+        chmod 755 "$_scf"
+        _scr=$("$_scf" --version 2>&1) || _scr="(exit $?) $_scr"
+        _scr=$(printf '%s\n' "$_scr" | head -n1)
+        if [ "$_scr" != "$_sc $_ver" ]; then
+            echo "  error: REFUSED $_asset: '$_sc$EXE --version' did not print '$_sc $_ver'" >&2
+            echo "         it printed: $_scr" >&2
+            return 1
+        fi
+    done
     # Run it before installing it: a binary that does not start on this host
     # (md's x86_64 Linux build needs glibc >= 2.34) or reports a version other
     # than the pin is refused rather than installed broken. Not done for the
@@ -857,6 +917,17 @@ install_binary() {
     fi
     PART=""
     echo "  installed $BIN_DIR/$_bin$EXE ($_ran)"
+    for _sc in $(sidecars_of "$_name"); do
+        _scf=$(find "$_w/x" -type f -name "$_sc$EXE")
+        PART="$BIN_DIR/.$_sc$EXE.partial.$$"
+        if ! { cp "$_scf" "$PART" && chmod 755 "$PART" && mv -f "$PART" "$BIN_DIR/$_sc$EXE"; }; then
+            rm -f "$PART"; PART=""
+            echo "  error: cannot write $BIN_DIR/$_sc$EXE" >&2
+            return 1
+        fi
+        PART=""
+        echo "  installed $BIN_DIR/$_sc$EXE ($_sc $_ver)"
+    done
 }
 
 # ── Man-page post-install hook ──────────────────────────────────────────
@@ -871,9 +942,10 @@ install_man_pages() {
     man_name="$1"
     [ -n "$NO_MAN" ] && return 0
     case "$man_name" in
-        mnemonic|md|ms|mk) ;;          # CLIs only — exclude the GUI
+        mnemonic|md|ms|mk) ;;          # the CLIs with gen-man (not mt, me, the GUI)
         *) return 0 ;;
     esac
+    man_count=$((man_count + 1))
     bin="$BIN_DIR/$man_name$EXE"
     if [ -n "$DRY_RUN" ]; then
         echo "  [dry-run] mkdir -p \"$MAN_DIR\" && \"$bin\" gen-man --out \"$MAN_DIR\""
@@ -976,6 +1048,7 @@ if [ -z "$DRY_RUN" ]; then
 fi
 installed_count=0
 failed_count=0
+man_count=0
 echo "m-format constellation installer"
 echo "install root: $ROOT (binaries in $BIN_DIR)"
 echo "platform: $PLATFORM"
@@ -1010,7 +1083,11 @@ for name in $ALL; do
                 windows-*:mnemonic-gui) ;;
                 *) echo "  [dry-run] run '$bin$EXE --version'; refuse unless it prints '$bin $(version_of "$tag")'" ;;
             esac
+            for sc in $(sidecars_of "$name"); do
+                echo "  [dry-run] run '$sc$EXE --version'; refuse unless it prints '$sc $(version_of "$tag")'"
+            done
             echo "  [dry-run] install $BIN_DIR/$bin$EXE"
+            for sc in $(sidecars_of "$name"); do echo "  [dry-run] install $BIN_DIR/$sc$EXE"; done
             installed_count=$((installed_count + 1))
             install_man_pages "$name"
         elif install_binary "$name" "$bin" "$(version_of "$tag")" "$base" "$asset"; then
@@ -1075,6 +1152,9 @@ for name in $ALL; do
         feat_args=""
     fi
     printf 'install  %s (source: %s)\n' "$name" "$tag"
+    for sc in $(sidecars_of "$name"); do
+        echo "note: a source build installs $bin alone; $sc comes only in the release archive." >&2
+    done
     # shellcheck disable=SC2086
     # $LOCKED / $src_force / $feat_args intentionally unquoted: each is empty
     # or literal flag tokens. --root goes through cargo_root, which passes the
@@ -1115,8 +1195,9 @@ echo
 echo "verify:"
 echo "    mnemonic --version       md --version"
 echo "    ms --version             mk --version"
+echo "    mt --version             me --version"
 echo "    mnemonic-gui --version"
-if [ -z "$NO_MAN" ] && [ "$installed_count" -gt 0 ]; then
+if [ -z "$NO_MAN" ] && [ "$man_count" -gt 0 ]; then
     echo
     # Cross-platform man hint — printed only when at least one CLI was actually
     # installed (a run where everything was --exclude'd installs no binaries and
