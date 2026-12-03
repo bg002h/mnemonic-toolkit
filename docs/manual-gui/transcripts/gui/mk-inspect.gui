@@ -1,5 +1,5 @@
 [ mk > inspect ]
-  --in         path  -> <empty>
+  --in         path  -> <empty> [browse:open]
   --json       checkbox  -> [ ] off
   mk1-strings  positional...  -> <empty>
   [ Run ]

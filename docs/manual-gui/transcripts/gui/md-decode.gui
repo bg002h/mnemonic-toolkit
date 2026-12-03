@@ -1,5 +1,5 @@
 [ md > decode ]
   --json   checkbox  -> [ ] off
-  --in     path  -> <empty>
+  --in     path  -> <empty> [browse:open]
   strings  positional...  -> <empty>
   [ Run ]

@@ -18,7 +18,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   0.18.0). The toolkit and ms pins are unchanged, and `first_signed` is unchanged (md 0.20.4, mk 0.14.0; both new
   releases carry a `.minisig`). The manual's mk-cli install line, the Examples golden and the CI workflows' md-cli and
   mk-cli tags move with them.
-- `scripts/install.sh` installs `mnemonic-gui-v0.65.0` (was v0.64.0); `first_signed` for the GUI is 0.63.1; the v0.65.0 release has no musl GUI archive (a musl host still builds the GUI from source).
+- `scripts/install.sh` installs `mnemonic-gui-v0.66.0` (was v0.65.0); `first_signed` for the GUI is 0.63.1; the v0.66.0 release has no musl GUI archive (a musl host still builds the GUI from source). The GUI manual re-pins to it (ms-cli 0.23.0), its `[installer-ahead]` table and section go, and the manual-gui workflow's `ms-cli` tag moves to v0.23.0 (CI change).
 
 ## mnemonic-toolkit [0.110.0] — 2026-12-01
 

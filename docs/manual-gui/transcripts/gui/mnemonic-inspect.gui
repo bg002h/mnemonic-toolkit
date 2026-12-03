@@ -1,8 +1,9 @@
 [ mnemonic > inspect ]
-  --ms1             text  (required, secret) -> <masked> [reveal]
+  --ms1             text  (required, secret) -> <masked> [reveal] [load]
   --mk1             text  (required, repeating) -> <empty>
   --md1             text  (required, repeating) -> <empty>
   --json            checkbox  -> [ ] off
   --reveal-secret   checkbox  -> [ ] off
   --no-auto-repair  checkbox  -> [ ] off
+  [ card intake: 0 rows ]
   [ Run ]

@@ -1,5 +1,5 @@
 [ mk > derive ]
-  --in         path  -> <empty>
+  --in         path  -> <empty> [browse:open]
   --path       text  -> <empty>
   --index      text  -> <empty>
   --json       checkbox  -> [ ] off

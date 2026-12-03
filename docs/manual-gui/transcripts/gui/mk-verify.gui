@@ -1,5 +1,5 @@
 [ mk > verify ]
-  --in                  path  -> <empty>
+  --in                  path  -> <empty> [browse:open]
   --xpub                text  -> <empty>
   --origin-fingerprint  text  -> <empty>
   --origin-path         text  -> <empty>

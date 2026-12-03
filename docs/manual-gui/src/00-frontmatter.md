@@ -14,8 +14,8 @@ manual.
 > terms. See the `LICENSE` file in the source repository.
 
 This manual (released under its own `manual-gui-v*` tags) tracks
-`mnemonic-gui v0.65.0` and the CLI versions that release pinned
-(toolkit `v0.110.0`, md-cli `v0.23.0`, ms-cli `v0.22.0`, mk-cli
+`mnemonic-gui v0.66.0` and the CLI versions that release pinned
+(toolkit `v0.110.0`, md-cli `v0.23.0`, ms-cli `v0.23.0`, mk-cli
 `v0.19.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
 toolkit installer pins the same releases. The manual is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the

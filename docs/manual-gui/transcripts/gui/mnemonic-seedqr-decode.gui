@@ -1,7 +1,7 @@
 [ mnemonic > seedqr-decode ]
   --from            composite[seedqr]  -> seedqr=<empty>
   --variant         dropdown[standard,compact]  -> standard
-  --digits          text  (secret) -> <masked> [reveal]
-  --json-out        path  -> <empty>
+  --digits          text  (secret) -> <masked> [reveal] [load]
+  --json-out        path  -> <empty> [browse:save]
   --no-auto-repair  checkbox  -> [ ] off
   [ Run ]
