@@ -257,9 +257,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 .to_string(),
         )
     } else if args.secret_stdin {
-        let mut buf = String::new();
-        stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
-        Zeroizing::new(buf.trim().to_string())
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         return Err(ToolkitError::SilentPayment(
             "exactly one of --secret / --secret-file / --secret-stdin is required".into(),

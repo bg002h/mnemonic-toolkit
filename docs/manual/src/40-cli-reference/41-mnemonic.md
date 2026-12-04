@@ -193,6 +193,21 @@ With stdin a pipe or file nothing is printed and nothing beyond what the
 command consumes is read.
 `verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, echo off).
 
+**A seed read from stdin on a terminal is also not echoed.** Every verb that
+takes a seed or other secret as `--from <node>=-` (or `--slot @N.<key>=-`,
+`--share phrase=-`, `--secret-stdin`, `--ms1-stdin`, `--phrase-stdin`) —
+`restore`, `convert`, `addresses`, `derive-child`, `final-word`, `ms-shares`,
+`seed-xor`, `seedqr`, `slip39`, `nostr`, `silent-payment`, `verify-nonce`,
+`xpub-search`, and the `--slot` readers — prints
+`Enter seed input (hidden); finish with EOF on a new line.` on stderr and
+switches echo off before it reads. The input may span several lines and ends
+at EOF (Ctrl-D on an empty line). Ctrl-C restores the terminal's echo before
+the command exits, as at a passphrase prompt. If the terminal's echo cannot
+be switched off, the command does not refuse: the prompt reads
+`Enter seed input (input will be visible); finish with EOF on a new line.`
+and it goes on, so use a private terminal then. With stdin a pipe or file
+nothing is printed and the input is read to EOF as before.
+
 ### `--allow-argv-secret`
 
 A global flag; it makes `mnemonic` proceed anyway. Use it when argv is
@@ -496,7 +511,17 @@ Because the card carries no keys, the toolkit prints the wallet's
 **`WalletPolicyId`** on **stderr** at emit time. Record it out-of-band
 (it is the only thing that pins the engraved template to *your* wallet);
 the printed convenience prefix is 4 bytes, but you may keep and later
-match a prefix of any length.
+match a prefix of any length. The `restore with:` line printed beside it
+names the origin the id was computed over (`--account <n>` at a canonical
+account path, else `--origin <path>`, written with `h` so it needs no
+shell quoting), so the command passes `--expect-wallet-id` on your wallet
+as printed. For a multisig template whose keys all sit at one path the line
+says `--account <n>` when that path is a `bip87` or `bip48` family path at
+account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
+`--cosigner @N=<mk1>` (the line is a recipe and does not list them). When the
+keys sit at different paths no single `--origin` fits every holder (restore
+of a keyless multisig template takes one `--origin`, your key's, and refuses
+`--origin @N=<path>`), so the bundle prints the id and no `restore with:` line.
 
 Completion happens at restore time. Re-supply the seed plus the account
 or origin to turn the keyless template back into a fully-keyed wallet:
@@ -514,9 +539,14 @@ The same completion works on [`verify-bundle`](#mnemonic-verify-bundle)
 via its `--slot @0.phrase=` seed slot (or `.ms1=` / `.entropy=` /
 `.seedqr=`) + `--account` / `--origin` / `--expect-wallet-id` flags.
 `--expect-wallet-id` recomputes the `WalletPolicyId` from the
-completed wallet and refuses loudly on mismatch (exit 1); it is **not**
-checked when `--origin` is supplied (the explicit-origin id is a
-different preimage from the canonical-account one). On `verify-bundle`, a
+completed wallet and refuses loudly on mismatch (exit 1). The id covers
+the account key, the fingerprint and the origin actually used, so it is
+checked under `--origin` too: give the id the `bundle` run printed for
+that origin (at the canonical origin of a `--scheme` / `--account` bundle
+the id is the same as in earlier releases). `--expect-wallet-id` on a
+route that has no keyless template md1 to check it against is refused as
+a usage error (exit 64, `--expect-wallet-id requires a keyless template
+md1`), not ignored. On `verify-bundle`, a
 supplied `--ms1` is compared against the seed (the `ms1_decode` /
 `ms1_entropy_match` rows of the keyed single-sig check); a card for a
 different seed fails (exit 1).
@@ -1149,7 +1179,7 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--account <ACCOUNT>` | BIP-32 account index; must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--origin <ORIGIN>` | (#28) explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for verifying + recomposing a **keyless single-sig template** bundle (`bundle --md1-form=template`); overrides the canonical `m/<purpose>'/<coin>'/<account>'` default, mirroring [`restore --origin`](#mnemonic-restore). Only meaningful for a keyless single-sig template bundle; ignored otherwise. See [Template-only md1](#template-only-md1) |
-| `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for a keyless single-sig template bundle. When set, verify-bundle recomputes the id from the completed, fully-keyed, explicit-origin wallet and matches its leading bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1). An empty, odd-length or non-hex, or longer-than-16-byte prefix is refused (exit 2), as on [`restore`](#mnemonic-restore). Only meaningful for a template bundle; ignored otherwise. **NOT** checked when `--origin` overrides the canonical account path (a different preimage). See [Template-only md1](#template-only-md1) |
+| `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for a keyless single-sig template bundle. When set, verify-bundle recomputes the id from the completed, fully-keyed, explicit-origin wallet and matches its leading bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1). An empty, odd-length or non-hex, or longer-than-16-byte prefix is refused (exit 2), as on [`restore`](#mnemonic-restore). Only meaningful for a template bundle; on any other bundle it is refused (usage error, exit 64, `--expect-wallet-id requires a keyless template md1`). Checked under `--origin` too: the id covers the origin actually used. See [Template-only md1](#template-only-md1) |
 | `--from <FROM>` | (#28 phase 2) the operator's OWN seed for completing a keyless **multisig / general** TEMPLATE bundle (`bundle --md1-form=template`, n≥2). Same grammar + semantics as [`restore --from`](#mnemonic-restore) (`ms1=` / `phrase=` / `entropy=` / `seedqr=`; `@env:VAR` or stdin). REQUIRED to complete a multisig template; ignored for a single-sig template or keyed wallet-policy bundle. The own key is derived at `--account` (a single own account for verify) honoring `--origin`. See [Multisig template completion](#multisig-template-completion) |
 | `--cosigner <COSIGNER>` | (#28 phase 2) an UNASSIGNED cosigner key (`mk1` / xpub) for completing a keyless multisig / general TEMPLATE bundle; repeat per cosigner card. Same grammar + semantics as [`restore --cosigner`](#mnemonic-restore): the bare form is search-placed, `@N=<mk1\|xpub>` assigns it explicitly. Only meaningful with `--from` + a keyless multisig template. Distinct from `--mk1` (the engraved STUB cards the binding check validates) |
 | `--own-account-max <OWN_ACCOUNT_MAX>` | (v0.70.0; #28 phase 2) RANGE fallback for the OWN seed's account when the exact account is unknown: derive the own seed at every account in `0..K` and let the multisig-template **own-account subset-search** select the account actually used (own-only — the `--cosigner` cards must be EXACT; over-supply cosigners with `--search-cosigner-subset`). NEW on `verify-bundle` (mirrors [`restore --own-account-max`](#mnemonic-restore)). Mutually exclusive with `--account` (clap `conflicts_with` — `--own-account-max K` ALONE passes; the scalar `--account` default is ignored). `K ≤ 256`. Threaded into the SAME shared completion engine `restore` uses (verify == restore). See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
@@ -1531,7 +1561,7 @@ mnemonic export-wallet [OPTIONS]
 | `--account <ACCOUNT>` | account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--slot <SLOT>` | repeating `@N.<subkey>=<value>`; subkeys: `phrase`, `seedqr`, `entropy`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv` (secret-bearing subkeys, including `seedqr`, are refused by `export-wallet`'s watch-only validator per SPEC §3). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (since bug hunt 2026-11-25: the exported origin used to be the default even for, say, a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 default). Every format writes each slot's own origin path (`m` for a master key), never the template default in its place; before 2026-11-25 the Sparrow, Electrum and Coldcard files wrote the template default for single-sig, and for a multisig slot with an empty path. |
 | `--format <FORMAT>` | `bitcoin-core` (default) / `bitcoin-core-addresses` / `bip388` / `coldcard` / `coldcard-multisig` / `jade` / `sparrow` / `specter` / `electrum` / `green` / `bsms` (v0.27.0) / `descriptor` (v0.42.0) — bare canonical descriptor string + BIP-380 checksum (`<descriptor>#<checksum>`), no wallet-file wrapper / `coldcard-edge` — taproot multisig for Coldcard's **experimental Edge firmware**, see "Coldcard Edge (taproot multisig)" below. **`coldcard`** / **`coldcard-multisig`** refuse `tr-multi-a` / `tr-sortedmulti-a` (mainline Coldcard firmware cannot import taproot multisig) and point to `coldcard-edge`. **`bitcoin-core-addresses`** emits an `addr()` WATCH LIST instead of a descriptor — see "Watching a wallet Core will not describe" below. **`electrum`** refuses every taproot template (`bip86`, `tr-multi-a`, `tr-sortedmulti-a`; exit 2): Electrum reads a plain-xpub `standard` wallet as p2pkh and has no taproot multisig wallet type, so use `bitcoin-core` or `descriptor` for taproot multisig (`sparrow` takes `bip86` only). **`bip388`** refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key (`--taproot-internal-key nums`, or a `--descriptor` `tr(<NUMS hex>,…)`), which is a literal key and not an `@N` placeholder, and a wallet that uses one public key more than once (BIP-388 requires pairwise distinct `keys_info` keys, whatever their origins), and a `--descriptor` key with a derivation step before `/<0;1>/*` (e.g. `xpub/5/<0;1>/*`; a BIP-388 key entry is an xpub with no path after it); use `descriptor` or `bitcoin-core` for these wallets |
-| `--output <OUTPUT>` | output path (`-` = stdout, default) |
+| `--output <OUTPUT>` | output path (`-` = stdout, default). The path must be NEW: a path that already exists (a file, the file that supplied `--from-import-json -` on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>: already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
 | `--range <RANGE>` | Bitcoin Core `range` field; comma-separated; default `0,999` |
 | `--timestamp <TIMESTAMP>` | Bitcoin Core `timestamp` field; `0` (default; rescan from genesis to discover an existing key's funds), `now`, or unix seconds |
 | `--bitcoin-core-version <BITCOIN_CORE_VERSION>` | 24 or 25 (default 25) |
@@ -1771,7 +1801,7 @@ channels that keep the seed off the argv.
 | `--network <NETWORK>` | `mainnet` (default) / `testnet` / `signet` / `regtest` |
 | `--account <ACCOUNT>` | BIP-32 account index(es) (default 0). Single-sig restore + single-sig template completion: one account (the first value). **(#28 phase 2) MULTISIG template completion**: the comma-separated LIST of accounts the OWN seed is used at — one own key per account (e.g. `--account 0,1,2,3` for a 4-own-slot policy); the search places each own-derived key. See [Multisig template completion](#multisig-template-completion); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--origin <ORIGIN>` | explicit BIP-32 origin path (e.g. `m/84'/0'/7'`), as `m/...` or `@N=m/...`. **Without `--md1`:** the one path single-sig restore derives at (without `--scheme` its purpose `44'`/`49'`/`84'`/`86'` names the type; another purpose needs `--scheme`); a typed `--account` beside it is refused. **Keyless single-sig template `md1`** (see [Template-only md1](#template-only-md1)): the key's origin, overriding the canonical `m/<purpose>'/<coin>'/<account>'`. **Keyless multisig template `md1`:** your key's origin, `m/...` only (the search places your key). In these, a one-key wallet's key is `@0`, so `@0=m/...` is the same path, and the same path given twice is one path; two different paths, or `@N=` for any other N, are refused. **Keyed `--md1` (2026-11-26):** repeating, `@N=m/...` (a bare `m/...` for a single-key card) states the origin of a key whose card carries **none**; restore checks it against any `--cosigner @N=<xpub>` header, renders it as asserted by you, and exits 4. A key whose card carries an origin is refused. See [A key with no origin on the card](#multisig-cosigner-restore). Every `--origin` refusal exits 2, except two judged from the command line alone, which exit 64: a purpose with no single-sig type (add `--scheme`) and `--account` beside `--origin`. Its coin type (`0h`/`1h`) must agree with `--network` unless `--accept-coin-type-mismatch` is given (exit 8) |
-| `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for template-completion (single-sig phase 1 **and** multisig phase 2 id-search). Restore recomputes the id from the completed, fully-keyed wallet and matches its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length prefix (an advisory warns when shorter than 4 bytes — a collision footgun — but does not enforce it; the convenience prefix the `bundle` advisory prints is 4 bytes). For multisig the prefix must be **strong** (sized to the realized search space) or the search refuses an ambiguous match. **NOT** checked when `--origin` is supplied (a different preimage). See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for template-completion (single-sig phase 1 **and** multisig phase 2 id-search). Restore recomputes the id from the completed, fully-keyed wallet and matches its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length prefix (an advisory warns when shorter than 4 bytes — a collision footgun — but does not enforce it; the convenience prefix the `bundle` advisory prints is 4 bytes). For multisig the prefix must be **strong** (sized to the realized search space) or the search refuses an ambiguous match. Checked under `--origin` too: the id covers the origin actually used, so give the id the `bundle` run printed for that origin. On a restore with no keyless template md1 (a `--scheme` seed restore, or a keyed multisig `--md1`) the flag is refused (usage error, exit 64, `--expect-wallet-id requires a keyless template md1`), not ignored. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--own-account-max <OWN_ACCOUNT_MAX>` | (v0.70.0; #28 phase 2) RANGE fallback for the OWN seed's account(s) when the exact accounts are unknown: derive the own seed at **every** account in `0..K` and let the multisig-template **own-account subset-search** select the subset actually used. Own-only — the supplied `--cosigner` cards must be EXACT (over-supply cosigners with `--search-cosigner-subset`). Mutually exclusive with `--account` (clap `conflicts_with` — `--own-account-max K` ALONE passes; the `--account` default is ignored). `K ≤ 256`. The realized search space sizes the strong-prefix requirement, so a LONGER `--expect-wallet-id` prefix (or `--search-address`) is needed than for the exact-account path. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
 | `--search-cosigner-subset` | (v0.70.0; #28 phase 2) **OPT-IN bounded cosigner-subset search.** By default (OFF) a multisig template completion requires the supplied `--cosigner` cards to be EXACT (own-only — over-supplying cosigners refuses). With this flag the operator MAY over-supply `--cosigner` cards (unsure which/how many cosigners belong); the search resolves the correct cosigner subset too. The space grows to `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id` prefix is needed (a too-short prefix refuses; `--search-address` is the recommended collision-free mode for large opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`) + the adaptive time-cap. Mutually exclusive with `--cosigner @N=` (explicit placement). Composes with `--own-account-max` / `--account`. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
 | `--search-address <SEARCH_ADDRESS>` | (#28 phase 2) a known receive (or change) ADDRESS of the wallet; triggers **address-search** for a multisig-template completion — the search finds the unique key→slot assignment whose scriptPubKey at some `(chain, index)` in the range equals this address's. Recommended over `--expect-wallet-id` (full-scriptPubKey match — collision-free). Not combinable with explicit `--cosigner @N=` placement (exit 64). See [Multisig template completion](#multisig-template-completion) |
@@ -1787,7 +1817,7 @@ channels that keep the seed off the argv.
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
 | `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |
-| `--output <OUTPUT>` | write the stdout content to `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr |
+| `--output <OUTPUT>` | write the stdout content to a NEW `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr. The path must not exist: an existing path (a file, the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>: already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
 | `--help` | print help |
@@ -1811,6 +1841,17 @@ Restore is built around the master fingerprint as the
   `--allow-mismatch` is given: a malformed reference cannot be overridden.
 - **No reference at all** → emit, with a loud `UNVERIFIED` stderr banner
   pointing at the fingerprint to verify against your own records.
+
+With `--json` the same outcome is `verification.status`: `"verified"` (a
+reference was given and matched), `"overridden"` (it did not match and
+`--allow-mismatch` was given) or `"unverified"` (no reference). A single-sig
+restore also carries `verification.checks`, which names what was compared:
+`{"master_fingerprint": true|false|null, "account_xpub": true|false|null}`,
+`null` for a reference that was not given. A fingerprint reference alone
+(`"master_fingerprint": true`, `"account_xpub": null`) shows only that the
+seed and passphrase gave that master fingerprint; it does not show that the
+`--scheme` / `--account` you chose is the account of your wallet. Use
+`--expect-xpub` or compare the addresses for that.
 
 ### Worked example
 

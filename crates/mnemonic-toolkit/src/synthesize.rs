@@ -197,27 +197,16 @@ pub fn xpub_to_65(xpub: &Xpub) -> [u8; 65] {
     out
 }
 
-/// Build the typed Descriptor for a (template, network, xpub, fingerprint, account).
-/// Caller's xpub MUST already be at the template's BIP path; not rederived.
-/// SPEC §4.6.
-///
-/// #28 phase 1 — this is also the FULLY-KEYED, EXPLICIT-origin (`m/<purpose>'/
-/// <coin>'/account'`), presence-`0b11` preimage `compute_wallet_policy_id`
-/// hashes for the D7 disambiguator (`wallet_policy_id_for_singlesig` below).
-/// `compute_wallet_policy_id` is origin-significant and does NOT consult
-/// `canonical_origin` (md-codec identity.rs INVARIANT note), so the explicit
-/// origin here is load-bearing: the elided template md1 would hash to a
-/// DIFFERENT id.
-pub fn build_descriptor(
+/// Build the descriptor actually exported for a single-signature template.
+/// The public key is already derived at the caller's resolved origin.
+fn singlesig_descriptor(
     template: CliTemplate,
-    network: CliNetwork,
     xpub: &Xpub,
     fingerprint: Fingerprint,
-    account: u32,
+    origin_path: OriginPath,
 ) -> Descriptor {
     let xpub_65 = xpub_to_65(xpub);
     let fp_bytes: [u8; 4] = fingerprint.to_bytes();
-    let origin_path = template.md_origin_path(network, account);
     let tree = template.wrapper_node(1, 1);
 
     Descriptor {
@@ -238,28 +227,38 @@ pub fn build_descriptor(
     }
 }
 
-/// #28 phase 1 (D7) — the `WalletPolicyId` for a single-sig (template,
-/// network, xpub, fingerprint, account). This is the per-wallet disambiguator
-/// the shareable keyless template CANNOT carry: it is printed on stderr at
-/// `bundle --md1-form=template` time and recomputed at `restore
-/// --expect-wallet-id` time. Both sides MUST use this EXACT helper so the
-/// preimage is byte-identical (the fully-keyed, explicit-origin,
-/// presence-`0b11` descriptor) — a single source of truth for the D7
-/// invariant, guarding the round-trip differential against a canonicalization
-/// drift that would manifest as a false `--expect-wallet-id` refusal.
-pub fn wallet_policy_id_for_singlesig(
+#[cfg(any(test, fuzzing))]
+pub fn build_descriptor(
     template: CliTemplate,
     network: CliNetwork,
     xpub: &Xpub,
     fingerprint: Fingerprint,
     account: u32,
+) -> Descriptor {
+    singlesig_descriptor(
+        template,
+        xpub,
+        fingerprint,
+        template.md_origin_path(network, account),
+    )
+}
+
+/// Hash the same account key, origin and script that the operator receives.
+pub fn wallet_policy_id_for_singlesig(
+    template: CliTemplate,
+    slot: &ResolvedSlot,
 ) -> Result<md_codec::WalletPolicyId, ToolkitError> {
-    let descriptor = build_descriptor(template, network, xpub, fingerprint, account);
+    let descriptor = singlesig_descriptor(
+        template,
+        &slot.xpub,
+        slot.fingerprint,
+        derivation_path_to_origin_path(&slot.path),
+    );
     md_codec::compute_wallet_policy_id(&descriptor).map_err(ToolkitError::from)
 }
 
-/// #28 phase 2 (D7) — the order-sensitive `WalletPolicyId` for a MULTISIG /
-/// general-policy template bundle. The keyless template md1 carries the tree +
+/// #28 phase 2 (D7) — the order-sensitive `WalletPolicyId` for a completed
+/// template bundle. The keyless template md1 carries the tree +
 /// use-site structure (incl. #25 overrides) but no keys; re-inject the resolved
 /// per-`@N` keys/fingerprints and rebuild `path_decl` from the slot origins
 /// (`Shared` when all equal, else `Divergent` — exactly `synthesize_unified`'s

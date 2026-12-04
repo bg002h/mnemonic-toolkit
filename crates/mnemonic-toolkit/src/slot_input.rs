@@ -235,17 +235,14 @@ pub fn apply_slot_stdin_at<R: Read + ?Sized>(
     match stdin_idxs.len() {
         0 => Ok(()),
         1 => {
-            let mut buf = String::new();
-            stdin
-                .read_to_string(&mut buf)
-                .map_err(|e| crate::error::read_error("stdin read", e))?;
+            let mut buf = crate::passphrase_input::read_secret_multiline(stdin)?;
             if buf.ends_with('\n') {
                 buf.pop();
                 if buf.ends_with('\r') {
                     buf.pop();
                 }
             }
-            slots[stdin_idxs[0]].value = SecretString::new(buf);
+            slots[stdin_idxs[0]].value = SecretString::new(std::mem::take(&mut *buf));
             Ok(())
         }
         _ => Err(ToolkitError::Usage(

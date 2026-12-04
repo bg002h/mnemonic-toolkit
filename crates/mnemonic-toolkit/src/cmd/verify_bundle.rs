@@ -76,9 +76,7 @@ pub struct VerifyBundleArgs {
     /// Overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
     /// default with an arbitrary BIP-32 path (e.g. `m/84'/0'/7'`), mirroring
     /// `restore --origin`. Only meaningful for a keyless single-sig template
-    /// bundle; ignored otherwise. When supplied, `--expect-wallet-id` is NOT
-    /// checked (the canonical-origin id is a different preimage — same carve-out
-    /// as `restore`).
+    /// bundle; the supplied origin is included in the wallet-ID comparison.
     #[arg(long = "origin")]
     pub origin: Option<String>,
 
@@ -87,8 +85,7 @@ pub struct VerifyBundleArgs {
     /// `WalletPolicyId` from the completed (fully-keyed, explicit-origin)
     /// wallet and matches its leading bytes; a mismatch is reported as a failed
     /// check (overall `mismatch`, exit 1). Only meaningful for a template
-    /// bundle (`bundle --md1-form=template` output); ignored otherwise. NOT
-    /// checked when `--origin` overrides the canonical account path.
+    /// bundle (`bundle --md1-form=template` output); refused otherwise.
     #[arg(long = "expect-wallet-id")]
     pub expect_wallet_id: Option<String>,
 
@@ -639,6 +636,10 @@ pub fn run<W: Write, E: Write>(
     // recomposes the watch-only single-sig wallet from the supplied seed
     // (`--slot @0.<secret>=` + `--account`/`--origin`). Escapes before the
     // template/descriptor dispatch (a template bundle may omit `--scheme`).
+    // An `--md1` that does not decode owns its own diagnosis below; the
+    // unused-`--expect-wallet-id` refusal waits until the md1 decoded (review
+    // tk271 s1 I-2).
+    let mut md1_undecoded = false;
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
         // A single supplied md1 may be a NON-chunked single-payload string (bare
@@ -680,7 +681,13 @@ pub fn run<W: Write, E: Write>(
             if is_multisig_template {
                 return verify_multisig_template(&d, args, stdin, stdout, stderr, json_context);
             }
+        } else {
+            md1_undecoded = true;
         }
+    }
+
+    if !md1_undecoded {
+        crate::cmd::restore::reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     }
 
     // v0.3 descriptor-mode dispatch (escapes before template_unchecked).
@@ -1057,47 +1064,28 @@ fn verify_singlesig_template<W: Write, E: Write>(
         .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
 
     // (4) --expect-wallet-id (D7 recompute-and-match), via the SHARED helper.
-    // Skipped under `--origin` (same carve-out as `restore`): D7 was computed
-    // for the canonical `m/<purpose>'/<coin>'/account'` origin, so an explicit
-    // override is a DIFFERENT preimage — matching it against the canonical id
-    // would spuriously fail. Notice + skip rather than refuse.
     if let Some(prefix_hex) = args.expect_wallet_id.as_deref() {
-        if origin_slot.is_some() {
+        let prefix = crate::cmd::restore::decode_wallet_id_prefix(prefix_hex)?;
+        if prefix.len() < 4 {
             let _ = writeln!(
                 stderr,
-                "notice: --expect-wallet-id is not checked when --origin overrides the canonical \
-                 account path (the wallet-id was computed for the canonical origin)."
+                "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 recommended.",
+                prefix.len()
             );
-        } else {
-            let prefix = crate::cmd::restore::decode_wallet_id_prefix(prefix_hex)?;
-            if prefix.len() < 4 {
-                let _ = writeln!(
-                    stderr,
-                    "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 recommended.",
-                    prefix.len()
-                );
-            }
-            let id = crate::synthesize::wallet_policy_id_for_singlesig(
-                template,
-                args.network,
-                &slot.xpub,
-                slot.fingerprint,
-                args.account,
-            )?;
-            let ok =
-                id.as_bytes().len() >= prefix.len() && id.as_bytes()[..prefix.len()] == prefix[..];
-            checks.push(VerifyCheck {
-                name: "wallet_id_match".into(),
-                failure: FailClass::No,
-                passed: ok,
-                detail: if ok {
-                    "completed wallet matches --expect-wallet-id".into()
-                } else {
-                    "completed wallet does NOT match --expect-wallet-id".into()
-                },
-                ..Default::default()
-            });
         }
+        let id = crate::synthesize::wallet_policy_id_for_singlesig(template, slot)?;
+        let ok = id.as_bytes().len() >= prefix.len() && id.as_bytes()[..prefix.len()] == prefix[..];
+        checks.push(VerifyCheck {
+            name: "wallet_id_match".into(),
+            failure: FailClass::No,
+            passed: ok,
+            detail: if ok {
+                "completed wallet matches --expect-wallet-id".into()
+            } else {
+                "completed wallet does NOT match --expect-wallet-id".into()
+            },
+            ..Default::default()
+        });
     }
 
     // ---- Emit verdict -------------------------------------------------------

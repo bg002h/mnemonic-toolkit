@@ -224,9 +224,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 .to_string(),
         ))
     } else if args.secret_stdin {
-        let mut buf = String::new();
-        stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
-        Some(zeroize::Zeroizing::new(buf.trim().to_string()))
+        Some(crate::passphrase_input::read_seed_input(stdin)?)
     } else {
         None
     };

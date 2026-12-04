@@ -1122,7 +1122,11 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // 2.b) Stdin if `--from <node>=-`.
     let primary_value: zeroize::Zeroizing<String> = if primary_uses_stdin {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        if primary.node.is_argv_secret_bearing() {
+            crate::passphrase_input::read_seed_input(stdin)?
+        } else {
+            zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        }
     } else {
         zeroize::Zeroizing::new(primary.value.clone())
     };

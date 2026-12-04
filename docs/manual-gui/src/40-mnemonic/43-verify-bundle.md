@@ -275,9 +275,9 @@ The GUI renders this as a Text widget; no `?` help-icon.
 template bundle. When set, `verify-bundle` recomputes the id from the
 completed, fully-keyed, explicit-origin wallet and matches its leading
 bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1).
-Only meaningful for a template bundle; ignored otherwise. **NOT**
-checked when `--origin` overrides the canonical account path (a
-different preimage). The GUI renders this as a Text widget.
+Only meaningful for a template bundle; on any other bundle it is refused
+(usage error, exit 64). Checked under `--origin` too (the id covers the
+origin used). The GUI renders this as a Text widget.
 
 ## `--from` {#mnemonic-verify-bundle-from}
 

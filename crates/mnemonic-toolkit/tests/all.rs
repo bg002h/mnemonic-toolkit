@@ -261,6 +261,7 @@ mod cli_xpub_search_older_advisory;
 mod cli_xpub_search_passphrase_candidates;
 mod cli_xpub_search_passphrase_of_xpub;
 mod cli_xpub_search_path_of_xpub;
+mod codex_security_1203;
 mod design_artifacts_presence;
 mod display_grouping_conformance;
 mod export_wallet_coldcard_edge;

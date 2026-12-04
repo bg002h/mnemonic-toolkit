@@ -6,7 +6,7 @@
 //! mirroring `cmd/seed_xor.rs` / `cmd/slip39.rs` / `cmd/final_word.rs`
 //! per `lib.rs:14-28` documented pattern.
 
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, FromInput, NodeType};
+use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::secret_advisory::secret_in_argv_warning;
 use clap::{Args, Subcommand, ValueEnum};
@@ -175,7 +175,7 @@ fn run_decode<R: Read, W: Write, E: Write>(
 
     // Resolve value (inline or stdin); wrap in Zeroizing.
     let digits: zeroize::Zeroizing<String> = if raw_value == "-" {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(raw_value)
     };
@@ -242,7 +242,7 @@ fn run_encode<R: Read, W: Write, E: Write>(
 
     // Resolve phrase input (inline or stdin); wrap in Zeroizing.
     let phrase: zeroize::Zeroizing<String> = if args.from.value == "-" {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };

@@ -174,11 +174,18 @@ pub fn run<R: Read, W: Write, E: Write>(
         crate::passphrase_input::resolve_or_empty(pp_value, args.passphrase_stdin, stdin)?;
 
     // Resolved `--from` value (stdin / @env: / literal).
-    let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_uses_stdin {
-        read_stdin_to_string(stdin)?
+    let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
+        if from.node.is_argv_secret_bearing() {
+            crate::passphrase_input::read_seed_input(stdin)?
+        } else {
+            zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        }
     } else {
-        crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-    });
+        zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+            &from.value,
+            "--from",
+        )?)
+    };
 
     // Resolve the account xpub + effective network (+ the JSON `account` field).
     let (account_xpub, network, account_field): (Xpub, CliNetwork, Option<u32>) = match from.node {
