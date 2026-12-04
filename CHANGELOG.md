@@ -19,7 +19,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   earlier `bundle --descriptor ... --md1-form template` printed for a key whose origin was NOT the canonical path for
   `--account`: it was computed over the wrong path, matches no wallet, and changes; run `bundle` again to get the right id.
   The `restore with:` line of a template bundle now names the origin the id covers (`--account <n>` or `--origin <path>`), so
-  it passes as printed. A mistyped template md1 with `--expect-wallet-id` reports the md1 decode error (exit 2), not
+  it passes as printed (a multisig template adds its `--cosigner @N=<mk1>` cards; a multisig template whose keys sit at
+  different paths prints no `restore with:` line, since restore takes one `--origin`). A mistyped template md1 with `--expect-wallet-id` reports the md1 decode error (exit 2), not
   "requires a keyless template md1". On a route that never checks
   it (a `--scheme` seed restore, a keyed multisig `--md1`, a `verify-bundle` that is not a keyless template bundle) the flag is
   refused as a usage error (exit 64) instead of being ignored.

@@ -515,7 +515,13 @@ match a prefix of any length. The `restore with:` line printed beside it
 names the origin the id was computed over (`--account <n>` at a canonical
 account path, else `--origin <path>`, written with `h` so it needs no
 shell quoting), so the command passes `--expect-wallet-id` on your wallet
-as printed.
+as printed. For a multisig template whose keys all sit at one path the line
+says `--account <n>` when that path is a `bip87` or `bip48` family path at
+account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
+`--cosigner @N=<mk1>` (the line is a recipe and does not list them). When the
+keys sit at different paths no single `--origin` fits every holder (restore
+of a keyless multisig template takes one `--origin`, your key's, and refuses
+`--origin @N=<path>`), so the bundle prints the id and no `restore with:` line.
 
 Completion happens at restore time. Re-supply the seed plus the account
 or origin to turn the keyless template back into a fully-keyed wallet:

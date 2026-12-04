@@ -452,6 +452,278 @@ fn bundle_restore_hint_for_scheme_bundle_names_the_account() {
     );
 }
 
+const PHRASE_B: &str =
+    "legal winner thank year wave sausage worth useful legal winner thank yellow";
+
+/// What `bundle --descriptor wsh(sortedmulti(2,A,B)) --md1-form template` printed (signet), with
+/// `A` (`PHRASE_A`) at `origin_a` and `B` (`PHRASE_B`) at `origin_b`.
+struct MultisigTemplateBundle {
+    md1: Vec<String>,
+    /// The mk1 chunks of cosigner 1 (`PHRASE_B`), as `--cosigner @1=<chunk>` values.
+    mk1_b: Vec<String>,
+    prefix: String,
+    stderr: String,
+}
+
+fn multisig_template_bundle(origin_a: &str, origin_b: &str) -> MultisigTemplateBundle {
+    let key_at = |phrase: &str, origin: &str| -> String {
+        let out = mnemonic()
+            .args([
+                "restore",
+                "--network",
+                "signet",
+                "--from",
+                &format!("phrase={phrase}"),
+                "--scheme",
+                "bip84",
+                "--origin",
+                origin,
+                "--json",
+            ])
+            .assert()
+            .success();
+        let j: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        let d = j["wallets"][0]["descriptor"].as_str().unwrap();
+        let d = d.split('#').next().unwrap();
+        d.strip_prefix("wpkh(")
+            .unwrap()
+            .strip_suffix(')')
+            .unwrap()
+            .to_string()
+    };
+    let desc = format!(
+        "wsh(sortedmulti(2,{},{}))",
+        key_at(PHRASE_A, origin_a),
+        key_at(PHRASE_B, origin_b)
+    );
+    let out = mnemonic()
+        .args([
+            "bundle",
+            "--descriptor",
+            &desc,
+            "--network",
+            "signet",
+            "--md1-form",
+            "template",
+        ])
+        .assert()
+        .success();
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    let mut md1 = vec![];
+    let mut mk1_b = vec![];
+    let mut section = "";
+    for l in stdout.lines() {
+        let l = l.trim();
+        if l.starts_with('#') {
+            section = if l.starts_with("# mk1[1]") {
+                "mk1_b"
+            } else if l.starts_with("# md1") {
+                "md1"
+            } else {
+                ""
+            };
+        } else if l.starts_with("md1") && section == "md1" {
+            md1.push(l.to_string());
+        } else if l.starts_with("mk1") && section == "mk1_b" {
+            mk1_b.push(l.to_string());
+        }
+    }
+    let prefix = stderr
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("wallet-id (prefix):"))
+        .and_then(|s| s.split_whitespace().next())
+        .expect("prefix printed")
+        .to_string();
+    MultisigTemplateBundle {
+        md1,
+        mk1_b,
+        prefix,
+        stderr,
+    }
+}
+
+/// The `restore with:` line of a multisig template bundle, run as printed (plus the cosigner
+/// the holder adds: `--cosigner @1=<mk1>` for the other key) on the holder's seed `PHRASE_A`.
+fn run_printed_multisig_hint(b: &MultisigTemplateBundle) -> (String, std::process::Output) {
+    let hint = b
+        .stderr
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("restore with:"))
+        .expect("hint printed")
+        .trim()
+        .to_string();
+    let flags = hint
+        .split_once("--from <seed>")
+        .and_then(|(_, r)| r.split_once("[--expect-wallet-id"))
+        .map(|(f, _)| f.trim().to_string())
+        .expect("hint shape");
+    let mut cmd = mnemonic();
+    cmd.args(["restore", "--network", "signet", "--from", "phrase=-"]);
+    cmd.args(flags.split_whitespace());
+    cmd.args(["--expect-wallet-id", &b.prefix]);
+    for m in &b.md1 {
+        cmd.arg("--md1").arg(m);
+    }
+    for c in &b.mk1_b {
+        cmd.arg("--cosigner").arg(format!("@1={c}"));
+    }
+    cmd.write_stdin(PHRASE_A);
+    (hint, cmd.output().unwrap())
+}
+
+/// rv-fold I-1: a multisig template whose keys share a path no `--account` names. The printed
+/// line names `--origin <path>`, and runs as printed: exit 0, the printed id.
+#[test]
+fn bundle_multisig_restore_hint_runs_at_origin_87h_1h_5h_7h() {
+    let b = multisig_template_bundle("m/87h/1h/5h/7h", "m/87h/1h/5h/7h");
+    let (hint, out) = run_printed_multisig_hint(&b);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--origin m/87h/1h/5h/7h"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+    assert!(
+        stderr.contains(&format!("wallet-id (completed): {}", b.prefix)),
+        "{stderr}"
+    );
+}
+
+/// rv-fold I-1: the canonical (BIP-87) path of account 5, while `bundle --descriptor` has
+/// `--account 0` by default. The printed line names `--account 5`.
+#[test]
+fn bundle_multisig_restore_hint_runs_at_origin_87h_1h_5h() {
+    let b = multisig_template_bundle("m/87h/1h/5h", "m/87h/1h/5h");
+    let (hint, out) = run_printed_multisig_hint(&b);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--account 5"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+    assert!(
+        stderr.contains(&format!("wallet-id (completed): {}", b.prefix)),
+        "{stderr}"
+    );
+}
+
+/// rv-fold I-1: the BIP-48 path of account 0 (script type 2h): `--account 0`.
+#[test]
+fn bundle_multisig_restore_hint_runs_at_origin_48h_1h_0h_2h() {
+    let b = multisig_template_bundle("m/48h/1h/0h/2h", "m/48h/1h/0h/2h");
+    let (hint, out) = run_printed_multisig_hint(&b);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--account 0"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+    assert!(
+        stderr.contains(&format!("wallet-id (completed): {}", b.prefix)),
+        "{stderr}"
+    );
+}
+
+/// rv-fold I-1: keys at DIFFERENT origins. Restore of a keyless multisig template takes one
+/// `--origin` (your key's) and refuses `--origin @N=<path>`, so no single printed line fits
+/// every holder: the bundle prints the id but no `restore with:` line (fails closed).
+#[test]
+fn bundle_multisig_restore_hint_is_not_printed_for_differing_origins() {
+    let b = multisig_template_bundle("m/87h/1h/5h/7h", "m/87h/1h/6h");
+    assert!(b.stderr.contains("wallet-id (prefix):"), "{}", b.stderr);
+    assert!(!b.stderr.contains("restore with:"), "{}", b.stderr);
+}
+
+/// ... the reason: restore refuses the per-slot form for a keyless multisig template (exit 2).
+#[test]
+fn restore_multisig_template_refuses_per_slot_origin() {
+    let b = multisig_template_bundle("m/87h/1h/5h/7h", "m/87h/1h/6h");
+    let mut cmd = mnemonic();
+    cmd.args([
+        "restore",
+        "--network",
+        "signet",
+        "--from",
+        "phrase=-",
+        "--origin",
+        "@0=m/87h/1h/5h/7h",
+    ]);
+    for m in &b.md1 {
+        cmd.arg("--md1").arg(m);
+    }
+    for c in &b.mk1_b {
+        cmd.arg("--cosigner").arg(format!("@1={c}"));
+    }
+    let out = cmd.write_stdin(PHRASE_A).assert().code(2);
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+    assert!(
+        stderr.contains("takes your key's path without @N="),
+        "{stderr}"
+    );
+}
+
+/// rv-fold M-1: `restore --md1 <keyed multisig policy> --expect-wallet-id` is a usage error
+/// (exit 64): a keyed wallet-policy md1 never checks the id (restore.rs `reject_unused_wallet_id`).
+#[test]
+fn restore_keyed_multisig_md1_refuses_expect_wallet_id() {
+    // A keyed multisig policy md1: the same descriptor bundled without `--md1-form template`.
+    let key_at = |phrase: &str| -> String {
+        let out = mnemonic()
+            .args([
+                "restore",
+                "--network",
+                "signet",
+                "--from",
+                &format!("phrase={phrase}"),
+                "--scheme",
+                "bip84",
+                "--origin",
+                "m/87h/1h/5h/7h",
+                "--json",
+            ])
+            .assert()
+            .success();
+        let j: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        let d = j["wallets"][0]["descriptor"].as_str().unwrap();
+        let d = d.split('#').next().unwrap();
+        d.strip_prefix("wpkh(")
+            .unwrap()
+            .strip_suffix(')')
+            .unwrap()
+            .to_string()
+    };
+    let desc = format!(
+        "wsh(sortedmulti(2,{},{}))",
+        key_at(PHRASE_A),
+        key_at(PHRASE_B)
+    );
+    let out = mnemonic()
+        .args(["bundle", "--descriptor", &desc, "--network", "signet"])
+        .assert()
+        .success();
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let mut md1 = vec![];
+    let mut on = false;
+    for l in stdout.lines() {
+        let l = l.trim();
+        if l.starts_with('#') {
+            on = l.starts_with("# md1");
+        } else if on && l.starts_with("md1") {
+            md1.push(l.to_string());
+        }
+    }
+    assert!(!md1.is_empty());
+    let mut cmd = mnemonic();
+    cmd.args([
+        "restore",
+        "--network",
+        "signet",
+        "--expect-wallet-id",
+        "deadbeef",
+    ]);
+    for m in &md1 {
+        cmd.arg("--md1").arg(m);
+    }
+    let out = cmd.assert().code(64);
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+    assert!(
+        stderr.contains("--expect-wallet-id requires a keyless template md1"),
+        "{stderr}"
+    );
+}
+
 /// A hand-typed template md1 with one wrong character, plus the documented `--expect-wallet-id`,
 /// is a decode error (exit 2), not the "requires a keyless template md1" refusal.
 const MISTYPED_TEMPLATE_MD1: &str = "md1fvwrwqqppqgqpsqqq3uaau4ctxyl7";

@@ -1445,15 +1445,71 @@ fn emit_template_wallet_id_advisory<E: Write>(
     // s1 I-1). A single-sig key at the canonical path for an account says
     // `--account <a>`; any other single-sig origin says `--origin <path>`
     // (written with `h` so the command needs no shell quoting). A multisig
-    // template keeps `--account`: its slot origins are built from it.
+    // template whose keys all share one path says `--account <a>` at that
+    // family's canonical path for account `a`, else `--origin <path>` (restore
+    // takes one `--origin`, your key's, and refuses `--origin @N=<path>` for a
+    // keyless multisig template). Keys at DIFFERENT paths get no recipe line:
+    // no one `--origin` fits every holder (review tk271 fold I-1).
     let origin_flag = match (template_desc.n, resolved) {
-        (1, [slot]) => single_sig_origin_flag(args, &template_desc, slot),
-        _ => format!("--account {}", args.account),
+        (1, [slot]) => Some(single_sig_origin_flag(args, &template_desc, slot)),
+        _ => multisig_origin_flag(args, resolved),
+    };
+    let Some(origin_flag) = origin_flag else {
+        return;
     };
     let _ = writeln!(
         stderr,
         "        restore with: restore --md1 <template> --from <seed> {origin_flag} [--expect-wallet-id {prefix}]"
     );
+}
+
+/// The restore flag that reproduces the origin a multisig template id was
+/// computed over, when every key shares one path `P`: `--account <a>` when `P`
+/// is a `bip87` or `bip48` family path (the `bundle --scheme` multisig
+/// families: `m/87h/<coin>h/<a>h`, `m/48h/<coin>h/<a>h/<script>h` with script
+/// 1, 2 or 3) at account `a`, else `--origin <P>` (with `h`, no quoting).
+/// `None` when the keys' paths differ.
+fn multisig_origin_flag(args: &BundleArgs, resolved: &[ResolvedSlot]) -> Option<String> {
+    use crate::parse::MultisigPathFamily;
+    let first = resolved.first()?;
+    if resolved.iter().any(|slot| slot.path != first.path) {
+        return None;
+    }
+    let account = match first.path.into_iter().nth(2) {
+        Some(bitcoin::bip32::ChildNumber::Hardened { index }) => Some(*index),
+        _ => None,
+    };
+    let family_account = account.filter(|&a| {
+        let family = |f: MultisigPathFamily, script: u32| {
+            std::str::FromStr::from_str(&f.default_origin_path(args.network, a, script))
+                .ok()
+                .is_some_and(|p: bitcoin::bip32::DerivationPath| p == first.path)
+        };
+        family(MultisigPathFamily::Bip87, 0)
+            || [1, 2, 3]
+                .into_iter()
+                .any(|script| family(MultisigPathFamily::Bip48, script))
+    });
+    Some(match family_account {
+        Some(account) => format!("--account {account}"),
+        None => origin_path_flag(&first.path),
+    })
+}
+
+/// `--origin m/<steps>` for `path`, hardened steps written with `h`.
+fn origin_path_flag(path: &bitcoin::bip32::DerivationPath) -> String {
+    let steps: Vec<String> = path
+        .into_iter()
+        .map(|c| match c {
+            bitcoin::bip32::ChildNumber::Hardened { index } => format!("{index}h"),
+            bitcoin::bip32::ChildNumber::Normal { index } => index.to_string(),
+        })
+        .collect();
+    if steps.is_empty() {
+        "--origin m".to_string()
+    } else {
+        format!("--origin m/{}", steps.join("/"))
+    }
 }
 
 /// The restore flag that reproduces the origin a single-sig template id was
@@ -1476,21 +1532,7 @@ fn single_sig_origin_flag(
         });
     match canonical_account {
         Some(account) => format!("--account {account}"),
-        None => {
-            let steps: Vec<String> = slot
-                .path
-                .into_iter()
-                .map(|c| match c {
-                    bitcoin::bip32::ChildNumber::Hardened { index } => format!("{index}h"),
-                    bitcoin::bip32::ChildNumber::Normal { index } => index.to_string(),
-                })
-                .collect();
-            if steps.is_empty() {
-                "--origin m".to_string()
-            } else {
-                format!("--origin m/{}", steps.join("/"))
-            }
-        }
+        None => origin_path_flag(&slot.path),
     }
 }
 
