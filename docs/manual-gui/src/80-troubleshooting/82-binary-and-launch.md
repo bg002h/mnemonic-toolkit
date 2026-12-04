@@ -41,16 +41,13 @@ only before a **Run that carries a secret**: it asks the binary for
 at the pinned version or newer. The refusal says why (for example
 *"the `ms` this GUI runs is version 0.21.0, older than the pinned ms
 0.23.0"*), names the channel this OS's Run uses (private channels on
-Linux; the command line with `--allow-argv-secret` on macOS and
-Windows), warns that the copied command (Copy buttons) is not safe
+Linux; none on macOS and Windows, where secret fields are disabled), warns that the copied command (Copy buttons) is not safe
 with that binary either, and asks you to install the pinned version or
 newer so that it is the one found first on the search path. A Run with
 no secret is not checked. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
---passphrase @env:…` before `ms` 0.20); below `mnemonic` 0.104.0 even
-the macOS/Windows interim path fails (older releases reject its
-`--allow-argv-secret`). See [Version pinning](#version-pinning).
+--passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
 Re-run the toolkit installer to put its releases in place.
 
 ## When the GUI is older than the CLI

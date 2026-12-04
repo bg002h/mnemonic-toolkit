@@ -16,8 +16,7 @@ from this phrase — chain watchers have swept it continuously since
 2017. The literal secret — including a BIP-39 phrase on the slot editor's
 secret-bearing rows — is never drawn on screen: on Linux each goes to
 `mnemonic` privately and the run-confirm modal shows only a reference
-(`--slot @0.phrase=@env:MNEMONIC_GUI_S0`); on macOS and Windows the
-modal masks it as `••••` (see [§14 Defense 2](#secret-handling) for the exact
+(`--slot @0.phrase=-`, or `@env:MNEMONIC_GUI_S1` and so on for a second secret); on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the exact
 masking semantics and the residual flag-name exposure). The
 cold/airgapped operational practice remains good hygiene for every
 secret-bearing invocation under this subcommand, even though it is no
@@ -25,6 +24,8 @@ longer the load-bearing element of the on-screen security model.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › bundle](#gui-form-mnemonic-bundle).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-bundle-outline}
 
@@ -618,15 +619,21 @@ have the cosigner's public material only).
 6. The `Preview:` line should resemble:
 
    ```text
-   mnemonic bundle --network mainnet --scheme bip84 --slot "@0.phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+   mnemonic bundle --network mainnet --scheme bip84 --slot '@0.phrase=-'
    ```
 
-7. Click **Run**. The run-confirm modal appears with the full
-   slot row visible (the v0.3.0 redaction gap applies — see the
-   `:::danger` admonition at the top of this chapter). Click
+   (On Linux the phrase goes on stdin, so the line carries the `-`
+   reference, never the words; on macOS and Windows the slot row is
+   disabled.)
+
+7. Click **Run**. The run-confirm modal appears with the argv and a
+   **Secrets:** line naming the channel (the phrase itself is not shown;
+   see the `:::danger` admonition at the top of this chapter). Click
    **Run** in the modal.
 
-The output panel renders the three card strings on stdout:
+The output panel masks the three card strings on stdout (`bundle` output
+is private; tick **reveal** to read it, **Clear result** drops it) and,
+revealed, renders them:
 
 ```{.text include="42-bundle-singlesig-bip84.out"}
 # ms1 (entropy, BCH-checksummed)
@@ -670,7 +677,7 @@ SPEC §6.6 / §6.9 byte-pinned and integration-test-gated.
 | `--descriptor*` with a canonical `@i` shape AND `--account != 0` | exit 2: `--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.` |
 | `--threshold` AND single-sig template | `--threshold is meaningful only with a multisig --scheme; single-sig templates ignore threshold.` |
 | `--multisig-path-family` AND single-sig template | `--multisig-path-family is meaningful only with a multisig --scheme.` |
-| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI's run adds `--allow-argv-secret`; without it the CLI's argv-secret refusal fires first, exit 8) |
+| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI cannot produce this: its `--passphrase-stdin` checkbox is always greyed out, and the GUI never adds `--allow-argv-secret`) |
 
 The conditional-visibility engine pre-disables several of these
 combinations in the GUI form (`--descriptor` disables

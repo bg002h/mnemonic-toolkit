@@ -46,8 +46,7 @@ run-confirm modal.
 
 Path widget. Read the `ms1` string from FILE instead of the
 positional (or `--phrase` / `--hex`). It is the private channel that frees stdin: a path on
-argv is not secret, so a run that uses it needs no
-`--allow-argv-secret` and shows no run-confirm modal. The GUI lets only
+argv is not secret, so a run that uses it shows no run-confirm modal. The GUI lets only
 one input source through: the first filled source wins and the others
 grey out, because the CLI refuses `--in` alongside them.
 

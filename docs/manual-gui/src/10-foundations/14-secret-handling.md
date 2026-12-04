@@ -79,22 +79,20 @@ requiring a deliberate click. This guards against:
 What the modal shows depends on how the secret travels (see
 [Secret channels](#secret-channels) below). On Linux no secret is on
 the command line at all: the modal's argv carries only a private
-reference such as `phrase=@env:MNEMONIC_GUI_S0` or
+reference such as `phrase=-`, `phrase=@env:MNEMONIC_GUI_S0` or
 `--passphrase-stdin`, its first line reads *"This invocation sends
 these secrets privately to mnemonic:"*, and a **Secrets:** list names
-each secret and its channel. On macOS and Windows, where the secret
-still goes on the command line for now, the modal's first line reads
-*"This invocation passes secret-bearing arguments to …"* and every
-argv token that carries a secret renders as a fixed `••••` sentinel;
-the *unredacted* argv is what spawns when you click **Run**.
+each secret and its channel. On macOS and Windows no secret goes on
+the command line either, so there is no modal of this kind: every
+secret field is disabled (see
+[On macOS and Windows](#secret-channels-other-os)).
 
 **Residual exposure.** The flag NAMES stay visible (`--passphrase`,
 `--slot @N.phrase=`), so anything that can read the screen can tell a
-secret-bearing run is in progress. On macOS and Windows the secret is
-also briefly readable in the child process's command line (`ps`),
-exactly as in a direct CLI invocation. On Linux it is not: it reaches
-the child through its environment, its standard input, or a pipe,
-none of which another user's `ps` shows. In every case the secret is
+secret-bearing run is in progress. The secret never reaches the
+child's command line, so another user's `ps` does not show it: on
+Linux it reaches the child through its standard input, a pipe, or (the
+last resort) its environment. In every case the secret is
 still in the GUI's memory until the on-exit zeroize sweep runs (see
 Defense 3).
 
@@ -105,15 +103,13 @@ The `mnemonic` and `ms` CLIs **refuse** a secret on the command line
 carries `--allow-argv-secret`. In a shell that refusal is exactly
 right: the shell has already written the line to its history.
 
-On Linux the GUI never needs the flag, because no secret goes on the
-command line. On macOS and Windows (the interim path, see
-[Secret channels](#secret-channels-other-os)) the **Run** path adds
-`--allow-argv-secret` itself, directly after the subcommand, whenever
-the assembled argv carries secret material; the GUI spawns its child
-with no shell, so there is no history to leak into, and the modal
-shows the flag. It is **GUI-managed**: there is no widget for it, and
-it is never taken from form state. The **Copy command** buttons never
-include it (see [What you see](#secret-channels-what-you-see)).
+The GUI never needs the flag and never adds it, on any OS, because no
+secret goes on the command line (before v0.68.0 an interim path added it
+on macOS and Windows; that path is gone). The **Copy command** buttons
+never include it either (see
+[What you see](#secret-channels-what-you-see)). The `mt` and `me`
+flag pages list `--allow-argv-secret` as a CLI flag the form never
+shows.
 
 **General hygiene (no longer load-bearing).** With the modal redaction
 in place, running secret-bearing flows on a cold / airgapped machine is
@@ -148,7 +144,11 @@ heap allocator's free list that haven't been reused yet.
 For stronger guarantees against swap-out, the host OS should run
 the GUI under a `mlock`-aware shim or with `vm.swappiness=0`. The
 GUI itself does not call `mlock` on its secret buffers today
-(FOLLOWUP `gui-mlock-secret-buffers`).
+(FOLLOWUP `gui-mlock-secret-buffers`). At start the GUI also sets
+`RLIMIT_CORE` to 0 (and `PR_SET_DUMPABLE` to 0 on Linux, the Windows
+Error Reporting no-heap flag on Windows), so a crash leaves no heap dump;
+if that fails it only warns. The undo history of a masked secret field
+is scrubbed on every frame.
 
 ## Defense 4 — OS-snapshot occlusion
 
@@ -180,28 +180,36 @@ the one place it must not go: other users' `ps`, `/proc` and crash
 reports can read it. Since mnemonic-gui v0.63.0 the GUI chooses a
 **private channel** for every secret on Linux, and never falls back
 to the command line: if it cannot send a secret privately, it refuses
-to run.
+to run. Since v0.68.0 the same holds on every OS: off Linux there is no
+private channel, so every secret field of every tab is disabled (see
+[On macOS and Windows](#secret-channels-other-os)).
 
 ### On Linux: every secret goes privately {#secret-channels-linux}
 
 For each secret the GUI picks one of three channels, using only the
 ones measured to deliver the exact bytes to that input of the pinned
-CLI:
+CLI. It tries them in this order:
 
-- **Its own environment variable.** The GUI puts the value in a
-  variable of the child process, `MNEMONIC_GUI_S0`, `MNEMONIC_GUI_S1`,
-  …, and passes the CLI's own reference to it: `--from
-  phrase=@env:MNEMONIC_GUI_S0`, `--slot @0.phrase=@env:MNEMONIC_GUI_S0`.
-  Before spawning it removes every `MNEMONIC_GUI_*` variable it
-  inherited, so only its own are set.
 - **Standard input.** One secret per run can go on stdin, through the
   input's own switch (`--passphrase-stdin`, `--hashlock-phrase-stdin`)
-  or a `-` in its place (`--hex -`, a positional `-`). The GUI adds the
-  line ending the CLI strips, so the CLI receives the exact value.
-- **A pipe.** Where neither fits, a pipe the child inherits, named on
-  the command line as `/dev/fd/N` (for example `--in /dev/fd/3`). The
-  payload is written and closed before the child starts; it is limited
-  to 4096 bytes.
+  or a `-` in its place (`--hex -`, `phrase=-`, a positional `-`). The
+  GUI adds the line ending the CLI strips, so the CLI receives the
+  exact value. An input that can only use stdin gets it first (two such
+  inputs in one run are refused); otherwise the first input, in
+  argument order, with its own `--…-stdin` switch; otherwise the first
+  remaining secret whose input takes `-`.
+- **A pipe.** For a secret that cannot have stdin (it is taken), a pipe
+  the child inherits, named on the command line as `/dev/fd/N` (for
+  example `--in /dev/fd/3`). The payload is written and closed before
+  the child starts; it is limited to 4096 bytes.
+- **Its own environment variable**, the fallback. The GUI puts the value
+  in a variable of the child process, `MNEMONIC_GUI_S0`,
+  `MNEMONIC_GUI_S1`, …, and passes the CLI's own reference to it: `--from
+  phrase=@env:MNEMONIC_GUI_S0`, `--slot @0.phrase=@env:MNEMONIC_GUI_S0`.
+  Before spawning it removes every `MNEMONIC_GUI_*` variable it
+  inherited, so only its own are set. A run with several secrets thus
+  has one on stdin and the rest on pipes or in variables; if no channel
+  is left for one of them, the run is refused.
 
 The command line then carries only these references. For example,
 `restore` with a typed phrase and passphrase runs as
@@ -238,8 +246,9 @@ below). Nobody should choose such a passphrase.
 When a secret cannot be sent safely, **Run** is disabled, the form
 shows *"Run refused — `<code>`: `<field>`: `<reason>`"*, both Copy
 buttons are disabled with the same reason as their tooltip, and
-nothing is sent anywhere. Each refusal below was reproduced by typing
-the value into `restore --passphrase` in the GUI:
+nothing is sent anywhere. The first eight rows below were reproduced by typing
+the value into `restore --passphrase` in the GUI; the last five come from
+the GUI's source and its own tests:
 
 | You typed | Refusal code | The form says |
 |---|---|---|
@@ -251,6 +260,11 @@ the value into `restore --passphrase` in the GUI:
 | a value that reads like `-` or `@env…` after normalizing: ` - `, `@ENV:X`, `@environment`, a zero-width space before `-`, a full-width hyphen-minus (U+FF0D), or a variable holding `@env:OTHER` | `value-looks-like-a-channel` | after trimming and case-folding this value reads like `-` or `@env…`, which a CLI may treat as a channel; nobody wants that as a secret |
 | a value ending in CR or LF: typed, or read from a variable that still ends in one after the CLI's `@env:` rule (see below) | `value-ends-in-newline` | the value ends in a newline or CR (check how the variable was set); CLIs differ in how many they strip, so the GUI does not send it |
 | a value containing a NUL byte | `nul-in-value` | the value contains a NUL byte |
+| any secret, on macOS or Windows | `secret-field-linux-only` | secret input over a private channel is Linux-only in this release; on this system, give the file in `<flag>` instead (or: use the CLI directly) |
+| text in the `mt`/`me` stdin field, on macOS or Windows | `stdin-field-linux-only` | secret input over a private channel is Linux-only in this release; on this system, give the file in --in instead |
+| a private key or `ms1` card in a public-only field | `private-key-in-public-field` | this field takes public values only; it holds a private key or an ms1 card, which would go to the CLI on its command line (and the CLI refuses it). Remove it |
+| text that does not parse as its public type in a public node or slot row | `invalid-public-input` | the input does not parse as the selected public node type (or: public slot type) |
+| more secrets than channels (stdin taken, no pipe or environment route) | `no-channel-left` | stdin already used and no env/fd channel |
 
 The **lookalike rule** normalizes the value first (Unicode NFKC,
 control and invisible format characters removed, surrounding
@@ -327,39 +341,77 @@ ones included, because those names belong to the GUI's own channels.
   pipe; use the POSIX copy"*).
 
   **The one exception** is not a secret field: a private extended key
-  (`xprv…`) pasted into a public `md` field
-  ([`md descriptor --key`](#md-descriptor-key),
-  [`md shape-key --descriptor`](#md-shape-key-descriptor), the
-  [`md decompose`](#md-decompose) positional). md reads those only
-  from the command line, so the GUI masks the key on screen, but a
-  copied command would carry it; the buttons then read
+  (`xprv…`) or an `ms1` card pasted into a field that takes public
+  values only (see [Private keys in public fields](#secret-private-key-public)).
+  **Run** refuses it. The Copy buttons still build a command for it,
+  because md reads those fields only from the command line and the key
+  would sit in the copied text; the buttons then read
   *"Copy command (POSIX) — reveals secret"* and *"Copy command
-  (Windows) — reveals secret"*, and the confirm dialog uses the
-  *"passes secret-bearing arguments"* wording.
+  (Windows) — reveals secret"*.
 
-### On macOS and Windows: the interim path {#secret-channels-other-os}
+  The Windows copy tries an environment variable before a pipe, because
+  cmd.exe has no pipe fd; the POSIX copy and Run try stdin, then a pipe,
+  then the environment.
+
+### Private keys in public fields {#secret-private-key-public}
+
+A field that takes public values only must not receive a private key.
+If one of these holds a private key (an `xprv…`/`tprv…`-style extended
+key, or a WIF by its shape) or an `ms1` card, **Run** is disabled with *"Run refused — `private-key-in-public-field`:
+`<tool> <field>`: this field takes public values only; it holds a private
+key or an ms1 card, which would go to the CLI on its command line (and
+the CLI refuses it). Remove it"*, and nothing is sent:
+
+- `mnemonic xpub-search`: `address-of-seed` `--descriptor`, `--cosigner`,
+  `--target-address`, `--add-path` and `--descriptor-from`;
+  `account-of-descriptor` `--descriptor`; `address-of-xpub` `--xpub`;
+  `path-of-xpub` and `passphrase-of-xpub` `--target-xpub`;
+- `md`: [`md descriptor --key`](#md-descriptor-key),
+  [`md shape-key --descriptor`](#md-shape-key-descriptor) and the
+  [`md decompose`](#md-decompose) positional.
+
+The field masks the key on screen and never saves it. Before v0.68.0
+the md fields asked you to confirm and then ran with the key on the
+command line; that path is gone.
+
+A phrase typed under a **public** label is refused too. In a
+`mnemonic --from` value or a slot row whose label is public (`xpub=`,
+`fingerprint=`, `path=`, `mk1=`, `address=`), text that does not parse as
+that public type is refused at Run and Copy with `invalid-public-input`
+(*"the input does not parse as the selected public node type"*, or
+*"… public slot type"*); the refusal names the field, never the text.
+Such a phrase is not saved to `state.json` either: a slot row or node
+composite keeps a typed value only while its label is a secret one,
+the editor state of a removed slot row no longer shifts onto the next
+row, and drafts saved by an older GUI are scrubbed when loaded. An
+`@env:NAME` reference still passes.
+
+### On macOS and Windows: secret fields are disabled {#secret-channels-other-os}
 
 Private channels are switched on per OS, and only for an OS whose
 continuous-integration job runs the GUI's real-binary channel tests.
-Today that is Linux only. On macOS and Windows the GUI still resolves
-`-` and `@env:VAR` exactly as above and applies every refusal above,
-but then puts the resolved secret on the command line, with
-`--allow-argv-secret`:
+Today that is Linux only. Since v0.68.0 the GUI never puts a secret on a
+child's command line, on any OS (before it, macOS and Windows used an
+interim path with `--allow-argv-secret`; it is gone). So on macOS and
+Windows:
 
-- the Preview and the confirm dialog show each secret as `••••`, and
-  the per-secret lines read `← argv + --allow-argv-secret (interim)`;
-- the dialog's first line reads *"This invocation passes
-  secret-bearing arguments to …"*;
-- the secret is briefly visible in the child's command line to `ps`
-  on a multi-user machine;
-- one extra refusal applies, `value-starts-with-dash`: a secret that
-  starts with `-` would read as a flag on the command line. The GUI
-  sends it as `--flag=VALUE` where that form was measured to deliver
-  the exact bytes, and refuses it where it was not (for example
-  `ms hashlock --hashlock-phrase`).
+- **every secret field of every tab is disabled**, with its
+  **Load from file…** button, and a line beside it reads *"secret input
+  over a private channel is Linux-only in this release; on this system,
+  give the file in `<flag>` instead"* when the field has a sibling file
+  flag (`--in`, `--secret-file`, `--decrypt-password-file`), or *"… use the CLI
+  directly"* when it has none;
+- the `mt` and `me` stdin field is disabled with the same line, naming
+  `--in`;
+- a run that still carries a secret is refused: `secret-field-linux-only`
+  (any secret field) or `stdin-field-linux-only` (the stdin field);
+- **public forms still run**: a form with no secret in it works as on
+  Linux, and so do the file flags the line points to;
+- a few fields cannot be disabled before you type, because whether they are secret depends on what is typed: a node value (`--from phrase=…`) and a private key pasted into a public field. A secret node value typed there is refused at **Run** with `secret-field-linux-only`; a private key in a public field is refused with `private-key-in-public-field` (see [Private keys in public fields](#secret-private-key-public)).
 
-Copy command behaves the same on every OS: it is built from the
-private plan, so a pasted command behaves like a Linux run.
+The two **Copy command** buttons still work and behave the same on
+every OS: they are built from the private plan, so a pasted command
+behaves like a Linux run.
 
 ### The CLIs on their own: `-`, `@env:VAR`, and the terminal prompt {#secret-channels-cli}
 
@@ -437,8 +489,7 @@ The reveal is **bounded and opt-in by construction**:
 Crucially, the reveal is **display-only and never widens any other
 surface.** Regardless of whether a field is revealed:
 
-- the **run-confirm modal** (Defense 2) still renders every secret token
-  as `••••`;
+- the **run-confirm modal** (Defense 2) still shows only references, never the value;
 - the output panel's **`argv:` echo** never shows the secret, and the
   **Copy command** text never contains it (see
   [What you see](#secret-channels-what-you-see));
@@ -507,8 +558,10 @@ After a load the field's undo history and reveal latch are cleared, and
 a line says the file is still on disk and your system may list it under
 recent files, until you edit the field or leave the form. The path is
 kept nowhere: not in the form state, `state.json` or the logs. On macOS
-and Windows a visible line says the value still goes on the command
-line, and on the fields that have a CLI file flag it names that flag.
+and Windows the button is disabled, with the line from
+[On macOS and Windows](#secret-channels-other-os) beside it: a secret
+never goes on the command line, so the field and its button wait for
+Linux, and the line names the CLI's file flag where the field has one.
 
 ## The stdin field and masked output on the `mt` and `me` tabs {#secret-stdin-field}
 
@@ -517,6 +570,36 @@ The `mt` and `me` tabs have a secret channel the other tabs do not: a verb that 
 The output pane hides what these verbs print that is bearer text, with a **Reveal** box and nothing saved: the stdout of `mt encode` and `mt decode`, of `me ndef` with `--hex` or `--base64`, and of `me sysw-show`. `me seal` and `me sysw-pack` print a generated passphrase on stderr; the pane always shows it, with a write-it-down note. **Copy** asks before it writes any of this to the clipboard. `me ndef --echo` is not on the form, because it would echo the input to stderr, unmasked.
 
 The `mr` tab (step 1) has no secret field. Its seeds and passphrases come only from files you pick; the GUI passes the path and never reads the file (see [the `mr` tab](#mr-no-typed-seeds)).
+
+## Masked output on the `mnemonic` and `ms` tabs {#secret-output-masking}
+
+Output that holds private material is masked in the output pane, as it is on the
+`mt` and `me` tabs: every non-blank character shows as a bullet, line breaks and
+spaces stay, a note beside a **reveal** box reads *"secret output is
+masked"*, and a **Copy stdout** (or **Copy stderr**) button asks before it
+writes the text to the clipboard. Tick **reveal** to read the text; it is
+never saved. The masked streams are:
+
+- `ms`: `inspect`, `encode`, `decode`, `repair`, `split` and `combine`
+  (stdout), and `hashlock` on **both** stdout and stderr;
+- `mnemonic`: `bundle`, `derive-child`, `electrum-decrypt`, `nostr`,
+  `silent-payment`, `final-word`, `seed-xor` (split and combine),
+  `seedqr` (encode and decode), `slip39` (split and combine) and the
+  `ms-shares` verbs (split and combine), always on stdout;
+- `mnemonic convert` when `--to` names a secret node type;
+- the flag-conditional rows: `mnemonic inspect` and `repair` when an
+  `--ms1` is given, `import-wallet` when `--ms1` or a `--slot` is given,
+  and `verify-nonce` when `--show-nonce` is given.
+
+Masking is by verb, not by content: `bundle` masks even a bundle of
+xpub-only slots, and `nostr` even with `--pubkey`, because the GUI does
+not classify the input.
+
+The **Clear result** button beside the *show stdout* and *show stderr* boxes
+(it appears once a run has finished) drops the captured argv, stdout and stderr
+at once. The **reveal** box is put back to off when you click **Clear
+result**, when a new result arrives, and when the window closes; a result
+never opens already revealed.
 
 ## What the GUI deliberately does NOT do
 

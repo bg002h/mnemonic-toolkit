@@ -71,13 +71,15 @@ there until one row is filled.
 
 **Public keys only.** A row holding a private extended key (`xprv`,
 `tprv`, …) is masked in the field, never saved with the session, shown
-as `••••` in the Preview and the confirm dialog, and makes the run ask
-for confirmation. md refuses it anyway, but the GUI does not wait for
-that to hide it. The **Copy command** buttons then read *"— reveals
-secret"*: md takes the key only on the command line, so a copied
-command would carry it. (Measured: with `@0=[73c5da0a/84'/0'/0']xprv…`
-the dialog opens with *"This invocation passes secret-bearing arguments
-to md:"* and `--key ••••`.)
+as `••••` in the Preview, and **Run is refused** with
+`private-key-in-public-field` (*"this field takes public values only; it
+holds a private key or an ms1 card, which would go to the CLI on its
+command line (and the CLI refuses it). Remove it"*): the GUI never puts a
+private key on a command line. md would refuse it anyway, but the GUI does
+not wait for that. The **Copy command** buttons still build a command and
+read *"— reveals secret"*: md takes the key only on the command line, so a
+copied command would carry it. (Before v0.68.0 the GUI asked for
+confirmation and then ran it; that path is gone.)
 
 ## `--fingerprint` {#md-descriptor-fingerprint}
 

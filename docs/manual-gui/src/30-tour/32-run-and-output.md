@@ -153,7 +153,7 @@ set, the GUI does NOT fire the subprocess immediately; instead the
 |   mnemonic                                                      |
 |   convert                                                       |
 |   --from                                                        |
-|   phrase=@env:MNEMONIC_GUI_S0                                   |
+|   phrase=-                                                     |
 |   --to                                                          |
 |   ms1                                                           |
 |   --network                                                     |
@@ -162,7 +162,7 @@ set, the GUI does NOT fire the subprocess immediately; instead the
 |   english                                                       |
 | ----                                                            |
 | Secrets:                                                        |
-|   --from phrase= ← env MNEMONIC_GUI_S0 (typed)                  |
+|   --from phrase= ← stdin via `-` + '\r\n' (typed)               |
 | ----                                                            |
 | [ Run ]   [ Cancel ]                                            |
 +-----------------------------------------------------------------+
@@ -173,26 +173,39 @@ dismisses the modal and leaves the form unchanged. There is no
 Escape-key affordance — see [§14 Defense 2](#secret-handling) for
 the threat-model rationale.
 
-**The phrase is not in the argv at all.** On Linux the GUI puts it
-in an environment variable of the child process, `MNEMONIC_GUI_S0`,
-and passes `mnemonic` the reference `phrase=@env:MNEMONIC_GUI_S0`;
+**The phrase is not in the argv at all.** On Linux the GUI sends it
+to the child on its standard input and passes `mnemonic` the reference
+`phrase=-` (a run with several secrets gives stdin to one, then a pipe
+or `MNEMONIC_GUI_S0`-style environment variables to the rest);
 the **Secrets:** line says so, and `(typed)` says the value came from
 the field. The same argv and line appear under the form's `Preview:`
-before you click **Run**. On macOS and Windows the phrase still goes
-on the command line for now, and there the modal shows it as `••••`
-and opens with *"This invocation passes secret-bearing arguments
-to"*. See [Secret channels](#secret-channels) for both paths, and for
-what `-` or `@env:VAR` typed into a secret field does.
+before you click **Run**. On macOS and Windows the secret field is
+disabled, so this form cannot be used there; the GUI never puts a
+secret on a command line. See [Secret channels](#secret-channels) for
+the channels, and for what `-` or `@env:VAR` typed into a secret field
+does.
 
 Click **Run** in the modal. The subprocess fires; the output panel
-updates with the `ms1` encoding of the test vector:
+updates. The result is an `ms1` card, a private output, so the panel
+shows it **masked** (every non-blank character a bullet, a **reveal** box
+beside the note *secret output is masked*):
 
 ```text
 exit: 0 — done, every check passed
+[ ] reveal   secret output is masked
 stdout:
-  ms1: ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
+  •••• ••••••••••••••••••••••••••••••••••••••••••••••••••
 stderr:
   warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
+```
+
+Tick **reveal** to read it, and the `stdout:` area then shows the `ms1`
+encoding of the test vector (never saved; the **Clear result** button next to
+the *show stderr* box drops the whole result, and puts **reveal** back to off):
+
+```text
+stdout:
+  ms1: ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 ```
 
 That same `ms1` string is the canonical worked-example seed-secret
@@ -214,8 +227,7 @@ ms1` produces the same output as the CLI invocation it wraps.
   scrollback.
 - It does **not** echo secrets in the `argv:` line. On Linux the
   line shows the private references the run used
-  (`phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`); on macOS and
-  Windows it masks each secret as `••••`, as the modal does. The flag
+  (`phrase=-`, `phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`). The flag
   NAMES remain visible (the same residual exposure as the modal).
 
 The next chapter (33) covers the `?` help-icons that deep-link

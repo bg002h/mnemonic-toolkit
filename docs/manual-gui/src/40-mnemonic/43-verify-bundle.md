@@ -16,8 +16,7 @@ vector. **Never engrave or fund** the wallets verified here — the
 phrase is public. The literal secret — the master `ms1`, any `--passphrase`, any
 secret-bearing `--slot` row, and the `--from` own-seed — is never
 drawn on screen: on Linux each goes to `mnemonic` privately and the
-run-confirm modal shows only references; on macOS and Windows it masks
-each as `••••` (see
+run-confirm modal shows only references; on macOS and Windows the field is disabled (see
 [§14 Defense 2](#secret-handling) for the masking semantics). The
 cold-node operational practice remains good hygiene for every
 secret-bearing verification, even though it is no longer the
@@ -298,8 +297,7 @@ check validates).
 
 Schema-`secret: true` — the `--from` value is the master secret. The
 GUI renders this as a `SecretLineEdit`; any non-empty value triggers
-the run-confirm modal, which shows only a private reference on Linux
-and `••••` on macOS and Windows (see [Secret channels](#secret-channels)).
+the run-confirm modal, which shows only a private reference on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)).
 
 ## `--cosigner` {#mnemonic-verify-bundle-cosigner}
 
@@ -391,7 +389,7 @@ The GUI renders this as a Text widget.
 Per-slot `ms1` card. Repeating flag — one occurrence per slot.
 Schema-`secret: true`. The card encodes the BIP-39 entropy plus a
 checksum; the secret is never drawn on screen (a private reference in
-the run-confirm modal on Linux, `••••` on macOS and Windows).
+the run-confirm modal on Linux; on macOS and Windows the field is disabled).
 
 The empty string is the **watch-only sentinel** (`--ms1 ""` for
 schema-2/3 single-use and per-slot for schema-4 length-N): it

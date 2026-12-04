@@ -19,7 +19,7 @@ The worked example in this chapter uses a public account-level xpub —
 no secret material. When you supply a `phrase=` / `entropy=` /
 `seedqr=` seed source instead, the GUI renders the secret value as a
 masked `SecretLineEdit`, and the run-confirm modal shows only a private
-reference on Linux and `••••` on macOS and Windows (see
+reference on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels)). Use the
 canonical all-`abandon` test vector for practice; **never fund** a
 wallet derived from it.

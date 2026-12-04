@@ -13,8 +13,7 @@ form under the **mnemonic** tab's subcommand selector.
 
 This mode takes secret seed + passphrase material. The GUI renders the
 secret inputs as masked `SecretLineEdit` widgets, and the literal
-secret is never drawn on screen — private channels on Linux, `••••` in
-the modal on macOS and Windows (see
+secret is never drawn on screen — private channels on Linux; on macOS and Windows the field is disabled (see
 [§14 Defense 2](#secret-handling)). Read-only verification: **no
 private keys reach stdout.**
 
@@ -247,8 +246,8 @@ path-lookup separately via [`path-of-xpub`](#mnemonic-xpub-search-path-of-xpub).
 2. Type the seed into **`--phrase`** and the candidate passphrase
    into **`--passphrase`**. Only one secret can use stdin per run, so
    on Linux the GUI sends the phrase over `--phrase-stdin` and the
-   passphrase through its own environment variable
-   (`--passphrase @env:MNEMONIC_GUI_S1`); neither reaches argv. See
+   passphrase, which has no stdin left, through its own environment
+   variable (`--passphrase @env:MNEMONIC_GUI_S1`); neither reaches argv. See
    [Secret channels](#secret-channels).
 3. Paste the target xpub (or `mk1` card) into `--target-xpub`.
 4. Click **Run** and confirm the modal.

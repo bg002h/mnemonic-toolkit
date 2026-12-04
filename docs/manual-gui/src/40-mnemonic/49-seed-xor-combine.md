@@ -17,6 +17,8 @@ phrase entry.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › seed-xor-combine](#gui-form-mnemonic-seed-xor-combine).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-seed-xor-combine-outline}
 

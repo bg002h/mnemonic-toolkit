@@ -15,14 +15,15 @@ The worked example decrypts a throwaway demonstration blob. **Never
 engrave or fund** any wallet recovered from demonstration ciphertext.
 The recovered plaintext on stdout is private key material; the
 `--decrypt-password` field is secret-bearing. The password is never drawn
-on screen: on Linux it goes over `--decrypt-password-stdin`, on macOS
-and Windows the modal masks it as `••••` (see
+on screen: on Linux it goes over `--decrypt-password-stdin`, on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels)). For a whole-file
 encrypted Electrum wallet (Format B) use [`mnemonic
 import-wallet`](#mnemonic-import-wallet), not this subcommand.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › electrum-decrypt](#gui-form-mnemonic-electrum-decrypt).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-electrum-decrypt-outline}
 

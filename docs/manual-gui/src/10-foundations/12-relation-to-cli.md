@@ -34,12 +34,11 @@ When you click **Run**, the GUI:
 Secrets enter through the GUI's `SecretLineEdit` widget (a masked
 text field). On Linux the GUI never puts one on the command line: it
 hands each secret to the CLI through the CLI's own private spellings —
-an environment variable of the child (`--passphrase
-@env:MNEMONIC_GUI_S0`), standard input (`--passphrase-stdin`), or a
-pipe. On macOS and Windows it still passes the secret on the command
-line (with `--allow-argv-secret`), where other processes on the same
-machine can read it, exactly as with a CLI invocation that has the
-secret on the command line. See [Secret channels](#secret-channels).
+standard input (`--passphrase-stdin`), a pipe, or, last, an
+environment variable of the child (`--passphrase @env:MNEMONIC_GUI_S0`).
+On macOS and Windows it puts no secret on the command line either: every
+secret field is disabled there, and a run that needs one is refused (the
+public forms still run). See [Secret channels](#secret-channels).
 
 ## Version pinning {#version-pinning}
 

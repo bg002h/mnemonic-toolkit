@@ -13,6 +13,8 @@ positional — an `ms1` is single-chunk by codex32 specification (HRP
 `ms` is always a single-string `BCH(93,80,8)` card).
 
 > **GUI form:** see [GUI Forms › ms › repair](#gui-form-ms-repair).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-repair-outline}
 
@@ -45,8 +47,7 @@ text-form report; the envelope schema byte-matches
 
 Path widget. Read the `ms1` string from FILE instead of the
 positional (or `--ms1`). It is the private channel that frees stdin: a path on
-argv is not secret, so a run that uses it needs no
-`--allow-argv-secret` and shows no run-confirm modal. The GUI lets only
+argv is not secret, so a run that uses it shows no run-confirm modal. The GUI lets only
 one input source through: the first filled source wins and the others
 grey out, because the CLI refuses `--in` alongside them.
 

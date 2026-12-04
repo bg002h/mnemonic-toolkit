@@ -28,11 +28,12 @@ engrave or fund** any wallet derived from a demonstration card. An
 `ms1` card is master key material; the `--ms1` field is secret-bearing
 and [`--reveal-secret`](#mnemonic-inspect-reveal-secret) prints the raw
 entropy hex on stdout. The card is never drawn on screen — on Linux it
-goes over stdin (`--ms1 -`), on macOS and Windows the modal masks it as
-`••••` (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
+goes over stdin (`--ms1 -`), on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › inspect](#gui-form-mnemonic-inspect).
+>
+> **Output:** the output pane masks this verb's stdout, when an `--ms1` is given, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 **Cards (any kind).** The form also has a block of masked rows where you can paste cards of any kind and press **Sort into fields**; each card moves to its `--ms1`, `--mk1` or `--md1` field (see [Cards (any kind)](#gui-cards-intake)).
 
@@ -103,7 +104,7 @@ leaving it in the output panel.
 3. Leave `--reveal-secret` unchecked (so the entropy hex stays
    suppressed).
 4. On Linux the `Preview:` line resembles (on macOS and Windows the
-   card shows as `--ms1 ••••`):
+   field is disabled):
 
    ```text
    mnemonic inspect --ms1 -

@@ -32,10 +32,11 @@ compared (a card cannot carry one).
 but by then the key would already have been on screen. So the GUI
 checks the field's content: when any key-shaped part of it reads as a
 private extended key (`xprv`, `tprv`, …), the field is masked, never
-saved with the session, shown as `••••` in the Preview and the confirm
-dialog, and the run asks for confirmation. The **Copy command**
-buttons then read *"— reveals secret"*: md takes this field only on
-the command line, so a copied command would carry the key.
+saved with the session, shown as `••••` in the Preview, and **Run is
+refused** with `private-key-in-public-field` (before v0.68.0 the run asked
+for confirmation and went ahead). The **Copy command**
+buttons still build a command and read *"— reveals secret"*: md takes this
+field only on the command line, so a copied command would carry the key.
 
 ## Positional `[PHRASES]`
 

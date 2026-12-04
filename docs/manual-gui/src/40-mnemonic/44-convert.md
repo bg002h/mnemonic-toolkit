@@ -24,6 +24,8 @@ when `--passphrase` / `--bip38-passphrase` is non-empty.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › convert](#gui-form-mnemonic-convert).
+>
+> **Output:** the output pane masks this verb's stdout, when `--to` names a secret node type, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-convert-outline}
 

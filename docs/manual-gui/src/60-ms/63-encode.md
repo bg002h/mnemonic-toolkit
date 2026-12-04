@@ -21,6 +21,8 @@ language and the binary refuses a non-English `--language` with
 `--hex`).
 
 > **GUI form:** see [GUI Forms › ms › encode](#gui-form-ms-encode).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 **Exactly-one input (not a conjunction).** The `(required)` markers on `--phrase` and `--hex` in the GUI form linked above are conditional-sourced: the form marks both required only until you fill *one*. Provide a phrase **or** raw hex (the two are mutually exclusive), not both.
 
@@ -206,7 +208,7 @@ from a file, use `--hex -` with the file on stdin). `--in` means a
 phrase and refuses to sniff, so no file can be read as entropy for a
 different wallet by accident. It joins the phrase/hex one-of: fill one
 of `--phrase`, `--hex` or `--in`. A path on argv is not secret, so a
-run that uses it needs no `--allow-argv-secret`.
+run that uses it is not a secret-bearing run.
 
 ## `--out` {#ms-encode-out}
 

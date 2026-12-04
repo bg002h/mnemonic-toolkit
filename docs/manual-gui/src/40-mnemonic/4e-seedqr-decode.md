@@ -13,13 +13,15 @@ fund** any wallet recovered from a demonstration payload. A real SeedQR
 payload IS secret-equivalent to the seed it encodes; the value pasted
 into `--from seedqr=` (and the recovered phrase on stdout) is master
 key material. The secret is never drawn on screen — a private reference
-in the run-confirm modal on Linux, `••••` on macOS and Windows (see
+in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels));
 the cold/airgapped operational practice remains good hygiene for every
 secret-bearing decode.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › seedqr-decode](#gui-form-mnemonic-seedqr-decode).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-seedqr-decode-outline}
 
