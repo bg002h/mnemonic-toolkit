@@ -21,8 +21,9 @@
 //!   verdict about it.
 //! - Return `None` for a **character device**.
 //! - Return `None` on a **failed `fstat`** — fail OPEN.
+//! - Return `None` for **a FIFO with no name** (`st_nlink` 0): nobody can open it.
 //!
-//! **Those two `None`s are shared MECHANISM, not policy, and saying so is
+//! **Those three `None`s are shared MECHANISM, not policy, and saying so is
 //! load-bearing.** Both `me` and `mt` already implement both, identically,
 //! comment sentences included. An implementer who reads "no policy" literally
 //! would push the char-device exemption out to callers — where it is
@@ -44,12 +45,22 @@
 /// than a restatement.
 #[cfg(unix)]
 pub fn mode_of(md: &std::fs::Metadata) -> Option<u32> {
-    use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+    use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
     // A terminal and /dev/null persist nothing, so neither can leak — and
     // /dev/null is 0666, so without this exemption `me … > /dev/null` would be
     // refused. (F-253 covers the terminal separately and for a different
     // reason: a terminal persists in SCROLLBACK, and sessions are logged.)
     if md.file_type().is_char_device() {
+        return None;
+    }
+    // A FIFO WITH NO NAME (st_nlink == 0) has no path anyone else can open, so
+    // its mode bits grant nothing. That is every anonymous pipe on macOS: XNU's
+    // pipe_stat leaves st_nlink 0 and reports 0660 (bsd/kern/sys_pipe.c), so
+    // without this `| cat` is refused there. It is also a named fifo unlinked
+    // after it was opened. A NAMED fifo keeps st_nlink >= 1 and its mode is
+    // reported (R0 round 0, I3). Linux reports its anonymous pipe as st_nlink
+    // 1, mode 0600, which the caller's mask passes unaided.
+    if md.file_type().is_fifo() && md.nlink() == 0 {
         return None;
     }
     // F-252: the MODE is returned, not a verdict, so a refusal can quote the
@@ -67,8 +78,9 @@ pub fn mode_of(md: &std::fs::Metadata) -> Option<u32> {
 /// **KEYED ON MODE BITS, NOT ON `S_ISREG`** — R0 round 0, finding I3. The first
 /// version of this asked `is_file()`, and its comment claimed a FIFO "has no
 /// meaningful mode". **Measured false:** a NAMED fifo carries a mode (`mkfifo`
-/// gives 0666) and a third party reading it really does receive the bytes. Only
-/// the ANONYMOUS pipe behind `|` is 0600, which the mode test passes on its own.
+/// gives 0666) and a third party reading it really does receive the bytes. Linux
+/// reports the anonymous pipe 0600; macOS reports 0660 with st_nlink 0, exempt as
+/// a FIFO with no name.
 #[cfg(unix)]
 pub fn stdout_mode() -> Option<u32> {
     use std::mem::ManuallyDrop;
@@ -92,7 +104,7 @@ pub fn stdout_mode() -> Option<u32> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::mode_of;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 
     fn at_mode(dir: &std::path::Path, name: &str, mode: u32) -> std::fs::Metadata {
         let p = dir.join(name);
@@ -138,6 +150,118 @@ mod tests {
             mode_of(&md),
             None,
             "a character device persists nothing, so there is nothing to refuse"
+        );
+    }
+
+    /// mkfifo `name` at `mode` and open it O_RDWR: opening a FIFO write-only
+    /// blocks until a reader arrives. `std` has no mkfifo.
+    fn fifo_at_mode(
+        dir: &std::path::Path,
+        name: &str,
+        mode: u32,
+    ) -> (std::path::PathBuf, std::fs::File) {
+        let p = dir.join(name);
+        let st = std::process::Command::new("mkfifo")
+            .arg(&p)
+            .status()
+            .unwrap();
+        assert!(
+            st.success(),
+            "mkfifo failed; nothing below can be concluded"
+        );
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&p)
+            .unwrap();
+        (p, f)
+    }
+
+    /// R0 round 0, I3, kept: a NAMED fifo has a name a third party can open,
+    /// so its mode is reported. RED under "exempt every FIFO".
+    #[test]
+    fn a_named_fifo_keeps_its_mode() {
+        use std::os::unix::fs::MetadataExt;
+        let d = tempfile::tempdir().unwrap();
+        let (_p, f) = fifo_at_mode(d.path(), "leak", 0o666);
+        let md = f.metadata().unwrap();
+        assert!(md.nlink() >= 1, "a fifo with a name has st_nlink >= 1");
+        assert_eq!(
+            mode_of(&md),
+            Some(0o666),
+            "a 0666 named fifo is readable by others; its mode is reported"
+        );
+    }
+
+    /// A FIFO with no name (st_nlink == 0) cannot be opened by anyone else:
+    /// there is no path to open. That is every anonymous pipe on macOS
+    /// (XNU `pipe_stat` leaves st_nlink 0 and reports 0660), and, on any
+    /// unix, a named fifo unlinked after it was opened, which is how this
+    /// test makes one on Linux.
+    #[test]
+    fn a_fifo_with_no_name_has_no_mode_to_reason_about() {
+        use std::os::unix::fs::MetadataExt;
+        let d = tempfile::tempdir().unwrap();
+        let (p, f) = fifo_at_mode(d.path(), "gone", 0o666);
+        std::fs::remove_file(&p).unwrap();
+        let md = f.metadata().unwrap();
+        assert!(
+            md.file_type().is_fifo() && md.nlink() == 0,
+            "setup: an unnamed fifo"
+        );
+        assert_eq!(
+            mode_of(&md),
+            None,
+            "a fifo nobody can open by name persists nothing and cannot leak"
+        );
+    }
+
+    /// The pipe behind `|`: whatever the platform reports, no group or other
+    /// bit may reach a caller. Linux reports 0600 (st_nlink 1), macOS 0660
+    /// (st_nlink 0), which is the 2026-12-04 nightly refusal.
+    #[test]
+    fn an_anonymous_pipe_shows_no_group_or_other_bit() {
+        use std::os::unix::fs::MetadataExt;
+        let mut child = std::process::Command::new("cat")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let w: std::os::fd::OwnedFd = child.stdin.take().unwrap().into();
+        let md = std::fs::File::from(w).metadata().unwrap();
+        child.wait().unwrap();
+        assert!(md.file_type().is_fifo(), "setup: a pipe is S_IFIFO");
+        eprintln!(
+            "anonymous pipe: mode {:04o} nlink {}",
+            md.permissions().mode() & 0o777,
+            md.nlink()
+        );
+        assert_eq!(
+            mode_of(&md).map_or(0, |m| m & 0o077),
+            0,
+            "an anonymous pipe must not be reported with a group or other bit"
+        );
+    }
+
+    /// The no-name exemption is for FIFOs only: an unlinked REGULAR file keeps
+    /// its mode (and a socket is not a FIFO; see FOLLOWUPS). RED if the
+    /// `is_fifo()` half of the rule is dropped.
+    #[test]
+    fn an_unnamed_regular_file_keeps_its_mode() {
+        use std::os::unix::fs::MetadataExt;
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("gone");
+        std::fs::write(&p, b"x").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let f = std::fs::File::open(&p).unwrap();
+        std::fs::remove_file(&p).unwrap();
+        let md = f.metadata().unwrap();
+        assert_eq!(md.nlink(), 0, "setup: an unnamed regular file");
+        assert_eq!(
+            mode_of(&md),
+            Some(0o644),
+            "only a FIFO is exempt for having no name"
         );
     }
 }
