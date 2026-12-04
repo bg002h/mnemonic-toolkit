@@ -704,11 +704,8 @@ fn intake_seeds<R: Read, W: Write, E: Write>(
             }
         };
         let (reference, value): (SecretRef, Zeroizing<String>) = if f.value == "-" {
-            let mut buf = Zeroizing::new(String::new());
-            stdin
-                .read_to_string(&mut buf)
-                .map_err(|e| crate::error::read_error("stdin read", e))?;
-            (SecretRef::Stdin, Zeroizing::new(buf.trim().to_string()))
+            let buf = crate::passphrase_input::read_seed_input(stdin)?;
+            (SecretRef::Stdin, buf)
         } else if let Some(v) = f.value.strip_prefix("@env:") {
             (
                 SecretRef::Env(v.to_string()),

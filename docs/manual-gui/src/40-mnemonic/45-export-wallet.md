@@ -356,6 +356,10 @@ path to write the wallet artifact to disk; this is also the
 recommended pattern for non-text formats that benefit from
 explicit `.json` filenames.
 
+The path must be NEW: an existing path (a file, the file that supplied
+`--from-import-json -` on stdin, a link) is refused with exit 32 and
+left untouched.
+
 The GUI renders this as a Path widget. The schema sets
 `stdio_sentinel: true` for this flag — the GUI accepts `-` as a
 valid value to mean stdout.

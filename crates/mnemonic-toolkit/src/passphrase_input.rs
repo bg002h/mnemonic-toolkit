@@ -525,6 +525,69 @@ fn read_line<R: Read + ?Sized>(stdin: &mut R, buf: &mut Vec<u8>) -> std::io::Res
     }
 }
 
+/// The prompt for a seed read from a terminal. When echo cannot be hidden the run goes on and
+/// says so, like the passphrase prompts do ("(input will be visible)"); it never refuses.
+fn seed_prompt(hidden: bool) -> &'static str {
+    if hidden {
+        "Enter seed input (hidden); finish with EOF on a new line."
+    } else {
+        "Enter seed input (input will be visible); finish with EOF on a new line."
+    }
+}
+
+/// A seed (or other secret that may span lines) read from stdin to EOF. On a TERMINAL, echo is
+/// switched off before the prompt is shown and stays off for the whole read (the guard also
+/// restores it on Ctrl-C and on an error return); if echo cannot be hidden the prompt says
+/// "(input will be visible)" and the read goes on. A pipe or file is read to EOF as before.
+/// The bytes are returned untouched; callers trim. (codex-tk-echo, 2026-12-03; adapted from
+/// Astra's a7e18d7b, Codex workspace, with the refusal changed to a warning.)
+pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        EchoOff::new,
+        &mut std::io::stderr(),
+    )
+}
+
+/// [`read_secret_multiline`] with its three environment inputs passed in, so a test can pin the
+/// branch a terminal that refuses `tcsetattr` takes: `echo_off` returns `(guard, hidden)`; when
+/// `hidden` is false the prompt says "(input will be visible)" and the read goes on (warn, never
+/// refuse; Brian's grade ruling for codex-tk-echo). `diag` receives the prompt.
+fn read_secret_multiline_with<R, G, W>(
+    stdin: &mut R,
+    is_terminal: bool,
+    echo_off: impl FnOnce() -> (G, bool),
+    diag: &mut W,
+) -> Result<Zeroizing<String>, ToolkitError>
+where
+    R: Read + ?Sized,
+    W: std::io::Write + ?Sized,
+{
+    let _echo = if is_terminal {
+        let (guard, hidden) = echo_off();
+        let _ = writeln!(diag, "{}", seed_prompt(hidden));
+        Some(guard)
+    } else {
+        None
+    };
+    let mut buf = Zeroizing::new(String::new());
+    stdin
+        .read_to_string(&mut buf)
+        .map_err(|e| crate::error::read_error("stdin read", e))?;
+    Ok(buf)
+}
+
+/// [`read_secret_multiline`], trimmed of surrounding whitespace: the seed as the verbs use it.
+pub(crate) fn read_seed_input<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    let raw = read_secret_multiline(stdin)?;
+    Ok(Zeroizing::new(raw.trim().to_owned()))
+}
+
 /// Read a passphrase from stdin, preserving every byte except ONE trailing
 /// `\n` (and a `\r` before it). This is the byte rule `--passphrase-stdin` has
 /// always had; `--passphrase -` shares it by calling the same function.
@@ -866,5 +929,72 @@ mod tests {
         assert!(reads_stdin(None, true));
         assert!(!reads_stdin(Some("@env:PP"), false));
         assert!(!reads_stdin(Some("TREZOR"), false));
+    }
+
+    /// codex-tk-echo: the seed prompt says whether the input is hidden; when echo cannot be hidden
+    /// it warns "(input will be visible)" and the run goes on (never a refusal).
+    #[test]
+    fn seed_prompt_names_hidden_or_visible_input() {
+        assert_eq!(
+            seed_prompt(true),
+            "Enter seed input (hidden); finish with EOF on a new line."
+        );
+        assert_eq!(
+            seed_prompt(false),
+            "Enter seed input (input will be visible); finish with EOF on a new line."
+        );
+    }
+
+    /// codex-tk-echo (review tk271 s2 I-3): on a terminal whose echo cannot be hidden the read
+    /// WARNS and goes on: the typed seed is returned, the prompt says "(input will be visible)",
+    /// no error. A refusal on this branch fails here.
+    #[test]
+    fn secret_read_warns_and_goes_on_when_echo_cannot_be_hidden() {
+        let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(&mut input, true, || ((), false), &mut shown)
+            .expect("echo that cannot be hidden must warn, never refuse");
+        assert_eq!(&**got, "abandon about\n");
+        let shown = String::from_utf8(shown).unwrap();
+        assert!(shown.contains("input will be visible"), "{shown}");
+        assert!(!shown.contains("(hidden)"), "{shown}");
+    }
+
+    /// The hidden branch of the same seam: prompt says hidden, the guard is held for the read.
+    #[test]
+    fn secret_read_says_hidden_when_echo_is_off() {
+        let mut input = std::io::Cursor::new(b"x\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(&mut input, true, || ((), true), &mut shown).unwrap();
+        assert_eq!(&**got, "x\n");
+        assert!(String::from_utf8(shown).unwrap().contains("(hidden)"));
+    }
+
+    /// Not a terminal: no echo call, no prompt.
+    #[test]
+    fn secret_read_from_a_pipe_never_touches_echo_or_prompts() {
+        let mut input = std::io::Cursor::new(b"x\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(
+            &mut input,
+            false,
+            || -> ((), bool) { panic!("echo_off must not run for a pipe") },
+            &mut shown,
+        )
+        .unwrap();
+        assert_eq!(&**got, "x\n");
+        assert!(shown.is_empty());
+    }
+
+    /// codex-tk-echo: a pipe or file is read to EOF, every line, byte for byte; `read_seed_input`
+    /// then trims the surrounding whitespace exactly as `read_stdin_to_string` did.
+    #[test]
+    fn seed_input_from_a_pipe_is_unchanged_by_the_echo_fix() {
+        let raw = "  abandon abandon\r\nabout \n\n";
+        let got = read_secret_multiline(&mut raw.as_bytes()).unwrap();
+        assert_eq!(&*got, raw);
+        let seed = read_seed_input(&mut raw.as_bytes()).unwrap();
+        assert_eq!(&*seed, "abandon abandon\r\nabout");
+        assert_eq!(&*seed, raw.trim());
     }
 }

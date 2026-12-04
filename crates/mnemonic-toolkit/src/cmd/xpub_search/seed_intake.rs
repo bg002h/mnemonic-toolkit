@@ -97,10 +97,7 @@ where
             Source::Phrase(Zeroizing::new(normalize_phrase(p)))
         }
     } else if args.phrase_stdin() {
-        let mut buf: Zeroizing<String> = Zeroizing::new(String::new());
-        stdin
-            .read_to_string(&mut buf)
-            .map_err(|e| crate::error::read_error("stdin read", e))?;
+        let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
         Source::Phrase(Zeroizing::new(normalize_phrase(&buf)))
     } else if let Some(m) = args.ms1() {
         secret_in_argv_warning(stderr, "--ms1", "--ms1-stdin");
@@ -108,11 +105,7 @@ where
         crate::repair::validate_flag_hrp("--ms1", "ms", m)?;
         Source::Ms1(Zeroizing::new(m.to_string()))
     } else if args.ms1_stdin() {
-        let mut buf: Zeroizing<String> = Zeroizing::new(String::new());
-        stdin
-            .read_to_string(&mut buf)
-            .map_err(|e| crate::error::read_error("stdin read", e))?;
-        let trimmed: Zeroizing<String> = Zeroizing::new(buf.trim().to_string());
+        let trimmed = crate::passphrase_input::read_seed_input(stdin)?;
         crate::repair::validate_flag_hrp("--ms1-stdin", "ms", &trimmed)?;
         Source::Ms1(trimmed)
     } else {

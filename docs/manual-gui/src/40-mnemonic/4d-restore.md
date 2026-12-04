@@ -420,8 +420,8 @@ is not given; another purpose needs `--scheme`) and refuses a typed
 template** `md1`
 ([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template))
 takes it as the own key's origin (`m/...` only for a multisig template). A one-key wallet's key is `@0`, so `@0=m/...` is the same path; the same path given twice is one path, and two different paths are refused (exit 2). Its coin type (`0h`/`1h`) must agree
-with `--network`. When supplied, `--expect-wallet-id` is NOT checked
-(a different preimage). The GUI renders this as a Text widget.
+with `--network`. When supplied, `--expect-wallet-id` is checked against
+the id of the wallet at that origin. The GUI renders this as a Text widget.
 
 **Keyed `--md1` (Brian's ruling of 2026-11-26).** A key whose card
 carries NO origin is refused (exit 2) unless a seed (`--from`) finds it
@@ -467,8 +467,9 @@ recomputes the id from the completed, fully-keyed wallet and matches
 its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length
 prefix (an advisory warns when shorter than 4 bytes — a collision
 footgun). For multisig the prefix must be **strong** (sized to the
-realized search space) or the search refuses an ambiguous match. **NOT**
-checked when `--origin` is supplied. The GUI renders this as a Text
+realized search space) or the search refuses an ambiguous match. Checked
+under `--origin` too (the id covers the origin used). On a restore with no
+keyless template `md1` the flag is refused (usage error, exit 64). The GUI renders this as a Text
 widget.
 
 ## `--expect-fingerprint` {#mnemonic-restore-expect-fingerprint}
@@ -517,8 +518,9 @@ sends the passphrase over stdin (see [Secret channels](#secret-channels-linux)).
 
 ## `--output` {#mnemonic-restore-output}
 
-Write the stdout content to a file. Default `-` (stdout); the
-verification block / banners / advisory still go to stderr. The GUI
+Write the stdout content to a NEW file. Default `-` (stdout); the
+verification block / banners / advisory still go to stderr. An existing
+path is refused (exit 32) and left untouched. The GUI
 renders this as a Path widget; `stdio_sentinel: true`.
 
 ## `--json` {#mnemonic-restore-json}

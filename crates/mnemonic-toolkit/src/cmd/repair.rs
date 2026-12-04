@@ -540,9 +540,12 @@ pub fn run_mt1(
                     }
                     None => {
                         let start = body.len();
-                        if let Err(e) = std::io::stdin().read_to_end(&mut body) {
-                            let e = crate::error::read_error("repair: stdin", e);
-                            return mt1_refusal(&e.to_string(), e.exit_code());
+                        // Echo off on a terminal (warn, never refuse): stdin may
+                        // hold an ms1 card (codex-tk-echo; review tk271 s1).
+                        match crate::passphrase_input::read_secret_multiline(&mut std::io::stdin())
+                        {
+                            Ok(text) => body.extend_from_slice(text.as_bytes()),
+                            Err(e) => return mt1_refusal(&e.to_string(), e.exit_code()),
                         }
                         spans.push(("stdin", start, body.len()));
                         if !body.ends_with(b"\n") {
@@ -689,12 +692,10 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
     };
     // Positionals: admitted argv material is put back in place of its
     // placeholder; the `-` reads stdin.
-    let read_stdin = |stdin: &mut R| -> Result<String, ToolkitError> {
-        let mut buf = String::new();
-        stdin
-            .read_to_string(&mut buf)
-            .map_err(|e| crate::error::read_error("repair: stdin", e))?;
-        Ok(buf)
+    // The `-` and `--ms1 -` reads hide echo on a terminal (warn, never
+    // refuse): an ms1 card is a secret (codex-tk-echo; review tk271 s1).
+    let read_stdin = |stdin: &mut R| -> Result<zeroize::Zeroizing<String>, ToolkitError> {
+        crate::passphrase_input::read_secret_multiline(stdin)
     };
     for s in &args.extra_strings {
         if s == "-" {

@@ -1383,10 +1383,8 @@ fn emit_unified<W: Write, E: Write>(
 /// recover the type / key is silently skipped (the cards on stdout are the
 /// authoritative artifact; the canonical gate already guaranteed a
 /// single-sig template reached here). The type comes from the engraved md1's
-/// tree shape; the xpub + fingerprint from the resolved slot; the network +
-/// account from args. The `WalletPolicyId` is computed via the SHARED
-/// `wallet_policy_id_for_singlesig` helper — the SAME preimage `restore
-/// --expect-wallet-id` recomputes (the D7 round-trip invariant).
+/// tree shape; the keys, fingerprints and origin paths come from the resolved slots.
+/// Use the same policy-ID helpers as restore and verify-bundle.
 fn emit_template_wallet_id_advisory<E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
@@ -1399,32 +1397,17 @@ fn emit_template_wallet_id_advisory<E: Write>(
         return;
     };
 
-    // Compute the order-sensitive WalletPolicyId. Single-sig uses the shared
-    // `wallet_policy_id_for_singlesig` helper (the exact preimage `restore
-    // --expect-wallet-id` recomputes); multisig/general re-injects the resolved
-    // keys into the template tree (`wallet_policy_id_for_template`).
     let id = if template_desc.n == 1 {
         let Some(template) = crate::synthesize::cli_template_from_tree(&template_desc.tree) else {
             return;
         };
-        let Some(slot) = resolved.first() else {
-            return;
-        };
-        match crate::synthesize::wallet_policy_id_for_singlesig(
-            template,
-            args.network,
-            &slot.xpub,
-            slot.fingerprint,
-            args.account,
-        ) {
-            Ok(id) => id,
-            Err(_) => return,
-        }
+        let [slot] = resolved else { return };
+        crate::synthesize::wallet_policy_id_for_singlesig(template, slot)
     } else {
-        match crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved) {
-            Ok(id) => id,
-            Err(_) => return,
-        }
+        crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved)
+    };
+    let Ok(id) = id else {
+        return;
     };
     let bytes = id.as_bytes();
     let hex = hex::encode(bytes);
@@ -1457,11 +1440,100 @@ fn emit_template_wallet_id_advisory<E: Write>(
         emit_template_order_warning(&template_desc, stderr);
     }
 
+    // The recipe names the origin the id was computed over, so the printed
+    // command passes `--expect-wallet-id` on the holder's wallet (review tk271
+    // s1 I-1). A single-sig key at the canonical path for an account says
+    // `--account <a>`; any other single-sig origin says `--origin <path>`
+    // (written with `h` so the command needs no shell quoting). A multisig
+    // template whose keys all share one path says `--account <a>` at that
+    // family's canonical path for account `a`, else `--origin <path>` (restore
+    // takes one `--origin`, your key's, and refuses `--origin @N=<path>` for a
+    // keyless multisig template). Keys at DIFFERENT paths get no recipe line:
+    // no one `--origin` fits every holder (review tk271 fold I-1).
+    let origin_flag = match (template_desc.n, resolved) {
+        (1, [slot]) => Some(single_sig_origin_flag(args, &template_desc, slot)),
+        _ => multisig_origin_flag(args, resolved),
+    };
+    let Some(origin_flag) = origin_flag else {
+        return;
+    };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template> --from <seed> --account {} [--expect-wallet-id {prefix}]",
-        args.account
+        "        restore with: restore --md1 <template> --from <seed> {origin_flag} [--expect-wallet-id {prefix}]"
     );
+}
+
+/// The restore flag that reproduces the origin a multisig template id was
+/// computed over, when every key shares one path `P`: `--account <a>` when `P`
+/// is a `bip87` or `bip48` family path (the `bundle --scheme` multisig
+/// families: `m/87h/<coin>h/<a>h`, `m/48h/<coin>h/<a>h/<script>h` with script
+/// 1, 2 or 3) at account `a`, else `--origin <P>` (with `h`, no quoting).
+/// `None` when the keys' paths differ.
+fn multisig_origin_flag(args: &BundleArgs, resolved: &[ResolvedSlot]) -> Option<String> {
+    use crate::parse::MultisigPathFamily;
+    let first = resolved.first()?;
+    if resolved.iter().any(|slot| slot.path != first.path) {
+        return None;
+    }
+    let account = match first.path.into_iter().nth(2) {
+        Some(bitcoin::bip32::ChildNumber::Hardened { index }) => Some(*index),
+        _ => None,
+    };
+    let family_account = account.filter(|&a| {
+        let family = |f: MultisigPathFamily, script: u32| {
+            std::str::FromStr::from_str(&f.default_origin_path(args.network, a, script))
+                .ok()
+                .is_some_and(|p: bitcoin::bip32::DerivationPath| p == first.path)
+        };
+        family(MultisigPathFamily::Bip87, 0)
+            || [1, 2, 3]
+                .into_iter()
+                .any(|script| family(MultisigPathFamily::Bip48, script))
+    });
+    Some(match family_account {
+        Some(account) => format!("--account {account}"),
+        None => origin_path_flag(&first.path),
+    })
+}
+
+/// `--origin m/<steps>` for `path`, hardened steps written with `h`.
+fn origin_path_flag(path: &bitcoin::bip32::DerivationPath) -> String {
+    let steps: Vec<String> = path
+        .into_iter()
+        .map(|c| match c {
+            bitcoin::bip32::ChildNumber::Hardened { index } => format!("{index}h"),
+            bitcoin::bip32::ChildNumber::Normal { index } => index.to_string(),
+        })
+        .collect();
+    if steps.is_empty() {
+        "--origin m".to_string()
+    } else {
+        format!("--origin m/{}", steps.join("/"))
+    }
+}
+
+/// The restore flag that reproduces the origin a single-sig template id was
+/// computed over: `--account <a>` when the slot path is the canonical path of
+/// the template at account `a`, else `--origin <path>` (with `h`, no quoting).
+fn single_sig_origin_flag(
+    args: &BundleArgs,
+    template_desc: &md_codec::Descriptor,
+    slot: &ResolvedSlot,
+) -> String {
+    let canonical_account = crate::synthesize::cli_template_from_tree(&template_desc.tree)
+        .and_then(|template| {
+            let account = match slot.path.into_iter().nth(2) {
+                Some(bitcoin::bip32::ChildNumber::Hardened { index }) => *index,
+                _ => return None,
+            };
+            (crate::synthesize::derivation_path_to_origin_path(&slot.path)
+                == template.md_origin_path(args.network, account))
+            .then_some(account)
+        });
+    match canonical_account {
+        Some(account) => format!("--account {account}"),
+        None => origin_path_flag(&slot.path),
+    }
 }
 
 /// #28 phase 2 (SPEC §3.4) — the loud N!/asymmetric-spending-role warning at

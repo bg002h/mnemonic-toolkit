@@ -409,10 +409,10 @@ fn verify_template_bundle_recomposes_under_origin_matches_restore() {
 }
 
 #[test]
-fn verify_template_bundle_expect_wallet_id_skipped_under_origin() {
-    // R0 I2 — `--expect-wallet-id` is NOT checked under `--origin` (the wallet-id
-    // was computed for the canonical origin; an override is a different preimage).
-    // A deliberately-wrong id must NOT cause a failure when --origin is present.
+fn verify_template_bundle_checks_wallet_id_with_explicit_origin() {
+    // codex-tk-wallet-id (2026-12-03; replaces R0 I2's skip-under-`--origin`): the id is
+    // recomputed over the origin actually used, so a deliberately-wrong id under `--origin`
+    // fails the `wallet_id_match` check (exit 1, result mismatch).
     // Bundle at account 7 so the cards bind at the explicit `m/84'/0'/7'` origin.
     let (ms1, mk1, md1) = template_cards("bip84", PHRASE_A, "7");
     let mut args = vec![
@@ -440,12 +440,15 @@ fn verify_template_bundle_expect_wallet_id_skipped_under_origin() {
         args.push("--md1".to_string());
         args.push(m.clone());
     }
-    let out = mnemonic().args(&args).assert().success();
-    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert!(
-        stderr.contains("--expect-wallet-id is not checked") || stderr.contains("--origin"),
-        "skip-under-origin must emit a notice: {stderr}"
-    );
+    args.push("--json".into());
+    let out = mnemonic().args(&args).assert().code(1);
+    let result: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert_eq!(result["result"], "mismatch");
+    assert!(result["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["name"] == "wallet_id_match" && c["passed"] == false));
 }
 
 #[test]

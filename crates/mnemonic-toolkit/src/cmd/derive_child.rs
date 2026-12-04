@@ -6,7 +6,7 @@
 //! testnet emission, stdin-master sentinel.
 
 use crate::bip85;
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, FromInput, NodeType};
+use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::{BitcoinErrorKind, ToolkitError};
 use crate::language::CliLanguage;
 use crate::network::CliNetwork;
@@ -160,7 +160,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // SPEC v0.9.0 §1 item 2 — wrap the OWNED secret string in Zeroizing so
     // it scrubs on drop after seed derivation.
     let from_value: zeroize::Zeroizing<String> = if from_reads_stdin {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };

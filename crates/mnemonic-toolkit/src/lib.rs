@@ -230,6 +230,7 @@ mod network;
 pub mod network_rule;
 mod nostr;
 mod out_sink;
+mod output_file;
 #[cfg(fuzzing)]
 pub mod parse;
 #[cfg(not(fuzzing))]

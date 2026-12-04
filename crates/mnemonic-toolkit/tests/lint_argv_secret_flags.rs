@@ -201,7 +201,7 @@ const FLAG_ROUTES: &[Route] = &[
         subcommand: "seedqr-decode",
         flag: "--digits",
         source_file: "src/cmd/seedqr.rs",
-        evidence: &["read_stdin_to_string", "== \"-\"", "--digits -"],
+        evidence: &["read_seed_input", "== \"-\"", "--digits -"],
     },
     // xpub-search ×3: --ms1 anchor in the SHARED seed_intake.rs; --passphrase per-mode file.
     Route {
