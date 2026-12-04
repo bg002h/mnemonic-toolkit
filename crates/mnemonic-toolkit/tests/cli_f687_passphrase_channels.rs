@@ -1902,3 +1902,65 @@ fn drain_target() -> (std::path::PathBuf, Vec<String>, Vec<(String, String)>) {
         vec![("F687_SEED".to_string(), SEED.to_string())],
     )
 }
+
+// ---------------------------------------------------------------------------
+// codex-tk-echo (2026-12-03): a seed typed at `--from phrase=-` on a terminal is read with echo off.
+// ---------------------------------------------------------------------------
+
+/// The seed verbs that read a seed from a terminal: echo is off while typing (the seed is not
+/// displayed), the prompt says so, the multi-line input is read to EOF, and echo is back on after.
+#[cfg(target_os = "linux")]
+#[test]
+fn seed_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let eleven = SEED.rsplit_once(' ').unwrap().0;
+    let two_lines = format!("{}\n\x04", SEED.replacen(' ', "\n", 1));
+    let partial = format!("{}\n\x04", eleven);
+    let cases: [(&str, Vec<&str>, &str); 4] = [
+        ("restore", vec!["restore", "--from", "phrase=-", "--scheme", "bip84"], &two_lines),
+        (
+            "convert",
+            vec!["convert", "--from", "phrase=-", "--to", "fingerprint", "--scheme", "bip84"],
+            &two_lines,
+        ),
+        ("final-word", vec!["final-word", "--from", "phrase=-"], &partial),
+        (
+            "seedqr encode",
+            vec!["seedqr", "encode", "--from", "phrase=-"],
+            &two_lines,
+        ),
+    ];
+    for (name, argv, typed) in cases {
+        let r = run_on_a_terminal(&bin, &argv, &[], "Enter seed input (hidden)", typed.as_bytes());
+        assert_eq!(r.code, Some(0), "{name}: {}", r.stderr);
+        assert!(r.echo_after, "{name}: echo left off");
+        assert!(
+            !String::from_utf8_lossy(&r.shown).contains("abandon"),
+            "{name}: the seed was displayed: {:?}",
+            String::from_utf8_lossy(&r.shown)
+        );
+    }
+}
+
+/// Ctrl-C at the seed prompt: the process dies of SIGINT and the terminal has echo back on.
+#[cfg(target_os = "linux")]
+#[test]
+fn ctrl_c_at_the_seed_prompt_leaves_a_working_terminal() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let r = run_on_a_terminal(
+        &bin,
+        &["restore", "--from", "phrase=-", "--scheme", "bip84"],
+        &[],
+        "Enter seed input (hidden)",
+        b"aband\x03",
+    );
+    assert_eq!(
+        r.signal,
+        Some(libc::SIGINT),
+        "code {:?}: {}",
+        r.code,
+        r.stderr
+    );
+    assert!(r.stdout.is_empty());
+    assert!(r.echo_after, "Ctrl-C at the seed prompt left echo OFF");
+}
