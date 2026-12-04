@@ -132,15 +132,31 @@
 # [ card intake: N rows ] line. The gallery figures, the .gui renders and
 # the tutorial corpus re-sync to the tag.
 #
+# v0.66.0 -> v0.67.0: NOT pin-neutral. The tag (f0d0499e) pins
+# mnemonic-toolkit-v0.110.0 / descriptor-mnemonic-md-cli-v0.23.0 /
+# ms-cli-v0.23.0 / mk-cli-v0.19.0 (verified against the tag's own
+# pinned-upstream.toml: unchanged) and adds three tabs: mr-cli-v0.1.0-alpha.3
+# (step 1, ten public verbs), mt-cli-v0.4.0 and the mnemonic-engrave tag
+# v0.15.0 (no `-v`: a bare `v<x.y.z>`). The three new rows below name them
+# (verified against the tag's [mr], [mt] and [me] tables). The installer
+# installs mt and me at those tags; it does not install mr (private repo, no
+# release archive), so mr has no installer pin to agree with. The schema goes
+# from 66 to 86 forms (mr 10, mt 4, me 6: 66 -> 86 renders and figures);
+# the gallery figures, the .gui renders and the tutorial corpus re-sync to
+# the tag.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.66.0"
+tag = "mnemonic-gui-v0.67.0"
 
 [manual-gui]
 toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.23.0"
 ms-cli-tag-implied  = "ms-cli-v0.23.0"
 mk-cli-tag-implied  = "mk-cli-v0.19.0"
+mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.3"
+mt-cli-tag-implied  = "mt-cli-v0.4.0"
+me-tag-implied      = "v0.15.0"

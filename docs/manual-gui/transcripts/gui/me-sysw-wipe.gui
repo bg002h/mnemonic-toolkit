@@ -1,0 +1,4 @@
+[ me > sysw-wipe ]
+  --fill  dropdown[random,zeros,ones]  -> random
+  --out   path  (required) -> <empty> [browse:save]
+  [ Run ]

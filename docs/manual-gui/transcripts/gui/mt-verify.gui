@@ -1,0 +1,7 @@
+[ mt > verify ]
+  --in           path  -> <empty> [browse:open]
+  --json         checkbox  -> [ ] off
+  --quiet        checkbox  -> [ ] off
+  --transaction  path  -> <empty> [browse:open]
+  [ stdin field ]
+  [ Run ]

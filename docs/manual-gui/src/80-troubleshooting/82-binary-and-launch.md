@@ -1,7 +1,7 @@
 # Binary, launch, and version mismatch {#binary-and-launch}
 
-The GUI is a thin shell over the four sibling CLIs (`mnemonic`,
-`md`, `ms`, `mk`); every **Run** click spawns the corresponding
+The GUI is a thin shell over the seven sibling CLIs (`mnemonic`,
+`md`, `ms`, `mk`, `mr`, `mt`, `me`); every **Run** click spawns the corresponding
 subprocess. When the subprocess can't be found, can't be
 executed, or returns a version-mismatch banner, the GUI surfaces
 the failure as a top-of-form banner or an output-panel error.
@@ -13,6 +13,8 @@ the failure as a top-of-form banner or an output-panel error.
 | `Pinned: mnemonic ?` (literal `?`) in the top-of-form banner | The `mnemonic` binary is not on `$PATH` or `$MNEMONIC_BIN` does not point to an executable | Install `mnemonic-toolkit` per [chapter 21/22/23](#install-linux); set `$MNEMONIC_BIN` if the binary lives outside `$PATH`. |
 | `Pinned: md ?` / `Pinned: ms ?` / `Pinned: mk ?` | The matching sibling CLI is missing from `$PATH` | Install `md-cli` / `ms-cli` / `mk-cli` (each ships as a separate `cargo install` target — see [§12 relation-to-cli](#relation-to-cli)). |
 | Top-of-form banner reads `Pinned: <name> <version-string>` but the version differs from the chapter's pinned upstream | Sibling-CLI version on `$PATH` is newer or older than the GUI was tested against | Re-install the matching pinned version per `docs/manual-gui/pinned-upstream.toml`; the GUI WILL still run against drifted versions, but help-text and refusal messages may differ from this manual. |
+| The `mr` tab is greyed out | `mr` is not on `$PATH`, or the `mr` found there failed the identity probe. mnemonic-refugium is private with no release archive, so the installer does not install it | Put an `mr` at or above `0.1.0-alpha.3` on `$PATH` (the tab's tooltip prints an install line and notes that `mr` has no release archive yet). See [the `mr` tab](#mr-availability). |
+| The `mt` or `me` tab is greyed out although a binary of that name is installed | The binary is some other program (the tape tool is also called `mt`) or too old to answer `gui-schema`; the tooltip names the path the GUI found | Put the constellation's `mt` / `me` first on `$PATH` (re-run the toolkit installer). |
 | `error: failed to spawn subprocess: …` in the output panel after **Run** | Binary on `$PATH` but not executable, or sandboxed away (Flatpak / Snap) | `chmod +x` the binary, or invoke via an absolute path via `$MNEMONIC_BIN`. Flatpak users: GUI cannot reach binaries outside the sandbox without an `--filesystem=host` permission. |
 | GUI window never appears (process exits silently on Linux) | wgpu / egui graphics-stack mismatch — Wayland\index{Wayland} compositor without vulkan, or older Mesa | Verify `vulkaninfo` returns at least one device; fall back to OpenGL via `WGPU_BACKEND=gl`. See [chapter 21 wgpu/egui notes](#install-linux). winit ≥ 0.30 auto-selects the windowing-system backend from the standard `WAYLAND_DISPLAY` / `DISPLAY` env vars (the pre-0.29 `WINIT_UNIX_BACKEND` override no longer exists). |
 | GUI launches but the window is black or full of artefacts | wgpu device picked an unstable backend | Set `WGPU_BACKEND=gl` (force OpenGL) or `WGPU_BACKEND=vulkan` explicitly. |
@@ -27,8 +29,12 @@ for this manual:
 - `descriptor-mnemonic-md-cli-v0.23.0`
 - `ms-cli-v0.23.0`
 - `mk-cli-v0.19.0`
+- `mr-cli-v0.1.0-alpha.3`
+- `mt-cli-v0.4.0`
+- `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs exactly these four releases. Run each
+The toolkit installer installs exactly these releases, except `mr`, which
+it does not install. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI

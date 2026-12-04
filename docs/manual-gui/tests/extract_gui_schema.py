@@ -48,7 +48,7 @@ import sys
 from pathlib import Path
 
 
-TAB_FILES = ("mnemonic", "md", "ms", "mk")
+TAB_FILES = ("mnemonic", "md", "ms", "mk", "mr", "mt", "me")
 
 
 def _read(path: Path) -> str:

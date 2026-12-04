@@ -2,8 +2,8 @@
 
 `mnemonic-gui`\index{mnemonic-gui} is the cross-platform desktop GUI
 overlay for the m-format constellation\index{m-format constellation} —
-the four-CLI family (`mnemonic`, `md`, `ms`, `mk`) that engraves
-together as a coherent steel-engravable Bitcoin self-custody backup
+the seven-CLI family (`mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me`) that
+engraves together as a coherent steel-engravable Bitcoin self-custody backup
 bundle. The GUI exposes every CLI surface as a form, runs the
 underlying binary as a subprocess, and pipes stdout / stderr back into
 an output panel. **This manual is the end-user companion to the GUI**;
@@ -14,10 +14,12 @@ manual.
 > terms. See the `LICENSE` file in the source repository.
 
 This manual (released under its own `manual-gui-v*` tags) tracks
-`mnemonic-gui v0.66.0` and the CLI versions that release pinned
+`mnemonic-gui v0.67.0` and the CLI versions that release pinned
 (toolkit `v0.110.0`, md-cli `v0.23.0`, ms-cli `v0.23.0`, mk-cli
-`v0.19.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
-toolkit installer pins the same releases. The manual is a *living document*:
+`v0.19.0`, mr-cli `v0.1.0-alpha.3`, mt-cli `v0.4.0` and
+mnemonic-engrave `v0.15.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
+toolkit installer pins the same releases, except `mr`, which it does
+not install. The manual is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the
 corresponding GitHub release and pushes the rendered HTML to
 `https://bg002h.github.io/mnemonic-toolkit/manual-gui/`.
@@ -45,10 +47,10 @@ The chapters are divided into six parts:
 
 | Part | Chapters | Read order |
 |---|---|---|
-| I — Foundations | What `mnemonic-gui` is; relation to the four CLIs; the bundle/card/slot mental model | Read first. |
+| I — Foundations | What `mnemonic-gui` is; relation to the seven CLIs; the bundle/card/slot mental model | Read first. |
 | II — Install | Linux / macOS / Windows install + wgpu/egui graphics-stack notes | Read next; get the binary on `$PATH`. |
 | III — Tour | First-launch walkthrough: pick a tab, render a form, hit Run, read output panel | Hands-on; ~10 minutes from cold start to first `mnemonic bundle` run. |
-| IV — Per-tab reference | `mnemonic`, `md`, `ms`, `mk` tabs | The bulk. Each tab is one chapter; each subcommand is a section; each Dropdown / NodeValueComposite / repeating flag is anchor-addressable. The GUI's `?` help-icons deep-link directly into these sections. |
+| IV — Per-tab reference | `mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me` tabs | The bulk. Each tab is one chapter; each subcommand is a section; each Dropdown / NodeValueComposite / repeating flag is anchor-addressable. The GUI's `?` help-icons deep-link directly into these sections. |
 | V — Troubleshooting | Common errors; binary-missing diagnostic; OS-snapshot warnings; secret-occlusion advisories | Reference; consult when something goes wrong. |
 | VI — Appendices | Glossary; per-flag index; per-Dropdown enumeration reference; release history | Mix of reference and primer material. |
 

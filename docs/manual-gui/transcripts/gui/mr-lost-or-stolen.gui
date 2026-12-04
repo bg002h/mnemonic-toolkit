@@ -1,0 +1,12 @@
+[ mr > lost-or-stolen ]
+  --card                 text  (repeating) -> <empty>
+  --destroyed            text  (repeating) -> <empty>
+  --root-letters         text  -> <empty>
+  --grown                text  -> <empty>
+  --sibling              text  (repeating) -> <empty>
+  --held                 text  (repeating) -> <empty>
+  --height               number  (required) -> <unset>
+  --time                 number  (required) -> <unset>
+  --network              dropdown[main,signet,testnet,regtest]  -> main
+  mr1 strings and ITEMs  positional...  -> <empty>
+  [ Run ]

@@ -2,8 +2,9 @@
 
 This chapter is a hands-on tour of `mnemonic-gui` from cold start to
 your first non-secret-bearing **Run**. It assumes you have installed
-the GUI per chapter 21 / 22 / 23 and that the four constellation CLIs
-(`mnemonic`, `md`, `ms`, `mk`) are present on `$PATH`. The whole
+the GUI per chapter 21 / 22 / 23 and that the constellation CLIs
+(`mnemonic`, `md`, `ms`, `mk`, and optionally `mt`, `me` and `mr`) are
+present on `$PATH`; the walkthrough itself uses the first four. The whole
 walkthrough is non-secret — you can do it on any machine without
 exposing material from a real wallet. Chapter 32 picks up the
 secret-bearing flow and the run-confirm modal; chapter 33 covers the
@@ -39,10 +40,12 @@ two artifacts pin the same release; only their string formats
 differ.
 
 The **top tab strip** has the heading `mnemonic-gui`, a separator,
-and one button per CLI (`mnemonic`, `md`, `ms`, `mk`). The currently
+and one button per CLI (`mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me`). The currently
 active tab is marked with `◀` immediately to its right. If a CLI's
 binary is missing from `$PATH` the corresponding tab renders greyed
-out with a hover tooltip explaining how to install it.
+out with a hover tooltip explaining how to install it. A binary that is
+found but fails the identity probe (a different program called `mt`, for
+example) also greys its tab out, and the tooltip names the path it found.
 
 The **central form** has, top-to-bottom: a `Pinned: <version>` label
 showing the pinned upstream tag for the active tab, the subcommand

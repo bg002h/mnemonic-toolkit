@@ -1,0 +1,16 @@
+[ mr > verify ]
+  --seat-lines            text  -> <empty>
+  --set-id                text  -> <empty>
+  --digest                text  -> <empty>
+  --against               text  -> <empty>
+  --keys                  text  (repeating) -> <empty>
+  --keys-file             path  -> <empty> [browse:open]
+  --seeds-file            path  (repeating) -> <empty>
+  --seed-language         seat-row[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  (repeating) -> =<empty>
+  --accept-seed-language  seat-row  (repeating) -> =<empty>
+  --passphrase-file       seat-row(path:open)  (repeating) -> =<empty>
+  --seat-check            text  (repeating) -> <empty>
+  --card                  text  (repeating) -> <empty>
+  --network               dropdown[main,signet,testnet,regtest]  -> main
+  mr1                     positional...  -> <empty>
+  [ Run ]
