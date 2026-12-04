@@ -33,7 +33,7 @@ sha256 record whatever your wallet's kind is"* until you pick one.
 
 > **GUI form:** see [GUI Forms › ms › hashlock](#gui-form-ms-hashlock).
 >
-> **Output:** the output pane masks this verb's both stdout and stderr, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
+> **Output:** the output pane masks this verb's stdout and stderr, both, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-hashlock-outline}
 
@@ -238,4 +238,3 @@ term to paste. Engrave the preimage `ms1`; the digest is public.
 | `--method` or `--emit-record` with a non-phrase source | `ms`, exit 64 (the GUI greys both) |
 | A phrase of 40 or 64 hex characters | `ms`, exit 8, unless `--phrase-looks-like-digest-ok` |
 | A secret field holding `-`, a lookalike, or a value ending in CR/LF | GUI refusal before Run; see [Secret channels](#secret-channels-refusals) |
-| macOS / Windows: a phrase starting with `-` | GUI `value-starts-with-dash`: there the phrase goes on the command line, and `--hashlock-phrase=VALUE` is not byte-exact for `ms` |

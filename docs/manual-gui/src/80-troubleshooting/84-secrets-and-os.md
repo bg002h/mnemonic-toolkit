@@ -29,7 +29,7 @@ secret-bearing value as a fixed `••••` sentinel; and (2) multi-row / slo
 text widgets (`--slot @N.subkey=value`, repeating `--share`) not auto-masking
 repeating secret-bearing rows — slot and repeating-secret tokens now carry a
 per-row mask bit, so each secret row is masked individually in both the modal
-and the `argv:` echo.
+and the `argv:` echo. (since v0.63.0 the modal shows private references instead)
 
 ## OS-level snapshot risks
 

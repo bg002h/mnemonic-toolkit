@@ -677,7 +677,7 @@ SPEC §6.6 / §6.9 byte-pinned and integration-test-gated.
 | `--descriptor*` with a canonical `@i` shape AND `--account != 0` | exit 2: `--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.` |
 | `--threshold` AND single-sig template | `--threshold is meaningful only with a multisig --scheme; single-sig templates ignore threshold.` |
 | `--multisig-path-family` AND single-sig template | `--multisig-path-family is meaningful only with a multisig --scheme.` |
-| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI's run adds `--allow-argv-secret`; without it the CLI's argv-secret refusal fires first, exit 8) |
+| `--passphrase` AND `--passphrase-stdin` | clap `conflicts_with`, exit 64: `the argument '--passphrase <PASSPHRASE>' cannot be used with '--passphrase-stdin'` (the GUI cannot produce this: its `--passphrase-stdin` checkbox is always greyed out, and the GUI never adds `--allow-argv-secret`) |
 
 The conditional-visibility engine pre-disables several of these
 combinations in the GUI form (`--descriptor` disables

@@ -11,7 +11,7 @@ selector.
 
 **This mode takes seed material.** In the GUI, type the phrase (masked,
 sent over a private channel on Linux) or use `@env:VAR`; the stdin
-checkboxes are greyed out because the GUI has no stdin. On the command
+checkboxes are greyed out because the GUI picks the channel itself (on Linux it turns a typed secret into stdin, a pipe or an environment entry as needed). On the command
 line, use `@env:VAR` or stdin: the CLI refuses an inline secret unless
 `--allow-argv-secret` is given; the GUI never gives it. The run-confirm modal fires.
 

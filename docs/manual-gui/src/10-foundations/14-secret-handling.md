@@ -399,7 +399,7 @@ Windows:
   **Load from file…** button, and a line beside it reads *"secret input
   over a private channel is Linux-only in this release; on this system,
   give the file in `<flag>` instead"* when the field has a sibling file
-  flag (`--in`, `--descriptor-file`, and so on), or *"… use the CLI
+  flag (`--in`, `--secret-file`, `--decrypt-password-file`), or *"… use the CLI
   directly"* when it has none;
 - the `mt` and `me` stdin field is disabled with the same line, naming
   `--in`;
@@ -407,11 +407,7 @@ Windows:
   (any secret field) or `stdin-field-linux-only` (the stdin field);
 - **public forms still run**: a form with no secret in it works as on
   Linux, and so do the file flags the line points to;
-- a few text fields cannot be disabled before you type, because whether
-  they are secret depends on what is typed: an `xprv` in a text field,
-  the keys of the descriptor tree builder, the app-window positionals. A
-  secret typed there is refused at **Run** with
-  `secret-field-linux-only`.
+- a few fields cannot be disabled before you type, because whether they are secret depends on what is typed: a node value (`--from phrase=…`) and a private key pasted into a public field. A secret node value typed there is refused at **Run** with `secret-field-linux-only`; a private key in a public field is refused with `private-key-in-public-field` (see [Private keys in public fields](#secret-private-key-public)).
 
 The two **Copy command** buttons still work and behave the same on
 every OS: they are built from the private plan, so a pasted command
@@ -493,8 +489,7 @@ The reveal is **bounded and opt-in by construction**:
 Crucially, the reveal is **display-only and never widens any other
 surface.** Regardless of whether a field is revealed:
 
-- the **run-confirm modal** (Defense 2) still renders every secret token
-  as `••••`;
+- the **run-confirm modal** (Defense 2) still shows only references, never the value;
 - the output panel's **`argv:` echo** never shows the secret, and the
   **Copy command** text never contains it (see
   [What you see](#secret-channels-what-you-see));
