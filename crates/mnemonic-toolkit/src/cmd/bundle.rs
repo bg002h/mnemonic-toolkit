@@ -1383,10 +1383,8 @@ fn emit_unified<W: Write, E: Write>(
 /// recover the type / key is silently skipped (the cards on stdout are the
 /// authoritative artifact; the canonical gate already guaranteed a
 /// single-sig template reached here). The type comes from the engraved md1's
-/// tree shape; the xpub + fingerprint from the resolved slot; the network +
-/// account from args. The `WalletPolicyId` is computed via the SHARED
-/// `wallet_policy_id_for_singlesig` helper — the SAME preimage `restore
-/// --expect-wallet-id` recomputes (the D7 round-trip invariant).
+/// tree shape; the keys, fingerprints and origin paths come from the resolved slots.
+/// Use the same policy-ID helpers as restore and verify-bundle.
 fn emit_template_wallet_id_advisory<E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
@@ -1399,32 +1397,17 @@ fn emit_template_wallet_id_advisory<E: Write>(
         return;
     };
 
-    // Compute the order-sensitive WalletPolicyId. Single-sig uses the shared
-    // `wallet_policy_id_for_singlesig` helper (the exact preimage `restore
-    // --expect-wallet-id` recomputes); multisig/general re-injects the resolved
-    // keys into the template tree (`wallet_policy_id_for_template`).
     let id = if template_desc.n == 1 {
         let Some(template) = crate::synthesize::cli_template_from_tree(&template_desc.tree) else {
             return;
         };
-        let Some(slot) = resolved.first() else {
-            return;
-        };
-        match crate::synthesize::wallet_policy_id_for_singlesig(
-            template,
-            args.network,
-            &slot.xpub,
-            slot.fingerprint,
-            args.account,
-        ) {
-            Ok(id) => id,
-            Err(_) => return,
-        }
+        let [slot] = resolved else { return };
+        crate::synthesize::wallet_policy_id_for_singlesig(template, slot)
     } else {
-        match crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved) {
-            Ok(id) => id,
-            Err(_) => return,
-        }
+        crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved)
+    };
+    let Ok(id) = id else {
+        return;
     };
     let bytes = id.as_bytes();
     let hex = hex::encode(bytes);

@@ -526,6 +526,50 @@ fn check_expect_references(args: &RestoreArgs) -> Result<(), ToolkitError> {
     Ok(())
 }
 
+/// What each `--expect-*` reference was compared with. A reference is evidence for the one value
+/// it names: a matching master fingerprint alone does not identify an account or a descriptor
+/// (codex-tk-fingerprint-verified). Each field is `(derived, expected)`, `None` when that
+/// reference was not given.
+struct SeedReferenceChecks {
+    fingerprint: Option<(String, String)>,
+    account_xpub: Option<(String, String)>,
+}
+
+impl SeedReferenceChecks {
+    fn compare(args: &RestoreArgs, fingerprint: &str, xpub: &Xpub) -> Self {
+        Self {
+            fingerprint: args
+                .expect_fingerprint
+                .as_ref()
+                .map(|s| (fingerprint.to_owned(), s.trim().to_lowercase())),
+            account_xpub: args
+                .expect_xpub
+                .as_ref()
+                .map(|s| (xpub.to_string(), s.trim().to_owned())),
+        }
+    }
+
+    /// The first reference that did not match: `(name, derived, expected)`.
+    fn mismatch(&self) -> Option<(&'static str, String, String)> {
+        [
+            ("fingerprint", &self.fingerprint),
+            ("xpub", &self.account_xpub),
+        ]
+        .into_iter()
+        .find_map(|(name, check)| {
+            let (derived, expected) = check.as_ref()?;
+            (derived != expected).then(|| (name, derived.clone(), expected.clone()))
+        })
+    }
+
+    /// The additive `verification.checks` object: `true` / `false` per reference given, `null`
+    /// for a reference not given.
+    fn json(&self) -> serde_json::Value {
+        let matches = |check: &Option<(String, String)>| check.as_ref().map(|(a, b)| a == b);
+        json!({"master_fingerprint": matches(&self.fingerprint), "account_xpub": matches(&self.account_xpub)})
+    }
+}
+
 fn bad(s: impl Into<String>) -> ToolkitError {
     ToolkitError::BadInput(s.into())
 }
@@ -597,6 +641,15 @@ fn template_of_path(p: &DerivationPath) -> Option<CliTemplate> {
         ChildNumber::Hardened { index: 86 } => Some(CliTemplate::Bip86),
         _ => None,
     }
+}
+
+/// `--expect-wallet-id` is only checked on a keyless template md1 route; on any other route
+/// the flag would be accepted and ignored, so it is refused (usage, exit 64).
+pub(crate) fn reject_unused_wallet_id(id: Option<&str>) -> Result<(), ToolkitError> {
+    if id.is_some() {
+        return Err(usage("--expect-wallet-id requires a keyless template md1"));
+    }
+    Ok(())
 }
 
 /// Publish a complete restore document: to `stdout` for `-`, else to a NEW file named by
@@ -681,9 +734,11 @@ pub fn run<R: Read, W: Write, E: Write>(
                 return run_multisig_template_completion(&d, args, stdin, stdout, stderr);
             }
         }
+        reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
         return run_multisig(args, stdin, stdout, stderr);
     }
 
+    reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present
     // = "md1"` + the md1-empty check above guarantee `Some`).
     let from_raw = args
@@ -962,22 +1017,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Compute the reference comparison (if any). `--expect-xpub` is gated to a
     // single `--scheme` above, so `rows[0]` is the only row when it is set.
     check_expect_references(args)?;
-    let mut mismatch: Option<(&'static str, String, String)> = None;
-    if let Some(expected) = args.expect_fingerprint.as_deref() {
-        let expected_norm = expected.trim().to_lowercase();
-        if expected_norm != fp_str {
-            mismatch = Some(("fingerprint", fp_str.clone(), expected_norm));
-        }
-    }
-    if mismatch.is_none() {
-        if let Some(expected) = args.expect_xpub.as_deref() {
-            let derived = rows[0].account_xpub.to_string();
-            let expected = expected.trim().to_string();
-            if expected != derived {
-                mismatch = Some(("xpub", derived, expected));
-            }
-        }
-    }
+    let references = SeedReferenceChecks::compare(args, &fp_str, &rows[0].account_xpub);
+    let mismatch = references.mismatch();
 
     let has_reference = args.expect_fingerprint.is_some() || args.expect_xpub.is_some();
 
@@ -1035,7 +1076,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     // It is routed to `--output <FILE>` when set, else to stdout. The
     // verification block + banners + advisory always go to stderr.
     let stdout_content: String = if args.json {
-        let mut verification = json!({ "status": verification_status });
+        let mut verification =
+            json!({ "status": verification_status, "checks": references.json() });
         if let Some((reference, derived, expected)) = &mismatch {
             verification["reference"] = json!(reference);
             verification["derived"] = json!(derived);
@@ -1169,10 +1211,8 @@ pub fn run<R: Read, W: Write, E: Write>(
 /// from the completed, fully-keyed, EXPLICIT-origin, presence-`0b11` descriptor
 /// (via the SHARED `wallet_policy_id_for_singlesig` — the same preimage the
 /// `bundle` D7 advisory printed) and matches its leading bytes; a MISMATCH
-/// refuses loudly (exit 1, NO). Note `--origin` overrides break the
-/// canonical-account assumption D7 was computed under, so `--expect-wallet-id`
-/// is only checked when no `--origin` is supplied (an explicit-origin wallet's
-/// id is a different preimage).
+/// refuses loudly (exit 1, NO), including when the caller supplied `--origin`
+/// (the id covers the origin actually used).
 fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     d: &md_codec::Descriptor,
     args: &RestoreArgs,
@@ -1391,22 +1431,8 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
 
     // FIX #2: honour --expect-fingerprint / --expect-xpub / --allow-mismatch.
     check_expect_references(args)?;
-    let mut ref_mismatch: Option<(&'static str, String, String)> = None;
-    if let Some(expected) = args.expect_fingerprint.as_deref() {
-        let expected_norm = expected.trim().to_lowercase();
-        if expected_norm != fp_str {
-            ref_mismatch = Some(("fingerprint", fp_str.clone(), expected_norm));
-        }
-    }
-    if ref_mismatch.is_none() {
-        if let Some(expected) = args.expect_xpub.as_deref() {
-            let derived = acct.account_xpub.to_string();
-            let expected = expected.trim().to_string();
-            if expected != derived {
-                ref_mismatch = Some(("xpub", derived, expected));
-            }
-        }
-    }
+    let ref_mismatch =
+        SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub).mismatch();
     if let Some((reference, derived, expected)) = &ref_mismatch {
         if !args.allow_mismatch {
             writeln!(stderr, "✗ MISMATCH").map_err(ToolkitError::Io)?;
@@ -1430,53 +1456,37 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     }
 
     // --- --expect-wallet-id (D7 recompute-and-match) ------------------------
-    // Only checked for the canonical (no --origin) path: D7 was computed by the
-    // bundle from the canonical `m/<purpose>'/<coin>'/account'` origin, so an
-    // explicit --origin override is a different preimage (advise, don't match).
+    // The id is recomputed over the account key, fingerprint and ORIGIN actually used
+    // (`slot.path`), so it is checked under `--origin` too (codex-tk-wallet-id).
     if let Some(prefix_hex) = args.expect_wallet_id.as_deref() {
-        if explicit_origin.is_some() {
+        let prefix = decode_wallet_id_prefix(prefix_hex)?;
+        if prefix.len() < 4 {
             writeln!(
                 stderr,
-                "notice: --expect-wallet-id is not checked when --origin overrides the canonical \
-                 account path (the wallet-id was computed for the canonical origin)."
-            )
-            .map_err(ToolkitError::Io)?;
-        } else {
-            let prefix = decode_wallet_id_prefix(prefix_hex)?;
-            if prefix.len() < 4 {
-                writeln!(
-                    stderr,
-                    "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 bytes is \
-                     recommended (a short prefix is a collision footgun).",
-                    prefix.len()
-                )
-                .map_err(ToolkitError::Io)?;
-            }
-            let id = crate::synthesize::wallet_policy_id_for_singlesig(
-                template,
-                network,
-                &acct.account_xpub,
-                master_fingerprint,
-                args.account_primary(),
-            )?;
-            let id_bytes = id.as_bytes();
-            if id_bytes.len() < prefix.len() || id_bytes[..prefix.len()] != prefix[..] {
-                let shown = prefix.len().max(4).min(id_bytes.len());
-                let derived_prefix = hex::encode(&id_bytes[..shown]);
-                writeln!(stderr, "✗ WALLET-ID MISMATCH").map_err(ToolkitError::Io)?;
-                return Err(ToolkitError::RestoreMismatch {
-                    reference: "wallet-id",
-                    derived: derived_prefix,
-                    expected: prefix_hex.trim().to_lowercase(),
-                    slot: None,
-                });
-            }
-            writeln!(
-                stderr,
-                "✓ wallet-id verified: completed wallet matches --expect-wallet-id"
+                "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 bytes is \
+                 recommended (a short prefix is a collision footgun).",
+                prefix.len()
             )
             .map_err(ToolkitError::Io)?;
         }
+        let id = crate::synthesize::wallet_policy_id_for_singlesig(template, &slot)?;
+        let id_bytes = id.as_bytes();
+        if id_bytes.len() < prefix.len() || id_bytes[..prefix.len()] != prefix[..] {
+            let shown = prefix.len().max(4).min(id_bytes.len());
+            let derived_prefix = hex::encode(&id_bytes[..shown]);
+            writeln!(stderr, "✗ WALLET-ID MISMATCH").map_err(ToolkitError::Io)?;
+            return Err(ToolkitError::RestoreMismatch {
+                reference: "wallet-id",
+                derived: derived_prefix,
+                expected: prefix_hex.trim().to_lowercase(),
+                slot: None,
+            });
+        }
+        writeln!(
+            stderr,
+            "✓ wallet-id verified: completed wallet matches --expect-wallet-id"
+        )
+        .map_err(ToolkitError::Io)?;
     }
 
     // ---- Compose output (text or JSON) -------------------------------------
