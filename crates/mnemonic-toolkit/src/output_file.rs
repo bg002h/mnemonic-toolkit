@@ -1,0 +1,83 @@
+//! The one writer for an `--output <FILE>` document (codex-tk-overwrite, 2026-12-03).
+//!
+//! A document goes to a NEW file or nowhere. No existing file is opened for writing: not a
+//! regular file, not the file that supplied the seed on stdin (under any alias), not a dangling
+//! link. The body is written to a temporary file in the destination directory, synced, then
+//! published under the final name with a no-replace link (`persist_noclobber`), so a reader sees
+//! either no file or the whole document. The published file keeps the temporary file's owner-only
+//! mode (0600 on Unix).
+//!
+//! Adapted from Astra's `write_document` (a7e18d7b, Codex workspace), shared here so `restore` and
+//! `export-wallet` refuse the same way (`IoFailure`, exit 32).
+
+use std::io::Write;
+
+use crate::error::ToolkitError;
+
+/// Write `body` to the new file `output`. Refuses (exit 32) if `output` already exists, naming it.
+pub(crate) fn write_new_file(output: &str, body: &str) -> Result<(), ToolkitError> {
+    let path = std::path::Path::new(output);
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let fail = |e: std::io::Error| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            ToolkitError::IoFailure(format!(
+                "--output {output}: already exists; refusing to overwrite it (name a new file, \
+                 or remove the old one first)"
+            ))
+        } else {
+            ToolkitError::IoFailure(format!("--output {output}: {e}"))
+        }
+    };
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(fail)?;
+    tmp.write_all(body.as_bytes()).map_err(fail)?;
+    tmp.as_file().sync_all().map_err(fail)?;
+    tmp.persist_noclobber(path).map_err(|e| fail(e.error))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_a_new_file_and_leaves_no_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("out.txt");
+        write_new_file(p.to_str().unwrap(), "body\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "body\n");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn refuses_an_existing_file_and_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("out.txt");
+        std::fs::write(&p, "old").unwrap();
+        let e = write_new_file(p.to_str().unwrap(), "new").unwrap_err();
+        assert!(matches!(e, ToolkitError::IoFailure(ref m) if m.contains("already exists")));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "old");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_missing_directory_is_an_io_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("no-such-dir").join("out.txt");
+        let e = write_new_file(p.to_str().unwrap(), "x").unwrap_err();
+        assert!(matches!(e, ToolkitError::IoFailure(_)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("out.txt");
+        write_new_file(p.to_str().unwrap(), "x").unwrap();
+        let mode = std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
+}

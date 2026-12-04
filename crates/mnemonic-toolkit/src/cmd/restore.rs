@@ -283,9 +283,9 @@ pub struct RestoreArgs {
     #[arg(long)]
     pub json: bool,
 
-    /// Write the stdout content to `<FILE>` instead of standard output
-    /// (`-`, the default, → stdout). The verification block / banners / advisory
-    /// still go to stderr.
+    /// Write the stdout content to a NEW `<FILE>` instead of standard output
+    /// (`-`, the default, → stdout); an existing path is refused (exit 32). The
+    /// verification block / banners / advisory still go to stderr.
     #[arg(long, default_value = "-")]
     pub output: String,
 
@@ -545,11 +545,6 @@ fn internal(s: impl Into<String>) -> ToolkitError {
     ToolkitError::Internal(s.into())
 }
 
-/// Exit-code spec §3 test 2: a file or stream the tool needed failed (32).
-fn io_failure(s: impl Into<String>) -> ToolkitError {
-    ToolkitError::IoFailure(s.into())
-}
-
 /// `--search-chain` value enum (#28 phase 2). Maps to the engine's
 /// [`mnemonic_toolkit::permutation_search::ChainScope`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -602,6 +597,15 @@ fn template_of_path(p: &DerivationPath) -> Option<CliTemplate> {
         ChildNumber::Hardened { index: 86 } => Some(CliTemplate::Bip86),
         _ => None,
     }
+}
+
+/// Publish a complete restore document: to `stdout` for `-`, else to a NEW file named by
+/// `--output` (codex-tk-overwrite: an existing file is never opened for writing, exit 32).
+fn write_document<W: Write>(output: &str, body: &str, stdout: &mut W) -> Result<(), ToolkitError> {
+    if output == "-" {
+        return stdout.write_all(body.as_bytes()).map_err(ToolkitError::Io);
+    }
+    crate::output_file::write_new_file(output, body)
 }
 
 /// Run `mnemonic restore`.
@@ -1121,12 +1125,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     // ---- Route the stdout content (stdout | --output FILE) ------------------
-    if args.output == "-" {
-        write!(stdout, "{stdout_content}").map_err(ToolkitError::Io)?;
-    } else {
-        std::fs::write(&args.output, &stdout_content)
-            .map_err(|e| io_failure(format!("--output {}: {e}", args.output)))?;
-    }
+    write_document(&args.output, &stdout_content, stdout)?;
 
     // ---- Verification banners (stderr) --------------------------------------
     if mismatch.is_some() {
@@ -1520,12 +1519,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         s
     };
 
-    if args.output == "-" {
-        write!(stdout, "{stdout_content}").map_err(ToolkitError::Io)?;
-    } else {
-        std::fs::write(&args.output, &stdout_content)
-            .map_err(|e| io_failure(format!("--output {}: {e}", args.output)))?;
-    }
+    write_document(&args.output, &stdout_content, stdout)?;
 
     if ref_mismatch.is_some() {
         writeln!(
@@ -2061,14 +2055,7 @@ fn emit_candidate_list<W: Write, E: Write>(
             ));
         }
     }
-    if args.output == "-" {
-        stdout
-            .write_all(body.as_bytes())
-            .map_err(ToolkitError::Io)?;
-    } else {
-        std::fs::write(&args.output, &body)
-            .map_err(|e| io_failure(format!("--output {}: {e}", args.output)))?;
-    }
+    write_document(&args.output, &body, stdout)?;
 
     // The annotation and the summary go to stderr: stdout carries what a script
     // consumes, stderr what a human reads.
@@ -3626,14 +3613,7 @@ fn emit_completed_multisig<W: Write, E: Write>(
         }
         s
     };
-    if args.output == "-" {
-        stdout
-            .write_all(stdout_content.as_bytes())
-            .map_err(ToolkitError::Io)?;
-    } else {
-        std::fs::write(&args.output, &stdout_content)
-            .map_err(|e| io_failure(format!("--output {}: {e}", args.output)))?;
-    }
+    write_document(&args.output, &stdout_content, stdout)?;
 
     let _ = writeln!(stderr, "✓ wallet-id (completed): {id_hex}");
     if let Some(p) = own_pos {
@@ -5841,12 +5821,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         s
     };
 
-    if args.output == "-" {
-        write!(stdout, "{stdout_content}").map_err(ToolkitError::Io)?;
-    } else {
-        std::fs::write(&args.output, &stdout_content)
-            .map_err(|e| io_failure(format!("--output {}: {e}", args.output)))?;
-    }
+    write_document(&args.output, &stdout_content, stdout)?;
 
     // When `--format` is set (and not `--json`), the human verification doc is
     // NOT the stdout content — surface it on stderr so the operator can confirm
