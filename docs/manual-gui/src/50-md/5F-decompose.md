@@ -117,10 +117,12 @@ before it, so a descriptor can never be read as a flag.
 by then it would have been on screen. So when any key-shaped part of
 the value reads as a private extended key (`xprv`, `tprv`, …), the GUI
 masks the field, never saves it with the session (no positional is
-saved), shows it as `••••` in the Preview and the confirm dialog, and
-asks for confirmation. The **Copy command** buttons then read *"—
-reveals secret"*: md takes the descriptor only on the command line, so
-a copied command would carry the key.
+saved), shows it as `••••` in the Preview, and **refuses Run** with
+`private-key-in-public-field` (the same refusal as the `mnemonic`
+public fields; before v0.68.0 it asked for confirmation and ran). The
+**Copy command** buttons still build a command and read *"— reveals
+secret"*: md takes the descriptor only on the command line, so a copied
+command would carry the key.
 
 ## Worked example — split a single-sig descriptor
 

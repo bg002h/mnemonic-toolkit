@@ -22,24 +22,28 @@ demo phrase into its value box. The box masks it as `••••` by default;
 the filled-form shot below holds the row's **reveal** toggle so you
 can read the exact public phrase to type (it re-masks the instant you
 release, or click **Run**). Notice the `Preview:` line reads
-`… --slot '@0.phrase=@env:MNEMONIC_GUI_S0'`, with a line under it,
-`--slot @N.phrase= ← env MNEMONIC_GUI_S0 (typed)`: on Linux the GUI
-hands the phrase to `mnemonic` through a private environment variable of
-its own, so the words never appear on the command line or on screen. The
-reveal is display-only and changes none of this. The filled form is
-below.
+`… --slot '@0.phrase=-'`, with a line under it,
+`` --slot @N.phrase= ← stdin via `-` + '\r\n' (typed) ``: on Linux the GUI
+sends the phrase to `mnemonic` on its standard input (the one secret of
+this run takes stdin), so the words never appear on the command line or
+on screen. The reveal is display-only and changes none of this. The
+filled form is below.
 
 Clicking **Run** does not spawn immediately — the form carries a
 secret, so the **"Confirm secret-bearing run"** modal appears (second
 shot). Its first line reads *"This invocation sends these secrets
 privately to mnemonic:"*; it lists the exact argument vector, which
-carries only the environment reference, and under **Secrets:** the same
-`← env MNEMONIC_GUI_S0 (typed)` line. **Copy command** copies a command
-with no secret in it: a comment line tells you how to set the variable
-yourself before running it. Confirm with the modal's **Run**.
+carries only the `-` reference, and under **Secrets:** the same
+`` ← stdin via `-` + '\r\n' (typed) `` line. **Copy command** copies a command
+with no secret in it: a comment line tells you how to supply the phrase
+yourself on stdin before running it. Confirm with the modal's **Run**.
 
 The populated panel (third shot) carries the three engraving cards on
-standard output: `ms1` (the BIP-39 entropy, BCH-checksummed), `mk1`
+standard output. `bundle` output is private (it holds the `ms1` card), so
+the panel shows it **masked**, every character a bullet, with a **reveal**
+box beside the note *secret output is masked*; the screenshot is taken
+with reveal off, and the text blocks below print what **reveal** would
+show. The cards are: `ms1` (the BIP-39 entropy, BCH-checksummed), `mk1`
 (the account xpub plus its origin), and `md1` (the wallet policy). Each
 card is printed once, as one unbroken line — the default
 `--group-size 0` (set `--group-size 5` for five-character blocks, the
@@ -49,7 +53,7 @@ error carries the human-readable engraving panel (fingerprint
 `stdout carries private key material (can spend)` warning — a reminder
 that this card set is the *spendable* backup and belongs on steel,
 offline. There is no argv warning, because the phrase never went on the
-command line. The `argv:` line shows the same environment reference as
+command line. The `argv:` line shows the same `-` reference as
 the preview; the fingerprint `73c5da0a` is the proof the real phrase
 was used.
 

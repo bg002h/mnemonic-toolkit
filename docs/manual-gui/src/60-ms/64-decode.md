@@ -8,6 +8,8 @@ omitted, the binary defaults to English and emits an explicit
 line so users notice when the default may not match their wallet.
 
 > **GUI form:** see [GUI Forms › ms › decode](#gui-form-ms-decode).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-decode-outline}
 
@@ -102,8 +104,7 @@ hazard-surfacing case.
 
 Path widget. Read the `ms1` string from FILE instead of the
 positional. It is the private channel that frees stdin: a path on
-argv is not secret, so a run that uses it needs no
-`--allow-argv-secret` and shows no run-confirm modal. The GUI lets only
+argv is not secret, so a run that uses it shows no run-confirm modal. The GUI lets only
 one input source through: the first filled source wins and the others
 grey out, because the CLI refuses `--in` alongside them.
 
@@ -131,8 +132,7 @@ form.
    its **Secrets:** line reads
    `` <ms1> ← stdin via positional `-` + '\r\n' (typed) ``: the card
    goes over stdin. On macOS and Windows the
-   argv instead carries the card masked `••••` and the GUI-added
-   `--allow-argv-secret` (see [Secret handling](#secret-argv-opt-in)).
+   field is disabled (see [Secret handling](#secret-channels-other-os)).
    Confirm to proceed.
 
 The output panel renders the decoded entropy, phrase, and the

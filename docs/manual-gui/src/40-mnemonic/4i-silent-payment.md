@@ -19,8 +19,7 @@ chain scanning are out of scope.
 The worked example uses the canonical all-`abandon` BIP-39 test
 vector. **Never engrave or fund** a wallet derived from this phrase.
 The GUI renders the secret input as a masked `SecretLineEdit`; the
-secret goes over `--secret-stdin` on Linux, and the run-confirm modal
-masks it as `••••` on macOS and Windows (see
+secret goes over `--secret-stdin` on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels)). The command
 emits the **spend private key** (`b_spend`, the COLD key with full
 spending authority) behind the `warning: stdout carries private key
@@ -28,6 +27,8 @@ material` advisory — never paste `b_spend` into a scanning service.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › silent-payment](#gui-form-mnemonic-silent-payment).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-silent-payment-outline}
 

@@ -38,6 +38,8 @@ error; 64 a usage error. The full table, the verdicts and
 the JSON shape are in the CLI manual's `mnemonic verify-nonce` section.
 
 > **GUI form:** see [GUI Forms › mnemonic › verify-nonce](#gui-form-mnemonic-verify-nonce).
+>
+> **Output:** the output pane masks this verb's stdout, when `--show-nonce` is given, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-verify-nonce-outline}
 

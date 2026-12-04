@@ -19,12 +19,13 @@ The worked example uses the canonical zero-entropy 24-word master
 (`abandon × 23 + art`). **Never engrave or fund** a wallet derived from
 it. The whole N-share SET is secret-equivalent to the master seed, and
 the `--from` input is master key material. The secret is never drawn
-on screen — a private reference in the run-confirm modal on Linux,
-`••••` on macOS and Windows (see [Secret channels](#secret-channels)). Engrave each share on its own backup
+on screen — a private reference in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Engrave each share on its own backup
 medium; storing K shares together re-creates a single point of failure.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › ms-shares-split](#gui-form-mnemonic-ms-shares-split).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-ms-shares-split-outline}
 

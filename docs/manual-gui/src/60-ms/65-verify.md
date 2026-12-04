@@ -119,8 +119,7 @@ emit the standard `ms-cli` error envelope on stdout under `--json`
 
 Path widget. Read the `ms1` string from FILE instead of the
 positional. It is the private channel that frees stdin: a path on
-argv is not secret, so a run that uses it needs no
-`--allow-argv-secret` and shows no run-confirm modal. The GUI lets only
+argv is not secret, so a run that uses it shows no run-confirm modal. The GUI lets only
 one input source through: the first filled source wins and the others
 grey out, because the CLI refuses `--in` alongside them.
 
@@ -145,8 +144,7 @@ positional `-` over stdin (see [Secret channels](#secret-channels)).
 4. Click **Run**. The run-confirm modal fires, because the `ms1`
    positional is secret-bearing even with `--phrase` empty. On Linux
    the card goes over stdin (argv ends in `-- -`); on macOS and Windows
-   the argv carries it masked `••••` with the GUI-added
-   `--allow-argv-secret` (see [Secret handling](#secret-argv-opt-in)).
+   the field is disabled (see [Secret handling](#secret-channels-other-os)).
    Confirm to proceed.
 
 The output panel emits the simple OK line on stdout and exit 0:

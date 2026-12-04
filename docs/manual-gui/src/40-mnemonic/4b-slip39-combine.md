@@ -20,6 +20,8 @@ share inputs.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › slip39-combine](#gui-form-mnemonic-slip39-combine).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-slip39-combine-outline}
 

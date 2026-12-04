@@ -18,14 +18,15 @@ normalization negates the key.
 :::danger
 The worked examples use public NIP-19 test keys (no funds). When you
 supply an `nsec` via `--secret`, the GUI renders it as a masked
-`SecretLineEdit` and the run-confirm modal shows only a private reference on Linux and
-`••••` on macOS and Windows (see [Secret channels](#secret-channels)). WIF output is private-key material
+`SecretLineEdit` and the run-confirm modal shows only a private reference on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). WIF output is private-key material
 — the toolkit emits the `warning: stdout carries private key material`
 advisory. **Never engrave or fund** a wallet from a published-key
 example.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › nostr](#gui-form-mnemonic-nostr).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-nostr-outline}
 

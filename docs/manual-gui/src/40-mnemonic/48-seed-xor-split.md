@@ -20,6 +20,8 @@ screen-observation threats as the master.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › seed-xor-split](#gui-form-mnemonic-seed-xor-split).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-seed-xor-split-outline}
 

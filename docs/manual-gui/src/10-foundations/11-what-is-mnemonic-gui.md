@@ -47,8 +47,8 @@ no CLI equivalent:
    confirmation. **The modal never shows a secret value**: on Linux
    the argv carries no secret at all (each one reaches the CLI over a
    private channel, listed under **Secrets:**), and on macOS and
-   Windows each secret-bearing token renders as a fixed `••••`
-   sentinel — the flag NAME stays visible either way. See
+   Windows the secret fields are disabled, so no secret-bearing run
+   exists there — the flag NAME stays visible either way. See
    [§14 Secret handling](#secret-handling) Defense 2 for the exact
    masking semantics and the residual (flag-name) exposure. The modal
    also guards against muscle-memory clicks on a form pre-populated

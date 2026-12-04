@@ -27,6 +27,8 @@ invocation in the GUI.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › final-word](#gui-form-mnemonic-final-word).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-final-word-outline}
 

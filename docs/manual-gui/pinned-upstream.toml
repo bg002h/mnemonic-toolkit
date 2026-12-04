@@ -145,12 +145,18 @@
 # the gallery figures, the .gui renders and the tutorial corpus re-sync to
 # the tag.
 #
+# v0.67.0 -> v0.68.0 (security release): the GUI tag bumps to
+# mnemonic-gui-v0.68.0. PIN-NEUTRAL: the tag's own pinned-upstream.toml is
+# byte-identical to v0.67.0's, so every [manual-gui] row is unchanged
+# (verified against the tag clone). The 86 form renders and figures are
+# byte-identical; 29 tutorial screenshots re-sync.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.67.0"
+tag = "mnemonic-gui-v0.68.0"
 
 [manual-gui]
 toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"

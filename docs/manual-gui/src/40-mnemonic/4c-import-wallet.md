@@ -18,6 +18,8 @@ that carry `xprv` extended private keys are refused with a stderr
 pointer.
 
 > **GUI form:** see [GUI Forms › mnemonic › import-wallet](#gui-form-mnemonic-import-wallet).
+>
+> **Output:** the output pane masks this verb's stdout, when `--ms1` or a `--slot` is given, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-import-wallet-outline}
 
@@ -196,9 +198,8 @@ secret `--slot` row is placed in a variable of the child process
 [Secret channels](#secret-channels-linux)). You can also type
 `@env:MY_VAR` into the row, with `MY_VAR` exported in the shell that
 launched the GUI: the **GUI** then reads `MY_VAR` itself and sends its
-value the same way. On macOS and Windows the resolved seed still goes
-on argv (masked `••••` on screen) with `--allow-argv-secret`; see
-[the interim path](#secret-channels-other-os).
+value the same way. On macOS and Windows these rows are disabled: the GUI puts no secret
+on argv on any OS (see [macOS and Windows](#secret-channels-other-os)).
 
 ## `--slot` {#mnemonic-import-wallet-slot}
 
@@ -286,9 +287,8 @@ forms.
 
 Schema-`secret: true`. The GUI renders this as a `SecretLineEdit`; any
 non-empty value triggers the run-confirm modal. On Linux the GUI sends
-the password privately (never on argv); on macOS and Windows it goes
-on argv, masked `••••` on screen — there, prefer
-`--decrypt-password-file` to keep it off argv.
+the password privately (never on argv); on macOS and Windows the field is
+disabled and its line points to `--decrypt-password-file`.
 
 ## `--decrypt-password-file` {#mnemonic-import-wallet-decrypt-password-file}
 
@@ -365,7 +365,7 @@ embedded in the descriptor's key sources.
    - If a `--ms1` or secret-bearing `--slot` row is filled, the
      run-confirm modal opens. On Linux its argv shows only
      `--ms1 @env:MNEMONIC_GUI_S0`, and its **Secrets:** line names the
-     channel; on macOS and Windows the token is masked `••••`. The
+     channel; on macOS and Windows these rows are disabled. The
      seed is never drawn on screen. Confirm.
    - Output panel renders the synthesized engraving cards (stdout)
      and the BSMS 2-line WARNING (stderr).
@@ -392,7 +392,7 @@ The full refusal + advisory matrix lives in the CLI manual at
 [`mnemonic import-wallet` refusals](#mnemonic-import-wallet). Key
 GUI-relevant behaviors: on Linux a typed `--ms1` value never reaches
 argv (the GUI sends it through its own environment variable); on
-macOS and Windows it goes on argv, masked `••••` on screen (see
+macOS and Windows the rows are disabled and nothing goes on argv (see
 [§9.3](#iw-env-var-channel)). Bitcoin
 Core round-trip DROPS the `timestamp` / `next` / `next_index`
 wallet-state fields with a stderr NOTICE. BSMS round-trip DROPS

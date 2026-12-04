@@ -23,6 +23,8 @@ inputs — [`--phrase`](#ms-split-phrase) XOR
 [`--shares`](#ms-split-shares).
 
 > **GUI form:** see [GUI Forms › ms › split](#gui-form-ms-split).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-split-outline}
 
@@ -190,7 +192,7 @@ from a file, use `--hex -` with the file on stdin). `--in` means a
 phrase and refuses to sniff, so no file can be read as entropy for a
 different wallet by accident. It joins the phrase/hex one-of: fill one
 of `--phrase`, `--hex` or `--in`. A path on argv is not secret, so a
-run that uses it needs no `--allow-argv-secret`.
+run that uses it is not a secret-bearing run.
 
 ## `--out` {#ms-split-out}
 

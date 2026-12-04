@@ -18,12 +18,13 @@ The `--from phrase=` field is a secret-bearing input: pasting a real
 phrase into it produces a SeedQR that reconstructs the same wallet,
 so the QR payload is secret-equivalent to the seed. The literal phrase
 is never drawn on screen: on Linux it reaches `mnemonic` privately and
-the run-confirm modal shows only a reference; on macOS and Windows the
-modal masks it as `••••` (see [Secret channels](#secret-channels)). Treat the emitted SeedQR string — and
+the run-confirm modal shows only a reference; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Treat the emitted SeedQR string — and
 any QR rendered from it — as master-seed material.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › seedqr-encode](#gui-form-mnemonic-seedqr-encode).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-seedqr-encode-outline}
 
@@ -112,7 +113,7 @@ on encrypted, access-controlled storage.
    ```
 
 5. Click **Run**. The run-confirm modal appears; the `--from` value is
-   a private reference on Linux and `••••` on macOS and Windows. Click
+   a private reference on Linux; on macOS and Windows the field is disabled. Click
    **Run** in the modal.
 
 The output panel renders the 48-digit Standard SeedQR payload on

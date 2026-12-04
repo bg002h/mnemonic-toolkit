@@ -12,8 +12,7 @@ selector.
 
 This mode takes secret seed material. The GUI renders the secret
 inputs as masked `SecretLineEdit` widgets, and the seed is never drawn
-on screen — it goes over `--phrase-stdin` on Linux, and the modal masks
-it as `••••` on macOS and Windows (see [Secret channels](#secret-channels)). Read-only search: **no private
+on screen — it goes over `--phrase-stdin` on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Read-only search: **no private
 keys reach stdout.**
 
 :::danger

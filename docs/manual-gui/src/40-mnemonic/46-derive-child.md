@@ -29,6 +29,8 @@ invocation that uses a real master.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › derive-child](#gui-form-mnemonic-derive-child).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#mnemonic-derive-child-outline}
 

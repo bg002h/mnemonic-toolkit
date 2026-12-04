@@ -19,12 +19,13 @@ The worked example repairs a deliberately-corrupted zero-entropy `ms1`
 card. **Never engrave or fund** any wallet recovered from a
 demonstration card. A corrected `ms1` is master key material; the
 `--ms1` field is secret-bearing. The card is never drawn on
-screen — on Linux it goes through the GUI's own environment variable
-(`--ms1 @env:MNEMONIC_GUI_S0`), on macOS and Windows the modal masks it
-as `••••` (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
+screen — on Linux it goes over stdin
+(`--ms1 -`), on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
 :::
 
 > **GUI form:** see [GUI Forms › mnemonic › repair](#gui-form-mnemonic-repair).
+>
+> **Output:** the output pane masks this verb's stdout, when an `--ms1` is given, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 **One verb for every format (CLI, from this toolkit release).** The
 command-line `mnemonic repair` also repairs an `mt1` set (`--mt1`, read
@@ -214,13 +215,12 @@ output panel](#run-and-read-the-output-panel)).
 
 3. Leave `--max-indel` and `--max-subst` at `0` (a single substitution
    is within the base BCH correction budget).
-4. On Linux the `Preview:` line resembles (the card goes through the
-   GUI's own environment variable; on macOS and Windows it shows as
-   `--ms1 ••••`):
+4. On Linux the `Preview:` line resembles (the card goes over stdin; on
+   macOS and Windows the field is disabled):
 
    ```text
-   mnemonic repair --ms1 @env:MNEMONIC_GUI_S0
-     --ms1 ← env MNEMONIC_GUI_S0 (typed)
+   mnemonic repair --ms1 -
+     --ms1 ← stdin via `-` (typed)
    ```
 
 5. Click **Run**; redact-confirm in the modal.

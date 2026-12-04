@@ -107,9 +107,12 @@ Journey 1 shots:
 - **The private preview.** On Linux the GUI never puts a secret on the
   command line. The `Preview:` line shows the argument vector with a
   private reference where the secret goes (for example
-  `… --slot '@0.phrase=@env:MNEMONIC_GUI_S0'`), and under it one line per
-  secret saying how it travels (`--slot @N.phrase= ← env
-  MNEMONIC_GUI_S0 (typed)`).
+  `… --slot '@0.phrase=-'`), and under it one line per
+  secret saying how it travels (`` --slot @N.phrase= ← stdin via `-` +
+  '\r\n' (typed) ``). Where a run has several secrets, the first goes on
+  stdin, the next on an inherited pipe (`/dev/fd/N`) where the CLI takes
+  one, and the rest in child-only environment variables
+  (`@env:MNEMONIC_GUI_S1`, …).
 - **The confirm modal.** The "Confirm secret-bearing run" dialog lists
   the same argument vector and the same per-secret lines, and makes you
   click **Run** a second time before anything spawns.
@@ -118,14 +121,24 @@ Journey 1 shots:
   reference, never the words.
 
 That last surface deserves a word, because it looks like the command
-"lost" your seed. It did not. The GUI placed the phrase in a private
-environment variable of the child process and told the tool to read it
-from there (`@env:MNEMONIC_GUI_S0`); the run succeeded, the cards came
+"lost" your seed. It did not. The GUI sent the phrase to the child process
+on its standard input and told the tool to read it from there
+(`phrase=-`); the run succeeded, the cards came
 out, the fingerprint is correct. Because the phrase never went on the
 command line, the tool prints no "secret material on argv" warning. (On
-macOS and Windows the GUI still passes the secret as an argument for
-now, and there the preview, modal and `argv:` line show it as `••••`;
-the reference manual's *Secret handling* chapter has the details.)
+macOS and Windows no secret ever goes on the command line either:
+every secret field is disabled there, so the steps of this book that
+type a seed need Linux; the reference manual's *Secret handling*
+chapter has the details.)
+
+A fifth surface is the **output**. Run output the toolkit calls private
+(a `bundle` that carries an `ms1` card, for example) is shown **masked**,
+every character a bullet, until you tick the **reveal** box under the
+exit line; the `Clear result` button beside the three checkboxes drops
+the captured output at once. The screenshots of such runs are taken with
+reveal off, and the transcript blocks below each shot print the text
+that reveal would show. Clicking **Clear result**, running again, and
+closing the window each put the reveal box back to off.
 
 ## Revealed demo phrases in this book
 

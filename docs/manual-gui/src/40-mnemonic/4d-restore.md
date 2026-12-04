@@ -27,8 +27,7 @@ The worked example uses the canonical all-`abandon` BIP-39 test vector.
 watchers have swept it continuously since 2017. The literal secret — the `--from` own-seed and any `--passphrase` —
 is never drawn on screen: on Linux both go to `mnemonic` privately
 (`phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`) and the
-run-confirm modal shows only those references; on macOS and Windows
-the modal masks them as `••••` (see [§14 Defense 2](#secret-handling) for the
+run-confirm modal shows only those references; on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the
 masking semantics and the residual flag-name exposure). Restore is
 watch-only-out: no `xprv` / WIF / seed reaches stdout, stderr, or
 `--json`. The cold/airgapped operational practice remains good hygiene
@@ -84,7 +83,10 @@ The GUI renders this as a NodeValueComposite widget (a Dropdown
 selecting the node + a value field). Schema-`secret: true` — the value
 is the master secret. The value field renders as a `SecretLineEdit`;
 any non-empty value triggers the run-confirm modal, which shows
-`phrase=@env:MNEMONIC_GUI_S0` on Linux and `••••` on macOS and Windows.
+`phrase=-` on Linux (the phrase goes on stdin; it is
+`phrase=@env:MNEMONIC_GUI_S0` when another secret of the run, such as a
+`--passphrase` with its own stdin switch, already has stdin); on macOS
+and Windows the field is disabled.
 On the command line the suffix `=-` reads from stdin; in the GUI a
 typed `-` is refused.
 
@@ -660,8 +662,8 @@ the recorded value looks wrong.
    set `--expect-fingerprint` to `73c5da0a` to hard-gate the
    passphrase-correctness oracle.
 4. Click **Run**. The run-confirm modal appears; on Linux its argv
-   shows `--from phrase=@env:MNEMONIC_GUI_S0` (on macOS and Windows,
-   `--from ••••`). Click **Run** in the modal.
+   shows `--from phrase=-` (on macOS and Windows the field is
+   disabled, so this step needs Linux). Click **Run** in the modal.
 
 The output panel renders the watch-only restore document on stdout (the
 concrete `wpkh([73c5da0a/84'/0'/0']xpub6CatW…/<0;1>/*)#…` descriptor +
@@ -690,9 +692,8 @@ you know the reference itself is wrong.
 
 Restore emits the watch-only `note: stdout is watch-only` advisory on
 every run, plus the argv-leakage advisory when a secret-bearing
-`--from` value or `--passphrase` is passed inline — from a shell, or
-from the GUI on macOS and Windows; a Linux GUI run passes neither
-inline and gets no such advisory. It also emits the non-blocking
+`--from` value or `--passphrase` is passed inline — from a shell; the
+GUI passes neither inline on any OS and gets no such advisory. It also emits the non-blocking
 consensus-masked `older()` intake advisory in `--md1` mode (see the
 CLI manual). From a shell, use `@env:VAR` or stdin to keep the seed
 off argv.

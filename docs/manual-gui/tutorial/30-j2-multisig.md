@@ -42,8 +42,8 @@ path). The filled form is below; the run panel returns
 `fingerprint: 73c5da0a`.
 
 Standard error is empty. On Linux the GUI hands the phrase to the tool
-privately, through an environment variable of its own
-(`--from phrase=@env:MNEMONIC_GUI_S0` in the `argv:` line, never the
+privately, on its standard input
+(`--from phrase=-` in the `argv:` line, never the
 words), so the tool has no argv warning to print (the reference
 manual's *Secret handling* chapter explains the channels). `Examples.pdf` keeps the phrase off the command line its own way
 (`< seed0.txt`); the fingerprint is identical either way. The phrase is
@@ -222,8 +222,9 @@ the single-revealed-field rule, where revealing one secret field
 re-masks any other. The filled form is below.
 
 Clicking **Run** raises the same "Confirm secret-bearing run" modal as
-Journey 1 (three private environment references this time, one per
-slot); it runs through the confirm
+Journey 1 (three private references this time, one per slot: the first row goes
+on stdin as `@0.phrase=-`, the other two through child-only environment
+variables, `@env:MNEMONIC_GUI_S1` and `@env:MNEMONIC_GUI_S2`); it runs through the confirm
 path but, to keep the book lean, is not re-photographed. Because seeds
 — not just xpubs — are supplied, the panel emits the **full secret card
 set**: one `ms1` per cosigner alongside the `mk1` and shared `md1`

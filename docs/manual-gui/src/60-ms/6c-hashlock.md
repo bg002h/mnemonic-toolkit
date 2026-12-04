@@ -32,6 +32,8 @@ disabled with *"choose a --kind first: without one, stdout carries the
 sha256 record whatever your wallet's kind is"* until you pick one.
 
 > **GUI form:** see [GUI Forms › ms › hashlock](#gui-form-ms-hashlock).
+>
+> **Output:** the output pane masks this verb's both stdout and stderr, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-hashlock-outline}
 

@@ -14,6 +14,8 @@ is the unshared sentinel and is rejected). The toolkit front-end is
 `mnemonic ms-shares combine`.
 
 > **GUI form:** see [GUI Forms › ms › combine](#gui-form-ms-combine).
+>
+> **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
 ## Outline {#ms-combine-outline}
 
@@ -66,8 +68,7 @@ form. Default off.
 Path widget. Read the shares from FILE, **one per line**, instead of
 the positional or stdin. Display separators are stripped per line, as
 the stdin path already does, so a grouped share typed back off metal
-re-ingests. A path on argv is not secret, so a run that uses it needs
-no `--allow-argv-secret`. The GUI greys out the other input source once
+re-ingests. A path on argv is not secret, so a run that uses it is not a secret-bearing run. The GUI greys out the other input source once
 one is filled.
 
 ## Worked example — recombine 2-of-3
