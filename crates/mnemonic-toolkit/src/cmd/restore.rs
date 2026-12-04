@@ -1435,8 +1435,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
 
     // FIX #2: honour --expect-fingerprint / --expect-xpub / --allow-mismatch.
     check_expect_references(args)?;
-    let ref_mismatch =
-        SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub).mismatch();
+    let ref_mismatch = SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub).mismatch();
     if let Some((reference, derived, expected)) = &ref_mismatch {
         if !args.allow_mismatch {
             writeln!(stderr, "✗ MISMATCH").map_err(ToolkitError::Io)?;

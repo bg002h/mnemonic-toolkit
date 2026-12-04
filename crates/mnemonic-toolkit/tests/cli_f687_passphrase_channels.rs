@@ -1917,13 +1917,29 @@ fn seed_on_stdin_terminal_is_read_hidden_and_echo_restored() {
     let two_lines = format!("{}\n\x04", SEED.replacen(' ', "\n", 1));
     let partial = format!("{}\n\x04", eleven);
     let cases: [(&str, Vec<&str>, &str); 4] = [
-        ("restore", vec!["restore", "--from", "phrase=-", "--scheme", "bip84"], &two_lines),
         (
-            "convert",
-            vec!["convert", "--from", "phrase=-", "--to", "fingerprint", "--scheme", "bip84"],
+            "restore",
+            vec!["restore", "--from", "phrase=-", "--scheme", "bip84"],
             &two_lines,
         ),
-        ("final-word", vec!["final-word", "--from", "phrase=-"], &partial),
+        (
+            "convert",
+            vec![
+                "convert",
+                "--from",
+                "phrase=-",
+                "--to",
+                "fingerprint",
+                "--scheme",
+                "bip84",
+            ],
+            &two_lines,
+        ),
+        (
+            "final-word",
+            vec!["final-word", "--from", "phrase=-"],
+            &partial,
+        ),
         (
             "seedqr encode",
             vec!["seedqr", "encode", "--from", "phrase=-"],
@@ -1931,7 +1947,13 @@ fn seed_on_stdin_terminal_is_read_hidden_and_echo_restored() {
         ),
     ];
     for (name, argv, typed) in cases {
-        let r = run_on_a_terminal(&bin, &argv, &[], "Enter seed input (hidden)", typed.as_bytes());
+        let r = run_on_a_terminal(
+            &bin,
+            &argv,
+            &[],
+            "Enter seed input (hidden)",
+            typed.as_bytes(),
+        );
         assert_eq!(r.code, Some(0), "{name}: {}", r.stderr);
         assert!(r.echo_after, "{name}: echo left off");
         assert!(

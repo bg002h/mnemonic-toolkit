@@ -342,7 +342,9 @@ fn restore_output_same_file_as_stdin_keeps_the_seed() {
         .unwrap();
     let stdin = std::fs::File::open(&p).unwrap();
     let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"))
-        .args(["restore", "--from", "phrase=-", "--scheme", "bip84", "--output"])
+        .args([
+            "restore", "--from", "phrase=-", "--scheme", "bip84", "--output",
+        ])
         .arg(&p)
         .stdin(stdin)
         .output()
@@ -527,7 +529,11 @@ fn restore_json(extra: &[&str]) -> serde_json::Value {
     ];
     args.extend(extra.iter().map(|s| s.to_string()));
     let out = mnemonic().args(&args).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
@@ -537,7 +543,10 @@ fn restore_json(extra: &[&str]) -> serde_json::Value {
 fn restore_json_fingerprint_reference_keeps_verified_and_names_the_check() {
     let j = restore_json(&["--expect-fingerprint", "73c5da0a"]);
     assert_eq!(j["verification"]["status"], "verified", "{j}");
-    assert_eq!(j["verification"]["checks"]["master_fingerprint"], true, "{j}");
+    assert_eq!(
+        j["verification"]["checks"]["master_fingerprint"], true,
+        "{j}"
+    );
     assert!(j["verification"]["checks"]["account_xpub"].is_null(), "{j}");
 }
 
@@ -545,7 +554,10 @@ fn restore_json_fingerprint_reference_keeps_verified_and_names_the_check() {
 fn restore_json_xpub_reference_names_the_check() {
     // The account-5 xpub of the vector, taken from the unreferenced run.
     let plain = restore_json(&[]);
-    let desc = plain["wallets"][0]["descriptor"].as_str().unwrap().to_string();
+    let desc = plain["wallets"][0]["descriptor"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let xpub = desc
         .split(']')
         .nth(1)
@@ -580,7 +592,10 @@ fn restore_json_no_reference_has_unverified_and_empty_checks() {
 fn restore_json_overridden_mismatch_shows_the_failed_check() {
     let j = restore_json(&["--expect-fingerprint", "00000000", "--allow-mismatch"]);
     assert_eq!(j["verification"]["status"], "overridden", "{j}");
-    assert_eq!(j["verification"]["checks"]["master_fingerprint"], false, "{j}");
+    assert_eq!(
+        j["verification"]["checks"]["master_fingerprint"], false,
+        "{j}"
+    );
 }
 
 // ---------------------------------------------------------------------------
