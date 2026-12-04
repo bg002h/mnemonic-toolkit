@@ -9,7 +9,7 @@
 //!     pattern; cite `cmd/derive_child.rs:124-131`)
 //!   - SPEC §2.6 stdout-on-TTY + world-readable `--json-out` advisories
 
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, FromInput, NodeType};
+use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
 use crate::secret_advisory::secret_in_argv_warning;
@@ -65,7 +65,7 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Cycle A — wrap the OWNED partial in Zeroizing before any further work.
     let partial: zeroize::Zeroizing<String> = if args.from.value == "-" {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };

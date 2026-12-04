@@ -12,7 +12,7 @@
 //!   - new K-of-N stdout-on-TTY advisory class (first toolkit use)
 //!   - `#[cfg(unix)]` permission-mode advisory on `--json-out`
 
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, FromInput, NodeType};
+use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
 use crate::secret_advisory::{secret_in_argv_warning, warn_if_world_readable};
@@ -203,7 +203,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     }
 
     let master_phrase: zeroize::Zeroizing<String> = if from_dash {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };
@@ -337,7 +337,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
                 ));
             }
             stdin_consumed = true;
-            zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+            crate::passphrase_input::read_seed_input(stdin)?
         } else {
             zeroize::Zeroizing::new(sh.value.clone())
         };

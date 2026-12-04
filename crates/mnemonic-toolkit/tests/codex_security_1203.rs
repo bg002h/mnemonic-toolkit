@@ -582,3 +582,60 @@ fn restore_json_overridden_mismatch_shows_the_failed_check() {
     assert_eq!(j["verification"]["status"], "overridden", "{j}");
     assert_eq!(j["verification"]["checks"]["master_fingerprint"], false, "{j}");
 }
+
+// ---------------------------------------------------------------------------
+// codex-tk-echo: every secret-on-stdin reader goes through the echo-off reader
+// ---------------------------------------------------------------------------
+
+/// Guard: the verbs that read a seed or secret from stdin use `read_seed_input` /
+/// `read_secret_multiline` (echo off on a terminal), not a bare `read_to_string`. A new reader
+/// that bypasses it fails here. (The pty rows in `cli_f687_passphrase_channels.rs` run four verbs.)
+#[test]
+fn secret_stdin_readers_use_the_echo_off_reader() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for f in [
+        "src/cmd/restore.rs",
+        "src/cmd/convert.rs",
+        "src/cmd/derive_child.rs",
+        "src/cmd/final_word.rs",
+        "src/cmd/ms_shares.rs",
+        "src/cmd/seed_xor.rs",
+        "src/cmd/seedqr.rs",
+        "src/cmd/slip39.rs",
+        "src/cmd/nostr.rs",
+        "src/cmd/silent_payment.rs",
+        "src/cmd/verify_nonce.rs",
+        "src/cmd/addresses.rs",
+        "src/cmd/xpub_search/address_of_seed.rs",
+        "src/cmd/xpub_search/seed_intake.rs",
+        "src/slot_input.rs",
+    ] {
+        let src = std::fs::read_to_string(root.join(f)).unwrap();
+        assert!(
+            src.contains("read_seed_input") || src.contains("read_secret_multiline"),
+            "{f} does not use the echo-off seed reader"
+        );
+    }
+    // The files with no non-secret stdin reader left must not call the plain reader at all.
+    for f in [
+        "src/cmd/restore.rs",
+        "src/cmd/derive_child.rs",
+        "src/cmd/final_word.rs",
+        "src/cmd/ms_shares.rs",
+        "src/cmd/seed_xor.rs",
+        "src/cmd/seedqr.rs",
+        "src/cmd/slip39.rs",
+        "src/cmd/verify_nonce.rs",
+    ] {
+        let src = std::fs::read_to_string(root.join(f)).unwrap();
+        let code: String = src
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !code.contains("read_stdin_to_string("),
+            "{f} still reads a secret with the plain stdin reader"
+        );
+    }
+}

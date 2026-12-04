@@ -37,7 +37,7 @@
 //!     insecurity advisory. Without the feature (every shipped build) a set variable is refused
 //!     before any input is read; split uses `OsRng` + a library-generated random identifier.
 
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, FromInput, NodeType};
+use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
 use crate::secret_advisory::{secret_in_argv_warning, warn_if_world_readable};
@@ -476,7 +476,7 @@ fn run_split<R: Read, W: Write, E: Write>(
 
     // Resolve --from value (Zeroizing + mlock pin).
     let from_value: zeroize::Zeroizing<String> = if from_dash {
-        zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };
@@ -668,7 +668,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
                 ));
             }
             stdin_consumed = true;
-            zeroize::Zeroizing::new(read_stdin_to_string(stdin)?)
+            crate::passphrase_input::read_seed_input(stdin)?
         } else {
             zeroize::Zeroizing::new(sh.clone())
         };

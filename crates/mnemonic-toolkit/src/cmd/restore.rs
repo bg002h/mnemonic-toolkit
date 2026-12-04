@@ -25,9 +25,7 @@ use clap::Args;
 use serde_json::json;
 
 use crate::address_render::render_address_from_xpub;
-use crate::cmd::convert::{
-    parse_from_input, read_stdin_to_string, script_type_from_template, NodeType,
-};
+use crate::cmd::convert::{parse_from_input, script_type_from_template, NodeType};
 use crate::cmd::export_wallet::CliExportFormat;
 use crate::derive_slot::derive_bip32_from_entropy;
 use crate::error::{BitcoinErrorKind, ToolkitError};
@@ -855,11 +853,14 @@ pub fn run<R: Read, W: Write, E: Write>(
     let passphrase_applied = !passphrase.is_empty();
 
     // Resolved `--from` value (stdin / @env: / literal).
-    let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_uses_stdin {
-        read_stdin_to_string(stdin)?
+    let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
-        crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-    });
+        zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+            &from.value,
+            "--from",
+        )?)
+    };
 
     let network = args.network.unwrap_or(CliNetwork::Mainnet);
 
@@ -1303,11 +1304,14 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     )?;
     let passphrase_applied = !passphrase.is_empty();
 
-    let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_uses_stdin {
-        read_stdin_to_string(stdin)?
+    let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
-        crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-    });
+        zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+            &from.value,
+            "--from",
+        )?)
+    };
 
     // Resolve the seed node → (entropy, derive_language). Mirrors the single-sig
     // `run` body.
@@ -1878,11 +1882,14 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
     // cycle-14 (L22): wrap in Zeroizing (handler-scope scrub).
     // F-687: the one `--passphrase` rule (`-` = stdin, `@env:VAR` = env).
     let passphrase: zeroize::Zeroizing<String> = passphrase.resolve_or_empty(&mut &mut *stdin)?;
-    let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_uses_stdin {
-        read_stdin_to_string(&mut &mut *stdin)?
+    let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
-        crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-    });
+        zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+            &from.value,
+            "--from",
+        )?)
+    };
     let (entropy, derive_language) = resolve_seed_entropy(&from.node, &from_value, language)?;
     let pin = Some(mnemonic_toolkit::mlock::pin_pages_for(&entropy[..]));
     let pin_pp = (!passphrase.is_empty())
@@ -5209,11 +5216,14 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             args.passphrase_stdin,
             stdin,
         )?;
-        let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_uses_stdin {
-            read_stdin_to_string(stdin)?
+        let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
+            crate::passphrase_input::read_seed_input(stdin)?
         } else {
-            crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-        });
+            zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+                &from.value,
+                "--from",
+            )?)
+        };
         let (entropy, derive_language) =
             resolve_seed_entropy(&from.node, &from_value, args.language)?;
         let _pin = mnemonic_toolkit::mlock::pin_pages_for(&entropy[..]);

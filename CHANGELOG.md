@@ -8,6 +8,22 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`--output` never overwrites (codex-tk-overwrite, data loss).** `restore` (all five write sites) and `export-wallet` write the
+  document to a NEW file only: the path must not exist, so the file that supplied the seed on stdin, a regular file, a link or
+  `/dev/null` is refused with exit 32 and left untouched. The file is written to a temporary file in the destination
+  directory and published whole, with mode 0600 on Unix. Before, `restore --from phrase=- --output seed.txt < seed.txt`
+  replaced the only copy of the seed with a watch-only document and exited 0. (Adapted from Astra's a7e18d7b, Codex workspace.)
+- **`--expect-wallet-id` is checked under `--origin` (codex-tk-wallet-id).** The wallet id of a single-sig template is now
+  recomputed over the origin actually used (`restore`, `verify-bundle`), so a wrong id with `--origin` fails (exit 1) instead
+  of passing with a "not checked" notice. Ids at canonical origins are unchanged (pinned test). On a route that never checks
+  it (a `--scheme` seed restore, a keyed multisig `--md1`, a `verify-bundle` that is not a keyless template bundle) the flag is
+  refused as a usage error (exit 64) instead of being ignored.
+- **A seed typed at `--from phrase=-` on a terminal is not echoed (codex-tk-echo).** `restore`, `convert`, `addresses`,
+  `derive-child`, `final-word`, `ms-shares`, `seed-xor`, `seedqr`, `slip39`, `nostr`, `silent-payment`, `verify-nonce`,
+  `xpub-search` and the `--slot` readers print `Enter seed input (hidden); ...` and switch echo off for the read (Ctrl-C restores
+  it). If echo cannot be hidden the prompt says `(input will be visible)` and the run goes on. Pipes and files are read as before.
+- **`restore --json` gains `verification.checks`** (`master_fingerprint`, `account_xpub`: true, false or null) naming which
+  reference was compared; `verification.status` keeps `"verified"` / `"overridden"` / `"unverified"`.
 - **`scripts/install.sh` installs `mt` and `me`** (pins `mt-cli-v0.3.0` and `v0.14.0`), both in the default set (now 7
   components). `me` installs with its `me-preview` sidecar from the same archive; a source build installs `me` alone and
   says so. Linux uses the musl archives on both arches. `first_signed` is mt 0.1.1 and me 0.3.0; the retired signing

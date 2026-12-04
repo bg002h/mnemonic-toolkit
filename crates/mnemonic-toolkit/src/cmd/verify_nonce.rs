@@ -14,7 +14,7 @@ use bitcoin::Transaction;
 use clap::{Args, ValueEnum};
 use serde_json::json;
 
-use crate::cmd::convert::{parse_from_input, read_stdin_to_string, NodeType};
+use crate::cmd::convert::{parse_from_input, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
 use crate::verify_nonce::{self as engine, Config, Loaded, OriginPath, Report, Variant};
@@ -228,11 +228,14 @@ pub fn run<R: Read, W: Write, E: Write>(
         args.passphrase_stdin,
         stdin,
     )?;
-    let from_value: zeroize::Zeroizing<String> = zeroize::Zeroizing::new(if from_stdin {
-        read_stdin_to_string(stdin)?
+    let from_value: zeroize::Zeroizing<String> = if from_stdin {
+        crate::passphrase_input::read_seed_input(stdin)?
     } else {
-        crate::env_sentinel::resolve_env_var_sentinel(&from.value, "--from")?
-    });
+        zeroize::Zeroizing::new(crate::env_sentinel::resolve_env_var_sentinel(
+            &from.value,
+            "--from",
+        )?)
+    };
     let (entropy, language): (zeroize::Zeroizing<Vec<u8>>, bip39::Language) =
         match from.node {
             NodeType::Ms1 => {
