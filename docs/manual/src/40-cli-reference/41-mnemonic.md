@@ -511,7 +511,11 @@ Because the card carries no keys, the toolkit prints the wallet's
 **`WalletPolicyId`** on **stderr** at emit time. Record it out-of-band
 (it is the only thing that pins the engraved template to *your* wallet);
 the printed convenience prefix is 4 bytes, but you may keep and later
-match a prefix of any length.
+match a prefix of any length. The `restore with:` line printed beside it
+names the origin the id was computed over (`--account <n>` at a canonical
+account path, else `--origin <path>`, written with `h` so it needs no
+shell quoting), so the command passes `--expect-wallet-id` on your wallet
+as printed.
 
 Completion happens at restore time. Re-supply the seed plus the account
 or origin to turn the keyless template back into a fully-keyed wallet:

@@ -731,8 +731,13 @@ pub fn run<R: Read, W: Write, E: Write>(
             if is_multisig_template {
                 return run_multisig_template_completion(&d, args, stdin, stdout, stderr);
             }
+            // A keyed wallet-policy md1 never checks the id: refuse the flag
+            // now that the md1 decoded. An md1 that does NOT decode falls
+            // through to `run_multisig`, whose first step reports
+            // `--md1 decode: <e>` (exit 2), not the wrong "requires a keyless
+            // template md1" diagnosis (review tk271 s1 I-2).
+            reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
         }
-        reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
         return run_multisig(args, stdin, stdout, stderr);
     }
 

@@ -1986,3 +1986,64 @@ fn ctrl_c_at_the_seed_prompt_leaves_a_working_terminal() {
     assert!(r.stdout.is_empty());
     assert!(r.echo_after, "Ctrl-C at the seed prompt left echo OFF");
 }
+
+/// An ms1 card of the signet `abandon x11 about` vector, as `bundle` prints it.
+#[cfg(target_os = "linux")]
+fn signet_ms1_card() -> String {
+    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args([
+            "--allow-argv-secret",
+            "bundle",
+            "--scheme",
+            "bip84",
+            "--network",
+            "signet",
+            "--slot",
+            "@0.phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        ])
+        .output()
+        .unwrap();
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("ms1"))
+        .expect("an ms1 card")
+        .to_string()
+}
+
+/// codex-tk-echo, outside the first site list (review tk271 s1, secret I `tk-repair-ms1-stdin-echo`):
+/// `repair --ms1 -` and `repair -` read an ms1 card from a terminal with echo off, say so, and
+/// leave echo on afterwards. The card is never displayed.
+#[cfg(target_os = "linux")]
+#[test]
+fn repair_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let card = signet_ms1_card();
+    let typed = format!("{card}\n\x04");
+    let marker = &card[8..28];
+    let cases: [(&str, Vec<&str>); 2] = [
+        ("repair --ms1 -", vec!["repair", "--ms1", "-"]),
+        ("repair -", vec!["repair", "-"]),
+    ];
+    for (name, argv) in cases {
+        let r = run_on_a_terminal(
+            &bin,
+            &argv,
+            &[],
+            "Enter seed input (hidden)",
+            typed.as_bytes(),
+        );
+        assert!(r.echo_after, "{name}: echo left off");
+        assert!(
+            !String::from_utf8_lossy(&r.shown).contains(marker),
+            "{name}: the ms1 card was displayed: {:?}",
+            String::from_utf8_lossy(&r.shown)
+        );
+        assert!(
+            r.stderr.contains("Enter seed input (hidden)"),
+            "{name}: {}",
+            r.stderr
+        );
+    }
+}

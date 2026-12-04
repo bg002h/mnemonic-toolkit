@@ -327,6 +327,189 @@ fn verify_bundle_expect_wallet_id_refused_without_template_bundle() {
     );
 }
 
+/// Run the `restore with:` line a `--descriptor` template bundle printed, as printed, on the
+/// holder's wallet at `origin` (signet, `PHRASE_A`), and return the `restore` output.
+fn run_printed_restore_hint(origin: &str, scheme: &str) -> (String, std::process::Output) {
+    // The account descriptor at `origin`, taken from restore itself (no hard-coded key).
+    let out = mnemonic()
+        .args([
+            "restore",
+            "--network",
+            "signet",
+            "--from",
+            &format!("phrase={PHRASE_A}"),
+            "--scheme",
+            scheme,
+            "--origin",
+            origin,
+            "--json",
+        ])
+        .assert()
+        .success();
+    let j: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    let desc = j["wallets"][0]["descriptor"].as_str().unwrap();
+    let desc = desc.split('#').next().unwrap().to_string();
+
+    let out = mnemonic()
+        .args([
+            "bundle",
+            "--descriptor",
+            &desc,
+            "--network",
+            "signet",
+            "--md1-form",
+            "template",
+        ])
+        .assert()
+        .success();
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    let prefix = stderr
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("wallet-id (prefix):"))
+        .and_then(|s| s.split_whitespace().next())
+        .expect("prefix printed")
+        .to_string();
+    let hint = stderr
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("restore with:"))
+        .expect("hint printed")
+        .trim()
+        .to_string();
+    // `restore --md1 <template> --from <seed> <ORIGIN FLAGS> [--expect-wallet-id <prefix>]`
+    let flags = hint
+        .split_once("--from <seed>")
+        .and_then(|(_, r)| r.split_once("[--expect-wallet-id"))
+        .map(|(f, _)| f.trim().to_string())
+        .expect("hint shape");
+    let mut cmd = mnemonic();
+    cmd.args(["restore", "--network", "signet", "--from", "phrase=-"]);
+    cmd.args(flags.split_whitespace());
+    cmd.args(["--expect-wallet-id", &prefix]);
+    for l in stdout.lines() {
+        if l.trim().starts_with("md1") {
+            cmd.arg("--md1").arg(l.trim());
+        }
+    }
+    cmd.write_stdin(PHRASE_A);
+    (hint, cmd.output().unwrap())
+}
+
+/// The printed recipe, run as printed, verifies the id on the holder's wallet when the template's
+/// key sits at the canonical path of a non-zero account (the recipe names that account).
+#[test]
+fn bundle_restore_hint_runs_at_noncanonical_account_origin() {
+    let (hint, out) = run_printed_restore_hint("m/84'/1'/5'", "bip84");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--account 5"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+    assert!(stderr.contains("wallet-id verified"), "{stderr}");
+}
+
+/// ... and when the origin is not any account's canonical path, the recipe names `--origin`.
+#[test]
+fn bundle_restore_hint_runs_at_deeper_origin() {
+    let (hint, out) = run_printed_restore_hint("m/84'/1'/0'/7'", "bip84");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--origin m/84h/1h/0h/7h"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+    assert!(stderr.contains("wallet-id verified"), "{stderr}");
+}
+
+#[test]
+fn bundle_restore_hint_runs_at_other_purpose_origin() {
+    let (hint, out) = run_printed_restore_hint("m/49'/1'/0'", "bip84");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(hint.contains("--origin m/49h/1h/0h"), "{hint}");
+    assert_eq!(out.status.code(), Some(0), "{hint}\n{stderr}");
+}
+
+/// A `--scheme` bundle keeps the plain `--account <n>` recipe.
+#[test]
+fn bundle_restore_hint_for_scheme_bundle_names_the_account() {
+    let out = mnemonic()
+        .args([
+            "bundle",
+            "--scheme",
+            "bip84",
+            "--network",
+            "signet",
+            "--md1-form",
+            "template",
+            "--account",
+            "3",
+            "--group-size",
+            "0",
+            "--slot",
+            &format!("@0.phrase={PHRASE_A}"),
+        ])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        stderr.contains("--from <seed> --account 3 [--expect-wallet-id "),
+        "{stderr}"
+    );
+}
+
+/// A hand-typed template md1 with one wrong character, plus the documented `--expect-wallet-id`,
+/// is a decode error (exit 2), not the "requires a keyless template md1" refusal.
+const MISTYPED_TEMPLATE_MD1: &str = "md1fvwrwqqppqgqpsqqq3uaau4ctxyl7";
+
+#[test]
+fn restore_expect_wallet_id_with_mistyped_md1_reports_the_decode_error() {
+    let out = mnemonic()
+        .args([
+            "restore",
+            "--md1",
+            MISTYPED_TEMPLATE_MD1,
+            "--from",
+            "phrase=-",
+            "--network",
+            "signet",
+            "--expect-wallet-id",
+            "444be2c9",
+        ])
+        .write_stdin(PHRASE_A)
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+    assert!(stderr.contains("--md1 decode"), "{stderr}");
+    assert!(
+        !stderr.contains("requires a keyless template md1"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn verify_bundle_expect_wallet_id_with_mistyped_md1_is_not_called_a_missing_template() {
+    let out = mnemonic()
+        .args([
+            "verify-bundle",
+            "--network",
+            "signet",
+            "--md1",
+            MISTYPED_TEMPLATE_MD1,
+            "--mk1",
+            "mk1qpg4m4pqqsq52a6af4eutks2lcpafqyqsqygrqyqsqygtqyqsqyqgdv8eu80fvd0hp2h7u9mxa2c0ys3dt95aj5u3pxewluvmdmklt94tdds",
+            "--mk1",
+            "mk1qpg4m4pp7yhxkkunzclujdjcllr8v0grdgd2uqzf4ezdspn0vkpltu22ngh8e549sraekxpsqsu6p9nqe5h53n2geyaj3uvqgerdpcf8n",
+            "--slot",
+            "@0.phrase=-",
+            "--expect-wallet-id",
+            "444be2c9",
+        ])
+        .write_stdin(PHRASE_A)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_ne!(out.status.code(), Some(64), "{stderr}");
+    assert!(
+        !stderr.contains("requires a keyless template md1"),
+        "{stderr}"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // codex-tk-overwrite
 // ---------------------------------------------------------------------------
@@ -652,5 +835,22 @@ fn secret_stdin_readers_use_the_echo_off_reader() {
             !code.contains("read_stdin_to_string("),
             "{f} still reads a secret with the plain stdin reader"
         );
+    }
+}
+
+/// `repair` has no plain stdin reader left: its `-` / `--ms1 -` / mt1-route reads all hide echo.
+#[test]
+fn repair_has_no_plain_stdin_reader() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = std::fs::read_to_string(root.join("src/cmd/repair.rs")).unwrap();
+    for (i, l) in src.lines().enumerate() {
+        let code = l.split("//").next().unwrap();
+        for bad in ["read_to_end(", ".read_to_string(", "read_stdin_to_string("] {
+            assert!(
+                !code.contains(bad),
+                "src/cmd/repair.rs:{} reads with {bad} (no echo-off)",
+                i + 1
+            );
+        }
     }
 }

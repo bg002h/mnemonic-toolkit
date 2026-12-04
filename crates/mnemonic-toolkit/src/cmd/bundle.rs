@@ -1440,11 +1440,58 @@ fn emit_template_wallet_id_advisory<E: Write>(
         emit_template_order_warning(&template_desc, stderr);
     }
 
+    // The recipe names the origin the id was computed over, so the printed
+    // command passes `--expect-wallet-id` on the holder's wallet (review tk271
+    // s1 I-1). A single-sig key at the canonical path for an account says
+    // `--account <a>`; any other single-sig origin says `--origin <path>`
+    // (written with `h` so the command needs no shell quoting). A multisig
+    // template keeps `--account`: its slot origins are built from it.
+    let origin_flag = match (template_desc.n, resolved) {
+        (1, [slot]) => single_sig_origin_flag(args, &template_desc, slot),
+        _ => format!("--account {}", args.account),
+    };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template> --from <seed> --account {} [--expect-wallet-id {prefix}]",
-        args.account
+        "        restore with: restore --md1 <template> --from <seed> {origin_flag} [--expect-wallet-id {prefix}]"
     );
+}
+
+/// The restore flag that reproduces the origin a single-sig template id was
+/// computed over: `--account <a>` when the slot path is the canonical path of
+/// the template at account `a`, else `--origin <path>` (with `h`, no quoting).
+fn single_sig_origin_flag(
+    args: &BundleArgs,
+    template_desc: &md_codec::Descriptor,
+    slot: &ResolvedSlot,
+) -> String {
+    let canonical_account = crate::synthesize::cli_template_from_tree(&template_desc.tree)
+        .and_then(|template| {
+            let account = match slot.path.into_iter().nth(2) {
+                Some(bitcoin::bip32::ChildNumber::Hardened { index }) => *index,
+                _ => return None,
+            };
+            (crate::synthesize::derivation_path_to_origin_path(&slot.path)
+                == template.md_origin_path(args.network, account))
+            .then_some(account)
+        });
+    match canonical_account {
+        Some(account) => format!("--account {account}"),
+        None => {
+            let steps: Vec<String> = slot
+                .path
+                .into_iter()
+                .map(|c| match c {
+                    bitcoin::bip32::ChildNumber::Hardened { index } => format!("{index}h"),
+                    bitcoin::bip32::ChildNumber::Normal { index } => index.to_string(),
+                })
+                .collect();
+            if steps.is_empty() {
+                "--origin m".to_string()
+            } else {
+                format!("--origin m/{}", steps.join("/"))
+            }
+        }
+    }
 }
 
 /// #28 phase 2 (SPEC §3.4) — the loud N!/asymmetric-spending-role warning at

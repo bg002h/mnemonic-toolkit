@@ -636,6 +636,10 @@ pub fn run<W: Write, E: Write>(
     // recomposes the watch-only single-sig wallet from the supplied seed
     // (`--slot @0.<secret>=` + `--account`/`--origin`). Escapes before the
     // template/descriptor dispatch (a template bundle may omit `--scheme`).
+    // An `--md1` that does not decode owns its own diagnosis below; the
+    // unused-`--expect-wallet-id` refusal waits until the md1 decoded (review
+    // tk271 s1 I-2).
+    let mut md1_undecoded = false;
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
         // A single supplied md1 may be a NON-chunked single-payload string (bare
@@ -677,10 +681,14 @@ pub fn run<W: Write, E: Write>(
             if is_multisig_template {
                 return verify_multisig_template(&d, args, stdin, stdout, stderr, json_context);
             }
+        } else {
+            md1_undecoded = true;
         }
     }
 
-    crate::cmd::restore::reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
+    if !md1_undecoded {
+        crate::cmd::restore::reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
+    }
 
     // v0.3 descriptor-mode dispatch (escapes before template_unchecked).
     let descriptor_mode = args.descriptor.is_some() || args.descriptor_file.is_some();
