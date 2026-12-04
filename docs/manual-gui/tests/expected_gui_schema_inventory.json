@@ -616,6 +616,255 @@
         }
       }
     },
+    "me": {
+      "subcommands": {
+        "bundle": {
+          "flags": [
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--manifest",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--png",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--preview",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "ndef": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-world-readable",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--base64",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--echo",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--hex",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--stdout",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "seal": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--iterations",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--plaintext",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--seal-secret",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "sysw-pack": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-unsigned-inputs",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-weak",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-world-readable",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--as",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--expect",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--iterations",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--no-now",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--no-passphrase",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--now",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--pack-preimage",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--passphrase-words",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--phrase-looks-like-digest-ok",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--region",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
+        "sysw-show": {
+          "flags": [],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "sysw-wipe": {
+          "flags": [
+            {
+              "kind": "Dropdown",
+              "name": "--fill",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        }
+      }
+    },
     "mk": {
       "subcommands": {
         "address": {
@@ -3877,6 +4126,831 @@
         }
       }
     },
+    "mr": {
+      "subcommands": {
+        "address": {
+          "flags": [
+            {
+              "kind": "Number",
+              "name": "--epoch",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--shape",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--index",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--keys",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--keys-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--seeds-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--accept-seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--passphrase-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--height",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tip",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--change",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--open-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-clamped",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--reorder-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--lockup-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--lockup-no-window",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-deadline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--beyond-horizon",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--min-lead",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-stub-mismatch",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-unconfirmed-seeds",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat-check",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--min-deposit",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--compromised",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--kits-updated",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--keys",
+            "--seeds-file",
+            "--seed-language",
+            "--accept-seed-language",
+            "--passphrase-file",
+            "--seat-check",
+            "--card"
+          ]
+        },
+        "current": {
+          "flags": [
+            {
+              "kind": "Number",
+              "name": "--shape",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--height",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tip",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--lead",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--min-lead",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--beyond-horizon",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--card"
+          ]
+        },
+        "decode": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--card"
+          ]
+        },
+        "export": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--keys",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--keys-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--seeds-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--accept-seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--passphrase-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--height",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--horizon",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--epochs",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--exhaustive",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--next",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--history",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--child",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--try-seatings",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--heir-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--no-child-discovery",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-unconfirmed-seeds",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat-check",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--card",
+            "--keys",
+            "--seeds-file",
+            "--seed-language",
+            "--accept-seed-language",
+            "--passphrase-file",
+            "--seat-check"
+          ]
+        },
+        "lost-or-stolen": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--destroyed",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--root-letters",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--grown",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--sibling",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--held",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--height",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--card",
+            "--destroyed",
+            "--sibling",
+            "--held"
+          ]
+        },
+        "member": {
+          "flags": [
+            {
+              "kind": "Number",
+              "name": "--epoch",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--shape",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--keys",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--keys-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--seeds-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--accept-seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--passphrase-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--height",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--time",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tip",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--as",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--open-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-clamped",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--reorder-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--lockup-slot",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--lockup-no-window",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-deadline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--beyond-horizon",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--min-lead",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--for-spend",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-stub-mismatch",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-unconfirmed-seeds",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat-check",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--min-deposit",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--compromised",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--kits-updated",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--keys",
+            "--seeds-file",
+            "--seed-language",
+            "--accept-seed-language",
+            "--passphrase-file",
+            "--seat-check",
+            "--card"
+          ]
+        },
+        "procedure": {
+          "flags": [
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
+        "repair": {
+          "flags": [
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
+        "units": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--scheme",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--shape",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        },
+        "verify": {
+          "flags": [
+            {
+              "kind": "Text",
+              "name": "--seat-lines",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--set-id",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--digest",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--against",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--keys",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--keys-file",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--seeds-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--accept-seed-language",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "SeatRow",
+              "name": "--passphrase-file",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--seat-check",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--card",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Dropdown",
+              "name": "--network",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": true,
+          "repeating_flags": [
+            "--keys",
+            "--seeds-file",
+            "--seed-language",
+            "--accept-seed-language",
+            "--passphrase-file",
+            "--seat-check",
+            "--card"
+          ]
+        }
+      }
+    },
     "ms": {
       "subcommands": {
         "combine": {
@@ -4384,6 +5458,258 @@
             }
           ],
           "has_dropdown_or_composite": true,
+          "repeating_flags": []
+        }
+      }
+    },
+    "mt": {
+      "subcommands": {
+        "decode": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--bitcoin-cli",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--offline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--quiet",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--transaction",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "encode": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--allow-world-readable",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--bitcoin-cli",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--elide-prefix",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--from",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Number",
+              "name": "--group-size",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--input-value",
+              "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--offline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--out",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--qr",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--quiet",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--separator",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--to",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Text",
+              "name": "--to-label",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": [
+            "--input-value"
+          ]
+        },
+        "inspect": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--bitcoin-cli",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--offline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--quiet",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--transaction",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
+          "repeating_flags": []
+        },
+        "verify": {
+          "flags": [
+            {
+              "kind": "Boolean",
+              "name": "--allow-argv-secret",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--bitcoin-cli",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--in",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--json",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--offline",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--quiet",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--transaction",
+              "repeating": false,
+              "variants": []
+            }
+          ],
+          "has_dropdown_or_composite": false,
           "repeating_flags": []
         }
       }

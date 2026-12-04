@@ -1,0 +1,18 @@
+[ mt > encode ]
+  --allow-world-readable  checkbox  -> [ ] off
+  --bitcoin-cli           path  -> <empty> [browse:open]
+  --elide-prefix          checkbox  -> [ ] off
+  --from                  text  -> <empty>
+  --group-size            number  -> <unset>
+  --in                    path  -> <empty> [browse:open]
+  --input-value           text  (repeating) -> <empty>
+  --json                  checkbox  -> [ ] off
+  --offline               checkbox  -> [ ] off
+  --out                   path  -> <empty> [browse:save]
+  --qr                    checkbox  -> [ ] off
+  --quiet                 checkbox  -> [ ] off
+  --separator             text  -> <hint: >
+  --to                    text  -> <empty>
+  --to-label              text  -> <empty>
+  [ stdin field ]
+  [ Run ]

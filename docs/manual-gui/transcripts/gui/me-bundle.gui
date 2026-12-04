@@ -1,0 +1,6 @@
+[ me > bundle ]
+  --in        path  -> <empty> [browse:open]
+  --manifest  path  -> <empty> [browse:save]
+  --png       checkbox  -> [ ] off
+  --preview   path  -> <empty> [browse:dir]
+  [ Run ]

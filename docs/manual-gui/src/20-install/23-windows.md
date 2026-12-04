@@ -24,8 +24,9 @@ modern systems.
    "Desktop development with C++" workload. `rustup-init` will
    prompt for this if it is missing.
 
-3. **The four constellation CLIs on your `$PATH`.** `mnemonic-gui`
-   requires `mnemonic`, `md`, `ms`, and `mk` to already be installed.
+3. **The constellation CLIs on your `$PATH`.** `mnemonic-gui`
+   requires `mnemonic`, `md`, `ms`, and `mk` to be already installed; `mt`,
+   `me` and `mr` each enable their own tab.
    See the CLI manual's install chapter, or in short, from Git Bash
    (it ships with Git for Windows; the installer is a POSIX shell
    script):
@@ -39,6 +40,13 @@ modern systems.
    `cargo install md-cli` (or `ms-cli`, `mk-cli`): the crates.io copies
    are several releases older than the GUI expects.
 
+   The installer installs six CLIs: `mnemonic`, `md`, `ms`, `mk`, `mt` and
+   `me` (the last two give the `mt` and `me` tabs). It does **not** install
+   `mr`: mnemonic-refugium is a private repository with no release archive,
+   so the `mr` tab stays disabled until an `mr` that passes the GUI's
+   identity probe is on your `$PATH` (see [the `mr` tab](#mr-availability)).
+   A tab whose CLI is missing is greyed out; the other tabs work.
+
    Verify with `mnemonic --version`, etc. (Cargo's binary directory
    is at `%USERPROFILE%\.cargo\bin`; rustup adds it to your `PATH`.)
 
@@ -47,7 +55,7 @@ modern systems.
 Path A — install from source via `cargo`:
 
 ```pwsh
-cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.66.0 mnemonic-gui
+cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.67.0 mnemonic-gui
 ```
 
 Always pass `--tag`: without it cargo builds the repository's default

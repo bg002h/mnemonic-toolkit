@@ -1,0 +1,18 @@
+[ me > sysw-pack ]
+  --allow-unsigned-inputs        checkbox  -> [ ] off
+  --allow-weak                   checkbox  -> [ ] off
+  --allow-world-readable         checkbox  -> [ ] off
+  --as                           dropdown[descriptor,md1]  -> descriptor
+  --expect                       text  -> <empty>
+  --in                           path  -> <empty> [browse:open]
+  --iterations                   number  -> <unset>
+  --no-now                       checkbox  -> [ ] off
+  --no-passphrase                checkbox  -> [ ] off
+  --now                          checkbox  -> [ ] off
+  --out                          path  (required) -> <empty> [browse:save]
+  --pack-preimage                checkbox  -> [ ] off
+  --passphrase-words             number  -> <unset>
+  --phrase-looks-like-digest-ok  checkbox  -> [ ] off
+  --region                       checkbox  -> [ ] off
+  [ stdin field ]
+  [ Run ]

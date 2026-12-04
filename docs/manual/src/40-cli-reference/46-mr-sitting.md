@@ -44,6 +44,16 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 > are you sure? The better way: run mr-sitting on the mr-sitting-stick, or on an offline computer with its network hardware removed. Type yes to go on here anyway, or anything else to stop:
 
+**ST-HARD-12:** (mainnet only, and only when a memory protection could not be applied; after ST-HARD-01, before any secret is read and before the network test)
+
+> this is a mainnet sitting and this computer could not apply all the memory protections warned of above, so a seed typed here may reach its disk or another program. For real funds, use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops before any secret is read:
+
+**ST-HARD-13:** (mainnet only, once, before the first secret read after the memory valve has unlocked mr-sitting's memory)
+
+> this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
+
+For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03) and exits 130. `verify` asks both too (below); `root` and `child` ask ST-HARD-12 only.
+
 **ST-BR-01:**
 
 > type this seed's 12 or 24 words, or its ms1 string, on one line or several, then an empty line:
@@ -177,6 +187,8 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 > type the plate as recorded, from the steel or the paper: its 12 or 24 words or its ms1 string, then an empty line:
 
+**ST-HARD-12** and **ST-HARD-13**, as under `sit` (mainnet plans only; ST-HARD-13 comes before the plate or a passphrase is read, once, after the memory valve has fired). A refusal of ST-HARD-13 ends `verify` as ST-V-09 does, exit 130.
+
 **ST-PL-15:**
 
 > \<ST-NAME\>: its passphrase, as \<person\> types it to sign (empty for none; not shown):
@@ -184,6 +196,14 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 **ST-PL-16:**
 
 > \<ST-NAME-04\>: its own passphrase, if it was given one (empty for none; not shown):
+
+### What it refuses
+
+**ST-V-10:** (the hand-back does not cover its plan; `<reason>` says how; exit 1)
+
+> mr-sitting: incomplete or inconsistent hand-back: \<reason\>
+
+It is checked after the selector check (ST-V-08) and before the memory protections, the network test and every prompt, so nothing is asked and no secret is read.
 
 ## `mr-sitting root`
 
@@ -228,6 +248,8 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `-h, --help` | Print help |
 
 `child` asks nothing of its own: its prompts are `mr child`'s.
+
+Before their own prompts, `root` and `child` ask ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. They do not ask ST-HARD-13: if the memory valve fires during a `root` or `child` run on mainnet, nothing is asked.
 
 ## `mr-sitting practice`
 
@@ -822,6 +844,14 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > the SeedHammer was not erased and may still hold this sitting's sealed payload; mr-sitting goes on without erasing it. Keep the SeedHammer in your custody: before it leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed until it says the region reads back blank, then destroy the plates password paper. If the SeedHammer is already out of your custody, your seeds stand while the plates password paper is in your custody: destroy it when this sitting ends. If that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it. Your paper plates and the steel plates checked here stay good while the plates password paper is in your custody.
 
+**ST-HARD-01:** (stderr, once for each memory protection that could not be applied: turn core dumps off, mark this process undumpable, lock its memory in RAM; `<what>` names the step, `<risk>` its consequence)
+
+> warning: could not \<what\> (\<os error\>): \<risk\>. For real funds, use the mr-sitting-stick on an offline computer.
+
+**ST-HARD-14:** (stderr, after a refused or unanswered ST-HARD-12; exit 130 for a refusal)
+
+> mr-sitting: stopped: this computer could not protect mr-sitting's memory, and the consent to enter mainnet secrets here was not given
+
 **ST-HARD-03:**
 
 > warning: the plates file could not be written (\<os error\>): the SeedHammer was not written
@@ -846,10 +876,10 @@ text above.
 | Code | Meaning |
 |---|---|
 | 0 | `sit`: the session ended at ST-END-02. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). |
-| 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); a well-formed hand-back that belongs to another plan. |
-| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06). |
+| 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); a well-formed hand-back that belongs to another plan. |
+| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13). |
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan or hand-back file, a missing `--dir`, no RAM-only folder (ST-KIT-05), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
-| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); and any answer but `yes` to the mainnet questions (ST-NET-06). |
+| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13). |
 | 128+N | A signal N during a session (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |

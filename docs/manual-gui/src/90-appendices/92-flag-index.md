@@ -1,8 +1,8 @@
 # Flag index {#flag-index}
 
 Alphabetical cross-reference for every schema-enumerated flag
-across the four CLIs, grouped by subcommand. Source of truth is
-`mnemonic-gui/src/schema/{mnemonic,md,ms,mk}.rs`. The leading
+across the seven CLIs, grouped by subcommand. Source of truth is
+`mnemonic-gui/src/schema/{mnemonic,md,ms,mk,mr,mt,me}.rs`. The leading
 `--` is omitted in the link text. Click through for the full
 syntax and refusal table at the matching per-flag section.
 
@@ -325,3 +325,268 @@ syntax and refusal table at the matching per-flag section.
 
 [`--out`](#mk-vectors-out) ·
 [`--pretty`](#mk-vectors-pretty)
+
+## `mr` tab
+
+10 subcommands. The per-subcommand chapters are in the `mr` chapter (the first is [`mr decode`](#mr-decode), the last [`mr repair`](#mr-repair)).
+
+### `mr decode` {#flag-index-mr-decode}
+
+[`--card`](#mr-decode-card) ·
+[`--network`](#mr-decode-network)
+
+### `mr units` {#flag-index-mr-units}
+
+[`--network`](#mr-units-network) ·
+[`--scheme`](#mr-units-scheme) ·
+[`--shape`](#mr-units-shape)
+
+### `mr current` {#flag-index-mr-current}
+
+[`--accept-tip`](#mr-current-accept-tip) ·
+[`--beyond-horizon`](#mr-current-beyond-horizon) ·
+[`--card`](#mr-current-card) ·
+[`--height`](#mr-current-height) ·
+[`--lead`](#mr-current-lead) ·
+[`--min-lead`](#mr-current-min-lead) ·
+[`--network`](#mr-current-network) ·
+[`--shape`](#mr-current-shape) ·
+[`--slot`](#mr-current-slot) ·
+[`--time`](#mr-current-time)
+
+### `mr procedure` {#flag-index-mr-procedure}
+
+[`--network`](#mr-procedure-network)
+
+### `mr verify` {#flag-index-mr-verify}
+
+[`--accept-seed-language`](#mr-verify-accept-seed-language) ·
+[`--against`](#mr-verify-against) ·
+[`--card`](#mr-verify-card) ·
+[`--digest`](#mr-verify-digest) ·
+[`--keys`](#mr-verify-keys) ·
+[`--keys-file`](#mr-verify-keys-file) ·
+[`--network`](#mr-verify-network) ·
+[`--passphrase-file`](#mr-verify-passphrase-file) ·
+[`--seat-check`](#mr-verify-seat-check) ·
+[`--seat-lines`](#mr-verify-seat-lines) ·
+[`--seed-language`](#mr-verify-seed-language) ·
+[`--seeds-file`](#mr-verify-seeds-file) ·
+[`--set-id`](#mr-verify-set-id)
+
+### `mr member` {#flag-index-mr-member}
+
+[`--accept-clamped`](#mr-member-accept-clamped) ·
+[`--accept-deadline`](#mr-member-accept-deadline) ·
+[`--accept-seed-language`](#mr-member-accept-seed-language) ·
+[`--accept-stub-mismatch`](#mr-member-accept-stub-mismatch) ·
+[`--accept-tip`](#mr-member-accept-tip) ·
+[`--accept-unconfirmed-seeds`](#mr-member-accept-unconfirmed-seeds) ·
+[`--as`](#mr-member-as) ·
+[`--beyond-horizon`](#mr-member-beyond-horizon) ·
+[`--card`](#mr-member-card) ·
+[`--compromised`](#mr-member-compromised) ·
+[`--epoch`](#mr-member-epoch) ·
+[`--for-spend`](#mr-member-for-spend) ·
+[`--height`](#mr-member-height) ·
+[`--keys`](#mr-member-keys) ·
+[`--keys-file`](#mr-member-keys-file) ·
+[`--kits-updated`](#mr-member-kits-updated) ·
+[`--lockup-no-window`](#mr-member-lockup-no-window) ·
+[`--lockup-slot`](#mr-member-lockup-slot) ·
+[`--min-deposit`](#mr-member-min-deposit) ·
+[`--min-lead`](#mr-member-min-lead) ·
+[`--network`](#mr-member-network) ·
+[`--open-slot`](#mr-member-open-slot) ·
+[`--passphrase-file`](#mr-member-passphrase-file) ·
+[`--reorder-slot`](#mr-member-reorder-slot) ·
+[`--seat-check`](#mr-member-seat-check) ·
+[`--seed-language`](#mr-member-seed-language) ·
+[`--seeds-file`](#mr-member-seeds-file) ·
+[`--shape`](#mr-member-shape) ·
+[`--slot`](#mr-member-slot) ·
+[`--time`](#mr-member-time)
+
+### `mr address` {#flag-index-mr-address}
+
+[`--accept-clamped`](#mr-address-accept-clamped) ·
+[`--accept-deadline`](#mr-address-accept-deadline) ·
+[`--accept-seed-language`](#mr-address-accept-seed-language) ·
+[`--accept-stub-mismatch`](#mr-address-accept-stub-mismatch) ·
+[`--accept-tip`](#mr-address-accept-tip) ·
+[`--accept-unconfirmed-seeds`](#mr-address-accept-unconfirmed-seeds) ·
+[`--beyond-horizon`](#mr-address-beyond-horizon) ·
+[`--card`](#mr-address-card) ·
+[`--change`](#mr-address-change) ·
+[`--compromised`](#mr-address-compromised) ·
+[`--epoch`](#mr-address-epoch) ·
+[`--height`](#mr-address-height) ·
+[`--index`](#mr-address-index) ·
+[`--keys`](#mr-address-keys) ·
+[`--keys-file`](#mr-address-keys-file) ·
+[`--kits-updated`](#mr-address-kits-updated) ·
+[`--lockup-no-window`](#mr-address-lockup-no-window) ·
+[`--lockup-slot`](#mr-address-lockup-slot) ·
+[`--min-deposit`](#mr-address-min-deposit) ·
+[`--min-lead`](#mr-address-min-lead) ·
+[`--network`](#mr-address-network) ·
+[`--open-slot`](#mr-address-open-slot) ·
+[`--passphrase-file`](#mr-address-passphrase-file) ·
+[`--reorder-slot`](#mr-address-reorder-slot) ·
+[`--seat-check`](#mr-address-seat-check) ·
+[`--seed-language`](#mr-address-seed-language) ·
+[`--seeds-file`](#mr-address-seeds-file) ·
+[`--shape`](#mr-address-shape) ·
+[`--slot`](#mr-address-slot) ·
+[`--time`](#mr-address-time)
+
+### `mr export` {#flag-index-mr-export}
+
+[`--accept-seed-language`](#mr-export-accept-seed-language) ·
+[`--accept-unconfirmed-seeds`](#mr-export-accept-unconfirmed-seeds) ·
+[`--card`](#mr-export-card) ·
+[`--child`](#mr-export-child) ·
+[`--epochs`](#mr-export-epochs) ·
+[`--exhaustive`](#mr-export-exhaustive) ·
+[`--height`](#mr-export-height) ·
+[`--heir-file`](#mr-export-heir-file) ·
+[`--history`](#mr-export-history) ·
+[`--horizon`](#mr-export-horizon) ·
+[`--keys`](#mr-export-keys) ·
+[`--keys-file`](#mr-export-keys-file) ·
+[`--network`](#mr-export-network) ·
+[`--next`](#mr-export-next) ·
+[`--no-child-discovery`](#mr-export-no-child-discovery) ·
+[`--passphrase-file`](#mr-export-passphrase-file) ·
+[`--seat-check`](#mr-export-seat-check) ·
+[`--seed-language`](#mr-export-seed-language) ·
+[`--seeds-file`](#mr-export-seeds-file) ·
+[`--time`](#mr-export-time) ·
+[`--try-seatings`](#mr-export-try-seatings)
+
+### `mr lost-or-stolen` {#flag-index-mr-lost-or-stolen}
+
+[`--card`](#mr-lost-or-stolen-card) ·
+[`--destroyed`](#mr-lost-or-stolen-destroyed) ·
+[`--grown`](#mr-lost-or-stolen-grown) ·
+[`--height`](#mr-lost-or-stolen-height) ·
+[`--held`](#mr-lost-or-stolen-held) ·
+[`--network`](#mr-lost-or-stolen-network) ·
+[`--root-letters`](#mr-lost-or-stolen-root-letters) ·
+[`--sibling`](#mr-lost-or-stolen-sibling) ·
+[`--time`](#mr-lost-or-stolen-time)
+
+### `mr repair` {#flag-index-mr-repair}
+
+[`--network`](#mr-repair-network)
+
+## `mt` tab
+
+4 subcommands. The per-subcommand chapters are in the `mt` chapter (the first is [`mt encode`](#mt-encode), the last [`mt inspect`](#mt-inspect)).
+
+### `mt encode` {#flag-index-mt-encode}
+
+[`--allow-argv-secret`](#mt-encode-allow-argv-secret) ·
+[`--allow-world-readable`](#mt-encode-allow-world-readable) ·
+[`--bitcoin-cli`](#mt-encode-bitcoin-cli) ·
+[`--elide-prefix`](#mt-encode-elide-prefix) ·
+[`--from`](#mt-encode-from) ·
+[`--group-size`](#mt-encode-group-size) ·
+[`--in`](#mt-encode-in) ·
+[`--input-value`](#mt-encode-input-value) ·
+[`--json`](#mt-encode-json) ·
+[`--offline`](#mt-encode-offline) ·
+[`--out`](#mt-encode-out) ·
+[`--qr`](#mt-encode-qr) ·
+[`--quiet`](#mt-encode-quiet) ·
+[`--separator`](#mt-encode-separator) ·
+[`--to`](#mt-encode-to) ·
+[`--to-label`](#mt-encode-to-label)
+
+### `mt decode` {#flag-index-mt-decode}
+
+[`--allow-argv-secret`](#mt-decode-allow-argv-secret) ·
+[`--bitcoin-cli`](#mt-decode-bitcoin-cli) ·
+[`--in`](#mt-decode-in) ·
+[`--json`](#mt-decode-json) ·
+[`--offline`](#mt-decode-offline) ·
+[`--quiet`](#mt-decode-quiet) ·
+[`--transaction`](#mt-decode-transaction)
+
+### `mt verify` {#flag-index-mt-verify}
+
+[`--allow-argv-secret`](#mt-verify-allow-argv-secret) ·
+[`--bitcoin-cli`](#mt-verify-bitcoin-cli) ·
+[`--in`](#mt-verify-in) ·
+[`--json`](#mt-verify-json) ·
+[`--offline`](#mt-verify-offline) ·
+[`--quiet`](#mt-verify-quiet) ·
+[`--transaction`](#mt-verify-transaction)
+
+### `mt inspect` {#flag-index-mt-inspect}
+
+[`--allow-argv-secret`](#mt-inspect-allow-argv-secret) ·
+[`--bitcoin-cli`](#mt-inspect-bitcoin-cli) ·
+[`--in`](#mt-inspect-in) ·
+[`--json`](#mt-inspect-json) ·
+[`--offline`](#mt-inspect-offline) ·
+[`--quiet`](#mt-inspect-quiet) ·
+[`--transaction`](#mt-inspect-transaction)
+
+## `me` tab
+
+6 subcommands. The per-subcommand chapters are in the `me` chapter (the first is [`me ndef`](#me-ndef), the last [`me sysw-wipe`](#me-sysw-wipe)).
+
+### `me ndef` {#flag-index-me-ndef}
+
+[`--allow-world-readable`](#me-ndef-allow-world-readable) ·
+[`--base64`](#me-ndef-base64) ·
+[`--echo`](#me-ndef-echo) ·
+[`--hex`](#me-ndef-hex) ·
+[`--in`](#me-ndef-in) ·
+[`--out`](#me-ndef-out) ·
+[`--stdout`](#me-ndef-stdout)
+
+### `me bundle` {#flag-index-me-bundle}
+
+[`--in`](#me-bundle-in) ·
+[`--manifest`](#me-bundle-manifest) ·
+[`--png`](#me-bundle-png) ·
+[`--preview`](#me-bundle-preview)
+
+### `me seal` {#flag-index-me-seal}
+
+[`--allow-argv-secret`](#me-seal-allow-argv-secret) ·
+[`--in`](#me-seal-in) ·
+[`--iterations`](#me-seal-iterations) ·
+[`--out`](#me-seal-out) ·
+[`--plaintext`](#me-seal-plaintext) ·
+[`--seal-secret`](#me-seal-seal-secret)
+
+### `me sysw-pack` {#flag-index-me-sysw-pack}
+
+[`--allow-argv-secret`](#me-sysw-pack-allow-argv-secret) ·
+[`--allow-unsigned-inputs`](#me-sysw-pack-allow-unsigned-inputs) ·
+[`--allow-weak`](#me-sysw-pack-allow-weak) ·
+[`--allow-world-readable`](#me-sysw-pack-allow-world-readable) ·
+[`--as`](#me-sysw-pack-as) ·
+[`--expect`](#me-sysw-pack-expect) ·
+[`--in`](#me-sysw-pack-in) ·
+[`--iterations`](#me-sysw-pack-iterations) ·
+[`--no-now`](#me-sysw-pack-no-now) ·
+[`--no-passphrase`](#me-sysw-pack-no-passphrase) ·
+[`--now`](#me-sysw-pack-now) ·
+[`--out`](#me-sysw-pack-out) ·
+[`--pack-preimage`](#me-sysw-pack-pack-preimage) ·
+[`--passphrase-words`](#me-sysw-pack-passphrase-words) ·
+[`--phrase-looks-like-digest-ok`](#me-sysw-pack-phrase-looks-like-digest-ok) ·
+[`--region`](#me-sysw-pack-region)
+
+### `me sysw-show` {#flag-index-me-sysw-show}
+
+(no flags)
+
+### `me sysw-wipe` {#flag-index-me-sysw-wipe}
+
+[`--fill`](#me-sysw-wipe-fill) ·
+[`--out`](#me-sysw-wipe-out)

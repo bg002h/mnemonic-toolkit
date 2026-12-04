@@ -1,8 +1,8 @@
 # What is mnemonic-gui?
 
 `mnemonic-gui` is a cross-platform desktop application that puts a
-visual form-based interface over the four m-format constellation CLIs:
-`mnemonic`, `md`, `ms`, and `mk`. Each CLI becomes a *tab* in the
+visual form-based interface over the seven m-format constellation CLIs:
+`mnemonic`, `md`, `ms`, `mk`, `mr`, `mt` and `me`. Each CLI becomes a *tab* in the
 GUI; each subcommand becomes a *form*; each flag becomes a *widget*
 (text field, dropdown, checkbox, slot editor). When you click **Run**,
 the GUI assembles the equivalent argv and invokes the underlying CLI
@@ -11,7 +11,8 @@ as a subprocess, streaming stdout and stderr back into an output panel.
 The GUI is **not** a re-implementation. It runs the same binaries the
 CLI manual documents, at the releases this GUI is built against —
 `mnemonic-toolkit-v0.110.0`, `descriptor-mnemonic-md-cli-v0.23.0`,
-`ms-cli-v0.23.0`, `mk-cli-v0.19.0` (per `pinned-upstream.toml`; see
+`ms-cli-v0.23.0`, `mk-cli-v0.19.0`, `mr-cli-v0.1.0-alpha.3`,
+`mt-cli-v0.4.0` and mnemonic-engrave `v0.15.0` (per `pinned-upstream.toml`; see
 [Version pinning](#version-pinning) for the minimums). Anything the
 CLI does, the GUI exposes the same way; anything the GUI shows in a
 dropdown corresponds 1:1 to a CLI flag value.
@@ -30,11 +31,11 @@ flag names.
 The GUI is not just a form-renderer. Three GUI-specific features have
 no CLI equivalent:
 
-1. **Side-by-side tab strip.** The four CLIs each get a tab at the
+1. **Side-by-side tab strip.** The seven CLIs each get a tab at the
    top of the window. If `md` isn't installed on `$PATH`, its tab
    greys out with a hover tooltip explaining how to install it.
-   This makes the four-CLI constellation discoverable as one unit;
-   the shell-side equivalent requires memorising four binary names.
+   This makes the constellation discoverable as one unit;
+   the shell-side equivalent requires memorising seven binary names.
 2. **Run-confirm modal for secret-bearing invocations.** When the
    form contains any schema-`secret: true` flag (`--passphrase`,
    `--ms1`, `--bip38-passphrase`, `--share`, etc. — see
@@ -63,7 +64,7 @@ no CLI equivalent:
 
 The chapters following this one cover, in order:
 
-- [Relation to the four CLIs](#relation-to-cli)
+- [Relation to the seven CLIs](#relation-to-cli)
   — how the GUI invokes them, where pinning matters, the
   subprocess-runner contract.
 - [Bundle / card / slot mental model](#the-bundle-card-slot-mental-model)

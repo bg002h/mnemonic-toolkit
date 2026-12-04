@@ -4,13 +4,13 @@
 
 Authored sources, build pipeline, and lint scaffolding for the
 **`mnemonic-gui` end-user manual** — a cross-platform egui overlay
-over the four CLIs (`mnemonic`, `md`, `ms`, `mk`).
+over the seven CLIs (`mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me`).
 
 This is the GUI-shaped companion to the CLI manual under
 `../manual/`. The two manuals are independent build units: the CLI
-manual reflects the clap-derive `--help` output of all four CLIs;
+manual reflects the clap-derive `--help` output of all seven CLIs;
 this manual reflects `mnemonic-gui`'s `SubcommandSchema` arrays in
-`mnemonic-gui/src/schema/{mnemonic,md,ms,mk}.rs`.
+`mnemonic-gui/src/schema/{mnemonic,md,ms,mk,mr,mt,me}.rs`.
 
 Status: **v1.0 in development.** First tag will be `manual-gui-v1.0.0`.
 
@@ -78,13 +78,15 @@ by `verify-tutorial-figures` / `verify-tutorial-transcripts` /
 | Range | Purpose |
 |---|---|
 | `00-*` | Frontmatter + disclaimer |
-| `10-foundations/` | What the GUI is, its relation to the 4 CLIs, the bundle/card/slot concept, secret-handling model |
+| `10-foundations/` | What the GUI is, its relation to the 7 CLIs, the bundle/card/slot concept, secret-handling model |
 | `20-install/` | Cross-platform install (Linux/macOS/Windows binaries from GitHub releases), wgpu/egui graphics-stack notes |
 | `30-tour/` | First-launch walkthrough |
 | `40-mnemonic/` | Reference for the `mnemonic` tab (10 subcommands) |
 | `50-md/` | Reference for the `md` tab (8 subcommands) |
 | `60-ms/` | Reference for the `ms` tab (5 subcommands) |
 | `70-mk/` | Reference for the `mk` tab (5 subcommands) |
+| `72-mr/`, `73-mt/`, `74-me/` | Reference for the `mr` (10 subcommands), `mt` (4) and `me` (6) tabs |
+| `75-gui-forms/` | The GUI Forms gallery: a screenshot and a structural render for each of the 86 forms |
 | `80-troubleshooting/` | Common errors, binary-missing diagnostic, secret-occlusion advisories |
 | `90-appendices/` | Glossary, per-flag index, per-dropdown enumeration reference, release history |
 
