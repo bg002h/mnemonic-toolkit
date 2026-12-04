@@ -26,6 +26,8 @@ load-bearing element of the on-screen security model.
 
 > **GUI form:** see [GUI Forms › mnemonic › verify-bundle](#gui-form-mnemonic-verify-bundle).
 
+**Cards (any kind).** The form also has a block of masked rows where you can paste cards of any kind and press **Sort into fields**; each card moves to the end of its `--ms1`, `--mk1` or `--md1` field, and the order of the cards is the cosigner order (see [Cards (any kind)](#gui-cards-intake)). While `--bundle-json` is set the three card fields are disabled and a sort is refused; clear `--bundle-json` first.
+
 ## Outline {#mnemonic-verify-bundle-outline}
 
 - [`--network`](#mnemonic-verify-bundle-network) — Bitcoin network (required)

@@ -34,6 +34,8 @@ goes over stdin (`--ms1 -`), on macOS and Windows the modal masks it as
 
 > **GUI form:** see [GUI Forms › mnemonic › inspect](#gui-form-mnemonic-inspect).
 
+**Cards (any kind).** The form also has a block of masked rows where you can paste cards of any kind and press **Sort into fields**; each card moves to its `--ms1`, `--mk1` or `--md1` field (see [Cards (any kind)](#gui-cards-intake)).
+
 **At-least-one input (not a conjunction).** The `(required)` markers on `--ms1` / `--mk1` / `--md1` in the GUI form linked above are conditional-sourced: the form marks all three required only until you fill *any one* of them. Supply at least one card to run; you need not provide all three.
 
 ## Outline {#mnemonic-inspect-outline}

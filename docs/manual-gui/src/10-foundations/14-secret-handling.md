@@ -472,6 +472,44 @@ sessions (the modal returns on next launch). Per-flag suppression
 is **not** offered (would create an inconsistent default state across
 forms).
 
+## Load from file — a secret read from a file {#secret-load-from-file}
+
+Beside a secret field the GUI draws a **Load from file…** button. It
+opens the OS file dialog, reads the chosen file and makes its text the
+field's value, so a card or phrase kept in a file never has to pass
+through the clipboard. From then on the value is treated as a typed one:
+the mask, the reveal toggle, the run-confirm modal, persistence
+redaction, the exit sweep and the private channel all apply. The button
+sits beside every secret text field, every row of a repeating secret
+flag or positional, each [Cards (any kind)](#gui-cards-intake) row, a
+slot row while its subkey is secret (phrase, seedqr, entropy, ms1, wif,
+xprv), and a composite value while a secret node is chosen.
+
+What the GUI accepts from the file:
+
+- A regular file only: a symlink, FIFO, device or folder is refused
+  before it is opened, and again on the open handle.
+- At most 4096 bytes, strict UTF-8, with no byte-order mark and no NUL.
+- Exactly one trailing `\n` or `\r\n` is removed (the toolkit's own stdin
+  rule). Any other line break is refused ("one card or share per row"),
+  and so are an empty value, a value over 4094 bytes, and a value that
+  reads as a channel (`-` or `@env:…`). Other whitespace is kept.
+
+A refusal never names the path or shows a byte of the file. The answer
+applies only if the field is as it was when you clicked, and is dropped
+with a note otherwise. While a load is pending on a form, **Run**, both
+**Copy** buttons and the buttons that add or remove rows are disabled;
+the field's own **Cancel load** button stops that load, and a
+**Cancel loading** button beside the "Run disabled" line cancels every
+load on the form.
+
+After a load the field's undo history and reveal latch are cleared, and
+a line says the file is still on disk and your system may list it under
+recent files, until you edit the field or leave the form. The path is
+kept nowhere: not in the form state, `state.json` or the logs. On macOS
+and Windows a visible line says the value still goes on the command
+line, and on the fields that have a CLI file flag it names that flag.
+
 ## What the GUI deliberately does NOT do
 
 - The GUI does not **echo** typed secrets back to you in plaintext by

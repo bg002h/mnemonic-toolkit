@@ -20,12 +20,21 @@ Each render is produced by the pinned headless `gui-render` (the egui-free `--no
 - `[disabled]` marks a control the conditional-visibility engine has greyed out for the default field combination.
 - `[ slot editor: N rows ]` appears for subcommands that accept the repeating `--slot` flag.
 - `[reveal]` trails a masked secret row (`… -> <masked> [reveal]`) and stands for the reveal button beside that field in the live GUI — it is a control, not part of the value.
+- `[browse:open]`, `[browse:save]` or `[browse:dir]` trails a scalar path row and stands for the **Browse…** button beside that field in the live GUI: an open dialog for a file the CLI reads, a save dialog for a file it writes, a folder dialog for a directory. It is a control, not part of the value; the path field itself stays editable. The button writes the chosen path into the field and never opens or reads the file.
+- `[load]` follows `[reveal]` on a secret row and stands for the **Load from file…** button (see [Secret handling §14](#secret-load-from-file)).
+- `[ card intake: N rows ]` appears on `mnemonic inspect`, `repair` and `verify-bundle` and stands for the **Cards (any kind)** rows (see [Cards (any kind)](#gui-cards-intake)).
 
 ## Secret fields are masked (with a deliberate reveal)
 
 A flag the schema classifies secret renders its value as `<masked>` — never the real bytes — so every render reproduced in this manual carries no live key material. The worked examples in the subcommand chapters use only the canonical all-`abandon` BIP-39 test vector, which must never be funded.
 
 Each masked secret row also carries a trailing `[reveal]` marker in the render (`--passphrase text (secret) -> <masked> [reveal]`). That marker depicts the **reveal toggle** the live GUI draws beside every on-load-masked secret field: a deliberate, hold-to-reveal affordance for checking what you typed. It is display-only and does not change the masked default — see [Secret handling §14](#secret-reveal-toggle) for the full reveal model (hold-to-reveal, keyboard latch, auto-hide, and why every other surface stays masked regardless). The marker is the control's depiction; the value itself is still `<masked>`.
+
+## Cards (any kind) {#gui-cards-intake}
+
+`mnemonic inspect`, `mnemonic repair` and `mnemonic verify-bundle` also take cards as positional arguments on the command line, where each card finds its own kind. A positional has no private channel, so the GUI never emits one. Instead the form shows a **Cards (any kind)** block of masked rows: paste one card per row and press **Sort into fields**. Each card goes to the end of its `--ms1`, `--mk1` or `--md1` field, after the cards already there (on `verify-bundle` the order of the cards is the cosigner order), and from then on the field's own channel, mask and conditionals apply, so a sorted `ms1` card travels over a private channel as a typed one does.
+
+The sort is all or nothing, and a refusal names the row number, never the text. A row is refused if it holds a line break, more than one card, no `1` separator or an unknown prefix; if it is a second `ms1` card on `inspect` or `repair`, or an `--ms1` already holds one; and if its field is disabled (on `verify-bundle`, while `--bundle-json` is set). A row holding an `mk1` or `md1` card is also refused if it is not plain ASCII, if a later group starts with `ms` (an `ms1` card whose `1` was misread as `l` or `I`), or if it is longer than any card of its kind, so a damaged `ms1` card cannot ride along into the public field. **Run** and **Copy** are disabled while rows are unsorted. The rows are never saved, and the on-exit zeroize sweep clears them. The `xpub-search` positional `ms1` is not mirrored: `--ms1` and `--ms1-stdin` take the same input over a private channel.
 
 ## "(required)" is conditional-sourced
 

@@ -31,7 +31,10 @@ command-line `mnemonic repair` also repairs an `mt1` set (`--mt1`, read
 from `--in FILE` or stdin) and gained `--in`, `--out`, `--elide-prefix`,
 `--group-size`, `--separator` and `--allow-world-readable`, plus
 positional strings routed by HRP. This form shows `--mt1` and those
-six flags (sections below); it does not take positional strings.
+six flags (sections below). It does not emit positional strings; instead
+a **Cards (any kind)** intake takes pasted cards and sorts them into the
+`--ms1`, `--mk1` and `--md1` fields (see
+[Cards (any kind)](#gui-cards-intake)).
 `md repair`, `mk repair` and `mt repair`
 are hidden and deprecated in favour of `mnemonic repair`. On the command
 line an `ms1` card or an `mt1` string given as a positional is accepted

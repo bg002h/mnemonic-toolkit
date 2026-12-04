@@ -53,8 +53,9 @@ required (clap arg-group; missing or multiple → exit 64).
 ## `--decrypt-password-file` {#mnemonic-electrum-decrypt-decrypt-password-file}
 
 Path widget. Read the decryption password from a file (one trailing
-newline stripped). The OS file picker is not yet wired (FOLLOWUP
-`gui-file-picker-affordance`); the field accepts a path string. Keeps
+newline stripped). A **Browse…** button beside the field opens the OS
+open dialog and writes the chosen path into the field, which stays
+editable. Keeps
 the password off argv. One of the three mutually-exclusive password
 forms.
 
