@@ -641,11 +641,13 @@ fn mt1_world_readable_stdout_file_is_refused() {
 #[test]
 fn mt1_failed_writes_print_exactly_one_line_last() {
     let lead = "mnemonic: cannot write the output:";
-    for (redirect, want) in [
-        (">&-", REPAIRED | IO),
-        ("1</dev/null", REPAIRED | IO),
-        (">/dev/full", REPAIRED | IO),
-    ] {
+    // `/dev/full` is Linux only: macOS has none, and `>/dev/full` there fails
+    // in the shell before `mnemonic` runs (exit 1, "Permission denied").
+    let mut redirects = vec![(">&-", REPAIRED | IO), ("1</dev/null", REPAIRED | IO)];
+    if cfg!(target_os = "linux") {
+        redirects.push((">/dev/full", REPAIRED | IO));
+    }
+    for (redirect, want) in redirects {
         let script = format!("exec \"$0\" repair --mt1 --allow-world-readable {redirect}");
         let (code, err) = sh(&script, &corrected_set());
         assert_eq!(code, Some(want), "{redirect}: {err}");
@@ -660,6 +662,9 @@ fn mt1_failed_writes_print_exactly_one_line_last() {
         );
     }
     // A clean set and a failed write: 32 alone.
+    if !cfg!(target_os = "linux") {
+        return;
+    }
     let script = "exec \"$0\" repair --mt1 --allow-world-readable >/dev/full";
     let (code, err) = sh(script, &lines(&strings("uneven")));
     assert_eq!(code, Some(IO), "{err}");
