@@ -544,9 +544,31 @@ fn seed_prompt(hidden: bool) -> &'static str {
 pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
     stdin: &mut R,
 ) -> Result<Zeroizing<String>, ToolkitError> {
-    let _echo = if stdin_is_terminal() {
-        let (guard, hidden) = EchoOff::new();
-        eprintln!("{}", seed_prompt(hidden));
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        EchoOff::new,
+        &mut std::io::stderr(),
+    )
+}
+
+/// [`read_secret_multiline`] with its three environment inputs passed in, so a test can pin the
+/// branch a terminal that refuses `tcsetattr` takes: `echo_off` returns `(guard, hidden)`; when
+/// `hidden` is false the prompt says "(input will be visible)" and the read goes on (warn, never
+/// refuse; Brian's grade ruling for codex-tk-echo). `diag` receives the prompt.
+fn read_secret_multiline_with<R, G, W>(
+    stdin: &mut R,
+    is_terminal: bool,
+    echo_off: impl FnOnce() -> (G, bool),
+    diag: &mut W,
+) -> Result<Zeroizing<String>, ToolkitError>
+where
+    R: Read + ?Sized,
+    W: std::io::Write + ?Sized,
+{
+    let _echo = if is_terminal {
+        let (guard, hidden) = echo_off();
+        let _ = writeln!(diag, "{}", seed_prompt(hidden));
         Some(guard)
     } else {
         None
@@ -921,6 +943,47 @@ mod tests {
             seed_prompt(false),
             "Enter seed input (input will be visible); finish with EOF on a new line."
         );
+    }
+
+    /// codex-tk-echo (review tk271 s2 I-3): on a terminal whose echo cannot be hidden the read
+    /// WARNS and goes on: the typed seed is returned, the prompt says "(input will be visible)",
+    /// no error. A refusal on this branch fails here.
+    #[test]
+    fn secret_read_warns_and_goes_on_when_echo_cannot_be_hidden() {
+        let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(&mut input, true, || ((), false), &mut shown)
+            .expect("echo that cannot be hidden must warn, never refuse");
+        assert_eq!(&**got, "abandon about\n");
+        let shown = String::from_utf8(shown).unwrap();
+        assert!(shown.contains("input will be visible"), "{shown}");
+        assert!(!shown.contains("(hidden)"), "{shown}");
+    }
+
+    /// The hidden branch of the same seam: prompt says hidden, the guard is held for the read.
+    #[test]
+    fn secret_read_says_hidden_when_echo_is_off() {
+        let mut input = std::io::Cursor::new(b"x\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(&mut input, true, || ((), true), &mut shown).unwrap();
+        assert_eq!(&**got, "x\n");
+        assert!(String::from_utf8(shown).unwrap().contains("(hidden)"));
+    }
+
+    /// Not a terminal: no echo call, no prompt.
+    #[test]
+    fn secret_read_from_a_pipe_never_touches_echo_or_prompts() {
+        let mut input = std::io::Cursor::new(b"x\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(
+            &mut input,
+            false,
+            || -> ((), bool) { panic!("echo_off must not run for a pipe") },
+            &mut shown,
+        )
+        .unwrap();
+        assert_eq!(&**got, "x\n");
+        assert!(shown.is_empty());
     }
 
     /// codex-tk-echo: a pipe or file is read to EOF, every line, byte for byte; `read_seed_input`

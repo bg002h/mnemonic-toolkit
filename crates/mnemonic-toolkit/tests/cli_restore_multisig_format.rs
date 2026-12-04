@@ -331,3 +331,23 @@ fn taproot_format_descriptor_carries_nums_sortedmulti_a() {
         "taproot --format descriptor must carry the NUMS internal key: {out}"
     );
 }
+
+#[test]
+fn format_output_file_refuses_existing_file_and_keeps_it() {
+    let md1 = bundle_md1("wsh-sortedmulti", "mainnet");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("wallet.txt");
+    std::fs::write(&path, "existing data").unwrap();
+    let mut a = restore_args(&md1);
+    a.push("--format".into());
+    a.push("descriptor".into());
+    a.push("--output".into());
+    a.push(path.to_str().unwrap().into());
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .arg("--allow-argv-secret")
+        .args(&a)
+        .assert()
+        .code(32);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing data");
+}

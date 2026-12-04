@@ -854,3 +854,165 @@ fn repair_has_no_plain_stdin_reader() {
         }
     }
 }
+
+/// The id the bundle printed for account 3 is accepted by `verify-bundle --origin` (exit 0, check passed).
+#[test]
+fn verify_bundle_expect_wallet_id_matches_under_explicit_origin() {
+    let id = bundle_wallet_id_hex("bip84", "mainnet", "3").expect("id printed");
+    let out = mnemonic()
+        .args([
+            "bundle",
+            "--scheme",
+            "bip84",
+            "--network",
+            "mainnet",
+            "--md1-form",
+            "template",
+            "--account",
+            "3",
+            "--group-size",
+            "0",
+            "--slot",
+            &format!("@0.phrase={PHRASE_A}"),
+        ])
+        .assert()
+        .success();
+    let s = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let mut args: Vec<String> = [
+        "verify-bundle",
+        "--network",
+        "mainnet",
+        "--origin",
+        "m/84'/0'/3'",
+        "--expect-wallet-id",
+        &id,
+        "--slot",
+        &format!("@0.phrase={PHRASE_A}"),
+        "--json",
+    ]
+    .iter()
+    .map(|x| x.to_string())
+    .collect();
+    for l in s.lines() {
+        let l = l.trim();
+        for (p, f) in [("ms1", "--ms1"), ("mk1", "--mk1"), ("md1", "--md1")] {
+            if l.starts_with(p) {
+                args.push(f.into());
+                args.push(l.into());
+            }
+        }
+    }
+    let out = mnemonic().args(&args).assert().code(0);
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert!(
+        v["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["name"] == "wallet_id_match" && c["passed"] == true),
+        "{v}"
+    );
+}
+
+/// `export-wallet --from-import-json ... --output <existing>` keeps the existing file (second write site).
+#[test]
+fn export_wallet_import_json_output_refuses_existing_file_and_keeps_it() {
+    let fixture = "tests/fixtures/wallet_import/sparrow-multisig-2of3-p2wsh-sortedmulti.json";
+    let import = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args([
+            "import-wallet",
+            "--blob",
+            fixture,
+            "--format",
+            "sparrow",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(import.status.success());
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("existing.txt");
+    std::fs::write(&p, "existing data").unwrap();
+    mnemonic()
+        .args([
+            "export-wallet",
+            "--from-import-json",
+            "-",
+            "--format",
+            "sparrow",
+            "--output",
+        ])
+        .arg(&p)
+        .write_stdin(import.stdout)
+        .assert()
+        .code(32);
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "existing data");
+}
+
+/// Guard: every `--output` write site goes through the no-clobber writer (5 in restore, 2 in export-wallet).
+#[test]
+fn every_output_write_site_uses_the_no_clobber_writer() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let count = |f: &str, pat: &str| {
+        std::fs::read_to_string(root.join(f))
+            .unwrap()
+            .lines()
+            .filter(|l| l.contains(pat) && !l.trim_start().starts_with("//"))
+            .count()
+    };
+    assert_eq!(
+        count("src/cmd/restore.rs", "write_document(&args.output"),
+        5
+    );
+    assert_eq!(
+        count(
+            "src/cmd/export_wallet.rs",
+            "output_file::write_new_file(&args.output"
+        ),
+        2
+    );
+}
+
+/// Guard (review tk271 s2 I-3b): the number of echo-off reads in each verb that reads a secret
+/// from stdin is PINNED, so one site reverted to a plain `read_to_string` (while the file still
+/// names the echo-off reader elsewhere) changes a count and fails here. A new reader is added to
+/// the table on purpose. Per-site behaviour on a terminal is run by the pty rows in
+/// `cli_f687_passphrase_channels.rs`; this guard covers the sites those rows do not reach.
+#[test]
+fn echo_off_reader_site_counts_are_pinned() {
+    // (file, calls of read_seed_input( + read_secret_multiline( in non-comment code)
+    const SITES: &[(&str, usize)] = &[
+        ("src/cmd/restore.rs", 4),
+        ("src/cmd/convert.rs", 1),
+        ("src/cmd/derive_child.rs", 1),
+        ("src/cmd/final_word.rs", 1),
+        ("src/cmd/ms_shares.rs", 2),
+        ("src/cmd/seed_xor.rs", 2),
+        ("src/cmd/seedqr.rs", 2),
+        ("src/cmd/slip39.rs", 2),
+        ("src/cmd/nostr.rs", 1),
+        ("src/cmd/silent_payment.rs", 1),
+        ("src/cmd/verify_nonce.rs", 1),
+        ("src/cmd/addresses.rs", 1),
+        ("src/cmd/xpub_search/address_of_seed.rs", 1),
+        ("src/cmd/xpub_search/seed_intake.rs", 2),
+        ("src/slot_input.rs", 1),
+        ("src/cmd/repair.rs", 2),
+    ];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut wrong = vec![];
+    for (f, want) in SITES {
+        let src = std::fs::read_to_string(root.join(f)).unwrap();
+        let got = src
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .map(|l| {
+                l.matches("read_seed_input(").count() + l.matches("read_secret_multiline(").count()
+            })
+            .sum::<usize>();
+        if got != *want {
+            wrong.push(format!("{f}: {got} echo-off reads, pinned {want}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

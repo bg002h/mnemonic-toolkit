@@ -461,6 +461,40 @@ fn bughunt_tk_10_multisig_template_restore_honours_output_file() {
     );
 }
 
+/// codex-tk-overwrite (review tk271 s2 I-1): the multisig template completion
+/// (`emit_completed_multisig`) refuses an `--output` that already exists (exit 32) and keeps it.
+#[test]
+fn bughunt_tk_10_multisig_template_restore_output_refuses_existing_file() {
+    let cos = &[(SEED_A, 0u32), (SEED_B, 0u32)];
+    let md1 = emit_template_md1("wsh-sortedmulti", "2", cos);
+    let id = emit_template_wallet_id("wsh-sortedmulti", "2", cos);
+    let mk1_b = emit_cosigner_mk1("wsh-sortedmulti", "2", cos, 1);
+    let dir = tempfile::tempdir().unwrap();
+    let outfile = dir.path().join("existing.txt");
+    std::fs::write(&outfile, "existing data").unwrap();
+
+    let mut args = s(&["restore", "--network", "mainnet"]);
+    push_md1(&mut args, &md1);
+    args.extend(s(&[
+        "--from",
+        &format!("phrase={SEED_A}"),
+        "--account",
+        "0",
+        "--expect-wallet-id",
+        &id,
+        "--output",
+        outfile.to_str().unwrap(),
+    ]));
+    for c in &mk1_b {
+        args.push("--cosigner".into());
+        args.push(c.clone());
+    }
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, Some(32), "stdout: {stdout}\nstderr: {stderr}");
+    assert!(stderr.contains("already exists"), "{stderr}");
+    assert_eq!(std::fs::read_to_string(&outfile).unwrap(), "existing data");
+}
+
 // ===========================================================================
 // #10b — the candidate listing honours --output FILE too.
 // ===========================================================================
@@ -548,6 +582,44 @@ fn bughunt_tk_10b_candidate_list_honours_output_file() {
     assert_eq!(j["match_count"], 9, "run 3 json: {j}");
     assert_eq!(j["candidates"].as_array().map(Vec::len), Some(9));
     assert!(j.get("wallets").is_none(), "run 3: no wallets key: {j}");
+}
+
+/// codex-tk-overwrite (review tk271 s2 I-1): the candidate listing (`emit_candidate_list`)
+/// refuses an `--output` that already exists (exit 32) and keeps it.
+#[test]
+fn bughunt_tk_10b_candidate_list_output_refuses_existing_file() {
+    let cos = &[(SEED_A, 0u32), (SEED_B, 0u32), (SEED_C, 0u32)];
+    let md1 = emit_template_md1("wsh-multi", "2", cos);
+    let id = emit_template_wallet_id("wsh-multi", "2", cos);
+    let prefix = &id[..4];
+    let mk1_b = emit_cosigner_mk1("wsh-multi", "2", cos, 1);
+    let mk1_c = emit_cosigner_mk1("wsh-multi", "2", cos, 2);
+    let mk1_outsider = emit_cosigner_mk1("wsh-multi", "2", &[(SEED_A, 0), (PHRASE_A, 0)], 1);
+    let dir = tempfile::tempdir().unwrap();
+    let outfile = dir.path().join("existing.txt");
+    std::fs::write(&outfile, "existing data").unwrap();
+
+    let mut args = s(&["restore", "--network", "mainnet"]);
+    push_md1(&mut args, &md1);
+    args.extend(s(&[
+        "--from",
+        &format!("phrase={SEED_A}"),
+        "--own-account-max",
+        "256",
+        "--search-cosigner-subset",
+        "--expect-wallet-id",
+        prefix,
+        "--output",
+        outfile.to_str().unwrap(),
+    ]));
+    for c in mk1_b.iter().chain(mk1_c.iter()).chain(mk1_outsider.iter()) {
+        args.push("--cosigner".into());
+        args.push(c.clone());
+    }
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, Some(32), "stdout: {stdout}\nstderr: {stderr}");
+    assert!(stderr.contains("already exists"), "{stderr}");
+    assert_eq!(std::fs::read_to_string(&outfile).unwrap(), "existing data");
 }
 
 // ===========================================================================
