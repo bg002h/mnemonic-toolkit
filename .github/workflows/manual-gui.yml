@@ -264,7 +264,7 @@ jobs:
   # ---------------------------------------------------------------------------
   # Job 1c — verify-examples-gui (generated GUI form-render fidelity gate)
   #
-  # Regenerates the 66 committed structural form renders
+  # Regenerates the 86 committed structural form renders
   # (docs/manual-gui/transcripts/gui/<tab>-<sub>.gui — the ones the manual
   # embeds via `include="gui/<stem>.gui"`) with the PINNED, headless,
   # egui-free `gui-render` binary and byte-diffs == the committed tree
@@ -404,7 +404,7 @@ jobs:
           ls -lh build/m-format-gui-manual.pdf build/m-format-gui-manual.html \
                  build/gui_example.pdf build/gui_example.html
 
-      - name: Embed census — 66 figure PNGs are data-URI-embedded in the HTML
+      - name: Embed census — 86 figure PNGs are data-URI-embedded in the HTML
         # pandoc exits 0 with a WARNING on a missing image, so a green
         # `make html` proves nothing about embeds (visual-track plan I5);
         # the positive census is the gate. `src="data:image/png` matches
@@ -413,8 +413,8 @@ jobs:
         working-directory: docs/manual-gui
         run: |
           count=$(grep -o 'src="data:image/png' build/m-format-gui-manual.html | wc -l)
-          echo "embed census: ${count} data-URI PNG figures (expect 66)"
-          test "${count}" -eq 66
+          echo "embed census: ${count} data-URI PNG figures (expect 86)"
+          test "${count}" -eq 86
 
       - name: Embed census — every tutorial figure is data-URI-embedded in gui_example.html
         # Same positive-census discipline for the tutorial book. The

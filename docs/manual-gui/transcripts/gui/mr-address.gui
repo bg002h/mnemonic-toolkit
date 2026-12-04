@@ -1,0 +1,33 @@
+[ mr > address ]
+  --epoch                     number  (required) -> <unset>
+  --slot                      number  (required) -> <unset>
+  --shape                     number  -> <unset>
+  --index                     number  (required) -> <unset>
+  --keys                      text  (repeating) -> <empty>
+  --keys-file                 path  -> <empty> [browse:open]
+  --seeds-file                path  (repeating) -> <empty>
+  --seed-language             seat-row[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  (repeating) -> =<empty>
+  --accept-seed-language      seat-row  (repeating) -> =<empty>
+  --passphrase-file           seat-row(path:open)  (repeating) -> =<empty>
+  --height                    number  (required) -> <unset>
+  --time                      number  (required) -> <unset>
+  --accept-tip                checkbox  -> [ ] off
+  --change                    checkbox  -> [ ] off
+  --open-slot                 checkbox  -> [ ] off
+  --accept-clamped            checkbox  -> [ ] off
+  --reorder-slot              checkbox  -> [ ] off
+  --lockup-slot               checkbox  -> [ ] off
+  --lockup-no-window          checkbox  -> [ ] off
+  --accept-deadline           checkbox  -> [ ] off
+  --beyond-horizon            checkbox  -> [ ] off
+  --min-lead                  number  -> <unset>
+  --accept-stub-mismatch      checkbox  -> [ ] off
+  --accept-unconfirmed-seeds  checkbox  -> [ ] off
+  --seat-check                text  (repeating) -> <empty>
+  --min-deposit               number  -> <unset>
+  --compromised               checkbox  -> [ ] off
+  --card                      text  (repeating) -> <empty>
+  --kits-updated              text  -> <empty>
+  --network                   dropdown[main,signet,testnet,regtest]  -> main
+  mr1                         positional...  (required) -> <empty>
+  [ Run ]

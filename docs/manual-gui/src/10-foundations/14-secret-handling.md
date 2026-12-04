@@ -510,6 +510,14 @@ kept nowhere: not in the form state, `state.json` or the logs. On macOS
 and Windows a visible line says the value still goes on the command
 line, and on the fields that have a CLI file flag it names that flag.
 
+## The stdin field and masked output on the `mt` and `me` tabs {#secret-stdin-field}
+
+The `mt` and `me` tabs have a secret channel the other tabs do not: a verb that reads its main input on stdin, where that input is secret or bearer text, gets **one multi-line masked field** instead of a flag row. The verbs are `mt encode`, `mt decode`, `mt verify` and `mt inspect`, and `me ndef`, `me seal` and `me sysw-pack`. The field's text is sent on the child's standard input, never on the command line, and is never persisted. One trailing line end is dropped and a second is refused. A filled field disables `--in`, because those CLIs read `--in` and ignore stdin when given both. Off Linux the field is disabled and says to give the file in `--in`. These forms never offer `--allow-argv-secret`, and the `seal` and `sysw-pack` argument positionals (records on the command line) are not on the forms. See [the `mt` tab](#mt-stdin-field) and [the `me` tab](#me-stdin-field).
+
+The output pane hides what these verbs print that is bearer text, with a **Reveal** box and nothing saved: the stdout of `mt encode` and `mt decode`, of `me ndef` with `--hex` or `--base64`, and of `me sysw-show`. `me seal` and `me sysw-pack` print a generated passphrase on stderr; the pane always shows it, with a write-it-down note. **Copy** asks before it writes any of this to the clipboard. `me ndef --echo` is not on the form, because it would echo the input to stderr, unmasked.
+
+The `mr` tab (step 1) has no secret field. Its seeds and passphrases come only from files you pick; the GUI passes the path and never reads the file (see [the `mr` tab](#mr-no-typed-seeds)).
+
 ## What the GUI deliberately does NOT do
 
 - The GUI does not **echo** typed secrets back to you in plaintext by

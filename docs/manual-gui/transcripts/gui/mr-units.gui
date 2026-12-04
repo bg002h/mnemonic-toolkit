@@ -1,0 +1,6 @@
+[ mr > units ]
+  --scheme      text  -> <empty>
+  --shape       number  -> <unset>
+  --network     dropdown[main,signet,testnet,regtest]  -> main
+  template|mr1  positional...  -> <empty>
+  [ Run ]

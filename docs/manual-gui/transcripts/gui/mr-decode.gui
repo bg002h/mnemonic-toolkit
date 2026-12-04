@@ -1,0 +1,5 @@
+[ mr > decode ]
+  --card     text  (repeating) -> <empty>
+  --network  dropdown[main,signet,testnet,regtest]  -> main
+  mr1        positional...  (required) -> <empty>
+  [ Run ]

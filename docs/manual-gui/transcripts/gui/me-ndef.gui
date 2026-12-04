@@ -1,0 +1,8 @@
+[ me > ndef ]
+  --allow-world-readable  checkbox  -> [ ] off
+  --base64                checkbox  -> [ ] off
+  --hex                   checkbox  -> [ ] off
+  --in                    path  -> <empty> [browse:open]
+  --out                   path  (required) -> <empty> [browse:save]
+  [ stdin field ]
+  [ Run ]

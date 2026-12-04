@@ -1,0 +1,8 @@
+[ me > seal ]
+  --in           path  -> <empty> [browse:open]
+  --iterations   number  -> <unset>
+  --out          path  (required) -> <empty> [browse:save]
+  --plaintext    text  -> <empty>
+  --seal-secret  checkbox  -> [ ] off
+  [ stdin field ]
+  [ Run ]

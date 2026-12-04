@@ -4,7 +4,7 @@
 Wayland; GNOME, KDE Plasma, Sway, Hyprland, XFCE). It is a wgpu-based
 egui application: the underlying graphics stack uses Vulkan or OpenGL
 depending on what your driver exposes. Below covers binary install,
-the four CLI prerequisites, and the Linux-specific
+the CLI prerequisites, and the Linux-specific
 graphics-stack notes you may need.
 
 ## Prerequisites
@@ -19,8 +19,9 @@ graphics-stack notes you may need.
    Verify: `cargo --version && rustc --version`. (Distribution
    packages also work but tend to lag the pinned toolchain.)
 
-2. **The four constellation CLIs on your `$PATH`.** `mnemonic-gui`
-   requires `mnemonic`, `md`, `ms`, and `mk` to be already installed.
+2. **The constellation CLIs on your `$PATH`.** `mnemonic-gui`
+   requires `mnemonic`, `md`, `ms`, and `mk` to be already installed; `mt`,
+   `me` and `mr` each enable their own tab.
    Install them from the CLI manual's "Installing the toolkit"
    chapter, or in short:
 
@@ -32,6 +33,13 @@ graphics-stack notes you may need.
    pins, checked against that release's `SHA256SUMS`. Do not use
    `cargo install md-cli` (or `ms-cli`, `mk-cli`): the crates.io copies
    are several releases older than the GUI expects.
+
+   The installer installs six CLIs: `mnemonic`, `md`, `ms`, `mk`, `mt` and
+   `me` (the last two give the `mt` and `me` tabs). It does **not** install
+   `mr`: mnemonic-refugium is a private repository with no release archive,
+   so the `mr` tab stays disabled until an `mr` that passes the GUI's
+   identity probe is on your `$PATH` (see [the `mr` tab](#mr-availability)).
+   A tab whose CLI is missing is greyed out; the other tabs work.
 
    The installer puts the tags this GUI is built against in place; if you
    install the CLIs another way, stay at or above them
@@ -56,7 +64,7 @@ graphics-stack notes you may need.
 Path A — install from source via `cargo` (recommended pre-v1.0):
 
 ```sh
-cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.66.0 mnemonic-gui
+cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.67.0 mnemonic-gui
 ```
 
 Always pass `--tag`: without it cargo builds the repository's default

@@ -18,6 +18,8 @@ One source for the CLI versions the GUI manual names: the toolkit installer.
       GUI tag itself can never be ahead. While any entry exists, the manual
       must carry the `{#installer-ahead}` section that tells the reader, and
       it must not carry it otherwise.
+      The GUI's other three CLIs (mt, me, mr) are checked too: mt and me must
+      equal the installer's pins; mr (private, not installed) must be named.
   (b) Every CLI version the manual's prose names -- `mnemonic-toolkit-v0.13.0`,
       `ms-cli v0.2.1`, `Pinned: md 0.11.0`, `toolkit 0.104.0`, ... -- must
       equal that CLI's pin in pinned-upstream.toml (or its [installer-ahead]
@@ -111,6 +113,24 @@ def main() -> int:
                 errs.append(f"pinned-upstream.toml [installer-ahead] {key} = {decl} is not newer than [manual-gui] {got}")
         elif got != pins[cli]:
             errs.append(f"pinned-upstream.toml [manual-gui] {key} = {got}, but install.sh pins {pins[cli]}")
+    # The three CLIs the GUI v0.67.0 added. mt and me are installed by the
+    # installer, so their tags must equal its pins (no [installer-ahead] for
+    # them). mr is private with no release archive, so the installer has no pin
+    # for it: its row must exist and name an `mr-cli-v...` tag.
+    by_pkg = {m.group(1): m.group(2) for m in re.finditer(
+        r'echo "([a-z-]+)\|https://[^|"]+\|([^|"]+)\|[^|"]*\|[^"]*"', Path(a.install_sh).read_text())}
+    for key, pkg in (("mt-cli-tag-implied", "mt-cli"), ("me-tag-implied", "mnemonic-engrave")):
+        got = toml["manual-gui"].get(key)
+        if got is None:
+            errs.append(f"pinned-upstream.toml [manual-gui] {key} is missing")
+        elif pkg not in by_pkg:
+            errs.append(f"cannot read the {pkg} pin from {a.install_sh}")
+        elif got != by_pkg[pkg]:
+            errs.append(f"pinned-upstream.toml [manual-gui] {key} = {got}, but install.sh pins {by_pkg[pkg]}")
+    mr_tag = toml["manual-gui"].get("mr-cli-tag-implied")
+    if mr_tag is None or not mr_tag.startswith("mr-cli-v"):
+        errs.append(f"pinned-upstream.toml [manual-gui] mr-cli-tag-implied = {mr_tag!r}: want an `mr-cli-v...` tag "
+                    f"(the installer does not install mr, so there is no installer pin to compare)")
     if toml["mnemonic-gui"]["tag"] != pins["gui"]:
         errs.append(f"pinned-upstream.toml [mnemonic-gui] tag = {toml['mnemonic-gui']['tag']}, but install.sh pins {pins['gui']}")
 
