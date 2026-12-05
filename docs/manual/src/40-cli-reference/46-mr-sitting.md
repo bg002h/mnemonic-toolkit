@@ -742,11 +742,21 @@ Every plan ends with a wallet check, not only plans that name a closing file. Th
 
 ## The plates file and its password
 
-The sitting writes the plates file only encrypted, with a plates password it generates: a row `Plates password` after `Wallet check` (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends.
+The sitting writes the plates file only encrypted, with a plates password it generates: a row `Plates password` after `Wallet check` (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. The seed series' printable sheet is the one file that holds seeds in plaintext: see ST-W-01d.
 
 **ST-W-01c:**
 
 > Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the only file this program writes them to is the plates file, encrypted with your plates password, which it wipes when it ends. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
+
+**ST-W-01d:** (in place of ST-W-01, ST-W-01b and ST-W-01c once the seed series' print wrote its sheet; form (b)/(d) with active swap, (c)/(d) when the sheet could not be removed)
+
+> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed was a file in this program's memory, removed when you left the series, but your printer's queue can still hold every seed: clear it before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
+>
+> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed was a file in this program's memory, removed when you left the series, but your printer's queue and this computer's disk (swap) can still hold every seed: clear the queue before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
+>
+> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed is still a file in this program's memory, \<path\>, which this program could not remove when you left the series: delete it now; your printer's queue can still hold every seed: clear it before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
+>
+> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed is still a file in this program's memory, \<path\>, which this program could not remove when you left the series: delete it now; your printer's queue and this computer's disk (swap) can still hold every seed: clear the queue before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
 
 **ST-PW-01:**
 
