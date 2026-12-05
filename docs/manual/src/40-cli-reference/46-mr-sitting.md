@@ -742,7 +742,7 @@ Every plan ends with a wallet check, not only plans that name a closing file. Th
 
 ## The plates file and its password
 
-The sitting writes the plates file only encrypted, with a plates password it generates: a row `Plates password` after `Wallet check` (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. The seed series' printable sheet is the one plaintext file: see ST-W-01d.
+The sitting writes the plates file only encrypted, with a plates password it generates: a row `Plates password` after `Wallet check` (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. The seed series' printable sheet is the one file that holds seeds in plaintext: see ST-W-01d.
 
 **ST-W-01c:**
 
