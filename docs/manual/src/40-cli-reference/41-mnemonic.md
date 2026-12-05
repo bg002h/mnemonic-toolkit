@@ -512,7 +512,7 @@ Because the card carries no keys, the toolkit prints the wallet's
 (it is the only thing that pins the engraved template to *your* wallet);
 the printed convenience prefix is 4 bytes, but you may keep and later
 match a prefix of any length. The `restore with:` line printed beside it
-names the origin the id was computed over (`--account <n>` at a canonical
+names the network (`--network <network>`) and the origin the id was computed over (`--account <n>` at a canonical
 account path, else `--origin <path>`, written with `h` so it needs no
 shell quoting), so the command passes `--expect-wallet-id` on your wallet
 as printed. For a multisig template whose keys all sit at one path the line
