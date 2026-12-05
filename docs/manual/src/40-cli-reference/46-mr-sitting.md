@@ -207,6 +207,12 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 It is checked after the selector check (ST-V-08) and before the memory protections, the network test and every prompt, so nothing is asked and no secret is read.
 
+**ST-V-11:** (the plate is the phone wallet seed and its keys match, but the hand-back's phone wallet block records another length than the plate's or another parent than the plan's; `<reason>` says which; exit 1, no verify code)
+
+> mr-sitting: the phone wallet seed's plate matches, but the hand-back's phone wallet block does not: \<reason\>. No verify code: a card made from this hand-back would not regrow this seed from its parent. Next: verify with the hand-back the sitting wrote, unchanged
+
+`<reason>` is `it records <n> words, and this plate has <m>`, `it records parent seed <L>, and the plan's parent is seed <P>`, or `it records parent seed <L>, and the plan's parent is the brought key of <person> (<role>)`. The length is checked against the hand-back, not the plan: a sitting that answered `y` to ST-HOT-02 records the other length, and its plate verifies.
+
 ## `mr-sitting root`
 
 ### Synopsis
@@ -972,7 +978,7 @@ text above.
 | Code | Meaning |
 |---|---|
 | 0 | `sit`: the session ended at ST-END-02. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
-| 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); a well-formed hand-back that belongs to another plan. |
+| 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
 | 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13). |
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
