@@ -621,12 +621,24 @@ When `sit` or `practice` runs on a terminal of at least 80 columns and 24 rows, 
 | PgUp, PgDn | scroll the body | nothing | glossary: scroll by a page |
 | Ctrl-G | the glossary overlay | the glossary overlay | nothing |
 | Ctrl-Q, Ctrl-C | the quit question | the quit question | quit question: `n` |
-| `s` | the wallet check's waiting screen, while no wallet file is found: skip | nothing | nothing |
+| `s` | the wallet check's waiting screen, while no wallet file is found: skip; the first seed backup's screen, when it shows `S: all seed QRs (print/scan)`: the seed series (below) | nothing | nothing |
 | `c` | on the screen that keeps an answer: change the kept answer | nothing | nothing |
 | `b` | the dice-hand words screen: toggle | nothing | nothing |
 | `q` | the seed backup screen (below): open the paper backup viewer | nothing | nothing |
 
 On a plate step for a seed this sitting made (and for a brought seed with its own backup, after the line `Have the existing paper or steel backup ready for the next step.`), the full-screen view shows the task `Record the seed backup` with the line `Q: view backup (QR, words or text). Enter: continue with your copy.` Enter goes on; `Q` opens the private paper backup viewer (title `REFUGIUM  /  SEED BACKUP`), the viewer of `kit-view` for one seed. Its first QR is CompactSeedQR (the raw BIP-39 entropy); `F` switches it to a QR of the exact ms1 text, for scanners that read text. `T` shows the ms1 text, `D` the English words, `C` the hand-copy view; Esc closes it, and Ctrl-Q or Ctrl-C asks the quit question. A screenshot of either seed QR is a copy of the seed: keep it offline and private, and record the seed's title and keep any required passphrase separately. In line mode (no full-screen view) these screens are not offered; the step waits for Enter as before. The plate prompts ST-PL-01 and ST-PL-01b below end with the sentence `Press Enter when the plate is done` in line mode only; the full-screen view leaves that sentence out.
+
+On the first seed backup of the sitting, while every plate is still unchecked, that line reads `Q: view backup · S: all seed QRs (print/scan) · Enter: continue`, and `S` opens the seed series (`Seed backup series`), which checks every planned seed backup from one screen. Scan a seed's ms1 QR (or its hex; type `raw12` or `raw24` before a binary CompactSeedQR scan) or type its words; each seed read asks its passphrase, as a plate check does. `print` writes the private print sheet to the sitting's RAM-only folder (the sitting removes it when you leave the series), `view` shows each seed, and `single` goes back to checking one plate at a time. `camera` captures the whole sheet from a Linux MJPEG or YUYV camera into memory and leaves no file; the mr-sitting-stick has no camera support. `photo` reads a JPEG or PNG of the sheet from a file (up to 25 megapixels and 32 MiB). The seed series is the one exception to the plate screen's "photograph neither". The `photo` path prompt reads:
+
+> Photo path · This photo is a copy of every seed on the sheet: anyone who has it can restore those seeds. Copies of it are on the phone or camera that took it, in that phone's cloud photo backup if it is turned on, on this drive and on any computer that copied it. After this check, delete every copy. Enter the JPEG or PNG path on this computer or a mounted USB drive. Spaces are fine. Leave blank to go back.
+
+Every import whose path was given ends, whatever it found, with the line below, and the series' result screen repeats it when a photo was imported:
+
+> Delete the photo now from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from this drive and from any computer that copied it: it is a copy of every seed on the sheet.
+
+With no camera, `camera` says:
+
+> No accessible camera found. Connect a USB camera, or scan each seed with the scanner. A photo of the sheet is a copy of every seed on it; type photo to import one that already exists.
 
 While a closing check's run is in flight, the waiting screen takes only Ctrl-Q, Ctrl-C, Ctrl-G, PgUp and PgDn. On the `Hand-back` screen before the hand-back is written, Enter writes it.
 
