@@ -676,6 +676,27 @@ With no camera, `camera` says:
 
 > No accessible camera found. Connect a USB camera, or scan each seed with the scanner. A photo of the sheet is a copy of every seed on it; type photo to import one that already exists.
 
+Before the series shows, prints or reads any seed, it asks the holder of each brought seed whose plate question was not answered yet, one screen each:
+
+> Before the seed series shows or prints any seed, seed A's holder answers: y engraves a new plate for seed A and puts it in the series; n leaves seed A out of the series, and its plate step checks its own backup. this seed was brought with its own backup. Engrave a new plate for it? (y/n)
+
+`y` puts the seed in the series; `n` leaves it out, and the series lists it as `Left out (own backup, checked at its plate): seed A`. A left-out seed read in the series is not checked: the series shows that same line and asks no passphrase. The answer is kept: that seed's plate step does not ask the question again (go back to the step to change it).
+
+Each printed page begins with a line for you, the creator, then a dashed cut line, then the plate's name and its two QR codes. The line names the page and its plate, for example `Seed A · hand this page only to the holder of plate SEED A · do not copy` (a root's page: `Root 1 · hand this page only to the holder of root 1's plate · do not copy`). No page names a person. Cut along the dashed line and hand each page to its plate's holder.
+
+After `print` writes the sheet, the screen `Hand out the printed pages` shows this text, then the print line (`Private print sheet: …`), then one row per page, for example:
+
+> Give each page only to the holder of the plate its top line names, and mark it here when it is handed out. This series checks a seed only after its page is marked.
+>
+> [ ] Seed K: page 1
+> [ ] Seed A: page 2
+>
+> Shred any misprint or spare copy.
+>
+> Type a page number to mark it handed out (again to clear the mark). Enter: back to the series.
+
+Type a page's number when you hand it out (type it again to clear the mark); Enter goes back to the series. The series then ends with `Other choices: view, print, hand, single.`, and `hand` opens the list again. Printing again keeps the marks and opens the list again. While a page is unmarked, its seed read in the series is not checked and asks no passphrase: `Page 2 (Seed A) is not marked handed out: type hand and mark it, then scan it again.` `view`, each plate's own check and `mr-sitting verify` do not use the list. The marks end when you leave the series.
+
 While a closing check's run is in flight, the waiting screen takes only Ctrl-Q, Ctrl-C, Ctrl-G, PgUp and PgDn. On the `Hand-back` screen before the hand-back is written, Enter writes it.
 
 ## The wallet check
