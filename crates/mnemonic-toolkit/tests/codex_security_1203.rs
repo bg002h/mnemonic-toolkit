@@ -378,12 +378,12 @@ fn run_printed_restore_hint(origin: &str, scheme: &str) -> (String, std::process
         .to_string();
     // `restore --md1 <template> --from <seed> <ORIGIN FLAGS> [--expect-wallet-id <prefix>]`
     let flags = hint
-        .split_once("--from <seed>")
+        .split_once("--from phrase=-")
         .and_then(|(_, r)| r.split_once("[--expect-wallet-id"))
         .map(|(f, _)| f.trim().to_string())
         .expect("hint shape");
     let mut cmd = mnemonic();
-    cmd.args(["restore", "--network", "signet", "--from", "phrase=-"]);
+    cmd.args(["restore", "--from", "phrase=-"]);
     cmd.args(flags.split_whitespace());
     cmd.args(["--expect-wallet-id", &prefix]);
     for l in stdout.lines() {
@@ -447,7 +447,7 @@ fn bundle_restore_hint_for_scheme_bundle_names_the_account() {
         .unwrap();
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        stderr.contains("--from <seed> --account 3 [--expect-wallet-id "),
+        stderr.contains("--from phrase=- --network signet --account 3 [--expect-wallet-id "),
         "{stderr}"
     );
 }
@@ -554,12 +554,12 @@ fn run_printed_multisig_hint(b: &MultisigTemplateBundle) -> (String, std::proces
         .trim()
         .to_string();
     let flags = hint
-        .split_once("--from <seed>")
+        .split_once("--from phrase=-")
         .and_then(|(_, r)| r.split_once("[--expect-wallet-id"))
         .map(|(f, _)| f.trim().to_string())
         .expect("hint shape");
     let mut cmd = mnemonic();
-    cmd.args(["restore", "--network", "signet", "--from", "phrase=-"]);
+    cmd.args(["restore", "--from", "phrase=-"]);
     cmd.args(flags.split_whitespace());
     cmd.args(["--expect-wallet-id", &b.prefix]);
     for m in &b.md1 {

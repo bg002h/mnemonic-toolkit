@@ -1459,7 +1459,7 @@ fn emit_template_wallet_id_advisory<E: Write>(
     };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template> --from <seed> {origin_flag} [--expect-wallet-id {prefix}]"
+        "        restore with: restore --md1 <template> --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
 }
 
