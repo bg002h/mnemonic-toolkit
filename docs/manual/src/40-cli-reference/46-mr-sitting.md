@@ -1,8 +1,8 @@
 # `mr-sitting` (mr-sitting) reference
 
-<!-- cspell:ignore handback BOOTSEL picotool -->
+<!-- cspell:ignore handback BOOTSEL picotool qpzry tvdw khce -->
 
-The offline program of a Refugium sitting: `sit` makes or reads a plan's seeds and checks their plates, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a kit payload from mr-gui, and `erase-sealed` for the sealed payload of a sitting. `sit` itself ends with a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
+The offline program of a Refugium sitting: `sit` makes or reads a plan's seeds and checks their plates, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit or kit payload plan on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a kit payload from mr-gui, and `erase-sealed` for the sealed payload of a sitting. `sit` itself ends with a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
 
 ---
 
@@ -57,6 +57,8 @@ For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is:
 **ST-BR-01:**
 
 > type this seed's 12 or 24 words, or its ms1 string, on one line or several, then an empty line:
+
+A brought seed may also be given as its CompactSeedQR: a scanner in hex mode sends its 32 or 64 hex digits; in the full-screen view, type `raw12` or `raw24`, then scan in binary mode.
 
 **ST-BR-08:**
 
@@ -405,6 +407,12 @@ mr-sitting kit-write --kit <FILE>
 
 > mr-sitting: kit payload plan \<path\> line \<n\>: \<reason\>
 
+**ST-KIT-16:**
+
+> mr-sitting: \<path\> is a Refugium public kit, not a kit payload plan: kit-write writes only the plan mr-gui saves on its Engrave step (Save the kit payload plan…)
+
+(exit 2; it replaces ST-KIT-02 for a file whose line 1 is `# Refugium public kit v1`, the file `kit-view` reads.)
+
 **ST-KIT-03:**
 
 > mr-sitting: kit payload plan \<path\>: its digest line says \<given\>, but its records give \<computed\>: the plan changed after mr-gui wrote it; save it again from mr-gui
@@ -467,11 +475,11 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 
 | Flag | Purpose |
 |---|---|
-| `--kit <FILE>` | The kit payload plan file mr-gui saved (the file `kit-write` takes) |
+| `--kit <FILE>` | The public kit mr-gui exports (Backup kits: View public kit, then Export kit file), or the kit payload plan mr-gui saves on its Engrave step (the file `kit-write` takes) |
 | `--network <NETWORK>` | The network of the decoded wallet description: `main`, `signet`, `testnet` or `regtest`; default `signet` |
 | `-h, --help` | Print help |
 
-`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. It reads the plan with the checks of `kit-write` (ST-KIT-01 to ST-KIT-03, same exit codes), then shows one record at a time on the screen titled `REFUGIUM  /  KIT BACKUP`, headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
+`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, the file mr-gui exports) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
 
 The viewer's four views are listed on the left and chosen by key:
 
@@ -480,7 +488,7 @@ The viewer's four views are listed on the left and chosen by key:
 | `Q` | `QR code`: the record as one QR code, when the terminal is large enough for it (otherwise `Full QR needs <c> columns x <r> rows.`; a record too large for one QR says `Too large for one QR. Press T for exact text.`) |
 | `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). `N` or Space moves on one cell, `P` or Backspace back |
 | `T` | `Backup text`: the exact record text |
-| `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and any policy ID prefixes; for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T` |
+| `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and any policy ID prefixes; for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T`; for a card digest, seat key or seat check line of a public kit, a line naming it (the exact text is under `T`) |
 | `[`, `]` | the previous or next record (across cards); copy every part of a card, in order |
 | Up, Down, PgUp, PgDn | scroll |
 | Esc | close the viewer: exit 0 |
@@ -494,7 +502,27 @@ A card that cannot be decoded shows its reason under `D` (`Cannot decode key: <w
 
 > mr-sitting: kit-view needs an interactive terminal
 
-(stderr, exit 32; it comes after the plan is read and checked, so a bad plan gives ST-KIT-01 to ST-KIT-03 first.)
+(stderr, exit 32; it comes after the file is read and checked, so a bad file gives the refusals below first.)
+
+**ST-QV-07:**
+
+> mr-sitting: \<file\> is neither a public kit nor a kit payload plan (line 1 is not "# Refugium public kit v1" or "refugium-kit-payload 1"): in mr-gui, on Backup kits, press View public kit, then Export kit file, and open the file it saves
+
+**ST-QV-08:**
+
+> mr-sitting: \<file\> is a Refugium public kit in a version other than v1, the only one this mr-sitting reads: install the mr-sitting released with your mr-gui, then open the file again
+
+**ST-QV-09:**
+
+> mr-sitting: public kit \<file\> line \<n\>: \<reason\>: export the kit file again from mr-gui
+
+`<reason>` is `not a public record (an mr1, mk1 or md1 record, a card digest, a seat key or a seat check line)` (also for a line that is not UTF-8), or `a record of an <kind> card starts <kind> and then holds only the characters qpzry9x8gf2tvdw0s3jn54khce6mua7l`.
+
+**ST-QV-10:**
+
+> mr-sitting: public kit \<file\> holds no record: export the kit file again from mr-gui
+
+A file that cannot be read gives `mr-sitting: the kit file <file> cannot be read: <error>` (exit 32). ST-QV-07 to ST-QV-10 are exit 2, and all of them come before the terminal check.
 
 ## `mr-sitting kit-wipe`
 
@@ -943,9 +971,9 @@ text above.
 |---|---|
 | 0 | `sit`: the session ended at ST-END-02. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); a well-formed hand-back that belongs to another plan. |
-| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13). |
+| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13). |
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
-| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan or hand-back file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
+| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13). |
 | 128+N | A signal N during a session (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
