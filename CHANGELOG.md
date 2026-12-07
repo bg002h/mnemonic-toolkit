@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.111.0] — 2026-12-07
+
 - **argv secrets and codex32 errors (secret M/N batch 4).** An unquoted BIP-39 phrase (12+ words) is refused by position range (exit 8); a passphrase-class refusal names `@env:VAR` when stdin is taken; `inspect --ms1 @env:VAR` is read; codex32 errors no longer print the offending character; manual: What `mnemonic` wipes from memory.
 - **`--output` never overwrites (codex-tk-overwrite, data loss).** `restore` (all five write sites) and `export-wallet` write the
   document to a NEW file only: the path must not exist, so the file that supplied the seed on stdin, a regular file, a link or
