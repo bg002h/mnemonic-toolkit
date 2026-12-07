@@ -79,7 +79,7 @@ Rules:
    component). An existing regular file, a live or dangling symlink, or another hard-link name of some file is
    refused (T1), with nothing written and the old bytes and mode untouched; no temporary file is left. A parent
    directory that is a symlink is followed as named. `/dev/stdout` and `/dev/fd/N` are refused (T2: the temporary file
-   cannot be created there). The success-path stdout (the shares) is unchanged; the JSON body is unchanged.
+   cannot be created there). The `--json-out` file is written before any share reaches stdout, so a refusal (T1) or write failure (T2) exits 32 with stdout empty; on success stdout (the shares) and the JSON body are unchanged.
 2. **Durable at exit 0 (R9).** After `persist_noclobber`, `write_new_file` opens the destination directory and calls
    `sync_all` on it (Unix only; DECIDED: `std` cannot open a directory on Windows, which keeps today's behaviour). A
    failure there is T2 at exit 32, and the published file is left in place (DECIDED: it holds the complete body;
@@ -145,7 +145,7 @@ The author's scratch patch is saved at `/scratch/cache/cc1205-tk/fix-stage-a-src
    `seed_xor.rs:13` "`#[cfg(unix)]` permission-mode advisory on `--json-out`" becomes "`--json-out` written as a new
    owner-only file (`output_file::write_new_file`)"; `slip39.rs:15-16` "(Q5 fold extracts the world-readable advisory
    to `crate::secret_advisory::warn_if_world_readable`)" is deleted and `:30-32` (the `warn_if_world_readable` bullet)
-   becomes "- `--json-out` written as a new owner-only file (`output_file::write_new_file`)".
+   becomes "- `--json-out` written as a new owner-only file (`output_file::write_new_file`)". In both `run_split`s move the `if let Some(path) = &args.json_out { write_split_json(..)?; }` block above the loop that prints the shares (`seed_xor.rs:242`, `slip39.rs:590`, after `rendered` is built).
 4. `src/secret_advisory.rs`: delete `warn_if_world_readable` (`:52-78`), its unit tests
    `warn_if_world_readable_emits_for_0o644` and `warn_if_world_readable_silent_for_0o600`, the `use std::path::Path;`
    import, and module-doc item 2 (`:11-19`); "Three advisory classes live here" becomes "Two advisory classes live
@@ -259,13 +259,13 @@ Command (CI form, from the worktree):
 |---|---|---|
 | `cc1205_tk_r1_split_json_out_mode_seed_xor_new_file_owner_only` | umask 022, new path: exit 0, mode 0600, no `--json-out` text on stderr, body `operation: split` | `left: 420` (mode 0644) |
 | `cc1205_tk_r1_slip39_json_out_mode_new_file_owner_only` | the same for slip39 | `left: 420` |
-| `tk_json_out_clobber_seed_xor_existing_file_refused` | file 0640 with a marker: exit 32, stderr ends with T1 + newline, marker and mode 0640 kept, no temp file left | `left: Some(0)` (overwritten) |
+| `tk_json_out_clobber_seed_xor_existing_file_refused` | file 0640 with a marker: exit 32, stdout empty, stderr ends with T1 + newline, marker and mode 0640 kept, no temp file left | `left: Some(0)` (overwritten) |
 | `tk_json_out_clobber_slip39_existing_file_refused` | the same | `left: Some(0)` |
-| `tk_json_out_clobber_seed_xor_symlink_refused` | live symlink: exit 32, T1 naming the link, target marker kept | `left: Some(0)` |
+| `tk_json_out_clobber_seed_xor_symlink_refused` | live symlink: exit 32, stdout empty, T1 naming the link, target marker kept | `left: Some(0)` |
 | `tk_json_out_clobber_slip39_symlink_refused` | the same | `left: Some(0)` |
-| `tk_json_out_clobber_seed_xor_dangling_symlink_refused` | dangling symlink: exit 32, T1, the target is not created | `left: Some(0)` |
+| `tk_json_out_clobber_seed_xor_dangling_symlink_refused` | dangling symlink: exit 32, stdout empty, T1, the target is not created | `left: Some(0)` |
 | `tk_json_out_clobber_slip39_dangling_symlink_refused` | the same | `left: Some(0)` |
-| `tk_json_out_clobber_seed_xor_hard_link_refused` | second hard-link name of a 0644 file: exit 32, T1, marker and mode kept | `left: Some(0)` |
+| `tk_json_out_clobber_seed_xor_hard_link_refused` | second hard-link name of a 0644 file: exit 32, stdout empty, T1, marker and mode kept | `left: Some(0)` |
 | `tk_json_out_clobber_slip39_hard_link_refused` | the same | `left: Some(0)` |
 | `tk_json_out_clobber_seed_xor_dev_stdout_refused` (Linux) | `--json-out /dev/stdout`: exit 32, stderr contains `error: --json-out /dev/stdout: ` | `left: Some(0)` |
 | `cc1205_tk_restore_compact_md1_singlesig_matches_chunked` | bip44, bip84, bip86: compact md1 restore exits 0 with stdout and stderr byte-equal to the chunked-of-1 card's | `left: Some(2)`, `error: --md1 decode: wire-format version mismatch: got 2; accepted versions: 4, 8` |
@@ -364,6 +364,7 @@ Rows (appended to the stage A file; fixtures: the public legacy card `LEGACY_I8`
 |---|---|---|
 | `cc1205_tk_repair_mk1_invalid_card_clean` | `mnemonic repair --mk1 A --mk1 B`: exit 2, stderr contains `repair: error: this card is invalid (` | exit 0, stderr only the watch-only note (triage `red-row5.log`) |
 | `cc1205_tk_repair_mk1_invalid_card_corrected` | chunk 2 with one flipped symbol at data position 20: exit 18, the same line | exit 16 (triage `red-row5.log`) |
+| `cc1205_tk_repair_mk1_invalid_card_json` | `mnemonic repair --mk1 A --mk1 B --json`: exit 2, stdout JSON `not_a_card.kind == "invalid_card"` | exit 0, no `not_a_card` |
 
 Run by the author on `36240d65` (rows written as in the triage; file `/scratch/cache/cc1205-tk/stage_b_rows.rs`
 holds both stage B rows and the ms row; log `/scratch/cache/cc1205-tk/red-b.log`), command
@@ -377,7 +378,13 @@ Manual (stage B, `41-mnemonic.md`): the repair exit-code row `2` (`:4388` at `36
 `RepairError`; ...") gains, at its end before ` |`: "; also an mk1 card that decodes but is invalid (for example a
 depth-0 key with a parent fingerprint): `repair: error: this card is invalid (<reason>); it is read as written`
 (18 when a correction was applied)". CHANGELOG line (DECIDED): "- **`repair --mk1` flags an invalid card** (exit 2,
-or 18 when corrected), as `mk repair` does (mk-codec 0.6.0)."
+or 18 when corrected), as `mk repair` does (mk-codec 0.6.0).
+
+1. `41-mnemonic.md:4399-4401` (at `36240d65`), old: "`mk repair` exits `18` for a corrected card that fails mk-codec's validation. The toolkit does not run that check yet (its mk-codec predates it), so `mnemonic repair --mk1` exits `16` for that card." new: "`mnemonic repair --mk1` checks every decoded mk1 card against mk-codec's validation, as `mk repair` does: an invalid card exits `2`, or `18` when a correction was applied, with `repair: error: this card is invalid (<reason>); it is read as written`."
+
+2. `41-mnemonic.md:4705-4708`, after "`WireVersionMismatch`)" insert "; or, with `kind` `invalid_card`, at exit `2` (`18` when corrected), an mk1 card that decodes but fails mk-codec's validation (`mk repair --json` reports that card as a warning, not in `not_a_card`)".
+
+3. GUI `4i-repair.md:100`: "exit `22`" becomes "exit `22`; kind `invalid_card` at exit `2` or `18` for an `mk1` card that fails validation"; `:181` row `2`: before the closing ` |` insert ", **or** an `mk1` card that decodes but is invalid (for example a depth-0 key with a parent fingerprint; `18` when a correction was applied)"."
 
 ## 10. Coverage (ruling sentence to rows)
 
