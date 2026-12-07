@@ -211,7 +211,8 @@ parsed.)
 
 If the length is correct but a character is wrong, the codex32
 checksum gate rejects it — an out-of-charset or wrong-case symbol
-surfaces as a case/charset error (e.g. `InvalidCase`), and an
+surfaces as `mixed case` or `a character outside the codex32
+alphabet` (the character withheld), and an
 in-charset substitution surfaces as `invalid short checksum` with
 the input withheld. **The current binary does not emit a
 per-character "position N: invalid character" diagnostic**; it

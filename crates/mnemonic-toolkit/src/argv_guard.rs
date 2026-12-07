@@ -216,6 +216,9 @@ pub struct Finding {
     pub channel: String,
     /// Index in argv. argv[0] is the binary itself.
     pub position: usize,
+    /// E6: the last argv index of an unquoted-phrase window that starts at
+    /// `position`; `None` for a single argument.
+    pub through: Option<usize>,
 }
 
 /// The subcommand word — the first token at `argv[1..]` that does not begin
@@ -509,6 +512,37 @@ pub fn inspect(argv: &[String]) -> Verdict {
         i += 1;
     }
 
+    // E6 (architect-secret-mn-decisions-1124; architect-secmn-stops-tk-1206 R4):
+    // an unquoted phrase is twelve or more single-word tokens.
+    if let Some((first, last)) = phrase_window(argv) {
+        findings.push(Finding {
+            flag: "unquoted".to_string(),
+            class: class_of_token("phrase"),
+            channel: from_channel(&verb_words(argv), Some("phrase")),
+            position: first,
+            through: Some(last),
+        });
+    }
+
+    // architect-secmn-stops-tk-1206 R3: a passphrase-class remedy offers stdin
+    // only when stdin is free: no other argument reads it, and no other
+    // finding's remedy needs it.
+    let stdin_taken = argv
+        .iter()
+        .skip(1)
+        .any(|t| t == "-" || t.ends_with("=-") || (t.starts_with("--") && t.ends_with("-stdin")));
+    if stdin_taken || findings.len() > 1 {
+        for f in findings.iter_mut() {
+            if PASSPHRASE_CLASS.contains(&f.flag.as_str()) {
+                f.channel = format!(
+                    "{} @env:VAR   (stdin is needed elsewhere on this command line; \
+                     a single stdin cannot serve both)",
+                    f.flag
+                );
+            }
+        }
+    }
+
     if findings.is_empty() {
         return Verdict::Clean;
     }
@@ -521,6 +555,67 @@ pub fn inspect(argv: &[String]) -> Verdict {
     } else {
         Verdict::Refuse(findings)
     }
+}
+
+/// The flags whose remedy lists stdin first, then `@env:VAR` (`channel_for`).
+const PASSPHRASE_CLASS: [&str; 3] = ["--passphrase", "--bip38-passphrase", "--decrypt-password"];
+
+/// The shortest run of single-word argv tokens read as an unquoted phrase.
+const PHRASE_RUN: usize = 12;
+
+/// E6: the first run (lowest start) of [`PHRASE_RUN`] or more consecutive
+/// tokens after argv[0] that are each a word of ONE shipped BIP-39 list,
+/// trimmed and lowercased; its first and last argv positions. A window, never
+/// a single word, so `bundle` and `help` stand. `word-card` is exempt: its
+/// `--decode <WORD>...` takes Word-Card words, English BIP-39 words that
+/// carry public mk1/md1 material (word_card.rs module doc).
+fn phrase_window(argv: &[String]) -> Option<(usize, usize)> {
+    if subcommand_word(argv) == Some("word-card") {
+        return None;
+    }
+    // The verb word(s) never count (`bundle`, `repair`, `split` are BIP-39
+    // words): a run may start at argv[1] only when that token is not a verb.
+    let verb_len = verb_words(argv)
+        .split(' ')
+        .filter(|w| !w.is_empty())
+        .count();
+    let verb_at = argv
+        .iter()
+        .skip(1)
+        .position(|t| !t.starts_with('-'))
+        .map_or(0, |p| p + 1);
+    let norm: Vec<String> = argv
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            if verb_len > 0 && (verb_at..verb_at + verb_len).contains(&i) {
+                String::new()
+            } else {
+                t.trim().to_lowercase()
+            }
+        })
+        .collect();
+    let mut best: Option<(usize, usize)> = None;
+    for lang in bip39::Language::ALL.iter().copied() {
+        let mut i = 1;
+        while i < norm.len() {
+            if lang.find_word(&norm[i]).is_none() {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < norm.len() && lang.find_word(&norm[i]).is_some() {
+                i += 1;
+            }
+            if i - start >= PHRASE_RUN {
+                if best.is_none_or(|(s, _)| start < s) {
+                    best = Some((start, i - 1));
+                }
+                break;
+            }
+        }
+    }
+    best
 }
 
 /// `repair --ms1` with its value omitted (`--ms1 --in FILE` reads the ms1
@@ -589,6 +684,7 @@ fn shapeless(
         class: class_of_token(""),
         channel: channel_for(flag, sub, None, argv)?,
         position,
+        through: None,
     })
 }
 
@@ -621,6 +717,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 class: class_of_token(token),
                 channel: channel_for("--from", sub, Some(&format!("{token}=")), argv)?,
                 position,
+                through: None,
             })
         }
         Shape::SlotEquals => {
@@ -649,6 +746,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 class: class_of_token(subkey),
                 channel: channel_for("--slot", sub, Some(&format!("@{index}.{subkey}=")), argv)?,
                 position,
+                through: None,
             })
         }
         Shape::Share => {
@@ -670,6 +768,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                     class: class_of_token(token),
                     channel: channel_for("--share", sub, Some(&format!("{token}=")), argv)?,
                     position,
+                    through: None,
                 });
             }
             if is_private_channel_value(value, true) || crate::argv_shape::looks_like_ms1(value) {
@@ -680,6 +779,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 class: "a share of a seed (recovers the secret with K others)",
                 channel: channel_for(entry.flag, sub, None, argv)?,
                 position,
+                through: None,
             })
         }
         Shape::Whole { class, sentinel } => {
@@ -693,6 +793,7 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
                 class,
                 channel: channel_for(entry.flag, sub, None, argv)?,
                 position,
+                through: None,
             })
         }
     }
@@ -719,11 +820,19 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
 pub fn refusal_message(findings: &[Finding]) -> String {
     let mut s = String::new();
     for f in findings {
-        s.push_str(&format!(
-            "argument {} on ARGV ({}) is {}. Nothing about it is \
-             printed here.\n      ",
-            f.position, f.flag, f.class,
-        ));
+        match f.through {
+            // E6: engrave's plural subject (me-cli main.rs, f9f4e914).
+            Some(last) => s.push_str(&format!(
+                "arguments {} through {last} on ARGV ({}) are {}. Nothing about \
+                 them is printed here.\n      ",
+                f.position, f.flag, f.class,
+            )),
+            None => s.push_str(&format!(
+                "argument {} on ARGV ({}) is {}. Nothing about it is \
+                 printed here.\n      ",
+                f.position, f.flag, f.class,
+            )),
+        }
     }
     s.push_str(
         "Refused BEFORE the command line was parsed; nothing was read and \
@@ -868,7 +977,7 @@ mod tests {
             assert!(matches!(inspect(&argv(a)), Verdict::Clean), "{a:?}");
         }
         // ...and a literal is still refused, naming all three channels.
-        let f = findings(&["convert", "--bip38-passphrase", "pw", "--from", "wif=x"]);
+        let f = findings(&["convert", "--bip38-passphrase", "pw", "--from", "xpub=x"]);
         assert_eq!(f[0].flag, "--bip38-passphrase");
         assert!(
             f[0].channel.contains("--bip38-passphrase -"),

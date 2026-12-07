@@ -93,7 +93,39 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
                 string.chars().count()
             )
         }
-        ms_codec::Error::Codex32(c) => format!("ms1 codex32: {:?}", c),
+        // architect-secmn-stops-tk-1206 R1: no catch-all. A variant that carries
+        // a character of the input names the fault and withholds the character
+        // (the InvalidChecksum rule above); a new upstream variant fails to compile.
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::Field(_)) => {
+            "ms1 codex32: invalid character (input withheld)".to_string()
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::IdNotLength4(n)) => {
+            format!("ms1 codex32: id field must be 4 chars, got {n}")
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::IncompleteGroup(n)) => format!(
+            "ms1 codex32: incomplete bit group at end of payload (got {n} bits; max 4 allowed)"
+        ),
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidLength(n)) => {
+            format!("ms1 codex32: string length {n} is not a valid codex32 length")
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidChar(_)) => {
+            "ms1 codex32: a character outside the codex32 alphabet (input withheld)".to_string()
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidCase(_, _)) => {
+            "ms1 codex32: mixed case (a codex32 string is all lower case or all upper case; input withheld)"
+                .to_string()
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidThreshold(_)) => {
+            "ms1 codex32: threshold character invalid (must be '0' or '2'-'9'; input withheld)"
+                .to_string()
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidThresholdN(n)) => {
+            format!("ms1 codex32: threshold value {n} invalid (must be 0 or 2-9)")
+        }
+        ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidShareIndex(_)) => {
+            "ms1 codex32: share index invalid for threshold 0 (BIP-93 requires 's'; input withheld)"
+                .to_string()
+        }
         ms_codec::Error::WrongHrp { got } if crate::repair::hrp_is_echoable(got) => {
             format!("ms1 wrong HRP: got {:?}, expected \"ms\"", got)
         }
@@ -756,6 +788,22 @@ mod tests {
             let m = friendly_ms_codec(&e);
             assert!(m.contains(needle), "expected {needle:?} in: {m}");
             assert!(!m.contains("Mismatched"), "variant name leaked: {m}");
+        }
+    }
+
+    #[test]
+    fn secmn_tk_codex32_char_variants_withhold_the_char() {
+        use ms_codec::codex32::{Case, Error as C, Fe};
+        for e in [
+            C::InvalidChar('Z'),
+            C::InvalidCase(Case::Lower, 'Z'),
+            C::InvalidThreshold('Z'),
+            C::InvalidShareIndex(Fe::Z),
+        ] {
+            let m = friendly_ms_codec(&ms_codec::Error::Codex32(e));
+            assert!(m.starts_with("ms1 codex32: "), "{m}");
+            assert!(m.ends_with("input withheld)"), "{m}");
+            assert!(!m.contains('Z') && !m.contains('z'), "{m}");
         }
     }
 
