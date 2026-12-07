@@ -41,7 +41,9 @@ graphics-stack notes you may need.
    identity probe is on your `$PATH` (see [the `mr` tab](#mr-availability)).
    A tab whose CLI is missing is greyed out; the other tabs work.
 
-   The installer puts the tags this GUI is built against in place; if you
+   The installer puts the tags this GUI is built against in place, or
+   newer ones where it has moved ahead (see
+   [When the installer is ahead of the GUI](#installer-ahead)); if you
    install the CLIs another way, stay at or above them
    (see [Version pinning](#version-pinning)). Verify with
    `mnemonic --version` etc.

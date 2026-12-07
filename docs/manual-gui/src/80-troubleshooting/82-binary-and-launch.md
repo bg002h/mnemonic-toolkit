@@ -33,8 +33,8 @@ for this manual:
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs exactly these releases, except `mr`, which
-it does not install. Run each
+The toolkit installer installs these releases, except a newer `ms` (next
+section) and `mr`, which it does not install. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -45,10 +45,31 @@ Linux; none on macOS and Windows, where secret fields are disabled), warns that 
 with that binary either, and asks you to install the pinned version or
 newer so that it is the one found first on the search path. A Run with
 no secret is not checked. The GUI's secret channels were measured
-against exactly these binaries, so an older release can misread or
+against exactly these binaries (`ms` 0.24.0 changes none of them: the
+schema is byte-identical), so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
-Re-run the toolkit installer to put its releases in place.
+Re-run the toolkit installer to put its releases in place; the next
+section lists the one it installs newer than these.
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than
+this GUI was built against: `ms-cli-v0.24.0` (the GUI's label reads
+`Pinned: ms 0.23.0`). `mnemonic`, `md`, `mk`, `mt` and `me` are the
+pinned releases. The forms run unchanged except as listed below, and
+`ms --version` printing 0.24.0 is expected. The `ms` schema the GUI
+reads is byte-identical between the two releases, so no form gains or
+loses a field. One output differs: the item below. The other 0.24.0
+changes (the wording of two argv errors, a refusal of an unquoted
+phrase on argv) concern a secret on the command line, which this GUI
+never puts there (it never adds `--allow-argv-secret`, on any OS), so
+no form shows them.
+
+- **The version in a hashlock card.** The Hashlock form's output panel
+  (the card on stderr) says `try each method that shipped with the
+  version named on this card (ms-cli 0.24.0)` where 0.23.0 said `ms-cli
+  0.23.0`. The digest on stdout and the exit code are unchanged.
 
 ## When the GUI is older than the CLI
 
