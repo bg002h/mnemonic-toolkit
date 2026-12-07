@@ -161,23 +161,31 @@ git push origin "HEAD:refs/heads/ci/staging"
 
 # An empty `gh` result is a RACE, never a conclusion (measured: runs can take
 # ~30 s to appear). Poll for existence before polling for completion.
+#
+# Runs are listed by BRANCH (ci/staging) and matched on headSha EXACTLY here, not
+# with `gh run list --commit`: on 2026-12-02 that filter returned [] for runs that
+# existed (run 46942303837, headSha 74047cf9..., branch ci/staging) and
+# cut-release.sh --push died three times at the FATAL below.
+tip_runs() {  # JSON array of the ci/staging runs whose headSha is exactly $TIP
+  gh run list --repo "$SLUG" --branch ci/staging --limit 100 \
+    --json databaseId,name,status,conclusion,headSha \
+    --jq "[.[]|select(.headSha==\"$TIP\")]"
+}
 for _ in $(seq 1 30); do
-  [ "$(gh run list --repo "$SLUG" --commit "$TIP" --json databaseId -q 'length' 2>/dev/null || echo 0)" != "0" ] && break
+  [ "$(tip_runs 2>/dev/null | jq 'length' 2>/dev/null || echo 0)" != "0" ] && break
   sleep 10
 done
-if [ "$(gh run list --repo "$SLUG" --commit "$TIP" --json databaseId -q 'length' 2>/dev/null || echo 0)" = "0" ]; then
+if [ "$(tip_runs 2>/dev/null | jq 'length' 2>/dev/null || echo 0)" = "0" ]; then
   echo "FATAL: no workflow run appeared for $TIP after 5 minutes" >&2; exit 1
 fi
 
 echo "== waiting for every run on $TIP to conclude"
 for _ in $(seq 1 180); do
-  PENDING="$(gh run list --repo "$SLUG" --commit "$TIP" --json status \
-             -q '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1)"
+  PENDING="$(tip_runs 2>/dev/null | jq '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1)"
   [ "$PENDING" = "0" ] && break
   sleep 10
 done
-gh run list --repo "$SLUG" --commit "$TIP" --json name,conclusion \
-  -q '.[]|"   \(.name) -> \(.conclusion)"'
+tip_runs | jq -r '.[]|"   \(.name) -> \(.conclusion)"'
 
 # Judge the commit the way the branch rule does: by CHECK RUNS on the SHA
 # (a required context is a check-run name), not by workflow job listings.
@@ -187,7 +195,7 @@ gh run list --repo "$SLUG" --commit "$TIP" --json name,conclusion \
 #   1. It took the FIRST job whose name matched a context, so an older failed
 #      run on a re-staged SHA shadowed the newer pass ("CI is not green" for a
 #      commit whose latest run was green).
-#   2. It waited only for the workflow runs `gh run list --commit` returned. A
+#   2. It waited only for the workflow runs the run listing returned. A
 #      check run still in progress on the SHA (from a parallel staging of the
 #      same commit) was not waited for, and the final push printed
 #      "Bypassed rule violations" even though every run later ended green.
