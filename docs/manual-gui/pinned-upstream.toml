@@ -172,3 +172,6 @@ mk-cli-tag-implied  = "mk-cli-v0.19.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.3"
 mt-cli-tag-implied  = "mt-cli-v0.4.0"
 me-tag-implied      = "v0.15.0"
+
+[installer-ahead]
+toolkit-tag-implied = "mnemonic-toolkit-v0.111.0"
