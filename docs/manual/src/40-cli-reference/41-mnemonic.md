@@ -73,7 +73,7 @@ nothing and the entry is written back when you exit.
 | `--phrase <value>` | `--phrase-stdin` |
 | `--secret <value>` | `--secret-stdin` |
 | `--digits <value>` | `--digits -` |
-| `--ms1 <value>` (on `inspect` / `repair`) | `--ms1 -` (warned, not refused, on argv) |
+| `--ms1 <value>` (on `inspect` / `repair`) | `--ms1 -`, or `--ms1 @env:VAR` (warned, not refused, on argv) |
 | `--ms1 <value>` (on `xpub-search`) | `--ms1-stdin` (warned, not refused, on argv) |
 | `--ms1 <value>` (on `verify-bundle`) | `--ms1 -` (one card on stdin), or `--ms1 @env:VAR` (warned, not refused, on argv) |
 | `--ms1 <value>` (on `import-wallet`) | `--ms1 @env:VAR` (warned, not refused, on argv) |
@@ -84,13 +84,23 @@ nothing and the entry is written back when you exit.
 Only **one** input per invocation can come from stdin. When a command
 needs two or more secrets at once — a multi-cosigner `bundle`, or
 `ms-shares combine` with K ≥ 2 shares — use the `@env:VAR` sentinel where
-the flag supports it, or `--allow-argv-secret`.
+the flag supports it, or `--allow-argv-secret`. When another argument on
+the same command line already reads stdin, or another refused argument's
+channel needs it, the refusal names only the `@env:VAR` form for
+`--passphrase`, `--bip38-passphrase` and `--decrypt-password`.
 
 `@env:VAR`, on every flag that accepts it, means the value of `VAR`: a variable whose value is
 `-` is that one-character value, never a request to read stdin.
 
 Watch-only material (`--from xpub=`, `--slot @N.xpub=`, `mk1` and `md1`
 cards) is **not** refused: a leak there costs privacy, not the money.
+
+An unquoted phrase is refused too: twelve or more arguments in a row that
+are each a word of one BIP-39 wordlist. The refusal names the first and
+last position (`arguments 2 through 13 on ARGV (unquoted) are a BIP-39
+phrase`), never a word, and exits `8`. The verb itself never counts. A single word is never
+refused, and `word-card --decode <WORD>...` is exempt (Word-Card words
+carry public material).
 
 **An `ms1` share, an `mt1` string and a raw transaction on argv are warned
 about, not refused** (the value-shape layer). Any argument that reads as an
@@ -228,6 +238,19 @@ proceeds exactly as it did before. `--share` (on `ms-shares combine`,
 `slip39 combine` and `seed-xor combine`) and `--ms1` (on `verify-bundle`
 and `import-wallet`) are refused like the rest: a K-of-N recovery passes
 one share with `-` and every further share with `@env:VAR`.
+
+## What `mnemonic` wipes from memory {#memory-wipe}
+
+`mnemonic` writes zeros over every block of memory it frees, and it moves
+a block it resizes and wipes the old one, so a copy of a secret that the
+toolkit's Rust code makes and frees does not stay in freed memory. It does
+not wipe live buffers, the stack, or memory that C or C++ libraries or the
+OS allocate outside it. Three upstream types leave copies there that
+`mnemonic` cannot reach: an extended private key (`bitcoin`'s `Xpriv`) and
+a private key (`secp256k1`'s `SecretKey`) are plain copyable values that
+are not wiped when dropped, and the `bip38` crate keeps its scrypt and AES
+working state on the stack. Those copies can stay in memory until it is
+reused. `ms` uses the same allocator and has the same limit.
 
 ---
 
@@ -4988,7 +5011,7 @@ mnemonic inspect [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md
 
 | Flag | Purpose |
 |---|---|
-| `--ms1 <MS1>` | single `ms1` chunk to inspect; use `-` to read one chunk from stdin; may be combined with `--mk1` / `--md1` (one HRP per card; per D35); a second ms1 (positional or stdin line) is refused (exit 64) |
+| `--ms1 <MS1>` | single `ms1` chunk to inspect; use `-` to read one chunk from stdin, or `@env:VAR` to read it from the environment; may be combined with `--mk1` / `--md1` (one HRP per card; per D35); a second ms1 (positional or stdin line) is refused (exit 64) |
 | `--mk1 <MK1>` | one or more `mk1` chunks (repeating flag); use `-` for stdin |
 | `--md1 <MD1>` | one or more `md1` chunks (repeating flag); use `-` for stdin |
 | `--json` | emit a single JSON envelope on stdout instead of the text-form report |

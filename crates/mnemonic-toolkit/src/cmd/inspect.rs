@@ -30,7 +30,8 @@ use std::io::{Read, Write};
         .multiple(true),
 ))]
 pub struct InspectArgs {
-    /// Single ms1 chunk to inspect. Use `-` to read one chunk from stdin.
+    /// Single ms1 chunk to inspect. Use `-` to read one chunk from stdin,
+    /// or `@env:VAR` to read it from the environment.
     /// May be combined with --mk1 / --md1 per D35.
     #[arg(long, value_name = "MS1")]
     pub ms1: Option<String>,
@@ -85,6 +86,35 @@ impl CardArgs for InspectArgs {
     }
 }
 
+/// `InspectArgs` with a resolved `--ms1 @env:VAR` moved to the private ms1
+/// list (no argv advisory, no flag-HRP check), as `repair` routes it.
+struct EnvResolved<'a> {
+    args: &'a InspectArgs,
+    env_ms1: Vec<String>,
+}
+
+impl CardArgs for EnvResolved<'_> {
+    fn ms1(&self) -> Option<&String> {
+        if self.env_ms1.is_empty() {
+            self.args.ms1.as_ref()
+        } else {
+            None
+        }
+    }
+    fn mk1(&self) -> &[String] {
+        &self.args.mk1
+    }
+    fn md1(&self) -> &[String] {
+        &self.args.md1
+    }
+    fn extra_strings(&self) -> &[String] {
+        &self.args.extra_strings
+    }
+    fn private_ms1(&self) -> &[String] {
+        &self.env_ms1
+    }
+}
+
 pub fn run<R: Read, W: Write, E: Write>(
     args: &InspectArgs,
     stdin: &mut R,
@@ -101,8 +131,17 @@ pub fn run<R: Read, W: Write, E: Write>(
     // the repair short-circuit (which exits with the repair's own status).
     let effective_no_auto_repair = crate::repair::resolve_no_auto_repair(no_auto_repair);
 
+    // `--ms1 @env:VAR` is a private channel here as on `repair`
+    // (design/SPEC_repair_move.md §2.1; architect-secmn-stops-tk-1206 R2).
+    let env_ms1: Vec<String> = match &args.ms1 {
+        Some(v) if v.starts_with("@env:") => {
+            vec![crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?]
+        }
+        _ => Vec::new(),
+    };
+    let resolved = EnvResolved { args, env_ms1 };
     // `inspect` has no indel mode; always keep the strict typed-flag HRP gate.
-    let groups = repair::resolve_groups(args, "inspect", stdin, stderr, false)?;
+    let groups = repair::resolve_groups(&resolved, "inspect", stdin, stderr, false)?;
     let mut kinds: Vec<crate::secret_advisory::OutputClass> = Vec::new();
 
     // P2.3 (pathless partial-decode): the unresolved-origin `@N` indices of the
