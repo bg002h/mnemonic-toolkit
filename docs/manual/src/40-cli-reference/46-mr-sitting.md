@@ -104,6 +104,10 @@ A brought seed may also be given as its CompactSeedQR: a scanner in hex mode sen
 
 > the same passphrase again:
 
+In the full-screen terminal, an answer whose bytes are not UTF-8 text is never turned into a replacement character (a passphrase would derive another wallet): the answer is refused, the line is cleared and the question is asked again, with this line shown (secmn pp-s1-1):
+
+> this answer holds a character that is not UTF-8 text (set the terminal to UTF-8): type it again
+
 **ST-HOT-09:**
 
 > has seed \<L\> made a phone wallet for another card before? (y/n) n: this card records, as \<person\>'s word, that it never has; y: no phone wallet in this sitting
@@ -378,6 +382,10 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 > mr-sitting cannot serve the SeedHammer emulator here. Type none to cut no steel plate in this practice
 
+**ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before ST-END-02, ST-END-03 or ST-END-04, when the emulator page was served and the emulator file was written)
+
+> Close the emulator's browser tab now: it keeps this practice's payload until it is closed.
+
 **ST-PF-11:**
 
 > Shown: practice words, which are published: engrave or keep none of them; this practice's steel plates step cuts them only in the SeedHammer emulator. A real holder writes or engraves them now, seen by no one. Case: \<case tags\>
@@ -633,7 +641,7 @@ pills: Entropia pills: pills drawn one at a time, each landing on a word that gi
 passphrase: an extra secret typed with a seed's words. The same words with another passphrase make another wallet; empty means none. No plate holds it: its holder keeps it in memory or apart from every plate.
 ms1: an ms1 string is the same seed as its words, written another way (codex32, BIP-93): either one alone restores the seed.
 plate: a seed's words and its ms1 string, written on paper or engraved on steel under the plate's title. It restores that seed, so it is a secret.
-plates-file: the plates file is the sealed payload mr-sitting writes to the SeedHammer for the steel plates, encrypted with the plates password and kept only in this computer's RAM. It is wiped when the sitting ends.
+plates-file: the plates file is the sealed payload mr-sitting writes to the SeedHammer for the steel plates, encrypted with the plates password. On this computer it is kept only in RAM and wiped when the sitting ends; the copy written to the SeedHammer stays in it until it is erased (the Steel plates step erases it, or mr-sitting erase-sealed).
 phone-wallet: the phone wallet seed is made from its holder's seed by BIP-85, for a phone wallet app or mr-gui's hot wallet, with a letter no other seed of the wallet card has.
 bip85: BIP-85 is a published way to make child seeds from a seed: the same seed always gives the same child at the same number.
 hand-back: the hand-back is the file the sitting writes for mr-gui: each seed's public keys and fingerprints, and no secret. mr-gui makes the wallet card from it.
@@ -965,7 +973,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 **ST-SH-22:**
 
-> the SeedHammer was not erased and may still hold this sitting's sealed payload; mr-sitting goes on without erasing it. Keep the SeedHammer in your custody: before it leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed until it says the region reads back blank, then destroy the plates password paper. If the SeedHammer is already out of your custody, your seeds stand while the plates password paper is in your custody: destroy it when this sitting ends. If that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it. Your paper plates and the steel plates checked here stay good while the plates password paper is in your custody.
+> the SeedHammer was not erased and may still hold this sitting's sealed payload; mr-sitting goes on without erasing it. Keep the SeedHammer in your custody: destroy the plates password paper when this sitting ends, then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed until it says the region reads back blank. If the SeedHammer is already out of your custody, your seeds stand while the plates password paper is in your custody: destroy it when this sitting ends. If that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it. Your paper plates and the steel plates checked here stay good while the plates password paper is in your custody.
 
 **ST-HARD-01:** (stderr, once for each memory protection that could not be applied: turn core dumps off, mark this process undumpable, lock its memory in RAM; `<what>` names the step, `<risk>` its consequence)
 
@@ -981,9 +989,9 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 ST-Q-02, ST-END-04 and ST-END-17 (the text printed in place of ST-END-04 when mr-sitting ends before it can wipe the seeds in its memory) end with the text below while the SeedHammer may hold the payload; otherwise they add nothing, and in `practice` they never add it. ST-Q-02 adds it after its last sentence, as shown. ST-END-04 and ST-END-17 add it after their wallet check clause, beginning `; the SeedHammer may still hold` (a semicolon and a lower-case `the` in place of the space and the capital `The`) and without the final full stop.
 
-> The SeedHammer may still hold this sitting's sealed payload: before it leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed, then destroy the plates password paper. If the SeedHammer leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it.
+> The SeedHammer may still hold this sitting's sealed payload: destroy the plates password paper when this sitting ends, then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed. If the SeedHammer leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it.
 
-ST-END-02's `<pw>` is `; (4) destroy the paper with the plates password` when the plates password was drawn. When the SeedHammer is left holding the payload it is `; (4) the SeedHammer may still hold this sitting's sealed payload: before it leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed (if it leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it), then destroy the paper with the plates password`. In `practice` it is the first form only.
+ST-END-02's `<pw>` is `; (4) destroy the paper with the plates password` when the plates password was drawn. When the SeedHammer is left holding the payload, or was left holding it earlier in the sitting, it is `; (4) destroy the paper with the plates password; then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed: it may still hold this sitting's sealed payload (if it leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it)`. In `practice` it is the first form only.
 
 **ST-PL-01:**
 
