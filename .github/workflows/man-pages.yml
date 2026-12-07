@@ -142,8 +142,16 @@ jobs:
             echo "::error::man-pages: cannot read mt-cli's git+rev pin from crates/mnemonic-toolkit/Cargo.toml: $line"
             exit 1
           fi
-          echo "git_sources=${mt_url}@${mt_rev}" >> "$GITHUB_OUTPUT"
+          line="$(grep -E '^ms-codec *= *\{' crates/mnemonic-toolkit/Cargo.toml)"
+          ms_url="$(sed -nE 's/.*git *= *"([^"]+)".*/\1/p' <<<"$line")"
+          ms_rev="$(sed -nE 's/.*rev *= *"([0-9a-f]{40})".*/\1/p' <<<"$line")"
+          if [ -z "$ms_url" ] || [ -z "$ms_rev" ]; then
+            echo "::error::man-pages: cannot read ms-codec's git+rev pin from crates/mnemonic-toolkit/Cargo.toml: $line"
+            exit 1
+          fi
+          echo "git_sources=${mt_url}@${mt_rev} ${ms_url}@${ms_rev}" >> "$GITHUB_OUTPUT"
           echo "mt-cli pin: $mt_url @ $mt_rev"
+          echo "ms-codec pin: $ms_url @ $ms_rev"
 
   repro:
     needs: pin
@@ -166,7 +174,7 @@ jobs:
       # the v0.103.0 tag ship with no musl binaries.
       git_source_url: ${{ needs.pin.outputs.md_url }}
       git_source_rev: ${{ needs.pin.outputs.md_rev }}
-      # mt-cli + mt-codec (one source key), for `mnemonic repair --mt1`.
+      # mt-cli + mt-codec (one source key), for `mnemonic repair --mt1`, and ms-codec.
       git_sources: ${{ needs.pin.outputs.git_sources }}
       # Source the centralized recipe (ci/repro/*.sh, Dockerfile.repro) from THIS
       # tagged commit — identical content to the crate source the gate checks

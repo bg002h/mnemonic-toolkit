@@ -5,8 +5,8 @@
 //! the caller XORs the polymod residue against the per-HRP target constant
 //! ([`crate::bch::MS_REGULAR_CONST`]) before invoking [`decode_regular_errors`].
 //! Mirrors md-codec's `bch_decode.rs` structure verbatim (only the `pub`
-//! caller-side constant differs). The fork copy is expected to be retired
-//! once the `mc-codex32` shared-crate extraction lands.
+//! caller-side constant differs). The `mc-codex32` shared-crate
+//! extraction was retired 2026-05-03, so this fork copy stays.
 //!
 //! ms1 is **single-chunk only** per codex32 spec (one BIP-39 entropy → one
 //! ms1 string) — no chunk-index parameter is threaded through the decoder

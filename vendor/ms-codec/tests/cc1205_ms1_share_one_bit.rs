@@ -12,8 +12,8 @@ const HEADER: usize = 9;
 const CHECKSUM: usize = 13;
 
 /// Every payload kind and length `encode_shares` accepts: entr 16/20/24/28/32
-/// (wire 17..33 bytes) and mnem the same entropy lengths (wire 18..34)
-/// (ms-codec 0.7 has no preimage kind).
+/// (wire 17..33 bytes), mnem the same entropy lengths (wire 18..34), and the
+/// 32-byte hashlock preimage (wire 33).
 fn every_secret() -> Vec<(String, Tag, Payload)> {
     let mut v = Vec::new();
     for len in [16usize, 20, 24, 28, 32] {
@@ -31,6 +31,11 @@ fn every_secret() -> Vec<(String, Tag, Payload)> {
             },
         ));
     }
+    v.push((
+        "preimage 32".to_string(),
+        Tag::HASH,
+        Payload::Preimage(zeroize::Zeroizing::new([0x3c; 32])),
+    ));
     v
 }
 

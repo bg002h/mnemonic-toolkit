@@ -5,7 +5,7 @@
 // codex32-upstream-dormant-vendor-vs-accept-decision).
 //
 // Copied from the upstream runtime modules (lib.rs / field.rs / checksum.rs).
-// The ONLY substantive edits are: (1) Zeroize/ZeroizeOnDrop + a redacting Debug
+// The ONLY substantive edits are (4) and (5) below and: (1) Zeroize/ZeroizeOnDrop + a redacting Debug
 // on `Codex32String` (Phase 2); (2) module-routing of `use` paths to fit the
 // inlined submodule (`crate::field` -> `super::field` in checksum.rs, since the
 // codex32 crate root is now the `codex32` submodule); (3) crate-local lint
@@ -16,6 +16,15 @@
 // behaviorally UNCHANGED; the wire-byte-identity invariant is proven by
 // tests/codex32_vendor_parity.rs. The upstream CC0 LICENSE is retained verbatim
 // alongside as src/codex32/LICENSE.
+//
+// (4) `from_unchecksummed_string` appends a correct checksum in the input's
+// case and refuses a completed length `from_string` would refuse (bh-ms-I2,
+// design/FIX_bughunt1119_ms_codex32_ctors.md; upstream appended the raw
+// residue in lower case). It is not an encoding path: no ms-codec code calls it.
+//
+// (5) a hand-rolled redacting `Debug` on `Error` (ms-codex32-error-debug-full-string):
+// the String fields render `[REDACTED; N chars]`; every other variant renders as the
+// derive did. Not an encoding path.
 //
 // Rust Codex32 Library and Reference Implementation
 // Written in 2023 by
@@ -66,7 +75,6 @@ pub use checksum::Engine as ChecksumEngine;
 pub use field::Fe;
 use std::{cmp, fmt};
 
-#[derive(Debug)]
 pub enum Error {
     /// Error related to a single bech32 character
     Field(field::Error),
@@ -108,6 +116,66 @@ pub enum Error {
     RepeatedIndex(Fe),
     /// A set of shares to be interpolated did not have enough shares
     ThresholdNotPassed { threshold: usize, n_shares: usize },
+}
+
+/// Edit (5), ms-codex32-error-debug-full-string: a hand-rolled `Debug`. The
+/// upstream derive printed `InvalidChecksum.string` (the whole input ms1) and
+/// the `MismatchedHrp`/`MismatchedId` strings; each String field renders as
+/// `[REDACTED; N chars]` (the `Codex32String` form). Every other variant renders
+/// exactly as the derive did: ms_codec's `Display` prints them with `{:?}`.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        struct Redacted(usize);
+        impl fmt::Debug for Redacted {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "[REDACTED; {} chars]", self.0)
+            }
+        }
+        let r = |s: &String| Redacted(s.chars().count());
+        match self {
+            Error::Field(e) => f.debug_tuple("Field").field(e).finish(),
+            Error::IdNotLength4(n) => f.debug_tuple("IdNotLength4").field(n).finish(),
+            Error::IncompleteGroup(n) => f.debug_tuple("IncompleteGroup").field(n).finish(),
+            Error::InvalidLength(n) => f.debug_tuple("InvalidLength").field(n).finish(),
+            Error::InvalidChar(c) => f.debug_tuple("InvalidChar").field(c).finish(),
+            Error::InvalidCase(k, c) => f.debug_tuple("InvalidCase").field(k).field(c).finish(),
+            Error::InvalidChecksum { checksum, string } => f
+                .debug_struct("InvalidChecksum")
+                .field("checksum", checksum)
+                .field("string", &r(string))
+                .finish(),
+            Error::InvalidThreshold(c) => f.debug_tuple("InvalidThreshold").field(c).finish(),
+            Error::InvalidThresholdN(n) => f.debug_tuple("InvalidThresholdN").field(n).finish(),
+            Error::InvalidShareIndex(x) => f.debug_tuple("InvalidShareIndex").field(x).finish(),
+            Error::MismatchedLength(a, b) => {
+                f.debug_tuple("MismatchedLength").field(a).field(b).finish()
+            }
+            Error::MismatchedHrp(a, b) => f
+                .debug_tuple("MismatchedHrp")
+                .field(&r(a))
+                .field(&r(b))
+                .finish(),
+            Error::MismatchedThreshold(a, b) => f
+                .debug_tuple("MismatchedThreshold")
+                .field(a)
+                .field(b)
+                .finish(),
+            Error::MismatchedId(a, b) => f
+                .debug_tuple("MismatchedId")
+                .field(&r(a))
+                .field(&r(b))
+                .finish(),
+            Error::RepeatedIndex(x) => f.debug_tuple("RepeatedIndex").field(x).finish(),
+            Error::ThresholdNotPassed {
+                threshold,
+                n_shares,
+            } => f
+                .debug_struct("ThresholdNotPassed")
+                .field("threshold", threshold)
+                .field("n_shares", n_shares)
+                .finish(),
+        }
+    }
 }
 
 impl From<field::Error> for Error {
@@ -168,14 +236,25 @@ impl Codex32String {
     }
 
     /// Construct a codex32 string from a not-yet-checksummed string
-    pub fn from_unchecksummed_string(mut s: String) -> Result<Self, Error> {
+    ///
+    /// Appends the checksum: the 13-character short code when `s` is shorter
+    /// than 81 bytes, otherwise the 15-character long code, in the case of `s`.
+    /// Every `Ok` result is accepted by [`Codex32String::from_string`]. A
+    /// completed string of a length [`Codex32String::from_string`] refuses (it
+    /// accepts 48 to 93 bytes with the short code and 125 to 127 with the long
+    /// code; these are this parser's lengths, not BIP-93's) is refused with
+    /// [`Error::InvalidLength`] carrying the completed length.
+    pub fn from_unchecksummed_string(s: String) -> Result<Self, Error> {
+        // The caller's body is secret: scrub it on every exit, and build the
+        // completed string in a fresh exact-size buffer so nothing grows (a
+        // `reserve_exact` realloc would free the old block unscrubbed).
+        let s = zeroize::Zeroizing::new(s);
         // Determine what checksum to use and extend the string
         let (len, mut checksum) = if s.len() < 81 {
             (13, checksum::Engine::new_codex32_short())
         } else {
             (15, checksum::Engine::new_codex32_long())
         };
-        s.reserve_exact(len);
 
         // Split out the HRP
         let (hrp, real_string) = match s.rsplit_once('1') {
@@ -186,11 +265,19 @@ impl Codex32String {
         checksum.input_hrp(hrp)?;
         checksum.input_data_str(real_string)?;
         checksum.input_own_target();
+        let upper = s.chars().any(|c| c.is_ascii_uppercase());
+        let mut out = zeroize::Zeroizing::new(String::with_capacity(s.len() + len));
+        out.push_str(&s);
         for ch in checksum.into_residue() {
-            s.push(ch.to_char());
+            let c = ch.to_char();
+            out.push(if upper { c.to_ascii_uppercase() } else { c });
         }
 
-        let ret = Codex32String(s);
+        let ret = Codex32String(std::mem::take(&mut *out));
+        let n = ret.0.len();
+        if !((48..94).contains(&n) || (125..128).contains(&n)) {
+            return Err(Error::InvalidLength(n));
+        }
         ret.sanity_check()?;
         Ok(ret)
     }
@@ -357,6 +444,19 @@ impl Codex32String {
     }
 
     /// Creates a S share from bare seed data
+    ///
+    /// This is an unchecked builder. It refuses a threshold other than 0 or 2
+    /// to 9, an identifier that is not 4 characters, an identifier character
+    /// outside the bech32 alphabet, and an upper-case HRP or identifier (it
+    /// builds lower case only). It does NOT check that the share index is `s`
+    /// when the threshold is 0, nor that the finished string has a length
+    /// `from_string` accepts (with HRP `ms`: 16 to 44 or 63 to 64 bytes of
+    /// `data`). Such a result is `Ok`, but [`Codex32String::from_string`]
+    /// refuses its string; validate the inputs before calling it (threshold 0
+    /// needs share index `s`; with HRP `ms`, `data` must be 16 to 44 or 63 to
+    /// 64 bytes); re-parsing the result with `from_string` needs a plain
+    /// `String` copy of the secret, which is not scrubbed. The crate's
+    /// negative tests rely on this to build unreadable fixtures.
     pub fn from_seed(
         hrp: &str,
         threshold: usize,

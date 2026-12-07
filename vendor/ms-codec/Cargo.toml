@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.85"
 name = "ms-codec"
-version = "0.7.1"
+version = "0.10.3"
 build = false
 autolib = false
 autobins = false
@@ -52,6 +52,18 @@ name = "bch_drift"
 path = "tests/bch_drift.rs"
 
 [[test]]
+name = "bh1119_ms_codex32_ctors"
+path = "tests/bh1119_ms_codex32_ctors.rs"
+
+[[test]]
+name = "bh1119_ms_docs"
+path = "tests/bh1119_ms_docs.rs"
+
+[[test]]
+name = "bh1119_secret_share_display"
+path = "tests/bh1119_secret_share_display.rs"
+
+[[test]]
 name = "bip39_integration"
 path = "tests/bip39_integration.rs"
 
@@ -62,6 +74,14 @@ path = "tests/bip93_cross_format.rs"
 [[test]]
 name = "bip93_inline_vectors"
 path = "tests/bip93_inline_vectors.rs"
+
+[[test]]
+name = "bughunt"
+path = "tests/bughunt.rs"
+
+[[test]]
+name = "bughunt_t"
+path = "tests/bughunt_t.rs"
 
 [[test]]
 name = "cc1205_ms1_share_one_bit"
@@ -80,8 +100,36 @@ name = "codex32_zeroize_debug"
 path = "tests/codex32_zeroize_debug.rs"
 
 [[test]]
+name = "fixdoc_ms_codex32_ctors_m1_unscrubbed"
+path = "tests/fixdoc_ms_codex32_ctors_m1_unscrubbed.rs"
+
+[[test]]
 name = "forward_compat"
 path = "tests/forward_compat.rs"
+
+[[test]]
+name = "gapb_hardening"
+path = "tests/gapb_hardening.rs"
+
+[[test]]
+name = "hashlock_derivation"
+path = "tests/hashlock_derivation.rs"
+
+[[test]]
+name = "hashlock_kat"
+path = "tests/hashlock_kat.rs"
+
+[[test]]
+name = "hashlock_kind"
+path = "tests/hashlock_kind.rs"
+
+[[test]]
+name = "hashlock_qr_text"
+path = "tests/hashlock_qr_text.rs"
+
+[[test]]
+name = "hashlock_repro"
+path = "tests/hashlock_repro.rs"
 
 [[test]]
 name = "inspect_report_debug_redaction"
@@ -112,6 +160,10 @@ name = "round_trip"
 path = "tests/round_trip.rs"
 
 [[test]]
+name = "secmn_codex32_error_debug"
+path = "tests/secmn_codex32_error_debug.rs"
+
+[[test]]
 name = "spike_kofn"
 path = "tests/spike_kofn.rs"
 
@@ -127,25 +179,26 @@ path = "tests/vectors.rs"
 name = "wire_format_invariant_cycle15m"
 path = "tests/wire_format_invariant_cycle15m.rs"
 
-[dependencies.getrandom]
-version = "0.3"
+[dependencies]
+getrandom = "0.3"
+ripemd = "0.1"
+sha2 = "0.10"
+
+[dependencies.pbkdf2]
+version = "0.12"
+features = ["hmac"]
+default-features = false
 
 [dependencies.zeroize]
 version = "1.8"
 features = ["derive"]
 
-[dev-dependencies.bip39]
-version = "2"
-
-[dev-dependencies.proptest]
-version = "1"
+[dev-dependencies]
+bip39 = "2"
+proptest = "1"
+serde_json = "1"
+zeroize = "1.8"
 
 [dev-dependencies.serde]
 version = "1"
 features = ["derive"]
-
-[dev-dependencies.serde_json]
-version = "1"
-
-[dev-dependencies.zeroize]
-version = "1.8"

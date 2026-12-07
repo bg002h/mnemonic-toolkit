@@ -29,10 +29,10 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [dependencies]
-# ms-codec 0.7 vendored codex32 inline (Cycle-B, shape A) and dropped the
-# external `codex32` crate; `friendly_ms_codec` now names the codex32 share-error
-# types via `ms_codec::codex32::` (no direct codex32 dep).
-ms-codec = "0.7"
+# ms-codec 0.10.3 by git REV (mnemonic-secret tag ms-codec-v0.10.3, b3ec82d3); 0.10.x is not on crates.io (newest there 0.9.0).
+# A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
+# `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "b3ec82d3e0fa5c7c5e15c597b66223e482b572fb" }
 mk-codec = "0.6.0"
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
