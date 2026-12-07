@@ -586,3 +586,87 @@ fn cc1205_tk_split_ambiguous_lang_panic_seed_xor_combine() {
     );
     assert_eq!(out, format!("{ZERO_24}\n"));
 }
+
+// ---------------- R9 durability: the directory sync (FIX section 2 rule 2) ----------------
+#[cfg(unix)]
+#[test]
+fn dir_sync_failure_is_t2_and_keeps_the_published_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().join("w");
+    std::fs::create_dir(&d).unwrap();
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o300)).unwrap();
+    let readable = std::fs::File::open(&d).is_ok(); // root ignores the mode: nothing to test
+    let p = d.join("shares.json");
+    let o = run_umask022(&split_args("seed-xor", &p));
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+    if readable {
+        return;
+    }
+    let err = String::from_utf8_lossy(&o.stderr).to_string();
+    assert_eq!(o.status.code(), Some(32), "stderr: {err}");
+    assert!(
+        err.contains(&format!("error: --json-out {}: ", p.display())),
+        "stderr: {err}"
+    );
+    assert!(o.stdout.is_empty(), "no share may reach stdout");
+    let body: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+    assert_eq!(body["operation"], "split");
+}
+
+// ---------------- row 4, decode-error-first placement (FIX section 2 rule 5) ----------------
+#[test]
+fn cc1205_tk_search_address_undecoded_md1_reports_decode_error_restore() {
+    let o = mnemonic()
+        .args([
+            "restore",
+            "--network",
+            "mainnet",
+            "--md1",
+            "md1notacard",
+            "--search-address",
+            FOREIGN_ADDR,
+        ])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr).to_string();
+    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+    assert!(err.contains("--md1 decode:"), "decode error first: {err}");
+    assert!(!err.contains("--search-address"), "no refusal: {err}");
+}
+#[test]
+fn cc1205_tk_search_address_undecoded_md1_reports_decode_error_verify_bundle() {
+    let mut a = vec![
+        "verify-bundle".to_string(),
+        "--network".into(),
+        "mainnet".into(),
+        "--account".into(),
+        "0".into(),
+        "--scheme".into(),
+        "bip84".into(),
+        "--slot".into(),
+        format!("@0.phrase={PHRASE_A}"),
+        "--md1".into(),
+        "md1notacard".into(),
+        "--search-address".into(),
+        FOREIGN_ADDR.into(),
+    ];
+    for (tag, v) in bundle_cards(false) {
+        if tag == "mk1" {
+            for m in v {
+                a.push("--mk1".into());
+                a.push(m);
+            }
+        }
+    }
+    let o = mnemonic().args(&a).output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr).to_string();
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+    assert!(
+        out.contains("md1_decode: fail"),
+        "decode verdict first: {out}"
+    );
+    assert!(!err.contains("--search-address"), "no refusal: {err}");
+}
