@@ -28,22 +28,21 @@ fn read_or_panic(p: &str) -> String {
 }
 
 #[test]
-fn secret_advisory_module_exports_warn_if_world_readable() {
+fn secret_advisory_has_no_world_readable_helper() {
     let src = read_or_panic("src/secret_advisory.rs");
     assert!(
-        src.contains("pub fn warn_if_world_readable"),
-        "secret_advisory.rs must export pub fn warn_if_world_readable post-extraction \
-         (R0 Q5 fold); got source not containing 'pub fn warn_if_world_readable'"
+        !src.contains("fn warn_if_world_readable"),
+        "secret_advisory.rs must not define warn_if_world_readable: split --json-out writes a \
+         new owner-only file (FIX_cc1205_tk_outputs_restore)"
     );
 }
 
 #[test]
-fn cmd_seed_xor_calls_shared_warn_if_world_readable() {
+fn cmd_seed_xor_writes_new_file_and_no_longer_warns() {
     let src = read_or_panic("src/cmd/seed_xor.rs");
     assert!(
-        src.contains("warn_if_world_readable("),
-        "src/cmd/seed_xor.rs must call secret_advisory::warn_if_world_readable \
-         (R0 Q5 fold); got source without that helper reference"
+        src.contains("write_new_file(\"--json-out\"") && !src.contains("warn_if_world_readable("),
+        "src/cmd/seed_xor.rs must write --json-out via output_file::write_new_file and not warn"
     );
 }
 
@@ -59,12 +58,11 @@ fn cmd_final_word_writes_private_and_no_longer_warns() {
 }
 
 #[test]
-fn cmd_slip39_calls_shared_warn_if_world_readable() {
+fn cmd_slip39_writes_new_file_and_no_longer_warns() {
     let src = read_or_panic("src/cmd/slip39.rs");
     assert!(
-        src.contains("warn_if_world_readable("),
-        "src/cmd/slip39.rs must call secret_advisory::warn_if_world_readable \
-         (R0 Q5 fold; first-time call site for slip39); got source without it"
+        src.contains("write_new_file(\"--json-out\"") && !src.contains("warn_if_world_readable("),
+        "src/cmd/slip39.rs must write --json-out via output_file::write_new_file and not warn"
     );
 }
 

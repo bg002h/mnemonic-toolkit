@@ -335,7 +335,9 @@ The GUI renders this as a Boolean toggle.
 triggers **address-search** for a multisig-template completion (mirrors
 [`restore --search-address`](#mnemonic-restore-search-address)).
 Recommended over `--expect-wallet-id` (full-scriptPubKey match —
-collision-free). The GUI renders this as a Text widget.
+collision-free). On a route that runs no address search (a keyed or
+single-sig template bundle) it is refused (exit 64). The GUI renders this as a
+Text widget.
 
 ## `--search-addr-min` {#mnemonic-verify-bundle-search-addr-min}
 

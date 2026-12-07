@@ -595,8 +595,9 @@ Boolean toggle.
 triggers **address-search** for a multisig-template completion — the
 search finds the unique key→slot assignment whose scriptPubKey at some
 `(chain, index)` in the range equals this address's. Recommended over
-`--expect-wallet-id` (full-scriptPubKey match — collision-free). The
-GUI renders this as a Text widget.
+`--expect-wallet-id` (full-scriptPubKey match — collision-free). On a route
+that runs no address search (no md1, a keyed md1, a single-sig template md1) it
+is refused (exit 64). The GUI renders this as a Text widget.
 
 ## `--search-addr-min` {#mnemonic-restore-search-addr-min}
 

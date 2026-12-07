@@ -228,7 +228,7 @@ fn parse_secret_to_entropy(
             }
             let lang: bip39::Language = language.into();
             let m = Mnemonic::parse_in(lang, raw_value).map_err(ToolkitError::Bip39)?;
-            Ok(zeroize::Zeroizing::new(m.to_entropy()))
+            Ok(crate::derive_slot::entropy_in_language(&m, lang))
         }
         NodeType::Entropy => {
             let bytes = match hex::decode(raw_value) {

@@ -111,7 +111,9 @@ The `PrivateKeyMaterial` arm IS the (re-worded) D9 line. The legacy `secret_on_s
 - the slip39 **combine** variant `slip39.rs:684` (a FUSED line — replace the "reconstructed secret material" prefix with the unified P-line; KEEP "verify the recovered wallet's … address" as the §2.3 addendum) [M2];
 - **the auto-repair short-circuit** [folds C1 — the hidden emit site]: `repair.rs:1333` (`emit_repair_report` → `secret_on_stdout_warning(outcome.kind, _)`, writes the repaired card to stdout) AND the repair-command emit `cmd/repair.rs:216`. `emit_repair_report` is reached from `verify_bundle.rs` (6 sites), `xpub_search/seed_intake.rs:182` (all 4 xpub-search modes), `inspect.rs:135`, `convert.rs:994` — on the **input-decode-failure** branch only — so each emits the **repaired card's class** (CardKind→{Ms1:P, Mk1:W, Md1:T}) on that exit-5 branch (verify-bundle/xpub-search are inert on the normal branch; inspect/convert emit their own §3-row class on the normal branch — see §3 note for the per-branch split).
 
-Keep `secret_in_argv_warning` and `warn_if_world_readable` unchanged (different advisories).
+Keep `secret_in_argv_warning` unchanged (a different advisory).
+(`warn_if_world_readable` was removed by FIX_cc1205_tk_outputs_restore: split `--json-out` writes a new owner-only
+file.)
 
 ### 4.2 ms-cli helper (duplicate, byte-parity) [folds I4]
 ms-cli does NOT depend on mnemonic-toolkit as a lib (independent crates). Duplicate `OutputClass` + the emit helper into `mnemonic-secret/crates/ms-cli/src/advisory.rs` (alongside the existing `secret_in_argv_warning`). ms-cli `run(args)` is by-value and emits via `eprintln!`/`std::io::stderr()` — the helper takes `&mut impl Write` and callers pass `std::io::stderr().lock()` (or the helper wraps `eprintln!`). Replace `ms repair`'s inline literal (`cmd/repair.rs:107-108`). A **cross-repo byte-parity test** pins ms-cli's three lines identical to the toolkit's wording (precedent: `advisory.rs:1` "ported from mnemonic-toolkit"; `repair.rs:28` "Byte-matches …").

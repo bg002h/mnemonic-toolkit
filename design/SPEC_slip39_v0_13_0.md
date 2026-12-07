@@ -140,7 +140,7 @@ pub enum Slip39Command {
 | `--group <N,T>` | yes (repeating; `ArgAction::Append`) | — | Group spec: N=member_count, T=member_threshold per group |
 | `--iteration-exponent <E>` | no | `0` | PBKDF2 cost exponent; `0 <= E <= 15`; iterations = 10000 × 2^E |
 | `--language <LANG>` | no | `english` | BIP-39 language of input phrase; ignored for `entropy=` |
-| `--json-out <PATH>` | no | — | Side-effect JSON envelope |
+| `--json-out <PATH>` | no | — | Side-effect JSON envelope, a new file, owner-only; an existing path is refused (exit 32) |
 
 `--group N,T` parsing uses `value_parser = parse_group_spec` (defined in `cmd/slip39.rs`), accepting `N,T` decimal pairs. Syntactic errors yield clap exit code 64; out-of-bound values surface as semantic refusals per §2.5 row 4.
 
@@ -245,7 +245,6 @@ Field order is part of the schema (SHA-pinned in `tests/cli_slip39_json.rs`).
 | Any inline secret on argv (`--from`, `--share`, `--passphrase`) | Per-occurrence `secret_in_argv_warning(stderr, flag, alternative)` |
 | `split` AND stdout is TTY | **New advisory class (K-of-N parameterized — extends v0.12.0's multi-secret-on-stdout):** `warning: SLIP-39 shares on stdout — N=<n> shares emitted across <g> groups (group-threshold <G>); each share is independently secret material; distribute per your group/member-threshold policy; do not paste this output into a single untrusted tool` |
 | `combine` AND stdout is TTY | Reuse v0.11.0 pattern: `warning: reconstructed secret material on stdout — verify the recovered wallet's expected derived address before trusting` |
-| `--json-out` to a world-readable path | Reuse v0.11.0 `#[cfg(unix)]` permission-mode advisory at `cmd/final_word.rs:175-200` |
 | `--iteration-exponent E` where E >= 5 (PBKDF2 iterations >= 320K, ≈ 200–500ms wall-clock on commodity x86) | `warning: --iteration-exponent E=<E> yields <iters> × PBKDF2-HMAC-SHA-256 iterations; split + combine performance may be observably slow (sub-second to multi-second). Trezor's reference uses E=1 (20000 iters) as default; the SLIP-0039 spec gives no recommended values. E >= 10 may exceed 30s on weak hardware.` |
 | Test build only (cargo feature `slip39-test-rng`): Either `MNEMONIC_SLIP39_TEST_RNG` OR `MNEMONIC_SLIP39_TEST_IDENTIFIER` env-var set on a `split` invocation (always-on; NOT suppressible; added at v0.13.0 P2.2 GREEN per Q2 fold — see §6 for the env-vars' definitions) | `warning: MNEMONIC_SLIP39_TEST_RNG set — output is deterministic and INSECURE; do not use for real shares` |
 

@@ -297,10 +297,7 @@ fn verify_bundle_network_sources(args: &VerifyBundleArgs) -> Vec<crate::network_
     let mut loose: Vec<Source> = Vec::new();
     if !args.md1.is_empty() {
         let refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
-        let decoded = match refs.as_slice() {
-            [single] => md_codec::decode_md1_string(single),
-            _ => md_codec::chunk::reassemble(&refs),
-        };
+        let decoded = crate::cmd::restore::reassemble_any_form(&refs);
         // Only a keyed wallet-policy md1 carries its origins; a keyless
         // template's origin comes from the network (B1).
         if let Some(d) = decoded.ok().filter(|d| d.is_wallet_policy()) {
@@ -650,16 +647,14 @@ pub fn run<W: Write, E: Write>(
         // gate must preserve today's routing — a dead/pathless/corrupted card still
         // fails decode here and falls through (SPEC INV-5). Fixes intake routing for
         // BOTH single-sig and multisig template cards.
-        let classify = match md1_refs.as_slice() {
-            [single] => md_codec::decode_md1_string(single),
-            _ => md_codec::chunk::reassemble(&md1_refs),
-        };
+        let classify = crate::cmd::restore::reassemble_any_form(&md1_refs);
         if let Ok(d) = classify {
             let is_singlesig_template = !d.is_wallet_policy()
                 && d.n == 1
                 && md_codec::canonical_origin::canonical_origin(&d.tree).is_some()
                 && crate::synthesize::cli_template_from_tree(&d.tree).is_some();
             if is_singlesig_template {
+                crate::cmd::restore::reject_unused_search_address(args.search_address.as_deref())?;
                 return verify_singlesig_template(
                     &d,
                     args,
@@ -688,6 +683,7 @@ pub fn run<W: Write, E: Write>(
 
     if !md1_undecoded {
         crate::cmd::restore::reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
+        crate::cmd::restore::reject_unused_search_address(args.search_address.as_deref())?;
     }
 
     // v0.3 descriptor-mode dispatch (escapes before template_unchecked).

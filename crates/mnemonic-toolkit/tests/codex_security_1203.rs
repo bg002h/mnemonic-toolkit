@@ -1221,7 +1221,8 @@ fn export_wallet_import_json_output_refuses_existing_file_and_keeps_it() {
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "existing data");
 }
 
-/// Guard: every `--output` write site goes through the no-clobber writer (5 in restore, 2 in export-wallet).
+/// Guard: every `--output` write site goes through the no-clobber writer (5 in restore, 2 in export-wallet),
+/// and so does each split `--json-out` (1 in seed-xor, 1 in slip39; FIX_cc1205_tk_outputs_restore).
 #[test]
 fn every_output_write_site_uses_the_no_clobber_writer() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1239,10 +1240,17 @@ fn every_output_write_site_uses_the_no_clobber_writer() {
     assert_eq!(
         count(
             "src/cmd/export_wallet.rs",
-            "output_file::write_new_file(&args.output"
+            "output_file::write_new_file(\"--output\", &args.output"
         ),
         2
     );
+    for f in ["src/cmd/seed_xor.rs", "src/cmd/slip39.rs"] {
+        assert_eq!(
+            count(f, "output_file::write_new_file(\"--json-out\""),
+            1,
+            "{f}"
+        );
+    }
 }
 
 /// Guard (review tk271 s2 I-3b): the number of echo-off reads in each verb that reads a secret
