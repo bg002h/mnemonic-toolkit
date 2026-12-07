@@ -797,12 +797,10 @@ fn review_r1_i1_mk1_without_a_path_falls_back_to_the_header_check() {
         parent_fingerprint: Fingerprint::default(),
         ..real
     };
-    let card = mk_codec::KeyCard::new(
-        vec![[0, 0, 0, 0]],
-        Some(Fingerprint::from_str(FP_B).unwrap()),
-        DerivationPath::master(),
-        bare,
-    );
+    // mk-codec 0.6.0 refuses a depth-0 card whose origin fingerprint is not
+    // the key's own, so the path-less card carries no fingerprint (the FIX's
+    // cc1205 stage B (e): the legacy shape with FP_B can no longer be minted).
+    let card = mk_codec::KeyCard::new(vec![[0, 0, 0, 0]], None, DerivationPath::master(), bare);
     let chunks = mk_codec::encode(&card).expect("encode");
     // No path anywhere: refused as before.
     let r = restore_s(&md1, &{

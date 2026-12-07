@@ -786,3 +786,52 @@ fn cc1205_tk_repair_mk1_invalid_card_json() {
     };
     assert_eq!(kind, "invalid_card", "{v}");
 }
+
+// ---------------- stage B: mk-codec 0.6.0 refusals through public verbs (R10 (b), (c)) ----------------
+const MASTER_XPUB: &str = "xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
+/// Depth 1, parent fingerprint 3442193e.
+const DEPTH1_XPUB: &str = "xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw";
+
+fn bundle_descriptor(desc: &str) -> (Option<i32>, String) {
+    let o = mnemonic()
+        .args(["bundle", "--network", "mainnet", "--descriptor", desc])
+        .output()
+        .unwrap();
+    (o.status.code(), String::from_utf8(o.stderr).unwrap())
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refused() {
+    let (code, err) =
+        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50"),
+        "stderr: {err}"
+    );
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_origin_parent_fingerprint_mismatch_refused() {
+    let (code, err) =
+        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master"),
+        "stderr: {err}"
+    );
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refused() {
+    use bitcoin::base58;
+    let mut raw = base58::decode_check(MASTER_XPUB).unwrap();
+    raw[5..9].copy_from_slice(&[1, 1, 1, 1]);
+    let bad = base58::encode_check(&raw);
+    let (code, err) = bundle_descriptor(&format!("wpkh([41d63b50/84h/0h/0h]{bad}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key"),
+        "stderr: {err}"
+    );
+}

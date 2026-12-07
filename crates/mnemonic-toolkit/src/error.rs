@@ -560,7 +560,10 @@ fn mk_codec_exit_code(e: &mk_codec::Error) -> u8 {
         | mk_codec::Error::UnexpectedEnd
         | mk_codec::Error::TrailingBytes
         | mk_codec::Error::CardPayloadTooLarge { .. }
-        | mk_codec::Error::XpubOriginPathMismatch { .. } => INVALID,
+        | mk_codec::Error::XpubOriginPathMismatch { .. }
+        | mk_codec::Error::MasterParentFingerprintNonzero { .. }
+        | mk_codec::Error::MasterFingerprintMismatch { .. }
+        | mk_codec::Error::OriginParentFingerprintMismatch { .. } => INVALID,
         _ => INTERNAL,
     }
 }

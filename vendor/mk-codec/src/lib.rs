@@ -1,10 +1,9 @@
 //! `mk-codec` — reference implementation of the **Mnemonic Key (MK)** backup format.
 //!
-//! Status: v0.1 implementation in progress. Wire format is locked
-//! per the closure design at
+//! Status: the v0.1 wire format is implemented ([`encode`] / [`decode`] over
+//! [`KeyCard`], with BCH error correction and the [`test_vectors`] corpus). The
+//! wire format is locked per the closure design at
 //! `docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`.
-//! The bytecode and string-layer encoders/decoders land in subsequent
-//! phases of `design/IMPLEMENTATION_PLAN_mk_v0_1.md`.
 //!
 //! See for the design surface:
 //!
@@ -21,16 +20,13 @@
 //!   is designed to engrave alongside MD policy cards for foreign-xpub multisig
 //!   recovery.
 //!
-//! # Eventual factoring
+//! # BCH layer
 //!
-//! Per `design/DECISIONS.md` D-13, this crate initially **forks** the
-//! BCH primitives from the sibling `md-codec`. The shared codex32-derived
-//! plumbing extracts to a third crate (`mc-codex32`, likely a third
-//! sibling repo) once both formats are implementation-validated; the
-//! trigger condition (closure Q-9) is "both md-codec and mk-codec at v1.0
-//! with cross-validated conformance vectors and stable public APIs."
-//! Until then, fork-from-md-codec; both implementations carry their own
-//! BCH-primitives copy.
+//! Per `design/DECISIONS.md` D-13, this crate **forks** the BCH primitives
+//! from the sibling `md-codec`. The planned `mc-codex32` shared-crate
+//! extraction (closure Q-9) was retired on 2026-05-03 (`design/FOLLOWUPS.md`
+//! `mc-codex32-extraction-retired-2026-05-03`), so both implementations keep
+//! their own BCH-primitives copy indefinitely.
 
 #![cfg_attr(not(test), deny(missing_docs))]
 
@@ -49,3 +45,4 @@ pub use consts::{
 };
 pub use error::{Error, Result};
 pub use key_card::{KeyCard, decode, encode, encode_with_chunk_set_id};
+pub use string_layer::derive_chunk_set_id;

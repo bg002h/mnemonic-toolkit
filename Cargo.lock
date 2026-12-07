@@ -722,13 +722,12 @@ dependencies = [
 
 [[package]]
 name = "mk-codec"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4e95ed4dcb3dd443322f18e2fbc312a865ecb9638820a64513f896da2aeeaa5"
+checksum = "26862866f01196af97bf95f0ee7b0c7d5048b24b4125fcd87388f3db8720440d"
 dependencies = [
  "bech32",
  "bitcoin",
- "getrandom 0.2.17",
  "thiserror",
 ]
 
@@ -786,9 +785,9 @@ dependencies = [
 
 [[package]]
 name = "ms-codec"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a249cc9a48f049ae3ac27abd642a20be1fc9a55cceb0c90b3c0014cdee44788"
+checksum = "42c11d5138939fb82f530d39a70adfe9432ca4a8a5a45c7d14df5a4cde9630fe"
 dependencies = [
  "getrandom 0.3.4",
  "zeroize",

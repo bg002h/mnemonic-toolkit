@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mk-codec"
-version = "0.4.1"
+version = "0.6.0"
 build = false
 autolib = false
 autobins = false
@@ -55,16 +55,48 @@ name = "bch_adversarial"
 path = "tests/bch_adversarial.rs"
 
 [[test]]
+name = "bch_correct_implies_valid"
+path = "tests/bch_correct_implies_valid.rs"
+
+[[test]]
+name = "bughunt"
+path = "tests/bughunt.rs"
+
+[[test]]
 name = "canonical_payload"
 path = "tests/canonical_payload.rs"
+
+[[test]]
+name = "chunk_set_id_determinism"
+path = "tests/chunk_set_id_determinism.rs"
+
+[[test]]
+name = "csid_ext_vectors"
+path = "tests/csid_ext_vectors.rs"
 
 [[test]]
 name = "error_coverage"
 path = "tests/error_coverage.rs"
 
 [[test]]
+name = "gen_vectors_output"
+path = "tests/gen_vectors_output.rs"
+
+[[test]]
 name = "indel_reject_contract"
 path = "tests/indel_reject_contract.rs"
+
+[[test]]
+name = "keycard_depth1"
+path = "tests/keycard_depth1.rs"
+
+[[test]]
+name = "keycard_validate"
+path = "tests/keycard_validate.rs"
+
+[[test]]
+name = "keycard_validation"
+path = "tests/keycard_validation.rs"
 
 [[test]]
 name = "proptest_roundtrip"
@@ -78,14 +110,15 @@ path = "tests/round_trip.rs"
 name = "vectors"
 path = "tests/vectors.rs"
 
+[[test]]
+name = "xpub_compact_external_oracle"
+path = "tests/xpub_compact_external_oracle.rs"
+
 [dependencies.bech32]
 version = "0.11"
 
 [dependencies.bitcoin]
 version = "0.32"
-
-[dependencies.getrandom]
-version = "0.2"
 
 [dependencies.serde_json]
 version = "1"

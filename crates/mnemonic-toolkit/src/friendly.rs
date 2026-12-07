@@ -231,6 +231,9 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             "mk1 xpub/origin-path depth mismatch: xpub depth {} vs origin_path depth {} (toolkit bug — the mk1 card's path must round-trip its xpub)",
             xpub_depth, path_depth,
         ),
+        E::MasterParentFingerprintNonzero { .. }
+        | E::MasterFingerprintMismatch { .. }
+        | E::OriginParentFingerprintMismatch { .. } => format!("mk1 invalid card: {}", e),
         // UnsupportedVersion routes via From → FutureFormat; never reached here.
         _ => format!("unhandled mk_codec::Error variant: {:?}", e),
     }

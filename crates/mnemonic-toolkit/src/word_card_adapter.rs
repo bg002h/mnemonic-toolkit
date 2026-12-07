@@ -27,11 +27,13 @@
 //!   **load-bearing** — it MUST be carried verbatim into `wc-codec` and back
 //!   into `Descriptor::from_canonical_payload_bytes`, never `bytes.len() * 8`.
 //!
-//! # mk1 re-encode is NOT string-deterministic (plan §7 P6 KAT note)
+//! # mk1 re-encode (plan §7 P6 KAT note)
 //!
-//! `mk_codec::encode` draws a FRESH CSPRNG `chunk_set_id` for multi-chunk cards,
-//! so a re-emitted `mk1` string is NEVER byte-identical to the original — the
-//! recovered **`KeyCard` / xpub / canonical-payload** is. Round-trip assertions
+//! Before mk-codec 0.5.0 `encode` drew a FRESH CSPRNG `chunk_set_id` for
+//! multi-chunk cards, so a re-emitted `mk1` string was never byte-identical to
+//! the original; now the id is derived (pinned by
+//! `mk1_canonical_reencode_is_deterministic_under_mk_codec_060`). The stable
+//! identity is the recovered **`KeyCard` / xpub / canonical-payload**. Round-trip assertions
 //! therefore compare the recovered payload, not the literal string. `md1` IS
 //! string-deterministic, so its literal string MAY additionally be asserted.
 
@@ -202,6 +204,11 @@ mod tests {
         "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d",
         "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn",
     ];
+    /// The re-encode of `MK1` under mk-codec 0.6.0 (derived `chunk_set_id`).
+    const PINNED_REENCODE: [&str; 2] = [
+        "mk1qph25epqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qasghpexqvjkydy7",
+        "mk1qph25epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n97735qp69khmdydd",
+    ];
 
     #[test]
     fn mk1_canonical_is_byte_aligned_mk1xpub() {
@@ -263,6 +270,24 @@ mod tests {
         // The re-emitted mk1 IS decode-able back to the same card.
         let mk1_refs: Vec<&str> = mk1.iter().map(String::as_str).collect();
         assert_eq!(mk_codec::decode(&mk1_refs).unwrap().xpub, orig.xpub);
+    }
+
+    /// cc1205 stage B (b): since mk-codec 0.5.0 `encode` derives the
+    /// `chunk_set_id` from the card, so the re-emitted mk1 is deterministic.
+    #[test]
+    fn mk1_canonical_reencode_is_deterministic_under_mk_codec_060() {
+        let cp = mk1_to_canonical(&MK1).expect("mk1 → canonical");
+        let emit = || {
+            let RecoveredCard::Mk1 { mk1, .. } =
+                canonical_to_recovered(cp.kind, &cp.bytes, cp.payload_bits).expect("inverse")
+            else {
+                panic!("expected Mk1 recovery");
+            };
+            mk1
+        };
+        let first = emit();
+        assert_eq!(first, emit());
+        assert_eq!(first, PINNED_REENCODE.to_vec(), "{first:#?}");
     }
 
     #[test]
