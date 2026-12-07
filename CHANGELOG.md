@@ -44,20 +44,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - `scripts/install.sh` installs `mnemonic-gui-v0.67.0` (was v0.66.0); `first_signed` for the GUI is unchanged (0.63.1), and the v0.67.0 release has no musl GUI archive either. The GUI adds three tabs (`mr`, `mt`, `me`; 66 to 86 forms). The installer installs `mt` and `me` already; `mr` is private with no release archive and is not installed. The GUI manual re-pins to it, with a chapter per new tab, `[manual-gui]` rows for `mr`, `mt` and `me` (checked by `check_cli_pins.py`), and the 66 to 86 census in the Makefile, `lint.sh` and the manual-gui workflow's embed census (CI change).
 - `scripts/install.sh` installs `mnemonic-gui-v0.68.0` (was v0.67.0); `first_signed` for the GUI is unchanged (0.63.1), and the v0.68.0 release has no musl GUI archive either. The GUI release carries the Codex/Astra security fixes (no pin changes: the tag's `pinned-upstream.toml` is the same as v0.67.0's). The GUI manual re-pins to it: the tutorial corpus and `.gui` renders re-sync, and the secret-handling text describes the new behaviour (secret fields disabled off Linux, stdin then fd then environment on Linux, masked output with reveal, the Clear result button).
 
-## mnemonic-toolkit [0.110.0] — 2026-12-01
-
-- **`export-wallet --language` is hidden and ignored with a note.** export-wallet reads
-  only public keys, so no wordlist applies. `--help` and `gui-schema` no longer list it; a run that passes it prints
-  `note: export-wallet ignores --language: ...`. A later release refuses it. (dead-code sweep tk-6)
-- **`gui-schema` omits hidden subcommand-local args**, as mk-cli and ms-cli do.
-
-## mnemonic-toolkit [0.109.0] — 2026-11-30
-
-- `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
-
 ### ms-codec 0.7.1 (uniform share filler) and mk-codec 0.6.0 (invalid-card checks)
 
 - **`repair --mk1` flags an invalid card** (exit 2, or 18 when corrected), as `mk repair` does (mk-codec 0.6.0).
+- **`word-card` reads a card minted before mk-codec 0.6.0, with a warning; a new one is still refused.** An existing `mk1` card that breaks a key-origin rule (a depth-0 key with a nonzero parent fingerprint; an origin fingerprint that is not the depth-0 key's own or the depth-1 key's parent) is word-carded (`--from`, solo and `--raid`) and decoded (`--decode`, `--decode-plate`) as written: `word-card: warning: [plate|card <i>: ]this card is invalid (<reason>); it is read as written` on stderr, exit 2. Making a new `mk1` card that breaks such a rule is refused (`error: mk1 invalid card: ...`), and for the two origin-fingerprint rules the message now says the remedy: leave the origin fingerprint out, or give the key's own (depth 0) or its parent's (depth 1).
 - **`ms-shares split` draws every share symbol uniformly (secret).** ms-codec 0.7.1: the last payload symbol of each random share was drawn from fewer than 32 values, so a share leaked part of a bit of the secret (BIP-93: shares below the threshold leak nothing).
 
 ### Split `--json-out` never overwrites; compact md1 restores; unused `--search-address` refused
@@ -73,6 +63,17 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   checking it.
 - **`ms-shares split`, `slip39 split` and `seed-xor split`/`combine` no longer panic** on a phrase whose every word is
   in two wordlists (`--language` decides).
+
+## mnemonic-toolkit [0.110.0] — 2026-12-01
+
+- **`export-wallet --language` is hidden and ignored with a note.** export-wallet reads
+  only public keys, so no wordlist applies. `--help` and `gui-schema` no longer list it; a run that passes it prints
+  `note: export-wallet ignores --language: ...`. A later release refuses it. (dead-code sweep tk-6)
+- **`gui-schema` omits hidden subcommand-local args**, as mk-cli and ms-cli do.
+
+## mnemonic-toolkit [0.109.0] — 2026-11-30
+
+- `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
 
 ### Fixed: `--format sparrow` refuses an unsorted multisig; template formats refuse a non-standard envelope use-site; Sparrow import reads an unsorted file as sorted
 
