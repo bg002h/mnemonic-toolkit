@@ -797,13 +797,22 @@ fn review_r1_i1_mk1_without_a_path_falls_back_to_the_header_check() {
         parent_fingerprint: Fingerprint::default(),
         ..real
     };
+    // The legacy shape (minted before mk-codec 0.6.0): a path-less card WITH a
+    // fingerprint. 0.6.0 `encode` refuses it, so it is framed from its
+    // canonical bytes, as the older toolkit wrote it; it still decodes.
     let card = mk_codec::KeyCard::new(
         vec![[0, 0, 0, 0]],
         Some(Fingerprint::from_str(FP_B).unwrap()),
         DerivationPath::master(),
         bare,
     );
-    let chunks = mk_codec::encode(&card).expect("encode");
+    assert!(card.validate().is_err(), "the legacy shape fails validate");
+    let chunks = legacy_mk1_strings(&card);
+    let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
+    assert_eq!(
+        mk_codec::decode(&refs).expect("a legacy card decodes"),
+        card
+    );
     // No path anywhere: refused as before.
     let r = restore_s(&md1, &{
         let mut e = vec!["--origin".to_string(), "@0=m/48'/0'/0'/2'".to_string()];
@@ -1529,4 +1538,30 @@ fn rulings2_fable_n3_no_found_path_warning_before_a_refusal_about_another_key() 
         "{}",
         r.stderr
     );
+}
+
+/// The mk1 strings of a card exactly as `mk_codec::encode` frames them, without
+/// mk-codec 0.6.0's key-origin checks: a holder's card minted before 0.6.0.
+fn legacy_mk1_strings(card: &mk_codec::KeyCard) -> Vec<String> {
+    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::{
+        bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
+    };
+    let bytes = card.canonical_payload_bytes().expect("structure is valid");
+    let frame = |header: StringLayerHeader, frag: &[u8]| {
+        let mut d = header.to_5bit_symbols();
+        d.extend(bytes_to_5bit(frag));
+        encode_5bit_to_string(&d).unwrap()
+    };
+    if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
+        let header = StringLayerHeader::SingleString {
+            version: VERSION_V0_1,
+        };
+        return vec![frame(header, &bytes)];
+    }
+    split_into_chunks(&bytes, derive_chunk_set_id(&bytes))
+        .unwrap()
+        .into_iter()
+        .map(|c| frame(c.header, &c.fragment))
+        .collect()
 }

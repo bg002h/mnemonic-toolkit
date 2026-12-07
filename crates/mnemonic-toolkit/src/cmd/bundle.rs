@@ -246,6 +246,17 @@ pub fn run<W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    // `bundle` mints cards: a refused origin fingerprint also says the remedy,
+    // and `--privacy-preserving` can leave the fingerprint out (Brian 12-06).
+    run_inner(args, stdin, stdout, stderr).map_err(|e| e.with_mint_remedy(true))
+}
+
+fn run_inner<W: Write, E: Write>(
+    args: &BundleArgs,
+    stdin: &mut dyn std::io::Read,
+    stdout: &mut W,
+    stderr: &mut E,
+) -> Result<u8, ToolkitError> {
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure. Run BEFORE any
     // dispatch logic so the advisory fires uniformly regardless of
     // downstream success/error. v0.26.0 §I1 fold: emit BEFORE

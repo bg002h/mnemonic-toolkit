@@ -4,6 +4,21 @@ All notable changes to the `ms-codec` crate are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] — 2026-12-06
+
+### Security
+
+- **`encode_shares` draws every character of a random defining share uniformly** (cc1205 ms#1; BIP-93 "Choose
+  the next ceil(bitlength / 5) characters uniformly at random"). It drew random bytes and zero-padded the last
+  character, so for every secret whose bit length is not a multiple of 5 a distributed share's last character
+  carried information about the secret's last bits (measured: one interpolated share of a 2-of-3 split of 16
+  bytes of entropy revealed the last entropy bit). Shares made before this release still combine.
+
+### Fixed
+
+- **`Codex32String::from_unchecksummed_string` appends a valid checksum** (it omitted the codex32 target
+  constant, so every string it built failed `from_string` with `InvalidChecksum`; the master fix 452e4da).
+
 ## [0.7.0] — 2026-06-23
 
 **MINOR (secret-memory-hygiene + dep-ownership) — codex32 is now VENDORED inline; `Codex32String` scrubs on drop + redacts Debug; the external `codex32` dep is dropped. Wire format BYTE-IDENTICAL. Cycle-B.**

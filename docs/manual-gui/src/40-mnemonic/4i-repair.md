@@ -98,10 +98,12 @@ mislead you into committing it.
 Boolean flag. When set, emits a single JSON envelope on stdout
 (`schema_version: "1"`) instead of the text-form repair report. After
 `verdict` come three fields, each absent unless it applies:
-`not_a_card` (`{"kind", "message"}`, exit `22`), `incomplete: true`
+`not_a_card` (`{"kind", "message"}`, exit `22`; kind `invalid_card` at exit `2` or `18` for an `mk1` card that fails validation), `incomplete: true`
 (an incomplete `mk1` or `md1` chunk set) and `share` (`{"threshold",
 "index"}`, a distributed `ms1` share of a K-of-N set). A failing call
-prints nothing on stdout.
+prints nothing on stdout; an `mk1`
+card that fails validation is not a failure of this kind: the envelope is
+printed, with `not_a_card` kind `invalid_card`.
 
 ## `--max-indel` {#mnemonic-repair-max-indel}
 
@@ -178,7 +180,7 @@ The GUI surfaces the toolkit exit code in the output panel:
 | `16` | at least one chunk corrected AND self-verified (`REPAIR_APPLIED`) — `mk1` (a full `chunk_set_id` group reassembles) / chunked `md1` (content-id check passes), incl. a unique full-checksum `--max-indel` recovery that re-validates by reassembly; also a corrected `mk1` or `md1` chunk set that is INCOMPLETE, such as a lone chunk of a larger card (the rest of the set verifies it when it is reassembled); stdout = repair report + corrected chunks |
 | `20` | 16 + 4: ambiguous (multiple `--max-indel` candidates), **or a candidate required ≥1 substitution with no self-oracle** — **every `--ms1` substitution correction** (a distributed share included) and every non-chunked `--md1` single-string correction — verify each candidate before trusting it |
 | `22` | 16 + 4 + 2: a corrected single string that is not a card — an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose header does not parse, or a single-string `--md1` at a wire version this build cannot read; the corrected string is printed, with an error telling you not to trust it |
-| `2` | unrepairable (too many errors, HRP mismatch, reserved-length, or `--max-indel` exhausted), clean strings that are not a card (a clean `mk1` chunk whose header does not parse, a clean `ms1` secret share), `mk1` chunks that are not one card's set (an index given twice or outside the set, more chunks than the set declares, chunks that disagree on its size, or short groups under different `chunk_set_id`s that declare one size and together cover every index of it: a suspected miscorrection, or two cards mixed), **or** (`mk1` only, since toolkit v0.80.0) a COMPLETE corrected chunk set that fails cross-chunk reassembly (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; the correction is NOT applied) |
+| `2` | unrepairable (too many errors, HRP mismatch, reserved-length, or `--max-indel` exhausted), clean strings that are not a card (a clean `mk1` chunk whose header does not parse, a clean `ms1` secret share), `mk1` chunks that are not one card's set (an index given twice or outside the set, more chunks than the set declares, chunks that disagree on its size, or short groups under different `chunk_set_id`s that declare one size and together cover every index of it: a suspected miscorrection, or two cards mixed), **or** (`mk1` only, since toolkit v0.80.0) a COMPLETE corrected chunk set that fails cross-chunk reassembly (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; the correction is NOT applied), **or** an `mk1` card that decodes but is invalid (for example a depth-0 key with a parent fingerprint; `18` when a correction was applied) |
 | `32` | a file, stdin or stdout failed |
 | `64` | a bad command line; nothing ran |
 

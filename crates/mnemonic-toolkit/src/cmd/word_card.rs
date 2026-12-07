@@ -162,7 +162,7 @@ fn run_encode<R: Read, W: Write, E: Write>(
     args: &WordCardArgs,
     stdin: &mut R,
     stdout: &mut W,
-    _stderr: &mut E,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     let sources = collect_from_sources(&args.from, stdin)?;
     if sources.is_empty() {
@@ -180,9 +180,9 @@ fn run_encode<R: Read, W: Write, E: Write>(
     }
 
     if args.raid == 0 {
-        run_encode_solo(args, &sources, stdout)
+        run_encode_solo(args, &sources, stdout, stderr)
     } else {
-        run_encode_raid(args, &sources, stdout)
+        run_encode_raid(args, &sources, stdout, stderr)
     }
 }
 
@@ -214,15 +214,23 @@ fn group_chunks_by_hrp(sources: &[String]) -> Vec<String> {
 }
 
 /// Encode each `--from` card as an independent solo Word Card.
-fn run_encode_solo<W: Write>(
+fn run_encode_solo<W: Write, E: Write>(
     args: &WordCardArgs,
     sources: &[String],
     stdout: &mut W,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     let grouped = group_chunks_by_hrp(sources);
     let mut cards: Vec<EncodedCardJson> = Vec::with_capacity(grouped.len());
-    for s in &grouped {
+    let mut code = 0u8;
+    for (i, s) in grouped.iter().enumerate() {
         let cp = string_to_canonical(s)?;
+        let label = if grouped.len() > 1 {
+            format!("card {i}: ")
+        } else {
+            String::new()
+        };
+        code |= warn_invalid_source(s, &label, stderr)?;
         let k = data_symbol_count(cp.payload_bits, args.integrity_bits);
         let opts = EncodeOpts {
             parity_words: resolve_parity_words(args, k),
@@ -245,14 +253,15 @@ fn run_encode_solo<W: Write>(
     } else {
         emit_encode_text(&cards, stdout)?;
     }
-    Ok(0)
+    Ok(code)
 }
 
 /// Encode an `n`-card `mk1` array into `n` data plates + `r` recovery plates.
-fn run_encode_raid<W: Write>(
+fn run_encode_raid<W: Write, E: Write>(
     args: &WordCardArgs,
     sources: &[String],
     stdout: &mut W,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     if !(1..=2).contains(&args.raid) {
         return Err(ToolkitError::Usage(format!(
@@ -273,7 +282,8 @@ fn run_encode_raid<W: Write>(
     // master fingerprints).
     let mut payloads: Vec<(Vec<u8>, usize)> = Vec::with_capacity(sources.len());
     let mut array_id_seed: Vec<u8> = Vec::new();
-    for s in sources {
+    let mut code = 0u8;
+    for (i, s) in sources.iter().enumerate() {
         let cp = string_to_canonical(s)?;
         if cp.kind != SourceKind::Mk1Xpub {
             return Err(ToolkitError::BadInput(
@@ -287,6 +297,7 @@ fn run_encode_raid<W: Write>(
         // contributes 4 zero bytes so the seed length stays deterministic.
         let chunk_tokens: Vec<&str> = s.split_whitespace().collect();
         let card = crate::repair::decode_mk1(&chunk_tokens).map_err(ToolkitError::from)?;
+        code |= warn_invalid_mk1(&card, &format!("plate {i}: "), stderr)?;
         match card.origin_fingerprint {
             Some(fp) => array_id_seed.extend_from_slice(&fp[..]),
             None => array_id_seed.extend_from_slice(&[0u8; 4]),
@@ -322,7 +333,7 @@ fn run_encode_raid<W: Write>(
     } else {
         emit_encode_text(&cards, stdout)?;
     }
-    Ok(0)
+    Ok(code)
 }
 
 // ===========================================================================
@@ -338,15 +349,68 @@ fn run_decode<R: Read, W: Write, E: Write>(
     if !args.decode_plate.is_empty() {
         run_decode_raid(args, stdin, stdout, stderr)
     } else {
-        run_decode_solo(args, stdin, stdout)
+        run_decode_solo(args, stdin, stdout, stderr)
+    }
+}
+
+/// A card minted before mk-codec 0.6.0 that breaks a key-origin rule is read
+/// as written, with this warning, and the exit code carries INVALID (as
+/// `mk decode` and `repair --mk1` read it). `label` is `""` or `"plate <i>: "`
+/// / `"card <i>: "`. Returns the exit bits.
+fn warn_invalid_mk1<E: Write>(
+    card: &mk_codec::KeyCard,
+    label: &str,
+    stderr: &mut E,
+) -> Result<u8, ToolkitError> {
+    if let Err(e) = card.validate() {
+        writeln!(
+            stderr,
+            "word-card: warning: {label}this card is invalid ({e}); it is read as written"
+        )
+        .map_err(ToolkitError::Io)?;
+        return Ok(crate::exit_code::INVALID);
+    }
+    Ok(0)
+}
+
+/// [`warn_invalid_mk1`] for a recovered card (decode paths); only an `mk1` can warn.
+fn warn_invalid_recovered<E: Write>(
+    rc: &RecoveredCard,
+    label: &str,
+    stderr: &mut E,
+) -> Result<u8, ToolkitError> {
+    match rc {
+        RecoveredCard::Mk1 { card, .. } => warn_invalid_mk1(card, label, stderr),
+        _ => Ok(0),
+    }
+}
+
+/// [`warn_invalid_mk1`] for an encode source (`--from`): an `md1` source, or an
+/// `mk1` that does not decode, is left to the encoder's own errors.
+fn warn_invalid_source<E: Write>(
+    source: &str,
+    label: &str,
+    stderr: &mut E,
+) -> Result<u8, ToolkitError> {
+    let tokens: Vec<&str> = source.split_whitespace().collect();
+    if !tokens
+        .first()
+        .is_some_and(|t| t.to_ascii_lowercase().starts_with("mk1"))
+    {
+        return Ok(0);
+    }
+    match crate::repair::decode_mk1(&tokens) {
+        Ok(card) => warn_invalid_mk1(&card, label, stderr),
+        Err(_) => Ok(0),
     }
 }
 
 /// Decode a single solo Word Card from the positional `<WORD>...` / stdin.
-fn run_decode_solo<R: Read, W: Write>(
+fn run_decode_solo<R: Read, W: Write, E: Write>(
     args: &WordCardArgs,
     stdin: &mut R,
     stdout: &mut W,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     let words = collect_words(&args.words, stdin)?;
     if words.is_empty() {
@@ -358,6 +422,7 @@ fn run_decode_solo<R: Read, W: Write>(
     let word_refs: Vec<&str> = words.iter().map(String::as_str).collect();
     let decoded = wc_codec::decode(&word_refs).map_err(ToolkitError::from)?;
     let recovered = canonical_to_recovered(decoded.kind, &decoded.payload, decoded.payload_bits)?;
+    let code = warn_invalid_recovered(&recovered, "", stderr)?;
 
     let report = DecodeReportJson {
         source_kind: source_kind_str(decoded.kind),
@@ -371,7 +436,7 @@ fn run_decode_solo<R: Read, W: Write>(
     } else {
         emit_decode_text(&report, stdout)?;
     }
-    Ok(0)
+    Ok(code)
 }
 
 /// RAID-reconstruct an array from the surviving `--decode-plate` word lists.
@@ -396,8 +461,10 @@ fn run_decode_raid<R: Read, W: Write, E: Write>(
 
     // Each recovered (bytes, bits) is an mk1 xpub payload; rebuild the card.
     let mut recovered_cards: Vec<RecoveredJson> = Vec::with_capacity(recovery.payloads.len());
+    let mut code = 0u8;
     for (i, (bytes, bits)) in recovery.payloads.iter().enumerate() {
         let rc = canonical_to_recovered(SourceKind::Mk1Xpub, bytes, *bits)?;
+        code |= warn_invalid_recovered(&rc, &format!("plate {i}: "), stderr)?;
         let mut j = recovered_json(&rc);
         j.array_index = Some(i);
         let was_reconstructed = recovery.reconstructed.contains(&i);
@@ -462,7 +529,7 @@ fn run_decode_raid<R: Read, W: Write, E: Write>(
         )
         .map_err(ToolkitError::Io)?;
     }
-    Ok(0)
+    Ok(code)
 }
 
 // ===========================================================================

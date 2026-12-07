@@ -33,7 +33,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # external `codex32` crate; `friendly_ms_codec` now names the codex32 share-error
 # types via `ms_codec::codex32::` (no direct codex32 dep).
 ms-codec = "0.7"
-mk-codec = "0.4.1"
+mk-codec = "0.6.0"
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
 # STALE and cannot be refreshed. md-codec is unpublishable while it depends on

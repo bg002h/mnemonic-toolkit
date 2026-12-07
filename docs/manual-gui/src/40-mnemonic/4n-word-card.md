@@ -140,4 +140,10 @@ recover the original `mk1`.
 | `--decode-plate` together with positional `<WORD>...` | the RAID-plate and single-card decode forms are mutually exclusive |
 | `--integrity-bits` below `33` | below the minimum integrity-tag width |
 
+An existing `mk1` card minted before mk-codec 0.6.0 that breaks a key-origin
+rule is not refused here: it is word-carded or decoded as written, the panel
+shows `word-card: warning: this card is invalid (<reason>); it is read as
+written` on stderr (with `plate <i>:` or `card <i>:` before `this card` when
+several cards are given), and the run ends with exit `2`.
+
 \index{mnemonic word-card}

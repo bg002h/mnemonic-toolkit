@@ -150,9 +150,20 @@ pub fn encode_shares(
     let mut defining: Vec<Codex32String> = Vec::with_capacity(k_usize);
     defining.push(secret_s);
     for pool_idx in pool.iter().take(k_usize - 1) {
-        let mut filler: Zeroizing<Vec<u8>> = Zeroizing::new(vec![0u8; bytes.len()]);
+        let nsym = (bytes.len() * 8).div_ceil(5);
+        let mut filler: Zeroizing<Vec<u8>> = Zeroizing::new(vec![0u8; nsym]);
         getrandom::fill(&mut filler[..]).expect("getrandom::fill must not fail");
-        let share = Codex32String::from_seed(HRP, k_usize, &id, *pool_idx, &filler[..])?;
+        // Room for the 15-char long checksum too, so `reserve_exact` never reallocates.
+        let mut body = String::with_capacity(HRP.len() + 7 + nsym + 15);
+        body.push_str(HRP);
+        body.push('1');
+        body.push(char::from(b'0' + k));
+        body.push_str(&id);
+        body.push(pool_idx.to_char());
+        for b in filler.iter() {
+            body.push(CODEX32_ALPHABET[(b & 0x1f) as usize] as char);
+        }
+        let share = Codex32String::from_unchecksummed_string(body)?;
         defining.push(share);
     }
 
