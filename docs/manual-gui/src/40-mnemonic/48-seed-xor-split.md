@@ -136,9 +136,9 @@ plain shares on stdout. Schema includes `schema_version`,
 `deterministic_from_master`, and `shares[]` (the share-phrase
 array).
 
-The GUI renders this as a Path widget. World-readable-path advisory
-on Unix systems with default umask, same wording as
-[`mnemonic final-word --json-out`](#mnemonic-final-word-json-out).
+The GUI renders this as a Path widget. The path must be new: the file is
+written owner-only, and an existing path is refused (exit 32) with nothing
+written.
 
 ## Worked example — split into 3 XOR shares
 
@@ -174,7 +174,6 @@ non-deterministic (each invocation emits different shares).
 | Inline `--from phrase=<value>` | `warning: secret material on argv (--from phrase=) — pipe via --from phrase=- to avoid /proc/$PID/cmdline exposure` |
 | Stdout is a TTY AND share count > 0 | byte-exact per `cmd/seed_xor.rs:193-198`: `warning: Seed XOR shares on stdout — each of the N=<N> lines is independently a complete BIP-39 phrase; ALL N shares are required to reconstruct the master; distribute them to N separate locations; do not paste this output into a single untrusted tool. Substitution of a wrong-but-valid-BIP-39 share is undetectable by Seed XOR — verify the recovered wallet's derived address before trusting it.` |
 | `--deterministic-from-master` AND master word count is 15 or 21 | byte-exact per `cmd/seed_xor.rs:183-190`: `warning: --deterministic-from-master with <N>-word input is toolkit-only — Coldcard's xor_seed.py natively supports 12/18/24 only; resulting shares will NOT round-trip a Coldcard device. For Coldcard interop, use 12/18/24-word input.` |
-| `--json-out PATH` with world-readable file | world-readable-path advisory (same wording as final-word) |
 
 The TTY-vs-pipe advisory does NOT fire when invoked via the GUI
 (the GUI pipes stdout). The share-secrecy concern remains

@@ -199,7 +199,7 @@ plain shares on stdout. Schema includes `schema_version`,
 `group_threshold`, `groups[]` (with per-group share arrays),
 `iteration_exponent`, and metadata fields.
 
-World-readable-path advisory on Unix systems with default umask.
+The path must be new: the file is written owner-only, and an existing path is refused (exit 32) with nothing written.
 
 ## Worked example — 2-of-3 single-group split
 

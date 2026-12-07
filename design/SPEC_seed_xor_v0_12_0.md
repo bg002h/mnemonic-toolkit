@@ -86,7 +86,7 @@ pub enum SeedXorCommand {
 | `--shares <N>` | yes | — | Number of shares to emit; `N >= 2` |
 | `--language <LANG>` | no | `english` | BIP-39 language of input + output (10 BIP-39 languages) |
 | `--deterministic-from-master` | no | false | Use SHA256d-based deterministic generation (Coldcard interop); default is OS CSPRNG |
-| `--json-out <PATH>` | no | — | Side-effect: write JSON envelope to PATH |
+| `--json-out <PATH>` | no | — | Side-effect: write JSON envelope to PATH, a new file, owner-only; an existing path is refused (exit 32) |
 
 **Stdout:** `N` lines, each a BIP-39 phrase of the same length as the input, in the same language. Trailing newline.
 
@@ -157,7 +157,6 @@ Field order is part of the schema (SHA-pinned via `tests/cli_seed_xor_json.rs` a
 | Inline `--from phrase=<v>` OR any inline `--share phrase=<v>` | Rendered by `secret_in_argv_warning(stderr, flag, alternative)`: `warning: secret material on argv (--from phrase= OR --share phrase=) — pipe via phrase=- to avoid /proc/$PID/cmdline exposure` — fires per-occurrence (NOT deduped) |
 | `split` AND stdout is TTY AND `share_count >= 1` | **NEW advisory class** (first multi-secret-on-stdout): `warning: Seed XOR shares on stdout — each of the N=<n> lines is independently a complete BIP-39 phrase; ALL N shares are required to reconstruct the master; distribute them to N separate locations; do not paste this output into a single untrusted tool. Substitution of a wrong-but-valid-BIP-39 share is undetectable by Seed XOR — verify the recovered wallet's derived address before trusting it.` |
 | `combine` AND stdout is TTY | `warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet` |
-| `--json-out` to a world-readable path (umask 022 default; `#[cfg(unix)]` only) | Reuse v0.11.0 permission-mode advisory pattern at `cmd/final_word.rs:175-200` |
 | `split --deterministic-from-master` with input phrase length ∈ {15, 21} words | `warning: --deterministic-from-master with 15/21-word input is toolkit-only — Coldcard's xor_seed.py natively supports 12/18/24 only; resulting shares will NOT round-trip a Coldcard device. For Coldcard interop, use 12/18/24-word input.` |
 
 ## §3 Out-of-scope (filed for explicit closure)
@@ -177,7 +176,7 @@ Field order is part of the schema (SHA-pinned via `tests/cli_seed_xor_json.rs` a
 | G2 — Algorithmic round-trip on all 5 sizes | For each of 12/15/18/21/24 words: random entropy → `split N=2..=5` → `combine` → byte-equal master. Property test ≥ 100 random vectors per size. |
 | G3 — Plain stdout shape | `seed-xor split --from phrase=<X> --shares 3` emits exactly 3 lines, each a parseable BIP-39 phrase in the input language; trailing newline; no extraneous stdout. |
 | G4 — JSON envelope stability | SHA-pinned envelope over 2 anchor vectors (deterministic split with `--deterministic-from-master`). |
-| G5 — Refusal + advisory coverage | All 9 refusal classes (§2.5) have CLI tests asserting exit code 1 + pinned stderr stem. The 5 advisory classes (§2.6) — including the new `--deterministic-from-master` + 15/21-word advisory — each have a positive + negative test. |
+| G5 — Refusal + advisory coverage | All 9 refusal classes (§2.5) have CLI tests asserting exit code 1 + pinned stderr stem. The 4 advisory classes (§2.6) — including the new `--deterministic-from-master` + 15/21-word advisory — each have a positive + negative test. |
 | G6 — Cycle A/B discipline | Cycle A: argv-leakage advisory + `Zeroizing<String>` wraps + new `lint_argv_secret_flags.rs` rows (`seed-xor split --from phrase=`, `seed-xor combine --share phrase=`) — count goes 21 → 23. Cycle B: mlock Site 1 pins on parsed inputs + per-share output buffers. New `lint_zeroize_discipline.rs` row. |
 | G7 — Manual chapter | `docs/manual/src/40-cli-reference/41-mnemonic.md` adds `## mnemonic seed-xor` section (Synopsis + Flags for split + Flags for combine + Worked example + JSON output + Refusals + Advisories); `cli-subcommands.list` adds `mnemonic seed-xor split` + `mnemonic seed-xor combine`; chapter intro bumps from 7 to 8 subcommands (7 user-facing + introspection-only `gui-schema`). |
 | G8 — Bundle interop | A worked-example test: `seed-xor combine` output piped into `bundle --slot @0.phrase=-` produces the expected bundle (the recovered phrase IS a valid BIP-39 phrase). |
