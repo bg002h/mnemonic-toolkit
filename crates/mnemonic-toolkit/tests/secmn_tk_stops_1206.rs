@@ -360,3 +360,127 @@ fn secmn_tk_unquoted_phrase_window_nfc_input() {
         assert!(words.iter().all(|w| !r.stderr.contains(w.as_str())));
     }
 }
+
+// ── s2 review additions ────────────────────────────────────────────────────
+
+const IT12: &str = "abaco abaco abaco abaco abaco abaco abaco abaco abaco abaco abaco abete";
+
+#[test]
+fn secmn_tk_s2_bip38_stdin_collision_names_env_not_argv() {
+    let r = run_stdin(
+        mnemonic().args([
+            "convert",
+            "--from",
+            "phrase=-",
+            "--bip38-passphrase",
+            "-",
+            "--to",
+            "wif",
+        ]),
+        &format!("{PHRASE12}\n"),
+    );
+    assert_eq!(r.code, 64, "stderr: {}", r.stderr);
+    assert_eq!(
+        r.stderr,
+        "error: --bip38-passphrase - cannot coexist with --from <node>=- (a single stdin cannot serve both); use --bip38-passphrase @env:VAR instead\n"
+    );
+}
+
+#[test]
+fn secmn_tk_s2_remedy_env_when_bare_dash_takes_stdin() {
+    let r = run(mnemonic().args([
+        "convert",
+        "--from",
+        "xpub=x",
+        "--passphrase",
+        "-",
+        "--bip38-passphrase",
+        "hunter2",
+    ]));
+    assert_eq!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("          --bip38-passphrase @env:VAR   (stdin is needed elsewhere"),
+        "stderr: {}",
+        r.stderr
+    );
+}
+
+#[test]
+fn secmn_tk_s2_remedy_env_when_stdin_flag_takes_stdin() {
+    let r = run(mnemonic().args([
+        "convert",
+        "--from",
+        "xpub=x",
+        "--passphrase-stdin",
+        "--bip38-passphrase",
+        "hunter2",
+    ]));
+    assert_eq!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("          --bip38-passphrase @env:VAR   (stdin is needed elsewhere"),
+        "stderr: {}",
+        r.stderr
+    );
+}
+
+#[test]
+fn secmn_tk_s2_earliest_run_wins_over_later_english_run() {
+    // Italian run at argv 2..=13, a non-word, then an English run at 15..=26.
+    let mut args = vec!["convert"];
+    args.extend(IT12.split(' '));
+    args.push("xyzzy");
+    args.extend(PHRASE12.split(' '));
+    let r = run(mnemonic().args(&args));
+    assert_eq!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(
+        r.stderr
+            .starts_with("mnemonic: arguments 2 through 13 on ARGV (unquoted)"),
+        "stderr: {}",
+        r.stderr
+    );
+}
+
+#[test]
+fn secmn_tk_s2_earliest_run_wins_over_later_italian_run() {
+    let mut args = vec!["convert"];
+    args.extend(PHRASE12.split(' '));
+    args.push("xyzzy");
+    args.extend(IT12.split(' '));
+    let r = run(mnemonic().args(&args));
+    assert_eq!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(
+        r.stderr
+            .starts_with("mnemonic: arguments 2 through 13 on ARGV (unquoted)"),
+        "stderr: {}",
+        r.stderr
+    );
+}
+
+#[test]
+fn secmn_tk_s2_mixed_lists_are_not_a_window() {
+    // 6 English + 6 Italian words (none shared): twelve BIP-39 words, no ONE list.
+    let mut args = vec!["convert"];
+    args.extend(["abandon"; 6]);
+    args.extend(["abaco"; 6]);
+    let r = run(mnemonic().args(&args));
+    assert_ne!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(!r.stderr.contains("on ARGV"), "stderr: {}", r.stderr);
+}
+
+#[test]
+fn secmn_tk_s2_window_normalises_case_and_padding() {
+    let mut args = vec!["convert".to_string()];
+    for w in PHRASE12.split(' ') {
+        args.push(format!(" {} ", w.to_uppercase()));
+    }
+    let r = run(mnemonic().args(&args));
+    assert_eq!(r.code, 8, "stderr: {}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("arguments 2 through 13 on ARGV (unquoted)"),
+        "stderr: {}",
+        r.stderr
+    );
+}

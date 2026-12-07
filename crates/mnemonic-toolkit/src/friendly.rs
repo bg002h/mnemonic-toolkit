@@ -808,6 +808,15 @@ mod tests {
     }
 
     #[test]
+    fn secmn_tk_s2_share_index_message_is_exact() {
+        use ms_codec::codex32::{Error as C, Fe};
+        assert_eq!(
+            friendly_ms_codec(&ms_codec::Error::Codex32(C::InvalidShareIndex(Fe::Z))),
+            "ms1 codex32: share index invalid for threshold 0 (BIP-93 requires 's'; input withheld)"
+        );
+    }
+
+    #[test]
     fn ms_codec_non_share_codex32_falls_through_to_generic() {
         // A non-share codex32 error (e.g. a bad char) still hits the generic
         // fallback arm — the new share arms must not swallow it.
