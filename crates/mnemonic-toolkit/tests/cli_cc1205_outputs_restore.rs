@@ -670,3 +670,119 @@ fn cc1205_tk_search_address_undecoded_md1_reports_decode_error_verify_bundle() {
     );
     assert!(!err.contains("--search-address"), "no refusal: {err}");
 }
+
+// ---------------- stage B: ms#1-tk (ms-codec 0.7.1) ----------------
+/// Every payload symbol of a distributed DEFINING share (the first share of a K-of-K set,
+/// which is a CSPRNG filler share) takes all 32 values over 800 draws, for K 2..9 and every
+/// secret length. Codex32 data part: threshold (1) + id (4) + index (1) + payload + checksum (13).
+#[test]
+fn cc1205_ms1_tk_share_one_bit_filler_symbols_uniform() {
+    const DRAWS: usize = 800;
+    let mut misses = Vec::new();
+    for k in 2u8..=9 {
+        for len in [16usize, 20, 24, 28, 32] {
+            let payload = ms_codec::Payload::Entr(vec![0u8; len]);
+            let threshold = ms_codec::Threshold::new(k).unwrap();
+            let mut seen: Vec<u32> = Vec::new();
+            for _ in 0..DRAWS {
+                let shares =
+                    ms_codec::encode_shares(ms_codec::Tag::ENTR, threshold, k as usize, &payload)
+                        .unwrap();
+                let s = shares[0].to_lowercase();
+                let data = &s[s.rfind('1').unwrap() + 1..];
+                let payload_syms = &data[6..data.len() - 13];
+                if seen.is_empty() {
+                    seen = vec![0u32; payload_syms.len()];
+                }
+                for (i, c) in payload_syms.chars().enumerate() {
+                    let v = "qpzry9x8gf2tvdw0s3jn54khce6mua7l".find(c).unwrap();
+                    seen[i] |= 1 << v;
+                }
+            }
+            for (i, m) in seen.iter().enumerate() {
+                if *m != u32::MAX {
+                    misses.push(format!(
+                        "K={k} len={len} symbol {i}: {} of 32 values",
+                        m.count_ones()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        misses.is_empty(),
+        "filler symbols not uniform:\n{}",
+        misses.join("\n")
+    );
+}
+
+// ---------------- stage B: row 5 (mk-codec 0.6.0) ----------------
+/// Public legacy card (mnemonic-key crates/mk-cli/tests/keycard_validation.rs): a depth-0 key
+/// with parent fingerprint 01010101, which mk-codec 0.6.0 `KeyCard::validate` refuses.
+const LEGACY_I8: [&str; 2] = [
+    "mk1qpeffzpqqqqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8u5yagl2mw0p43h3j",
+    "mk1qpeffzppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3jjj9mtsugd0x98xyvntv",
+];
+fn flip_at(s: &str, pos: usize) -> String {
+    const ALPHABET: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let sep = s.rfind('1').unwrap();
+    let (prefix, rest) = s.split_at(sep + 1);
+    let mut chars: Vec<char> = rest.chars().collect();
+    let idx = ALPHABET.find(chars[pos]).unwrap();
+    chars[pos] = ALPHABET.chars().nth((idx + 1) % 32).unwrap();
+    let mut out = String::from(prefix);
+    out.extend(chars);
+    out
+}
+fn repair_mk1(a: &str, b: &str) -> (Option<i32>, String) {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--mk1", a, "--mk1", b])
+        .output()
+        .unwrap();
+    (o.status.code(), String::from_utf8(o.stderr).unwrap())
+}
+#[test]
+fn cc1205_tk_repair_mk1_invalid_card_clean() {
+    let (code, err) = repair_mk1(LEGACY_I8[0], LEGACY_I8[1]);
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("repair: error: this card is invalid ("),
+        "stderr: {err}"
+    );
+    assert!(err.contains("); it is read as written"), "stderr: {err}");
+}
+#[test]
+fn cc1205_tk_repair_mk1_invalid_card_corrected() {
+    let (code, err) = repair_mk1(LEGACY_I8[0], &flip_at(LEGACY_I8[1], 20));
+    assert_eq!(code, Some(18), "stderr: {err}");
+    assert!(
+        err.contains("repair: error: this card is invalid ("),
+        "stderr: {err}"
+    );
+}
+#[test]
+fn cc1205_tk_repair_mk1_invalid_card_json() {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "repair",
+            "--mk1",
+            LEGACY_I8[0],
+            "--mk1",
+            LEGACY_I8[1],
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let nac = &v["not_a_card"];
+    let kind = if nac.is_array() {
+        &nac[0]["kind"]
+    } else {
+        &nac["kind"]
+    };
+    assert_eq!(kind, "invalid_card", "{v}");
+}
