@@ -838,7 +838,12 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refused() {
 
 // ---------------- review tk-b-s1 C1: a Word Card of a legacy mk1 card still decodes ----------------
 fn word_card_words(args: &[&str]) -> Vec<Vec<String>> {
-    let o = mnemonic().arg("word-card").args(args).arg("--json").output().unwrap();
+    let o = mnemonic()
+        .arg("word-card")
+        .args(args)
+        .arg("--json")
+        .output()
+        .unwrap();
     // 0 for a valid card; 2 (warned, still printed) for a legacy invalid one.
     assert!(
         matches!(o.status.code(), Some(0) | Some(2)),
@@ -863,7 +868,10 @@ fn word_card_words(args: &[&str]) -> Vec<Vec<String>> {
 #[test]
 fn cc1205_tk_word_card_decodes_a_legacy_invalid_mk1() {
     let legacy = mk_codec::decode(&LEGACY_I8).unwrap();
-    assert!(legacy.validate().is_err(), "fixture must be a legacy invalid card");
+    assert!(
+        legacy.validate().is_err(),
+        "fixture must be a legacy invalid card"
+    );
     let cards = word_card_words(&["--from", &LEGACY_I8.join(" ")]);
     let o = mnemonic()
         .args(["word-card", "--decode"])
@@ -874,7 +882,10 @@ fn cc1205_tk_word_card_decodes_a_legacy_invalid_mk1() {
     let out = String::from_utf8(o.stdout).unwrap();
     assert_eq!(o.status.code(), Some(2), "stderr: {err}");
     assert!(out.contains(&format!("xpub: {}", legacy.xpub)), "{out}");
-    let mk1: Vec<&str> = out.lines().filter_map(|l| l.strip_prefix("mk1: ")).collect();
+    let mk1: Vec<&str> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("mk1: "))
+        .collect();
     assert_eq!(mk_codec::decode(&mk1).unwrap(), legacy, "{out}");
     assert!(
         err.contains("word-card: warning: this card is invalid ("),
@@ -903,7 +914,10 @@ fn cc1205_tk_word_card_raid_recovers_a_lost_legacy_invalid_plate() {
     let err = String::from_utf8_lossy(&o.stderr);
     let out = String::from_utf8(o.stdout).unwrap();
     assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    assert!(out.contains(&format!("[0 *recovered] xpub: {}", legacy.xpub)), "{out}");
+    assert!(
+        out.contains(&format!("[0 *recovered] xpub: {}", legacy.xpub)),
+        "{out}"
+    );
     assert!(
         err.contains("word-card: warning: plate 0: this card is invalid ("),
         "stderr: {err}"

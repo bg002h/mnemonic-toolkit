@@ -6370,6 +6370,13 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   (text + `stderr`; a `verify_advisory` field in `--json`) for every MDS-solved
   plate. Independently confirm the reconstructed xpub against your other records
   before trusting it. The advisory never fires on an all-present decode.
+- **A card minted before mk-codec 0.6.0 is read, not refused.** Word-carding or
+  decoding an existing `mk1` card that breaks a key-origin rule (a depth-0 key
+  with a nonzero parent fingerprint; an origin fingerprint that is not the
+  depth-0 key's own; one that is not the depth-1 key's parent) works: the card is
+  printed as written, the warning above goes to stderr, and the exit code is
+  `2`. A RAID decode warns per plate and also exits `2`. Making a new `mk1` card
+  with such an origin stays refused (see `bundle`).
 - The Word Card is a re-rendering of **public** card material; it does not change
   the underlying xpub / descriptor identity. The re-emitted `mk1` chunks on
   decode may differ byte-for-byte from the input chunks (the `policy_id_stub` is
@@ -6386,6 +6393,7 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 | bad command line (no `--from`, no words to decode, `--raid` other than 0/1/2 or with too few cards, `--integrity-bits` below floor, `-` mixed with other `<WORD>` values) | `64` |
 | a non-`mk1` card under `--raid` | `2` |
 | a file, stdin or stdout failed | `32` |
+| an `mk1` card (a `--from` source, or one recovered by `--decode` / `--decode-plate`) that decodes but is invalid: a card minted before mk-codec 0.6.0 that breaks a key-origin rule. It is read as written and printed, with `word-card: warning: [plate <i>: \|card <i>: ]this card is invalid (<reason>); it is read as written` on stderr | `2` |
 | decode / reconstruct refusal (parse failure beyond the repair budget, integrity-tag or header-CRC mismatch, unknown BIP-39 word, `ms1` / unknown HRP, RAID array-id or parity mismatch, RAID underdetermined — more than `r` plates missing) | `2` |
 
 ---

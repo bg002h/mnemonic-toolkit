@@ -170,7 +170,18 @@ pub fn canonical_to_recovered(
             let card = mk_codec::KeyCard::from_canonical_payload_bytes(bytes)
                 .map_err(ToolkitError::from)?;
             let xpub = card.xpub.to_string();
-            let mk1 = mk_codec::encode(&card).map_err(ToolkitError::from)?;
+            let mk1 = match mk_codec::encode(&card) {
+                Ok(mk1) => mk1,
+                // A card minted before mk-codec 0.6.0 may break a BIP 32 origin
+                // rule; `encode` refuses it, but the payload decoded, so the
+                // card is re-emitted as written (the caller warns).
+                Err(
+                    mk_codec::Error::MasterParentFingerprintNonzero { .. }
+                    | mk_codec::Error::MasterFingerprintMismatch { .. }
+                    | mk_codec::Error::OriginParentFingerprintMismatch { .. },
+                ) => mk1_strings_as_written(bytes)?,
+                Err(e) => return Err(ToolkitError::from(e)),
+            };
             Ok(RecoveredCard::Mk1 { card, mk1, xpub })
         }
         SourceKind::Md1Descriptor => {
@@ -185,6 +196,32 @@ pub fn canonical_to_recovered(
             Ok(RecoveredCard::Md1 { descriptor, md1 })
         }
     }
+}
+
+/// The `mk1` strings of a decoded canonical payload, chunked exactly as
+/// `mk_codec::encode` chunks a valid card (derived `chunk_set_id`), without
+/// its key-origin checks: only for a legacy card that already decoded.
+fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
+    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::{
+        bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
+    };
+    let frame = |header: StringLayerHeader, frag: &[u8]| {
+        let mut d = header.to_5bit_symbols();
+        d.extend(bytes_to_5bit(frag));
+        encode_5bit_to_string(&d).map_err(ToolkitError::from)
+    };
+    if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
+        let header = StringLayerHeader::SingleString {
+            version: VERSION_V0_1,
+        };
+        return Ok(vec![frame(header, bytes)?]);
+    }
+    split_into_chunks(bytes, derive_chunk_set_id(bytes))
+        .map_err(ToolkitError::from)?
+        .into_iter()
+        .map(|c| frame(c.header, &c.fragment))
+        .collect()
 }
 
 #[cfg(test)]
