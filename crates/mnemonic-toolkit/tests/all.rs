@@ -62,6 +62,7 @@ mod cli_bundle_recovery_threshold_text;
 mod cli_bundle_seedqr_slot;
 mod cli_bundle_slip0132_info;
 mod cli_bundle_watch_only;
+mod cli_cc1205_outputs_restore;
 mod cli_check_pkk_canonical_golden;
 mod cli_compare_cost;
 mod cli_compare_cost_v5_fix;

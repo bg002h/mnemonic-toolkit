@@ -641,6 +641,27 @@ fn template_of_path(p: &DerivationPath) -> Option<CliTemplate> {
     }
 }
 
+/// Decode supplied md1 strings in either form: one string may be non-chunked (the bare
+/// `md encode` form) or chunked-of-1; several strings are a chunk set. Shared by restore
+/// and verify-bundle so both accept the same cards.
+pub(crate) fn reassemble_any_form(refs: &[&str]) -> Result<md_codec::Descriptor, md_codec::Error> {
+    match refs {
+        [single] => md_codec::decode_md1_string(single),
+        _ => md_codec::chunk::reassemble(refs),
+    }
+}
+
+/// `--search-address` is only checked by a keyless multisig template completion; on any
+/// other route it would be accepted and ignored, so it is refused (usage, exit 64).
+pub(crate) fn reject_unused_search_address(a: Option<&str>) -> Result<(), ToolkitError> {
+    if a.is_some() {
+        return Err(usage(
+            "--search-address requires a keyless multisig template md1",
+        ));
+    }
+    Ok(())
+}
+
 /// `--expect-wallet-id` is only checked on a keyless template md1 route; on any other route
 /// the flag would be accepted and ignored, so it is refused (usage, exit 64).
 pub(crate) fn reject_unused_wallet_id(id: Option<&str>) -> Result<(), ToolkitError> {
@@ -656,7 +677,7 @@ fn write_document<W: Write>(output: &str, body: &str, stdout: &mut W) -> Result<
     if output == "-" {
         return stdout.write_all(body.as_bytes()).map_err(ToolkitError::Io);
     }
-    crate::output_file::write_new_file(output, body)
+    crate::output_file::write_new_file("--output", output, body)
 }
 
 /// Run `mnemonic restore`.
@@ -699,12 +720,13 @@ pub fn run<R: Read, W: Write, E: Write>(
     // (identical) error message.
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
-        if let Ok(d) = md_codec::chunk::reassemble(&md1_refs) {
+        if let Ok(d) = reassemble_any_form(&md1_refs) {
             let is_singlesig_template = !d.is_wallet_policy()
                 && d.n == 1
                 && md_codec::canonical_origin::canonical_origin(&d.tree).is_some()
                 && crate::synthesize::cli_template_from_tree(&d.tree).is_some();
             if is_singlesig_template {
+                reject_unused_search_address(args.search_address.as_deref())?;
                 return run_singlesig_template_completion(&d, args, stdin, stdout, stderr);
             }
             // (3) #28 phase 2 — a KEYLESS MULTISIG/GENERAL TEMPLATE md1
@@ -737,11 +759,13 @@ pub fn run<R: Read, W: Write, E: Write>(
             // `--md1 decode: <e>` (exit 2), not the wrong "requires a keyless
             // template md1" diagnosis (review tk271 s1 I-2).
             reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
+            reject_unused_search_address(args.search_address.as_deref())?;
         }
         return run_multisig(args, stdin, stdout, stderr);
     }
 
     reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
+    reject_unused_search_address(args.search_address.as_deref())?;
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present
     // = "md1"` + the md1-empty check above guarantee `Some`).
     let from_raw = args
@@ -4878,8 +4902,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
 
     // --- 1. Reassemble the md1 card(s) ---
     let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
-    let mut d =
-        md_codec::chunk::reassemble(&md1_refs).map_err(|e| bad(format!("--md1 decode: {e}")))?;
+    let mut d = reassemble_any_form(&md1_refs).map_err(|e| bad(format!("--md1 decode: {e}")))?;
 
     // F-642: the one Liana (wire-kind-1) rule, applied before anything else.
     refuse_liana_unspendable(&d)?;

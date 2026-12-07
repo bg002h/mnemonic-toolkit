@@ -55,6 +55,20 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
 
+### Split `--json-out` never overwrites; compact md1 restores; unused `--search-address` refused
+
+- **`seed-xor split` and `slip39 split` `--json-out` write a new owner-only file (secret).** The share set was written
+  with the process umask (0644 by default), followed a symlink and truncated an existing file. It now goes through the
+  `--output` writer: a new file, mode 0600 on Unix; an existing path (a file, a link, a dangling link, another
+  hard-link name) is refused with exit 32 and left untouched. The world-readable advisory is gone. Every new-file
+  writer (`restore --output`, `export-wallet --output`, split `--json-out`) also syncs the directory before exit 0.
+- **`restore` accepts a compact (non-chunked) md1**, the form `md encode` prints for a short template, as
+  `verify-bundle` already did.
+- **`restore` and `verify-bundle` refuse an unused `--search-address`** (exit 64) instead of accepting it and never
+  checking it.
+- **`ms-shares split`, `slip39 split` and `seed-xor split`/`combine` no longer panic** on a phrase whose every word is
+  in two wordlists (`--language` decides).
+
 ### Fixed: `--format sparrow` refuses an unsorted multisig; template formats refuse a non-standard envelope use-site; Sparrow import reads an unsorted file as sorted
 
 - `--format sparrow` refuses an unsorted multisig (`wsh-multi`, `sh-wsh-multi`, and unsorted `multi(...)` descriptors

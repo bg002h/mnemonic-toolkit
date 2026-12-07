@@ -323,75 +323,67 @@ fn advisory_combine_reconstructed_silent_when_piped() {
 }
 
 // ============================================================
-// Row 4 — `--json-out` to world-readable path emits advisory
+// Row 4 — `--json-out` writes a new owner-only file (the advisory is removed; FIX_cc1205_tk_outputs_restore)
 // ============================================================
 
 #[cfg(unix)]
 #[test]
-fn advisory_json_out_world_readable_emits_row_4() {
+fn json_out_new_file_is_owner_only_no_row_4() {
     use std::os::unix::fs::PermissionsExt;
-    let f = tempfile::NamedTempFile::new().unwrap();
-    let path = f.path().to_owned();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shares.json");
     let from_arg = format!("phrase={ABANDON_12}");
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .arg("slip39")
-        .arg("split")
-        .args([
-            "--from",
-            &from_arg,
-            "--group-threshold",
-            "1",
-            "--group",
-            "3,2",
-            "--json-out",
-        ])
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("umask 022; exec \"$0\" --allow-argv-secret \"$@\"")
+        .arg(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args(["slip39", "split", "--from", &from_arg])
+        .args(["--group-threshold", "1", "--group", "3,2", "--json-out"])
         .arg(&path)
         .output()
         .unwrap();
-    assert!(out.status.success(), "json-out split must succeed");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "a new --json-out file is owner-only");
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        stderr.contains("world-readable") || stderr.contains("umask"),
-        "world-readable --json-out must emit row 4 advisory; got: {stderr}"
+        !stderr.contains("--json-out"),
+        "no --json-out advisory; got: {stderr}",
     );
-    drop(f);
 }
 
 #[cfg(unix)]
 #[test]
-fn advisory_json_out_0o600_does_not_emit_row_4() {
+fn json_out_new_file_is_owner_only_under_umask_000() {
     use std::os::unix::fs::PermissionsExt;
-    let f = tempfile::NamedTempFile::new().unwrap();
-    let path = f.path().to_owned();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shares.json");
     let from_arg = format!("phrase={ABANDON_12}");
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .arg("slip39")
-        .arg("split")
-        .args([
-            "--from",
-            &from_arg,
-            "--group-threshold",
-            "1",
-            "--group",
-            "3,2",
-            "--json-out",
-        ])
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("umask 000; exec \"$0\" --allow-argv-secret \"$@\"")
+        .arg(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args(["slip39", "split", "--from", &from_arg])
+        .args(["--group-threshold", "1", "--group", "3,2", "--json-out"])
         .arg(&path)
         .output()
         .unwrap();
-    assert!(out.status.success());
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "a new --json-out file is owner-only");
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        !stderr.contains("world-readable"),
-        "0o600 --json-out must NOT emit row 4 advisory; got: {stderr}"
+        !stderr.contains("--json-out"),
+        "no --json-out advisory; got: {stderr}",
     );
-    drop(f);
 }
 
 // ============================================================

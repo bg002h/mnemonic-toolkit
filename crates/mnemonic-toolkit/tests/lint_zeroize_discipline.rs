@@ -409,7 +409,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "ms-shares parse_secret_to_entropy returns the pre-split secret as Zeroizing<Vec<u8>>",
         source_file: "src/cmd/ms_shares.rs",
-        evidence: &["zeroize::Zeroizing::new(m.to_entropy())"],
+        evidence: &["crate::derive_slot::entropy_in_language(&m, lang)"],
     },
     ZeroizeRow {
         label: "ms-shares combine recovers entropy + renders output in Zeroizing",
