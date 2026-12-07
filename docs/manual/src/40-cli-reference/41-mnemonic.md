@@ -450,6 +450,20 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `4` | the cards and JSON were written exactly as with exit 0, but they record an origin the command did not give: a descriptor-mode default (BIP-48, or BIP-87 including bare `sh(...)`), a canonical shape's canonical origin, or the BIP-87 family of a multisig `--scheme` without `--multisig-path-family`. One warning names the path, and the next line prints the command that states it explicitly (Brian's ruling of 2026-11-26) |
 | `1`, `2`, `8`, `64` | refused, and nothing was written: a stated value that contradicts what it is checked against (`1`, such as a slot path against its xpub), wrong or insufficient input (`2`, such as a slot or descriptor refusal), a policy refusal a flag would waive or a network mismatch (`8`: a `--slot @N.xpub=` of the other network than `--network` says, single-sig or multisig, `network mismatch: --slot @N.xpub: key encodes mainnet but testnet was asserted ...`; `verify-bundle` refuses the same slot the same way), or a usage error (`64`) |
 
+A new `mk1` card is not minted when its key breaks a BIP 32 origin rule
+(mk-codec 0.6.0); the refusal is exit `2` with nothing written, and it starts
+`error: mk1 invalid card:`. A depth-0 key with a nonzero parent fingerprint is
+refused as it stands. An origin fingerprint that is not the depth-0 key's own, or
+not the depth-1 key's parent, is refused with the remedy on the same line:
+`... Leave the origin fingerprint out with --privacy-preserving, or give the key's own: <fingerprint>` (at
+depth 1: `... or give the key's parent's: <fingerprint>`). `import-wallet` refuses
+the same way but names only the second branch,
+`... Give the key's own: <fingerprint>` (depth 1:
+`... Give the key's parent's: <fingerprint>`), since it has no
+`--privacy-preserving`. Every command that only reads a card, such as
+`verify-bundle`, prints the bare `error: mk1 invalid card: <reason>`. An existing card that
+breaks such a rule is still read; see [`word-card`](#mnemonic-word-card).
+
 One exception to both rows: `--self-check` runs after the cards are
 written, so a self-check failure leaves them on stdout (or in the
 `--output` file) and exits non-zero: `101`, with `bundle mismatch on
@@ -4383,7 +4397,7 @@ re-cutting; 32 a file or device failed.*
 | `16` | at least one chunk corrected AND self-verified (`REPAIR_APPLIED`) — mk1 (full `chunk_set_id` group reassembles) / **chunked** md1 (multi-chunk, or chunked-of-1 — content-id check passes), incl. a unique full-checksum `--max-indel` recovery that re-validates by reassembly (a non-chunked md1 indel cannot reassemble, so it is not among these — it exits 2); stdout = repair report + corrected chunks; also **a corrected mk1 or md1 chunk set that is INCOMPLETE** (a lone chunk of a larger card, or fewer chunks than the card's count): each chunk is corrected on its own and printed, and the rest of the set verifies the correction when it is reassembled, so it is not a no-oracle correction. An md1 set with a repeated index, an index past its count or more chunks than its count is not an incomplete set: it exits `2`; nor are mk1 short groups under different `chunk_set_id`s that together cover every index of one size (`2`, below) |
 | `20` | ambiguous (multiple `--max-indel` candidates), **or a candidate required ≥1 substitution with no self-oracle** — **every `--ms1` substitution correction (Cycle F — see [ms1 substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion) below)**, **every non-chunked `--md1` single-string correction (v0.86.0 — see [md1 non-chunked demotion](#mnemonic-repair-md1-non-chunked-demotion) below)** — verify each before trusting; all candidates are printed |
 | `22` | a corrected single string that is not a card: 16 + 4 + 2, a correction was applied, nothing checks it a second time, and the corrected string does not decode. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or (F-642) a single-string `--md1` at a wire version this build cannot read (see [md1 at an unreadable wire version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (F-642 prints its own two lines instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings |
-| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; an md1 at an unreadable wire version that is multi-string, clean, or uncorrectable); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
+| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; an md1 at an unreadable wire version that is multi-string, clean, or uncorrectable); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it); also an mk1 card that decodes but is invalid (for example a depth-0 key with a parent fingerprint): `repair: error: this card is invalid (<reason>); it is read as written` (18 when a correction was applied). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
 | `32` | a file, stdin or stdout failed (stdout failure adds 32 to the code above) |
 | `64` | a bad command line; nothing ran |
 
@@ -4392,11 +4406,15 @@ mixes kinds (`--ms1`, `--mk1` and `--md1` together) or several groups
 of one kind prints nothing at all when any group fails with `2`: no
 group's corrected strings appear on stdout, so a failing call never
 hands a script a partial recovery. Only groups that are printed add
-their bits (16, 20, 22) to the code.
+their bits (16, 20, 22) to the code. The one exception is an mk1 card
+that decodes but is invalid: it is not a failed group, so every group is
+printed (that card as written) and the code carries `2` (`18` when
+corrected).
 
-`mk repair` exits `18` for a corrected card that fails mk-codec's
-validation. The toolkit does not run that check yet (its mk-codec
-predates it), so `mnemonic repair --mk1` exits `16` for that card.
+`mnemonic repair --mk1` checks every decoded mk1 card against mk-codec's
+validation, as `mk repair` does: an invalid card exits `2`, or `18` when a
+correction was applied, with `repair: error: this card is invalid (<reason>);
+it is read as written`.
 
 **Case.** A chunk typed all in lower case or all in capitals (the
 BIP-93 handwritten and QR form) is accepted, with or without
@@ -4703,7 +4721,10 @@ Three more fields follow `verdict`, each absent unless it applies, as
 - `"not_a_card": {"kind": "<error kind>", "message": "<reason>"}` at
   exit `22`: the corrected string is not a card (`kind` names the
   codec's error, for example `IsShareNotSingleString` or
-  `WireVersionMismatch`);
+  `WireVersionMismatch`); or, with `kind` `invalid_card`, at exit `2`
+  (`18` when corrected), an mk1 card that decodes but fails mk-codec's
+  validation (`mk repair --json` reports that card as a warning, not in
+  `not_a_card`);
 - `"incomplete": true` for an incomplete mk1 or md1 chunk set (exit `0`
   or `16`);
 - `"share": {"threshold": <k>, "index": "<i>"}` for a distributed
@@ -6366,6 +6387,13 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   (text + `stderr`; a `verify_advisory` field in `--json`) for every MDS-solved
   plate. Independently confirm the reconstructed xpub against your other records
   before trusting it. The advisory never fires on an all-present decode.
+- **A card minted before mk-codec 0.6.0 is read, not refused.** Word-carding or
+  decoding an existing `mk1` card that breaks a key-origin rule (a depth-0 key
+  with a nonzero parent fingerprint; an origin fingerprint that is not the
+  depth-0 key's own; one that is not the depth-1 key's parent) works: the card is
+  printed as written, the warning above goes to stderr, and the exit code is
+  `2`. A RAID decode warns per plate and also exits `2`. Making a new `mk1` card
+  with such an origin stays refused (see `bundle`).
 - The Word Card is a re-rendering of **public** card material; it does not change
   the underlying xpub / descriptor identity. The re-emitted `mk1` chunks on
   decode may differ byte-for-byte from the input chunks (the `policy_id_stub` is
@@ -6382,6 +6410,7 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 | bad command line (no `--from`, no words to decode, `--raid` other than 0/1/2 or with too few cards, `--integrity-bits` below floor, `-` mixed with other `<WORD>` values) | `64` |
 | a non-`mk1` card under `--raid` | `2` |
 | a file, stdin or stdout failed | `32` |
+| an `mk1` card (a `--from` source, or one recovered by `--decode` / `--decode-plate`) that decodes but is invalid: a card minted before mk-codec 0.6.0 that breaks a key-origin rule. It is read as written and printed, with `word-card: warning: [plate <i>: \|card <i>: ]this card is invalid (<reason>); it is read as written` on stderr | `2` |
 | decode / reconstruct refusal (parse failure beyond the repair budget, integrity-tag or header-CRC mismatch, unknown BIP-39 word, `ms1` / unknown HRP, RAID array-id or parity mismatch, RAID underdetermined — more than `r` plates missing) | `2` |
 
 ---

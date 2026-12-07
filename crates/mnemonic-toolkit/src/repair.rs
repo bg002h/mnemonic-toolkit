@@ -1440,13 +1440,22 @@ fn verify_mk1_set(
             // exceeds the 56-byte SingleString envelope
             // (`mk_codec::SINGLE_STRING_LONG_BYTES`), so no single string
             // decodes (SPEC `toolkit-v0860-demote` M3).
-            Ok(_) if corrected && single => {
-                dominant = Some(fold_verdict(dominant, GroupVerdict::Candidate));
+            Ok(card) => {
+                // mk-codec 0.6.0 `validate`: a card that decodes but breaks a
+                // BIP 32 origin rule is read as written and flagged, as
+                // `mk repair` does (exit 2 clean, 18 corrected).
+                if let Err(e) = card.validate() {
+                    not_a_card.push(NotACard {
+                        kind: "invalid_card".to_string(),
+                        message: format!("this card is invalid ({e}); it is read as written"),
+                    });
+                }
+                if corrected && single {
+                    dominant = Some(fold_verdict(dominant, GroupVerdict::Candidate));
+                } else if corrected {
+                    dominant = Some(fold_verdict(dominant, GroupVerdict::Bless));
+                }
             }
-            Ok(_) if corrected => {
-                dominant = Some(fold_verdict(dominant, GroupVerdict::Bless));
-            }
-            Ok(_) => {}
             // Decision 6: a corrected string that is not chunked has no
             // oracle, so it is printed although it does not decode, at
             // 16 + 4 + 2 = 22 (as `mk repair`, `md repair`, `ms repair`).

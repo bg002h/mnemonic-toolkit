@@ -1,0 +1,279 @@
+{
+  "family_token": "mk-codec 0.6",
+  "rows": [
+    {
+      "canonical_bytecode_hex": "040111223344aabbccdd050488b21e10203001abababababababababababababababababababababababababababababababab031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
+      "declared_csid": "83bb2",
+      "derived_csid": "83bb2",
+      "description": "Clean twin of V1 (1-stub mainnet, BIP 48 segwit-v0 multisig): same shape, declared_csid == derived_csid instead of a pinned legacy id.",
+      "expect_mismatch_warning": false,
+      "name": "CT1_twin_of_V1_bip48_mainnet_1_stub_with_fp",
+      "strings": [
+        "mk1qpswajpqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k25gsrttm4zzk4z4",
+        "mk1qpswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dh520sknslwyt0"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401c0ffee00deadbeef030488b21e10203002a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8024d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374c451a7254d0766",
+      "declared_csid": "f479a",
+      "derived_csid": "f479a",
+      "description": "Clean twin of V2 (1-stub mainnet, BIP 84 native-segwit single-sig): same shape, declared_csid == derived_csid instead of a pinned legacy id.",
+      "expect_mismatch_warning": false,
+      "name": "CT2_twin_of_V2_bip84_mainnet_1_stub_with_fp",
+      "strings": [
+        "mk1qp73u6pqqsqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6ekqtq2r77e4z40n",
+        "mk1qp73u6ppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm68nf54exen7aed3rnsl"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401778899aa1020304015043587cf10203003a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a902531fe6068134503d2723133227c867ac8fa6c83c537e9a44c3c5bdbdcb1fe337",
+      "declared_csid": "c8ea7",
+      "derived_csid": "c8ea7",
+      "description": "Clean twin of V3 (1-stub testnet, BIP 48 testnet multisig): same shape, declared_csid == derived_csid instead of a pinned legacy id.",
+      "expect_mismatch_warning": false,
+      "name": "CT3_twin_of_V3_bip48_testnet_1_stub_with_fp",
+      "strings": [
+        "mk1qper48pqqsqh0zye4ggzqvzqz5zrtp70zqsrqqaf4x56n2df4x56n2df4x56n2df4x56n2df4x56n2df4x56n2df4yp9x745ea3cvqw8cjmr",
+        "mk1qper48pprlnqdqf52q7jwgcnxgnuseav37nvs0zn06dyfs79hk7uk8lrxlyw57x7wekswvk2jqe27"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401001e5b0ea1a1a1a1050488b21e10203014bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99",
+      "declared_csid": "1b1ba",
+      "derived_csid": "1b1ba",
+      "description": "Walk seed card 'plate A' — clean, content naturally derives 1b1ba.",
+      "expect_mismatch_warning": false,
+      "name": "SEED_plate_a_1b1ba",
+      "strings": [
+        "mk1qprvd6pqqsqsq8jmp6s6rgdpq5zg3vs7zqsrq997h6lta047h6lta047h6lta047h6lta047h6lta047h6lta047hcpl7d9nl0ursgwxhvka",
+        "mk1qprvd6pp3tdt2f3rhje8zl78r4ldcm64axpedekzxn0lq8es0gft9tcunyd3hts0muwzmxqxnjqm2"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401000c7765b2b2b2b2050488b21e10203015bfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbf03d793631af7aa0e709439dd47fc001acd0b0727670b6670ea528ac83cb0127f4a",
+      "declared_csid": "ef12f",
+      "derived_csid": "ef12f",
+      "description": "Walk seed card 'plate B' — clean, content naturally derives ef12f.",
+      "expect_mismatch_warning": false,
+      "name": "SEED_plate_b_ef12f",
+      "strings": [
+        "mk1qpauf0pqqsqsqrrhvket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawfmxpptqkekv2auu",
+        "mk1qpauf0ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhuawskqx0yek8x"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401000c7765b2b2b2b2050488b21e10203015bfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbf03d793631af7aa0e709439dd47fc001acd0b0727670b6670ea528ac83cb0127f4a",
+      "declared_csid": "12345",
+      "derived_csid": "ef12f",
+      "description": "Walk seed card 'pinned' — plate B's identical content, re-minted with --chunk-set-id 0x12345 (mismatch; content still derives ef12f). This is THE CRUX case the R2 warning exists for.",
+      "expect_mismatch_warning": true,
+      "name": "SEED_pinned_12345_ef12f",
+      "strings": [
+        "mk1qpzg69pqqsqsqrrhvket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawhtfl552clzu3rgv",
+        "mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3"
+      ],
+      "warning_text": "warning: this key card's stamped chunk-set id (12345) was not derived from its content, which computes ef12f. The card decodes fine, but diagnostics that name plates by id will call it 12345. To fix it, re-mint: run mk encode again without --chunk-set-id and the id is derived from the key data automatically."
+    },
+    {
+      "canonical_bytecode_hex": "04015350000150500001010488b21e10203040eaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaea0250d1203e168650a52be58141df7b5be8e11f9c38e3ef76bffc9a8225039fcb97",
+      "declared_csid": "1b147",
+      "derived_csid": "1b147",
+      "description": "STANDARD_PATHS coverage row 1 of 14 — indicator 0x01 -> m/44'/0'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP01_std_path_0x01",
+      "strings": [
+        "mk1qprv28pqqsq4x5qqq9g9qqqpqyzg3vs7zqsrqs82at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2agp9qteah26sf4x39d8e",
+        "mk1qprv28pp6ysru95x2zjjhevpg80hkklguy0ecw8raamtlly6sgjs887tjud3gux498ej9cvq30ul6"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350010250500102020488b21e10203041ebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebeb02eec7245d6b7d2ccb30380bfbe2a3648cd7a942653f5aa340edcea1f283686619",
+      "declared_csid": "2f7ac",
+      "derived_csid": "2f7ac",
+      "description": "STANDARD_PATHS coverage row 2 of 14 — indicator 0x02 -> m/49'/0'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP02_std_path_0x02",
+      "strings": [
+        "mk1qp9aavpqqsq4x5qpqfg9qqgzqgzg3vs7zqsrqs0ta047h6lta047h6lta047h6lta047h6lta047h6lta047h6ltavpwuk9j45hspdvxfkkk",
+        "mk1qp9aavppcuj966ma9n9nqwqtl032xeyv6755yeflt235pmww58egx6rxryhh43d0frwc5uq6e59uu"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350020350500203030488b21e10203042e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e80324653eac434488002cc06bbfb7f10fe18991e35f9fe4302dbea6d2353dc0ab1c",
+      "declared_csid": "a5465",
+      "derived_csid": "a5465",
+      "description": "STANDARD_PATHS coverage row 3 of 14 — indicator 0x03 -> m/84'/0'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP03_std_path_0x03",
+      "strings": [
+        "mk1qp54r9pqqsq4x5qzqdg9qqsrqvzg3vs7zqsrqshgar5w368gar5w368gar5w368gar5w368gar5w368gar5w368gaqpjgg7k2mlcxz8l4wqy",
+        "mk1qp54r9ppv5l2cs6y3qqzesrth7mlzrlp3xg7xhulusczm04x6g6nms9trjj5v49ymw87q2287jqkn"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350030450500304040488b21e10203043e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9027f31ebc5462c1fdce1b737ecff52d37d75dea43ce11c74d25aa297165faa2007",
+      "declared_csid": "290dd",
+      "derived_csid": "290dd",
+      "description": "STANDARD_PATHS coverage row 4 of 14 — indicator 0x04 -> m/86'/0'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP04_std_path_0x04",
+      "strings": [
+        "mk1qp9yxapqqsq4x5qrq3g9qqcyqszg3vs7zqsrqslfa857n60fa857n60fa857n60fa857n60fa857n60fa857n60fayp879w6z40e06sdhv9w",
+        "mk1qp9yxappx84u233vrlwwrdehanl495mawh02g08pr36dyk4zjut9l23qqu5smh3d2mpnujc0na9ty"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350040550500405050488b21e10203044eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee032c0b7cf95324a07d05398b240174dc0c2be444d96b159aa6c7f7b1e668680991",
+      "declared_csid": "24c9d",
+      "derived_csid": "24c9d",
+      "description": "STANDARD_PATHS coverage row 5 of 14 — indicator 0x05 -> m/48'/0'/0'/2'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP05_std_path_0x05",
+      "strings": [
+        "mk1qpynyapqqsq4x5qyq4g9qpq9q5zg3vs7zqsrq38wamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwacpjc3j2zgs9ecfznkms",
+        "mk1qpynyapppd70j5ey5p7s2wvtysqhfhqv90jyfkttzkd2d3lhk8nxs6qfjyjvn4plhu7n6m4c7lhhv"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350050650500506060488b21e10203045efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef02edabbd16b41c8371b92ef2f04c1185b4f03b6dcd52ba9b78d9d7c89c8f221145",
+      "declared_csid": "d2670",
+      "derived_csid": "d2670",
+      "description": "STANDARD_PATHS coverage row 6 of 14 — indicator 0x06 -> m/48'/0'/0'/1'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP06_std_path_0x06",
+      "strings": [
+        "mk1qp6fnspqqsq4x5q9qeg9qpgxqczg3vs7zqsrq300alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0aupw635q9vdzlgjzx30f",
+        "mk1qp6fnspp4w73ddqusdcmjthj7pxprpd57qakmn2jh2dh3kwhezwg7gs3ghfxwp3au0sl42dsecmd0"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04015350060750500607070488b21e10203046ecececececececececececececececececececececececececececececececec024bc2a31265153f07e70e0bab08724e6b85e217f8cd628ceb62974247bb493382",
+      "declared_csid": "3c614",
+      "derived_csid": "3c614",
+      "description": "STANDARD_PATHS coverage row 7 of 14 — indicator 0x07 -> m/87'/0'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP07_std_path_0x07",
+      "strings": [
+        "mk1qp83s5pqqsq4x5qxqag9qps8quzg3vs7zqsrq3hvankwem8vankwem8vankwem8vankwem8vankwem8vankwem8vaspykx4a4thelqvy93ce",
+        "mk1qp83s5ppc233yeg48ur7wrst4vy8ynntsh3p07xdv2xwkc5hgfrmkjfnsg7xzscr7346hrj2ku43p"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401535007115050071111043587cf10203047edededededededededededededededededededededededededededededededed021492bc6a132ac91cb8b9f57d2b809dd2bdb8e1a294d3edbb6c6f7fc03bf11cac",
+      "declared_csid": "7e66a",
+      "derived_csid": "7e66a",
+      "description": "STANDARD_PATHS coverage row 8 of 14 — indicator 0x11 -> m/44'/1'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP08_std_path_0x11",
+      "strings": [
+        "mk1qp0en2pqqsq4x5q8z9g9qpc3zyzrtp70zqsrq3ldahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0da5ppg57gqr8unrdvecvd",
+        "mk1qp0en2ppj27x5ye2eywt3w04054cp8wjhkuwrg5560kmkmr00lqrhugu43lxdfu6kw3yf02twdgsl"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401535008125050081212043587cf10203048e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e202dbcfa1c73674cba4aa1b6992ebdc6a77008d38f6c6ec068c3c862b9ff6d287f2",
+      "declared_csid": "0012f",
+      "derived_csid": "0012f",
+      "description": "STANDARD_PATHS coverage row 9 of 14 — indicator 0x12 -> m/49'/1'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP09_std_path_0x12",
+      "strings": [
+        "mk1qpqqf0pqqsq4x5qgzfg9qzqjzgzrtp70zqsrqj8zut3w9chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9chzugpdk9jrl3jyhvel5qhu",
+        "mk1qpqqf0ppe7suwdn5ewj25xmfjt4ac6nhqzxn3akxasrgc0yx9w0ld5587gqp97ng7mdm6tee5f4d2"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0401535009135050091313043587cf10203049e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3031cf37eb561f80022293855860f47122025c0929a05f6f08c503ed7f2325cafd5",
+      "declared_csid": "eb6ff",
+      "derived_csid": "eb6ff",
+      "description": "STANDARD_PATHS coverage row 10 of 14 — indicator 0x13 -> m/84'/1'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP10_std_path_0x13",
+      "strings": [
+        "mk1qpadhlpqqsq4x5qfzdg9qzgnzvzrtp70zqsrqj0ru0378clru0378clru0378clru0378clru0378clru0378clruvp3cz5z4ahz5ws3fx6q",
+        "mk1qpadhlpp7dlt2c0cqq3zjwz4sc85wy3qyhqf9xs97mcgc5p76leryh906h4klles4z92lr5wwuzru"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "040153500a1450500a1414043587cf1020304ae0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e00339277f08c34fac33c3b15e58a166a366897665419e5c3f214775ee6e4716717e",
+      "declared_csid": "8a576",
+      "derived_csid": "8a576",
+      "description": "STANDARD_PATHS coverage row 11 of 14 — indicator 0x14 -> m/86'/1'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP11_std_path_0x14",
+      "strings": [
+        "mk1qp3ftkpqqsq4x5q2z3g9qzs5zszrtp70zqsrqjhqurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8quqpnjpzc8293q6a07n7q",
+        "mk1qp3ftkppyals3s604seu8v27tzskdgmx39mx2sv7tsljz3m4aehyw9n30699wcswsu0q8qq9ptryt"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "040153500b1550500b1515043587cf1020304be1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e103d32b8a8af7e376739f1675707c8b57c6ad9f010c5ba82c60d973bf7a42be577c",
+      "declared_csid": "58204",
+      "derived_csid": "58204",
+      "description": "STANDARD_PATHS coverage row 12 of 14 — indicator 0x15 -> m/48'/1'/0'/2'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP12_std_path_0x15",
+      "strings": [
+        "mk1qptqsypqqsq4x5qtz4g9qzc4z5zrtp70zqsrqjlpu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0puypaxvusxffuvx7hamzp",
+        "mk1qptqsypp9w9g4alrweee79n4wp7gk47x4k0szrzm4qkxpktnhaay90jh03vzq3r8n8juwjdw0wzvx"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "040153500c1650500c1616043587cf1020304ce6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e602c91d295563aa25d500374244b0428ed9d7978740d8dae8e466b8a16c15945b37",
+      "declared_csid": "ae436",
+      "derived_csid": "ae436",
+      "description": "STANDARD_PATHS coverage row 13 of 14 — indicator 0x16 -> m/48'/1'/0'/1'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP13_std_path_0x16",
+      "strings": [
+        "mk1qp4epkpqqsq4x5qvzeg9qrqkzczrtp70zqsrqn8xumnwdehxumnwdehxumnwdehxumnwdehxumnwdehxumnwdehxucpvjh7fkya56fhc4asa",
+        "mk1qp4epkppr5542ca2yh2sqd6zgjcy9rke67tcwsxcmt5wge4c59kpt9zmx7hyxcfnvnjfctzh2fx9p"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "040153500d1750500d1717043587cf1020304de7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e70371102fc86b5c576c72f411e083cc03eb83d1b55065406ba2a483208dbb5074ab",
+      "declared_csid": "55429",
+      "derived_csid": "55429",
+      "description": "STANDARD_PATHS coverage row 14 of 14 — indicator 0x17 -> m/87'/1'/0'. Clean (declared_csid == derived_csid); exists so a future table entry trips standard_paths_table_fully_covered.",
+      "expect_mismatch_warning": false,
+      "name": "SP14_std_path_0x17",
+      "strings": [
+        "mk1qp24pfpqqsq4x5qdzag9qrghzuzrtp70zqsrqn08uln70el8uln70el8uln70el8uln70el8uln70el8uln70el8uuphz0q20vvq4rsn9vu2",
+        "mk1qp24pfppzqhus66u2ak89aq3uzpucqlts0gm25r9gp469fyryzxmk5r54d259yv3kljuqlyylu5d4"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "04010000001170717273040488b21e10203022888888888888888888888888888888888888888888888888888888888888888802466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27",
+      "declared_csid": "0191c",
+      "derived_csid": "0191c",
+      "description": "Clean row whose derived id (0191c) is below 0x10000, exercising the {:05x} leading-zero rendering path (r4 L1-I2).",
+      "expect_mismatch_warning": false,
+      "name": "LZ1_derived_below_0x10000",
+      "strings": [
+        "mk1qpqxgupqqsqsqqqqz9c8zunnqszg3vs7zqsrqg5g3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3qpyvgv2gustm9slkyp6",
+        "mk1qpqxguppd4lu4etruh9sngx3su9mtqp5fqzxz7re59y5nnez9p03ht3lyuqers20jwq0gss54mtz3"
+      ],
+      "warning_text": ""
+    }
+  ],
+  "schema": 1
+}

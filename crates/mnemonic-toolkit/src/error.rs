@@ -273,6 +273,15 @@ pub enum ToolkitError {
     },
     MdCodec(md_codec::Error),
     MkCodec(mk_codec::Error),
+    /// A `MkCodec` refusal raised while MINTING a card (`bundle`, `import-wallet`)
+    /// for one of the two origin-fingerprint rules, which also says the remedy the
+    /// holder can run there (Brian 12-06). `leave_out` is true where
+    /// `--privacy-preserving` exists (`bundle`). Same exit code and `kind` as
+    /// `MkCodec`; readers keep the bare `MkCodec` text.
+    MkCodecMint {
+        error: mk_codec::Error,
+        leave_out: bool,
+    },
     /// A `ModeViolation`-shaped refusal whose decision READ an input (the md1
     /// card, the descriptor), so it is not a usage error (exit-code spec
     /// decision 2): the input is wrong or insufficient for this verb. Same
@@ -560,7 +569,10 @@ fn mk_codec_exit_code(e: &mk_codec::Error) -> u8 {
         | mk_codec::Error::UnexpectedEnd
         | mk_codec::Error::TrailingBytes
         | mk_codec::Error::CardPayloadTooLarge { .. }
-        | mk_codec::Error::XpubOriginPathMismatch { .. } => INVALID,
+        | mk_codec::Error::XpubOriginPathMismatch { .. }
+        | mk_codec::Error::MasterParentFingerprintNonzero { .. }
+        | mk_codec::Error::MasterFingerprintMismatch { .. }
+        | mk_codec::Error::OriginParentFingerprintMismatch { .. } => INVALID,
         _ => INTERNAL,
     }
 }
@@ -711,6 +723,7 @@ impl ToolkitError {
             ToolkitError::Md1CardNotADescriptor { .. } => INVALID,
             ToolkitError::MdCodec(e) => md_codec_exit_code(e),
             ToolkitError::MkCodec(e) => mk_codec_exit_code(e),
+            ToolkitError::MkCodecMint { error, .. } => mk_codec_exit_code(error),
             ToolkitError::ModeInputViolation { .. } => INVALID,
             ToolkitError::ModeViolation { .. } => USAGE,
             ToolkitError::MsCodec(e) => ms_codec_exit_code(e),
@@ -798,6 +811,7 @@ impl ToolkitError {
             ToolkitError::Md1CardNotADescriptor { .. } => "Md1CardNotADescriptor",
             ToolkitError::MdCodec(_) => "MdCodec",
             ToolkitError::MkCodec(_) => "MkCodec",
+            ToolkitError::MkCodecMint { .. } => "MkCodec",
             ToolkitError::ModeInputViolation { .. } => "ModeInputViolation",
             ToolkitError::ModeViolation { .. } => "ModeViolation",
             ToolkitError::MsCodec(_) => "MsCodec",
@@ -1000,6 +1014,9 @@ impl ToolkitError {
             ),
             ToolkitError::MdCodec(e) => crate::friendly::friendly_md_codec(e),
             ToolkitError::MkCodec(e) => crate::friendly::friendly_mk_codec(e),
+            ToolkitError::MkCodecMint { error, leave_out } => {
+                crate::friendly::friendly_mk_codec_mint(error, *leave_out)
+            }
             ToolkitError::ModeInputViolation { message, .. } => (*message).to_owned(),
             ToolkitError::ModeViolation { message, .. } => (*message).to_owned(),
             ToolkitError::MsCodec(e) => crate::friendly::friendly_ms_codec(e),
@@ -1160,6 +1177,21 @@ impl From<ms_codec::Error> for ToolkitError {
     }
 }
 
+impl ToolkitError {
+    /// At a minting call site: an `MkCodec` refusal of an origin-fingerprint rule
+    /// becomes `MkCodecMint`, which prints the remedy. Any other error passes
+    /// through unchanged. `leave_out` says whether `--privacy-preserving` exists.
+    pub fn with_mint_remedy(self, leave_out: bool) -> ToolkitError {
+        match self {
+            ToolkitError::MkCodec(
+                error @ (mk_codec::Error::MasterFingerprintMismatch { .. }
+                | mk_codec::Error::OriginParentFingerprintMismatch { .. }),
+            ) => ToolkitError::MkCodecMint { error, leave_out },
+            other => other,
+        }
+    }
+}
+
 impl From<mk_codec::Error> for ToolkitError {
     fn from(e: mk_codec::Error) -> Self {
         match e {
@@ -1241,6 +1273,13 @@ mod tests {
         use crate::exit_code::{INTERNAL, INVALID, IO, NO, REFUSED, UNVERIFIED, USAGE};
         vec![
             (ToolkitError::BadInput("x".into()), INVALID),
+            (
+                ToolkitError::MkCodecMint {
+                    error: mk_codec::Error::ReservedBitsSet,
+                    leave_out: true,
+                },
+                INVALID,
+            ),
             (ToolkitError::Bip39(bip39::Error::BadWordCount(5)), INVALID),
             (ToolkitError::Bip388Distinctness { i: 0, j: 1 }, INVALID),
             (ToolkitError::Bip388VerifyDistinctness, INVALID),
@@ -1610,6 +1649,8 @@ mod tests {
             ToolkitError::Md1CardNotADescriptor { .. } => 37,
             ToolkitError::MdCodec(_) => 38,
             ToolkitError::MkCodec(_) => 39,
+            // Same class as `MkCodec`; the table row is below.
+            ToolkitError::MkCodecMint { .. } => 65,
             ToolkitError::ModeInputViolation { .. } => 40,
             ToolkitError::ModeViolation { .. } => 41,
             ToolkitError::MsCodec(_) => 42,
@@ -1637,7 +1678,7 @@ mod tests {
             ToolkitError::XpubSearchUnverified { .. } => 64,
         }
     }
-    const VARIANT_COUNT: usize = 65;
+    const VARIANT_COUNT: usize = 66;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

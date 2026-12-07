@@ -185,6 +185,7 @@ impl Codex32String {
         // Compute the checksum
         checksum.input_hrp(hrp)?;
         checksum.input_data_str(real_string)?;
+        checksum.input_own_target();
         for ch in checksum.into_residue() {
             s.push(ch.to_char());
         }
@@ -367,7 +368,7 @@ impl Codex32String {
             return Err(Error::IdNotLength4(id.len()));
         }
 
-        let mut ret = String::with_capacity(hrp.len() + 6 + (data.len() * 8 + 4) / 5);
+        let mut ret = String::with_capacity(hrp.len() + 7 + (data.len() * 8 + 4) / 5 + 15);
         ret.push_str(hrp);
         ret.push('1');
         let k = match threshold {

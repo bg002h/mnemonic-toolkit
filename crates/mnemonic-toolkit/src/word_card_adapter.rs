@@ -27,11 +27,13 @@
 //!   **load-bearing** — it MUST be carried verbatim into `wc-codec` and back
 //!   into `Descriptor::from_canonical_payload_bytes`, never `bytes.len() * 8`.
 //!
-//! # mk1 re-encode is NOT string-deterministic (plan §7 P6 KAT note)
+//! # mk1 re-encode (plan §7 P6 KAT note)
 //!
-//! `mk_codec::encode` draws a FRESH CSPRNG `chunk_set_id` for multi-chunk cards,
-//! so a re-emitted `mk1` string is NEVER byte-identical to the original — the
-//! recovered **`KeyCard` / xpub / canonical-payload** is. Round-trip assertions
+//! Before mk-codec 0.5.0 `encode` drew a FRESH CSPRNG `chunk_set_id` for
+//! multi-chunk cards, so a re-emitted `mk1` string was never byte-identical to
+//! the original; now the id is derived (pinned by
+//! `mk1_canonical_reencode_is_deterministic_under_mk_codec_060`). The stable
+//! identity is the recovered **`KeyCard` / xpub / canonical-payload**. Round-trip assertions
 //! therefore compare the recovered payload, not the literal string. `md1` IS
 //! string-deterministic, so its literal string MAY additionally be asserted.
 
@@ -168,7 +170,18 @@ pub fn canonical_to_recovered(
             let card = mk_codec::KeyCard::from_canonical_payload_bytes(bytes)
                 .map_err(ToolkitError::from)?;
             let xpub = card.xpub.to_string();
-            let mk1 = mk_codec::encode(&card).map_err(ToolkitError::from)?;
+            let mk1 = match mk_codec::encode(&card) {
+                Ok(mk1) => mk1,
+                // A card minted before mk-codec 0.6.0 may break a BIP 32 origin
+                // rule; `encode` refuses it, but the payload decoded, so the
+                // card is re-emitted as written (the caller warns).
+                Err(
+                    mk_codec::Error::MasterParentFingerprintNonzero { .. }
+                    | mk_codec::Error::MasterFingerprintMismatch { .. }
+                    | mk_codec::Error::OriginParentFingerprintMismatch { .. },
+                ) => mk1_strings_as_written(bytes)?,
+                Err(e) => return Err(ToolkitError::from(e)),
+            };
             Ok(RecoveredCard::Mk1 { card, mk1, xpub })
         }
         SourceKind::Md1Descriptor => {
@@ -183,6 +196,32 @@ pub fn canonical_to_recovered(
             Ok(RecoveredCard::Md1 { descriptor, md1 })
         }
     }
+}
+
+/// The `mk1` strings of a decoded canonical payload, chunked exactly as
+/// `mk_codec::encode` chunks a valid card (derived `chunk_set_id`), without
+/// its key-origin checks: only for a legacy card that already decoded.
+fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
+    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::{
+        bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
+    };
+    let frame = |header: StringLayerHeader, frag: &[u8]| {
+        let mut d = header.to_5bit_symbols();
+        d.extend(bytes_to_5bit(frag));
+        encode_5bit_to_string(&d).map_err(ToolkitError::from)
+    };
+    if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
+        let header = StringLayerHeader::SingleString {
+            version: VERSION_V0_1,
+        };
+        return Ok(vec![frame(header, bytes)?]);
+    }
+    split_into_chunks(bytes, derive_chunk_set_id(bytes))
+        .map_err(ToolkitError::from)?
+        .into_iter()
+        .map(|c| frame(c.header, &c.fragment))
+        .collect()
 }
 
 #[cfg(test)]
@@ -201,6 +240,11 @@ mod tests {
         "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np",
         "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d",
         "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn",
+    ];
+    /// The re-encode of `MK1` under mk-codec 0.6.0 (derived `chunk_set_id`).
+    const PINNED_REENCODE: [&str; 2] = [
+        "mk1qph25epqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qasghpexqvjkydy7",
+        "mk1qph25epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n97735qp69khmdydd",
     ];
 
     #[test]
@@ -263,6 +307,24 @@ mod tests {
         // The re-emitted mk1 IS decode-able back to the same card.
         let mk1_refs: Vec<&str> = mk1.iter().map(String::as_str).collect();
         assert_eq!(mk_codec::decode(&mk1_refs).unwrap().xpub, orig.xpub);
+    }
+
+    /// cc1205 stage B (b): since mk-codec 0.5.0 `encode` derives the
+    /// `chunk_set_id` from the card, so the re-emitted mk1 is deterministic.
+    #[test]
+    fn mk1_canonical_reencode_is_deterministic_under_mk_codec_060() {
+        let cp = mk1_to_canonical(&MK1).expect("mk1 → canonical");
+        let emit = || {
+            let RecoveredCard::Mk1 { mk1, .. } =
+                canonical_to_recovered(cp.kind, &cp.bytes, cp.payload_bits).expect("inverse")
+            else {
+                panic!("expected Mk1 recovery");
+            };
+            mk1
+        };
+        let first = emit();
+        assert_eq!(first, emit());
+        assert_eq!(first, PINNED_REENCODE.to_vec(), "{first:#?}");
     }
 
     #[test]
