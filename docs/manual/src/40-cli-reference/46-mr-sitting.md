@@ -52,7 +52,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 > this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
 
-For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03) and exits 130. `verify` asks both too (below); `root` and `child` ask ST-HARD-12 only.
+For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
 
 **ST-BR-01:**
 
@@ -261,7 +261,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 
 `child` asks nothing of its own: its prompts are `mr child`'s.
 
-Before their own prompts, `root` and `child` ask ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. They do not ask ST-HARD-13: if the memory valve fires during a `root` or `child` run on mainnet, nothing is asked.
+Before their own prompts, `root` and `child` ask ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
 
 ## `mr-sitting practice`
 
@@ -983,6 +983,10 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > mr-sitting: stopped: this computer could not protect mr-sitting's memory, and the consent to enter mainnet secrets here was not given
 
+**ST-HARD-15:** (stderr, `root` and `child` only, after a refused or unanswered ST-HARD-13; exit 130 for a refusal, 2 at the end of input)
+
+> mr: stopped: this computer could not protect mr-sitting's memory, and the consent to enter mainnet secrets here was not given
+
 **ST-HARD-03:**
 
 > warning: the plates file could not be written (\<os error\>): the SeedHammer was not written
@@ -1012,5 +1016,5 @@ text above.
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
-| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13). |
+| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`). |
 | 128+N | A signal N during a session (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
