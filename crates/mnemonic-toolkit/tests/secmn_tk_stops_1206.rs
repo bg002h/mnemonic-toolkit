@@ -312,3 +312,51 @@ fn secmn_tk_verb_word_window_starts_after_verb() {
         r.stderr
     );
 }
+
+#[test]
+fn secmn_tk_window_channel_is_slot_on_bundle_and_import_wallet() {
+    for (verb, channel) in [
+        ("bundle", "          --slot @N.phrase=-\n"),
+        ("import-wallet", "          --slot @N.phrase=@env:VAR\n"),
+    ] {
+        let mut args = vec![verb];
+        args.extend(PHRASE12.split(' '));
+        let r = run(mnemonic().args(&args));
+        assert_eq!(r.code, 8, "{verb} stderr: {}", r.stderr);
+        assert!(r.stderr.contains(channel), "{verb} stderr: {}", r.stderr);
+        assert!(!r.stderr.contains("none on"), "{verb} stderr: {}", r.stderr);
+    }
+}
+
+#[test]
+fn secmn_tk_unquoted_phrase_window_nfc_input() {
+    use unicode_normalization::UnicodeNormalization;
+    for lang in [
+        bip39::Language::Korean,
+        bip39::Language::Spanish,
+        bip39::Language::French,
+    ] {
+        // Twelve list words whose stored (NFD) bytes differ from the NFC form
+        // a holder types.
+        let words: Vec<String> = lang
+            .word_list()
+            .iter()
+            .map(|w| w.nfc().collect::<String>())
+            .filter(|w| lang.find_word(w).is_none())
+            .take(12)
+            .collect();
+        assert_eq!(words.len(), 12, "{lang:?}");
+        let mut args = vec!["convert".to_string()];
+        args.extend(words.iter().cloned());
+        let r = run(mnemonic().args(&args));
+        assert_eq!(r.code, 8, "{lang:?} stderr: {}", r.stderr);
+        assert!(
+            r.stderr.starts_with(
+                "mnemonic: arguments 2 through 13 on ARGV (unquoted) are a BIP-39 phrase."
+            ),
+            "{lang:?} stderr: {}",
+            r.stderr
+        );
+        assert!(words.iter().all(|w| !r.stderr.contains(w.as_str())));
+    }
+}

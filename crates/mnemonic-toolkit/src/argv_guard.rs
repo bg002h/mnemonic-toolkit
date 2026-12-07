@@ -518,7 +518,7 @@ pub fn inspect(argv: &[String]) -> Verdict {
         findings.push(Finding {
             flag: "unquoted".to_string(),
             class: class_of_token("phrase"),
-            channel: from_channel(&verb_words(argv), Some("phrase")),
+            channel: window_channel(argv),
             position: first,
             through: Some(last),
         });
@@ -557,6 +557,17 @@ pub fn inspect(argv: &[String]) -> Verdict {
     }
 }
 
+/// E6: the private channel for an unquoted phrase. `bundle` and
+/// `import-wallet` read a phrase through `--slot @N.phrase=`, not `--from`.
+fn window_channel(argv: &[String]) -> String {
+    let v = verb_words(argv);
+    match v.as_str() {
+        "bundle" | "import-wallet" => channel_for("--slot", Some(&v), None, argv),
+        _ => None,
+    }
+    .unwrap_or_else(|| from_channel(&v, Some("phrase")))
+}
+
 /// The flags whose remedy lists stdin first, then `@env:VAR` (`channel_for`).
 const PASSPHRASE_CLASS: [&str; 3] = ["--passphrase", "--bip38-passphrase", "--decrypt-password"];
 
@@ -591,7 +602,11 @@ fn phrase_window(argv: &[String]) -> Option<(usize, usize)> {
             if verb_len > 0 && (verb_at..verb_at + verb_len).contains(&i) {
                 String::new()
             } else {
-                t.trim().to_lowercase()
+                // The bip39 lists hold NFKD bytes (Korean, Spanish, French);
+                // a typed phrase is usually NFC.
+                unicode_normalization::UnicodeNormalization::nfkd(t.trim())
+                    .collect::<String>()
+                    .to_lowercase()
             }
         })
         .collect();
