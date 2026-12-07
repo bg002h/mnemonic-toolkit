@@ -106,3 +106,60 @@ fn refusal_language_unknown_value() {
     ]);
     assert_ne!(exit, 0, "unknown --language value must refuse");
 }
+
+// --- NFC (composed) non-English words must match their NFD forms ---
+
+fn nfd_nfc_phrase(word_nfc: &str, n: usize) -> (String, String) {
+    use unicode_normalization::UnicodeNormalization;
+    let nfc: String = std::iter::repeat(word_nfc.nfc().collect::<String>())
+        .take(n)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let nfd: String = nfc.nfd().collect();
+    assert_ne!(nfc, nfd, "test word must differ between NFC and NFD");
+    (nfc, nfd)
+}
+
+fn run_stdin(lang: &str, phrase: &str) -> (String, String, i32) {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["final-word", "--from", "phrase=-", "--language", lang])
+        .write_stdin(phrase.to_string())
+        .output()
+        .unwrap();
+    (
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+        out.status.code().unwrap_or(-1),
+    )
+}
+
+#[test]
+fn final_word_nfc_spanish_argv_matches_nfd() {
+    let (nfc, nfd) = nfd_nfc_phrase("ábaco", 11);
+    let (so, _, eo) = invoke(&["--from", &format!("phrase={nfd}"), "--language", "spanish"]);
+    assert_eq!(eo, 0, "NFD baseline must succeed");
+    let (sn, en, cn) = invoke(&["--from", &format!("phrase={nfc}"), "--language", "spanish"]);
+    assert_eq!(cn, 0, "NFC must be accepted; stderr: {en}");
+    assert_eq!(sn, so);
+}
+
+#[test]
+fn final_word_nfc_spanish_stdin_matches_nfd() {
+    let (nfc, nfd) = nfd_nfc_phrase("ábaco", 11);
+    let (so, _, eo) = run_stdin("spanish", &nfd);
+    assert_eq!(eo, 0, "NFD baseline must succeed");
+    let (sn, en, cn) = run_stdin("spanish", &nfc);
+    assert_eq!(cn, 0, "NFC must be accepted; stderr: {en}");
+    assert_eq!(sn, so);
+}
+
+#[test]
+fn final_word_nfc_french_argv_matches_nfd() {
+    let (nfc, nfd) = nfd_nfc_phrase("académie", 11);
+    let (so, _, eo) = invoke(&["--from", &format!("phrase={nfd}"), "--language", "french"]);
+    assert_eq!(eo, 0, "NFD baseline must succeed");
+    let (sn, en, cn) = invoke(&["--from", &format!("phrase={nfc}"), "--language", "french"]);
+    assert_eq!(cn, 0, "NFC must be accepted; stderr: {en}");
+    assert_eq!(sn, so);
+}
