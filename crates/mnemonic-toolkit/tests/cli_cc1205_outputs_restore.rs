@@ -968,3 +968,44 @@ fn cc1205_tk_word_card_raid_from_a_legacy_invalid_mk1_warns() {
         "stderr: {err}"
     );
 }
+
+// ---------------- fold of review tk-b-s1 C1 (Brian 12-06): the minting refusal says the remedy ----------------
+#[test]
+fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refusal_names_the_remedy() {
+    let (code, err) =
+        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50. Leave the origin fingerprint out, or give the key's own: 41d63b50\n"),
+        "stderr: {err}"
+    );
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_origin_parent_fingerprint_mismatch_refusal_names_the_remedy() {
+    let (code, err) =
+        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Leave the origin fingerprint out, or give the key's parent's: 3442193e\n"),
+        "stderr: {err}"
+    );
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refusal_has_no_remedy_line() {
+    use bitcoin::base58;
+    let mut raw = base58::decode_check(MASTER_XPUB).unwrap();
+    raw[5..9].copy_from_slice(&[1, 1, 1, 1]);
+    let bad = base58::encode_check(&raw);
+    let (code, err) = bundle_descriptor(&format!("wpkh([41d63b50/84h/0h/0h]{bad}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key\n"),
+        "stderr: {err}"
+    );
+    assert!(
+        !err.contains("Leave the origin fingerprint out"),
+        "stderr: {err}"
+    );
+}
