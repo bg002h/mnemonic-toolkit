@@ -33,7 +33,8 @@ for this manual:
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs exactly these releases, except `mr`, which it does not install. Run each
+The toolkit installer installs these releases, except a newer `mnemonic` (next
+section) and `mr`, which it does not install. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -44,10 +45,65 @@ Linux; none on macOS and Windows, where secret fields are disabled), warns that 
 with that binary either, and asks you to install the pinned version or
 newer so that it is the one found first on the search path. A Run with
 no secret is not checked. The GUI's secret channels were measured
-against exactly these binaries, so an older release can misread or
+against exactly these binaries (`mnemonic` 0.111.0 changes none of them: the
+schema is byte-identical), so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
-Re-run the toolkit installer to put its releases in place.
+Re-run the toolkit installer to put its releases in place; the next
+section lists the one it installs newer than these.
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than
+this GUI was built against: `mnemonic-toolkit-v0.111.0` (the GUI's label
+reads `Pinned: mnemonic 0.110.0`). `md`, `ms`, `mk`, `mt` and `me` are the
+pinned releases. The forms run unchanged except as listed below, and
+`mnemonic --version` printing 0.111.0 is expected. The `mnemonic` schema the
+GUI reads is byte-identical between the two releases, so no form gains or
+loses a field. The ms-shares split form now draws every share symbol
+uniformly (the 0.110.0 shares leaked part of a bit of the secret; this is
+the reason for the release). Each difference below was measured by running
+the 0.110.0 and 0.111.0 binaries, with the secret on stdin or in the
+environment as the GUI sends it, over the verbs the forms run (bundle,
+restore, convert, addresses, derive-child, final-word, seedqr, silent-payment,
+seed-xor, slip39, ms-shares, export-wallet, inspect, repair, word-card);
+every other case was byte-identical, apart from random output.
+
+- **A file the Run would overwrite is refused.** The `--output` field of
+  the Restore and Export wallet forms, and the `--json-out` field of the
+  Seed XOR split and SLIP-39 split forms, take a new file name only. A name that already exists
+  is refused with exit 32 and the file is left alone (`error: --output
+  ex.txt: already exists; refusing to overwrite it (name a new file, or
+  remove the old one first)`, or `--json-out` for the split forms); 0.110.0
+  replaced the file and exited 0. The name `/dev/stdout` or `/dev/null` is
+  refused too (exit 32, `Permission denied`); leave `--output` at its
+  default `-` to see the result in the output panel. A new file is written
+  owner-only (mode 0600), and the Seed XOR and SLIP-39 `inherits umask`
+  warning is gone.
+- **A wallet id that nothing can check is refused.** On the Restore form, `--expect-wallet-id`
+  on a restore from a seed with no template `md1` now fails at exit 64 with
+  `error: --expect-wallet-id requires a keyless template md1` and prints no
+  document (0.110.0 printed it, exit 0, and ignored the id), and `--search-address`
+  without a keyless multisig template `md1` fails at exit 64 with
+  `error: --search-address requires a keyless multisig template md1`.
+  With a template `md1` and `--origin` set, a wrong `--expect-wallet-id` is
+  now a mismatch (exit 1, `✗ WALLET-ID MISMATCH`) where 0.110.0 printed a
+  notice that the id was not checked and exited 0.
+- **Restore's JSON gains `verification.checks`.** With `--json` on, the
+  `verification` object carries `"checks":{"account_xpub":null,
+  "master_fingerprint":null}` (true or false once an expected value is
+  given) besides `"status"`.
+- **The `restore with:` line of a template bundle.** The Bundle form with
+  `--md1-form template` prints on stderr `restore with: restore --md1
+  <template> --from phrase=- --network mainnet --account 0
+  [--expect-wallet-id 1c0170fe]` where 0.110.0 printed `--from <seed>`
+  and no `--network`.
+- **Inspect reads `--ms1 @env:VAR`.** The Inspect form's `--ms1` field with
+  the environment channel now reads the card (its entropy line shows
+  `<suppressed; pass --reveal-secret to print>`); 0.110.0 refused it (exit 2, `has no recognisable
+  HRP`). A card with a mistyped character is refused as before, and the
+  message no longer prints the character: `error: ms1 codex32: a character
+  outside the codex32 alphabet (input withheld)`.
 
 ## When the GUI is older than the CLI
 
