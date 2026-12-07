@@ -785,11 +785,13 @@ dependencies = [
 
 [[package]]
 name = "ms-codec"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42c11d5138939fb82f530d39a70adfe9432ca4a8a5a45c7d14df5a4cde9630fe"
+version = "0.10.3"
+source = "git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb#b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"
 dependencies = [
  "getrandom 0.3.4",
+ "pbkdf2",
+ "ripemd",
+ "sha2",
  "zeroize",
 ]
 

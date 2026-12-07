@@ -10,7 +10,8 @@
 
 use crate::codex32::Codex32String;
 use crate::consts::{
-    RESERVED_NOT_EMITTED_V01, TAG_ENTR, VALID_MNEM_STR_LENGTHS, VALID_STR_LENGTHS,
+    RESERVED_NOT_EMITTED_V01, TAG_ENTR, TAG_HASH, VALID_MNEM_STR_LENGTHS,
+    VALID_PREIMAGE_STR_LENGTHS, VALID_STR_LENGTHS,
 };
 use crate::envelope;
 use crate::error::{Error, Result};
@@ -28,6 +29,7 @@ fn allowed_for_kind(kind: PayloadKind) -> &'static [usize] {
     match kind {
         PayloadKind::Entr => VALID_STR_LENGTHS,
         PayloadKind::Mnem => VALID_MNEM_STR_LENGTHS,
+        PayloadKind::Preimage => VALID_PREIMAGE_STR_LENGTHS,
     }
 }
 
@@ -82,6 +84,20 @@ pub fn decode(s: &str) -> Result<(Tag, Payload)> {
     // behavior (`Payload::Entr(Vec<u8>)` shape is unchanged — bare-by-design per
     // the deferred public-API slug; callers wrap at their use site, see payload.rs).
     let payload = match *tag.as_bytes() {
+        // Rule 6b (SPEC_ms_hashlock §1 rule 2): a single's tag must name the
+        // kind its prefix byte carries. Checked BEFORE the per-tag arms so a
+        // `hash` tag over a seed payload, or `entr` over a preimage, is refused
+        // rather than read as the other kind.
+        x if (x == TAG_ENTR || x == TAG_HASH) && tag != payload.kind().single_tag() => {
+            return Err(Error::TagKindMismatch {
+                tag: x,
+                prefix: crate::envelope::prefix_of(&payload),
+            });
+        }
+        x if x == TAG_HASH => {
+            // A preimage single: length is structural in the variant.
+            payload
+        }
         x if x == TAG_ENTR => {
             match payload {
                 Payload::Entr(data) => {
@@ -95,6 +111,14 @@ pub fn decode(s: &str) -> Result<(Tag, Payload)> {
                     // §4 rule 10: validate (language range + entropy length).
                     p.validate()?;
                     p
+                }
+                // Unreachable: rule 6b above refused the mismatch. Kept as a
+                // typed error, never a panic.
+                other => {
+                    return Err(Error::TagKindMismatch {
+                        tag: x,
+                        prefix: crate::envelope::prefix_of(&other),
+                    })
                 }
             }
         }
@@ -171,25 +195,22 @@ fn parse_ms1_symbols(s: &str) -> Result<Vec<u8>> {
         let got = observed.chars().take(4).collect::<String>();
         return Err(Error::WrongHrp { got });
     }
-    let rest = &lower[HRP_PREFIX.len()..];
+    // Every data-part character must be in the codex32 alphabet. The first one
+    // that is not is refused as `InvalidChar`, named as the caller typed it
+    // (not lowercased), so `ms repair` names the same character `decode` does.
+    // A non-ASCII character is never a member: it is never truncated to a
+    // byte (which read U+0133 as '3'). `lower` starts with the ASCII "ms1", so
+    // byte 3 of `s` is a char boundary.
+    let rest = &s[HRP_PREFIX.len()..];
     let mut symbols: Vec<u8> = Vec::with_capacity(rest.len());
-    // Non-alphabet characters can't appear in a valid v0.1 string. We
-    // can't fabricate a `crate::codex32::Error` value here (the upstream crate
-    // doesn't expose a constructor for `InvalidChar`), so we use
-    // `UnexpectedStringLength` as a stand-in: the existing `decode` path
-    // would have rejected the string for the same reason on a different
-    // axis. Toolkit-side helper at B.7 absorbs into `UnparseableInput`
-    // per plan §2.B.4 D29 error-mapping table.
     for c in rest.chars() {
-        let lc = c as u8;
-        let sym =
-            CODEX32_ALPHABET
-                .iter()
-                .position(|&b| b == lc)
-                .ok_or(Error::UnexpectedStringLength {
-                    got: s.len(),
-                    allowed: VALID_STR_LENGTHS,
-                })? as u8;
+        let sym = if c.is_ascii() {
+            let lc = c.to_ascii_lowercase() as u8;
+            CODEX32_ALPHABET.iter().position(|&b| b == lc)
+        } else {
+            None
+        }
+        .ok_or(Error::Codex32(crate::codex32::Error::InvalidChar(c)))? as u8;
         symbols.push(sym);
     }
     Ok(symbols)
@@ -240,6 +261,42 @@ fn encode_ms1_string(data_with_checksum: &[u8]) -> String {
 /// correction-detail vector is in ascending `position` order; an empty
 /// vector means the input was already a valid codeword.
 pub fn decode_with_correction(s: &str) -> Result<(Tag, Payload, Vec<CorrectionDetail>)> {
+    let (corrected_str, details) = correct_checksum(s)?;
+    if details.is_empty() {
+        // Already a valid codeword; pass the ORIGINAL through to the existing
+        // decoder (so its case rules see what the caller typed).
+        let (tag, payload) = decode(s)?;
+        return Ok((tag, payload, Vec::new()));
+    }
+    // Hand the corrected string to the existing decoder. Any §4-rule
+    // error surfaces directly per Q1 lock; toolkit helper at B.7 absorbs.
+    let (tag, payload) = decode(&corrected_str)?;
+    Ok((tag, payload, details))
+}
+
+/// BCH-correct an ms1 string's checksum **without decoding its payload**.
+///
+/// Returns the corrected string (lowercase, `ms1` + data part) and one
+/// [`CorrectionDetail`] per changed character, in ascending `position`
+/// order; an empty vector means the input was already a valid codeword (the
+/// returned string is then the input, lowercased).
+///
+/// This is the correction step of [`decode_with_correction`] on its own, for
+/// strings that [`decode`] refuses by design but whose checksum is the same
+/// BIP-93 short code: chiefly one share of a K-of-N set (threshold `2`..`9`),
+/// which `decode` routes to [`Error::IsShareNotSingleString`]. It checks only
+/// the HRP, the alphabet and the checksum: it does not check the string's
+/// length, threshold, share index or payload.
+///
+/// **A corrected string is an unverified candidate.** A bounded-distance
+/// substitution correction can land on a DIFFERENT valid codeword (BIP-93:
+/// do not proceed with a corrected codex32 string without user
+/// confirmation), and a share carries nothing that could tell. The returned
+/// string is secret material: callers hold it in `Zeroizing`.
+///
+/// Errors: [`Error::WrongHrp`], [`Error::Codex32`] (`InvalidChar`), or
+/// [`Error::TooManyErrors`] when the errors exceed what the code corrects.
+pub fn correct_checksum(s: &str) -> Result<(String, Vec<CorrectionDetail>)> {
     // Parse data-part symbols. Length checks live in `decode` proper
     // (rule 9 is enforced there after we've potentially corrected, since
     // BCH correction does not change the string length).
@@ -251,9 +308,7 @@ pub fn decode_with_correction(s: &str) -> Result<(Tag, Payload, Vec<CorrectionDe
     let residue = crate::bch::polymod_run(&input) ^ crate::bch::MS_REGULAR_CONST;
 
     if residue == 0 {
-        // Already a valid codeword; pass through to the existing decoder.
-        let (tag, payload) = decode(s)?;
-        return Ok((tag, payload, Vec::new()));
+        return Ok((encode_ms1_string(&symbols), Vec::new()));
     }
 
     // Attempt BCH correction.
@@ -291,11 +346,7 @@ pub fn decode_with_correction(s: &str) -> Result<(Tag, Payload, Vec<CorrectionDe
         return Err(Error::TooManyErrors { bound: 8 });
     }
 
-    // Hand the corrected string to the existing decoder. Any §4-rule
-    // error surfaces directly per Q1 lock; toolkit helper at B.7 absorbs.
-    let corrected_str = encode_ms1_string(&corrected);
-    let (tag, payload) = decode(&corrected_str)?;
-    Ok((tag, payload, details))
+    Ok((encode_ms1_string(&corrected), details))
 }
 
 #[cfg(test)]
@@ -429,5 +480,63 @@ mod tests {
             Err(Error::WrongHrp { got }) => assert_eq!(got, "ñ"),
             other => panic!("expected WrongHrp {{ got: \"ñ\" }}, got {other:?}"),
         }
+    }
+
+    /// Bug hunt 2026-11-25 ms#1: `correct_checksum` corrects one share of a
+    /// K-of-N set, which `decode_with_correction` refuses by design.
+    #[test]
+    fn correct_checksum_repairs_a_k_of_n_share() {
+        use crate::shares::{encode_shares, Threshold};
+        let p = Payload::Entr((0u8..16).collect());
+        let shares = encode_shares(Tag::ENTR, Threshold::new(2).unwrap(), 3, &p).unwrap();
+        let good = &shares[1];
+        // decode_with_correction refuses the share, damaged or not.
+        let mut chars: Vec<char> = good.chars().collect();
+        let pos = 20; // data-part position 17
+        chars[pos] = if chars[pos] == 'q' { 'p' } else { 'q' };
+        let bad: String = chars.into_iter().collect();
+        assert!(matches!(
+            decode_with_correction(&bad),
+            Err(Error::IsShareNotSingleString { .. })
+        ));
+        let (fixed, details) = correct_checksum(&bad).unwrap();
+        assert_eq!(&fixed, good);
+        assert_eq!(details.len(), 1);
+        assert_eq!(details[0].position, pos - 3);
+        assert_eq!(details[0].now, good.as_bytes()[pos] as char);
+        // The corrected share combines with another to the original secret.
+        let (_, back) = crate::shares::combine_shares(&[fixed, shares[2].clone()]).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn correct_checksum_valid_input_is_unchanged_and_lowercased() {
+        let s = encode::encode(Tag::ENTR, &Payload::Entr(vec![0x11u8; 16])).unwrap();
+        let (out, details) = correct_checksum(&s).unwrap();
+        assert_eq!(out, s);
+        assert!(details.is_empty());
+        let (out, details) = correct_checksum(&s.to_ascii_uppercase()).unwrap();
+        assert_eq!(out, s);
+        assert!(details.is_empty());
+    }
+
+    #[test]
+    fn correct_checksum_refuses_too_many_errors_and_bad_input() {
+        let s = encode::encode(Tag::ENTR, &Payload::Entr(vec![0x11u8; 16])).unwrap();
+        // Overwrite ten data characters: well past t=4.
+        let mut chars: Vec<char> = s.chars().collect();
+        for c in chars.iter_mut().skip(10).take(10) {
+            *c = if *c == 'q' { 'p' } else { 'q' };
+        }
+        let bad: String = chars.into_iter().collect();
+        assert!(correct_checksum(&bad).is_err());
+        assert!(matches!(
+            correct_checksum("mk1qqqq"),
+            Err(Error::WrongHrp { .. })
+        ));
+        assert!(matches!(
+            correct_checksum("ms10entrsbqqq"),
+            Err(Error::Codex32(_))
+        ));
     }
 }
