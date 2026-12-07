@@ -1013,7 +1013,14 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refusal_has_no_remed
 // ---------------- fold of re-review tk286 I1+I2 (Brian 12-06): the remedy at the minting call sites only ----------------
 fn import_wallet_descriptor(desc: &str) -> (Option<i32>, String) {
     let o = mnemonic()
-        .args(["import-wallet", "--format", "descriptor", "--blob", "-", "--json"])
+        .args([
+            "import-wallet",
+            "--format",
+            "descriptor",
+            "--blob",
+            "-",
+            "--json",
+        ])
         .write_stdin(desc.to_string())
         .output()
         .unwrap();
@@ -1036,7 +1043,10 @@ fn cc1205_tk_mk_codec_060_import_wallet_refusal_gives_no_leave_out_branch() {
         err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Give the key's parent's: 3442193e\n"),
         "stderr: {err}"
     );
-    assert!(!err.contains("Leave the origin fingerprint out"), "stderr: {err}");
+    assert!(
+        !err.contains("Leave the origin fingerprint out"),
+        "stderr: {err}"
+    );
 }
 
 #[test]
