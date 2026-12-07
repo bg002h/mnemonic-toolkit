@@ -132,7 +132,8 @@ pub fn final_word_candidates(
     // Without this the first parse_in probe would fail with InvalidChecksum
     // for nearly every random partial, masking the unknown-word condition.
     for (i, w) in words.iter().enumerate() {
-        if !wordlist.contains(w) {
+        let nw: String = unicode_normalization::UnicodeNormalization::nfkd(*w).collect();
+        if !wordlist.contains(&nw.as_str()) {
             return Err(FinalWordError::UnknownWord { position: i });
         }
     }
