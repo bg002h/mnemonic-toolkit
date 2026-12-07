@@ -231,24 +231,40 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             "mk1 xpub/origin-path depth mismatch: xpub depth {} vs origin_path depth {} (toolkit bug — the mk1 card's path must round-trip its xpub)",
             xpub_depth, path_depth,
         ),
-        // The two origin-fingerprint rules also say the remedy (Brian 12-06): drop
-        // the origin fingerprint, or give the right one. A nonzero parent at depth 0
-        // has no origin to drop, so it gets no remedy line.
-        E::MasterParentFingerprintNonzero { .. } => format!("mk1 invalid card: {}", e),
-        E::MasterFingerprintMismatch {
-            key_fingerprint, ..
-        } => format!(
-            "mk1 invalid card: {}. Leave the origin fingerprint out, or give the key's own: {}",
-            e, key_fingerprint,
-        ),
-        E::OriginParentFingerprintMismatch {
-            parent_fingerprint, ..
-        } => format!(
-            "mk1 invalid card: {}. Leave the origin fingerprint out, or give the key's parent's: {}",
-            e, parent_fingerprint,
-        ),
+        // The origin-fingerprint rules print bare here for every caller; the minting
+        // call sites (`bundle`, `import-wallet`) add the remedy through
+        // `friendly_mk_codec_mint` (Brian 12-06).
+        E::MasterParentFingerprintNonzero { .. }
+        | E::MasterFingerprintMismatch { .. }
+        | E::OriginParentFingerprintMismatch { .. } => format!("mk1 invalid card: {}", e),
         // UnsupportedVersion routes via From → FutureFormat; never reached here.
         _ => format!("unhandled mk_codec::Error variant: {:?}", e),
+    }
+}
+
+/// The text of an origin-fingerprint refusal at a MINTING call site: the bare
+/// `friendly_mk_codec` text, then the remedy the holder can run there. `leave_out`
+/// is true where `--privacy-preserving` exists (`bundle`), false for `import-wallet`.
+/// Any other error prints as `friendly_mk_codec` does.
+pub fn friendly_mk_codec_mint(e: &mk_codec::Error, leave_out: bool) -> String {
+    use mk_codec::Error as E;
+    let bare = friendly_mk_codec(e);
+    let (whose, fp) = match e {
+        E::MasterFingerprintMismatch {
+            key_fingerprint, ..
+        } => ("own", key_fingerprint),
+        E::OriginParentFingerprintMismatch {
+            parent_fingerprint, ..
+        } => ("parent's", parent_fingerprint),
+        _ => return bare,
+    };
+    if leave_out {
+        format!(
+            "{}. Leave the origin fingerprint out with --privacy-preserving, or give the key's {}: {}",
+            bare, whose, fp,
+        )
+    } else {
+        format!("{}. Give the key's {}: {}", bare, whose, fp)
     }
 }
 

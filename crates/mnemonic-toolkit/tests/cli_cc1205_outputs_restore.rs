@@ -976,7 +976,7 @@ fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refusal_names_the_remedy()
         bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
-        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50. Leave the origin fingerprint out, or give the key's own: 41d63b50\n"),
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50. Leave the origin fingerprint out with --privacy-preserving, or give the key's own: 41d63b50\n"),
         "stderr: {err}"
     );
 }
@@ -987,7 +987,7 @@ fn cc1205_tk_mk_codec_060_origin_parent_fingerprint_mismatch_refusal_names_the_r
         bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
-        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Leave the origin fingerprint out, or give the key's parent's: 3442193e\n"),
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Leave the origin fingerprint out with --privacy-preserving, or give the key's parent's: 3442193e\n"),
         "stderr: {err}"
     );
 }
@@ -1008,6 +1008,96 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refusal_has_no_remed
         !err.contains("Leave the origin fingerprint out"),
         "stderr: {err}"
     );
+}
+
+// ---------------- fold of re-review tk286 I1+I2 (Brian 12-06): the remedy at the minting call sites only ----------------
+fn import_wallet_descriptor(desc: &str) -> (Option<i32>, String) {
+    let o = mnemonic()
+        .args(["import-wallet", "--format", "descriptor", "--blob", "-", "--json"])
+        .write_stdin(desc.to_string())
+        .output()
+        .unwrap();
+    (o.status.code(), String::from_utf8(o.stderr).unwrap())
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_import_wallet_refusal_gives_no_leave_out_branch() {
+    let (code, err) =
+        import_wallet_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50. Give the key's own: 41d63b50\n"),
+        "stderr: {err}"
+    );
+    let (code, err) =
+        import_wallet_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(2), "stderr: {err}");
+    assert!(
+        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Give the key's parent's: 3442193e\n"),
+        "stderr: {err}"
+    );
+    assert!(!err.contains("Leave the origin fingerprint out"), "stderr: {err}");
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_verify_bundle_reader_refusal_has_no_remedy() {
+    let legacy = [
+        "mk1qpwlvhpqqsqh0kt4qh02m0h0lcqqfz9jrcqqqqqqq8fg50jnelayr8kpytyk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx674v646l83teh6e",
+        "mk1qpwlvhppdqa0rwjhgw7lc7vvlq2wlm4tyu67c5ketm8d228xj2uwxnzw2e55w02fpgyjckqmt8lax7h",
+    ];
+    let md1 = [
+        "md1fz97tpqpqpm6jzzqqvqpdqm6kmamc4gyqr5528eful7jpnmqj9scccsl239j9p37",
+        "md1fz97tpqvk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx6p67xa9wseqs7l83g4emnu",
+        "md1fz97tpq3mmlre3nupfmlw4vnntmzjm90va4fgu6ft3c6vfetxjqmj33krtt49e4x",
+    ];
+    let mut a = vec![
+        "verify-bundle".to_string(),
+        "--network".into(),
+        "mainnet".into(),
+        "--descriptor".into(),
+        format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"),
+    ];
+    for m in legacy {
+        a.push("--mk1".into());
+        a.push(m.into());
+    }
+    for m in md1 {
+        a.push("--md1".into());
+        a.push(m.into());
+    }
+    let o = mnemonic().args(&a).output().unwrap();
+    let err = String::from_utf8(o.stderr).unwrap();
+    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+    assert!(err.contains("error: mk1 invalid card: "), "stderr: {err}");
+    assert!(
+        !err.contains("Leave the origin fingerprint out"),
+        "stderr: {err}"
+    );
+}
+
+#[test]
+fn cc1205_tk_mk_codec_060_printed_remedy_runs() {
+    for (xpub, fp) in [(MASTER_XPUB, "41d63b50"), (DEPTH1_XPUB, "3442193e")] {
+        let o = mnemonic()
+            .args([
+                "bundle",
+                "--network",
+                "mainnet",
+                "--privacy-preserving",
+                "--descriptor",
+                &format!("wpkh([deadbeef/84h/0h/0h]{xpub}/<0;1>/*)"),
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(
+            o.status.code(),
+            Some(0),
+            "privacy-preserving: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let (code, err) = bundle_descriptor(&format!("wpkh([{fp}/84h/0h/0h]{xpub}/<0;1>/*)"));
+        assert_eq!(code, Some(0), "named fingerprint: {err}");
+    }
 }
 
 // ---------------- fold of review tk-b-s1 I1: the manual's "a failing call prints nothing" exception ----------------

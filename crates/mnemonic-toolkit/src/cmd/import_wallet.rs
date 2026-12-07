@@ -391,6 +391,19 @@ pub fn run<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    // `import-wallet` mints cards: a refused origin fingerprint also says the
+    // remedy; there is no `--privacy-preserving` here, so no leave-out branch
+    // (Brian 12-06).
+    run_inner(args, stdin, stdout, stderr, no_auto_repair).map_err(|e| e.with_mint_remedy(false))
+}
+
+fn run_inner<R: Read, W: Write, E: Write>(
+    args: &ImportWalletArgs,
+    stdin: &mut R,
+    stdout: &mut W,
+    stderr: &mut E,
+    no_auto_repair: bool,
+) -> Result<u8, ToolkitError> {
     // `--no-auto-repair` is resolved here for symmetry with other v0.22.x+
     // subcommands (verify-bundle / convert / inspect). In v0.26.0 the
     // import-wallet path does NOT auto-fire BCH error-correction: BSMS +

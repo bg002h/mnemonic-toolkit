@@ -455,8 +455,13 @@ A new `mk1` card is not minted when its key breaks a BIP 32 origin rule
 `error: mk1 invalid card:`. A depth-0 key with a nonzero parent fingerprint is
 refused as it stands. An origin fingerprint that is not the depth-0 key's own, or
 not the depth-1 key's parent, is refused with the remedy on the same line:
-`... Leave the origin fingerprint out, or give the key's own: <fingerprint>` (at
-depth 1: `... or give the key's parent's: <fingerprint>`). An existing card that
+`... Leave the origin fingerprint out with --privacy-preserving, or give the key's own: <fingerprint>` (at
+depth 1: `... or give the key's parent's: <fingerprint>`). `import-wallet` refuses
+the same way but names only the second branch,
+`... Give the key's own: <fingerprint>` (depth 1:
+`... Give the key's parent's: <fingerprint>`), since it has no
+`--privacy-preserving`. Every command that only reads a card, such as
+`verify-bundle`, prints the bare `error: mk1 invalid card: <reason>`. An existing card that
 breaks such a rule is still read; see [`word-card`](#mnemonic-word-card).
 
 One exception to both rows: `--self-check` runs after the cards are
