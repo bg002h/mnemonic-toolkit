@@ -290,7 +290,9 @@ rows among them; `cargo clippy --locked -p mnemonic-toolkit --all-targets --feat
 exit 0. The scratch patch and test files were then removed from the worktree; the builder's copies are
 `/scratch/cache/cc1205-tk/fix-stage-a-full.diff` (src and changed tests) and
 `/scratch/cache/cc1205-tk/cli_cc1205_outputs_restore.rs` (not committed; the builder writes the code from sections 4
-and 8, the files are evidence).
+and 8, the files are evidence). Review r1 I1 (c): in that file's `assert_refused_kept`, after the refusal-text assert, the builder adds
+`assert!(o.stdout.is_empty(), "{which}: no share may reach stdout on a refusal");` (run by the reviewer: refusals print 0 lines with the
+section 4 item 3 reorder).
 
 ## 8. Tests that change, stage A
 
@@ -384,7 +386,9 @@ or 18 when corrected), as `mk repair` does (mk-codec 0.6.0).
 
 2. `41-mnemonic.md:4705-4708`, after "`WireVersionMismatch`)" insert "; or, with `kind` `invalid_card`, at exit `2` (`18` when corrected), an mk1 card that decodes but fails mk-codec's validation (`mk repair --json` reports that card as a warning, not in `not_a_card`)".
 
-3. GUI `4i-repair.md:100`: "exit `22`" becomes "exit `22`; kind `invalid_card` at exit `2` or `18` for an `mk1` card that fails validation"; `:181` row `2`: before the closing ` |` insert ", **or** an `mk1` card that decodes but is invalid (for example a depth-0 key with a parent fingerprint; `18` when a correction was applied)"."
+3. GUI `4i-repair.md:101` (`:100` in review r1): "exit `22`" becomes "exit `22`; kind `invalid_card` at exit `2` or `18` for an `mk1` card that fails validation"; `:181` row `2`: before the closing ` |` insert ", **or** an `mk1` card that decodes but is invalid (for example a depth-0 key with a parent fingerprint; `18` when a correction was applied)"."
+
+WORDING_REVIEW: the 9.2 texts above (review r1 I2) fall under the proposed row CC1205-TK-W4, whose scope already names section 9.2.
 
 ## 10. Coverage (ruling sentence to rows)
 
