@@ -101,7 +101,9 @@ Boolean flag. When set, emits a single JSON envelope on stdout
 `not_a_card` (`{"kind", "message"}`, exit `22`; kind `invalid_card` at exit `2` or `18` for an `mk1` card that fails validation), `incomplete: true`
 (an incomplete `mk1` or `md1` chunk set) and `share` (`{"threshold",
 "index"}`, a distributed `ms1` share of a K-of-N set). A failing call
-prints nothing on stdout.
+prints nothing on stdout; an `mk1`
+card that fails validation is not a failure of this kind: the envelope is
+printed, with `not_a_card` kind `invalid_card`.
 
 ## `--max-indel` {#mnemonic-repair-max-indel}
 

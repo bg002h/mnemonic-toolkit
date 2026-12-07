@@ -1009,3 +1009,29 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refusal_has_no_remed
         "stderr: {err}"
     );
 }
+
+// ---------------- fold of review tk-b-s1 I1: the manual's "a failing call prints nothing" exception ----------------
+/// Characterizes the code the I1 manual texts describe (passes on the stage B head; not a RED row).
+#[test]
+fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
+    const MD1: [&str; 3] = [
+        "md1fz97tpqpqpm6jzzqqvqpdqm6kmamc4gyqr5528eful7jpnmqj9scccsl239j9p37",
+        "md1fz97tpqvk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx6p67xa9wseqs7l83g4emnu",
+        "md1fz97tpq3mmlre3nupfmlw4vnntmzjm90va4fgu6ft3c6vfetxjqmj33krtt49e4x",
+    ];
+    let mut args = vec!["repair", "--mk1", LEGACY_I8[0], "--mk1", LEGACY_I8[1]];
+    for m in MD1 {
+        args.extend(["--md1", m]);
+    }
+    let o = mnemonic().args(&args).output().unwrap();
+    let out = String::from_utf8(o.stdout).unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    for s in LEGACY_I8.iter().chain(MD1.iter()) {
+        assert!(out.lines().any(|l| l == *s), "{out}");
+    }
+}

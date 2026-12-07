@@ -4401,7 +4401,10 @@ mixes kinds (`--ms1`, `--mk1` and `--md1` together) or several groups
 of one kind prints nothing at all when any group fails with `2`: no
 group's corrected strings appear on stdout, so a failing call never
 hands a script a partial recovery. Only groups that are printed add
-their bits (16, 20, 22) to the code.
+their bits (16, 20, 22) to the code. The one exception is an mk1 card
+that decodes but is invalid: it is not a failed group, so every group is
+printed (that card as written) and the code carries `2` (`18` when
+corrected).
 
 `mnemonic repair --mk1` checks every decoded mk1 card against mk-codec's
 validation, as `mk repair` does: an invalid card exits `2`, or `18` when a
