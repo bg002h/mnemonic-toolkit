@@ -452,7 +452,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 
 A new `mk1` card is not minted when its key breaks a BIP 32 origin rule
 (mk-codec 0.6.0); the refusal is exit `2` with nothing written, and it starts
-`error: mk1 invalid card: `. A depth-0 key with a nonzero parent fingerprint is
+`error: mk1 invalid card:`. A depth-0 key with a nonzero parent fingerprint is
 refused as it stands. An origin fingerprint that is not the depth-0 key's own, or
 not the depth-1 key's parent, is refused with the remedy on the same line:
 `... Leave the origin fingerprint out, or give the key's own: <fingerprint>` (at
