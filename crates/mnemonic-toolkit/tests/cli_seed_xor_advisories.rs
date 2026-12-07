@@ -3,7 +3,6 @@
 //! Per SPEC §2.6 — 5 advisory classes.
 
 use assert_cmd::Command;
-use tempfile::NamedTempFile;
 
 const ABANDON_12: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -195,62 +194,60 @@ fn deterministic_with_12_word_does_not_emit_toolkit_only_advisory() {
 
 #[cfg(unix)]
 #[test]
-fn json_out_world_readable_emits_advisory() {
+fn json_out_new_file_is_owner_only_no_advisory() {
     use std::os::unix::fs::PermissionsExt;
-    let f = NamedTempFile::new().unwrap();
-    let path = f.path().to_owned();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shares.json");
     let from_arg = format!("phrase={ABANDON_12}");
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .arg("seed-xor")
-        .arg("split")
-        .arg("--from")
-        .arg(&from_arg)
-        .arg("--shares")
-        .arg("2")
-        .arg("--deterministic-from-master")
-        .arg("--json-out")
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("umask 022; exec \"$0\" --allow-argv-secret \"$@\"")
+        .arg(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args(["seed-xor", "split", "--from", &from_arg])
+        .args(["--shares", "2", "--deterministic-from-master", "--json-out"])
         .arg(&path)
         .output()
         .unwrap();
-    assert!(out.status.success());
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "a new --json-out file is owner-only");
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        stderr.contains("world-readable") || stderr.contains("umask"),
-        "world-readable --json-out must emit advisory; got: {stderr}",
+        !stderr.contains("--json-out"),
+        "no --json-out advisory; got: {stderr}",
     );
-    drop(f);
 }
 
 #[cfg(unix)]
 #[test]
-fn json_out_0o600_does_not_emit_advisory() {
+fn json_out_new_file_is_owner_only_under_umask_000() {
     use std::os::unix::fs::PermissionsExt;
-    let f = NamedTempFile::new().unwrap();
-    let path = f.path().to_owned();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shares.json");
     let from_arg = format!("phrase={ABANDON_12}");
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .arg("seed-xor")
-        .arg("split")
-        .arg("--from")
-        .arg(&from_arg)
-        .arg("--shares")
-        .arg("2")
-        .arg("--deterministic-from-master")
-        .arg("--json-out")
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("umask 000; exec \"$0\" --allow-argv-secret \"$@\"")
+        .arg(assert_cmd::cargo::cargo_bin("mnemonic"))
+        .args(["seed-xor", "split", "--from", &from_arg])
+        .args(["--shares", "2", "--deterministic-from-master", "--json-out"])
         .arg(&path)
         .output()
         .unwrap();
-    assert!(out.status.success());
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "a new --json-out file is owner-only");
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        !stderr.contains("world-readable"),
-        "0o600 --json-out must NOT emit advisory; got: {stderr}",
+        !stderr.contains("--json-out"),
+        "no --json-out advisory; got: {stderr}",
     );
-    drop(f);
 }

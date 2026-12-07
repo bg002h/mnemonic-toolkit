@@ -12,8 +12,7 @@
 //!   - `combine`: ≥K SLIP-39 shares → master secret (hex entropy or
 //!     BIP-39 phrase), per the share-set's recorded group/member thresholds.
 //!
-//! Cycle A/B discipline rails (Q5 fold extracts the world-readable
-//! advisory to `crate::secret_advisory::warn_if_world_readable`):
+//! Cycle A/B discipline rails:
 //!   - 5 argv-leakage advisory call sites (split: `--from phrase=`,
 //!     `--from entropy=`, `--passphrase`; combine: `--share`,
 //!     `--passphrase`)
@@ -27,9 +26,7 @@
 //!       separate heap allocation)
 //!   - K-of-N stdout-on-TTY parameterized advisory (extends v0.12.0
 //!     seed-xor TTY advisory shape)
-//!   - shared `secret_advisory::warn_if_world_readable` for `--json-out`
-//!     world-readable-path advisory (extracted from
-//!     `cmd/seed_xor.rs::emit_world_readable_advisory` per R0 Q5 fold)
+//!   - `--json-out` written as a new owner-only file (`output_file::write_new_file`)
 //!   - G9 iteration-exponent threshold advisory (E >= 5)
 //!   - env-var determinism wedge (Q2 fold; TK-Q4): only with the off-by-default cargo feature
 //!     `slip39-test-rng`, `MNEMONIC_SLIP39_TEST_RNG` (32-byte hex seed for `ChaCha20Rng`) +
@@ -40,7 +37,7 @@
 use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
-use crate::secret_advisory::{secret_in_argv_warning, warn_if_world_readable};
+use crate::secret_advisory::secret_in_argv_warning;
 use bip39::Mnemonic;
 use clap::{Args, Subcommand, ValueEnum};
 use mnemonic_toolkit::slip39::{
@@ -350,7 +347,7 @@ fn parse_master_to_entropy(
             }
             let lang: bip39::Language = language.into();
             let m = Mnemonic::parse_in(lang, raw_value).map_err(ToolkitError::Bip39)?;
-            Ok(zeroize::Zeroizing::new(m.to_entropy()))
+            Ok(crate::derive_slot::entropy_in_language(&m, lang))
         }
         NodeType::Entropy => {
             // SPEC §2.5 row 2 — both non-hex decode failures AND
@@ -586,6 +583,12 @@ fn run_split<R: Read, W: Write, E: Write>(
         })
         .collect();
 
+    // --json-out side-effect (SPEC §2.3 split schema), written before any share reaches
+    // stdout: a refusal or write failure leaves stdout empty (review r1 I1).
+    if let Some(path) = &args.json_out {
+        write_split_json(path, args, &share_groups, &rendered)?;
+    }
+
     // Emit shares to stdout: one per line, blank-line separator
     // between groups, trailing newline. Per-rendered-share mlock pin
     // inside the loop (Q6 fold — O(N) pinning).
@@ -620,11 +623,6 @@ fn run_split<R: Read, W: Write, E: Write>(
             "warning: --iteration-exponent E={e} yields {iters} × PBKDF2-HMAC-SHA-256 iterations; split + combine performance may be observably slow (sub-second to multi-second). Trezor's reference uses E=1 (20000 iters) as default; the SLIP-0039 spec gives no recommended values. E >= 10 may exceed 30s on weak hardware.",
             e = args.iteration_exponent,
         );
-    }
-
-    // --json-out side-effect (SPEC §2.3 split schema).
-    if let Some(path) = &args.json_out {
-        write_split_json(path, args, &share_groups, &rendered, stderr)?;
     }
 
     Ok(0)
@@ -905,12 +903,11 @@ struct CombineJson<'a> {
     entropy_hex: Option<&'a str>,
 }
 
-fn write_split_json<E: Write>(
+fn write_split_json(
     path: &std::path::Path,
     args: &Slip39SplitArgs,
     share_groups: &[Vec<Share>],
     rendered: &[Vec<zeroize::Zeroizing<String>>],
-    stderr: &mut E,
 ) -> Result<(), ToolkitError> {
     // Identifier is consistent across all shares in a single split.
     let identifier = share_groups[0][0].identifier;
@@ -934,10 +931,7 @@ fn write_split_json<E: Write>(
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
-    std::fs::write(path, &body).map_err(|e| {
-        ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
-    })?;
-    warn_if_world_readable(path, stderr);
+    crate::output_file::write_new_file("--json-out", &path.to_string_lossy(), &body)?;
     Ok(())
 }
 

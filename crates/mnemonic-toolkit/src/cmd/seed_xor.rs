@@ -10,12 +10,12 @@
 //!   - `Zeroizing<String>` for parsed inputs
 //!   - mlock Site 1 pins on parsed entropy bytes
 //!   - new K-of-N stdout-on-TTY advisory class (first toolkit use)
-//!   - `#[cfg(unix)]` permission-mode advisory on `--json-out`
+//!   - `--json-out` written as a new owner-only file (`output_file::write_new_file`)
 
 use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
-use crate::secret_advisory::{secret_in_argv_warning, warn_if_world_readable};
+use crate::secret_advisory::secret_in_argv_warning;
 use bip39::Mnemonic;
 use clap::{Args, Subcommand};
 use mnemonic_toolkit::seed_xor::{
@@ -219,7 +219,8 @@ fn run_split<R: Read, W: Write, E: Write>(
         )));
     }
 
-    let entropy: zeroize::Zeroizing<Vec<u8>> = zeroize::Zeroizing::new(mnemonic.to_entropy());
+    let entropy: zeroize::Zeroizing<Vec<u8>> =
+        crate::derive_slot::entropy_in_language(&mnemonic, lang);
     let _pin_entropy = mnemonic_toolkit::mlock::pin_pages_for(entropy.as_slice());
 
     let shares_bytes = if args.deterministic_from_master {
@@ -239,11 +240,8 @@ fn run_split<R: Read, W: Write, E: Write>(
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    for phrase in &share_phrases {
-        writeln!(stdout, "{}", phrase.as_str())
-            .map_err(|e| ToolkitError::IoFailure(format!("stdout write: {e}")))?;
-    }
-
+    // --json-out is written before any share reaches stdout: a refusal or write failure
+    // leaves stdout empty (FIX_cc1205_tk_outputs_restore review r1 I1).
     if let Some(path) = &args.json_out {
         write_split_json(
             path,
@@ -251,8 +249,12 @@ fn run_split<R: Read, W: Write, E: Write>(
             word_count,
             args.deterministic_from_master,
             &share_phrases,
-            stderr,
         )?;
+    }
+
+    for phrase in &share_phrases {
+        writeln!(stdout, "{}", phrase.as_str())
+            .map_err(|e| ToolkitError::IoFailure(format!("stdout write: {e}")))?;
     }
 
     // SPEC §2.6 row 5 — deterministic + 15/21 toolkit-only advisory.
@@ -360,7 +362,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
                 args.language.human_name(),
             )),
         })?;
-        share_entropies.push(zeroize::Zeroizing::new(m.to_entropy()));
+        share_entropies.push(crate::derive_slot::entropy_in_language(&m, lang));
     }
 
     // SPEC §2.5 row 4 — mixed-length shares refuse.
@@ -463,13 +465,12 @@ struct CombineJson<'a> {
     phrase: &'a str,
 }
 
-fn write_split_json<E: Write>(
+fn write_split_json(
     path: &std::path::Path,
     language: &'static str,
     word_count: usize,
     deterministic: bool,
     share_phrases: &[zeroize::Zeroizing<String>],
-    stderr: &mut E,
 ) -> Result<(), ToolkitError> {
     let shares: Vec<&str> = share_phrases.iter().map(|s| s.as_str()).collect();
     let envelope = SplitJson {
@@ -483,11 +484,8 @@ fn write_split_json<E: Write>(
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
-    std::fs::write(path, &body).map_err(|e| {
-        ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
-    })?;
+    crate::output_file::write_new_file("--json-out", &path.to_string_lossy(), &body)?;
 
-    warn_if_world_readable(path, stderr);
     Ok(())
 }
 
