@@ -177,7 +177,7 @@ jobs:
   #
   # The four CLI tags below MUST equal pinned-upstream.toml's
   # [manual-gui] *-tag-implied fields (toolkit-v0.110.0 / md-cli-v0.23.0 with
-  # --features cli-compiler / ms-cli-v0.23.0 / mk-cli-v0.19.0). A GUI-pin bump
+  # --features cli-compiler / ms-cli-v0.24.0 / mk-cli-v0.19.0). A GUI-pin bump
   # re-pins all four here in lockstep with that file (and with Job 1's
   # schema clone).
   #
@@ -232,7 +232,7 @@ jobs:
             --tag descriptor-mnemonic-md-cli-v0.23.0 md-cli --features cli-compiler
           cargo install --locked --root "$DOCBIN_ROOT" \
             --git https://github.com/bg002h/mnemonic-secret \
-            --tag ms-cli-v0.23.0 ms-cli
+            --tag ms-cli-v0.24.0 ms-cli
           cargo install --locked --root "$DOCBIN_ROOT" \
             --git https://github.com/bg002h/mnemonic-key \
             --tag mk-cli-v0.19.0 mk-cli
