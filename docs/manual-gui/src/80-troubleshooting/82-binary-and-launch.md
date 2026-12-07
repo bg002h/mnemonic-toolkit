@@ -45,7 +45,8 @@ Linux; none on macOS and Windows, where secret fields are disabled), warns that 
 with that binary either, and asks you to install the pinned version or
 newer so that it is the one found first on the search path. A Run with
 no secret is not checked. The GUI's secret channels were measured
-against exactly these binaries, so an older release can misread or
+against exactly these binaries (`ms` 0.24.0 changes none of them: the
+schema is byte-identical), so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
 Re-run the toolkit installer to put its releases in place; the next
@@ -59,30 +60,16 @@ this GUI was built against: `ms-cli-v0.24.0` (the GUI's label reads
 pinned releases. The forms run unchanged except as listed below, and
 `ms --version` printing 0.24.0 is expected. The `ms` schema the GUI
 reads is byte-identical between the two releases, so no form gains or
-loses a field. On Linux, where the GUI sends every secret over a
-private channel, no `ms` form's output differs apart from the first
-item; the rest concerns macOS and Windows, where the GUI puts the
-phrase on the command line with `--allow-argv-secret`.
+loses a field. One output differs: the item below. The other 0.24.0
+changes (the wording of two argv errors, a refusal of an unquoted
+phrase on argv) concern a secret on the command line, which this GUI
+never puts there (it never adds `--allow-argv-secret`, on any OS), so
+no form shows them.
 
 - **The version in a hashlock card.** The Hashlock form's output panel
   (the card on stderr) says `try each method that shipped with the
   version named on this card (ms-cli 0.24.0)` where 0.23.0 said `ms-cli
   0.23.0`. The digest on stdout and the exit code are unchanged.
-- **A flag-shaped value for a secret flag, on macOS and Windows.** A
-  Hashlock phrase of `-` followed by a space, or a Derive passphrase of
-  `-x`, was refused at exit 64 with the value shown in the message
-  (`error: --hashlock-phrase was given "- ", which is a flag and not a
-  value.`); it is still refused at exit 64, and the message now names the
-  argument by its position (`error: --hashlock-phrase was given argument 3
-  on ARGV (arguments count from 0, and 0 is ms itself), which is a flag
-  and not a value.`) and shows none of the value. The advice that
-  follows is unchanged.
-- **A phrase typed into a file field, on macOS and Windows.** When a
-  phrase is put in an `--in` field (Encode, Decode) in place of a file
-  name, the read error used to repeat the phrase (`error: failed to read
-  --in abandon abandon …: No such file or directory`); it now says `error:
-  failed to read the --in value (argument 3, 93 characters): No such file
-  or directory`. The exit code is unchanged.
 
 ## When the GUI is older than the CLI
 
