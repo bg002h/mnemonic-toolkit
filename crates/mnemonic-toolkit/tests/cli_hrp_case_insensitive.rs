@@ -569,7 +569,7 @@ fn inspect_mixed_case_ms1_codec_attributed() {
         .failure();
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("ms1 codex32:") && stderr.contains("InvalidCase"),
+        stderr.contains("ms1 codex32: mixed case") && stderr.contains("input withheld"),
         "mixed-case ms1 must produce the codex32 InvalidCase attributed error; \
          got stderr: {stderr}"
     );

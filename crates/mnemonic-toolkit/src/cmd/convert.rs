@@ -952,7 +952,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     let pp_spelling = crate::passphrase_input::stdin_spelling(args.passphrase_stdin);
     if pp_reads_stdin && primary_uses_stdin {
         return Err(ToolkitError::Usage(format!(
-            "{pp_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); supply the value-bearing source via argv",
+            "{pp_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); use --passphrase @env:VAR instead",
         )));
     }
     let bip38_reads_stdin =
@@ -963,7 +963,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     );
     if bip38_reads_stdin && primary_uses_stdin {
         return Err(ToolkitError::Usage(format!(
-            "{bip38_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); supply the value-bearing source via argv",
+            "{bip38_spelling} cannot coexist with --from <node>=- (a single stdin cannot serve both); use --bip38-passphrase @env:VAR instead",
         )));
     }
     if pp_reads_stdin && bip38_reads_stdin {
