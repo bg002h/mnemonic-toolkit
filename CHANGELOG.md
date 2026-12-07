@@ -55,6 +55,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - `scripts/install.sh` installs `mnemonic-gui-v0.64.0` (was v0.63.0); `first_signed` for the GUI is 0.63.1; the v0.64.0 release has no musl GUI archive (a musl host still builds the GUI from source).
 
+### ms-codec 0.7.1 (uniform share filler) and mk-codec 0.6.0 (invalid-card checks)
+
+- **`repair --mk1` flags an invalid card** (exit 2, or 18 when corrected), as `mk repair` does (mk-codec 0.6.0).
+- **`ms-shares split` draws every share symbol uniformly (secret).** ms-codec 0.7.1: the last payload symbol of each random share was drawn from fewer than 32 values, so a share leaked part of a bit of the secret (BIP-93: shares below the threshold leak nothing).
+
 ### Split `--json-out` never overwrites; compact md1 restores; unused `--search-address` refused
 
 - **`seed-xor split` and `slip39 split` `--json-out` write a new owner-only file (secret).** The share set was written

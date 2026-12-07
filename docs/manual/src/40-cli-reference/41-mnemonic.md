@@ -4383,7 +4383,7 @@ re-cutting; 32 a file or device failed.*
 | `16` | at least one chunk corrected AND self-verified (`REPAIR_APPLIED`) — mk1 (full `chunk_set_id` group reassembles) / **chunked** md1 (multi-chunk, or chunked-of-1 — content-id check passes), incl. a unique full-checksum `--max-indel` recovery that re-validates by reassembly (a non-chunked md1 indel cannot reassemble, so it is not among these — it exits 2); stdout = repair report + corrected chunks; also **a corrected mk1 or md1 chunk set that is INCOMPLETE** (a lone chunk of a larger card, or fewer chunks than the card's count): each chunk is corrected on its own and printed, and the rest of the set verifies the correction when it is reassembled, so it is not a no-oracle correction. An md1 set with a repeated index, an index past its count or more chunks than its count is not an incomplete set: it exits `2`; nor are mk1 short groups under different `chunk_set_id`s that together cover every index of one size (`2`, below) |
 | `20` | ambiguous (multiple `--max-indel` candidates), **or a candidate required ≥1 substitution with no self-oracle** — **every `--ms1` substitution correction (Cycle F — see [ms1 substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion) below)**, **every non-chunked `--md1` single-string correction (v0.86.0 — see [md1 non-chunked demotion](#mnemonic-repair-md1-non-chunked-demotion) below)** — verify each before trusting; all candidates are printed |
 | `22` | a corrected single string that is not a card: 16 + 4 + 2, a correction was applied, nothing checks it a second time, and the corrected string does not decode. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or (F-642) a single-string `--md1` at a wire version this build cannot read (see [md1 at an unreadable wire version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (F-642 prints its own two lines instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings |
-| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; an md1 at an unreadable wire version that is multi-string, clean, or uncorrectable); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
+| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; an md1 at an unreadable wire version that is multi-string, clean, or uncorrectable); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it); also an mk1 card that decodes but is invalid (for example a depth-0 key with a parent fingerprint): `repair: error: this card is invalid (<reason>); it is read as written` (18 when a correction was applied). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
 | `32` | a file, stdin or stdout failed (stdout failure adds 32 to the code above) |
 | `64` | a bad command line; nothing ran |
 
@@ -4394,9 +4394,10 @@ group's corrected strings appear on stdout, so a failing call never
 hands a script a partial recovery. Only groups that are printed add
 their bits (16, 20, 22) to the code.
 
-`mk repair` exits `18` for a corrected card that fails mk-codec's
-validation. The toolkit does not run that check yet (its mk-codec
-predates it), so `mnemonic repair --mk1` exits `16` for that card.
+`mnemonic repair --mk1` checks every decoded mk1 card against mk-codec's
+validation, as `mk repair` does: an invalid card exits `2`, or `18` when a
+correction was applied, with `repair: error: this card is invalid (<reason>);
+it is read as written`.
 
 **Case.** A chunk typed all in lower case or all in capitals (the
 BIP-93 handwritten and QR form) is accepted, with or without
@@ -4703,7 +4704,10 @@ Three more fields follow `verdict`, each absent unless it applies, as
 - `"not_a_card": {"kind": "<error kind>", "message": "<reason>"}` at
   exit `22`: the corrected string is not a card (`kind` names the
   codec's error, for example `IsShareNotSingleString` or
-  `WireVersionMismatch`);
+  `WireVersionMismatch`); or, with `kind` `invalid_card`, at exit `2`
+  (`18` when corrected), an mk1 card that decodes but fails mk-codec's
+  validation (`mk repair --json` reports that card as a warning, not in
+  `not_a_card`);
 - `"incomplete": true` for an incomplete mk1 or md1 chunk set (exit `0`
   or `16`);
 - `"share": {"threshold": <k>, "index": "<i>"}` for a distributed
