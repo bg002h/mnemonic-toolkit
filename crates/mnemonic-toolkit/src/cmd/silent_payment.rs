@@ -28,7 +28,7 @@ pub struct SilentPaymentArgs {
     #[arg(long)]
     pub secret: Option<String>,
 
-    /// Read the seed-bearing secret from a file (avoids argv exposure).
+    /// Read the seed-bearing secret from a file (avoids argv exposure). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "secret-file")]
     pub secret_file: Option<std::path::PathBuf>,
 
@@ -249,14 +249,19 @@ pub fn run<R: Read, W: Write, E: Write>(
     let secret: Zeroizing<String> = if let Some(s) = &args.secret {
         secret_in_argv_warning(stderr, "--secret", "--secret-stdin");
         Zeroizing::new(s.clone())
-    } else if let Some(path) = &args.secret_file {
+    } else if let Some(path) = args
+        .secret_file
+        .as_ref()
+        .filter(|p| p.as_path() != std::path::Path::new("-"))
+    {
         Zeroizing::new(
             std::fs::read_to_string(path)
                 .map_err(ToolkitError::Io)?
                 .trim()
                 .to_string(),
         )
-    } else if args.secret_stdin {
+    } else if args.secret_stdin || args.secret_file.is_some() {
+        // `--secret-file -` is `--secret-stdin` (FIX_in_dash_stdin D1).
         crate::passphrase_input::read_seed_input(stdin)?
     } else {
         return Err(ToolkitError::SilentPayment(

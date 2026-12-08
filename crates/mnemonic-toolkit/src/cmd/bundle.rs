@@ -44,7 +44,7 @@ pub struct BundleArgs {
     pub descriptor: Option<String>,
 
     /// User-supplied BIP-388 descriptor file (v0.3 §2.1.10). Single-line UTF-8;
-    /// trailing newline tolerated. XOR with --descriptor (clap conflicts).
+    /// trailing newline tolerated. XOR with --descriptor (clap conflicts). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "descriptor-file")]
     pub descriptor_file: Option<PathBuf>,
 
@@ -239,6 +239,22 @@ fn network_check<E: Write>(
 /// written in full, and 4 says "verify before trusting".
 pub const EXIT_CHOSEN_ORIGIN: u8 = crate::exit_code::UNVERIFIED;
 
+thread_local! {
+    /// The text of `--descriptor-file -`, read from stdin once per call.
+    static DASH_DESCRIPTOR: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Read a `--descriptor-file`: `-` is the stdin text read once by `run_inner`.
+fn read_descriptor_file_text(p: &std::path::Path) -> std::io::Result<String> {
+    if p == std::path::Path::new("-") {
+        return Ok(DASH_DESCRIPTOR
+            .with(|c| c.borrow().clone())
+            .unwrap_or_default());
+    }
+    std::fs::read_to_string(p)
+}
+
 /// Returns the exit status: 0, or [`EXIT_CHOSEN_ORIGIN`].
 pub fn run<W: Write, E: Write>(
     args: &BundleArgs,
@@ -287,7 +303,11 @@ fn run_inner<W: Write, E: Write>(
             args.descriptor_file
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--descriptor-file /dev/stdin",
+            if args.descriptor_file.as_deref() == Some(std::path::Path::new("-")) {
+                "--descriptor-file -"
+            } else {
+                "--descriptor-file /dev/stdin"
+            },
         ),
         // Final review (fable) M3 of the echo/stdin fix: a slot read from
         // stdin is a reader too, against the two path flags above.
@@ -296,6 +316,17 @@ fn run_inner<W: Write, E: Write>(
             "--slot @N.<secret>=-",
         ),
     ])?;
+
+    // FIX_in_dash_stdin (D2): `--descriptor-file -` reads stdin ONCE, here; the
+    // later reads of the file (the `--json` field, an `@N` descriptor) use the
+    // same text.
+    if args.descriptor_file.as_deref() == Some(std::path::Path::new("-")) {
+        let mut text = String::new();
+        stdin
+            .read_to_string(&mut text)
+            .map_err(|e| crate::error::read_error("--descriptor-file -", e))?;
+        DASH_DESCRIPTOR.with(|c| *c.borrow_mut() = Some(text));
+    }
 
     // v0.26.0 §3 — resolve `@env:<VAR>` sentinels before downstream
     // consumption. Skipped when no sentinel is present to avoid an
@@ -408,7 +439,7 @@ fn run_inner<W: Write, E: Write>(
         // is off the Concrete early-fork path).
         let body = match (&args.descriptor, &args.descriptor_file) {
             (Some(s), None) => s.clone(),
-            (None, Some(p)) => std::fs::read_to_string(p)
+            (None, Some(p)) => read_descriptor_file_text(p)
                 .map_err(|e| {
                     crate::error::read_error(format!("--descriptor-file {}", p.display()), e)
                 })?
@@ -1262,7 +1293,7 @@ fn emit_unified<W: Write, E: Write>(
         // field based on which arg was supplied.
         let descriptor_field: Option<String> = match (&args.descriptor, &args.descriptor_file) {
             (Some(s), None) => Some(s.clone()),
-            (None, Some(p)) => std::fs::read_to_string(p)
+            (None, Some(p)) => read_descriptor_file_text(p)
                 .ok()
                 .map(|s| s.trim_end().to_string()),
             _ => None,
@@ -1855,7 +1886,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
 
     let descriptor_str = match (&args.descriptor, &args.descriptor_file) {
         (Some(s), None) => s.clone(),
-        (None, Some(p)) => std::fs::read_to_string(p)
+        (None, Some(p)) => read_descriptor_file_text(p)
             .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
             .trim_end()
             .to_string(),

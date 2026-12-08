@@ -36,7 +36,7 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--origin-path <PATH>` | derivation path (e.g., `m/84'/0'/0'`) |
 | `--policy-id-stub <HEX>` | 8 hex chars (4 bytes) for one stub; repeatable |
 | `--from-md1 <MD1-STRING>` | derive a stub from an md1 wallet-policy string; repeatable |
-| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set` |
+| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set`. `-` reads stdin; a file named `-` is `./-`. |
 | `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
 | `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`, or standard input): that is refused (exit `64`) before anything is read or written |
@@ -144,7 +144,7 @@ from stdin.
 
 | Flag | Purpose |
 |---|---|
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
 
 ### Worked example
@@ -196,7 +196,7 @@ mk inspect [OPTIONS] <MK1-STRING>...
 
 | Flag | Purpose |
 |---|---|
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
 
 ### Output
@@ -264,7 +264,7 @@ mk repair [OPTIONS] [MK1_STRINGS]...
 | Flag | Purpose |
 |---|---|
 | `[MK1_STRINGS]...` | one or more mk1 strings to attempt to repair; use `-` to read one string per line from stdin |
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit a single JSON envelope on stdout instead of the text-form report; shares the `RepairJson` fields with `mnemonic repair --json` (whose toolkit envelope is a superset since Cycle F — see above) |
 | `--help` | print help |
 
@@ -450,7 +450,7 @@ mk verify [OPTIONS] <MK1-STRING>...
 | `--origin-path <EXPECTED-PATH>` | assert decoded path equals this |
 | `--policy-id-stub <HEX>` | assert decoded stubs match this set; repeatable, in any order (a stderr note says when the card carries them in another order) |
 | `--from-md1 <MD1-STRING>` | derive expected stub from md1 string; repeatable, in any order (a stderr note says when the card carries them in another order) |
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit a JSON envelope on stdout |
 
 Without any expected-* flags, `mk verify` performs BCH-checksum and
@@ -546,7 +546,7 @@ Use `-` as a positional argument to read one mk1 string per line from stdin.
 | `--range <A,B>` | inclusive index range `A..=B`, at most 1000000 indices; conflicts with `--count` |
 | `--chain <WHICH>` | `receive` (default) \| `change` \| `both` |
 | `--network <NET>` | `mainnet` \| `testnet` \| `signet` \| `regtest`; defaults to the xpub's version bytes and must agree with its network kind |
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
 
 ### Worked example
@@ -596,7 +596,7 @@ mk1 strings from stdin.
 |---|---|
 | `--path <REL>` | relative derivation path, unhardened only, at least one step (e.g. `m/0/5`) |
 | `--index <N>` | single external-chain index — sugar for `--path m/0/<N>` |
-| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests |
+| `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
 
 ### Worked example

@@ -23,20 +23,27 @@ use crate::synthesize::xpub_to_65;
 
 /// Run the candidate-file scan. The `mnemonic` is already resolved once by the
 /// caller; only the per-candidate `derive_master_seed` + match re-runs.
-pub(super) fn run_candidate_scan<W: Write, E: Write>(
+pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
     args: &PassphraseOfXpubArgs,
     mnemonic: &Mnemonic,
     path: &Path,
+    stdin: &mut R,
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     // (impl-review I1 / SPEC §2) One-line runtime sensitivity advisory — the
     // compensating control for classifying `--passphrase-candidates-file` as a
     // non-secret PATH flag. Non-fatal if stderr is unreachable.
+    // FIX_in_dash_stdin (D2, W-tk1): `-` is stdin.
+    let from_stdin = path == Path::new("-");
     let _ = writeln!(
         stderr,
         "note: {} holds candidate passphrases — treat as sensitive",
-        path.display()
+        if from_stdin {
+            "stdin".to_string()
+        } else {
+            path.display().to_string()
+        }
     );
 
     // Resolve target xpub + the per-passphrase candidate-path window (same as
@@ -53,13 +60,21 @@ pub(super) fn run_candidate_scan<W: Write, E: Write>(
     );
     let searched_count = candidates.len();
 
-    let file = std::fs::File::open(path).map_err(|e| {
-        ToolkitError::IoFailure(format!(
-            "--passphrase-candidates-file {}: {e}",
-            path.display()
-        ))
-    })?;
-    let reader = BufReader::new(file);
+    // `-`: all of stdin through the echo-off secret reader, split into lines as
+    // a file is; else the file.
+    let stdin_text: Zeroizing<String>;
+    let reader: Box<dyn std::io::BufRead + '_> = if from_stdin {
+        stdin_text = crate::passphrase_input::read_secret_multiline(stdin)?;
+        Box::new(std::io::Cursor::new(stdin_text.as_bytes()))
+    } else {
+        let file = std::fs::File::open(path).map_err(|e| {
+            ToolkitError::IoFailure(format!(
+                "--passphrase-candidates-file {}: {e}",
+                path.display()
+            ))
+        })?;
+        Box::new(BufReader::new(file))
+    };
 
     let mut candidates_tried: usize = 0usize;
     for (idx, line) in reader.lines().enumerate() {
