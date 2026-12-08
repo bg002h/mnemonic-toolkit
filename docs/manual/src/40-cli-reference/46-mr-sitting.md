@@ -45,7 +45,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 > are you sure? The better way: run mr-sitting on the mr-sitting-stick, or on an offline computer with its network hardware removed. Type yes to go on here anyway, or anything else to stop:
 
-**ST-HARD-05:** (test networks only; when mr-sitting's memory could not be locked in RAM, `--best-effort-memory` is absent and the input is a terminal; before any secret is read and before the full-screen view opens. `continue` goes on best-effort; `quit` prints ST-HARD-09 and exits 130; the end of input prints ST-HARD-09 and exits 2. On `main`, ST-HARD-12 asks in its place)
+**ST-HARD-05:** (test networks only; when mr-sitting's memory, or its 1 MiB reserve, could not be locked in RAM, `--best-effort-memory` is absent and the input is a terminal; before any secret is read and before the full-screen view opens. `continue` goes on best-effort; `quit` prints ST-HARD-09 and exits 130; the end of input prints ST-HARD-09 and exits 2. On `main`, ST-HARD-12 asks in its place)
 
 > mr-sitting could not lock its memory in RAM (\<os error\>): this computer can write the seeds in mr-sitting's memory to its disk (swap). Type continue to go on best-effort anyway, or quit to stop (for real funds, stop and run mr-sitting from the mr-sitting-stick on an offline computer):
 
@@ -199,7 +199,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 > type the plate as recorded, from the steel or the paper: its 12 or 24 words or its ms1 string, then an empty line:
 
-**ST-HARD-05**, **ST-HARD-12** and **ST-HARD-13**, as under `sit` (mainnet plans only; ST-HARD-13 comes before the plate or a passphrase is read, once, after the memory valve has fired). A refusal of ST-HARD-13 ends `verify` as ST-V-09 does, exit 130.
+**ST-HARD-05**, **ST-HARD-12** and **ST-HARD-13**, as under `sit` (ST-HARD-05 on test networks only; ST-HARD-12 and ST-HARD-13 on mainnet plans only; ST-HARD-13 comes before the plate or a passphrase is read, once, after the memory valve has fired). A refusal of ST-HARD-13 ends `verify` as ST-V-09 does, exit 130.
 
 **ST-PL-15:**
 
@@ -269,7 +269,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 
 `child` asks nothing of its own: its prompts are `mr child`'s.
 
-Before their own prompts, `root` and `child` ask ST-HARD-05 (as under `sit`) on a test network when their memory could not be locked in RAM, and ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
+Before their own prompts, `root` and `child` ask ST-HARD-05 (as under `sit`) on a test network when their memory could not be locked in RAM, and ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; `quit` at ST-HARD-05 prints ST-HARD-09 and exits 130 (2 at the end of input), and a refusal at ST-HARD-12 prints ST-HARD-14 and exits 130 (2 at the end of input). If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
 
 ## `mr-sitting restore-sheet`
 
@@ -1029,7 +1029,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > warning: mr-sitting's memory is no longer locked in RAM (\<os error\>): from now on this computer can write the seeds in mr-sitting's memory to its disk (swap). You chose best-effort, so mr-sitting goes on
 
-**ST-HARD-07:** (stderr, `sit` and `practice`, without --best-effort-memory, when the sitting needs more memory than the limit; the wipe report follows; exit 32. \<next\> is the second sentence below while the hand-back is not yet written, and nothing once it is)
+**ST-HARD-07:** (stderr, `sit` and `practice`, without --best-effort-memory, when the sitting needs more memory than the limit; the wipe report follows; exit 32. It is also printed when memory runs out past the reserve, above the emergency report (ST-END-16, ST-END-17 or ST-END-18). \<next\> is the second sentence below while the hand-back is not yet written, and nothing once it is)
 
 > mr-sitting: stopped: this sitting needs more memory than can be locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. It now wipes your secrets with its memory still locked; the lines below say what was wiped.\<next\>
 >
@@ -1078,7 +1078,7 @@ text above.
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
 | 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
-| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
+| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
 | 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no ST-END-03): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
