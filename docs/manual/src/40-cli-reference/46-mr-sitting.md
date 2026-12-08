@@ -767,7 +767,7 @@ Every plan ends with a wallet check, not only plans that name a closing file. Th
 
 **ST-END-01:**
 
-> the sitting is done. It made or read: \<names\>. It wrote the hand-back \<path\> (public keys only, for mr-gui)\<closing\>. Wallet check: \<result\>. Press Enter to end: mr-sitting then wipes the seeds and passphrases from this computer's memory, deletes the plates file, and clears this screen
+> the sitting is done. It made or read: \<names\>. It wrote the hand-back \<path\> (public keys only, for mr-gui)\<closing\>. Wallet check: \<result\>. Press Enter to end: mr-sitting then wipes the seeds and passphrases from mr-sitting's memory, deletes the plates file (when one was written), and clears this screen
 
 **ST-END-05:**
 
@@ -789,7 +789,7 @@ Every plan ends with a wallet check, not only plans that name a closing file. Th
 
 **ST-END-12:**
 
-> Press Enter to wipe your secrets from memory and end.
+> Press Enter to wipe your secrets from mr-sitting's memory and end.
 
 **ST-END-13:**
 
@@ -811,11 +811,17 @@ Every plan ends with a wallet check, not only plans that name a closing file. Th
 
 **ST-END-02:**
 
-> session over: the seeds and passphrases are wiped from this computer's memory, and the plates file is deleted. Next, in order: (1) \<next\>; (2) keep every plate (steel or paper) that passed its check, each in its own safe place\<unchecked\>; (3) only once the wallet check has passed, destroy every other copy of words or of an ms1 string (a note, a print, a photo; not a plate), and every plate engraved again after a failed check\<wait\>\<pw\>. mr-sitting glossary explains each term
+> session over: the seeds and passphrases are wiped from mr-sitting's memory\<plates\>. Next, in order: (1) \<next\>; (2) keep every plate (steel or paper) that passed its check, each in its own safe place\<unchecked\>; (3) only once the wallet check has passed, destroy every other copy of words or of an ms1 string (a note, a print, a photo; not a plate), and every plate engraved again after a failed check\<wait\>\<pw\>. mr-sitting glossary explains each term
 
 **ST-END-03:**
 
-> mr-sitting: the sitting stopped before the hand-back was written: the seeds and passphrases are wiped from this computer's memory, the plates file is deleted, and nothing is kept. The seeds it made are never used (a brought seed stays as it was): destroy any plate or paper copy made of them, then run the plan again (new draws make new seeds)
+> mr-sitting: the sitting stopped before the hand-back was written: the seeds and passphrases are wiped from mr-sitting's memory\<plates\>, and nothing is kept. The seeds it made are never used (a brought seed stays as it was): destroy any plate or paper copy made of them, then run the plan again (new draws make new seeds)
+
+\<plates\> names the plates file as deleted only when the sitting wrote one and wiped every file without a warning. If a closing check is still running 5 seconds after the stop, ST-END-16 or ST-END-17 prints in place of ST-END-03 or ST-END-04.
+
+**ST-END-19:** (stderr, after every end text of `sit` and `practice`)
+
+> The terminal program that showed your words can keep text it displayed, outside mr-sitting's control (the mr-sitting-stick's terminal is designed with scrollback disabled): close this terminal window now.
 
 ## The plates file and its password
 
@@ -1017,4 +1023,4 @@ text above.
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`). |
-| 128+N | A signal N during a session (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
+| 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
