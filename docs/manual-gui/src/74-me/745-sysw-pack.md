@@ -8,7 +8,7 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 
 ## Outline {#me-sysw-pack-outline}
 
-- [`--allow-argv-secret`](#me-sysw-pack-allow-argv-secret) — Proceed even though a record was passed on argv (ruling 2026-08-26)
+- [`--allow-argv-secret`](#me-sysw-pack-allow-argv-secret) — Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value (ruling 2026-08-26)
 - [`--allow-unsigned-inputs`](#me-sysw-pack-allow-unsigned-inputs) — Admit a `tx:` record with an input carrying NEITHER a scriptSig NOR a witness (FORWARD_PLAN §2.1)
 - [`--allow-weak`](#me-sysw-pack-allow-weak) — Accepted and ignored
 - [`--allow-world-readable`](#me-sysw-pack-allow-world-readable) — Proceed even though stdout is a world-readable file (F-244)
@@ -27,7 +27,7 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 
 ## `--allow-argv-secret` {#me-sysw-pack-allow-argv-secret}
 
-Checkbox. Proceed even though a record was passed on argv (ruling 2026-08-26). **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
+Checkbox. Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value (ruling 2026-08-26). **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
 
 ## `--allow-unsigned-inputs` {#me-sysw-pack-allow-unsigned-inputs}
 

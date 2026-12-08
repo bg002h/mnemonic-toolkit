@@ -8,7 +8,7 @@ In the subcommand selector the form is titled **Seal (encrypt records to a UF2)*
 
 ## Outline {#me-seal-outline}
 
-- [`--allow-argv-secret`](#me-seal-allow-argv-secret) — Proceed even though a record on ARGV is secret or bearer material
+- [`--allow-argv-secret`](#me-seal-allow-argv-secret) — Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value
 - [`--in`](#me-seal-in) — Read newline-separated records to ENCRYPT from this file, or from stdin when neither this nor argv records are given
 - [`--iterations`](#me-seal-iterations) — PBKDF2 iterations
 - [`--out`](#me-seal-out) — Write the UF2 here
@@ -17,7 +17,7 @@ In the subcommand selector the form is titled **Seal (encrypt records to a UF2)*
 
 ## `--allow-argv-secret` {#me-seal-allow-argv-secret}
 
-Checkbox. Proceed even though a record on ARGV is secret or bearer material. **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
+Checkbox. Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value. **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
 
 ## `--in` {#me-seal-in}
 
