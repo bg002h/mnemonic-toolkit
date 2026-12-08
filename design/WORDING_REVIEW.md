@@ -22,3 +22,11 @@
 - **TKSR-W6** (recipe line replacing `export VAR='<placeholder>'`, and its once-per-block note; Q2 pattern E; status: PROPOSED, architect-ruled): > "IFS= read -rs VAR; export VAR" / "Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR)."
 - **TKSR-W7** (56-bip39-vs-bip38-pass.md NUL-passphrase parenthetical, appended; Q2; status: PROPOSED, architect-ruled): > "`\x00secret` is a demonstration value. For your own passphrase leave out `printf '\x00secret' |`: the command asks `Enter passphrase:` and does not show what you type."
 - **TKSR-W8** (CHANGELOG [Unreleased] bullet; FIX_secret_rest_1208 D7; status: PROPOSED, author-decided): > the bullet text in FIX_secret_rest_1208 section 6.
+
+### FIX_in_dash_stdin holder-visible wordings (5 wordings, INDASH-W1, INDASH-W-tk1..W-tk3, reader labels; Claude Sonnet 5.5 claude-sonnet-5-5, 2026-12-08)
+
+- **INDASH-W1** (shared help sentence, help of the 12 file flags and the manual rows; tk#312; status: PROPOSED, architect-ruled): > " `-` reads stdin; a file named `-` is `./-`."
+- **INDASH-W-tk1** (passphrase-search stderr note when `--passphrase-candidates-file -` reads stdin; tk#312; status: PROPOSED, architect-ruled): > "note: stdin holds candidate passphrases — treat as sensitive"
+- **INDASH-W-tk2** (inspect positional help; tk#312; status: PROPOSED, architect-ruled): > "A lone `-` reads one string per line from stdin, each routed by its HRP (one `-` across all inspect inputs)."
+- **INDASH-W-tk3** (manual inspect row; tk#312; status: PROPOSED, architect-ruled): > "| `[STRING\|-]...` | positional strings routed by HRP (`mk1`, `md1`); a lone `-` reads one string per line from stdin, each routed by its HRP, `ms1` included (one `-` across all inspect inputs, else `64`) |"
+- **INDASH-W-tk4** (reader-list labels naming the stdin reader in errors and notes; tk#312; status: PROPOSED, architect-ruled): > "`--descriptor-file -`", "`--bundle-json -`", "`--passphrase-candidates-file -`", "`--decrypt-password-file -`".
