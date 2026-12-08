@@ -34,7 +34,7 @@ active and **Convert (between formats)** selected, clicking the `?`
 opens `…/manual-gui/#mnemonic-convert`.
 
 ```text
-Pinned: mnemonic 0.110.0  |  subcommand: convert ▾  [?]
+Pinned: mnemonic 0.111.0  |  subcommand: convert ▾  [?]
                                                    ↑
                          per-subcommand `?` button
 ```

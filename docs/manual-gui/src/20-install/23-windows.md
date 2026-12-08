@@ -55,7 +55,7 @@ modern systems.
 Path A — install from source via `cargo`:
 
 ```pwsh
-cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.69.0 mnemonic-gui
+cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.70.0 mnemonic-gui
 ```
 
 Always pass `--tag`: without it cargo builds the repository's default
