@@ -499,6 +499,10 @@ pub(crate) fn write_new(
         use std::os::unix::fs::MetadataExt;
         tf.metadata().ok().map(|m| (m.dev(), m.ino()))
     };
+    // Unix keeps T's handle open until the identity check below: while it is
+    // open T's inode cannot be freed, so no other file can be given its number
+    // (ext4 reuses freed numbers; tk-swap-inode-reuse). Dropped at return.
+    #[cfg(not(unix))]
     drop(tf);
 
     if faults.swap_temp {
