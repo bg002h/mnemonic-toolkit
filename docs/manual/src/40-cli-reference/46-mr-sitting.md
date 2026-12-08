@@ -22,6 +22,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 | `--hand-back <HAND_BACK>` | The hand-back to write (I2); it must not exist |
 | `--closing-in <CLOSING_IN>` | The closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
 | `--closing-out <CLOSING_OUT>` | The closing check result to write (I9); needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
 ### What it asks
@@ -44,11 +45,15 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 > are you sure? The better way: run mr-sitting on the mr-sitting-stick, or on an offline computer with its network hardware removed. Type yes to go on here anyway, or anything else to stop:
 
-**ST-HARD-12:** (mainnet only, and only when a memory protection could not be applied; after ST-HARD-01, before any secret is read and before the network test)
+**ST-HARD-05:** (test networks only; when mr-sitting's memory could not be locked in RAM, `--best-effort-memory` is absent and the input is a terminal; before any secret is read and before the full-screen view opens. `continue` goes on best-effort; `quit` prints ST-HARD-09 and exits 130; the end of input prints ST-HARD-09 and exits 2. On `main`, ST-HARD-12 asks in its place)
+
+> mr-sitting could not lock its memory in RAM (\<os error\>): this computer can write the seeds in mr-sitting's memory to its disk (swap). Type continue to go on best-effort anyway, or quit to stop (for real funds, stop and run mr-sitting from the mr-sitting-stick on an offline computer):
+
+**ST-HARD-12:** (mainnet only, and only when a memory protection could not be applied; after ST-HARD-01, before any secret is read and before the network test; when the memory lock failed, its phrase also lets mr-sitting go on best-effort, and input that is not a terminal stops at ST-HARD-09 first unless --best-effort-memory is given)
 
 > this is a mainnet sitting and this computer could not apply all the memory protections warned of above, so a seed typed here may reach its disk or another program. For real funds, use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops before any secret is read:
 
-**ST-HARD-13:** (mainnet only, once, before the first secret read after the memory valve has unlocked mr-sitting's memory)
+**ST-HARD-13:** (mainnet only, once, before the first secret read after the memory valve has unlocked mr-sitting's memory; the valve unlocks only in best-effort mode)
 
 > this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
 
@@ -185,6 +190,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
 | `--hot` | Check the phone wallet seed |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
 ### What it asks
@@ -193,7 +199,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 > type the plate as recorded, from the steel or the paper: its 12 or 24 words or its ms1 string, then an empty line:
 
-**ST-HARD-12** and **ST-HARD-13**, as under `sit` (mainnet plans only; ST-HARD-13 comes before the plate or a passphrase is read, once, after the memory valve has fired). A refusal of ST-HARD-13 ends `verify` as ST-V-09 does, exit 130.
+**ST-HARD-05**, **ST-HARD-12** and **ST-HARD-13**, as under `sit` (mainnet plans only; ST-HARD-13 comes before the plate or a passphrase is read, once, after the memory valve has fired). A refusal of ST-HARD-13 ends `verify` as ST-V-09 does, exit 130.
 
 **ST-PL-15:**
 
@@ -232,6 +238,7 @@ mr-sitting root --network <net> --letters <L,…|none> --from coins|dice|pills|d
 | `--network <NETWORK>` | Network: main, signet, testnet or regtest |
 | `--letters <L,…>` | The letters this root's plate names, B to P, or `none` [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, none] |
 | `--from <FROM>` | Where the draws come from; they are read from stdin. `coins`: 237 coin flips; `dice`: Dice, hashed (at least 92 rolls); `pills`: 22 Entropia pill draws; `dice-hand`: Dice, hand-checkable (§9.2): 237 bits from the rolls, no hash |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help (see a summary with `-h`) |
 
 ### What it asks
@@ -257,11 +264,35 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `--check` | Check the root's children against the card's seats and print no words (needs a card) |
 | `--letters <L,…>` | The letters to print or check, B to P, comma-separated (default: with a card, every letter of its seats but A and the hot seat's; without a card, the letters the plate names) [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--card <mr1>` | With --check and a card: another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
 `child` asks nothing of its own: its prompts are `mr child`'s.
 
-Before their own prompts, `root` and `child` ask ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
+Before their own prompts, `root` and `child` ask ST-HARD-05 (as under `sit`) on a test network when their memory could not be locked in RAM, and ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; a refusal prints ST-HARD-14 and exits 130. If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
+
+## `mr-sitting restore-sheet`
+
+### Synopsis
+
+```sh
+mr-sitting restore-sheet [OPTIONS] --network <NETWORK>
+```
+
+### Flags
+
+| Flag | Purpose |
+|---|---|
+| `--photo <FILE>` | JPEG or PNG of native wallet plates or a recovery sheet |
+| `--scan` | Scan the sheet’s text QR codes into a private multiline terminal input |
+| `--holder` | Read an individual holder kit with partial wallet records |
+| `--network <NETWORK>` | Wallet network: main, signet, testnet or regtest. Use the wallet's original network |
+| `--public-out <NEW_FILE>` | Create a public kit for the desktop wallet after all checks pass |
+| `--show-seeds` | Display recovered seed records locally, after verification |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
+| `-h, --help` | Print help |
+
+Before it reads anything, `restore-sheet` takes the memory-lock rules of `sit`, with the texts given under `sit`: when its memory could not be locked in RAM and `--best-effort-memory` is absent, it asks ST-HARD-05 on a test network and ST-HARD-12 on `--network main`; `quit` at ST-HARD-05 prints ST-HARD-09 and exits 130 (2 at the end of input), and a refusal at ST-HARD-12 prints ST-HARD-14 and exits 130, as for `child`. When its input is not a terminal, it prints ST-HARD-09 and exits 32 instead, on every network, and reads nothing. Without `--best-effort-memory`, a run that needs more memory than can be locked, or a `--photo` picture that cannot be decoded in locked memory, prints no result, prints ST-HARD-11 and exits 32. Without `--best-effort-memory`, a photo added in `--scan` with Ctrl-O (the full-screen view's "Add another recovery photo") that cannot be decoded in locked memory is refused alone with ST-HARD-17, and the scan goes on.
 
 ## `mr-sitting practice`
 
@@ -277,6 +308,7 @@ mr-sitting practice [<case>] [--dir <folder>]
 |---|---|
 | `[CASE]` | The case to run, as `mr-sitting practice` lists it; with no case, the cases are listed and the exit code is 0 |
 | `--dir <DIR>` | The folder for the practice files: it must exist and hold none of them (default: a new folder `practice-<case>` here, or `practice-<case>-2`, `-3`, …, made mode 0700); needs a case |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
 `practice` runs on signet only, from a case built into the program; it reads and writes no secret of yours. It writes into its folder `refugium-plan-<plan-id>.txt` (the case's plan, at start), `refugium-handback-<plan-id>.txt`, `refugium-closing-in-<plan-id>.txt` and `refugium-closing-out-<plan-id>.txt`. The session is `sit`'s, with every answer pre-filled and the practice rules of the spec; a banner marks every screen. With no case, `practice` runs no hardening and takes no lock.
@@ -993,6 +1025,32 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > mr: stopped: this computer could not protect mr-sitting's memory, and the consent to enter mainnet secrets here was not given
 
+**ST-HARD-06:** (test networks only, in best-effort mode, once, when mr-sitting's memory had to be unlocked to go on; in the full-screen view a line of the current screen)
+
+> warning: mr-sitting's memory is no longer locked in RAM (\<os error\>): from now on this computer can write the seeds in mr-sitting's memory to its disk (swap). You chose best-effort, so mr-sitting goes on
+
+**ST-HARD-07:** (stderr, `sit` and `practice`, without --best-effort-memory, when the sitting needs more memory than the limit; the wipe report follows; exit 32. \<next\> is the second sentence below while the hand-back is not yet written, and nothing once it is)
+
+> mr-sitting: stopped: this sitting needs more memory than can be locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. It now wipes your secrets with its memory still locked; the lines below say what was wiped.\<next\>
+>
+> To go on, run the plan again with a higher memory lock limit (ulimit -l), or with --best-effort-memory.
+
+**ST-HARD-09:** (stderr; exit 130 after `quit` at ST-HARD-05, 2 at the end of input there, 32 when the input is not a terminal and --best-effort-memory is absent, on every network)
+
+> mr-sitting: stopped before any secret was read: its memory could not be locked in RAM (\<os error\>). To go on without the lock, run it again with --best-effort-memory; for real funds, run mr-sitting from the mr-sitting-stick on an offline computer.
+
+**ST-HARD-11:** (stderr, `verify`, `root`, `child` and `restore-sheet`, without --best-effort-memory, when the run needs more memory than the limit, and `restore-sheet --photo` when the picture cannot be decoded in locked memory; nothing else is printed; exit 32)
+
+> mr-sitting: stopped: this run needs more memory than can be locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. To go on, run it again with a higher memory lock limit (ulimit -l), or with --best-effort-memory.
+
+**ST-HARD-16:** (without --best-effort-memory, a `photo` or `camera` read of the seed series whose decode needs more memory than can be locked; the read is refused, the sitting goes on at the same prompt)
+
+> This sheet picture cannot be read here: decoding it needs more memory than mr-sitting can keep locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. Enter each seed another way instead.
+
+**ST-HARD-17:** (without --best-effort-memory, a `photo` or `camera` read in the read-back of the creator recovery sheet or of a holder kit, or Ctrl-O in the scan of `restore-sheet --scan` or of the creator sheet, whose decode needs more memory than can be locked; that read is refused, the run goes on at the same prompt)
+
+> This sheet picture cannot be read here: decoding it needs more memory than mr-sitting can keep locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. Use the scanner or type the records instead.
+
 **ST-HARD-03:**
 
 > warning: the plates file could not be written (\<os error\>): the SeedHammer was not written
@@ -1018,9 +1076,9 @@ text above.
 |---|---|
 | 0 | `sit`: the session ended at ST-END-02. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
-| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13). |
+| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
 | 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
-| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
+| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
-| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`). |
-| 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
+| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
+| 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no ST-END-03): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
