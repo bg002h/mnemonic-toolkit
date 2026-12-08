@@ -130,7 +130,7 @@ position and the length, never the value, and a call prints the channel
 lines (sorted, one per kind) and **one** purge block. Where no channel
 reads the value it says so: ``none on `mnemonic <verb>`; `mt encode --in
 FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized
-PSBT``. If the flag-keyed guard then refuses the same call (`8`, for a
+PSBT``. On `restore` and `verify-nonce` an ms1 card is read only as the `--from ms1=` value: there the line ends `It was taken as ms1 input.`; in any other argument of those verbs it ends `It was not taken as ms1 input; ...`. Both name the channel `--from ms1=-   (stdin; or --from ms1=@env:VAR)`. If the flag-keyed guard then refuses the same call (`8`, for a
 phrase or passphrase on argv), its refusal follows the channel lines and
 carries the call's one purge block.
 
