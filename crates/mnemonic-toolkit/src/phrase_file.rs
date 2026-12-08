@@ -296,6 +296,19 @@ pub(crate) struct Faults {
     pub swap_temp: bool,
     /// Step 3's unlink of `T` fails (not NotFound); the link itself succeeds.
     pub unlink_temp: bool,
+    /// Remove `T` and create another file at its name, after it is written and
+    /// before the link: the remove-then-create order in which ext4 can give
+    /// the new file T's old inode number (tk-swap-inode-reuse). Tests read
+    /// [`TEMP_HELD_AT_SWAP`] to see whether T's inode was still open then.
+    pub reuse_temp: bool,
+}
+
+#[cfg(all(test, target_os = "linux"))]
+thread_local! {
+    /// Set by the `reuse_temp` fault: whether this process still held T's
+    /// inode open when T was removed (so its number could not be reused).
+    pub(crate) static TEMP_HELD_AT_SWAP: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What happened at the name.
@@ -497,6 +510,22 @@ pub(crate) fn write_new(
         let _ = fs::rename(&t2, &t);
     }
 
+    if faults.reuse_temp {
+        #[cfg(all(test, target_os = "linux"))]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let held = ours.is_some_and(|o| {
+                fs::read_dir("/proc/self/fd").is_ok_and(|rd| {
+                    rd.flatten()
+                        .any(|e| fs::metadata(e.path()).is_ok_and(|m| (m.dev(), m.ino()) == o))
+                })
+            });
+            TEMP_HELD_AT_SWAP.with(|c| c.set(Some(held)));
+        }
+        let _ = fs::remove_file(&t);
+        let _ = fs::write(&t, b"attacker\n");
+    }
+
     // Step 2.
     let linked = if faults.no_hard_link {
         Err(io::Error::new(
@@ -662,6 +691,33 @@ mod tests {
         };
         let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
         assert!(r.is_err(), "{r:?}");
+        assert!(!d.path().join("seed-x.txt").exists());
+    }
+
+    /// tk-swap-inode-reuse (architect-secret-rest-1208 Q5): T is removed and
+    /// another file made at its name. The identity check is exact only while
+    /// T's inode is held open (a freed number can be reused on ext4), so the
+    /// fault must find it held, and the write must be refused.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reused_temp_inode_cannot_pass_as_ours() {
+        let d = tempfile::tempdir().unwrap();
+        let faults = Faults {
+            reuse_temp: true,
+            ..Faults::default()
+        };
+        TEMP_HELD_AT_SWAP.with(|c| c.set(None));
+        let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
+        assert_eq!(
+            TEMP_HELD_AT_SWAP.with(|c| c.get()),
+            Some(true),
+            "T's inode was not held open when T was replaced, so its number was free for reuse"
+        );
+        let e = r.unwrap_err();
+        assert!(
+            format!("{e}").contains("the temporary file was replaced during the write"),
+            "{e}"
+        );
         assert!(!d.path().join("seed-x.txt").exists());
     }
 
