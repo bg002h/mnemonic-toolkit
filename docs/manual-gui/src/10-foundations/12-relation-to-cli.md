@@ -44,13 +44,11 @@ public forms still run). See [Secret channels](#secret-channels).
 
 The GUI is built against specific CLI releases. `pinned-upstream.toml`
 declares the exact tags this manual matches. The toolkit's installer
-(`scripts/install.sh`) installs these, except where it has already
-moved to a newer CLI release (see
-[When the installer is ahead of the GUI](#installer-ahead)):
+(`scripts/install.sh`) installs exactly these:
 
 | CLI | Pinned tag | Oldest release that works with this GUI |
 |---|---|---|
-| `mnemonic` (this toolkit) | `mnemonic-toolkit-v0.110.0` | the pinned tag — the GUI's forms mirror this release's flags, and its secret channels were measured against this exact binary |
+| `mnemonic` (this toolkit) | `mnemonic-toolkit-v0.111.0` | the pinned tag — the GUI's forms mirror this release's flags, and its secret channels were measured against this exact binary |
 | `md` | `descriptor-mnemonic-md-cli-v0.23.0` | the pinned tag — older releases lack flags the form offers (`--in`, `--experimental`, `address --from-mk1`) |
 | `ms` | `ms-cli-v0.24.0` | the pinned tag — the secret channels were measured against it (`ms derive --passphrase @env:` needs 0.20), and `ms verify` with an `ms1` card and `--phrase` fails on `0.19.0` |
 | `mk` | `mk-cli-v0.19.0` | the pinned tag — older releases lack flags the form offers (`encode --chunk-set-id`) |
@@ -73,9 +71,7 @@ them yourself with `mnemonic --version`, `md --version`, `ms --version`,
 
 Both surface as the CLI's own error message in the output panel.
 **Re-run the toolkit installer** (`install.sh`, or `install.sh --only
-<cli>` for one CLI) to put its releases in place: the pinned ones, or
-the newer ones listed under
-[When the installer is ahead of the GUI](#installer-ahead).
+<cli>` for one CLI) to put the pinned releases in place.
 
 :::primer
 The pin is *which CLI release* the GUI knows about, not *which

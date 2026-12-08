@@ -176,7 +176,7 @@ jobs:
   # pins the GUI *output* (worked-example stdout/stderr a GUI user sees).
   #
   # The four CLI tags below MUST equal pinned-upstream.toml's
-  # [manual-gui] *-tag-implied fields (toolkit-v0.110.0 / md-cli-v0.23.0 with
+  # [manual-gui] *-tag-implied fields (toolkit-v0.111.0 / md-cli-v0.23.0 with
   # --features cli-compiler / ms-cli-v0.24.0 / mk-cli-v0.19.0). A GUI-pin bump
   # re-pins all four here in lockstep with that file (and with Job 1's
   # schema clone).
@@ -237,16 +237,16 @@ jobs:
             --git https://github.com/bg002h/mnemonic-key \
             --tag mk-cli-v0.19.0 mk-cli
 
-      - name: Install GUI-pinned mnemonic binary (toolkit v0.110.0)
+      - name: Install GUI-pinned mnemonic binary (toolkit v0.111.0)
         # The `mnemonic` binary the GUI subprocess-runs on the mnemonic tab.
-        # mnemonic-toolkit-v0.110.0 is the toolkit tag the pinned GUI ships
+        # mnemonic-toolkit-v0.111.0 is the toolkit tag the pinned GUI ships
         # (pinned-upstream.toml [manual-gui] toolkit-tag-implied).
         env:
           DOCBIN_ROOT: ${{ runner.temp }}/docbins
         run: |
           cargo install --locked --root "$DOCBIN_ROOT" \
             --git https://github.com/bg002h/mnemonic-toolkit \
-            --tag mnemonic-toolkit-v0.110.0 mnemonic-toolkit
+            --tag mnemonic-toolkit-v0.111.0 mnemonic-toolkit
 
       - name: Verify worked-example transcripts against the GUI-pinned tier
         working-directory: docs/manual-gui

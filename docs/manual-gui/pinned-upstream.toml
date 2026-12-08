@@ -157,29 +157,25 @@
 # installer installs exactly these tags again, so the [installer-ahead] table
 # and §82's {#installer-ahead} section are gone.
 #
+# v0.69.0 -> v0.70.0: the GUI tag bumps to mnemonic-gui-v0.70.0, whose only
+# pin change is mnemonic-toolkit-v0.110.0 -> mnemonic-toolkit-v0.111.0
+# (ms-codec 0.10.3 only; `mnemonic gui-schema` is byte-identical; verified row
+# by row against the tag's own pinned-upstream.toml: every other row is
+# unchanged). The installer installs exactly these tags again, so the
+# [installer-ahead] table and §82's {#installer-ahead} section are gone.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.69.0"
+tag = "mnemonic-gui-v0.70.0"
 
 [manual-gui]
-toolkit-tag-implied = "mnemonic-toolkit-v0.110.0"
+toolkit-tag-implied = "mnemonic-toolkit-v0.111.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.23.0"
 ms-cli-tag-implied  = "ms-cli-v0.24.0"
 mk-cli-tag-implied  = "mk-cli-v0.19.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.3"
 mt-cli-tag-implied  = "mt-cli-v0.4.0"
 me-tag-implied      = "v0.15.0"
-
-# The installer runs AHEAD of mnemonic-gui v0.69.0 on one CLI: mnemonic
-# toolkit 0.111.0 shipped after the GUI pinned 0.110.0 (it carries the
-# ms-codec 0.10.3 share fix). This manual keeps documenting the GUI's tier
-# above; the installer installs the tag below, and
-# src/80-troubleshooting/82-binary-and-launch.md's {#installer-ahead}
-# section tells the reader what differs. Read by tests/check_cli_pins.py:
-# each entry must equal install.sh's pin and be newer than [manual-gui]'s.
-# Delete this table (and that section) when the GUI re-pins.
-[installer-ahead]
-toolkit-tag-implied = "mnemonic-toolkit-v0.111.0"
