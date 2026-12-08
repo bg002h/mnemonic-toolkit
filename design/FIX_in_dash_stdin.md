@@ -48,6 +48,9 @@ D2. Plain reads. `--descriptor-file -` (bundle, verify-bundle, address-of-seed),
     splits it into candidate lines as for a file (R16 = O16, its match line `candidate on line 2`). Its note names
     stdin: `note: stdin holds candidate passphrases — treat as sensitive` (W-tk1; a file keeps `note: <path>
     holds …`).
+    `--bundle-json -` holds ms1 cards (a secret): it reads stdin through `read_secret_multiline` (echo off at a
+    terminal), as `--passphrase-candidates-file -` does. `--descriptor-file -` and `--bsms-round1 -` hold public text
+    and keep the plain read.
 D3. One stdin per invocation. `passphrase_input::path_is_stdin` matches `-` by name, beside `/dev/stdin`,
     `/dev/fd/0` and `/proc/self/fd/0`, so every existing reader list counts a `-` path. A list entry for a path
     flag names the value typed: `--descriptor-file -`, `--bundle-json -`, `--passphrase-candidates-file -`, and
@@ -71,6 +74,9 @@ D5. `inspect -`: a positional `-` reads stdin once (`read_secret_multiline`); ea
     (2; R25). A line with no known HRP gets `repair`'s text (`route_lines`): `error: line 1 of stdin (3
     characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not
     shown` (2; R27 = O27).
+    `inspect` reads no mt1: a line that begins `mt1` is a line with no known HRP and gets the same text and exit
+    (`line <n> of stdin (<len> characters) does not begin with a recognized HRP prefix …`, 2), checked before any
+    line is inspected; no line of stdin is ever dropped (R33).
 D6. Files named `-`: `./-` is a file on every flag (R21, R26).
 D7. The GUI manual (`docs/manual-gui`) is unchanged: no flag name changes (the mnemonic-gui schema mirror is
     name-based), and a GUI field passes a picked path; stdin is a terminal channel the GUI does not offer.
@@ -82,8 +88,13 @@ D7. The GUI manual (`docs/manual-gui`) is unchanged: no flag name changes (the m
 - `passphrase_input.rs:158` `path_is_stdin`: `-` by name (D3).
 - `cmd/verify_message.rs`, `cmd/nostr.rs`, `cmd/silent_payment.rs`, `cmd/electrum_decrypt.rs:123`,
   `cmd/import_wallet.rs:2549`: a `-` value takes the `--X-stdin` branch (D1).
-- `cmd/bundle.rs:411`, `:1265`, `:1858`, `cmd/verify_bundle.rs:1701`, `:2393`,
-  `cmd/xpub_search/address_of_seed.rs:539`: one helper reads stdin for `-`, else the file (D2).
+- `cmd/bundle.rs:411`, `:1265`, `:1858`: `bundle` reads `--descriptor-file` up to three times in one call (`:411`;
+  `:1858` again for an `@N` descriptor; `:1265` for the `--json` `descriptor` field). For `-` it reads stdin once, at
+  the first of these reads, and the later sites use that same string; no site reads stdin a second time (a second
+  read sees an empty stream: today `--descriptor-file /dev/stdin` on a pipe exits 2 `descriptor must contain at
+  least one @N placeholder.`). R10 (= O10, byte-equal stdout with `--json`) pins it (D2).
+- `cmd/verify_bundle.rs:1701`, `:2393`, `cmd/xpub_search/address_of_seed.rs:539`: one helper reads stdin for `-`,
+  else the file, once per call (D2).
 - `cmd/import_wallet.rs:2786-2810`: stdin read once for the one `-`; the deferred refusal removed (D2).
 - `cmd/xpub_search/passphrase_search.rs:36-60`: the note and the read for `-` (D2).
 - The reader-list labels: `cmd/bundle.rs:290`, `cmd/verify_bundle.rs:417`, `:423`, `:459`, `:465`,
@@ -110,6 +121,17 @@ D7. The GUI manual (`docs/manual-gui`) is unchanged: no flag name changes (the m
 | `inspect.rs` (positional) | `/// {--ms1, --mk1, --md1, positional} is required.` | old + " A lone `-` reads one string per line from stdin, each routed by its HRP (one `-` across all inspect inputs)." (W-tk2) |
 
 "old + W1" is the old line with W1 appended (one space, then the sentence).
+
+- §3.2, `import_wallet.rs` (`--bsms-round1`), applied before the W1 row: the three lines
+  "    /// flag — one per record. `<FILE>` reads file contents; stdin (`-`)",
+  "    /// is NOT supported in v0.27.0 (multi-record stdin intake is filed",
+  "    /// as a future FOLLOWUP — supply file paths per record)."
+  become the two lines
+  "    /// flag — one per record. `<FILE>` reads file contents; `-` reads one",
+  "    /// record from stdin (one `-` per call).".
+  (The line count of `41-mnemonic.md` is unchanged, so the TSV line numbers hold; `import_wallet.rs` loses one
+  line, which no §3 line number below 211 depends on; `import_wallet.rs:2549`, `:2786`, `:2800` cited in §1 and
+  §3.1 are base lines.)
 
 ### 3.3 Spec delta
 
@@ -184,8 +206,9 @@ where the GREEN column names a changed label.
 | R30 | repair `--ms1 --in -` | 32 | = O30 (0) |
 | R31 | repair `--mt1 --in -` (the mt1 set on stdin) | 32, `REFUSED — §1.1e, cannot read -` | = O31 (0) |
 | R32 | import-wallet `--bsms-round1 - < /dev/null` | 64, deferred | = O32 (2) |
+| R33 | `inspect -` with an mt1 line then an ms1 line | 2, `argument 2 (1 character) …` | 2, `error: line 1 of stdin (87 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown` |
 
-RED rows run: 32 R rows plus 25 O rows (57), as printed, on 5e8ce546. Output in the appendix.
+RED rows run: 33 R rows plus 25 O rows (58), as printed, on 5e8ce546. Output in the appendix.
 
 ## 6. Tests
 
@@ -198,7 +221,8 @@ New file `crates/mnemonic-toolkit/tests/in_dash_stdin.rs`, one test per R row, n
 `r19_repair_in_and_dash`, `r20_repair_in_empty`, `r21_repair_in_dot_slash_dash`, `r22_inspect_dash`,
 `r23_inspect_two_dashes`, `r24_inspect_dash_and_mk1_dash`, `r25_inspect_dash_empty`,
 `r26_secret_file_dot_slash_dash`, `r27_inspect_dash_bad_line`, `r28_blob_and_password_file`,
-`r29_phrase_stdin_and_descriptor_file`, `r30_repair_ms1_in`, `r31_repair_mt1_in`, `r32_bsms_round1_empty`
+`r29_phrase_stdin_and_descriptor_file`, `r30_repair_ms1_in`, `r31_repair_mt1_in`, `r32_bsms_round1_empty`,
+`r33_inspect_dash_mt1_line`
 (each prefixed `in_dash_`). Each compares with its O row's output run in the same test where the table says "=".
 
 Tests that change: `tests/cli_bsms_round1.rs:250` `cell_11_stdin_dash_rejected_in_v_0_27_0` is renamed
@@ -228,6 +252,9 @@ first: they change no line count. Check after: every listed line ends `` a file 
 `46-mr-sitting.md` is unchanged (mnemonic-refugium FIX doc D7).
 
 **The other texts**, applied after the W1 rows (each old matches once, measured):
+- §M-tk, `41-mnemonic.md:2356`, applied before the W1 row: old "v0.27.0 accepts a file path only — stdin form `-` is
+  rejected, supply a file path per record (FOLLOWUP: multi-record stdin intake)." -> new "`-` reads one record from
+  stdin (one `-` per call; a second is refused, `64`)."
 - §M-tk, `41-mnemonic.md:167`: old "`--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`" ->
   new "`--secret-file -`, `--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`".
 - §M-tk, the inspect synopsis (`41-mnemonic.md:5008`): old "… [--json] [--reveal-secret]" (the whole line) -> new
@@ -257,7 +284,7 @@ second-reader refusal, so a secret is never read as empty or from argv; no messa
 ## 8. Gate
 
 The coordinator gate `scripts/build-gate.sh` section `[mnemonic-toolkit]` on the GREEN head (every CI job,
-including the `manual` job and the doc-flag-lint mutation test), plus the 32 rows re-run on the GREEN binary.
+including the `manual` job and the doc-flag-lint mutation test), plus the 33 rows re-run on the GREEN binary.
 
 ## Appendix: RED run at 5e8ce546 (verbatim runner output; each stream capped at 12 lines)
 
@@ -711,4 +738,10 @@ exit=2
 --- stdout
 --- stderr
 error: import-wallet: --bsms-round1: BIP-129 Round-1 record malformed: expected 5 lines (version / hex-TOKEN / KEY / description / SIG), got 0
+### R33
+$ printf '%s\n' mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect -
+exit=2
+--- stdout
+--- stderr
+error: argument 2 (1 character) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown
 ```
