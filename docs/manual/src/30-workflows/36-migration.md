@@ -53,12 +53,13 @@ If your wallet exports a BIP-388 wallet policy or a descriptor
 string directly, prefer that:
 
 ```sh
-printf '%s' '<your phrase>' \
-  | mnemonic bundle \
-      --network mainnet \
-      --descriptor 'wpkh([73c5da0a/84h/0h/0h]xpub.../<0;1>/*)' \
-      --slot @0.phrase=-
+mnemonic bundle \
+    --network mainnet \
+    --descriptor 'wpkh([73c5da0a/84h/0h/0h]xpub.../<0;1>/*)' \
+    --slot @0.phrase=-
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 The toolkit accepts any BIP-388-conformant descriptor. Every command in
 this chapter reads the phrase from stdin (`=-`): a phrase typed on the
@@ -70,14 +71,15 @@ command line is refused (exit 8). See
 Once the template is known:
 
 ```sh
-printf '%s' '<your phrase>' \
-  | mnemonic bundle \
-      --network mainnet \
-      --scheme <template> \
-      --account <account-index> \
-      --slot @0.phrase=- \
-      --self-check
+mnemonic bundle \
+    --network mainnet \
+    --scheme <template> \
+    --account <account-index> \
+    --slot @0.phrase=- \
+    --self-check
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 The default `--account 0` matches most wallets. Hardware wallets
 sometimes use `--account 1` and up; check your device's documentation.
@@ -89,17 +91,19 @@ the *same* xpub your wallet currently uses? Mismatch means the
 template / account / network is wrong, and a wallet built from the
 bundle would diverge from your existing wallet — fund-loss risk.
 
-```sh
-# Extract the xpub the bundle would emit
-printf '%s' '<your phrase>' \
-  | mnemonic convert \
-      --from phrase=- \
-      --to xpub \
-      --scheme <template> \
-      --account <account-index>
+Extract the xpub the bundle would emit:
 
-# Compare against your wallet's "Show xpub" dialog
+```sh
+mnemonic convert \
+    --from phrase=- \
+    --to xpub \
+    --scheme <template> \
+    --account <account-index>
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+
+Compare it against your wallet's "Show xpub" dialog.
 
 If they agree, you've matched the wallet. If they don't, iterate on
 template/account until they do — *do not stamp a bundle whose xpub
@@ -139,8 +143,10 @@ devices:
    own seed on their own air-gapped device:
 
    ```sh
-   printf '%s' '<their phrase>' | mnemonic convert --from phrase=- --to ms1
+   mnemonic convert --from phrase=- --to ms1
    ```
+
+   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 4. Verify the resulting bundle's xpub set matches the existing
    wallet's xpub set.

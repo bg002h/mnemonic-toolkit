@@ -365,3 +365,94 @@ fn r_tk13() {
     assert!(!err.contains("takes no value"), "{err}");
     assert!(!err.contains("warning:"), "{err}");
 }
+
+/// rv-tk259-i2-ms1-channel-restore (architect-secret-rest-1208 Q3): `restore
+/// --from ms1=<v>` uses the share, so the warning says it was taken and names
+/// the verb's own private channel.
+const FROM_MS1_LINE: &str = "--from ms1=-   (stdin; or --from ms1=@env:VAR)";
+
+#[test]
+fn r_tk14_restore_from_ms1_is_taken() {
+    let arg = format!("ms1={S}");
+    let (code, out, err) = run(
+        &[
+            "restore",
+            "--from",
+            &arg,
+            "--network",
+            "signet",
+            "--scheme",
+            "bip84",
+        ],
+        "",
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert!(out.contains("master fingerprint: 73c5da0a"), "{out}");
+    assert!(
+        err.starts_with(&block(&[w_s(3, 54, true)], &[FROM_MS1_LINE])),
+        "{err}"
+    );
+    assert!(!err.contains("which takes no ms1 card"), "{err}");
+    assert_eq!(purge_blocks(&err), 1, "{err}");
+    assert!(!leaks(S, &err) && !leaks(S, &out), "{err}");
+}
+
+#[test]
+fn r_tk15_verify_nonce_from_ms1_is_taken() {
+    let arg = format!("ms1={S}");
+    let d = tempfile::tempdir().unwrap();
+    let missing = d.path().join("absent.psbt");
+    let (code, _out, err) = run(
+        &[
+            "verify-nonce",
+            "--from",
+            &arg,
+            "--psbt",
+            missing.to_str().unwrap(),
+        ],
+        "",
+    );
+    // The seed is read before the PSBT file (verify_nonce.rs, "The seed" then
+    // "The files"); the missing file is the exit-32 error after it.
+    assert_eq!(code, Some(32), "{err}");
+    assert!(
+        err.starts_with(&block(&[w_s(3, 54, true)], &[FROM_MS1_LINE])),
+        "{err}"
+    );
+    assert!(!err.contains("which takes no ms1 card"), "{err}");
+    assert!(!leaks(S, &err), "{err}");
+}
+
+/// The `--output` value of restore is a file name, never an ms1 read.
+#[test]
+fn r_tk16_restore_output_value_is_not_taken() {
+    // In a temporary directory: the --output value is a real file name.
+    let d = tempfile::tempdir().unwrap();
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .current_dir(d.path())
+        .args([
+            "restore",
+            "--from",
+            "phrase=-",
+            "--network",
+            "signet",
+            "--scheme",
+            "bip84",
+            "--output",
+            S,
+        ])
+        .write_stdin(format!("{PHRASE}\n"))
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert_eq!(o.status.code(), Some(0), "{err}");
+    assert!(
+        d.path().join(S).is_file(),
+        "the --output value is used as the path"
+    );
+    assert!(
+        err.starts_with(&block(&[w_s(9, 50, false)], &[FROM_MS1_LINE])),
+        "{err}"
+    );
+}

@@ -730,6 +730,7 @@ fn ms1_channel(verb: Option<&str>, sub: Option<&str>) -> String {
         Some("import-wallet") => "--ms1 @env:VAR".into(),
         Some("bundle") => "--slot @N.ms1=-".into(),
         Some("convert") => "--from ms1=-".into(),
+        Some("restore" | "verify-nonce") => "--from ms1=-   (stdin; or --from ms1=@env:VAR)".into(),
         Some("verify-bundle") => "--ms1 -   (stdin, one card; or --ms1 @env:VAR)".into(),
         Some("inspect") => "--ms1 -   (stdin)".into(),
         Some("repair") => "--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)".into(),
@@ -765,6 +766,10 @@ fn reads_ms1(verb: Option<&str>, role: &Role) -> bool {
     // does not read one.
     if verb == Some("ms-shares") {
         return id == Some("share");
+    }
+    // `restore` and `verify-nonce` read an ms1 only as `--from ms1=`.
+    if matches!(verb, Some("restore" | "verify-nonce")) {
+        return id == Some("from");
     }
     // `convert` reads `--from ms1=`; `bundle`, `verify-bundle` and
     // `import-wallet` read `--slot @N.ms1=` and `--ms1`.
