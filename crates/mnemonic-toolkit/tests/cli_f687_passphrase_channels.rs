@@ -2047,3 +2047,36 @@ fn repair_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
         );
     }
 }
+
+/// deep-l4-inspect-ms1-stdin-echo (architect-secret-rest-1208 Q4): `inspect --ms1 -` reads the
+/// card from a terminal exactly as `repair --ms1 -` does: echo off, the hidden prompt, echo on
+/// afterwards, the card never displayed.
+#[cfg(target_os = "linux")]
+#[test]
+fn inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let card = signet_ms1_card();
+    let typed = format!("{card}\n\x04");
+    let marker = &card[8..28];
+    let r = run_on_a_terminal(
+        &bin,
+        &["inspect", "--ms1", "-"],
+        &[],
+        "Enter seed input (hidden)",
+        typed.as_bytes(),
+    );
+    assert_eq!(r.code, Some(0), "{}", r.stderr);
+    assert!(r.echo_after, "echo left off");
+    assert!(
+        !String::from_utf8_lossy(&r.shown).contains(marker),
+        "the ms1 card was displayed: {:?}",
+        String::from_utf8_lossy(&r.shown)
+    );
+    assert!(
+        r.stderr
+            .starts_with("Enter seed input (hidden); finish with EOF on a new line.\n"),
+        "{}",
+        r.stderr
+    );
+    assert!(r.stdout.contains("kind: ms1"), "{}", r.stdout);
+}
