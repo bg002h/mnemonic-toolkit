@@ -2,7 +2,7 @@
 
 Status: FIX document (small-fix track), awaiting the FIX review. Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-07.
 Branch `fix/tk-secrest-1208`, base `origin/master` `842e7fb3` (the tree the architect measured; no commit has landed since).
-Build on a new branch from `origin/master` and cherry-pick nothing from this branch except this document if wanted.
+Build on a new branch from `origin/master`; its first commit is this document, cherry-picked from `712dd0fa` (or its folded successor).
 
 ## 1. Inputs and scope
 
@@ -158,7 +158,7 @@ Transcription choices beyond the ruling's words (all DECIDED):
 
 ````diff
 diff --git i/docs/manual/src/30-workflows/32-multisig-2of3.md w/docs/manual/src/30-workflows/32-multisig-2of3.md
-index b3415290..ab05e4ae 100644
+index b3415290..e4dfa14e 100644
 --- i/docs/manual/src/30-workflows/32-multisig-2of3.md
 +++ w/docs/manual/src/30-workflows/32-multisig-2of3.md
 @@ -114,9 +114,9 @@ The three ms1 cards are secret too, so they also come from the
@@ -168,9 +168,9 @@ index b3415290..ab05e4ae 100644
 -export MS1_0='<ms1-cosigner-0>'
 -export MS1_1='<ms1-cosigner-1>'
 -export MS1_2='<ms1-cosigner-2>'
-+IFS= read -rs MS1_0; export MS1_0   # fish: read -s -x --delimiter \n MS1_0
-+IFS= read -rs MS1_1; export MS1_1   # fish: read -s -x --delimiter \n MS1_1
-+IFS= read -rs MS1_2; export MS1_2   # fish: read -s -x --delimiter \n MS1_2
++IFS= read -rs MS1_0; export MS1_0
++IFS= read -rs MS1_1; export MS1_1
++IFS= read -rs MS1_2; export MS1_2
  
  mnemonic verify-bundle \
    --network mainnet \
@@ -178,7 +178,7 @@ index b3415290..ab05e4ae 100644
    --md1 <md1-line-4> --md1 <md1-line-5> --md1 <md1-line-6>
  ```
  
-+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history.
++Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 +
  Pass one `--md1` per line of the md1 card; this policy's md1 has six.
  
@@ -264,7 +264,7 @@ index 3293a549..d66c3003 100644
  with `verify-bundle` before discarding the originals); re-stamp the
  lost card. To keep the seed off the bundling host, run the watch-only
 diff --git i/docs/manual/src/30-workflows/36-migration.md w/docs/manual/src/30-workflows/36-migration.md
-index 5fb28c1b..78f90798 100644
+index 5fb28c1b..ee917e7d 100644
 --- i/docs/manual/src/30-workflows/36-migration.md
 +++ w/docs/manual/src/30-workflows/36-migration.md
 @@ -53,13 +53,14 @@ If your wallet exports a BIP-388 wallet policy or a descriptor
@@ -311,31 +311,37 @@ index 5fb28c1b..78f90798 100644
  The default `--account 0` matches most wallets. Hardware wallets
  sometimes use `--account 1` and up; check your device's documentation.
  
-@@ -91,16 +93,17 @@ bundle would diverge from your existing wallet — fund-loss risk.
+@@ -89,18 +91,20 @@ the *same* xpub your wallet currently uses? Mismatch means the
+ template / account / network is wrong, and a wallet built from the
+ bundle would diverge from your existing wallet — fund-loss risk.
  
- ```sh
- # Extract the xpub the bundle would emit
+-```sh
+-# Extract the xpub the bundle would emit
 -printf '%s' '<your phrase>' \
 -  | mnemonic convert \
 -      --from phrase=- \
 -      --to xpub \
 -      --scheme <template> \
 -      --account <account-index>
++Extract the xpub the bundle would emit:
+ 
+-# Compare against your wallet's "Show xpub" dialog
++```sh
 +mnemonic convert \
 +    --from phrase=- \
 +    --to xpub \
 +    --scheme <template> \
 +    --account <account-index>
- 
- # Compare against your wallet's "Show xpub" dialog
  ```
  
 +The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 +
++Compare it against your wallet's "Show xpub" dialog.
++
  If they agree, you've matched the wallet. If they don't, iterate on
  template/account until they do — *do not stamp a bundle whose xpub
  doesn't match the wallet you intended to back up*.
-@@ -139,9 +142,11 @@ devices:
+@@ -139,9 +143,11 @@ devices:
     own seed on their own air-gapped device:
  
     ```sh
@@ -349,7 +355,7 @@ index 5fb28c1b..78f90798 100644
     wallet's xpub set.
  
 diff --git i/docs/manual/src/40-cli-reference/41-mnemonic.md w/docs/manual/src/40-cli-reference/41-mnemonic.md
-index 75ed51b4..6c9be2e6 100644
+index 75ed51b4..e6dfe69e 100644
 --- i/docs/manual/src/40-cli-reference/41-mnemonic.md
 +++ w/docs/manual/src/40-cli-reference/41-mnemonic.md
 @@ -130,7 +130,7 @@ position and the length, never the value, and a call prints the channel
@@ -376,12 +382,12 @@ index 75ed51b4..6c9be2e6 100644
  and it goes on, so use a private terminal then. With stdin a pipe or file
 -nothing is printed and the input is read to EOF as before.
 +nothing is printed and the input is read to EOF as before. On `inspect` and
-+`repair`, `--mk1 -` and `--md1 -` are read the same way.
++`repair`, `--mk1 -` and `--md1 -` are read with the same hidden prompt.
  
  ### `--allow-argv-secret`
  
 diff --git i/docs/manual/src/50-comparing/56-bip39-vs-bip38-pass.md w/docs/manual/src/50-comparing/56-bip39-vs-bip38-pass.md
-index 98a41599..d6da876a 100644
+index 98a41599..11f9bbd3 100644
 --- i/docs/manual/src/50-comparing/56-bip39-vs-bip38-pass.md
 +++ w/docs/manual/src/50-comparing/56-bip39-vs-bip38-pass.md
 @@ -34,17 +34,20 @@ ambiguous.
@@ -397,8 +403,8 @@ index 98a41599..d6da876a 100644
 -      --path "m/84'/0'/0'/0/0" \
 -      --passphrase @env:BIP39_PASS \
 -      --bip38-passphrase @env:BIP38_PASS
-+IFS= read -rs BIP39_PASS; export BIP39_PASS   # fish: read -s -x --delimiter \n BIP39_PASS
-+IFS= read -rs BIP38_PASS; export BIP38_PASS   # fish: read -s -x --delimiter \n BIP38_PASS
++IFS= read -rs BIP39_PASS; export BIP39_PASS
++IFS= read -rs BIP38_PASS; export BIP38_PASS
 +mnemonic convert \
 +    --from phrase=- \
 +    --to bip38 \
@@ -407,7 +413,7 @@ index 98a41599..d6da876a 100644
 +    --bip38-passphrase @env:BIP38_PASS
  ```
  
-+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history.
++Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 +
 +The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 +
@@ -419,14 +425,14 @@ index 98a41599..d6da876a 100644
  
  ```sh
 -export WIF='<WIF private key>'
-+IFS= read -rs WIF; export WIF   # fish: read -s -x --delimiter \n WIF
++IFS= read -rs WIF; export WIF
  printf '\x00secret' | mnemonic convert \
    --from wif=@env:WIF \
    --to bip38 \
    --passphrase-stdin
  ```
  
-+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history.
++Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 +
  (stdin carries the passphrase here, so the WIF comes from the
 -environment with `@env:`.)
@@ -435,7 +441,7 @@ index 98a41599..d6da876a 100644
  The flag tells the binary to read `--passphrase`'s value from stdin
  (raw, no newline-stripping, no UTF-8 normalisation), preserving
 diff --git i/docs/quickstart/src/40-watch-only/42-multisig-watch-only.md w/docs/quickstart/src/40-watch-only/42-multisig-watch-only.md
-index 77054e24..8c008d91 100644
+index 77054e24..e0866aeb 100644
 --- i/docs/quickstart/src/40-watch-only/42-multisig-watch-only.md
 +++ w/docs/quickstart/src/40-watch-only/42-multisig-watch-only.md
 @@ -51,14 +51,15 @@ On each cosigner's air-gapped machine, derive the xpub from that
@@ -460,10 +466,11 @@ index 77054e24..8c008d91 100644
  The phrase is read from stdin (`--from phrase=-`); `mnemonic` refuses a
  phrase typed on the command line (exit 8).
  
-@@ -106,10 +107,11 @@ machine:
+@@ -105,11 +106,11 @@ sign, each cosigner derives their *own* ms1 on their own air-gapped
+ machine:
  
  ```sh
- # On cosigner N's air-gapped machine (phrase on stdin)
+-# On cosigner N's air-gapped machine (phrase on stdin)
 -printf '%s' '<cosigner N phrase>' \
 -  | mnemonic convert --from phrase=- --to ms1
 +mnemonic convert --from phrase=- --to ms1
@@ -475,7 +482,7 @@ index 77054e24..8c008d91 100644
  3 mk1 plates and the shared md1 plate. The result is identical to
  the [chapter 33](../30-multisig/33-stamp-and-recover.md) per-cosigner
 diff --git i/docs/ultraquickstart.md w/docs/ultraquickstart.md
-index 31dfee8a..2c83c4d9 100644
+index 31dfee8a..e150e167 100644
 --- i/docs/ultraquickstart.md
 +++ w/docs/ultraquickstart.md
 @@ -56,7 +56,7 @@ engraving guide. Each card has its own BCH error-correcting checksum.
@@ -483,7 +490,7 @@ index 31dfee8a..2c83c4d9 100644
  
  ```sh
 -export MS1='<ms1-string>'
-+IFS= read -rs MS1; export MS1   # fish: read -s -x --delimiter \n MS1
++IFS= read -rs MS1; export MS1
  printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
    | mnemonic verify-bundle \
    --network mainnet --scheme bip84 \
@@ -491,7 +498,7 @@ index 31dfee8a..2c83c4d9 100644
    --md1 <md1-line-1> --md1 <md1-line-2> --md1 <md1-line-3>
  ```
  
-+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history.
++Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 +
  The phrase comes on stdin and the `ms1` card from the `MS1` environment
  variable (`@env:MS1`). `result: ok` → safe to stamp. A `*_decode: error at position N` line names
@@ -517,7 +524,7 @@ index 31dfee8a..2c83c4d9 100644
 
 - M1 (U2): `docs/manual/src/40-cli-reference/41-mnemonic.md:133`, the ruled sentence. It is in section 5's block.
 - M2 (U1): `41-mnemonic.md:208`, the ruled replacement. It is in section 5's block.
-- M3 (U1, DECIDED D8, see 3.1): `41-mnemonic.md:218-219`. The paragraph's last sentence `nothing is printed and the input is read to EOF as before.` gains ``On `inspect` and `repair`, `--mk1 -` and `--md1 -` are read the same way.`` Reason: the manual must not leave a new terminal prompt unexplained, and the M2 replacement names only `--ms1 -`.
+- M3 (U1, DECIDED D8, see 3.1): `41-mnemonic.md:218-219`. The paragraph's last sentence `nothing is printed and the input is read to EOF as before.` gains ``On `inspect` and `repair`, `--mk1 -` and `--md1 -` are read with the same hidden prompt.`` Reason: the manual must not leave a new terminal prompt unexplained, and the M2 replacement names only `--ms1 -`.
 - U4 sites: in section 5's block.
 - Other reference pages checked: the `inspect` and `repair` flag tables (`41-mnemonic.md:4368-4370`, `:5014@842e7fb3`) say "use `-` to read … from stdin" and stay true; no change. The `restore` and `verify-nonce` sections hold no text about an ms1 on argv (`git grep -n -E 'none on .mnemonic (restore|verify-nonce)|which takes no ms1' -- docs` prints nothing at `842e7fb3`).
 - `docs/manual-gui`: no change. `git grep` for `Enter seed input`, `--ms1-stdin\`, \`--phrase-stdin\``, `ms1 -   (stdin)`, `which takes no ms1`, `or a finalized` and the U4 patterns finds nothing in `docs/manual-gui/src` (run at `842e7fb3`). The GUI already ships pattern E (`14-secret-handling.md:323`). Its transcripts that carry `It was taken as ms1 input.` (`43-verify-bundle-singlesig.err`, `62-ms-inspect.err`, `64-ms-decode.err`, `65-ms-verify-*.err`) are `verify-bundle` and `ms` runs, and U2 does not touch them.
@@ -542,7 +549,7 @@ Each unit is RED commit then GREEN commit. The RED commit is the unit's tests, r
 1. U1 (580): RED `inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored`. GREEN 3.1 plus M2 and M3.
 2. U2 (514): RED r_tk14, r_tk15, r_tk16. GREEN 3.2 plus M1.
 3. U3 (493): RED the seam and `reused_temp_inode_cannot_pass_as_ours` (with `#[cfg(not(unix))]` absent). GREEN 3.3.
-4. U4 (tk231): RED U4-R1 run on the docs (19 lines). GREEN section 5's U4 hunks, then U4-R1 prints nothing. The CHANGELOG bullet goes in this commit (or in a last commit).
+4. U4 (tk231): RED U4-R1 run on the docs (19 lines). GREEN section 5's U4 hunks, then U4-R1 prints nothing. The CHANGELOG bullet (section 6) goes in the U4 GREEN commit.
 5. `cargo fmt --all` before each GREEN commit (3.5).
 
 ## 9. Gate (full toolkit CI on the final head; the builder runs it)
@@ -562,9 +569,9 @@ Class **A by judgement** (override upward). U2 changes printed holder text in `a
 - **TKSR-W1** (mnemonic restore / verify-nonce stderr private-channel line under the argv ms1 warning, crates/mnemonic-toolkit/src/argv_shape.rs ms1_channel, rv-tk259-i2-ms1-channel-restore; manual: 41-mnemonic.md argv section; source: C:agent-reports/architect-secret-rest-1208.md Q3; status: PROPOSED, architect-ruled): > "--from ms1=-   (stdin; or --from ms1=@env:VAR)"
 - **TKSR-W2** (41-mnemonic.md argv section, after "…or a finalized PSBT``."; Q3; status: PROPOSED, architect-ruled): > "On `restore` and `verify-nonce` an ms1 card is read only as the `--from ms1=` value: there the line ends `It was taken as ms1 input.`; in any other argument of those verbs it ends `It was not taken as ms1 input; ...`. Both name the channel `--from ms1=-   (stdin; or --from ms1=@env:VAR)`."
 - **TKSR-W3** (41-mnemonic.md "A seed read from stdin on a terminal is also not echoed", channel list; deep-l4-inspect-ms1-stdin-echo; Q4; status: PROPOSED, architect-ruled): > "`--share phrase=-`, `--secret-stdin`, `--ms1-stdin`, `--phrase-stdin`, or `--ms1 -` on `inspect` and `repair`) —"
-- **TKSR-W4** (same paragraph, last sentence; FIX_secret_rest_1208 D8, M3; status: PROPOSED, author-decided): > "On `inspect` and `repair`, `--mk1 -` and `--md1 -` are read the same way."
+- **TKSR-W4** (same paragraph, last sentence; FIX_secret_rest_1208 D8, M3; status: PROPOSED, author-decided): > "On `inspect` and `repair`, `--mk1 -` and `--md1 -` are read with the same hidden prompt."
 - **TKSR-W5** (manual/quickstart/ultraquickstart recipe note after a stdin reader, 12 sites, noun `phrase` or `ms1 string`; tk231-history-recipes; Q2 pattern S; status: PROPOSED, architect-ruled): > "The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history."
-- **TKSR-W6** (recipe line replacing `export VAR='<placeholder>'`, and its once-per-block note; Q2 pattern E; status: PROPOSED, architect-ruled): > "IFS= read -rs VAR; export VAR   # fish: read -s -x --delimiter \n VAR" / "Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history."
+- **TKSR-W6** (recipe line replacing `export VAR='<placeholder>'`, and its once-per-block note; Q2 pattern E; status: PROPOSED, architect-ruled): > "IFS= read -rs VAR; export VAR" / "Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR)."
 - **TKSR-W7** (56-bip39-vs-bip38-pass.md NUL-passphrase parenthetical, appended; Q2; status: PROPOSED, architect-ruled): > "`\x00secret` is a demonstration value. For your own passphrase leave out `printf '\x00secret' |`: the command asks `Enter passphrase:` and does not show what you type."
 - **TKSR-W8** (CHANGELOG [Unreleased] bullet; FIX_secret_rest_1208 D7; status: PROPOSED, author-decided): > the bullet text in FIX_secret_rest_1208 section 6.
 ```
@@ -572,9 +579,12 @@ Class **A by judgement** (override upward). U2 changes printed holder text in `a
 ## 12. Proposed FOLLOWUPS lines (listed, not committed; direct-pushed after merge)
 
 ```text
-- [tk231-history-recipes] status=closed@<merge-sha> grade=I kind=secret owner=none filed=2026-11-29 src=coordinator/agent-reports/architect-secret-rest-1208.md repo=tk :: manual recipes rewritten to stdin `-` (hidden prompt) and hidden `read` (FIX_secret_rest_1208 U4) (2026-12-07: closed by the PR)
-- [deep-l4-inspect-ms1-stdin-echo] status=closed@<merge-sha> grade=I kind=secret owner=none filed=2026-12-04 src=coordinator/agent-reports/architect-secret-rest-1208.md refs=codex-tk-echo repo=mnemonic-toolkit :: inspect --ms1 - reads hidden via read_secret_multiline (FIX_secret_rest_1208 U1) (2026-12-07: closed by the PR)
-- [tk-docs-read-block-paste] status=open grade=N kind=ux owner=none filed=2026-12-07 src=design/FIX_secret_rest_1208.md repo=tk :: a recipe block with `IFS= read -rs` lines, pasted whole into a shell with bracketed paste off, gives the first `read` the next pasted line as its value; every block analysed then fails closed (unset or garbage @env value refused); reasoned, not run; a note "type the read lines one at a time" is a wording decision
+- [tk231-history-recipes] status=closed@<merge-sha> grade=I kind=secret owner=none filed=2026-11-29 src=coordinator/agent-reports/rv-tk231-s1-1129.md#s1 repo=tk :: manual recipes rewritten to stdin `-` (hidden prompt) and hidden `read` (FIX_secret_rest_1208 U4) (2026-12-07: closed by the PR)
+- [deep-l4-inspect-ms1-stdin-echo] status=closed@<merge-sha> grade=I kind=secret owner=none filed=2026-12-04 src=coordinator/agent-reports/review-codex-deep-l4-1204.md#s-1 refs=codex-tk-echo repo=mnemonic-toolkit :: inspect --ms1 - reads hidden via read_secret_multiline (FIX_secret_rest_1208 U1) (2026-12-07: closed by the PR)
+- [tk-docs-read-block-paste] status=open grade=M kind=secret owner=none filed=2026-12-07 src=coordinator/agent-reports/review-fixdoc-tk-secrest-1208.md#m1 repo=mnemonic-toolkit :: a recipe block with `IFS= read -rs` lines pasted whole with bracketed paste OFF: bash's read swallows the rest of the paste (nothing runs, no leak); zsh gives the first read the next pasted line, runs the rest as commands, and the value the holder then types runs as a command and is kept in history (measured, pty, review-fixdoc-tk-secrest-1208 po2-zsh.log); conditions: paste off, whole-block paste, typing after visible errors
+- [tk-secrest-u1-nonutf8-text] status=open grade=N kind=docs owner=none filed=2026-12-07 src=coordinator/agent-reports/review-fixdoc-tk-secrest-1208.md#n1 repo=mnemonic-toolkit :: FIX_secret_rest_1208 3.1 omits that non-UTF-8 stdin on inspect/repair `--ms1|--mk1|--md1 -` now reads `error: stdin read: the input is not UTF-8 text` (was `error: the input is not UTF-8 text`); matches 41-mnemonic.md:6447
+- [tk-secrest-d8-seed-prompt-public] status=open grade=N kind=ux owner=none filed=2026-12-07 src=coordinator/agent-reports/review-fixdoc-tk-secrest-1208.md#n2 repo=mnemonic-toolkit :: `inspect --md1 -`/`--mk1 -` at a terminal prompt `Enter seed input (hidden)` for a public card (as repair's positional `-` already does)
+- [tk-secrest-w5-windows-eof] status=open grade=N kind=docs owner=none filed=2026-12-07 src=coordinator/agent-reports/review-fixdoc-tk-secrest-1208.md#n5 repo=mnemonic-toolkit :: TKSR-W5 "then Ctrl-D" has no Windows form (mr's manual: "or ctrl+z then Enter on Windows")
 ```
 
 `<merge-sha>` is filled in at the direct push (the format needs 7-40 hex). `tk-swap-inode-reuse` and `rv-tk259-i2-ms1-channel-restore` have no line in `design/FOLLOWUPS.md` at `842e7fb3` (grep), so they close only in the coordinator's secret list.
