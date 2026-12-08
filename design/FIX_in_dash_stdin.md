@@ -38,8 +38,8 @@ and `cmd/import_wallet.rs:2549` (`--decrypt-password-file`), `cmd/import_wallet.
 D1. Aliases (§6j). `--secret-file -` is `--secret-stdin`; `--message-file -` is `--message-stdin`;
     `--decrypt-password-file -` is `--decrypt-password-stdin` (electrum-decrypt and import-wallet). Each takes the
     `--X-stdin` reader, checks and texts unchanged (R1-R7 = O1-O7, R28 below).
-D2. Plain reads. `--descriptor-file -` (bundle, verify-bundle, address-of-seed), `--bundle-json -` and
-    `--bsms-round1 -` read all of stdin as the file's text; every later step, text and exit code is the file's
+D2. Plain reads. `--descriptor-file -` (bundle, verify-bundle, address-of-seed), `--bundle-json -` (through
+    `read_secret_multiline`, below) and `--bsms-round1 -` read all of stdin as the file's text; every later step, text and exit code is the file's
     (R10 = O10, R12 = O12, R13 = O13, R15 = O15, R8 = O8). An empty stdin is an empty file (R32 = O32:
     `error: import-wallet: --bsms-round1: BIP-129 Round-1 record malformed: expected 5 lines (version /
     hex-TOKEN / KEY / description / SIG), got 0`, exit 2). The deferred refusal goes; the per-Signer probe
