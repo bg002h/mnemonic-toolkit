@@ -34,16 +34,19 @@ ambiguous.
 v0.8 split the two:
 
 ```sh
-export BIP39_PASS='<BIP-39 passphrase>'
-export BIP38_PASS='<BIP-38 passphrase>'
-printf '%s' '<your phrase>' \
-  | mnemonic convert \
-      --from phrase=- \
-      --to bip38 \
-      --path "m/84'/0'/0'/0/0" \
-      --passphrase @env:BIP39_PASS \
-      --bip38-passphrase @env:BIP38_PASS
+IFS= read -rs BIP39_PASS; export BIP39_PASS
+IFS= read -rs BIP38_PASS; export BIP38_PASS
+mnemonic convert \
+    --from phrase=- \
+    --to bip38 \
+    --path "m/84'/0'/0'/0/0" \
+    --passphrase @env:BIP39_PASS \
+    --bip38-passphrase @env:BIP38_PASS
 ```
+
+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 (The phrase comes on stdin and both passphrases from the environment:
 `mnemonic` refuses a phrase or passphrase typed on the command line,
@@ -77,15 +80,17 @@ at NULL). So passing a NULL-byte passphrase via `--passphrase` or
 v0.8 added `--passphrase-stdin` to close this gap:
 
 ```sh
-export WIF='<WIF private key>'
+IFS= read -rs WIF; export WIF
 printf '\x00secret' | mnemonic convert \
   --from wif=@env:WIF \
   --to bip38 \
   --passphrase-stdin
 ```
 
+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+
 (stdin carries the passphrase here, so the WIF comes from the
-environment with `@env:`.)
+environment with `@env:`. `\x00secret` is a demonstration value. For your own passphrase leave out `printf '\x00secret' |`: the command asks `Enter passphrase:` and does not show what you type.)
 
 The flag tells the binary to read `--passphrase`'s value from stdin
 (raw, no newline-stripping, no UTF-8 normalisation), preserving

@@ -56,7 +56,7 @@ engraving guide. Each card has its own BCH error-correcting checksum.
 ## Verify (before stamping)
 
 ```sh
-export MS1='<ms1-string>'
+IFS= read -rs MS1; export MS1
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic verify-bundle \
   --network mainnet --scheme bip84 \
@@ -65,6 +65,8 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --mk1 <mk1-line-1> --mk1 <mk1-line-2> \
   --md1 <md1-line-1> --md1 <md1-line-2> --md1 <md1-line-3>
 ```
+
+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 
 The phrase comes on stdin and the `ms1` card from the `MS1` environment
 variable (`@env:MS1`). `result: ok` → safe to stamp. A `*_decode: error at position N` line names
@@ -89,10 +91,12 @@ derive the wallet alone.
 Read the cards off steel and reverse:
 
 ```sh
-printf '%s' '<ms1-string>' | mnemonic convert --from ms1=- --to phrase
+mnemonic convert --from ms1=- --to phrase
 mnemonic convert --from "mk1=<mk1-line-1> <mk1-line-2>" --to xpub --to fingerprint --to path
 md decode <md1-line-1> <md1-line-2> <md1-line-3>
 ```
+
+The command asks for the ms1 string (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 `mnemonic convert` recovers the seed phrase from `ms1` (read from stdin:
 `--from ms1=-`), the xpub + origin from `mk1` (both strings in one quoted

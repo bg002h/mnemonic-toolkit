@@ -51,13 +51,14 @@ On each cosigner's air-gapped machine, derive the xpub from that
 cosigner's own seed:
 
 ```sh
-printf '%s' '<this cosigner phrase>' \
-  | mnemonic convert \
-      --from phrase=- \
-      --to xpub --to fingerprint \
-      --scheme wsh-sortedmulti \
-      --network mainnet
+mnemonic convert \
+    --from phrase=- \
+    --to xpub --to fingerprint \
+    --scheme wsh-sortedmulti \
+    --network mainnet
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 The phrase is read from stdin (`--from phrase=-`); `mnemonic` refuses a
 phrase typed on the command line (exit 8).
@@ -105,10 +106,10 @@ sign, each cosigner derives their *own* ms1 on their own air-gapped
 machine:
 
 ```sh
-# On cosigner N's air-gapped machine (phrase on stdin)
-printf '%s' '<cosigner N phrase>' \
-  | mnemonic convert --from phrase=- --to ms1
+mnemonic convert --from phrase=- --to ms1
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 Each cosigner stamps their own ms1 plate alongside copies of the
 3 mk1 plates and the shared md1 plate. The result is identical to

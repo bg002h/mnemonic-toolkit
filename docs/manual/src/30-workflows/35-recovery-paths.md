@@ -100,11 +100,12 @@ for the full reference.
 stdin; a phrase on the command line is refused):
 
 ```sh
-printf '%s' '<your phrase>' \
-  | mnemonic convert \
-      --from phrase=- \
-      --to ms1
+mnemonic convert \
+    --from phrase=- \
+    --to ms1
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 Re-stamp.
 
@@ -113,12 +114,13 @@ cannot do this (an mk1 binds its xpub to the wallet policy, so only
 `bundle` emits one):
 
 ```sh
-printf '%s' '<your phrase>' \
-  | mnemonic bundle \
-      --network mainnet \
-      --scheme bip84 \
-      --slot @0.phrase=-
+mnemonic bundle \
+    --network mainnet \
+    --scheme bip84 \
+    --slot @0.phrase=-
 ```
+
+The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
 The `mk1` and `md1` emitted should match the originals (cross-check
 with `verify-bundle` before discarding the originals); re-stamp the

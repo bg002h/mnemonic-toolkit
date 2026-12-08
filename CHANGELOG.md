@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Secret channels and the seed-file write (secret rows).** `inspect --ms1 -` (and `--mk1 -`/`--md1 -` on `inspect` and `repair`) is read hidden at a terminal with the seed-input prompt; on `restore` and `verify-nonce` an ms1 card typed as the `--from` value is reported as taken and the warning names `--from ms1=-` (or `--from ms1=@env:VAR`); a seed file's temporary file stays open through the replaced-file check, so a reused inode number cannot pass it; the manual's recipes no longer put a phrase, ms1 string or passphrase in shell history.
+
 ## mnemonic-toolkit [0.111.0] — 2026-12-07
 
 - **argv secrets and codex32 errors (secret M/N batch 4).** An unquoted BIP-39 phrase (12+ words) is refused by position range (exit 8); a passphrase-class refusal names `@env:VAR` when stdin is taken; `inspect --ms1 @env:VAR` is read; codex32 errors no longer print the offending character; manual: What `mnemonic` wipes from memory.

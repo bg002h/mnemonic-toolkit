@@ -114,9 +114,9 @@ The three ms1 cards are secret too, so they also come from the
 environment (`--ms1 @env:VAR`, once per card):
 
 ```sh
-export MS1_0='<ms1-cosigner-0>'
-export MS1_1='<ms1-cosigner-1>'
-export MS1_2='<ms1-cosigner-2>'
+IFS= read -rs MS1_0; export MS1_0
+IFS= read -rs MS1_1; export MS1_1
+IFS= read -rs MS1_2; export MS1_2
 
 mnemonic verify-bundle \
   --network mainnet \
@@ -134,6 +134,8 @@ mnemonic verify-bundle \
   --md1 <md1-line-1> --md1 <md1-line-2> --md1 <md1-line-3> \
   --md1 <md1-line-4> --md1 <md1-line-5> --md1 <md1-line-6>
 ```
+
+Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 
 Pass one `--md1` per line of the md1 card; this policy's md1 has six.
 
@@ -195,14 +197,15 @@ their own air-gapped device:
 1. **On each cosigner's machine**, run:
 
    ```sh
-   printf '%s' '<their phrase>' \
-     | mnemonic convert \
-         --from phrase=- \
-         --to xpub \
-         --to fingerprint \
-         --scheme wsh-sortedmulti \
-         --account 0
+   mnemonic convert \
+       --from phrase=- \
+       --to xpub \
+       --to fingerprint \
+       --scheme wsh-sortedmulti \
+       --account 0
    ```
+
+   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
    Output is the cosigner's xpub at the multisig derivation path and
    their master fingerprint. The phrase is read from stdin
@@ -232,9 +235,10 @@ their own air-gapped device:
 3. **On each cosigner's machine**, separately, run:
 
    ```sh
-   printf '%s' '<their phrase>' \
-     | mnemonic convert --from phrase=- --to ms1
+   mnemonic convert --from phrase=- --to ms1
    ```
+
+   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
 
    Output is just their personal ms1 string. Each cosigner engraves
    their own red plate without the coordinator ever seeing the seed.
