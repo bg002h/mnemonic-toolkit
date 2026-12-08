@@ -193,7 +193,7 @@ The master fingerprint identifies the master key independent of the
 derivation path, so it is the same for all four types — derive it once:
 
 ```sh
-read -rs PHRASE   # read from stdin: keeps the seed off argv / out of /proc
+read -rs PHRASE
 
 mfp=$(printf '%s' "$PHRASE" \
   | mnemonic convert --from phrase=- --to fingerprint --scheme bip84 \
