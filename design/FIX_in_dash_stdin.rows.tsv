@@ -1,0 +1,58 @@
+R1	printf 'Hello World\n' | mnemonic verify-message --address bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l --signature AkcwRAIgZRfIY3p7/DoVTty6YZbWS71bc5Vct9p9Fia83eRmw2QCICK/ENGfwLtptFluMGs2KsqoNSk89pO7F29zJLUx9a/sASECx/EgAxlkQpQ9hYjgGu6EBCPMVPwVIVJqO4XCsMvViHI= --message-file -
+O1	printf 'Hello World\n' | mnemonic verify-message --address bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l --signature AkcwRAIgZRfIY3p7/DoVTty6YZbWS71bc5Vct9p9Fia83eRmw2QCICK/ENGfwLtptFluMGs2KsqoNSk89pO7F29zJLUx9a/sASECx/EgAxlkQpQ9hYjgGu6EBCPMVPwVIVJqO4XCsMvViHI= --message-stdin
+R2	printf '%s\n' nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5 | mnemonic nostr --secret-file - --script-type p2tr
+O2	printf '%s\n' nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5 | mnemonic nostr --secret-stdin --script-type p2tr
+R3	printf '%s\n' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' | mnemonic silent-payment --network signet --secret-file -
+O3	printf '%s\n' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' | mnemonic silent-payment --network signet --secret-stdin
+R4	printf '%s\n' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' | mnemonic silent-payment --network signet --secret-file - --passphrase -
+O4	printf '%s\n' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' | mnemonic silent-payment --network signet --secret-stdin --passphrase -
+R5	printf 'test-password\n' | mnemonic electrum-decrypt --ciphertext ABEiM0RVZneImaq7zN3u/zY0181f7qAY/NWiVQFLdHE= --decrypt-password-file -
+O5	printf 'test-password\n' | mnemonic electrum-decrypt --ciphertext ABEiM0RVZneImaq7zN3u/zY0181f7qAY/NWiVQFLdHE= --decrypt-password-stdin
+R6	printf 'x\n' | mnemonic electrum-decrypt --ciphertext - --decrypt-password-file -
+O6	printf 'x\n' | mnemonic electrum-decrypt --ciphertext - --decrypt-password -
+R7	printf 'satoshi\n' | mnemonic import-wallet --blob "$TKFIX/wallet_import/electrum-bie1-storage-bip84.txt" --decrypt-password-file -
+O7	printf 'satoshi\n' | mnemonic import-wallet --blob "$TKFIX/wallet_import/electrum-bie1-storage-bip84.txt" --decrypt-password-stdin
+R8	mnemonic import-wallet --bsms-round1 - --json < "$TKFIX/bsms_round1/tv1-no-encryption-pubkey-signer1.bsms"
+O8	mnemonic import-wallet --bsms-round1 "$TKFIX/bsms_round1/tv1-no-encryption-pubkey-signer1.bsms" --json
+R9	printf 'x\n' | mnemonic import-wallet --bsms-round1 - --bsms-round1 -
+R10	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" | mnemonic bundle --network signet --descriptor-file - --slot '@0.phrase=@env:PH' --json
+O10	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" > d.txt; mnemonic bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --json
+R11	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'x\n' | mnemonic bundle --network signet --descriptor-file - --slot '@0.phrase=@env:PH' --passphrase -
+O11	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'x\n' | mnemonic bundle --network signet --descriptor-file /dev/stdin --slot '@0.phrase=@env:PH' --passphrase -
+R12	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" > d.txt; mnemonic bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --json 2>/dev/null | mnemonic verify-bundle --network signet --scheme bip84 --slot '@0.phrase=@env:PH' --bundle-json -
+O12	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" > d.txt; mnemonic bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --json 2>/dev/null > b.json; mnemonic verify-bundle --network signet --scheme bip84 --slot '@0.phrase=@env:PH' --bundle-json b.json
+R13	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" > d.txt; mnemonic bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --json 2>/dev/null > b.json; mnemonic verify-bundle --network signet --descriptor-file - --slot '@0.phrase=@env:PH' --bundle-json b.json < d.txt
+O13	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf "wpkh([73c5da0a/84'/1'/0']@0/<0;1>/*)\n" > d.txt; mnemonic bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --json 2>/dev/null > b.json; mnemonic verify-bundle --network signet --descriptor-file d.txt --slot '@0.phrase=@env:PH' --bundle-json b.json
+R14	printf 'x\n' | mnemonic verify-bundle --network signet --descriptor-file - --scheme bip84 --bundle-json -
+R15	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'wpkh(@0/<0;1>/*)\n' | mnemonic xpub-search address-of-seed --from 'phrase=@env:PH' --descriptor-file - --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl --network signet
+O15	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'wpkh(@0/<0;1>/*)\n' > ds.txt; mnemonic xpub-search address-of-seed --from 'phrase=@env:PH' --descriptor-file ds.txt --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl --network signet
+R16	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'decoy1\nsatoshi\n' | mnemonic xpub-search passphrase-of-xpub --phrase @env:PH --passphrase-candidates-file - --target-xpub xpub6CvHDtn5otAu9fjb7mPpbfizn2A31pQkwLsogfkHaMfsnoGVCwRidN6rZryTBE6G8b6MF152XgJSKiEBpgt3Jx7udU43auRCHB1hvJTRuBu
+O16	export PH='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'; printf 'decoy1\nsatoshi\n' > c.txt; mnemonic xpub-search passphrase-of-xpub --phrase @env:PH --passphrase-candidates-file c.txt --target-xpub xpub6CvHDtn5otAu9fjb7mPpbfizn2A31pQkwLsogfkHaMfsnoGVCwRidN6rZryTBE6G8b6MF152XgJSKiEBpgt3Jx7udU43auRCHB1hvJTRuBu
+R17	printf 'x\n' | mnemonic xpub-search passphrase-of-xpub --phrase-stdin --passphrase-candidates-file - --target-xpub xpub6CvHDtn5otAu9fjb7mPpbfizn2A31pQkwLsogfkHaMfsnoGVCwRidN6rZryTBE6G8b6MF152XgJSKiEBpgt3Jx7udU43auRCHB1hvJTRuBu
+O17	printf 'x\n' | mnemonic xpub-search passphrase-of-xpub --phrase-stdin --passphrase-candidates-file /dev/stdin --target-xpub xpub6CvHDtn5otAu9fjb7mPpbfizn2A31pQkwLsogfkHaMfsnoGVCwRidN6rZryTBE6G8b6MF152XgJSKiEBpgt3Jx7udU43auRCHB1hvJTRuBu
+R18	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic repair --in -
+O18	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic repair -
+R19	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic repair --in - -
+O19	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic repair - -
+R20	mnemonic repair --in - < /dev/null
+O20	mnemonic repair - < /dev/null
+R21	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f > ./-; mnemonic repair --in ./-
+R22	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect -
+O22	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect --ms1 -
+R23	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect - -
+R24	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect - --mk1 -
+R25	mnemonic inspect - < /dev/null
+R26	printf '%s\n' nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5 > ./-; mnemonic nostr --secret-file ./- --script-type p2tr
+R27	printf 'zzz\n' | mnemonic inspect -
+O27	printf 'zzz\n' | mnemonic repair -
+R28	printf 'x\n' | mnemonic import-wallet --blob - --decrypt-password-file -
+O28	printf 'x\n' | mnemonic import-wallet --blob - --decrypt-password-file /dev/stdin
+R29	printf 'x\n' | mnemonic xpub-search address-of-seed --phrase-stdin --descriptor-file - --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl --network signet
+O29	printf 'x\n' | mnemonic xpub-search address-of-seed --phrase-stdin --descriptor-file /dev/stdin --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl --network signet
+R30	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic repair --ms1 --in -
+O30	printf '%s\n' ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f > m.txt; mnemonic repair --ms1 --in m.txt
+R31	set -o pipefail; printf '%s\n' mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5 mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf | mnemonic repair --mt1 --in - | cat
+O31	set -o pipefail; printf '%s\n' mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5 mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf | mnemonic repair --mt1 | cat
+R32	mnemonic import-wallet --bsms-round1 - < /dev/null
+R33	printf '%s\n' mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f | mnemonic inspect -
+O32	: > e.bsms; mnemonic import-wallet --bsms-round1 e.bsms

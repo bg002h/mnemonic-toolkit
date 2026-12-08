@@ -45,7 +45,7 @@ pub struct ElectrumDecryptArgs {
     #[arg(long = "decrypt-password", value_name = "VALUE")]
     pub decrypt_password: Option<String>,
 
-    /// Read the decryption password from a file (trailing newline stripped).
+    /// Read the decryption password from a file (trailing newline stripped). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "decrypt-password-file", value_name = "PATH")]
     pub decrypt_password_file: Option<PathBuf>,
 
@@ -120,7 +120,14 @@ pub fn run<R: Read, W: Write, E: Write>(
         args.decrypt_password_stdin,
         stderr,
     );
-    let password: zeroize::Zeroizing<String> = if let Some(path) = &args.decrypt_password_file {
+    // `--decrypt-password-file -` is `--decrypt-password-stdin` (FIX_in_dash_stdin D1).
+    let password_file_dash =
+        args.decrypt_password_file.as_deref() == Some(std::path::Path::new("-"));
+    let password: zeroize::Zeroizing<String> = if let Some(path) = args
+        .decrypt_password_file
+        .as_ref()
+        .filter(|_| !password_file_dash)
+    {
         let raw = std::fs::read_to_string(path).map_err(|e| {
             crate::error::read_error(
                 format!("--decrypt-password-file: cannot read {}", path.display()),
@@ -135,7 +142,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         crate::passphrase_input::resolve_for(
             &crate::passphrase_input::DECRYPT_PASSWORD,
             args.decrypt_password.as_deref(),
-            args.decrypt_password_stdin,
+            args.decrypt_password_stdin || password_file_dash,
             stdin,
         )?
         .ok_or_else(|| ToolkitError::Usage("electrum-decrypt: no password source".into()))?

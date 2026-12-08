@@ -97,7 +97,7 @@ pub struct PassphraseOfXpubArgs {
     /// the master seed per candidate and stops at the first that produces
     /// --target-xpub, reporting the matching FILE LINE. The file is SENSITIVE
     /// (holds secret candidates); it is a PATH (non-secret) by classification.
-    /// One of the `passphrase_source` group.
+    /// One of the `passphrase_source` group. `-` reads stdin; a file named `-` is `./-`.
     #[arg(long, value_name = "PATH")]
     pub passphrase_candidates_file: Option<std::path::PathBuf>,
 
@@ -301,7 +301,11 @@ pub fn run_passphrase_of_xpub<R: Read, W: Write, E: Write>(
             args.passphrase_candidates_file
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--passphrase-candidates-file /dev/stdin",
+            if args.passphrase_candidates_file.as_deref() == Some(std::path::Path::new("-")) {
+                "--passphrase-candidates-file -"
+            } else {
+                "--passphrase-candidates-file /dev/stdin"
+            },
         ),
     ])?;
     // The network rule (Spec B R8a.7): the target against the run, before
@@ -316,7 +320,9 @@ pub fn run_passphrase_of_xpub<R: Read, W: Write, E: Write>(
     //     single-passphrase resolve below, which BadInputs when neither
     //     `--passphrase` nor `--passphrase-stdin` is set (= candidates mode).
     if let Some(path) = &args.passphrase_candidates_file {
-        return super::passphrase_search::run_candidate_scan(args, &mnemonic, path, stdout, stderr);
+        return super::passphrase_search::run_candidate_scan(
+            args, &mnemonic, path, stdin, stdout, stderr,
+        );
     }
 
     // 2) Resolve mandatory passphrase. Clap enforces "exactly one of

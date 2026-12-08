@@ -62,7 +62,7 @@ pub struct InspectArgs {
     /// self-identifies by HRP prefix (`ms1` / `mk1` / `md1`) and is routed
     /// to the same internal storage as the matching typed flag. Unknown
     /// HRPs are rejected with `ToolkitError::UnknownHrp`. At least one of
-    /// {--ms1, --mk1, --md1, positional} is required.
+    /// {--ms1, --mk1, --md1, positional} is required. A lone `-` reads one string per line from stdin, each routed by its HRP (one `-` across all inspect inputs).
     #[arg(
         value_name = "STRING",
         num_args = 0..,

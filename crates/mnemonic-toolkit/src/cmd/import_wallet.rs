@@ -200,14 +200,13 @@ pub struct ImportWalletArgs {
 
     /// v0.27.0 — supply a BIP-129 5-line Round-1 key record (Signer →
     /// Coordinator) for BIP-322 ECDSA signature verification. Repeating
-    /// flag — one per record. `<FILE>` reads file contents; stdin (`-`)
-    /// is NOT supported in v0.27.0 (multi-record stdin intake is filed
-    /// as a future FOLLOWUP — supply file paths per record).
+    /// flag — one per record. `<FILE>` reads file contents; `-` reads one
+    /// record from stdin (one `-` per call).
     ///
     /// Each record is verified independently; verify state propagates to the
     /// `--json` envelope's `bsms_round1_verifications` field. Verify failure
     /// is fatal under `--bsms-verify-strict`; otherwise emits a stderr NOTICE
-    /// and sets `signature_verified: false` per-record.
+    /// and sets `signature_verified: false` per-record. `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "bsms-round1", value_name = "FILE")]
     pub bsms_round1: Vec<PathBuf>,
 
@@ -246,7 +245,7 @@ pub struct ImportWalletArgs {
     pub decrypt_password: Option<String>,
 
     /// v0.33.2 — read the BIE1 decryption password from a file (trailing
-    /// newline stripped).
+    /// newline stripped). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "decrypt-password-file", value_name = "PATH")]
     pub decrypt_password_file: Option<PathBuf>,
 
@@ -490,6 +489,8 @@ fn run_inner<R: Read, W: Write, E: Write>(
         "--decrypt-password-stdin"
     } else if args.decrypt_password.as_deref() == Some("-") {
         "--decrypt-password -"
+    } else if args.decrypt_password_file.as_deref() == Some(std::path::Path::new("-")) {
+        "--decrypt-password-file -"
     } else {
         "--decrypt-password-file /dev/stdin"
     };
@@ -571,6 +572,7 @@ fn run_inner<R: Read, W: Write, E: Write>(
             &args.bsms_round1,
             args.bsms_verify_strict,
             &bsms_tokens,
+            stdin,
             stderr,
         )?
     } else {
@@ -2546,7 +2548,14 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
         args.decrypt_password_stdin,
         stderr,
     );
-    if let Some(path) = &args.decrypt_password_file {
+    // `--decrypt-password-file -` is `--decrypt-password-stdin` (FIX_in_dash_stdin D1).
+    let password_file_dash =
+        args.decrypt_password_file.as_deref() == Some(std::path::Path::new("-"));
+    if let Some(path) = args
+        .decrypt_password_file
+        .as_ref()
+        .filter(|_| !password_file_dash)
+    {
         let raw = std::fs::read_to_string(path).map_err(|e| {
             crate::error::read_error(
                 format!("--decrypt-password-file: cannot read {}", path.display()),
@@ -2560,7 +2569,7 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
         crate::passphrase_input::resolve_for(
             &crate::passphrase_input::DECRYPT_PASSWORD,
             args.decrypt_password.as_deref(),
-            args.decrypt_password_stdin,
+            args.decrypt_password_stdin || password_file_dash,
             stdin,
         )
     }
@@ -2762,14 +2771,25 @@ enum Round1VerificationStatus {
 /// - 1 token: SHARED — decrypts every encrypted record (backward-compat).
 /// - N>1 tokens (per-Signer): requires ALL records encrypted AND
 ///   `tokens.len() == paths.len()`; `token[i]` decrypts `record[i]`.
-fn verify_bsms_round1_files(
+fn verify_bsms_round1_files<R: Read + ?Sized>(
     paths: &[PathBuf],
     strict: bool,
     tokens: &[BsmsToken],
+    stdin: &mut R,
     stderr: &mut dyn Write,
 ) -> Result<Vec<Round1Verification>, ToolkitError> {
     use crate::wallet_import::bsms_round1::{parse_round1, signer_pubkey};
     use crate::wallet_import::bsms_verify::verify_round1_signature;
+
+    // FIX_in_dash_stdin (D2): a `-` record is all of stdin as the file's text,
+    // read ONCE here (a second `-` is refused earlier, exit 64); the per-Signer
+    // probe below and the main loop read the same text.
+    let mut dash_text: Option<String> = None;
+    if paths.iter().any(|p| p.as_os_str() == "-") {
+        let mut t = String::new();
+        stdin.read_to_string(&mut t).map_err(ToolkitError::Io)?;
+        dash_text = Some(t);
+    }
 
     // v0.32.2 — per-Signer (N>1) pairing pre-checks. With multiple tokens,
     // every record must be encrypted and the counts must match so the
@@ -2783,10 +2803,11 @@ fn verify_bsms_round1_files(
             )));
         }
         for (i, path) in paths.iter().enumerate() {
-            if path.as_os_str() == "-" {
-                continue; // stdin refusal handled in the main loop below
-            }
-            let probe = std::fs::read_to_string(path).map_err(ToolkitError::Io)?;
+            let probe = if path.as_os_str() == "-" {
+                dash_text.clone().unwrap_or_default()
+            } else {
+                std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+            };
             if !is_encrypted_bsms_record(&probe) {
                 return Err(ToolkitError::BadInput(format!(
                     "per-Signer tokens: --bsms-round1 record {i} is plaintext, but multiple --bsms-encryption-token were supplied; per-Signer mode requires every record to be encrypted (or supply a single shared token)"
@@ -2797,17 +2818,11 @@ fn verify_bsms_round1_files(
 
     let mut out = Vec::with_capacity(paths.len());
     for (i, path) in paths.iter().enumerate() {
-        if path.as_os_str() == "-" {
-            // v0.27.0 first cut: stdin input for --bsms-round1 deferred. Future:
-            // multi-record stdin (one record per blob, separated by sentinel)
-            // or single-record-from-stdin (mutually exclusive with --blob -).
-            return Err(ToolkitError::Usage(format!(
-                "--bsms-round1 -: stdin input deferred in v0.27.0; supply a file path \
-                 (record index {})",
-                i
-            )));
-        }
-        let raw_text = std::fs::read_to_string(path).map_err(ToolkitError::Io)?;
+        let raw_text = if path.as_os_str() == "-" {
+            dash_text.clone().unwrap_or_default()
+        } else {
+            std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+        };
         // v0.32.1 — encrypted Round-1 records (hex MAC||ciphertext) are
         // decrypted before parse + BIP-322 verify. Plaintext records
         // (5-line `BSMS 1.0\n…`) pass through unchanged.

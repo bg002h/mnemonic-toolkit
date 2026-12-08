@@ -396,8 +396,58 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     let mut mk1_vec: Vec<String> = mk1_in;
     let mut md1_vec: Vec<String> = md1_in;
 
+    // FIX_in_dash_stdin (D5): a positional `-` reads stdin once; each non-blank
+    // line is routed by its HRP at the `-`'s place, `ms1` included (stdin is
+    // not argv, so no argv advisory). It counts with the `-` flag values: a
+    // second `-` anywhere is refused before any read.
+    let extra_dashes = extra.iter().filter(|s| s.as_str() == "-").count();
+    if extra_dashes > 0 && count_dashes(args) + extra_dashes > 1 {
+        return Err(ToolkitError::Usage(format!(
+            "{subcmd_name}: at most one `-` (stdin) value across all {subcmd_name} inputs"
+        )));
+    }
+
     // Route positional `extra_strings` by HRP prefix.
     for s in &extra {
+        if s == "-" {
+            let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
+            let lines: Vec<String> = buf
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_string)
+                .collect();
+            if lines.is_empty() {
+                return Err(ToolkitError::BadInput(format!(
+                    "{subcmd_name}: stdin (`-`) yielded no non-blank chunks"
+                )));
+            }
+            // No line is dropped: a line with no known HRP (an `mt1` line
+            // included: no mt1 is read here) is refused before any is used.
+            let mut routed: Vec<(CardKind, String)> = Vec::with_capacity(lines.len());
+            for (n, line) in lines.iter().enumerate() {
+                let kind = match classify_hrp_prefix(line) {
+                    Ok(k) if !crate::argv_shape::mt1_prefixed(line) => k,
+                    _ => {
+                        return Err(ToolkitError::UnknownHrp {
+                            at: format!("line {} of stdin", n + 1),
+                            len: line.chars().count(),
+                            hint: String::new(),
+                            expected_one_of: vec!["ms1", "mk1", "md1"],
+                        })
+                    }
+                };
+                routed.push((kind, line.clone()));
+            }
+            for (kind, line) in routed {
+                match kind {
+                    CardKind::Ms1 => ms1_vec.push(line),
+                    CardKind::Mk1 => mk1_vec.push(line),
+                    CardKind::Md1 => md1_vec.push(line),
+                }
+            }
+            continue;
+        }
         match classify_hrp_prefix(s)? {
             CardKind::Ms1 => ms1_vec.push(s.clone()),
             CardKind::Mk1 => mk1_vec.push(s.clone()),

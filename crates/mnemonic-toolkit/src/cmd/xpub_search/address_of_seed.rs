@@ -106,7 +106,7 @@ pub struct AddressOfSeedArgs {
     #[arg(long, conflicts_with_all = ["descriptor_file", "descriptor_from"])]
     pub descriptor: Option<String>,
 
-    /// Read the descriptor from a file.
+    /// Read the descriptor from a file. `-` reads stdin; a file named `-` is `./-`.
     #[arg(long, value_name = "FILE", conflicts_with_all = ["descriptor", "descriptor_from"])]
     pub descriptor_file: Option<PathBuf>,
 
@@ -452,7 +452,11 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
             args.descriptor_file
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--descriptor-file /dev/stdin".into(),
+            if args.descriptor_file.as_deref() == Some(std::path::Path::new("-")) {
+                "--descriptor-file -".into()
+            } else {
+                "--descriptor-file /dev/stdin".into()
+            },
         ),
     ];
     for (i, s) in from_stdin.iter().enumerate() {
@@ -536,8 +540,17 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     let descriptor_text: Option<String> = if let Some(d) = &args.descriptor {
         Some(d.clone())
     } else if let Some(f) = &args.descriptor_file {
-        let s = std::fs::read_to_string(f)
-            .map_err(|e| crate::error::read_error("--descriptor-file", e))?;
+        // FIX_in_dash_stdin (D2): `-` is stdin (one reader per call, refused above).
+        let s = if f.as_path() == std::path::Path::new("-") {
+            let mut t = String::new();
+            stdin
+                .read_to_string(&mut t)
+                .map_err(|e| crate::error::read_error("--descriptor-file", e))?;
+            t
+        } else {
+            std::fs::read_to_string(f)
+                .map_err(|e| crate::error::read_error("--descriptor-file", e))?
+        };
         refuse_private("--descriptor-file", &s)?;
         Some(s.trim().to_string())
     } else {

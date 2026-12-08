@@ -245,16 +245,17 @@ fn cell_10_verify_strict_without_round1_errors_bad_input() {
         ));
 }
 
-/// Cell 11 — stdin `-` form rejected (deferred per v0.27.0 scope); BadInput exit 1.
+/// Cell 11 — `--bsms-round1 -` reads stdin (FIX_in_dash_stdin R32): empty stdin is an empty record.
 #[test]
-fn cell_11_stdin_dash_rejected_in_v_0_27_0() {
+fn cell_11_stdin_dash_reads_stdin() {
     Command::cargo_bin("mnemonic")
         .unwrap()
         .args(["import-wallet", "--bsms-round1", "-"])
+        .write_stdin("")
         .assert()
-        .code(64)
+        .code(2)
         .stderr(predicate::str::contains(
-            "--bsms-round1 -: stdin input deferred",
+            "BIP-129 Round-1 record malformed: expected 5 lines",
         ));
 }
 

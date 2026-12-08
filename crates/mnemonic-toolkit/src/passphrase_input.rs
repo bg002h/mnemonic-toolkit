@@ -147,8 +147,8 @@ pub(crate) fn stdin_spelling_for(f: &SecretFlag, stdin_flag: bool) -> String {
     }
 }
 
-/// Is this input PATH really stdin? `/dev/stdin`, `/dev/fd/0` and
-/// `/proc/self/fd/0` by name, and on Unix anything that resolves to the same
+/// Is this input PATH really stdin? `-` (FIX_in_dash_stdin, §6j J1),
+/// `/dev/stdin`, `/dev/fd/0` and `/proc/self/fd/0` by name, and on Unix anything that resolves to the same
 /// file as fd 0 (same device + inode, fd 0 identified by `fstat` on fd 0
 /// itself — F-687e). Opening such a path reads the SAME
 /// stream as a stdin passphrase, so it counts as a second stdin reader —
@@ -158,7 +158,7 @@ pub(crate) fn stdin_spelling_for(f: &SecretFlag, stdin_flag: bool) -> String {
 pub(crate) fn path_is_stdin(path: &std::path::Path) -> bool {
     if matches!(
         path.to_str(),
-        Some("/dev/stdin" | "/dev/fd/0" | "/proc/self/fd/0")
+        Some("-" | "/dev/stdin" | "/dev/fd/0" | "/proc/self/fd/0")
     ) {
         return true;
     }

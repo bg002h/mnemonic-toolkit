@@ -82,7 +82,7 @@ pub struct RepairArgs {
 
     /// Read the strings from FILE. Without --mt1: md1, mk1 and ms1 strings,
     /// one per line, routed by HRP, combinable with typed strings; with
-    /// `--ms1` and no value, FILE holds that one ms1. With --mt1: the mt1 set.
+    /// `--ms1` and no value, FILE holds that one ms1. With --mt1: the mt1 set. `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "in", value_name = "FILE")]
     pub input: Option<std::path::PathBuf>,
 
@@ -239,6 +239,17 @@ fn text_lines(text: &str) -> Vec<String> {
         .filter(|l| !l.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+/// `--in -` is stdin (FIX_in_dash_stdin D4, §6j J1): a `-` positional placed
+/// after the last positional. A file named `-` is `./-`.
+fn in_is_dash(args: &RepairArgs) -> bool {
+    args.input.as_deref() == Some(std::path::Path::new("-"))
+}
+
+/// `--in FILE` as a file: `None` for `--in -`, which is stdin.
+fn in_file(args: &RepairArgs) -> Option<&std::path::Path> {
+    args.input.as_deref().filter(|_| !in_is_dash(args))
 }
 
 /// Read `--in FILE` as text. A path is named only when it is not dense
@@ -500,6 +511,11 @@ pub fn run_mt1(
             items.push(Some(a.value.to_string()));
         }
     }
+    // `--in -` is a `-` after the last positional (D4).
+    if in_is_dash(args) {
+        dashes += 1;
+        items.push(None);
+    }
     if dashes > 1 {
         return mt1_refusal(
             "repair: `-` was given twice; stdin can be read once. Give `-` once.",
@@ -507,7 +523,7 @@ pub fn run_mt1(
         );
     }
     if let Some(out) = &args.out {
-        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
+        if let Some(why) = out_conflict(out, in_file(args), scan) {
             return mt1_refusal(
                 &format!("mnemonic repair: refused: {why}"),
                 crate::exit_code::REFUSED,
@@ -522,12 +538,12 @@ pub fn run_mt1(
     // "another kind in an mt1 call"). Otherwise `mt`'s reader reads it as it
     // always did (`--in` with `-` is its own refusal; an unreadable file is
     // its own 32).
-    let mut input = args.input.clone();
+    let mut input = in_file(args).map(std::path::Path::to_path_buf);
     let mut stdin_dash = dashes == 1;
     let mut material: Option<Vec<u8>> = None;
-    if has_positional && (dashes == 1) != args.input.is_some() {
+    if has_positional && (dashes == 1) != input.is_some() {
         // `None` when the file cannot be read: left to `mt`'s reader.
-        let file = args.input.as_ref().map(std::fs::read);
+        let file = input.as_ref().map(std::fs::read);
         if !matches!(file, Some(Err(_))) {
             let mut body: Vec<u8> = Vec::new();
             // (source, start, end) of each read input inside `body`.
@@ -650,7 +666,9 @@ fn mt1_read_and_repair(
 /// `--ms1 @env:VAR`, `--ms1` read from `--in`, and admitted argv material.
 fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitError> {
     let usage = |m: String| Err(ToolkitError::Usage(m));
-    let dash_positionals = args.extra_strings.iter().filter(|s| *s == "-").count();
+    // `--in -` is a `-` positional after the last positional (D4).
+    let dash_positionals =
+        args.extra_strings.iter().filter(|s| *s == "-").count() + usize::from(in_is_dash(args));
     let ms1_dash = matches!(&args.ms1, Some(Some(v)) if v == "-");
     let readers = dash_positionals
         + usize::from(ms1_dash)
@@ -727,7 +745,15 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         }
         Some(Some(v)) => inputs.ms1 = Some(v.clone()),
     }
-    if let Some(path) = &args.input {
+    if in_is_dash(args) {
+        // `--in -`: stdin, as the `-` positional reads it (echo off at a terminal).
+        let text = read_stdin(stdin)?;
+        if ms1_from_in {
+            ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
+        } else {
+            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+        }
+    } else if let Some(path) = &args.input {
         let text = read_in(path)?;
         if ms1_from_in {
             ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
@@ -796,7 +822,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         ));
     }
     if let Some(out) = &args.out {
-        if let Some(why) = out_conflict(out, args.input.as_deref(), scan) {
+        if let Some(why) = out_conflict(out, in_file(args), scan) {
             return Err(ToolkitError::Refused(format!("repair: {why}")));
         }
     }

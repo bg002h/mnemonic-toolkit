@@ -43,7 +43,7 @@ pub struct VerifyBundleArgs {
     #[arg(long, conflicts_with = "descriptor_file")]
     pub descriptor: Option<String>,
 
-    /// User-supplied descriptor file (single-line UTF-8).
+    /// User-supplied descriptor file (single-line UTF-8). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "descriptor-file")]
     pub descriptor_file: Option<PathBuf>,
 
@@ -211,7 +211,7 @@ pub struct VerifyBundleArgs {
     /// v0.4.3 Phase Q: read supplied ms1/mk1/md1 cards from a JSON envelope
     /// file (the output of `bundle --json`). Mutually exclusive with the
     /// explicit --ms1/--mk1/--md1 triplet. Re-derivation flags (`--slot`)
-    /// are STILL required to compute the expected bundle.
+    /// are STILL required to compute the expected bundle. `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "bundle-json", conflicts_with_all = ["ms1", "mk1", "md1"])]
     pub bundle_json: Option<PathBuf>,
 
@@ -377,6 +377,25 @@ impl VerifyBundleArgs {
     }
 }
 
+thread_local! {
+    /// The text of `--descriptor-file -`, read from stdin once per call.
+    static DASH_DESCRIPTOR: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+    /// The text of `--bundle-json -` (ms1 cards: a secret), read once per call.
+    static DASH_BUNDLE_JSON: std::cell::RefCell<Option<zeroize::Zeroizing<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The one-stdin refusal label for a path flag: `<flag> -` when typed `-`,
+/// else the `/dev/stdin` label.
+fn dash_label<'a>(p: Option<&std::path::Path>, dash: &'a str, other: &'a str) -> &'a str {
+    if p == Some(std::path::Path::new("-")) {
+        dash
+    } else {
+        other
+    }
+}
+
 pub fn run<W: Write, E: Write>(
     args: &VerifyBundleArgs,
     stdin: &mut dyn std::io::Read,
@@ -414,13 +433,21 @@ pub fn run<W: Write, E: Write>(
             args.bundle_json
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--bundle-json /dev/stdin",
+            dash_label(
+                args.bundle_json.as_deref(),
+                "--bundle-json -",
+                "--bundle-json /dev/stdin",
+            ),
         ),
         (
             args.descriptor_file
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--descriptor-file /dev/stdin",
+            dash_label(
+                args.descriptor_file.as_deref(),
+                "--descriptor-file -",
+                "--descriptor-file /dev/stdin",
+            ),
         ),
     ])?;
 
@@ -456,15 +483,38 @@ pub fn run<W: Write, E: Write>(
             args.bundle_json
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--bundle-json /dev/stdin",
+            dash_label(
+                args.bundle_json.as_deref(),
+                "--bundle-json -",
+                "--bundle-json /dev/stdin",
+            ),
         ),
         (
             args.descriptor_file
                 .as_deref()
                 .is_some_and(crate::passphrase_input::path_is_stdin),
-            "--descriptor-file /dev/stdin",
+            dash_label(
+                args.descriptor_file.as_deref(),
+                "--descriptor-file -",
+                "--descriptor-file /dev/stdin",
+            ),
         ),
     ])?;
+
+    // FIX_in_dash_stdin (D2): `--bundle-json -` and `--descriptor-file -` read
+    // stdin ONCE, here (at most one of them, by the refusal above). The bundle
+    // holds ms1 cards, so it goes through the echo-off secret reader.
+    if args.bundle_json.as_deref() == Some(std::path::Path::new("-")) {
+        let text = crate::passphrase_input::read_secret_multiline(stdin)?;
+        DASH_BUNDLE_JSON.with(|c| *c.borrow_mut() = Some(text));
+    }
+    if args.descriptor_file.as_deref() == Some(std::path::Path::new("-")) {
+        let mut text = String::new();
+        stdin
+            .read_to_string(&mut text)
+            .map_err(|e| crate::error::read_error("--descriptor-file -", e))?;
+        DASH_DESCRIPTOR.with(|c| *c.borrow_mut() = Some(text));
+    }
 
     // v0.26.0 §3 — resolve `@env:<VAR>` sentinels before HRP validation
     // + downstream consumption. Owned-args shadowing keeps the diff
@@ -1698,10 +1748,16 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
         (Some(s), None) => s.clone(),
         // v0.97.0 exit-tier: an unreadable file is INPUT, not evidence about an
         // artifact. Same tier + byte-identical detail as `bundle.rs`'s emit twin.
-        (None, Some(p)) => std::fs::read_to_string(p)
-            .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
-            .trim_end()
-            .to_string(),
+        (None, Some(p)) => (if p == std::path::Path::new("-") {
+            Ok(DASH_DESCRIPTOR
+                .with(|c| c.borrow().clone())
+                .unwrap_or_default())
+        } else {
+            std::fs::read_to_string(p)
+        })
+        .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
+        .trim_end()
+        .to_string(),
         _ => unreachable!("clap conflicts_with rules out both"),
     };
 
@@ -2390,8 +2446,15 @@ fn load_bundle_json_into_args(args: &VerifyBundleArgs) -> Result<VerifyBundleArg
         .bundle_json
         .as_ref()
         .expect("caller checked bundle_json.is_some()");
-    let raw = std::fs::read_to_string(path)
-        .map_err(|e| crate::error::read_error(format!("--bundle-json {}", path.display()), e))?;
+    let raw: zeroize::Zeroizing<String> = if path.as_path() == std::path::Path::new("-") {
+        DASH_BUNDLE_JSON
+            .with(|c| c.borrow_mut().take())
+            .unwrap_or_default()
+    } else {
+        zeroize::Zeroizing::new(std::fs::read_to_string(path).map_err(|e| {
+            crate::error::read_error(format!("--bundle-json {}", path.display()), e)
+        })?)
+    };
     let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
         ToolkitError::BadInput(format!("--bundle-json {} parse: {e}", path.display()))
     })?;
