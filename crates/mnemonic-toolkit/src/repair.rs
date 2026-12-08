@@ -421,8 +421,7 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
         )));
     }
     if total_dashes == 1 {
-        let mut buf = String::new();
-        stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
+        let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
         let stdin_chunks: Vec<String> = buf
             .lines()
             .map(|s| s.trim())
