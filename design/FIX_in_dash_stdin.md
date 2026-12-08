@@ -93,8 +93,10 @@ D7. The GUI manual (`docs/manual-gui`) is unchanged: no flag name changes (the m
   the first of these reads, and the later sites use that same string; no site reads stdin a second time (a second
   read sees an empty stream: today `--descriptor-file /dev/stdin` on a pipe exits 2 `descriptor must contain at
   least one @N placeholder.`). R10 (= O10, byte-equal stdout with `--json`) pins it (D2).
-- `cmd/verify_bundle.rs:1701`, `:2393`, `cmd/xpub_search/address_of_seed.rs:539`: one helper reads stdin for `-`,
-  else the file, once per call (D2).
+- `cmd/verify_bundle.rs:1701` (`--descriptor-file`), `cmd/xpub_search/address_of_seed.rs:539`: one helper reads stdin
+  for `-`, else the file, once per call (D2).
+- `cmd/verify_bundle.rs:2393` (`--bundle-json`): for `-` it reads stdin once through
+  `passphrase_input::read_secret_multiline` (echo off at a terminal; the bundle holds ms1 cards), else the file (D2).
 - `cmd/import_wallet.rs:2786-2810`: stdin read once for the one `-`; the deferred refusal removed (D2).
 - `cmd/xpub_search/passphrase_search.rs:36-60`: the note and the read for `-` (D2).
 - The reader-list labels: `cmd/bundle.rs:290`, `cmd/verify_bundle.rs:417`, `:423`, `:459`, `:465`,
@@ -277,9 +279,11 @@ inspect positional help sentence; W-tk3 the inspect manual row; the reader-list 
 
 FOLLOWUPS: none new.
 
-SECRET none: the secret flags (`--secret-file`, `--decrypt-password-file`, `--message-file`,
-`--passphrase-candidates-file`) take `-` through the existing echo-off secret readers (D1, D2), and D3 keeps the
-second-reader refusal, so a secret is never read as empty or from argv; no message carries a value.
+SECRET: one, tk-in-dash-bundle-json-echo (graded I, S-1): `--bundle-json -` holds ms1 cards, so it reads stdin through
+`read_secret_multiline` (D2, §3.1); a plain read would echo the pasted cards at a terminal. Otherwise none: the secret
+flags (`--secret-file`, `--decrypt-password-file`, `--message-file`, `--passphrase-candidates-file`) take `-` through the
+existing echo-off secret readers (D1, D2), and D3 keeps the second-reader refusal, so a secret is never read as empty or
+from argv; no message carries a value.
 
 ## 8. Gate
 
