@@ -19,6 +19,8 @@
 - ^design/display-grouping-vectors\.tsv
 # include_str! in tests/cli_network_rule_vectors.rs
 - ^design/network-rule/vectors\.tsv$
+# include_str! in tests/in_dash_stdin.rs
+- ^design/FIX_in_dash_stdin\.rows\.tsv$
 # Named in crates/mnemonic-toolkit/tests/design_artifacts_presence.rs
 # (ci/code-docs-check.sh).
 - ^CLAUDE\.md$
