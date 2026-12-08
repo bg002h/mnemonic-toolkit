@@ -2068,6 +2068,11 @@ fn inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
     assert_eq!(r.code, Some(0), "{}", r.stderr);
     assert!(r.echo_after, "echo left off");
     assert!(
+        !r.stderr.contains(marker),
+        "the ms1 card reached stderr: {}",
+        r.stderr
+    );
+    assert!(
         !String::from_utf8_lossy(&r.shown).contains(marker),
         "the ms1 card was displayed: {:?}",
         String::from_utf8_lossy(&r.shown)
