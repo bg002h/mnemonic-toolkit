@@ -58,12 +58,42 @@ fn run(id: &str) -> Out {
     }
 }
 
-/// R equals O in exit code, stdout and stderr.
+/// Replace every "estimated <number> s" with "estimated N s": the derive estimate on stderr is
+/// measured, so it differs between two runs of the same command.
+fn mask_estimate(s: &str) -> String {
+    const KEY: &str = "estimated ";
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find(KEY) {
+        let after = &rest[i + KEY.len()..];
+        let n = after
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(after.len());
+        if n > 0 && after[n..].starts_with(" s") {
+            out.push_str(&rest[..i + KEY.len()]);
+            out.push('N');
+            rest = &after[n..];
+        } else {
+            out.push_str(&rest[..i + KEY.len()]);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// R equals O in exit code, stdout and stderr (stderr with the measured derive estimate masked).
 fn same(r: &str, o: &str) -> Out {
     let (a, b) = (run(r), run(o));
     assert_eq!(a.code, b.code, "{r} vs {o} exit; {r} stderr: {}", a.stderr);
     assert_eq!(a.stdout, b.stdout, "{r} vs {o} stdout");
-    assert_eq!(a.stderr, b.stderr, "{r} vs {o} stderr");
+    assert_eq!(
+        mask_estimate(&a.stderr),
+        mask_estimate(&b.stderr),
+        "{r} vs {o} stderr; unmasked {r}: {}; unmasked {o}: {}",
+        a.stderr,
+        b.stderr
+    );
     a
 }
 
@@ -362,5 +392,30 @@ fn in_dash_r33_inspect_dash_mt1_line() {
         ),
         "{}",
         a.stderr
+    );
+}
+
+#[test]
+fn mask_estimate_equal_when_only_seconds_differ() {
+    let a = "x, estimated 0.1 s to derive; memory estimated 3 MB\n";
+    let b = "x, estimated 12.5 s to derive; memory estimated 3 MB\n";
+    assert_ne!(a, b);
+    assert_eq!(mask_estimate(a), mask_estimate(b));
+    assert_eq!(
+        mask_estimate(a),
+        "x, estimated N s to derive; memory estimated 3 MB\n"
+    );
+}
+
+#[test]
+fn mask_estimate_unequal_when_another_word_differs() {
+    let a = "x, estimated 0.1 s to derive; memory estimated 3 MB\n";
+    assert_ne!(
+        mask_estimate(a),
+        mask_estimate("y, estimated 0.1 s to derive; memory estimated 3 MB\n")
+    );
+    assert_ne!(
+        mask_estimate(a),
+        mask_estimate("x, estimated 0.1 s to derive; memory estimated 4 MB\n")
     );
 }
