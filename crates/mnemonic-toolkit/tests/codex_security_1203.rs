@@ -1054,14 +1054,16 @@ fn restore_json_overridden_mismatch_shows_the_failed_check() {
 }
 
 // ---------------------------------------------------------------------------
-// codex-tk-echo: every secret-on-stdin reader goes through the echo-off reader
+// FIX_seed_visible (was codex-tk-echo): every seed-on-stdin reader goes through the seed reader
+// (shown at a terminal); the passphrase-candidate list has its own hidden reader
 // ---------------------------------------------------------------------------
 
 /// Guard: the verbs that read a seed or secret from stdin use `read_seed_input` /
-/// `read_secret_multiline` (echo off on a terminal), not a bare `read_to_string`. A new reader
-/// that bypasses it fails here. (The pty rows in `cli_f687_passphrase_channels.rs` run four verbs.)
+/// `read_secret_multiline` (the shown seed reader on a terminal), not a bare `read_to_string`. A
+/// new reader that bypasses it fails here. (The pty rows in `cli_f687_passphrase_channels.rs` run
+/// four verbs.)
 #[test]
-fn secret_stdin_readers_use_the_echo_off_reader() {
+fn secret_stdin_readers_use_the_seed_reader() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for f in [
         "src/cmd/restore.rs",
@@ -1083,7 +1085,7 @@ fn secret_stdin_readers_use_the_echo_off_reader() {
         let src = std::fs::read_to_string(root.join(f)).unwrap();
         assert!(
             src.contains("read_seed_input") || src.contains("read_secret_multiline"),
-            "{f} does not use the echo-off seed reader"
+            "{f} does not use the seed reader"
         );
     }
     // The files with no non-secret stdin reader left must not call the plain reader at all.
@@ -1110,7 +1112,7 @@ fn secret_stdin_readers_use_the_echo_off_reader() {
     }
 }
 
-/// `repair` has no plain stdin reader left: its `-` / `--ms1 -` / mt1-route reads all hide echo.
+/// `repair` has no plain stdin reader left: its `-` / `--ms1 -` / mt1-route reads all use the seed reader.
 #[test]
 fn repair_has_no_plain_stdin_reader() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1120,7 +1122,7 @@ fn repair_has_no_plain_stdin_reader() {
         for bad in ["read_to_end(", ".read_to_string(", "read_stdin_to_string("] {
             assert!(
                 !code.contains(bad),
-                "src/cmd/repair.rs:{} reads with {bad} (no echo-off)",
+                "src/cmd/repair.rs:{} reads with {bad} (not the seed reader)",
                 i + 1
             );
         }
@@ -1253,13 +1255,15 @@ fn every_output_write_site_uses_the_no_clobber_writer() {
     }
 }
 
-/// Guard (review tk271 s2 I-3b): the number of echo-off reads in each verb that reads a secret
+/// Guard (review tk271 s2 I-3b): the number of seed-reader calls in each verb that reads a seed
 /// from stdin is PINNED, so one site reverted to a plain `read_to_string` (while the file still
-/// names the echo-off reader elsewhere) changes a count and fails here. A new reader is added to
+/// names the seed reader elsewhere) changes a count and fails here. A new reader is added to
 /// the table on purpose. Per-site behaviour on a terminal is run by the pty rows in
 /// `cli_f687_passphrase_channels.rs`; this guard covers the sites those rows do not reach.
+/// `passphrase_search.rs` reads a PASSPHRASE list and so calls `read_passphrase_list(`, never
+/// `read_secret_multiline(` (FIX_seed_visible D3).
 #[test]
-fn echo_off_reader_site_counts_are_pinned() {
+fn seed_reader_site_counts_are_pinned() {
     // (file, calls of read_seed_input( + read_secret_multiline( in non-comment code)
     const SITES: &[(&str, usize)] = &[
         ("src/cmd/restore.rs", 4),
@@ -1278,6 +1282,7 @@ fn echo_off_reader_site_counts_are_pinned() {
         ("src/cmd/xpub_search/seed_intake.rs", 2),
         ("src/slot_input.rs", 1),
         ("src/cmd/repair.rs", 2),
+        ("src/cmd/xpub_search/passphrase_search.rs", 0),
     ];
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut wrong = vec![];
@@ -1291,8 +1296,20 @@ fn echo_off_reader_site_counts_are_pinned() {
             })
             .sum::<usize>();
         if got != *want {
-            wrong.push(format!("{f}: {got} echo-off reads, pinned {want}"));
+            wrong.push(format!("{f}: {got} seed reads, pinned {want}"));
         }
+    }
+    let src =
+        std::fs::read_to_string(root.join("src/cmd/xpub_search/passphrase_search.rs")).unwrap();
+    let lists = src
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .map(|l| l.matches("read_passphrase_list(").count())
+        .sum::<usize>();
+    if lists != 1 {
+        wrong.push(format!(
+            "src/cmd/xpub_search/passphrase_search.rs: {lists} read_passphrase_list( calls, pinned 1"
+        ));
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

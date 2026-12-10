@@ -60,11 +60,11 @@ pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
     );
     let searched_count = candidates.len();
 
-    // `-`: all of stdin through the echo-off secret reader, split into lines as
+    // `-`: all of stdin through the hidden passphrase-list reader, split into lines as
     // a file is; else the file.
     let stdin_text: Zeroizing<String>;
     let reader: Box<dyn std::io::BufRead + '_> = if from_stdin {
-        stdin_text = crate::passphrase_input::read_secret_multiline(stdin)?;
+        stdin_text = crate::passphrase_input::read_passphrase_list(stdin)?;
         Box::new(std::io::Cursor::new(stdin_text.as_bytes()))
     } else {
         let file = std::fs::File::open(path).map_err(|e| {

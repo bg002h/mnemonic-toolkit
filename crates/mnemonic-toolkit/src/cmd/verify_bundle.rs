@@ -188,7 +188,7 @@ pub struct VerifyBundleArgs {
     /// (`--ms1 <s0> --ms1 "" --ms1 <s2>`); emits a one-line stderr
     /// NOTICE per skipped cosigner. Mutually exclusive with
     /// `--bundle-json`. `--ms1 -` reads ONE ms1 from stdin (at most one per
-    /// invocation; on a terminal it prompts `Enter ms1:` with echo off);
+    /// invocation; on a terminal it prompts `Enter ms1:` and shows what you type);
     /// stdin that is empty or only separators is refused, never read as the
     /// watch-only `""`. An inline card on argv is used as given, with a warning
     /// that it is now in your shell history; use `--ms1 -` or `--ms1 @env:VAR`.
@@ -503,7 +503,7 @@ pub fn run<W: Write, E: Write>(
 
     // FIX_in_dash_stdin (D2): `--bundle-json -` and `--descriptor-file -` read
     // stdin ONCE, here (at most one of them, by the refusal above). The bundle
-    // holds ms1 cards, so it goes through the echo-off secret reader.
+    // holds ms1 cards, so it is a seed read: shown at a terminal (FIX_seed_visible).
     if args.bundle_json.as_deref() == Some(std::path::Path::new("-")) {
         let text = crate::passphrase_input::read_secret_multiline(stdin)?;
         DASH_BUNDLE_JSON.with(|c| *c.borrow_mut() = Some(text));
@@ -537,8 +537,8 @@ pub fn run<W: Write, E: Write>(
     let ms1_stdin_owned;
     let args: &VerifyBundleArgs = if ms1_dash_count == 1 {
         let mut a = args.clone();
-        // Same reader as a stdin passphrase: a terminal gets `Enter ms1: `
-        // with echo off (the ms1 is seed material), a pipe is read to EOF.
+        // Same reader as a stdin passphrase: a terminal gets `Enter ms1: `, the typing is
+        // shown (FIX_seed_visible; a typed seed is always visible), a pipe is read to EOF.
         let raw_in = crate::passphrase_input::read_stdin_raw(&crate::passphrase_input::MS1, stdin)?;
         let read = zeroize::Zeroizing::new(raw_in.trim().to_string());
         // F-687b fold 1 (review M1): judge emptiness on what the value will
