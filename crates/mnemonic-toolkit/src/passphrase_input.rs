@@ -1073,10 +1073,14 @@ mod tests {
     /// FIX_seed_visible D2 / SV-9: only the ms1 flag shows what is typed.
     #[test]
     fn ms1_flag_shows_typing_and_passphrase_flags_hide_it() {
-        assert!(!MS1.hides_typing);
-        assert!(PASSPHRASE.hides_typing);
-        assert!(BIP38_PASSPHRASE.hides_typing);
-        assert!(DECRYPT_PASSWORD.hides_typing);
+        for (f, hides) in [
+            (&MS1, false),
+            (&PASSPHRASE, true),
+            (&BIP38_PASSPHRASE, true),
+            (&DECRYPT_PASSWORD, true),
+        ] {
+            assert_eq!(f.hides_typing, hides, "{}", f.flag);
+        }
     }
 
     /// codex-tk-echo: a pipe or file is read to EOF, every line, byte for byte; `read_seed_input`
