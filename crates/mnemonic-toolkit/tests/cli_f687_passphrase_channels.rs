@@ -969,6 +969,9 @@ struct PtyRun {
     shown: Vec<u8>,
     /// Was ECHO on in the terminal's mode after the child was gone?
     echo_after: bool,
+    /// Was ICANON on in the terminal's mode after the child was gone (the
+    /// drain's non-canonical mode must not outlive a signal; SV-15)?
+    icanon_after: bool,
     /// F-687c: input still queued on the terminal after the child was gone,
     /// i.e. what the shell would read next and run.
     left_for_shell: Vec<u8>,
@@ -1078,7 +1081,7 @@ fn run_on_a_terminal_writes(
     let out = child.wait_with_output().unwrap();
     let stderr = reader.join().unwrap();
     // SAFETY: fcntl/tcgetattr on fds we own.
-    let echo_after = unsafe {
+    let (echo_after, icanon_after) = unsafe {
         let fd = master.as_raw_fd();
         libc::fcntl(
             fd,
@@ -1087,7 +1090,7 @@ fn run_on_a_terminal_writes(
         );
         let mut t: libc::termios = std::mem::zeroed();
         assert_eq!(libc::tcgetattr(keep.as_raw_fd(), &mut t), 0, "tcgetattr");
-        t.c_lflag & libc::ECHO != 0
+        (t.c_lflag & libc::ECHO != 0, t.c_lflag & libc::ICANON != 0)
     };
     // What would the shell read next? Switch our slave handle to
     // non-blocking, non-canonical reads and take everything queued.
@@ -1126,6 +1129,7 @@ fn run_on_a_terminal_writes(
         stderr,
         shown,
         echo_after,
+        icanon_after,
         left_for_shell,
     }
 }
@@ -1541,11 +1545,11 @@ fn ctrl_c_and_ctrl_d_at_the_prompt_leave_a_working_terminal() {
     assert!(r.echo_after);
 }
 
-/// F-689 follow-up: `verify-bundle --ms1 -` on a terminal prompts and hides
-/// the ms1 (seed material) exactly like a passphrase.
+/// F-689 follow-up, as changed by FIX_seed_visible: `verify-bundle --ms1 -` on a terminal
+/// prompts and SHOWS what is typed (a typed seed is always visible).
 #[cfg(target_os = "linux")]
 #[test]
-fn verify_bundle_ms1_dash_prompts_on_a_terminal() {
+fn verify_bundle_ms1_dash_shows_the_typed_ms1() {
     let r = run(
         &s(&[
             "bundle",
@@ -1596,8 +1600,8 @@ fn verify_bundle_ms1_dash_prompts_on_a_terminal() {
     assert_eq!(r.code, Some(0), "{}\n{}", r.stdout, r.stderr);
     assert!(r.stdout.lines().any(|l| l == "result: ok"), "{}", r.stdout);
     assert!(
-        !String::from_utf8_lossy(&r.shown).contains(&ms1[5..]),
-        "the ms1 was echoed"
+        String::from_utf8_lossy(&r.shown).contains(&ms1[5..]),
+        "the typed ms1 was not shown"
     );
     assert!(r.echo_after);
 }
@@ -1848,7 +1852,7 @@ fn verify_bundle_ms1_prompt_drains_a_paste() {
     );
     assert!(
         r.stderr
-            .contains("1 line(s) typed after the ms1 (not run, not used; not shown)\n"),
+            .contains("1 line(s) typed after the ms1 (not run, not used)\n"),
         "{}",
         r.stderr
     );
@@ -1884,6 +1888,74 @@ fn ctrl_c_during_the_drain_leaves_a_working_terminal() {
     assert!(r.echo_after, "a signal during the drain left echo OFF");
 }
 
+/// FIX_seed_visible SV-15 (D2, D4): a Ctrl-C arriving DURING the `--ms1 -` drain restores the
+/// terminal (echo and canonical mode) and exits by SIGINT, although the ms1 read itself leaves
+/// echo on. ms1 and mk1/md1 come from a `bundle` run, env `F687_SEED`, as in
+/// `verify_bundle_ms1_prompt_drains_a_paste`. Fails on a build that drops the guard for `MS1`.
+#[cfg(target_os = "linux")]
+#[test]
+fn ctrl_c_during_the_ms1_drain_leaves_a_working_terminal() {
+    let r = run(
+        &s(&[
+            "bundle",
+            "--slot",
+            "@0.phrase=@env:F687_SEED",
+            "--network",
+            "mainnet",
+            "--scheme",
+            "bip84",
+        ]),
+        b"",
+        &[],
+    );
+    let ms1 = r
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("ms1"))
+        .unwrap()
+        .to_string();
+    let mut argv: Vec<String> = s(&[
+        "verify-bundle",
+        "--network",
+        "mainnet",
+        "--scheme",
+        "bip84",
+        "--slot",
+        "@0.phrase=@env:F687_SEED",
+        "--ms1",
+        "-",
+        "--",
+    ]);
+    argv.extend(
+        r.stdout
+            .lines()
+            .filter(|l| l.starts_with("mk1") || l.starts_with("md1"))
+            .map(str::to_string),
+    );
+    let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let typed = format!("{ms1}\n");
+    let r = run_on_a_terminal_writes(
+        &bin,
+        &argv,
+        &[("F687_SEED", SEED)],
+        "Enter ms1: ",
+        &[typed.as_bytes(), b"", b"\x03"],
+    );
+    assert_eq!(
+        r.signal,
+        Some(libc::SIGINT),
+        "code {:?}: {}",
+        r.code,
+        r.stderr
+    );
+    assert!(r.echo_after, "a signal during the ms1 drain left echo OFF");
+    assert!(
+        r.icanon_after,
+        "a signal during the ms1 drain left the terminal non-canonical"
+    );
+}
+
 #[cfg(target_os = "linux")]
 fn drain_target() -> (std::path::PathBuf, Vec<String>, Vec<(String, String)>) {
     (
@@ -1904,14 +1976,15 @@ fn drain_target() -> (std::path::PathBuf, Vec<String>, Vec<(String, String)>) {
 }
 
 // ---------------------------------------------------------------------------
-// codex-tk-echo (2026-12-03): a seed typed at `--from phrase=-` on a terminal is read with echo off.
+// FIX_seed_visible (2026-12-09): a seed typed at `--from phrase=-` on a terminal is SHOWN (the
+// terminal's mode is left alone). Was codex-tk-echo (2026-12-03), which hid it.
 // ---------------------------------------------------------------------------
 
-/// The seed verbs that read a seed from a terminal: echo is off while typing (the seed is not
-/// displayed), the prompt says so, the multi-line input is read to EOF, and echo is back on after.
+/// The seed verbs that read a seed from a terminal: the typed seed is displayed, the prompt says
+/// so (no "hidden"), the multi-line input is read to EOF, and echo was never touched.
 #[cfg(target_os = "linux")]
 #[test]
-fn seed_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+fn seed_on_stdin_terminal_is_shown_and_echo_untouched() {
     let bin = assert_cmd::cargo::cargo_bin("mnemonic");
     let eleven = SEED.rsplit_once(' ').unwrap().0;
     let two_lines = format!("{}\n\x04", SEED.replacen(' ', "\n", 1));
@@ -1951,20 +2024,21 @@ fn seed_on_stdin_terminal_is_read_hidden_and_echo_restored() {
             &bin,
             &argv,
             &[],
-            "Enter seed input (hidden)",
+            "Enter seed input; finish with EOF on a new line.",
             typed.as_bytes(),
         );
         assert_eq!(r.code, Some(0), "{name}: {}", r.stderr);
         assert!(r.echo_after, "{name}: echo left off");
         assert!(
-            !String::from_utf8_lossy(&r.shown).contains("abandon"),
-            "{name}: the seed was displayed: {:?}",
+            String::from_utf8_lossy(&r.shown).contains("abandon"),
+            "{name}: the typed seed was not shown: {:?}",
             String::from_utf8_lossy(&r.shown)
         );
     }
 }
 
-/// Ctrl-C at the seed prompt: the process dies of SIGINT and the terminal has echo back on.
+/// Ctrl-C at the seed prompt: the process dies of SIGINT and the terminal has echo on (nothing
+/// was changed, so nothing needs restoring).
 #[cfg(target_os = "linux")]
 #[test]
 fn ctrl_c_at_the_seed_prompt_leaves_a_working_terminal() {
@@ -1973,7 +2047,7 @@ fn ctrl_c_at_the_seed_prompt_leaves_a_working_terminal() {
         &bin,
         &["restore", "--from", "phrase=-", "--scheme", "bip84"],
         &[],
-        "Enter seed input (hidden)",
+        "Enter seed input; finish with EOF on a new line.",
         b"aband\x03",
     );
     assert_eq!(
@@ -2013,11 +2087,11 @@ fn signet_ms1_card() -> String {
 }
 
 /// codex-tk-echo, outside the first site list (review tk271 s1, secret I `tk-repair-ms1-stdin-echo`):
-/// `repair --ms1 -` and `repair -` read an ms1 card from a terminal with echo off, say so, and
-/// leave echo on afterwards. The card is never displayed.
+/// `repair --ms1 -` and `repair -` read an ms1 card from a terminal with the typed card shown
+/// (FIX_seed_visible), prompt with the D1 text, and leave echo on.
 #[cfg(target_os = "linux")]
 #[test]
-fn repair_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+fn repair_ms1_on_stdin_terminal_is_shown() {
     let bin = assert_cmd::cargo::cargo_bin("mnemonic");
     let card = signet_ms1_card();
     let typed = format!("{card}\n\x04");
@@ -2031,17 +2105,18 @@ fn repair_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
             &bin,
             &argv,
             &[],
-            "Enter seed input (hidden)",
+            "Enter seed input; finish with EOF on a new line.",
             typed.as_bytes(),
         );
         assert!(r.echo_after, "{name}: echo left off");
         assert!(
-            !String::from_utf8_lossy(&r.shown).contains(marker),
-            "{name}: the ms1 card was displayed: {:?}",
+            String::from_utf8_lossy(&r.shown).contains(marker),
+            "{name}: the typed ms1 card was not shown: {:?}",
             String::from_utf8_lossy(&r.shown)
         );
         assert!(
-            r.stderr.contains("Enter seed input (hidden)"),
+            r.stderr
+                .contains("Enter seed input; finish with EOF on a new line."),
             "{name}: {}",
             r.stderr
         );
@@ -2049,11 +2124,11 @@ fn repair_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
 }
 
 /// deep-l4-inspect-ms1-stdin-echo (architect-secret-rest-1208 Q4): `inspect --ms1 -` reads the
-/// card from a terminal exactly as `repair --ms1 -` does: echo off, the hidden prompt, echo on
-/// afterwards, the card never displayed.
+/// card from a terminal exactly as `repair --ms1 -` does (FIX_seed_visible): the D1 prompt, the
+/// typed card shown, echo on throughout; the card still never reaches stderr.
 #[cfg(target_os = "linux")]
 #[test]
-fn inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
+fn inspect_ms1_on_stdin_terminal_is_shown() {
     let bin = assert_cmd::cargo::cargo_bin("mnemonic");
     let card = signet_ms1_card();
     let typed = format!("{card}\n\x04");
@@ -2062,7 +2137,7 @@ fn inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
         &bin,
         &["inspect", "--ms1", "-"],
         &[],
-        "Enter seed input (hidden)",
+        "Enter seed input; finish with EOF on a new line.",
         typed.as_bytes(),
     );
     assert_eq!(r.code, Some(0), "{}", r.stderr);
@@ -2073,15 +2148,51 @@ fn inspect_ms1_on_stdin_terminal_is_read_hidden_and_echo_restored() {
         r.stderr
     );
     assert!(
-        !String::from_utf8_lossy(&r.shown).contains(marker),
-        "the ms1 card was displayed: {:?}",
+        String::from_utf8_lossy(&r.shown).contains(marker),
+        "the typed ms1 card was not shown: {:?}",
         String::from_utf8_lossy(&r.shown)
     );
     assert!(
         r.stderr
-            .starts_with("Enter seed input (hidden); finish with EOF on a new line.\n"),
+            .starts_with("Enter seed input; finish with EOF on a new line.\n"),
         "{}",
         r.stderr
     );
     assert!(r.stdout.contains("kind: ms1"), "{}", r.stdout);
+}
+
+/// FIX_seed_visible SV-5 (D3, P09): the PASSPHRASE candidate list of
+/// `xpub-search passphrase-of-xpub --passphrase-candidates-file -` keeps its hidden prompt and
+/// echo off on a terminal, although it is read by the same stdin machinery as seeds.
+#[cfg(target_os = "linux")]
+#[test]
+fn passphrase_candidates_on_a_terminal_stay_hidden() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let r = run_on_a_terminal(
+        &bin,
+        &[
+            "xpub-search",
+            "passphrase-of-xpub",
+            "--phrase",
+            "@env:F687_SEED",
+            "--target-xpub",
+            XPUB_PW,
+            "--passphrase-candidates-file",
+            "-",
+        ],
+        &[("F687_SEED", SEED)],
+        "Enter seed input (hidden)",
+        b"TREZORMARK\n\x04",
+    );
+    assert!(
+        r.stderr.contains("Enter seed input (hidden)"),
+        "{}",
+        r.stderr
+    );
+    assert!(
+        !String::from_utf8_lossy(&r.shown).contains("TREZORMARK"),
+        "the typed candidate was displayed: {:?}",
+        String::from_utf8_lossy(&r.shown)
+    );
+    assert!(r.echo_after, "echo left off");
 }

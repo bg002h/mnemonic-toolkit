@@ -46,7 +46,7 @@ mnemonic convert \
 
 Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 (The phrase comes on stdin and both passphrases from the environment:
 `mnemonic` refuses a phrase or passphrase typed on the command line,
