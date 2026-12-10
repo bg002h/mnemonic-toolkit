@@ -2,7 +2,7 @@
 
 <!-- cspell:ignore handback BOOTSEL picotool qpzry tvdw khce -->
 
-The offline program of a Refugium sitting: `sit` makes or reads an approval's seeds and makes and checks their backups, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit or kit payload plan on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a kit payload plan from the sitting's result, and `erase-sealed` for the sealed payload of a sitting. `sit` runs only an approval that Refugium Wallet wrote: it makes or reads the seeds, finalizes the wallet, makes every backup on paper or on steel and reads each one back, and delivers its result only when every backup is checked. Steel copies are made in a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
+The offline program of a Refugium sitting: `sit` makes or reads an approval's seeds and makes and checks their backups, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit or kit payload plan on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a saved kit payload plan, and `erase-sealed` for the sealed payload of a sitting. `sit` runs only an approval that Refugium Wallet wrote: it makes or reads the seeds, finalizes the wallet, makes every backup on paper or on steel and reads each one back, and delivers its result only when every backup is checked. Steel copies are made in a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
 
 ---
 
@@ -646,10 +646,10 @@ mr-sitting kit-write --kit <FILE>
 
 | Flag | Purpose |
 |---|---|
-| `--kit <FILE>` | The kit payload plan file, from the sitting's result |
+| `--kit <FILE>` | A saved kit payload plan file (line 1 `refugium-kit-payload 1`); neither `sit` nor the current Refugium Wallet writes one |
 | `-h, --help` | Print help |
 
-`kit-write` writes the kit payload plan from the sitting's result to the SeedHammer's kit payload region (address `0x10D00000`) with `picotool load --verify`, the SeedHammer in BOOTSEL. It reads no secret and runs no hardening, lock, network test or logging-terminal check. It needs a RAM-only folder (`$XDG_RUNTIME_DIR` on tmpfs or ramfs; an empty value counts as not set; the `refugium-sitting` folder `sit` makes in it is not checked) for the one file picotool reads, `refugium-device-<pid>.bin`, which it overwrites with zeros and unlinks before it exits, also when a signal stops it. A signal (Ctrl-C, SIGTERM, SIGHUP) that comes before the device file is made stops the command there once its checks pass (ST-KIT-14; it then ends by the signal, which the shell reports as 128+N; a Ctrl-C while `picotool version` runs ends that run, and ST-KIT-09 says so); Ctrl-C in its terminal during a device step also ends picotool, and that step is reported as failed (ST-KIT-07); a signal sent to mr-sitting alone lets the step end, and the command reports its result. The plan is read strictly (ASCII lines: `refugium-kit-payload 1`, `set`, `payload <x> of <y>`, `digest`, `records`, then each card's `card <k> <kind>` and `record` lines, then `end`); its digest line is recomputed from its records.
+`kit-write` writes a saved kit payload plan to the SeedHammer's kit payload region (address `0x10D00000`) with `picotool load --verify`, the SeedHammer in BOOTSEL. It reads no secret and runs no hardening, lock, network test or logging-terminal check. It needs a RAM-only folder (`$XDG_RUNTIME_DIR` on tmpfs or ramfs; an empty value counts as not set; the `refugium-sitting` folder `sit` makes in it is not checked) for the one file picotool reads, `refugium-device-<pid>.bin`, which it overwrites with zeros and unlinks before it exits, also when a signal stops it. A signal (Ctrl-C, SIGTERM, SIGHUP) that comes before the device file is made stops the command there once its checks pass (ST-KIT-14; it then ends by the signal, which the shell reports as 128+N; a Ctrl-C while `picotool version` runs ends that run, and ST-KIT-09 says so); Ctrl-C in its terminal during a device step also ends picotool, and that step is reported as failed (ST-KIT-07); a signal sent to mr-sitting alone lets the step end, and the command reports its result. The plan is read strictly (ASCII lines: `refugium-kit-payload 1`, `set`, `payload <x> of <y>`, `digest`, `records`, then each card's `card <k> <kind>` and `record` lines, then `end`); its digest line is recomputed from its records.
 
 ### What it prints
 
@@ -666,6 +666,8 @@ mr-sitting kit-write --kit <FILE>
 > mr-sitting: \<path\> is a Refugium public kit, not a kit payload plan: kit-write writes only the plan mr-gui saves on its Engrave step (Save the kit payload plan…)
 
 (exit 2; it replaces ST-KIT-02 for a file whose line 1 is `# Refugium public kit v1`, the file `kit-view` reads.)
+
+Note: the Engrave step and the Save the kit payload plan… button this text names are no longer in Refugium Wallet, and neither it nor `sit` writes a kit payload plan file; `sit` engraves the steel plates itself. To open a public kit, use `kit-view`.
 
 **ST-KIT-03:**
 
@@ -729,11 +731,11 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 
 | Flag | Purpose |
 |---|---|
-| `--kit <FILE>` | The public kit file, or the kit payload plan file (the file `kit-write` takes): both come from the sitting's result |
+| `--kit <FILE>` | A public kit file (Refugium Wallet's "Export kit file" on a saved wallet, or `restore-sheet --public-out`), or a saved kit payload plan file (the file `kit-write` takes) |
 | `--network <NETWORK>` | The network of the decoded wallet description: `main`, `signet`, `testnet` or `regtest`; default `signet` |
 | `-h, --help` | Print help |
 
-`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, from the sitting's result) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
+`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
 
 The viewer's four views are listed on the left and chosen by key:
 
@@ -761,6 +763,8 @@ A card that cannot be decoded shows its reason under `D` (`Cannot decode key: <w
 **ST-QV-07:**
 
 > mr-sitting: \<file\> is neither a public kit nor a kit payload plan (line 1 is not "# Refugium public kit v1" or "refugium-kit-payload 1"): in mr-gui, on Backup kits, press View public kit, then Export kit file, and open the file it saves
+
+Note: the Backup kits screen and View public kit button this text names are no longer in Refugium Wallet. A public kit file now comes from Refugium Wallet's Restore screen (open the saved wallet, press Get public records from this wallet, View records, then Export kit file), or from `mr-sitting restore-sheet --public-out <NEW_FILE>`.
 
 **ST-QV-08:**
 
