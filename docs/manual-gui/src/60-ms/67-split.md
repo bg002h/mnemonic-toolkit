@@ -75,7 +75,7 @@ ASCII-space (`U+0020`) between chunks — the default.
 The BIP-39 mnemonic phrase to split. **Secret-bearing** —
 schema-`secret: true`. Mutually exclusive with
 [`--hex`](#ms-split-hex). The GUI renders this as a
-`SecretLineEdit` widget (masked text field); a non-empty value
+`SecretLineEdit` widget (a text field that shows what you type); a non-empty value
 triggers the run-confirm modal at click-Run time. A literal `-`
 value reads the phrase from stdin.
 
@@ -212,7 +212,7 @@ any wallet derived from it.
 
 1. **ms** tab; pick **Split (BIP-93 codex32 K-of-N share
    splitter)**.
-2. `--hex` (masked): enter `00000000000000000000000000000000`.
+2. `--hex` (it shows the digits): enter `00000000000000000000000000000000`.
    The conditional engine disables `--phrase` and ignores
    `--language`.
 3. `--threshold`: `2`. `--shares`: `3`.

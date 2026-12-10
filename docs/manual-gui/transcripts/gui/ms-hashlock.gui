@@ -1,8 +1,8 @@
 [ ms > hashlock ]
-  --hashlock-phrase              text  (required, secret) -> <masked> [reveal] [load]
+  --hashlock-phrase              text  (required, secret) -> <shown> [load]
   --hashlock-phrase-stdin        checkbox  (secret) -> [ ] off [disabled]
   --kind                         dropdown[(choose),sha256,hash256,ripemd160,hash160,all kinds -- lookup only]  -> <empty>
-  --hex                          text  (required, secret) -> <masked> [reveal] [load]
+  --hex                          text  (required, secret) -> <shown> [load]
   --in                           path  (required) -> <empty> [browse:open]
   --random                       checkbox  (required) -> [ ] off
   --method                       dropdown[hardened,sha256]  -> hardened [disabled]
@@ -13,5 +13,5 @@
   --group-size                   number  -> <unset>
   --separator                    dropdown[space]  -> space
   --phrase-looks-like-digest-ok  checkbox  -> [ ] off
-  ms1                            positional  (required, secret) -> <masked> [reveal] [load]
+  ms1                            positional  (required, secret) -> <shown> [load]
   [ Run ]

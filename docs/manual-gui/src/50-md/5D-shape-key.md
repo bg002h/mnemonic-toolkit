@@ -31,7 +31,7 @@ compared (a card cannot carry one).
 (`md: shape-key: not a descriptor: public keys must be …`, exit 2),
 but by then the key would already have been on screen. So the GUI
 checks the field's content: when any key-shaped part of it reads as a
-private extended key (`xprv`, `tprv`, …), the field is masked, never
+private extended key (`xprv`, `tprv`, …), the field shows it as typed, never
 saved with the session, shown as `••••` in the Preview, and **Run is
 refused** with `private-key-in-public-field` (before v0.68.0 the run asked
 for confirmation and went ahead). The **Copy command**

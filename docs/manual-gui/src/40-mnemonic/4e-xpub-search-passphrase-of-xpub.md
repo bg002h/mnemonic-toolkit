@@ -12,8 +12,8 @@ form under the **mnemonic** tab's subcommand selector.
 \index{mnemonic xpub-search passphrase-of-xpub}
 
 This mode takes secret seed + passphrase material. The GUI renders the
-secret inputs as masked `SecretLineEdit` widgets, and the literal
-secret is never drawn on screen — private channels on Linux; on macOS and Windows the field is disabled (see
+seed inputs as `SecretLineEdit` widgets that show what you type, the passphrase input as a masked one, and the literal
+secret is never drawn in the Preview or the run-confirm modal — private channels on Linux; on macOS and Windows the field is disabled (see
 [§14 Defense 2](#secret-handling)). Read-only verification: **no
 private keys reach stdout.**
 
@@ -49,7 +49,7 @@ The master BIP-39 phrase, supplied inline. Part of the seed-intake
 mutex — exactly one of `--phrase` / `--phrase-stdin` / `--ms1` /
 `--ms1-stdin` (or a positional `ms1`) is required. Inline use emits
 the argv-leakage advisory; prefer `--phrase-stdin`. The GUI renders
-this as a masked `SecretLineEdit`.
+this as a `SecretLineEdit` that shows what you type.
 
 ## `--phrase-stdin` {#mnemonic-xpub-search-passphrase-of-xpub-phrase-stdin}
 
@@ -61,7 +61,7 @@ other seed-intake rows; single-stdin-per-invocation.
 An `ms1` card carrying BIP-39 entropy, supplied inline. Inline use
 emits the argv-leakage advisory; prefer `--ms1-stdin`. Auto-fire BCH
 repair applies only to the `--ms1` decode-failure path. The GUI
-renders this as a masked `SecretLineEdit`.
+renders this as a `SecretLineEdit` that shows what you type.
 
 ## `--ms1-stdin` {#mnemonic-xpub-search-passphrase-of-xpub-ms1-stdin}
 

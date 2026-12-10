@@ -116,7 +116,7 @@ before it, so a descriptor can never be read as a flag.
 (`md: decompose: this is not a descriptor md can parse …`, exit 2), but
 by then it would have been on screen. So when any key-shaped part of
 the value reads as a private extended key (`xprv`, `tprv`, …), the GUI
-masks the field, never saves it with the session (no positional is
+shows the field as typed, never saves it with the session (no positional is
 saved), shows it as `••••` in the Preview, and **refuses Run** with
 `private-key-in-public-field` (the same refusal as the `mnemonic`
 public fields; before v0.68.0 it asked for confirmation and ran). The
@@ -153,4 +153,4 @@ wpkh(@0/84'/0'/0'/<0;1>/*)
 | Both | clap `cannot be used with`, exit 64 (the GUI greys `--in`) |
 | Two descriptors (a receive/change pair) | `md: decompose: decompose takes ONE descriptor and 2 were supplied. …`, exit 2 — combine them into one `<0;1>` descriptor first |
 | A BIP-388 template (`@0`, `@1`, …) instead of a descriptor | md, exit 2: a template goes to `md encode` |
-| A private key in the descriptor | md, exit 2; the GUI masks it first |
+| A private key in the descriptor | md, exit 2; the GUI refuses the run first |

@@ -18,7 +18,7 @@ account path; for an `xpub=` source the xpub *is* the account key, so
 The worked example in this chapter uses a public account-level xpub —
 no secret material. When you supply a `phrase=` / `entropy=` /
 `seedqr=` seed source instead, the GUI renders the secret value as a
-masked `SecretLineEdit`, and the run-confirm modal shows only a private
+`SecretLineEdit` that shows what you type, and the run-confirm modal shows only a private
 reference on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels)). Use the
 canonical all-`abandon` test vector for practice; **never fund** a
@@ -50,8 +50,8 @@ secret values support `@env:VAR` and `-` (stdin). In a GUI field, `@env:VAR` is 
 supplying them is an error). `electrum-phrase=` (v0.47.0+) derives
 Electrum's own native-seed addresses (not BIP-39/BIP-44); the script
 type is fixed by the Electrum seed version. The GUI renders this as a
-Text widget; for a secret source the value sub-field flips to a masked
-`SecretLineEdit`.
+Text widget; for a secret source the value sub-field flips to a
+`SecretLineEdit` that shows what you type.
 
 ## `--address-type` {#mnemonic-addresses-address-type}
 

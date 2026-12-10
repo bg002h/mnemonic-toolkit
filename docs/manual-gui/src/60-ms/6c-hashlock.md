@@ -9,7 +9,7 @@ the preimage is the secret that later unlocks that path.
 The form handles a secret, and treats it as one:
 
 - The phrase, [`--hex`](#ms-hashlock-hex) and the `ms1` positional
-  are secret fields: masked and never saved, and a run with one of
+  are secret fields: they show what you type, are never saved, and a run with one of
   them filled asks for confirmation.
 - On Linux each goes to `ms` over standard input, never on the
   command line (see [Secret channels](#secret-channels)): the phrase

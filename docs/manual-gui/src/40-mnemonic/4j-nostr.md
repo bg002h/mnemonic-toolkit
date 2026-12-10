@@ -17,8 +17,8 @@ normalization negates the key.
 
 :::danger
 The worked examples use public NIP-19 test keys (no funds). When you
-supply an `nsec` via `--secret`, the GUI renders it as a masked
-`SecretLineEdit` and the run-confirm modal shows only a private reference on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). WIF output is private-key material
+supply an `nsec` via `--secret`, the GUI renders it as a
+`SecretLineEdit` that shows what you type, and the run-confirm modal shows only a private reference on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). WIF output is private-key material
 — the toolkit emits the `warning: stdout carries private key material`
 advisory. **Never engrave or fund** a wallet from a published-key
 example.
@@ -112,8 +112,8 @@ The address/descriptor script type: `p2pkh` / `p2wpkh` /
 The secret key: `nsec1…` (NIP-19 bech32) or 64-hex scalar. Adds a
 WIF + `electrum:` line (non-taproot script types only). Inline use emits
 the argv-leakage advisory; prefer `--secret-stdin` / `--secret-file`.
-One of the required key-source group. The GUI renders this as a masked
-`SecretLineEdit`.
+One of the required key-source group. The GUI renders this as a
+`SecretLineEdit` that shows what you type.
 
 ## `--secret-file` {#mnemonic-nostr-secret-file}
 

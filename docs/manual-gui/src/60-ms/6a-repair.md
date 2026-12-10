@@ -107,7 +107,7 @@ derived from it.
 :::
 
 1. **ms** tab; pick **Repair (BCH error correction)**.
-2. [`--ms1`](#ms-repair-ms1) (masked): paste a valid canonical
+2. [`--ms1`](#ms-repair-ms1) (it shows the card): paste a valid canonical
    `ms1` with one character corrupted (here position 17 `q` → `z`):
 
    ```text

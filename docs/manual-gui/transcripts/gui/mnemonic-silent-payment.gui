@@ -7,7 +7,7 @@
   --no-auto-repair    checkbox  -> [ ] off
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
-  --secret            text  (secret) -> <masked> [reveal] [load]
+  --secret            text  (secret) -> <shown> [load]
   --secret-file       path  -> <empty> [browse:open]
   --secret-stdin      checkbox  (secret) -> [ ] off [disabled]
   [ Run ]

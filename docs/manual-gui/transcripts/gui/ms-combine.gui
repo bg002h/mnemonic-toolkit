@@ -2,5 +2,5 @@
   --to    dropdown[phrase,entropy,ms1]  -> phrase
   --json  checkbox  -> [ ] off
   --in    path  (required) -> <empty> [browse:open]
-  shares  positional...  (required, secret) -> <masked> [reveal] [load]
+  shares  positional...  (required, secret) -> <shown> [load]
   [ Run ]

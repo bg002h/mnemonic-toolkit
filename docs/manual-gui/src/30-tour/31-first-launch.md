@@ -17,7 +17,7 @@ first launch the window opens with three panels — a top **tab strip**,
 a central **form**, and an **output panel** (each described below). The
 default tab is `mnemonic` with the `bundle` subcommand selected; the
 central form's generated structural render (from the pinned
-`gui-render`, secret fields masked) is:
+`gui-render`, seed fields shown, passphrase fields masked) is:
 
 ```{.text include="gui/mnemonic-bundle.gui"}
 (structural form render — generated from the pinned renderer at build time)

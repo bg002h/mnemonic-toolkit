@@ -14,7 +14,7 @@ The worked examples in this chapter use the canonical all-`abandon`
 BIP-39 test vector. **Never engrave or fund** a wallet derived
 from this phrase — chain watchers have swept it continuously since
 2017. The literal secret — including a BIP-39 phrase on the slot editor's
-secret-bearing rows — is never drawn on screen: on Linux each goes to
+secret-bearing rows — is never drawn in the Preview or the run-confirm modal: on Linux each goes to
 `mnemonic` privately and the run-confirm modal shows only a reference
 (`--slot @0.phrase=-`, or `@env:MNEMONIC_GUI_S1` and so on for a second secret); on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the exact
 masking semantics and the residual flag-name exposure). The
@@ -609,7 +609,7 @@ have the cosigner's public material only).
    templates (FOLLOWUP `gui-bundle-multisig-flags-conditional`).
 4. In the slot editor, the seeded default row is `@0` with
    subkey `xpub`. Change subkey to `phrase` (the row's value
-   field flips to a masked `SecretLineEdit`).
+   field flips to a `SecretLineEdit` that shows what you type).
 5. Type or paste the canonical phrase into the value field:
 
    ```text

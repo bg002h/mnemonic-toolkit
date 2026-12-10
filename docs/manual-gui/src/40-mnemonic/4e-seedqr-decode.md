@@ -12,7 +12,7 @@ decodes to the canonical all-`abandon` test vector. **Never engrave or
 fund** any wallet recovered from a demonstration payload. A real SeedQR
 payload IS secret-equivalent to the seed it encodes; the value pasted
 into `--from seedqr=` (and the recovered phrase on stdout) is master
-key material. The secret is never drawn on screen — a private reference
+key material. The secret is never drawn in the Preview or the run-confirm modal — a private reference
 in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels));
 the cold/airgapped operational practice remains good hygiene for every
@@ -41,7 +41,7 @@ Under `--variant standard` (default) the value is a numeric digit
 string (48 / 60 / 72 / 84 / 96 ASCII digits — 12 / 15 / 18 / 21 /
 24-word phrases). Under `--variant compact` the value is lowercase hex
 of the raw BIP-39 entropy bytes (32 hex chars = 12-word; 64 hex chars =
-24-word). The value editor renders as a masked `SecretLineEdit`; the
+24-word). The value editor renders as a `SecretLineEdit` that shows what you type; the
 composite paste-warn, argv-mask, and run-confirm protections key on the
 secret-bearing `seedqr` node type.
 
@@ -83,7 +83,7 @@ editor.
 **DEPRECATED** (v0.31.6). The original digit-string input (Standard
 variant only). Still accepted, but the toolkit emits a stderr
 deprecation notice directing to `--from seedqr=`. The GUI renders this
-as a masked `SecretLineEdit` (the digit string is secret-bearing) but
+as a `SecretLineEdit` that shows what you type (the digit string is secret-bearing) but
 the field is retained only for backward compatibility — prefer the
 `--from seedqr=` composite. Mutually exclusive with `--from` (clap-level
 `conflicts_with`; exit 64). Exactly one of `--from seedqr=` or

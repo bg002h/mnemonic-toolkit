@@ -17,7 +17,7 @@ The four subcommands follow the form scaffolding described in [chapter 31](#firs
 
 ## The stdin field {#mt-stdin-field}
 
-A signed transaction, and the `mt1` strings made from it, are bearer material, so every `mt` verb reads its main input on stdin. Each form has one multi-line **masked** field for it (a row marked `[ stdin field ]` in the render): what you type or paste is sent on the child's standard input and never on the command line, and is never saved. One trailing line end is dropped; a second one is refused. While the field holds text, `--in` is greyed out, because the CLI would read the `--in` file and ignore what you typed. Off Linux the field is disabled and says to give the file in `--in`.
+A signed transaction, and the `mt1` strings made from it, are bearer material, so every `mt` verb reads its main input on stdin. Each form has one multi-line field that shows what you type for it (a row marked `[ stdin field ]` in the render): what you type or paste is sent on the child's standard input and never on the command line, and is never saved. One trailing line end is dropped; a second one is refused. While the field holds text, `--in` is greyed out, because the CLI would read the `--in` file and ignore what you typed. Off Linux the field is disabled and says to give the file in `--in`.
 
 ## Output masking {#mt-output-masking}
 

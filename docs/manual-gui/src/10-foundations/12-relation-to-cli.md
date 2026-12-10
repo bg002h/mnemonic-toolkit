@@ -31,8 +31,8 @@ When you click **Run**, the GUI:
 3. Captures stdout, stderr, and exit code; renders them into the
    output panel at the bottom of the window.
 
-Secrets enter through the GUI's `SecretLineEdit` widget (a masked
-text field). On Linux the GUI never puts one on the command line: it
+Secrets enter through the GUI's `SecretLineEdit` widget (a text field
+that shows a typed seed and masks a passphrase). On Linux the GUI never puts one on the command line: it
 hands each secret to the CLI through the CLI's own private spellings —
 standard input (`--passphrase-stdin`), a pipe, or, last, an
 environment variable of the child (`--passphrase @env:MNEMONIC_GUI_S0`).

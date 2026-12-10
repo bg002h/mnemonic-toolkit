@@ -14,8 +14,8 @@ Combine** form on the `mnemonic` tab. A recovered single-string `ms1`
 The worked example recombines the shares of the canonical zero-entropy
 master. **Never engrave or fund** any recovered wallet from a
 demonstration share set. Each `--share` input, and the recovered secret
-on stdout, is master key material. The shares are never drawn on
-screen — private references in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Combining shares re-materialises the single point
+on stdout, is master key material. The shares are never drawn in
+the Preview or the run-confirm modal — private references in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Combining shares re-materialises the single point
 of failure — do it on an airgapped machine and re-disperse afterward.
 :::
 
@@ -56,11 +56,11 @@ ASCII space between groups (default).
 ## `--share` {#mnemonic-ms-shares-combine-share}
 
 The repeating share input. Required; supply at least K shares. The GUI
-renders this as a repeating row of masked `SecretLineEdit` fields with
+renders this as a repeating row of `SecretLineEdit` fields that show what you type, with
 a **+ Add share** button — one share string per row. At most ONE share
 may be `-` (read that share from stdin). Each inline value emits a
-per-occurrence argv-leakage advisory; the value editors are masked
-because the share SET is secret-equivalent.
+per-occurrence argv-leakage advisory; the value editors are
+secret fields because the share SET is secret-equivalent.
 
 `combine` rejects: fewer than K shares (a codex32 "threshold not passed"
 refusal), a repeated share index, a mixed identifier / threshold /
@@ -169,7 +169,7 @@ plain recovered-secret line.
    subcommand selector.
 2. Add two `--share` rows and paste two of the three shares emitted by
    the [`ms-shares-split`](#mnemonic-ms-shares-split) worked example into
-   the masked value editors.
+   the value editors (they show the shares).
 3. Leave `--to` at its default `phrase` and `--language` at `english`.
 4. On Linux the `Preview:` line resembles (the first share goes over stdin,
    the next through its own environment variable; on macOS and Windows the

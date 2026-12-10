@@ -37,6 +37,6 @@ wallet derived from them has been swept by chain watchers.
 > **Never engrave these phrases. Never fund them. Never type a real
 > seed into a networked machine.** They exist here only so the book —
 > and its CI corpus — is fully reproducible. When you run these
-> journeys for real, you substitute your own seed; the GUI masks it in
-> every field, preview, modal, and output line, exactly as the
+> journeys for real, you substitute your own seed; the GUI shows it as you type, in the
+> input field only, and masks it in every preview, modal, and output line, exactly as the
 > Orientation chapter describes.

@@ -15,7 +15,7 @@ The worked examples reuse the canonical all-`abandon` BIP-39 test
 vector. **Never engrave or fund** the wallets verified here — the
 phrase is public. The literal secret — the master `ms1`, any `--passphrase`, any
 secret-bearing `--slot` row, and the `--from` own-seed — is never
-drawn on screen: on Linux each goes to `mnemonic` privately and the
+drawn in the Preview or the run-confirm modal: on Linux each goes to `mnemonic` privately and the
 run-confirm modal shows only references; on macOS and Windows the field is disabled (see
 [§14 Defense 2](#secret-handling) for the masking semantics). The
 cold-node operational practice remains good hygiene for every
@@ -25,7 +25,7 @@ load-bearing element of the on-screen security model.
 
 > **GUI form:** see [GUI Forms › mnemonic › verify-bundle](#gui-form-mnemonic-verify-bundle).
 
-**Cards (any kind).** The form also has a block of masked rows where you can paste cards of any kind and press **Sort into fields**; each card moves to the end of its `--ms1`, `--mk1` or `--md1` field, and the order of the cards is the cosigner order (see [Cards (any kind)](#gui-cards-intake)). While `--bundle-json` is set the three card fields are disabled and a sort is refused; clear `--bundle-json` first.
+**Cards (any kind).** The form also has a block of rows (they show what you type) where you can paste cards of any kind and press **Sort into fields**; each card moves to the end of its `--ms1`, `--mk1` or `--md1` field, and the order of the cards is the cosigner order (see [Cards (any kind)](#gui-cards-intake)). While `--bundle-json` is set the three card fields are disabled and a sort is refused; clear `--bundle-json` first.
 
 ## Outline {#mnemonic-verify-bundle-outline}
 
@@ -390,7 +390,7 @@ The GUI renders this as a Text widget.
 
 Per-slot `ms1` card. Repeating flag — one occurrence per slot.
 Schema-`secret: true`. The card encodes the BIP-39 entropy plus a
-checksum; the secret is never drawn on screen (a private reference in
+checksum; the card is never drawn in the Preview or the run-confirm modal (a private reference in
 the run-confirm modal on Linux; on macOS and Windows the field is disabled).
 
 The empty string is the **watch-only sentinel** (`--ms1 ""` for
