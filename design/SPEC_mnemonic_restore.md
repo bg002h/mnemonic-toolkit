@@ -41,7 +41,7 @@
 
 **Output:**
 - `--format <CliExportFormat>` — importable payload via an `export-wallet` emitter (11-value enum, `export_wallet.rs:22-46`). **I1/I-A fold: `--format` REQUIRES `--template Some` (one type)** — emitters are one-descriptor-in/one-out; `--format` with `--template None` (the all-4 default) → `ToolkitError::ModeViolation` **exit 2** (NOT `BadInput`/exit 1 — code pinned). Default (no `--format`) = descriptor inline in the verify-doc.
-- `--json` — structured (seed redacted). `--output <FILE>`. `--count <n>` — first-receive addresses per type (default 1).
+- `--json` — structured (seed redacted). `--out <FILE>` (renamed from `--output`, no alias; FIX_stdio_contract D6). `--count <n>` — first-receive addresses per type (default 1).
 
 ---
 

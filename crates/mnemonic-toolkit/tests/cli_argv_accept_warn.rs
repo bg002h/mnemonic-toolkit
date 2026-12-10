@@ -423,10 +423,10 @@ fn r_tk15_verify_nonce_from_ms1_is_taken() {
     assert!(!leaks(S, &err), "{err}");
 }
 
-/// The `--output` value of restore is a file name, never an ms1 read.
+/// The `--out` value of restore is a file name, never an ms1 read.
 #[test]
 fn r_tk16_restore_output_value_is_not_taken() {
-    // In a temporary directory: the --output value is a real file name.
+    // In a temporary directory: the --out value is a real file name.
     let d = tempfile::tempdir().unwrap();
     let o = Command::cargo_bin("mnemonic")
         .unwrap()
@@ -439,7 +439,7 @@ fn r_tk16_restore_output_value_is_not_taken() {
             "signet",
             "--scheme",
             "bip84",
-            "--output",
+            "--out",
             S,
         ])
         .write_stdin(format!("{PHRASE}\n"))
@@ -449,7 +449,7 @@ fn r_tk16_restore_output_value_is_not_taken() {
     assert_eq!(o.status.code(), Some(0), "{err}");
     assert!(
         d.path().join(S).is_file(),
-        "the --output value is used as the path"
+        "the --out value is used as the path"
     );
     assert!(
         err.starts_with(&block(&[w_s(9, 50, false)], &[FROM_MS1_LINE])),

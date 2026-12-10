@@ -1,12 +1,12 @@
 //! v0.42.0 — `mnemonic export-wallet --format descriptor`.
 //!
 //! Emits the bare canonical multipath `<descriptor>#<checksum>` on one line
-//! (stdout or `--output <file>`), no wallet-file wrapper. Works for single-sig
+//! (stdout or `--out <file>`), no wallet-file wrapper. Works for single-sig
 //! AND multisig (unlike `--format green`, which refuses multisig).
 //!
 //! See `design/SPEC_export_wallet_format_descriptor.md` §7 (tests 1-6):
 //!   1 single-sig (smoke + exact)   4 flags-ignored
-//!   2 multisig (NOT refused)       5 --output
+//!   2 multisig (NOT refused)       5 --out
 //!   3 round-trip (from-import-json) 6 partition guard (in src unit test)
 //!   + taproot via direct --descriptor passthrough (R0-M3: from-import-json
 //!     refuses taproot, so taproot reaches --format descriptor only here).
@@ -360,7 +360,7 @@ fn export_descriptor_ignores_range_and_timestamp() {
     );
 }
 
-/// SPEC §7 test 5 — `--output <file>` writes the one-line descriptor
+/// SPEC §7 test 5 — `--out <file>` writes the one-line descriptor
 /// (single trailing `\n` added by the write tail; emit returns no newline).
 #[test]
 fn export_descriptor_to_output_file() {
@@ -378,7 +378,7 @@ fn export_descriptor_to_output_file() {
             &format!("@0.xpub={ACCT_XPUB_BIP84}"),
             "--format",
             "descriptor",
-            "--output",
+            "--out",
             path.to_str().unwrap(),
         ])
         .assert()

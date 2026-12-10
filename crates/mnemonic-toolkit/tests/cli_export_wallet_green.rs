@@ -37,7 +37,7 @@ fn cell_1_green_singlesig_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -184,7 +184,7 @@ fn cell_5_green_general_taproot_refuses() {
             "green",
             "--descriptor",
             &desc,
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -216,7 +216,7 @@ fn cell_6_green_single_leaf_taproot_refuses() {
             "green",
             "--descriptor",
             &desc,
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -257,7 +257,7 @@ fn cell_7_green_bip86_keypath_emission_unchanged() {
             "@0.path=m/48'/0'/0'/2'",
             "--slot",
             &format!("@0.fingerprint={COSIGNER_A_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -292,7 +292,7 @@ fn cell_3_green_descriptor_includes_checksum() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()

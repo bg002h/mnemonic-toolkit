@@ -333,7 +333,7 @@ fn origin_warn_output_file() {
     let d = r2_descriptor();
     let o = export(
         "descriptor",
-        &["--descriptor", &d, "--output", file.to_str().unwrap()],
+        &["--descriptor", &d, "--out", file.to_str().unwrap()],
     );
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(o.stdout.is_empty());

@@ -403,9 +403,9 @@ pub(crate) fn build_missing_fields_refusal(format: &str, missing: &[MissingField
 /// artifact. Returns `String` (not `Value`) because all six new formats and
 /// the two existing formats produce text; JSON formats thin-wrap their
 /// `serde_json::Value` builder with `to_string_pretty`. The caller writes
-/// the returned bytes directly to stdout / `--output <path>`.
+/// the returned bytes directly to stdout / `--out <path>`.
 ///
-/// `extension`: file-extension hint for `--output <path>` validation /
+/// `extension`: file-extension hint for `--out <path>` validation /
 /// suggestion; it takes the inputs because a format may emit more than one
 /// form (`coldcard-edge`: text, or JSON with `--wallet-name`). `"json"` for Bitcoin Core / BIP-388 / Sparrow / Specter /
 /// Electrum / Coldcard generic; `"txt"` for Coldcard multisig / Jade / Green.

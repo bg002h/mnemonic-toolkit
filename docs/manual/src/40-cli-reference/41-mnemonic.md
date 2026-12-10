@@ -1602,7 +1602,7 @@ mnemonic export-wallet [OPTIONS]
 | `--account <ACCOUNT>` | account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--slot <SLOT>` | repeating `@N.<subkey>=<value>`; subkeys: `phrase`, `seedqr`, `entropy`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv` (secret-bearing subkeys, including `seedqr`, are refused by `export-wallet`'s watch-only validator per SPEC §3). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (since bug hunt 2026-11-25: the exported origin used to be the default even for, say, a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 default). Every format writes each slot's own origin path (`m` for a master key), never the template default in its place; before 2026-11-25 the Sparrow, Electrum and Coldcard files wrote the template default for single-sig, and for a multisig slot with an empty path. |
 | `--format <FORMAT>` | `bitcoin-core` (default) / `bitcoin-core-addresses` / `bip388` / `coldcard` / `coldcard-multisig` / `jade` / `sparrow` / `specter` / `electrum` / `green` / `bsms` (v0.27.0) / `descriptor` (v0.42.0) — bare canonical descriptor string + BIP-380 checksum (`<descriptor>#<checksum>`), no wallet-file wrapper / `coldcard-edge` — taproot multisig for Coldcard's **experimental Edge firmware**, see "Coldcard Edge (taproot multisig)" below. **`coldcard`** / **`coldcard-multisig`** refuse `tr-multi-a` / `tr-sortedmulti-a` (mainline Coldcard firmware cannot import taproot multisig) and point to `coldcard-edge`. **`bitcoin-core-addresses`** emits an `addr()` WATCH LIST instead of a descriptor — see "Watching a wallet Core will not describe" below. **`electrum`** refuses every taproot template (`bip86`, `tr-multi-a`, `tr-sortedmulti-a`; exit 2): Electrum reads a plain-xpub `standard` wallet as p2pkh and has no taproot multisig wallet type, so use `bitcoin-core` or `descriptor` for taproot multisig (`sparrow` takes `bip86` only). **`bip388`** refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key (`--taproot-internal-key nums`, or a `--descriptor` `tr(<NUMS hex>,…)`), which is a literal key and not an `@N` placeholder, and a wallet that uses one public key more than once (BIP-388 requires pairwise distinct `keys_info` keys, whatever their origins), and a `--descriptor` key with a derivation step before `/<0;1>/*` (e.g. `xpub/5/<0;1>/*`; a BIP-388 key entry is an xpub with no path after it); use `descriptor` or `bitcoin-core` for these wallets |
-| `--output <OUTPUT>` | output path (`-` = stdout, default). The path must be NEW: a path that already exists (a file, the file that supplied `--from-import-json -` on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>: already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
+| `--out <FILE>` | output path (`-` = stdout, default; renamed from `--output`, which is now refused, exit 64). The path must be NEW: a path that already exists (a file, the file that supplied `--from-import-json -` on stdin, a link, `/dev/null`) is refused with exit 32 (`the --out file already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
 | `--range <RANGE>` | Bitcoin Core `range` field; comma-separated; default `0,999` |
 | `--timestamp <TIMESTAMP>` | Bitcoin Core `timestamp` field; `0` (default; rescan from genesis to discover an existing key's funds), `now`, or unix seconds |
 | `--bitcoin-core-version <BITCOIN_CORE_VERSION>` | 24 or 25 (default 25) |
@@ -1700,7 +1700,7 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
 - **Output.** The one-line descriptor, byte-identical to `--format
   descriptor`. With `--wallet-name` (1-30 printable ASCII) it is
   `{"name":"…","desc":"…"}` JSON instead; a name lifted from a BIP-388
-  `--descriptor` does not select JSON. An `--output` file that does not end in
+  `--descriptor` does not select JSON. An `--out` file that does not end in
   `.txt` / `.json` (any case) gets a warning, since Edge's picker lists only
   those; for the plain form, so does a name whose part up to its first dot is
   not 1-30 printable ASCII (Edge names the wallet after the file).
@@ -1858,7 +1858,7 @@ channels that keep the seed off the argv.
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
 | `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |
-| `--output <OUTPUT>` | write the stdout content to a NEW `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr. The path must not exist: an existing path (a file, the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>: already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
+| `--out <FILE>` | (renamed from `--output`, which is now refused, exit 64) write the stdout content to a NEW `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr. The path must not exist: an existing path (a file, the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`the --out file already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
 | `--help` | print help |
@@ -2122,7 +2122,7 @@ of that fingerprint:
   | | refused mismatch (exit 1) | asserted origin (exit 4) |
   |---|---|---|
   | stderr | `✗ MISMATCH`, then `error: restore: <reference> mismatch …` | `WARNING: … is asserted by you, not on the card`, then `UNVERIFIED: an origin path is asserted by you, not on the card (@N m/…); exit 4 here means verify before trusting, not a mismatch. …` |
-  | stdout / `--output` | nothing written | the wallet (text, `--format` payload or `--json`) |
+  | stdout / `--out` | nothing written | the wallet (text, `--format` payload or `--json`) |
   | `--json` | no JSON object (the error is on stderr only) | `verification.status` is `"unverified"`, and `cosigner_keys[].origin_source` is `"asserted"` for the stated keys |
 
   Under `--allow-mismatch` a mismatch is written instead, with
@@ -2645,7 +2645,7 @@ mnemonic electrum-decrypt --ciphertext <VALUE|-> (--decrypt-password <VAL> | --d
 | `--decrypt-password <VALUE>` | decryption password; `-` reads stdin, `@env:VAR` the environment (the `--passphrase` rule); any other value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. Exactly one password form is required |
 | `--decrypt-password-file <PATH>` | read the password from a file (single trailing newline stripped). `-` reads stdin; a file named `-` is `./-`. |
 | `--decrypt-password-stdin` | read the password from stdin (raw, NULL-byte preserving); single stdin per invocation (mutually exclusive with `--ciphertext -`) |
-| `--json-out <PATH>` | emit a JSON envelope (`{schema_version, operation, plaintext}`; no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
+| `--json-out <PATH>` | emit a JSON envelope (`{schema_version, operation, plaintext}`; no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is the `--decrypt-password-file` file (the same path, a symlink or a hard link) is refused with exit 8 before anything is read or written (on Windows: the same path or a symlink). |
 | `--help` | print help |
 
 The three password forms are mutually exclusive and exactly one is
@@ -2701,7 +2701,7 @@ mnemonic final-word --from <phrase=<value-or-->> [--language <LANGUAGE>] [--json
 |---|---|
 | `--from <phrase=<value-or-->>` | partial phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<N-1 words>` form is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--language <LANGUAGE>` | BIP-39 wordlist; one of `english` / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish` (default `english`) |
-| `--json-out <PATH>` | side-effect: write a versioned JSON envelope to `<PATH>` in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
+| `--json-out <PATH>` | side-effect: write a versioned JSON envelope to `<PATH>` in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
 | `--help` | print help |
 
 ### Worked example
@@ -2787,7 +2787,7 @@ mnemonic seed-xor combine --share <phrase=<value-or-->> ... --shares <N> [OPTION
 | `--shares <N>` | number of shares to emit; must be >= 2 |
 | `--language <LANGUAGE>` | BIP-39 wordlist: `english` (default) / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish` |
 | `--deterministic-from-master` | use Coldcard's SHA256d-deterministic share generation instead of OS CSPRNG; required for byte-equal Coldcard hardware interop |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope to PATH (does NOT replace stdout): a new file, owner-only; an existing path is refused (exit 32, `--json-out <PATH>: already exists; refusing to overwrite it (name a new file, or remove the old one first)`), and nothing is written. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope to PATH (does NOT replace stdout): a new file, owner-only; an existing path is refused (exit 32, `the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)`), and nothing is written. |
 | `--help` | print help |
 
 ### `seed-xor combine` flags
@@ -2797,7 +2797,7 @@ mnemonic seed-xor combine --share <phrase=<value-or-->> ... --shares <N> [OPTION
 | `--share <phrase=<value-or-->>` | share phrase; repeating; at most ONE may be `phrase=-` (single stdin per invocation); use `phrase=@env:VAR` for each further share. An inline `phrase=<value>` on argv is refused unless `--allow-argv-secret` is given |
 | `--shares <N>` | asserted share count; MUST equal the number of `--share` flags (hard refusal on mismatch — catches cardinality omissions, NOT substitution) |
 | `--language <LANGUAGE>` | BIP-39 wordlist of inputs + output (default `english`) |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
 | `--help` | print help |
 
 ### Worked example
@@ -2946,7 +2946,7 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | `--group <N,T>` | repeating group spec (`<member_count>,<member_threshold>`); position in argv = SLIP-39 `group_idx` |
 | `--iteration-exponent <E>` | PBKDF2 cost; iterations = 10000 · 2^E (range 0..=15, default 0); E ≥ 5 emits a perf advisory |
 | `--language <LANGUAGE>` | BIP-39 wordlist of input phrase; ignored for `entropy=` inputs |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout shares): a new file, owner-only; an existing path is refused (exit 32, `--json-out <PATH>: already exists; refusing to overwrite it (name a new file, or remove the old one first)`), and nothing is written. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout shares): a new file, owner-only; an existing path is refused (exit 32, `the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)`), and nothing is written. |
 | `--help` | print help |
 
 ### `slip39 combine` flags
@@ -2954,11 +2954,11 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | Flag | Purpose |
 |---|---|
 | `--share <slip39-mnemonic-or->` | repeating share input; at most ONE may be `-` (stdin); use `@env:VAR` for each further share. An inline share on argv is refused unless `--allow-argv-secret` is given |
-| `--passphrase <P>` | SLIP-39 passphrase used at split time; `-` reads stdin, `@env:VAR` the environment |
+| `--passphrase <P>` | SLIP-39 passphrase used at split time; `-` reads stdin, `@env:VAR` the environment. One with a character outside printable ASCII (32-126), which SLIP-39 does not allow, is used as given, with a warning on stderr after a successful combine |
 | `--passphrase-stdin` | read `--passphrase` from stdin (incompatible with any `--share -`) |
 | `--to <entropy\|phrase>` | output shape (default `entropy`); `phrase` emits a BIP-39 mnemonic per `--language` |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `--to phrase`; ignored for `--to entropy` |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's mode included. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
 | `--help` | print help |
 
 ### Worked examples
@@ -3211,7 +3211,7 @@ envelope.
 
 `split --json-out` writes a new file, owner-only (mode 0600 on Unix); an existing
 path is refused (exit 32). `combine --json-out`
-writes its file owner-only (mode 0600), an existing file's mode included.
+writes its file owner-only (mode 0600), an existing file's mode included, and prints `mnemonic: replaced <PATH>` (the path as a shell word) when it replaces one.
 
 ### Refusals
 
@@ -3510,7 +3510,7 @@ mnemonic seedqr encode --from phrase=<VALUE|-> [--variant <standard|compact>] [-
 - `--from seedqr=<VALUE|->`: **(canonical, v0.31.6+)** the SeedQR payload. Under `--variant standard` (default) this is a numeric digit string (48, 60, 72, 84, or 96 ASCII digits — 12 / 15 / 18 / 21 / 24-word phrases). Under `--variant compact` this is lowercase hex of the raw BIP-39 entropy bytes (32 hex chars = 16 bytes = 12-word; 64 hex chars = 32 bytes = 24-word). `seedqr=-` reads from stdin. Only the `seedqr` node type is accepted.
 - `--variant <standard|compact>`: **(v0.32.0+)** SeedQR variant (default `standard`). See [§Scope](#scope-v0300-widened-in-v0315-v0320) below.
 - `--digits <VALUE|->`: **(DEPRECATED, v0.31.6)** the original digit-string flag (Standard variant only). Still accepted, but emits a stderr deprecation notice directing to `--from seedqr=`; will be removed in a future release. Mutually exclusive with `--from` (clap-level conflict; exit 64). Exactly one of `--from seedqr=` or `--digits` is required.
-- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream.
+- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream.
 
 The equivalent Standard conversion is also reachable via `mnemonic convert --from seedqr=<digits> --to phrase` (the `seedqr` node type was unified into the shared `--from` grammar in v0.31.6).
 
@@ -3518,7 +3518,7 @@ The equivalent Standard conversion is also reachable via `mnemonic convert --fro
 
 - `--from phrase=<VALUE|->`: BIP-39 phrase (12, 15, 18, 21, or 24 English words for Standard; 12 or 24 only for Compact). `phrase=-` reads from stdin. The toolkit refuses non-phrase node types (`xpub=`, `ms1=`, etc.).
 - `--variant <standard|compact>`: **(v0.32.0+)** SeedQR variant (default `standard`). Standard emits the decimal digit string; Compact emits lowercase hex of the entropy bytes.
-- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. The envelope's `variant` field reflects the selected variant; the `digits` field holds the payload (decimal for standard, hex for compact). On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream.
+- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. The envelope's `variant` field reflects the selected variant; the `digits` field holds the payload (decimal for standard, hex for compact). On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream.
 
 Both subsubcommands refuse a secret supplied inline (`--from
 seedqr=<value>`, the deprecated `--digits <value>`, or `--from
@@ -3697,7 +3697,7 @@ mnemonic nostr (--pubkey <PUBKEY> | --secret <SECRET> | --secret-file <FILE> | -
 |---|---|
 | `--pubkey <PUBKEY>` | Public key: `npub1…` (NIP-19 bech32) or 64-hex x-only. Emits watch-only outputs (no WIF) |
 | `--secret <SECRET>` | Secret key: `nsec1…` (NIP-19 bech32) or 64-hex scalar. Adds WIF + `electrum:` line (non-taproot script types only). SECRET — leaks via argv; use `--secret-stdin` or `--secret-file` |
-| `--secret-file <SECRET_FILE>` | Read the secret key from a file (avoids argv exposure). `-` reads stdin; a file named `-` is `./-`. |
+| `--secret-file <SECRET_FILE>` | Read the secret key from a file (avoids argv exposure). `-` reads stdin; a file named `-` is `./-`. A file that cannot be read is `32` (`nostr: cannot read the --secret-file file: <reason>`), one that is not UTF-8 `2`. |
 | `--secret-stdin` | Read the secret key from stdin (avoids argv exposure) |
 | `--script-type <SCRIPT_TYPE>` | Address/descriptor script type: `p2pkh` / `p2wpkh` / `p2sh-p2wpkh` / `p2tr`. Defaults to `p2tr` when neither this nor `--all-script-types` is given |
 | `--all-script-types` | Emit descriptor + address for all four script types (`p2tr`, `p2wpkh`, `p2sh-p2wpkh`, `p2pkh`) |
@@ -3885,7 +3885,7 @@ The scan key is derived at `m/352'/<coin>'/<account>'/1'/0` and the spend key at
 | Flag | Purpose |
 |---|---|
 | `--secret <SEED>` | seed-bearing secret: BIP-39 phrase / ms1 / entropy-hex / master xprv. A single private key (WIF/minikey) is refused — it cannot derive `m/352'`. A non-master xprv/tprv (depth ≠ 0, e.g. an account-level key) is refused (exit 2). SECRET: leaks via argv; prefer `--secret-file` / `--secret-stdin` |
-| `--secret-file <PATH>` | read the seed-bearing secret from a file (avoids argv exposure). `-` reads stdin; a file named `-` is `./-`. |
+| `--secret-file <PATH>` | read the seed-bearing secret from a file (avoids argv exposure). `-` reads stdin; a file named `-` is `./-`. A file that cannot be read is `32` (`silent-payment: cannot read the --secret-file file: <reason>`), one that is not UTF-8 `2`. |
 | `--secret-stdin` | read the seed-bearing secret from stdin |
 | `--passphrase <P>` | BIP-39 mnemonic-extension passphrase ("25th word"). Applies to phrase / ms1 / entropy-hex inputs; **ignored (with a warning) for an xprv input** (the xprv is already the master). SECRET: leaks via argv; prefer `--passphrase -` / `--passphrase-stdin` (stdin) or `--passphrase @env:VAR` |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (whitespace-preserving — significant PBKDF2 salt). Mutually exclusive with `--passphrase`, and with `--secret-stdin` (one stdin per invocation) |
@@ -4376,8 +4376,8 @@ so. Until then they are unchanged.
 | `--max-indel <N>` | search up to N (0–4, default 0) insert/delete edits to recover a chunk that failed normal repair — a single character added (too long) or dropped (too short) during transcription; ms1/mk1/md1 |
 | `--max-subst <E>` | also tolerate up to E (0–4, default 0) substitution errors alongside the indels; a recovery that used a substitution is printed as a VERIFY-ME candidate (exit 20), not a confident correction |
 | `--mt1` | repair an `mt1` set (a switch, no value): the set is the positionals and `--mt1=<value>` tokens, then the `--in FILE` lines; with neither, stdin (a lone `-` positional is allowed). This runs the code `mt repair` runs and prints exactly its stdout, stderr and exit status, with `mnemonic repair` as the self-name. `--mt1` is alone in a call: with `--ms1`, `--mk1`, `--md1`, `--json`, `--max-indel` or `--max-subst` it exits `64`. Every positional and `--mt1=<value>` is a line of the one set (a bare `-` puts its stdin lines at its place), whatever its shape or length, then the `--in` lines; a positional that reads as `md1`, `mk1` or `ms1` is refused (`64`) with the "alone" text, and without `--mt1` typed so is a `-` or `--in` line routed as `md1`, `mk1` or `ms1` (`2`, after the read, naming its line). An `mt1` string, a prefix or a transaction among them is warned about, not refused. A call whose first positional or line begins `mt1` is an `mt1` call as if `--mt1` were given |
-| `--in <FILE>` | read strings from FILE, one per line. Without `--mt1`, each line is routed by its HRP (`ms1`, `mk1`, `md1`) and combines with typed strings; a line that begins `mt1` makes the call an `mt1` call as if `--mt1` were given (a line in a file is not in shell history: no warning for it), and one that cannot be routed is refused by its line number and length, never by its text (`2`). A `--in` value that was already warned about as argv material prints its unopenable-file line alone. `--ms1` with no value reads the `ms1` from here. A file that cannot be read is `32`. `-` reads stdin; a file named `-` is `./-`. |
-| `--out <FILE>` | also write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; with `--ms1` stdout still carries the report and the repaired string, as `ms repair --out` does, and with `--mt1` nothing goes to stdout; nothing is written when the repair fails, nor for an `--max-indel` candidate that needed a substitution (`--max-subst`): that VERIFY-ME candidate stays on stdout, and stderr says why the file was not written. Without `--ms1` or `--mt1` it is `64`; FILE may be neither stdout nor the `--in` file (`8`, judged before any read, also under `--mt1`, where `mt repair` is less strict) |
+| `--in <FILE>` | read strings from FILE, one per line. Without `--mt1`, each line is routed by its HRP (`ms1`, `mk1`, `md1`) and combines with typed strings; a line that begins `mt1` makes the call an `mt1` call as if `--mt1` were given (a line in a file is not in shell history: no warning for it), and one that cannot be routed is refused by its line number and length, never by its text (`2`). A `--in` value that was already warned about as argv material prints its unopenable-file line alone. `--ms1` with no value reads the `ms1` from here. A file that cannot be read is `32` (`repair: cannot read the --in file: <reason>`); one that is not UTF-8 is `2` (`repair: the --in file is not UTF-8 text`). One leading byte order mark is dropped, except under `--mt1` with no positional. `-` reads stdin; a file named `-` is `./-`. |
+| `--out <FILE>` | also write the repaired `ms1` (with `--ms1`) or the repaired `mt1` set (with `--mt1`) to FILE, created `0600`; with `--ms1` stdout still carries the report and the repaired string, as `ms repair --out` does, and with `--mt1` nothing goes to stdout; nothing is written when the repair fails, nor for an `--max-indel` candidate that needed a substitution (`--max-subst`): that VERIFY-ME candidate stays on stdout, and stderr says why the file was not written. Without `--ms1` or `--mt1` it is `64`; replacing an existing FILE prints `mnemonic: replaced <FILE>` (the path as a shell word) on stderr (with `--ms1`; under `--mt1` the write is mt's); FILE may be neither stdout nor the `--in` file (`8`, judged before any read, also under `--mt1`, where `mt repair` is less strict) |
 | `--elide-prefix` | (`--mt1` only, else `64`) print chunks 2 to n without the prefix they share with chunk 1, as `mt repair --elide-prefix` does |
 | `--group-size <N>` | (`--mt1` only, else `64`) group each printed string into runs of N characters; `0` (the default) prints it whole |
 | `--separator <S>` | (`--mt1` only, else `64`) the separator between groups: `space` (the default) or a run of whitespace without a newline; anything else is `64` |
@@ -6449,7 +6449,7 @@ Every place `mnemonic` reads text (stdin under `-`, `--descriptor-file`,
 `--import-json`, `--from-import-json`, `--bundle-json`, `--spec`,
 `--passphrase-candidates-file`, password and token files) treats bytes
 that are not UTF-8 as an invalid input: exit `2`, with `<source>: the
-input is not UTF-8 text` on stderr. Any other read failure (a missing
+input is not UTF-8 text` on stderr (`repair --in` and `--secret-file` say `the --in file is not UTF-8 text` and `the --secret-file file is not UTF-8 text`). Any other read failure (a missing
 or unreadable file) is `32`.
 
 ## Settings are judged before input is read

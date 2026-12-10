@@ -23,7 +23,7 @@ mnemonic export-wallet \
   [--network <mainnet|testnet|signet|regtest>] \
   [--language <english|...>]                          # ignored (watch-only); kept for slot parser symmetry \
   [--format <bitcoin-core|bip388|coldcard|jade|sparrow|specter|electrum|green>]  # default: bitcoin-core \
-  [--output <path|->]                                 # default: - (stdout) \
+  [--out <path|->]                                    # default: - (stdout) \
   [--range <start,end>]                               # default: 0,999 (Bitcoin Core 24+ shape) \
   [--timestamp <unix|now>]                            # default: now \
   [--bitcoin-core-version <24|25>]                    # default: 25 \

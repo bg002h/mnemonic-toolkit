@@ -417,10 +417,7 @@ pub(crate) fn output_name_warning(output: &str, named: bool) -> Option<String> {
     if problems.is_empty() {
         return None;
     }
-    Some(format!(
-        "warning: --output {file:?}: {}.",
-        problems.join("; ")
-    ))
+    Some(format!("warning: --out {file:?}: {}.", problems.join("; ")))
 }
 
 #[cfg(test)]

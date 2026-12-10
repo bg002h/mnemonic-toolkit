@@ -234,6 +234,7 @@ mod cli_snet_build_descriptor_network_warn;
 mod cli_snet_coldcard_account_bound;
 mod cli_snet_convert_export_network_mismatch;
 mod cli_standalone_bijections;
+mod cli_stdio_contract;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;
 mod cli_unrestorable_shape_advisory;

@@ -412,7 +412,7 @@ fn r26_export_wallet_output_file_closed_fd_exits_0() {
             "@0.xpub=zpub6qTBTNftBzVTjgVcSUw7vW5N1KQbV93Jnrw314RHGkCkSx4vk6nEWH1MJfReXi2WThvuDRiRpyT7cDoakEcZMQ1iZPgfJgQrcVMR4aJWh6S",
             "--slot",
             "@0.fingerprint=5436d724",
-            "--output",
+            "--out",
             out_s,
         ],
     );

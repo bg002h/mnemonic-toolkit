@@ -72,7 +72,7 @@ fn export_tr(scheme: &str, ik: &str, fmt: &str, threshold: bool) -> Vec<String> 
             format!("@{i}.fingerprint={f}"),
         ]);
     }
-    a.extend(s(&["--output", "-"]));
+    a.extend(s(&["--out", "-"]));
     a
 }
 
@@ -150,7 +150,7 @@ fn arch_sp_export_descriptor_tr_multi_a_refused() {
                 &d,
                 "--network",
                 "mainnet",
-                "--output",
+                "--out",
                 "-",
             ]),
             "",
@@ -160,7 +160,7 @@ fn arch_sp_export_descriptor_tr_multi_a_refused() {
 
 #[test]
 fn arch_sp_export_bip86_single_sig_stays_allowed() {
-    let o = run(&s(&["export-wallet", "--format", "sparrow", "--scheme", "bip86", "--network", "mainnet", "--slot", "@0.xpub=xpub6CAYwo2AfKJy1cdFGBAgLvCrZULhEkZ9C9s4GGXwXzHvNPguMWBcVrGEDjP2ZJdX92gVWLeLrNVVmipTrKqrwMy2eT282xKEyHMbPDrcD9e", "--slot", "@0.fingerprint=5436d724", "--output", "-"]), "");
+    let o = run(&s(&["export-wallet", "--format", "sparrow", "--scheme", "bip86", "--network", "mainnet", "--slot", "@0.xpub=xpub6CAYwo2AfKJy1cdFGBAgLvCrZULhEkZ9C9s4GGXwXzHvNPguMWBcVrGEDjP2ZJdX92gVWLeLrNVVmipTrKqrwMy2eT282xKEyHMbPDrcD9e", "--slot", "@0.fingerprint=5436d724", "--out", "-"]), "");
     assert_eq!(o.code, 0, "{}", o.stderr);
     let v: Value = serde_json::from_str(&o.stdout).unwrap();
     assert_eq!(

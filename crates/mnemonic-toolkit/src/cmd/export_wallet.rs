@@ -367,7 +367,7 @@ pub struct ExportWalletArgs {
     pub format: CliExportFormat,
 
     /// Output path: a NEW file (an existing path is refused, exit 32). `-` (default) → stdout.
-    #[arg(long, default_value = "-")]
+    #[arg(long = "out", value_name = "FILE", default_value = "-")]
     pub output: String,
 
     /// Bitcoin Core `range` field, comma-separated. Default `0,999`.
@@ -902,7 +902,7 @@ pub fn run<W: Write, E: Write>(
             stderr,
         );
     } else {
-        crate::output_file::write_new_file("--output", &args.output, &format!("{emitted}\n"))?;
+        crate::output_file::write_new_file("--out", &args.output, &format!("{emitted}\n"))?;
     }
 
     // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning
@@ -1252,7 +1252,7 @@ fn run_from_import_json<W: Write, E: Write>(
             stderr,
         );
     } else {
-        crate::output_file::write_new_file("--output", &args.output, &format!("{emitted}\n"))?;
+        crate::output_file::write_new_file("--out", &args.output, &format!("{emitted}\n"))?;
     }
 
     // FIX_tk_export_1130: origin warnings after the write (this arm already

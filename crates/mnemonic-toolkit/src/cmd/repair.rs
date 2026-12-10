@@ -271,17 +271,28 @@ fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
                 };
                 ToolkitError::IoFailure(format!("repair: {p} could not be opened: {e}{hint}"))
             } else {
-                ToolkitError::IoFailure(format!("repair: cannot read --in {p}: {e}"))
+                // §6j J9: a file is named by its flag, never by its path.
+                ToolkitError::IoFailure(format!("repair: cannot read the --in file: {e}"))
             }
         })
         .and_then(|b| {
             String::from_utf8(b).map_err(|_| {
-                ToolkitError::BadInput(format!(
-                    "repair: --in {}: the input is not UTF-8 text",
-                    crate::argv_shape::shown("--in", &shown_path)
-                ))
+                ToolkitError::BadInput("repair: the --in file is not UTF-8 text".to_string())
             })
         })
+        .map(|mut text| {
+            drop_bom(&mut text);
+            text
+        })
+}
+
+/// §6j J4: one leading UTF-8 byte order mark is not part of the text. It is removed from
+/// the buffer already read (no second copy); a second mark, or one at the start of a later
+/// line, stays in its line.
+fn drop_bom(text: &mut String) {
+    if text.starts_with('\u{feff}') {
+        text.drain(..3);
+    }
 }
 
 /// Route the lines of `--in` or the `-` positional by HRP. A line that begins
@@ -341,11 +352,6 @@ fn file_id(m: &std::fs::Metadata) -> Option<(u64, u64)> {
     m.is_file().then(|| (m.dev(), m.ino()))
 }
 
-#[cfg(not(unix))]
-fn file_id(_m: &std::fs::Metadata) -> Option<(u64, u64)> {
-    None
-}
-
 /// Whether `out` names the regular file stdout is already writing to.
 #[cfg(unix)]
 fn same_file_as_stdout(out: &std::path::Path) -> bool {
@@ -366,16 +372,6 @@ fn same_file_as_stdout(_out: &std::path::Path) -> bool {
     false
 }
 
-/// Whether two paths name the same existing regular file.
-fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
-    let a = std::fs::metadata(a).ok();
-    let b = std::fs::metadata(b).ok();
-    matches!(
-        (a.as_ref().and_then(file_id), b.as_ref().and_then(file_id)),
-        (Some(x), Some(y)) if x == y
-    )
-}
-
 /// §2.1: `--out` may be neither stdout nor the `--in` file (8, before any
 /// read). The value is shown by §3.2 item 9's rule, named by its OWN argument
 /// number (the scan's, not the first equal token's: `--in P --out P`), with
@@ -392,7 +388,7 @@ fn out_conflict(
     let why = if alias || same_file_as_stdout(out) {
         "is stdout, which already carries the output; the repaired strings go to \
          stdout or to a separate --out file, never to both"
-    } else if input.is_some_and(|i| same_file(out, i)) {
+    } else if input.is_some_and(|i| crate::stdio_alias::same_file(out, i)) {
         "is the --in file, which the input is read from; the repaired strings may not \
          overwrite it"
     } else {
@@ -560,7 +556,10 @@ pub fn run_mt1(
                         // hold an ms1 card.
                         match crate::passphrase_input::read_secret_multiline(&mut std::io::stdin())
                         {
-                            Ok(text) => body.extend_from_slice(text.as_bytes()),
+                            Ok(mut text) => {
+                                drop_bom(&mut text);
+                                body.extend_from_slice(text.as_bytes());
+                            }
                             Err(e) => return mt1_refusal(&e.to_string(), e.exit_code()),
                         }
                         spans.push(("stdin", start, body.len()));
@@ -572,7 +571,8 @@ pub fn run_mt1(
             }
             if let Some(Ok(b)) = file {
                 let start = body.len();
-                body.extend_from_slice(&b);
+                // §6j J4: one leading byte order mark is dropped (the slice, no copy).
+                body.extend_from_slice(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&b));
                 spans.push(("--in", start, body.len()));
                 if !body.ends_with(b"\n") {
                     body.push(b'\n');
@@ -713,7 +713,9 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
     // The `-` and `--ms1 -` reads show what is typed on a terminal (FIX_seed_visible):
     // an ms1 card is a seed.
     let read_stdin = |stdin: &mut R| -> Result<zeroize::Zeroizing<String>, ToolkitError> {
-        crate::passphrase_input::read_secret_multiline(stdin)
+        let mut text = crate::passphrase_input::read_secret_multiline(stdin)?;
+        drop_bom(&mut text);
+        Ok(text)
     };
     for s in &args.extra_strings {
         if s == "-" {
@@ -1046,9 +1048,17 @@ pub fn run<R: Read, W: Write, E: Write>(
         match artifact {
             Ok(body) => {
                 let body = zeroize::Zeroizing::new(body);
+                let existed = crate::stdio_alias::existing_regular(out);
                 mnemonic_io_lib::write::write_private(out, body.as_bytes()).map_err(|e| {
                     ToolkitError::IoFailure(format!("repair: cannot write --out {shown_out}: {e}"))
                 })?;
+                crate::stdio_alias::replace_notice(
+                    stderr,
+                    "--out",
+                    out,
+                    existed,
+                    scan.value_position("out"),
+                );
             }
             Err(why) => {
                 writeln!(stderr, "repair: --out {shown_out} was not written: {why}").ok();

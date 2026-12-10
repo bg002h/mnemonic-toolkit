@@ -18,7 +18,7 @@ fn main() -> std::process::ExitCode {
 /// fd 1 (the stdout sink then reports `EBADF` on the first write, like a read-only stdout; a verb that
 /// writes nothing to stdout is unaffected) and plugs each closed fd with `/dev/null` itself (the lowest
 /// free fd, so it lands on that number and stays open for the whole run), so no file `mnemonic` opens
-/// later (an `--output` file) can become stdout. Same probe as ms-cli's and mt-cli's. A target without
+/// later (an `--out` file) can become stdout. Same probe as ms-cli's and mt-cli's. A target without
 /// such a list keeps std's plug only.
 #[cfg(any(
     target_os = "linux",

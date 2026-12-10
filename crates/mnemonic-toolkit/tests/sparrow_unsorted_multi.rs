@@ -80,7 +80,7 @@ fn export_scheme(fmt: &str, scheme: &str, threshold: bool) -> Vec<String> {
             format!("@{i}.path=m/48'/1'/0'/2'"),
         ]);
     }
-    a.extend(s(&["--output", "-"]));
+    a.extend(s(&["--out", "-"]));
     a
 }
 
@@ -173,7 +173,7 @@ fn from_envelope(env: &tempfile::NamedTempFile, fmt: &str) -> Out {
             "signet",
             "--format",
             fmt,
-            "--output",
+            "--out",
             "-",
         ]),
         "",
@@ -209,7 +209,7 @@ fn sp_unsorted_export_descriptor_wsh_multi_refused() {
             &desc_multi(),
             "--network",
             "signet",
-            "--output",
+            "--out",
             "-",
         ]),
         "",
@@ -333,7 +333,7 @@ fn sp_sorted_descriptor_sparrow_keeps_usage_refusal() {
             &format!("wsh(sortedmulti(2,{}))", k("<0;1>/*")),
             "--network",
             "signet",
-            "--output",
+            "--out",
             "-",
         ]),
         "",
@@ -369,7 +369,7 @@ fn sp_green_descriptor_sorted_remedy_does_not_name_sparrow() {
                 &d,
                 "--network",
                 "signet",
-                "--output",
+                "--out",
                 "-",
             ]),
             "",
@@ -713,7 +713,7 @@ fn sp_green_descriptor_unsorted_remedy_does_not_name_sparrow() {
                 &d,
                 "--network",
                 "signet",
-                "--output",
+                "--out",
                 "-",
             ]),
             "",

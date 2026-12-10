@@ -843,7 +843,7 @@ fn coldcard_edge_output_file_name_warns() {
         .path()
         .join("a-very-long-wallet-file-name-over-thirty.v1.txt");
     let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
-    a.extend(["--output".into(), long.to_str().unwrap().into()]);
+    a.extend(["--out".into(), long.to_str().unwrap().into()]);
     let o = run_owned(&a);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(o.stderr.contains("first dot"), "{}", o.stderr);
@@ -851,14 +851,14 @@ fn coldcard_edge_output_file_name_warns() {
 
     let ok = dir.path().join("vault.txt");
     let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
-    a.extend(["--output".into(), ok.to_str().unwrap().into()]);
+    a.extend(["--out".into(), ok.to_str().unwrap().into()]);
     let o = run_owned(&a);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(!o.stderr.contains("first dot"), "{}", o.stderr);
 
     let bad_ext = dir.path().join("vault.desc");
     let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
-    a.extend(["--output".into(), bad_ext.to_str().unwrap().into()]);
+    a.extend(["--out".into(), bad_ext.to_str().unwrap().into()]);
     let o = run_owned(&a);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(o.stderr.contains(".txt"), "{}", o.stderr);
@@ -1044,7 +1044,7 @@ fn coldcard_edge_json_output_extension_warns() {
     a.extend([
         "--wallet-name".into(),
         "Edge vault".into(),
-        "--output".into(),
+        "--out".into(),
         p.to_str().unwrap().into(),
     ]);
     let o = run_owned(&a);
@@ -1058,7 +1058,7 @@ fn coldcard_edge_json_output_extension_warns() {
     a.extend([
         "--wallet-name".into(),
         "Edge vault".into(),
-        "--output".into(),
+        "--out".into(),
         p.to_str().unwrap().into(),
     ]);
     let o = run_owned(&a);
@@ -1072,7 +1072,7 @@ fn coldcard_edge_output_suffix_is_case_insensitive() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("vault.TXT");
     let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
-    a.extend(["--output".into(), p.to_str().unwrap().into()]);
+    a.extend(["--out".into(), p.to_str().unwrap().into()]);
     let o = run_owned(&a);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(!o.stderr.contains(".txt and .json"), "{}", o.stderr);
@@ -1083,10 +1083,10 @@ fn coldcard_edge_failed_write_prints_no_success_warning() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("missing-dir").join("vault.txt");
     let mut a = template_args("tr-sortedmulti-a", "coldcard-edge", "@0", "2", &abc());
-    a.extend(["--output".into(), p.to_str().unwrap().into()]);
+    a.extend(["--out".into(), p.to_str().unwrap().into()]);
     let o = run_owned(&a);
     assert_ne!(o.code, 0);
-    assert!(o.stderr.contains("--output"), "{}", o.stderr);
+    assert!(o.stderr.contains("--out"), "{}", o.stderr);
     assert!(
         !o.stderr.contains("experimental Edge firmware"),
         "no success warning after a failed write: {}",

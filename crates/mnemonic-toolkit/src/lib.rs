@@ -259,6 +259,7 @@ pub mod slot_input;
 #[cfg(not(fuzzing))]
 mod slot_input;
 mod slot_ms1;
+mod stdio_alias;
 #[cfg(fuzzing)]
 pub mod synthesize;
 #[cfg(not(fuzzing))]

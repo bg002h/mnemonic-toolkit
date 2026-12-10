@@ -153,7 +153,7 @@ Example: `mnemonic slip39 split --from phrase=- --group-threshold 2 --group 3,2 
 | Flag | Required | Default | Purpose |
 |---|---|---|---|
 | `--share <slip39-mnemonic-or->` | yes (repeating; >= group_threshold) | — | Share strings; at most ONE may be `-` (stdin) |
-| `--passphrase <P>` | no | `""` | SLIP-39 passphrase used at split time |
+| `--passphrase <P>` | no | `""` | SLIP-39 passphrase used at split time; one with a character outside printable ASCII (32-126) is used as given, with one stderr warning after a successful combine (Brian 2026-12-08) |
 | `--passphrase-stdin` | no | false | Read passphrase from stdin (incompatible with any `--share -`) |
 | `--to phrase --language LANG` OR `--to entropy` | no | `--to entropy` | Output shape |
 | `--json-out <PATH>` | no | — | Side-effect JSON envelope |

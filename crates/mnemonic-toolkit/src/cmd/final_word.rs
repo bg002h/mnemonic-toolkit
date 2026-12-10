@@ -85,12 +85,14 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     if let Some(path) = &args.json_out {
+        let existed = crate::stdio_alias::existing_regular(path);
         write_json_envelope(
             path,
             args.language.human_name(),
             &candidates,
             partial_word_count(&partial),
         )?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     }
 
     // SPEC §2.6 — emit class advisory unconditionally (TTY gate dropped, Cycle B P1).

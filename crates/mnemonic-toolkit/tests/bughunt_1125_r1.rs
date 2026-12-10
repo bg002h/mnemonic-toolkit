@@ -146,7 +146,7 @@ fn r1_i3_singlesig_exports_keep_the_typed_account_path() {
             "@0.fingerprint=73c5da0a",
             "--slot",
             "@0.path=m/84'/0'/7'",
-            "--output",
+            "--out",
             "-",
         ]);
         assert_eq!(o.code, 0, "{format}: {}", o.stderr);
@@ -190,7 +190,7 @@ fn r1_i3_multisig_exports_keep_an_explicit_master_path() {
             &s1,
             "--slot",
             "@1.fingerprint=b8688df1",
-            "--output",
+            "--out",
             "-",
         ]);
         assert_eq!(o.code, 0, "{format}: {}", o.stderr);

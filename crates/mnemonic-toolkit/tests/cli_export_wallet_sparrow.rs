@@ -45,7 +45,7 @@ fn cell_1_sparrow_single_wpkh_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -76,7 +76,7 @@ fn cell_2_sparrow_single_tr_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP86_MAINNET_XPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -126,7 +126,7 @@ fn cell_3_sparrow_multi_2of3_wsh_sortedmulti_byte_exact() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -235,7 +235,7 @@ fn cell_5_sparrow_tr_multi_a_nums_2of3_refused_byte_exact() {
             &format!("@2.xpub={COSIGNER_C_XPUB}"),
             "--slot",
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()

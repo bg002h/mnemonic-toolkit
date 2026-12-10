@@ -507,7 +507,7 @@ fn e4a_template_slot_testnet_xpub_default_mainnet_network_rejects() {
             "@0.fingerprint=00000000",
             "--format",
             "electrum",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -536,7 +536,7 @@ fn e4b_template_slot_testnet_xpub_explicit_testnet_network_ok() {
             "testnet",
             "--format",
             "electrum",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -568,7 +568,7 @@ fn e4c_template_slot_mainnet_xpub_default_network_ok() {
             "@0.fingerprint=00000000",
             "--format",
             "electrum",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -593,7 +593,7 @@ fn e4d_descriptor_concrete_passthrough_ok() {
             &e5_single_branch_desc(),
             "--format",
             "descriptor",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -621,7 +621,7 @@ fn e4_minor_master_xpub_slot_testnet_default_mainnet_network_rejects() {
             &format!("@0.master_xpub={TESTNET_TPUB}"),
             "--format",
             "coldcard",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -649,7 +649,7 @@ fn e5a_descriptor_testnet_tpub_default_mainnet_bsms_4line_rejects() {
             &e5_single_branch_desc(),
             "--format",
             "bsms",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -678,7 +678,7 @@ fn e5b_descriptor_testnet_tpub_explicit_testnet_bsms_4line_ok() {
             "testnet",
             "--format",
             "bsms",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -708,7 +708,7 @@ fn e5c_descriptor_testnet_tpub_default_mainnet_bsms_2line_ok() {
             "bsms",
             "--bsms-form",
             "2-line",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -727,7 +727,7 @@ fn e5d_hex_single_key_descriptor_bsms_4line_ok() {
             HEX_SINGLE_DESC,
             "--format",
             "bsms",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -755,7 +755,7 @@ fn e5e_multipath_testnet_tpub_default_mainnet_bsms_4line_rejects() {
             &e5_multipath_desc(),
             "--format",
             "bsms",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -778,7 +778,7 @@ fn e5e_multipath_testnet_tpub_explicit_testnet_bsms_4line_ok() {
             "testnet",
             "--format",
             "bsms",
-            "--output",
+            "--out",
             "-",
         ])
         .output()

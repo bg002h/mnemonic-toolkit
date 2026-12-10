@@ -21,6 +21,9 @@
 - ^design/network-rule/vectors\.tsv$
 # include_str! in tests/in_dash_stdin.rs
 - ^design/FIX_in_dash_stdin\.rows\.tsv$
+# include_str! in tests/cli_stdio_contract.rs
+- ^design/FIX_stdio_contract\.rows\.tsv$
+- ^design/FIX_stdio_contract\.v0\.txt$
 # Named in crates/mnemonic-toolkit/tests/design_artifacts_presence.rs
 # (ci/code-docs-check.sh).
 - ^CLAUDE\.md$

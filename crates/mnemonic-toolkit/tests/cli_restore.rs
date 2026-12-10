@@ -765,7 +765,7 @@ fn restore_format_path_emits_no_private_key_material() {
 }
 
 // ---------------------------------------------------------------------------
-// 2.2 --json structured output + --output + seed redaction
+// 2.2 --json structured output + --out + seed redaction
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -960,7 +960,7 @@ fn restore_output_file_writes_content_stdout_clean() {
             &format!("phrase={TREZOR_12}"),
             "--scheme",
             "bip84",
-            "--output",
+            "--out",
             path.to_str().unwrap(),
         ])
         .output()
@@ -970,7 +970,7 @@ fn restore_output_file_writes_content_stdout_clean() {
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert!(
         stdout.is_empty(),
-        "stdout must be clean with --output:\n{stdout}"
+        "stdout must be clean with --out:\n{stdout}"
     );
     let file = std::fs::read_to_string(&path).expect("output file written");
     assert!(file.contains("master fingerprint:"), "doc in file:\n{file}");
@@ -990,7 +990,7 @@ fn restore_output_file_with_json_writes_json() {
             "--scheme",
             "bip84",
             "--json",
-            "--output",
+            "--out",
             path.to_str().unwrap(),
         ])
         .output()
@@ -999,7 +999,7 @@ fn restore_output_file_with_json_writes_json() {
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert!(
         stdout.is_empty(),
-        "stdout clean with --json --output:\n{stdout}"
+        "stdout clean with --json --out:\n{stdout}"
     );
     let file = std::fs::read_to_string(&path).expect("output file");
     let v: serde_json::Value = serde_json::from_str(&file).expect("file content is valid JSON");
@@ -1009,7 +1009,7 @@ fn restore_output_file_with_json_writes_json() {
 
 #[test]
 fn restore_json_and_output_paths_emit_no_private_key_material() {
-    // Watch-only-out absolute across the --json and --output paths (with pp).
+    // Watch-only-out absolute across the --json and --out paths (with pp).
     let dir = std::env::temp_dir();
     let path = dir.join(format!("restore_wo_{}.txt", std::process::id()));
     // --json path.
@@ -1026,7 +1026,7 @@ fn restore_json_and_output_paths_emit_no_private_key_material() {
         .expect("spawn");
     assert!(out.status.success());
     let json_stdout = String::from_utf8(out.stdout).unwrap();
-    // --output path (file).
+    // --out path (file).
     let out2 = bin()
         .args([
             "restore",
@@ -1034,7 +1034,7 @@ fn restore_json_and_output_paths_emit_no_private_key_material() {
             &format!("phrase={TREZOR_12}"),
             "--passphrase",
             "TREZOR",
-            "--output",
+            "--out",
             path.to_str().unwrap(),
         ])
         .output()

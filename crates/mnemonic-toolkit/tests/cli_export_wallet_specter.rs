@@ -43,7 +43,7 @@ fn cell_1_specter_single_wpkh_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -94,7 +94,7 @@ fn cell_2_specter_multi_2of3_byte_exact() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -167,7 +167,7 @@ fn cell_4_specter_descriptor_round_trips_with_canonical_pipeline() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
