@@ -56,7 +56,7 @@ fn run_jade_multisig() -> String {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -130,7 +130,7 @@ fn cell_3_jade_emitter_output_byte_equal_to_coldcard_emitter_output() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()

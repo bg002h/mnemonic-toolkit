@@ -290,7 +290,7 @@ fn sh_wsh_sortedmulti_format_descriptor() {
     );
 }
 
-// ─── `--output FILE` routes payload to file, verification to stderr ─────────
+// ─── `--out FILE` routes payload to file, verification to stderr ─────────
 
 #[test]
 fn format_output_file_routes_payload() {
@@ -300,7 +300,7 @@ fn format_output_file_routes_payload() {
     let mut a = restore_args(&md1);
     a.push("--format".into());
     a.push("descriptor".into());
-    a.push("--output".into());
+    a.push("--out".into());
     a.push(path.to_str().unwrap().into());
     Command::cargo_bin("mnemonic")
         .unwrap()
@@ -308,7 +308,7 @@ fn format_output_file_routes_payload() {
         .args(&a)
         .assert()
         .code(0)
-        // verification doc goes to stderr when --format + --output.
+        // verification doc goes to stderr when --format + --out.
         .stderr(predicate::str::contains("cosigner @0"));
     let written = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -341,7 +341,7 @@ fn format_output_file_refuses_existing_file_and_keeps_it() {
     let mut a = restore_args(&md1);
     a.push("--format".into());
     a.push("descriptor".into());
-    a.push("--output".into());
+    a.push("--out".into());
     a.push(path.to_str().unwrap().into());
     Command::cargo_bin("mnemonic")
         .unwrap()

@@ -54,7 +54,7 @@ fn export_template(fmt: &str, template: &str) -> assert_cmd::assert::Assert {
             &format!("@1.fingerprint={B_FP}"),
             "--slot",
             "@1.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -182,7 +182,7 @@ fn direct_descriptor_unsorted_multi_refused_not_silently_coerced() {
             "electrum",
             "--descriptor",
             &desc,
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -218,7 +218,7 @@ fn direct_descriptor_sorted_multi_not_typed_unsorted_message() {
             "electrum",
             "--descriptor",
             &desc,
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -309,7 +309,7 @@ fn single_sig_to_fieldless_vendor_still_exports() {
             "@0.xpub=zpub6qTBTNftBzVTjgVcSUw7vW5N1KQbV93Jnrw314RHGkCkSx4vk6nEWH1MJfReXi2WThvuDRiRpyT7cDoakEcZMQ1iZPgfJgQrcVMR4aJWh6S",
             "--slot",
             "@0.fingerprint=5436d724",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()

@@ -112,7 +112,7 @@ mnemonic export-wallet \
   --slot @2.xpub=<xpub-2> \
   --slot @2.fingerprint=<fp-2> \
   --slot @2.path=m/48'/0'/0'/2' \
-  --output sparrow-wallet.json
+  --out sparrow-wallet.json
 ```
 
 Output (`sparrow-wallet.json`):
@@ -124,7 +124,7 @@ For multisig, `--format sparrow` takes the sorted schemes only (`wsh-sortedmulti
 
 Like every `export-wallet` format the payload is **watch-only** —
 public keys only, no secret material. When the JSON is written to
-stdout (omit `--output`) the binary prints a `note: stdout is
+stdout (omit `--out`) the binary prints a `note: stdout is
 watch-only — public keys only, cannot spend` line to stderr as a
 reminder; that note is suppressed when the payload is written to a
 file as above.
@@ -208,7 +208,7 @@ for t in bip44 bip49 bip84 bip86; do
     --slot "@0.xpub=$xpub" \
     --slot "@0.fingerprint=$mfp" \
     --format bitcoin-core \
-    --output "wallet-$t.json"
+    --out "wallet-$t.json"
 done
 ```
 
@@ -226,7 +226,7 @@ array is the one interchange shape that holds several descriptors in a
 single artifact (you can even concatenate all four into one array for a
 single import). The single-wallet file formats (`coldcard`, `electrum`,
 `green`, …) describe one wallet per file, so for those the loop writes
-four separate files, as `--output wallet-$t.json` above already does.
+four separate files, as `--out wallet-$t.json` above already does.
 
 For just the **receive/change addresses** (not an import artifact),
 `addresses` reads the seed directly — loop the four script types:
@@ -372,7 +372,7 @@ wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../<0;1>/*,[28645006/48'/0'/0
   historical transactions before "now"), or a unix-seconds value to
   re-scan from a specific epoch — e.g. `--timestamp 1700000000` for late
   2023. (The example above passes `now` explicitly to show the flag.)
-- **Output redirect.** Use `--output file.json` (or `> file.json`)
+- **Output redirect.** Use `--out file.json` (or `> file.json`)
   to keep the JSON out of your shell history and ready for
   piped import.
 
@@ -405,7 +405,7 @@ mnemonic export-wallet \
   --slot @2.xpub=xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf \
   --slot @2.fingerprint=73c5da0a \
   --slot @2.path=m/48\'/0\'/0\'/2\' \
-  --output coldcard-multisig.txt
+  --out coldcard-multisig.txt
 ```
 
 Output (`coldcard-multisig.txt`):

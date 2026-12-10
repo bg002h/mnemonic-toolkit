@@ -190,7 +190,7 @@ fn nr1_export_wallet_slot_key_refused_exit_8() {
         "@0.fingerprint=00000000",
         "--format",
         "electrum",
-        "--output",
+        "--out",
         "-",
     ]);
     assert_refused(&o, &["error: network mismatch: --slot @0.xpub is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet."]);
@@ -207,7 +207,7 @@ fn nr1_export_wallet_slot_key_refused_exit_8() {
         &format!("@0.master_xpub={T}"),
         "--format",
         "coldcard",
-        "--output",
+        "--out",
         "-",
     ]);
     assert_refused(&o, &[

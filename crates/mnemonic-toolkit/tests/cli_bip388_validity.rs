@@ -58,7 +58,7 @@ fn export_args(format: &str, internal: &str, output: &str) -> Vec<String> {
         "2",
         "--network",
         "signet",
-        "--output",
+        "--out",
         output,
     ]
     .iter()
@@ -85,7 +85,7 @@ fn p25_export_wallet_template_nums_bip388_refuses() {
     );
 }
 
-/// RED: with `--output <file>` the refusal writes no file.
+/// RED: with `--out <file>` the refusal writes no file.
 #[test]
 fn p25_export_wallet_template_nums_bip388_writes_no_file() {
     let dir = tempfile::tempdir().unwrap();
@@ -222,7 +222,7 @@ fn export_desc(format: &str, descriptor: &str) -> Vec<String> {
         descriptor,
         "--network",
         "signet",
-        "--output",
+        "--out",
         "-",
     ])
 }
@@ -238,7 +238,7 @@ fn export_template_dup(format: &str, x1: &str, fp1: &str, p1: &str, output: &str
         "1",
         "--network",
         "signet",
-        "--output",
+        "--out",
         output,
     ]);
     for s in [
@@ -459,7 +459,7 @@ fn bip388v_guard_template_tr_repeated_slot_refused_upstream() {
         "1",
         "--network",
         "signet",
-        "--output",
+        "--out",
         "-",
     ]);
     for i in 0..2 {

@@ -48,7 +48,7 @@ fn cell_1_electrum_single_bip84_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -106,7 +106,7 @@ fn cell_2_electrum_multi_2of4_wsh_byte_exact() {
             &format!("@3.fingerprint={COSIGNER_D_FP}"),
             "--slot",
             "@3.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -190,7 +190,7 @@ fn cell_4_electrum_slip132_round_trip_bip84() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()

@@ -1,4 +1,4 @@
-//! The one writer for an `--output <FILE>` or `--json-out <PATH>` document (codex-tk-overwrite, 2026-12-03).
+//! The one writer for an `--out <FILE>` or `--json-out <PATH>` document (codex-tk-overwrite, 2026-12-03).
 //!
 //! A document goes to a NEW file or nowhere. No existing file is opened for writing: not a
 //! regular file, not the file that supplied the seed on stdin (under any alias), not a dangling
@@ -14,7 +14,7 @@ use std::io::Write;
 
 use crate::error::ToolkitError;
 
-/// Write `body` to the new file `output`. Refuses (exit 32) if `output` already exists, naming it.
+/// Write `body` to the new file `output`. Refuses (exit 32) if `output` already exists, naming the flag.
 pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(), ToolkitError> {
     let path = std::path::Path::new(output);
     let dir = path
@@ -24,7 +24,7 @@ pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(),
     let fail = |e: std::io::Error| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
             ToolkitError::IoFailure(format!(
-                "{flag} {output}: already exists; refusing to overwrite it (name a new file, \
+                "the {flag} file already exists; refusing to overwrite it (name a new file, \
                  or remove the old one first)"
             ))
         } else {
@@ -50,7 +50,7 @@ mod tests {
     fn writes_a_new_file_and_leaves_no_temp_file() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("out.txt");
-        write_new_file("--output", p.to_str().unwrap(), "body\n").unwrap();
+        write_new_file("--out", p.to_str().unwrap(), "body\n").unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "body\n");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
@@ -60,7 +60,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("out.txt");
         std::fs::write(&p, "old").unwrap();
-        let e = write_new_file("--output", p.to_str().unwrap(), "new").unwrap_err();
+        let e = write_new_file("--out", p.to_str().unwrap(), "new").unwrap_err();
         assert!(matches!(e, ToolkitError::IoFailure(ref m) if m.contains("already exists")));
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "old");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
@@ -70,7 +70,7 @@ mod tests {
     fn a_missing_directory_is_an_io_failure() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("no-such-dir").join("out.txt");
-        let e = write_new_file("--output", p.to_str().unwrap(), "x").unwrap_err();
+        let e = write_new_file("--out", p.to_str().unwrap(), "x").unwrap_err();
         assert!(matches!(e, ToolkitError::IoFailure(_)));
     }
 
@@ -80,7 +80,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("out.txt");
-        write_new_file("--output", p.to_str().unwrap(), "x").unwrap();
+        write_new_file("--out", p.to_str().unwrap(), "x").unwrap();
         let mode = std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
     }

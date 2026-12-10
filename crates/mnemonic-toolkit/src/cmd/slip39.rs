@@ -709,6 +709,15 @@ fn run_combine<R: Read, W: Write, E: Write>(
         slip39_combine(&shares, passphrase.as_bytes()).map_err(map_slip39_error)?;
     let _pin_master = mnemonic_toolkit::mlock::pin_pages_for(master_entropy.as_slice());
 
+    // FIX_stdio_contract D7: SLIP-39 allows printable ASCII only (code points 32-126). The
+    // passphrase was used as given; one stderr line first, and no passphrase character in it.
+    if passphrase.chars().any(|c| !(' '..='~').contains(&c)) {
+        let _ = writeln!(
+            stderr,
+            "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.",
+        );
+    }
+
     // v0.37.11 — non-English BIP-39 wordlist advisory: `--to entropy` drops the
     // wordlist language (raw entropy carries only bytes). `--to phrase` re-encodes
     // in `--language` and keeps it. Emitted after the combine succeeds.
@@ -749,7 +758,9 @@ fn run_combine<R: Read, W: Write, E: Write>(
     if let Some(path) = &args.json_out {
         let identifier = shares[0].identifier;
         let iter_exp = shares[0].iteration_exponent;
+        let existed = crate::stdio_alias::existing_regular(path);
         write_combine_json(path, identifier, iter_exp, args.to, output.as_str())?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     }
 
     Ok(0)

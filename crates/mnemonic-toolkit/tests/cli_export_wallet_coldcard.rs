@@ -82,7 +82,7 @@ fn cell_1_coldcard_generic_bip84_mainnet_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -115,7 +115,7 @@ fn cell_2_coldcard_generic_bip49_testnet_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP49_TESTNET_TPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -147,7 +147,7 @@ fn cell_3_coldcard_generic_bip44_mainnet_byte_exact() {
             &format!("@0.xpub={TREZOR_24_BIP44_MAINNET_XPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -235,7 +235,7 @@ fn cell_5_coldcard_multisig_2of3_wsh_sortedmulti_byte_exact() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -272,7 +272,7 @@ fn cell_8_coldcard_master_xpub_plumbing_byte_exact() {
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
             "--slot",
             &format!("@0.master_xpub={BIP32_VEC1_MASTER_XPUB}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -319,7 +319,7 @@ fn cell_9_coldcard_master_xpub_absent_omits_top_level_xpub() {
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -432,7 +432,7 @@ fn cell_7_coldcard_wallet_name_non_ascii_truncation_no_panic() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .assert()
@@ -621,7 +621,7 @@ fn run_divergent_export(format: &str) -> std::process::Output {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/2'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .output()
@@ -734,7 +734,7 @@ fn export_coldcard_multisig_shared_path_unchanged() {
             &format!("@2.fingerprint={COSIGNER_C_FP}"),
             "--slot",
             "@2.path=m/48'/0'/0'/2'",
-            "--output",
+            "--out",
             "-",
         ])
         .output()

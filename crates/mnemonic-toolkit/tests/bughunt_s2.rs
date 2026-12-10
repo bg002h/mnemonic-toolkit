@@ -185,7 +185,7 @@ fn bughunt_tk_05_electrum_export_bip86_refused() {
         // so the fixture states the key's real origin.
         "--slot",
         "@0.path=m/48'/0'/0'/2'",
-        "--output",
+        "--out",
         "-",
     ]);
     assert!(

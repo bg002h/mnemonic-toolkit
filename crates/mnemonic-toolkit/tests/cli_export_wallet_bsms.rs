@@ -48,7 +48,7 @@ const COSIGNER_C_XPUB_TESTNET: &str = "tpubDCHbTPBTK2GJLWMnad9HaY3Q2XUZNas1RmyQe
 fn run_bsms(extra_args: &[&str]) -> (String, String) {
     let mut argv: Vec<&str> = vec!["export-wallet", "--format", "bsms"];
     argv.extend_from_slice(extra_args);
-    argv.extend_from_slice(&["--output", "-"]);
+    argv.extend_from_slice(&["--out", "-"]);
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .args(&argv)

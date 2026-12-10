@@ -89,11 +89,9 @@ fn assert_refused_kept(which: &str, named: &std::path::Path, kept: &std::path::P
     let o = run_umask022(&split_args(which, named));
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "{which}: exit; stderr: {err}");
-    let want = format!(
-        "error: --json-out {}: already exists; refusing to overwrite it (name a new file, or remove the old one first)\n",
-        named.display()
-    );
-    assert!(err.ends_with(&want), "{which}: refusal text; stderr: {err}");
+    // FIX_stdio_contract D4.2: the refusal names the flag, never the path.
+    let want = "error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n";
+    assert!(err.ends_with(want), "{which}: refusal text; stderr: {err}");
     assert!(
         o.stdout.is_empty(),
         "{which}: no share may reach stdout on a refusal"

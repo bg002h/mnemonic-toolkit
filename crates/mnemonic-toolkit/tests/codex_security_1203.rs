@@ -5,7 +5,7 @@
 //!
 //! - `codex-tk-wallet-id` (Important): `--expect-wallet-id` was skipped under `--origin`, and
 //!   silently ignored on routes that never check it.
-//! - `codex-tk-overwrite` (Critical, data loss): `--output` truncated any existing file, including
+//! - `codex-tk-overwrite` (Critical, data loss): `--out` truncated any existing file, including
 //!   the one that supplied the seed on stdin.
 //! - `codex-tk-fingerprint-verified` (Minor): `verification.status` stays `verified`; the new
 //!   additive `verification.checks` names which reference matched.
@@ -786,7 +786,7 @@ fn verify_bundle_expect_wallet_id_with_mistyped_md1_is_not_called_a_missing_temp
 // codex-tk-overwrite
 // ---------------------------------------------------------------------------
 
-/// `--output` naming the file that supplies stdin must not destroy it; the run refuses (exit 32).
+/// `--out` naming the file that supplies stdin must not destroy it; the run refuses (exit 32).
 #[test]
 fn restore_output_same_file_as_stdin_keeps_the_seed() {
     let dir = tempfile::tempdir().unwrap();
@@ -798,7 +798,7 @@ fn restore_output_same_file_as_stdin_keeps_the_seed() {
     let stdin = std::fs::File::open(&p).unwrap();
     let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"))
         .args([
-            "restore", "--from", "phrase=-", "--scheme", "bip84", "--output",
+            "restore", "--from", "phrase=-", "--scheme", "bip84", "--out",
         ])
         .arg(&p)
         .stdin(stdin)
@@ -821,7 +821,7 @@ fn restore_output_refuses_existing_file_and_keeps_it() {
             &format!("phrase={PHRASE_A}"),
             "--scheme",
             "bip84",
-            "--output",
+            "--out",
         ])
         .arg(&p)
         .assert()
@@ -842,7 +842,7 @@ fn restore_output_writes_a_new_file() {
             &format!("phrase={PHRASE_A}"),
             "--scheme",
             "bip84",
-            "--output",
+            "--out",
         ])
         .arg(&p)
         .assert()
@@ -867,7 +867,7 @@ fn restore_output_refuses_a_dangling_symlink() {
             &format!("phrase={PHRASE_A}"),
             "--scheme",
             "bip84",
-            "--output",
+            "--out",
         ])
         .arg(&link)
         .assert()
@@ -888,7 +888,7 @@ fn restore_template_completion_output_refuses_existing_file() {
         "mainnet",
         "--from",
         &format!("phrase={PHRASE_A}"),
-        "--output",
+        "--out",
     ]);
     cmd.arg(&p);
     for c in template_md1("0") {
@@ -898,7 +898,7 @@ fn restore_template_completion_output_refuses_existing_file() {
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "existing data");
 }
 
-/// Guard: no `std::fs::write(&args.output, ..)` is left in the verbs that take `--output`.
+/// Guard: no `std::fs::write(&args.output, ..)` is left in the verbs that take `--out`.
 #[test]
 fn no_direct_output_write_remains_in_restore_or_export_wallet() {
     for f in ["src/cmd/restore.rs", "src/cmd/export_wallet.rs"] {
@@ -908,7 +908,7 @@ fn no_direct_output_write_remains_in_restore_or_export_wallet() {
             let code = l.split("//").next().unwrap();
             assert!(
                 !code.contains("fs::write(&args.output"),
-                "{f}:{} still writes --output directly",
+                "{f}:{} still writes --out directly",
                 i + 1
             );
         }
@@ -935,7 +935,7 @@ fn export_wallet_output_refuses_existing_file_and_keeps_it() {
             &format!("@0.xpub={ACCT_XPUB_BIP84}"),
             "--format",
             "descriptor",
-            "--output",
+            "--out",
         ])
         .arg(&p)
         .assert()
@@ -958,7 +958,7 @@ fn export_wallet_output_writes_a_new_file() {
             &format!("@0.xpub={ACCT_XPUB_BIP84}"),
             "--format",
             "descriptor",
-            "--output",
+            "--out",
         ])
         .arg(&p)
         .assert()
@@ -1188,7 +1188,7 @@ fn verify_bundle_expect_wallet_id_matches_under_explicit_origin() {
     );
 }
 
-/// `export-wallet --from-import-json ... --output <existing>` keeps the existing file (second write site).
+/// `export-wallet --from-import-json ... --out <existing>` keeps the existing file (second write site).
 #[test]
 fn export_wallet_import_json_output_refuses_existing_file_and_keeps_it() {
     let fixture = "tests/fixtures/wallet_import/sparrow-multisig-2of3-p2wsh-sortedmulti.json";
@@ -1214,7 +1214,7 @@ fn export_wallet_import_json_output_refuses_existing_file_and_keeps_it() {
             "-",
             "--format",
             "sparrow",
-            "--output",
+            "--out",
         ])
         .arg(&p)
         .write_stdin(import.stdout)
@@ -1223,7 +1223,7 @@ fn export_wallet_import_json_output_refuses_existing_file_and_keeps_it() {
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "existing data");
 }
 
-/// Guard: every `--output` write site goes through the no-clobber writer (5 in restore, 2 in export-wallet),
+/// Guard: every `--out` write site goes through the no-clobber writer (5 in restore, 2 in export-wallet),
 /// and so does each split `--json-out` (1 in seed-xor, 1 in slip39; FIX_cc1205_tk_outputs_restore).
 #[test]
 fn every_output_write_site_uses_the_no_clobber_writer() {
@@ -1242,7 +1242,7 @@ fn every_output_write_site_uses_the_no_clobber_writer() {
     assert_eq!(
         count(
             "src/cmd/export_wallet.rs",
-            "output_file::write_new_file(\"--output\", &args.output"
+            "output_file::write_new_file(\"--out\", &args.output"
         ),
         2
     );

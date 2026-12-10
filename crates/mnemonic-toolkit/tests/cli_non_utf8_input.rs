@@ -113,7 +113,7 @@ fn rows() -> Vec<(&'static str, Via, Vec<&'static str>)> {
                 "{FILE}",
                 "--format",
                 "electrum",
-                "--output",
+                "--out",
                 "-",
             ],
         ),

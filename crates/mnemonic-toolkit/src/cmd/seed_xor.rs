@@ -393,6 +393,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
 
     let word_count = entropy_bytes_to_word_count(first_len);
     if let Some(path) = &args.json_out {
+        let existed = crate::stdio_alias::existing_regular(path);
         write_combine_json(
             path,
             args.language.human_name(),
@@ -400,6 +401,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
             args.share.len(),
             phrase.as_str(),
         )?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     }
 
     // SPEC §2.6 row 3 — emit class advisory unconditionally (TTY gate dropped, Cycle B P1).

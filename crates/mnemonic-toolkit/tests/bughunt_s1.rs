@@ -413,7 +413,7 @@ fn bughunt_tk_02_singlesig_template_md1_honours_reference_flags() {
 }
 
 // ===========================================================================
-// #10 — restore with a keyless multisig template ignores --output FILE.
+// #10 — restore with a keyless multisig template ignores --out FILE.
 // ===========================================================================
 
 #[test]
@@ -435,7 +435,7 @@ fn bughunt_tk_10_multisig_template_restore_honours_output_file() {
         "0",
         "--expect-wallet-id",
         &id,
-        "--output",
+        "--out",
         outfile.to_str().unwrap(),
     ]));
     for c in &mk1_b {
@@ -446,23 +446,23 @@ fn bughunt_tk_10_multisig_template_restore_honours_output_file() {
     assert_eq!(code, Some(0), "restore must succeed; stderr: {stderr}");
     assert!(
         outfile.exists(),
-        "--output {} was not created (the document went to stdout instead):\n{stdout}",
+        "--out {} was not created (the document went to stdout instead):\n{stdout}",
         outfile.display()
     );
     let written = std::fs::read_to_string(&outfile).unwrap_or_default();
     assert!(
         written.contains(&golden[0]),
-        "--output file must hold the restored document (first recv {}); file:\n{written}",
+        "--out file must hold the restored document (first recv {}); file:\n{written}",
         golden[0]
     );
     assert!(
         !stdout.contains(&golden[0]),
-        "with --output FILE the document must not also go to stdout:\n{stdout}"
+        "with --out FILE the document must not also go to stdout:\n{stdout}"
     );
 }
 
 /// codex-tk-overwrite (review tk271 s2 I-1): the multisig template completion
-/// (`emit_completed_multisig`) refuses an `--output` that already exists (exit 32) and keeps it.
+/// (`emit_completed_multisig`) refuses an `--out` that already exists (exit 32) and keeps it.
 #[test]
 fn bughunt_tk_10_multisig_template_restore_output_refuses_existing_file() {
     let cos = &[(SEED_A, 0u32), (SEED_B, 0u32)];
@@ -482,7 +482,7 @@ fn bughunt_tk_10_multisig_template_restore_output_refuses_existing_file() {
         "0",
         "--expect-wallet-id",
         &id,
-        "--output",
+        "--out",
         outfile.to_str().unwrap(),
     ]));
     for c in &mk1_b {
@@ -496,7 +496,7 @@ fn bughunt_tk_10_multisig_template_restore_output_refuses_existing_file() {
 }
 
 // ===========================================================================
-// #10b — the candidate listing honours --output FILE too.
+// #10b — the candidate listing honours --out FILE too.
 // ===========================================================================
 
 #[test]
@@ -526,7 +526,7 @@ fn bughunt_tk_10b_candidate_list_honours_output_file() {
         base.push(c.clone());
     }
 
-    // Run 1: no --output, the listing goes to stdout.
+    // Run 1: no --out, the listing goes to stdout.
     let (code, stdout1, stderr) = run(&base);
     assert_eq!(code, Some(0), "run 1 stderr: {stderr}");
     assert!(
@@ -545,19 +545,19 @@ fn bughunt_tk_10b_candidate_list_honours_output_file() {
 
     let dir = tempfile::tempdir().unwrap();
 
-    // Run 2: --output FILE moves the rows to the file.
+    // Run 2: --out FILE moves the rows to the file.
     let list = dir.path().join("list.txt");
     let mut a2 = base.clone();
-    a2.extend(s(&["--output", list.to_str().unwrap()]));
+    a2.extend(s(&["--out", list.to_str().unwrap()]));
     let (code, stdout2, stderr2) = run(&a2);
     assert_eq!(code, Some(0), "run 2 stderr: {stderr2}");
     assert!(
         stdout2.is_empty(),
-        "run 2: with --output FILE the listing must not go to stdout:\n{stdout2}"
+        "run 2: with --out FILE the listing must not go to stdout:\n{stdout2}"
     );
     assert!(
         list.exists(),
-        "run 2: --output {} was not created (the rows went to stdout instead)",
+        "run 2: --out {} was not created (the rows went to stdout instead)",
         list.display()
     );
     assert_eq!(
@@ -566,15 +566,15 @@ fn bughunt_tk_10b_candidate_list_honours_output_file() {
         "run 2: the file must hold run 1's stdout byte for byte"
     );
 
-    // Run 3: --json --output FILE.
+    // Run 3: --json --out FILE.
     let listj = dir.path().join("list.json");
     let mut a3 = base.clone();
-    a3.extend(s(&["--json", "--output", listj.to_str().unwrap()]));
+    a3.extend(s(&["--json", "--out", listj.to_str().unwrap()]));
     let (code, stdout3, stderr3) = run(&a3);
     assert_eq!(code, Some(0), "run 3 stderr: {stderr3}");
     assert!(
         stdout3.is_empty(),
-        "run 3: --json --output FILE leaves stdout empty:\n{stdout3}"
+        "run 3: --json --out FILE leaves stdout empty:\n{stdout3}"
     );
     let text = std::fs::read_to_string(&listj).unwrap_or_default();
     let j: Value = serde_json::from_str(&text)
@@ -585,7 +585,7 @@ fn bughunt_tk_10b_candidate_list_honours_output_file() {
 }
 
 /// codex-tk-overwrite (review tk271 s2 I-1): the candidate listing (`emit_candidate_list`)
-/// refuses an `--output` that already exists (exit 32) and keeps it.
+/// refuses an `--out` that already exists (exit 32) and keeps it.
 #[test]
 fn bughunt_tk_10b_candidate_list_output_refuses_existing_file() {
     let cos = &[(SEED_A, 0u32), (SEED_B, 0u32), (SEED_C, 0u32)];
@@ -609,7 +609,7 @@ fn bughunt_tk_10b_candidate_list_output_refuses_existing_file() {
         "--search-cosigner-subset",
         "--expect-wallet-id",
         prefix,
-        "--output",
+        "--out",
         outfile.to_str().unwrap(),
     ]));
     for c in mk1_b.iter().chain(mk1_c.iter()).chain(mk1_outsider.iter()) {

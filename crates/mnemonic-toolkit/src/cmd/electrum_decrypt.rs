@@ -123,6 +123,21 @@ pub fn run<R: Read, W: Write, E: Write>(
     // `--decrypt-password-file -` is `--decrypt-password-stdin` (FIX_in_dash_stdin D1).
     let password_file_dash =
         args.decrypt_password_file.as_deref() == Some(std::path::Path::new("-"));
+    // FIX_stdio_contract D5: a `--json-out` that is the `--decrypt-password-file` file (the
+    // same path, a symlink, a hard link, or an alias of its descriptor) is refused before the
+    // password file is read and before anything is written. `-` is stdin, never a file.
+    if let (Some(out), Some(pw)) = (
+        args.json_out.as_ref(),
+        args.decrypt_password_file
+            .as_ref()
+            .filter(|_| !password_file_dash),
+    ) {
+        if crate::stdio_alias::same_file(out, pw) {
+            return Err(ToolkitError::Refused(
+                "electrum-decrypt: the --json-out file and the --decrypt-password-file file are the same file (the same path, a symlink or a hard link), and mnemonic does not write into a file it reads its input from. Write to a new name.".to_string(),
+            ));
+        }
+    }
     let password: zeroize::Zeroizing<String> = if let Some(path) = args
         .decrypt_password_file
         .as_ref()
@@ -170,9 +185,11 @@ pub fn run<R: Read, W: Write, E: Write>(
         let json = serde_json::to_string_pretty(&envelope).map_err(|e| {
             ToolkitError::Internal(format!("electrum-decrypt: json serialize: {e}"))
         })?;
+        let existed = crate::stdio_alias::existing_regular(path);
         mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("electrum-decrypt: json-out write to {path:?}: {e}"))
         })?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     } else {
         writeln!(stdout, "{}", plaintext.as_str())
             .map_err(|e| ToolkitError::IoFailure(format!("electrum-decrypt: stdout write: {e}")))?;

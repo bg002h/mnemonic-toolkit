@@ -418,7 +418,7 @@ The `mnemonic export-wallet` subcommand and its underlying `wallet_export` orche
 
 ## WalletFormatEmitter
 
-The `pub(crate) trait` at `crates/mnemonic-toolkit/src/wallet_export/mod.rs::WalletFormatEmitter` every `--format` emitter implements. Three methods: `collect_missing(&EmitInputs) -> Vec<MissingField>` (SPEC §4 deterministic-refusal predicate), `emit(&EmitInputs) -> Result<String, ToolkitError>` (byte-exact output string), `extension() -> &'static str` (file-extension hint for `--output`). Eight impls ship at HEAD: `BitcoinCoreEmitter`, `Bip388Emitter`, `ColdcardEmitter`, `JadeEmitter`, `SparrowEmitter`, `SpecterEmitter`, `ElectrumEmitter`, `GreenEmitter`. `cmd::export_wallet::run` dispatches over `CliExportFormat` to the eight impls. Defined §V.4.5.9.
+The `pub(crate) trait` at `crates/mnemonic-toolkit/src/wallet_export/mod.rs::WalletFormatEmitter` every `--format` emitter implements. Three methods: `collect_missing(&EmitInputs) -> Vec<MissingField>` (SPEC §4 deterministic-refusal predicate), `emit(&EmitInputs) -> Result<String, ToolkitError>` (byte-exact output string), `extension() -> &'static str` (file-extension hint for `--out`). Eight impls ship at HEAD: `BitcoinCoreEmitter`, `Bip388Emitter`, `ColdcardEmitter`, `JadeEmitter`, `SparrowEmitter`, `SpecterEmitter`, `ElectrumEmitter`, `GreenEmitter`. `cmd::export_wallet::run` dispatches over `CliExportFormat` to the eight impls. Defined §V.4.5.9.
 
 ## WalletPolicyId
 

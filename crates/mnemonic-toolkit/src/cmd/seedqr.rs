@@ -209,6 +209,7 @@ fn run_decode<R: Read, W: Write, E: Write>(
         canonical_digits.as_str(),
         word_count,
         stdout,
+        stderr,
     );
     // Emit class advisory at run-level (after stdout write), only when
     // the artifact actually goes to stdout (not --json-out file).
@@ -276,6 +277,7 @@ fn run_encode<R: Read, W: Write, E: Write>(
         digits.as_str(),
         word_count,
         stdout,
+        stderr,
     );
     // Emit class advisory at run-level (after stdout write), only when
     // the artifact actually goes to stdout (not --json-out file).
@@ -288,12 +290,13 @@ fn run_encode<R: Read, W: Write, E: Write>(
     result
 }
 
-fn emit_decode_output<W: Write>(
+fn emit_decode_output<W: Write, E: Write>(
     args: &SeedqrDecodeArgs,
     phrase: &str,
     digits: &str,
     word_count: usize,
     stdout: &mut W,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     if let Some(path) = &args.json_out {
         let envelope = SeedqrEnvelope {
@@ -306,9 +309,11 @@ fn emit_decode_output<W: Write>(
         };
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: decode: json serialize: {e}")))?;
+        let existed = crate::stdio_alias::existing_regular(path);
         mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: decode: json-out write to {path:?}: {e}"))
         })?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     } else {
         writeln!(stdout, "{phrase}")
             .map_err(|e| ToolkitError::IoFailure(format!("seedqr: decode: stdout write: {e}")))?;
@@ -316,12 +321,13 @@ fn emit_decode_output<W: Write>(
     Ok(0)
 }
 
-fn emit_encode_output<W: Write>(
+fn emit_encode_output<W: Write, E: Write>(
     args: &SeedqrEncodeArgs,
     phrase: &str,
     digits: &str,
     word_count: usize,
     stdout: &mut W,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     if let Some(path) = &args.json_out {
         let envelope = SeedqrEnvelope {
@@ -334,9 +340,11 @@ fn emit_encode_output<W: Write>(
         };
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: encode: json serialize: {e}")))?;
+        let existed = crate::stdio_alias::existing_regular(path);
         mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: encode: json-out write to {path:?}: {e}"))
         })?;
+        crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     } else {
         writeln!(stdout, "{digits}")
             .map_err(|e| ToolkitError::IoFailure(format!("seedqr: encode: stdout write: {e}")))?;

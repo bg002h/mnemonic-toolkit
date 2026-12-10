@@ -254,12 +254,20 @@ pub fn run<R: Read, W: Write, E: Write>(
         .as_ref()
         .filter(|p| p.as_path() != std::path::Path::new("-"))
     {
-        Zeroizing::new(
-            std::fs::read_to_string(path)
-                .map_err(ToolkitError::Io)?
-                .trim()
-                .to_string(),
-        )
+        // FIX_stdio_contract D2.2 (§6j J9): the file is named by its flag, never by its path.
+        // Read as bytes into a zeroizing buffer, checked as UTF-8 in place, and the trimmed
+        // slice copied once into the zeroizing string the verb holds.
+        let bytes: Zeroizing<Vec<u8>> = Zeroizing::new(std::fs::read(path).map_err(|e| {
+            ToolkitError::IoFailure(format!(
+                "silent-payment: cannot read the --secret-file file: {e}"
+            ))
+        })?);
+        let text = std::str::from_utf8(&bytes).map_err(|_| {
+            ToolkitError::BadInput(
+                "silent-payment: the --secret-file file is not UTF-8 text".to_string(),
+            )
+        })?;
+        Zeroizing::new(text.trim().to_string())
     } else if args.secret_stdin || args.secret_file.is_some() {
         // `--secret-file -` is `--secret-stdin` (FIX_in_dash_stdin D1).
         crate::passphrase_input::read_seed_input(stdin)?

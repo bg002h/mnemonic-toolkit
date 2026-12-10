@@ -14,5 +14,5 @@ $MNEMONIC_BIN export-wallet \
   --slot @2.xpub=xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf \
   --slot @2.fingerprint=73c5da0a \
   --slot @2.path=m/48\'/0\'/0\'/2\' \
-  --output sparrow-wallet.json
+  --out sparrow-wallet.json
 cat sparrow-wallet.json

@@ -284,7 +284,7 @@ pub struct RestoreArgs {
     /// Write the stdout content to a NEW `<FILE>` instead of standard output
     /// (`-`, the default, → stdout); an existing path is refused (exit 32). The
     /// verification block / banners / advisory still go to stderr.
-    #[arg(long, default_value = "-")]
+    #[arg(long = "out", value_name = "FILE", default_value = "-")]
     pub output: String,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
@@ -672,12 +672,12 @@ pub(crate) fn reject_unused_wallet_id(id: Option<&str>) -> Result<(), ToolkitErr
 }
 
 /// Publish a complete restore document: to `stdout` for `-`, else to a NEW file named by
-/// `--output` (codex-tk-overwrite: an existing file is never opened for writing, exit 32).
+/// `--out` (codex-tk-overwrite: an existing file is never opened for writing, exit 32).
 fn write_document<W: Write>(output: &str, body: &str, stdout: &mut W) -> Result<(), ToolkitError> {
     if output == "-" {
         return stdout.write_all(body.as_bytes()).map_err(ToolkitError::Io);
     }
-    crate::output_file::write_new_file("--output", output, body)
+    crate::output_file::write_new_file("--out", output, body)
 }
 
 /// Run `mnemonic restore`.
@@ -1103,7 +1103,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // ---- Compose the stdout content (§3.5) ----------------------------------
     // The "stdout content" is JSON (when `--json`), or the importable payload
     // alone (when `--format` without `--json`), or the text verification doc.
-    // It is routed to `--output <FILE>` when set, else to stdout. The
+    // It is routed to `--out <FILE>` when set, else to stdout. The
     // verification block + banners + advisory always go to stderr.
     let stdout_content: String = if args.json {
         let mut verification =
@@ -1196,7 +1196,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
-    // ---- Route the stdout content (stdout | --output FILE) ------------------
+    // ---- Route the stdout content (stdout | --out FILE) ------------------
     write_document(&args.output, &stdout_content, stdout)?;
 
     // ---- Verification banners (stderr) --------------------------------------
@@ -5797,7 +5797,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         _ => None,
     };
 
-    // --- 8. Compose stdout content (payload | json | text) + route to --output ---
+    // --- 8. Compose stdout content (payload | json | text) + route to --out ---
     let stdout_content: String = if args.json {
         let cos: Vec<_> = cosigners
             .iter()
