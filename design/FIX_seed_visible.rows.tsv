@@ -1,0 +1,56 @@
+# id 	 class 	 site (file:line at 3484cc22) 	 typed 	 marker 	 command
+# seed rows: a typed seed or key. GREEN wants VISIBLE (shown>=1). RED (today) is HIDDEN (shown=0).
+C01	ctl	control: cat (a terminal read with echo on)	abandon  abandon abandon about	abandon  abandon	cat > /dev/null
+V01	seed	src/slot_input.rs:238	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic bundle --network signet --scheme bip84 --slot @0.phrase=-
+V02	seed	src/cmd/addresses.rs:179	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic addresses --from phrase=- --address-type p2wpkh --network signet --count 1
+V03	seed	src/cmd/convert.rs:1126	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic convert --from phrase=- --to fingerprint --scheme bip84
+V04	seed	src/cmd/derive_child.rs:163	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic derive-child --from phrase=- --application bip39 --length 12 --index 0
+V05	seed	src/cmd/final_word.rs:68	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon	abandon  abandon	mnemonic final-word --from phrase=-
+V06	seed	src/cmd/ms_shares.rs:301	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic ms-shares split --from phrase=- --threshold 2 --shares 3
+V07	seed	src/cmd/ms_shares.rs:399	$(sed -n 1p shares.txt | tr a-z A-Z)	$(sed -n 1p shares.txt | tr a-z A-Z | cut -c9-28)	mnemonic --allow-argv-secret ms-shares combine --share - --share $(sed -n 2p shares.txt)
+V08	seed	src/cmd/nostr.rs:232	NSEC1VL029MGPSPEDVA04G90VLTKH6FVH240ZQTV9K0T9AF8935KE9LAQSNLFE5	VL029MGPSPEDVA04G90V	mnemonic nostr --secret-stdin --script-type p2tr
+V09	seed	src/cmd/repair.rs:561	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic repair mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax -
+V10	seed	src/cmd/repair.rs:716	$(sed 's/./p/20' card.ms1)	$(sed 's/./p/20' card.ms1 | cut -c9-28)	mnemonic repair --ms1 -
+V11	seed	src/repair.rs:413	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic inspect -
+V12	seed	src/repair.rs:474	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic inspect --ms1 -
+V13	seed	src/cmd/seed_xor.rs:206	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic seed-xor split --from phrase=- --shares 2
+V14	seed	src/cmd/seed_xor.rs:342	$(sed -n 1p xor.txt | sed 's/ /  /')	$(sed -n 1p xor.txt | sed 's/ /  /' | cut -d' ' -f1-3)	S2=$(sed -n 2p xor.txt) mnemonic seed-xor combine --share phrase=- --share phrase=@env:S2 --shares 2
+V15	seed	src/cmd/seedqr.rs:178	$(cat seedqr.txt)	$(cat seedqr.txt)	mnemonic seedqr decode --from seedqr=-
+V16	seed	src/cmd/seedqr.rs:245	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic seedqr encode --from phrase=-
+V17	seed	src/cmd/silent_payment.rs:265	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic silent-payment --network signet --secret-stdin
+V18	seed	src/cmd/slip39.rs:476	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic slip39 split --from phrase=- --group-threshold 1 --group 3,2
+V19	seed	src/cmd/slip39.rs:669	$(sed -n 1p slip.txt | sed 's/ /  /')	$(sed -n 1p slip.txt | sed 's/ /  /' | cut -d' ' -f1-3)	mnemonic --allow-argv-secret slip39 combine --share - --share "$(sed -n 2p slip.txt)"
+V20	seed	src/cmd/verify_bundle.rs:508	$(cat bundle.json)	schema_version	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --bundle-json -
+V21	seed	src/cmd/verify_bundle.rs:542	$(cat card.ms1)	$(cut -c9-28 card.ms1)	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --ms1 - -- $(cat cards.mkmd)
+V22	seed	src/cmd/verify_nonce.rs:232	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic verify-nonce --from phrase=- --psbt absent.psbt
+V23	seed	src/cmd/restore.rs:886	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic restore --from phrase=- --scheme bip84 --network signet
+V24	seed	src/cmd/restore.rs:1337	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic restore --from phrase=- --network signet $(printf -- '--md1 %s ' $(cat sst.md1))
+V25	seed	src/cmd/restore.rs:1914	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic restore --from phrase=- --network signet $(printf -- '--md1 %s ' $(cat mst.md1))
+V26	seed	src/cmd/restore.rs:5247	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic restore --from phrase=- --network signet $(printf -- '--md1 %s ' $(cat ms.md1))
+V27	seed	src/cmd/xpub_search/address_of_seed.rs:720	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic xpub-search address-of-seed --from phrase=- --network signet --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl
+V28	seed	src/cmd/xpub_search/seed_intake.rs:100	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic xpub-search path-of-xpub --phrase-stdin --network signet --target-xpub $(cat xpub.txt)
+V29	seed	src/cmd/xpub_search/seed_intake.rs:108	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic xpub-search path-of-xpub --ms1-stdin --network signet --target-xpub $(cat xpub.txt)
+# pass rows: a typed passphrase or password. GREEN wants HIDDEN (shown=0), as RED.
+P01	pass	src/cmd/convert.rs:1093 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic convert --from phrase=@env:PHRASE --to fingerprint --scheme bip84 --passphrase -
+P02	pass	src/cmd/convert.rs:1114 (BIP38_PASSPHRASE)	TestingOneTwoThree	TestingOneTwoThree	W=5KN7MzqK5wt2TP1fQCYyHBtDrXdJuXbUzm4A9rKAteGu3Qi5CVR mnemonic convert --from wif=@env:W --to bip38 --bip38-passphrase -
+P03	pass	src/cmd/bundle.rs:4134 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --passphrase -
+P04	pass	src/cmd/derive_child.rs:175 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic derive-child --from phrase=@env:PHRASE --application bip39 --length 12 --index 0 --passphrase -
+P05	pass	src/cmd/verify_bundle.rs:2428 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --passphrase - -- $(cat card.ms1 cards.mkmd)
+P06	pass	src/cmd/restore.rs:877 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic restore --from phrase=@env:PHRASE --scheme bip84 --network signet --passphrase -
+P07	pass	src/cmd/slip39.rs:330 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic slip39 split --from phrase=@env:PHRASE --group-threshold 1 --group 3,2 --passphrase -
+P08	pass	src/cmd/electrum_decrypt.rs:142 (DECRYPT_PASSWORD)	test-password	test-password	mnemonic electrum-decrypt --ciphertext ABEiM0RVZneImaq7zN3u/zY0181f7qAY/NWiVQFLdHE= --decrypt-password -
+P09	pass	src/cmd/xpub_search/passphrase_search.rs:67 (candidate list)	TREZORMARK	TREZORMARK	mnemonic xpub-search passphrase-of-xpub --phrase @env:PHRASE --network signet --target-xpub $(cat xpub.txt) --passphrase-candidates-file -
+P10	pass	src/cmd/addresses.rs:174 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic addresses --from phrase=@env:PHRASE --address-type p2wpkh --network signet --count 1 --passphrase -
+P11	pass	src/cmd/silent_payment.rs:278 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic silent-payment --network signet --secret-file phrase.txt --passphrase -
+P12	pass	src/cmd/verify_nonce.rs:226 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic verify-nonce --from phrase=@env:PHRASE --psbt absent.psbt --passphrase -
+P13	pass	src/cmd/restore.rs:1329 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic restore --from phrase=@env:PHRASE --network signet --passphrase - $(printf -- '--md1 %s ' $(cat sst.md1))
+P14	pass	src/cmd/restore.rs:1912 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic restore --from phrase=@env:PHRASE --network signet --passphrase - $(printf -- '--md1 %s ' $(cat mst.md1))
+P15	pass	src/cmd/restore.rs:5241 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic restore --from phrase=@env:PHRASE --network signet --passphrase - $(printf -- '--md1 %s ' $(cat ms.md1))
+P16	pass	src/cmd/xpub_search/address_of_seed.rs:588 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search address-of-seed --from phrase=@env:PHRASE --network signet --target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl --passphrase -
+P17	pass	src/cmd/xpub_search/path_of_xpub.rs:273 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search path-of-xpub --phrase @env:PHRASE --network signet --target-xpub $(cat xpub.txt) --passphrase -
+P18	pass	src/cmd/xpub_search/passphrase_of_xpub.rs:344 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search passphrase-of-xpub --phrase @env:PHRASE --network signet --target-xpub $(cat xpub.txt) --passphrase -
+P19	pass	src/cmd/xpub_search/account_of_descriptor.rs:336 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search account-of-descriptor --phrase @env:PHRASE --network signet --descriptor "wpkh([73c5da0a/84'/1'/0']$(cat xpub.txt)/<0;1>/*)" --passphrase -
+P20	pass	src/cmd/import_wallet.rs:2569 (DECRYPT_PASSWORD)	satoshi	satoshi	mnemonic import-wallet --blob "$TKFIX/wallet_import/electrum-bie1-storage-bip84.txt" --decrypt-password -
+# drain rows: a second line typed after a one-line read. marker = the discard note. D01 GREEN is decided by STOP Q-tk1; D02 is a pin.
+D01	drain	src/passphrase_input.rs:645 (MS1)	$(cat card.ms1)$(printf "\\necho seedvis-pwn")	discarded 1 line(s) typed after the ms1	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --ms1 - -- $(cat cards.mkmd)
+D02	drain	src/passphrase_input.rs:645 (PASSPHRASE)	$(printf "TREZORMARK\\necho seedvis-pwn")	discarded 1 line(s) typed after the passphrase	mnemonic convert --from phrase=@env:PHRASE --to fingerprint --scheme bip84 --passphrase -
