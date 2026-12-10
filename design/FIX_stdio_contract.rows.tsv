@@ -83,7 +83,7 @@ P58	P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1
 # --- the no-clobber writers keep refusing (D4)
 R59	mnemonic seed-xor split --from phrase=- --shares 2 --json-out old.txt < phrase.txt > /dev/null; echo "rc=$?"; cat old.txt
 R60	mnemonic restore --from phrase=- --scheme bip84 --network signet --out old.txt < phrase.txt 2> e.txt > /dev/null; echo "rc=$?"; grep -c replaced e.txt; cat old.txt
-P61	mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; cat ro/f.txt; chmod 755 ro
+P61	mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > out.txt 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; grep -c 'Permission denied' e.txt; cat ro/f.txt; chmod 755 ro
 R62	mnemonic export-wallet --format sparrow --scheme bip84 --network signet --slot @0.xpub=tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M --slot @0.fingerprint=73c5da0a --out old.txt; echo "rc=$?"; cat old.txt
 R63	mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --json-out old.txt > /dev/null; echo "rc=$?"; cat old.txt
 R64	mnemonic restore --from phrase=- --scheme bip84 --network signet --out < phrase.txt; echo "rc=$?"

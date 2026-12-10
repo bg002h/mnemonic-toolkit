@@ -149,7 +149,7 @@ D4.1 The first rule that applies wins:
 5. Any other path is single-quoted, each `'` written as `'\''` (R32: `mnemonic: replaced 'o ld.txt'`; R35:
    `mnemonic: replaced 'it'\''s.txt'`).
 
-This is a new `shell_word` in `src/stdio_alias.rs`, following me's rule (me-cli main.rs `shell_word`). A symlink is
+This is a new `shell_word` in `src/stdio_alias.rs`, following me's rule (`crates/me-cli/src/main.rs:2104` at me 086411c2); an empty path is single-quoted (`''`). A symlink is
 named as given (R31: `mnemonic: replaced l.txt`, and `l.txt` is still a link).
 
 D4.2 The no-clobber writers keep refusing (`output_file::write_new_file`, codex-tk-overwrite RULED 2026-12-03,
@@ -323,7 +323,7 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 
 - S6, the same me file and §6j J8 (matched once at me master 086411c2; the two old texts do not overlap):
   - old: "quoted as §6h quotes a path), and exits 0. A failure leaves the old file untouched."
-  - new: "quoted as §6h quotes a path), and exits 0. `mnemonic` and `mt` print it after the verb's own success lines,
+  - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it after the verb's own success lines,
     because their write follows them (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
 
   S5 and S6 land as one me spec-copy PR after tk merges, as mt#50's did (me#99).
@@ -444,7 +444,7 @@ How the rows assert:
 | P58 | split with `TRÉZOR` | `rc=0`, `2` | unchanged |
 | R59 | seed-xor split `--json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` | `rc=32`, `old`, `error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
 | R60 | `restore --out old.txt`, exit code, count `replaced`, the file | `rc=64`, `0`, `old` (`--out` is unknown) | `rc=32`, `0`, `old` |
-| P61 | a read-only directory over an existing file (`ro/f.txt`, `chmod 555 ro`), `final-word --json-out ro/f.txt` | `rc=32`, `0` (no `replaced` line), `old` | unchanged (pins D3.1's third gate: no line before a failed write) |
+| P61 | a read-only directory over an existing file (`ro/f.txt`, `chmod 555 ro`), `final-word --json-out ro/f.txt`, counts of `replaced` and of `Permission denied` in stderr | `rc=32`, `0` (no `replaced` line), `1`, `old` | unchanged (pins D3.1's third gate: no line before a failed write) |
 | R62 | `export-wallet ... --out old.txt` | `rc=64`, `old`, clap `unexpected argument '--out' found` | `rc=32`, `old`, `error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
 | R63 | `slip39 split ... --json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` | `rc=32`, `old`, `error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
 | R64 | `restore ... --out` with no value | `rc=64`, clap `unexpected argument '--out' found` | `rc=64`, `error: a value is required for '--out <FILE>' but none was supplied` (RED of the old flag: `error: a value is required for '--output <OUTPUT>' but none was supplied`, run on `--output`) |
@@ -649,7 +649,7 @@ changes:
 - `docs/technical-manual/src/50-rust-api/54-mnemonic-toolkit-api.md` 435 (3 occurrences: "file extension hint for
   `--output`", "The `--output <path>` flag", "enforced against the `--output` path"; the review counted 2);
 - `docs/technical-manual/src/60-back-matter/61-glossary.md` 421 (1);
-- source comments: `cmd/restore.rs` 675, 1106, 1199 and 5800; `main.rs` 21; `output_file.rs` 1 (the module doc);
+- source comments: `cmd/restore.rs` 675, 1106, 1199 and 5800; `main.rs` 21; `output_file.rs` 1 (the module doc) and 17 (the doc comment "Refuses (exit 32) if `output` already exists, naming it."; "naming it" becomes "naming the flag");
   `wallet_export/mod.rs` 406 and 408.
 
 The code sites at `restore.rs` 680, `export_wallet.rs` 905 and 1255, `coldcard_edge.rs` 421 and the four unit tests of
@@ -1365,11 +1365,12 @@ rc=64
 old
 --- stderr
 ### P61
-$ mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; cat ro/f.txt; chmod 755 ro
+$ mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > out.txt 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; grep -c 'Permission denied' e.txt; cat ro/f.txt; chmod 755 ro
 exit=0
 --- stdout
 rc=32
 0
+1
 old
 --- stderr
 ### R62
