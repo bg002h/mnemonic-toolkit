@@ -88,7 +88,7 @@ Further rules every binary follows:
 - **Output failures add 32.** A stdout write error, a full disk or a
   stdout closed with `>&-` adds 32 to the other bits; a closed pipe
   (the reader went away, `| head`) keeps the verb's own code.
-- **A prompt with no terminal is 32.** A verb that would ask at a prompt and has no terminal stops at once with `32`, a missing device, and names the forms that replace the prompt: `<tool>: <prompt> needs a terminal; give --<x>-file FILE or --<x>-stdin.` It never waits.
+- **A prompt with no terminal is 32.** A verb that would ask at a prompt and has no terminal stops at once with `32`, a missing device, and names the forms that replace the prompt: `<tool>: <prompt> needs a terminal; give --<x>-file FILE or --<x>-stdin.` It never waits. Exception: `mr`'s questions, which `mr-sitting root` and `child` also ask, read their answers from stdin when stdin is not a terminal, with no question printed; the end of input there is answered or refused as the [`mr` reference](#mr-mr-cli-reference) says, never stopped with `32`.
 - **The code does not depend on whether stdout is a terminal.**
   `mnemonic`'s auto-repair report on a terminal is advice: the verb
   still failed on an invalid input and exits 2 there and in a pipe.
