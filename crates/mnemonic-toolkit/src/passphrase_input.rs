@@ -40,6 +40,13 @@
 //! 3. When a stdin secret is read and stdin is a terminal, a prompt goes to
 //!    stderr first, echo is switched off where the terminal allows it, and one
 //!    line is read (a terminal user presses Enter, not Ctrl-D).
+//!
+//! ## FIX_seed_visible (2026-12-09)
+//!
+//! A SEED typed at a terminal is always SHOWN (`read_secret_multiline`, no echo
+//! change, no signal handlers; `verify-bundle --ms1 -` via [`MS1`], whose
+//! [`SecretFlag::hides_typing`] is false). Every PASSPHRASE read above, and the
+//! passphrase-candidate list ([`read_passphrase_list`]), keeps echo off.
 
 use std::io::{Read, Write};
 
@@ -58,6 +65,9 @@ pub(crate) struct SecretFlag {
     pub noun: &'static str,
     /// The terminal prompt (ruling 3).
     pub prompt: &'static str,
+    /// Does a terminal read of this flag switch echo off? True for the passphrase-type flags;
+    /// false for `MS1` (a typed seed is shown; FIX_seed_visible D2).
+    pub hides_typing: bool,
 }
 
 /// `--passphrase`: BIP-39 (or, on `slip39`, SLIP-39) passphrase.
@@ -66,6 +76,7 @@ pub(crate) const PASSPHRASE: SecretFlag = SecretFlag {
     stdin_flag: "--passphrase-stdin",
     noun: "passphrase",
     prompt: "Enter passphrase: ",
+    hides_typing: true,
 };
 
 /// `convert --bip38-passphrase`: the BIP-38 Scrypt passphrase.
@@ -74,16 +85,19 @@ pub(crate) const BIP38_PASSPHRASE: SecretFlag = SecretFlag {
     stdin_flag: "--bip38-passphrase-stdin",
     noun: "BIP-38 passphrase",
     prompt: "Enter BIP-38 passphrase: ",
+    hides_typing: true,
 };
 
 /// `verify-bundle --ms1 -` (F-689): read through [`read_stdin_raw`] so a
-/// terminal gets the same prompt and echo-off. Not an argv/`@env:` flag of
+/// terminal gets the same prompt and one-line read; what is typed is SHOWN
+/// (`hides_typing` false; FIX_seed_visible). Not an argv/`@env:` flag of
 /// this module (its empty value is refused, not warned).
 pub(crate) const MS1: SecretFlag = SecretFlag {
     flag: "--ms1",
     stdin_flag: "--ms1 -",
     noun: "ms1",
     prompt: "Enter ms1: ",
+    hides_typing: false,
 };
 
 /// `import-wallet` / `electrum-decrypt --decrypt-password`.
@@ -92,6 +106,7 @@ pub(crate) const DECRYPT_PASSWORD: SecretFlag = SecretFlag {
     stdin_flag: "--decrypt-password-stdin",
     noun: "decryption password",
     prompt: "Enter decryption password: ",
+    hides_typing: true,
 };
 
 /// Where the value of `--passphrase` comes from.
@@ -292,14 +307,15 @@ fn stdin_is_terminal() -> bool {
     !cfg!(test) && std::io::stdin().is_terminal()
 }
 
-/// Echo off on fd 0 for the life of the guard (Unix). `ECHONL` keeps the
-/// Enter visible, so the cursor moves on without showing the secret. The
-/// saved mode is restored on drop (including on an error return) AND, while
-/// the guard is live, by a handler for SIGINT/SIGTERM/SIGHUP/SIGQUIT that
-/// restores the mode, resets the signal to its default and re-raises it, so
-/// Ctrl-C at the prompt exits with the conventional signal status and a
-/// working terminal. A signal the process inherited as IGNORED stays ignored.
-struct EchoOff {
+/// A terminal-mode guard on fd 0 for the life of the guard (Unix). It always saves the mode
+/// and arms the signal handlers; echo goes off only when asked to hide (`hide`), with `ECHONL`
+/// keeping the Enter visible so the cursor moves on without showing the secret. The saved mode
+/// is restored on drop (including on an error return) AND, while the guard is live, by a
+/// handler for SIGINT/SIGTERM/SIGHUP/SIGQUIT that restores the mode, resets the signal to its
+/// default and re-raises it, so Ctrl-C at the prompt (or during the type-ahead drain) exits
+/// with the conventional signal status and a working terminal. A signal the process inherited
+/// as IGNORED stays ignored.
+struct TermGuard {
     #[cfg(unix)]
     saved: Option<libc::termios>,
     #[cfg(unix)]
@@ -365,9 +381,10 @@ mod echo_signal {
     }
 }
 
-impl EchoOff {
-    /// `(guard, echo_disabled)`.
-    fn new() -> (Self, bool) {
+impl TermGuard {
+    /// `(guard, echo_disabled)`. `hide` false saves the mode and arms the handlers only
+    /// (echo_disabled is then false: nothing was switched off).
+    fn new(hide: bool) -> (Self, bool) {
         #[cfg(unix)]
         {
             // SAFETY: tcgetattr/tcsetattr on fd 0 with a zeroed, then
@@ -378,6 +395,15 @@ impl EchoOff {
                 if libc::tcgetattr(0, &mut t) == 0 {
                     let saved = t;
                     let old = echo_signal::arm(&saved);
+                    if !hide {
+                        return (
+                            Self {
+                                saved: Some(saved),
+                                old_actions: Some(old),
+                            },
+                            false,
+                        );
+                    }
                     t.c_lflag &= !libc::ECHO;
                     t.c_lflag |= libc::ECHONL;
                     if libc::tcsetattr(0, libc::TCSANOW, &t) == 0 {
@@ -407,7 +433,7 @@ impl EchoOff {
     }
 }
 
-impl Drop for EchoOff {
+impl Drop for TermGuard {
     fn drop(&mut self) {
         #[cfg(unix)]
         {
@@ -428,7 +454,7 @@ impl Drop for EchoOff {
 
 /// F-687c (operator ruling 2026-09-25: "Yes to the paste question but print
 /// what was dropped on stderr"). On the TERMINAL path only, after the
-/// prompted line is read and while the prompt's mode (echo off, signal
+/// prompted line is read and while the prompt's mode (echo off for a passphrase, signal
 /// handlers armed) is still in force: read whatever input is already
 /// pending, so a multi-line paste or type-ahead is not left for the shell to
 /// run (and record in its history). What is read is printed on stderr under a
@@ -439,7 +465,7 @@ impl Drop for EchoOff {
 /// from a paste are both caught, and the read ends 0.1 s after input stops.
 /// `ISIG` stays on, so Ctrl-C during the drain is still handled by the armed
 /// handler, which restores the ORIGINAL mode. The prompt's mode is restored
-/// before returning; `EchoOff`'s drop then restores the original.
+/// before returning; `TermGuard`'s drop then restores the original.
 #[cfg(unix)]
 fn drain_pending_input(noun: &str) {
     use std::io::Write as _;
@@ -484,16 +510,19 @@ fn drain_pending_input(noun: &str) {
     }
 }
 
-/// F-687d, as changed by pp-s2-4 (architect-secret-mn-decisions-1124 T6): the
-/// one-line note for input discarded after a terminal prompt. It states how
-/// many lines were discarded and shows none of their text: not a masked head,
-/// not a word or character count. Pinned by `drain_preview.json` (the same
-/// golden `mnemonic-secret` carries).
+/// F-687d, as changed by pp-s2-4 (architect-secret-mn-decisions-1124 T6) and
+/// FIX_seed_visible D6: the one-line note for input discarded after a terminal
+/// prompt. It states how many lines were discarded and shows none of their
+/// text: not a masked head, not a word or character count. It ends
+/// `; not shown` only for a noun read hidden (every noun but `ms1`, whose read
+/// shows the typing). Pinned by `drain_preview.json` (the same golden
+/// `mnemonic-secret` carries).
 pub(crate) fn drain_note(noun: &str, got: &[u8]) -> String {
     let text = String::from_utf8_lossy(got);
     let body = text.strip_suffix('\n').unwrap_or(&text);
     let n = body.split('\n').count();
-    format!("note: discarded {n} line(s) typed after the {noun} (not run, not used; not shown)\n")
+    let shown = if noun == "ms1" { "" } else { "; not shown" };
+    format!("note: discarded {n} line(s) typed after the {noun} (not run, not used{shown})\n")
 }
 
 /// pp-s2-1: wipe a passphrase held in a plain `Option<String>` (a clap field
@@ -525,9 +554,10 @@ fn read_line<R: Read + ?Sized>(stdin: &mut R, buf: &mut Vec<u8>) -> std::io::Res
     }
 }
 
-/// The prompt for a seed read from a terminal. When echo cannot be hidden the run goes on and
-/// says so, like the passphrase prompts do ("(input will be visible)"); it never refuses.
-fn seed_prompt(hidden: bool) -> &'static str {
+/// The prompt for the passphrase-candidate list read from a terminal. When echo cannot be hidden
+/// the run goes on and says so, like the passphrase prompts do ("(input will be visible)"); it
+/// never refuses.
+fn passphrase_list_prompt(hidden: bool) -> &'static str {
     if hidden {
         "Enter seed input (hidden); finish with EOF on a new line."
     } else {
@@ -535,28 +565,65 @@ fn seed_prompt(hidden: bool) -> &'static str {
     }
 }
 
-/// A seed (or other secret that may span lines) read from stdin to EOF. On a TERMINAL, echo is
-/// switched off before the prompt is shown and stays off for the whole read (the guard also
-/// restores it on Ctrl-C and on an error return); if echo cannot be hidden the prompt says
-/// "(input will be visible)" and the read goes on. A pipe or file is read to EOF as before.
-/// The bytes are returned untouched; callers trim. (codex-tk-echo, 2026-12-03; adapted from
-/// Astra's a7e18d7b, Codex workspace, with the refusal changed to a warning.)
+/// The prompt for a seed read from a terminal (FIX_seed_visible D1): no "hidden", no "(input will
+/// be visible)"; the typing is shown and the terminal's mode is never touched.
+const SEED_PROMPT: &str = "Enter seed input; finish with EOF on a new line.";
+
+/// A seed (or other secret that may span lines) read from stdin to EOF. On a TERMINAL the D1
+/// prompt goes to stderr and the typing is SHOWN: the terminal's mode is left alone (no echo
+/// change, no signal handlers). A pipe or file is read to EOF as before. The bytes are returned
+/// untouched; callers trim. (FIX_seed_visible 2026-12-09; before it, codex-tk-echo, 2026-12-03,
+/// hid the typing.)
 pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
     stdin: &mut R,
 ) -> Result<Zeroizing<String>, ToolkitError> {
-    read_secret_multiline_with(
+    read_secret_multiline_with(stdin, stdin_is_terminal(), &mut std::io::stderr())
+}
+
+/// [`read_secret_multiline`] with its two environment inputs passed in, so a test can pin the
+/// terminal branch. It has no echo parameter, so a seed read cannot hide by construction.
+/// `diag` receives the prompt.
+fn read_secret_multiline_with<R, W>(
+    stdin: &mut R,
+    is_terminal: bool,
+    diag: &mut W,
+) -> Result<Zeroizing<String>, ToolkitError>
+where
+    R: Read + ?Sized,
+    W: std::io::Write + ?Sized,
+{
+    if is_terminal {
+        let _ = writeln!(diag, "{SEED_PROMPT}");
+    }
+    let mut buf = Zeroizing::new(String::new());
+    stdin
+        .read_to_string(&mut buf)
+        .map_err(|e| crate::error::read_error("stdin read", e))?;
+    Ok(buf)
+}
+
+/// A list of PASSPHRASES (`xpub-search passphrase-of-xpub --passphrase-candidates-file -`) read
+/// from stdin to EOF. This is today's hidden multi-line read, unchanged (FIX_seed_visible D3):
+/// on a TERMINAL, echo is switched off before the prompt is shown and stays off for the whole
+/// read (the guard also restores it on Ctrl-C and on an error return); if echo cannot be hidden
+/// the prompt says "(input will be visible)" and the read goes on. A pipe or file is read to EOF
+/// as before.
+pub(crate) fn read_passphrase_list<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    read_passphrase_list_with(
         stdin,
         stdin_is_terminal(),
-        EchoOff::new,
+        || TermGuard::new(true),
         &mut std::io::stderr(),
     )
 }
 
-/// [`read_secret_multiline`] with its three environment inputs passed in, so a test can pin the
+/// [`read_passphrase_list`] with its three environment inputs passed in, so a test can pin the
 /// branch a terminal that refuses `tcsetattr` takes: `echo_off` returns `(guard, hidden)`; when
 /// `hidden` is false the prompt says "(input will be visible)" and the read goes on (warn, never
 /// refuse; Brian's grade ruling for codex-tk-echo). `diag` receives the prompt.
-fn read_secret_multiline_with<R, G, W>(
+fn read_passphrase_list_with<R, G, W>(
     stdin: &mut R,
     is_terminal: bool,
     echo_off: impl FnOnce() -> (G, bool),
@@ -568,7 +635,7 @@ where
 {
     let _echo = if is_terminal {
         let (guard, hidden) = echo_off();
-        let _ = writeln!(diag, "{}", seed_prompt(hidden));
+        let _ = writeln!(diag, "{}", passphrase_list_prompt(hidden));
         Some(guard)
     } else {
         None
@@ -611,10 +678,11 @@ pub(crate) fn read_stdin_secret<R: Read + ?Sized>(
 
 /// The reading half of [`read_stdin_secret`], without the empty warning, for
 /// a stdin secret whose EMPTY value is refused rather than proceeded with
-/// (`verify-bundle --ms1 -`). Terminal: prompt, echo off, one line; the
-/// cursor is moved to a fresh line if the input did not end in one (Ctrl-D
-/// at the prompt), so any following message starts on its own line. Pipe:
-/// read to EOF. Either way ONE trailing `\n` / `\r\n` is stripped.
+/// (`verify-bundle --ms1 -`). Terminal: prompt, echo off for a flag that
+/// `hides_typing` (the passphrase-type flags; `MS1` shows what is typed), one
+/// line; the cursor is moved to a fresh line if the input did not end in one
+/// (Ctrl-D at the prompt), so any following message starts on its own line.
+/// Pipe: read to EOF. Either way ONE trailing `\n` / `\r\n` is stripped.
 pub(crate) fn read_stdin_raw<R: Read + ?Sized>(
     f: &SecretFlag,
     stdin: &mut R,
@@ -623,13 +691,15 @@ pub(crate) fn read_stdin_raw<R: Read + ?Sized>(
     // wave2 T4: scrub the SCRATCH buffer (passphrase material).
     let mut buf = Zeroizing::new(String::new());
     if stdin_is_terminal() {
-        let (_echo, hidden) = EchoOff::new();
+        // Always the guard (saves the mode, arms the Ctrl-C restore for the drain); echo goes
+        // off only for a flag that hides its typing.
+        let (_echo, hidden) = TermGuard::new(f.hides_typing);
         let mut e = std::io::stderr();
         let _ = write!(
             e,
             "{}{}",
             f.prompt,
-            if hidden {
+            if !f.hides_typing || hidden {
                 ""
             } else {
                 "(input will be visible) "
@@ -931,28 +1001,28 @@ mod tests {
         assert!(!reads_stdin(Some("TREZOR"), false));
     }
 
-    /// codex-tk-echo: the seed prompt says whether the input is hidden; when echo cannot be hidden
-    /// it warns "(input will be visible)" and the run goes on (never a refusal).
+    /// codex-tk-echo, as moved by FIX_seed_visible: the PASSPHRASE-LIST prompt says whether the input
+    /// is hidden; when echo cannot be hidden it warns "(input will be visible)" and the run goes on.
     #[test]
-    fn seed_prompt_names_hidden_or_visible_input() {
+    fn passphrase_list_prompt_names_hidden_or_visible_input() {
         assert_eq!(
-            seed_prompt(true),
+            passphrase_list_prompt(true),
             "Enter seed input (hidden); finish with EOF on a new line."
         );
         assert_eq!(
-            seed_prompt(false),
+            passphrase_list_prompt(false),
             "Enter seed input (input will be visible); finish with EOF on a new line."
         );
     }
 
-    /// codex-tk-echo (review tk271 s2 I-3): on a terminal whose echo cannot be hidden the read
-    /// WARNS and goes on: the typed seed is returned, the prompt says "(input will be visible)",
+    /// codex-tk-echo (review tk271 s2 I-3): on a terminal whose echo cannot be hidden the list read
+    /// WARNS and goes on: the typed list is returned, the prompt says "(input will be visible)",
     /// no error. A refusal on this branch fails here.
     #[test]
-    fn secret_read_warns_and_goes_on_when_echo_cannot_be_hidden() {
+    fn passphrase_list_read_warns_and_goes_on_when_echo_cannot_be_hidden() {
         let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
         let mut shown: Vec<u8> = Vec::new();
-        let got = read_secret_multiline_with(&mut input, true, || ((), false), &mut shown)
+        let got = read_passphrase_list_with(&mut input, true, || ((), false), &mut shown)
             .expect("echo that cannot be hidden must warn, never refuse");
         assert_eq!(&**got, "abandon about\n");
         let shown = String::from_utf8(shown).unwrap();
@@ -962,20 +1032,20 @@ mod tests {
 
     /// The hidden branch of the same seam: prompt says hidden, the guard is held for the read.
     #[test]
-    fn secret_read_says_hidden_when_echo_is_off() {
+    fn passphrase_list_read_says_hidden_when_echo_is_off() {
         let mut input = std::io::Cursor::new(b"x\n".to_vec());
         let mut shown: Vec<u8> = Vec::new();
-        let got = read_secret_multiline_with(&mut input, true, || ((), true), &mut shown).unwrap();
+        let got = read_passphrase_list_with(&mut input, true, || ((), true), &mut shown).unwrap();
         assert_eq!(&**got, "x\n");
         assert!(String::from_utf8(shown).unwrap().contains("(hidden)"));
     }
 
     /// Not a terminal: no echo call, no prompt.
     #[test]
-    fn secret_read_from_a_pipe_never_touches_echo_or_prompts() {
+    fn passphrase_list_read_from_a_pipe_never_touches_echo_or_prompts() {
         let mut input = std::io::Cursor::new(b"x\n".to_vec());
         let mut shown: Vec<u8> = Vec::new();
-        let got = read_secret_multiline_with(
+        let got = read_passphrase_list_with(
             &mut input,
             false,
             || -> ((), bool) { panic!("echo_off must not run for a pipe") },
@@ -984,6 +1054,29 @@ mod tests {
         .unwrap();
         assert_eq!(&**got, "x\n");
         assert!(shown.is_empty());
+    }
+
+    /// FIX_seed_visible D1 / SV-7: the seed seam on a terminal writes exactly the D1 prompt line to
+    /// `diag` and returns the input untouched. It takes no echo parameter, so it cannot hide.
+    #[test]
+    fn seed_read_on_a_terminal_prompts_and_never_hides() {
+        let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
+        let mut shown: Vec<u8> = Vec::new();
+        let got = read_secret_multiline_with(&mut input, true, &mut shown).unwrap();
+        assert_eq!(&**got, "abandon about\n");
+        assert_eq!(
+            String::from_utf8(shown).unwrap(),
+            "Enter seed input; finish with EOF on a new line.\n"
+        );
+    }
+
+    /// FIX_seed_visible D2 / SV-9: only the ms1 flag shows what is typed.
+    #[test]
+    fn ms1_flag_shows_typing_and_passphrase_flags_hide_it() {
+        assert!(!MS1.hides_typing);
+        assert!(PASSPHRASE.hides_typing);
+        assert!(BIP38_PASSPHRASE.hides_typing);
+        assert!(DECRYPT_PASSWORD.hides_typing);
     }
 
     /// codex-tk-echo: a pipe or file is read to EOF, every line, byte for byte; `read_seed_input`
