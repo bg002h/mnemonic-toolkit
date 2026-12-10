@@ -73,11 +73,15 @@ Two facts the recon did not record:
   `(not run, not used)` for a noun read visible (`ms1`). The shared golden
   `crates/mnemonic-toolkit/tests/vectors/drain_preview.json` changes in its last case (noun `ms1`, line 96): the
   `note` value `"note: discarded 1 line(s) typed after the ms1 (not run, not used; not shown)\n"` becomes
-  `"note: discarded 1 line(s) typed after the ms1 (not run, not used)\n"` (the `why`, `noun` and `input` stay; no
-  other case changes). Cross-repo lockstep: `ms-cli/vectors/drain_preview.json:96` and `drain_note` in
-  `ms-cli/src/passphrase_input.rs` change identically in the ms seed-visible FIX (the ms FIX carries it); the golden's
-  header ("identical copies live in crates/mnemonic-toolkit/tests/vectors/ and crates/ms-cli/vectors/") stays true
-  only if both land.
+  `"note: discarded 1 line(s) typed after the ms1 (not run, not used)\n"` and the case's `why` becomes EXACTLY `"an ms1 is read visibly, so its note does not say not shown [Q-tk1
+  2026-12-09; pp-s2-4: the note carries only the line count]"` (`noun` and `input` stay; no other case changes). These
+  are the bytes of the ms FIX review I2 (`agent-reports/review-fixdoc-seed-visible-ms-1209.md` lines 83-90). The code
+  shape is, in `drain_note`: `let shown = if noun == "ms1" { "" } else { "; not shown" };` and
+  `format!("note: discarded {n} line(s) typed after the {noun} (not run, not used{shown})\n")`. Cross-repo lockstep:
+  `ms-cli/vectors/drain_preview.json:96` and `drain_note` in `ms-cli/src/passphrase_input.rs` change identically in
+  the ms seed-visible FIX (the ms FIX carries it). After both PRs,
+  `diff crates/ms-cli/vectors/drain_preview.json <tk>/crates/mnemonic-toolkit/tests/vectors/drain_preview.json` prints
+  nothing (the golden's header, "identical copies", stays true). Whichever PR lands second rebases onto the other.
 
 ## 3. Changes
 
@@ -220,10 +224,14 @@ and `... green` after the edit (every new text at its count, no old text left). 
   not shown and does not enter your shell history." new "(`Enter seed input; finish with EOF on a new line.`): type it,
   press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history." (The
   repeated sentence is one old text with a per-file count, not a once-only match; the checker counts it.)
-- T4 `43-ms.md:42`: old "When `ms` reads a secret (a phrase, an ms1 string, or a hashlock phrase) from a terminal and
-  cannot turn the terminal's echo off, it prints" new "A phrase, an ms1 string or a hashlock phrase that `ms` reads
-  from a terminal is shown as it is typed. When `ms` reads a passphrase from a terminal and cannot turn the terminal's
-  echo off, it prints".
+- T4 `43-ms.md:42` (coordinator ruling 2026-12-09: the ms FIX §7 text wins, byte for byte; mnemonic-secret branch
+  `fix/seed-visible-ms-1209` @8220cd82): old is the whole paragraph "When `ms` reads a secret (a phrase, an ms1 string,
+  or a hashlock phrase) from a terminal and cannot turn the terminal's echo off, it prints `warning: …` on stderr
+  before the read, then carries on with the echo on; the exit code is unchanged." new "A seed typed at a terminal is
+  shown as you type it, so you can check it: `ms` does not turn the terminal's echo off when it reads an ms1 string, a
+  phrase, a hex string, shares or a hashlock phrase, from stdin or from an `--in` path that is the terminal. Only the
+  passphrase prompt hides what you type." (full text in the TSV; the earlier tk text wrongly said `ms` prints an echo
+  warning for a passphrase: `ms` prints `(input will be visible)`.)
 - T5 `43-ms.md:44`: old "(Or give it with --in FILE.) (typing is hidden)`" new "(Or give it with --in FILE.)`".
   T4 and T5 describe `ms`'s printed behaviour after the ms FIX; if the ms FIX doc's `43-ms.md` texts differ, the ms FIX
   doc's win (ms prints them) and this row follows it.
@@ -245,11 +253,13 @@ WORDING_REVIEW (to log; prefix SEEDVIS):
 - SEEDVIS-W3 (41-mnemonic.md paragraph, T2): > "**A seed read from stdin on a terminal is shown as you type it.**" and
   its closing sentence on `--passphrase-candidates-file -`.
 - SEEDVIS-W4 (`verify-bundle --ms1` help, T6): > "on a terminal it prompts `Enter ms1:` and shows what you type"
-- SEEDVIS-W5 (43-ms.md, T4): > "A phrase, an ms1 string or a hashlock phrase that `ms` reads from a terminal is shown
-  as it is typed."
+- SEEDVIS-W5 (43-ms.md, T4; same text as the ms FIX's SEEDVIS-ms-W4): > "A seed typed at a terminal is shown as you
+  type it, so you can check it: `ms` does not turn the terminal's echo off when it reads an ms1 string, a phrase, a
+  hex string, shares or a hashlock phrase, from stdin or from an `--in` path that is the terminal. Only the
+  passphrase prompt hides what you type."
 - SEEDVIS-W6 (T1, ruling Q-tk1; status: PROPOSED, coordinator-ruled): > "`verify-bundle --ms1 -` reads its ms1 the same
   way (`Enter ms1:`, one line, and the same discard of anything typed after it), except that what you type is shown."
-  The ms1 discard note, ruling Q-tk2: > "note: discarded <n> line(s) typed after the ms1 (not run, not used)".
+  The ms1 discard note, ruling Q-tk2 (same text as the ms FIX): > "note: discarded <n> line(s) typed after the ms1 (not run, not used)".
 - TKCX-W3 and TKCX-W4 stay in use for the passphrase-candidate list only.
 
 FOLLOWUPS (proposed; direct-pushed after the PR merges):
