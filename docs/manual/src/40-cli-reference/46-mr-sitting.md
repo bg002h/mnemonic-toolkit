@@ -164,7 +164,7 @@ In the full-screen terminal, an answer whose bytes are not UTF-8 text is never t
 **SI-5:** (heading "Finalize the approved wallet"; the finalizer runs first, on the hand-back bytes in memory, then the hand-back is written once to the local workspace (`handback.txt`); nothing is written at the `--hand-back` path until SI-9; the screen shows the heading, one of the two texts, then "Press Enter to check the wallet."; a failure keeps "Wallet finalization stopped. \<e\>" (exit 2))
 
 > Wallet \<digest\> is finalized. It is delivered only after every backup is checked.
-
+>
 > Wallet \<digest\> is finalized. It is delivered after the wallet check (backups skipped: test network).
 
 The second text is the one shown with the skip.
@@ -172,7 +172,7 @@ The second text is the one shown with the skip.
 **SI-6:** (heading "Check the finalized wallet"; no input)
 
 > Wallet check passed: the seeds made and typed in tonight rebuild this wallet. Next, every backup is made and read back against them.
-
+>
 > Wallet check passed on tonight's seeds. No backup is made: this test wallet cannot be recovered.
 
 The second text is the one shown with the skip. If the check fails, the screen shows "Offline wallet verification failed. No verified kits are available." and then:
@@ -322,7 +322,7 @@ From the save of the result file on, a stop shows SI-STOP-C; a stop while that s
 **SI-10:** (the end; its first line is kept, and exit is 0)
 
 > Result check for the desktop: \<xxxx xxxx xxxx xxxx\>. Keep this screen open until the desktop shows the wallet.
-
+>
 > Write the result check down too, if this screen may close before the desktop shows the wallet.
 
 Then, with no skip:
@@ -519,7 +519,7 @@ mr-sitting practice [<case>] [--dir <folder>]
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
-`practice` runs on signet only, from a case built into the program; it reads and writes no secret of yours. It writes into its folder the case's approval (`refugium-approval-<id>.json`, the same for every run of the case, at start) and `refugium-handback-<plan-id>.txt`. The session is `sit`'s approval route, with every answer pre-filled and the practice rules of the spec; a banner marks every screen. No finalizer process runs: at the finalize step `practice` takes a stored finalized wallet and fits it when this run's hand-back equals the stored one apart from its `made-by ` and `networked ` lines. If it does not, the step ends with ST-PR-11 and exit 2. With no case, `practice` runs no hardening and takes no lock.
+`practice` runs on signet only, from a case built into the program; it reads and writes no secret of yours. It writes into its folder the case's approval (`refugium-approval-<id>.json`, the same for every run of the case, at start) and `refugium-handback-<plan-id>.txt`. The session is `sit`'s approval route, with every answer pre-filled and the practice rules of the spec; a banner marks every screen. No finalizer process runs: at the finalize step `practice` takes a stored finalized wallet and fits it when this run's hand-back equals the stored one apart from its made-by and networked lines. If it does not, the step ends with ST-PR-11 and exit 2. With no case, `practice` runs no hardening and takes no lock.
 
 ### What it prints
 
