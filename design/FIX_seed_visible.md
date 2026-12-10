@@ -17,14 +17,20 @@ Sources that bind:
 Scope boundary: the two tk hide points (`read_secret_multiline_with` and `read_stdin_raw` for `MS1`). Not here: the me
 SPEC §6j J3 text (the me FIX), the ms code (the ms FIX), the GUI manual `docs/manual-gui/` (the mnemonic-gui FIX names
 those texts; they land in a tk PR of their own), the landed `design/FIX_in_dash_stdin.md` (a record; its "echo off"
-sentences at :13, :51, :99, :285 are superseded by this doc and stay as written).
+sentences at :13, :51, :99, :285 are superseded by this doc and stay as written), the tk spec
+`design/SPEC_gui_secret_reveal_toggle.md` (masked by default, a reveal eye on seed fields: a record superseded by the
+mnemonic-gui FIX, which owns it, as it owns the GUI manual), and the manual sentence `43-ms.md:640-641` ("The
+keyboard's readout line above the keys is masked by default, one `*` per character, and the `show` key toggles it to
+cleartext and back.") with the seedhammer firmware hashlock keyboard it describes (`gui/composer_hashlock.go:346`): the
+seedhammer seed-visible FIX (`briefs/author-fix-seed-visible-sh-1209.md`) owns that sentence and the device keyboard.
+T4 and T5 (§M) touch `43-ms.md:42` and `:44` only and stay off lines 640-641.
 
 No open product points. Q-tk1 (§2, D4) and Q-tk2 (§2, D6) are resolved by the coordinator rulings of 2026-12-09
 (Q-tk1 provisional pending Brian; everything else is decided below).
 
 ## 1. The defect (measured at 3484cc22)
 
-Every `mnemonic` read of a seed or private key from a terminal switches the terminal's echo off: 29 code sites through
+Every `mnemonic` read of a seed or private key from a terminal switches the terminal's echo off: 28 code sites through
 `passphrase_input::read_secret_multiline` / `read_seed_input` (prompt `Enter seed input (hidden); finish with EOF on a
 new line.`) and one through `read_stdin_raw(&MS1, ..)` (`verify-bundle --ms1 -`, prompt `Enter ms1: `). RED rows
 V01-V29 (§5): the typed seed appears on 0 lines of the terminal transcript at every site. A holder who cannot see what
@@ -46,13 +52,15 @@ Two facts the recon did not record:
 
 - D1. A seed read from stdin on a terminal leaves the terminal's mode alone (no `tcsetattr`, no signal handlers) and
   prints, on stderr, before the read: `Enter seed input; finish with EOF on a new line.` It reads to EOF as today. A pipe
-  or file: no prompt, read to EOF, byte for byte as today. Sites: all 29 rows V01-V29 except V21. "Seed" here is every
-  value these 29 sites read: a BIP-39 phrase, an ms1 card or share, entropy hex, a SeedQR digit string, a SLIP-39 or
+  or file: no prompt, read to EOF, byte for byte as today. Sites: all 28 rows V01-V29 except V21. "Seed" here is every
+  value these 28 sites read: a BIP-39 phrase, an ms1 card or share, entropy hex, a SeedQR digit string, a SLIP-39 or
   Seed XOR share, an nsec or 64-hex secret key (`nostr`), a silent-payment secret, a bundle JSON holding ms1 cards, and
   `--slot @N.<key>=-` values (phrase, seedqr, entropy, ms1, xprv, wif). Per Q2 a private key counts as a seed. The public
   cards that share the reader (`--mk1 -`, `--md1 -` on `inspect` and `repair`) are shown too.
-- D2. `verify-bundle --ms1 -` on a terminal (V21) prints `Enter ms1: ` as today, leaves the terminal's mode alone, and
-  reads one line. The `(input will be visible) ` suffix is never printed for it (that suffix means "echo could not be
+- D2. `verify-bundle --ms1 -` on a terminal (V21) prints `Enter ms1: ` as today, does not switch echo off and reads
+  one line. The only mode change is the D4 drain; for it `read_stdin_raw` still holds a terminal guard that saves the
+  mode and arms the Ctrl-C restore (`echo_signal::arm`) without clearing ECHO, so a signal during the drain restores
+  the original mode and re-raises. The `(input will be visible) ` suffix is never printed for it (that suffix means "echo could not be
   switched off"; nothing is switched off now).
 - D3. Every passphrase or password read is unchanged, byte for byte: `--passphrase -`/`--passphrase-stdin`,
   `--bip38-passphrase -`/`-stdin`, `--decrypt-password -`/`-stdin`/`--decrypt-password-file -` (prompts `Enter
@@ -64,7 +72,8 @@ Two facts the recon did not record:
   type-ahead discard still runs (today's behaviour, D01): lines pasted or typed after the ms1 are read for 0.1 s and
   discarded, never run by the shell; stderr prints `note: discarded <n> line(s) typed after the ms1 (not run, not used)`.
   With echo on those lines were already shown by the terminal as they arrived, so the note drops "not shown" for this
-  flag. The passphrase notes keep "not shown". The texts that depend on it are T1 (§M), test SV-10 and the golden
+  flag. The passphrase notes keep "not shown". A Ctrl-C (or SIGTERM/SIGHUP/SIGQUIT) during the drain
+  restores the original mode, as for the passphrase flags (test SV-15). The texts that depend on it are T1 (§M), test SV-10 and the golden
   (§6, D6).
 - D5. The help text of `verify-bundle --ms1` (T6) and the manual (§M) say the typed seed is shown.
 - D6. (Coordinator ruling Q-tk2, 2026-12-09, option 2: the copies stay identical.) Code D-item.
@@ -87,7 +96,7 @@ Two facts the recon did not record:
 
 ### 3.1 Code (`crates/mnemonic-toolkit/src/passphrase_input.rs` only, plus comments at the call sites)
 
-- `read_secret_multiline` (the 29 seed callers keep calling it; no caller changes) becomes the shown read of D1: on a
+- `read_secret_multiline` (the 28 seed callers keep calling it; no caller changes) becomes the shown read of D1: on a
   terminal it writes the D1 prompt line to stderr and reads to EOF; it never calls `EchoOff`. Its testable seam takes
   `(stdin, is_terminal, diag)` and has no echo parameter, so a seed read cannot hide by construction.
   `read_seed_input` is unchanged (it trims `read_secret_multiline`'s result).
@@ -95,9 +104,11 @@ Two facts the recon did not record:
   unchanged, to a new `read_passphrase_list` (with its `_with` seam), and `passphrase_search.rs:67` calls it. It is the
   only caller.
 - `SecretFlag` gains a `hides_typing: bool`: `true` for `PASSPHRASE`, `BIP38_PASSPHRASE`, `DECRYPT_PASSWORD`; `false`
-  for `MS1`. `read_stdin_raw` takes the `EchoOff` guard and prints the `(input will be visible) ` suffix only when
-  `hides_typing`; with it `false` it prints `f.prompt` alone and leaves the mode alone. The discard after the line
-  runs for every flag (as today, D4).
+  for `MS1`. `EchoOff::new` becomes `TermGuard::new(hide: bool)`: it always saves the mode and arms the handlers, and
+  clears ECHO (setting ECHONL) only when `hide`. `read_stdin_raw` always takes `TermGuard::new(f.hides_typing)`; it
+  prints the `(input will be visible) ` suffix only when `f.hides_typing` and the guard reports echo not hidden.
+  `read_passphrase_list` takes `TermGuard::new(true)`. The seed reader (D1) takes no guard. The discard after the line
+  runs for every flag (as today, D4); its Ctrl-C restore comes from the always-armed guard.
 - `drain_note` ends `; not shown` only for a noun read hidden (D6); the golden's `ms1` case changes with it.
 - Comments that say a seed read is "echo off" change to say it is shown: `cmd/repair.rs:559-560`, `:749`,
   `cmd/verify_bundle.rs:504-506`, `:540-541`, `passphrase_input.rs:79-81`, `:528-542`, `:556-558`, `:612-617`.
@@ -124,8 +135,8 @@ T7 (§M table), exact text there.
 
 | where | today (3484cc22) | after |
 |---|---|---|
-| the 29 seed reads at a terminal (V01-V29 but V21) | prompt `Enter seed input (hidden); finish with EOF on a new line.`, typing not shown; where echo cannot be switched off `Enter seed input (input will be visible); …` | prompt `Enter seed input; finish with EOF on a new line.`, typing shown; the "(input will be visible)" form is never printed for a seed |
-| `verify-bundle --ms1 -` at a terminal (V21) | `Enter ms1: `, typing not shown | `Enter ms1: `, typing shown; discard kept (D4), note per D6 |
+| the 28 seed reads at a terminal (V01-V29 but V21) | prompt `Enter seed input (hidden); finish with EOF on a new line.`, typing not shown; where echo cannot be switched off `Enter seed input (input will be visible); …` | prompt `Enter seed input; finish with EOF on a new line.`, typing shown; the "(input will be visible)" form is never printed for a seed |
+| `verify-bundle --ms1 -` at a terminal (V21) | `Enter ms1: `, typing not shown | `Enter ms1: `, typing shown; discard kept (D4), note per D6; Ctrl-C during the discard restores the mode (SV-15) |
 | Ctrl-C at a seed prompt | echo restored, then SIGINT | SIGINT (nothing to restore) |
 | passphrase/password prompts, `--passphrase-candidates-file -` | echo off | unchanged |
 | `verify-bundle --help` `--ms1` | "… prompts `Enter ms1:` with echo off);" | T6 |
@@ -171,7 +182,7 @@ P09 `cmd/xpub_search/passphrase_search.rs:67` · P10 `cmd/addresses.rs:174` · P
 `cmd/verify_nonce.rs:226` · P13-P15 `cmd/restore.rs:1329/1912/5241` · P16 `cmd/xpub_search/address_of_seed.rs:588` ·
 P17 `cmd/xpub_search/path_of_xpub.rs:273` · P18 `cmd/xpub_search/passphrase_of_xpub.rs:344` · P19
 `cmd/xpub_search/account_of_descriptor.rs:336` · P20 `cmd/import_wallet.rs:2569`. `cmd/verify_bundle.rs:1235` passes an
-already-resolved passphrase (no read). Together: every call of `read_secret_multiline`/`read_seed_input` (29 + P09) and
+already-resolved passphrase (no read). Together: every call of `read_secret_multiline`/`read_seed_input` (28 + P09) and
 every stdin-capable call of `read_stdin_raw` (through `resolve*`, `read_stdin_passphrase`, `read_stdin_secret`) at
 3484cc22 has a row.
 
@@ -193,9 +204,10 @@ appendix. Pins already green at RED: C01, P01-P20, D02. D01 is NOT-DRAINED at RE
 | SV-9 | `ms1_flag_shows_typing_and_passphrase_flags_hide_it` (unit; new) | `MS1.hides_typing == false`; `PASSPHRASE`, `BIP38_PASSPHRASE`, `DECRYPT_PASSWORD` `== true` |
 | SV-10 | `verify_bundle_ms1_prompt_drains_a_paste` (cli_f687) | unchanged name; the asserted ms1 note text becomes `note: discarded 1 line(s) typed after the ms1 (not run, not used)` (it asserts the old text at `cli_f687_passphrase_channels.rs:1849-1851`); the rest unchanged |
 | SV-11 | `ctrl_c_at_the_seed_prompt_leaves_a_working_terminal` (cli_f687) | waits for the D1 prompt; SIGINT and `echo_after` assertions unchanged |
-| SV-12 | `secret_stdin_readers_use_the_seed_reader`, `seed_reader_site_counts_are_pinned` (`tests/codex_security_1203.rs`; were `secret_stdin_readers_use_the_echo_off_reader`, `echo_off_reader_site_counts_are_pinned`) | same counts (the 29 callers keep `read_secret_multiline(`/`read_seed_input(`); add `src/cmd/xpub_search/passphrase_search.rs` pinned at 1 `read_passphrase_list(` and 0 `read_secret_multiline(` |
+| SV-12 | `secret_stdin_readers_use_the_seed_reader`, `seed_reader_site_counts_are_pinned` (`tests/codex_security_1203.rs`; were `secret_stdin_readers_use_the_echo_off_reader`, `echo_off_reader_site_counts_are_pinned`) | same counts (the 28 callers keep `read_secret_multiline(`/`read_seed_input(`); add `src/cmd/xpub_search/passphrase_search.rs` pinned at 1 `read_passphrase_list(` and 0 `read_secret_multiline(` |
 | SV-13 | the rows runner, GREEN column of §5 | 52 rows |
 | SV-14 | `drain_note_matches_the_shared_golden` (`src/passphrase_input.rs` unit, `:764`) | name unchanged; it reads `tests/vectors/drain_preview.json`, whose last case (noun `ms1`) now expects `note: discarded 1 line(s) typed after the ms1 (not run, not used)\n` (D6), so `drain_note` must end `; not shown` only for the hidden nouns; the ms-cli copy changes identically in the ms FIX |
+| SV-15 | `ctrl_c_during_the_ms1_drain_leaves_a_working_terminal` (cli_f687; new) | as `ctrl_c_during_the_drain_leaves_a_working_terminal` with the `verify_bundle_ms1_prompt_drains_a_paste` argv, prompt `Enter ms1: `, writes `[<ms1>\n, b"", b"\x03"]`; asserts SIGINT and a new `PtyRun.icanon_after` (`t.c_lflag & libc::ICANON != 0`, read with `echo_after`) is true. Green at 3484cc22 (its guard exists): a regression pin, not a RED row; it fails on a build that drops the guard for `MS1` |
 
 Unchanged and still passing (pins of D3, grep of the stderr/text pins at 3484cc22): `seed_input_from_a_pipe_is_unchanged_by_the_echo_fix`,
 `pasted_and_typed_ahead_lines_are_drained_and_shown`,
@@ -208,7 +220,7 @@ at 3484cc22 hits `cli_f687_passphrase_channels.rs` (the rows above) and one unre
 ## M. Manual and text lockstep (exact texts: `design/FIX_seed_visible.texts.tsv`)
 
 Columns id, variant (`all`), file, count, old, new; a literal `\n` is a line break. Checker:
-`python3 -I design/FIX_seed_visible.check-texts.py . base` (run at 3484cc22: `OK 13`, every old text at its count)
+`python3 -I design/FIX_seed_visible.check-texts.py . base` (run at 3484cc22: `OK 13`, every old text at its count; 13 rows T1-T8 with T3a-T3f)
 and `... green` after the edit (every new text at its count, no old text left). Rows:
 - T1 `41-mnemonic.md:204` (ruling Q-tk1): old "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, echo
   off)." new "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, one line, and the same discard of anything
@@ -236,6 +248,7 @@ and `... green` after the edit (every new text at its count, no old text left). 
   T4 and T5 describe `ms`'s printed behaviour after the ms FIX; if the ms FIX doc's `43-ms.md` texts differ, the ms FIX
   doc's win (ms prints them) and this row follows it.
 - T6 `cmd/verify_bundle.rs:191` (help, §3.2). T7 `CHANGELOG.md` (§3.4).
+- T8 `CHANGELOG.md:12` (the `[Unreleased]` secret-rows bullet): drop "hidden" (old/new in the TSV).
 
 The flag-coverage lint (`docs/manual/tests/lint.sh`) checks flag names only; no flag changes. GUI manual: no tk CLI text
 here appears in `docs/manual-gui` (`git grep -i -E "seed input|echo off|typing is hidden"` at 3484cc22: 2 hits,
