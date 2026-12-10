@@ -19,7 +19,8 @@ SPEC §6j J3 text (the me FIX), the ms code (the ms FIX), the GUI manual `docs/m
 those texts; they land in a tk PR of their own), the landed `design/FIX_in_dash_stdin.md` (a record; its "echo off"
 sentences at :13, :51, :99, :285 are superseded by this doc and stay as written).
 
-**One STOP is open: Q-tk1 (§2, D4).** Everything else is decided below.
+No open product points. Q-tk1 (§2, D4) and Q-tk2 (§2, D6) are resolved by the coordinator rulings of 2026-12-09
+(Q-tk1 provisional pending Brian; everything else is decided below).
 
 ## 1. The defect (measured at 3484cc22)
 
@@ -31,9 +32,12 @@ they type makes mistakes (the ruling).
 
 Two facts the recon did not record:
 - F1. `read_stdin_raw` runs the type-ahead discard (`drain_pending_input`, F-687c) for `MS1` as well as for the
-  passphrase flags (row D01: `note: discarded 1 line(s) typed after the ms1 (not run, not used; not shown)`), pinned by
-  `tests/cli_f687_passphrase_channels.rs::verify_bundle_ms1_prompt_drains_a_paste`. The recon (§F, Q3) says the
-  discard is passphrase-only and "no seed-side counterpart exists today". That is what STOP Q-tk1 is about.
+  passphrase flags (row D01 at 3484cc22: `note: discarded 1 line(s) typed after the ms1 (not run, not used; not shown)`),
+  pinned by `tests/cli_f687_passphrase_channels.rs::verify_bundle_ms1_prompt_drains_a_paste`. The recon (§F, Q3) says
+  the discard is passphrase-only and "no seed-side counterpart exists today". RESOLVED by coordinator ruling Q-tk1
+  (2026-12-09, provisional pending Brian; `memory/seed-input-always-visible-1209.md` Q3): the `--ms1 -` discard is kept
+  (it fails safe: a second pasted card never reaches the shell). Q3 reads: no NEW discard on any seed read; existing
+  seed-read discards are kept.
 - F2. `xpub-search passphrase-of-xpub --passphrase-candidates-file -` reads a list of PASSPHRASES through the same
   seed reader (`cmd/xpub_search/passphrase_search.rs:67`, prompt `Enter seed input (hidden); …`, row P09). It is a
   passphrase read, so it keeps echo off: the fix splits the reader; it does not flip it for every caller.
@@ -56,19 +60,24 @@ Two facts the recon did not record:
   suffix where echo cannot be switched off, the discard, the Ctrl-C restore), and the candidate list of
   `--passphrase-candidates-file -` (prompt `Enter seed input (hidden); finish with EOF on a new line.`, echo off, the
   `Enter seed input (input will be visible); …` form where it cannot be, the Ctrl-C restore). Rows P01-P20, D02.
-- D4. **STOP Q-tk1 (safety; not decided by the ruling or the coordinator rulings).** After the `--ms1 -` line is read,
-  does the type-ahead discard still run (D01)?
-  - Option A, keep it (today's behaviour): lines pasted or typed after the ms1 are read for 0.1 s and discarded, never
-    run by the shell; stderr prints `note: discarded <n> line(s) typed after the ms1 (not run, not used; not shown)`.
-    With echo on, those lines were already shown by the terminal as they arrived, so the note's "not shown" is not true
-    for this flag. Option A therefore also needs a decided note text for the ms1 (proposal, if A is chosen:
-    `note: discarded <n> line(s) typed after the ms1 (not run, not used)`); the passphrase note stays as it is.
-  - Option B, drop it (the literal reading of Q3 "passphrase-only"): nothing after the ms1 line is read; a multi-line
-    paste's remaining lines reach the shell, which runs them and may record them in its history (a second pasted card
-    would land in the history file).
-  Q3 was ruled on the recon's statement that no seed-side discard exists (F1 shows one does), so this doc does not
-  pick. The texts that depend on it are T1A/T1B (§M) and test SV-10 (§6). Everything else is the same under A and B.
+- D4. (Coordinator ruling Q-tk1, 2026-12-09, provisional pending Brian.) After the `--ms1 -` line is read, the
+  type-ahead discard still runs (today's behaviour, D01): lines pasted or typed after the ms1 are read for 0.1 s and
+  discarded, never run by the shell; stderr prints `note: discarded <n> line(s) typed after the ms1 (not run, not used)`.
+  With echo on those lines were already shown by the terminal as they arrived, so the note drops "not shown" for this
+  flag. The passphrase notes keep "not shown". The texts that depend on it are T1 (§M), test SV-10 and the golden
+  (§6, D6).
 - D5. The help text of `verify-bundle --ms1` (T6) and the manual (§M) say the typed seed is shown.
+- D6. (Coordinator ruling Q-tk2, 2026-12-09, option 2: the copies stay identical.) Code D-item.
+  `drain_note(noun, got)` (`passphrase_input.rs:492`) ends `(not run, not used; not shown)` only for a noun read
+  hidden (the passphrase-type nouns `passphrase`, `BIP-38 passphrase`, `decryption password`, unchanged) and
+  `(not run, not used)` for a noun read visible (`ms1`). The shared golden
+  `crates/mnemonic-toolkit/tests/vectors/drain_preview.json` changes in its last case (noun `ms1`, line 96): the
+  `note` value `"note: discarded 1 line(s) typed after the ms1 (not run, not used; not shown)\n"` becomes
+  `"note: discarded 1 line(s) typed after the ms1 (not run, not used)\n"` (the `why`, `noun` and `input` stay; no
+  other case changes). Cross-repo lockstep: `ms-cli/vectors/drain_preview.json:96` and `drain_note` in
+  `ms-cli/src/passphrase_input.rs` change identically in the ms seed-visible FIX (the ms FIX carries it); the golden's
+  header ("identical copies live in crates/mnemonic-toolkit/tests/vectors/ and crates/ms-cli/vectors/") stays true
+  only if both land.
 
 ## 3. Changes
 
@@ -83,8 +92,9 @@ Two facts the recon did not record:
   only caller.
 - `SecretFlag` gains a `hides_typing: bool`: `true` for `PASSPHRASE`, `BIP38_PASSPHRASE`, `DECRYPT_PASSWORD`; `false`
   for `MS1`. `read_stdin_raw` takes the `EchoOff` guard and prints the `(input will be visible) ` suffix only when
-  `hides_typing`; with it `false` it prints `f.prompt` alone and leaves the mode alone. The discard after the line:
-  Option A runs it for every flag (as today); Option B only when `hides_typing`.
+  `hides_typing`; with it `false` it prints `f.prompt` alone and leaves the mode alone. The discard after the line
+  runs for every flag (as today, D4).
+- `drain_note` ends `; not shown` only for a noun read hidden (D6); the golden's `ms1` case changes with it.
 - Comments that say a seed read is "echo off" change to say it is shown: `cmd/repair.rs:559-560`, `:749`,
   `cmd/verify_bundle.rs:504-506`, `:540-541`, `passphrase_input.rs:79-81`, `:528-542`, `:556-558`, `:612-617`.
   Not holder-visible.
@@ -111,7 +121,7 @@ T7 (§M table), exact text there.
 | where | today (3484cc22) | after |
 |---|---|---|
 | the 29 seed reads at a terminal (V01-V29 but V21) | prompt `Enter seed input (hidden); finish with EOF on a new line.`, typing not shown; where echo cannot be switched off `Enter seed input (input will be visible); …` | prompt `Enter seed input; finish with EOF on a new line.`, typing shown; the "(input will be visible)" form is never printed for a seed |
-| `verify-bundle --ms1 -` at a terminal (V21) | `Enter ms1: `, typing not shown | `Enter ms1: `, typing shown; discard per STOP Q-tk1 |
+| `verify-bundle --ms1 -` at a terminal (V21) | `Enter ms1: `, typing not shown | `Enter ms1: `, typing shown; discard kept (D4), note per D6 |
 | Ctrl-C at a seed prompt | echo restored, then SIGINT | SIGINT (nothing to restore) |
 | passphrase/password prompts, `--passphrase-candidates-file -` | echo off | unchanged |
 | `verify-bundle --help` `--ms1` | "… prompts `Enter ms1:` with echo off);" | T6 |
@@ -138,7 +148,7 @@ Expected output, per row, on the GREEN binary (`exit=` must equal the RED `exit=
 | V21 | `shown=0 prompt=Enter ms1: HIDDEN` | `shown=1 prompt=Enter ms1: VISIBLE` |
 | P01-P08, P10-P20 | `shown=0 prompt=Enter passphrase:` (P02 `Enter BIP-38 passphrase:`, P08 and P20 `Enter decryption password:`) `HIDDEN` | same (pin) |
 | P09 | `shown=0 prompt=Enter seed input (hidden); HIDDEN` | same (pin) |
-| D01 | `shown=1 prompt=Enter ms1: DRAINED` | Option A: `DRAINED` (with A's note text, marker updated in the TSV to it); Option B: `shown=0 … NOT-DRAINED` |
+| D01 | `shown=0 prompt=Enter ms1: NOT-DRAINED` | `shown=1 prompt=Enter ms1: DRAINED` (the TSV marker is the ruled note `typed after the ms1 (not run, not used)`; at RED it matches 0 lines) |
 | D02 | `shown=1 prompt=Enter passphrase: DRAINED` | same (pin) |
 
 Site map (row -> code site at 3484cc22; the verb is the row's command in the TSV):
@@ -162,7 +172,7 @@ every stdin-capable call of `read_stdin_raw` (through `resolve*`, `read_stdin_pa
 3484cc22 has a row.
 
 RED rows run: 52 (C01, V01-V29, P01-P20, D01-D02), as printed, on 3484cc22, all as the RED column says. Output in the
-appendix. Pins already green at RED: C01, P01-P20, D02 (and D01 under Option A).
+appendix. Pins already green at RED: C01, P01-P20, D02. D01 is NOT-DRAINED at RED by design (its marker is the ruled new note, which 3484cc22 does not print).
 
 ## 6. Tests (each name is its TRACE row)
 
@@ -177,13 +187,14 @@ appendix. Pins already green at RED: C01, P01-P20, D02 (and D01 under Option A).
 | SV-7 | `seed_read_on_a_terminal_prompts_and_never_hides` (`src/passphrase_input.rs` unit; new) | the seed seam with `is_terminal = true` writes exactly `Enter seed input; finish with EOF on a new line.\n` to `diag` and returns the input untouched |
 | SV-8 | `passphrase_list_prompt_names_hidden_or_visible_input`, `passphrase_list_read_warns_and_goes_on_when_echo_cannot_be_hidden`, `passphrase_list_read_says_hidden_when_echo_is_off`, `passphrase_list_read_from_a_pipe_never_touches_echo_or_prompts` (unit; were `seed_prompt_names_hidden_or_visible_input`, `secret_read_warns_and_goes_on_when_echo_cannot_be_hidden`, `secret_read_says_hidden_when_echo_is_off`, `secret_read_from_a_pipe_never_touches_echo_or_prompts`) | same assertions, now on `read_passphrase_list`'s seam |
 | SV-9 | `ms1_flag_shows_typing_and_passphrase_flags_hide_it` (unit; new) | `MS1.hides_typing == false`; `PASSPHRASE`, `BIP38_PASSPHRASE`, `DECRYPT_PASSWORD` `== true` |
-| SV-10 | `verify_bundle_ms1_prompt_drains_a_paste` (cli_f687) | STOP Q-tk1: A, unchanged except the note text A decides; B, renamed `verify_bundle_ms1_prompt_does_not_drain` asserting no note and `left_for_shell == "echo pwn\n"` |
+| SV-10 | `verify_bundle_ms1_prompt_drains_a_paste` (cli_f687) | unchanged name; the asserted ms1 note text becomes `note: discarded 1 line(s) typed after the ms1 (not run, not used)` (it asserts the old text at `cli_f687_passphrase_channels.rs:1849-1851`); the rest unchanged |
 | SV-11 | `ctrl_c_at_the_seed_prompt_leaves_a_working_terminal` (cli_f687) | waits for the D1 prompt; SIGINT and `echo_after` assertions unchanged |
 | SV-12 | `secret_stdin_readers_use_the_seed_reader`, `seed_reader_site_counts_are_pinned` (`tests/codex_security_1203.rs`; were `secret_stdin_readers_use_the_echo_off_reader`, `echo_off_reader_site_counts_are_pinned`) | same counts (the 29 callers keep `read_secret_multiline(`/`read_seed_input(`); add `src/cmd/xpub_search/passphrase_search.rs` pinned at 1 `read_passphrase_list(` and 0 `read_secret_multiline(` |
 | SV-13 | the rows runner, GREEN column of §5 | 52 rows |
+| SV-14 | `drain_note_matches_the_shared_golden` (`src/passphrase_input.rs` unit, `:764`) | name unchanged; it reads `tests/vectors/drain_preview.json`, whose last case (noun `ms1`) now expects `note: discarded 1 line(s) typed after the ms1 (not run, not used)\n` (D6), so `drain_note` must end `; not shown` only for the hidden nouns; the ms-cli copy changes identically in the ms FIX |
 
 Unchanged and still passing (pins of D3, grep of the stderr/text pins at 3484cc22): `seed_input_from_a_pipe_is_unchanged_by_the_echo_fix`,
-`drain_note_matches_the_shared_golden`, `pasted_and_typed_ahead_lines_are_drained_and_shown`,
+`pasted_and_typed_ahead_lines_are_drained_and_shown`,
 `ctrl_c_during_the_drain_leaves_a_working_terminal`, `fold1_stdin_gaps_are_refused` and every other test in
 `cli_f687_passphrase_channels.rs`; `tests/vectors/passphrase_channels.json` (passphrase text only). The pins grep:
 `git grep -n -E "seed input|\(hidden\)|input will be visible|Enter ms1|libc::ECHO" -- crates/mnemonic-toolkit/tests`
@@ -192,13 +203,12 @@ at 3484cc22 hits `cli_f687_passphrase_channels.rs` (the rows above) and one unre
 
 ## M. Manual and text lockstep (exact texts: `design/FIX_seed_visible.texts.tsv`)
 
-Columns id, variant (`all`, or `A`/`B` of STOP Q-tk1), file, count, old, new; a literal `\n` is a line break. Checker:
+Columns id, variant (`all`), file, count, old, new; a literal `\n` is a line break. Checker:
 `python3 -I design/FIX_seed_visible.check-texts.py . base` (run at 3484cc22: `OK 13`, every old text at its count)
-and `... green A|B` after the edit (every new text at its count, no old text left). Rows:
-- T1A / T1B `41-mnemonic.md:204`: old "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, echo off)."
-  A: "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, one line, and the same discard of anything typed
-  after it), except that what you type is shown." B: "`verify-bundle --ms1 -` prompts `Enter ms1:` and reads one line;
-  what you type is shown, and nothing typed after that line is read or discarded."
+and `... green` after the edit (every new text at its count, no old text left). Rows:
+- T1 `41-mnemonic.md:204` (ruling Q-tk1): old "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, echo
+  off)." new "`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, one line, and the same discard of anything
+  typed after it), except that what you type is shown."
 - T2 `41-mnemonic.md:206-220`, the paragraph "**A seed read from stdin on a terminal is also not echoed.** … read with
   the same hidden prompt." becomes "**A seed read from stdin on a terminal is shown as you type it.** …" (full old and
   new in the TSV): the same verb list, the D1 prompt, "reads with the terminal's echo on, so you can check what you
@@ -237,7 +247,9 @@ WORDING_REVIEW (to log; prefix SEEDVIS):
 - SEEDVIS-W4 (`verify-bundle --ms1` help, T6): > "on a terminal it prompts `Enter ms1:` and shows what you type"
 - SEEDVIS-W5 (43-ms.md, T4): > "A phrase, an ms1 string or a hashlock phrase that `ms` reads from a terminal is shown
   as it is typed."
-- SEEDVIS-W6 (T1A or T1B, after STOP Q-tk1).
+- SEEDVIS-W6 (T1, ruling Q-tk1; status: PROPOSED, coordinator-ruled): > "`verify-bundle --ms1 -` reads its ms1 the same
+  way (`Enter ms1:`, one line, and the same discard of anything typed after it), except that what you type is shown."
+  The ms1 discard note, ruling Q-tk2: > "note: discarded <n> line(s) typed after the ms1 (not run, not used)".
 - TKCX-W3 and TKCX-W4 stay in use for the passphrase-candidate list only.
 
 FOLLOWUPS (proposed; direct-pushed after the PR merges):
@@ -250,13 +262,13 @@ Secret rows superseded by the ruling (for the coordinator's secret-criticals tab
 `tk-in-dash-bundle-json-echo`. This fix reverts their seed-side effect on purpose.
 
 SECRET: none. The change makes typed seeds visible by ruling (not a finding). Passphrase reads keep echo off (P01-P20,
-D02 pins). STOP Q-tk1 is the one secret-adjacent open point (Option B lets a pasted second line reach shell history).
+D02 pins). Q-tk1 (keep the `--ms1 -` discard) keeps a second pasted card from reaching the shell or its history.
 
 ## 8. Gate
 
 The coordinator gate `scripts/build-gate.sh` section `[mnemonic-toolkit]` on the GREEN head (every CI job, including the
 `manual` job and the doc-flag-lint mutation test); the 52 rows re-run on the GREEN binary (§5 GREEN column);
-`check-texts.py . green <A|B>` printing `OK`.
+`check-texts.py . green` printing `OK`.
 
 ## Appendix: RED run at 3484cc22 (verbatim runner output; `target/debug/mnemonic` 0.111.0 built at 3484cc22, dev profile)
 
@@ -311,6 +323,6 @@ P17	pass	src/cmd/xpub_search/path_of_xpub.rs:273 (PASSPHRASE)	exit=1	shown=0	pro
 P18	pass	src/cmd/xpub_search/passphrase_of_xpub.rs:344 (PASSPHRASE)	exit=1	shown=0	prompt=Enter passphrase:	HIDDEN
 P19	pass	src/cmd/xpub_search/account_of_descriptor.rs:336 (PASSPHRASE)	exit=1	shown=0	prompt=Enter passphrase:	HIDDEN
 P20	pass	src/cmd/import_wallet.rs:2569 (DECRYPT_PASSWORD)	exit=0	shown=0	prompt=Enter decryption password:	HIDDEN
-D01	drain	src/passphrase_input.rs:645 (MS1)	exit=0	shown=1	prompt=Enter ms1:	DRAINED
+D01	drain	src/passphrase_input.rs:645 (MS1)	exit=0	shown=0	prompt=Enter ms1:	NOT-DRAINED
 D02	drain	src/passphrase_input.rs:645 (PASSPHRASE)	exit=0	shown=1	prompt=Enter passphrase:	DRAINED
 ```

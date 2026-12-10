@@ -51,6 +51,6 @@ P17	pass	src/cmd/xpub_search/path_of_xpub.rs:273 (PASSPHRASE)	TREZORMARK	TREZORM
 P18	pass	src/cmd/xpub_search/passphrase_of_xpub.rs:344 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search passphrase-of-xpub --phrase @env:PHRASE --network signet --target-xpub $(cat xpub.txt) --passphrase -
 P19	pass	src/cmd/xpub_search/account_of_descriptor.rs:336 (PASSPHRASE)	TREZORMARK	TREZORMARK	mnemonic xpub-search account-of-descriptor --phrase @env:PHRASE --network signet --descriptor "wpkh([73c5da0a/84'/1'/0']$(cat xpub.txt)/<0;1>/*)" --passphrase -
 P20	pass	src/cmd/import_wallet.rs:2569 (DECRYPT_PASSWORD)	satoshi	satoshi	mnemonic import-wallet --blob "$TKFIX/wallet_import/electrum-bie1-storage-bip84.txt" --decrypt-password -
-# drain rows: a second line typed after a one-line read. marker = the discard note. D01 GREEN is decided by STOP Q-tk1; D02 is a pin.
-D01	drain	src/passphrase_input.rs:645 (MS1)	$(cat card.ms1)$(printf "\\necho seedvis-pwn")	discarded 1 line(s) typed after the ms1	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --ms1 - -- $(cat cards.mkmd)
+# drain rows: a second line typed after a one-line read. marker = the discard note. D01 GREEN is the ruled ms1 note (Q-tk1, Q-tk2); D02 is a pin.
+D01	drain	src/passphrase_input.rs:645 (MS1)	$(cat card.ms1)$(printf "\\necho seedvis-pwn")	typed after the ms1 (not run, not used)	mnemonic verify-bundle --network signet --scheme bip84 --slot @0.phrase=@env:PHRASE --ms1 - -- $(cat cards.mkmd)
 D02	drain	src/passphrase_input.rs:645 (PASSPHRASE)	$(printf "TREZORMARK\\necho seedvis-pwn")	discarded 1 line(s) typed after the passphrase	mnemonic convert --from phrase=@env:PHRASE --to fingerprint --scheme bip84 --passphrase -
