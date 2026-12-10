@@ -590,8 +590,7 @@ mod linux_rows {
         let o = run_row("R57b");
         assert_eq!(o.stdout, "rc=2\n", "R57b stdout");
         assert_eq!(
-            o.stderr,
-            "error: slip39 combine: insufficient shares for group 0: need 2, got 1\n",
+            o.stderr, "error: slip39 combine: insufficient shares for group 0: need 2, got 1\n",
             "R57b stderr"
         );
         assert!(
