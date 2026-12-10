@@ -90,10 +90,10 @@
       "note": "note: discarded 1 line(s) typed after the BIP-38 passphrase (not run, not used; not shown)\n"
     },
     {
-      "why": "a pasted ms1 is masked too [pp-s2-4: the note carries only the line count]",
+      "why": "an ms1 is read visibly, so its note does not say not shown [Q-tk1 2026-12-09; pp-s2-4: the note carries only the line count]",
       "noun": "ms1",
       "input": "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f\n",
-      "note": "note: discarded 1 line(s) typed after the ms1 (not run, not used; not shown)\n"
+      "note": "note: discarded 1 line(s) typed after the ms1 (not run, not used)\n"
     }
   ]
 }
