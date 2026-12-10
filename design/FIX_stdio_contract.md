@@ -3,7 +3,7 @@
 Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-10. Small-fix track. Brief: coordinator
 `briefs/author-fix-stdio-contract-tk-1210.md` (architect-stdio-contract-1208 §D item 6).
 Base: mnemonic-toolkit origin/master 883b4376 (`mnemonic 0.111.0`). Rows file `design/FIX_stdio_contract.rows.tsv`
-(69 rows: 46 R, 7 O, 16 P), runner `design/FIX_stdio_contract.run-rows.sh`, fixture `design/FIX_stdio_contract.v0.txt`
+(78 rows: 56 R, 7 O, 15 P), runner `design/FIX_stdio_contract.run-rows.sh`, fixture `design/FIX_stdio_contract.v0.txt`
 (the six mt1 v1 vector-0 strings).
 
 The rule is mnemonic-engrave `design/SPEC_constellation_cli_uniformity.md` §6j ("### 6j", line 1444 at me master
@@ -27,7 +27,9 @@ sentence). Below, "§6j Jn" means that section.
 - **J8, replace and same file (architect row 35).**
   - The seven replacing writers (`write_private`) replace an existing file silently (R21-R27d, R31-R35).
   - `electrum-decrypt --decrypt-password-file F --json-out F` reads the password and then replaces the password
-    file with the envelope, rc 0. The same happens through a symlink or a hard link (R37-R39).
+    file with the envelope, rc 0. The same happens through a symlink or a hard link (R37-R39), and through
+  `/dev/fd/3`, `/dev/stdin` and `/proc/self/fd/3` opened on the password file (R39b-R39d). The same test is also
+  what `repair --in F --out F` uses, so the same platform holes apply there (D5.3).
 - **Q1 (architect row 36; Brian: rename, no alias).** `restore` and `export-wallet` take `--output`; every other tk
   writer and the constellation use `--out` (R42-R49).
 - **slip39 combine (Brian 2026-12-08, "Accept with a warning").** A passphrase outside printable ASCII is used as
@@ -35,7 +37,8 @@ sentence). Below, "§6j Jn" means that section.
   (satoshilabs/slips `slip-0039.md`): "the passphrase MUST be a string containing only printable ASCII characters
   (code points 32-126)".
 - **J12 (6A lockstep).** The manual's exit-code appendix has no line for a prompt with no terminal. §6j J12 makes it
-  exit 32 (a missing device). The brief's "64" is stale; §6j J12 at 1be78b8f line 1795 says 32.
+  exit 32 (a missing device). The brief's "64" is stale; §6j J12 says 32 (the J12 heading is at 1be78b8f line 1795,
+  the exit code on the next line).
 
 **Dropped: architect row 7 (`inspect -`), already fixed at 883b4376.** It is kept as pin P0. Measured:
 
@@ -116,7 +119,8 @@ D3.1 The seven `write_private` sites (§3.1) print one stderr line, `mnemonic: r
 - `stdio_alias_of(path)` is `None` (brief ruling 5). This is mnemonic-io-lib 0.1.5 `src/write.rs`'s private test
   (`spelled_alias` 160, `stdio_alias_of` 177, `alias_fd` 204), copied into tk as `src/stdio_alias.rs`, as md, mk
   and mt did. On a target that is not unix it is `None`;
-- `write_private` returns `Ok`.
+- `write_private` returns `Ok`. A write that fails over an existing regular file prints no line and keeps the old
+  file (P61: a read-only directory).
 
 D3.2 Where in the output. The line is printed right after the successful write. In the tk verbs, the write comes
 after the verb's own success lines (slip39 combine, seed-xor combine and final-word print their stdout and notes
@@ -127,7 +131,8 @@ D3.3 Not printed for:
 - a new file (P28);
 - a stdio alias such as `/dev/stdout` (P29);
 - a directory (P30, today's error unchanged: `error: --json-out write dd: Is a directory (os error 21)`, 32);
-- `/dev/null` or any other non-regular target (today's errors unchanged).
+- `/dev/null` or any other non-regular target (today's errors unchanged);
+- a failed write over an existing file (P61: rc 32, no `replaced` line, the old file kept).
 
 ### D4. `<name>`
 
@@ -138,7 +143,8 @@ D4.1 The first rule that applies wins:
    `mnemonic: replaced the --out value (argument 5, 50 characters)`).
 2. A path that is not UTF-8, or holds an ASCII control character or a backslash, gets the placeholder
    `the <flag> file` (R34: `mnemonic: replaced the --json-out file`).
-3. A path that begins with `-` gets `./` in front (R33: `mnemonic: replaced ./-o.txt`).
+3. A path that begins with `-` gets `./` in front, and the result then goes to rule 4 or 5 (R33:
+   `mnemonic: replaced ./-o.txt`; R33b: `-o ld.txt` -> `mnemonic: replaced './-o ld.txt'`).
 4. A path made only of `A-Z a-z 0-9 _ . / , : @ + -` is printed as it is (R21-R27).
 5. Any other path is single-quoted, each `'` written as `'\''` (R32: `mnemonic: replaced 'o ld.txt'`; R35:
    `mnemonic: replaced 'it'\''s.txt'`).
@@ -152,8 +158,16 @@ coordinator `agent-reports/grade-codex-register-1203.md:61`). These are:
 - `slip39 split --json-out`, `seed-xor split --json-out`.
 
 An existing path, the same file as stdin included, is refused with exit 32, and no `replaced` line is ever printed
-(P59, P60). This is a second exception to §6j J8, after `ms hashlock --random`. It is recorded in me's §6j by the
-§3.3 delta S5, which is a me change.
+(R59, R60, R62, R63). This is a third exception to §6j J8, after `ms hashlock --random` and `mt repair`. It is
+recorded in me's §6j by the §3.3 delta S5, which is a me change.
+
+The refusal names the flag and never the path (§6j J9: the path appears only in a success line; a dense value such as an
+ms1 typed as the file name was echoed whole). `write_new_file`'s "already exists" text becomes, for every flag it takes:
+
+`error: the <flag> file already exists; refusing to overwrite it (name a new file, or remove the old one first)`
+
+(R46: `error: the --out file already exists; ...`; R59 and R63: `error: the --json-out file already exists; ...`.) The
+other `write_new_file` failure text (`<flag> <path>: <os error>`) is unchanged here (FOLLOWUPS `tk-stdio-j9-sweep`).
 
 ### D5. J8: an output that is an input
 
@@ -166,10 +180,20 @@ written:
 
 `error: electrum-decrypt: the --json-out file and the --decrypt-password-file file are the same file (the same path, a symlink or a hard link), and mnemonic does not write into a file it reads its input from. Write to a new name.`
 
-(R37-R39: the password file still holds `test-password`.)
+(R37-R39, R39b-R39d: the password file still holds `test-password`. R39e: the refusal comes before the password file
+is read, so a password file with mode 000 is refused 8, not 32.)
 
-D5.3 How. The check is repair's `same_file` (repair.rs 370), moved to `src/stdio_alias.rs` as `pub(crate)` and used by
-both verbs. A `--json-out` that does not exist yet is never the same file.
+D5.3 How. `stdio_alias::same_file(out, input)` (in `src/stdio_alias.rs`, `pub(crate)`; it replaces repair's `same_file`,
+repair.rs 370) is true when both name the same existing regular file:
+- (unix) `fs::metadata` of each gives the same (dev, ino);
+- (unix) or `stdio_alias_of(input) == Some(n)` and fstat of a dup of descriptor n gives `out`'s (dev, ino) (F-687e: on
+  macOS `stat` of `/dev/fd/N` does not reach the file, passphrase_input.rs 183-189);
+- (not unix) `fs::canonicalize` of both succeed and are equal (the same path or a symlink; a hard link is not detected
+  there).
+
+repair's call sites (`--in` and `--out`) use the same function. A `--json-out` that does not exist yet is never the same
+file. On Linux the (dev, ino) test alone refuses `/dev/fd/N`, `/dev/stdin` and `/proc/self/fd/N` (R39b-R39d); the
+other two cases are not run by the rows (Linux only), and the macOS case has a `#[cfg(unix)]` test (§6).
 
 D5.4 `-` is never the same file as an output (§6j J8):
 - `--decrypt-password-file - --json-out pw.txt < pw.txt` replaces `pw.txt` and prints `mnemonic: replaced pw.txt`
@@ -190,13 +214,19 @@ D6.1 The flag. `restore` (restore.rs 287) and `export-wallet` (export_wallet.rs 
 
 D6.2 Texts that name the flag change with it:
 - `write_new_file`'s flag argument becomes `"--out"`, at restore.rs 680 and export_wallet.rs 905 and 1255. The
-  refusal reads `error: --out <path>: already exists; refusing to overwrite it (name a new file, or remove the old one
-  first)`, exit 32 (R46).
+  refusal reads `error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old
+  one first)`, exit 32 (R46, R62; the text is D4.2's, which names the flag and not the path).
 - coldcard_edge.rs 421: `warning: --output {file:?}: ...` becomes `warning: --out {file:?}: ...`.
 
-D6.3 The GUI (mnemonic-gui `src/schema/mnemonic.rs` 777 and 1656, saved-form values in `persistence.rs`) and tk's
-`docs/manual-gui` move with mnemonic-gui's tk pin bump, in a paired PR (FOLLOWUPS `tk-out-rename-gui`). The GUI
-manual's CI reads mnemonic-gui's schema, not tk's binary, so this PR does not turn it red.
+D6.3 The GUI (mnemonic-gui `src/schema/mnemonic.rs` 810 and 1876 at gui origin/master c7943f1, saved-form values in
+`persistence.rs`) and tk's `docs/manual-gui` move with mnemonic-gui's tk pin bump, in a paired PR (FOLLOWUPS
+`tk-out-rename-gui`). The GUI manual's CI reads mnemonic-gui's schema, not tk's binary, so this PR does not turn it
+red.
+
+The tk release that carries the rename ships only with or after the paired mnemonic-gui release. The GUI starts the
+`mnemonic` on PATH and refuses only a tk older than its `pinned_version`, so a GUI without the rename, run against a tk
+with it, sends `--output FILE` for `restore` or `export-wallet` and gets exit 64 (only when the user picks a file: the
+GUI omits a flag left at its default `-`). It fails closed.
 
 ### D7. slip39 combine: a passphrase outside printable ASCII
 
@@ -228,7 +258,7 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 - New `src/stdio_alias.rs` (declared in `main.rs`/`lib.rs` beside `output_file`). It holds:
   - `stdio_alias_of` (copied from io-lib 0.1.5, see D3.1);
   - `shell_word(path, flag) -> String` (D4);
-  - `same_file` (moved from repair.rs 370);
+  - `same_file(out, input)` (D5.3, with the fd-based and the non-unix forms; it replaces repair.rs 370);
   - `replace_notice(stderr, flag, path, existed, position)`, which prints D3's line.
 
   Each site takes `existed = fs::metadata(path).is_ok_and(|m| m.is_file()) && stdio_alias_of(path).is_none()`
@@ -244,7 +274,8 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 - repair.rs:
   - D1 at the four reads in D1.1;
   - D2.1's texts at 274 and 280;
-  - `same_file` is used from `stdio_alias`.
+  - `same_file` is used from `stdio_alias` (D5.3), for `--in`/`--out` too.
+- output_file.rs 26-30: the "already exists" text names the flag and not the path (D4.2).
 - nostr.rs 220-226 and silent_payment.rs 253-258: D2.2.
 - electrum_decrypt.rs: D5's check before the read at 131. The error variant is `ToolkitError::Refused`, which is exit 8.
 - restore.rs 287 and 680, export_wallet.rs 370, 905 and 1255, wallet_export/coldcard_edge.rs 421: D6.
@@ -290,11 +321,16 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
     the same file as stdin included (codex-tk-overwrite, 2026-12-03): a wallet document or a share set is never
     replaced. Tests:"
 
-  This lands as a me spec-copy PR after tk merges, as mt#50's did (me#99).
+- S6, the same me file and §6j J8 (matched once at me master 086411c2; the two old texts do not overlap):
+  - old: "quoted as §6h quotes a path), and exits 0. A failure leaves the old file untouched."
+  - new: "quoted as §6h quotes a path), and exits 0. `mnemonic` and `mt` print it after the verb's own success lines,
+    because their write follows them (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
+
+  S5 and S6 land as one me spec-copy PR after tk merges, as mt#50's did (me#99).
 
 ### 3.4 CHANGELOG (`CHANGELOG.md`, `## [Unreleased]`, a new first item)
 
-`- **stdio contract (§6j J4, J8, J9; Q1).** **Breaking:** \`restore\` and \`export-wallet\` \`--output\` is now \`--out\` (no alias; \`--output\` exits 64). \`repair\` drops one leading byte order mark on stdin and \`--in\`. \`repair --in\`, \`nostr --secret-file\` and \`silent-payment --secret-file\` name the file by its flag (\`cannot read the --in file: ...\`), never by its path. The seven \`--json-out\`/\`repair --out\` writers that replace a file print \`mnemonic: replaced <path>\`. \`electrum-decrypt\` refuses a \`--json-out\` that is its \`--decrypt-password-file\` (exit 8). \`slip39 combine\` warns when the passphrase has a character outside printable ASCII and uses it as given.`
+`- **stdio contract (§6j J4, J8, J9; Q1).** **Breaking:** \`restore\` and \`export-wallet\` \`--output\` is now \`--out\` (no alias; \`--output\` exits 64). \`repair\` drops one leading byte order mark on stdin and \`--in\`. \`repair --in\`, \`nostr --secret-file\` and \`silent-payment --secret-file\` name the file by its flag (\`cannot read the --in file: ...\`), never by its path. The seven \`--json-out\`/\`repair --out\` writers that replace a file print \`mnemonic: replaced <path>\`. \`electrum-decrypt\` refuses a \`--json-out\` that is its \`--decrypt-password-file\` (exit 8). The no-clobber refusal of \`restore\`, \`export-wallet\` and the two \`split\` verbs names the flag, not the path (\`the --out file already exists; ...\`). \`slip39 combine\` warns when the passphrase has a character outside printable ASCII and uses it as given.`
 
 ## 4. Holder-visible changes
 
@@ -309,12 +345,17 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 | `nostr`/`silent-payment --secret-file` unreadable | `error: I/O error: <os error>` (32) | `error: <verb>: cannot read the --secret-file file: <os error>` (32) |
 | `nostr`/`silent-payment --secret-file` not UTF-8 | `error: the input is not UTF-8 text` (2) | `error: <verb>: the --secret-file file is not UTF-8 text` (2) |
 | a replacing writer over an existing file | silent | stderr `mnemonic: replaced <name>` (D3, D4) |
-| `electrum-decrypt --decrypt-password-file F --json-out F` (also via a link) | exit 0, `F` replaced by the envelope | exit 8, D5's text, `F` unchanged |
+| `electrum-decrypt --decrypt-password-file F --json-out F` (also via a link, `/dev/fd/N`, `/dev/stdin`, `/proc/self/fd/N`) | exit 0, `F` replaced by the envelope | exit 8, D5's text, `F` unchanged |
+| the same with `F` at mode 000 | exit 32, `cannot read F: Permission denied` | exit 8, D5's text (refused before the read) |
+| a replace that fails over an existing file (read-only directory) | exit 32, no `replaced` line | unchanged (P61) |
 | `restore`/`export-wallet --output F` | writes `F` | exit 64, clap `unexpected argument '--output' found` / `tip: a similar argument exists: '--out'` |
 | `restore`/`export-wallet --out F` | exit 64, `unexpected argument '--out'` | writes `F` (a new file) |
-| `restore --out F`, `F` exists | (as `--output`) `error: --output F: already exists; ...` (32) | `error: --out F: already exists; ...` (32) |
+| `restore --output F`, `export-wallet --output F`, `F` exists | `error: --output F: already exists; ...` (32), the path printed | `--output` is refused, exit 64 |
+| `restore --out F`, `export-wallet --out F`, `F` exists | (`--out` is unknown, 64) | `error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` (32), no path |
+| `seed-xor split --json-out F`, `slip39 split --json-out F`, `F` exists | `error: --json-out F: already exists; ...` (32), the path printed | `error: the --json-out file already exists; ...` (32), no path |
+| `restore`/`export-wallet` with `--output` given no value (clap) | `error: a value is required for '--output <OUTPUT>' but none was supplied` (64) | with `--out`: `error: a value is required for '--out <FILE>' but none was supplied` (64); `--output` is `unexpected argument` (R64) |
 | `export-wallet --format coldcard-edge --out F`, name warning | `warning: --output "F": ...` | `warning: --out "F": ...` |
-| `slip39 combine`, passphrase outside 32-126, success | no warning | D7's warning first; secret and exit unchanged |
+| `slip39 combine`, passphrase outside 32-126, success | no warning | D7's warning before any other success-path line; secret and exit unchanged |
 
 ## 5. RED rows
 
@@ -325,6 +366,7 @@ Where the rows run:
 - Linux only: bash, `/dev/stdout`, os error texts, symlinks, hard links and file modes. A macOS or Windows run is not
   covered.
 - No row needs a terminal.
+- The rows run as a non-root user: P61 (`chmod 555`) and R39e (`chmod 000`) do not hold as root.
 - ROWTMP must be on a disk, not `/tmp`. The rows use `/scratch/cache/tmp/fix-stdio-tk-1210/rows`.
 
 How the rows assert:
@@ -370,19 +412,24 @@ How the rows assert:
 | R31 | symlink `l.txt` | `rc=0`, `link` | `rc=0`, `mnemonic: replaced l.txt`, `link` |
 | R32 | `'o ld.txt'` | `rc=0` | `rc=0`, `mnemonic: replaced 'o ld.txt'` |
 | R33 | `--json-out=-o.txt` | `rc=0` | `rc=0`, `mnemonic: replaced ./-o.txt` |
+| R33b | `--json-out='-o ld.txt'` (a dash and a space), count of stderr lines, the replace line | `rc=0`, `2`, no replace line (exit 1) | `rc=0`, `3`, `mnemonic: replaced './-o ld.txt'` |
 | R34 | a tab in the name | `rc=0` | `rc=0`, `mnemonic: replaced the --json-out file` |
 | R35 | `it's.txt` | `rc=0` | `rc=0`, `mnemonic: replaced 'it'\''s.txt'` |
 | P36 | slip39 combine `--share -` from `s.txt`, `--json-out s.txt` | the secret, `rc=0`, `0` | the secret, `rc=0`, `1` (D5.4; this P row's count changes, and it pins that `-` is not refused) |
 | R37 | `--decrypt-password-file pw.txt --json-out pw.txt` | `rc=0`, pw.txt holds the envelope | exit 8 with D5's text on stderr, `rc=8`, `test-password` |
 | R38 | the same through a symlink | as R37 | as R37 |
 | R39 | the same through a hard link | as R37 | as R37 |
+| R39b | `--decrypt-password-file /dev/fd/3 --json-out pw.txt 3< pw.txt` | `rc=0`, pw.txt holds the envelope | `rc=8`, `test-password` |
+| R39c | `--decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt` | as R39b | as R39b |
+| R39d | `--decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt` | as R39b | as R39b |
+| R39e | `chmod 000 pw.txt`, then the R37 command, then `chmod 600` and `cat` | `rc=32`, `error: --decrypt-password-file: cannot read pw.txt: Permission denied (os error 13)`, `test-password` | `rc=8`, D5's text, `test-password` |
 | R40 | `--decrypt-password-file - --json-out pw.txt < pw.txt` | `rc=0`, `0` | `rc=0`, `1` |
 | P41 | `repair --ms1 --in ms1.txt --out ms1.txt` | 8, `error: repair: --out ms1.txt is the --in file, ...` | unchanged |
 | R42 | `restore ... --out r.txt` | `rc=64`, `0`, clap `unexpected argument '--out' found` | `rc=0`, `0`, `master fingerprint: 73c5da0a  (passphrase: none)` |
 | R43 | `restore ... --output r.txt` | exit 0 | exit 64, `error: unexpected argument '--output' found` / `tip: a similar argument exists: '--out'` |
 | R44 | `export-wallet ... --out e.json` | `rc=64` | `rc=0`, `-rw-------` |
 | R45 | `export-wallet ... --output e.json` | exit 0 | exit 64, as R43 |
-| R46 | `restore --out old.txt` | `rc=64`, `old` | `rc=32`, `old`, `error: --out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
+| R46 | `restore --out old.txt` | `rc=64`, `old` | `rc=32`, `old`, `error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
 | R47 | `--out -` equals stdout | `rc=64`, cmp fails | `rc=0`, `same` |
 | R48 | `restore --help` | `      --output <OUTPUT>` | `      --out <FILE>` |
 | R49 | `export-wallet --help` | `      --output <OUTPUT>` | `      --out <FILE>` |
@@ -395,8 +442,12 @@ How the rows assert:
 | P56 | combine, no passphrase | `3972a9318cf16a33ee9b0564c5a0bd0b` | unchanged |
 | R57 | a bad share and `TRÉZOR` | 2, `... word at index 19 not in SLIP-39 wordlist` | unchanged (no warning on failure) |
 | P58 | split with `TRÉZOR` | `rc=0`, `2` | unchanged |
-| P59 | seed-xor split `--json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; ...` | unchanged |
-| P60 | `restore --out old.txt`, count `replaced` | `0` | `0` |
+| R59 | seed-xor split `--json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` | `rc=32`, `old`, `error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
+| R60 | `restore --out old.txt`, exit code, count `replaced`, the file | `rc=64`, `0`, `old` (`--out` is unknown) | `rc=32`, `0`, `old` |
+| P61 | a read-only directory over an existing file (`ro/f.txt`, `chmod 555 ro`), `final-word --json-out ro/f.txt` | `rc=32`, `0` (no `replaced` line), `old` | unchanged (pins D3.1's third gate: no line before a failed write) |
+| R62 | `export-wallet ... --out old.txt` | `rc=64`, `old`, clap `unexpected argument '--out' found` | `rc=32`, `old`, `error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
+| R63 | `slip39 split ... --json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` | `rc=32`, `old`, `error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
+| R64 | `restore ... --out` with no value | `rc=64`, clap `unexpected argument '--out' found` | `rc=64`, `error: a value is required for '--out <FILE>' but none was supplied` (RED of the old flag: `error: a value is required for '--output <OUTPUT>' but none was supplied`, run on `--output`) |
 
 R43 and R45 GREEN, and R42 and R44-R49 GREEN, were measured on a prototype: 883b4376 with only D6.1's two attribute
 lines changed. It was built at /scratch/cache/fix-stdio-tk-1210/proto, and the edit was reverted, so nothing of it is
@@ -412,11 +463,12 @@ Coverage map (rule sentence -> rows):
 | D2.1 | R11-R14 |
 | D2.2 | R15-R19, P20 |
 | D3.1 | R21-R27 |
-| D3.3 | P28, P29, P30 |
-| D4.1 | R27d, R31-R35 |
-| D4.2 | P59, P60 |
-| D5 | R37-R40, P36, P41 |
-| D6 | R42-R49 |
+| D3.1 (third gate) | P61 |
+| D3.3 | P28, P29, P30, P61 |
+| D4.1 | R27d, R31-R35, R33b |
+| D4.2 | R59, R60, R62, R63 |
+| D5 | R37-R40, R39b-R39e, P36, P41 |
+| D6 | R42-R49, R64 |
 | D7 | R50-R58 |
 | dropped row 7 | P0 |
 | coldcard-edge warning text (D6.2) | no row: the only fixtures are mainnet keys (tests/export_wallet_coldcard_edge.rs), and rows are signet-only; it is covered by the test change in §6 |
@@ -449,6 +501,14 @@ its name.
 T3. `src/output_file.rs` unit tests 53, 63, 73 and 83 pass `"--output"` as the flag label. They become `"--out"`; the
 assertions only check `contains("already exists")`.
 
+T3b. `tests/cli_cc1205_outputs_restore.rs` 91-94 (`assert_refused_kept`, used by the seed-xor split and slip39 split
+rows at 126, 153 and 204) pins the whole refusal text with the path:
+`"error: --json-out {}: already exists; refusing to overwrite it (name a new file, or remove the old one first)\n"`
+(with `named.display()`). It becomes
+`"error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n"`,
+with no argument. Line 176 (`contains("already exists; refusing to overwrite it")`) still holds. The grep for
+`already exists` in `tests` shows no other exact pin (the others use `contains("already exists")`).
+
 T4. None of these needs to change, which the grep shows:
 - No test pins `cannot read --in`, `--in <path>: the input is not UTF-8 text`, or an `I/O error` from `--secret-file`.
 - `cli_non_utf8_input.rs` has no row for `repair --in` or `--secret-file`.
@@ -461,14 +521,17 @@ T4. None of these needs to change, which the grep shows:
   The build runs the full suite. Any further test that fails only because of the new `mnemonic: replaced` line, or
   D7's line, is a missed pin: the builder lists it in its report, and the fix is that line added to the expectation.
 
-### New tests (`tests/cli_stdio_contract.rs`; one test per row, named for its row: `stdio_r1` ... `stdio_r60`, `stdio_p0` ...)
+### New tests (`tests/cli_stdio_contract.rs`; one test per row, named for its row: `stdio_r1` ... `stdio_r64`, `stdio_p0` ..., `stdio_r33b`, `stdio_r39b` ...)
 
 - Each new test runs the row's command through `bash -c` in a tempdir, with the runner's fixtures (a shared
   `setup()`). It asserts the GREEN column exactly. For R1-R7 that means equality with the O row's output.
-- The tests are `#[cfg(target_os = "linux")]`.
+- The tests are `#[cfg(target_os = "linux")]`, except `stdio_r39b`, which is `#[cfg(unix)]` (not linux-only), so that
+  the nightly macOS lane runs D5.3's descriptor case.
+- P61 and R39e hold only for a non-root user (§5, "Where the rows run").
 - Unit tests in `src/stdio_alias.rs`:
-  - `shell_word` on `a.txt`, `o ld.txt`, `-o.txt`, `o\tld.txt`, `it's.txt`, `a\\b` and a non-UTF-8 path, each giving
-    D4's form;
+  - `shell_word` on `a.txt`, `o ld.txt`, `-o.txt`, `-o ld.txt` (giving `'./-o ld.txt'`, the case that tells rule 3
+    from rule 5), `o\tld.txt`, `it's.txt`, `a\\b` and a non-UTF-8 path (this one `#[cfg(unix)]`, as it needs
+    `OsStrExt::from_bytes`), each giving D4's form;
   - `replace_notice` printing nothing when `existed` is false.
 
 ## 7. Manual lockstep (`docs/manual/`; every old text matches once unless a count is given, checked with `grep -c -F`; wrapped quotes as in §3.3)
@@ -479,7 +542,7 @@ M1. `src/40-cli-reference/41-mnemonic.md` 1605 (export-wallet):
   (`--output <PATH>: already exists;"
 - new: "| `--out <FILE>` | output path (`-` = stdout, default; renamed from `--output`, which is now refused, exit 64).
   The path must be NEW: a path that already exists (a file, the file that supplied `--from-import-json -` on stdin, a
-  link, `/dev/null`) is refused with exit 32 (`--out <PATH>: already exists;"
+  link, `/dev/null`) is refused with exit 32 (`the --out file already exists;"
 
 M2. 41-mnemonic.md 1861 (restore):
 - old: "| `--output <OUTPUT>` | write the stdout content to a NEW `<FILE>`"
@@ -487,8 +550,14 @@ M2. 41-mnemonic.md 1861 (restore):
   `<FILE>`"
 
 In the same line:
-- old: "the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>:"
-- new: "the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`--out <PATH>:"
+- old: "the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`--output <PATH>: already
+  exists;"
+- new: "the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`the --out file already
+  exists;"
+
+M2b. 41-mnemonic.md 2790 (seed-xor split) and 2949 (slip39 split), each (count 2 -> 2):
+- old: "an existing path is refused (exit 32, `--json-out <PATH>: already exists; refusing"
+- new: "an existing path is refused (exit 32, `the --json-out file already exists; refusing"
 
 M3. 41-mnemonic.md 1703:
 - old: "An `--output` file that does not end in"
@@ -506,36 +575,36 @@ M6. The `--json-out` rows each gain one sentence at the end. The old texts here 
   - old: "no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an
     existing file's mode included. |"
   - new: "no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an
-    existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` on stderr. A PATH
-    that is the `--decrypt-password-file` file (the same path, a symlink or a hard link) is refused with exit 8
-    before anything is read or written. |"
+    existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell
+    word) on stderr. A PATH that is the `--decrypt-password-file` file (the same path, a symlink or a hard link) is
+    refused with exit 8 before anything is read or written (on Windows: the same path or a symlink). |"
 - 2704 (final-word):
   - old: "in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an
     existing file's mode included. |"
   - new: "in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an
-    existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` on stderr. |"
+    existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |"
 - 2800 (seed-xor combine):
   - old: "| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode
     0600), an existing file's mode included. |"
   - new: "| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode
-    0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` on stderr. |"
+    0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |"
 - 2961 (slip39 combine):
   - old: "(in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's
     mode included. |"
   - new: "(in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's
-    mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` on stderr. |"
+    mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |"
 - 3214:
   - old: "writes its file owner-only (mode 0600), an existing file's mode included."
   - new: "writes its file owner-only (mode 0600), an existing file's mode included, and prints `mnemonic: replaced
-    <PATH>` when it replaces one."
+    <PATH>` (the path as a shell word) when it replaces one."
 - 3513 and 3521 (seedqr decode and encode). "If the write fails, an existing file keeps its contents (its mode may
   already be 0600) and no new file is made." matches twice. Both occurrences become "If the write fails, an existing
   file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints
-  `mnemonic: replaced <PATH>` on stderr." (count 2 -> 2).
+  `mnemonic: replaced <PATH>` (the path as a shell word) on stderr." (count 2 -> 2).
 
 M7. 41-mnemonic.md 4380 (repair `--out`):
 - old: "FILE may be neither stdout nor the `--in` file"
-- new: "replacing an existing FILE prints `mnemonic: replaced <FILE>` on stderr (with `--ms1`; under `--mt1` the write is
+- new: "replacing an existing FILE prints `mnemonic: replaced <FILE>` (the path as a shell word) on stderr (with `--ms1`; under `--mt1` the write is
   mt's); FILE may be neither stdout nor the `--in` file"
 
 M8. 41-mnemonic.md 4379 (repair `--in`):
@@ -573,6 +642,21 @@ M13. `src/60-appendices/6A-exit-codes.md`, J12:
   --<x>-file FILE or --<x>-stdin.` It never waits.
 - **The code does not depend on whether stdout is a terminal.**"
 
+M14. Stale `--output` in the technical manual and in source comments (lines at 883b4376; grep `git grep -n -e
+'--output'` outside `tests/`, `design/`, `CHANGELOG.md` and the pandoc `--output $@` of the Makefiles and
+`filter-smoke.sh`, which are not tk's flag). Each `--output` on these lines becomes `--out`; nothing else on them
+changes:
+- `docs/technical-manual/src/50-rust-api/54-mnemonic-toolkit-api.md` 435 (3 occurrences: "file extension hint for
+  `--output`", "The `--output <path>` flag", "enforced against the `--output` path"; the review counted 2);
+- `docs/technical-manual/src/60-back-matter/61-glossary.md` 421 (1);
+- source comments: `cmd/restore.rs` 675, 1106, 1199 and 5800; `main.rs` 21; `output_file.rs` 1 (the module doc);
+  `wallet_export/mod.rs` 406 and 408.
+
+The code sites at `restore.rs` 680, `export_wallet.rs` 905 and 1255, `coldcard_edge.rs` 421 and the four unit tests of
+`output_file.rs` are D6.2 and T3. `docs/manual-gui` (many `--output` lines, the schema inventory and the two `.gui`
+transcripts) moves with the paired GUI PR (D6.3); `CLI-Consistency-2026-11-25.md` and the other dated records keep
+their text.
+
 The GUI manual (`docs/manual-gui`: `tests/expected_gui_schema_inventory.json` 2019 and 2689,
 `transcripts/gui/mnemonic-restore.gui`, `transcripts/gui/mnemonic-export-wallet.gui`) is not edited here (D6.3).
 
@@ -587,11 +671,13 @@ WORDING_REVIEW, to log (all tk):
 - W2: D3/D4's `mnemonic: replaced <name>`, the placeholder `the --json-out file` / `the --out file`, and the dense
   form `the --out value (argument N, L characters)`.
 - W3: D3.2's placement. The line comes right after the write, which is after the verb's stdout and notes, while §6j
-  J8 says "before the verb's own success lines" (mt's W5 made the same choice).
+  J8 says "before the verb's own success lines" (mt's W5 made the same choice); the me spec records it by delta S6.
 - W4: D5's refusal text, me's same-file text with `mnemonic` and the two flags.
-- W5: D7's warning text and its placement (only after a successful combine, first on stderr).
+- W5: D7's warning text and its placement (only after a successful combine, before any other line of the success path).
 - W6: the D6 help placeholder `<FILE>`, and the manual's "renamed from `--output`, which is now refused, exit 64".
-- W7: the §7 manual texts M1-M13 and the §3.4 CHANGELOG item.
+- W7: the §7 manual texts M1-M14 and the §3.4 CHANGELOG item.
+- W8: D4.2's no-clobber refusal, `the <flag> file already exists; refusing to overwrite it (name a new file, or remove
+  the old one first)` (names the flag, never the path, §6j J9).
 
 FOLLOWUPS lines, for direct push to tk `design/FOLLOWUPS.md` after merge (none in this PR):
 - `- [tk-stdio-bom-repair] status=closed@<GREEN sha> grade=M kind=input owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: repair -, --ms1 -, --in F and --in - refused an ms1 or set aside an mt1 string led by a UTF-8 byte order mark; one leading mark is dropped (§6j J4) (2026-12-10: fixed).`
@@ -600,8 +686,9 @@ FOLLOWUPS lines, for direct push to tk `design/FOLLOWUPS.md` after merge (none i
 - `- [tk-electrum-decrypt-json-out-is-input] status=closed@<GREEN sha> grade=M kind=input owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: electrum-decrypt --json-out F with --decrypt-password-file F (or a link to it) replaced the password file with the envelope; refused with exit 8 (§6j J8) (2026-12-10: fixed).`
 - `- [tk-out-rename] status=closed@<GREEN sha> grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: restore and export-wallet --output is --out, no alias (Brian Q1) (2026-12-10: fixed).`
 - `- [tk-slip39-combine-passphrase-ascii-warn] status=closed@<GREEN sha> grade=M kind=input owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: slip39 combine used a passphrase outside printable ASCII silently; it is used as given with a warning (Brian 2026-12-08) (2026-12-10: fixed).`
-- `- [tk-out-rename-gui] status=open grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md#d6 repo=gui :: mnemonic-gui passes --output to restore and export-wallet (schema/mnemonic.rs 777, 1656; saved forms keyed --output in persistence.rs); its tk pin bump past FIX_stdio_contract renames them to --out with a saved-form migration, and tk docs/manual-gui (schema inventory 2019, 2689; restore and export-wallet .gui transcripts) move in the paired PR.`
-- `- [tk-stdio-j9-sweep] status=open grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: §6j J9 is still unmet outside repair --in and --secret-file: verify-bundle --bundle-json, electrum-decrypt --decrypt-password-file (cannot read <path>), verify-message --message-file, import-wallet --bsms-round1 (I/O error), the json-out write failures ({path:?}) and the coldcard-edge name warning print the path.`
+- `- [tk-out-rename-gui] status=open grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md#d6 repo=gui :: mnemonic-gui passes --output to restore and export-wallet (schema/mnemonic.rs 810, 1876 at gui c7943f1; saved forms keyed --output in persistence.rs); its tk pin bump past FIX_stdio_contract renames them to --out with a saved-form migration, and tk docs/manual-gui (schema inventory 2019, 2689; restore and export-wallet .gui transcripts) move in the paired PR; the tk release that carries the rename ships only with or after the paired GUI release (D6.3).`
+- `- [tk-out-rename-release-order] status=open grade=M kind=ux owner=none filed=2026-12-10 src=agent-reports/review-fixdoc-tk-stdio-1210.md#m-5 repo=gui :: the shipped GUI runs the newest mnemonic on PATH (cli_version refuses only older), so a tk release with --out before the GUI's paired release makes restore/export-wallet with a chosen file exit 64; ship them together; GUI lines are 810/1876 at c7943f1.`
+- `- [tk-stdio-j9-sweep] status=open grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: §6j J9 is still unmet outside repair --in and --secret-file: verify-bundle --bundle-json, electrum-decrypt --decrypt-password-file (cannot read <path>), verify-message --message-file, import-wallet --bsms-round1 (I/O error), the json-out write failures ({path:?}), output_file::write_new_file's other failure text (<flag> <path>: <os error>) and the coldcard-edge name warning print the path.`
 - `- [tk-repair-in-read-unzeroized] status=open grade=M kind=secret owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: repair's read_in returns a plain String of the --in file, which may hold an ms1 card; it is dropped without zeroizing.`
 - `- [tk-manual-bundle-output-stale] status=open grade=N kind=docs owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md repo=tk :: 41-mnemonic.md 496 (bundle exit status) names an --output file; bundle has no such flag.`
 - `- [me-6j-j8-noclobber-exception] status=open grade=M kind=docs owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md#d4 repo=me :: §6j J8 lists only ms hashlock --random and mt repair as exceptions; tk's no-clobber writers (restore/export-wallet --out, split --json-out; codex-tk-overwrite) are a third; delta S5 lands it in a me spec-copy PR.`
@@ -609,6 +696,14 @@ FOLLOWUPS lines, for direct push to tk `design/FOLLOWUPS.md` after merge (none i
 SECRET lines:
 - `SECRET id=tk-secret-file-unzeroized grade=M repo=tk at=crates/mnemonic-toolkit/src/cmd/nostr.rs:220@883b4376 :: nostr and silent-payment (silent_payment.rs:253) read --secret-file with read_to_string into a plain String that is trimmed and dropped unzeroized; fixed here by D2.2 (Zeroizing read, in-place UTF-8 check).`
 - `SECRET id=tk-repair-in-read-unzeroized grade=M repo=tk at=crates/mnemonic-toolkit/src/cmd/repair.rs:258@883b4376 :: read_in returns the --in file (possibly an ms1 card) as a plain String; not fixed here (FOLLOWUPS tk-repair-in-read-unzeroized); D1's strip adds no copy.`
+- `SECRET id=tk-write-new-file-echoes-dense grade=M repo=tk at=crates/mnemonic-toolkit/src/output_file.rs:26@883b4376 :: write_new_file's "already exists" refusal printed the --output/--json-out value whole on stderr, so a dense value (an ms1 typed as the file name) was echoed; closed here by D4.2 (the text names the flag, never the path).`
+
+Review round 1 (review-fixdoc-tk-stdio-1210.md) proposed FOLLOWUPS lines `tk-fixdoc-stdio-p60-refusal-pass`,
+`tk-fixdoc-stdio-d5-before-read-row`, `tk-write-new-file-j9-dense`, `tk-out-rename-techmanual-comments`,
+`tk-out-rename-clap-texts`, `me-6j-j8-replace-after-success`, `tk-fixdoc-stdio-noclobber-rows`,
+`tk-fixdoc-stdio-d42-third-exception`, `tk-fixdoc-stdio-w5-first-line`, `tk-fixdoc-stdio-m6-path-form`,
+`tk-fixdoc-stdio-unit-cfg-unix`, `tk-fixdoc-stdio-j12-line`. All are closed by the fold of this document (rows R60,
+R39e, R62, R63, R64; D4.2; M14; S6; the N fixes), so none is filed. `tk-out-rename-release-order` stays open (above).
 
 There is no other change to secret handling:
 - D1 strips in place, on the buffer already read.
@@ -623,13 +718,13 @@ brief's cargo env (`cargo fmt --check`, `cargo clippy --all-targets --locked -- 
 `cargo nextest run --locked`, and the section's extras, the manual and examples jobs included). A
 `gate-receipt.sh check` exit 0 on that head also counts.
 
-Then re-run the 69 rows on the GREEN binary:
+Then re-run the 78 rows on the GREEN binary:
 
 `ROWTMP=/scratch/cache/tmp/<your dir>/rows bash design/FIX_stdio_contract.run-rows.sh design/FIX_stdio_contract.rows.tsv "$PWD/target/debug" <OUT>`
 
 Each row must give its GREEN column:
 - R1-R7 must equal O1-O7 byte for byte in stdout and stderr;
-- every P row is unchanged except P36, whose count becomes `1`.
+- every P row is unchanged except P36, whose count becomes `1` (P61 is unchanged and runs as a non-root user).
 
 What this gate does not cover:
 - macOS and Windows;
@@ -999,6 +1094,13 @@ exit=1
 --- stdout
 rc=0
 --- stderr
+### R33b
+$ printf 'old\n' > './-o ld.txt'; mnemonic final-word --from phrase=- --json-out='-o ld.txt' < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c '' e.txt; grep '^mnemonic: replaced' e.txt
+exit=1
+--- stdout
+rc=0
+2
+--- stderr
 ### R34
 $ printf 'old\n' > "$(printf 'o\tld.txt')"; mnemonic final-word --from phrase=- --json-out "$(printf 'o\tld.txt')" < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt
 exit=1
@@ -1049,6 +1151,44 @@ rc=0
   "operation": "electrum-decrypt",
   "plaintext": "hello world"
 }--- stderr
+### R39b
+$ mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /dev/fd/3 --json-out pw.txt 3< pw.txt; echo "rc=$?"; cat pw.txt
+exit=0
+--- stdout
+rc=0
+{
+  "schema_version": "1",
+  "operation": "electrum-decrypt",
+  "plaintext": "hello world"
+}--- stderr
+### R39c
+$ mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt; echo "rc=$?"; cat pw.txt
+exit=0
+--- stdout
+rc=0
+{
+  "schema_version": "1",
+  "operation": "electrum-decrypt",
+  "plaintext": "hello world"
+}--- stderr
+### R39d
+$ mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt; echo "rc=$?"; cat pw.txt
+exit=0
+--- stdout
+rc=0
+{
+  "schema_version": "1",
+  "operation": "electrum-decrypt",
+  "plaintext": "hello world"
+}--- stderr
+### R39e
+$ chmod 000 pw.txt; mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file pw.txt --json-out pw.txt; echo "rc=$?"; chmod 600 pw.txt; cat pw.txt
+exit=0
+--- stdout
+rc=32
+test-password
+--- stderr
+error: --decrypt-password-file: cannot read pw.txt: Permission denied (os error 13)
 ### R40
 $ mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file - --json-out pw.txt < pw.txt 2> e.txt; echo "rc=$?"; grep -c '^mnemonic: replaced pw.txt$' e.txt
 exit=1
@@ -1208,7 +1348,7 @@ rc=0
 --- stderr
 warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
 note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag
-### P59
+### R59
 $ mnemonic seed-xor split --from phrase=- --shares 2 --json-out old.txt < phrase.txt > /dev/null; echo "rc=$?"; cat old.txt
 exit=0
 --- stdout
@@ -1216,10 +1356,51 @@ rc=32
 old
 --- stderr
 error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)
-### P60
-$ mnemonic restore --from phrase=- --scheme bip84 --network signet --out old.txt < phrase.txt 2>&1 >/dev/null | grep -c replaced
-exit=1
+### R60
+$ mnemonic restore --from phrase=- --scheme bip84 --network signet --out old.txt < phrase.txt 2> e.txt > /dev/null; echo "rc=$?"; grep -c replaced e.txt; cat old.txt
+exit=0
 --- stdout
+rc=64
 0
+old
 --- stderr
+### P61
+$ mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; cat ro/f.txt; chmod 755 ro
+exit=0
+--- stdout
+rc=32
+0
+old
+--- stderr
+### R62
+$ mnemonic export-wallet --format sparrow --scheme bip84 --network signet --slot @0.xpub=tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M --slot @0.fingerprint=73c5da0a --out old.txt; echo "rc=$?"; cat old.txt
+exit=0
+--- stdout
+rc=64
+old
+--- stderr
+error: unexpected argument '--out' found
+
+  tip: a similar argument exists: '--output'
+
+For more information, try '--help'.
+### R63
+$ mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --json-out old.txt > /dev/null; echo "rc=$?"; cat old.txt
+exit=0
+--- stdout
+rc=32
+old
+--- stderr
+error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)
+### R64
+$ mnemonic restore --from phrase=- --scheme bip84 --network signet --out < phrase.txt; echo "rc=$?"
+exit=0
+--- stdout
+rc=64
+--- stderr
+error: unexpected argument '--out' found
+
+  tip: a similar argument exists: '--output'
+
+For more information, try '--help'.
 ```

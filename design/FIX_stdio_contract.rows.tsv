@@ -47,6 +47,7 @@ P30	mnemonic final-word --from phrase=- --json-out dd < p11.txt > /dev/null
 R31	ln -s old.txt l.txt; mnemonic final-word --from phrase=- --json-out l.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt; test -L l.txt && echo link
 R32	printf 'old\n' > 'o ld.txt'; mnemonic final-word --from phrase=- --json-out 'o ld.txt' < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt
 R33	printf 'old\n' > ./-o.txt; mnemonic final-word --from phrase=- --json-out=-o.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt
+R33b	printf 'old\n' > './-o ld.txt'; mnemonic final-word --from phrase=- --json-out='-o ld.txt' < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c '' e.txt; grep '^mnemonic: replaced' e.txt
 R34	printf 'old\n' > "$(printf 'o\tld.txt')"; mnemonic final-word --from phrase=- --json-out "$(printf 'o\tld.txt')" < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt
 R35	printf 'old\n' > 'it'\''s.txt'; mnemonic final-word --from phrase=- --json-out "it's.txt" < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep '^mnemonic: replaced' e.txt
 P36	P1=TREZOR mnemonic slip39 combine --share - --passphrase @env:P1 --json-out s.txt < s.txt 2> e.txt; echo "rc=$?"; grep -c '^mnemonic: replaced s.txt$' e.txt
@@ -54,6 +55,10 @@ P36	P1=TREZOR mnemonic slip39 combine --share - --passphrase @env:P1 --json-out 
 R37	mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file pw.txt --json-out pw.txt; echo "rc=$?"; cat pw.txt
 R38	ln -s pw.txt lp.txt; mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file lp.txt --json-out pw.txt; echo "rc=$?"; cat pw.txt
 R39	ln pw.txt hp.txt; mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file hp.txt --json-out pw.txt; echo "rc=$?"; cat pw.txt
+R39b	mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /dev/fd/3 --json-out pw.txt 3< pw.txt; echo "rc=$?"; cat pw.txt
+R39c	mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt; echo "rc=$?"; cat pw.txt
+R39d	mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt; echo "rc=$?"; cat pw.txt
+R39e	chmod 000 pw.txt; mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file pw.txt --json-out pw.txt; echo "rc=$?"; chmod 600 pw.txt; cat pw.txt
 R40	mnemonic electrum-decrypt --ciphertext "$CT" --decrypt-password-file - --json-out pw.txt < pw.txt 2> e.txt; echo "rc=$?"; grep -c '^mnemonic: replaced pw.txt$' e.txt
 P41	mnemonic repair --ms1 --in ms1.txt --out ms1.txt
 # --- Q1: --output renamed --out, no alias (D6)
@@ -76,5 +81,9 @@ P56	mnemonic slip39 combine --share @env:S1
 R57	P2='TRÉZOR' B='duckling enlarge academic academic agency result length solution fridge kidney coal piece deal husband erode duke ajar critical decision zoo' mnemonic slip39 combine --share @env:B --passphrase @env:P2
 P58	P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --passphrase @env:P2 > o.txt; echo "rc=$?"; grep -c '' o.txt
 # --- the no-clobber writers keep refusing (D4)
-P59	mnemonic seed-xor split --from phrase=- --shares 2 --json-out old.txt < phrase.txt > /dev/null; echo "rc=$?"; cat old.txt
-P60	mnemonic restore --from phrase=- --scheme bip84 --network signet --out old.txt < phrase.txt 2>&1 >/dev/null | grep -c replaced
+R59	mnemonic seed-xor split --from phrase=- --shares 2 --json-out old.txt < phrase.txt > /dev/null; echo "rc=$?"; cat old.txt
+R60	mnemonic restore --from phrase=- --scheme bip84 --network signet --out old.txt < phrase.txt 2> e.txt > /dev/null; echo "rc=$?"; grep -c replaced e.txt; cat old.txt
+P61	mkdir ro; printf 'old\n' > ro/f.txt; chmod 555 ro; mnemonic final-word --from phrase=- --json-out ro/f.txt < p11.txt > /dev/null 2> e.txt; echo "rc=$?"; grep -c 'replaced' e.txt; cat ro/f.txt; chmod 755 ro
+R62	mnemonic export-wallet --format sparrow --scheme bip84 --network signet --slot @0.xpub=tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M --slot @0.fingerprint=73c5da0a --out old.txt; echo "rc=$?"; cat old.txt
+R63	mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --json-out old.txt > /dev/null; echo "rc=$?"; cat old.txt
+R64	mnemonic restore --from phrase=- --scheme bip84 --network signet --out < phrase.txt; echo "rc=$?"
