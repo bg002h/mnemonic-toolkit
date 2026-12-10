@@ -1,8 +1,8 @@
 [ ms > encode ]
   --group-size         number  -> <unset>
   --separator          dropdown[space]  -> space
-  --phrase             text  (required, secret) -> <masked> [reveal] [load]
-  --hex                text  (required, secret) -> <masked> [reveal] [load]
+  --phrase             text  (required, secret) -> <shown> [load]
+  --hex                text  (required, secret) -> <shown> [load]
   --language           dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --no-engraving-card  checkbox  -> [ ] off
   --json               checkbox  -> [ ] off

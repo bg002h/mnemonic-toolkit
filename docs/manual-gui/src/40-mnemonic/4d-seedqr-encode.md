@@ -17,7 +17,7 @@ this phrase — chain watchers have swept it continuously since 2017.
 The `--from phrase=` field is a secret-bearing input: pasting a real
 phrase into it produces a SeedQR that reconstructs the same wallet,
 so the QR payload is secret-equivalent to the seed. The literal phrase
-is never drawn on screen: on Linux it reaches `mnemonic` privately and
+is never drawn in the Preview or the run-confirm modal: on Linux it reaches `mnemonic` privately and
 the run-confirm modal shows only a reference; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Treat the emitted SeedQR string — and
 any QR rendered from it — as master-seed material.
 :::
@@ -42,8 +42,8 @@ through stdin. The toolkit refuses any non-`phrase` node type.
 
 Standard accepts 12 / 15 / 18 / 21 / 24-word phrases; Compact accepts
 only 12- or 24-word phrases (see [`--variant compact`](#mnemonic-seedqr-encode-variant-compact)).
-The value editor renders as a masked `SecretLineEdit` because the
-phrase is secret-bearing; any non-empty value triggers the run-confirm
+The value editor renders as a `SecretLineEdit` that shows what you type; the
+phrase is secret-bearing, so any non-empty value triggers the run-confirm
 modal at click-Run time.
 
 ### `phrase` {#mnemonic-seedqr-encode-from-phrase}
@@ -100,7 +100,7 @@ on encrypted, access-controlled storage.
    subcommand selector.
 2. Leave `--variant` at its seeded default `standard`.
 3. In the `--from` field, keep the node selector at `phrase` and type
-   or paste the canonical phrase into the masked value editor:
+   or paste the canonical phrase into the value editor (it shows the words):
 
    ```text
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about

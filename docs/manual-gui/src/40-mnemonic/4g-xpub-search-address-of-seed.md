@@ -9,7 +9,7 @@ exposes this as one form under the **mnemonic** tab's subcommand
 selector.
 \index{mnemonic xpub-search address-of-seed}
 
-**This mode takes seed material.** In the GUI, type the phrase (masked,
+**This mode takes seed material.** In the GUI, type the phrase (shown as you type,
 sent over a private channel on Linux) or use `@env:VAR`; the stdin
 checkboxes are greyed out because the GUI picks the channel itself (on Linux it turns a typed secret into stdin, a pipe or an environment entry as needed). On the command
 line, use `@env:VAR` or stdin: the CLI refuses an inline secret unless
@@ -57,7 +57,7 @@ Boolean flag. One seed: read the BIP-39 phrase from stdin. Secret. The GUI rende
 
 ## `--ms1` {#mnemonic-xpub-search-address-of-seed-ms1}
 
-One seed: an `ms1` card carrying BIP-39 entropy. Type the value, or `@env:VAR`. Secret: the field is masked.
+One seed: an `ms1` card carrying BIP-39 entropy. Type the value, or `@env:VAR`. Secret: the field shows what you type.
 
 ## `--ms1-stdin` {#mnemonic-xpub-search-address-of-seed-ms1-stdin}
 
@@ -69,7 +69,7 @@ Two or more seeds, in `<node>=<value>` form, repeatable. Seeds are
 numbered from 0 in the order given. The GUI renders this as a
 NodeValueComposite widget (a Dropdown selecting the node and a text
 field for the value). Every node is secret-bearing, so the value field
-is masked. Type the value, or `@env:VAR`; a value that is `-` or
+shows what you type (it is never saved). Type the value, or `@env:VAR`; a value that is `-` or
 starts with `@env` is refused in this field. Conflicts with the
 one-seed flags.
 

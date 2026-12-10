@@ -64,7 +64,7 @@ graphics-stack notes you may need.
 Path A — install from source via `cargo` (recommended pre-v1.0):
 
 ```sh
-cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.70.0 mnemonic-gui
+cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.71.0 mnemonic-gui
 ```
 
 Always pass `--tag`: without it cargo builds the repository's default

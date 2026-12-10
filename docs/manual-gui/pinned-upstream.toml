@@ -169,7 +169,7 @@
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.70.0"
+tag = "mnemonic-gui-v0.71.0"
 
 [manual-gui]
 toolkit-tag-implied = "mnemonic-toolkit-v0.111.0"

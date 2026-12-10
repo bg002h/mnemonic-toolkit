@@ -184,7 +184,7 @@ stderr NOTICE; cosigner stays watch-only).
 The GUI renders this as a Text widget with `repeatable: true` and
 `secret: true`. The `secret: true` flag triggers the paste-warn
 modal at paste time and opens the run-confirm modal before
-subprocess spawn. The seed is never drawn on screen, and on Linux it
+subprocess spawn. The seed is never drawn in the Preview or the run-confirm modal, and on Linux it
 never reaches argv either: each `--ms1` row goes to the toolkit
 through the GUI's own environment variable (see
 [Env-var seed channel](#iw-env-var-channel) below).
@@ -366,7 +366,7 @@ embedded in the descriptor's key sources.
      run-confirm modal opens. On Linux its argv shows only
      `--ms1 @env:MNEMONIC_GUI_S0`, and its **Secrets:** line names the
      channel; on macOS and Windows these rows are disabled. The
-     seed is never drawn on screen. Confirm.
+     seed is never drawn in the Preview or the run-confirm modal. Confirm.
    - Output panel renders the synthesized engraving cards (stdout)
      and the BSMS 2-line WARNING (stderr).
 

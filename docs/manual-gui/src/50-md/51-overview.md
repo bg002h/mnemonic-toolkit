@@ -66,7 +66,7 @@ does not fire for public input. The one exception is by content: a
 private extended key (`xprv`, `tprv`, …) pasted into
 [`md shape-key --descriptor`](#md-shape-key-descriptor),
 [`md descriptor --key`](#md-descriptor-key) or the
-[`md decompose`](#md-decompose) positional is masked, never saved, and
+[`md decompose`](#md-decompose) positional is shown as typed, never saved, and
 makes the run ask for confirmation, even though md itself will refuse
 it.
 

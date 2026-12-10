@@ -1,8 +1,8 @@
 [ ms > split ]
   --group-size  number  -> <unset>
   --separator   dropdown[space]  -> space
-  --phrase      text  (secret) -> <masked> [reveal] [load]
-  --hex         text  (secret) -> <masked> [reveal] [load]
+  --phrase      text  (secret) -> <shown> [load]
+  --hex         text  (secret) -> <shown> [load]
   --threshold   number  (required) -> <unset>
   --shares      number  (required) -> <unset>
   --language    dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english

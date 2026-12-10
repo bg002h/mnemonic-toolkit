@@ -19,7 +19,7 @@ The worked example uses the canonical zero-entropy 24-word master
 (`abandon × 23 + art`). **Never engrave or fund** a wallet derived from
 it. The whole N-share SET is secret-equivalent to the master seed, and
 the `--from` input is master key material. The secret is never drawn
-on screen — a private reference in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Engrave each share on its own backup
+in the Preview or the run-confirm modal — a private reference in the run-confirm modal on Linux; on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). Engrave each share on its own backup
 medium; storing K shares together re-creates a single point of failure.
 :::
 
@@ -67,7 +67,7 @@ The secret to split. Required. The GUI renders this as a
 NodeValueComposite field: a node-type selector (`phrase` or `entropy`)
 plus a value editor. Grammar `phrase=<value-or->` or
 `entropy=<hex-or->`; `=-` routes the value through stdin. The value
-editor renders as a masked `SecretLineEdit`; any non-empty inline value
+editor renders as a `SecretLineEdit` that shows what you type; any non-empty inline value
 triggers the run-confirm modal.
 
 ### Outline {#mnemonic-ms-shares-split-from-outline}
@@ -177,7 +177,7 @@ share strings in the JSON are always unbroken (the `--group-size` /
 1. Switch to the **mnemonic** tab; pick **ms-shares Split** in the
    subcommand selector.
 2. In the `--from` field, set the node selector to `phrase` and paste
-   the canonical 24-word master into the masked value editor:
+   the canonical 24-word master into the value editor (it shows the words):
 
    ```text
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art

@@ -18,15 +18,14 @@ Start from the demo-seed baseline: the `bundle` form already carries
 single-sig template — the alternatives are `bip44`, `bip49`, and
 `bip86`). The only change is the seed. In the **Slot rows** block, flip
 the single row's subkey drop-down from `xpub` to `phrase` and type the
-demo phrase into its value box. The box masks it as `••••` by default;
-the filled-form shot below holds the row's **reveal** toggle so you
-can read the exact public phrase to type (it re-masks the instant you
-release, or click **Run**). Notice the `Preview:` line reads
+demo phrase into its value box. The box shows the words as you type;
+the filled-form shot below shows the exact public phrase to type.
+Notice the `Preview:` line reads
 `… --slot '@0.phrase=-'`, with a line under it,
 `` --slot @N.phrase= ← stdin via `-` + '\r\n' (typed) ``: on Linux the GUI
 sends the phrase to `mnemonic` on its standard input (the one secret of
 this run takes stdin), so the words never appear on the command line or
-on screen. The reveal is display-only and changes none of this. The
+in the Preview. Showing the words in the field changes none of this. The
 filled form is below.
 
 Clicking **Run** does not spawn immediately — the form carries a

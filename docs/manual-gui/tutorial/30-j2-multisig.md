@@ -34,9 +34,8 @@ in full.
 On cosigner 0's device, `convert` derives that cosigner's BIP-87
 multisig **fingerprint** from their seed alone. Select **Convert
 (between formats)**, set the composite **`--from`** selector to
-`phrase` and type the demo phrase (masked `••••` by default; the
-filled-form shot below holds the composite's **reveal** so you can
-read the public phrase), choose **`--to`** `fingerprint`, and set
+`phrase` and type the demo phrase (the field shows the words; the
+filled-form shot below shows the public phrase), choose **`--to`** `fingerprint`, and set
 **`--template`** `wsh-sortedmulti` (which implies the `m/87'/0'/0'`
 path). The filled form is below; the run panel returns
 `fingerprint: 73c5da0a`.
@@ -47,7 +46,7 @@ privately, on its standard input
 words), so the tool has no argv warning to print (the reference
 manual's *Secret handling* chapter explains the channels). `Examples.pdf` keeps the phrase off the command line its own way
 (`< seed0.txt`); the fingerprint is identical either way. The phrase is
-never drawn on screen unless you deliberately reveal it in its field.
+never drawn anywhere on screen but its field.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-j2-02-convert-fingerprint-form.png)
 
@@ -67,7 +66,7 @@ never drawn on screen unless you deliberately reveal it in its field.
 
 ## Convert the xpub {#tut-j2-03-convert-xpub}
 
-Same form, same seed (the **`--from`** phrase field is revealed in the
+Same form, same seed (the **`--from`** phrase field shows the words in the
 shot again, as in the previous step), **`--to`** set to `xpub`: this
 returns cosigner 0's account **public** key,
 `xpub6DBjiYnc4ewKti13Q1L35…VqqzrXvicM`. Standard error carries one
@@ -216,10 +215,8 @@ the whole set. This is the **convenient but less-safe** path from
 **`+ Add slot`** twice to reach three rows, set their `@N` indices to
 `0`, `1`, `2`, and set **`--threshold`** to `2`. Then flip each row's
 subkey to `phrase` and type the three demo seeds. In the filled-form
-shot below the **last** row holds its **reveal** so you can read that
-public seed; the other two rows stay masked `••••` — a live picture of
-the single-revealed-field rule, where revealing one secret field
-re-masks any other. The filled form is below.
+shot below all three rows show their public seeds as typed. The
+filled form is below.
 
 Clicking **Run** raises the same "Confirm secret-bearing run" modal as
 Journey 1 (three private references this time, one per slot: the first row goes

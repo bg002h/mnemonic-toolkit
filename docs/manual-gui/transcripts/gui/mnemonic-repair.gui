@@ -1,5 +1,5 @@
 [ mnemonic > repair ]
-  --ms1                   text  (required, secret) -> <masked> [reveal] [load]
+  --ms1                   text  (required, secret) -> <shown> [load]
   --mk1                   text  (required, repeating) -> <empty>
   --md1                   text  (required, repeating) -> <empty>
   --json                  checkbox  -> [ ] off

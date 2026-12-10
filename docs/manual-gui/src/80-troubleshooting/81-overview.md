@@ -18,7 +18,7 @@ companion CLI manual's appendix G (`mnemonic` /
   you don't expect it to (or doesn't fire when you do).
 - The OS surfaces something concerning — a screenshot taker
   caught a secret, the clipboard\index{clipboard} retained a
-  pasted phrase, a screenreader announced an unmasked value.
+  pasted phrase, a screenreader announced a typed seed or an unmasked passphrase.
 
 ## Chapter map
 

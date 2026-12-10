@@ -18,7 +18,7 @@ chain scanning are out of scope.
 :::danger
 The worked example uses the canonical all-`abandon` BIP-39 test
 vector. **Never engrave or fund** a wallet derived from this phrase.
-The GUI renders the secret input as a masked `SecretLineEdit`; the
+The GUI renders the secret input as a `SecretLineEdit` that shows what you type; the
 secret goes over `--secret-stdin` on Linux; on macOS and Windows the field is disabled (see
 [Secret channels](#secret-channels)). The command
 emits the **spend private key** (`b_spend`, the COLD key with full
@@ -124,7 +124,7 @@ xprv, supplied inline. A single private key (WIF/minikey) is refused —
 it cannot derive `m/352'`. Inline use emits the argv-leakage advisory;
 prefer `--secret-file` / `--secret-stdin`. Exactly one of `--secret` /
 `--secret-file` / `--secret-stdin` is required (clap arg-group). The
-GUI renders this as a masked `SecretLineEdit`.
+GUI renders this as a `SecretLineEdit` that shows what you type.
 
 ## `--secret-file` {#mnemonic-silent-payment-secret-file}
 

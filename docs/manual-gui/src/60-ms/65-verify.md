@@ -27,8 +27,8 @@ wordlist, derives a phrase from the entropy via
 Mismatch returns **exit 1** with `error: phrase mismatch (decoded
 does not match --phrase)`.
 
-The GUI renders this as a `SecretLineEdit` widget (masked text
-field). Any non-empty value triggers the run-confirm modal at
+The GUI renders this as a `SecretLineEdit` widget (a text
+field that shows what you type). Any non-empty value triggers the run-confirm modal at
 click-Run time. On the command line a literal `-` reads the phrase
 from stdin, and supplying both `ms1` and `--phrase` as `-` is refused
 (exit 64 with `error: cannot read both ms1 and --phrase from stdin`).
@@ -157,7 +157,7 @@ OK: valid v0.1 entr (12 words, 50 chars)
 
 1. **ms** tab; pick **Verify (phrase ↔ ms1 round-trip)**.
 2. Paste the canonical `ms1` into the `ms1` positional field.
-3. `--phrase` (masked): paste
+3. `--phrase` (it shows the words): paste
 
    ```text
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about

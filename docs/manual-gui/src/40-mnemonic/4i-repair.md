@@ -18,8 +18,8 @@ engraved card against its source bundle before committing to steel.
 The worked example repairs a deliberately-corrupted zero-entropy `ms1`
 card. **Never engrave or fund** any wallet recovered from a
 demonstration card. A corrected `ms1` is master key material; the
-`--ms1` field is secret-bearing. The card is never drawn on
-screen — on Linux it goes over stdin
+`--ms1` field is secret-bearing. The card is never drawn in
+the Preview or the run-confirm modal — on Linux it goes over stdin
 (`--ms1 -`), on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
 :::
 
@@ -68,7 +68,7 @@ chapter.
 Text field. A single `ms1` chunk to repair. Use `-` to read one chunk
 from stdin. Combinable with `--mk1` / `--md1` (at least one card across
 the three flags is required, per the toolkit's D35 rule). The GUI
-renders the value editor as a masked `SecretLineEdit` because an `ms1`
+renders the value editor as a `SecretLineEdit` that shows what you type; an `ms1`
 card is secret-bearing — note the argv-leakage advisory fires for
 `--ms1` even under `--max-indel` relaxation, where the corrupted value
 no longer HRP-classifies.
@@ -209,7 +209,7 @@ output panel](#run-and-read-the-output-panel)).
 1. Switch to the **mnemonic** tab; pick **Repair** in the subcommand
    selector.
 2. Paste a corrupted `ms1` chunk (position 17 `q` → `z`) into the
-   `--ms1` masked field:
+   `--ms1` field (it shows the chunk):
 
    ```text
    ms10entrsqqqqqqqqqqqzqqqqqqqqqqqqqqqqcj9sxraq34v7f

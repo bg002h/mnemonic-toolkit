@@ -1,6 +1,6 @@
 [ ms > derive ]
-  --hex               text  (secret) -> <masked> [reveal] [load]
-  --phrase            text  (secret) -> <masked> [reveal] [load]
+  --hex               text  (secret) -> <shown> [load]
+  --phrase            text  (secret) -> <shown> [load]
   --origin-path       dropdown[bip44,bip49,bip84,bip86,bip48-p2wsh,bip48-p2sh-p2wsh,bip48,bip48-p2tr,bg002h-tr,bg002h-wsh]  -> bip44
   --account           text  -> <hint:0>
   --network           dropdown[mainnet,testnet]  -> mainnet
@@ -9,5 +9,5 @@
   --language          dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --json              checkbox  -> [ ] off
   --in                path  -> <empty> [browse:open]
-  ms1                 positional  (secret) -> <masked> [reveal] [load]
+  ms1                 positional  (secret) -> <shown> [load]
   [ Run ]

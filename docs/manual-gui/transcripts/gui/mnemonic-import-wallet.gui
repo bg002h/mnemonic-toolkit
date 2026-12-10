@@ -2,7 +2,7 @@
   --blob                    path(stdio)  (required) -> <empty> [browse:open]
   --format                  dropdown[bitcoin-core,bsms,coldcard,coldcard-multisig,descriptor,electrum,jade,sparrow,specter]  -> bitcoin-core
   --select-descriptor       text  -> <hint:all>
-  --ms1                     text  (secret, repeating) -> <masked> [reveal] [load]
+  --ms1                     text  (secret, repeating) -> <shown> [load]
   --json                    checkbox  -> [ ] off
   --bsms-encryption-token   path(stdio)  -> <empty> [browse:open]
   --bsms-round1             path  (repeating) -> <empty>

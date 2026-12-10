@@ -3,8 +3,9 @@
 Secret-bearing inputs — BIP-39 phrases, `ms1` strings,
 passphrases, SLIP-39 shares, XOR shares — leave the GUI through
 two narrow channels: the
-**SecretLineEdit**\index{SecretLineEdit} widget masks them in
-the form (with a deliberate, hold-to-reveal toggle for
+**SecretLineEdit**\index{SecretLineEdit} widget shows a typed seed
+and masks a passphrase in
+the form (a passphrase field has a deliberate, hold-to-reveal toggle for
 verification — see [§14](#secret-reveal-toggle)), and the
 **run-confirm modal**\index{run-confirm
 modal} requires explicit confirmation before spawning the
@@ -61,7 +62,8 @@ residual exposure surface.
   Linux GUI's lack of occlusion; close all recording software
   before launching.
 - **Accessibility tools / screenreader\index{screenreader}**:
-  the `SecretLineEdit` widget renders via egui's password mode
+  a seed field is a plain text input, so a screenreader reads the
+  typed seed aloud; a passphrase field renders via egui's password mode
   (`TextEdit::password(true)`), which advertises a
   password-input role through AccessKit. Each screenreader
   (Orca / NVDA / VoiceOver) applies its own per-app policy for
@@ -80,9 +82,10 @@ residual exposure surface.
   `kwin_wayland`'s window-thumbnail feature and GNOME's
   switcher previews CAN surface a low-resolution snapshot of
   the GUI window — the snapshot does not include a masked
-  `SecretLineEdit`'s underlying value (those characters only
+  passphrase field's underlying value (those characters only
   exist in egui's internal buffer, not the rendered frame),
-  **unless the field is revealed via the toggle**, in which
+  **unless the field is revealed via the toggle** (a seed field
+  is always drawn in plaintext), in which
   case the plaintext is drawn to the frame and can be captured
   like any other visible widget (re-mask before you look away);
   adjacent form widgets (dropdowns, plain-text fields) ARE

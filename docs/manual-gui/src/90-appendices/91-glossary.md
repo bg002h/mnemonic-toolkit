@@ -119,8 +119,9 @@ rationale and the v0.3.0 redaction gap.
 
 ## SecretLineEdit\index{SecretLineEdit}
 
-The form widget for `secret: true` flag inputs. Wraps egui's
-`TextEdit::password(true)` to mask the rendered characters; the
+The form widget for `secret: true` flag inputs. A seed field shows
+what you type; a passphrase field wraps egui's
+`TextEdit::password(true)` to mask the rendered characters. The
 underlying value lives only in egui's internal buffer and is
 never persisted to disk by the GUI.
 
@@ -175,8 +176,8 @@ on X11; see [§84 screenshots](#secrets-and-os).
 ## screenreader\index{screenreader}
 
 OS-level assistive-tech voice-output. Orca (Linux), NVDA
-(Windows), VoiceOver (macOS). The `SecretLineEdit` widget
-advertises itself as a password-input via AccessKit; per-app
+(Windows), VoiceOver (macOS). A passphrase field of the `SecretLineEdit` widget
+advertises itself as a password-input via AccessKit (a seed field is a plain text input); per-app
 screenreader policy varies. See [§84](#secrets-and-os).
 
 ## clipboard\index{clipboard}

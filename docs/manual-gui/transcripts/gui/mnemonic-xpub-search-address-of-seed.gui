@@ -1,8 +1,8 @@
 [ mnemonic > xpub-search-address-of-seed ]
   --target-address      text  (required, repeating) -> <empty>
-  --phrase              text  (secret) -> <masked> [reveal] [load]
+  --phrase              text  (secret) -> <shown> [load]
   --phrase-stdin        checkbox  (secret) -> [ ] off [disabled]
-  --ms1                 text  (secret) -> <masked> [reveal] [load]
+  --ms1                 text  (secret) -> <shown> [load]
   --ms1-stdin           checkbox  (secret) -> [ ] off [disabled]
   --from                composite[phrase,ms1,entropy,seedqr]  (repeating) -> phrase=<empty>
   --passphrase          text  (secret) -> <masked> [reveal] [load]

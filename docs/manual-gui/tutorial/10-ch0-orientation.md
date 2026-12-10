@@ -94,16 +94,16 @@ gallery renders each form in one un-clipped image.
 
 The three demo phrases are public, so this book prints their derived
 material freely. Your own seed is different: the GUI is built to keep it
-off the screen. Watch for four masking surfaces, all visible in the
+out of every place but the field you type it in. Watch for four
+surfaces that never show it, all visible in the
 Journey 1 shots:
 
-- **Masked fields.** A seed typed into a phrase slot or a `--from
-  phrase=` composite renders as `••••` in the input box, never as
-  words — unless you deliberately hold the **reveal** button beside
-  the field to check what you typed (hold-to-reveal; it re-masks the
-  moment you release, click **Run**, switch fields, or leave the
-  window). Several filled-form shots in this book hold that toggle on
-  purpose (see *Revealed demo phrases* below).
+- **Seed fields show what you type.** A seed typed into a phrase slot or a `--from
+  phrase=` composite appears as words in the input box, so you can
+  see a typing mistake (there is no reveal button on a seed field; a
+  passphrase field still masks what you type, with a hold-to-reveal
+  button). The words stay in that box only: see *Demo phrases in this
+  book* below.
 - **The private preview.** On Linux the GUI never puts a secret on the
   command line. The `Preview:` line shows the argument vector with a
   private reference where the secret goes (for example
@@ -140,16 +140,16 @@ reveal off, and the transcript blocks below each shot print the text
 that reveal would show. Clicking **Clear result**, running again, and
 closing the window each put the reveal box back to off.
 
-## Revealed demo phrases in this book
+## Demo phrases in this book
 
-A few filled-form shots in Journeys 1 and 2 show the demo seed phrase in
-plaintext, not `••••`. That is deliberate: those steps hold the **reveal** toggle so you can see exactly what to type into the field. Every
-phrase shown that way is one of the three **public** test vectors — safe
-to print, never to fund. With your *own* seed, use the reveal only to
-verify against a paper backup, then release it (or Alt-Tab away) to
-re-mask before anyone can read the screen; the reveal is display-only, so
-it never puts the phrase into the preview, the confirm modal, the
-`argv:` echo, or the saved session state.
+Every filled-form shot in Journeys 1 and 2 shows the demo seed phrase in
+plaintext in its field, because a seed field always shows what you
+type. Every
+phrase shown is one of the three **public** test vectors — safe
+to print, never to fund. With your *own* seed the field shows it the
+same way, so check it against your paper backup and take care who can
+read the screen; the field never puts the phrase into the preview, the
+confirm modal, the `argv:` echo, or the saved session state.
 
 ## What the panel's `argv:` line really contains
 

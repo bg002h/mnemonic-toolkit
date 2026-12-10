@@ -27,7 +27,7 @@ The worked example uses a canonical zero-entropy `ms1` card. **Never
 engrave or fund** any wallet derived from a demonstration card. An
 `ms1` card is master key material; the `--ms1` field is secret-bearing
 and [`--reveal-secret`](#mnemonic-inspect-reveal-secret) prints the raw
-entropy hex on stdout. The card is never drawn on screen — on Linux it
+entropy hex on stdout. The card is never drawn in the Preview or the run-confirm modal — on Linux it
 goes over stdin (`--ms1 -`), on macOS and Windows the field is disabled (see [Secret channels](#secret-channels)). `mk1` and `md1` carry no secret material.
 :::
 
@@ -35,7 +35,7 @@ goes over stdin (`--ms1 -`), on macOS and Windows the field is disabled (see [Se
 >
 > **Output:** the output pane masks this verb's stdout, when an `--ms1` is given, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
-**Cards (any kind).** The form also has a block of masked rows where you can paste cards of any kind and press **Sort into fields**; each card moves to its `--ms1`, `--mk1` or `--md1` field (see [Cards (any kind)](#gui-cards-intake)).
+**Cards (any kind).** The form also has a block of rows (they show what you type) where you can paste cards of any kind and press **Sort into fields**; each card moves to its `--ms1`, `--mk1` or `--md1` field (see [Cards (any kind)](#gui-cards-intake)).
 
 **At-least-one input (not a conjunction).** The `(required)` markers on `--ms1` / `--mk1` / `--md1` in the GUI form linked above are conditional-sourced: the form marks all three required only until you fill *any one* of them. Supply at least one card to run; you need not provide all three.
 
@@ -52,8 +52,8 @@ goes over stdin (`--ms1 -`), on macOS and Windows the field is disabled (see [Se
 Text field. A single `ms1` chunk to inspect. Use `-` to read one chunk
 from stdin. Combinable with `--mk1` / `--md1` (the toolkit's D35 rule
 requires at least one card across the three flags). The GUI renders the
-value editor as a masked `SecretLineEdit` because an `ms1` card is
-secret-bearing; pasting a real card triggers the run-confirm modal.
+value editor as a `SecretLineEdit` that shows what you type; an `ms1` card is
+secret-bearing, so pasting a real card triggers the run-confirm modal.
 
 ## `--mk1` {#mnemonic-inspect-mk1}
 
@@ -95,7 +95,7 @@ leaving it in the output panel.
 
 1. Switch to the **mnemonic** tab; pick **Inspect** in the subcommand
    selector.
-2. Paste a zero-entropy `ms1` card into the `--ms1` masked field:
+2. Paste a zero-entropy `ms1` card into the `--ms1` field (it shows the card):
 
    ```text
    ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f

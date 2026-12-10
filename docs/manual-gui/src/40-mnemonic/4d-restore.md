@@ -25,7 +25,7 @@ TEMPLATE `md1`** (no concrete keys, from
 The worked example uses the canonical all-`abandon` BIP-39 test vector.
 **Never engrave or fund** a wallet derived from this phrase — chain
 watchers have swept it continuously since 2017. The literal secret — the `--from` own-seed and any `--passphrase` —
-is never drawn on screen: on Linux both go to `mnemonic` privately
+is never drawn in the Preview or the run-confirm modal: on Linux both go to `mnemonic` privately
 (`phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`) and the
 run-confirm modal shows only those references; on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the
 masking semantics and the residual flag-name exposure). Restore is
@@ -655,7 +655,7 @@ the recorded value looks wrong.
 1. Switch to **mnemonic** tab; pick **Restore (watch-only document)**
    in the subcommand selector.
 2. In the `--from` composite, choose node `phrase` and paste the
-   canonical phrase into the (masked) value field:
+   canonical phrase into the value field (it shows the words):
 
    ```text
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about

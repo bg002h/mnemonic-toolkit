@@ -1,5 +1,5 @@
 [ mnemonic > seed-xor-combine ]
-  --share           composite[phrase]  (required, secret, repeating) -> <masked> [reveal]
+  --share           composite[phrase]  (required, secret, repeating) -> <shown>
   --shares          number  (required) -> <unset>
   --language        dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --json-out        path  -> <empty> [browse:save]

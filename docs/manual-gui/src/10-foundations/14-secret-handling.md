@@ -147,7 +147,7 @@ GUI itself does not call `mlock` on its secret buffers today
 (FOLLOWUP `gui-mlock-secret-buffers`). At start the GUI also sets
 `RLIMIT_CORE` to 0 (and `PR_SET_DUMPABLE` to 0 on Linux, the Windows
 Error Reporting no-heap flag on Windows), so a crash leaves no heap dump;
-if that fails it only warns. The undo history of a masked secret field
+if that fails it only warns. The undo history of every secret field
 is scrubbed on every frame.
 
 ## Defense 4 — OS-snapshot occlusion
@@ -370,7 +370,7 @@ the CLI refuses it). Remove it"*, and nothing is sent:
   [`md shape-key --descriptor`](#md-shape-key-descriptor) and the
   [`md decompose`](#md-decompose) positional.
 
-The field masks the key on screen and never saves it. Before v0.68.0
+The field shows the key as typed and never saves it. Before v0.68.0
 the md fields asked you to confirm and then ran with the key on the
 command line; that path is gone.
 
@@ -455,17 +455,26 @@ the all-`abandon` phrase and the passphrase `TREZOR` (fingerprint
 The GUI never relies on your typing `-` at such a prompt: it has no
 terminal to prompt on, which is why a `-` in a GUI field is refused.
 
-## The reveal toggle — deliberate, display-only exposure {#secret-reveal-toggle}
+## The reveal toggle on passphrase fields {#secret-reveal-toggle}
 
-Every secret-class field masks its value on load (see Defense 2's
-"masked dots"). Since `mnemonic-gui-v0.57.0` each such field also carries
-a small **reveal button** so you can *deliberately* check what you
-typed — verifying a long BIP-39 phrase or passphrase against a paper
-backup is a real need, and forcing a re-type is worse UX than a bounded,
-opt-in reveal. In the structural form renders (the `.gui` gallery) the
-affordance shows as a trailing `[reveal]` marker on each masked secret
-row, e.g. `--passphrase text (secret) -> <masked> [reveal]`; that marker
-is the eye button, not part of the value.
+A seed field shows what you type, and has no reveal button because there is
+nothing to reveal: BIP-39 words, an `ms1` card or share, entropy hex, a
+SeedQR digit string, an xprv, a WIF, a Casascius minikey, a BIP-38 string,
+the `ms hashlock` phrase and preimage, and the stdin field of the `mt` and
+`me` tabs. Brian, 2026-12-09: "A user must be able to see a seed they type
+anywhere and everywhere. Otherwise they will make a mistake." A typed seed
+is still never saved, never on the command line, never in the run-confirm
+modal, the `argv:` echo or a copied command, and is wiped on exit.
+
+A passphrase field (`--passphrase`, `--bip38-passphrase`,
+`--decrypt-password`) masks its value on load, as a password field. Since `mnemonic-gui-v0.57.0` each passphrase field
+also carries a small **reveal button** so you can *deliberately* check what
+you typed — verifying a passphrase against a paper backup is a real need,
+and forcing a re-type is worse UX than a bounded, opt-in reveal. In the
+structural form renders (the `.gui` gallery) the affordance shows as a
+trailing `[reveal]` marker on each masked passphrase row, e.g.
+`--passphrase text (secret) -> <masked> [reveal]`; that marker is the eye
+button, not part of the value.
 
 The reveal is **bounded and opt-in by construction**:
 
@@ -498,11 +507,7 @@ surface.** Regardless of whether a field is revealed:
   the reveal state is transient UI chrome, not part of `FormState`, so it
   cannot reach disk.
 
-The reveal appears on the primary masked-secret widgets — single-line
-secret fields, secret slot rows, and secret composite value fields. It is
-deliberately **not** wired to the build-descriptor tree key fields yet
-(those mask value-conditionally on an xprv-shaped key; tracked as a
-fast-follow), so a masked tree key has no eye at v0.57.0.
+The reveal appears on the single-line passphrase fields only.
 
 ## Pasting secrets — the paste-warn modal
 
@@ -529,7 +534,7 @@ Beside a secret field the GUI draws a **Load from file…** button. It
 opens the OS file dialog, reads the chosen file and makes its text the
 field's value, so a card or phrase kept in a file never has to pass
 through the clipboard. From then on the value is treated as a typed one:
-the mask, the reveal toggle, the run-confirm modal, persistence
+the passphrase mask and reveal toggle, the run-confirm modal, persistence
 redaction, the exit sweep and the private channel all apply. The button
 sits beside every secret text field, every row of a repeating secret
 flag or positional, each [Cards (any kind)](#gui-cards-intake) row, a
@@ -565,7 +570,7 @@ Linux, and the line names the CLI's file flag where the field has one.
 
 ## The stdin field and masked output on the `mt` and `me` tabs {#secret-stdin-field}
 
-The `mt` and `me` tabs have a secret channel the other tabs do not: a verb that reads its main input on stdin, where that input is secret or bearer text, gets **one multi-line masked field** instead of a flag row. The verbs are `mt encode`, `mt decode`, `mt verify` and `mt inspect`, and `me ndef`, `me seal` and `me sysw-pack`. The field's text is sent on the child's standard input, never on the command line, and is never persisted. One trailing line end is dropped and a second is refused. A filled field disables `--in`, because those CLIs read `--in` and ignore stdin when given both. Off Linux the field is disabled and says to give the file in `--in`. These forms never offer `--allow-argv-secret`, and the `seal` and `sysw-pack` argument positionals (records on the command line) are not on the forms. See [the `mt` tab](#mt-stdin-field) and [the `me` tab](#me-stdin-field).
+The `mt` and `me` tabs have a secret channel the other tabs do not: a verb that reads its main input on stdin, where that input is secret or bearer text, gets **one multi-line field that shows what you type** instead of a flag row. The verbs are `mt encode`, `mt decode`, `mt verify` and `mt inspect`, and `me ndef`, `me seal` and `me sysw-pack`. The field's text is sent on the child's standard input, never on the command line, and is never persisted. One trailing line end is dropped and a second is refused. A filled field disables `--in`, because those CLIs read `--in` and ignore stdin when given both. Off Linux the field is disabled and says to give the file in `--in`. These forms never offer `--allow-argv-secret`, and the `seal` and `sysw-pack` argument positionals (records on the command line) are not on the forms. See [the `mt` tab](#mt-stdin-field) and [the `me` tab](#me-stdin-field).
 
 The output pane hides what these verbs print that is bearer text, with a **Reveal** box and nothing saved: the stdout of `mt encode` and `mt decode`, of `me ndef` with `--hex` or `--base64`, and of `me sysw-show`. `me seal` and `me sysw-pack` print a generated passphrase on stderr; the pane always shows it, with a write-it-down note. **Copy** asks before it writes any of this to the clipboard. `me ndef --echo` is not on the form, because it would echo the input to stderr, unmasked.
 
@@ -603,14 +608,18 @@ never opens already revealed.
 
 ## What the GUI deliberately does NOT do
 
-- The GUI does not **echo** typed secrets back to you in plaintext by
-  default. Secret text fields render as masked dots; the passive
+- The GUI does not **echo** a typed passphrase back to you in plaintext by
+  default. Passphrase fields render as masked dots; the passive
   confirmation is the count of characters typed. The one exception is the
   deliberate, opt-in [reveal toggle](#secret-reveal-toggle) — a
   hold-to-reveal affordance you actuate on a single field; it is
   display-only and never widens any other surface (the run-confirm modal,
   the `argv:` echo / copy-command, persistence, and the exit sweep all
-  stay masked regardless).
+  stay masked regardless). A typed seed is the opposite case, by design:
+  every seed field shows what you type, so you can see a typing mistake. A
+  seed is still never saved, never on the command line, never shown in the
+  run-confirm modal, the `argv:` echo or a copied command, and is wiped on
+  exit.
 - The GUI does not log secrets. Tracing output to stderr (via
   `--debug` or `RUST_LOG`) strips secret values from log lines;
   the test suite verifies no secret literals survive the tracing

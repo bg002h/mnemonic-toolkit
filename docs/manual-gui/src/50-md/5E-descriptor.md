@@ -70,7 +70,7 @@ Repeating Text widget, `@i=XPUB` or the origin-notated
 there until one row is filled.
 
 **Public keys only.** A row holding a private extended key (`xprv`,
-`tprv`, …) is masked in the field, never saved with the session, shown
+`tprv`, …) is shown as typed in the field, never saved with the session, shown
 as `••••` in the Preview, and **Run is refused** with
 `private-key-in-public-field` (*"this field takes public values only; it
 holds a private key or an ms1 card, which would go to the CLI on its
@@ -256,4 +256,4 @@ cannot carry one (the key and chain code are unchanged). Tick
 | `--template` without a `--key` | `md: --key @i=<XPUB> required when --template is supplied`, exit 64 (the GUI marks `--key` Required) |
 | `--emit md1` outside mode C | md, exit 64 (the GUI greys `--emit`) |
 | `--chain` and `--change` together | clap, exit 64 (the GUI greys the other) |
-| A private key in `--key` | md refuses it (exit 2; a key of the other network, exit 8); the GUI masks it first |
+| A private key in `--key` | md refuses it (exit 2; a key of the other network, exit 8); the GUI refuses the run first |

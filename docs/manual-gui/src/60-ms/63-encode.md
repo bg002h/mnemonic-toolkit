@@ -78,7 +78,7 @@ canonical chunked-card form.
 The BIP-39 mnemonic phrase to encode. **Secret-bearing** —
 schema-`secret: true`. Mutually exclusive with
 [`--hex`](#ms-encode-hex). The GUI renders this as a
-`SecretLineEdit` widget (masked text field). When non-empty, the
+`SecretLineEdit` widget (a text field that shows what you type). When non-empty, the
 run-confirm modal fires at click-Run time. A literal `-` value
 reads the phrase from stdin (rarely useful from the GUI; intended
 for `mnemonic verify-bundle` and other piped workflows).
@@ -221,7 +221,7 @@ directory.
 ## Worked example — phrase → ms1
 
 1. **ms** tab; pick **Encode (phrase/hex → ms1)**.
-2. `--phrase` (masked): paste
+2. `--phrase` (it shows the words): paste
 
    ```text
    abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
@@ -250,7 +250,7 @@ passphrase: not stored in ms1 (record separately if used)
 ## Worked example — hex → ms1
 
 1. **ms** tab; pick **Encode (phrase/hex → ms1)**.
-2. `--hex` (masked): enter `00000000000000000000000000000000`
+2. `--hex` (it shows the digits): enter `00000000000000000000000000000000`
    (16 bytes of zero = the canonical 12-word all-`abandon`
    entropy).
 3. Note that the conditional-visibility engine `Hides`
