@@ -586,6 +586,21 @@ mod linux_rows {
         );
     }
     #[test]
+    fn stdio_r57b() {
+        let o = run_row("R57b");
+        assert_eq!(o.stdout, "rc=2\n", "R57b stdout");
+        assert_eq!(
+            o.stderr,
+            "error: slip39 combine: insufficient shares for group 0: need 2, got 1\n",
+            "R57b stderr"
+        );
+        assert!(
+            !o.stderr.contains(D7_WARN.trim_end()),
+            "R57b: a failing combine printed the D7 warning"
+        );
+        assert_eq!(o.exit, 0, "R57b exit");
+    }
+    #[test]
     fn stdio_p58() {
         check(
             "P58",

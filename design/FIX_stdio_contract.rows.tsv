@@ -79,6 +79,7 @@ P54	P4='T ~Z' mnemonic slip39 combine --share @env:S1 --passphrase @env:P4
 R55	P5=$'TR\x7fZOR' mnemonic slip39 combine --share @env:S1 --passphrase @env:P5
 P56	mnemonic slip39 combine --share @env:S1
 R57	P2='TRÉZOR' B='duckling enlarge academic academic agency result length solution fridge kidney coal piece deal husband erode duke ajar critical decision zoo' mnemonic slip39 combine --share @env:B --passphrase @env:P2
+R57b	P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --passphrase @env:P2 > o.txt 2>/dev/null; A1=$(sed -n 1p o.txt) P2='TRÉZOR' mnemonic slip39 combine --share @env:A1 --passphrase @env:P2; echo "rc=$?"
 P58	P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --passphrase @env:P2 > o.txt; echo "rc=$?"; grep -c '' o.txt
 # --- the no-clobber writers keep refusing (D4)
 R59	mnemonic seed-xor split --from phrase=- --shares 2 --json-out old.txt < phrase.txt > /dev/null; echo "rc=$?"; cat old.txt

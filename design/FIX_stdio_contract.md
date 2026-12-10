@@ -3,7 +3,7 @@
 Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-10. Small-fix track. Brief: coordinator
 `briefs/author-fix-stdio-contract-tk-1210.md` (architect-stdio-contract-1208 §D item 6).
 Base: mnemonic-toolkit origin/master 883b4376 (`mnemonic 0.111.0`). Rows file `design/FIX_stdio_contract.rows.tsv`
-(78 rows: 56 R, 7 O, 15 P), runner `design/FIX_stdio_contract.run-rows.sh`, fixture `design/FIX_stdio_contract.v0.txt`
+(79 rows: 57 R, 7 O, 15 P), runner `design/FIX_stdio_contract.run-rows.sh`, fixture `design/FIX_stdio_contract.v0.txt`
 (the six mt1 v1 vector-0 strings).
 
 The rule is mnemonic-engrave `design/SPEC_constellation_cli_uniformity.md` §6j ("### 6j", line 1444 at me master
@@ -441,6 +441,7 @@ How the rows assert:
 | R55 | combine, DEL | `299702ee1b7552ceb2d94f4acfbaa2fd` | the same, D7's warning first |
 | P56 | combine, no passphrase | `3972a9318cf16a33ee9b0564c5a0bd0b` | unchanged |
 | R57 | a bad share and `TRÉZOR` | 2, `... word at index 19 not in SLIP-39 wordlist` | unchanged (no warning on failure) |
+| R57b | a combine that fails after share parsing (one share of a 2-of-2 group) and `TRÉZOR` | `rc=2`, `error: slip39 combine: insufficient shares for group 0: need 2, got 1` | unchanged (no warning on a failing combine; pins D7.3 for a failure after share parsing) |
 | P58 | split with `TRÉZOR` | `rc=0`, `2` | unchanged |
 | R59 | seed-xor split `--json-out old.txt` | `rc=32`, `old`, `error: --json-out old.txt: already exists; refusing to overwrite it (name a new file, or remove the old one first)` | `rc=32`, `old`, `error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)` |
 | R60 | `restore --out old.txt`, exit code, count `replaced`, the file | `rc=64`, `0`, `old` (`--out` is unknown) | `rc=32`, `0`, `old` |
@@ -718,7 +719,7 @@ brief's cargo env (`cargo fmt --check`, `cargo clippy --all-targets --locked -- 
 `cargo nextest run --locked`, and the section's extras, the manual and examples jobs included). A
 `gate-receipt.sh check` exit 0 on that head also counts.
 
-Then re-run the 78 rows on the GREEN binary:
+Then re-run the 79 rows on the GREEN binary:
 
 `ROWTMP=/scratch/cache/tmp/<your dir>/rows bash design/FIX_stdio_contract.run-rows.sh design/FIX_stdio_contract.rows.tsv "$PWD/target/debug" <OUT>`
 
@@ -1339,6 +1340,13 @@ exit=2
 --- stdout
 --- stderr
 error: slip39 combine: share at position 0: word at index 19 not in SLIP-39 wordlist
+### R57b
+$ P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --passphrase @env:P2 > o.txt 2>/dev/null; A1=$(sed -n 1p o.txt) P2='TRÉZOR' mnemonic slip39 combine --share @env:A1 --passphrase @env:P2; echo "rc=$?"
+exit=0
+--- stdout
+rc=2
+--- stderr
+error: slip39 combine: insufficient shares for group 0: need 2, got 1
 ### P58
 $ P2='TRÉZOR' mnemonic slip39 split --from phrase=@env:PH --group-threshold 1 --group 2,2 --passphrase @env:P2 > o.txt; echo "rc=$?"; grep -c '' o.txt
 exit=0
