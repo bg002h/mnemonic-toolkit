@@ -58,7 +58,7 @@ mnemonic convert \
     --network mainnet
 ```
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 The phrase is read from stdin (`--from phrase=-`); `mnemonic` refuses a
 phrase typed on the command line (exit 8).
@@ -109,7 +109,7 @@ machine:
 mnemonic convert --from phrase=- --to ms1
 ```
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 Each cosigner stamps their own ms1 plate alongside copies of the
 3 mk1 plates and the shared md1 plate. The result is identical to

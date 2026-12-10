@@ -59,7 +59,7 @@ mnemonic bundle \
     --slot @0.phrase=-
 ```
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 The toolkit accepts any BIP-388-conformant descriptor. Every command in
 this chapter reads the phrase from stdin (`=-`): a phrase typed on the
@@ -79,7 +79,7 @@ mnemonic bundle \
     --self-check
 ```
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 The default `--account 0` matches most wallets. Hardware wallets
 sometimes use `--account 1` and up; check your device's documentation.
@@ -101,7 +101,7 @@ mnemonic convert \
     --account <account-index>
 ```
 
-The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 Compare it against your wallet's "Show xpub" dialog.
 
@@ -146,7 +146,7 @@ devices:
    mnemonic convert --from phrase=- --to ms1
    ```
 
-   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 4. Verify the resulting bundle's xpub set matches the existing
    wallet's xpub set.

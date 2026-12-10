@@ -96,7 +96,7 @@ mnemonic convert --from "mk1=<mk1-line-1> <mk1-line-2>" --to xpub --to fingerpri
 md decode <md1-line-1> <md1-line-2> <md1-line-3>
 ```
 
-The command asks for the ms1 string (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+The command asks for the ms1 string (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
 `mnemonic convert` recovers the seed phrase from `ms1` (read from stdin:
 `--from ms1=-`), the xpub + origin from `mk1` (both strings in one quoted

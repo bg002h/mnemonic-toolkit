@@ -205,7 +205,7 @@ their own air-gapped device:
        --account 0
    ```
 
-   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
    Output is the cosigner's xpub at the multisig derivation path and
    their master fingerprint. The phrase is read from stdin
@@ -238,7 +238,7 @@ their own air-gapped device:
    mnemonic convert --from phrase=- --to ms1
    ```
 
-   The command asks for the phrase (`Enter seed input (hidden); finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is not shown and does not enter your shell history.
+   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
 
    Output is just their personal ms1 string. Each cosigner engraves
    their own red plate without the coordinator ever seeing the seed.

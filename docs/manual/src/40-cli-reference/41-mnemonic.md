@@ -201,23 +201,26 @@ note: discarded 2 line(s) typed after the passphrase (not run, not used; not sho
 
 With stdin a pipe or file nothing is printed and nothing beyond what the
 command consumes is read.
-`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, echo off).
+`verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, one line, and the same discard of anything typed after it), except that what you type is shown.
 
-**A seed read from stdin on a terminal is also not echoed.** Every verb that
+**A seed read from stdin on a terminal is shown as you type it.** Every verb that
 takes a seed or other secret as `--from <node>=-` (or `--slot @N.<key>=-`,
 `--share phrase=-`, `--secret-stdin`, `--ms1-stdin`, `--phrase-stdin`, or `--ms1 -` on `inspect` and `repair`) —
 `restore`, `convert`, `addresses`, `derive-child`, `final-word`, `ms-shares`,
 `seed-xor`, `seedqr`, `slip39`, `nostr`, `silent-payment`, `verify-nonce`,
 `xpub-search`, and the `--slot` readers — prints
-`Enter seed input (hidden); finish with EOF on a new line.` on stderr and
-switches echo off before it reads. The input may span several lines and ends
-at EOF (Ctrl-D on an empty line). Ctrl-C restores the terminal's echo before
-the command exits, as at a passphrase prompt. If the terminal's echo cannot
-be switched off, the command does not refuse: the prompt reads
+`Enter seed input; finish with EOF on a new line.` on stderr and reads with
+the terminal's echo on, so you can check what you type. The input may span
+several lines and ends at EOF (Ctrl-D on an empty line). With stdin a pipe or
+file nothing is printed and the input is read to EOF as before. On `inspect`
+and `repair`, `--mk1 -` and `--md1 -` are read with the same prompt. The one
+exception is `xpub-search passphrase-of-xpub --passphrase-candidates-file -`:
+its candidates are passphrases, so it prints
+`Enter seed input (hidden); finish with EOF on a new line.` and switches echo
+off before it reads; Ctrl-C restores the terminal's echo before the command
+exits, and if the echo cannot be switched off the prompt reads
 `Enter seed input (input will be visible); finish with EOF on a new line.`
-and it goes on, so use a private terminal then. With stdin a pipe or file
-nothing is printed and the input is read to EOF as before. On `inspect` and
-`repair`, `--mk1 -` and `--md1 -` are read with the same hidden prompt.
+and the run goes on.
 
 ### `--allow-argv-secret`
 
