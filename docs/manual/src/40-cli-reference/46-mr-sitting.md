@@ -349,6 +349,18 @@ The stop texts replace the earlier end texts. When a SeedHammer was used, each e
 
 > mr-sitting: the sitting stopped after the wallet was delivered: keep every backup made in it. The seeds and passphrases are wiped from mr-sitting's memory
 
+The quit question (`Ctrl-Q`, `Ctrl-C`) previews what `y` prints. Before SI-5 it is ST-Q-01, unchanged. From SI-5 until the result file is saved it is SI-Q-B, and from that save on it is SI-Q-C. `n` or Esc closes the overlay and changes nothing.
+
+**SI-Q-B:** (the quit question from SI-5 until the result file is saved)
+
+> quit the sitting? The wallet it finalized is not delivered and is never used: mr-sitting wipes the seeds and passphrases from its memory\<running\>. Destroy every plate and paper of the seeds made in this sitting. A plate or paper made here for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup.\<device\>
+
+**SI-Q-C:** (the quit question after the result file is saved)
+
+> quit the sitting? The wallet was delivered: keep every backup made in this sitting; mr-sitting wipes the seeds and passphrases from its memory.\<device\>
+
+In SI-Q-B, `<running>` is `; the check now running stops, and no result of it is written` while a check is running, and nothing otherwise. In SI-Q-B and SI-Q-C, `<device>` is the text given under The steel plates step (the same one ST-Q-02 adds after its last sentence), preceded by a space, while the SeedHammer may hold the payload, and nothing otherwise.
+
 ### What it refuses
 
 **RF-M1:** (the plan file is not an approval; exit 8, before any prompt)
@@ -1137,7 +1149,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > warning: the plates file could not be written (\<os error\>): the SeedHammer was not written
 
-ST-Q-02, SI-STOP-A, SI-STOP-B and SI-STOP-C (also in their form for a stop before the wipe) end with the text below while the SeedHammer may hold the payload; otherwise they add nothing, and in `practice` they never add it. ST-Q-02 adds it after its last sentence, as shown. Each SI-STOP text adds it at its end, beginning `; the SeedHammer may still hold` (a semicolon and a lower-case `the` in place of the space and the capital `The`) and without the final full stop.
+ST-Q-02, SI-Q-B, SI-Q-C, SI-STOP-A, SI-STOP-B and SI-STOP-C (also in their form for a stop before the wipe) end with the text below while the SeedHammer may hold the payload; otherwise they add nothing, and in `practice` they never add it. ST-Q-02 adds it after its last sentence, as shown. Each SI-STOP text adds it at its end, beginning `; the SeedHammer may still hold` (a semicolon and a lower-case `the` in place of the space and the capital `The`) and without the final full stop.
 
 > The SeedHammer may still hold this sitting's sealed payload: destroy the plates password paper when this sitting ends, then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed. If the SeedHammer leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it.
 
