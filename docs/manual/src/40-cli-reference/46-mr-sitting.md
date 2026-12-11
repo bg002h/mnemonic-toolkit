@@ -584,11 +584,11 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 ### The steel plates step in practice
 
-`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `none` to cut no steel plate in this practice.
+`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
 
 **ST-SH-30:**
 
-> payload \<x\> of \<y\>: practice writes it to a file for the SeedHammer emulator, never to a SeedHammer. \<open\>\<none\>
+> payload \<x\> of \<y\>: practice writes it to a file for the SeedHammer emulator, never to a SeedHammer. \<open\>
 
 **ST-SH-31:**
 
@@ -616,11 +616,11 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 **ST-SH-37:**
 
-> warning: mr-sitting cannot serve the SeedHammer emulator on this computer (\<detail\>). You can type none at the next prompt to cut no steel plate in this practice
+> warning: mr-sitting cannot serve the SeedHammer emulator on this computer (\<detail\>)
 
 **ST-SH-38:**
 
-> mr-sitting cannot serve the SeedHammer emulator here. Type none to cut no steel plate in this practice
+> mr-sitting cannot serve the SeedHammer emulator here. Type f to make this payload's backups on paper instead
 
 **ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before SI-10, SI-STOP-A, SI-STOP-B or SI-STOP-C, when the emulator page was served and the emulator file was written)
 
@@ -1013,13 +1013,13 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 **ST-SH-02:**
 
-> payload \<x\> of \<y\>: connect the SeedHammer to this computer in BOOTSEL: unplug every other board from this computer, then hold the SeedHammer's BOOTSEL button while you plug its USB cable into this computer, and let go. Press Enter when it is connected\<none\>
+> payload \<x\> of \<y\>: connect the SeedHammer to this computer in BOOTSEL: unplug every other board from this computer, then hold the SeedHammer's BOOTSEL button while you plug its USB cable into this computer, and let go. Press Enter when it is connected
 
-**ST-SH-03:**
+**ST-SH-03** (legacy route only; the approval route never prints it, because it offers no `none` here):
 
 > cut no more steel plates in this sitting? \<list\> then keep only their paper copy: you can type their words on the SeedHammer later. (y/n)
 
-**ST-SH-04:**
+**ST-SH-04** (legacy route only; the approval route never prints it):
 
 > press Enter, or type none
 
