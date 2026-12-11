@@ -2,7 +2,7 @@
 
 <!-- cspell:ignore handback BOOTSEL picotool qpzry tvdw khce -->
 
-The offline program of a Refugium sitting: `sit` makes or reads a plan's seeds and checks their plates, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit or kit payload plan on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a kit payload from mr-gui, and `erase-sealed` for the sealed payload of a sitting. `sit` itself ends with a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
+The offline program of a Refugium sitting: `sit` makes or reads an approval's seeds and makes and checks their backups, `verify` checks one plate against the hand-back, and `root` and `child` do the jobs of `mr root` and `mr child`, `practice` runs a practice sitting on signet from a built-in case, and `glossary` says what each term the sitting uses means. `kit-view` shows the paper backup of a saved public kit or kit payload plan on screen. Three more commands write the SeedHammer from a computer in BOOTSEL: `kit-write` and `kit-wipe` for a saved kit payload plan, and `erase-sealed` for the sealed payload of a sitting. `sit` runs only an approval that Refugium Wallet wrote: it makes or reads the seeds, finalizes the wallet, makes every backup on paper or on steel and reads each one back, and delivers its result only when every backup is checked. Steel copies are made in a `Steel plates` step that writes a sealed payload of the sitting's seeds to the SeedHammer with `picotool`, reads each steel plate back, and erases the payload. Linux only.
 
 ---
 
@@ -18,14 +18,46 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | The plan file (I1) |
-| `--hand-back <HAND_BACK>` | The hand-back to write (I2); it must not exist |
-| `--closing-in <CLOSING_IN>` | The closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
-| `--closing-out <CLOSING_OUT>` | The closing check result to write (I9); needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
+| `--plan <PLAN>` | The approval file mr-gui wrote (I1) |
+| `--hand-back <HAND_BACK>` | The hand-back to write (I2), at delivery; it must not exist (RF-M12) |
+| `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
+| `--closing-out <CLOSING_OUT>` | The transfer destination of the closing check result (I9); needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
 ### What it asks
+
+`sit` takes an approval written by Refugium Wallet (`refugium-approval-<id>.json`) and nothing else. Before anything (before the full-screen view, any network question or any secret) it refuses a plan file that is not an approval (RF-M1), an approval of another format (RF-M2) and an approval whose plan has a `record-seed` block (RF-M3), all exit 8. It also keeps the refusals "The authorization does not match its approved filename. Copy the original file with its complete name.", "Incompatible offline finalizer.", the terminal refusal and the lock refusal. When the `--hand-back` path already exists it refuses with RF-M12, before the power-loss marker and before any prompt.
+
+At every prompt of this section that lists typed answers or Enter, the input is trimmed and read in any case; input that is none of the listed answers repeats the same prompt, with no other effect, unless the entry says otherwise. An option an entry says is not offered counts as not listed. The end of input at a prompt ends the sitting as in the stop texts (SI-STOP-A, SI-STOP-B, SI-STOP-C; exit 2).
+
+After the lock is taken, `sit` reads the power-loss marker of this approval. Each run appends its own `started` line to the marker; lines are never removed. The screen is chosen from the lines after the marker's last `started` line: neither `delivering` nor `delivered`: SI-0a; `delivering` and no `delivered`: SI-0b; `delivered`: SI-0c. `<date>` and `started <...>` are the last run's. When an earlier run in the marker has `delivered` and the last run has not, SI-0a and SI-0b end with the line below (the keep line):
+
+> A sitting of this approval delivered on \<earlier date\>: keep its plates and paper. This notice is only about the later sitting started \<date\>.
+
+**SI-0a:** (title "Earlier sitting not finished")
+
+> An earlier sitting of this approval did not finish (started \<YYYY-MM-DD HH:MM\> UTC). Its wallet is never used. Destroy every plate and paper of the seeds made in it. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy the recovery sheet if one was made, and delete every photo of it. If a SeedHammer was connected, run mr-sitting erase-sealed before it leaves your custody. This sitting makes new seeds. Press Enter to go on.
+
+**SI-0b:** (title "Earlier sitting may have delivered"; `stop` exits 130)
+
+> An earlier sitting of this approval reached delivery (started \<YYYY-MM-DD HH:MM\> UTC). Keep every plate and paper made in it. Open Refugium Wallet first: if it shows this Refugium, or if you still have that sitting's result file, do not run this sitting again; take that result to Refugium Wallet. Only if neither exists, destroy that sitting's plates and paper of the seeds made in it, destroy that sitting's recovery sheet if one was made and delete every photo of it, and press Enter to make new seeds; otherwise type stop:
+
+**SI-0c:** (title "Already delivered"; `again` (any case, trimmed) goes on, Enter exits 130, anything else repeats the question)
+
+> This approval was already delivered on \<date\>. Running it again makes a new wallet with new seeds; Refugium Wallet keeps the first one it took. Type again to go on, or press Enter to stop:
+
+The Start screen keeps its banner and its list "plan \<id\> on \<network\>: this sitting makes or reads, in this order:". On signet, testnet or regtest only, the line SI-SKIP follows it: `skip` sets the skip, Enter does not, anything else repeats the line. On `main` there is no such line and no skip.
+
+**SI-SKIP:** (test networks only)
+
+> This is a \<network\> test sitting. You may skip making and checking backups: this wallet then has no checked backup, and Refugium Wallet marks every seat "skipped (test network)". Type skip to skip them, or press Enter to make and check every backup.
+
+After the review of the approved wallet, whose public kit assignments are listed, one more line is shown, unless the skip was taken:
+
+**SI-2:** (`stop` exits 130 with RF-M9, before any seed has been made)
+
+> Each kit above gets its seed backups, its Refugium card and its key plates (mk1), made and checked in this sitting, on paper or steel. Have enough blank paper or steel plates for all of them before you go on. If you do not, type stop now: no seed has been made yet.
 
 **ST-UI-01:**
 
@@ -57,7 +89,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 > this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
 
-For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
+For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (SI-STOP-A) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
 
 **ST-BR-01:**
 
@@ -125,33 +157,113 @@ In the full-screen terminal, an answer whose bytes are not UTF-8 text is never t
 
 > \<the error's text\> Try \<12 or 24\> words? (y/n)
 
-**ST-PL-01b:**
+**SI-FP:** (a brought seed, after its passphrase is confirmed and before its keys are made; `<fp>` is the 8 lowercase hex digits of the master fingerprint; `y` goes on, and `n` asks the seed's words again, then its passphrase)
 
-> make plate "\<TITLE\>" now: write these words and the ms1 string on paper, or engrave them on steel by typing them on the SeedHammer, under the title "\<TITLE\>". This sitting has no steel plates step: this computer has no RAM-only folder for the plates file. Press Enter when the plate is done
+> Seed \<L\> with the passphrase just typed has fingerprint \<fp\>. If \<person\>'s existing wallet or signer shows a fingerprint for this seed and passphrase, it must be this one. Is this the right seed? (y = yes, n = type the seed and its passphrase again)
 
-**ST-PL-02:**
+**SI-5:** (heading "Finalize the approved wallet"; the finalizer runs first, on the hand-back bytes in memory, then the hand-back is written once to the local workspace (`handback.txt`); nothing is written at the `--hand-back` path until SI-9; the screen shows the heading, one of the two texts, then "Press Enter to check the wallet."; a failure keeps "Wallet finalization stopped. \<e\>" (exit 2))
 
-> is \<PLATE\> written or engraved correctly? y = yes, check it now; n = no, show it again
+> Wallet \<digest\> is finalized. It is delivered only after every backup is checked.
+>
+> Wallet \<digest\> is finalized. It is delivered after the wallet check (backups skipped: test network).
 
-**ST-PL-03:**
+The second text is the one shown with the skip.
+
+**SI-6:** (heading "Check the finalized wallet"; no input)
+
+> Wallet check passed: the seeds made and typed in tonight rebuild this wallet. Next, every backup is made and read back against them.
+>
+> Wallet check passed on tonight's seeds. No backup is made: this test wallet cannot be recovered.
+
+The second text is the one shown with the skip. If the check fails, the screen shows "Offline wallet verification failed. No verified kits are available." and then:
+
+> Nothing is delivered from this sitting. Stop it, and run the sitting again from the same approval.
+
+The sitting then ends with SI-STOP-B after Enter, exit 2.
+
+With the skip taken, no backup is made: SI-WORDS runs instead of SI-7. Otherwise SI-7 makes and checks every backup of the finalized inventory, in this order.
+
+**SI-7a:** (heading "Make and check every backup"; `<n>` is the number of items of the finalized inventory)
+
+> This wallet needs \<n\> backups, listed by kit. Make each one now, on paper or steel, and read it back here. Refugium Wallet receives the wallet only when every backup has been read back. A photo can be an extra copy, never the only one.
+
+Then one line per item, in inventory order:
+
+> \<kit title\> · \<item label\>
+
+SI-7b asks two optional questions once, before the forms; both end "(y/n, Enter = n)", and anything else repeats the question.
+
+**SI-7b, per root:** (only when the wallet has a root; `y` adds the item "Root \<n\> label plate" to the creator's kit)
+
+> Make root \<n\>'s label plate? It is public, but it tells a finder that root \<n\>'s plate is a seed-set root, and anyone holding both that plate and the label can test a guessed passphrase offline and learn whether the root has one. Without it, the root plate does not say what it is. (y/n, Enter = n)
+
+**SI-7b, md1:** (`y` adds the item to the creator's kit)
+
+> Also make the (0, 0) md1 card? It is public and optional, and describes only part of the first refuge; every kit's Refugium card (mr1) already restores the whole wallet. (y/n, Enter = n)
+
+**SI-7c, secret item:** (one question for each seed, root and phone wallet item, in list order; `<i>` counts the secret items and `<n>` is their number)
+
+> Backup \<i\> of \<n\>: \<item label\>, for \<kit title\>. Paper or steel? Press Enter for paper, or type steel or both:
+
+**SI-7c, public items:** (one question for every public item (Refugium cards, key plates and the SI-7b items); `<m>` is the number of public items)
+
+> The public cards and key plates (\<m\> items, every kit): Paper or steel? Press Enter for paper, or type steel or both:
+
+Anything else repeats the question as "Press Enter for paper, or type steel or both." Before the batch question, one line is shown for each extra mk1 plate (kit "Extra plates"), where `<L>` is the seed the kit rule names; SI-7d's show of that item and SI-7e's repeat the line:
+
+> Extra key plate \<item label\>: store it with seed \<L\>'s plate, never with its own seed's.
+
+SI-7d makes the paper copies one at a time, in list order. A secret item shows its words and ms1 string (ST-PL-01, below) and, after Enter, reads the backup back at once: the read-back question, the scan-or-type prompt (ST-PL-03) and the passphrase typed again (ST-PL-15, ST-PL-16). A public item is shown and then read back by scan or by typing its strings; a label plate is read back the same way, its strings compared exactly. The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "COULD NOT READ SEED". The verb in the read-back question and in the Differs texts follows the medium: "written" and "write it again" for paper, "engraved" and "engrave it again" for steel.
+
+**SI-7d, read-back question:** (\<label\> is the item's label)
+
+> is \<label\> written correctly? y = yes, check it now; n = no, show it again
+
+SI-7e makes the steel copies after all paper copies: the `Plates password` and `Steel plates` screens (see The steel plates step below), each plate read back as soon as it is cut with SI-7d's read-back, in list order. Public cards on steel are engraved in turn, every payload written without a "Write this payload now? (y/n)" question; each public item on steel is then read back like a public paper item.
+
+**SI-7f:** (a seed grown from a root the creator holds, with its own passphrase; it has no item of its own, and the question comes right after its root plate's read-back; the answer is hidden and compared, and a mismatch says "the passphrase differs: type it again")
+
+> Seed \<L\> grows from root \<n\> and has its own passphrase. Type seed \<L\>'s passphrase again:
+
+**SI-MM:** (a read-back mismatch, on every network; the answers are `a`, `e`, `f` and `q`; `e` shows the item again; `<other form>` is "steel" for a paper copy and "paper" for a steel copy)
+
+> type it again (a), make it again (e), make it on \<other form\> instead (f), or stop the sitting (q)?
+
+`f` on a paper copy of a secret item moves that copy to the steel batch, made and read back in SI-7e with the other steel copies, and the paper list goes on with the next item; with form both, `f` is not offered on the paper copy. `f` on a steel copy makes it on paper at once, with SI-7d's read-back. For a public item (its form is the batch's) and for the paper copy of a secret item whose form is both, `f` is not offered and the menu is:
+
+> type it again (a), make it again (e), or stop the sitting (q)?
+
+**SI-MM, q:** (`stop` ends the sitting with SI-STOP-B, exit 130; Enter goes back)
+
+> Stop the sitting? Nothing from it is delivered, and no seed made here is ever used. Type stop to stop, or press Enter to go back:
+
+**SI-SF:** (a failed SeedHammer write or readback of a seed plate or of a public payload; `a` tries again, and `f` makes the items of that payload on paper)
+
+> The SeedHammer write or its readback failed: \<items\> are not made. Type a to try again, or f to make them on paper instead:
+
+**SI-BAG:** (a sealed heir kit, after its last item is read back; only `sealed` goes on, and the receipt records it as the holder's word)
+
+> Put \<kit title\>'s Refugium card and key plates (mk1) in the tamper-evident bag and seal it. Keep \<heir\>'s seed backups outside the bag, each in its own sealed envelope. Type sealed when the bag is sealed:
+
+**SI-PHOTO:** (the creator's sheet, after every item is read back; `sheet` makes it, Enter does not)
+
+> Every backup has been read back. Also make the recovery sheet, one printed page with every seed of this sitting? It is an extra copy only, never a backup by itself: anyone who has it can spend from every refuge, whatever the number of keys a path needs, and can spend as the heirs too. The photo taken to check it is a copy of every seed on it: delete that photo after the check from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from the drive and from any computer that copied it. Type sheet to make it, or press Enter for no:
+
+`sheet` runs the screens "Private recovery sheet" and the creator read-back. The viewer line reads:
+
+> Open \<path\> in a local offline viewer and print one page. Close the viewer and press Enter to remove the RAM copy.
+
+The read-back reads a photo of the printed page. The kept sheet is a printed page only; the photo is only the read-back's input and is deleted after. "Printing unavailable" ends the sheet with no sheet made. If its read-back fails:
+
+> The sheet did not read back. Type a to try again, or drop to keep no sheet (delete it as above):
+
+**SI-WORDS:** (the skip taken only; one screen for each seed letter (a seed grown from a root shows its own words, never the root's; roots get no screen), titled "Seed \<L\> (\<person\>), not backed up", and one for the phone wallet, titled "Phone wallet (\<person\>), not backed up"; the words follow)
+
+> These are seed \<L\>'s words, shown once. To load a test signer later, write them down now; nothing checks them. Press Enter to go on.
+
+**ST-PL-03:** (the scan-or-type prompt of the read-back)
 
 > check \<PLATE\>: type it from the steel or the paper, not from memory: either its \<24 or 12\> words or its ms1 string (one of the two, not both), then an empty line. \<next\>
-
-**ST-PL-09:**
-
-> type it again (a), engrave it again (e), or skip this check (s)?
-
-**ST-PL-10:**
-
-> skipping leaves \<PLATE\> unchecked: the hand-back marks \<the keys it covers\> verified no, and mr-gui warns until it is checked. To skip, type exactly: plate \<TITLE\> is not checked
-
-**ST-PL-12:**
-
-> this seed was brought with its own backup. Engrave a new plate for it? (y/n)
-
-**ST-PL-14:**
-
-> check this seed's own backup: type it as you keep it, its words or its ms1 string, then an empty line:
 
 **ST-PL-15:**
 
@@ -165,13 +277,121 @@ In the full-screen terminal, an answer whose bytes are not UTF-8 text is never t
 
 > the hand-back could not be written to \<path\> (\<os error\>): fix the drive and press Enter to try again
 
-**ST-CL-07:**
+**SI-8:** (heading "Who can recover what")
 
-> the closing result could not be written to \<path\> (\<os error\>): fix the drive and press Enter to try again
+> Each line is one way to spend, and the kits that restore it if this computer is gone.
 
-**ST-END-01:**
+Then one line per spending path, refuge by refuge in shape order and each refuge's paths in mr-codec order:
 
-> the sitting is done: every plate is checked or its check skipped, and the hand-back is written to \<path\>. Press Enter to end: mr-sitting then wipes the plates file and the seeds in its memory, and clears this screen
+> \<refuge\>: \<who can spend, when\>. Restored from: \<kit\>[, \<kit\> ...].
+
+`<refuge>` is the refuge's name, or "Refuge \<k\>" (its shape number) when it has no name or its name holds a control character. `<who can spend, when>` is "\<who\>, \<when\>": `<who>` names each seat as "seed \<L\> (\<person\>)", the phone wallet's seat as "the phone wallet (\<person\>)" and a seat the plan does not name as "@\<i\>", in mr-codec's quorum text (for example "2 of seed A (Ann), seed B (Ben), seed C (Cy)"); when every key of the path signs it is "\<seat\> alone" for one seat, "\<seat\>, \<seat\> and \<seat\> together" for more, or "no key needed" for a path with no key. `<when>` is "any time" with no part, else each part joined by ", and ". Each `<kit>` is "\<kit title\>'s kit", in inventory kit order. For an Executor-mode heir the entry is:
+
+> Restored from: \<heir\>'s kit with \<executor\>'s kit.
+
+With the skip, every line ends:
+
+> Restored from: not checked (backups skipped on a test network).
+
+**SI-PASS, seed:** (for each seed with a passphrase)
+
+> Seed \<L\> has a passphrase. No backup holds it: \<person\> keeps it apart from the kit. Without it, seed \<L\>'s backups restore nothing.
+
+**SI-PASS, root:** (for each root with a passphrase)
+
+> Root \<n\> has a passphrase. No backup holds it: \<person\> keeps it apart from the kit. Without it, root \<n\>'s plate regrows no seed.
+
+**SI-8, end:**
+
+> Press Enter to deliver the wallet.
+
+**SI-8, restorable false:** (a path that is not restorable when the skip was not taken, a kit-builder fault; the sitting ends with SI-STOP-B, exit 2)
+
+> This sitting cannot show a full backup for \<refuge\>: \<path\>. Nothing is delivered.
+
+**SI-9:** Deliver. The marker gets `delivering` before the first byte of delivery; then the result file and the side files are written to the workspace and copied beside the `--hand-back` path (the closing pair is their transfer destination). "Public transfer pending" is kept; `later` also writes `delivering`. On success the marker gets `delivered`:
+
+> Public wallet result and verification receipts delivered.
+
+followed by one pause:
+
+> Press Enter to continue.
+
+From the save of the result file on, a stop shows SI-STOP-C; a stop while that save has failed (no result file is kept) shows SI-STOP-B.
+
+**SI-10:** (the end; its first line is kept, and exit is 0)
+
+> Result check for the desktop: \<xxxx xxxx xxxx xxxx\>. Keep this screen open until the desktop shows the wallet.
+>
+> Write the result check down too, if this screen may close before the desktop shows the wallet.
+
+Then, with no skip:
+
+> Every backup was read back. In Refugium Wallet, open the wallet. At your leisure, load each signing device and register it; Refugium Wallet says which backup each device is loaded from. Each kit's notes are printed from Refugium Wallet (Print kit notes): add them to the kits (beside a sealed bag, never inside it) before handing them over.
+
+With the skip:
+
+> Backups were skipped on this test network. A seed with no backup is gone when this screen closes. Send this wallet test coins only.
+
+Enter then wipes memory.
+
+The stop texts replace the earlier end texts. When a SeedHammer was used, each ends with the custody clause given under The steel plates step. When the stop beat the wipe, "The seeds and passphrases are wiped from mr-sitting's memory" is replaced by "mr-sitting ended before it could wipe the seeds in its memory: turn this computer off before you use it for anything else". The exit code is 130 when typed, 128+N for a signal and 2 at the end of input.
+
+**SI-STOP-A:** (before SI-5)
+
+> mr-sitting: the sitting stopped before the wallet was finalized: the seeds and passphrases are wiped from mr-sitting's memory, nothing is kept, and no backup was made yet. Run the sitting again from the same approval (new draws make new seeds)
+
+**SI-STOP-B:** (after SI-5 and before SI-9)
+
+> mr-sitting: the sitting stopped before every backup was checked: the wallet it finalized is not delivered and is never used. The seeds and passphrases are wiped from mr-sitting's memory. Destroy every plate and paper of the seeds made in this sitting. A plate or paper made here for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy the recovery sheet if one was made, and delete every photo of it. Then run the sitting again from the same approval (new draws make new seeds)
+
+**SI-STOP-C:** (after SI-9 delivered)
+
+> mr-sitting: the sitting stopped after the wallet was delivered: keep every backup made in it. The seeds and passphrases are wiped from mr-sitting's memory
+
+The quit question (`Ctrl-Q`, `Ctrl-C`) previews what `y` prints. Before SI-5 it is ST-Q-01, unchanged. From SI-5 until the result file is saved it is SI-Q-B, and from that save on it is SI-Q-C. `n` or Esc closes the overlay and changes nothing.
+
+**SI-Q-B:** (the quit question from SI-5 until the result file is saved)
+
+> quit the sitting? The wallet it finalized is not delivered and is never used: mr-sitting wipes the seeds and passphrases from its memory\<running\>. Destroy every plate and paper of the seeds made in this sitting. A plate or paper made here for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup.\<device\>
+
+**SI-Q-C:** (the quit question after the result file is saved)
+
+> quit the sitting? The wallet was delivered: keep every backup made in this sitting; mr-sitting wipes the seeds and passphrases from its memory.\<device\>
+
+In SI-Q-B, `<running>` is `; the check now running stops, and no result of it is written` while a check is running, and nothing otherwise. In SI-Q-B and SI-Q-C, `<device>` is the text given under The steel plates step (the same one ST-Q-02 adds after its last sentence), preceded by a space, while the SeedHammer may hold the payload, and nothing otherwise.
+
+### What it refuses
+
+**RF-M1:** (the plan file is not an approval; exit 8, before any prompt)
+
+> mr-sitting: plan \<path\> is a text plan: this mr-sitting runs only an approval from Refugium Wallet (refugium-approval-\<id\>.json). Make the Refugium again in Refugium Wallet, approve it, and start the sitting from there.
+
+**RF-M2:** (an approval of any format other than `refugium-offline-sitting-2`; exit 8)
+
+> mr-sitting: \<path\> was approved by an older Refugium Wallet. Approve the Refugium again in this version and start the sitting from there.
+
+**RF-M3:** (a `record-seed` block in the plan; exit 8)
+
+> mr-sitting: \<path\> has a seat filled from a key record. This version makes or reads every seed in the sitting: approve the Refugium again in Refugium Wallet.
+
+**RF-M5:** (a brought seed's letter is already another seed's; exit 2)
+
+> mr-sitting: letter \<L\> is already \<name\>'s: two seeds of one card cannot share a letter. The session ends here, before any draw: \<name\>'s seed holds letter \<L\> in the plan. If this seed's first word is in block \<L\>, make one of the two seeds another way; otherwise correct the block answer in Refugium Wallet, at this seed ("Which block holds this seed's first word?"), approve again, and start a new sitting
+
+**RF-M6:** (the answer `n` to ST-BR-08; exit 8)
+
+> mr-sitting: \<person\>'s 12-word seed is not used. The session ends here, before any draw: bring a 24-word seed, or in Refugium Wallet have this seed drawn in the sitting, and start a new sitting
+
+**RF-M9:** (`stop` at SI-2; exit 130)
+
+> mr-sitting: stopped before any seed was made: nothing is kept. Run the sitting again from the same approval when you have the blanks.
+
+**RF-M12:** (the `--hand-back` path exists; exit 8, as for any output file that exists; before the marker and before any prompt)
+
+> mr-sitting: \<path\> is the hand-back of an earlier sitting of this approval that reached delivery, and mr-sitting never overwrites one. Open Refugium Wallet first: if it shows this Refugium, or if you still have that sitting's result file (refugium-result-\<id\>.json), do not run this sitting again: take that result to Refugium Wallet and keep every plate and paper made in that sitting. Only if neither exists: destroy that sitting's plates and paper of the seeds made in it (a plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup), destroy that sitting's recovery sheet if one was made and delete every photo of it, move every file of that sitting that is still in this folder out of it (refugium-handback-\<id\>.txt and, if they exist, refugium-result-\<id\>.json, the refugium-closing-in/out-\<id\> files and their .kits.json, .holder-kits.json, .creator-check.json), then run this command again.
+
+A failed wallet check (SI-6) ends with SI-STOP-B, exit 2.
 
 ## `mr-sitting verify`
 
@@ -185,7 +405,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | The plan file (I1) |
+| `--plan <PLAN>` | An approval file mr-gui wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
 | `--hand-back <HAND_BACK>` | The hand-back (I2) |
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
@@ -311,7 +531,7 @@ mr-sitting practice [<case>] [--dir <folder>]
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
-`practice` runs on signet only, from a case built into the program; it reads and writes no secret of yours. It writes into its folder `refugium-plan-<plan-id>.txt` (the case's plan, at start), `refugium-handback-<plan-id>.txt`, `refugium-closing-in-<plan-id>.txt` and `refugium-closing-out-<plan-id>.txt`. The session is `sit`'s, with every answer pre-filled and the practice rules of the spec; a banner marks every screen. With no case, `practice` runs no hardening and takes no lock.
+`practice` runs on signet only, from a case built into the program; it reads and writes no secret of yours. It writes into its folder the case's approval (`refugium-approval-<id>.json`, the same for every run of the case, at start) and `refugium-handback-<plan-id>.txt`. The session is `sit`'s approval route, with every answer pre-filled and the practice rules of the spec; a banner marks every screen. No finalizer process runs: at the finalize step `practice` takes a stored finalized wallet and fits it when this run's hand-back equals the stored one apart from its made-by and networked lines. If it does not, the step ends with ST-PR-11 and exit 2. With no case, `practice` runs no hardening and takes no lock.
 
 ### What it prints
 
@@ -344,13 +564,13 @@ practice cases (run one with mr-sitting practice <case>):
 
 > [practice: \<value\>; press Enter to take it]
 
-**ST-PR-10:**
+**Practice hint at SI-5:** (the hint of the finalize step)
 
-> practice: the stored closing file for case \<case\> is now at \<path\>, as mr-gui would write it from this hand-back
+> Filled in: the stored finalized wallet, as mr-finalize-sitting would make it from this hand-back. A real holder's sitting runs the finalizer beside mr-sitting here. Case: wallet check
 
-**ST-PR-11:**
+**ST-PR-11:** (exit 2)
 
-> practice: this run changed, so no stored closing file fits its hand-back: press s to skip the check and end the practice (line mode: type skip)
+> practice: this run changed, so no stored wallet fits its hand-back.
 
 **ST-PR-04:**
 
@@ -376,11 +596,11 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 ### The steel plates step in practice
 
-`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `none` to cut no steel plate in this practice.
+`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
 
 **ST-SH-30:**
 
-> payload \<x\> of \<y\>: practice writes it to a file for the SeedHammer emulator, never to a SeedHammer. \<open\>\<none\>
+> payload \<x\> of \<y\>: practice writes it to a file for the SeedHammer emulator, never to a SeedHammer. \<open\>
 
 **ST-SH-31:**
 
@@ -408,13 +628,13 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 **ST-SH-37:**
 
-> warning: mr-sitting cannot serve the SeedHammer emulator on this computer (\<detail\>). You can type none at the next prompt to cut no steel plate in this practice
+> warning: mr-sitting cannot serve the SeedHammer emulator on this computer (\<detail\>)
 
 **ST-SH-38:**
 
-> mr-sitting cannot serve the SeedHammer emulator here. Type none to cut no steel plate in this practice
+> mr-sitting cannot serve the SeedHammer emulator here. Type f to make this payload's backups on paper instead
 
-**ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before ST-END-02, ST-END-03 or ST-END-04, when the emulator page was served and the emulator file was written)
+**ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before SI-10, SI-STOP-A, SI-STOP-B or SI-STOP-C, when the emulator page was served and the emulator file was written)
 
 > Close the emulator's browser tab now: it keeps this practice's payload until it is closed.
 
@@ -438,10 +658,10 @@ mr-sitting kit-write --kit <FILE>
 
 | Flag | Purpose |
 |---|---|
-| `--kit <FILE>` | The kit payload plan file mr-gui saved |
+| `--kit <FILE>` | A saved kit payload plan file (line 1 `refugium-kit-payload 1`); neither `sit` nor the current Refugium Wallet writes one |
 | `-h, --help` | Print help |
 
-`kit-write` writes the kit payload plan mr-gui saved to the SeedHammer's kit payload region (address `0x10D00000`) with `picotool load --verify`, the SeedHammer in BOOTSEL. It reads no secret and runs no hardening, lock, network test or logging-terminal check. It needs a RAM-only folder (`$XDG_RUNTIME_DIR` on tmpfs or ramfs; an empty value counts as not set; the `refugium-sitting` folder `sit` makes in it is not checked) for the one file picotool reads, `refugium-device-<pid>.bin`, which it overwrites with zeros and unlinks before it exits, also when a signal stops it. A signal (Ctrl-C, SIGTERM, SIGHUP) that comes before the device file is made stops the command there once its checks pass (ST-KIT-14; it then ends by the signal, which the shell reports as 128+N; a Ctrl-C while `picotool version` runs ends that run, and ST-KIT-09 says so); Ctrl-C in its terminal during a device step also ends picotool, and that step is reported as failed (ST-KIT-07); a signal sent to mr-sitting alone lets the step end, and the command reports its result. The plan is read strictly (ASCII lines: `refugium-kit-payload 1`, `set`, `payload <x> of <y>`, `digest`, `records`, then each card's `card <k> <kind>` and `record` lines, then `end`); its digest line is recomputed from its records.
+`kit-write` writes a saved kit payload plan to the SeedHammer's kit payload region (address `0x10D00000`) with `picotool load --verify`, the SeedHammer in BOOTSEL. It reads no secret and runs no hardening, lock, network test or logging-terminal check. It needs a RAM-only folder (`$XDG_RUNTIME_DIR` on tmpfs or ramfs; an empty value counts as not set; the `refugium-sitting` folder `sit` makes in it is not checked) for the one file picotool reads, `refugium-device-<pid>.bin`, which it overwrites with zeros and unlinks before it exits, also when a signal stops it. A signal (Ctrl-C, SIGTERM, SIGHUP) that comes before the device file is made stops the command there once its checks pass (ST-KIT-14; it then ends by the signal, which the shell reports as 128+N; a Ctrl-C while `picotool version` runs ends that run, and ST-KIT-09 says so); Ctrl-C in its terminal during a device step also ends picotool, and that step is reported as failed (ST-KIT-07); a signal sent to mr-sitting alone lets the step end, and the command reports its result. The plan is read strictly (ASCII lines: `refugium-kit-payload 1`, `set`, `payload <x> of <y>`, `digest`, `records`, then each card's `card <k> <kind>` and `record` lines, then `end`); its digest line is recomputed from its records.
 
 ### What it prints
 
@@ -458,6 +678,8 @@ mr-sitting kit-write --kit <FILE>
 > mr-sitting: \<path\> is a Refugium public kit, not a kit payload plan: kit-write writes only the plan mr-gui saves on its Engrave step (Save the kit payload plan…)
 
 (exit 2; it replaces ST-KIT-02 for a file whose line 1 is `# Refugium public kit v1`, the file `kit-view` reads.)
+
+Note: the Engrave step and the Save the kit payload plan… button this text names are no longer in Refugium Wallet, and neither it nor `sit` writes a kit payload plan file; `sit` engraves the steel plates itself. To open a public kit, use `kit-view`.
 
 **ST-KIT-03:**
 
@@ -521,11 +743,11 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 
 | Flag | Purpose |
 |---|---|
-| `--kit <FILE>` | The public kit mr-gui exports (Backup kits: View public kit, then Export kit file), or the kit payload plan mr-gui saves on its Engrave step (the file `kit-write` takes) |
+| `--kit <FILE>` | A public kit file (Refugium Wallet's "Export kit file" on a saved wallet, or `restore-sheet --public-out`), or a saved kit payload plan file (the file `kit-write` takes) |
 | `--network <NETWORK>` | The network of the decoded wallet description: `main`, `signet`, `testnet` or `regtest`; default `signet` |
 | `-h, --help` | Print help |
 
-`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, the file mr-gui exports) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
+`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
 
 The viewer's four views are listed on the left and chosen by key:
 
@@ -553,6 +775,8 @@ A card that cannot be decoded shows its reason under `D` (`Cannot decode key: <w
 **ST-QV-07:**
 
 > mr-sitting: \<file\> is neither a public kit nor a kit payload plan (line 1 is not "# Refugium public kit v1" or "refugium-kit-payload 1"): in mr-gui, on Backup kits, press View public kit, then Export kit file, and open the file it saves
+
+Note: the Backup kits screen and View public kit button this text names are no longer in Refugium Wallet. A public kit file now comes from Refugium Wallet's Restore screen (open the saved wallet, press Get public records from this wallet, View records, then Export kit file), or from `mr-sitting restore-sheet --public-out <NEW_FILE>`.
 
 **ST-QV-08:**
 
@@ -659,7 +883,7 @@ The entries, as this build prints them:
 
 ```text
 mr-sitting glossary: each term and what it means (mr-sitting glossary <term> shows one):
-card: the wallet card (its mr1 strings): the wallet's public description, which mr-gui makes from the hand-back. It holds no secret: it records which seed fills each seat and how the wallet spends.
+card: the wallet card (its mr1 strings): the wallet's public description, which the sitting's finalizer makes from the approval and the seeds. It holds no secret: it records which seed fills each seat and how the wallet spends.
 seat: a place on the wallet card for one key, numbered @0, @1 and so on. One seed may fill more than one seat.
 seed: the secret a signer makes its keys from, written as 12 or 24 words. Each seed of a wallet card has its own letter, A to P, read from its words.
 root: a seed kept only to make other seeds again: its plate, titled KEEP; DO NOT LOAD, regrows the seeds grown from it. A root is never loaded on a signer.
@@ -674,10 +898,10 @@ passphrase: an extra secret typed with a seed's words. The same words with anoth
 ms1: an ms1 string is the same seed as its words, written another way (codex32, BIP-93): either one alone restores the seed.
 plate: a seed's words and its ms1 string, written on paper or engraved on steel under the plate's title. It restores that seed, so it is a secret.
 plates-file: the plates file is the sealed payload mr-sitting writes to the SeedHammer for the steel plates, encrypted with the plates password. On this computer it is kept only in RAM and wiped when the sitting ends; the copy written to the SeedHammer stays in it until it is erased (the Steel plates step erases it, or mr-sitting erase-sealed).
-phone-wallet: the phone wallet seed is made from its holder's seed by BIP-85, for a phone wallet app or mr-gui's hot wallet, with a letter no other seed of the wallet card has.
+phone-wallet: the phone wallet seed is made from its holder's seed by BIP-85, for a phone wallet app or Refugium Wallet's hot wallet, with a letter no other seed of the wallet card has.
 bip85: BIP-85 is a published way to make child seeds from a seed: the same seed always gives the same child at the same number.
-hand-back: the hand-back is the file the sitting writes for mr-gui: each seed's public keys and fingerprints, and no secret. mr-gui makes the wallet card from it.
-wallet-check: the wallet check (closing check): once mr-gui has made the wallet card, the sitting reads it back and works each seat's key out again from the seeds it holds, proving that each seat this sitting's seeds fill on the wallet card holds that seed's key. It comes before any deposit.
+hand-back: the hand-back is the file the sitting writes beside its result: each seed's public keys and fingerprints, and no secret. Refugium Wallet reads it with the result.
+wallet-check: the wallet check: once the sitting has finalized the wallet, it works each seat's key out again from the seeds it holds, proving that the seeds made and typed in tonight rebuild the wallet. It comes before any backup is made, and nothing is delivered if it fails.
 fingerprint: a short public number (8 hex digits) that names a seed with its passphrase: another passphrase gives another fingerprint.
 practice: practice mode (mr-sitting practice) runs a stored sitting on signet with every answer filled in from published values. Nothing made there is a real wallet.
 bootsel: BOOTSEL is the SeedHammer's mode for being written by a computer: hold its BOOTSEL button while you plug its USB cable into the computer, then let go. mr-sitting writes and erases the sealed payload only in this mode.
@@ -695,14 +919,14 @@ When `sit` or `practice` runs on a terminal of at least 80 columns and 24 rows, 
 | PgUp, PgDn | scroll the body | nothing | glossary: scroll by a page |
 | Ctrl-G | the glossary overlay | the glossary overlay | nothing |
 | Ctrl-Q, Ctrl-C | the quit question | the quit question | quit question: `n` |
-| `s` | the wallet check's waiting screen, while no wallet file is found: skip; the first seed backup's screen, when it shows `S: all seed QRs (print/scan)`: the seed series (below) | nothing | nothing |
+| `s` | the first seed backup's screen, when it shows `S: all seed QRs (print/scan)`: the seed series (below) | nothing | nothing |
 | `c` | on the screen that keeps an answer: change the kept answer | nothing | nothing |
 | `b` | the dice-hand words screen: toggle | nothing | nothing |
 | `q` | the seed backup screen (below): open the paper backup viewer | nothing | nothing |
 
 `Esc` in `Camera preview`: back to the seed series; `Enter`: verify the shown frame.
 
-On a plate step for a seed this sitting made (and for a brought seed with its own backup, after the line `Have the existing paper or steel backup ready for the next step.`), the full-screen view shows the task `Record the seed backup` with the line `Q: view backup (QR, words or text). Enter: continue with your copy.` Enter goes on; `Q` opens the private paper backup viewer (title `REFUGIUM  /  SEED BACKUP`), the viewer of `kit-view` for one seed. Its first QR is CompactSeedQR (the raw BIP-39 entropy); `F` switches it to a QR of the exact ms1 text, for scanners that read text. `T` shows the ms1 text, `D` the English words, `C` the hand-copy view; Esc closes it, and Ctrl-Q or Ctrl-C asks the quit question. A screenshot of either seed QR is a copy of the seed: keep it offline and private, and record the seed's title and keep any required passphrase separately. In line mode (no full-screen view) these screens are not offered; the step waits for Enter as before. The plate prompts ST-PL-01 and ST-PL-01b below end with the sentence `Press Enter when the plate is done` in line mode only; the full-screen view leaves that sentence out.
+On the show step of a paper backup, the full-screen view shows the task `Record the seed backup` with the line `Q: view backup (QR, words or text). Enter: continue with your copy.` Enter goes on; `Q` opens the private paper backup viewer (title `REFUGIUM  /  SEED BACKUP`), the viewer of `kit-view` for one seed. Its first QR is CompactSeedQR (the raw BIP-39 entropy); `F` switches it to a QR of the exact ms1 text, for scanners that read text. `T` shows the ms1 text, `D` the English words, `C` the hand-copy view; Esc closes it, and Ctrl-Q or Ctrl-C asks the quit question. A screenshot of either seed QR is a copy of the seed: keep it offline and private, and record the seed's title and keep any required passphrase separately. In line mode (no full-screen view) these screens are not offered; the step waits for Enter as before. The prompt ST-PL-01 below ends with the sentence `Press Enter when the backup is done` in line mode only; the full-screen view leaves that sentence out.
 
 On the first seed backup of the sitting, while every plate is still unchecked, that line reads `Q: view backup · S: all seed QRs (print/scan) · Enter: continue`, and `S` opens the seed series (`Seed backup series`), which checks every planned seed backup from one screen. Scan a seed's ms1 QR (or its hex; type `raw12` or `raw24` before a binary CompactSeedQR scan) or type its words; each seed read asks its passphrase, as a plate check does. `print` writes the private print sheet to the sitting's RAM-only folder (the sitting removes it when you leave the series), `view` shows each seed, and `single` goes back to checking one plate at a time. `camera` captures the whole sheet from a Linux MJPEG or YUYV camera into memory and leaves no file; the mr-sitting-stick has no camera support. In the full-screen view `camera` opens `Camera preview`, a live grayscale picture of the whole frame (footer `Camera  Enter: verify  Esc: back`): Enter verifies the frame on screen at full resolution and Esc goes back to the series; while a seed is still pending after the `Sheet check` screen, the preview opens again. `photo` reads a JPEG or PNG of the sheet from a file (up to 25 megapixels and 32 MiB). The seed series is the one exception to the plate screen's "photograph neither". The `photo` path prompt reads:
 
@@ -715,12 +939,6 @@ Every import whose path was given ends, whatever it found, with the line below, 
 With no camera, `camera` says:
 
 > No accessible camera found. Connect a USB camera, or scan each seed with the scanner. A photo of the sheet is a copy of every seed on it; type photo to import one that already exists.
-
-Before the series shows, prints or reads any seed, it asks the holder of each brought seed whose plate question was not answered yet, one screen each:
-
-> Before the seed series shows or prints any seed, seed A's holder answers: y engraves a new plate for seed A and puts it in the series; n leaves seed A out of the series, and its plate step checks its own backup. this seed was brought with its own backup. Engrave a new plate for it? (y/n)
-
-`y` puts the seed in the series; `n` leaves it out, and the series lists it as `Left out (own backup, checked at its plate): seed A`. A left-out seed read in the series is not checked: the series shows that same line and asks no passphrase. The answer is kept: that seed's plate step does not ask the question again (go back to the step to change it).
 
 Each printed page begins with a line for you, the creator, then a dashed cut line, then the plate's name and its two QR codes. The line names the page and its plate, for example `Seed A · hand this page only to the holder of plate SEED A · do not copy` (a root's page: `Root 1 · hand this page only to the holder of root 1's plate · do not copy`). No page names a person. Cut along the dashed line and hand each page to its plate's holder.
 
@@ -737,141 +955,17 @@ After `print` writes the sheet, the screen `Hand out the printed pages` shows th
 
 Type a page's number when you hand it out (type it again to clear the mark); Enter goes back to the series. The series then ends with `Other choices: view, print, hand, single.`, and `hand` opens the list again. Printing again keeps the marks and opens the list again. While a page is unmarked, its seed read in the series is not checked and asks no passphrase: `Page 2 (Seed A) is not marked handed out: type hand and mark it, then scan it again.` `view`, each plate's own check and `mr-sitting verify` do not use the list. The marks end when you leave the series.
 
-While a closing check's run is in flight, the waiting screen takes only Ctrl-Q, Ctrl-C, Ctrl-G, PgUp and PgDn. On the `Hand-back` screen before the hand-back is written, Enter writes it.
+## After the sitting ends
 
-## The wallet check
+The stop texts of `sit` are SI-STOP-A, SI-STOP-B and SI-STOP-C, and its end is SI-10 (see `mr-sitting sit` above). After every end text of `sit` and `practice`, this line is printed:
 
-Every plan ends with a wallet check, not only plans that name a closing file. The sitting waits for the Refugium wallet file that mr-gui writes, verifies it against every seed of the sitting, and writes the closing result. The texts below replace the earlier texts of the same numbers in the `sit` section above. A `<...>` is a fill: `<hot>` is `, and the phone wallet seed is seed <L>'s BIP-85 child` when the hand-back has a `hot` block and empty otherwise, `<closing>` is the words "and the closing result" and the path (after a space) when a closing result file exists, and `<pp>` is the words "and the passphrase" (after a space) when the seed has one.
-
-**ST-W-02:**
-
-> s = Skip: check later, retyping each seed's words from its plate
-
-**ST-W-03:**
-
-> waiting for the Refugium wallet file: \<path\>
-
-**ST-W-04:**
-
-> Refugium wallet file read: verifying it against every seed of this sitting
-
-**ST-W-05:**
-
-> each seat of the Refugium wallet, against this sitting's seeds:
-
-**ST-W-06:**
-
-> the phone wallet seat, against seed \<L\>'s BIP-85 child:
-
-**ST-W-07:**
-
-> Go back to mr-gui, read the hand-back again and press Mint again. This screen then asks you to verify again.
-
-**ST-W-08:**
-
-> ERROR! Seat @\<j\> does not hold \<name\>'s key!
->
-> ERROR! Seat @\<j\> is filled by no seed of this sitting and by no key record typed in mr-gui!
-
-**ST-W-12:**
-
-> The wallet check did not run.
-
-**ST-W-L1:**
-
-> wallet check, before any deposit: in mr-gui, look the keys over and press Mint; when mr-gui says the Refugium wallet file is written, press Enter here to verify it, or type skip to check later:
-
-**ST-W-L2:**
-
-> press Enter to try the wallet check again, or type quit to stop:
-
-**ST-CL-02:**
-
-> wallet check skipped: make no deposit until it is done. With the wallet card (its mr1 strings), mr-gui lists the checks to run before any deposit: run them on an offline computer that has mr, typing each seed's words from its plate\<regrow\>; a seed with a passphrase is typed with it (mr verify takes it with `--passphrase-stdin N`, N the seed's position, on the line after the empty line that ends the seeds), never without it
-
-**ST-CL-03:**
-
-> wallet check passed: on the wallet card (its mr1 strings), each seat the hand-back gives a seed of this sitting holds that seed's key\<hot\>
-
-**ST-CL-04:**
-
-> mr-gui will not take deposits to this wallet.
-
-**ST-END-01:**
-
-> the sitting is done. It made or read: \<names\>. It wrote the hand-back \<path\> (public keys only, for mr-gui)\<closing\>. Wallet check: \<result\>. Press Enter to end: mr-sitting then wipes the seeds and passphrases from mr-sitting's memory, deletes the plates file (when one was written), and clears this screen
-
-**ST-END-05:**
-
-> SUCCESS! Your secrets can sign for this Refugium wallet: each seat marked proved below holds the key your seed makes.
-
-**ST-END-07:**
-
-> seat @\<j\>: proved: its key is made from the words\<pp\> of \<ST-NAME\>
->
-> seat @\<j\>: proved: its key is made from the words of the phone wallet seed
->
-> \<ST-NAME\>: fills no seat itself; seats \<seats\> above are proved from seeds this sitting grew from its words\<pp\>
->
-> the phone wallet seed: proved: it is seed \<L\>'s BIP-85 child, as the wallet card records it
-
-**ST-END-10:**
-
-> Next: in mr-gui, finish the Refugium wallet and run its other checks before any deposit\<unchecked\>
-
-**ST-END-12:**
-
-> Press Enter to wipe your secrets from mr-sitting's memory and end.
-
-**ST-END-13:**
-
-> seat @\<j\>: not proved here: only its holder's public key was given to mr-gui, so this sitting cannot check the seed behind it. Before any deposit, its holder checks it on their signer:
-
-**ST-END-14:**
-
-> 1. load the seed's words on your Coldcard, with its passphrase if it has one
->
-> 2. check that the Coldcard's main screen shows the fingerprint \<fp\> (in either case): another fingerprint means the wrong words or the wrong passphrase
->
-> 3. from mr-gui, register this Refugium wallet on the Coldcard, with its Skip Checks setting off (Skip Checks turns every check off): the Coldcard registers it only if the key it makes at m/\<path\> is in the wallet, and otherwise refuses it with a message such as "my key not included", "My key … missing in descriptor." or "… wrong pubkey"
->
-> 4. make no deposit to this wallet until the Coldcard has registered it
-
-**ST-END-15:**
-
-> Registering proves only that this wallet holds the key your Coldcard makes at m/\<path\>; it does not check the other seats' keys, or that this key is the one at seat @\<j\>.
-
-**ST-END-02:**
-
-> session over: the seeds and passphrases are wiped from mr-sitting's memory\<plates\>. Next, in order: (1) \<next\>; (2) keep every plate (steel or paper) that passed its check, each in its own safe place\<unchecked\>; (3) only once the wallet check has passed, destroy every other copy of words or of an ms1 string (a note, a print, a photo; not a plate), and every plate engraved again after a failed check\<wait\>\<pw\>. mr-sitting glossary explains each term
-
-**ST-END-03:**
-
-> mr-sitting: the sitting stopped before the hand-back was written: the seeds and passphrases are wiped from mr-sitting's memory\<plates\>, and nothing is kept. The seeds it made are never used (a brought seed stays as it was): destroy any plate or paper copy made of them, then run the plan again (new draws make new seeds)
-
-\<plates\> names the plates file as deleted only when the sitting wrote one and wiped every file without a warning. If a closing check is still running 5 seconds after the stop, ST-END-16 or ST-END-17 prints in place of ST-END-03 or ST-END-04.
-
-**ST-END-19:** (stderr, after every end text of `sit` and `practice`)
+**ST-END-19:** (stderr)
 
 > The terminal program that showed your words can keep text it displayed, outside mr-sitting's control (the mr-sitting-stick's terminal is designed with scrollback disabled): close this terminal window now.
 
 ## The plates file and its password
 
-The sitting writes the plates file only encrypted, with a plates password it generates: a row `Plates password` after `Wallet check` (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. The seed series' printable sheet is the one file that holds seeds in plaintext: see ST-W-01d.
-
-**ST-W-01c:**
-
-> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the only file this program writes them to is the plates file, encrypted with your plates password, which it wipes when it ends. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
-
-**ST-W-01d:** (in place of ST-W-01, ST-W-01b and ST-W-01c once the seed series' print wrote its sheet; form (b)/(d) with active swap, (c)/(d) when the sheet could not be removed)
-
-> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed was a file in this program's memory, removed when you left the series, but your printer's queue can still hold every seed: clear it before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
->
-> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed was a file in this program's memory, removed when you left the series, but your printer's queue and this computer's disk (swap) can still hold every seed: clear the queue before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
->
-> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed is still a file in this program's memory, \<path\>, which this program could not remove when you left the series: delete it now; your printer's queue can still hold every seed: clear it before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
->
-> Your seeds and their secret keys stay in this program's memory, and this program wipes its memory when it ends; the seed sheet you printed is still a file in this program's memory, \<path\>, which this program could not remove when you left the series: delete it now; your printer's queue and this computer's disk (swap) can still hold every seed: clear the queue before you leave this computer. When you press Enter, this program (mr-sitting) gives mr-gui the PUBLIC keys made from your secrets, in the hand-back file: mr-gui needs them to make your Refugium wallet. After the Refugium wallet is made, this program confirms that your secrets can make the keys needed to sign the spending paths in your wallet. Press Enter to write the hand-back for mr-gui.
+The sitting writes the plates file only encrypted, with a plates password it generates: a sub-row `Plates password` of `Backups`, only when a steel copy is chosen (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. The seed series' printable sheet is the one file that holds seeds in plaintext: it is removed when you leave the series, but your printer's queue can still hold every seed, so clear it before you leave this computer.
 
 **ST-PW-01:**
 
@@ -919,11 +1013,11 @@ The sitting writes the plates file only encrypted, with a plates password it gen
 
 ## The steel plates step
 
-After the wallet check, `sit` and `practice` list two rows, `Plates password` and `Steel plates`, when this computer has a RAM-only folder and the plan has a plate to make. The plates password is drawn there (ST-PW-01 to ST-PW-11). The steel set is every plate of the sitting that is not a brought seed's own backup, in this order: the seed plates by letter, then the roots' plates, then the phone wallet seed's plate. The `Steel plates` row seals the steel set into payloads (at most 23 seed records and 253 bytes of titles each), and for each payload: mr-sitting writes it to the SeedHammer with `picotool load --verify` (the SeedHammer in BOOTSEL; picotool 2.0 or later found on `PATH`); you open it on the SeedHammer with the plates password and cut its plates; then you type each cut plate's ms1 string here to check it against the seed. When the last payload is checked, mr-sitting erases the region with `picotool erase` and reads it back blank: the sitting cannot end before that.
+In the `Backups` step, when a steel copy is chosen (SI-7c), `sit` and `practice` list two sub-rows, `Plates password` and `Steel plates`, when this computer has a RAM-only folder. They run after all paper copies (SI-7e). The plates password is drawn there (ST-PW-01 to ST-PW-11). The steel set is every item chosen on steel, in list order (the public items together when the batch is steel). The `Steel plates` row seals the steel set into payloads (at most 23 seed records and 253 bytes of titles each), and for each payload: mr-sitting writes it to the SeedHammer with `picotool load --verify` (the SeedHammer in BOOTSEL; picotool 2.0 or later found on `PATH`); you open it on the SeedHammer with the plates password and cut its plates; then you type each cut plate's ms1 string here to check it against the seed, as soon as it is cut. When the last payload is checked, mr-sitting erases the region with `picotool erase` and reads it back blank: the sitting cannot end before that. A failed write or readback is SI-SF.
 
-The paper step no longer writes a plates file: the words screen of each plate (ST-PL-01) only says that the steel step follows. If picotool cannot be used, the Start screen warns (ST-SH-20), and each write or erase says so (ST-SH-05) and asks again.
+The paper step writes no plates file: the show screen of a paper copy (ST-PL-01) makes none. If picotool cannot be used, the Start screen warns (ST-SH-20), and each write or erase says so (ST-SH-05) and asks again.
 
-Going back to a row before `Steel plates` while the SeedHammer may hold the payload asks first (ST-SH-21, an overlay titled `Erase first`) and erases it; a plate whose seed you then change is owed again (`Steel plates` is marked `!`), and a plate already checked on steel from an unchanged seed is not cut twice. If the erase cannot be done, after one failed try you can type `leave the payload on the SeedHammer` at ST-SH-15 to go on; the SeedHammer then stays in your custody and `mr-sitting erase-sealed` erases it later (ST-SH-22). `Ctrl-Q` or the end of input while the SeedHammer may hold the payload stops the sitting with the same warning (ST-Q-02, ST-END-04).
+Going back to a row before `Steel plates` while the SeedHammer may hold the payload asks first (ST-SH-21, an overlay titled `Erase first`) and erases it; a plate whose seed you then change is owed again (`Steel plates` is marked `!`), and a plate already checked on steel from an unchanged seed is not cut twice. If the erase cannot be done, after one failed try you can type `leave the payload on the SeedHammer` at ST-SH-15 to go on; the SeedHammer then stays in your custody and `mr-sitting erase-sealed` erases it later (ST-SH-22). `Ctrl-Q` or the end of input while the SeedHammer may hold the payload stops the sitting with the same warning (ST-Q-02, SI-STOP-B, SI-STOP-C).
 
 **ST-SH-01:**
 
@@ -931,13 +1025,13 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 **ST-SH-02:**
 
-> payload \<x\> of \<y\>: connect the SeedHammer to this computer in BOOTSEL: unplug every other board from this computer, then hold the SeedHammer's BOOTSEL button while you plug its USB cable into this computer, and let go. Press Enter when it is connected\<none\>
+> payload \<x\> of \<y\>: connect the SeedHammer to this computer in BOOTSEL: unplug every other board from this computer, then hold the SeedHammer's BOOTSEL button while you plug its USB cable into this computer, and let go. Press Enter when it is connected
 
-**ST-SH-03:**
+**ST-SH-03** (legacy route only; the approval route never prints it, because it offers no `none` here):
 
 > cut no more steel plates in this sitting? \<list\> then keep only their paper copy: you can type their words on the SeedHammer later. (y/n)
 
-**ST-SH-04:**
+**ST-SH-04** (legacy route only; the approval route never prints it):
 
 > press Enter, or type none
 
@@ -1029,7 +1123,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > warning: mr-sitting's memory is no longer locked in RAM (\<os error\>): from now on this computer can write the seeds in mr-sitting's memory to its disk (swap). You chose best-effort, so mr-sitting goes on
 
-**ST-HARD-07:** (stderr, `sit` and `practice`, without --best-effort-memory, when the sitting needs more memory than the limit; the wipe report follows; exit 32. It is also printed when memory runs out past the reserve, above the emergency report (ST-END-16, ST-END-17 or ST-END-18). \<next\> is the second sentence below while the hand-back is not yet written, and nothing once it is)
+**ST-HARD-07:** (stderr, `sit` and `practice`, without --best-effort-memory, when the sitting needs more memory than the limit; the wipe report follows; exit 32. It is also printed when memory runs out past the reserve, above the emergency report (SI-STOP-A, SI-STOP-B or SI-STOP-C in their form for a stop before the wipe). \<next\> is the second sentence below while the hand-back is not yet written, and nothing once it is)
 
 > mr-sitting: stopped: this sitting needs more memory than can be locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. It now wipes your secrets with its memory still locked; the lines below say what was wiped.\<next\>
 >
@@ -1055,15 +1149,13 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > warning: the plates file could not be written (\<os error\>): the SeedHammer was not written
 
-ST-Q-02, ST-END-04 and ST-END-17 (the text printed in place of ST-END-04 when mr-sitting ends before it can wipe the seeds in its memory) end with the text below while the SeedHammer may hold the payload; otherwise they add nothing, and in `practice` they never add it. ST-Q-02 adds it after its last sentence, as shown. ST-END-04 and ST-END-17 add it after their wallet check clause, beginning `; the SeedHammer may still hold` (a semicolon and a lower-case `the` in place of the space and the capital `The`) and without the final full stop.
+ST-Q-02, SI-Q-B, SI-Q-C, SI-STOP-A, SI-STOP-B and SI-STOP-C (also in their form for a stop before the wipe) end with the text below while the SeedHammer may hold the payload; otherwise they add nothing, and in `practice` they never add it. ST-Q-02 adds it after its last sentence, as shown. Each SI-STOP text adds it at its end, beginning `; the SeedHammer may still hold` (a semicolon and a lower-case `the` in place of the space and the capital `The`) and without the final full stop.
 
 > The SeedHammer may still hold this sitting's sealed payload: destroy the plates password paper when this sitting ends, then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed. If the SeedHammer leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it.
 
-ST-END-02's `<pw>` is `; (4) destroy the paper with the plates password` when the plates password was drawn. When the SeedHammer is left holding the payload, or was left holding it earlier in the sitting, it is `; (4) destroy the paper with the plates password; then, before the SeedHammer leaves your custody, connect it in BOOTSEL and run mr-sitting erase-sealed: it may still hold this sitting's sealed payload (if it leaves your custody before that, your seeds stand while the plates password paper is in your custody; if that paper may also be lost, treat this sitting's seeds as exposed and run the plan again (new draws make new seeds); a seed you brought and made a new plate for here is exposed too: do not bring it again, bring a different seed, and move any other funds that seed holds; deposit nothing more to this wallet, and once the new plan's wallet exists, move all funds in this wallet to it)`. In `practice` it is the first form only.
-
 **ST-PL-01:**
 
-> make plate "\<TITLE\>" now: write these words and the ms1 string on paper under the title "\<TITLE\>", or engrave them on steel by typing them on the SeedHammer. After the wallet check, this sitting's steel plates step can have the SeedHammer cut this plate on steel from a sealed payload. Press Enter when the plate is done
+> make backup "\<TITLE\>" now: write these words and the ms1 string on paper under the title "\<TITLE\>". Press Enter when the backup is done
 
 ## Exit codes
 
@@ -1074,11 +1166,11 @@ text above.
 
 | Code | Meaning |
 |---|---|
-| 0 | `sit`: the session ended at ST-END-02. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
+| 0 | `sit`: the session ended at SI-10. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
-| 2 | An input is invalid: a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
-| 8 | Refused under a rule an override or a different destination would waive: a brought-seed refusal that ends the session (ST-BR-07, ST-BR-09), an output file that exists (`practice --dir` included). |
+| 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
+| 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included). |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. |
 | 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
-| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (ST-END-03, ST-END-04) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
-| 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after ST-END-03, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no ST-END-03): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
+| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
+| 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after SI-STOP-A, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no SI-STOP-A): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
