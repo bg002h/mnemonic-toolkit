@@ -48,7 +48,8 @@ The chapters before this one cover the first three boxes
   then re-strike the plate. If a sub-check fails (e.g.,
   `mk1_decode: fail mk1 BCH uncorrectable`), the line names the card
   that could not be read: run `mnemonic repair` on it (it corrects up
-  to four wrong characters; an ms1 or md1 fails here even with one).
+  to four wrong characters; an ms1 or md1 fails here even with one; for
+  an ms1 card use `mnemonic repair --ms1 -` and paste the card on stdin).
   With more than four, re-read the plate against the original bundle.
 
 ## Where each plate goes

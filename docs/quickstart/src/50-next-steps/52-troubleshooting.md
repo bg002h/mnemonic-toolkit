@@ -35,8 +35,10 @@ damaged plate or a mis-typed character, not a clean pass.
 **Fix:** run `mnemonic repair` on the card (`mnemonic repair --mk1 <string>`,
 and likewise `--md1`; for an ms1 use `--ms1 @env:VAR` or `--ms1 -` so the
 secret stays off the command line). Its report names each wrong
-character, for instance `1 correction at position 107: '5' -> '4'`;
-compare to the steel plate and re-stamp that character. Re-run
+character, for instance `1 correction at position 107: '5' -> '4'`
+(counted from the character after `mk1`, starting at 0; compare with the
+corrected string `repair` prints); compare to the steel plate and re-stamp
+that character. Re-run
 `verify-bundle` after the correction and expect exit status 0.
 
 An ms1 or md1 card is not repaired for the check: even one wrong
