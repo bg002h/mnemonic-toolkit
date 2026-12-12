@@ -233,11 +233,21 @@ A printed item reads:
 
 > backup "\<label\>" for \<kit\> is on the printed page for \<kit\>: \<value\>. Press Enter if it is on that page, or type hand to write it by hand instead:
 
+An item of the kit "Extra plates" reads instead:
+
+> backup "\<label\>" is on its own printed page (Extra key plate): \<value\>. Store that page with seed \<L\>'s plate, never with its own seed's. Press Enter if it is on that page, or type hand to write it by hand instead:
+
 then the first-try read-back prompt:
 
 > scan the QR code of "\<label\>" on its printed page, or type its strings, then press Enter; or type skip to leave it unchecked:
 
 Type skip at that prompt to leave the item unchecked; the end screen names it. The skip is offered only when the approval was made by a Refugium Wallet that takes a skipped item; with an older one every printed prompt is the one without skip. Import such a result in that Refugium Wallet or a newer one: an older one refuses it. A mismatch offers a, e or q as for any public item, and skip is then no longer offered; hand or e shows the hand texts.
+
+After skip: "\<label\> is not checked: its printed page was not read back".
+
+After a mismatch the prompt ends "then press Enter:" (no skip).
+
+If the page cannot be written, "Printing unavailable" names why; after Enter every public item is written by hand.
 
 The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "COULD NOT READ SEED". The verb in the read-back question and in the Differs texts follows the medium: "written" and "write it again" for paper, "engraved" and "engrave it again" for steel.
 
