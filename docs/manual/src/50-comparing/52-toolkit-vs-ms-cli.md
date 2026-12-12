@@ -35,7 +35,7 @@ the job. When does each fit?
 | BIP-39 phrase ↔ ms1 | yes | yes |
 | Hex entropy ↔ ms1 | yes | yes (via `--slot @0.entropy=…`) |
 | 10 BIP-39 wordlists | yes | yes |
-| BCH error-position diagnostic | yes (decode + inspect) | yes (verify-bundle) |
+| BCH error-position diagnostic | yes (`ms repair`) | yes (`mnemonic repair`) |
 | Cross-binding to mk1 + md1 | no | yes |
 | Multisig (multi-source ms1) | no | yes |
 | Watch-only wallet export | no | yes |
