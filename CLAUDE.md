@@ -20,7 +20,7 @@ This file is auto-loaded by Claude Code when starting a session in this reposito
 - [`ms-codec`](https://github.com/bg002h/mnemonic-secret) — BIP-39 entropy (`ms1`, HRP `ms`); CLI `ms`.
 - **mnemonic-toolkit** (this repo) — takes a seed phrase, emits the three cards as a coherent steel-engravable bundle; CLI `mnemonic`.
 
-The three sibling codecs ship independently; this toolkit consumes them as library deps (git deps until they hit crates.io in lockstep with v0.1).
+The three sibling codecs ship independently; this toolkit consumes them as library deps: `md-codec` and `ms-codec` by git rev, `mk-codec` from crates.io (see `crates/mnemonic-toolkit/Cargo.toml`). It also links the `mt-cli` library by git rev (`mnemonic repair --mt1`).
 
 ## Cross-repo follow-ups
 
@@ -28,7 +28,7 @@ When toolkit work surfaces an action item that affects a sibling codec, mirror a
 
 ## Manual coverage
 
-The end-user manual lives at `docs/manual/` in this repo and is the single source of truth for the m-format constellation end-user surface (`mnemonic` / `md` / `ms` / `mk` CLIs). Tagged builds attach a PDF asset to the GitHub release (CI workflow at `.github/workflows/manual.yml`).
+The end-user manual lives at `docs/manual/` in this repo and is the single source of truth for the m-format constellation end-user surface (`mnemonic` / `md` / `ms` / `mk` / `mt` / `me` CLIs, plus the `mr` and `mr-sitting` chapters). Tagged builds attach a PDF asset to the GitHub release (CI workflow at `.github/workflows/manual.yml`).
 
 Mirror invariant: any flag/API addition or removal in this repo's CLI surface — or in the sibling-codec CLIs (`descriptor-mnemonic/md-cli`, `mnemonic-secret/ms-cli`, `mnemonic-key/mk-cli`) — must update the manual under `docs/manual/src/40-cli-reference/` in lockstep with the implementing PR. The bidirectional flag-coverage check lives at `docs/manual/tests/lint.sh` and is invoked via `make -C docs/manual lint MNEMONIC_BIN=... MD_BIN=... MS_BIN=... MK_BIN=...`; CI calls this from `.github/workflows/manual.yml`. The manual chapters mirror clap-derive's `--help` output for all four CLIs. See `design/FOLLOWUPS.md` entry `manual-cli-surface-mirror` for the canonical record; sibling repos carry companion entries.
 

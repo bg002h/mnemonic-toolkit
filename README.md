@@ -47,7 +47,7 @@ builds the same pinned tags with `cargo install --locked --git … --tag …`,
 which needs `cargo` + `git` + a C toolchain. The installer also builds from
 source where a Linux binary needs a newer glibc than the host has: the
 GUI needs **glibc ≥ 2.18** (x86_64 and aarch64) and x86_64 `md` needs **≥ 2.34**;
-`mnemonic`, `ms` and `mk` are static. On musl the GUI is always built from
+`mnemonic`, `ms`, `mk`, `mt` and `me` (and `md` on aarch64) are static. On musl the GUI is always built from
 source. The CLIs build on `rustc` ≥ 1.85
 (the toolkit MSRV); building the `mnemonic-gui` overlay needs **`rustc` ≥ 1.88**
 (its dependencies' MSRV), and on an older toolchain a source install
