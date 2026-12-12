@@ -257,6 +257,10 @@ The read-back reads a photo of the printed page. The kept sheet is a printed pag
 
 > The sheet did not read back. Type a to try again, or drop to keep no sheet (delete it as above):
 
+Without --best-effort-memory, if the photo check would need more memory than mr-sitting can keep locked (a default memory lock limit of 8 MiB), the sheet is not offered; the screen reads:
+
+> The recovery sheet is not offered on this computer: checking it needs more memory than mr-sitting can keep locked in RAM (\<os error\>). Every backup is already read back.
+
 **SI-WORDS:** (the skip taken only; one screen for each seed letter (a seed grown from a root shows its own words, never the root's; roots get no screen), titled "Seed \<L\> (\<person\>), not backed up", and one for the phone wallet, titled "Phone wallet (\<person\>), not backed up"; the words follow)
 
 > These are seed \<L\>'s words, shown once. To load a test signer later, write them down now; nothing checks them. Press Enter to go on.
@@ -1144,6 +1148,10 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 **ST-HARD-17:** (without --best-effort-memory, a `photo` or `camera` read in the read-back of the creator recovery sheet or of a holder kit, or Ctrl-O in the scan of `restore-sheet --scan` or of the creator sheet, whose decode needs more memory than can be locked; that read is refused, the run goes on at the same prompt)
 
 > This sheet picture cannot be read here: decoding it needs more memory than mr-sitting can keep locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. Use the scanner or type the records instead.
+
+**ST-HARD-18:** (without --best-effort-memory, on the approval route, when the photo check's probe is refused before SI-PHOTO's question; no question and no page, and the TUI waits for Enter)
+
+> The recovery sheet is not offered on this computer: checking it needs more memory than mr-sitting can keep locked in RAM (\<os error\>). Every backup is already read back.
 
 **ST-HARD-03:**
 
