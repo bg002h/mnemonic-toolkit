@@ -16,9 +16,9 @@ developer; assume bugs until external review happens.
 # m-format Constellation UltraQuickStart {.unnumbered}
 
 A two-page 3-card steel-backup recipe for a single-sig Bitcoin wallet. For
-the gentle ~42-page newcomer walkthrough see
+the gentle newcomer walkthrough see
 [`m-format-quickstart.pdf`](m-format-quickstart.pdf); for the comprehensive
-121-page reference see [`m-format-manual.pdf`](m-format-manual.pdf).
+reference see [`m-format-manual.pdf`](m-format-manual.pdf).
 
 ## Install
 

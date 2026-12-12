@@ -110,9 +110,18 @@ docker run --rm --network=none \
     cargo build --locked --offline --release \
       --target x86_64-unknown-linux-musl -p mnemonic-toolkit --bin mnemonic \
       --config '"'"'source.crates-io.replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
-      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".rev="95fdd1c5773bd918c574d2225787973f63e16a66"'"'"' \
-      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".rev="e4b37cb1a28649a99cf80a9ba661b6dc80059455"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".git="https://github.com/bg002h/mnemonic-secret"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".rev="b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".git="https://github.com/bg002h/mnemonic-transaction"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".rev="480bf3a3a3c9618242539c6ceb276ad1e402e994"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".replace-with="vendored-sources"'"'"' \
       --config '"'"'source.vendored-sources.directory="vendor"'"'"'
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
       -cf - -C target/x86_64-unknown-linux-musl/release mnemonic \
@@ -133,14 +142,14 @@ Notes on each load-bearing flag:
 - **`CFLAGS` / `CFLAGS_<triple>` `-ffile-prefix-map`** strips absolute paths from
   the libsecp256k1 objects compiled by `cc-rs` under `musl-gcc`.
 - **`SOURCE_DATE_EPOCH`** neutralizes `cc`'s `__DATE__` / `__TIME__`.
-- **The three-block job-scoped `[source]` activation is mandatory.** The
+- **The job-scoped `[source]` activation is mandatory.** The
   `vendor/` directory is committed but **inert** — there is **no committed
   `.cargo/config.toml [source]` block** (a committed root `[source]` block is
   repo-global via cargo's directory-ancestry config discovery and would bleed
   into every other cargo job). The redirect is activated **job-scoped** on the
-  build command via `cargo --config` (stable since 1.63). **All three
-  `cargo vendor`-emitted blocks are required** — dropping the
-  `source."git+…rev=95fdd1c5…"` git-fork block makes `cargo build --offline`
+  build command via `cargo --config` (stable since 1.63). **Every
+  git source Cargo.lock pins needs its own block (the miniscript fork, `md-codec`, `ms-codec` and `mnemonic-transaction`; `ci/repro/vendor-git-sources.txt` lists them)** — dropping the
+  `source."git+…rev=ff4732e5…"` block makes `cargo build --offline`
   **FAIL** (`can't checkout … offline mode`) or reach the live GitHub host,
   because the miniscript `[patch.crates-io]` git dep has its own
   `git+…?rev=…` source key not served by `source.crates-io`. An external
@@ -148,8 +157,8 @@ Notes on each load-bearing flag:
   `$CARGO_HOME/config.toml` carrying the verbatim `cargo vendor` output).
 - **`--locked --offline`** + the committed `vendor/` tree mean the compile
   touches **no live external git host** at build OR vendor time. The miniscript
-  fork (`rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66`, a
-  `[patch.crates-io]` entry at `Cargo.toml:28-29`) is a **named supply-chain
+  fork (`rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5`, a
+  `[patch.crates-io]` entry at `Cargo.toml:38-39`) is a **named supply-chain
   trust root** materialized into committed `vendor/` — a force-push or deletion
   of that rev upstream cannot break the build.
 
@@ -397,9 +406,18 @@ CFLAGS_aarch64_unknown_linux_musl="-ffile-prefix-map=/project=/build -ffile-pref
 cross build --locked --offline --release \
   --target aarch64-unknown-linux-musl -p mnemonic-toolkit --bin mnemonic \
   --config 'source.crates-io.replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".git="https://github.com/rust-bitcoin/rust-miniscript"' \
-  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".rev="95fdd1c5773bd918c574d2225787973f63e16a66"' \
-  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=95fdd1c5773bd918c574d2225787973f63e16a66".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
+  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
+  --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".git="https://github.com/bg002h/descriptor-mnemonic"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".rev="e4b37cb1a28649a99cf80a9ba661b6dc80059455"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".git="https://github.com/bg002h/mnemonic-secret"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".rev="b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".git="https://github.com/bg002h/mnemonic-transaction"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".rev="480bf3a3a3c9618242539c6ceb276ad1e402e994"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=480bf3a3a3c9618242539c6ceb276ad1e402e994".replace-with="vendored-sources"' \
   --config 'source.vendored-sources.directory="vendor"'
 
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
@@ -407,7 +425,7 @@ tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH
   | gzip -n -9 > mnemonic-<VER>-aarch64-linux-musl.tar.gz
 ```
 
-The same three-block `[source]` activation, the same `--locked --offline`, the
+The same `[source]` activation (the same git-source blocks), the same `--locked --offline`, the
 same gzip-pinned tar as the x86_64 leg. `cross` forwards the `--config` flags to
 the inner cargo; the committed `vendor/` (at `/project/vendor`) makes the build
 fully offline.

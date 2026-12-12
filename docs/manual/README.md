@@ -3,12 +3,13 @@
 > **⚠ DISCLAIMER — UNTESTED ALPHA SOFTWARE.** **This software has not yet been independently tested or audited. Do not use the m-format constellation to back up significant sums of money at this time — doing so is tantamount to asking to be rekt.** Use only with disposable amounts, on testnet, or for evaluation. Assume bugs until external review happens.
 
 Authored sources, build pipeline, and lint scaffolding for the
-m-format constellation end-user manual. The manual covers all four sibling
-formats: `mnemonic-toolkit` (binary `mnemonic`), `descriptor-mnemonic`
-(`md-cli`), `mnemonic-secret` (`ms-cli`), and the no-CLI sibling
-`mnemonic-key` (`mk-codec`, used as a Rust library).
+m-format constellation end-user manual. The manual covers the constellation's
+CLIs (chapters under `src/40-cli-reference/`): `mnemonic-toolkit` (binary
+`mnemonic`), `descriptor-mnemonic` (`md-cli`), `mnemonic-secret` (`ms-cli`),
+`mnemonic-key` (`mk-cli`), `mnemonic-transaction` (`mt-cli`),
+`mnemonic-engrave` (`me`), and `mr` and `mr-sitting` from mnemonic-refugium.
 
-Status: **v0.1 in development.** First tag will be `manual-v0.1.0`.
+Status: released as `manual-v*` tags (latest `manual-v0.4.0`).
 
 ## Building the manual
 
