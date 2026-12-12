@@ -102,7 +102,7 @@ Before importing the seed into a hot wallet, run
 this time using the values you just decoded — to confirm the cards
 agree with each other across the cross-binding (`policy_id_stub`).
 
-If `result: ok`, the bundle is intact. Import the seed into your
+If `result: ok` and the exit status is 0, the bundle is intact. Import the seed into your
 signing wallet of choice; import the descriptor into your watch-only
 wallet of choice. The
 [wallet-export workflow](#exporting-to-bitcoin-core-bip-388-sparrow-specter)

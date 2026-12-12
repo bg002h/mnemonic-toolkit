@@ -96,7 +96,8 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --md1 md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn
 ```
 
-The `result: ok` final line is the green light to begin stamping.
+The `result: ok` final line with exit status 0 is the green light to begin
+stamping.
 
 ## Step 4 — stamp the three plates
 
@@ -126,9 +127,14 @@ all three are recoverable from a small number of stamping mistakes.
 Crucially: don't trust your own typing. After stamping, re-decode
 each plate by reading the engraved characters and running them
 through `mnemonic verify-bundle` again — *with the same flags as
-Step 3*. If `result: ok`, the plate is faithful to the bundle. If a
-sub-check fails, the diagnostic names the failing card (e.g. `mk1_decode: error at position 47`)
-and you know which character to inspect.
+Step 3*. If `result: ok` and the exit status is 0, the plate is faithful
+to the bundle. If the exit status is 16, the plate has up to four wrong
+characters: `verify-bundle` repaired them, still printed `result: ok`, and
+does not say where they are. Run `mnemonic repair` on that card: its report
+names each wrong character (for instance `1 correction at position 37: 'q'
+-> 't'`), so you know which character to re-stamp. If a sub-check fails,
+the diagnostic names the failing check (for instance `mk1_decode: fail`);
+a card with more than four wrong characters cannot be repaired.
 
 Use a magnifier; eyes lie about `0` vs `o` and `1` vs `l`. The codec
 alphabet is *deliberately* chosen to exclude visually-similar

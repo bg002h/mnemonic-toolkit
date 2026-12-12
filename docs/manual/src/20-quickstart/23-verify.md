@@ -60,16 +60,28 @@ Each line is a discrete check. The four checks per card type are:
 | `md1_wallet_policy` | The md1 card was emitted in wallet-policy mode (vs. legacy descriptor mode). |
 | `md1_xpub_match` | The xpub bound in md1 matches the xpub re-derived from the seed. |
 
-Final line `result: ok` means the bundle is internally consistent
-and matches the seed. `result: mismatch` would mean one of the
-sub-checks failed; the failing line names the cause.
+Final line `result: ok` with exit status 0 means the bundle is
+internally consistent and matches the seed. `result: mismatch` would
+mean one of the sub-checks failed; the failing line names the cause.
+
+A card with a few wrong characters (up to four) is not a failure line.
+`verify-bundle` repairs it with the BCH error-correcting code, finishes
+the check on the repaired card, prints `result: ok`, and exits with
+status 16 and a note on stderr ("a damaged card was corrected by BCH
+error correction ... the plate is damaged -- run `mnemonic repair` on it
+and re-engrave it"). `result: ok` with exit status 16 is not a clean
+pass. `verify-bundle` never prints the position of a wrong character;
+run `mnemonic repair` on the card, whose report names each one, for
+instance `1 correction at position 37: 'q' -> 't'`.
 
 ## Why this matters before engraving
 
 Verification protects against three failure modes:
 
 1. **Transcription errors.** If you typed a card wrong from the
-   bundle output, `*_decode` fails — the BCH checksum catches it.
+   bundle output, the BCH checksum catches it: a few wrong characters
+   (up to four) are repaired and the run exits 16; more than that and
+   `*_decode` fails.
 2. **Wrong template / network.** If you bundled BIP-84 mainnet but
    typed `--scheme bip49` here, every `*_match` for the expected-
    xpub-side fails.
@@ -79,4 +91,4 @@ Verification protects against three failure modes:
    [recovery-paths workflow](#recovery-paths-by-damaged-card-scenario)).
 
 Run `verify-bundle` once after every bundle synthesis. If it returns
-`result: ok`, you are safe to engrave.
+`result: ok` and the exit status is 0, you are safe to engrave.

@@ -16,7 +16,8 @@ m-format constellation bundle, ordered by frequency.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `ms1_decode: error at position N` | Mis-stamped or mis-typed character at position N | Inspect that character against the original digital bundle; correct. |
+| `result: ok` but exit status 16, with a stderr note "a damaged card was corrected by BCH error correction" | A card has 1 to 4 wrong characters; `verify-bundle` repaired it and does not name them | Run `mnemonic repair` on the card: its report names each wrong character (`1 correction at position N: 'x' -> 'y'`). Re-stamp it. |
+| `ms1_decode: fail ...` (or `mk1_decode`, `md1_decode`) | More wrong characters than the code can repair (over 4), or not a card | Re-read the plate against the original digital bundle; run `mnemonic repair` on the card. |
 | `mk1_xpub_match: mismatch` | Wrong cosigner xpub bound to the slot, or wrong template/account/network | Re-derive the expected xpub from the slot's seed; if it differs from the mk1's xpub, the mk1 was bound for a different cosigner. |
 | `md1_xpub_match: mismatch` | md1 carries a different cosigner's xpub for the slot than the multisig set expects | Verify each cosigner's slot index; the md1 binds slot `@N` to a specific xpub and the verifier compares to the slot input. |
 | `policy_id_stub: mismatch` | Cards from different bundles mixed | Confirm all cards came from a single `mnemonic bundle` invocation. |
@@ -33,7 +34,7 @@ m-format constellation bundle, ordered by frequency.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Verifier passes on digital bundle but fails on engraved cards | Stamping error (e.g., `0` vs `o`) | Re-decode the engraved card; the BCH error position narrows to the offending character. |
+| Verifier passes on digital bundle but fails on engraved cards | Stamping error (e.g., `0` vs `o`) | Re-decode the engraved card; run `mnemonic repair` on it: its report names the offending character. |
 | Plate has a single ambiguous character | Glance bias (e.g., `s` could be `5`) | Use a magnifier; the codex32 / m-format alphabets exclude visually-similar characters but stamping artefacts can still confuse. |
 | Plate damaged beyond the BCH correction radius | Physical destruction beyond the codec's repair limit | Re-derive the card from the seed and re-stamp a fresh plate. |
 
