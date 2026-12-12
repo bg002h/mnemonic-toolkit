@@ -41,15 +41,21 @@ The chapters before this one cover the first three boxes
   or your own striking. Once all three plates are stamped, read the
   characters off each plate and run `mnemonic verify-bundle` with
   the steel-read strings (same `--ms1`/`--mk1`/`--md1` shape as
-  chapter 24). If `result: ok`, the set is engraved correctly; if a
-  sub-check fails (e.g., `mk1_decode: error at position 47`), the
-  diagnostic names the card and the character position so you know
-  which plate to re-strike.
+  chapter 24). If `result: ok` and the exit status is 0, the set is
+  engraved correctly. If the exit status is 16, `verify-bundle`
+  corrected a damaged card to reach `result: ok`: run
+  `mnemonic repair` on that card to see which characters are wrong,
+  then re-strike the plate. If a sub-check fails (e.g.,
+  `mk1_decode: fail mk1 BCH uncorrectable`), the line names the card
+  that could not be read: run `mnemonic repair` on it (it corrects up
+  to four wrong characters; an ms1 or md1 fails here even with one).
+  With more than four, re-read the plate against the original bundle.
 
 ## Where each plate goes
 
-The convention is colour-keyed. The `mnemonic-toolkit` engraving-
-card emission uses red for ms1, blue for mk1, green for md1:
+This guide colour-keys the plates: red for ms1, blue for mk1, green
+for md1. The colours are this guide's convention for telling the
+plates apart; the toolkit's engraving card does not print them:
 
 | Plate | Card | Strings to stamp | What it carries |
 |---|---|---|---|
@@ -58,8 +64,9 @@ card emission uses red for ms1, blue for mk1, green for md1:
 | **Green** | md1 | 3 | wallet policy + bound xpub |
 
 Use the *chunked* form (`ms10e ntrsq qqqqq qqqqq qqqqq qqqqq qqqqq qqcj9 sxraq 34v7f`)
-as the engraving guide — five-character groups separated by spaces
-align with the printed engraving cards.
+as the engraving guide — five-character groups separated by spaces,
+which `mnemonic bundle --group-size 5` prints (the default is
+unbroken strings).
 
 ## Geographic separation
 

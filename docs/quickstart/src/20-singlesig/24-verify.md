@@ -50,20 +50,29 @@ checksum verifies and the card parses. The `*_match` lines confirm
 the decoded content equals what the seed and template would produce
 at this network. `result: ok` on the final line is the green light.
 
-If something is wrong — a transcription typo, a flag mismatch with
-the original bundle, a card from a different wallet — the failing
+If something is wrong — a flag mismatch with the original bundle, a
+card from a different wallet, a damaged card — the failing
 sub-check names what disagrees and the run exits with a non-zero
 status.
 
 :::primer
-When a `*_decode` failure includes a *position* — for instance
-`mk1_decode: error at position 47` — the number is a 0-based index
-into the card string and pinpoints the single character whose
-checksum disagrees. This is the BCH code's locator output: a
-single-character error can be detected and located precisely. So
-"position 47" means look at character 47 of the failing card,
-re-stamp it, and re-run the check. You don't have to guess which
-character broke; the diagnostic names it.
+An **mk1** card with a few wrong characters (up to four) is not a failure
+line. `verify-bundle` repairs that card with the BCH error-correcting
+code, finishes the check on the repaired card, prints `result: ok`,
+and still exits with status 16 and a note on stderr that begins
+"a damaged card was corrected by BCH error correction" and ends
+"the plate is damaged -- run `mnemonic repair` on it and re-engrave
+it". So `result: ok` with
+exit status 16 is **not** a clean pass. Run `mnemonic repair` on the
+card: its report names each wrong character, for instance
+`1 correction at position 107: '5' -> '4'`, so you re-stamp that
+character and re-run the check. With more than four wrong characters
+the card cannot be repaired and `*_decode` fails, for instance
+`mk1_decode: fail mk1 BCH uncorrectable: long code: more than 4
+substitutions or pathological pattern`. An ms1 or md1 card with even
+one wrong character is not repaired: its `*_decode` line says `fail`
+and the run exits with status 2. Run `mnemonic repair` on that card
+too (it corrects up to four wrong characters) and re-stamp.
 :::
 
 ## Why this matters before engraving
@@ -72,8 +81,10 @@ Verification protects against three failure modes you do *not*
 want to discover after stamping steel:
 
 1. **Transcription errors.** A copy-paste typo flips one character.
-   The BCH checksum on the affected card catches it; `*_decode`
-   fails and the diagnostic names the position.
+   The BCH checksum on the affected card catches it: the check
+   exits with status 16 (an mk1 with up to four wrong characters,
+   repaired) or `*_decode` fails with status 2 (an ms1 or md1 with any
+   wrong character, or more than four wrong characters in any card).
 2. **Wrong template or network.** If you bundled `bip84` mainnet
    but mistakenly invoke `verify-bundle` with `--scheme bip49`,
    every `*_xpub_match` fails because the verifier re-derives at
@@ -83,6 +94,6 @@ want to discover after stamping steel:
    with an md1 from another. Mixed cards fail the cross-check.
 
 Run `verify-bundle` once after every bundle synthesis. If
-`result: ok`, you are safe to stamp.
+`result: ok` and the exit status is 0, you are safe to stamp.
 
 Onward: stamp the cards onto steel.

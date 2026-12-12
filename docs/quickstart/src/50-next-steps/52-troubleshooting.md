@@ -7,38 +7,46 @@ see the manual's
 ## 1. "I forgot `--threshold`"
 
 ```text
-error: a value is required for '--threshold <THRESHOLD>'
+error: --threshold required for multisig template 'wsh-sortedmulti'
 ```
+
+The command exits with status 2. The quoted template name is the one
+you passed.
 
 Multisig templates (`wsh-multi`, `wsh-sortedmulti`, `sh-wsh-multi`,
 `sh-wsh-sortedmulti`, `tr-multi-a`, `tr-sortedmulti-a`) require an
 explicit threshold `K`. Single-sig templates (`bip44`, `bip49`,
-`bip84`, `bip86`) do not.
+`bip84`, `bip86`) refuse one (exit 64).
 
 **Fix:** add `--threshold K` (with `1 ≤ K ≤ N ≤ 16`). For the 2-of-3
 walkthrough in [chapter 32](../30-multisig/32-bundle.md), `K = 2`.
 
-## 2. "verify-bundle says ms1_decode error at position N"
+## 2. "verify-bundle exits 16, or says a card is uncorrectable"
 
 ```text
-ms1_decode: error at position 27
+result: ok
+mnemonic: note: a damaged card was corrected by BCH error correction and the corrected value was used (exit bit 16); the plate is damaged -- run `mnemonic repair` on it and re-engrave it
 ```
 
-A character at position 27 of the ms1 string is wrong — typically a
-mis-stamped or mis-typed character on the engraved plate. The BCH
-checksum localised the failure to that one position; the m-format
-alphabet excludes visually-similar characters (`0` vs `o`, `1` vs
-`l`/`i`), so most errors trace to a stamping artefact rather than
-genuine confusion.
+Up to four wrong characters in an mk1 card are repaired for the check, so
+the run says `result: ok` while the exit status is 16. That is a
+damaged plate or a mis-typed character, not a clean pass.
 
-**Fix:** look at character N on the original digital bundle (or the
-re-derived ms1 from `mnemonic convert --from phrase=… --to ms1`),
-compare to the steel plate, and re-stamp that one character. Re-run
-`verify-bundle` after the correction.
+**Fix:** run `mnemonic repair` on the card (`mnemonic repair --mk1 <string>`,
+and likewise `--md1`; for an ms1 use `--ms1 @env:VAR` or `--ms1 -` so the
+secret stays off the command line). Its report names each wrong
+character, for instance `1 correction at position 107: '5' -> '4'`;
+compare to the steel plate and re-stamp that character. Re-run
+`verify-bundle` after the correction and expect exit status 0.
 
-The same pattern applies to `mk1_decode` and `md1_decode` failures —
-read the position N off the diagnostic, find that character on the
-plate, re-stamp.
+An ms1 or md1 card is not repaired for the check: even one wrong
+character fails its `*_decode` line (run `mnemonic repair` as above).
+With more than four wrong characters in any card a `*_decode` line fails,
+for example `mk1_decode: fail mk1 BCH uncorrectable: long code: more
+than 4 substitutions or pathological pattern`, and the run exits with
+status 2. Re-read the plate against the original digital bundle (or
+the ms1 re-derived with `mnemonic convert --from phrase=- --to ms1`)
+and correct the characters you find.
 
 ## 3. "Bitcoin Core won't import"
 
@@ -48,20 +56,23 @@ error: Descriptor not in canonical form
 
 Bitcoin Core 25+ accepts the toolkit's default `--format bitcoin-core`
 output directly; older Bitcoin Core versions need the v24 shape,
-and BIP-388 wallet-policy importers (Sparrow, Specter, Coldcard,
-Ledger) need a different format entirely.
+and the other wallets (Sparrow, Specter, Coldcard, Ledger) need a
+different format entirely.
 
 **Fix:** re-run `mnemonic export-wallet` with the format matched to
 the receiving software:
 
 - Bitcoin Core 25+ → `--format bitcoin-core` (default).
 - Bitcoin Core 24 → `--format bitcoin-core --bitcoin-core-version 24`.
-- Sparrow / Specter / Coldcard / Ledger → `--format bip388`.
+- Sparrow → `--format sparrow`.
+- Specter → `--format specter --wallet-name <NAME>` (the command asks
+  for the name and exits 2 without it).
+- Coldcard → `--format coldcard` (single-sig) or
+  `--format coldcard-multisig`.
+- Ledger and other BIP-388 wallet-policy importers → `--format bip388`.
 
-Note: `--format sparrow` and `--format specter` are reserved values
-that currently return a deferral stub — use `--format bip388` for
-those wallets and import via their BIP-388-aware path. The manual's
-[Exporting to Bitcoin Core / BIP-388 / Sparrow / Specter](../../../manual/src/30-workflows/37-wallet-export.md)
+`mnemonic export-wallet --help` lists every format. The manual's
+[Exporting to Bitcoin Core / BIP-388 / vendor formats](../../../manual/src/30-workflows/37-wallet-export.md)
 chapter covers the import-shape matrix.
 
 ## 4. "Wrong xpub for my wallet"
@@ -114,8 +125,9 @@ on its own is necessary but not sufficient.
    `md` / `ms` / `mk`, and any subcommand) is authoritative for the
    installed version.
 3. **Run `verify-bundle` on the engraved cards.** It is the single
-   most useful diagnostic — the BCH error-position diagnostic
-   names the failing card and the character offset.
+   most useful diagnostic — check the exit status as well as the
+   `result:` line (16 means a card needed repair), then run
+   `mnemonic repair` on that card to see which characters are wrong.
 
 For the full failure-mode matrix — bundle synthesis, verify-bundle,
 convert / recovery, engraving, wallet-export, and BIP-85 — see

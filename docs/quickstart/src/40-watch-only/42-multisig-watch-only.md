@@ -67,10 +67,13 @@ The cosigner writes down the xpub plus master fingerprint and
 hand-carries them (paper, QR, USB) to the coordinator. The phrase
 stays on the air-gapped machine.
 
-For BIP-87 paths (the default `--multisig-path-family` for the
-toolkit's multisig templates), the path is `m/87'/0'/0'`; for
-Coldcard / SeedSigner / older-Sparrow compatibility add
-`--multisig-path-family bip48` and the path becomes `m/48'/0'/0'/2'`.
+For BIP-87 paths (what `mnemonic bundle` picks for its multisig
+templates when you do not give `--multisig-path-family`), the path
+is `m/87'/0'/0'`, and `convert --scheme wsh-sortedmulti` derives
+there. For Coldcard / SeedSigner / older-Sparrow compatibility use
+BIP-48 instead: add `--path "m/48'/0'/0'/2'"` to the `convert`
+command (`convert` has no `--multisig-path-family` flag), and give
+the coordinator's `bundle` command `--multisig-path-family bip48`.
 
 ## Step 2 — coordinator builds the watch-only bundle
 
@@ -82,22 +85,30 @@ mnemonic bundle \
   --network mainnet \
   --scheme wsh-sortedmulti \
   --threshold 2 \
+  --multisig-path-family bip87 \
   --slot @0.xpub=<xpub-cosigner-0> --slot @0.fingerprint=<fingerprint-cosigner-0> \
   --slot @1.xpub=<xpub-cosigner-1> --slot @1.fingerprint=<fingerprint-cosigner-1> \
   --slot @2.xpub=<xpub-cosigner-2> --slot @2.fingerprint=<fingerprint-cosigner-2>
 ```
 
 Pass each cosigner's fingerprint from Step 1: a slot without one
-records `00000000` as that cosigner's master fingerprint.
+records `00000000` as that cosigner's master fingerprint. Without
+`--multisig-path-family` the toolkit picks BIP-87 anyway, but warns
+and exits with status 4 (see [chapter 32](../30-multisig/32-bundle.md));
+use `bip48` here if the cosigners derived their xpubs at the BIP-48
+path.
 
-The output is **4 cards**: 3 mk1 (one per cosigner's xpub + origin)
-and 1 md1 (the shared wallet policy `wsh(sortedmulti(2,@0,@1,@2))`).
-No ms1 cards — no secret material was passed.
+The output is **4 cards**: 3 mk1 (one per cosigner's xpub + origin,
+2 strings each) and 1 md1 (the shared wallet policy
+`wsh(sortedmulti(2,@0,@1,@2))`, 6 strings). No ms1 cards — no secret
+material was passed.
 
 For coordinator-side bundles that fan out to many cosigners and
 should not reveal each cosigner's master fingerprint, add
-`--privacy-preserving`; mk1s emit a zero-fingerprint placeholder
-that recovery software re-derives at import time.
+`--privacy-preserving`; the mk1 cards then leave the master
+fingerprint out (`mk decode` prints `origin_fingerprint:  (omitted,
+privacy-preserving mode)`), so keep each cosigner's fingerprint
+somewhere else for importing.
 
 ## Step 3 — each cosigner separately derives their own ms1
 

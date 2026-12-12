@@ -53,7 +53,10 @@ mnemonic bundle \
 Because the slot input is `xpub` rather than `phrase`, no entropy
 exists for the toolkit to encode — the output is **2 cards**: one
 mk1 (xpub + origin) and one md1 (wallet policy). No ms1, no secret
-material on stdout, no `warning: secret material` line.
+material on stdout, no `warning: secret material` line. Only the xpub
+was passed, so the mk1 records `00000000` as the master fingerprint;
+add `--slot @0.fingerprint=<fingerprint>` to record the real one
+(chapter 42 does this for multisig).
 
 The same `--scheme`, `--network`, and `--account` choices from
 [chapter 23](../20-singlesig/23-bundle.md) apply — the only
@@ -81,8 +84,8 @@ from the plates), turn it into the artifact your monitoring software
 wants — Bitcoin Core `importdescriptors` JSON, BIP-388 wallet
 policy, or a wallet-specific shape — using `mnemonic export-wallet`.
 The reference manual's
-[Exporting to Bitcoin Core / BIP-388 / Sparrow / Specter](../../../manual/src/30-workflows/37-wallet-export.md)
-chapter walks through the four output formats and their import
+[Exporting to Bitcoin Core / BIP-388 / vendor formats](../../../manual/src/30-workflows/37-wallet-export.md)
+chapter walks through the output formats and their import
 flows.
 
 Onward: the air-gapped multisig variant, where each cosigner

@@ -59,10 +59,11 @@ mnemonic bundle \
   --slot @0.phrase=@env:SEED_0 \
   --slot @1.phrase=@env:SEED_1 \
   --slot @2.phrase=@env:SEED_2 \
+  --multisig-path-family bip87 \
   --self-check
 ```
 
-Four flags carry the multisig-specific work:
+Five flags carry the multisig-specific work:
 
 - **`--scheme wsh-sortedmulti`** — the wallet's spending rule.
   `wsh-sortedmulti` is BIP-67-sorted segwit multisig; the emitted
@@ -73,7 +74,7 @@ Four flags carry the multisig-specific work:
   nested-segwit, `tr-…` taproot); `wsh-sortedmulti` is the
   conventional choice for new wallets.
 - **`--threshold 2`** — the K of K-of-N. Required for any multisig
-  template; ignored for single-sig. The toolkit enforces
+  template; refused for single-sig (exit 64). The toolkit enforces
   `1 ≤ K ≤ N ≤ 16`.
 - **`--slot @N.phrase=@env:SEED_N`** repeated three times — one slot per
   cosigner, indexed `@0` through `@2`. The slot index becomes the
@@ -82,6 +83,12 @@ Four flags carry the multisig-specific work:
   environment variable it names (`@env:`): `mnemonic` refuses a phrase
   typed on the command line (exit 8), and stdin (`=-`) carries only
   one phrase per command.
+- **`--multisig-path-family bip87`** — the derivation path the cosigner
+  keys come from: `m/87'/0'/0'`. The other value is `bip48`
+  (`m/48'/0'/0'/2'`). Leave the flag out and the toolkit still picks
+  BIP-87, but it prints a `warning:` asking you to check that your
+  wallet keeps its keys there and exits with status 4, so state the
+  choice. The path is recorded on the cards.
 - **`--self-check`** — re-parses the emitted bundle and verifies it
   round-trips. A built-in sanity check that catches encode/decode
   drift before the cards reach steel.
@@ -119,8 +126,8 @@ The companion `mnemonic verify-bundle` step (mirroring
 [chapter 24](../20-singlesig/24-verify.md)) takes the same four
 re-derivation flags plus one repetition per *string* in the
 output: three `--ms1` (3 cosigner secrets, 1 string each), six
-`--mk1` (3 mk1 cards, 2 strings each), and four `--md1` (1 md1
-card, ~4 strings for the longer wsh-sortedmulti descriptor). The
+`--mk1` (3 mk1 cards, 2 strings each), and six `--md1` (1 md1
+card, 6 strings for the longer wsh-sortedmulti descriptor). The
 flag-count tracks the chunked-string emission, not the seven-plate
 card count.
 

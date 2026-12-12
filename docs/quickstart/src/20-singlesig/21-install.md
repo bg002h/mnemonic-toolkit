@@ -34,9 +34,14 @@ md --version
 ms --version
 ```
 
-You should see a version line from each. `mnemonic --version`
-must report `0.8.0` or later — earlier versions used a different
-flag set than the rest of this guide.
+You should see a version line from each. The installer pins
+`mnemonic 0.111.0`, `md 0.23.0` and `ms 0.24.0` (`install.sh --list`
+prints every pin); an older `mnemonic` uses a different flag set than
+the rest of this guide.
+
+Chapter 26 also shows `mk decode`, which uses a fourth binary, `mk`.
+It is optional (`mnemonic convert` does the same job there); to
+install it, run the installer command above with `--only mk`.
 
 The reference manual's install chapter covers the other install
 paths.
