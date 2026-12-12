@@ -139,9 +139,10 @@ command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
 re-stamp. A card with more than four wrong characters is beyond `mnemonic
 repair` too: re-read the plate against the original bundle, or re-derive
-it from the seed and re-stamp. If an `*_xpub_match` or `policy_id_stub`
-sub-check fails instead, a typo is not the cause: the flags (template,
-network, account) are wrong, or the card belongs to another bundle.
+it from the seed and re-stamp. If an `*_xpub_match`, `*_path_match` or
+`*_origin_match` sub-check fails instead, a typo is not the cause: the flags
+(template, network, account) are wrong, or the card belongs to another
+bundle.
 
 Use a magnifier; eyes lie about `0` vs `o` and `1` vs `l`. The codec
 alphabet is *deliberately* chosen to exclude visually-similar
