@@ -45,8 +45,9 @@ six independent locations.
 
 The single rule: **each cosigner's seed reconstructs that
 cosigner's own ms1 and mk1**, and the md1 (the wallet policy) is
-derivable from all three xpubs plus the bundle's template. So recovery scenarios fan out from "how many seeds
-remain accessible, and is the threshold still met?".
+derivable from all three xpubs plus the bundle's template. So recovery
+scenarios fan out from "how many seeds remain accessible, and is the
+threshold still met?".
 
 | Lost / damaged | Wallet status | Recovery path |
 |---|---|---|

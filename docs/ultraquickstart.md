@@ -17,8 +17,8 @@ developer; assume bugs until external review happens.
 
 A two-page 3-card steel-backup recipe for a single-sig Bitcoin wallet. For
 the gentle newcomer walkthrough see
-[`m-format-quickstart.pdf`](m-format-quickstart.pdf); for the comprehensive
-reference see [`m-format-manual.pdf`](m-format-manual.pdf).
+[`m-format-quickstart.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/quickstart-v0.1.9/m-format-quickstart.pdf); for the comprehensive
+reference see [`m-format-manual.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/manual-v0.5.0/m-format-manual.pdf).
 
 ## Install
 
@@ -77,7 +77,9 @@ status 16 means a damaged card was repaired to reach `result: ok`: run
 `mnemonic repair` on it, which names each wrong character, and re-stamp it.
 A `*_decode: fail` line names a card that could not be read: run `mnemonic
 repair` on it (it corrects up to four wrong characters; an ms1 or md1 fails
-here even with one). With more than four, re-read the plate against the
+here even with one). For an ms1 card use `mnemonic repair --ms1 -` and paste
+the card on stdin, so the seed stays off the command line. With more than
+four, re-read the plate against the
 original bundle.
 
 ## Stamp + separate

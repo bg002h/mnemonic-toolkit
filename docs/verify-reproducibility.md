@@ -149,10 +149,11 @@ Notes on each load-bearing flag:
   into every other cargo job). The redirect is activated **job-scoped** on the
   build command via `cargo --config` (stable since 1.63). **Every
   git source Cargo.lock pins needs its own block (the miniscript fork, `md-codec`, `ms-codec` and `mnemonic-transaction`; `ci/repro/vendor-git-sources.txt` lists them)** — dropping the
-  `source."git+…rev=ff4732e5…"` block makes `cargo build --offline`
+  block for any one of those git sources (for the miniscript fork, its
+  `source."git+…rev=ff4732e5…"` block) makes `cargo build --offline`
   **FAIL** (`can't checkout … offline mode`) or reach the live GitHub host,
-  because the miniscript `[patch.crates-io]` git dep has its own
-  `git+…?rev=…` source key not served by `source.crates-io`. An external
+  because each git source (the miniscript `[patch.crates-io]` git dep among
+  them) has its own `git+…?rev=…` source key not served by `source.crates-io`. An external
   rebuilder MUST pass the same `--config` overrides (or use an isolated
   `$CARGO_HOME/config.toml` carrying the verbatim `cargo vendor` output).
 - **`--locked --offline`** + the committed `vendor/` tree mean the compile

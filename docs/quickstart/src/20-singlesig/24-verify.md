@@ -65,14 +65,17 @@ and still exits with status 16 and a note on stderr that begins
 it". So `result: ok` with
 exit status 16 is **not** a clean pass. Run `mnemonic repair` on the
 card: its report names each wrong character, for instance
-`1 correction at position 107: '5' -> '4'`, so you re-stamp that
-character and re-run the check. With more than four wrong characters
+`1 correction at position 107: '5' -> '4'` (counted from the character
+after `mk1`, starting at 0; compare with the corrected string `repair`
+prints), so you re-stamp that character and re-run the check. With more than four wrong characters
 the card cannot be repaired and `*_decode` fails, for instance
 `mk1_decode: fail mk1 BCH uncorrectable: long code: more than 4
 substitutions or pathological pattern`. An ms1 or md1 card with even
 one wrong character is not repaired: its `*_decode` line says `fail`
 and the run exits with status 2. Run `mnemonic repair` on that card
-too (it corrects up to four wrong characters) and re-stamp.
+too (it corrects up to four wrong characters) and re-stamp. For an ms1
+card run `mnemonic repair --ms1 -` and paste the card on stdin, so the
+seed stays off the command line.
 :::
 
 ## Why this matters before engraving
