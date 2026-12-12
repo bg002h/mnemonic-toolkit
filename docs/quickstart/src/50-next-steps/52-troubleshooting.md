@@ -28,7 +28,7 @@ result: ok
 mnemonic: note: a damaged card was corrected by BCH error correction and the corrected value was used (exit bit 16); the plate is damaged -- run `mnemonic repair` on it and re-engrave it
 ```
 
-Up to four wrong characters in a card are repaired for the check, so
+Up to four wrong characters in an mk1 card are repaired for the check, so
 the run says `result: ok` while the exit status is 16. That is a
 damaged plate or a mis-typed character, not a clean pass.
 
@@ -39,7 +39,9 @@ character, for instance `1 correction at position 107: '5' -> '4'`;
 compare to the steel plate and re-stamp that character. Re-run
 `verify-bundle` after the correction and expect exit status 0.
 
-With more than four wrong characters a `*_decode` line fails instead,
+An ms1 or md1 card is not repaired for the check: even one wrong
+character fails its `*_decode` line (run `mnemonic repair` as above).
+With more than four wrong characters in any card a `*_decode` line fails,
 for example `mk1_decode: fail mk1 BCH uncorrectable: long code: more
 than 4 substitutions or pathological pattern`, and the run exits with
 status 2. Re-read the plate against the original digital bundle (or

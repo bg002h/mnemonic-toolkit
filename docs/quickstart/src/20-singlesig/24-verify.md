@@ -51,13 +51,13 @@ the decoded content equals what the seed and template would produce
 at this network. `result: ok` on the final line is the green light.
 
 If something is wrong — a flag mismatch with the original bundle, a
-card from a different wallet, a card too damaged to read — the failing
+card from a different wallet, a damaged card — the failing
 sub-check names what disagrees and the run exits with a non-zero
 status.
 
 :::primer
-A card with a few wrong characters (up to four) is not a failure
-line. `verify-bundle` repairs the card with the BCH error-correcting
+An **mk1** card with a few wrong characters (up to four) is not a failure
+line. `verify-bundle` repairs that card with the BCH error-correcting
 code, finishes the check on the repaired card, prints `result: ok`,
 and still exits with status 16 and a note on stderr that begins
 "a damaged card was corrected by BCH error correction" and ends
@@ -69,7 +69,10 @@ card: its report names each wrong character, for instance
 character and re-run the check. With more than four wrong characters
 the card cannot be repaired and `*_decode` fails, for instance
 `mk1_decode: fail mk1 BCH uncorrectable: long code: more than 4
-substitutions or pathological pattern`.
+substitutions or pathological pattern`. An ms1 or md1 card with even
+one wrong character is not repaired: its `*_decode` line says `fail`
+and the run exits with status 2. Run `mnemonic repair` on that card
+too (it corrects up to four wrong characters) and re-stamp.
 :::
 
 ## Why this matters before engraving
@@ -79,8 +82,9 @@ want to discover after stamping steel:
 
 1. **Transcription errors.** A copy-paste typo flips one character.
    The BCH checksum on the affected card catches it: the check
-   exits with status 16 (a few wrong characters, repaired) or
-   `*_decode` fails (too many to repair).
+   exits with status 16 (an mk1 with up to four wrong characters,
+   repaired) or `*_decode` fails with status 2 (an ms1 or md1 with any
+   wrong character, or more than four wrong characters in any card).
 2. **Wrong template or network.** If you bundled `bip84` mainnet
    but mistakenly invoke `verify-bundle` with `--scheme bip49`,
    every `*_xpub_match` fails because the verifier re-derives at

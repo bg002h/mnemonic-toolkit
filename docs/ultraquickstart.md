@@ -75,7 +75,10 @@ The phrase comes on stdin and the `ms1` card from the `MS1` environment
 variable (`@env:MS1`). `result: ok` with exit status 0 → safe to stamp. Exit
 status 16 means a damaged card was repaired to reach `result: ok`: run
 `mnemonic repair` on it, which names each wrong character, and re-stamp it.
-A `*_decode: fail` line means the card is too damaged to repair.
+A `*_decode: fail` line names a card that could not be read: run `mnemonic
+repair` on it (it corrects up to four wrong characters; an ms1 or md1 fails
+here even with one). With more than four, re-read the plate against the
+original bundle.
 
 ## Stamp + separate
 

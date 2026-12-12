@@ -47,7 +47,9 @@ The chapters before this one cover the first three boxes
   `mnemonic repair` on that card to see which characters are wrong,
   then re-strike the plate. If a sub-check fails (e.g.,
   `mk1_decode: fail mk1 BCH uncorrectable`), the line names the card
-  that is too damaged to read.
+  that could not be read: run `mnemonic repair` on it (it corrects up
+  to four wrong characters; an ms1 or md1 fails here even with one).
+  With more than four, re-read the plate against the original bundle.
 
 ## Where each plate goes
 
