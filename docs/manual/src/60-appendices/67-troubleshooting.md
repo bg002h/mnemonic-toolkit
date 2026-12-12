@@ -16,8 +16,8 @@ m-format constellation bundle, ordered by frequency.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `result: ok` but exit status 16, with a stderr note "a damaged card was corrected by BCH error correction" | A card has 1 to 4 wrong characters; `verify-bundle` repaired it and does not name them | Run `mnemonic repair` on the card: its report names each wrong character (`1 correction at position N: 'x' -> 'y'`). Re-stamp it. |
-| `ms1_decode: fail ...` (or `mk1_decode`, `md1_decode`) | More wrong characters than the code can repair (over 4), or not a card | Re-read the plate against the original digital bundle; run `mnemonic repair` on the card. |
+| `result: ok` but exit status 16, with a stderr note "a damaged card was corrected by BCH error correction" | An mk1 card has 1 to 4 wrong characters; `verify-bundle` repaired it and does not name them | Run `mnemonic repair --mk1` on the card: its report names each wrong character (`1 correction at position N: 'x' -> 'y'`). Re-stamp it. |
+| `ms1_decode: fail ...` (or `mk1_decode`, `md1_decode`) | A wrong character in an ms1 or md1 card (`verify-bundle` repairs only mk1), or more than 4 in an mk1, or not a card | Run `mnemonic repair --ms1` / `--md1` / `--mk1` on the card; it names each wrong character (up to 4). If repair also fails, re-read the plate against the original digital bundle or re-derive it. |
 | `mk1_xpub_match: mismatch` | Wrong cosigner xpub bound to the slot, or wrong template/account/network | Re-derive the expected xpub from the slot's seed; if it differs from the mk1's xpub, the mk1 was bound for a different cosigner. |
 | `md1_xpub_match: mismatch` | md1 carries a different cosigner's xpub for the slot than the multisig set expects | Verify each cosigner's slot index; the md1 binds slot `@N` to a specific xpub and the verifier compares to the slot input. |
 | `policy_id_stub: mismatch` | Cards from different bundles mixed | Confirm all cards came from a single `mnemonic bundle` invocation. |

@@ -148,7 +148,8 @@ shared md1 in the right position.
 
 `result: ok` with exit status 0 means all three personal sets check out
 and the shared md1 binds the right xpubs at the right cosigner positions.
-Exit status 16 means a card was damaged and repaired: see
+Exit status 16 means a card was damaged and repaired (mk1 only; an ms1 or
+md1 error is `result: mismatch`, exit 2): see
 [Verifying a bundle](#verifying-a-bundle).
 
 ## Step 4 — stamp each cosigner's set

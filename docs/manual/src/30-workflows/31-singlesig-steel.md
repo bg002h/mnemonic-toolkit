@@ -23,14 +23,14 @@ on an air-gapped device.
 flowchart TD
   A[Generate fresh BIP-39 phrase<br/>on air-gapped device] --> B[Run mnemonic bundle]
   B --> C[Run mnemonic verify-bundle<br/>against the printed output]
-  C --> D{verify-bundle<br/>result: ok?}
+  C --> D{verify-bundle<br/>result: ok and exit 0?}
   D -- no --> A
   D -- yes --> E[Stamp ms1 on plate 1<br/>red / secret card]
   E --> F[Stamp mk1 on plate 2<br/>blue / key card]
   F --> G[Stamp md1 on plate 3<br/>green / descriptor card]
   G --> H[Re-decode each engraved plate<br/>with mnemonic verify-bundle]
-  H --> I{verify-bundle<br/>still ok?}
-  I -- no --> J[Locate stamping error<br/>via BCH error position]
+  H --> I{verify-bundle<br/>result: ok and exit 0?}
+  I -- no --> J[Run mnemonic repair on the<br/>flagged card, re-stamp it]
   J --> H
   I -- yes --> K[Geographic separation<br/>of the three plates]
 ```
@@ -128,13 +128,17 @@ Crucially: don't trust your own typing. After stamping, re-decode
 each plate by reading the engraved characters and running them
 through `mnemonic verify-bundle` again — *with the same flags as
 Step 3*. If `result: ok` and the exit status is 0, the plate is faithful
-to the bundle. If the exit status is 16, the plate has up to four wrong
+to the bundle. If the exit status is 16, an mk1 plate has up to four wrong
 characters: `verify-bundle` repaired them, still printed `result: ok`, and
-does not say where they are. Run `mnemonic repair` on that card: its report
-names each wrong character (for instance `1 correction at position 37: 'q'
--> 't'`), so you know which character to re-stamp. If a sub-check fails,
-the diagnostic names the failing check (for instance `mk1_decode: fail`);
-a card with more than four wrong characters cannot be repaired.
+does not say where they are. If a sub-check fails (for instance
+`ms1_decode: fail` or `mk1_decode: fail`), the plate has wrong characters
+that `verify-bundle` did not repair (any error in ms1 or md1; more than
+four in mk1). In both cases run `mnemonic repair --mk1`/`--ms1`/`--md1` on
+that card: its report names each wrong character, up to four (for instance
+`1 correction at position 37: 'q' -> 't'`), so you know which character to
+re-stamp. A card with more than four wrong characters is beyond `mnemonic
+repair` too: re-read the plate against the original bundle, or re-derive
+it from the seed and re-stamp.
 
 Use a magnifier; eyes lie about `0` vs `o` and `1` vs `l`. The codec
 alphabet is *deliberately* chosen to exclude visually-similar
