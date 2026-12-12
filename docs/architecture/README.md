@@ -23,7 +23,7 @@ and consumes some of the same codecs. SeedHammer firmware internals have a separ
 | [mnemonic-toolkit](../../crates) | `mnemonic-toolkit` (`mnemonic`); `wc-codec` | Multi-format bundle, restore, verify and repair workflows; wallet import and export; the public word-card engine; the manuals |
 | [mnemonic-transaction](https://github.com/bg002h/mnemonic-transaction/tree/main/crates) | `mt-codec`; `mt-cli` (`mt`) | The `mt1` signed-transaction backup implementation. CLI: input validation, refusals, optional read-only node observations |
 | [mnemonic-engrave](https://github.com/bg002h/mnemonic-engrave/tree/master/crates) | `mnemonic-engrave` (`me`); `mnemonic-io-lib`; Go `preview` | Host delivery: classification, NDEF, public bundles, sealed and systemwide containers, preview. Shared I/O mechanisms. The normative `mt1` specification and its independent vector generator |
-| [mnemonic-gui](https://github.com/bg002h/mnemonic-gui/tree/master/src) | `mnemonic-gui` (`mnemonic-gui`, `gui-render`) | An egui front end that drives the `mnemonic`, `md`, `ms` and `mk` CLIs |
+| [mnemonic-gui](https://github.com/bg002h/mnemonic-gui/tree/master/src) | `mnemonic-gui` (`mnemonic-gui`, `gui-render`) | An egui front end that drives the `mnemonic`, `md`, `ms`, `mk`, `mt`, `me` and `mr` CLIs |
 
 Codec crates own representations and format operations. CLIs own parsing, policy,
 streams, diagnostics and exit codes. A crate directory is not always its package
@@ -35,7 +35,10 @@ before choosing a package selector or assuming a CLI operation is a library API.
 ```mermaid
 flowchart LR
   GUI["mnemonic-gui"] -->|"subprocess"| CLIS["ms / mk / md CLIs"]
+  GUI -->|"subprocess"| MT
+  GUI -->|"subprocess"| ME
   GUI -->|"subprocess + linked library"| TK["mnemonic (toolkit)"]
+  TK -->|"mt-cli library"| MT
   TK --> CODECS["ms / mk / md codecs"]
   CLIS --> CODECS
   TK --> WC["wc-codec"]
@@ -55,7 +58,7 @@ and `mnemonic-io-lib`, which supplies channel, file-descriptor, observation, rec
 remedy, exit and write mechanisms. Callers keep classification, refusal and output policy, so sharing
 it does not make exit codes or secret handling identical. Beyond that: `mk` also
 links `md-codec`, `md` links `mk-codec`, the toolkit links the `ms`, `mk`, `md` and
-word-card codecs, and `me` links the `ms`, `mk`, `md` and `mt` codecs.
+word-card codecs and the `mt-cli` library (with `mt-codec`, for `mnemonic repair --mt1`), and `me` links the `ms`, `mk`, `md` and `mt` codecs.
 
 Each consumer pins codecs on its own (registry version, git revision or vendored
 source), so it may resolve a different codec than a sibling checkout builds. Read the
