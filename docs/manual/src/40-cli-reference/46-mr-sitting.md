@@ -185,7 +185,9 @@ With the skip taken, no backup is made: SI-WORDS runs instead of SI-7. Otherwise
 
 **SI-7a:** (heading "Make and check every backup"; `<n>` is the number of items of the finalized inventory)
 
-> This wallet needs \<n\> backups, listed by kit. Make each one now, on paper or steel, and read it back here. Refugium Wallet receives the wallet only when every backup has been read back. A photo can be an extra copy, never the only one.
+> This wallet needs \<n\> backups, listed by kit. Make each one now, on paper or steel, and read it back here. Refugium Wallet receives the wallet only when every backup has been read back; only a printed public item's read-back can be skipped. A photo can be an extra copy, never the only one.
+
+The clause "; only a printed public item's read-back can be skipped" is said only when the approval's `receipt_states` names "printed-not-read-back"; with an approval that does not, the sentence ends "read back." and no read-back can be skipped.
 
 Then one line per item, in inventory order:
 
@@ -213,7 +215,31 @@ Anything else repeats the question as "Press Enter for paper, or type steel or b
 
 > Extra key plate \<item label\>: store it with seed \<L\>'s plate, never with its own seed's.
 
-SI-7d makes the paper copies one at a time, in list order. A secret item shows its words and ms1 string (ST-PL-01, below) and, after Enter, reads the backup back at once: the read-back question, the scan-or-type prompt (ST-PL-03; in the full-screen view the seed form, "Use \<title\>. Scan its ms1 or CompactSeedQR (hex scanner, or type raw12/raw24 for binary). Or type its <12 or 24> words from the paper or steel, not from memory.") and the passphrase typed again (ST-PL-15, ST-PL-16). A public item is shown and then read back by scan or by typing its strings; a label plate is read back the same way, its strings compared exactly. The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "COULD NOT READ SEED". The verb in the read-back question and in the Differs texts follows the medium: "written" and "write it again" for paper, "engraved" and "engrave it again" for steel.
+In the full-screen view, with the RAM-only folder, paper (or both) is followed by:
+
+> Print the public cards and key plates now, each kit on its own page(s) with each item's QR code? Type print to print them, or press Enter to write them by hand:
+
+Enter writes them by hand; anything else repeats the question. After print, the screen "Print the public backups" reads:
+
+> Open \<path\> in a local offline viewer and print every page: each kit starts on a new page. Close the viewer and press Enter to remove the RAM copy.
+
+and after Enter removes the RAM copy:
+
+> The printed pages are the paper copies of the public items. Each item is read back from its page in list order: scan its QR code or type its string.
+
+SI-7d makes the paper copies one at a time, in list order. A secret item shows its words and ms1 string (ST-PL-01, below) and, after Enter, reads the backup back at once: the read-back question, the scan-or-type prompt (ST-PL-03; in the full-screen view the seed form, "Use \<title\>. Scan its ms1 or CompactSeedQR (hex scanner, or type raw12/raw24 for binary). Or type its <12 or 24> words from the paper or steel, not from memory.") and the passphrase typed again (ST-PL-15, ST-PL-16). A public item is shown and then read back by scan or by typing its strings; a label plate is read back the same way, its strings compared exactly.
+
+A printed item reads:
+
+> backup "\<label\>" for \<kit\> is on the printed page for \<kit\>: \<value\>. Press Enter if it is on that page, or type hand to write it by hand instead:
+
+then the first-try read-back prompt:
+
+> scan the QR code of "\<label\>" on its printed page, or type its strings, then press Enter; or type skip to leave it unchecked:
+
+Type skip at that prompt to leave the item unchecked; the end screen names it. The skip is offered only when the approval was made by a Refugium Wallet that takes a skipped item; with an older one every printed prompt is the one without skip. Import such a result in that Refugium Wallet or a newer one: an older one refuses it. A mismatch offers a, e or q as for any public item, and skip is then no longer offered; hand or e shows the hand texts.
+
+The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "COULD NOT READ SEED". The verb in the read-back question and in the Differs texts follows the medium: "written" and "write it again" for paper, "engraved" and "engrave it again" for steel.
 
 **SI-7d, read-back question:** (\<label\> is the item's label)
 
@@ -249,6 +275,8 @@ SI-7e makes the steel copies after all paper copies: the `Plates password` and `
 
 > Every backup has been read back. Also make the recovery sheet, one printed page with every seed of this sitting? It is an extra copy only, never a backup by itself: anyone who has it can spend from every refuge, whatever the number of keys a path needs, and can spend as the heirs too. The photo taken to check it is a copy of every seed on it: delete that photo after the check from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from the drive and from any computer that copied it. Type sheet to make it, or press Enter for no:
 
+If the holder skipped the read-back of a printed public item (D28), the first sentence reads "Every backup has been read back, except the printed public items whose read-back you skipped." and the withheld-sheet text of ST-HARD-18 ends "Every backup is already read back, except the printed public items whose read-back you skipped."
+
 `sheet` runs the screens "Private recovery sheet" and the creator read-back. The viewer line reads:
 
 > Open \<path\> in a local offline viewer and print one page. Close the viewer and press Enter to remove the RAM copy.
@@ -260,6 +288,8 @@ The read-back reads a photo of the printed page. The kept sheet is a printed pag
 Without --best-effort-memory, if the photo check would need more memory than mr-sitting can keep locked (a default memory lock limit of 8 MiB), the sheet is not offered; the screen reads:
 
 > The recovery sheet is not offered on this computer: checking it needs more memory than mr-sitting can keep locked in RAM (\<os error\>). Every backup is already read back.
+
+After a D28 skip that sentence is "Every backup is already read back, except the printed public items whose read-back you skipped."
 
 **SI-WORDS:** (the skip taken only; one screen for each seed letter (a seed grown from a root shows its own words, never the root's; roots get no screen), titled "Seed \<L\> (\<person\>), not backed up", and one for the phone wallet, titled "Phone wallet (\<person\>), not backed up"; the words follow)
 
@@ -340,6 +370,10 @@ With swap active it reads "... your printer's queue and this computer's disk (sw
 Then, with no skip:
 
 > Every backup was read back. In Refugium Wallet, open the wallet. At your leisure, load each signing device and register it; Refugium Wallet says which backup each device is loaded from. Each kit's notes are printed from Refugium Wallet (Print kit notes): add them to the kits (beside a sealed bag, never inside it) before handing them over.
+
+If the holder skipped the read-back of a printed public item (D28), the first sentence reads:
+
+> Every backup was read back except these printed public items, whose read-back you skipped: \<kit\> · \<label\>[; \<kit\> · \<label\> ...]. Before you hand over a kit, check by eye that each of them is on its kit's printed page. In Refugium Wallet, open the wallet. At your leisure, load each signing device and register it; Refugium Wallet says which backup each device is loaded from. Each kit's notes are printed from Refugium Wallet (Print kit notes): add them to the kits (beside a sealed bag, never inside it) before handing them over.
 
 With the skip:
 
@@ -1160,6 +1194,8 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 **ST-HARD-18:** (without --best-effort-memory, on the approval route, when the photo check's probe is refused before SI-PHOTO's question; no question and no page, and the TUI waits for Enter)
 
 > The recovery sheet is not offered on this computer: checking it needs more memory than mr-sitting can keep locked in RAM (\<os error\>). Every backup is already read back.
+
+After a D28 skip that sentence is "Every backup is already read back, except the printed public items whose read-back you skipped."
 
 **ST-HARD-03:**
 
