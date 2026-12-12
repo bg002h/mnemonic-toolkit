@@ -28,7 +28,8 @@ mnemonic --version
 ```
 
 The installer fetches the pinned, checksummed releases of `mnemonic`, `md`,
-`ms` and `mk` (the recover step below uses `md`). To build from source
+`ms`, `mk`, `mt` and `me` (the recover step below uses `md`); add
+`--only mnemonic,md,ms,mk` for just the four. To build from source
 instead, see the manual's install chapter: a bare `cargo install --git`
 without `--tag` builds an unreleased branch.
 
@@ -50,8 +51,10 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 phrase, an `ms1` card or a passphrase typed on the command line (exit 8),
 because other processes can read a command line.
 
-Output: three card strings (`ms1…`, `mk1…`, `md1…`) plus a chunked-form
-engraving guide. Each card has its own BCH error-correcting checksum.
+Output: three card strings (`ms1…`, `mk1…`, `md1…`) plus a summary of the
+bundle on stderr; add `--group-size 5` for the chunked form (five-character
+groups) that is easier to stamp. Each card has its own BCH error-correcting
+checksum.
 
 ## Verify (before stamping)
 
@@ -69,9 +72,10 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
 
 The phrase comes on stdin and the `ms1` card from the `MS1` environment
-variable (`@env:MS1`). `result: ok` → safe to stamp. A `*_decode: error at position N` line names
-the single character whose checksum disagrees — re-stamp character `N` of
-the failing card.
+variable (`@env:MS1`). `result: ok` with exit status 0 → safe to stamp. Exit
+status 16 means a damaged card was repaired to reach `result: ok`: run
+`mnemonic repair` on it, which names each wrong character, and re-stamp it.
+A `*_decode: fail` line means the card is too damaged to repair.
 
 ## Stamp + separate
 

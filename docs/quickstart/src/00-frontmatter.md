@@ -49,7 +49,7 @@ order — the worked examples build on each other.
 This is not the full reference. For exhaustive coverage of every
 CLI flag, every supported descriptor type, the BIP-85 child-secret
 flow, taproot multisig, or recovery edge cases, see the
-**reference manual** (`docs/manual/`) — a 129-page sibling document
-that this Quick Start cross-references.
+**reference manual** (`docs/manual/`) — a book-length sibling
+document that this Quick Start cross-references.
 
 Onward to the foundations.

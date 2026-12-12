@@ -16,8 +16,8 @@ chapter onto three cards, one per concept.
   `mk1` cards you can rebuild the public side of a wallet.
 - **`md1` — the descriptor card.** Carries the wallet's spending
   rule as a BIP-388 wallet policy — a *template* (e.g.
-  `wsh(sortedmulti(2,@0/**,@1/**,@2/**))`) plus *one* bound xpub
-  for the slot this card represents. With the `md1` card you know
+  `wsh(sortedmulti(2,@0/**,@1/**,@2/**))`) plus the bound xpub of
+  every slot (one for single-sig, three for 2-of-3). With the `md1` card you know
   what kind of wallet to recover into.
 
 ## What each card answers
@@ -26,7 +26,7 @@ chapter onto three cards, one per concept.
 |---|---|---|
 | **`ms1`** | BIP-39 entropy | "What were the seed words?" |
 | **`mk1`** | xpub + origin (master fingerprint + BIP path) | "What public key did the wallet use, and at which derivation?" |
-| **`md1`** | wallet policy (template + one bound xpub) | "What was the wallet's *spending rule* — single-sig? 2-of-3 multisig?" |
+| **`md1`** | wallet policy (template + every slot's bound xpub) | "What was the wallet's *spending rule* — single-sig? 2-of-3 multisig?" |
 
 For a **single-signature** wallet you produce one of each: one
 `ms1`, one `mk1`, one `md1`. For a **2-of-3 multisig** the secret

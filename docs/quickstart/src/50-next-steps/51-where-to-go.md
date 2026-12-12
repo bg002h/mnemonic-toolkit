@@ -24,8 +24,8 @@ full, including operational variants this Quick Start skipped:
   — exhaustive damage matrix, including partial-card-damage handling.
 - [Migration from BIP-39 / Shamir / SeedQR](../../../manual/src/30-workflows/36-migration.md)
   — moving an existing wallet onto m-format steel.
-- [Exporting to Bitcoin Core / BIP-388 / Sparrow / Specter](../../../manual/src/30-workflows/37-wallet-export.md)
-  — the four wallet-export shapes and their import flows.
+- [Exporting to Bitcoin Core / BIP-388 / vendor formats](../../../manual/src/30-workflows/37-wallet-export.md)
+  — the wallet-export formats and their import flows.
 - [BIP-85 child-seed derivation](../../../manual/src/30-workflows/38-bip85-children.md)
   — generating child seeds (BIP-39, WIF, xprv, DICE) from a master.
 
