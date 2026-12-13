@@ -75,10 +75,13 @@ const WSH_MULTI_DIVERGENT_CHAIN0_IDX0_GOLDEN: &str =
 // (`prop_backup_restore_roundtrip.rs`). Origin `/48h/0h/0h/2h` is OPAQUE
 // metadata (the toolkit does no purpose/depth validation; derivation uses
 // xpub + `/0/i`, and Core's `deriveaddresses` ignores origins) — so it is
-// used verbatim for every shape, single-sig and taproot included.
-const K0: &str = "[11111111/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
-const K1: &str = "[22222222/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-const K2: &str = "[33333333/48h/0h/0h/2h]xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB";
+// used verbatim for every shape, single-sig and taproot included. The origin
+// FINGERPRINT is not opaque: these xpubs are depth-0 keys, and mk1 refuses to
+// make a card whose origin fingerprint is not the depth-0 key's own, so each
+// fingerprint is that key's own (41d63b50 / 3442193e / bd16bee5).
+const K0: &str = "[41d63b50/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
+const K1: &str = "[3442193e/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+const K2: &str = "[bd16bee5/48h/0h/0h/2h]xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB";
 
 struct Shape {
     label: &'static str,
