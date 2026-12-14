@@ -10,6 +10,11 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `address derivation` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `ALPHABET (bech32)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Alternative (use-site)` | [md-codec Rust API](#md-codec-rust-api) |
+| `authoring::encode_md1_string` | [md-codec Rust API](#md-codec-rust-api) |
+| `authoring::encode_payload` | [md-codec Rust API](#md-codec-rust-api) |
+| `authoring::split` | [md-codec Rust API](#md-codec-rust-api) |
+| `authoring::validate` | [md-codec Rust API](#md-codec-rust-api) |
+| `AuthoringError` | [md-codec Rust API](#md-codec-rust-api) |
 | `auto-dispatch` | [md1 Wire Format](#md1-wire-format) |
 | `base58check` | [Network and Addressing](#network-and-addressing) |
 | `BCH code` | [codex32 and BCH](#codex32-and-bch) |
@@ -282,6 +287,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Md1EncodingId` | [md1 Wire Format](#md1-wire-format) |
 | `md1` | [Introduction](#introduction) |
 | `md1_xpub_match` | [Anti-Collision Invariants](#anti-collision-invariants) |
+| `md_codec::authoring` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::bitstream` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::canonicalize` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::canonical_origin` | [md-codec Rust API](#md-codec-rust-api) |
@@ -368,6 +374,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `origin path` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `OriginPath` | [md1 Wire Format](#md1-wire-format) |
 | `OriginPathOverrides TLV` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
+| `pack_account_key` | [md-codec Rust API](#md-codec-rust-api) |
 | `parse_cosigners_file` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `parse_cosigner_spec` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `parse_descriptor (function)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
@@ -408,6 +415,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `reassemble_from_chunks` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `reconstruct_xpub` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `re_emit_bits` | [md-codec Rust API](#md-codec-rust-api) |
+| `recorded_origin` | [md-codec Rust API](#md-codec-rust-api) |
 | `regular code` | [codex32 and BCH](#codex32-and-bch) |
 | `REGULAR_MASK` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `REGULAR_SHIFT` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -548,3 +556,4 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `XpubPrefix` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `xpub` | [Shape Coverage](#shape-coverage) |
 | `xpub_to_65` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
+| `zero_delay_warning` | [md-codec Rust API](#md-codec-rust-api) |
