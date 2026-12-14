@@ -72,10 +72,9 @@ secret-bearing because its presence implies a stdin secret.
 
 Path widget. When set, the toolkit writes a JSON envelope
 (`{schema_version, operation, plaintext}`; no password echo) to the
-given path instead of emitting plaintext on stdout. Emits a
-world-readable-permissions advisory if the target file is group- or
-other-readable. The written file holds private key material — emit it
-only to encrypted, access-controlled storage.
+given path instead of emitting plaintext on stdout. The file is
+written owner-only (mode 0600). It holds private key material — keep
+it only on encrypted, access-controlled storage.
 
 ## Failure mode
 
@@ -109,9 +108,10 @@ stdout with the private-key-material output advisory.
 
 5. Click **Run**; redact-confirm in the modal.
 
-The output panel renders the recovered plaintext on stdout. Because the
-plaintext is private key material, redirect or encrypt it rather than
-leaving it in the output panel; the output-class advisory fires on
-stderr.
+The output panel renders the recovered plaintext on stdout, masked until
+you tick **reveal**. It is private key material: to keep it, set
+[`--json-out`](#mnemonic-electrum-decrypt-json-out), which writes it to an
+owner-only file (mode 0600), rather than copying it out of the panel.
+Without `--json-out` the output-class advisory fires on stderr.
 
 \index{mnemonic electrum-decrypt}

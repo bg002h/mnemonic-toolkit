@@ -2694,7 +2694,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         if ms1_str.is_empty() {
             continue;
         }
-        let (_tag, payload) = ms_codec::decode(ms1_str).map_err(|e| {
+        let (_tag, mut payload) = ms_codec::decode(ms1_str).map_err(|e| {
             ToolkitError::BadInput(format!(
                 "--import-json: envelope.bundle.ms1[{i}] decode failed: {e:?}"
             ))
@@ -2709,17 +2709,20 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         // non-English language for it. An entr card emitted with English language
         // produces the Entr payload (synthesize_descriptor's emit_lang == English
         // branch → Payload::Entr), preserving the wire shape faithfully.
-        let (entropy_bytes, slot_lang) = match payload {
-            ms_codec::Payload::Entr(bytes) => (Zeroizing::new(bytes), bip39::Language::English),
+        let (entropy_bytes, slot_lang) = match &mut payload {
+            ms_codec::Payload::Entr(bytes) => (
+                Zeroizing::new(std::mem::take(bytes)),
+                bip39::Language::English,
+            ),
             ms_codec::Payload::Mnem {
                 entropy,
                 language: wire_lang,
                 ..
             } => {
-                let lang = crate::language::wire_code_to_bip39(wire_lang).map_err(|e| {
+                let lang = crate::language::wire_code_to_bip39(*wire_lang).map_err(|e| {
                     ToolkitError::BadInput(format!("--import-json: envelope.bundle.ms1[{i}] {e}"))
                 })?;
-                (Zeroizing::new(entropy), lang)
+                (Zeroizing::new(std::mem::take(entropy)), lang)
             }
             _ => {
                 return Err(ToolkitError::BadInput(format!(
@@ -3980,18 +3983,21 @@ pub fn self_check_bundle(
         let Some(expected_bytes) = expected else {
             continue; // watch-only "" sentinel — correct, nothing to decode.
         };
-        let (_tag, payload) = ms_codec::decode(ms).map_err(|e| ToolkitError::BundleMismatch {
-            card: format!("self-check[ms1_decode[{i}]]"),
-            message: format!("{e:?}"),
-        })?;
+        let (_tag, mut payload) =
+            ms_codec::decode(ms).map_err(|e| ToolkitError::BundleMismatch {
+                card: format!("self-check[ms1_decode[{i}]]"),
+                message: format!("{e:?}"),
+            })?;
         // wave2 T2 Site A: move the decoded master-seed entropy OUT of the bare
         // `Payload` husk into a fn-local `Zeroizing<Vec<u8>>` so it scrubs at
         // the end of this iteration (was dropped un-scrubbed). The `_` arm
         // covers `Payload`'s `#[non_exhaustive]` future variants.
-        let self_check_entropy: zeroize::Zeroizing<Vec<u8>> = match payload {
-            ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(b),
-            ms_codec::Payload::Mnem { entropy, .. } => zeroize::Zeroizing::new(entropy),
-            ref other => zeroize::Zeroizing::new(other.as_bytes().to_vec()),
+        let self_check_entropy: zeroize::Zeroizing<Vec<u8>> = match &mut payload {
+            ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(std::mem::take(b)),
+            ms_codec::Payload::Mnem { entropy, .. } => {
+                zeroize::Zeroizing::new(std::mem::take(entropy))
+            }
+            other => zeroize::Zeroizing::new(other.as_bytes().to_vec()),
         };
         if self_check_entropy.as_slice() != expected_bytes {
             return Err(ToolkitError::BundleMismatch {

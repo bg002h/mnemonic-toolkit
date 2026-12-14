@@ -67,7 +67,7 @@ pub fn card_kind_class(kind: crate::repair::CardKind) -> OutputClass {
 pub fn emit_output_class_advisory<W: Write + ?Sized>(class: OutputClass, stderr: &mut W) {
     let line = match class {
         OutputClass::PrivateKeyMaterial =>
-            "warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')",
+            "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')",
         OutputClass::WatchOnly => "note: stdout is watch-only — public keys only, cannot spend",
         OutputClass::Template => "note: stdout is a keyless descriptor template (no keys)",
     };

@@ -42,12 +42,12 @@ pub fn resolve_ms1_slot(
     // mstring display-grouping (SPEC §3.2): strip separators so a grouped or
     // unbroken ms1 slot value both re-ingest (ms1 is single-string — full strip).
     let value = crate::display_grouping::strip_display_separators(value);
-    let (_tag, payload) = ms_codec::decode(&value).map_err(ToolkitError::from)?;
-    match payload {
+    let (_tag, mut payload) = ms_codec::decode(&value).map_err(ToolkitError::from)?;
+    match &mut payload {
         // No intrinsic language — derive with the flag (English default),
         // emit an entr card. Byte-identical to `@N.entropy=<hex>` (SPEC §3).
         ms_codec::Payload::Entr(bytes) => Ok(Ms1SlotResolution {
-            entropy: Zeroizing::new(bytes),
+            entropy: Zeroizing::new(std::mem::take(bytes)),
             derive_language: flag_language.unwrap_or_default().into(),
             emit_language: None,
         }),
@@ -56,7 +56,7 @@ pub fn resolve_ms1_slot(
             language: wire,
             entropy,
         } => {
-            let wire_lang = wire_code_to_bip39(wire)?;
+            let wire_lang = wire_code_to_bip39(*wire)?;
             if let Some(flag) = flag_language {
                 let flag_lang: bip39::Language = flag.into();
                 if flag_lang != wire_lang {
@@ -71,7 +71,7 @@ pub fn resolve_ms1_slot(
                 }
             }
             Ok(Ms1SlotResolution {
-                entropy: Zeroizing::new(entropy),
+                entropy: Zeroizing::new(std::mem::take(entropy)),
                 derive_language: wire_lang,
                 emit_language: Some(wire_lang),
             })

@@ -25,6 +25,9 @@ use bip39::Mnemonic;
 use clap::{Args, Subcommand, ValueEnum};
 use std::io::{Read, Write};
 
+// Daybreak G-2, mirror of ms MS-10: byte-identical to ms-cli `split.rs` PASSPHRASE_NOTE.
+const PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.";
+
 #[derive(Args, Debug)]
 pub struct MsSharesArgs {
     #[command(subcommand)]
@@ -366,6 +369,7 @@ fn run_split<R: Read, W: Write, E: Write>(
         k = args.threshold,
         n = args.shares,
     );
+    let _ = writeln!(stderr, "{PASSPHRASE_NOTE}");
 
     Ok(0)
 }
@@ -535,6 +539,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
         stderr,
         "note: verify the recovered wallet's expected derived address before trusting",
     );
+    let _ = writeln!(stderr, "{PASSPHRASE_NOTE}");
 
     Ok(0)
 }

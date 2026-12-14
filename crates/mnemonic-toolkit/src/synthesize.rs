@@ -1358,9 +1358,9 @@ mod tests {
         // covered by `cross_binding_holds_round_trip`. The English `fixture_full`
         // entropy emits a `Payload::Entr` card.
         let (_, payload) = ms_codec::decode(ms1).unwrap();
-        match payload {
+        match &payload {
             ms_codec::Payload::Entr(b) => {
-                assert_eq!(b, entropy, "ms1 must decode back to the input entropy")
+                assert_eq!(b, &entropy, "ms1 must decode back to the input entropy")
             }
             other => panic!("expected an Entr ms1 payload (English fixture), got {other:?}"),
         }
@@ -2636,16 +2636,16 @@ mod tests {
         .expect("template single-sig emits");
 
         let (_, payload) = ms_codec::decode(&bundle.ms1[0]).unwrap();
-        match payload {
+        match &payload {
             ms_codec::Payload::Mnem {
                 language,
                 entropy: e,
             } => {
                 assert_eq!(
-                    language, 3,
+                    *language, 3,
                     "Spanish run_language must emit wire code 3 (got {language})"
                 );
-                assert_eq!(e, entropy, "mnem payload carries the input entropy");
+                assert_eq!(e, &entropy, "mnem payload carries the input entropy");
             }
             ms_codec::Payload::Entr(_) => {
                 panic!("H8 BUG: template path silently re-emitted a Spanish seed as English Entr")
@@ -2680,16 +2680,16 @@ mod tests {
         .expect("template multisig emits");
 
         let (_, payload) = ms_codec::decode(&bundle.ms1[0]).unwrap();
-        match payload {
+        match &payload {
             ms_codec::Payload::Mnem {
                 language,
                 entropy: e,
             } => {
                 assert_eq!(
-                    language, 3,
+                    *language, 3,
                     "multisig slot 0: Spanish wire code 3 (got {language})"
                 );
-                assert_eq!(e, entropy);
+                assert_eq!(e, &entropy);
             }
             ms_codec::Payload::Entr(_) => {
                 panic!("H8 BUG: multisig template silently re-emitted Spanish as English Entr")
@@ -2749,15 +2749,15 @@ mod tests {
         )
         .expect("template single-sig emits");
         let (_, payload) = ms_codec::decode(&bundle.ms1[0]).unwrap();
-        let (wire_lang, decoded_entropy) = match payload {
+        let (wire_lang, decoded_entropy) = match &payload {
             ms_codec::Payload::Mnem {
                 language,
                 entropy: e,
-            } => (language, e),
+            } => (*language, e),
             other => panic!("H8: expected a Mnem payload for a Spanish seed, got {other:?}"),
         };
         let recovered_lang = crate::language::wire_code_to_bip39(wire_lang).unwrap();
-        let recovered = bip39::Mnemonic::from_entropy_in(recovered_lang, &decoded_entropy).unwrap();
+        let recovered = bip39::Mnemonic::from_entropy_in(recovered_lang, decoded_entropy).unwrap();
         let seed = recovered.to_seed("");
         let recovered_fp = Xpriv::new_master(CliNetwork::Mainnet.network_kind(), &seed)
             .unwrap()
@@ -2793,8 +2793,8 @@ mod tests {
         .expect("template single-sig emits");
 
         let (_, payload) = ms_codec::decode(&bundle.ms1[0]).unwrap();
-        match payload {
-            ms_codec::Payload::Entr(b) => assert_eq!(b, entropy, "English → Entr round-trips"),
+        match &payload {
+            ms_codec::Payload::Entr(b) => assert_eq!(b, &entropy, "English → Entr round-trips"),
             other => panic!("English run_language must stay Entr, got {other:?}"),
         }
     }

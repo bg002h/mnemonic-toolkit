@@ -3262,8 +3262,8 @@ test build, and a shipped binary refuses those variables (see Refusals).
 |---|---|
 | Inline secret on argv (`--from`, `--share`), **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing; see [argv refusal](#argv-refusal)) | per-occurrence `warning: secret material on argv (<flag>) — pipe via <alternative> to avoid /proc/$PID/cmdline exposure` |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
-| `split` (always, unconditional) | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` followed by `note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag` |
-| `combine` (always, unconditional) | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` followed by `note: verify the recovered wallet's expected derived address before trusting` |
+| `split` (always, unconditional) | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')` followed by `note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag` |
+| `combine` (always, unconditional) | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')` followed by `note: verify the recovered wallet's expected derived address before trusting` |
 | `--iteration-exponent E` where E ≥ 5 | `warning: --iteration-exponent E=<E> yields <iters> × PBKDF2-HMAC-SHA-256 iterations; split + combine performance may be observably slow (sub-second to multi-second); Trezor's reference uses E=1 (20000 iters) as default; the SLIP-0039 spec gives no recommended values; E ≥ 10 may exceed 30s on weak hardware` |
 
 ### Trezor interop
@@ -3469,7 +3469,11 @@ Both `split` and `combine` emit private key material on stdout — the
 whole N-share SET is secret-equivalent, and the recovered secret
 obviously is — so both print the
 `warning: stdout carries private key material (can spend) …` stderr
-advisory. Entropy intermediates are held in zeroizing buffers. Engrave
+advisory. The last stderr line of both, in text and `--json` modes, is
+`note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.`
+The shares carry the seed only: back up a BIP-39 passphrase separately,
+because the recovered phrase without it derives a different wallet.
+Entropy intermediates are held in zeroizing buffers. Engrave
 each share on its own backup medium; storing K shares together
 re-creates a single-point-of-failure.
 
@@ -3740,7 +3744,7 @@ is required (clap arg-group; missing/multiple → exit 64).
   `--secret-file` in scripts and when a shoulder-surfing observer is a
   concern.
 - WIF output is secret material. The toolkit always emits:
-  `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')`.
+  `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')`.
 
 ### The `electrum:` line
 
@@ -4811,7 +4815,7 @@ consumed natively per the unchanged Mk1 branch).
 
 | Trigger | Stderr advisory |
 |---|---|
-| Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '\| age -e ...')` |
+| Corrected `ms1` emitted to stdout | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')` |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
 | An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
@@ -5108,7 +5112,7 @@ the full per-error taxonomy.
 
 | Trigger | Stderr advisory |
 |---|---|
-| Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) — redirect or encrypt ...` |
+| Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) …` |
 | An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
