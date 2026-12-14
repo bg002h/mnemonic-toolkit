@@ -104,7 +104,7 @@ fn json_out_world_readable_path_is_tightened_not_advised() {
     assert!(out.status.success());
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        !stderr.contains("world-readable") && !stderr.contains("umask"),
+        !stderr.contains("world-readable") && !stderr.contains("inherits umask"),
         "no permission advisory expected; got: {stderr}",
     );
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;

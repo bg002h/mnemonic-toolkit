@@ -128,9 +128,9 @@ pub(crate) fn apply_seed_overlay(
                     }
                     // ms mnem Phase 3: bind both Entr and Mnem payloads;
                     // track per-card wire language for derivation below.
-                    match ms_codec::decode(s) {
+                    match &mut ms_codec::decode(s) {
                         Ok((_tag, ms_codec::Payload::Entr(bytes))) => {
-                            (Zeroizing::new(bytes), language.into())
+                            (Zeroizing::new(std::mem::take(bytes)), language.into())
                         }
                         Ok((
                             _tag,
@@ -140,12 +140,12 @@ pub(crate) fn apply_seed_overlay(
                             },
                         )) => {
                             let lang =
-                                crate::language::wire_code_to_bip39(wire_lang).map_err(|e| {
+                                crate::language::wire_code_to_bip39(*wire_lang).map_err(|e| {
                                     ToolkitError::BadInput(format!(
                                         "import-wallet: --ms1 for cosigner {i}: {e}"
                                     ))
                                 })?;
-                            (Zeroizing::new(entropy), lang)
+                            (Zeroizing::new(std::mem::take(entropy)), lang)
                         }
                         Ok(_) => {
                             return Err(ToolkitError::BadInput(format!(

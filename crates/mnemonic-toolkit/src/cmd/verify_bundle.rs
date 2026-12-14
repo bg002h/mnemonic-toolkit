@@ -4254,7 +4254,8 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         // Full-path: ms1 supplied — derive parent xpub from seed.
         // ms mnem Phase 3 (R2-I7): widen match to bind BOTH Entr and Mnem payloads;
         // a mnem cosigner card previously silently `continue`d, skipping the cross-check.
-        let (entropy, card_lang) = match ms_codec::decode(ms1_str) {
+        let mut decoded = ms_codec::decode(ms1_str);
+        let (entropy, card_lang) = match &mut decoded {
             Ok((_tag, ms_codec::Payload::Entr(bytes))) => (bytes, language.into()),
             Ok((
                 _tag,
@@ -4264,7 +4265,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
                 },
             )) => {
                 // Per-card wire language wins over run-level --language.
-                let lang = match crate::language::wire_code_to_bip39(wire_lang) {
+                let lang = match crate::language::wire_code_to_bip39(*wire_lang) {
                     Ok(l) => l,
                     Err(_) => continue, // invalid wire code — skip silently
                 };
@@ -4273,7 +4274,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
                     let cli_bip39: bip39::Language = cli_lang.into();
                     if cli_bip39 != lang {
                         let wire_name = ms_codec::consts::MNEM_LANGUAGE_NAMES
-                            .get(wire_lang as usize)
+                            .get(*wire_lang as usize)
                             .copied()
                             .unwrap_or("unknown");
                         let _ = writeln!(
@@ -4292,7 +4293,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
             // Forward-compat: unknown future payload kinds — skip silently.
             Ok(_) => continue,
         };
-        let entropy: Vec<u8> = entropy;
+        let entropy = zeroize::Zeroizing::new(std::mem::take(entropy));
 
         // entropy → mnemonic → seed → master xpriv. Mirrors descriptor-mode
         // verify path at `derive_slot::derive_bip32_from_entropy`.

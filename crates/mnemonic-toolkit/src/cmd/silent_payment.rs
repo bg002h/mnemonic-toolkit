@@ -165,16 +165,16 @@ fn resolve_master_xpriv<E: Write>(
     // `ms1-envelope-uppercase-bip173` companion ships — the error is then
     // correctly ms-codec-attributed instead of the generic refusal).
     if s.to_lowercase().starts_with("ms1") {
-        let (_tag, payload) = ms_codec::decode(s).map_err(ToolkitError::from)?;
+        let (_tag, mut payload) = ms_codec::decode(s).map_err(ToolkitError::from)?;
         // ms mnem Phase 3: per-card wire language (mnem) or English (entr/legacy).
         // silent-payment has no --language flag; entr cards default to English.
         let lang = crate::language::payload_bip39_language(
             &payload,
             crate::language::CliLanguage::English,
         )?;
-        let entropy: Zeroizing<Vec<u8>> = match payload {
-            ms_codec::Payload::Entr(b) => Zeroizing::new(b),
-            ms_codec::Payload::Mnem { entropy, .. } => Zeroizing::new(entropy),
+        let entropy: Zeroizing<Vec<u8>> = match &mut payload {
+            ms_codec::Payload::Entr(b) => Zeroizing::new(std::mem::take(b)),
+            ms_codec::Payload::Mnem { entropy, .. } => Zeroizing::new(std::mem::take(entropy)),
             _ => {
                 return Err(ToolkitError::SilentPayment(
                     "ms1 decoded to an unknown payload kind".into(),
