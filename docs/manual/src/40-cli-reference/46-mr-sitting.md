@@ -965,6 +965,24 @@ practice: practice mode (mr-sitting practice) runs a stored sitting on signet wi
 bootsel: BOOTSEL is the SeedHammer's mode for being written by a computer: hold its BOOTSEL button while you plug its USB cable into the computer, then let go. mr-sitting writes and erases the sealed payload only in this mode.
 ```
 
+## `mr-sitting --sitting-format`
+
+### Synopsis
+
+```sh
+mr-sitting --sitting-format
+```
+
+### What it prints
+
+The newest approval format this `mr-sitting` reads, on one line on stdout, exit 0:
+
+```text
+refugium-offline-sitting-2
+```
+
+Refugium Wallet asks this before it passes an approval to `mr-sitting sit`. `--sitting-format` reads no secret and takes no hardening, lock or file. It is answered before the other arguments are read, so `mr-sitting --help` does not list it. Given with any other argument (`mr-sitting --sitting-format sit`, say), it is the usual usage error on stderr, exit 64.
+
 ## The TUI
 
 When `sit` or `practice` runs on a terminal of at least 80 columns and 24 rows, the sitting draws a screen with a step list. The keys:
@@ -1230,11 +1248,11 @@ text above.
 
 | Code | Meaning |
 |---|---|
-| 0 | `sit`: the session ended at SI-10. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. |
+| 0 | `sit`: the session ended at SI-10. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. `--sitting-format`: its line was printed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
 | 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
 | 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included). |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. |
-| 64 | The command line alone is wrong (clap errors, a bad setting, an unknown practice case or glossary term); nothing ran. |
+| 64 | The command line alone is wrong (clap errors, `--sitting-format` given with any other argument, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09). |
 | 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child` or `restore-sheet` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after SI-STOP-A, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no SI-STOP-A): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
