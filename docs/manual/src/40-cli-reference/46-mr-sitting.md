@@ -1023,7 +1023,7 @@ The stop texts of `sit` are SI-STOP-A, SI-STOP-B and SI-STOP-C, and its end is S
 
 ## The plates file and its password
 
-The sitting writes the plates file only encrypted, with a plates password it generates: a sub-row `Plates password` of `Backups`, only when a steel copy is chosen (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. Three pages hold seeds in plaintext: the seed series' printable sheet (removed when you leave the series), the recovery sheet (SI-PHOTO) and a seed's own backup page (P on a paper copy's record screen, approval -2 route), each removed from the RAM-only folder when you press Enter or leave the series; your printer's queue can still hold those seeds, so clear it before you leave this computer.
+The sitting writes the plates file only encrypted, with a plates password it generates: a sub-row `Plates password` of `Backups`, only when a steel copy is chosen (a practice too), from 6 to 12 BIP-39 words. The file is the sealed payload the `Steel plates` step writes to the SeedHammer. It is wiped when the sitting ends. Three pages hold seeds in plaintext: the seed series' printable sheet (removed when you leave the series), the recovery sheet (SI-PHOTO) and a seed's own backup page (P on a paper copy's record screen, approval -2 route), each removed from the RAM-only folder when you press Enter or leave the series; the print system (CUPS) keeps each printed page as a file on this computer's disk for a day, which clearing the queue does not remove and this program cannot check: run lpstat -W all -o, then cancel -x \<job\> for each of your jobs it lists before you leave this computer.
 
 **ST-PW-01:**
 
