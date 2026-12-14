@@ -291,7 +291,7 @@ md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn
 # origin path: m/84'/0'/0'
 # Template: bip84
 # md1: 1c01
-warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
 ```
 
 Each card is printed once, grouped into 5-character blocks
@@ -524,7 +524,7 @@ md1f5przz3gzlz0y277fntzt0qr0j9gl5j8mfdrnm3fvsl8a908rvzyr8m4xl7gs9e2t6dyvjgv4j
 # Template: wsh-sortedmulti
 # md1: c8c3
 # Recovery: any 2 of 3 signing keys + md1 (template card).
-warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
 ```
 
 Only one secret may arrive on stdin, so you cannot replace more than one

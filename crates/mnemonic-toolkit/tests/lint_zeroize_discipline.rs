@@ -196,7 +196,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "xpub-search ms1 seed intake MOVES entropy out of the Payload husk — wave2 T2 Site C",
         source_file: "src/cmd/xpub_search/seed_intake.rs",
-        evidence: &["ms_codec::Payload::Entr(b) => Zeroizing::new(b)"],
+        evidence: &["ms_codec::Payload::Entr(b) => Zeroizing::new(std::mem::take(b))"],
     },
     // wave2 T2 residue (2026-08-03): `repair` decodes ms1 cards purely for the
     // CORRECTION list and previously dropped the decoded `Payload` husk
@@ -205,7 +205,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "repair scrubs the discarded ms1 Payload husk — wave2 T2 residue",
         source_file: "src/repair.rs",
-        evidence: &["ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(b)"],
+        evidence: &["ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(std::mem::take(b))"],
     },
     // wave2 T4 (v0.71.0) — GUARD ADDED 2026-08-03. The spec declared this row
     // OPTIONAL / "NOT gate-required", and the audit mutation-proved the
@@ -244,7 +244,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "convert Ms1 arm wraps decoded entropy Payload",
         source_file: "src/cmd/convert.rs",
-        evidence: &["Zeroizing::new(bytes)"],
+        evidence: &["Zeroizing::new(std::mem::take(bytes))"],
     },
     // ---- electrum.rs ----
     ZeroizeRow {
@@ -449,6 +449,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         label: "verify-bundle Entropy arm wraps hex-decoded entropy in Zeroizing",
         source_file: "src/cmd/verify_bundle.rs",
         evidence: &["zeroize::Zeroizing::new(hex::decode"],
+    },
+    ZeroizeRow {
+        label: "verify-bundle full-path parent-fingerprint check moves ms1 entropy into Zeroizing (Daybreak tk-1)",
+        source_file: "src/cmd/verify_bundle.rs",
+        evidence: &["let entropy = zeroize::Zeroizing::new(std::mem::take(entropy));"],
     },
     ZeroizeRow {
         label: "account-of-descriptor wraps the BIP-39 passphrase in Zeroizing<String>",

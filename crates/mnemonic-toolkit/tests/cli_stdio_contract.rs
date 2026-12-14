@@ -126,7 +126,7 @@ mod linux_rows {
     use super::*;
 
     const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n";
-    const BEARER: &str = "warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')\n";
+    const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
     const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.\n";

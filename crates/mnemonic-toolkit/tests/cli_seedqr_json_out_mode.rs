@@ -90,7 +90,7 @@ fn check(out: &Out, path: &std::path::Path, op: &str) {
     assert_eq!(out.stdout, "", "stdout must stay empty");
     assert_envelope(path, op);
     assert!(
-        !out.stderr.contains("world-readable") && !out.stderr.contains("umask"),
+        !out.stderr.contains("world-readable") && !out.stderr.contains("inherits umask"),
         "no file-mode advisory line; stderr: {}",
         out.stderr
     );

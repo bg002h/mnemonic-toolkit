@@ -250,7 +250,7 @@ fn decode_card(kind: CardKind, chunks: &[&str]) -> Result<InspectPayload, Toolki
                     chunks.len()
                 )));
             }
-            let (tag, payload) = ms_codec::decode(chunks[0])?;
+            let (tag, mut payload) = ms_codec::decode(chunks[0])?;
             // Read the small display bits BEFORE moving the entropy out (the
             // move-match consumes `payload`).
             let payload_kind = payload.kind();
@@ -261,10 +261,12 @@ fn decode_card(kind: CardKind, chunks: &[&str]) -> Result<InspectPayload, Toolki
             // wave2 T2 Site B: move the entropy out of the bare `Payload` into a
             // `Zeroizing<Vec<u8>>` so the decoded master-seed entropy scrubs on
             // drop. The `_` arm covers `Payload`'s `#[non_exhaustive]` variants.
-            let entropy: zeroize::Zeroizing<Vec<u8>> = match payload {
-                ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(b),
-                ms_codec::Payload::Mnem { entropy, .. } => zeroize::Zeroizing::new(entropy),
-                ref other => zeroize::Zeroizing::new(other.as_bytes().to_vec()),
+            let entropy: zeroize::Zeroizing<Vec<u8>> = match &mut payload {
+                ms_codec::Payload::Entr(b) => zeroize::Zeroizing::new(std::mem::take(b)),
+                ms_codec::Payload::Mnem { entropy, .. } => {
+                    zeroize::Zeroizing::new(std::mem::take(entropy))
+                }
+                other => zeroize::Zeroizing::new(other.as_bytes().to_vec()),
             };
             Ok(InspectPayload::Ms1 {
                 tag,

@@ -2049,7 +2049,7 @@ fn compute_outputs(
             // mstring display-grouping (SPEC §3.2): strip separators (ms1 is
             // single-string — full strip).
             let value = crate::display_grouping::strip_display_separators(value);
-            let (_tag, payload) = ms_codec::decode(&value).map_err(ToolkitError::from)?;
+            let (_tag, mut payload) = ms_codec::decode(&value).map_err(ToolkitError::from)?;
             // SAFETY: third-party-blocked — `bip39::Mnemonic` has no
             // Drop+Zeroize; FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`.
             // ms_codec::Payload::Entr ships a Vec<u8> the codec doesn't
@@ -2057,18 +2057,18 @@ fn compute_outputs(
             // ms-codec rows); the local wrap below protects the duplicate.
             // ms mnem Phase 3: bind Mnem payloads so --from ms1 --to phrase
             // reconstructs the phrase in the card's wire language, not --language.
-            let (entropy, payload_lang) = match payload {
+            let (entropy, payload_lang) = match &mut payload {
                 ms_codec::Payload::Entr(bytes) => {
                     let l: bip39::Language = language.into();
-                    (zeroize::Zeroizing::new(bytes), l)
+                    (zeroize::Zeroizing::new(std::mem::take(bytes)), l)
                 }
                 ms_codec::Payload::Mnem {
                     entropy,
                     language: wire_lang,
                     ..
                 } => {
-                    let lang = crate::language::wire_code_to_bip39(wire_lang)?;
-                    (zeroize::Zeroizing::new(entropy), lang)
+                    let lang = crate::language::wire_code_to_bip39(*wire_lang)?;
+                    (zeroize::Zeroizing::new(std::mem::take(entropy)), lang)
                 }
                 _ => {
                     return Err(ToolkitError::BadInput(
