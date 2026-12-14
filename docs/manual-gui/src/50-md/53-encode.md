@@ -130,7 +130,7 @@ with identical semantics.
 Origin-path override. Single shared path that overrides the
 encoder's inferred per-placeholder paths. Three accepted forms:
 
-- **Named:** `bip44`, `bip48`, `bip49`, `bip84`, `bip86`.
+- **Named:** `bip44`, `bip48`, `bip49`, `bip84`, `bip86`. From md-cli v0.24.0, named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest.
 - **Hex:** `0xNN` (raw purpose byte).
 - **Literal:** `m/...` (full BIP-32 path string).
 
@@ -251,7 +251,8 @@ slot as Required when neither is filled.
 3. Add `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V` (the
    canonical mainnet BIP-84 xpub).
 4. Add `--fingerprint` row: `@0=73c5da0a`.
-5. Set `--path bip84` (named-path override).
+5. Set `--path bip84` (named-path override; on mainnet this is
+   `m/84'/0'/0'`).
 6. Leave `--network` at default (`mainnet`).
 7. Click **Run**. No run-confirm modal (no secret-class flag).
 

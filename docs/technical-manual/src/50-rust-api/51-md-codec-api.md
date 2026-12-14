@@ -30,7 +30,7 @@ Subtlety: `pub mod derive` is unconditional in `lib.rs`, but the module body wra
 
 ## V.1.3 Public API by module
 
-Twenty public modules (nineteen unconditional, one feature-gated). Re-exports at the crate root pull the most commonly-used items into `md_codec::`:
+Twenty public modules (nineteen unconditional, one feature-gated); md-codec 0.50.0 adds a feature-gated `authoring` (V.1.3.21). Re-exports at the crate root pull the most commonly-used items into `md_codec::`:
 
 ```rust
 pub use canonicalize::canonicalize_placeholder_indices;
@@ -371,6 +371,13 @@ Decoder-side validations (SPEC §7; `validate.rs`).
 
 `encode_payload` runs the first three; `decode_payload` runs all five.
 
+Two further items, new in md-codec 0.50.0, serve readers and the new-backup writers of V.1.3.21 (not part of the five):
+
+| Item | Signature | Semantics | Source |
+|---|---|---|---|
+| `recorded_origin`\index{recorded\_origin} | `fn recorded_origin(d: &Descriptor, idx: u8) -> Option<&OriginPath>` | the nonempty origin actually present for slot `idx` (a per-slot override first, then the shared or divergent declaration); no canonical path is inferred; `None` when none is recorded | `validate.rs::recorded_origin` |
+| `zero_delay_warning`\index{zero\_delay\_warning} | `fn zero_delay_warning(node: &Node) -> Option<&'static str>` | `Some("Zero delay. This relative timelock requires no waiting time.")` when an `older` node's low 16 bits are 0 (first in pre-order); readers print it, `authoring` refuses it | `validate.rs::zero_delay_warning` |
+
 ### V.1.3.20 `varint`\index{md\_codec::varint}
 
 LP4-ext varint (SPEC §4.1; `varint.rs`).
@@ -379,6 +386,19 @@ LP4-ext varint (SPEC §4.1; `varint.rs`).
 |---|---|---|---|
 | `write_varint`\index{write\_varint} | `fn write_varint(writer: &mut BitWriter, value: u32) -> Result<(), Error>` | `[L: 4][payload: L]`; `L=15` triggers the extension `[L: 4][L_high: 4][payload_low: 14][payload_high: L_high]`. Single-extension max `2^29 − 1` | `varint.rs::write_varint` |
 | `read_varint`\index{read\_varint} | `fn read_varint(reader: &mut BitReader) -> Result<u32, Error>` | — | `varint.rs::read_varint` |
+
+### V.1.3.21 `authoring`\index{md\_codec::authoring} — feature `derive`
+
+Checked writers for **new** backups (`authoring.rs`), new in md-codec 0.50.0 (not in the v0.32.0 surface this chapter documents). They apply the wire checks of `encode_payload`, then refuse what a new card must not carry. Readers, hashing and re-emission of existing cards keep using the ordinary API, which does not apply these refusals. The checks do not certify spendability, threshold safety or key custody.
+
+| Item | Signature | Semantics | Source |
+|---|---|---|---|
+| `AuthoringError`\index{AuthoringError} | `#[non_exhaustive] pub enum AuthoringError { Codec(Error), NotMiniscript, ZeroDelay(u32), MissingOrigin(u8), HeaderMismatch(u8) }` | `Codec` wraps the ordinary wire, descriptor and relative-lock errors; `NotMiniscript` fails the context-dependent miniscript type check; `ZeroDelay(v)` carries the first `older(v)` whose low 16 bits are 0; `MissingOrigin(i)` is a key in slot `@i` without an origin path; `HeaderMismatch(i)` is a full xpub that disagrees with the network or recorded origin | `src/authoring.rs::AuthoringError` |
+| `validate`\index{authoring::validate} | `fn validate(d: &Descriptor) -> Result<(), AuthoringError>` | all checks, without choosing single or chunked output | `src/authoring.rs::validate` |
+| `encode_payload`\index{authoring::encode\_payload} | `fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), AuthoringError>` | checked canonical payload (bytes, bit count) | `src/authoring.rs::encode_payload` |
+| `encode_md1_string`\index{authoring::encode\_md1\_string} | `fn encode_md1_string(d: &Descriptor) -> Result<String, AuthoringError>` | checked single-string card | `src/authoring.rs::encode_md1_string` |
+| `split`\index{authoring::split} | `fn split(d: &Descriptor) -> Result<Vec<String>, AuthoringError>` | checked chunk set | `src/authoring.rs::split` |
+| `pack_account_key`\index{pack\_account\_key} | `fn pack_account_key(d: &Descriptor, idx: u8, xpub: &Xpub, network: Network) -> Result<[u8; 65], AuthoringError>` | the 65 bytes (chain code, public key) for the `Pubkeys` TLV, after checking the xpub's network class, depth and last child against the recorded origin of slot `idx` (test networks share one xpub version, so only the class is checked) | `src/authoring.rs::pack_account_key` |
 
 ## V.1.4 Error taxonomy
 
