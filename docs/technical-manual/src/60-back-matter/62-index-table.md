@@ -184,6 +184,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::InvalidPolicyIdStubCount` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidPresenceByte` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::InvalidStringLength` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::InvalidSymbol` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidXpubBytes` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::InvalidXpubPublicKey` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidXpubVersion` | [mk1 Wire Format](#mk1-wire-format) |

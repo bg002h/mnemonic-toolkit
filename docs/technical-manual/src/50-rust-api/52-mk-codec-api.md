@@ -2,7 +2,7 @@
 
 > **Version note.** This chapter documents `mk-codec` **v0.2.2**. The current
 > release is newer: the toolkit resolves mk-codec 0.4.1 (its `Cargo.lock`),
-> and the `mnemonic-key` repository is at 0.6.0. The API has changed since
+> and the `mnemonic-key` repository is at 0.7.0. The API has changed since
 > v0.2.2; check the crate's own docs (`cargo doc -p mk-codec`) for the current
 > surface, and pin the version you use rather than the `"0.2"` shown below.
 
@@ -228,7 +228,7 @@ Functions:
 | `bch_verify_long`\index{bch\_verify\_long} | `fn bch_verify_long(hrp: &str, data_with_checksum: &[u8]) -> bool` | verify long checksum | `bch.rs::bch_verify_long` |
 | `bch_correct_regular`\index{bch\_correct\_regular} | `fn bch_correct_regular(hrp: &str, data_with_checksum: &[u8]) -> Result<CorrectionResult, Error>` | BM/Forney decoder; up to `t=4` substitutions for BCH(93,80,8); re-verifies post-correction. Emits `BchUncorrectable` | `bch.rs::bch_correct_regular` |
 | `bch_correct_long`\index{bch\_correct\_long} | `fn bch_correct_long(hrp: &str, data_with_checksum: &[u8]) -> Result<CorrectionResult, Error>` | long-code analog | `bch.rs::bch_correct_long` |
-| `encode_5bit_to_string`\index{encode\_5bit\_to\_string} | `fn encode_5bit_to_string(data_5bit: &[u8]) -> Result<String, Error>` | encode 5-bit symbols as complete mk1 string. Auto-selects regular/long. Output begins `"mk1"`. Emits `InvalidStringLength` | `bch.rs::encode_5bit_to_string` |
+| `encode_5bit_to_string`\index{encode\_5bit\_to\_string} | `fn encode_5bit_to_string(data_5bit: &[u8]) -> Result<String, Error>` | encode 5-bit symbols as complete mk1 string. Auto-selects regular/long. Output begins `"mk1"`. Emits `InvalidStringLength`, `InvalidSymbol` | `bch.rs::encode_5bit_to_string` |
 | `decode_string`\index{decode\_string} | `fn decode_string(s: &str) -> Result<DecodedString, Error>` | full BCH-layer decode with `t=4` correction. Emits `MixedCase`, `InvalidHrp`, `InvalidStringLength`, `InvalidChar`, `BchUncorrectable` | `bch.rs::decode_string` |
 
 ```rust
@@ -265,7 +265,7 @@ Chunked-card framing + reassembly (`string_layer/chunk.rs`).
 | `MAX_CHUNKABLE_BYTECODE`\index{MAX\_CHUNKABLE\_BYTECODE} | `pub const MAX_CHUNKABLE_BYTECODE: usize = MAX_CHUNKS * CHUNKED_FRAGMENT_LONG_BYTES − CROSS_CHUNK_HASH_BYTES` | `= 32 × 53 − 4 = 1692 bytes` | `string_layer/chunk.rs::MAX_CHUNKABLE_BYTECODE` |
 | `ChunkFragment`\index{ChunkFragment} | `pub struct ChunkFragment { pub header: StringLayerHeader, pub fragment: Vec<u8> }` (`#[non_exhaustive]`) | one chunk's header + payload bytes | `string_layer/chunk.rs::ChunkFragment` |
 | `split_into_chunks`\index{split\_into\_chunks} | `fn split_into_chunks(canonical_bytecode: &[u8], chunk_set_id: u32) -> Result<Vec<ChunkFragment>>` | split + append cross-chunk hash. Byte-deterministic in `(bytecode, chunk_set_id)`. Emits `ChunkedHeaderMalformed`, `CardPayloadTooLarge` | `string_layer/chunk.rs::split_into_chunks` |
-| `reassemble_from_chunks`\index{reassemble\_from\_chunks} | `fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>>` | inverse of `split_into_chunks`; validates SPEC §4 rules 11-13 + cross-chunk hash; accepts any chunk order (sorts internally). Emits `ChunkedHeaderMalformed`, `ChunkSetIdMismatch`, `MixedHeaderTypes`, `CrossChunkHashMismatch` | `string_layer/chunk.rs::reassemble_from_chunks` |
+| `reassemble_from_chunks`\index{reassemble\_from\_chunks} | `fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>>` | inverse of `split_into_chunks`; validates SPEC §4 rules 11-13 + cross-chunk hash; accepts any chunk order (sorts internally). Emits `ChunkedHeaderMalformed`, `ChunkSetIdMismatch`, `MixedHeaderTypes`, `CrossChunkHashMismatch`, `UnsupportedVersion` | `string_layer/chunk.rs::reassemble_from_chunks` |
 
 ```rust
 use mk_codec::bytecode::encode_bytecode;
@@ -286,6 +286,7 @@ assert_eq!(bytes, restored);
 |---|---|---|---|
 | `InvalidHrp(String)`\index{Error::InvalidHrp} | `invalid HRP: {0}` | `string_layer::bch::decode_string` | `bch.rs::decode_string` |
 | `MixedCase`\index{Error::MixedCase} | `mixed case in input string` | `string_layer::bch::decode_string` | `bch.rs::decode_string` |
+| `InvalidSymbol { position }`\index{Error::InvalidSymbol} | invalid five-bit symbol at data-part offset {position} | string_layer::bch::encode_5bit_to_string | bch.rs::encode_5bit_to_string |
 | `InvalidStringLength(usize)`\index{Error::InvalidStringLength} | `invalid data-part length: {0}` | `bch::encode_5bit_to_string`, `bch::decode_string` | `bch.rs::encode_5bit_to_string, bch.rs::decode_string` |
 | `InvalidChar { ch, position }`\index{Error::InvalidChar} | `invalid character {ch} at position {position}` | `bch::decode_string` | `bch.rs::decode_string` |
 | `BchUncorrectable(String)`\index{Error::BchUncorrectable} | `BCH uncorrectable: {0}` | `bch::bch_correct_regular`, `bch::bch_correct_long` | `bch.rs::bch_correct_regular, bch.rs::bch_correct_long` |
@@ -300,7 +301,7 @@ assert_eq!(bytes, restored);
 
 | Variant | Display | Emitted by | Source |
 |---|---|---|---|
-| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `unsupported version: {0}` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
+| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `unsupported version: {0}` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols`, `string_layer::chunk::reassemble_from_chunks` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `string_layer/chunk.rs::reassemble_from_chunks` |
 | `ReservedBitsSet`\index{Error::ReservedBitsSet} | `reserved bits set in bytecode header` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
 | `InvalidPolicyIdStubCount`\index{Error::InvalidPolicyIdStubCount} | `policy_id_stub_count must be >= 1` | `bytecode::encode::encode_bytecode`, `bytecode::decode::decode_bytecode` | `bytecode/encode.rs::encode_bytecode`; `bytecode/decode.rs::decode_bytecode` |
 | `InvalidPathIndicator(u8)`\index{Error::InvalidPathIndicator} | `invalid path indicator byte: 0x{0:02x}` | `bytecode::path::decode_path` | `bytecode/path.rs::decode_path` |
