@@ -509,13 +509,14 @@ const DAYBREAK_PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-
 fn daybreak_tk1_ms_shares_split_passphrase_note() {
     let from_arg = format!("entropy={ENTROPY_16_ZEROS_HEX}");
     for extra in [&[][..], &["--json"][..]] {
-        let mut args = vec![
-            "--from", &from_arg, "--threshold", "2", "--shares", "3",
-        ];
+        let mut args = vec!["--from", &from_arg, "--threshold", "2", "--shares", "3"];
         args.extend_from_slice(extra);
         let (_stdout, stderr, exit) = split(&args);
         assert_eq!(exit, 0, "{extra:?}: split exits 0; stderr={stderr:?}");
-        let n = stderr.lines().filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE).count();
+        let n = stderr
+            .lines()
+            .filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE)
+            .count();
         assert_eq!(
             n, 1,
             "{extra:?}: the passphrase note once on stderr; got: {stderr}"
@@ -533,7 +534,13 @@ fn daybreak_tk1_ms_shares_combine_passphrase_note() {
     let from_arg = format!("entropy={ENTROPY_16_ZEROS_HEX}");
     for extra in [&[][..], &["--json"][..]] {
         let (stdout, _, exit) = split(&[
-            "--from", &from_arg, "--threshold", "2", "--shares", "2", "--json",
+            "--from",
+            &from_arg,
+            "--threshold",
+            "2",
+            "--shares",
+            "2",
+            "--json",
         ]);
         assert_eq!(exit, 0);
         let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
@@ -549,7 +556,10 @@ fn daybreak_tk1_ms_shares_combine_passphrase_note() {
         args.extend_from_slice(extra);
         let (_out, stderr, exit2) = combine(&args);
         assert_eq!(exit2, 0, "{extra:?}: combine exits 0; stderr={stderr:?}");
-        let n = stderr.lines().filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE).count();
+        let n = stderr
+            .lines()
+            .filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE)
+            .count();
         assert_eq!(
             n, 1,
             "{extra:?}: the passphrase note once on stderr; got: {stderr}"
