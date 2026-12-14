@@ -26,9 +26,9 @@ against; `docs/manual-gui/pinned-upstream.toml` records the same tags
 for this manual:
 
 - `mnemonic-toolkit-v0.111.0`
-- `descriptor-mnemonic-md-cli-v0.23.0`
+- `descriptor-mnemonic-md-cli-v0.24.0`
 - `ms-cli-v0.24.0`
-- `mk-cli-v0.19.0`
+- `mk-cli-v0.20.0`
 - `mr-cli-v0.1.0-alpha.3`
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
