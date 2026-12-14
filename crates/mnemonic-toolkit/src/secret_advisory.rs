@@ -114,7 +114,7 @@ mod tests {
         let mut b = Vec::new();
         emit_output_class_advisory(PrivateKeyMaterial, &mut b);
         assert_eq!(String::from_utf8(b).unwrap(),
-            "warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')\n");
+            "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')\n");
         let mut b = Vec::new();
         emit_output_class_advisory(WatchOnly, &mut b);
         assert_eq!(

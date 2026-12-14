@@ -69,7 +69,7 @@ fn check(make: impl Fn(&Path) -> Out, expect_in_file: &str) {
         let out = make(&p);
         assert_eq!(out.code, 0, "pre={pre}; stderr: {}", out.stderr);
         assert!(
-            !out.stderr.contains("world-readable") && !out.stderr.contains("umask"),
+            !out.stderr.contains("world-readable") && !out.stderr.contains("inherits umask"),
             "pre={pre}: no file-mode advisory; stderr: {}",
             out.stderr
         );

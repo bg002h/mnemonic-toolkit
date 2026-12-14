@@ -501,3 +501,63 @@ fn ms_shares_split_rejects_shares_below_threshold() {
         split(&["--from", &from_arg, "--threshold", "3", "--shares", "2"]);
     assert_ne!(exit, 0, "shares < threshold must be rejected");
 }
+
+/// Daybreak G-2 (TK1DB-W2): byte-identical to ms-cli's passphrase note.
+const DAYBREAK_PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.";
+
+#[test]
+fn daybreak_tk1_ms_shares_split_passphrase_note() {
+    let from_arg = format!("entropy={ENTROPY_16_ZEROS_HEX}");
+    for extra in [&[][..], &["--json"][..]] {
+        let mut args = vec![
+            "--from", &from_arg, "--threshold", "2", "--shares", "3",
+        ];
+        args.extend_from_slice(extra);
+        let (_stdout, stderr, exit) = split(&args);
+        assert_eq!(exit, 0, "{extra:?}: split exits 0; stderr={stderr:?}");
+        let n = stderr.lines().filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE).count();
+        assert_eq!(
+            n, 1,
+            "{extra:?}: the passphrase note once on stderr; got: {stderr}"
+        );
+        assert_eq!(
+            stderr.lines().last().unwrap(),
+            DAYBREAK_PASSPHRASE_NOTE,
+            "{extra:?}: the note is the LAST stderr line; got: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn daybreak_tk1_ms_shares_combine_passphrase_note() {
+    let from_arg = format!("entropy={ENTROPY_16_ZEROS_HEX}");
+    for extra in [&[][..], &["--json"][..]] {
+        let (stdout, _, exit) = split(&[
+            "--from", &from_arg, "--threshold", "2", "--shares", "2", "--json",
+        ]);
+        assert_eq!(exit, 0);
+        let v: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+        let shares: Vec<String> = v["shares"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_str().unwrap().to_string())
+            .collect();
+        let mut args = vec![
+            "--share", &shares[0], "--share", &shares[1], "--to", "entropy",
+        ];
+        args.extend_from_slice(extra);
+        let (_out, stderr, exit2) = combine(&args);
+        assert_eq!(exit2, 0, "{extra:?}: combine exits 0; stderr={stderr:?}");
+        let n = stderr.lines().filter(|l| *l == DAYBREAK_PASSPHRASE_NOTE).count();
+        assert_eq!(
+            n, 1,
+            "{extra:?}: the passphrase note once on stderr; got: {stderr}"
+        );
+        assert_eq!(
+            stderr.lines().last().unwrap(),
+            DAYBREAK_PASSPHRASE_NOTE,
+            "{extra:?}: the note is the LAST stderr line; got: {stderr}"
+        );
+    }
+}
