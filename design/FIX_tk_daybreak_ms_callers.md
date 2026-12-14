@@ -160,11 +160,15 @@ Section heading: `### Daybreak tk-1 wordings (TK1DB-W1..W10; Claude Opus 5.5 cla
 
 ### 6.1 TK1-FWD (compile, TK1-A): RED/GREEN against the wiping codec
 
-Setup: `git -C /scratch/code/shibboleth/mnemonic-secret worktree add --detach /scratch/cache/afdc-ms-fwd 976f54b7`, then
-`git -C /scratch/cache/afdc-ms-fwd apply /scratch/code/codex-tmp/daybreak-2026-12-13/ms-patches/mnemonic-secret.patch`.
+Setup:
 
-    cargo check -p mnemonic-toolkit --all-targets --config 'patch."https://github.com/bg002h/mnemonic-secret".ms-codec.path="/scratch/cache/afdc-ms-fwd/crates/ms-codec"'
+    git -C /scratch/code/shibboleth/mnemonic-secret worktree add --detach /scratch/cache/tk1-build-ms-fwd 976f54b7
+    git -C /scratch/cache/tk1-build-ms-fwd apply /scratch/code/codex-tmp/daybreak-2026-12-13/ms-patches/mnemonic-secret.patch
+
+    cargo check -p mnemonic-toolkit --all-targets --config 'patch."https://github.com/bg002h/mnemonic-secret".ms-codec.path="/scratch/cache/tk1-build-ms-fwd/crates/ms-codec"'
     git checkout -- Cargo.lock
+    git -C /scratch/cache/tk1-build-ms-fwd apply -R /scratch/code/codex-tmp/daybreak-2026-12-13/ms-patches/mnemonic-secret.patch
+    git -C /scratch/code/shibboleth/mnemonic-secret worktree remove /scratch/cache/tk1-build-ms-fwd
 
 - RED (a02729a7): rc=101, 25x `error[E0509]: cannot move out of type ms_codec::Payload, which implements the Drop trait`
   (sites in §2 TK1-A).
@@ -217,11 +221,14 @@ established; nothing in R1 or R3 touches them).
 
 ### 6.5 Transcripts and golden (TK1-D)
 
-`make -C docs/<book> verify-examples MNEMONIC_BIN=<head mnemonic> MS_BIN MD_BIN MK_BIN` (ms 0.24.0, md, mk from
+    make -C docs/manual verify-examples MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=md MS_BIN=ms MK_BIN=mk
+    make -C docs/technical-manual verify-examples MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=md MS_BIN=ms MK_BIN=mk EXAMPLES_DIR=$PWD/docs/technical-manual/examples
+
+(ms 0.24.0, md, mk from
 `~/.cargo/bin`) with the scratch GREEN binary, before re-capture: manual 16 drifted of 62, manual-gui 5 of 17,
 technical-manual 1 of 18; each drifted line is the advisory line, and the new line in each is the R1 text (`'umask
 077; set -o noclobber' first`). No transcript runs `ms-shares`, so the combine note drifts none. The examples golden
-regen (`EXAMPLES_BIN_DIR=<dir> .examples-build/gen.sh`, as examples.yml) rc=0, diff = lines 294 and 527 only.
+regen (`EXAMPLES_BIN_DIR=$PWD/target/debug bash .examples-build/gen.sh > .examples-build/Examples.md`, as examples.yml) rc=0, diff = lines 294 and 527 only.
 manual-gui is not re-captured in tk-1 (architect R8: CI verifies it against the GUI-pinned toolkit v0.111.0, and the
 five re-captured transcripts fail there). After the re-capture the manual and technical-manual pass.
 
@@ -233,9 +240,9 @@ five re-captured transcripts fail there). After the re-capture the manual and te
   `stdio_*` rows above).
 - New: `tests/cli_ms_shares.rs` `daybreak_tk1_ms_shares_split_passphrase_note`, appended at the end of the file (after
   `ms_shares_split_rejects_shares_below_threshold`, :497): for `[]` and `["--json"]`, `split(&["--from",
-  "entropy=<ENTROPY_16_ZEROS_HEX>", "--threshold", "2", "--shares", "3", ..extra])` exits 0 and stderr has exactly one
-  line equal to TK1DB-W2. The note is the LAST stderr line and occurs exactly once (pins R4). Sibling
-  `daybreak_tk1_ms_shares_combine_passphrase_note`: for `[]` and `["--json"]`, split as above, then combine two of the shares the way `ms_shares_combine_emits_private_key_material_advisory` (:320) does, plus `..extra`; exit 0; the last stderr line equals TK1DB-W2 and it occurs exactly once.
+  "entropy=<ENTROPY_16_ZEROS_HEX>", "--threshold", "2", "--shares", "3", ..extra])` exits 0 and exactly one stderr line
+  equals TK1DB-W2. The note is the LAST stderr line and occurs exactly once (pins R4). Sibling
+  `daybreak_tk1_ms_shares_combine_passphrase_note`: for `[]` and `["--json"]`, split as above, then combine two of the shares the way `ms_shares_combine_emits_private_key_material_advisory` (:320) does, plus `..extra`; exit 0; the last stderr line equals TK1DB-W2 and it occurs exactly once; for `--json`, read the shares from the split envelope's `shares` array.
 - `tests/lint_zeroize_discipline.rs`: Astra's three evidence strings (seed_intake, repair, convert, now the
   `std::mem::take` forms), plus one new `ZeroizeRow` after the "verify-bundle Entropy arm" row: label
   `verify-bundle full-path parent-fingerprint check moves ms1 entropy into Zeroizing (Daybreak tk-1)`, source_file
@@ -276,9 +283,11 @@ Not in this PR:
 - manual-gui advisory quotes (30-tour/32:199, 40-mnemonic/4b:201), the 4f/4g note sentences (R5) and the five manual-gui transcripts (42-bundle-singlesig-bip84, 44-convert-phrase-to-ms1, 46-derive-child-bip39, 49-seed-xor-roundtrip, 4b-slip39-roundtrip): manual-gui CI verifies against the GUI-pinned toolkit (manual-gui.yml:240-249, v0.111.0), so they move with the manual-gui pin to the first toolkit tag carrying tk-1 (architect R8);
 - every `docs/manual/src/40-cli-reference/43-ms.md` and `docs/manual-gui/src/60-ms/*` hunk (tk-R; they describe ms
   0.25.0);
-- transcripts the `ms` binary produces (manual `43-ms-repair-text.err`, manual-gui `62/63/64-ms-*.err`,
-  technical-manual `ms1-*-12word-abandon*.out`): CI installs a pinned ms-cli tag (`manual.yml:175`, v0.21.0), so they
-  move with tk-R's repin;
+- transcripts the `ms` binary produces: manual `43-ms-repair-text.err` and technical-manual
+  `ms1-*-12word-abandon*.out` are verified with a pinned ms-cli (`manual.yml:180`, `technical-manual.yml:186`,
+  ms-cli-v0.24.0), so they move with tk-R's repin; manual-gui `62-ms-inspect.err`, `63-ms-encode-hex.err`,
+  `63-ms-encode-phrase.err` and `64-ms-decode.err` are verified with the GUI-pinned ms-cli (`manual-gui.yml:235`,
+  ms-cli-v0.24.0), so they move with the manual-gui pin move (gui-R; coordinator ruling X-3), not with tk-R;
 - `docs/manual-gui/tutorial/*.stderr.txt` and figures (synced from mnemonic-gui; gui-R);
 - `docs/Examples.pdf` (by precedent refreshed only from the examples-v* CI build, 1d719af1);
 - `design/SPEC_output_type_advisory_phase2_mk_md.md` and historical design documents.
@@ -415,10 +424,11 @@ site), s2 Sonnet tests-can-fail.
 
 ## 10. Build gate
 
-`C/scripts/build-gate.sh <worktree> origin/master --rows '<§6.2 filter>' --rows-expect 1661` with the
+`C/scripts/build-gate.sh <worktree> origin/master --rows '(package(mnemonic-toolkit) & kind(lib)) | (binary(all) & test(/^(bughunt_s5|bughunt_1119_unbounded_args|cli_ms_shares|cli_ms_shares_consume|cli_stdio_contract|lint_zeroize_discipline)::/))' --rows-expect 1661` with the
 `[mnemonic-toolkit]` section of `build-gate.conf` (fmt with `+1.95.0`, clippy, nextest with `slip39-test-rng`, the
 extras including `examples-golden`, `manual-lint`, `manual-gui-lint`, `tm-lint`, `gui-cli-pins`, `shared-ci`), plus the
-two `verify-examples` runs of §6.5 for the manual and the technical manual (not in the conf; their workflows run them).
+two `verify-examples` runs of §6.5, run from the worktree root after `cargo build --locked --bin mnemonic`, with `ms` 0.24.0, `md` 0.23.0 and `mk` 0.19.0 on PATH (the CI pins), for the manual and the technical manual (not in the conf; their workflows run them).
+The gate runs `--rows` under the conf's `--workspace` nextest_cmd, so the filter names the package; a bare `kind(lib)` also matches wc-codec's 6 lib tests.
 manual-gui's `verify-examples` is not run against the head binary in tk-1 (architect R8: its CI verifies against the
 GUI-pinned toolkit v0.111.0, and its transcripts are not re-captured here).
 Not covered by this document's runs: fmt, clippy, the conf extras other than the examples regen.
@@ -437,7 +447,11 @@ the same bytes (§1.1 DP1 and §11 row W1).
 toolkit:
 
     - [tk-ms-shares-split-no-passphrase-note] status=closed@<sha> grade=M kind=funds owner=daybreak-tk-1 filed=2026-12-13 src=coordinator/agent-reports/grade-daybreak-ms-1213.md#g-2 repo=mnemonic-toolkit :: mnemonic ms-shares split printed no reminder that shares exclude the BIP-39 passphrase (measured on 0.111.0); mirror of ms MS-10; combine prints it too (architect R3) (2026-12-13: fixed in tk-1)
-    - [tk-verify-bundle-full-path-entropy-unwiped] status=closed@<sha> grade=M kind=secret owner=daybreak-tk-1 filed=2026-12-13 src=coordinator/agent-reports/author-fix-daybreak-ms-callers-1213.md#f-7 repo=mnemonic-toolkit :: verify-bundle full-path parent-fingerprint check held decoded ms1 seed entropy in a plain Vec<u8> dropped unwiped (verify_bundle.rs:4295@a02729a7); tk-1 moves it into Zeroizing and adds a lint_zeroize_discipline row (2026-12-13: fixed in tk-1)
+    - [tk-verify-bundle-full-path-entropy-unwiped] status=closed@<sha> grade=M kind=secret owner=daybreak-tk-1 filed=2026-12-13 src=coordinator/agent-reports/author-fix-daybreak-ms-callers-1213.md#f-7 repo=mnemonic-toolkit :: verify-bundle full-path parent-fingerprint check held decoded ms1 seed entropy in a plain Vec<u8> dropped unwiped (verify_bundle.rs:4295@a02729a7); tk-1 moves it into Zeroizing and adds a lint_zeroize_discipline row (2026-12-13: fixed in tk-1) (SECRET id tk1-verify-bundle-entropy-unwiped)
+    - [tk-manual-gui-daybreak-advisory-pin-move] status=open grade=N kind=docs owner=daybreak-gui-r filed=2026-12-13 src=coordinator/agent-reports/architect-tk1-stops-1213.md#r8 repo=mnemonic-toolkit :: manual-gui 32:199 and 4b:201 quote the pre-Daybreak advisory, and 4f/4g lack the passphrase note, until manual-gui pins a toolkit tag carrying tk-1; take architect R5/R6 texts and re-capture 42/44/46/49/4b with that pin
+    - [tk-manual-shell-redirect-secret-advice] status=open grade=M kind=secret owner=none filed=2026-12-13 src=coordinator/agent-reports/review-fixdoc-tk1-daybreak-1213.md#secret-1 repo=mnemonic-toolkit :: manual 22-first-bundle.md:84 says 'redirect the output to a file or pipe to age -e' and 31-singlesig-steel.md:59/72, 32-multisig-2of3.md:87 run 'mnemonic bundle ... > bundle.txt' with no umask 077/noclobber; under umask 022 the seed lands 0644, contradicting the Daybreak DP1/R1 advisory; reword to the R1 remedy or --out where one exists
+    - [tk-manual-gui-ms-transcripts-follow-gui-pin] status=open grade=N kind=docs owner=daybreak-gui-r filed=2026-12-13 src=coordinator/agent-reports/architect-tk1-stops-1213.md#extra-fix-texts repo=mnemonic-toolkit :: manual-gui 62-ms-inspect.err, 63-ms-encode-hex.err, 63-ms-encode-phrase.err, 64-ms-decode.err quote the pre-Daybreak ms advisory and are verified with the GUI-pinned ms-cli v0.24.0 (manual-gui.yml:235); re-capture them with the manual-gui pin move that takes ms-cli 0.25.0 (coordinator ruling X-3), not in tk-R
+    - [tk-manual-gui-60ms-pages-follow-gui-pin] status=open grade=M kind=docs owner=daybreak-gui-r filed=2026-12-13 src=coordinator/agent-reports/review-fixdoc-tk1-daybreak-1213.md#m-4 repo=mnemonic-toolkit :: FIX_tk_daybreak_ms_callers §8 and §11 route every docs/manual-gui/src/60-ms/* page hunk to tk-R, but manual-gui documents the GUI-pinned ms-cli (v0.24.0), so under ruling X-3 those hunks move with the manual-gui pin move that takes ms-cli 0.25.0; settle the routing at tk-R plan time
 
 descriptor-mnemonic and mnemonic-key (parity copies, not printed by those CLIs):
 
@@ -460,7 +474,7 @@ descriptor-mnemonic and mnemonic-key (parity copies, not printed by those CLIs):
 ## 14. Closing rows
 
 - G-2 (`tk-ms-shares-split-no-passphrase-note`, grading's proposed line): closed by tk-1's GREEN (§12 closed form).
-- G-6: closed by tk-1 for the CLI manual, technical manual and Examples golden; the manual-gui quotes and transcripts close with the manual-gui pin move (R8); ms-produced transcripts with tk-R.
+- G-6: closed by tk-1 for the CLI manual, technical manual and Examples golden; the manual-gui quotes and transcripts close with the manual-gui pin move (R8); ms-produced transcripts: the manual and technical-manual ones with tk-R, the manual-gui ones (62/63/64) with the manual-gui pin move (gui-R, X-3).
 - MS-01 (advisory half, toolkit side): tk-1 carries the toolkit line; MS-01 closes when ms-1 also lands.
 - mnemonic-engrave FOLLOWUPS F-304 (`design/FOLLOWUPS.md:13268@b137cb62`, "ms encode's standing stdout advisory
   recommends a redirect that lands at 0644"): closes when ms-1 and tk-1 have both merged (the ms-1 or me-R PR records
