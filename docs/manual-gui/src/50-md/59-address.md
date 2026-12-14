@@ -136,7 +136,7 @@ Default off.
 Text widget. A shared origin path, applied **per slot** to whichever
 `@i` the template gave no inline origin — a slot's inline origin always
 wins. Accepts the named (`bip44`/`48`/`49`/`84`/`86`), hex (`0xNN`) and
-literal (`m/…`) forms. Named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest. Same value grammar as
+literal (`m/…`) forms. From md-cli v0.24.0, named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest. Same value grammar as
 [`md encode --path`](#md-encode-path) but not the same rule: `md encode
 --path` replaces the declaration wholesale, this fills only the slots
 that declared nothing. A slot with neither still refuses with

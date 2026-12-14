@@ -72,7 +72,7 @@ positional, which is no longer marked required.
 Text widget. Override the inferred origin path with a single shared
 path (flattening Divergent mode to Shared). Accepts the named
 (`bip44`/`48`/`49`/`84`/`86`), hex (`0xNN`) and literal (`m/…`) forms,
-as [`md encode --path`](#md-encode-path) does. Named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest. If a card made by an older
+as [`md encode --path`](#md-encode-path) does. From md-cli v0.24.0, named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest. If a card made by an older
 md with a named path off mainnet shows MISMATCH, the output ends with a
 note naming the coin-0 literal path to pass instead. Without it, the
 non-canonical wrappers this flag exists for are unreachable here: they
