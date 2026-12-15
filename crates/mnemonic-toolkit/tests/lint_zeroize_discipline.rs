@@ -222,6 +222,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/passphrase_input.rs",
         evidence: &["let mut scratch = Zeroizing::new([0u8; 4096]);"],
     },
+    ZeroizeRow {
+        label: "read_secret_to_end grows into a fresh Zeroizing Vec before the old one drops — Daybreak TK-06",
+        source_file: "src/passphrase_input.rs",
+        evidence: &["let mut next = Zeroizing::new(Vec::new());"],
+    },
     // ---- cmd/derive_child.rs ----
     ZeroizeRow {
         label: "derive-child from_value wraps in Zeroizing<String>",
