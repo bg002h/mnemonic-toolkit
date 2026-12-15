@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Sparrow import refuses a custom multisig policy (Daybreak TK-03).** `import-wallet --format sparrow` now refuses (exit 2) a MULTI file whose script is not a plain multisig over every keystore under its scriptType; it could previously import such a file with exit 0, rewriting a non-Taproot one. For P2TR, only the `tr(NUMS or one keystore, multi_a or sortedmulti_a)` shape that mnemonic-toolkit 0.107.1 and earlier wrote still imports. Use `--format descriptor` with the original descriptor for a custom policy.
+
 ## mnemonic-toolkit [0.112.0] — 2026-12-14
 
 - **stdio contract (§6j J4, J8, J9; Q1).** **Breaking:** `restore` and `export-wallet` `--output` is now `--out` (no alias; `--output` exits 64). `repair` drops one leading byte order mark on stdin and `--in`. `repair --in`, `nostr --secret-file` and `silent-payment --secret-file` name the file by its flag (`cannot read the --in file: ...`), never by its path. The seven `--json-out`/`repair --out` writers that replace a file print `mnemonic: replaced <path>`. `electrum-decrypt` refuses a `--json-out` that is its `--decrypt-password-file` (exit 8). The no-clobber refusal of `restore`, `export-wallet` and the two `split` verbs names the flag, not the path (`the --out file already exists; ...`). `slip39 combine` warns when the passphrase has a character outside printable ASCII and uses it as given.

@@ -57,7 +57,7 @@ fn w1(file: &str, sorted: &str) -> String {
     format!("warning: import-wallet: sparrow: the file's script is {file}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted}, the script Sparrow watched; coins may also be on the unsorted {file} script.\n")
 }
 
-const HIDDEN: &str = "<script contains a private key; not shown>";
+const BAD_MULTI: &str = "error: import-wallet: sparrow: parse error: expected a plain multisig matching scriptType and using every keystore exactly once. For a custom policy, use the original descriptor with --format descriptor.\n";
 
 fn export_scheme(fmt: &str, scheme: &str, threshold: bool) -> Vec<String> {
     let mut a = s(&["export-wallet", "--format", fmt, "--scheme", scheme]);
@@ -622,24 +622,33 @@ fn sp_import_sorted_file_unchanged_no_warning() {
 }
 
 #[test]
-fn sp_import_mixed_multi_and_sortedmulti_reads_as_sorted_with_warning() {
-    let o = import_fixture("sparrow-signet-mixed-multi-sortedmulti.json", true);
-    assert_eq!(o.code, 0, "{}", o.stderr);
-    let adv = "advisory: restore --md1 cannot reconstruct this descriptor \u{2014} it places sortedmulti() inside a combinator (sortedmulti must be the sole child of wsh/sh). The engraved card is a faithful backup; keep the full descriptor to restore. Tracked: bundle-accepts-sortedmulti-in-combinator-restore-cannot\n";
-    assert_eq!(
-        o.stderr,
-        format!(
-            "{}{adv}{NOTE}",
-            w1(
-                &q("wsh(or_d(multi(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))"),
-                &q("wsh(or_d(sortedmulti(2,@0/**,@1/**),and_v(v:sortedmulti(1,@2/**,@3/**),older(10))))")
-            )
-        )
-    );
-    assert!(bundle_of(&o)["descriptor"]
+fn sp_import_mixed_multi_and_sortedmulti_refused_before_warning() {
+    for json in [false, true] {
+        let o = import_fixture("sparrow-signet-mixed-multi-sortedmulti.json", json);
+        assert_refused("mixed multi and sortedmulti", &o, 2, BAD_MULTI);
+    }
+}
+
+#[test]
+fn sp_import_multi_requires_plain_policy_for_declared_script_type() {
+    for script in [
+        "wsh(andor(multi(1,@0/**,@1/**),older(10),pk(@2/**)))",
+        "sh(multi(2,@0/**,@1/**,@2/**))",
+        "sh(wsh(sortedmulti(2,@0/**,@1/**,@2/**)))",
+        "wsh(multi(2,@0/**,@1/**,@1/**))",
+        "wsh(sortedmulti(2,@0/**,@2/**))",
+        "wsh(sortedmulti(4,@0/**,@1/**,@2/**))",
+        "wsh(sortedmulti(0,@0/**,@1/**,@2/**))",
+    ] {
+        let o = import_text(&with_script(script));
+        assert_refused("ambiguous MULTI", &o, 2, BAD_MULTI);
+    }
+    let permuted = import_text(&with_script("wsh(multi(2,@2/**,@0/**,@1/**))"));
+    assert_eq!(permuted.code, 0, "{}", permuted.stderr);
+    assert!(bundle_of(&permuted)["descriptor"]
         .as_str()
         .unwrap()
-        .starts_with("wsh(or_d(sortedmulti(2,[73c5da0a/48'/1'/0'/2']"));
+        .starts_with("wsh(sortedmulti(2,"));
 }
 
 fn with_script(script: &str) -> String {
@@ -649,33 +658,181 @@ fn with_script(script: &str) -> String {
     serde_json::to_string_pretty(&v).unwrap()
 }
 
+fn with_tr_script(script: &str) -> String {
+    let mut v: Value = serde_json::from_str(&with_script(script)).unwrap();
+    v["scriptType"] = Value::String("P2TR".into());
+    serde_json::to_string_pretty(&v).unwrap()
+}
+
+/// A `P2TR` MULTI file imports only in the shape toolkit 0.107.1 and earlier
+/// wrote: `tr(<NUMS or one keystore>,multi_a|sortedmulti_a(k,<the others>))`,
+/// every keystore exactly once (as `@N/**` or as its own key). Sparrow holds no
+/// taproot multisig (drongo `ScriptType.java:1217`), so any other shape is a
+/// wallet the file's keystores do not describe.
+#[test]
+fn sp_import_p2tr_multi_requires_the_tr_multi_a_shape() {
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    const FOREIGN: &str = "[deadbeef/48'/1'/0'/2']tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*";
+    let key = |i: usize| format!("[{}/48'/1'/0'/2']{}/<0;1>/*", F[i], XS[i]);
+    let mut wrong = Vec::new();
+    for script in [
+        "tr(@0/**,pk(@1/**))".to_string(),
+        format!("tr({NUMS},sortedmulti_a(2,@0/**,@2/**))"),
+        "tr(@0/**)".to_string(),
+        format!("tr({NUMS},pk(@0/**))"),
+        format!("tr({NUMS},multi_a(1,@1/**,@1/**,@2/**))"),
+        format!("tr({NUMS},multi_a(1,{},{}))", key(0), key(1)),
+        format!("tr({NUMS},multi_a(2,{},{},{FOREIGN}))", key(0), key(1)),
+        format!(
+            "tr({NUMS},multi_a(2,{},{},[deadbeef/48'/1'/0'/2']{}/<0;1>/*))",
+            key(0),
+            key(1),
+            XS[2]
+        ),
+        format!("tr({NUMS},multi_a(4,@0/**,@1/**,@2/**))"),
+        format!("tr({NUMS},multi_a(0,@0/**,@1/**,@2/**))"),
+        format!("tr({NUMS},multi_a(2,@0/**,@1/**,@2/**,@1/**))"),
+        format!("tr({FOREIGN},multi_a(2,@0/**,@1/**,@2/**))"),
+    ] {
+        let o = import_text(&with_tr_script(&script));
+        if (o.code, o.stdout.is_empty(), o.stderr.as_str()) != (2, true, BAD_MULTI) {
+            wrong.push(format!(
+                "admitted or misrefused {script}: exit {} stderr {}",
+                o.code, o.stderr
+            ));
+        }
+    }
+    for script in [
+        format!("tr({NUMS},multi_a(2,{},{},{}))", key(0), key(1), key(2)),
+        format!("tr({},sortedmulti_a(2,{},{}))", key(0), key(1), key(2)),
+        format!("tr({NUMS},sortedmulti_a(2,@2/**,@0/**,@1/**))"),
+        "tr(@1/**,multi_a(1,@0/**,@2/**))".to_string(),
+    ] {
+        let o = import_text(&with_tr_script(&script));
+        let mut want = script.clone();
+        for i in 0..3 {
+            want = want.replace(&format!("@{i}/**"), &key(i));
+        }
+        if o.code != 0
+            || !bundle_of(&o)["descriptor"]
+                .as_str()
+                .unwrap()
+                .starts_with(&format!("{want}#"))
+        {
+            wrong.push(format!(
+                "refused or rewrote {script}: exit {} stderr {}",
+                o.code, o.stderr
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn with_type(script_type: &str, script: &str) -> String {
+    let mut v: Value = serde_json::from_str(&with_script(script)).unwrap();
+    v["scriptType"] = Value::String(script_type.into());
+    serde_json::to_string_pretty(&v).unwrap()
+}
+
+/// The script's wrapper must be the one `scriptType` declares, in every direction.
+#[test]
+fn sp_import_multi_wrapper_must_equal_declared_script_type() {
+    let wrap = |t: &str| match t {
+        "P2SH" => "sh(sortedmulti(2,@0/**,@1/**,@2/**))",
+        "P2WSH" => "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
+        _ => "sh(wsh(sortedmulti(2,@0/**,@1/**,@2/**)))",
+    };
+    let types = ["P2SH", "P2WSH", "P2SH_P2WSH"];
+    // a scriptType that is no multisig wrapper admits none of them
+    for t in ["P2WPKH", "P2PKH"] {
+        for u in types {
+            let o = import_text(&with_type(t, wrap(u)));
+            assert_refused(&format!("{t} file, {u} script"), &o, 2, BAD_MULTI);
+        }
+    }
+    for t in types {
+        for u in types {
+            let o = import_text(&with_type(t, wrap(u)));
+            if t == u {
+                assert_eq!(o.code, 0, "{t} with its own wrapper: {}", o.stderr);
+            } else {
+                assert_refused(&format!("{t} file, {u} script"), &o, 2, BAD_MULTI);
+            }
+        }
+    }
+}
+
+/// Thresholds 1 and n import (2-of-2 and 3-of-3 are the common cases); the slot set
+/// must be exact, whatever the count of repeated or foreign slots.
+#[test]
+fn sp_import_multi_threshold_and_slot_edges() {
+    for script in [
+        "wsh(sortedmulti(1,@0/**,@1/**,@2/**))",
+        "wsh(sortedmulti(3,@0/**,@1/**,@2/**))",
+        "wsh(multi(3,@0/**,@1/**,@2/**))",
+    ] {
+        let o = import_text(&with_script(script));
+        assert_eq!(o.code, 0, "{script}: {}", o.stderr);
+    }
+    let mut v: Value =
+        serde_json::from_str(&with_script("wsh(sortedmulti(2,@0/**,@1/**))")).unwrap();
+    v["keystores"].as_array_mut().unwrap().truncate(2);
+    let o = import_text(&serde_json::to_string_pretty(&v).unwrap());
+    assert_eq!(o.code, 0, "2-of-2: {}", o.stderr);
+    for script in [
+        "wsh(multi(2,@0/**,@1/**,@2/**,@2/**))",
+        "wsh(sortedmulti(2,@0/**,@1/**,@2/**,@2/**))",
+        "wsh(sortedmulti(2,@0/**,@1/**,@2/**,@9/**))",
+    ] {
+        let o = import_text(&with_script(script));
+        assert_refused(script, &o, 2, BAD_MULTI);
+    }
+}
+
+/// A taproot leaf key must be the keystore's own key (fingerprint AND xpub), the
+/// fingerprint compares case-insensitively, and k is bounded by the leaf keys, not
+/// by the keystore count.
+#[test]
+fn sp_import_p2tr_multi_key_identity_and_leaf_bound() {
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let key = |i: usize| format!("[{}/48'/1'/0'/2']{}/<0;1>/*", F[i], XS[i]);
+    for script in [
+        // keystore 0's fingerprint over an xpub that belongs to no keystore
+        format!(
+            "tr({NUMS},multi_a(2,[{}/48'/1'/0'/2']{}/<0;1>/*,{},{}))",
+            F[0],
+            X84,
+            key(1),
+            key(2)
+        ),
+        // internal key is keystore 1, two leaf keys, k = 3
+        "tr(@1/**,multi_a(3,@0/**,@2/**))".to_string(),
+    ] {
+        let o = import_text(&with_tr_script(&script));
+        assert_refused(&script, &o, 2, BAD_MULTI);
+    }
+    let upper = format!(
+        "tr({NUMS},multi_a(2,[{}/48'/1'/0'/2']{}/<0;1>/*,{},{}))",
+        F[0].to_uppercase(),
+        XS[0],
+        key(1),
+        key(2)
+    );
+    let o = import_text(&with_tr_script(&upper));
+    assert_eq!(o.code, 0, "uppercase fingerprint: {}", o.stderr);
+}
+
 #[test]
 fn sp_import_w1_hides_a_script_with_a_private_key() {
     let tprv = "tprv8ib7VGxgWbXU6zZbacEkSs76QbrzoKX4oKsk2n86ws9fk4oxU5kF6BAy5iKYC2XM3X9GZApZM9B14B7JTXd77DXwmmNfh5cEWiw21CfyfPx";
     let wif = "cTGhosGriPpuGA586jemcuH9pE9spwUmneMBmYYzrQEbY92DJrbo";
     let cases = [
-        (
-            format!("wsh(multi(2,{tprv}/<0;1>/*,@1/**,@2/**))"),
-            tprv,
-            "descriptor parse failed: public keys must be 64, 66 or 130 characters in size",
-        ),
-        (
-            format!("wsh(multi(2,{wif},@1/**,@2/**))"),
-            wif,
-            "descriptor parse failed: key too short",
-        ),
+        (format!("wsh(multi(2,{tprv}/<0;1>/*,@1/**,@2/**))"), tprv),
+        (format!("wsh(multi(2,{wif},@1/**,@2/**))"), wif),
     ];
-    for (script, key, err) in cases {
+    for (script, key) in cases {
         let o = import_text(&with_script(&script));
-        assert_refused(
-            key,
-            &o,
-            2,
-            &format!(
-                "{}error: import-wallet: sparrow: parse error: {err}\n",
-                w1(HIDDEN, HIDDEN)
-            ),
-        );
+        assert_refused("inline key", &o, 2, BAD_MULTI);
         assert!(!o.stderr.contains(key));
     }
 }
@@ -683,22 +840,7 @@ fn sp_import_w1_hides_a_script_with_a_private_key() {
 #[test]
 fn sp_import_w1_escapes_the_script() {
     let o = import_text(&with_script("wsh(multi(2,@0/**,@1/**,@2/**))\u{1b}[31m"));
-    assert_eq!(o.code, 2);
-    assert!(o.stdout.is_empty());
-    let mut lines = o.stderr.split_inclusive('\n');
-    let l1 = lines.next().unwrap();
-    assert_eq!(
-        l1,
-        w1(
-            "\"wsh(multi(2,@0/**,@1/**,@2/**))\\u{1b}[31m\"",
-            "\"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\\u{1b}[31m\""
-        )
-    );
-    assert!(!l1.contains('\u{1b}'));
-    assert_eq!(
-        lines.next().unwrap(),
-        "error: import-wallet: sparrow: parse error: descriptor parse failed: invalid character '\u{1b}' (position 355)\n"
-    );
+    assert_refused("unexpected suffix", &o, 2, BAD_MULTI);
 }
 
 #[test]

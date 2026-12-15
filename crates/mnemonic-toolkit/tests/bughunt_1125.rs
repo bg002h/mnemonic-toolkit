@@ -560,6 +560,7 @@ fn b5_bip45_purpose_key_is_found_by_the_empty_origin_search() {
     let r = restore(
         &md1,
         &[
+            "--json",
             "--from",
             &format!("phrase={A}"),
             "--origin",
@@ -569,6 +570,86 @@ fn b5_bip45_purpose_key_is_found_by_the_empty_origin_search() {
     assert_eq!(r.code, 4, "{}", r.stderr);
     assert!(r.stderr.contains("at m/45'."), "{}", r.stderr);
     assert!(r.stdout.contains(&format!("[{FP_A}/45']")), "{}", r.stdout);
+    let report: Value = serde_json::from_str(&r.stdout).unwrap();
+    let wallet = &report["wallets"][0];
+    let published = wallet["descriptor"].as_str().unwrap();
+    let checked = published
+        .parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
+        .unwrap();
+    assert_eq!(checked.to_string(), published);
+    let first = checked
+        .into_single_descriptors()
+        .unwrap()
+        .remove(0)
+        .derive_at_index(0)
+        .unwrap()
+        .address(bitcoin::Network::Bitcoin)
+        .unwrap();
+    assert_eq!(wallet["first_addresses"][0], first.to_string());
+}
+
+/// tk-D1 (TK-04): the seed search alone resolves an origin (no `--origin`, no
+/// mk1, no master key); the published descriptor carries the found origin.
+#[test]
+fn b5_seed_found_origin_alone_reaches_the_published_descriptor() {
+    use md_codec::origin_path::{OriginPath, PathDeclPaths};
+    let x = xpub_at(A, "m/45'", "signet");
+    let o = run(&[
+        "bundle",
+        "--network",
+        "signet",
+        "--descriptor",
+        "wsh(sortedmulti(2,@0/**,@1/**))",
+        "--slot",
+        &format!("@0.xpub={x}"),
+        "--slot",
+        &format!("@0.fingerprint={FP_A}"),
+        "--slot",
+        "@0.path=m/45'",
+        "--slot",
+        &format!("@1.phrase={B}"),
+        "--json",
+    ]);
+    assert_eq!(o.code, 4, "{}", o.stderr);
+    let md1 = md1_of(&o.stdout);
+    let refs: Vec<&str> = md1.iter().map(|s| s.as_str()).collect();
+    let mut d = md_codec::chunk::reassemble(&refs).expect("md1 decodes");
+    let PathDeclPaths::Divergent(paths) = &mut d.path_decl.paths else {
+        panic!("expected per-key origins");
+    };
+    paths[0] = OriginPath {
+        components: Vec::new(),
+    };
+    let md1 = md_codec::chunk::split(&d).expect("re-split");
+    let r = restore(
+        &md1,
+        &[
+            "--json",
+            "--network",
+            "signet",
+            "--from",
+            &format!("phrase={A}"),
+        ],
+    );
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    assert!(r.stderr.contains("at m/45'."), "{}", r.stderr);
+    let report: Value = serde_json::from_str(&r.stdout).unwrap();
+    let wallet = &report["wallets"][0];
+    let published = wallet["descriptor"].as_str().unwrap();
+    assert!(published.contains(&format!("[{FP_A}/45']")), "{published}");
+    let checked = published
+        .parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
+        .unwrap();
+    assert_eq!(checked.to_string(), published);
+    let first = checked
+        .into_single_descriptors()
+        .unwrap()
+        .remove(0)
+        .derive_at_index(0)
+        .unwrap()
+        .address(bitcoin::Network::Signet)
+        .unwrap();
+    assert_eq!(wallet["first_addresses"][0], first.to_string());
 }
 
 // ---------------------------------------------------------------------------

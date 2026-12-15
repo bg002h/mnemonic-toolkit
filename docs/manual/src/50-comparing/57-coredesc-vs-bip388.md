@@ -95,15 +95,14 @@ Same wallet; different shapes. The toolkit converts between them via
 | Receiving software | Use |
 |---|---|
 | Bitcoin Core (any version, via `importdescriptors`) | `--format bitcoin-core` |
-| Sparrow | `--format bip388` (sparrow-native export deferred) |
-| Specter | `--format bip388` (specter-native export deferred) |
+| Sparrow | `--format sparrow` |
+| Specter | `--format specter --wallet-name <NAME>` |
 | Coldcard / SeedSigner / Foundation Passport | `--format bip388` |
 | Custom tooling | whichever shape is cheapest to parse |
 
-(`--format sparrow` and `--format specter` flags are accepted by
-the binary but currently return a deferral stub; use
-`--format bip388` for both. A future v0.8.x patch may light up
-the stubs.)
+Both are implemented. Sparrow sorts multisig keys, even on a descriptor
+import, so it cannot watch an unsorted `multi()` wallet and `--format sparrow`
+refuses one. Use `--format bitcoin-core` with Bitcoin Core for it.
 
 ## What the m-format md1 card carries
 
