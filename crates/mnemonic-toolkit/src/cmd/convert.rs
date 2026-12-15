@@ -859,9 +859,8 @@ pub(crate) fn read_stdin_to_string<R: Read>(stdin: &mut R) -> Result<String, Too
     // `String`: every secret-class caller already wraps the returned value, and
     // narrowing to `Zeroizing<String>` would double-wrap / type-mismatch the 42
     // reader call sites (stdin-reader-transient-buf-zeroizing).
-    let mut buf = zeroize::Zeroizing::new(String::new());
-    stdin
-        .read_to_string(&mut buf)
+    // T6a: read through the guarded reader so buffers retired on growth are wiped too.
+    let buf = crate::passphrase_input::read_secret_to_end(stdin)
         .map_err(|e| crate::error::read_error("stdin read", e))?;
     Ok(buf.trim().to_string())
 }
@@ -2556,5 +2555,24 @@ mod script_type_tests {
         ] {
             assert_eq!(parse_script_type_arg(st.as_str()).unwrap(), st);
         }
+    }
+}
+
+#[cfg(test)]
+mod read_stdin_to_string_tests {
+    use super::*;
+
+    /// T6a: the stdin reader shares the guarded growing reader, so multibyte text split across
+    /// reads survives, the result is trimmed, and bad UTF-8 is refused.
+    #[test]
+    fn read_stdin_to_string_grows_preserves_multibyte_trims_and_rejects_bad_utf8() {
+        let text = format!("{}é\r\n{}", "a".repeat(4095), "x".repeat(17000));
+        let padded = format!("  {text}\n");
+        let got = read_stdin_to_string(&mut padded.as_bytes()).unwrap();
+        assert_eq!(got, text.trim());
+        let mut invalid = text.into_bytes();
+        invalid.push(0xff);
+        let err = read_stdin_to_string(&mut &invalid[..]).unwrap_err();
+        assert!(matches!(err, ToolkitError::BadInput(_)), "{err:?}");
     }
 }

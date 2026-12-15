@@ -117,6 +117,10 @@ fn restore_expect_wallet_id_checked_under_explicit_origin() {
     let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
     assert!(stderr.contains("WALLET-ID MISMATCH"), "{stderr}");
     assert!(
+        stderr.contains("network, account or origin, seed and passphrase"),
+        "{stderr}"
+    );
+    assert!(
         !stderr.contains("is not checked"),
         "the skip notice is gone: {stderr}"
     );
@@ -446,8 +450,35 @@ fn bundle_restore_hint_for_scheme_bundle_names_the_account() {
         .output()
         .unwrap();
     let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(!stderr.contains("--cosigner @N=<mk1>"), "{stderr}");
     assert!(
         stderr.contains("--from phrase=- --network signet --account 3 [--expect-wallet-id "),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn template_reports_unrepresentable_wallet_id_origin() {
+    let out = mnemonic()
+        .args([
+            "bundle",
+            "--scheme",
+            "bip84",
+            "--network",
+            "signet",
+            "--md1-form",
+            "template",
+            "--account",
+            "2147483647",
+            "--slot",
+            &format!("@0.phrase={PHRASE_A}"),
+        ])
+        .assert()
+        .success();
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr);
+    assert!(stderr.contains("wallet-id unavailable"), "{stderr}");
+    assert!(
+        !stderr.contains("wallet-id (prefix):") && !stderr.contains("restore with:"),
         "{stderr}"
     );
 }
@@ -543,8 +574,8 @@ fn multisig_template_bundle(origin_a: &str, origin_b: &str) -> MultisigTemplateB
     }
 }
 
-/// The `restore with:` line of a multisig template bundle, run as printed (plus the cosigner
-/// the holder adds: `--cosigner @1=<mk1>` for the other key) on the holder's seed `PHRASE_A`.
+/// Run the printed recipe on the holder's seed `PHRASE_A`, filling the other
+/// key's slot and each of its mk1 chunks into the cosigner placeholder.
 fn run_printed_multisig_hint(b: &MultisigTemplateBundle) -> (String, std::process::Output) {
     let hint = b
         .stderr
@@ -553,6 +584,15 @@ fn run_printed_multisig_hint(b: &MultisigTemplateBundle) -> (String, std::proces
         .expect("hint printed")
         .trim()
         .to_string();
+    assert!(
+        hint.contains("--md1 <template> --cosigner @N=<mk1> --from phrase=-"),
+        "{hint}"
+    );
+    assert!(
+        b.stderr.contains("Repeat --cosigner for each chunk"),
+        "{}",
+        b.stderr
+    );
     let flags = hint
         .split_once("--from phrase=-")
         .and_then(|(_, r)| r.split_once("[--expect-wallet-id"))
@@ -614,6 +654,22 @@ fn bundle_multisig_restore_hint_runs_at_origin_48h_1h_0h_2h() {
         stderr.contains(&format!("wallet-id (completed): {}", b.prefix)),
         "{stderr}"
     );
+}
+
+#[test]
+fn bundle_multisig_bip48_restore_hint_preserves_account_and_script() {
+    for script in [1, 2, 3] {
+        let path = format!("m/48h/1h/3h/{script}h");
+        let b = multisig_template_bundle(&path, &path);
+        let (hint, out) = run_printed_multisig_hint(&b);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(hint.contains("--account 3 "), "{path}: {hint}");
+        assert_eq!(out.status.code(), Some(0), "{path}: {hint}\n{stderr}");
+        assert!(
+            stderr.contains(&format!("wallet-id (completed): {}", b.prefix)),
+            "{path}: {stderr}"
+        );
+    }
 }
 
 /// rv-fold I-1: keys at DIFFERENT origins. Restore of a keyless multisig template takes one
@@ -775,7 +831,9 @@ fn verify_bundle_expect_wallet_id_with_mistyped_md1_is_not_called_a_missing_temp
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_ne!(out.status.code(), Some(64), "{stderr}");
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.contains("--md1 decode:"), "{stderr}");
+    assert!(!stderr.contains("--scheme is required"), "{stderr}");
     assert!(
         !stderr.contains("requires a keyless template md1"),
         "{stderr}"

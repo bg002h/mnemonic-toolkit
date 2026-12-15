@@ -460,6 +460,32 @@ fn guard_restore_keyless_shwpkh_template_refuses_never_49prime() {
     );
 }
 
+#[test]
+fn guard_restore_wallet_id_names_unsupported_keyless_template() {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .arg("--allow-argv-secret")
+        .args([
+            "restore",
+            "--md1",
+            FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1,
+            "--from",
+            SEED,
+            "--network",
+            "mainnet",
+            "--expect-wallet-id",
+            "01020304",
+        ])
+        .assert()
+        .code(64);
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr);
+    assert!(
+        stderr.contains("--expect-wallet-id is unsupported for this keyless template"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("requires a keyless template"), "{stderr}");
+}
+
 /// verify_bundle.rs:391 VERIFY-side guard (mirror of the restore guard) — the
 /// same keyless sh(wpkh) template md1 does NOT route into
 /// `verify_singlesig_template`. With no `--scheme`/`--descriptor` it falls

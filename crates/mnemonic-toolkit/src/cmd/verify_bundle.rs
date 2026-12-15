@@ -686,7 +686,7 @@ pub fn run<W: Write, E: Write>(
     // An `--md1` that does not decode owns its own diagnosis below; the
     // unused-`--expect-wallet-id` refusal waits until the md1 decoded (review
     // tk271 s1 I-2).
-    let mut md1_undecoded = false;
+    let mut md1_decode_error = None;
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
         // A single supplied md1 may be a NON-chunked single-payload string (bare
@@ -727,11 +727,11 @@ pub fn run<W: Write, E: Write>(
                 return verify_multisig_template(&d, args, stdin, stdout, stderr, json_context);
             }
         } else {
-            md1_undecoded = true;
+            md1_decode_error = classify.err();
         }
     }
 
-    if !md1_undecoded {
+    if md1_decode_error.is_none() {
         crate::cmd::restore::reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
         crate::cmd::restore::reject_unused_search_address(args.search_address.as_deref())?;
     }
@@ -762,6 +762,11 @@ pub fn run<W: Write, E: Write>(
     // single-sig template; any md1 reaching here is a keyed wallet-policy md1
     // (or a non-template keyless shape) that DOES need an explicit `--scheme`.
     if args.template.is_none() {
+        // Only the missing-scheme fallback has no other route to diagnose
+        // this card. Preserve the descriptor and explicit-scheme repair paths.
+        if let Some(e) = md1_decode_error {
+            return Err(ToolkitError::BadInput(format!("--md1 decode: {e}")));
+        }
         return Err(ToolkitError::ModeInputViolation {
             mode: "verify-bundle",
             flag: "--scheme",

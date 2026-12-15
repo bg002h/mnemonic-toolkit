@@ -2615,9 +2615,7 @@ fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, Too
     // The raw file/stdin text is the token: scrub this copy on drop
     // (secret row tk-bsms-token-not-zeroized).
     let raw = if path.as_os_str() == "-" {
-        let mut buf = Zeroizing::new(String::new());
-        stdin.read_to_string(&mut buf).map_err(ToolkitError::Io)?;
-        buf
+        crate::passphrase_input::read_bsms_token_stdin(stdin)?
     } else {
         Zeroizing::new(fs::read_to_string(path).map_err(|e| {
             crate::error::read_error(

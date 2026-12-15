@@ -148,7 +148,8 @@ fn read_source<R: Read>(v: &str, stdin: &mut R, what: &str) -> Result<Vec<u8>, T
             .read_to_end(&mut buf)
             .map_err(|e| ToolkitError::IoFailure(format!("{what}: stdin read: {e}")))?;
     } else {
-        buf = std::fs::read(v).map_err(|e| ToolkitError::IoFailure(format!("{what} {v}: {e}")))?;
+        buf = std::fs::read(v)
+            .map_err(|e| ToolkitError::IoFailure(format!("{what}: cannot read file: {e}")))?;
     }
     Ok(buf)
 }
@@ -542,6 +543,17 @@ fn write_json<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_error_names_flag_without_printing_typed_input() {
+        for flag in ["--psbt", "--unsigned-psbt", "--signed-tx"] {
+            let value = "private-placeholder\0";
+            let error = read_source(value, &mut std::io::empty(), flag).unwrap_err();
+            assert_eq!(error.exit_code(), 32);
+            assert!(error.message().contains(flag));
+            assert!(!error.message().contains("private-placeholder"));
+        }
+    }
 
     struct Full;
     impl Write for Full {
