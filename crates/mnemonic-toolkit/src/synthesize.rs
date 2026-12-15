@@ -505,6 +505,48 @@ pub fn synthesize_watch_only(
 // all @1+ slots (cosigner triples are watch-only by definition).
 pub type CosignerKeyInfo = ResolvedSlot;
 
+/// md-codec's new-card checks (`md_codec::authoring::validate`: a key on the card with no
+/// origin path, a policy that fails the miniscript type check), run on a probe copy of `d`.
+/// `bundle` also backs up wallets that already hold funds, so two shapes it mints with an
+/// advisory stay advisory-only (architect-md-authoring-adopt-1215): a consensus-masked
+/// `older()` (SPEC_older_timelock_advisory §2) and `sortedmulti()` inside a combinator
+/// (`unrestorable_advisory`). The probe rewrites only those (a masked `older` to a 1-unit
+/// lock of the same unit, a combinator `sortedmulti` to `multi`, which type the same), so
+/// every other check still runs on them. The card is written from `d`, never the probe.
+/// md-codec's own refusals are bad input, exit 2, with md-codec's text; a wire or
+/// descriptor error keeps its ordinary md-codec routing.
+fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::tag::Tag;
+    use md_codec::tree::{Body, Node};
+    fn probe_node(n: &mut Node, combinator_sortedmulti: bool) {
+        if let (Tag::Older, Body::Timelock(v)) = (n.tag, &mut n.body) {
+            if crate::timelock_advisory::older_consensus_masked(*v).is_some() {
+                *v = (*v & 0x0040_0000) | 1;
+            }
+        }
+        if combinator_sortedmulti && n.tag == Tag::SortedMulti {
+            n.tag = Tag::Multi;
+        }
+        match &mut n.body {
+            Body::Children(c) | Body::Variable { children: c, .. } => {
+                for child in c.iter_mut() {
+                    probe_node(child, combinator_sortedmulti);
+                }
+            }
+            Body::Tr { tree: Some(t), .. } => probe_node(t, combinator_sortedmulti),
+            _ => {}
+        }
+    }
+    let mut probe = d.clone();
+    let combinator_sortedmulti =
+        crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&probe.tree);
+    probe_node(&mut probe.tree, combinator_sortedmulti);
+    md_codec::authoring::validate(&probe).map_err(|e| match e {
+        md_codec::authoring::AuthoringError::Codec(e) => ToolkitError::from(e),
+        other => ToolkitError::BadInput(other.to_string()),
+    })
+}
+
 /// Produce a `Bundle` from a pre-parsed `md_codec::Descriptor` + per-`@N`
 /// cosigner key info. Dispatches to single-card mk1 (n=1) or n-card mk1 (n≥2)
 /// per SPEC §4.10. Annotation cross-checks + BIP-388 distinctness enforcement
@@ -545,6 +587,7 @@ pub fn synthesize_descriptor(
     let mut stub = [0u8; 4];
     stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
+    authoring_check(descriptor)?;
     let md1 = md_codec::chunk::split(descriptor).map_err(ToolkitError::from)?;
 
     let mk1 = if n == 1 {
@@ -1129,6 +1172,7 @@ fn synthesize_template_descriptor(
     stub.copy_from_slice(&template_id.as_bytes()[..4]);
 
     // md1 string = the keyless template.
+    authoring_check(&template)?;
     let md1 = md_codec::chunk::split(&template).map_err(ToolkitError::from)?;
 
     // mk1 cards — the xpub-bearing cards, each stubbed on the template id + a
@@ -1747,9 +1791,141 @@ mod tests {
         (descriptor, cosigners, entropy)
     }
 
+    /// Turn the `and_v` under `wsh` into `and_b`: the parser types the text, so this builds the
+    /// ill-typed tree (B and B children) that only the md-codec writer check still sees.
+    fn ill_type(d: &mut Descriptor) {
+        let md_codec::tree::Body::Children(top) = &mut d.tree.body else {
+            panic!("wsh body");
+        };
+        assert_eq!(top[0].tag, md_codec::tag::Tag::AndV);
+        top[0].tag = md_codec::tag::Tag::AndB;
+    }
+
+    /// MD-02 (tk-A): a keyed policy card with no recorded origin for a key is refused at
+    /// write time, as the md-codec authoring writer does, not minted at exit 0.
+    #[test]
+    fn md_authoring_keyed_card_without_origin_is_refused() {
+        let (descriptor, cosigners, _entropy) = descriptor_fixture(
+            "wpkh(@0/<0;1>/*)",
+            crate::parse_descriptor::ScriptCtx::SingleSig,
+            1,
+        );
+        let err = synthesize_descriptor(
+            &descriptor,
+            &cosigners,
+            false,
+            bip39::Language::English,
+            Md1Form::Policy,
+        )
+        .unwrap_err();
+        assert!(
+            err.message().contains("needs an explicit origin path"),
+            "{}",
+            err.message()
+        );
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    /// MD-01 (tk-A), keyed arm: a policy that fails the miniscript type check is refused.
+    #[test]
+    fn md_authoring_non_miniscript_policy_is_refused_keyed() {
+        let (mut descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
+            "wsh(and_v(v:pk(@0/<0;1>/*),pk(@1/<0;1>/*)))",
+            crate::parse_descriptor::ScriptCtx::MultiSig,
+            2,
+        );
+        ill_type(&mut descriptor);
+        let err = synthesize_descriptor(
+            &descriptor,
+            &cosigners,
+            false,
+            bip39::Language::English,
+            Md1Form::Policy,
+        )
+        .unwrap_err();
+        assert!(
+            err.message().contains("miniscript type check"),
+            "{}",
+            err.message()
+        );
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    /// tk-A ruling: the two advisory-only shapes still mint (a deployed wallet keeps its
+    /// backup), so the md-codec writer check must not refuse them here.
+    #[test]
+    fn md_authoring_advisory_shapes_still_mint() {
+        for (text, n) in [
+            (
+                "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(65536)))",
+                2,
+            ),
+            (
+                "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(4194304)))",
+                2,
+            ),
+            (
+                "wsh(or_d(pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
+                3,
+            ),
+        ] {
+            let (descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
+                text,
+                crate::parse_descriptor::ScriptCtx::MultiSig,
+                n,
+            );
+            let got = synthesize_descriptor(
+                &descriptor,
+                &cosigners,
+                false,
+                bip39::Language::English,
+                Md1Form::Policy,
+            );
+            assert!(got.is_ok(), "{text}: {}", got.err().unwrap().message());
+        }
+    }
+
+    /// tk-A ruling: the advisory carve-out does not switch the other writer checks off. A
+    /// masked `older()` or a combinator `sortedmulti()` in a policy that fails the
+    /// miniscript type check is still refused for the type check (MD-01).
+    #[test]
+    fn md_authoring_advisory_shapes_keep_the_type_check() {
+        for (text, n) in [
+            (
+                "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(65536)))",
+                2,
+            ),
+            (
+                "wsh(and_v(v:pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
+                3,
+            ),
+        ] {
+            let (mut descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
+                text,
+                crate::parse_descriptor::ScriptCtx::MultiSig,
+                n,
+            );
+            ill_type(&mut descriptor);
+            let err = synthesize_descriptor(
+                &descriptor,
+                &cosigners,
+                false,
+                bip39::Language::English,
+                Md1Form::Policy,
+            )
+            .unwrap_err();
+            assert!(
+                err.message().contains("miniscript type check"),
+                "{text}: {}",
+                err.message()
+            );
+            assert_eq!(err.exit_code(), 2);
+        }
+    }
+
     #[test]
     fn synthesize_descriptor_full_singlesig_shape() {
-        let (descriptor, mut cosigners, entropy) = descriptor_fixture(
+        let (descriptor, mut cosigners, entropy) = descriptor_fixture_with_bound_origins(
             "wpkh(@0/<0;1>/*)",
             crate::parse_descriptor::ScriptCtx::SingleSig,
             1,
@@ -1772,7 +1948,7 @@ mod tests {
 
     #[test]
     fn synthesize_descriptor_watch_only_singlesig_shape() {
-        let (descriptor, cosigners, _entropy) = descriptor_fixture(
+        let (descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
             "wpkh(@0/<0;1>/*)",
             crate::parse_descriptor::ScriptCtx::SingleSig,
             1,
@@ -1902,12 +2078,19 @@ mod tests {
             });
         }
 
-        let descriptor = parse_descriptor(
+        let mut descriptor = parse_descriptor(
             "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))",
             &keys,
             &fps,
         )
         .unwrap();
+        // Bind each slot's origin as `bundle` does (bind_descriptor_mode_paths).
+        descriptor.path_decl.paths = md_codec::origin_path::PathDeclPaths::Divergent(
+            cosigners
+                .iter()
+                .map(|c| derivation_path_to_origin_path(&c.path))
+                .collect(),
+        );
         let bundle = synthesize_descriptor(
             &descriptor,
             &cosigners,
@@ -2806,7 +2989,7 @@ mod tests {
     #[test]
     fn template_keyed_ms1_parity_across_languages() {
         for lang in [bip39::Language::English, bip39::Language::Spanish] {
-            let (descriptor, mut cosigners, entropy) = descriptor_fixture(
+            let (descriptor, mut cosigners, entropy) = descriptor_fixture_with_bound_origins(
                 "wpkh(@0/<0;1>/*)",
                 crate::parse_descriptor::ScriptCtx::SingleSig,
                 1,

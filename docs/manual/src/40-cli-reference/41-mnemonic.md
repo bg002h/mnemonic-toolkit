@@ -271,6 +271,10 @@ non-blocking advisory to stderr noting the effective (weaker) value. The
 command still succeeds — it never refuses to back up or inspect an
 already-deployed wallet.
 
+`md encode` refuses such a policy when it writes a new card (md-cli
+v0.24.0). `bundle` still writes the card, with the advisory, so a deployed
+wallet keeps a backup that `restore --md1` and `md address` read back.
+
 ### Unrestorable descriptor shapes {#unrestorable-shapes}
 
 Some descriptor shapes engrave a wire-faithful `md1` card that
@@ -298,6 +302,9 @@ the full descriptor to restore. The shapes are:
 
 Both pending taproot legs are tracked by FOLLOWUP
 `restore-md1-taproot-use-site-override-arm`.
+
+`md encode` refuses the first shape (`sortedmulti()` inside a combinator);
+`bundle` writes its card with the advisory.
 
 Non-hardened **per-cosigner use-site path overrides** (cosigners with divergent
 derivation suffixes) are **reconstructed faithfully** and no longer fire the
