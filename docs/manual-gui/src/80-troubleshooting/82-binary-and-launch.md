@@ -33,7 +33,8 @@ for this manual:
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs exactly these releases, except `mr`, which it does not install. Run each
+The toolkit installer installs these releases, except a newer `mnemonic` (next
+section) and `mr`, which it does not install. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -47,7 +48,34 @@ no secret is not checked. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
-Re-run the toolkit installer to put its releases in place.
+Re-run the toolkit installer to put its releases in place; the next
+section lists the one it installs newer than these.
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than
+this GUI was built against: `mnemonic-toolkit-v0.112.0` (the GUI's label
+reads `Pinned: mnemonic 0.111.0`). `md`, `ms`, `mk`, `mt` and `me` are the
+pinned releases. `mnemonic --version` printing 0.112.0 is expected. The one
+difference the GUI shows is the **output file name flag** of two forms: the
+toolkit renamed `--output` to `--out` on `restore` and `export-wallet`, with no
+alias, and this GUI's Restore and Export wallet forms still send `--output`.
+Measured: the `mnemonic gui-schema` output of 0.111.0 and 0.112.0 differs in
+those two flag names only.
+
+- **A file name in the Restore or Export wallet `--output` field is refused.**
+  With the field left at its default `-`, the form sends no `--output` and the
+  result appears in the output panel as before. With a file name typed
+  into it, the Run fails with exit 64 and the output panel carries the CLI's
+  own message:
+  `error: unexpected argument '--output' found`, a blank line,
+  an indented `tip: a similar argument exists: '--out'`, a blank line, then
+  `For more information, try '--help'.` No file is written. Fix: leave the
+  field at `-` and copy the result from the output panel, or run the same
+  command in a terminal with `--out FILE` in place of `--output FILE`. The
+  new file name must not exist yet: `--out` refuses an existing file with exit
+  32 (`error: the --out file already exists; refusing to overwrite it (name a
+  new file, or remove the old one first)`).
 
 ## When the GUI is older than the CLI
 

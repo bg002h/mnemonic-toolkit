@@ -8,6 +8,8 @@ numbers.
 
 ## [Unreleased]
 
+**The installer runs ahead of the GUI on `mnemonic`.** `mnemonic-toolkit-v0.112.0` shipped after `mnemonic-gui-v0.72.0` pinned 0.111.0 (it renames `restore` and `export-wallet`'s `--output` to `--out`, with no alias), and the installer pins it. `pinned-upstream.toml` declares it in a new `[installer-ahead]` table, and §82's *When the installer is ahead of the GUI* section is back: it names `mnemonic-toolkit-v0.112.0` and says what a GUI user sees (a file name typed into the Restore or Export wallet `--output` field is refused with exit 64, `unexpected argument '--output' found`; the default `-` still works), measured by running the 0.112.0 binary the way the form does and by comparing the `mnemonic` schema of 0.111.0 and 0.112.0 (two flag names differ, nothing else). §12, §21 and §82's pin list no longer say the installer installs exactly the GUI's pins.
+
 **`mnemonic electrum-decrypt`: keeping the plaintext.** The page no longer says to redirect or encrypt the plaintext, since the output panel has no shell. It now says to set `--json-out`, which writes an owner-only file (mode 0600). The `--json-out` section no longer describes a world-readable-file advisory, which the toolkit stopped printing in 0.111.0.
 
 **The pin moves to `mnemonic-gui-v0.72.0`** (the tag peels to `9c95e500`; the installer already installs it). Its pin changes are `descriptor-mnemonic-md-cli-v0.23.0` to `descriptor-mnemonic-md-cli-v0.24.0` and `mk-cli-v0.19.0` to `mk-cli-v0.20.0` (the tag's own `pinned-upstream.toml`, checked row by row: toolkit 0.111.0, ms-cli 0.24.0, mr, mt and me unchanged), so the installer installs exactly the pinned tags. The `Pinned: md` label reads `0.24.0` and the `Pinned: mk` label reads `0.20.0`.
