@@ -19,7 +19,8 @@
 //!  * `bounded_two_error_sweep` — all 4 278 position-pairs × a bounded seeded
 //!    magnitude subset (8 per pair ≈ 34 k decodes ≈ 9 s debug).
 //!  * `full_two_error_sweep` — the FULL all-pairs × all 31×31 magnitude
-//!    matrix (≈ 4.1 M decodes ≈ 18 min debug); `#[ignore]`-gated (release-only).
+//!    matrix (≈ 4.1 M decodes ≈ 18 min debug); `#[ignore]`-gated; no CI workflow runs it, run it by hand with
+//!    `cargo nextest run -p md-codec --run-ignored only full_two_error_sweep`.
 //!  * `beyond_t_acceptance_rate_tripwire` — ≥ 1e5 seeded e≥5 injections;
 //!    counts *any* `Some` return (miscorrection acceptance) and asserts it
 //!    stays under a re-measured, pinned bound (≈ 24 s debug).
@@ -176,11 +177,11 @@ fn bounded_two_error_sweep() {
 }
 
 // ---------------------------------------------------------------------------
-// Cell 3 — FULL all-pairs two-error sweep (release-only, #[ignore])
+// Cell 3 — FULL all-pairs two-error sweep (manual only, #[ignore])
 // ---------------------------------------------------------------------------
 
 #[test]
-#[ignore = "exhaustive 4.1M-decode sweep (~18 min debug); run in release CI"]
+#[ignore = "exhaustive 4.1M-decode sweep (~18 min debug); not run by any CI workflow, run by hand"]
 fn full_two_error_sweep() {
     let original = valid_codeword(&base_data());
     for p1 in 0..CODEWORD_LEN {

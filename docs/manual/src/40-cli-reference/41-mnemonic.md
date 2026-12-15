@@ -271,6 +271,10 @@ non-blocking advisory to stderr noting the effective (weaker) value. The
 command still succeeds — it never refuses to back up or inspect an
 already-deployed wallet.
 
+`md encode` refuses such a policy when it writes a new card (md-cli
+v0.24.0). `bundle` still writes the card, with the advisory, so a deployed
+wallet keeps a backup that `restore --md1` and `md address` read back.
+
 ### Unrestorable descriptor shapes {#unrestorable-shapes}
 
 Some descriptor shapes engrave a wire-faithful `md1` card that
@@ -298,6 +302,9 @@ the full descriptor to restore. The shapes are:
 
 Both pending taproot legs are tracked by FOLLOWUP
 `restore-md1-taproot-use-site-override-arm`.
+
+`md encode` refuses the first shape (`sortedmulti()` inside a combinator);
+`bundle` writes its card with the advisory.
 
 Non-hardened **per-cosigner use-site path overrides** (cosigners with divergent
 derivation suffixes) are **reconstructed faithfully** and no longer fire the
@@ -559,10 +566,15 @@ shell quoting), so the command passes `--expect-wallet-id` on your wallet
 as printed. For a multisig template whose keys all sit at one path the line
 says `--account <n>` when that path is a `bip87` or `bip48` family path at
 account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
-`--cosigner @N=<mk1>` (the line is a recipe and does not list them). When the
-keys sit at different paths no single `--origin` fits every holder (restore
+`--cosigner @N=<mk1>`. Replace that placeholder once per chunk of each
+other key's mk1 card, using the original slot number for every chunk of the same key.
+When the keys sit at different paths no single `--origin` fits every holder (restore
 of a keyless multisig template takes one `--origin`, your key's, and refuses
 `--origin @N=<path>`), so the bundle prints the id and no `restore with:` line.
+
+The wallet-id format supports origin steps up to 536870911. A larger
+index can produce a `wallet-id unavailable` warning. Keep the original
+paths and key cards and verify a known address before relying on the backup.
 
 Completion happens at restore time. Re-supply the seed plus the account
 or origin to turn the keyless template back into a fully-keyed wallet:
@@ -2357,7 +2369,7 @@ mnemonic import-wallet --blob <FILE|-> [OPTIONS]
 | `--ms1 <STRING>` | seed overlay (SPEC §8.3): supply the secret material that matches the blob's declared xpub at the cosigner's origin path; repeatable + positional cosigner-index — the i-th `--ms1` applies to cosigner i; cosigners not addressed by any `--ms1[N]` flag remain watch-only (no entropy attached); accepts the `@env:VAR` sentinel; empty-string `""` preserves the v0.25.1 watch-only sentinel An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)); pass it as `@env:VAR`. |
 | `--slot <@N.phrase=<phrase>>` | per-slot seed overlay; equivalent to `--ms1` but the phrase is converted to entropy and the derived xpub at the cosigner's origin path is compared against the blob's xpub; mutually exclusive with `--ms1[N]` for the same N; accepts `@env:VAR`; only the `phrase` subkey is accepted on `import-wallet` in v0.26.0 |
 | `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
-| `--bsms-encryption-token <FILE\|->` | (v0.31.0) BIP-129 §Encryption decrypt token; reads session TOKEN from PATH (or `-` for stdin); applies PBKDF2-SHA512 + AES-256-CTR + HMAC-SHA256 per BIP-129 §Encryption. Combine with `--format bsms` to decrypt encrypted Round-2 wallet shares (`--blob`), **OR (v0.32.1)** with `--bsms-round1` to decrypt encrypted Round-1 key records. **(v0.32.2) repeatable** (BIP-129 line 74: one shared TOKEN or one per Signer): a SINGLE `--bsms-encryption-token` is SHARED — it decrypts every encrypted Round-1 record AND the Round-2 blob (backward-compatible). MULTIPLE tokens are paired POSITIONALLY with `--bsms-round1` records (the Nth token decrypts the Nth record); per-Signer mode requires every `--bsms-round1` record to be encrypted, the token count to equal the record count, and NO encrypted Round-2 `--blob` in the same invocation (a single Round-2 share carries a single token → supplying multiple tokens with an encrypted blob is refused). Token file contents: lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED); whitespace stripped; uppercase normalized. At most one token may read from stdin (`-`). Encrypted Round-2 blobs lack the `BSMS 1.0` header so `--format bsms` is REQUIRED for the encrypted Round-2 path. MAC verify failure → exit 1 (typed `BsmsMacMismatch`). |
+| `--bsms-encryption-token <FILE\|->` | (v0.31.0) BIP-129 §Encryption decrypt token; reads session TOKEN from PATH or `-` for stdin. At a terminal, wait for the prompt. If it warns that typing will be visible, cancel before entering the token. Otherwise type the token, press Enter and signal EOF. The command applies PBKDF2-SHA512 + AES-256-CTR + HMAC-SHA256 per BIP-129 §Encryption. Combine with `--format bsms` to decrypt encrypted Round-2 wallet shares (`--blob`), **OR (v0.32.1)** with `--bsms-round1` to decrypt encrypted Round-1 key records. **(v0.32.2) repeatable** (BIP-129 line 74: one shared TOKEN or one per Signer): a SINGLE `--bsms-encryption-token` is SHARED — it decrypts every encrypted Round-1 record AND the Round-2 blob (backward-compatible). MULTIPLE tokens are paired POSITIONALLY with `--bsms-round1` records (the Nth token decrypts the Nth record); per-Signer mode requires every `--bsms-round1` record to be encrypted, the token count to equal the record count, and NO encrypted Round-2 `--blob` in the same invocation (a single Round-2 share carries a single token → supplying multiple tokens with an encrypted blob is refused). Token file contents: lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED); whitespace stripped; uppercase normalized. At most one token may read from stdin (`-`). Encrypted Round-2 blobs lack the `BSMS 1.0` header so `--format bsms` is REQUIRED for the encrypted Round-2 path. MAC verify failure → exit 1 (typed `BsmsMacMismatch`). |
 | `--bsms-round1 <FILE>` | (v0.27.0) BIP-129 Round-1 key record (Signer → Coordinator) for BIP-322 ECDSA signature verification; repeating flag — one per record; each record verified independently; verify state propagates to `--json` envelope's `bsms_round1_verifications` field; standalone mode (no `--blob` supplied) emits per-record verify envelope and exits 0 when every record verifies. `-` reads one record from stdin (one `-` per call; a second is refused, `64`). **(v0.32.1)** the record file may be EITHER plaintext (5-line `BSMS 1.0\n…`) OR an ENCRYPTED Round-1 wire (hex `MAC \|\| ciphertext`); encrypted records are auto-detected (raw hex, no `BSMS 1.0` header) and decrypted with `--bsms-encryption-token` (MAC-verified per BIP-129 §Encryption) before the BIP-322 verify. An encrypted record supplied without `--bsms-encryption-token` → `BadInput` (exit 2); MAC verify failure → exit 1 (`BsmsMacMismatch`). **(v0.85.0)** in the default lenient mode, if ANY record's `signature_verified` is `false`, the full per-record report/envelope is still printed but the invocation now exits **4** (VERIFY-ME — do not trust) instead of 0 — this applies in BOTH standalone mode (no `--blob`) AND combined mode (`--blob` + `--bsms-round1` together; the parsed bundle/card is still synthesized and emitted, only the exit code changes). `$?`-gated scripts that previously treated exit 0 as "all signatures verified" must check for exit 4. `--bsms-verify-strict` is unaffected — a failed signature under strict mode was already fatal (exit 1) before this point. `-` reads stdin; a file named `-` is `./-`. |
 | `--bsms-verify-strict` | (v0.27.0) make BIP-129 Round-1 SIG verification failures fatal; without this flag, verify mismatches emit a stderr NOTICE and proceed with `signature_verified: false` (exit 4 per the `--bsms-round1` row above, v0.85.0); requires `--bsms-round1` to be meaningful |
 | `--decrypt-password <VALUE>` | (v0.33.2) password for an Electrum **BIE1** (user-password) storage-encrypted wallet file. A storage-encrypted Electrum wallet is a single base64 blob (decoded magic `BIE1`), NOT JSON; the toolkit auto-detects it and decrypts it to the wallet JSON (ECIES: PBKDF2-HMAC-SHA512 → secp256k1 key → AES-128-CBC + HMAC-SHA256 + zlib) BEFORE sniff/parse, then imports watch-only as usual. Only consumed when a `BIE1` blob is detected; ignored (with a stderr notice) otherwise. `-` reads it from stdin and `@env:VAR` from the environment (the `--passphrase` rule); any other inline value emits the argv-leakage advisory. Wrong password → `decryption failed (wrong password or corrupted wallet file)`. Mutually exclusive with the other two `--decrypt-password*` forms. |

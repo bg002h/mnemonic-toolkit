@@ -6,12 +6,24 @@
 //! [bip388]: https://github.com/bitcoin/bips/blob/master/bip-0388.mediawiki
 //!
 //! v0.30 wire format: bit-aligned payload, sparse per-`@N` TLV overrides,
-//! 5-bit single-payload header (4-bit version=4 + `divergent_paths` flag),
+//! 5-bit single-payload header (4-bit version + `divergent_paths` flag),
 //! 6-bit bytecode tag space, decoder auto-dispatch between single and chunked
 //! payloads via the first 5-bit symbol's bit 0, symbol-aligned codex32
 //! wrapping with HRP `"md"`. See `design/SPEC_v0_30_wire_format.md` for the
 //! normative spec.
+//!
+//! The decoder accepts wire versions 4 and 8. The encoder emits version 4,
+//! except for a `tr()` whose internal key is Liana's unspendable key
+//! ([`tree::InternalKey::LianaUnspendable`]), which needs version 8's extra
+//! kind bit in the `tr()` body (see [`encode::Descriptor::wire_version`]).
+//!
+//! For **new wallet backups** enable `derive` and use
+//! `md_codec::authoring::{pack_account_key, encode_md1_string, split}`.
+//! The original low-level writers apply wire admission only and remain
+//! available without miniscript for compatibility with existing callers.
 
+#[cfg(feature = "derive")]
+pub mod authoring;
 pub mod bch;
 pub mod bch_decode;
 

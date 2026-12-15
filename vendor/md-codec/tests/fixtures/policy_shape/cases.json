@@ -7623,6 +7623,863 @@
     },
     {
       "md1": [
+        "md1fj5snqqpqztvyyy4qqxpxp2yqrw084930mvm9y"
+      ],
+      "md1_absent": null,
+      "name": "conditionless_or_d_zero",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          }
+        ],
+        "complete": false,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "kind": "Empty"
+                    },
+                    "tag": "False"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1f75qmqqpqztvyyy4qqxpxf2yqwymp4evwxzhva"
+      ],
+      "md1_absent": null,
+      "name": "condition_or_i_zero",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "kind": "Empty"
+                    },
+                    "tag": "False"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrI"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fx7geqqpq2tvyyy4qqxp9fg2csq80fjtczqeyvdf"
+      ],
+      "md1_absent": null,
+      "name": "condition_andor_zero",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0,
+              1
+            ],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "data": {
+                        "index": 1
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "kind": "Empty"
+                    },
+                    "tag": "False"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "AndOr"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fa46aqqpqjtvyyy4qqxpxrgyg5r3f8z4zerlsdqzt7g574"
+      ],
+      "md1_absent": null,
+      "name": "conditionless_or_d_thresh_sibling_zero",
+      "shape": {
+        "branches": [
+          {
+            "any_of": {
+              "k": 2,
+              "n": 3
+            },
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": 2,
+            "n": 0,
+            "slots": [
+              0,
+              1,
+              2
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          }
+        ],
+        "complete": false,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "children": [
+                          {
+                            "body": {
+                              "data": {
+                                "index": 0
+                              },
+                              "kind": "KeyArg"
+                            },
+                            "tag": "PkK"
+                          },
+                          {
+                            "body": {
+                              "data": [
+                                {
+                                  "body": {
+                                    "data": {
+                                      "index": 1
+                                    },
+                                    "kind": "KeyArg"
+                                  },
+                                  "tag": "PkK"
+                                }
+                              ],
+                              "kind": "Children"
+                            },
+                            "tag": "Swap"
+                          },
+                          {
+                            "body": {
+                              "data": [
+                                {
+                                  "body": {
+                                    "data": {
+                                      "index": 2
+                                    },
+                                    "kind": "KeyArg"
+                                  },
+                                  "tag": "PkK"
+                                }
+                              ],
+                              "kind": "Children"
+                            },
+                            "tag": "Swap"
+                          }
+                        ],
+                        "k": 2
+                      },
+                      "kind": "Variable"
+                    },
+                    "tag": "Thresh"
+                  },
+                  {
+                    "body": {
+                      "kind": "Empty"
+                    },
+                    "tag": "False"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fpynhqqpq2tvyyy4qqxpxtq53z55h3zaphqz97wr"
+      ],
+      "md1_absent": null,
+      "name": "conditionless_or_i_nested_or_d_zero",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              1
+            ],
+            "sorted": false
+          }
+        ],
+        "complete": false,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": [
+                        {
+                          "body": {
+                            "data": {
+                              "index": 0
+                            },
+                            "kind": "KeyArg"
+                          },
+                          "tag": "PkK"
+                        },
+                        {
+                          "body": {
+                            "kind": "Empty"
+                          },
+                          "tag": "False"
+                        }
+                      ],
+                      "kind": "Children"
+                    },
+                    "tag": "OrD"
+                  },
+                  {
+                    "body": {
+                      "data": {
+                        "index": 1
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrI"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fzcxtqqpq2tvyyy4qqxpxpg2sr63zrfkm8yjvc"
+      ],
+      "md1_absent": null,
+      "name": "condition_or_d_key",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              1
+            ],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "data": {
+                        "index": 1
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1f3z7pqqpqztvyyy4qqxpxpfcqqqqq9qqe3lk7f7t3fl5d"
+      ],
+      "md1_absent": null,
+      "name": "condition_or_d_timelock",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [
+              {
+                "kind": "OlderBlocks",
+                "value": 10
+              }
+            ],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "data": 10,
+                      "kind": "Timelock"
+                    },
+                    "tag": "Older"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fztmtqspqztvyyy4qqxpxpf6pc8qurswpc8qurswpcyvj8qnvvnp99z9",
+        "md1fztmtqswpc8qurswpc8qurswpc8qurswpc8qurswqxvn04gu63rs5q"
+      ],
+      "md1_absent": null,
+      "name": "condition_or_d_hashlock",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 1,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "data": "0707070707070707070707070707070707070707070707070707070707070707",
+                      "kind": "Hash256Body"
+                    },
+                    "tag": "Sha256"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1f8pjyqqpq2tvyyy4qqxpxpg49tsqqqqq23qstuuktzw4exr4"
+      ],
+      "md1_absent": null,
+      "name": "condition_or_d_and_n_older",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [
+              {
+                "kind": "OlderBlocks",
+                "value": 10
+              }
+            ],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              1
+            ],
+            "sorted": false
+          }
+        ],
+        "complete": true,
+        "key_path": "NotTaproot",
+        "tap_depth": 0
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": [
+            {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 0
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "data": [
+                        {
+                          "body": {
+                            "data": {
+                              "index": 1
+                            },
+                            "kind": "KeyArg"
+                          },
+                          "tag": "PkK"
+                        },
+                        {
+                          "body": {
+                            "data": 10,
+                            "kind": "Timelock"
+                          },
+                          "tag": "Older"
+                        },
+                        {
+                          "body": {
+                            "kind": "Empty"
+                          },
+                          "tag": "False"
+                        }
+                      ],
+                      "kind": "Children"
+                    },
+                    "tag": "AndOr"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "OrD"
+            }
+          ],
+          "kind": "Children"
+        },
+        "tag": "Wsh"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
+        "md1fxu5lqqpq2tvyyy4qqxqj99vvteyjsdt28q28x"
+      ],
+      "md1_absent": null,
+      "name": "conditionless_tr_leaf_one",
+      "shape": {
+        "branches": [
+          {
+            "any_of": null,
+            "depth": 0,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": true,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              0
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 1,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [
+              1
+            ],
+            "sorted": false
+          },
+          {
+            "any_of": null,
+            "depth": 1,
+            "hashlocks": 0,
+            "k": 0,
+            "key_path_entry": false,
+            "locks": [],
+            "min_keys": null,
+            "n": 0,
+            "slots": [],
+            "sorted": false
+          }
+        ],
+        "complete": false,
+        "key_path": "Xpub",
+        "tap_depth": 1
+      },
+      "template": null,
+      "tree": {
+        "body": {
+          "data": {
+            "is_nums": false,
+            "key_index": 0,
+            "tree": {
+              "body": {
+                "data": [
+                  {
+                    "body": {
+                      "data": {
+                        "index": 1
+                      },
+                      "kind": "KeyArg"
+                    },
+                    "tag": "PkK"
+                  },
+                  {
+                    "body": {
+                      "kind": "Empty"
+                    },
+                    "tag": "True"
+                  }
+                ],
+                "kind": "Children"
+              },
+              "tag": "TapTree"
+            }
+          },
+          "kind": "Tr"
+        },
+        "tag": "Tr"
+      },
+      "typed": true
+    },
+    {
+      "md1": [
         "md1frsyzqqpq6tvyyy4qqxp93gdq3zjw9gu2cq3xe669tgp3q35"
       ],
       "md1_absent": null,

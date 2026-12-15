@@ -113,9 +113,9 @@ docker run --rm --network=none \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".rev="e4b37cb1a28649a99cf80a9ba661b6dc80059455"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".rev="309a6f0b2e6c80d0754257f9e7491cf2411698df"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".replace-with="vendored-sources"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".git="https://github.com/bg002h/mnemonic-secret"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".rev="b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".replace-with="vendored-sources"'"'"' \
@@ -410,9 +410,9 @@ cross build --locked --offline --release \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".git="https://github.com/bg002h/descriptor-mnemonic"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".rev="e4b37cb1a28649a99cf80a9ba661b6dc80059455"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e4b37cb1a28649a99cf80a9ba661b6dc80059455".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".git="https://github.com/bg002h/descriptor-mnemonic"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".rev="309a6f0b2e6c80d0754257f9e7491cf2411698df"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df".replace-with="vendored-sources"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".git="https://github.com/bg002h/mnemonic-secret"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".rev="b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb".replace-with="vendored-sources"' \

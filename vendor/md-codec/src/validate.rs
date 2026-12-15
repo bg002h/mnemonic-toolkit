@@ -8,6 +8,46 @@ use crate::tag::Tag;
 use crate::tree::{Body, InternalKey, Node};
 use crate::use_site_path::UseSitePath;
 
+/// Return the nonempty origin actually present for this slot. A per-slot
+/// override takes precedence over the shared or divergent declaration.
+/// No canonical path is inferred. A recorded path remains unverified until
+/// the signer derives and matches the account key.
+pub fn recorded_origin(d: &Descriptor, idx: u8) -> Option<&crate::OriginPath> {
+    if idx >= d.n {
+        return None;
+    }
+    let overrides = d.tlv.origin_path_overrides.as_deref().unwrap_or_default();
+    let path = if let Some((_, path)) = overrides.iter().find(|(i, _)| *i == idx) {
+        path
+    } else {
+        match &d.path_decl.paths {
+            PathDeclPaths::Shared(path) => path,
+            PathDeclPaths::Divergent(paths) => paths.get(usize::from(idx))?,
+        }
+    };
+    (!path.components.is_empty()).then_some(path)
+}
+
+/// Text to show when an existing card contains a zero-duration relative
+/// lock. Inspect the full tree even if its structural summary is incomplete.
+/// The script may have other conditions. This describes just the affected lock.
+pub fn zero_delay_warning(node: &Node) -> Option<&'static str> {
+    zero_delay_value(node).map(|_| "Zero delay. This relative timelock requires no waiting time.")
+}
+
+/// The `older` value of the first (pre-order) relative lock that requires no
+/// waiting time, as stored on the card.
+pub(crate) fn zero_delay_value(node: &Node) -> Option<u32> {
+    match &node.body {
+        Body::Timelock(value) if node.tag == Tag::Older && value & 0xffff == 0 => Some(*value),
+        Body::Children(children) | Body::Variable { children, .. } => {
+            children.iter().find_map(zero_delay_value)
+        }
+        Body::Tr { tree, .. } => tree.as_deref().and_then(zero_delay_value),
+        _ => None,
+    }
+}
+
 /// Validate the BIP 388 well-formedness of placeholder usage in the tree.
 ///
 /// Enforces two invariants:

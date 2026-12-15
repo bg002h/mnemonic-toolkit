@@ -239,9 +239,9 @@ pub const SINGLE_STRING_PAYLOAD_BIT_LIMIT: usize = 64 * 5;
 /// Note: `bytes_per_chunk` could be 0 if `payload_bytes` were empty, but the
 /// encoder validates `n ≥ 1` so the payload is always non-empty.
 ///
-/// This is the MINTING path: it applies md's mint-time admission policy
-/// (through `encode_payload`). A tool that creates a new card must use this
-/// (or [`crate::encode_md1_string`]). To re-emit a card that already exists,
+/// This low-level writer applies wire admission via `encode_payload`.
+/// New wallet backups should use `crate::authoring::split` to enforce all
+/// authoring checks. To re-emit a card that already exists,
 /// which mint policy may now refuse, see [`split_unadmitted`].
 pub fn split(d: &Descriptor) -> Result<Vec<String>, Error> {
     split_with(d, true)
@@ -264,8 +264,8 @@ pub fn split(d: &Descriptor) -> Result<Vec<String>, Error> {
 /// even when md's mint policy would refuse that md1 today. Re-emitting a card
 /// that already exists is not minting. Nothing in the signature can check
 /// that the card already exists, so the mint gate is the caller's job: a
-/// tool that creates a new card must use [`split`] or
-/// [`crate::encode_md1_string`]; only its re-emit paths use this.
+/// tool creating a new backup should use `crate::authoring`. Only its
+/// re-emission paths use this.
 ///
 /// Structural errors still surface, because they come from the writers
 /// themselves, and so does the > 64-chunk refusal

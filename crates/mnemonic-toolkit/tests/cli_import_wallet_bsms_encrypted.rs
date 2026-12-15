@@ -222,6 +222,8 @@ fn token_via_stdin_works() {
         .write_stdin("a54044308ceac9b7")
         .assert();
     let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
+    assert!(!stderr.contains("Enter BSMS token"));
+    assert!(!stderr.contains("a54044308ceac9b7"));
     assert!(
         stderr.contains("BIP-129 encrypted Round-2 envelope decrypted"),
         "stdin-token path should produce decrypt-success NOTICE; got: {stderr}"

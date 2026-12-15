@@ -221,7 +221,7 @@ fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
     // elide the origin → unresolvable. Keyless → re-encodes as a single non-chunked
     // string (mirrors the `dead()` helper in cli_repair_dead_card_strict.rs:32-36,
     // minus keys, plus encode_md1_string). Strict decode_md1_string rejects the
-    // elided-unresolvable origin (MissingExplicitOrigin) → classify falls THROUGH →
+    // elided-unresolvable origin (MissingExplicitOrigin) → report the decode error →
     // never "OK" (SPEC INV-5), before AND after Facet 1.
     const SS_MD1_ORIGIN: &[&str] = &[
         "md1f9xlxpqpqpmvyyyqqcy2pdqhp5gmug4gy80cpxatjnpdtxhjvyuds54ar44wuc0a34",
@@ -238,10 +238,8 @@ fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
     // --mk1 is clap-required alongside --md1 (verify_bundle.rs:183); supply a real
     // template mk1 so the invocation PASSES clap and actually REACHES the classify
     // gate (without it, clap rejects at exit 64 and the strict-classify path is
-    // never exercised — a vacuous lock). The dead md1 strict-decode-fails so it
-    // falls THROUGH classify → "--scheme is required" (exit 2), never OK, before
-    // AND after Facet 1. The mk1 content is irrelevant: the fall-through refusal
-    // fires before mk1 is examined.
+    // never exercised — a vacuous lock). The missing scheme must not mask
+    // the dead md1's decode error.
     let (_ms1, mk1, _md1) = template_cards("bip84", PHRASE_A, "0");
     let mut args = vec![
         "verify-bundle".to_string(),
@@ -254,11 +252,7 @@ fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
         args.push("--mk1".to_string());
         args.push(m.clone());
     }
-    // Pin exit 2 AND the "--scheme is required" fall-through message (postimpl
-    // M-1): a bare `.failure()` would stay green even if a future clap-surface
-    // change re-introduced a pre-gate exit-64 reject WITHOUT exercising strict
-    // classify (the vacuous-lock class). Exit 2 + this message prove the dead card
-    // actually reached — and fell through — the classify gate.
+    // The strict decoder rejected the card (2), not clap (64).
     let assert = mnemonic().args(&args).assert().code(2);
     let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
@@ -267,9 +261,8 @@ fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
         "non-chunked dead card must never verify OK: {stdout}"
     );
     assert!(
-        stderr.contains("--scheme"),
-        "dead card must fall through to the --scheme-required refusal (strict classify, \
-         not a vacuous pre-gate reject): {stderr}"
+        stderr.contains("--md1 decode:") && !stderr.contains("--scheme is required"),
+        "the dead card must reach strict md1 diagnosis: {stderr}"
     );
 }
 

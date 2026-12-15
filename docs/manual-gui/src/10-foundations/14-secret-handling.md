@@ -264,6 +264,7 @@ the GUI's source and its own tests:
 | text in the `mt`/`me` stdin field, on macOS or Windows | `stdin-field-linux-only` | secret input over a private channel is Linux-only in this release; on this system, give the file in --in instead |
 | a private key or `ms1` card in a public-only field | `private-key-in-public-field` | this field takes public values only; it holds a private key or an ms1 card, which would go to the CLI on its command line (and the CLI refuses it). Remove it |
 | text that does not parse as its public type in a public node or slot row | `invalid-public-input` | the input does not parse as the selected public node type (or: public slot type) |
+| 12 to 24 words from one BIP-39 list in a public text field | `invalid-public-input` | this looks like seed words; a public field never takes a seed, and this value is not run, copied or saved: clear the field |
 | more secrets than channels (stdin taken, no pipe or environment route) | `no-channel-left` | stdin already used and no env/fd channel |
 
 The **lookalike rule** normalizes the value first (Unicode NFKC,
@@ -380,11 +381,14 @@ A phrase typed under a **public** label is refused too. In a
 that public type is refused at Run and Copy with `invalid-public-input`
 (*"the input does not parse as the selected public node type"*, or
 *"… public slot type"*); the refusal names the field, never the text.
+A label in another case or with spaces (`XPUB=`, `xpub =`) is refused the same way; the toolkit refuses those spellings too.
 Such a phrase is not saved to `state.json` either: a slot row or node
 composite keeps a typed value only while its label is a secret one,
 the editor state of a removed slot row no longer shifts onto the next
-row, and drafts saved by an older GUI are scrubbed when loaded. An
-`@env:NAME` reference still passes.
+row, and drafts saved by an older GUI are scrubbed when loaded. A draft this GUI
+cannot read is not loaded, scrubbed or renamed: it stays where it is, and draft
+saving stays off until you delete or move it and restart mnemonic-gui; a line at
+the top of the window names the file. An `@env:NAME` reference still passes.
 
 ### On macOS and Windows: secret fields are disabled {#secret-channels-other-os}
 

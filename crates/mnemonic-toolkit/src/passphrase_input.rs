@@ -47,6 +47,7 @@
 //! change, no signal handlers; `verify-bundle --ms1 -` via [`MS1`], whose
 //! [`SecretFlag::hides_typing`] is false). Every PASSPHRASE read above, and the
 //! passphrase-candidate list ([`read_passphrase_list`]), keeps echo off.
+//! A BIP-129 session token also uses the hidden terminal guard.
 
 use std::io::{Read, Write};
 
@@ -569,6 +570,42 @@ fn passphrase_list_prompt(hidden: bool) -> &'static str {
 /// be visible)"; the typing is shown and the terminal's mode is never touched.
 const SEED_PROMPT: &str = "Enter seed input; finish with EOF on a new line.";
 
+/// Keep every allocation under a wipe guard, including buffers retired on growth.
+/// Read directly into guarded scratch space instead of a growing String.
+pub(crate) fn read_secret_to_end<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> std::io::Result<Zeroizing<String>> {
+    use std::io::{Error, ErrorKind};
+
+    let mut scratch = Zeroizing::new([0u8; 4096]);
+    let mut bytes = Zeroizing::new(Vec::new());
+    loop {
+        let n = match stdin.read(&mut scratch[..]) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        if bytes.capacity() - bytes.len() < n {
+            // Allocate before copying. Growing the existing Vec could free its
+            // previous allocation before Zeroizing gets a chance to wipe it.
+            let mut next = Zeroizing::new(Vec::new());
+            let needed = bytes.len().saturating_add(n);
+            next.try_reserve_exact(needed.max(bytes.capacity().saturating_mul(2)))
+                .map_err(|_| Error::from(ErrorKind::OutOfMemory))?;
+            next.extend_from_slice(&bytes);
+            bytes = next;
+        }
+        bytes.extend_from_slice(&scratch[..n]);
+    }
+    String::from_utf8(std::mem::take(&mut *bytes))
+        .map(Zeroizing::new)
+        .map_err(|e| {
+            let _scrub = Zeroizing::new(e.into_bytes());
+            Error::new(ErrorKind::InvalidData, "stream did not contain valid UTF-8")
+        })
+}
+
 /// A seed (or other secret that may span lines) read from stdin to EOF. On a TERMINAL the D1
 /// prompt goes to stderr and the typing is SHOWN: the terminal's mode is left alone (no echo
 /// change, no signal handlers). A pipe or file is read to EOF as before. The bytes are returned
@@ -595,11 +632,7 @@ where
     if is_terminal {
         let _ = writeln!(diag, "{SEED_PROMPT}");
     }
-    let mut buf = Zeroizing::new(String::new());
-    stdin
-        .read_to_string(&mut buf)
-        .map_err(|e| crate::error::read_error("stdin read", e))?;
-    Ok(buf)
+    read_secret_to_end(stdin).map_err(|e| crate::error::read_error("stdin read", e))
 }
 
 /// A list of PASSPHRASES (`xpub-search passphrase-of-xpub --passphrase-candidates-file -`) read
@@ -640,11 +673,32 @@ where
     } else {
         None
     };
-    let mut buf = Zeroizing::new(String::new());
-    stdin
-        .read_to_string(&mut buf)
-        .map_err(|e| crate::error::read_error("stdin read", e))?;
-    Ok(buf)
+    read_secret_to_end(stdin).map_err(|e| crate::error::read_error("stdin read", e))
+}
+
+/// The prompt for a BIP-129 session token read from a terminal: same house style as
+/// [`passphrase_list_prompt`]. A terminal that cannot hide input warns and the run goes on.
+fn bsms_token_prompt(hidden: bool) -> &'static str {
+    if hidden {
+        "Enter BSMS token (hidden); finish with EOF on a new line."
+    } else {
+        "Enter BSMS token (input will be visible); finish with EOF on a new line."
+    }
+}
+
+/// A BIP-129 session token is a decryption secret. Keep the existing EOF
+/// convention for both terminals and pipes, with the guard held through EOF.
+pub(crate) fn read_bsms_token_stdin<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    let _echo = if stdin_is_terminal() {
+        let (guard, hidden) = TermGuard::new(true);
+        let _ = writeln!(std::io::stderr(), "{}", bsms_token_prompt(hidden));
+        Some(guard)
+    } else {
+        None
+    };
+    read_secret_to_end(stdin).map_err(ToolkitError::Io)
 }
 
 /// [`read_secret_multiline`], trimmed of surrounding whitespace: the seed as the verbs use it.
@@ -716,7 +770,7 @@ pub(crate) fn read_stdin_raw<R: Read + ?Sized>(
         *buf = String::from_utf8(bytes.to_vec())
             .map_err(|_| ToolkitError::BadInput(format!("{}: stdin is not valid UTF-8", f.flag)))?;
     } else {
-        stdin.read_to_string(&mut buf).map_err(err)?;
+        buf = read_secret_to_end(stdin).map_err(err)?;
     }
     strip_one_newline(&mut buf);
     Ok(buf)
@@ -979,6 +1033,30 @@ mod tests {
             stdin_spelling_for(&BIP38_PASSPHRASE, false),
             "--bip38-passphrase -"
         );
+    }
+
+    #[test]
+    fn bsms_token_prompt_names_hidden_or_visible_input() {
+        assert_eq!(
+            bsms_token_prompt(true),
+            "Enter BSMS token (hidden); finish with EOF on a new line."
+        );
+        assert_eq!(
+            bsms_token_prompt(false),
+            "Enter BSMS token (input will be visible); finish with EOF on a new line."
+        );
+    }
+
+    #[test]
+    fn growing_secret_reader_preserves_multibyte_text_and_rejects_bad_utf8() {
+        // Split one code point across reads, then force several buffer replacements.
+        let text = format!("{}é\r\n{}", "a".repeat(4095), "x".repeat(17000));
+        let got = read_secret_to_end(&mut text.as_bytes()).unwrap();
+        assert_eq!(got.as_str(), text);
+        let mut invalid = text.into_bytes();
+        invalid.push(0xff);
+        let err = read_secret_to_end(&mut &invalid[..]).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
     }
 
     #[test]

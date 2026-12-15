@@ -2161,6 +2161,40 @@ fn inspect_ms1_on_stdin_terminal_is_shown() {
     assert!(r.stdout.contains("kind: ms1"), "{}", r.stdout);
 }
 
+/// The BIP-129 encrypted fixture's session token is hidden, unlike a seed.
+#[cfg(target_os = "linux")]
+#[test]
+fn bsms_token_stdin_hides_typing_and_restores_echo() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let blob = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/wallet_import/bsms-encrypted-standard-tv3.dat"
+    );
+    let r = run_on_a_terminal(
+        &bin,
+        &[
+            "import-wallet",
+            "--format",
+            "bsms",
+            "--blob",
+            blob,
+            "--bsms-encryption-token",
+            "-",
+        ],
+        &[],
+        "Enter BSMS token (hidden)",
+        b"a54044308ceac9b7\n\x04",
+    );
+    assert!(
+        r.stderr
+            .contains("BIP-129 encrypted Round-2 envelope decrypted"),
+        "{}",
+        r.stderr
+    );
+    assert!(!String::from_utf8_lossy(&r.shown).contains("a54044308ceac9b7"));
+    assert!(r.echo_after && r.icanon_after);
+}
+
 /// FIX_seed_visible SV-5 (D3, P09): the PASSPHRASE candidate list of
 /// `xpub-search passphrase-of-xpub --passphrase-candidates-file -` keeps its hidden prompt and
 /// echo off on a terminal, although it is read by the same stdin machinery as seeds.

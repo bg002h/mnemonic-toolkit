@@ -199,7 +199,9 @@ pub enum LockKind {
     AfterTime,
     /// `older(n)` — n blocks, 1..=65535.
     OlderBlocks,
-    /// `older(0x400000 + u)` — u units of 512 seconds, 1..=65535.
+    /// `older(0x400000 + u)` — u units of 512 seconds. Historical cards
+    /// can carry 0, which requires no waiting time. Display
+    /// [`crate::validate::zero_delay_warning`] when present.
     OlderUnits,
 }
 
@@ -302,7 +304,8 @@ pub struct PolicyShape {
 /// panics on an unrecognized shape: that is reported as `complete = false`,
 /// because "I do not understand this" is a result the caller must act on,
 /// not an exception to swallow. A tree that is not typed miniscript
-/// ([`policy_type_checks`]) is also `complete = false`.
+/// ([`policy_type_checks`]) or has a branch with no visible conditions
+/// is also `complete = false`.
 ///
 /// NOTE: `crate::`, never `md_codec::` — this crate does not self-alias
 /// (`lib.rs` has no `extern crate self as md_codec`). Integration tests
@@ -311,7 +314,15 @@ pub fn policy_shape(d: &crate::encode::Descriptor) -> PolicyShape {
     let mut s = walk_shape(d);
     // md review r2 I-1: an untyped tree has no summary. Only `complete`
     // moves, so a port computes its walk as before and ANDs the type rule in.
-    if !policy_type_checks(d) {
+    // A standalone constant 1 and a never-satisfiable 0 arm both
+    // collapse to an entry with no conditions. Never present either as
+    // a normal spending path. Internal l:/u: wrappers in a recognized
+    // threshold contribute to a real condition and stay displayable.
+    if !policy_type_checks(d)
+        || s.branches
+            .iter()
+            .any(|b| b.slots.is_empty() && b.locks.is_empty() && b.hashlocks.is_empty())
+    {
         s.complete = false;
     }
     s
@@ -413,7 +424,7 @@ fn walk_shape(d: &crate::encode::Descriptor) -> PolicyShape {
 /// script context. THE RULE of this summary, normative for every port: a
 /// tree that fails it has NO summary (`complete == false`) and no key,
 /// whatever the walk would say; `policy_shape` sets `complete = walk &&
-/// typed` and leaves every other field as the walk left it. The walk's
+/// typed && no_conditionless_entry` and leaves every other field intact. The walk's
 /// allowlist vouches for a `thresh` node alone; this vouches for the context
 /// around it (`or_b(pk, thresh(…))` spends with no signature, because the
 /// `thresh` is B where `or_b` needs a W).
@@ -458,8 +469,9 @@ fn walk_shape(d: &crate::encode::Descriptor) -> PolicyShape {
 ///    the latter is satisfiable; cases.json holds all three.
 ///
 ///    Only the WHOLE script is checked. A never-satisfiable alternative inside
-///    a satisfiable script (`wsh(or_d(pk(@0),0))`) still passes, and the walk
-///    shows it as a path (open FOLLOWUP `bh1125-r4-i1-dead-branch-shown`).
+///    a satisfiable script (`wsh(or_d(pk(@0),0))`) still passes this
+///    type check. [`policy_shape`] separately refuses a summary with a
+///    conditionless alternative. Neither check proves each path spendable.
 ///
 /// Duplicate keys and malleability are NOT refused. A port without a
 /// miniscript library implements these rules for md's fragment set;
@@ -533,6 +545,15 @@ fn walk_tap_tree(n: &Node, depth: u8, s: &mut PolicyShape) {
 /// place the type system puts a wrapped (`a:`) `thresh` at a path root.
 fn split_branches(n: &Node, depth: u8, or_b_second: bool) -> Option<Vec<Branch>> {
     match n.tag {
+        // `or_i(X,0)` and `andor(X,Y,0)` are conjunctions (the `0` arm is never
+        // satisfiable), exactly as `collect` reads them: one entry, not a split.
+        Tag::OrI | Tag::AndOr
+            if matches!(&n.body, Body::Children(c)
+                if (n.tag == Tag::OrI && c.iter().any(|x| x.tag == Tag::False))
+                    || (n.tag == Tag::AndOr && c.get(2).is_some_and(|x| x.tag == Tag::False))) =>
+        {
+            Some(vec![branch_of(n, depth, or_b_second)?])
+        }
         Tag::OrB | Tag::OrC | Tag::OrD | Tag::OrI => {
             let Body::Children(children) = &n.body else {
                 return None;

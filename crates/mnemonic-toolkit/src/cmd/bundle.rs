@@ -1449,6 +1449,12 @@ fn emit_template_wallet_id_advisory<E: Write>(
         crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved)
     };
     let Ok(id) = id else {
+        // A valid BIP32 index can exceed the policy id's LP4-ext encoding.
+        // Never invent a different origin or print a recipe with a false id.
+        let _ = writeln!(
+            stderr,
+            "WARNING: wallet-id unavailable for this template and origin. The template alone does not identify your wallet. Keep the original paths and key cards, and verify a known address before using this backup."
+        );
         return;
     };
     let bytes = id.as_bytes();
@@ -1499,10 +1505,21 @@ fn emit_template_wallet_id_advisory<E: Write>(
     let Some(origin_flag) = origin_flag else {
         return;
     };
+    let cosigner = if template_desc.n >= 2 {
+        " --cosigner @N=<mk1>"
+    } else {
+        ""
+    };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template> --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
+        "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
+    if template_desc.n >= 2 {
+        let _ = writeln!(
+            stderr,
+            "        Repeat --cosigner for each chunk of each other key's mk1 card. Replace N with that key's original slot number."
+        );
+    }
 }
 
 /// The restore flag that reproduces the origin a multisig template id was

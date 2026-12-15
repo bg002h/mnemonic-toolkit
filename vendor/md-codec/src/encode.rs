@@ -124,6 +124,9 @@ impl Descriptor {
     }
 }
 
+/// Low-level compatibility writer. Use `crate::authoring::encode_payload`
+/// for new backups to check the policy, effective paths and relative waits.
+///
 /// Encode a [`Descriptor`] into the canonical payload bit stream and return
 /// `(bytes, total_bit_count)`. The bytes are zero-padded; `total_bit_count`
 /// is the exact unpadded length needed for round-trip decoding (see §3.7's
@@ -153,7 +156,7 @@ pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
 /// descriptor is allowed through.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Admission {
-    /// Minting a card: apply every rule.
+    /// Apply the existing wire-admission rules before the authoring checks.
     Enforce,
     /// Re-serialising a card that ALREADY EXISTS, to hash it. See
     /// [`encode_payload_for_identity`].
@@ -202,9 +205,8 @@ pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, us
 /// comparison through [`encode_payload`] let a mint policy decide whether an
 /// engraved card could be CHECKED -- the same class as the 2026-09-19
 /// regression `encode_payload_for_identity` (crate-private) documents, one layer out. A
-/// caller that is about to write a card must use [`encode_payload`] (or
-/// [`encode_md1_string`]); a caller that only asks "are these the same
-/// bytes?" uses this.
+/// caller creating a new wallet backup should use `crate::authoring`.
+/// A caller asking whether the bytes match uses this.
 ///
 /// Re-emitting a card that already exists is not minting either (Refugium
 /// SPEC §9 Q17): printing the md1 card carried inside an existing `mr1` card
@@ -212,8 +214,8 @@ pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, us
 /// single-string form is `codex32::wrap_payload` over this function's
 /// output; the chunked form is [`crate::chunk::split_unadmitted`]. Nothing in
 /// the signature can check that the card already exists, so the mint gate
-/// stays the caller's job: a tool that creates a new card must use
-/// [`encode_payload`], [`encode_md1_string`] or [`crate::chunk::split`].
+/// stays the caller's job. Use the checked writers in `crate::authoring`
+/// for new backups.
 pub fn encode_payload_unadmitted(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
     encode_payload_inner(d, Admission::SkipPolicy, None)
 }
@@ -344,15 +346,34 @@ pub fn strip_display_separators(s: &str) -> String {
 
 /// Render a codex32 string with optional N-char HYPHEN grouping for
 /// transcription aid (spec §10.2). `group_size = 0` returns the input unchanged.
-/// Back-compat wrapper over `render_grouped` (hyphen separator). Retained as
-/// public API (documented in the technical manual); new callers use
-/// `render_grouped` with an explicit separator.
+/// Back-compat wrapper over `render_grouped` (hyphen separator).
+///
+/// Deprecated: display grouping is whitespace-only across the constellation
+/// (every CLI's `--separator` refuses `hyphen`), so a hyphen-grouped card is
+/// one no tool prints. Use `render_grouped(s, group_size, ' ')`.
+///
+/// ```
+/// #[allow(deprecated)]
+/// let g = md_codec::encode::render_codex32_grouped("md1yqpqqxqq8xtwhw4xwn4qh", 4);
+/// assert_eq!(g, "md1y-qpqq-xqq8-xtwh-w4xw-n4qh");
+/// ```
+///
+/// Calling it is a `deprecated` warning:
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// let _ = md_codec::encode::render_codex32_grouped("md1yqpqqxqq8xtwhw4xwn4qh", 4);
+/// ```
+#[deprecated(
+    note = "display grouping is whitespace-only across the constellation; use render_grouped(s, group_size, ' ')"
+)]
 pub fn render_codex32_grouped(s: &str, group_size: usize) -> String {
     render_grouped(s, group_size, '-')
 }
 
 /// Encode a Descriptor into a complete codex32 md1 string (HRP + payload + BCH checksum).
-/// Returns the canonical single-string form.
+/// Returns the canonical single-string form. For new wallet backups use
+/// `crate::authoring::encode_md1_string` to enforce all authoring checks.
 pub fn encode_md1_string(d: &Descriptor) -> Result<String, Error> {
     let (bytes, bit_len) = encode_payload(d)?;
     crate::codex32::wrap_payload(&bytes, bit_len)
@@ -363,11 +384,13 @@ mod render_tests {
     use super::*;
 
     #[test]
+    #[allow(deprecated)]
     fn render_groups_at_4() {
         assert_eq!(render_codex32_grouped("md1qpz9r4cy7", 4), "md1q-pz9r-4cy7");
     }
 
     #[test]
+    #[allow(deprecated)]
     fn render_zero_group_size_no_grouping() {
         assert_eq!(render_codex32_grouped("md1qpz9r4cy7", 0), "md1qpz9r4cy7");
     }
@@ -384,6 +407,7 @@ mod render_tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn render_codex32_grouped_still_hyphens() {
         // back-compat wrapper: unchanged behavior
         assert_eq!(render_codex32_grouped("abcdefghij", 5), "abcde-fghij");

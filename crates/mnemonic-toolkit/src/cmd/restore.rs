@@ -753,6 +753,13 @@ pub fn run<R: Read, W: Write, E: Write>(
             if is_multisig_template {
                 return run_multisig_template_completion(&d, args, stdin, stdout, stderr);
             }
+            // A keyless but unsupported shape (including sh(wpkh)) is
+            // already a template. Asking for another keyless md1 is misleading.
+            if !d.is_wallet_policy() && args.expect_wallet_id.is_some() {
+                return Err(usage(
+                    "--expect-wallet-id is unsupported for this keyless template. Check the original wallet policy and key cards.",
+                ));
+            }
             // A keyed wallet-policy md1 never checks the id: refuse the flag
             // now that the md1 decoded. An md1 that does NOT decode falls
             // through to `run_multisig`, whose first step reports
@@ -1507,6 +1514,11 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             let shown = prefix.len().max(4).min(id_bytes.len());
             let derived_prefix = hex::encode(&id_bytes[..shown]);
             writeln!(stderr, "✗ WALLET-ID MISMATCH").map_err(ToolkitError::Io)?;
+            writeln!(
+                stderr,
+                "Check the recorded wallet-id and template, then the network, account or origin, seed and passphrase."
+            )
+            .map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference: "wallet-id",
                 derived: derived_prefix,

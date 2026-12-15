@@ -9,10 +9,12 @@ pub struct ReadmeDoctests;
 
 #[cfg(test)]
 mod tests {
+    /// The quickstart pins a git release tag (crates.io lags this crate), so the pin
+    /// must name a tag of this crate's major.minor.
     #[test]
     fn i11_readme_dependency_pin_matches_crate_version() {
         let pin = format!(
-            "md-codec = \"{}.{}\"",
+            "md-codec = {{ git = \"https://github.com/bg002h/descriptor-mnemonic\", tag = \"md-codec-v{}.{}.",
             env!("CARGO_PKG_VERSION_MAJOR"),
             env!("CARGO_PKG_VERSION_MINOR")
         );
