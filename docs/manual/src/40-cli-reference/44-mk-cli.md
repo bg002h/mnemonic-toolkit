@@ -9,7 +9,7 @@ integrating mk1 into a non-toolkit pipeline.
 
 `mk-cli` ships in the `bg002h/mnemonic-key` repo as a separate
 binary alongside the `mk-codec` library; install with
-`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.19.0 mk-cli`.
+`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.20.0 mk-cli`.
 
 Every subcommand below accepts `--help` (`-h`) for inline help.
 
@@ -39,7 +39,7 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set`. `-` reads stdin; a file named `-` is `./-`. |
 | `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
-| `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`) |
+| `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
 | `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. Rarely needed: since mk-codec 0.5.0 the derived default is already deterministic, so re-encoding a card reproduces its strings byte for byte. |
 | `--group-size <N>` | group each mk1 string on stdout every N characters, for hand engraving (default `0` = unbroken). `--out` receives the same bytes; `--json` stays unbroken. Separator-stripping on intake means grouped and unbroken cards both re-ingest on `decode`/`verify`/etc. |
@@ -449,7 +449,7 @@ mk verify [OPTIONS] <MK1-STRING>...
 | `--origin-fingerprint <EXPECTED-HEX>` | assert decoded fingerprint equals this |
 | `--origin-path <EXPECTED-PATH>` | assert decoded path equals this |
 | `--policy-id-stub <HEX>` | assert decoded stubs match this set; repeatable, in any order (a stderr note says when the card carries them in another order) |
-| `--from-md1 <MD1-STRING>` | derive expected stub from md1 string; repeatable, in any order (a stderr note says when the card carries them in another order) |
+| `--from-md1 <MD1-STRING>` | derive expected stub from md1 string; repeatable, in any order (a stderr note says when the card carries them in another order). A keyed slot that matches this card also has its origin and any shared fingerprint checked; a key missing from a complete list fails (exit 1); when membership cannot be decided only the stub is compared. From mk-cli v0.20.0, `--json` reports each policy under `membership` (see below) |
 | `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit a JSON envelope on stdout |
 
@@ -463,6 +463,28 @@ testnet upub/vpub/Upub/Vpub) on the same terms as `mk encode` — see
 above: the expected xpub is normalized to canonical xpub/tpub before
 comparison, a stderr note names the original prefix, and a
 prefix↔origin-path script-type mismatch is refused.
+
+### Membership under `--from-md1` (mk-cli v0.20.0)
+
+Give each chunk of every policy. A key missing from a complete list, the same
+key in two slots, or a conflicting path or shared master fingerprint is a
+mismatch (exit 1). A keyless or partial list that does not hold this key
+permits only a stub comparison.
+
+When an expected origin is omitted from the md1, the policy id uses the
+standard origin for the slot, and a card with a different path is refused with
+that note plus a remedy: keep the original backup; if the card has the correct
+path, re-encode the md1 with the keys' real origins, mint against the new md1,
+and verify the replacement before retiring any backup. The exit code stays 1.
+
+Successful `--json` output carries `membership`, one object per policy in the
+order the policies were given:
+`{"policy_id_stub": "559e64b2", "result": "stub_only"}`. `checked` means this
+key matched one listed slot and passed the applicable origin checks; it does not
+prove the wallet is complete or that the holder can sign. `stub_only` means
+membership is unknown even when `ok` is true. A bare `--policy-id-stub` adds no
+entry, and the field is absent without `--from-md1`. Treat a missing result as
+unknown.
 
 ### Worked example
 
@@ -655,7 +677,7 @@ codes 1 to 63 are sums of the bits below.
 |---|---|
 | 0 | Success. |
 | 1 | A check said no: `mk verify` content mismatch with an expected-* flag, a key that is not a cosigner of the policy, an origin that contradicts its policy, a `--keys` batch membership failure. |
-| 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode, a bad stub, fingerprint, origin path or SLIP-132 xpub, a bad key record, an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A bad `--xpub` is not echoed: the error names the flag and the version bytes, and says when they belong to a private key. |
+| 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode, a bad stub, fingerprint, origin path or SLIP-132 xpub (from mk-cli v0.20.0, an unparsable `--xpub` or key-record xpub is refused with the fixed text `invalid xpub (not echoed). Supply an extended public key exported by the wallet.`, and none of its text, first characters or length is printed), a bad key record (a record without the `[fingerprint/path]xpub` shape is refused with its length in characters, but not its text), an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A private extended key gets its own refusal that says so; from mk-cli v0.20.0, no other bad `--xpub` text is echoed. |
 | 8 | Refused: an output file that is also an input, or a card of the other network given to `address`. |
 | 16 | A BCH correction was applied and the corrected value used: `mk repair`, and also `decode`, `verify`, `inspect`, `address` and `derive` on a damaged card (re-engrave it). |
 | 18 | `16 + 2`: a corrected card that is still invalid for the verb, for example one that fails validation (`mk repair` prints it with an error line). |

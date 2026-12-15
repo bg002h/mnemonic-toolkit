@@ -15,8 +15,8 @@ manual.
 
 This manual (released under its own `manual-gui-v*` tags) tracks
 `mnemonic-gui v0.70.0` and the CLI versions that release pinned
-(toolkit `v0.111.0`, md-cli `v0.23.0`, ms-cli `v0.24.0`, mk-cli
-`v0.19.0`, mr-cli `v0.1.0-alpha.3`, mt-cli `v0.4.0` and
+(toolkit `v0.111.0`, md-cli `v0.24.0`, ms-cli `v0.24.0`, mk-cli
+`v0.20.0`, mr-cli `v0.1.0-alpha.3`, mt-cli `v0.4.0` and
 mnemonic-engrave `v0.15.0`), as recorded in `docs/manual-gui/pinned-upstream.toml`. The
 toolkit installer pins the same releases, except `mr`, which it does
 not install. The manual is a *living document*:
