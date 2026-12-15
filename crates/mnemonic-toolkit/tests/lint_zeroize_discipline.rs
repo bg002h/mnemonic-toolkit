@@ -213,9 +213,14 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     // named test surface GREEN. The scrub had zero regression guard. These two
     // rows are that guard.
     ZeroizeRow {
-        label: "read_stdin_to_string scratch buffer is Zeroizing — wave2 T4",
+        label: "read_stdin_to_string reads through the guarded Zeroizing reader — wave2 T4, Daybreak T6a",
         source_file: "src/cmd/convert.rs",
-        evidence: &["let mut buf = zeroize::Zeroizing::new(String::new());"],
+        evidence: &["crate::passphrase_input::read_secret_to_end(stdin)"],
+    },
+    ZeroizeRow {
+        label: "read_secret_to_end holds scratch and every grown buffer under Zeroizing — Daybreak TK-06",
+        source_file: "src/passphrase_input.rs",
+        evidence: &["let mut scratch = Zeroizing::new([0u8; 4096]);"],
     },
     // ---- cmd/derive_child.rs ----
     ZeroizeRow {
