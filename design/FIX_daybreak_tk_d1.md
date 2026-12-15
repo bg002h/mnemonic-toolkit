@@ -1,9 +1,9 @@
 # FIX tk-D1: Daybreak TK-03, TK-04, TK-05 (Sparrow general-policy import refused; md1 display guard after origin recovery; stale Sparrow and Specter docs)
 
-Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-14. Base: mnemonic-toolkit `origin/master` 20a2e9ad.
+Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-14. Base: mnemonic-toolkit `origin/master` 20a2e9ad (measured); build on origin/master 61f84f5c or later (tk#339-#341 and the 0.112.0 release commit 61f84f5c touch only CHANGELOG.md of this FIX's files).
 Source of every ruling: coordinator `agent-reports/grade-daybreak-tk-1214.md` (the grade; TK-03 ruling, rows TK-03/04/05,
-named changes T3a, T3b, T5a, PR plan row tk-D1). The patch: Daybreak `evidence/tk/fixes.patch`
-(sha256 `8b21e69d9c50c0cb...`), only the hunks named in section 2.
+named changes T3a, T3b, T5a, PR plan row tk-D1). The patch: Daybreak `/scratch/code/codex-tmp/daybreak-2026-12-13/integration-2026-12-14/delivery/review-only/evidence/tk/fixes.patch`
+(sha256 `8b21e69d9c50c0cb8b0cd195f231a677a63becaa75652d3914ac79b5c34a815c`), only the hunks named in section 2.
 
 **STATUS: all points ruled (section 0).** The base content was run on a scratch commit (section 8); the Q1 fold (the P2TR
 code and row) was run by the architect on a scratch copy (section 6).
@@ -11,7 +11,7 @@ code and row) was run by the architect on a scratch copy (section 6).
 ## 0. Rulings (all five points ruled; none open)
 
 - **Q1 ruled (architect-tk-d1-q1-1214): option (b).** Under `scriptType` `P2TR` a `MULTI` file imports only as `tr(<NUMS or one keystore>,multi_a|sortedmulti_a(k,<the other keystores>))`, every keystore exactly once (the two shapes mnemonic-toolkit 0.107.1 and earlier wrote); any other P2TR `MULTI` script gets the TK-03 refusal. T3a and T3b stay general, with the P2TR sentence in section 4. Code: `taproot_multisig_matches` (section 2, added by this FIX). Row: `sparrow_unsorted_multi::sp_import_p2tr_multi_requires_the_tr_multi_a_shape` (section 6). The section 5 manual texts are unchanged; their "non-Taproot" sentences stay true.
-- **Q2 (T3b placement), ruled by the coordinator 12-14.** T3b is the last bullet of `CHANGELOG.md` `## [Unreleased]` (after the "Seed buffers (Daybreak MS-05)" bullet), with the bold lead `**Sparrow import refuses a custom multisig policy (Daybreak TK-03).**` (section 4).
+- **Q2 (T3b placement), ruled by the coordinator 12-14.** T3b is the last bullet of `CHANGELOG.md` `## [Unreleased]` at build time (re-ruled by the coordinator 12-14: the 0.112.0 release commit 61f84f5c moved the earlier Unreleased bullets, MS-05 and tk#339's `scripts/install.sh` bullet included, into `## mnemonic-toolkit [0.112.0]`; on 61f84f5c `## [Unreleased]` is empty, so T3b is its only bullet), with the bold lead `**Sparrow import refuses a custom multisig policy (Daybreak TK-03).**` (section 4).
 - **Q3 (T3a anchor), ruled by the coordinator 12-14.** T3a is appended at the end of the `design/SPEC_wallet_import_v0_28_0.md:302` paragraph, after "The `--json` envelope gains no field." (section 4).
 - **Q4 (T5a markup), ruled by the coordinator 12-14.** Lines 103-106 of `57-coredesc-vs-bip388.md` (the whole parenthetical) are replaced with the T5a sentence, flags in backticks, no parentheses (section 5).
 - **Q5 (closing 7190), ruled by the coordinator 12-14.** The released `## mnemonic-toolkit [0.110.0]` CHANGELOG section stays as released; the closing line for `tk-sparrow-docs-legacy-sh-multi-card-refusal` says so (section 11).
@@ -50,15 +50,15 @@ Added by this FIX (not in fixes.patch): one test row, section 9a. Reason: plant 
 `any_asserted` true and rebuilds the descriptor anyway. The new row resolves @0 by the seed search alone.
 
 Added by this FIX (architect Q1): `sparrow.rs` `taproot_multisig_matches` and the `keystores` argument of
-`multisig_script_matches` (fix.diff `/scratch/cache/arch-tk-d1-q1/fix.diff`, applied on the patch's `sparrow.rs` hunks), and
+`multisig_script_matches` (fix.diff `/scratch/cache/arch-tk-d1-q1/fix.diff`, sha256 `6c7a02583605a4b8176392fa86b2abe67f92954eb3732f53798180a1f81d2c41`, applied on the patch's `sparrow.rs` hunks), and
 the row in `tests/sparrow_unsorted_multi.rs` (`red-row.diff`, section 6).
 
 Not taken (other PRs): `restore.rs` @753 (TK-13) and @1507 (TK-14); `4c-import-wallet.md` @246 and `41-mnemonic.md`
 @559, @2355 (tk-D2); `45-mr.md` @2963, @4670 (tk-Mmr, MR-05); every other file (tk-D2).
 
-Extraction (run; reproduces the scratch commit's patch content): `python3 -I
-/scratch/cache/fix-tk-d1-1214/work/pick-hunks.py <fixes.patch> <spec>` with the specs
-`/scratch/cache/fix-tk-d1-1214/work/spec-{code,tests,docs}.txt`; outputs `code.patch` (sha256 `292657906dd7f009...`),
+Extraction (run; reproduces the scratch commit's patch content), from an empty directory:
+`P=/scratch/code/codex-tmp/daybreak-2026-12-13/integration-2026-12-14/delivery/review-only/evidence/tk/fixes.patch; W=/scratch/cache/fix-tk-d1-1214/work`
+`for s in code tests docs; do python3 -I $W/pick-hunks.py $P $W/spec-$s.txt > $s.patch; done` (writes code.patch, tests.patch, docs.patch in the current directory); outputs `code.patch` (sha256 `292657906dd7f009...`),
 `tests.patch` (`61e9588f9a35ad6c...`), `docs.patch` (`9ff87849c00eb7dd...`); `git apply` of each on 20a2e9ad: rc 0.
 
 ## 3. Holder-visible texts
@@ -190,7 +190,7 @@ it collects every mismatch before asserting. Command: `cargo nextest run --locke
 |---|---|
 | `sparrow_unsorted_multi::sp_import_p2tr_multi_requires_the_tr_multi_a_shape` | RED (the patch without `taproot_multisig_matches`, measured by the architect): rc=100, `1 test run: 0 passed, 1 failed, 3798 skipped`; 11 `admitted or misrefused` lines (8 exit 0, 3 exit 2 with another text), 0 `refused or rewrote` lines. GREEN (with fix.diff): rc=0, `1 test run: 1 passed, 3798 skipped` |
 
-Filtered GREEN with fix.diff (architect, the row's first 7+4-case version): rc=0, 304/304 over the sparrow-related files.
+Filtered GREEN with fix.diff (architect, an earlier, smaller version of the row): rc=0, 304/304 over the sparrow-related files.
 
 TK-04 has no RED row (grade): `bughunt_1125::b5_bip45_purpose_key_is_found_by_the_empty_origin_search` passes on
 20a2e9ad with its new asserts, and `cmd::restore::restored_display_tests::md1_rebuilt_descriptor_requires_a_stable_display`
@@ -221,7 +221,7 @@ Plants Pa-Pe (architect Q1; fix.diff plus one plant each; `scripts/plants.py`, `
 | Pd | duplicate allowed | 1 |
 | Pe | unknown internal key allowed | 1 |
 
-(Pd and Pe survived the row's first 9-case version; it was widened with `tr(NUMS,multi_a(2,@0/**,@1/**,@2/**,@1/**))` and the p15 script, then everything was rerun.)
+(Pd and Pe survived an earlier, smaller version of the row; it was widened with `tr(NUMS,multi_a(2,@0/**,@1/**,@2/**,@1/**))` and the p15 script, then everything was rerun.)
 
 ## 8. Run on the scratch commit (TK-03 refusal and its remedy; TK-05 claim)
 
@@ -252,6 +252,8 @@ Probe files written by `/scratch/cache/fix-tk-d1-1214/work/mkprobe.py <fixtures>
   descriptor round-trips and its first address matches.
 - New unit test `cmd::restore::restored_display_tests::md1_rebuilt_descriptor_requires_a_stable_display`.
 - `sparrow_unsorted_multi.rs`: new `sp_import_p2tr_multi_requires_the_tr_multi_a_shape` (with the `with_tr_script` helper; architect Q1).
+- tests/sparrow_unsorted_multi.rs: `sp_import_multi_requires_plain_policy_for_declared_script_type` also refuses `"wsh(sortedmulti(4,@0/**,@1/**,@2/**))"` and `"wsh(sortedmulti(0,@0/**,@1/**,@2/**))"` (after `"wsh(sortedmulti(2,@0/**,@2/**))"`), and the P2TR row's refused list gains `format!("tr({NUMS},multi_a(0,@0/**,@1/**,@2/**))")` after the `multi_a(4,...)` case (review M1: pins the threshold bounds B3n, B6, B5).
+- Not tested, reviewed: plant B8 (dropping the final `checked_md1_descriptor(&descriptor)?;` after the last rebuild) survives every row; no input reaches it without a miniscript Display infidelity (grade: hardening), so the call site is reviewed, not tested.
 
 ### 9a. Added row (author; insert in `tests/bughunt_1125.rs` right after `b5_bip45_purpose_key_is_found_by_the_empty_origin_search`, before the `toolkit#4` banner)
 
@@ -331,12 +333,12 @@ after a seed-found origin -> the added row (9a) + P4; the published text round-t
 
 ## 10. Build gate and review class
 
-Gate (coordinator): `C/scripts/build-gate.sh <wt> origin/master --rows '<GREEN filter of section 6>' --rows-expect 58` (56 patch rows + the two added rows: 9a and the P2TR row of section 6).
+Gate (coordinator): `C/scripts/build-gate.sh <wt> origin/master --rows 'test(/^sparrow_unsorted_multi::/) | test(/^bughunt_1125::/) | test(=cmd::restore::restored_display_tests::md1_rebuilt_descriptor_requires_a_stable_display)' --rows-expect 58` (56 patch rows + the two added rows: 9a and the P2TR row of section 6).
 The conf's `[mnemonic-toolkit]` section does NOT contain the toolkit `manual` job (`make audit`) or the doc-flag-lint
 mutation self-test; they are run beside it:
 `make -C docs/manual audit MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=md MS_BIN=ms MK_BIN=mk FIXTURES_DIR=$PWD/crates/mnemonic-toolkit/tests/fixtures/wallet_import`
 and `MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=$(command -v md) MS_BIN=$(command -v ms) MK_BIN=$(command -v mk) bash ci/doc-flag-lint.test.sh`
-(md 0.23.0, ms 0.24.0, mk 0.19.0 = the manual.yml pins).
+(md 0.24.0, ms 0.24.0, mk 0.20.0 = the manual.yml pins on origin/master 0e4f7771; measured with the local md 0.23.0, mk 0.19.0: both rc 0).
 
 Results on the scratch commit f62c572a (before the Q1 fold: no P2TR code or row, so 57 rows; 20 hunks + T3a/T3b/T5a as proposed in Q2-Q4 + the added row; dropped
 afterwards, saved as `/scratch/cache/fix-tk-d1-1214/work/scratch-f62c572a.patch`): build-gate rc=0, out
