@@ -57,11 +57,12 @@ The toolkit installer currently installs one CLI release newer than
 this GUI was built against: `mnemonic-toolkit-v0.112.0` (the GUI's label
 reads `Pinned: mnemonic 0.111.0`). `md`, `ms`, `mk`, `mt` and `me` are the
 pinned releases. `mnemonic --version` printing 0.112.0 is expected. The one
-difference the GUI shows is the **output file name flag** of two forms: the
+difference that makes a form fail is the **output file name flag** of two forms: the
 toolkit renamed `--output` to `--out` on `restore` and `export-wallet`, with no
 alias, and this GUI's Restore and Export wallet forms still send `--output`.
 Measured: the `mnemonic gui-schema` output of 0.111.0 and 0.112.0 differs in
-those two flag names only.
+those two flag names only. The other forms run as before, but some lines in
+the output panel read differently (the second item below).
 
 - **A file name in the Restore or Export wallet `--output` field is refused.**
   With the field left at its default `-`, the form sends no `--output` and the
@@ -76,6 +77,19 @@ those two flag names only.
   new file name must not exist yet: `--out` refuses an existing file with exit
   32 (`error: the --out file already exists; refusing to overwrite it (name a
   new file, or remove the old one first)`).
+- **Some lines in the output panel read differently.** A form whose output
+  carries private key material prints
+  `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')`
+  where this manual quotes the 0.111.0 line ending
+  `redirect or encrypt (e.g. '> file.txt' or '| age -e ...')`. The ms-shares
+  Split and Combine forms end with
+  `note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.`
+  A Run that replaces an existing `--json-out` file, or the Repair form's
+  `--out` file, adds the line `mnemonic: replaced` followed by the file's
+  path. A seed you type in a terminal at a copied command's stdin prompt is
+  now shown as you type it (the prompt reads
+  `Enter seed input; finish with EOF on a new line.`). The toolkit's
+  CHANGELOG for 0.112.0 lists every change.
 
 ## When the GUI is older than the CLI
 
