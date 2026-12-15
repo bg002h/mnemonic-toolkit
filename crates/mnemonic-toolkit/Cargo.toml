@@ -69,7 +69,8 @@ mk-codec = "0.6.0"
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# e4b37cb1 is descriptor-mnemonic tag md-codec-v0.49.0 (md-cli 0.22.0 and 0.22.1 build on it),
+# 309a6f0b is descriptor-mnemonic tag md-codec-v0.50.0. Before it, e4b37cb1 was tag
+# md-codec-v0.49.0 (md-cli 0.22.0 and 0.22.1 build on it),
 # the release that follows e11b4ce1 (tag md-codec-v0.48.7). 0.48.7 -> 0.49.0 makes
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
