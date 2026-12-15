@@ -74,7 +74,7 @@ mk-codec = "0.6.0"
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e4b37cb1a28649a99cf80a9ba661b6dc80059455" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "309a6f0b2e6c80d0754257f9e7491cf2411698df" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC

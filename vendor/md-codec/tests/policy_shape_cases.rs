@@ -306,6 +306,70 @@ fn hand_built() -> Vec<(&'static str, Node)> {
         ("typed_witness_items_84", wsh(chained_multis(4))),
         ("thresh_neg_k_zero", wsh(th(0, vec![pk(0), s(pk(1))]))),
         ("thresh_neg_k_above_n", wsh(th(3, vec![pk(0), s(pk(1))]))),
+        // Daybreak MD-09: a branch with no key, lock or hashlock.
+        ("conditionless_or_d_zero", wsh(node2(Tag::OrD, pk(0), f()))),
+        ("condition_or_i_zero", wsh(node2(Tag::OrI, pk(0), f()))),
+        (
+            "condition_andor_zero",
+            wsh(Node {
+                tag: Tag::AndOr,
+                body: Body::Children(vec![pk(0), pk(1), f()]),
+            }),
+        ),
+        (
+            "conditionless_or_d_thresh_sibling_zero",
+            wsh(node2(Tag::OrD, th(2, vec![pk(0), s(pk(1)), s(pk(2))]), f())),
+        ),
+        (
+            "conditionless_or_i_nested_or_d_zero",
+            wsh(node2(Tag::OrI, node2(Tag::OrD, pk(0), f()), pk(1))),
+        ),
+        ("condition_or_d_key", wsh(node2(Tag::OrD, pk(0), pk(1)))),
+        (
+            "condition_or_d_timelock",
+            wsh(node2(Tag::OrD, pk(0), older(10))),
+        ),
+        (
+            "condition_or_d_hashlock",
+            wsh(node2(
+                Tag::OrD,
+                pk(0),
+                Node {
+                    tag: Tag::Sha256,
+                    body: Body::Hash256Body([7u8; 32]),
+                },
+            )),
+        ),
+        (
+            "condition_or_d_and_n_older",
+            wsh(node2(
+                Tag::OrD,
+                pk(0),
+                Node {
+                    tag: Tag::AndOr,
+                    body: Body::Children(vec![pk(1), older(10), f()]),
+                },
+            )),
+        ),
+        (
+            "conditionless_tr_leaf_one",
+            Node {
+                tag: Tag::Tr,
+                body: Body::Tr {
+                    internal_key: InternalKey::Slot(0),
+                    tree: Some(Box::new(Node {
+                        tag: Tag::TapTree,
+                        body: Body::Children(vec![
+                            pk(1),
+                            Node {
+                                tag: Tag::True,
+                                body: Body::Empty,
+                            },
+                        ]),
+                    })),
+                },
+            },
+        ),
     ]
 }
 
@@ -401,7 +465,10 @@ fn policy_shape_cases_json_is_fresh() {
     if std::env::var_os("MD_REGEN_POLICY_SHAPE_CASES").is_some() {
         std::fs::write(&path, &want).unwrap();
     }
-    let got = std::fs::read_to_string(&path).unwrap_or_default();
+    // A Windows checkout may be CRLF.
+    let got = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
     assert!(
         got == want,
         "{CASES} is stale: run MD_REGEN_POLICY_SHAPE_CASES=1 cargo test -p md-codec --test policy_shape_cases"
@@ -416,7 +483,7 @@ fn policy_shape_cases_json_is_fresh() {
 fn every_design_case_is_present_with_its_verdict() {
     let v: Value = serde_json::from_str(&generate()).unwrap();
     let cases = v["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 30 + 40 + 3 + 33);
+    assert_eq!(cases.len(), 30 + 40 + 3 + 33 + 10);
     for c in cases {
         let name = c["name"].as_str().unwrap();
         let complete = c["shape"]["complete"].as_bool().unwrap();
@@ -436,6 +503,10 @@ fn every_design_case_is_present_with_its_verdict() {
         assert!(typed || !complete, "{name}: complete but untyped");
         if name.starts_with("typed_") {
             assert!(typed, "{name}");
+        } else if name.starts_with("conditionless_") {
+            assert!(typed && !complete, "{name}");
+        } else if name.starts_with("condition_") {
+            assert!(typed && complete, "{name}");
         } else if name.starts_with("untyped_") {
             assert!(!typed && !complete, "{name}");
         } else if name.starts_with("thresh_neg_") {

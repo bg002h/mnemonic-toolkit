@@ -56,6 +56,26 @@ fn decode_regular_errors_corrects_a_three_error_word() {
     let (pos, mag) = decode_regular_errors(0x1ac326caeb37621e7, 66).expect("3 errors correctable");
     assert_eq!(pos.len(), 3);
     assert_eq!(mag.len(), 3);
+    // The locator fixture above is a synthetic syndrome. Check bounds and
+    // distinctness there, then verify a correction on an actual codeword.
+    assert!(pos.iter().all(|&p| p < 66));
+    assert!(pos[0] != pos[1] && pos[0] != pos[2] && pos[1] != pos[2]);
+    let data: Vec<u8> = (0..53u8).map(|i| i & 31).collect();
+    let mut clean = data.clone();
+    clean.extend_from_slice(&bch_create_checksum_regular("md", &data));
+    assert_eq!(clean.len(), 66);
+    let mut bad = clean.clone();
+    for (p, m) in [(0, 11), (32, 31), (65, 5)] {
+        bad[p] ^= m;
+    }
+    let mut input = md_codec::bch::hrp_expand("md");
+    input.extend_from_slice(&bad);
+    let residue = md_codec::bch::polymod_run(&input) ^ md_codec::bch::MD_REGULAR_CONST;
+    let (positions, magnitudes) = decode_regular_errors(residue, bad.len()).unwrap();
+    for (p, m) in positions.into_iter().zip(magnitudes) {
+        bad[p] ^= m;
+    }
+    assert_eq!(bad, clean);
 }
 
 /// Kills bch_decode.rs:432:17 `||`->`&&` (t = 4 capacity guard): a word with

@@ -257,7 +257,7 @@ impl Error {
             #[cfg(any(feature = "std", not(anyhow_no_core_error)))]
             object_boxed: object_boxed::<BoxedError>,
             #[cfg(any(feature = "std", not(anyhow_no_core_error)))]
-            object_reallocate_boxed: object_reallocate_boxed::<BoxedError>,
+            object_reallocate_boxed: boxed_reallocate_boxed,
             object_downcast: object_downcast::<Box<dyn StdError + Send + Sync>>,
             object_drop_rest: object_drop_front::<Box<dyn StdError + Send + Sync>>,
             #[cfg(all(not(error_generic_member_access), feature = "std"))]
@@ -784,6 +784,15 @@ where
     Box::new(unsafe { unerased_own.boxed() }._object)
 }
 
+// Safety: requires layout of *e to match ErrorImpl<BoxedError>.
+#[cfg(any(feature = "std", not(anyhow_no_core_error)))]
+unsafe fn boxed_reallocate_boxed(e: Own<ErrorImpl>) -> Box<dyn StdError + Send + Sync + 'static> {
+    // Produce the underlying already boxed error, instead of a Box<BoxedError>
+    // as object_reallocate_boxed would do.
+    let unerased_own = e.cast::<ErrorImpl<crate::wrapper::BoxedError>>();
+    unsafe { unerased_own.boxed() }._object.0
+}
+
 // Safety: requires layout of *e to match ErrorImpl<E>.
 unsafe fn object_downcast<E>(e: Ref<ErrorImpl>, target: TypeId) -> Option<Ref<()>>
 where
@@ -819,12 +828,12 @@ where
 {
     if TypeId::of::<C>() == target {
         let unerased_ref = e.cast::<ErrorImpl<ContextError<C, E>>>();
-        let unerased = unsafe { unerased_ref.deref() };
-        Some(Ref::new(&unerased._object.context).cast::<()>())
+        let inner = unsafe { ptr::addr_of!((*unerased_ref.as_ptr())._object.context) };
+        Some(Ref::from_raw(unsafe { NonNull::new_unchecked(inner.cast_mut()) }).cast::<()>())
     } else if TypeId::of::<E>() == target {
         let unerased_ref = e.cast::<ErrorImpl<ContextError<C, E>>>();
-        let unerased = unsafe { unerased_ref.deref() };
-        Some(Ref::new(&unerased._object.error).cast::<()>())
+        let inner = unsafe { ptr::addr_of!((*unerased_ref.as_ptr())._object.error) };
+        Some(Ref::from_raw(unsafe { NonNull::new_unchecked(inner.cast_mut()) }).cast::<()>())
     } else {
         None
     }
@@ -854,11 +863,12 @@ where
     C: 'static,
 {
     let unerased_ref = e.cast::<ErrorImpl<ContextError<C, Error>>>();
-    let unerased = unsafe { unerased_ref.deref() };
     if TypeId::of::<C>() == target {
-        Some(Ref::new(&unerased._object.context).cast::<()>())
+        let inner = unsafe { ptr::addr_of!((*unerased_ref.as_ptr())._object.context) };
+        Some(Ref::from_raw(unsafe { NonNull::new_unchecked(inner.cast_mut()) }).cast::<()>())
     } else {
         // Recurse down the context chain per the inner error's vtable.
+        let unerased = unsafe { unerased_ref.deref() };
         let source = &unerased._object.error;
         unsafe { (vtable(source.inner.ptr).object_downcast)(source.inner.by_ref(), target) }
     }
