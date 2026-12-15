@@ -387,8 +387,8 @@ composite keeps a typed value only while its label is a secret one,
 the editor state of a removed slot row no longer shifts onto the next
 row, and drafts saved by an older GUI are scrubbed when loaded. A draft this GUI
 cannot read is not loaded, scrubbed or renamed: it stays where it is, and draft
-saving stays off until you delete or move it; a line at the top of the window
-names the file. An `@env:NAME` reference still passes.
+saving stays off until you delete or move it and restart mnemonic-gui; a line at
+the top of the window names the file. An `@env:NAME` reference still passes.
 
 ### On macOS and Windows: secret fields are disabled {#secret-channels-other-os}
 
