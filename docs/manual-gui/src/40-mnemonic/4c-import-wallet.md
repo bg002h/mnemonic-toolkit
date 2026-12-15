@@ -134,7 +134,10 @@ Blockstream Jade export. Watch-only.
 
 ### `sparrow` {#mnemonic-import-wallet-format-sparrow}
 
-Sparrow wallet JSON. Watch-only.
+Sparrow wallet JSON. Watch-only. For non-Taproot multisig the script
+must match the wallet type and use every keystore exactly once. Plain
+`multi` imports as `sortedmulti` with a warning. If the policy is more
+complex, use the original descriptor in the descriptor format.
 
 ### `specter` {#mnemonic-import-wallet-format-specter}
 

@@ -311,9 +311,10 @@ Sparrow's wallet JSON. **`--threshold` is required for multisig
 templates** under this format (Bitcoin Core / BIP-388 / Coldcard
 / Jade auto-default `K = N`; Sparrow refuses with a missing-info
 error per `docs/manual/src/40-cli-reference/41-mnemonic.md:172`).
-Sparrow publishes the threshold in
-`defaultPolicy.miniscript.script` as `multi(K, ...)` /
-`sortedmulti(K, ...)`.
+The toolkit writes the threshold as `sortedmulti(K, ...)` in
+`defaultPolicy.miniscript.script`. For unsorted multisig, export the
+descriptor to a wallet that preserves key order. Sparrow sorts the keys
+and would derive different addresses.
 
 ### `specter` {#mnemonic-export-wallet-format-specter}
 

@@ -4877,6 +4877,20 @@ fn unsorted_multi_tree(root: &md_codec::tree::Node) -> bool {
     has(below, Tag::Multi) && !has(below, Tag::SortedMulti)
 }
 
+/// Guard the exact text published to the holder, including after origin recovery.
+fn checked_md1_descriptor(
+    descriptor: &str,
+) -> Result<MsDescriptor<DescriptorPublicKey>, ToolkitError> {
+    let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
+        .map_err(|e| bad(format!("--md1 descriptor parse: {e}")))?;
+    if parsed.to_string() != descriptor {
+        return Err(internal(
+            "--md1 internal error: the reconstructed descriptor does not survive a parse→print round-trip (miniscript Display infidelity); refusing rather than print a possibly-unfaithful descriptor. The engraved card remains a faithful backup.",
+        ));
+    }
+    Ok(parsed)
+}
+
 /// `mnemonic restore --md1 …` — reconstruct the concrete watch-only multisig
 /// descriptor from a wallet-policy md1; cross-check `--from`/`--cosigner`.
 fn run_multisig<R: Read, W: Write, E: Write>(
@@ -5152,21 +5166,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // string path is mandatory for taproot; for the general arm it guarantees the
     // address matches the FAITHFUL descriptor we print (R0 v2 C1 / crux 4).
     let first_recv: Vec<String> = if is_taproot || template_opt.is_none() {
-        let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(&descriptor)
-            .map_err(|e| bad(format!("--md1 descriptor parse: {e}")))?;
-        // Display-fidelity guard (v0.55.1, R0 Q4): the reconstructed
-        // descriptor must survive its own parse→print round-trip — the only
-        // guard against a PARSEABLE-but-wrong Display infidelity in the
-        // pinned miniscript (the known depth-2 taptree bug is structurally
-        // pre-gated in §3; this catches any future parseable variant). The
-        // template-tr arm cannot false-refuse here: `build_descriptor_string`
-        // output is already `to_string()` of a parsed descriptor
-        // (Display-stable by construction), as is the faithful arm's.
-        if parsed.to_string() != descriptor {
-            return Err(internal(
-                "--md1 internal error: the reconstructed descriptor does not survive a parse→print round-trip (miniscript Display infidelity); refusing rather than print a possibly-unfaithful descriptor. The engraved card remains a faithful backup.",
-            ));
-        }
+        // Display fidelity (v0.55.1, R0 Q4) applies before deriving addresses as well.
+        let parsed = checked_md1_descriptor(&descriptor)?;
         // Consensus-masked older() advisory (Adapter B, fail-closed): a bit-31
         // or zero-16-bit card would have errored at `from_str` above before
         // reaching here, so only the `Masked` consequence can fire. Non-blocking.
@@ -5369,7 +5370,6 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                         slots[ci].path = found.clone();
                         slots[ci].xpub = xpub_from_65_bytes(&cosigners[ci].key65, network, found)?;
                         set_origin_on_descriptor(&mut d, ci, found);
-                        descriptor = build_desc(&slots, &d)?;
                         own_pos = Some(c_idx);
                         verified_positions.insert(c_idx);
                     }
@@ -5685,8 +5685,11 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         set_origin_on_descriptor(&mut d, ci, &path);
     }
     let any_asserted = !unresolved.is_empty();
-    if any_asserted || !from_mk1.is_empty() || !masters.is_empty() {
+    // These edits only affect origin metadata. Rebuild once after every source is
+    // resolved and apply the display guard to the final text before export.
+    if any_asserted || !from_mk1.is_empty() || !masters.is_empty() || !found_by_seed.is_empty() {
         descriptor = build_desc(&slots, &d)?;
+        checked_md1_descriptor(&descriptor)?;
     }
     for c in cosigners.iter_mut() {
         if found_by_seed.contains(&c.idx) {
@@ -6047,6 +6050,26 @@ fn resolve_seed_entropy(
         }
         _ => unreachable!("seed-node guard restricts to ms1/phrase/seedqr/entropy"),
     })
+}
+
+#[cfg(test)]
+mod restored_display_tests {
+    use super::*;
+
+    #[test]
+    fn md1_rebuilt_descriptor_requires_a_stable_display() {
+        let key = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+        let body = format!("wsh(multi(1,[aabbccdd/48'/1'/0'/2']{key}))");
+        let printed = MsDescriptor::<DescriptorPublicKey>::from_str(&body)
+            .unwrap()
+            .to_string();
+        assert!(checked_md1_descriptor(&printed).is_ok());
+        // Omitting the checksum leaves a parseable but noncanonical display.
+        assert!(matches!(
+            checked_md1_descriptor(&body),
+            Err(ToolkitError::Internal(_))
+        ));
+    }
 }
 
 #[cfg(test)]

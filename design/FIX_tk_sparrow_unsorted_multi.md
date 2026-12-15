@@ -233,6 +233,7 @@ Rendered (measured on the round-2 prototype, row R23, for a `tprv` and for a WIF
      general policy; neither the toolkit nor Sparrow writes one) warns, and every unsorted `multi(` in it is read as
      `sortedmulti(` (R22). Sparrow reads a `MULTI` file through the first `multi(` match of its threshold pattern and
      builds a plain sorted k-of-n (r2), so it never watched the file's unsorted `multi(` part either.
+     Superseded 2026-12-14 (grade-daybreak-tk-1214): a mixed or general-policy MULTI file is refused.
    - **Key order already sorted.** DECIDED: a file whose keystores happen to be in BIP-67 order still warns and is
      still read as `sortedmulti` (R21). BIP-67 sorts the derived child keys at each address index, so a key order can
      be sorted at one index and not at another. Measured: of the six orders of the three signet keys, none gives the

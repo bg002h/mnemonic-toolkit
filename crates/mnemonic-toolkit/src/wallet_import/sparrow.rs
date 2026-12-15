@@ -140,6 +140,102 @@ const SPARROW_PRESERVED_TOP_LEVEL_KEYS: &[&str] = &[
     "keystores",
 ];
 
+/// A Sparrow MULTI import must identify precisely the script wrapper, threshold and
+/// set of keystores before we can describe its sorted addresses. Taproot has its own
+/// shape check and never goes through the multi rewrite.
+fn multisig_script_matches(script_type: &str, script: &str, keystores: &[KeystoreParts]) -> bool {
+    let n = keystores.len();
+    let (prefix, suffix) = match script_type {
+        "P2SH" => ("sh(", ")"),
+        "P2WSH" => ("wsh(", ")"),
+        "P2SH_P2WSH" => ("sh(wsh(", "))"),
+        "P2TR" => return taproot_multisig_matches(script, keystores),
+        _ => return false,
+    };
+    let Some(body) = script
+        .strip_prefix(prefix)
+        .and_then(|s| s.strip_suffix(suffix))
+    else {
+        return false;
+    };
+    let Some(args) = body
+        .strip_prefix("multi(")
+        .or_else(|| body.strip_prefix("sortedmulti("))
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let mut fields = args.split(',');
+    let Some(k) = fields.next().and_then(|v| v.parse::<usize>().ok()) else {
+        return false;
+    };
+    if !(1..=n).contains(&k) {
+        return false;
+    }
+    // Order can vary. Repeated, missing and foreign slots cannot describe this wallet.
+    let mut remaining: std::collections::HashSet<_> = (0..n).map(|i| format!("@{i}/**")).collect();
+    fields.all(|field| remaining.remove(field)) && remaining.is_empty()
+}
+
+/// A `P2TR` MULTI file is admitted only in the shape toolkit 0.107.1 and earlier
+/// wrote (`--scheme tr-multi-a` / `tr-sortedmulti-a`):
+/// `tr(<internal>,multi_a|sortedmulti_a(k,<leaf keys>))`, whose internal key is
+/// the BIP-341 NUMS point or one keystore, with every keystore exactly once
+/// across the internal key and the leaf, and `1 <= k <= leaf keys`. A keystore
+/// is written `@i/**` or as its own key, `[<its fingerprint>...]<its xpub>/<0;1>/*`.
+/// Sparrow holds no taproot multisig (drongo `ScriptType.java:1217`), so any
+/// other shape is a wallet the file's keystores do not describe.
+fn taproot_multisig_matches(script: &str, keystores: &[KeystoreParts]) -> bool {
+    let Some((internal, leaf)) = script
+        .strip_prefix("tr(")
+        .and_then(|s| s.strip_suffix(')'))
+        .and_then(|s| s.split_once(','))
+    else {
+        return false;
+    };
+    let Some(args) = leaf
+        .strip_prefix("multi_a(")
+        .or_else(|| leaf.strip_prefix("sortedmulti_a("))
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let keystore_of = |key: &str| {
+        (0..keystores.len()).find(|&i| {
+            let ks = &keystores[i];
+            key == format!("@{i}/**")
+                || key
+                    .strip_prefix('[')
+                    .and_then(|k| k.split_once(']'))
+                    .is_some_and(|(origin, rest)| {
+                        let fp = origin.split('/').next().unwrap_or("");
+                        fp.eq_ignore_ascii_case(&ks.master_fingerprint)
+                            && rest == format!("{}/<0;1>/*", ks.xpub)
+                    })
+        })
+    };
+    let mut seen = vec![false; keystores.len()];
+    if internal != crate::cost::NUMS_XONLY_HEX {
+        match keystore_of(internal) {
+            Some(i) => seen[i] = true,
+            None => return false,
+        }
+    }
+    let mut fields = args.split(',');
+    let Some(k) = fields.next().and_then(|v| v.parse::<usize>().ok()) else {
+        return false;
+    };
+    let mut leaves = 0;
+    for field in fields {
+        match keystore_of(field) {
+            Some(i) if !seen[i] => seen[i] = true,
+            _ => return false,
+        }
+        leaves += 1;
+    }
+    (1..=leaves).contains(&k) && seen.iter().all(|&s| s)
+}
+
 impl WalletFormatParser for SparrowParser {
     /// SPEC §11.1 — positive-marker sniff. Returns `true` iff the blob:
     ///
@@ -349,6 +445,16 @@ impl WalletFormatParser for SparrowParser {
             .expect("at-placeholder regex is a fixed string literal")
             .is_match(&script_template);
         let is_descriptor_passthrough = has_tr && !has_at_placeholder;
+
+        // tk-sparrow-import-general-policy-multi-misread: reject ambiguous MULTI
+        // files before printing a warning or rewriting any part of the policy.
+        if policy_type == SparrowPolicyType::Multi
+            && !multisig_script_matches(&script_type, &script_template, &keystores)
+        {
+            return Err(ToolkitError::ImportWalletParse(
+                "import-wallet: sparrow: parse error: expected a plain multisig matching scriptType and using every keystore exactly once. For a custom policy, use the original descriptor with --format descriptor.".into(),
+            ));
+        }
 
         // An unsorted `multi(...)` MULTI file (toolkit 0.108.0 and earlier
         // wrote these) is read as `sortedmulti`, the wallet Sparrow watched:

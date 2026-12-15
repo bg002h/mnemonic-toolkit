@@ -2237,8 +2237,10 @@ mnemonic restore --md1 md1f5przzs... --format bitcoin-core > import.json
 ```
 
 Supported for plain k-of-n cards: `bitcoin-core`, `bip388`, `coldcard`,
-`coldcard-multisig`, `jade`, `sparrow` (not for a taproot card or an unsorted `multi` card:
-refused before any seed is read, exit 2), `electrum`, `bsms`, `descriptor`
+`coldcard-multisig`, `jade`, `sparrow` (Taproot script paths and unsorted
+`wsh(multi(...))` and `sh(wsh(multi(...)))` cards are refused before
+reading a seed with exit 2. Legacy `sh(multi(...))` cards can reach a
+later format refusal with exit 64 after seed entry), `electrum`, `bsms`, `descriptor`
 (`coldcard-edge` is refused by every `restore` route, exit 2: restore with
 `descriptor`, then run `export-wallet --format coldcard-edge --descriptor`)
 (general-policy cards narrow this — descriptor-driven formats emit, k-of-n
@@ -2428,7 +2430,8 @@ With the environment variable `MNEMONIC_NETWORK_JSON=1`, every `mnemonic` run th
 | WARNING (exit 0) | `warning: import-wallet: bsms: 2-line excerpt; full BIP-129 Round-2 carries token + signature + first-address verification fields; accepting reduced form` |
 | WARNING (exit 0) | `warning: import-wallet: bsms: signature present but not verified in v0.26.0; see FOLLOWUP \`bsms-verify-signatures\`` |
 | WARNING (exit 0) | `warning: import-wallet: roundtrip not byte-exact; semantic equivalent; diff below` (+ unified-diff body on stderr OR in `--json` envelope, never both) |
-| WARNING (exit 0) | `warning: import-wallet: sparrow: the file's script is "<file>", but Sparrow sorts multisig keys (BIP-67), so it is read as "<sorted>", the script Sparrow watched; coins may also be on the unsorted "<file>" script.` (a Sparrow `MULTI` file whose script says `multi(...)`; `bundle.descriptor` is the `sortedmulti` one; each script is escaped, and a script that holds a private key is shown as `<script contains a private key; not shown>`) |
+| WARNING (exit 0) | `warning: import-wallet: sparrow: the file's script is "<file>", but Sparrow sorts multisig keys (BIP-67), so it is read as "<sorted>", the script Sparrow watched; coins may also be on the unsorted "<file>" script.` (a supported plain multisig file whose script says `multi(...)`. The bundle uses `sortedmulti`.) |
+| ERROR (exit 2) | `error: import-wallet: sparrow: parse error: expected a plain multisig matching scriptType and using every keystore exactly once. For a custom policy, use the original descriptor with --format descriptor.` |
 | NOTICE (exit 0) | `notice: import-wallet: bsms: --select-descriptor <X> has no effect; BSMS Round-2 carries a single descriptor` |
 | NOTICE (exit 0) | `notice: import-wallet: bitcoin-core: dropped wallet-state fields <fields>: not preserved in bundle output (key-state only)` |
 | NOTICE (exit 0) | `notice: import-wallet: electrum: wallet is encrypted (use_encryption=true); importing watch-only material only (encrypted seed/xprv/passphrase/keypairs fields ignored). To extract the encrypted seed, use 'electrum --decrypt-wallet' out-of-band then re-import the plaintext wallet.` |
