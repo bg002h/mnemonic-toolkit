@@ -161,9 +161,9 @@ and `sh(wsh(multi(...)))` descriptors".
 - :98 `| Sparrow | \`--format bip388\` (sparrow-native export deferred) |` becomes `| Sparrow | \`--format sparrow\` |`.
 - :99 `| Specter | \`--format bip388\` (specter-native export deferred) |` becomes `| Specter | \`--format specter --wallet-name <NAME>\` |`.
 - :103-106 (the parenthetical) become:
-  > Both are implemented; an unsorted `multi()` descriptor is refused for
-  > Sparrow (it sorts multisig keys), so use `--format bitcoin-core` or
-  > `--format descriptor` for it.
+  > Both are implemented. Sparrow sorts multisig keys, even on a descriptor
+  > import, so it cannot watch an unsorted `multi()` wallet and `--format sparrow`
+  > refuses one. Use `--format bitcoin-core` with Bitcoin Core for it.
 
 The quickstart `52-troubleshooting.md` is already
 correct (grade); no edit.
@@ -333,7 +333,7 @@ after a seed-found origin -> the added row (9a) + P4; the published text round-t
 
 ## 10. Build gate and review class
 
-Gate (coordinator): `C/scripts/build-gate.sh <wt> origin/master --rows 'test(/^sparrow_unsorted_multi::/) | test(/^bughunt_1125::/) | test(=cmd::restore::restored_display_tests::md1_rebuilt_descriptor_requires_a_stable_display)' --rows-expect 58` (56 patch rows + the two added rows: 9a and the P2TR row of section 6).
+Gate (coordinator): `C/scripts/build-gate.sh <wt> origin/master --rows 'test(/^sparrow_unsorted_multi::/) | test(/^bughunt_1125::/) | test(=cmd::restore::restored_display_tests::md1_rebuilt_descriptor_requires_a_stable_display)' --rows-expect 61` (56 patch rows + the two added rows: 9a and the P2TR row of section 6 + the three rows of review s2: `sp_import_multi_wrapper_must_equal_declared_script_type`, `sp_import_multi_threshold_and_slot_edges`, `sp_import_p2tr_multi_key_identity_and_leaf_bound`).
 The conf's `[mnemonic-toolkit]` section does NOT contain the toolkit `manual` job (`make audit`) or the doc-flag-lint
 mutation self-test; they are run beside it:
 `make -C docs/manual audit MNEMONIC_BIN=$PWD/target/debug/mnemonic MD_BIN=md MS_BIN=ms MK_BIN=mk FIXTURES_DIR=$PWD/crates/mnemonic-toolkit/tests/fixtures/wallet_import`

@@ -100,9 +100,9 @@ Same wallet; different shapes. The toolkit converts between them via
 | Coldcard / SeedSigner / Foundation Passport | `--format bip388` |
 | Custom tooling | whichever shape is cheapest to parse |
 
-Both are implemented; an unsorted `multi()` descriptor is refused for
-Sparrow (it sorts multisig keys), so use `--format bitcoin-core` or
-`--format descriptor` for it.
+Both are implemented. Sparrow sorts multisig keys, even on a descriptor
+import, so it cannot watch an unsorted `multi()` wallet and `--format sparrow`
+refuses one. Use `--format bitcoin-core` with Bitcoin Core for it.
 
 ## What the m-format md1 card carries
 

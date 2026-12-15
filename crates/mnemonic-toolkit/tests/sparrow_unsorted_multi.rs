@@ -728,6 +728,100 @@ fn sp_import_p2tr_multi_requires_the_tr_multi_a_shape() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+fn with_type(script_type: &str, script: &str) -> String {
+    let mut v: Value = serde_json::from_str(&with_script(script)).unwrap();
+    v["scriptType"] = Value::String(script_type.into());
+    serde_json::to_string_pretty(&v).unwrap()
+}
+
+/// The script's wrapper must be the one `scriptType` declares, in every direction.
+#[test]
+fn sp_import_multi_wrapper_must_equal_declared_script_type() {
+    let wrap = |t: &str| match t {
+        "P2SH" => "sh(sortedmulti(2,@0/**,@1/**,@2/**))",
+        "P2WSH" => "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
+        _ => "sh(wsh(sortedmulti(2,@0/**,@1/**,@2/**)))",
+    };
+    let types = ["P2SH", "P2WSH", "P2SH_P2WSH"];
+    // a scriptType that is no multisig wrapper admits none of them
+    for t in ["P2WPKH", "P2PKH"] {
+        for u in types {
+            let o = import_text(&with_type(t, wrap(u)));
+            assert_refused(&format!("{t} file, {u} script"), &o, 2, BAD_MULTI);
+        }
+    }
+    for t in types {
+        for u in types {
+            let o = import_text(&with_type(t, wrap(u)));
+            if t == u {
+                assert_eq!(o.code, 0, "{t} with its own wrapper: {}", o.stderr);
+            } else {
+                assert_refused(&format!("{t} file, {u} script"), &o, 2, BAD_MULTI);
+            }
+        }
+    }
+}
+
+/// Thresholds 1 and n import (2-of-2 and 3-of-3 are the common cases); the slot set
+/// must be exact, whatever the count of repeated or foreign slots.
+#[test]
+fn sp_import_multi_threshold_and_slot_edges() {
+    for script in [
+        "wsh(sortedmulti(1,@0/**,@1/**,@2/**))",
+        "wsh(sortedmulti(3,@0/**,@1/**,@2/**))",
+        "wsh(multi(3,@0/**,@1/**,@2/**))",
+    ] {
+        let o = import_text(&with_script(script));
+        assert_eq!(o.code, 0, "{script}: {}", o.stderr);
+    }
+    let mut v: Value =
+        serde_json::from_str(&with_script("wsh(sortedmulti(2,@0/**,@1/**))")).unwrap();
+    v["keystores"].as_array_mut().unwrap().truncate(2);
+    let o = import_text(&serde_json::to_string_pretty(&v).unwrap());
+    assert_eq!(o.code, 0, "2-of-2: {}", o.stderr);
+    for script in [
+        "wsh(multi(2,@0/**,@1/**,@2/**,@2/**))",
+        "wsh(sortedmulti(2,@0/**,@1/**,@2/**,@2/**))",
+        "wsh(sortedmulti(2,@0/**,@1/**,@2/**,@9/**))",
+    ] {
+        let o = import_text(&with_script(script));
+        assert_refused(script, &o, 2, BAD_MULTI);
+    }
+}
+
+/// A taproot leaf key must be the keystore's own key (fingerprint AND xpub), the
+/// fingerprint compares case-insensitively, and k is bounded by the leaf keys, not
+/// by the keystore count.
+#[test]
+fn sp_import_p2tr_multi_key_identity_and_leaf_bound() {
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let key = |i: usize| format!("[{}/48'/1'/0'/2']{}/<0;1>/*", F[i], XS[i]);
+    for script in [
+        // keystore 0's fingerprint over an xpub that belongs to no keystore
+        format!(
+            "tr({NUMS},multi_a(2,[{}/48'/1'/0'/2']{}/<0;1>/*,{},{}))",
+            F[0],
+            X84,
+            key(1),
+            key(2)
+        ),
+        // internal key is keystore 1, two leaf keys, k = 3
+        "tr(@1/**,multi_a(3,@0/**,@2/**))".to_string(),
+    ] {
+        let o = import_text(&with_tr_script(&script));
+        assert_refused(&script, &o, 2, BAD_MULTI);
+    }
+    let upper = format!(
+        "tr({NUMS},multi_a(2,[{}/48'/1'/0'/2']{}/<0;1>/*,{},{}))",
+        F[0].to_uppercase(),
+        XS[0],
+        key(1),
+        key(2)
+    );
+    let o = import_text(&with_tr_script(&upper));
+    assert_eq!(o.code, 0, "uppercase fingerprint: {}", o.stderr);
+}
+
 #[test]
 fn sp_import_w1_hides_a_script_with_a_private_key() {
     let tprv = "tprv8ib7VGxgWbXU6zZbacEkSs76QbrzoKX4oKsk2n86ws9fk4oxU5kF6BAy5iKYC2XM3X9GZApZM9B14B7JTXd77DXwmmNfh5cEWiw21CfyfPx";
