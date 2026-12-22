@@ -241,7 +241,7 @@ then the first-try read-back prompt:
 
 > scan the QR code of "\<label\>" on its printed page, or type its strings, then press Enter; or type skip to leave it unchecked:
 
-Type skip at that prompt to leave the item unchecked; the end screen names it. The skip is offered only when the approval was made by a Refugium Wallet that takes a skipped item; with an older one every printed prompt is the one without skip. Import such a result in that Refugium Wallet or a newer one: an older one refuses it. A mismatch offers a, e or q as for any public item, and skip is then no longer offered; hand or e shows the hand texts.
+Type skip at that prompt to leave the item unchecked; the end screen names it. The skip is offered only when the approval was made by a Refugium Wallet that takes a skipped item; with an older one every printed prompt is the one without skip. Import such a result in that Refugium Wallet or a newer one: an older one refuses it. A mismatch offers a, e or q as for any public item on paper, and skip is then no longer offered; hand or e shows the hand texts.
 
 After skip: "\<label\> is not checked: its printed page was not read back".
 
@@ -255,7 +255,9 @@ The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "C
 
 > is \<label\> written correctly? y = yes, check it now; n = no, show it again
 
-SI-7e makes the steel copies after all paper copies: the `Plates password` and `Steel plates` screens (see The steel plates step below), each plate read back as soon as it is cut with SI-7d's read-back, in list order. Public cards on steel are engraved in turn, every payload written without a "Write this payload now? (y/n)" question; each public item on steel is then read back like a public paper item.
+SI-7e makes the steel copies after all paper copies: the `Plates password` and `Steel plates` screens (see The steel plates step below), each plate read back as soon as it is cut with SI-7d's read-back, in list order. Public cards on steel go payload by payload: each payload is written without a "Write this payload now? (y/n)" question and cut, and its items are read back like a public paper item before the next payload is written. An item in no payload is then made on paper. The read-back prompt of a public item on steel names its kit, because kits hold the same Refugium card: "type or scan the strings of "\<label\>" from this copy (engraved, for \<kit\>), then press Enter:". The question that clears the SeedHammer comes last, when every public plate is checked:
+
+> Overwrite the kit region and check its readback now? (y/n)
 
 **SI-7f:** (a seed grown from a root the creator holds, with its own passphrase; it has no item of its own, and the question comes right after its root plate's read-back; the answer is hidden and compared, and a mismatch says "the passphrase differs: type it again")
 
@@ -265,9 +267,29 @@ SI-7e makes the steel copies after all paper copies: the `Plates password` and `
 
 > type it again (a), make it again (e), make it on \<other form\> instead (f), or stop the sitting (q)?
 
-`f` on a paper copy of a secret item moves that copy to the steel batch, made and read back in SI-7e with the other steel copies, and the paper list goes on with the next item; with form both, `f` is not offered on the paper copy. `f` on a steel copy makes it on paper at once, with SI-7d's read-back. For a public item (its form is the batch's) and for the paper copy of a secret item whose form is both, `f` is not offered and the menu is:
+`f` on a paper copy of a secret item moves that copy to the steel batch, made and read back in SI-7e with the other steel copies, and the paper list goes on with the next item; with form both, `f` is not offered on the paper copy. `f` on a steel copy makes it on paper at once, with SI-7d's read-back. For the paper copy of a public item (its form is the batch's) and for the paper copy of a secret item whose form is both, `f` is not offered and the menu is:
 
 > type it again (a), make it again (e), or stop the sitting (q)?
+
+**SI-MM, e on a public steel copy:** (Enter reads the plate back again; `write` writes the payload to the SeedHammer again)
+
+> engrave backup "\<label\>" for \<kit\> again: \<value\>. Payload \<x\> of \<y\> should still be on the SeedHammer: choose this card there, cut it again, then press Enter. If the payload is not there, connect the SeedHammer in BOOTSEL, then type write to write it again:
+
+After `write`:
+
+> Payload \<x\> of \<y\> is on the SeedHammer again. Compare this digest on the engraver before cutting: \<digest\>. Cut this card again, then press Enter.
+
+If that write fails, the menu comes back after:
+
+> The SeedHammer write or its readback failed. Check the connection and BOOTSEL mode.
+
+The SeedHammer cuts all the parts of a card again. If the card has other parts on steel, the item's read-back is followed by this line, and those parts are read back again:
+
+> This card was cut again: read back its other parts from the new plate too. Do not keep the plate it replaces.
+
+`f` on a public steel copy makes the item on paper. With form both, its checked paper copy is enough:
+
+> "\<label\>" already has its checked paper copy: it gets no steel copy
 
 **SI-MM, q:** (`stop` ends the sitting with SI-STOP-B, exit 130; Enter goes back)
 
@@ -872,7 +894,7 @@ mr-sitting kit-wipe
 
 **ST-KIT-08:**
 
-> the SeedHammer's kit payload region is overwritten with random bytes and read back the same: the kit payload is gone from it
+> the SeedHammer's kit payload region is overwritten with random bytes and read back the same: the kit payload is gone from it. This does not touch the sealed payload region: if a sitting stopped or ended with its payload on this SeedHammer, run mr-sitting erase-sealed too
 
 **ST-KIT-07:**
 
