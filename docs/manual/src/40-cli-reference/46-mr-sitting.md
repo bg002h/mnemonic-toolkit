@@ -1007,7 +1007,7 @@ At the start, in this order: the session lock of `sit` (a sitting and a `kit-see
 
 **The kit marker.** If an earlier run of this computer may have left a locked seed on the SeedHammer, that is dealt with first:
 
-> A kit sitting on this computer stopped while the SeedHammer may still have held a locked seed. It must be erased before this run can go on. Plates that were answered matches are good. Cut through every line of any other second plate. If a later sitting loaded the SeedHammer and you have not cut all of its plates yet, type stop and cut them first. Otherwise connect the SeedHammer with BOOTSEL held and type erase, or type gone if you no longer have it:
+> A kit sitting on this computer stopped while the SeedHammer may still have held a locked seed. It must be erased before this run can go on. Plates that were answered matches are good. Cut through every line of any second plate cut in that stopped run and not answered matches. If a later sitting loaded the SeedHammer and you have not cut all of its plates yet, type stop and cut them first. Otherwise connect the SeedHammer with BOOTSEL held and type erase, or type gone if you no longer have it:
 >
 > This computer cannot erase it now: \<why\>. Type stop and start again once that is put right, or use the offline stick.
 
@@ -1046,6 +1046,8 @@ At the start, in this order: the session lock of `sit` (a sitting and a `kit-see
 > That passphrase does not match. Capitals and spaces matter. Type it again, or press Enter to give up:
 >
 > This is not shown to be SEED \<L\>, \<name\>. If the seed has a passphrase, check that first: without it this plate cannot be checked against your wallets, and no second plate is made. It may be another person's seed, a root plate or your phone wallet's seed. Do not throw the plate away.
+
+After the text that begins `This is SEED <M>` and after the text that begins `This is not shown to be SEED <L>` comes `press Enter to go on`, because the form for the typed plate covers the screen; then the plate is asked for again.
 
 The plate from the box goes back before the new one is typed. Only the typed word `away` goes on:
 
