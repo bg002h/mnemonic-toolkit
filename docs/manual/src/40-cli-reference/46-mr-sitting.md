@@ -1009,7 +1009,7 @@ At the start, in this order: the session lock of `sit` (a sitting and a `kit-see
 
 > A kit sitting on this computer stopped while the SeedHammer may still have held a locked seed. It must be erased before this run can go on. Plates that were answered matches are good. Cut through every line of any other second plate. If a later sitting loaded the SeedHammer and you have not cut all of its plates yet, type stop and cut them first. Otherwise connect the SeedHammer with BOOTSEL held and type erase, or type gone if you no longer have it:
 >
-> This computer cannot erase it now: \<why\>. Type stop, and start again where that folder exists, or use the offline stick.
+> This computer cannot erase it now: \<why\>. Type stop and start again once that is put right, or use the offline stick.
 
 `erase` runs the erase with its read-back; Enter asks again; `stop` ends the run and erases nothing; `gone` asks:
 
@@ -1063,7 +1063,9 @@ The plate from the box goes back before the new one is typed. Only the typed wor
 >
 > The SeedHammer is loaded. Unplug it, connect it to its own power, open Sealed Payload and type the six words. It then works for about 80 seconds. Cut SEED \<L\>: DEVICE. When it is cut, type its ms1 line here, read from the new steel and from no other copy, then an empty line:
 >
-> The new SEED \<L\> plate matches.
+> The copy of SEED \<L\> you typed matches.
+
+A match is answered with this last text on all three routes: steel, paper and have. On steel, ST-UI-01 follows it, because the erase starts on a new screen.
 
 A new plate that does not match, or does not read, is answered with:
 
@@ -1097,13 +1099,15 @@ After an erase that reads back blank:
 
 **The check file** is then created (nothing is ever replaced), written and read back, and its code is typed back:
 
-> The check file could not be written to \<path\>: \<why\>. Press Enter to try again, or type another path that does not exist yet:
+> The check file could not be written to \<path\>: \<why\>. Press Enter to try again, or type another path that does not exist yet, with its folder (./name puts it in the folder this program was started in):
 >
 > The check file is written: \<path\>. It holds no secret. Write this check code on paper: \<code\>. Refugium Wallet asks for it.
 >
 > Type the check code from your paper:
 >
 > That is not the code. It is on the screen above.
+
+At the path prompt, Enter alone takes the same path. A new path must begin with `/`, `./` or `../` and is taken as typed, without the spaces around it. Any other answer shows the prompt again and makes no file, because a seed, a passphrase or the six words typed there by mistake would become a file's name. `<why>` in that text is the system's own text of the failure, or `it read back different bytes`.
 
 **The end.**
 
@@ -1113,7 +1117,7 @@ After an erase that reads back blank:
 
 `<choices>` is, for steel `, e to cut it again, w to load the SeedHammer again, p for paper instead`; paper `, e to see it again`; have: nothing.
 
-`<why>`, in the two texts that say this computer cannot do it, is `no RAM-only folder was found (XDG_RUNTIME_DIR <is not set, is not on tmpfs or ramfs, or holds refugium-sitting, a folder of another user>)`, or `picotool cannot be used: <the reason of its own check>`.
+`<why>`, in the text that says steel is not possible, is `no RAM-only folder was found (XDG_RUNTIME_DIR <is not set, is not on tmpfs or ramfs, or holds refugium-sitting, a folder of another user>)`, `the RAM-only folder <path> cannot be made: <os error>`, `picotool cannot be used: <the reason of its own check>`, or `this computer's random source failed (<os error>)`. In the text that says this computer cannot erase it now, it is one of the first two.
 
 `<reason>`, when a typed plate does not read, is one of `word <n> is not a word of the BIP-39 English list`, `word <n> is the start of more than one BIP-39 English word: give at least its first 4 letters`, `a seed has 12 or 24 words; this has <n>`, `the words' checksum fails: a word is mistyped, or two are swapped`, `the ms1 string does not read as a seed: a character is mistyped`.
 
@@ -1121,7 +1125,7 @@ When the new copy is not right, `<reason>` is `it does not read as a seed (<why>
 
 ### Stops
 
-End of input, Ctrl-C, SIGTERM, SIGHUP, the full-screen view's stop, or `stop` alone at any prompt but the hidden passphrase prompts, stops the run. The RAM files are wiped. No check file exists unless it was already written. The run then says where things stand, and, if a plate was asked for, the text above about the window:
+End of input, Ctrl-C, SIGTERM, SIGHUP, the full-screen view's stop, or `stop` alone at any prompt but the hidden passphrase prompts, stops the run. The RAM files are wiped. No check file exists unless it was already written. A stop at a question of the shared host checks ends as in `verify`, without the texts below. When the memory limit ends the run, ST-HARD-11 comes first and the exit code is 32. The run then says where things stand, and, if a plate was asked for, the text above about the window:
 
 > Stopped. The SeedHammer has not read back blank: it may still hold a locked seed from an earlier run. If a later sitting loaded it, cut and check its plates first. Then connect it with BOOTSEL held and run: mr-sitting erase-sealed. No check file was written. Your wallets and your backup are as they were. If you wrote a new copy on paper in this run and it was not answered matches, destroy that new paper only. Keep every plate and paper you had before this run.
 >
@@ -1160,7 +1164,7 @@ In the second of these, `<n>` is the line number and `<reason>` one of: `more th
 | 0 | The check file was written and its code typed back |
 | 2 | The request's contents (its lines or its version); the end of the input before that, or at a prompt |
 | 8 | The check file's path is taken; standard input or standard error is not a terminal |
-| 32 | The request cannot be read, the check file's folder does not exist, a RAM file could not be wiped, or the session lock is held or cannot be taken |
+| 32 | The request cannot be read, the check file's folder does not exist, a RAM file could not be wiped, the session lock is held or cannot be taken, or the memory valve ended the run (ST-HARD-11) |
 | 64 | Usage |
 | 128+N, 130 | A signal N; a typed stop |
 | others | Only those of the shared start checks, unchanged |
@@ -1460,7 +1464,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 > mr-sitting: stopped before any secret was read: its memory could not be locked in RAM (\<os error\>). To go on without the lock, run it again with --best-effort-memory; for real funds, run mr-sitting from the mr-sitting-stick on an offline computer.
 
-**ST-HARD-11:** (stderr, `verify`, `root`, `child` and `restore-sheet`, without --best-effort-memory, when the run needs more memory than the limit, and `restore-sheet --photo` when the picture cannot be decoded in locked memory; nothing else is printed; exit 32)
+**ST-HARD-11:** (stderr, `verify`, `root`, `child`, `restore-sheet` and `kit-seed`, without --best-effort-memory, when the run needs more memory than the limit, and `restore-sheet --photo` when the picture cannot be decoded in locked memory; nothing else is printed; exit 32)
 
 > mr-sitting: stopped: this run needs more memory than can be locked in RAM (\<os error\>), and mr-sitting does not go on unlocked. To go on, run it again with a higher memory lock limit (ulimit -l), or with --best-effort-memory.
 
@@ -1503,7 +1507,7 @@ text above.
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
 | 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). `kit-seed`: a kit request whose lines or version are refused, and the end of the input. |
 | 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included); `kit-seed` with a check file path that is taken, or without a terminal. |
-| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child` and `restore-sheet`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. For `kit-seed` also: a kit request that cannot be read, and a check file folder that does not exist. |
+| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child`, `restore-sheet` and `kit-seed`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. For `kit-seed` also: a kit request that cannot be read, and a check file folder that does not exist. |
 | 64 | The command line alone is wrong (clap errors, `--sitting-format` given with any other argument and no `-h`, `--help`, `-V` or `--version` before it, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09); `stop` at a `kit-seed` prompt that is not a passphrase prompt. |
 | 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child`, `restore-sheet` or `kit-seed` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after SI-STOP-A, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no SI-STOP-A): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |
