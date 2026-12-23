@@ -588,9 +588,10 @@ pub(crate) fn check_envelope_consistency(
     // E1
     let refs: Vec<&str> = envelope.bundle.md1.iter().map(String::as_str).collect();
     let want = md_codec::compute_wallet_policy_id(md_desc).map_err(ToolkitError::from)?;
-    let got = md_codec::chunk::reassemble(&refs)
-        .ok()
-        .and_then(|d| md_codec::compute_wallet_policy_id(&d).ok());
+    let card = md_codec::chunk::reassemble(&refs).map_err(|e| {
+        ToolkitError::BadInput(format!("{label}: envelope.bundle.md1 decode failed: {e}"))
+    })?;
+    let got = md_codec::compute_wallet_policy_id(&card).ok();
     if got != Some(want) {
         return Err(ToolkitError::BadInput(format!(
             "{label}: envelope.bundle.md1 does not match envelope.bundle.descriptor, {ENV_TAIL}"

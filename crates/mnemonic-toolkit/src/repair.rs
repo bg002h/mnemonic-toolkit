@@ -2531,6 +2531,21 @@ fn repair_via_md_codec(chunks: &[String]) -> Result<RepairOutcome, RepairError> 
     }
 }
 
+/// SPEC_versioning: the sentence of the version rule for the strings of one
+/// card that pass or can be corrected, if it refuses them; a string that
+/// cannot is left out.
+pub(crate) fn version_refusal(kind: CardKind, chunks: &[String]) -> Option<String> {
+    let readable: Vec<String> = chunks
+        .iter()
+        .filter(|c| repair_chunk_one(kind, 0, c).is_ok())
+        .cloned()
+        .collect();
+    match repair_card(kind, &readable) {
+        Err(RepairError::NotRead { sentence, .. }) => Some(sentence),
+        _ => None,
+    }
+}
+
 /// SPEC_versioning: whether `e` is a refusal of the version rule.
 fn md_not_read(e: &md_codec::Error) -> bool {
     use md_codec::Error as E;

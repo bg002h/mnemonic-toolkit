@@ -991,11 +991,27 @@ pub fn run<R: Read, W: Write, E: Write>(
                             // its original "did you mean" suggestion rather than
                             // the generic "could not be recovered within
                             // --max-indel" message.
-                            RepairError::HrpMismatch { .. } => Err(e.into()),
-                            _ => Err(ToolkitError::Repair(RepairError::IndelUnrecoverable {
-                                hrp: kind.hrp(),
-                                max_indel: args.max_indel as usize,
-                            })),
+                            RepairError::HrpMismatch { .. } | RepairError::NotRead { .. } => {
+                                Err(e.into())
+                            }
+                            // SPEC_versioning R28: a string of this call that
+                            // the version rule refuses is named, not the
+                            // search that found nothing.
+                            _ => Err(ToolkitError::Repair(
+                                match groups
+                                    .iter()
+                                    .find_map(|(k, c)| repair::version_refusal(*k, c))
+                                {
+                                    Some(sentence) => RepairError::NotRead {
+                                        sentence,
+                                        outcome: None,
+                                    },
+                                    None => RepairError::IndelUnrecoverable {
+                                        hrp: kind.hrp(),
+                                        max_indel: args.max_indel as usize,
+                                    },
+                                },
+                            )),
                         };
                     }
                     other => decided.push((*kind, Decided::Indel(other))),

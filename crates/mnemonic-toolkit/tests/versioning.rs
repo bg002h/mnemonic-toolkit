@@ -120,9 +120,8 @@ fn versioning_md_show_callers_are_the_listed_ones() {
         rust_sources(&src, &mut files);
         for f in files {
             let text = std::fs::read_to_string(&f).unwrap();
-            let sets = text.matches("allow_unknown_fields = true").count()
-                + text.matches("allow_unknown_fields: true").count();
-            for _ in 0..sets {
+            // Every mention, so that a setter of any value is counted.
+            for _ in 0..text.matches("allow_unknown_fields").count() {
                 callers.push(f.file_name().unwrap().to_string_lossy().into_owned());
             }
         }
@@ -216,6 +215,104 @@ fn versioning_tk_repair_unread() {
             "{flag}"
         );
     }
+    // With the search for an extra or a missing character, every call that
+    // ends without a candidate says why the string is not read (R28).
+    let plain = |args: &[&str], sentence: &str| {
+        let out = run(args);
+        assert_eq!(
+            (out.code, out.stdout.as_str()),
+            (2, ""),
+            "{args:?}\n{}",
+            out.stderr
+        );
+        assert_eq!(
+            out.stderr.lines().last(),
+            Some(format!("error: {sentence}").as_str()),
+            "{args:?}"
+        );
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let out_file = dir.path().join("out.txt");
+    let out_file = out_file.to_str().unwrap();
+    for id in [
+        "ms1-version-1",
+        "ms1-kind-1",
+        "mk1-version-1-set",
+        "mk1-content-version-2",
+        "md1-version-2-set",
+        "md1-content-version-2",
+        "md1-field-4-set",
+    ] {
+        let set = strings(id);
+        let flag = format!("--{}", &id[..3]);
+        let mut args = vec!["repair"];
+        args.extend(flagged(&flag, &set));
+        args.extend(["--max-indel", "1"]);
+        plain(&args, &vector(id, 4));
+        let mut json = args.clone();
+        json.push("--json");
+        plain(&json, &vector(id, 4));
+        if flag == "--ms1" {
+            args.extend(["--out", out_file]);
+            plain(&args, &vector(id, 4));
+            assert!(!Path::new(out_file).exists(), "{id}");
+        }
+    }
+    // A string that lacks a character, beside one that is not read.
+    let lacks = |s: &str| format!("{}{}", &s[..20], &s[21..]);
+    for id in ["mk1-version-1-set", "md1-version-2-set"] {
+        let flag = format!("--{}", &id[..3]);
+        for at in [0, 1] {
+            let mut set = strings(id);
+            set[at] = lacks(&set[at]);
+            let mut args = vec!["repair"];
+            args.extend(flagged(&flag, &set));
+            args.extend(["--max-indel", "1"]);
+            plain(&args, &vector(id, 4));
+        }
+    }
+    // The same with the two in cards of two kinds, either one first.
+    let short_ms1 = lacks(&vector("ms1-ok-entropy", 3));
+    let short_mk1 = lacks(&strings("mk1-ok-set")[0]);
+    let unread_mk1 = strings("mk1-version-1-set");
+    let unread_ms1 = vector("ms1-version-1", 3);
+    let mut args = vec!["repair", "--ms1", &short_ms1, "--max-indel", "1"];
+    args.extend(flagged("--mk1", &unread_mk1));
+    plain(&args, &vector("mk1-version-1-set", 4));
+    plain(
+        &[
+            "repair",
+            "--ms1",
+            &unread_ms1,
+            "--mk1",
+            &short_mk1,
+            "--max-indel",
+            "1",
+        ],
+        &vector("ms1-version-1", 4),
+    );
+    // The search does not change which card is named: a corrected card that is
+    // not read, before a clean one that is not read.
+    let damaged_ms1 = damage(&unread_ms1, 16);
+    let mut args = vec!["repair", "--ms1", &damaged_ms1];
+    args.extend(flagged("--mk1", &unread_mk1));
+    plain(&args, &vector("mk1-version-1-set", 4));
+    args.extend(["--max-indel", "1"]);
+    plain(&args, &vector("mk1-version-1-set", 4));
+    // Guard: with no string that is not read, the search keeps its own text.
+    let out = run(&[
+        "repair",
+        "--ms1",
+        "ms1qqqqqqqqqqqqqqqqqqqq",
+        "--max-indel",
+        "1",
+    ]);
+    assert!(
+        out.stderr
+            .contains("could not be recovered within --max-indel 1"),
+        "{}",
+        out.stderr
+    );
     // mt1: `mt`'s own repair.
     let (damaged, fixed) = (vector("mt1-repair-2", 3), vector("mt1-repair-2", 5));
     assert_corrected_but(
@@ -361,7 +458,7 @@ fn versioning_tk_inspect_unknown_field() {
         assert!(
             out.stdout
                 .lines()
-                .any(|l| l.starts_with("unknown field 0x04: ") && l.contains(" bits, ")),
+                .any(|l| l == "unknown field 0x04: 16 bits, 4299"),
             "{}",
             out.stdout
         );
@@ -374,7 +471,7 @@ fn versioning_tk_inspect_unknown_field() {
         let out = run(&args);
         assert_eq!(out.code, 2, "{}", out.stderr);
         let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
-        assert_eq!(v["unknown"][0][0], 4, "{v}");
+        assert_eq!(v["unknown"], serde_json::json!([[4, "4299", 16]]), "{v}");
     }
     let out = run(&["inspect", "--md1", &vector("md1-ok-pkh", 3), "--json"]);
     assert_eq!(out.code, 0, "{}", out.stderr);
@@ -601,6 +698,23 @@ fn versioning_tk_every_input_refuses() {
             &t,
         ));
     }
+    for id in [
+        "md1-version-2-set",
+        "md1-content-version-2",
+        "md1-field-4-set",
+    ] {
+        let path = written(id, &|b| b["md1"] = strings(id).into());
+        for command in [
+            ["bundle", "--import-json"],
+            ["export-wallet", "--from-import-json"],
+        ] {
+            piped.extend(assert_refused(
+                &[command[0], "--network", "mainnet", command[1], &path],
+                None,
+                &vector(id, 4),
+            ));
+        }
+    }
     let path = written("mk1", &|b| b["mk1"][0] = set.clone().into());
     for command in [
         ["bundle", "--import-json"],
@@ -746,6 +860,36 @@ fn versioning_word_card_version_and_bits() {
                 out.stderr
             );
         };
+        // The writer writes 0 in every reserved bit: the 4 of H0, the 10 of
+        // H1 on a RAID plate and the 8 of GEOM-C.
+        let list = bip39::Language::English.word_list();
+        let symbol = |i: usize| list.iter().position(|x| *x == card[i]).unwrap();
+        assert_eq!(symbol(0) & 0xF, 0);
+        assert_eq!(symbol(geom + 2) & 0xFF, 0);
+        if raid {
+            assert_eq!(symbol(2) & 0x3FF, 0);
+        }
+        // Two faults: the version is named before the source kind, and the
+        // source kind before the reserved bits (R19).
+        let version = "word card version 1 is not one this release reads (it reads 0)";
+        let kind = "word card source kind 2 is not one this release reads (it reads 0, 1)";
+        refused(&|s| s[0] = (s[0] & !0x7E0) | (1 << 7) | (2 << 5), version);
+        refused(&|s| s[0] |= (1 << 7) | 1, version);
+        refused(&|s| s[0] = (s[0] & !0x60) | (2 << 5) | 1, kind);
+        refused(
+            &|s| {
+                s[0] |= 1 << 7;
+                s[geom + 2] |= 1;
+            },
+            version,
+        );
+        refused(
+            &|s| {
+                s[0] = (s[0] & !0x60) | (2 << 5);
+                s[geom + 2] |= 1;
+            },
+            kind,
+        );
         for v in 1..=15u16 {
             refused(
                 &|s| s[0] = (s[0] & 0x7F) | (v << 7),
@@ -760,6 +904,11 @@ fn versioning_word_card_version_and_bits() {
         }
         for bit in 0..4 {
             refused(&|s| s[0] |= 1 << bit, "word card: reserved bits are not 0");
+        }
+        for bit in 0..10 {
+            if raid {
+                refused(&|s| s[2] |= 1 << bit, "word card: reserved bits are not 0");
+            }
         }
         for bit in 0..8 {
             refused(
@@ -821,8 +970,15 @@ const OLD_TEXTS: [&str; 12] = [
     "mr1l",
 ];
 
+/// The data symbols at the start of `text`, counted.
+fn symbols(text: &str) -> usize {
+    text.chars().take_while(|c| SYMBOLS.contains(*c)).count()
+}
+
 /// The first run of an old `md1`/`mr1` string (R66): a first character other
-/// than `p`, then 13 or more.
+/// than `p`, then 13 or more. A string written in groups is one string: at
+/// least two symbols against the prefix, then groups of one length (4 or more;
+/// the last may be shorter) after one space or one dash each.
 fn old_string(line: &str) -> Option<&str> {
     for hrp in ["md1", "mr1"] {
         for (i, _) in line.match_indices(hrp) {
@@ -830,12 +986,28 @@ fn old_string(line: &str) -> Option<&str> {
             if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
                 continue;
             }
-            let data: usize = line[i + 3..]
-                .chars()
-                .take_while(|c| SYMBOLS.contains(*c))
-                .count();
-            if data >= 14 && !line[i + 3..].starts_with('p') {
-                return Some(&line[i..i + 3 + data]);
+            let rest = &line[i + 3..];
+            let mut data = symbols(rest);
+            let mut end = data;
+            if data >= 2 {
+                let mut group = 0;
+                while let Some(next) = rest[end..].strip_prefix([' ', '-']) {
+                    let n = symbols(next);
+                    let cut = next[n..].starts_with(|c: char| c.is_ascii_alphanumeric());
+                    if cut || n == 0 || (group == 0 && n < 4) || (group != 0 && n > group) {
+                        break;
+                    }
+                    let short = group != 0 && n < group;
+                    group = group.max(n);
+                    data += n;
+                    end += 1 + n;
+                    if short {
+                        break;
+                    }
+                }
+            }
+            if data >= 14 && !rest.starts_with('p') {
+                return Some(&line[i..i + 3 + end]);
             }
         }
     }
@@ -862,6 +1034,22 @@ fn text_files(dir: &Path, into: &mut Vec<PathBuf>) {
 
 #[test]
 fn versioning_manuals_have_no_old_text() {
+    // The search itself: whole and grouped old strings, not new ones or prose.
+    for old in [
+        "md1qqqgqqsst78pusrdvyn2t",
+        "  md1fgdx lpqpq pm6jz cgsgz",
+        "md1fg-dxlpq-pqpm6-jzcg",
+        "mr1qqqgq qsst7 8pusr dvyn2",
+    ] {
+        assert!(old_string(old).is_some(), "{old}");
+    }
+    for read in [
+        "md1pqqg qpssf l2l33 x0yhy",
+        "md1 cards carry the template and keys",
+        "md1-version-2-set",
+    ] {
+        assert_eq!(old_string(read), None, "{read}");
+    }
     let mut files = Vec::new();
     for dir in [
         "docs/manual",

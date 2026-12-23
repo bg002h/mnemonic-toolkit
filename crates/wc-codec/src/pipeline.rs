@@ -433,7 +433,9 @@ fn parse_header(words: &[u16]) -> Result<ParsedHeader, WcError> {
         return Err(WcError::UnsupportedVersion(version));
     }
     let kind = source_kind_from_code(src_code).ok_or(WcError::UnknownSourceKind(src_code as u8))?;
-    if h0_reserved != 0 || geom_reserved != 0 {
+    // The low 10 bits of H1, on a RAID plate.
+    let h1_reserved = if has_raid { words[2] & 0x3FF } else { 0 };
+    if h0_reserved != 0 || h1_reserved != 0 || geom_reserved != 0 {
         return Err(WcError::ReservedBits);
     }
 
