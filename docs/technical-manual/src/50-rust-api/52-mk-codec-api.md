@@ -1,8 +1,8 @@
 # mk-codec Rust API
 
 > **Version note.** This chapter documents `mk-codec` **v0.2.2**. The current
-> release is newer: the toolkit resolves mk-codec 0.4.1 (its `Cargo.lock`),
-> and the `mnemonic-key` repository is at 0.7.0. The API has changed since
+> release is newer: the toolkit resolves mk-codec 0.8.0 (its `Cargo.lock`),
+> the `mnemonic-key` release `mk-codec-v0.8.0`. The API has changed since
 > v0.2.2; check the crate's own docs (`cargo doc -p mk-codec`) for the current
 > surface, and pin the version you use rather than the `"0.2"` shown below.
 
