@@ -67,8 +67,6 @@ jobs:
       contents: write
       checks: read
       actions: read
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         # Default checkout (NO `path:`): GitHub nests the repo at
@@ -77,6 +75,8 @@ jobs:
         # REPO_ROOTS[toolkit] = WS/mnemonic-toolkit/crates/mnemonic-toolkit
         # resolves to the checkout. A `path:` override would break this.
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Detect relevant changes (always runs; the heavy steps below are gated on it)
         id: guard
@@ -88,7 +88,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           CHECK_NAME: technical-manual
           GH_TOKEN: ${{ github.token }}
-        run: bash ci/doc-gate-guard.sh --book docs/technical-manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/technical-manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
+        run: bash ci/doc-gate-guard.sh --book docs/technical-manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|ci/sibling-tags(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/technical-manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
 
       - name: Install make
         if: steps.guard.outputs.relevant == 'true'
@@ -156,13 +156,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sibling-clis
-          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/technical-manual.yml', 'rust-toolchain.toml') }}
+          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/technical-manual.yml', 'ci/sibling-tags.sh', 'rust-toolchain.toml') }}
 
       # ---- Real-bin output-fidelity gate (mirrors manual.yml's audit step) ----
       # Cycle C P1a: the 15 technical-manual goldens (11 CLI + 4 cargo-example)
       # are now CI-replayed against the CURRENT-release-tier pins. `make lint`
       # above stays binary-independent; this adds the binary-dependent
       # `verify-examples` leg the old workflow stubbed out with `=true`.
+      - name: The sibling tags still stand on the released commits
+        if: steps.guard.outputs.relevant == 'true'
+        run: bash ci/sibling-tags.sh before mk md ms
+
       - name: Install mk-cli
         if: steps.guard.outputs.relevant == 'true'
         # Package-name selector (multi-binary workspace; --bin refuses
@@ -185,16 +189,9 @@ jobs:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
         run: cargo install --locked --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.0 ms-cli
 
-      - name: The installed tags still stand on the released commits
+      - name: The installed binaries come from the released commits
         if: steps.guard.outputs.relevant == 'true'
-        run: |
-          check() {
-            got=$(git ls-remote "https://github.com/bg002h/$1" "refs/tags/$2^{}" | cut -f1)
-            [ "$got" = "$3" ] || { echo "::error::$1 tag $2 is at '$got', released at $3"; exit 1; }
-          }
-          check mnemonic-key mk-cli-v0.21.0 ff3bebe6fb10b084a176a34b38dd38ca680aac9d
-          check descriptor-mnemonic descriptor-mnemonic-md-cli-v0.25.0 e85c5dc979c96076757e2393770a8de96adc6ea4
-          check mnemonic-secret ms-cli-v0.26.0 f422eb85c774e952c52e176570d46bd025eb7fd8
+        run: bash ci/sibling-tags.sh after "$RUNNER_TEMP/sibling-clis" mk md ms
 
       - name: Build mnemonic binary (debug)
         if: steps.guard.outputs.relevant == 'true'
@@ -286,6 +283,7 @@ jobs:
       - name: Ensure GitHub release exists for this tag
         if: startsWith(github.ref, 'refs/tags/tech-manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           if ! gh release view "$REF_NAME" >/dev/null 2>&1; then
@@ -295,6 +293,7 @@ jobs:
       - name: Upload PDF to release (on tech-manual-v* tag)
         if: startsWith(github.ref, 'refs/tags/tech-manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         working-directory: docs/technical-manual
         run: gh release upload "$REF_NAME" build/m-format-technical-manual.pdf --clobber
@@ -302,6 +301,7 @@ jobs:
       - name: Upload HTML to release (on tech-manual-v* tag)
         if: startsWith(github.ref, 'refs/tags/tech-manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         working-directory: docs/technical-manual
         run: gh release upload "$REF_NAME" build/m-format-technical-manual.html --clobber

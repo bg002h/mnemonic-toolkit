@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# ci/sibling-tags.test.sh -- self-test of ci/sibling-tags.sh. No network: a
+# stand-in for `git ls-remote` answers, and the .crates.toml files are made here.
+#
+#   usage: bash ci/sibling-tags.test.sh
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+S="$here/sibling-tags.sh"
+TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}}.XXXXXX")
+trap 'rm -r -- "$TMP"' EXIT
+
+MD_C=e85c5dc979c96076757e2393770a8de96adc6ea4
+MK_C=ff3bebe6fb10b084a176a34b38dd38ca680aac9d
+MS_C=f422eb85c774e952c52e176570d46bd025eb7fd8
+BAD=0000000000000000000000000000000000000000
+MD_T=descriptor-mnemonic-md-cli-v0.25.0
+MK_T=mk-cli-v0.21.0
+MS_T=ms-cli-v0.26.0
+
+# The stand-in: `ls-remote URL REF REF^{}` prints an annotated tag whose peeled
+# commit is $FAKE_<tool>.
+cat >"$TMP/git" <<'STUB'
+#!/usr/bin/env bash
+ref=$3
+case "$2" in
+  */descriptor-mnemonic) c=$FAKE_MD ;;
+  */mnemonic-key) c=$FAKE_MK ;;
+  */mnemonic-secret) c=$FAKE_MS ;;
+  *) exit 3 ;;
+esac
+[ -n "$c" ] || exit 0
+printf '1111111111111111111111111111111111111111\t%s\n' "$ref"
+printf '%s\t%s^{}\n' "$c" "$ref"
+STUB
+chmod +x "$TMP/git"
+
+pass=0
+fail=0
+row() { # name, expected status, command...
+  local name=$1 want=$2 got=0
+  shift 2
+  "$@" >"$TMP/out" 2>&1 || got=$?
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1))
+    echo "ok   $name"
+  else
+    fail=$((fail + 1))
+    echo "FAIL $name: exit $got, want $want"
+    sed 's/^/     /' "$TMP/out"
+  fi
+}
+
+before() { # md-commit mk-commit ms-commit tool...
+  local a=$1 b=$2 c=$3
+  shift 3
+  FAKE_MD=$a FAKE_MK=$b FAKE_MS=$c SIBLING_TAGS_GIT="$TMP/git" bash "$S" before "$@"
+}
+
+crates() { # dir, line...
+  mkdir -p "$TMP/$1"
+  local d=$1
+  shift
+  { echo '[v1]'; printf '%s\n' "$@"; } >"$TMP/$d/.crates.toml"
+}
+line() { # pkg version repo tag commit
+  printf '"%s %s (git+https://github.com/bg002h/%s?tag=%s#%s)" = ["x"]' "$@"
+}
+MD_L=$(line md-cli 0.25.0 descriptor-mnemonic "$MD_T" "$MD_C")
+MK_L=$(line mk-cli 0.21.0 mnemonic-key "$MK_T" "$MK_C")
+MS_L=$(line ms-cli 0.26.0 mnemonic-secret "$MS_T" "$MS_C")
+
+row before_all_tags_on_their_commits 0 before "$MD_C" "$MK_C" "$MS_C" mk md ms
+row before_md_tag_moved 1 before "$BAD" "$MK_C" "$MS_C" mk md ms
+row before_mk_tag_moved 1 before "$MD_C" "$BAD" "$MS_C" mk md ms
+row before_ms_tag_moved 1 before "$MD_C" "$MK_C" "$BAD" mk md ms
+row before_tag_missing 1 before "" "$MK_C" "$MS_C" md
+row before_unknown_tool 2 before "$MD_C" "$MK_C" "$MS_C" mt
+row before_no_tool 2 before "$MD_C" "$MK_C" "$MS_C"
+row unknown_mode 2 bash "$S" sometime md
+
+crates good "$MD_L" "$MK_L" "$MS_L"
+row after_all_recorded 0 bash "$S" after "$TMP/good" mk md ms
+crates moved "$(line md-cli 0.25.0 descriptor-mnemonic "$MD_T" "$BAD")" "$MK_L" "$MS_L"
+row after_other_commit 1 bash "$S" after "$TMP/moved" mk md ms
+crates absent "$MK_L" "$MS_L"
+row after_package_not_recorded 1 bash "$S" after "$TMP/absent" mk md ms
+crates twice "$MD_L" "$(line md-cli 0.24.0 descriptor-mnemonic "$MD_T" "$BAD")"
+row after_package_recorded_twice 1 bash "$S" after "$TMP/twice" md
+crates fork "$(line md-cli 0.25.0 elsewhere "$MD_T" "$MD_C")"
+row after_other_repository 1 bash "$S" after "$TMP/fork" md
+row after_no_crates_toml 1 bash "$S" after "$TMP/nowhere" md
+row after_no_tool 2 bash "$S" after "$TMP/good"
+
+# The workflows and the table name the same tags, and every sibling install is
+# --locked. Each workflow that installs also runs both modes.
+lines=$(grep -hE 'cargo install .*--git https://github.com/bg002h/(descriptor-mnemonic|mnemonic-key|mnemonic-secret) ' "$here"/../.github/workflows/*.yml)
+table=$(printf '%s\n' "$MD_T" "$MK_T" "$MS_T" | sort)
+row workflow_tags_match_the_table 0 test "$(echo "$lines" | grep -oE -- '--tag [^ ]+' | awk '{print $2}' | sort -u)" = "$table"
+row workflow_installs_are_locked 1 grep -v -- 'cargo install --locked ' <<<"$lines"
+for wf in manual quickstart technical-manual cross-tool-differential; do
+  f="$here/../.github/workflows/$wf.yml"
+  first=$(grep -n 'cargo install --locked --git' "$f" | head -n1 | cut -d: -f1 || true)
+  last=$(grep -n 'cargo install --locked --git' "$f" | tail -n1 | cut -d: -f1 || true)
+  b=$(grep -n 'ci/sibling-tags.sh before ' "$f" | cut -d: -f1 || true)
+  a=$(grep -n 'ci/sibling-tags.sh after ' "$f" | cut -d: -f1 || true)
+  row "order_in_$wf" 0 test "${b:-999999}" -lt "${first:-0}" -a "${a:-0}" -gt "${last:-999999}"
+done
+
+echo "sibling-tags.test: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

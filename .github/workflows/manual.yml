@@ -49,6 +49,13 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Self-test the sibling tag check (ci/sibling-tags.test.sh)
+        # No network; stand-in `git ls-remote` and .crates.toml files.
+        env:
+          SIBLING_TAGS_TEST_TMP: ${{ runner.temp }}/sibling-tags-test
+        run: bash ci/sibling-tags.test.sh
 
       - name: Self-test the doc-gate guard (always runs, BEFORE the guard decides)
         # A gate whose own tests no job runs is a hypothesis. This step has no
@@ -80,7 +87,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           CHECK_NAME: manual
           GH_TOKEN: ${{ github.token }}
-        run: bash ci/doc-gate-guard.sh --book docs/manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|ci/doc-(gate-guard|flag-lint)\.test\.sh$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
+        run: bash ci/doc-gate-guard.sh --book docs/manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|ci/sibling-tags(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|ci/doc-(gate-guard|flag-lint)\.test\.sh$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
 
       - name: Install pandoc + texlive
         timeout-minutes: 30
@@ -148,7 +155,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sibling-clis
-          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/manual.yml', 'rust-toolchain.toml') }}
+          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/manual.yml', 'ci/sibling-tags.sh', 'rust-toolchain.toml') }}
+
+      - name: The sibling tags still stand on the released commits
+        if: steps.guard.outputs.relevant == 'true'
+        run: bash ci/sibling-tags.sh before mk md ms
 
       - name: Install mk-cli
         if: steps.guard.outputs.relevant == 'true'
@@ -177,16 +188,9 @@ jobs:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
         run: cargo install --locked --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.0 ms-cli
 
-      - name: The installed tags still stand on the released commits
+      - name: The installed binaries come from the released commits
         if: steps.guard.outputs.relevant == 'true'
-        run: |
-          check() {
-            got=$(git ls-remote "https://github.com/bg002h/$1" "refs/tags/$2^{}" | cut -f1)
-            [ "$got" = "$3" ] || { echo "::error::$1 tag $2 is at '$got', released at $3"; exit 1; }
-          }
-          check mnemonic-key mk-cli-v0.21.0 ff3bebe6fb10b084a176a34b38dd38ca680aac9d
-          check descriptor-mnemonic descriptor-mnemonic-md-cli-v0.25.0 e85c5dc979c96076757e2393770a8de96adc6ea4
-          check mnemonic-secret ms-cli-v0.26.0 f422eb85c774e952c52e176570d46bd025eb7fd8
+        run: bash ci/sibling-tags.sh after "$RUNNER_TEMP/sibling-clis" mk md ms
 
       # `mr` is private, and its chapter is linted by mnemonic-refugium's CI (job `manual-mr`).
 
