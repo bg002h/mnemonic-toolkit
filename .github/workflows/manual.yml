@@ -44,8 +44,6 @@ jobs:
       contents: write
       checks: read
       actions: read
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -160,7 +158,7 @@ jobs:
         # against a multi-binary workspace.
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.21.0 mk-cli
+        run: cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.21.0 mk-cli
 
       - name: Install md-cli
         if: steps.guard.outputs.relevant == 'true'
@@ -170,14 +168,25 @@ jobs:
         # flag matches scripts/install.sh:35's component_info pin.
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.25.0 md-cli --features cli-compiler
+        run: cargo install --locked --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.25.0 md-cli --features cli-compiler
 
       - name: Install ms-cli
         if: steps.guard.outputs.relevant == 'true'
         # Mirrors the mk-cli + md-cli install patterns above.
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.0 ms-cli
+        run: cargo install --locked --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.0 ms-cli
+
+      - name: The installed tags still stand on the released commits
+        if: steps.guard.outputs.relevant == 'true'
+        run: |
+          check() {
+            got=$(git ls-remote "https://github.com/bg002h/$1" "refs/tags/$2^{}" | cut -f1)
+            [ "$got" = "$3" ] || { echo "::error::$1 tag $2 is at '$got', released at $3"; exit 1; }
+          }
+          check mnemonic-key mk-cli-v0.21.0 ff3bebe6fb10b084a176a34b38dd38ca680aac9d
+          check descriptor-mnemonic descriptor-mnemonic-md-cli-v0.25.0 e85c5dc979c96076757e2393770a8de96adc6ea4
+          check mnemonic-secret ms-cli-v0.26.0 f422eb85c774e952c52e176570d46bd025eb7fd8
 
       # `mr` is private, and its chapter is linted by mnemonic-refugium's CI (job `manual-mr`).
 
@@ -259,6 +268,7 @@ jobs:
       - name: Ensure GitHub release exists for this tag
         if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           if ! gh release view "$REF_NAME" >/dev/null 2>&1; then
@@ -268,6 +278,7 @@ jobs:
       - name: Upload PDF to release (on manual-v* tag)
         if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         working-directory: docs/manual
         run: gh release upload "$REF_NAME" build/m-format-manual.pdf --clobber
@@ -275,6 +286,7 @@ jobs:
       - name: Upload HTML to release (on manual-v* tag)
         if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
         working-directory: docs/manual
         run: gh release upload "$REF_NAME" build/m-format-manual.html --clobber

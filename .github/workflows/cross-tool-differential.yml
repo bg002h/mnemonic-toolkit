@@ -89,7 +89,12 @@ jobs:
         # only alongside a fix to cli_cross_tool_differential.rs's corpus
         # (retire or re-key the 10 now-invalid entries) or its oracle (add
         # an expected-BothError class for F-217-refused inputs).
-        run: cargo install --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.25.0 md-cli --features cli-compiler
+        run: cargo install --locked --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.25.0 md-cli --features cli-compiler
+
+      - name: The installed tag still stands on the released commit
+        run: |
+          got=$(git ls-remote https://github.com/bg002h/descriptor-mnemonic 'refs/tags/descriptor-mnemonic-md-cli-v0.25.0^{}' | cut -f1)
+          [ "$got" = e85c5dc979c96076757e2393770a8de96adc6ea4 ] || { echo "::error::md-cli tag is at '$got', released at e85c5dc979c96076757e2393770a8de96adc6ea4"; exit 1; }
 
       - name: Build mnemonic binary (debug)
         run: cargo build --bin mnemonic
