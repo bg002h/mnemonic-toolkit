@@ -12,6 +12,8 @@ updated.
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-23
+
 ### Changed (public API)
 
 - **One version rule** (`SPEC_versioning_v0_1`): the version of every string is judged after the checksum and before the chunk flag and fields; the version in the content must be the version on the strings (new `Error::VersionDisagrees { outer, inner }`). The content header byte is `[version:5][fingerprint:1][reserved:2]`; a version-0 card is written byte for byte as before. New texts for `Error::UnsupportedVersion`, `Error::UnsupportedCardType` and `Error::ReservedBitsSet`.

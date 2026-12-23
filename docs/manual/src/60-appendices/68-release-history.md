@@ -5,8 +5,8 @@ extended since (auto-extraction from each repo's `CHANGELOG.md` is filed
 as `release-history-auto-extract` in `docs/manual/FOLLOWUPS.md`). **The
 tables below stop at the early releases**: toolkit 0.8.0, md-codec 0.16.2,
 mk-cli 0.2.0 and ms-codec 0.1.1. The releases this manual documents are
-much newer: the installer pins `mnemonic` 0.111.0, `md` 0.24.0 (md-codec
-0.50.0), `ms` 0.24.0, `mk` 0.20.0, `mt` 0.4.0 and `me` 0.15.0 (`install.sh --list` prints the
+much newer: the installer pins `mnemonic` 0.112.0, `md` 0.25.0 (md-codec
+0.51.0), `ms` 0.26.0, `mk` 0.21.0, `mt` 0.4.0 and `me` 0.16.0 (`install.sh --list` prints the
 current pins). `mr` and `mr-sitting` (mnemonic-refugium) have no table
 here. For anything after the rows below, read each repository's
 `CHANGELOG.md`.

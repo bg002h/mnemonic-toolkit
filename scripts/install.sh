@@ -53,19 +53,19 @@ component_info() {
             echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.112.0|mnemonic|"
             ;;
         md)
-            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.24.0|md|cli-compiler"
+            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.25.0|md|cli-compiler"
             ;;
         ms)
-            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.24.0|ms|"
+            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.26.0|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.20.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.21.0|mk|"
             ;;
         mt)
             echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.4.0|mt|"
             ;;
         me)
-            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.15.0|me|"
+            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.16.0|me|"
             ;;
         mnemonic-gui)
             echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.72.0|mnemonic-gui|"
@@ -207,7 +207,7 @@ trusted_keys() {
 # release that publishes a .minisig while its entry is empty or above the pin
 # (otherwise a stripped signature on it would pass as "unsigned"). ms 0.20.2
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
-# first signed mk release, and the pinned mk 0.20.0 is signed too.
+# first signed mk release, and the pinned mk 0.21.0 is signed too.
 # mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
 # the release; 0.63.0 and earlier carry none), and the pinned 0.64.0 is signed.
 # mt 0.1.1 is the first signed mt release (0.1.0 has no .minisig); every me
@@ -1058,6 +1058,20 @@ else
     echo "source: pinned GitHub release binaries, sha256-verified"
 fi
 echo
+
+# Said before anything is replaced: these releases do not read older md1 cards.
+if selected md || selected me; then
+    echo "NOTE: md 0.25.0 and me 0.16.0 do not read md1 cards made by earlier releases."
+    echo "      Keep those cards: mnemonic 0.112.0 still reads them. This installer replaces"
+    echo "      the programs in $BIN_DIR. To keep an earlier md or me, leave it"
+    echo "      out (--exclude md,me) or install into another folder (--root DIR). Earlier"
+    echo "      releases also stay on their GitHub release pages."
+fi
+if selected me; then
+    echo "NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet."
+    echo "      It cannot read the md1 cards, and it does not refuse the mr1 cards but counts"
+    echo "      each chunk of a split card as a separate card, so do not load new mr1 cards on it."
+fi
 
 for name in $ALL; do
     if ! selected "$name"; then
