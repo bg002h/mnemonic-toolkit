@@ -33,8 +33,8 @@ for this manual:
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, except a newer `mnemonic` (next
-section) and `mr`, which it does not install. Run each
+The toolkit installer installs `mt` from this list, newer releases of
+`mnemonic`, `md`, `ms`, `mk` and `me` (next section), and not `mr`. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -49,21 +49,39 @@ against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
 Re-run the toolkit installer to put its releases in place; the next
-section lists the one it installs newer than these.
+section lists those it installs newer than these.
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs one CLI release newer than
-this GUI was built against: `mnemonic-toolkit-v0.112.0` (the GUI's label
-reads `Pinned: mnemonic 0.111.0`). `md`, `ms`, `mk`, `mt` and `me` are the
-pinned releases. `mnemonic --version` printing 0.112.0 is expected. The one
-difference that makes a form fail is the **output file name flag** of two forms: the
-toolkit renamed `--output` to `--out` on `restore` and `export-wallet`, with no
-alias, and this GUI's Restore and Export wallet forms still send `--output`.
-Measured: the `mnemonic gui-schema` output of 0.111.0 and 0.112.0 differs in
-those two flag names only. The other forms run as before, but some lines in
-the output panel read differently (the second item below).
+The toolkit installer currently installs five CLI releases newer than
+this GUI was built against:
 
+- `mnemonic-toolkit-v0.112.0` (the GUI's label reads `Pinned: mnemonic 0.111.0`)
+- `descriptor-mnemonic-md-cli-v0.25.0`
+- `ms-cli-v0.26.0`
+- `mk-cli-v0.21.0`
+- `v0.16.0` (mnemonic-engrave, for `me`)
+
+`mt` is the pinned release.
+
+**New `md1` cards.** `md` 0.25.0 writes and reads `md1` cards of a new
+version only; they begin `md1p`. Until `mnemonic` 0.113.0 and the new GUI are
+installed, `mnemonic` 0.112.0 does not read `md1` cards made by `md` 0.25.0,
+and `md` 0.25.0 does not read `md1` cards made by `mnemonic` 0.112.0 (or by
+`md` 0.24.0), so take all tools from the same day. In GUI 0.72.0 this holds
+for the forms on the `mnemonic` tab, which run `mnemonic`; the `md` tab runs
+the installed `md`. `mk` 0.21.0 and `me` 0.16.0 refuse the older `md1` cards
+too. Do not throw an older card away. The release notes of `md` 0.25.0 say
+how to make the new one.
+
+Some forms fail or behave differently:
+
+- **An existing file in an `ms` form's `--out` field is refused.** On the
+  `ms` encode, repair and hashlock forms, `ms` 0.26.0 does not overwrite a
+  file (exit 8); `ms` 0.24.0 did. The message offers `--replace`, which these
+  forms do not have: name a new file, or run the command in a terminal. With
+  `--out` and `--json` together, the secret goes to the file only and no
+  longer into the JSON.
 - **A file name in the Restore or Export wallet `--output` field is refused.**
   With the field left at its default `-`, the form sends no `--output` and the
   result appears in the output panel as before. With a file name typed
@@ -89,7 +107,8 @@ the output panel read differently (the second item below).
   path. A seed you type in a terminal at a copied command's stdin prompt is
   now shown as you type it (the prompt reads
   `Enter seed input; finish with EOF on a new line.`). The toolkit's
-  CHANGELOG for 0.112.0 lists every change.
+  CHANGELOG for 0.112.0 lists every change to `mnemonic`; the CHANGELOGs of
+  `md`, `ms`, `mk` and `me` list theirs.
 
 ## When the GUI is older than the CLI
 
