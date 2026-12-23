@@ -645,9 +645,17 @@ fn template_of_path(p: &DerivationPath) -> Option<CliTemplate> {
 /// `md encode` form) or chunked-of-1; several strings are a chunk set. Shared by restore
 /// and verify-bundle so both accept the same cards.
 pub(crate) fn reassemble_any_form(refs: &[&str]) -> Result<md_codec::Descriptor, md_codec::Error> {
+    reassemble_any_form_with_opts(refs, md_codec::DecodeOpts::default())
+}
+
+/// [`reassemble_any_form`], honoring `opts`.
+pub(crate) fn reassemble_any_form_with_opts(
+    refs: &[&str],
+    opts: md_codec::DecodeOpts,
+) -> Result<md_codec::Descriptor, md_codec::Error> {
     match refs {
-        [single] => md_codec::decode_md1_string(single),
-        _ => md_codec::chunk::reassemble(refs),
+        [single] => md_codec::decode_md1_string_with_opts(single, opts),
+        _ => md_codec::chunk::reassemble_with_opts(refs, opts),
     }
 }
 

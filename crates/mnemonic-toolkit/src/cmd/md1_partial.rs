@@ -57,7 +57,7 @@ pub(crate) fn supplied_md1_unresolved_indices(md1: &[String]) -> Vec<u8> {
         return Vec::new();
     }
     let refs: Vec<&str> = md1.iter().map(String::as_str).collect();
-    md_codec::chunk::reassemble_with_opts(&refs, md_codec::DecodeOpts::partial())
+    crate::cmd::restore::reassemble_any_form_with_opts(&refs, md_codec::DecodeOpts::partial())
         .map(|d| d.unresolved_origin_indices())
         .unwrap_or_default()
 }

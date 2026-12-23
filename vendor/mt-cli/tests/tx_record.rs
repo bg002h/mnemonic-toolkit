@@ -230,7 +230,7 @@ fn the_qr_form_does_not_describe_the_mt1_strings_it_did_not_emit() {
     for lie in [
         "corrects up to 4 wrong CHARACTERS",
         "typed-from-steel",
-        "mt verify",
+        "mt verify <",
         "mt1 codex32",
         "1/6",
         "CUT       6 strings",
@@ -276,6 +276,52 @@ fn the_qr_form_does_not_describe_the_mt1_strings_it_did_not_emit() {
         !cerr.contains("mt inspect"),
         "chunks are verified by typing back"
     );
+}
+
+/// The post-cut advice does not stop at the txid, which another signing shares: it
+/// prints a command that compares every byte. The command is taken from stderr and run:
+/// the scanned plate matches, and a scan with another signature under the same txid
+/// does not.
+#[test]
+fn the_qr_advice_checks_the_signatures_too() {
+    let v = even();
+    let raw_hex = v["raw_hex"].as_str().unwrap();
+    let ok = encode(&["--qr"], raw_hex).success();
+    let err = String::from_utf8_lossy(&ok.get_output().stderr).to_string();
+    let line = err
+        .lines()
+        .map(str::trim)
+        .find(|l| l.contains("| mt verify --transaction"))
+        .unwrap_or_else(|| panic!("no byte check in the post-cut advice: {err}"));
+    assert_eq!(
+        line,
+        "mt encode --offline < scanned.hex | mt verify --transaction tx.psbt"
+    );
+    // The last byte of the signature's s, inside the witness.
+    let mut other = raw_hex.to_string();
+    let at = other.len() - 79;
+    let c = if &other[at..=at] == "0" { "1" } else { "0" };
+    other.replace_range(at..=at, c);
+    for (scanned, code) in [(raw_hex, 0), (other.as_str(), 1)] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("scanned.hex"), scanned).unwrap();
+        std::fs::write(dir.path().join("tx.psbt"), raw_hex).unwrap();
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", &line.replace("mt ", "\"$MT\" ")])
+            .env("MT", assert_cmd::cargo::cargo_bin("mt"))
+            .env("PATH", "/nonexistent")
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr).to_string();
+        assert_eq!(out.status.code(), Some(code), "{err}");
+        let last = err.trim_end().lines().last().unwrap().trim();
+        assert_eq!(
+            last.starts_with("--transaction matches"),
+            code == 0,
+            "{err}"
+        );
+    }
 }
 
 /// The bearer warning about a redirected stdout names the right NOUN. It is

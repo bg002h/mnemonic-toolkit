@@ -95,14 +95,14 @@ pub fn mk1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitErro
     })
 }
 
-/// Lift an `md1` chunk set to its canonical Word-Card payload.
+/// Lift an `md1` card (one string of either form, or a chunk set) to its canonical
+/// Word-Card payload.
 ///
-/// Reuses `md_codec::reassemble` (the SAME entry point `cmd::inspect::decode_card`
-/// uses) → `Descriptor::canonical_payload_bytes`, which returns the bit-precise
+/// Reuses `cmd::restore::reassemble_any_form` → `Descriptor::canonical_payload_bytes`, which returns the bit-precise
 /// `(bytes, total_bits)`. `payload_bits` carries the EXACT `total_bits`
 /// (load-bearing — see module doc) and `kind = SourceKind::Md1Descriptor`.
 pub fn md1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitError> {
-    let desc = md_codec::reassemble(chunks).map_err(ToolkitError::from)?;
+    let desc = crate::cmd::restore::reassemble_any_form(chunks).map_err(ToolkitError::from)?;
     let (bytes, total_bits) = desc.canonical_payload_bytes().map_err(ToolkitError::from)?;
     Ok(CanonicalPayload {
         kind: SourceKind::Md1Descriptor,

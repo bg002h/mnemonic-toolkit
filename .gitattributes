@@ -1,5 +1,3 @@
-
-
 # The four-repo shared conformance corpus. Its SHA-256 is pinned here and in
 # three sibling repos; `* text=auto` leaves it native-eol, so a Windows
 # checkout CRLF-converts it and the byte-level hash drifts. Measured
@@ -11,3 +9,13 @@ design/display-grouping-vectors.tsv text eol=lf
 ci/docs-only.sh text eol=lf
 ci/docs-only.test.sh text eol=lf
 ci/docs-only-paths.txt text eol=lf
+# Every other file pinned by its SHA-256 (the version-rule vectors and the
+# network-rule vectors by their tests, the shared CI and vendor gate scripts
+# by ci/shared-ci.sha256 and ci/repro/shared-vendor.sha256).
+testdata/version-rule.tsv text eol=lf
+design/network-rule/vectors.tsv text eol=lf
+crates/mnemonic-toolkit/tests/data/network_rule_vectors.tsv text eol=lf
+ci/code-docs-check.sh text eol=lf
+ci/code-docs-check.test.sh text eol=lf
+ci/repro/vendor-freshness.sh text eol=lf
+ci/repro/vendor-freshness.test.sh text eol=lf

@@ -8,7 +8,7 @@ use assert_cmd::Command;
 use std::io::Write;
 
 mod common;
-use common::exit::{INVALID, REPAIRED};
+use common::exit::{INVALID, OK, REPAIRED};
 
 /// `mt`, offline by default: no `bitcoin-cli` on the child's `PATH`, so a
 /// machine with one never sends it fixture txids. A test that wants a node
@@ -355,6 +355,407 @@ fn verify_transaction_matches_and_rejects() {
         err.contains("FULL txid"),
         "the refusal must say the comparison was on the full txid: {err}"
     );
+}
+
+/// The txid does not cover the witness. A set whose transaction has the txid of the file given
+/// but other signatures is refused: string 5 replaced by another valid string (exit 1), and 5
+/// wrong characters in it, which correct to that same string (exit 17). The true set still
+/// matches (exit 0).
+#[test]
+fn verify_transaction_refuses_other_signatures_under_the_same_txid() {
+    let rows = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/version-rule.tsv"
+    ))
+    .unwrap();
+    let row = rows
+        .lines()
+        .find(|l| l.starts_with("mt1-ok-set\t"))
+        .unwrap();
+    let set: Vec<String> = row
+        .split('\t')
+        .nth(3)
+        .unwrap()
+        .split(',')
+        .map(String::from)
+        .collect();
+    let f = tmp_with(&set.join("\n"));
+    let out = mt()
+        .args(["decode", "--offline", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let tx = tmp_with(&String::from_utf8(out.stdout).unwrap());
+    let same =
+        "the transaction id is the same, but the signing data (the witness) differs at input 0";
+    let with = |five: &str| {
+        let mut s = set.clone();
+        s[4] = five.to_string();
+        s
+    };
+    for (strings, code) in [
+        (set.clone(), 0),
+        (
+            with(
+                "mt1p9h8jqq9qqyggpmqmhcwhuupdvnrc82rncv0zdlhp0jsdwgu52jd7vmxsve9x3w5uleqyssuvddxveqz04vy",
+            ),
+            1,
+        ),
+        (
+            with(
+                "mt1p9h8jqq9qqyggpzqmhcwhuupdvnrc82rncvzzdlhpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxveqz04vy",
+            ),
+            17,
+        ),
+    ] {
+        let f = tmp_with(&strings.join("\n"));
+        let out = mt()
+            .args(["verify", "--in"])
+            .arg(f.path())
+            .arg("--transaction")
+            .arg(tx.path())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(code), "{err}");
+        assert_eq!(err.contains(same), code != 0, "{err}");
+        assert_eq!(
+            err.contains("matches, on the full txid"),
+            code == 0,
+            "{err}"
+        );
+    }
+}
+
+/// The same rule holds for a finalized PSBT given to `--transaction`: it is compared
+/// byte for byte after extraction, and other signatures are refused, exit 1.
+#[test]
+fn verify_transaction_refuses_other_signatures_in_a_psbt() {
+    let rows = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/version-rule.tsv"
+    ))
+    .unwrap();
+    let set: Vec<&str> = rows
+        .lines()
+        .find(|l| l.starts_with("mt1-ok-set\t"))
+        .unwrap()
+        .split('\t')
+        .nth(3)
+        .unwrap()
+        .split(',')
+        .collect();
+    let mut other = set.clone();
+    other[4] =
+        "mt1p9h8jqq9qqyggpmqmhcwhuupdvnrc82rncv0zdlhp0jsdwgu52jd7vmxsve9x3w5uleqyssuvddxveqz04vy";
+    let out = mt()
+        .args(["decode", "--offline"])
+        .write_stdin(other.join("\n"))
+        .output()
+        .unwrap();
+    let hex = String::from_utf8(out.stdout).unwrap();
+    let mut tx: bitcoin::Transaction =
+        bitcoin::consensus::encode::deserialize_hex(hex.trim()).unwrap();
+    let witnesses: Vec<_> = tx
+        .input
+        .iter_mut()
+        .map(|i| std::mem::take(&mut i.witness))
+        .collect();
+    let mut psbt = bitcoin::Psbt::from_unsigned_tx(tx).unwrap();
+    for (input, witness) in psbt.inputs.iter_mut().zip(witnesses) {
+        input.final_script_witness = Some(witness);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let steel = dir.path().join("set.txt");
+    let file = dir.path().join("other.psbt");
+    std::fs::write(&steel, set.join("\n")).unwrap();
+    std::fs::write(&file, psbt.serialize()).unwrap();
+    let out = mt()
+        .args(["verify", "--in"])
+        .arg(&steel)
+        .arg("--transaction")
+        .arg(&file)
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(
+        err.contains(
+            "the transaction id is the same, but the signing data (the witness) differs at input 0"
+        ),
+        "{err}"
+    );
+}
+
+/// The witness refusal after a corrected string: one wrong character is put in the
+/// first string, it corrects back to the engraved set, and the file holds another
+/// signing: exit 17.
+#[test]
+fn verify_transaction_witness_differs_after_a_correction() {
+    let public = [&[0x02][..], &[0x44; 32]].concat();
+    let signed = |sig: u8| synthetic(&[(vec![], vec![der(sig), public.clone()])]);
+    let (code, err) = verify_against(&signed(0x21), &signed(0x31), true);
+    assert_eq!(code, Some(REPAIRED + 1), "{err}");
+    assert!(
+        err.contains(
+            "the transaction id is the same, but the signing data (the witness) differs at input 0 "
+        ),
+        "{err}"
+    );
+    assert!(
+        err.contains("Check every string against the steel."),
+        "{err}"
+    );
+}
+
+/// A transaction with one input per `(scriptSig, witness)` pair, as hex. The
+/// signatures are filler bytes of the right shape: mt checks no signature.
+fn synthetic(inputs: &[(Vec<u8>, Vec<Vec<u8>>)]) -> String {
+    use bitcoin::{Amount, OutPoint, ScriptBuf, Txid, absolute, hashes::Hash, transaction};
+    let tx = bitcoin::Transaction {
+        version: transaction::Version::TWO,
+        lock_time: absolute::LockTime::ZERO,
+        input: inputs
+            .iter()
+            .enumerate()
+            .map(|(n, (script_sig, witness))| bitcoin::TxIn {
+                previous_output: OutPoint::new(Txid::from_byte_array([0x11 + n as u8; 32]), 0),
+                script_sig: ScriptBuf::from_bytes(script_sig.clone()),
+                sequence: bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME,
+                witness: bitcoin::Witness::from_slice(witness),
+            })
+            .collect(),
+        output: vec![bitcoin::TxOut {
+            value: Amount::from_sat(50_000),
+            script_pubkey: ScriptBuf::from_bytes([&[0x00, 0x14][..], &[0x22; 20]].concat()),
+        }],
+    };
+    bitcoin::consensus::encode::serialize_hex(&tx)
+}
+
+fn push(b: &[u8]) -> Vec<u8> {
+    [&[b.len() as u8][..], b].concat()
+}
+
+/// A filler of the DER signature shape, SIGHASH_ALL.
+fn der(n: u8) -> Vec<u8> {
+    [
+        &[0x30, 0x44, 0x02, 0x20][..],
+        &[n; 32],
+        &[0x02, 0x20],
+        &[n; 32],
+        &[0x01],
+    ]
+    .concat()
+}
+
+/// `mt encode` over `engraved`, then `mt verify --transaction` over `given`: the exit
+/// code, and stderr with its line breaks taken out. `damage` puts one wrong character
+/// in the first string.
+fn verify_against(engraved: &str, given: &str, damage: bool) -> (Option<i32>, String) {
+    let f = tmp_with(engraved);
+    let out = mt()
+        .args(["encode", "--offline", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let mut strings = String::from_utf8(out.stdout).unwrap();
+    assert!(strings.starts_with("mt1"), "encode refused the fixture");
+    if damage {
+        let c = if &strings[40..41] == "q" { "p" } else { "q" };
+        strings.replace_range(40..41, c);
+    }
+    let (s, g) = (tmp_with(&strings), tmp_with(given));
+    let out = mt()
+        .args(["verify", "--in"])
+        .arg(s.path())
+        .arg("--transaction")
+        .arg(g.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    (
+        out.status.code(),
+        err.split_whitespace().collect::<Vec<_>>().join(" "),
+    )
+}
+
+/// A file with an unsigned input is refused for what it is, exit 2, whether or not the
+/// missing part is covered by the txid, and the strings are not blamed.
+#[test]
+fn verify_transaction_names_the_unsigned_inputs_of_the_file_given() {
+    let public = [&[0x02][..], &[0x44; 32]].concat();
+    let none = || (vec![], vec![]);
+    let native = || (vec![], vec![der(0x21), public.clone()]);
+    let redeem = push(&[&[0x00, 0x14][..], &[0x33; 20]].concat());
+    let nested = || (redeem.clone(), vec![der(0x21), public.clone()]);
+    let legacy = || ([push(&der(0x21)), push(&public)].concat(), vec![]);
+    let multi = [&[0x52][..], &push(&public), &push(&public), &[0x52, 0xae]].concat();
+    let two_of_two = |a: Vec<u8>, b: Vec<u8>| (vec![], vec![vec![], a, b, multi.clone()]);
+    let key_path = || (vec![], vec![vec![0x21; 64]]);
+    let leaf = [push(&[0x44; 32]), vec![0xac]].concat();
+    let control = [&[0xc0][..], &[0x55; 32]].concat();
+    let script_path = || (vec![], vec![vec![0x21; 64], leaf.clone(), control.clone()]);
+    for (name, engraved, given, inputs) in [
+        ("native", vec![native()], vec![none()], "input 0"),
+        (
+            "half-signed",
+            vec![native(), native()],
+            vec![native(), none()],
+            "input 1",
+        ),
+        (
+            "all of two",
+            vec![native(), native()],
+            vec![none(), none()],
+            "inputs 0, 1",
+        ),
+        (
+            "nested, witness gone",
+            vec![nested()],
+            vec![(redeem.clone(), vec![])],
+            "input 0",
+        ),
+        ("nested, unsigned", vec![nested()], vec![none()], "input 0"),
+        ("legacy", vec![legacy()], vec![none()], "input 0"),
+        (
+            "mixed, segwit part",
+            vec![legacy(), native()],
+            vec![legacy(), none()],
+            "input 1",
+        ),
+        (
+            "mixed, legacy part",
+            vec![legacy(), native()],
+            vec![none(), native()],
+            "input 0",
+        ),
+        (
+            "multisig, empty places",
+            vec![two_of_two(der(0x21), der(0x31))],
+            vec![two_of_two(vec![], vec![])],
+            "input 0",
+        ),
+        (
+            "taproot key path",
+            vec![key_path()],
+            vec![none()],
+            "input 0",
+        ),
+        (
+            "taproot script path",
+            vec![script_path()],
+            vec![none()],
+            "input 0",
+        ),
+    ] {
+        let (engraved, given) = (synthetic(&engraved), synthetic(&given));
+        for (damage, refused, matched) in [
+            (false, Some(INVALID), Some(OK)),
+            (true, Some(REPAIRED + INVALID), Some(REPAIRED)),
+        ] {
+            let (code, err) = verify_against(&engraved, &given, damage);
+            assert_eq!(code, refused, "{name}: {err}");
+            assert!(
+                err.contains(&format!(
+                    "the supplied transaction has no signature for {inputs} "
+                )),
+                "{name}: {err}"
+            );
+            assert!(
+                !err.contains("against the steel"),
+                "{name}: the strings are not at fault: {err}"
+            );
+            let (code, err) = verify_against(&engraved, &engraved, damage);
+            assert_eq!(code, matched, "{name}, the signed form: {err}");
+        }
+    }
+}
+
+/// One txid, two witnesses, both with a signature: refused, exit 1, naming the input.
+/// The signatures need not differ, so the sentence does not say that they do.
+#[test]
+fn verify_transaction_names_the_input_whose_witness_differs() {
+    let public = [&[0x02][..], &[0x44; 32]].concat();
+    let wpkh = |sig: u8, p: &[u8]| (vec![], vec![der(sig), p.to_vec()]);
+    let legacy = || ([push(&der(0x21)), push(&public)].concat(), vec![]);
+    let script = [
+        &[0x63][..],
+        &push(&public),
+        &[0xac, 0x67, 0x51, 0xb2, 0x75],
+        &push(&public),
+        &[0xac, 0x68],
+    ]
+    .concat();
+    let branch = |b: Vec<u8>| (vec![], vec![der(0x21), b, script.clone()]);
+    let multi = [&[0x52][..], &push(&public), &push(&public), &[0x52, 0xae]].concat();
+    let two_of_two = |b: Vec<u8>| (vec![], vec![vec![], der(0x21), b, multi.clone()]);
+    let leaf = [push(&[0x44; 32]), vec![0xac]].concat();
+    let tap = |first: u8| {
+        let control = [&[first][..], &[0x55; 32]].concat();
+        (vec![], vec![vec![0x21; 64], leaf.clone(), control])
+    };
+    let other_key = [&[0x02][..], &[0x45; 32]].concat();
+    for (name, engraved, given, inputs) in [
+        (
+            "signed again",
+            vec![wpkh(0x21, &public)],
+            vec![wpkh(0x31, &public)],
+            "input 0",
+        ),
+        (
+            "another public key",
+            vec![wpkh(0x21, &public)],
+            vec![wpkh(0x21, &other_key)],
+            "input 0",
+        ),
+        (
+            "mixed, second input",
+            vec![legacy(), wpkh(0x21, &public)],
+            vec![legacy(), wpkh(0x31, &public)],
+            "input 1",
+        ),
+        (
+            "both inputs",
+            vec![wpkh(0x21, &public), wpkh(0x21, &public)],
+            vec![wpkh(0x31, &public), wpkh(0x31, &public)],
+            "inputs 0, 1",
+        ),
+        (
+            "another branch",
+            vec![branch(vec![1])],
+            vec![branch(vec![])],
+            "input 0",
+        ),
+        (
+            "one signature of two",
+            vec![two_of_two(der(0x31))],
+            vec![two_of_two(vec![])],
+            "input 0",
+        ),
+        (
+            "taproot, another control block",
+            vec![tap(0xc0)],
+            vec![tap(0xc1)],
+            "input 0",
+        ),
+        (
+            "taproot, key path for script path",
+            vec![tap(0xc0)],
+            vec![(vec![], vec![vec![0x21; 64]])],
+            "input 0",
+        ),
+    ] {
+        let (code, err) = verify_against(&synthetic(&engraved), &synthetic(&given), false);
+        assert_eq!(code, Some(1), "{name}: {err}");
+        assert!(
+            err.contains(&format!(
+                "the transaction id is the same, but the signing data (the witness) differs at {inputs} "
+            )),
+            "{name}: {err}"
+        );
+        assert!(!err.contains("the signatures"), "{name}: {err}");
+    }
 }
 
 /// §1.1: `verify` never asks a node, so it runs on an air-gapped machine. Forcing

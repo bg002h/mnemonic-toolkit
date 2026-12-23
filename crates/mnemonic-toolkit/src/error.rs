@@ -532,6 +532,8 @@ fn ms_codec_exit_code(e: &ms_codec::Error) -> u8 {
         | ms_codec::Error::ReservedTagNotEmittedInV01 { .. }
         | ms_codec::Error::UnknownVersion { .. }
         | ms_codec::Error::UnknownKind { .. }
+        | ms_codec::Error::TagKindMismatch { .. }
+        | ms_codec::Error::PreimageLengthMismatch { .. }
         | ms_codec::Error::IsShareNotSingleString { .. }
         | ms_codec::Error::SecretShareSuppliedToCombine
         | ms_codec::Error::InconsistentShareSet => INVALID,

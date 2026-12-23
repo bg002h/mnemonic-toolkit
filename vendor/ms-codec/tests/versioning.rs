@@ -1,6 +1,6 @@
 //! SPEC_versioning_v0_1: the version of an `ms1` card (R2, R13, R69).
 
-use ms_codec::{decode, encode, Error, Payload, Tag};
+use ms_codec::{correct_checksum, decode, encode, Error, Payload, Tag};
 use sha2::{Digest, Sha256};
 
 const VECTORS: &str = include_str!("../../../testdata/version-rule.tsv");
@@ -11,6 +11,7 @@ struct Row {
     result: &'static str,
     strings: &'static str,
     sentence: &'static str,
+    corrected: &'static str,
 }
 
 fn rows() -> Vec<Row> {
@@ -26,6 +27,7 @@ fn rows() -> Vec<Row> {
                 result: next(),
                 strings: next(),
                 sentence: next(),
+                corrected: next(),
             }
         })
         .collect()
@@ -36,14 +38,14 @@ fn versioning_vector_file_is_the_pinned_one() {
     // The pinned digest of the shared file (R58).
     assert_eq!(
         Sha256::digest(VECTORS.as_bytes()).as_slice(),
-        unhex("acae84cf7d24cb7f734db8ee235c38f9aac615fb361daae49ec44af3f9ab2b23")
+        unhex("0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed")
     );
     for (format, count) in [
-        ("md1", 109),
-        ("mr1", 105),
-        ("mk1", 98),
-        ("mt1", 64),
-        ("ms1", 44),
+        ("md1", 122),
+        ("mr1", 114),
+        ("mk1", 109),
+        ("mt1", 65),
+        ("ms1", 57),
     ] {
         let n = rows().iter().filter(|r| r.format == format).count();
         assert_eq!(n, count, "{format}");
@@ -62,6 +64,12 @@ fn versioning_ms_vectors() {
             "version" | "kind" => {
                 matches!(&got, Err(e) if e.to_string() == r.sentence)
             }
+            // Corrected first, then refused (T6 is the program's).
+            "repair" => {
+                got.is_err()
+                    && matches!(correct_checksum(r.strings), Ok((s, _)) if s == r.corrected)
+                    && matches!(decode(r.corrected), Err(e) if e.to_string() == r.sentence)
+            }
             "any" => got.is_err(),
             other => panic!("{}: unhandled result {other}", r.id),
         };
@@ -69,7 +77,7 @@ fn versioning_ms_vectors() {
             wrong.push(format!("{}: {:?}", r.id, got.map(|_| "decoded")));
         }
     }
-    assert_eq!(ran, 44);
+    assert_eq!(ran, 57);
     assert!(
         wrong.is_empty(),
         "{} wrong:\n{}",

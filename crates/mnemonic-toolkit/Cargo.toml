@@ -29,12 +29,12 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [dependencies]
-# ms-codec 0.11.0 by git REV (the merge commit of the one version rule, 42befa04); not on crates.io.
+# ms-codec 0.11.0 by git REV (the merge commit of the stress-test fixes, 4c4f4040); not on crates.io.
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
-ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "42befa0450d11c8885800bad27a9d3eb545a12b5" }
-# mk-codec 0.7.0 by git REV (the merge commit of the one version rule, a4e28217); not on crates.io.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "a4e28217c30c43dc0c2f51e91256820b138732d6" }
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "4c4f4040ab6f768fdd9867dc1890dd55eb770087" }
+# mk-codec 0.7.0 by git REV (the merge commit of the stress-test fixes, d8c38089); not on crates.io.
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "d8c38089ee0d1557861a99926d1e7fec7e64c5ab" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
 # STALE and cannot be refreshed. md-codec is unpublishable while it depends on
@@ -70,14 +70,15 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "a4e28217c30c
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# dca903fc is the merge commit of the one version rule (md1 version 1) on
-# descriptor-mnemonic. 309a6f0b was tag md-codec-v0.50.0; before it, e4b37cb1 was tag
+# e78bfdbb is the merge commit of the stress-test fixes on descriptor-mnemonic.
+# dca903fc was the merge commit of the one version rule (md1 version 1);
+# 309a6f0b was tag md-codec-v0.50.0; before it, e4b37cb1 was tag
 # md-codec-v0.49.0 (md-cli 0.22.0 and 0.22.1 build on it),
 # the release that follows e11b4ce1 (tag md-codec-v0.48.7). 0.48.7 -> 0.49.0 makes
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "dca903fc4ff0954ff81fddf5d7e34582e72d9cf8" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e78bfdbb50288506172292af3376ddee7e6c244b" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
@@ -87,9 +88,10 @@ md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "dca90
 # (mnemonic-io-lib 0.1.3, bitcoin 0.32, clap 4, serde_json; mt-codec needs
 # bitcoin and thiserror).
 #
-# PINNED to mnemonic-transaction commit 34bdab16 (the merge commit of the one
-# version rule; before it tag `mt-cli-v0.3.0`, 480bf3a3).
-mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "34bdab16a26c3fb3c2117235406cc8655e829898" }
+# PINNED to mnemonic-transaction commit 49686ff3 (the merge commit of the
+# stress-test fixes; before it 34bdab16, the one version rule, and before that
+# tag `mt-cli-v0.3.0`, 480bf3a3).
+mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "49686ff38818c4e93dae484d8ec3ac7d8dd71053" }
 # Word-Card value engine (P6) — the in-workspace RS/RAID/sync/word codec. The
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
@@ -168,7 +170,7 @@ rand = "0.8"
 # `tests/cli_repair_mt1.rs` (design/SPEC_repair_move.md §7 item 2): the public
 # mt1 corpus (`mt_codec::VECTORS_V1_JSON`) and its alphabet, from the SAME git
 # rev as `mt-cli` above (one Cargo.lock entry; test-only).
-mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "34bdab16a26c3fb3c2117235406cc8655e829898" }
+mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "49686ff38818c4e93dae484d8ec3ac7d8dd71053" }
 
 [[test]]
 name = "cli_slip39_refusals"

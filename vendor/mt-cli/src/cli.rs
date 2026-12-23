@@ -79,8 +79,9 @@ const HELP_BITS_DECODE: &str = "Exit status: 0, 64 or 101, or the sum of: 2 the 
 invalid; 8 refused; 16 a correction was applied or a damaged copy needs re-cutting; 32 a file, \
 device or helper failed.";
 const HELP_BITS_VERIFY: &str = "Exit status: 0, 64 or 101, or the sum of: 1 --transaction \
-names another transaction; 2 the input is invalid; 8 refused; 16 a correction was applied or a \
-damaged copy needs re-cutting; 32 a file or device failed.";
+names another transaction, or the same one with other signing data; 2 the input is invalid, or the \
+transaction given is not signed; 8 refused; 16 a correction was applied or a damaged copy needs \
+re-cutting; 32 a file or device failed.";
 const HELP_BITS_INSPECT: &str = "Exit status: 0, 64 or 101, or the sum of: 2 the input is \
 invalid; 8 refused; 16 a correction was applied or a damaged copy needs re-cutting; 32 a file, \
 device or helper failed.";
@@ -120,7 +121,7 @@ struct ReadArgs {
     #[arg(long, help = ARGV_SECRET_HELP, long_help = ARGV_SECRET_HELP)]
     allow_argv_secret: bool,
 
-    /// Compare against a transaction, by FULL txid. Takes a **PATH**. `-` reads stdin; a file named `-` is `./-`.
+    /// Compare against a signed transaction, by FULL txid and then byte for byte. Takes a **PATH**. `-` reads stdin; a file named `-` is `./-`.
     ///
     /// `verify` only; `decode` and `inspect` refuse it. Comparing against the
     /// 20-bit set id would report a match for any transaction sharing those
@@ -2807,6 +2808,10 @@ fn verify(mut args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refu
             // the words "prove identity".
             let want = txid_display(bytes, "verify", Subject::Set)?;
             let got = txid_display(&supplied, "verify", Subject::Input)?;
+            if bytes.as_slice() == supplied.as_slice() {
+                return Ok(true);
+            }
+            supplied_signed_guard(&supplied)?;
             if want != got {
                 return Err(Refusal::new(
                     Exit::NO,
@@ -2820,7 +2825,7 @@ fn verify(mut args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refu
                     ),
                 ));
             }
-            return Ok(true);
+            return Err(witness_differs(bytes, &supplied, &want)?);
         }
         Ok(false)
     })();
@@ -2846,6 +2851,74 @@ fn verify(mut args: ReadArgs, argv_material: Option<Vec<u8>>) -> Result<(), Refu
         }
     }
     Ok(())
+}
+
+/// "input 0", or "inputs 0, 2".
+fn inputs_named(n: &[usize]) -> String {
+    let list: Vec<String> = n.iter().map(usize::to_string).collect();
+    format!(
+        "input{} {}",
+        if n.len() == 1 { "" } else { "s" },
+        list.join(", ")
+    )
+}
+
+/// §1.1: the file given to `verify --transaction` must be a signed transaction, as a
+/// PSBT given there must be finalized. An unsigned or half-signed one is a fault of
+/// the file (2), and says nothing about the strings.
+fn supplied_signed_guard(supplied: &[u8]) -> Result<(), Refusal> {
+    let tx = decode_tx(supplied, "verify", Subject::Input)?;
+    let bare = validate::inputs_without_signature(&tx);
+    if bare.is_empty() {
+        return Ok(());
+    }
+    Err(Refusal::new(
+        Exit::INVALID,
+        "verify",
+        "§1.1",
+        format!(
+            "the supplied transaction has no signature for {}",
+            inputs_named(&bare)
+        ),
+        "An unsigned or half-signed transaction looks like this, and the strings \
+         cannot be checked against one. This says nothing against the strings.",
+    )
+    .with_remedy(
+        "Give the signed transaction that was engraved, as raw hex or as a finalized \
+         PSBT. Without --transaction, mt verify checks the strings on their own.",
+    ))
+}
+
+/// §1.1: one txid over two different transactions. The txid covers everything but the
+/// witness, so the witness differs, and the inputs where it does are named. It need
+/// not be a signature that differs: another script branch, or a wrong character in a
+/// public key, changes the witness and leaves the signatures as they are.
+fn witness_differs(ours: &[u8], supplied: &[u8], txid: &str) -> Result<Refusal, Refusal> {
+    let ours = decode_tx(ours, "verify", Subject::Set)?;
+    let supplied = decode_tx(supplied, "verify", Subject::Input)?;
+    let differ: Vec<usize> = (0..ours.input.len())
+        .filter(|&n| ours.input[n].witness != supplied.input[n].witness)
+        .collect();
+    Ok(Refusal::new(
+        Exit::NO,
+        "verify",
+        "§1.1",
+        format!(
+            "the transaction id is the same, but the signing data (the witness) differs \
+             at {}",
+            inputs_named(&differ)
+        ),
+        format!(
+            "The strings and the supplied transaction both have txid {txid}, which does \
+             not cover the witness. mt cannot tell which of the two is right: one may be \
+             only partly signed, the transaction may have been signed more than once, or \
+             the strings or the file may hold an error."
+        ),
+    )
+    .with_remedy(
+        "Check every string against the steel. If they all agree, the steel does not \
+         hold the transaction in the file.",
+    ))
 }
 
 /// Is this text an `mt1` set `inspect` should hand to the strings reader?

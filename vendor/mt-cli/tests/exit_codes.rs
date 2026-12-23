@@ -441,7 +441,8 @@ fn each_verb_help_states_its_bits() {
         (
             "verify",
             "Exit status: 0, 64 or 101, or the sum of: 1 --transaction names another \
-             transaction; 2 the input is invalid; 8 refused; 16 a correction was applied \
+             transaction, or the same one with other signing data; 2 the input is invalid, \
+             or the transaction given is not signed; 8 refused; 16 a correction was applied \
              or a damaged copy needs re-cutting; 32 a file or device failed.",
         ),
         (

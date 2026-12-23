@@ -93,6 +93,11 @@ pub fn recover_indel(
             }
             for (cand, allowed, data_dir) in data_variants(&k, &data, j_data) {
                 if let Some((rec, sc)) = oracle.validate(&cand, &allowed, e_subst) {
+                    // The input itself, taken apart and put together again, is
+                    // not a recovery (SPEC_versioning R28).
+                    if rec == input {
+                        continue;
+                    }
                     let region = match (j_prefix > 0, j_data > 0) {
                         (true, true) => IndelRegion::CrossRegion,
                         (true, false) => IndelRegion::Prefix,

@@ -807,7 +807,7 @@ fn md1_template<R: Read>(values: &[String], stdin: &mut R) -> Result<Md1Template
         }
     }
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
-    let d = md_codec::chunk::reassemble(&refs).map_err(ToolkitError::from)?;
+    let d = crate::cmd::restore::reassemble_any_form(&refs).map_err(ToolkitError::from)?;
     if d.tlv.pubkeys.as_ref().is_some_and(|p| !p.is_empty()) {
         return Err(refuse(
             "a keyed md1 is not taken on --descriptor-from in v1; pass its descriptor as text \

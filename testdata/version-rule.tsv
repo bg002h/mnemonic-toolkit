@@ -420,3 +420,50 @@ mr1-old-3	mr1	version	mr1r900ypsw2jqr75mkgvvp6cdn6l6jf3x5c4x5z7pdcp4ymm54sq9yp0p
 mr1-old-28	mr1	version	mr1u2qyyter2scsqzpl40veqyppqqxpxpgnxjakqqn88sqhs32rd4eysmyjsmgsss9537dpszy3	mr1 version 28 is not one this release reads (it reads 1)	
 mr1-old-30	mr1	version	mr17900ypsw2jqr75mkgvvp6cdn6l6jf3x5c4x5z7pdcp4ymm54sq9yp0pvtp22pv57sthnykxetxyamc3mxuncv3pa	mr1 version 30 is not one this release reads (it reads 1)	
 mr1-old-31	mr1	version	mr1lg2c0qsqzsppz7g65xyqps0rl40veqpqcgqpsfs6pz9qu2fc4ycmcsxm3ajxhutn	mr1 version 31 is not one this release reads (it reads 1)	
+mt1-version-2-short	mt1	version	mt1zv5azz4ktdn3s6	mt1 version 2 is not one this release reads (it reads 1)	
+mk1-type-2	mk1	kind	mk1qzqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at336t3ja3duv7e	mk1 type 2 is not one this release reads (it reads 0, 1)	
+mk1-type-31	mk1	kind	mk1qlqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2ata0xfp7ez9qwwp	mk1 type 31 is not one this release reads (it reads 0, 1)	
+mk1-version-1-single	mk1	version	mk1pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2atjv6029l4k48at	mk1 version 1 is not one this release reads (it reads 0)	
+mk1-version-1-type-31	mk1	version	mk1plqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2atyz23vn2z49emw	mk1 version 1 is not one this release reads (it reads 0)	
+mk1-single-content-version-1	mk1	mismatch	mk1qqpsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2atmtsmyrxwrac34	mk1: the strings say version 0 and their content says version 1	
+mk1-version-1-content-version-1	mk1	version	mk1ppswajpqpsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kxx6uzgg04vyw338,mk1ppswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83lr53tdn9d09277hjevf5	mk1 version 1 is not one this release reads (it reads 0)	
+mk1-content-version-1-reserved-3	mk1	mismatch	mk1qpswajpqpuq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kdg4pfzne9c32y22,mk1qpswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83laerqt4jqxeeyjr72s5v	mk1: the strings say version 0 and their content says version 1	
+md1-content-version-0	md1	mismatch	md1pmx49qsqp8fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdyly6sey9n5hvfk,md1pmx49qs8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwyw46yqmw0msqsg,md1pmx49qs2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqzaahx7uhzn22u	md1: the strings say version 1 and their content says version 0	
+mr1-content-version-0	mr1	mismatch	mr1pekdasgqqpggyq74anyqq9mwpm3gqx0ns2,mr1pekdasgxpqsqrqsuygvudrzqv4wqz4ea	mr1: the strings say version 1 and their content says version 0	
+md1-content-version-31	md1	mismatch	md1pewsxqsra8fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdyk47k4ezlck2h0,md1pewsxqs8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwyysjzwg3t7tfat,md1pewsxqs2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqgc43gdrn8gr8l	md1: the strings say version 1 and their content says version 31	
+mr1-content-version-31	mr1	mismatch	mr1p7405sgrupggyq74anyqqqewvsarhqeck0,mr1p7405sgxpqsqrqsuygvph0azse2snzdv	mr1: the strings say version 1 and their content says version 31	
+md1-version-2-content-version-2	md1	version	md1z6u9lqsqf8fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdyq4y88kvzh79z3,md1z6u9lqs8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwy3v27xg25v487k,md1z6u9lqs2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqayddqdcv4kdyz	md1 version 2 is not one this release reads (it reads 1)	
+mr1-version-2-content-version-2	mr1	version	mr1zep6yqgqgpggyq74anyqqn3k4rrl9fsvmz,mr1zep6yqgxpqsqrqsuygvdk2mve3gq967u	mr1 version 2 is not one this release reads (it reads 1)	
+md1-content-chunk-flag	md1	any	md1pkhn3ssq88fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdyd7l0kmnwmtlaf,md1pkhn3ss8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwyuf0q96rpmfrer,md1pkhn3ss2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqspgnrl3ez2frh		
+mr1-content-chunk-flag	mr1	any	mr1puc03qgqxpggyq74anyqqvdu8tchs08ng3,mr1puc03qgxpqsqrqsuygv6alndw57dj5tw		
+md1-field-4-zero-bits	md1	field	md1pqqgqpsssqzz78wq2v7cky7	md1 field 0x04 is not one this release reads	
+md1-field-4-and-5	md1	field	md1pqqgqpsssw22ck6s4q2h6c0xw7	md1 field 0x04 is not one this release reads	
+md1-field-1f-after-01	md1	field	md1pqqgqpss95r02m0h0l96muvadhwkj9ljp	md1 field 0x1f is not one this release reads	
+md1-repair-field-4	md1	repair	md1pqqgqpss3vqzny2rrs9t6fewgx2	md1 field 0x04 is not one this release reads	md1pqqgqpss3vzzny2rrs9t6fewgx2
+mr1-carried-md1-version-2	mr1	version	mr1pqtz7g65x9ql27ejqzqggqpsfs2ye5hdsqyeeuqtf9hllgeg9cg5	md1 version 2 is not one this release reads (it reads 1)	
+mk1-repair-type-5	mk1	repair	mk1q9qsq3zg3nqj4thnxaq5zg3vs7zqsrqqdtm9q0t6n5d949k	mk1 type 5 is not one this release reads (it reads 0, 1)	mk1q9qsq3zg3ngj4thnxaq5zg3vs7zqsrqqdtm9q0t6n5d949k
+ms1-repair-1	ms1	repair	ms10entrspqqqqqqqqqqqqqpqqqqqqqqqqqqqnfqaa294cduns	ms1 version 1 is not one this release reads (it reads 0)	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqnfqaa294cduns
+ms1-repair-kind-5	ms1	repair	ms10entrsq5qqqqqqqqqqqqpqqqqqqqqqqqqqdz7tc6vdwpzzr	ms1 kind 5 is not one this release reads (it reads 0, 2, 3)	ms10entrsq5qqqqqqqqqqqqqqqqqqqqqqqqqqdz7tc6vdwpzzr
+ms1-version-1-93-characters	ms1	version	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqfudc74qfalc5u	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-version-1-125-characters	ms1	version	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrf2df94eyvuq293	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-version-1-127-characters	ms1	version	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqudvl0kgtgnxy6yc	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-version-1-48-characters	ms1	version	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqq9g7s8c4swzz9q	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-version-1-46-characters	ms1	any	ms10entrspqqqqqqqqqqqqqqqqqqqqqqq2r9rta93dll5q		
+ms1-version-1-96-characters-long	ms1	any	ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq9yx2du6yjt4x42s		
+ms1-version-1-kind-5	ms1	version	ms10entrsp5qqqqqqqqqqqqqqqqqqqqqqqqqqxemxrn5c8ej06	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-id-hash-version-1	ms1	version	ms10hashspqqqqqqqqqqqqqqqqqqqqqqqqqqqyqam3xllgwa28	ms1 version 1 is not one this release reads (it reads 0)	
+ms1-id-hash-kind-5	ms1	kind	ms10hashsq5qqqqqqqqqqqqqqqqqqqqqqqqqq6trd5kk87zrm5	ms1 kind 5 is not one this release reads (it reads 0, 2, 3)	
+mk1-type-9-with-chunk-of-another-set	mk1	kind	mk1qfswajpqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k0p5avah3q7er54z,mk1qp2sepppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dqrt20wh5pskn0	mk1 type 9 is not one this release reads (it reads 0, 1)	
+mk1-type-9-three-symbols	mk1	kind	mk1qfqfs38stz98yptr	mk1 type 9 is not one this release reads (it reads 0, 1)	
+mk1-content-version-1-hash-wrong	mk1	any	mk1qpswajpqpsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kul5z2pwpyd2vl7p,mk1qpswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83uqqqqqqtxv04674qqcrn		
+md1-content-version-2-chunk-flag	md1	mismatch	md1pusakqsqt8fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdyy6dgvnk52c0t3,md1pusakqs8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwy4p5ct8e55s6u6,md1pusakqs2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqefntdztvdnsxw	md1: the strings say version 1 and their content says version 2	
+mr1-content-version-2-chunk-flag	mr1	mismatch	mr1p6c7tqgq2pggyq74anyqqd7e90qfjcr8s6,mr1p6c7tqgxpqsqrqsuygvtfd97wd7a0s67	mr1: the strings say version 1 and their content says version 2	
+md1-content-version-2-other-set-id	md1	mismatch	md1p3ydzssqf8fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdys87rwfzw7aceq,md1p3ydzss8vyyljuqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwyp7s60hyc9k698,md1p3ydzss2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqdkhffjkqu4sln	md1: the strings say version 1 and their content says version 2	
+mr1-content-version-2-other-set-id	mr1	mismatch	mr1p3ydzsgqgpggyq74anyqqxqcn9gcpnf8xy,mr1p3ydzsgxpqsqrqsuygvtaarjundfmf3f	mr1: the strings say version 1 and their content says version 2	
+mr1-content-version-2-three-slices	mr1	any	mr1pep6yqsqgpggyq75pudygnymduwhe,mr1pep6yqs9anyqyzpqqxekgch9ryf3r,mr1pep6yqsgqxppcgsc9uv684k9t3mf4		
+md1-version-2-and-damaged-version-1	md1	any	md1zjjgmssq98fdsssj6tvyywtfdssj5kjmpp9ed9kzzwfd9kzzwed9kzz0fdy9x2gk8dl9c5qa,md1pjjgmss8vyylquqqczz9fnfghqqqqqx29fnff8qqqqqxv9fnffhqqqqqxwy8xc4yjngt7zap,md1pjjgmss2nxj5wqqqqqdq2nxj4wqqqqqdy2nxjkwqqqqqdfxd9wuqqqqq6cqtwlxzhpsjag84		
+mr1-version-2-and-damaged-version-1	mr1	any	mr1zjvf9sgqypggyq74anyqqkhzw8ysn260hh,mr1pjvf9sgxpqsqqqsuygv4yl6qpw9p4y6w		
+md1-field-5-then-4	md1	field	md1pqqgqpss5wg8w2s2gdn5v8vfd	md1 field 0x05 is not one this release reads	
+md1-field-4-then-pad	md1	field	md1pqqgqpssswgexqv6cdqsawjd	md1 field 0x04 is not one this release reads	
+ms1-id-entr-kind-3	ms1	any	ms10entrsqvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq58ru5jf4rj2tw		
+ms1-id-hash-kind-0	ms1	any	ms10hashsqqqqqqqqqqqqqqqqqqqqqqqqqqqq0mck2082pkd87		

@@ -13,6 +13,10 @@ pub enum ContextKind {
     TapLeaf,
     /// Inside a multi-family body (non-key tag among multi children).
     MultiBody,
+    /// Where a script fragment is expected: a child of `sh`, `wsh` or of a
+    /// miniscript operator. A `TapTree` branch belongs only to the script tree
+    /// of a `tr()`.
+    Fragment,
 }
 
 /// Errors produced by md-codec wire-format components.
