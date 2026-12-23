@@ -609,13 +609,29 @@ a usage error (exit 64, `--expect-wallet-id requires a keyless template
 md1`), not ignored. On `verify-bundle`, a
 supplied `--ms1` is compared against the seed (the `ms1_decode` /
 `ms1_entropy_match` rows of the keyed single-sig check); a card for a
-different seed fails (exit 1).
+different seed fails (exit 1). For a multisig template the card passes when
+its seed holds the key of one of the completed wallet's slots.
+
+`verify-bundle` reads a template bundle's flags as `restore` does. It uses
+the card's path and refuses (exit 2) an `--origin` or `--account` that names
+another, a `--scheme` that is not the card's type, and on a multisig
+template a `--threshold` that is not the card's. A declared coin type that
+contradicts `--network` is refused as `restore` refuses it (exit 8, unless
+`--accept-coin-type-mismatch`). It also refuses (exit 64) `--descriptor`,
+`--descriptor-file` and `--multisig-path-family`; on a single-sig template
+`--cosigner`, `--from`, `--threshold` and the multisig search flags; and on a
+multisig template `--slot` (the seed is given with `--from`).
 
 The single-sig reference flags work on `restore` here too: a wrong
 `--expect-fingerprint` or `--expect-xpub` refuses with `✗ MISMATCH`
 (exit 1) unless `--allow-mismatch`, which prints the descriptor under a
 `✗ MISMATCH (overridden)` banner. `--format` is refused (exit 2); run
 without it to print the completed descriptor.
+
+A multisig template takes `--format`, `--expect-xpub` (exit 64),
+`--expect-fingerprint` and `--allow-mismatch` as refusals too, and a
+`--scheme` that is not the card's type; check such a wallet with
+`--expect-wallet-id` or `--search-address`.
 
 No flag of this route is accepted and ignored. A `--scheme` that is not the
 card's type, or a `--cosigner` that is not the key the seed gives at the
@@ -655,6 +671,13 @@ and a key is placed only at a slot that declares its path. A `--account`,
 `--origin`, `--own-account-max` or `--cosigner` key card that names a path
 the card does not declare is refused (exit 2) with both named. A card with
 no paths is completed as before, from those flags.
+
+A card may carry paths for some keys and none for others (`md` writes and
+reads such cards). Restore never takes another slot's path for your key: your
+seed is not tried in a slot that has no path, and when the one slot left for
+it has none, restore refuses (exit 2) until `--origin` or `--account` says
+where your key is. If the key cards name different path families and the
+card does not settle which is yours, give `--origin`.
 
 Because a `multi()` descriptor is **order-sensitive** — N keys can be
 assigned to the N slots N! ways and only one assignment is the wallet you
@@ -712,8 +735,9 @@ tuning file never stops a recovery.
 distinct-keys (no slot may collide), every-slot-supplied (own + cosigner
 keys must fill all N slots), a strong `--expect-wallet-id` prefix, and an
 **ambiguity / no-match** refusal (≥2 assignments match, or none does).
-Per-slot origins are **built fresh** from the supplied keys — the origin
-carried in the template card is never loaded for derivation.
+Per-slot origins in the completed wallet are **built fresh** from the keys
+placed there; where the template card declares a slot's path, only a key at
+that path is placed in it.
 
 When the exact own account(s) are unknown, **`--own-account-max K`**
 (v0.70.0) over-supplies the own candidates and the engine selects the

@@ -271,10 +271,11 @@ pub fn run() -> ExitCode {
             // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
             if let Command::Restore(a) = &mut cli.command {
                 a.account_given = account_typed;
-                a.search_range_given = search_range_typed;
+                a.search_range_given = search_range_typed.clone();
             }
             if let Command::VerifyBundle(a) = &mut cli.command {
                 a.account_given = account_typed;
+                a.search_range_given = search_range_typed;
             }
             Ok(cli)
         });

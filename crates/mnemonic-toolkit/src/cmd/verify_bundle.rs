@@ -73,6 +73,10 @@ pub struct VerifyBundleArgs {
 
     /// Whether `--account` was typed on the command line; set by the CLI after
     /// parsing.
+    /// The `--search-addr-min`, `--search-addr-max` and `--search-chain` flags
+    /// that were typed (their defaults hide whether they were).
+    #[arg(skip)]
+    pub search_range_given: Vec<&'static str>,
     #[arg(skip)]
     pub account_given: bool,
 
@@ -963,6 +967,65 @@ pub fn run<W: Write, E: Write>(
 ///
 /// A seed slot is REQUIRED (the template is keyless — without the seed there is
 /// no wallet to recompose); a missing `--slot @0.<secret>=` is refused.
+/// A template bundle's verify reads a flag or refuses it: none that `restore`
+/// refuses passes unread.
+fn refuse_unread_template_flags(
+    d: &md_codec::Descriptor,
+    args: &VerifyBundleArgs,
+) -> Result<(), ToolkitError> {
+    use crate::cmd::restore::{
+        check_template_scheme, check_template_threshold, refuse_unread_flags,
+    };
+    check_template_scheme(d, args.template)?;
+    let descriptor = [
+        ("--descriptor", args.descriptor.is_some()),
+        ("--descriptor-file", args.descriptor_file.is_some()),
+    ];
+    let family = [(
+        "--multisig-path-family",
+        args.multisig_path_family.is_some(),
+    )];
+    if d.n == 1 {
+        let kind = "single-sig";
+        refuse_unread_flags(&descriptor, kind, "the card states the script")?;
+        refuse_unread_flags(
+            &[("--cosigner", !args.cosigner.is_empty())],
+            kind,
+            "the key card is given with --mk1",
+        )?;
+        refuse_unread_flags(
+            &[("--from", args.from.is_some())],
+            kind,
+            "the seed is given with --slot @0.<phrase|ms1|entropy|seedqr>=",
+        )?;
+        refuse_unread_flags(&family, kind, "this wallet has one key")?;
+        let search = [
+            ("--threshold", args.threshold.is_some()),
+            ("--own-account-max", args.own_account_max.is_some()),
+            ("--search-cosigner-subset", args.search_cosigner_subset),
+            ("--accept-search-time", args.accept_search_time.is_some()),
+        ];
+        refuse_unread_flags(&search, kind, "this wallet has one key and runs no search")?;
+        if let Some(flag) = args.search_range_given.first() {
+            refuse_unread_flags(
+                &[(flag, true)],
+                kind,
+                "this wallet has one key and runs no search",
+            )?;
+        }
+        return Ok(());
+    }
+    check_template_threshold(d, args.threshold)?;
+    let kind = "multisig";
+    refuse_unread_flags(&descriptor, kind, "the card states the script")?;
+    refuse_unread_flags(&family, kind, "the card and the key cards state the paths")?;
+    refuse_unread_flags(
+        &[("--slot", !args.slot.is_empty())],
+        kind,
+        "the seed is given with --from",
+    )
+}
+
 fn verify_singlesig_template<W: Write, E: Write>(
     d: &md_codec::Descriptor,
     args: &VerifyBundleArgs,
@@ -977,6 +1040,17 @@ fn verify_singlesig_template<W: Write, E: Write>(
 
     let template = crate::synthesize::cli_template_from_tree(&d.tree)
         .ok_or_else(|| ToolkitError::BadInput("template md1 tree is not single-sig".into()))?;
+    refuse_unread_template_flags(d, args)?;
+    crate::cmd::restore::check_declared_coin_types(
+        d,
+        args.network,
+        true,
+        args.accept_coin_type_mismatch,
+        stderr,
+    )?;
+    // The card's path is the one checked, as restore uses it: `--origin` or a
+    // typed `--account` that names another is refused.
+    let card_path = crate::cmd::restore::card_path_of(d)?;
 
     // Require a secret-bearing @0 slot (the seed).
     let secret_bearing_at_0 = args
@@ -1014,8 +1088,35 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // wrapper restore uses) so the recompose + the expected-bundle card
     // comparison both reflect the override origin. The canonical-account
     // `resolve_slots` result is used when `--origin` is absent.
-    let origin_slot: Option<ResolvedSlot> = match args.origin.as_deref() {
-        Some(origin_str) => {
+    let typed_origin = match args.origin.as_deref() {
+        Some(origin_str) => Some(
+            bitcoin::bip32::DerivationPath::from_str(
+                origin_str.trim_start_matches("m/").trim_start_matches('m'),
+            )
+            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(origin_str))
+            .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?,
+        ),
+        None => None,
+    };
+    if let Some(card) = &card_path {
+        if let Some(typed) = typed_origin.as_ref().filter(|o| *o != card) {
+            return Err(crate::cmd::restore::card_path_conflict(
+                card, "--origin", typed,
+            ));
+        }
+        if args.account_given {
+            let typed = template.derivation_path(args.network, args.account);
+            if typed != *card {
+                return Err(crate::cmd::restore::card_path_conflict(
+                    card,
+                    "--account",
+                    &typed,
+                ));
+            }
+        }
+    }
+    let origin_slot: Option<ResolvedSlot> = match typed_origin.or(card_path) {
+        Some(path) => {
             let entropy = canonical_slot.entropy.as_ref().ok_or_else(|| {
                 ToolkitError::Usage(
                     "verify-bundle --origin requires a secret-bearing seed slot (the override \
@@ -1023,11 +1124,6 @@ fn verify_singlesig_template<W: Write, E: Write>(
                         .into(),
                 )
             })?;
-            let path = bitcoin::bip32::DerivationPath::from_str(
-                origin_str.trim_start_matches("m/").trim_start_matches('m'),
-            )
-            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(origin_str))
-            .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?;
             let passphrase = args.passphrase.as_deref().unwrap_or("");
             let derive_language: bip39::Language = canonical_slot
                 .language
@@ -1258,6 +1354,7 @@ fn verify_multisig_template<W: Write, E: Write>(
     stderr: &mut E,
     json_context: bool,
 ) -> Result<u8, ToolkitError> {
+    refuse_unread_template_flags(d, args)?;
     use crate::cmd::restore::{
         candidate_descriptor_string, complete_multisig_template, resolve_template_completion_seed,
         MultisigCompletionCtx,
@@ -1311,6 +1408,8 @@ fn verify_multisig_template<W: Write, E: Write>(
         entropy: &seed.entropy,
         passphrase: &seed.passphrase,
         derive_language: seed.derive_language,
+        network_given: true,
+        accept_coin_type: args.accept_coin_type_mismatch,
         own_accounts: vec![args.account],
         accounts_typed: args.account_given,
         explicit_own_origin,
@@ -1425,6 +1524,38 @@ fn verify_multisig_template<W: Write, E: Write>(
         detail: format!("completed WalletPolicyId {completed_id_hex}; first receive {first_recv}"),
         ..Default::default()
     });
+
+    // A supplied `--ms1` card (typed, or from `--bundle-json`) must hold the
+    // seed of one of the wallet's keys.
+    for card in args.ms1.iter().filter(|c| !c.is_empty()) {
+        if let Err(e) = ms_codec::decode(card) {
+            checks.push(VerifyCheck {
+                name: "ms1_decode".into(),
+                failure: FailClass::Invalid,
+                passed: false,
+                detail: "ms1 does not decode".into(),
+                decode_error: Some(crate::friendly::friendly_ms_codec(&e)),
+                ..Default::default()
+            });
+            continue;
+        }
+        let (entropy, language) = crate::cmd::restore::resolve_seed_entropy(
+            &crate::cmd::convert::NodeType::Ms1,
+            card,
+            args.language,
+        )?;
+        let slot = outcome.slot_held_by(&entropy, &seed.passphrase, language, network)?;
+        checks.push(VerifyCheck {
+            name: "ms1_entropy_match".into(),
+            failure: FailClass::No,
+            passed: slot.is_some(),
+            detail: match slot {
+                Some(p) => format!("the ms1 card's seed holds the key of cosigner slot @{p}"),
+                None => "the ms1 card's seed holds none of the wallet's cosigner keys".into(),
+            },
+            ..Default::default()
+        });
+    }
 
     let own_pos = outcome.own_position();
 

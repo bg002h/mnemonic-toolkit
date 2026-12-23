@@ -208,6 +208,7 @@ mod cli_restore_multisig_template_paths;
 mod cli_restore_origin_grammar;
 mod cli_restore_taproot;
 mod cli_restore_template_card_path;
+mod cli_restore_template_review_points;
 mod cli_scheme_flag_alias;
 mod cli_secret_echo_and_stdin;
 mod cli_secret_in_argv_warning;

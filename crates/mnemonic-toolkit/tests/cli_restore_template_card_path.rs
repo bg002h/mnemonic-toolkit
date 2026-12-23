@@ -709,7 +709,7 @@ fn verify_bundle_accepts_bip49_template_cards() {
             assert_eq!(o.code, 0, "{md1}: {} {}", o.stdout, o.stderr);
         }
     }
-    // A card at account 1 checked against account 0 does not pass.
+    // A card at account 1 checked with the account-0 key card does not pass.
     let b = bundle("bip49", "mainnet", 0, "template");
     let slot = format!("@0.phrase={PHRASE}");
     let card = row("bip49", "mainnet", 1).card;
@@ -727,11 +727,7 @@ fn verify_bundle_accepts_bip49_template_cards() {
     }
     let o = run(&args);
     assert_eq!(o.code, 1, "{} {}", o.stdout, o.stderr);
-    assert!(
-        o.stderr.contains("does NOT match the expected template"),
-        "{}",
-        o.stderr
-    );
+    assert!(o.stdout.contains("mismatch"), "{}", o.stdout);
 }
 
 /// A single-key script restore cannot complete is named, and nothing calls it

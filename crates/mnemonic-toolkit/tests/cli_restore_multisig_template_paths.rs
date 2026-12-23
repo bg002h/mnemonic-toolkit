@@ -450,8 +450,17 @@ fn testnet_cosigner_in_a_mainnet_wallet_stays_refused() {
 fn verify_bundle_accepts_the_template_cards_with_paths() {
     for case in [&CASE_A, &CASE_C, &CASE_D] {
         let cards = bundle(case);
-        let mut args = s(&["verify-bundle"]);
-        args.extend(slot_args(case.scheme, case.keys));
+        // The bundle's `--slot` set is not read here (the seed is `--from`),
+        // so it is not given.
+        let mut args = s(&[
+            "verify-bundle",
+            "--network",
+            "mainnet",
+            "--scheme",
+            case.scheme,
+            "--threshold",
+            "2",
+        ]);
         for c in &cards.md1 {
             args.extend(s(&["--md1", c]));
         }
