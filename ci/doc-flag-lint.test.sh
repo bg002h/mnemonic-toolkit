@@ -4,8 +4,9 @@
 #
 #   usage: MNEMONIC_BIN=… MD_BIN=… MS_BIN=… MK_BIN=… bash ci/doc-flag-lint.test.sh
 #
-# Use the CI-pinned binaries (the tags in scripts/install.sh, and mnemonic built
-# from this tree): the lint's reverse direction and its `(unreleased: …)`
+# Use the CI-pinned binaries (the tags in scripts/install.sh -- for now the
+# commits in ci/install-unreleased-tools.sh -- and mnemonic built from this
+# tree): the lint's reverse direction and its `(unreleased: …)`
 # markers are defined against the pinned release. Each mutation is applied to a
 # COPY of docs/manual/src and must make the lint fail with the expected
 # message inside step 4's output; the unmutated copy must pass step 4.

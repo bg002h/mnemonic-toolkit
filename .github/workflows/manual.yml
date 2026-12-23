@@ -82,7 +82,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           CHECK_NAME: manual
           GH_TOKEN: ${{ github.token }}
-        run: bash ci/doc-gate-guard.sh --book docs/manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|ci/doc-(gate-guard|flag-lint)\.test\.sh$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
+        run: bash ci/doc-gate-guard.sh --book docs/manual --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|ci/install-unreleased-tools\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/manual\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|ci/doc-(gate-guard|flag-lint)\.test\.sh$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
 
       - name: Install pandoc + texlive
         timeout-minutes: 30
@@ -128,7 +128,7 @@ jobs:
           sudo chmod +x /usr/local/bin/lychee
 
       - name: Put cached sibling CLIs on PATH
-        # The three Install *-cli steps below install into
+        # The Install step below installs into
         # $RUNNER_TEMP/sibling-clis (their CARGO_INSTALL_ROOT); this puts its
         # bin/ first on PATH. It also reads the runner image name for the
         # cache key, so a cache built on one image is never restored on
@@ -142,7 +142,7 @@ jobs:
       - name: Restore cached sibling CLIs
         # On a hit each `cargo install` below finds its pinned package
         # already installed and skips the build (it still fetches the git
-        # repo); a changed tag or feature set reinstalls. cargo does not
+        # repo); a changed commit or feature set reinstalls. cargo does not
         # reinstall for a newer rustc, so the key also hashes
         # rust-toolchain.toml. Skipped on tags, so release assets are always
         # built from fresh installs.
@@ -150,34 +150,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sibling-clis
-          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/manual.yml', 'rust-toolchain.toml') }}
+          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/manual.yml', 'ci/install-unreleased-tools.sh', 'rust-toolchain.toml') }}
 
-      - name: Install mk-cli
+      - name: Install mk, md and ms from fixed commits (temporary)
         if: steps.guard.outputs.relevant == 'true'
-        # Use package-name selector (`mk-cli`) instead of `--bin mk`: the
-        # mnemonic-key workspace ships multiple binaries (mk-codec's
-        # gen_mk_vectors + mk-cli's mk), and cargo refuses --bin disambig
-        # against a multi-binary workspace.
+        # Not release tags: ci/install-unreleased-tools.sh holds the commits,
+        # why, and what ends this (plan step 8a).
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.20.0 mk-cli
-
-      - name: Install md-cli
-        if: steps.guard.outputs.relevant == 'true'
-        # Mirrors the mk-cli install pattern above. Use package-name
-        # selector (`md-cli`) instead of `--bin md`: the descriptor-mnemonic
-        # workspace ships multiple binaries. The `--features cli-compiler`
-        # flag matches scripts/install.sh:35's component_info pin.
-        env:
-          CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.24.0 md-cli --features cli-compiler
-
-      - name: Install ms-cli
-        if: steps.guard.outputs.relevant == 'true'
-        # Mirrors the mk-cli + md-cli install patterns above.
-        env:
-          CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.24.0 ms-cli
+        run: bash ci/install-unreleased-tools.sh mk md ms
 
       # `mr` is private, and its chapter is linted by mnemonic-refugium's CI (job `manual-mr`).
 
@@ -205,7 +186,8 @@ jobs:
       - name: Mutation-test the flag lint (ci/doc-flag-lint.test.sh)
         # Tests the LINT, not the guard, so it may sit behind the guard: every
         # input it depends on -- docs/manual/tests/lint.sh, the chapters, the
-        # CLI pins in this file, and this test script (in --also above) -- makes
+        # CLI commits in ci/install-unreleased-tools.sh, and this test script
+        # (both in --also above) -- makes
         # the guard answer relevant=true. It needs the pinned CLIs installed
         # above, which is why it is not in the always-run self-test step.
         if: steps.guard.outputs.relevant == 'true'
