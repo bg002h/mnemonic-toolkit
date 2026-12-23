@@ -2,6 +2,7 @@
 # by ci/repro/vendor-freshness.sh (check 4 re-derives each from upstream).
 # Row: <vendor dir>|<url exactly as in Cargo.lock>|<crate dir in upstream, or .>
 md-codec|https://github.com/bg002h/descriptor-mnemonic|crates/md-codec
+mk-codec|https://github.com/bg002h/mnemonic-key|crates/mk-codec
 miniscript|https://github.com/rust-bitcoin/rust-miniscript|.
 ms-codec|https://github.com/bg002h/mnemonic-secret|crates/ms-codec
 mt-cli|https://github.com/bg002h/mnemonic-transaction|crates/mt-cli

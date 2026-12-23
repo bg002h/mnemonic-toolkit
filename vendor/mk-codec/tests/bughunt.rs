@@ -42,7 +42,7 @@ fn bughunt_mk_02_leb128_non_minimal_decodes_to_same_value() {
     let p = decode_path(&mut cur).expect("non-minimal component decodes");
     assert!(cur.is_empty(), "all 4 bytes consumed, left {cur:02x?}");
     assert_eq!(p, DerivationPath::from_str("m/0").unwrap());
-    assert_eq!(encode_path(&p), vec![0xFE, 0x01, 0x00]);
+    assert_eq!(encode_path(&p).unwrap(), vec![0xFE, 0x01, 0x00]);
 }
 
 /// Lead L5: a non-ASCII character must be refused, never decoded.

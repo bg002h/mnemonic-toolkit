@@ -167,14 +167,18 @@ fn wallet_policy_wpkh_golden() -> Descriptor {
 
 /// Frozen `encode_payload` output for [`wallet_policy_wpkh_golden`].
 ///
+/// The goldens below were captured again for md1 version 1
+/// (SPEC_versioning v0.1): the header is 2 bits wider.
+///
 /// Provenance: `md-codec 0.41.0`, git `b9662e5f953cb7349b02d8b95f6c0925c021650b`
 /// (descriptor-mnemonic `main`), captured via
 /// `encode_payload(&wallet_policy_wpkh_golden())` → `hex::encode(&bytes)`.
 const WALLET_POLICY_WPKH_BYTES_HEX: &str = concat!(
-    "200ef5210800600550408888888888888888888888888888888888888888888888888888888",
-    "88888888813cdf333f7cee5dd62ad0314ae7438583814dfe6d96e7146cacf940ad8b7c0bcc0"
+    "0803bd48420018015410222222222222222222222222222222222222222222222222222222",
+    "222222222204f37cccfdf3b97758ab40c52b9d0e160e0537f9b65b9c51b2b3e502b62df02f",
+    "30",
 );
-const WALLET_POLICY_WPKH_TOTAL_BITS: usize = 597;
+const WALLET_POLICY_WPKH_TOTAL_BITS: usize = 599;
 
 // ─── (c) use-site path override ───────────────────────────────────────────
 
@@ -216,8 +220,8 @@ fn use_site_override_golden() -> Descriptor {
 ///
 /// Provenance: `md-codec 0.41.0`, git `b9662e5f953cb7349b02d8b95f6c0925c021650b`,
 /// captured via `encode_payload(&use_site_override_golden())` → `hex::encode`.
-const USE_SITE_OVERRIDE_BYTES_HEX: &str = "2052d84212a00182182140b4c0a160";
-const USE_SITE_OVERRIDE_TOTAL_BITS: usize = 116;
+const USE_SITE_OVERRIDE_BYTES_HEX: &str = "0814b61084a800608608502d302858";
+const USE_SITE_OVERRIDE_TOTAL_BITS: usize = 118;
 
 // ─── (d) origin override (`Divergent`) ────────────────────────────────────
 
@@ -244,8 +248,8 @@ fn origin_override_golden() -> Descriptor {
 ///
 /// Provenance: `md-codec 0.41.0`, git `b9662e5f953cb7349b02d8b95f6c0925c021650b`,
 /// captured via `encode_payload(&origin_override_golden())` → `hex::encode`.
-const ORIGIN_OVERRIDE_BYTES_HEX: &str = "a052d842128ef521080060860850";
-const ORIGIN_OVERRIDE_TOTAL_BITS: usize = 108;
+const ORIGIN_OVERRIDE_BYTES_HEX: &str = "0a14b61084a3bd48420018218214";
+const ORIGIN_OVERRIDE_TOTAL_BITS: usize = 110;
 
 // ─── (e) 2-chunk framing golden ───────────────────────────────────────────
 
@@ -293,9 +297,9 @@ fn wsh_sortedmulti_2chunk_golden() -> Descriptor {
 /// and `encoder_determinism_2of3_cell_7_byte_identical_emit` double-call
 /// equality checks.
 const WSH_SORTEDMULTI_2CHUNK_CHUNK_0: &str =
-    "md1fujf0qsppcgqpsgwzwpfewuxvvqqgzqvzzqsrqsz5qcyq5srf0tn67rd3va";
+    "md1pk3umsgqy8pqqxppcfc989mse3sqpqgpsggzqvzq2srqszmar4frj5dg7eg";
 const WSH_SORTEDMULTI_2CHUNK_CHUNK_1: &str =
-    "md1fujf0qsgvcyq5rq0q9qcrs3gxquyqns8pqys4cgpy9qkqt2cxjz4rtdyjk";
+    "md1pk3umsgxpnqszsvpuq5rqwz9qcrsszwquyqjzhpqys5zcmql8nw8ljyvf3";
 
 // ─── Tests ─────────────────────────────────────────────────────────────
 

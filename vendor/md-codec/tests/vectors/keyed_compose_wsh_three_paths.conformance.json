@@ -45,7 +45,7 @@
       "xpub": "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR"
     }
   ],
-  "md1_encoding_id": "223c20f839ddfa51a91811b0d650eb55",
+  "md1_encoding_id": "b5159254e3d0b1f814cc553b554278ca",
   "name": "keyed_compose_wsh_three_paths",
   "path": null,
   "template": "wsh(or_i(pkh(@0/48'/0'/0'/2'/<0;1>/*),or_i(and_v(v:pkh(@1/48'/0'/1'/2'/<0;1>/*),older(4032)),and_v(v:pkh(@2/48'/0'/2'/2'/<0;1>/*),after(1000000)))))",

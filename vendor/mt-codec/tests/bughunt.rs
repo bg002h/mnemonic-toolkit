@@ -117,3 +117,60 @@ fn bughunt_mt_08_ten_symbol_string_is_too_short() {
         })
     );
 }
+
+#[test]
+fn encoding_requires_a_complete_hex_txid() {
+    let good = format!("ABCde{}", "0".repeat(59));
+    assert_eq!(
+        mt_codec::pipeline::content_id_from_txid_display(&good),
+        Ok(0xabcde)
+    );
+    for bad in [
+        "abcde".to_owned(),
+        format!("+{}", &good[1..]),
+        format!("{}x", &good[..63]),
+        format!("{good}0"),
+        format!("{}é", &good[..62]),
+    ] {
+        assert_eq!(
+            encode(&[0xa5], &bad),
+            Err(Error::InvalidTxid { len: bad.len() })
+        );
+    }
+}
+
+#[test]
+fn bch_encoder_checks_every_five_bit_symbol() {
+    // Regular and long data lengths. 31 is the final alphabet entry.
+    for n in [20, 90] {
+        let mut symbols = vec![31; n];
+        assert!(encode_5bit_to_string(&symbols).is_ok());
+        for value in [32, 255] {
+            symbols[n - 1] = value;
+            assert_eq!(
+                encode_5bit_to_string(&symbols),
+                Err(Error::InvalidSymbol {
+                    position: n - 1,
+                    value
+                })
+            );
+        }
+    }
+}
+
+/// MT-18 (plant cdc-symbol-last): the FIRST out-of-range symbol is reported.
+#[test]
+fn bch_encoder_reports_the_first_bad_symbol() {
+    for n in [20, 90] {
+        let mut symbols = vec![31u8; n];
+        symbols[0] = 40;
+        symbols[n - 1] = 33;
+        assert_eq!(
+            encode_5bit_to_string(&symbols),
+            Err(Error::InvalidSymbol {
+                position: 0,
+                value: 40
+            })
+        );
+    }
+}

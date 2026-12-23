@@ -679,12 +679,6 @@ class = "REFUSED"
 
 [[refusal]]
 spec  = "§8.2i"
-test  = "bh1119_mt_i4_encode_out_equals_stdin_refused"
-check = "src/validate.rs::same_file_guard"
-class = "REFUSED"
-
-[[refusal]]
-spec  = "§8.2i"
 test  = "bh1119_mt_i4_encode_stdout_appends_to_in_refused"
 check = "src/validate.rs::same_file_guard"
 class = "REFUSED"
@@ -753,6 +747,19 @@ test  = "refuses_a_string_whose_padding_does_not_round_trip"
 check = "src/repair.rs::padding_guard"
 class = "INVALID"
 
+# H-mt (mnemonic-toolkit design/SPEC_repair_move.md §6.1): `mt repair` is
+# hidden and deprecated, and prints one note once it has parsed, on success
+# and refusal alike: after decision 1f's notice and any refusal, before the
+# write-failure line (out.rs S1 keeps that line last). Not a refusal of its
+# own: the row holds the note's position on a refusal, and
+# `mutate-refusals.sh` neutering `repair_deprecation_note` must turn its test
+# RED. Tests: tests/repair.rs.
+[[refusal]]
+spec  = "§1.1"
+test  = "repair_hidden_note_follows_a_refusal"
+check = "src/cli.rs::repair_deprecation_note"
+class = "REFUSED"
+
 # §10.10, FIX_mt_argv_1130 (Brian, Batch 5/5b): `encode` reads one transaction,
 # so a transaction typed on the command line beside `--in` or `-` is refused
 # before any read rather than one of them winning silently.
@@ -767,3 +774,118 @@ spec  = "§10.10"
 test  = "mt_argv_aw_24_encode_argv_with_dash_is_two_inputs"
 check = "src/cli.rs::argv_two_inputs_guard"
 class = "USAGE"
+
+# FIX_stdio_contract (§6j J2): two stdin readers in one command are refused before
+# any read (stdin_once_guard). stdio_r27 is not listed: a neutered guard still
+# prints one matching line (the J3 hint).
+
+[[refusal]]
+spec  = "§10.10"
+test  = "in_dash_r7_in_dash_and_dash_still_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "in_dash_r10_transaction_dash_after_stdin_strings_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r1_decode_dash_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r2_in_dash_and_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r3_verify_dash_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r4_inspect_dash_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r5_encode_dash_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r6_encode_in_dash_and_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r7_repair_dash_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r8_transaction_dash_with_default_stdin_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r9_in_dash_and_transaction_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r10_dash_and_transaction_dash_refused"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§10.10"
+test  = "stdio_r11_dash_places_counted_among_positionals"
+check = "src/cli.rs::stdin_once_guard"
+class = "USAGE"
+
+# FIX_stdio_contract Q1 (B): `mt repair` keeps its stdin same-file refusal, pinned
+# because same_file_guard is shared and a change inside it would drop it.
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "stdio_q57_repair_out_equals_stdin_still_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "stdio_q58_repair_dash_out_equals_stdin_still_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "stdio_q59_repair_in_dash_out_equals_stdin_still_refused"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2h"
+test  = "repair_out_dash_world_readable_refused"
+check = "src/validate.rs::world_readable_stdout_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.9"
+test  = "verify_transaction_refuses_ms1_before_sniffing_it"
+check = "src/validate.rs::secret_guard"
+class = "INVALID"

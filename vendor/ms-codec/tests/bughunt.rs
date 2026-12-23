@@ -109,20 +109,24 @@ fn bughunt_ms_03_non_ascii_read_as_symbol() {
 const EVIL_LONG_HRP: &str = "laaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12e0ds56ptqt4x";
 
 #[test]
-#[ignore = "deferred-minor: ms-codex32-parts-short-data-panic"]
 fn bughunt_ms_06_long_hrp_short_data_panics() {
     assert_eq!(EVIL_LONG_HRP.len(), 54, "precondition: in the 48..94 range");
     let mut failures: Vec<String> = Vec::new();
-    match std::panic::catch_unwind(|| {
-        Codex32String::from_string(EVIL_LONG_HRP.to_string()).is_err()
-    }) {
-        Ok(true) => {}
-        Ok(false) => failures.push("Codex32String::from_string returned Ok".into()),
+    // T37 (spec 1.13): the typed `InvalidLength(13)` (13 is the data part's length), no panic.
+    match std::panic::catch_unwind(|| Codex32String::from_string(EVIL_LONG_HRP.to_string())) {
+        Ok(Err(ms_codec::codex32::Error::InvalidLength(13))) => {}
+        Ok(other) => failures.push(format!(
+            "Codex32String::from_string returned {:?}, not Err(InvalidLength(13))",
+            other.map(|_| ())
+        )),
         Err(_) => failures.push("Codex32String::from_string PANICKED".into()),
     }
-    match std::panic::catch_unwind(|| inspect(EVIL_LONG_HRP).is_err()) {
-        Ok(true) => {}
-        Ok(false) => failures.push("ms_codec::inspect returned Ok".into()),
+    match std::panic::catch_unwind(|| inspect(EVIL_LONG_HRP)) {
+        Ok(Err(Error::Codex32(ms_codec::codex32::Error::InvalidLength(13)))) => {}
+        Ok(other) => failures.push(format!(
+            "ms_codec::inspect returned {:?}, not Err(Codex32(InvalidLength(13)))",
+            other.map(|_| ())
+        )),
         Err(_) => failures.push("ms_codec::inspect PANICKED".into()),
     }
     assert!(
@@ -138,7 +142,6 @@ fn bughunt_ms_06_long_hrp_short_data_panics() {
 // message does not claim "more than 8" for a 5-error string.
 // ---------------------------------------------------------------------------
 #[test]
-#[ignore = "deferred-minor: ms-too-many-errors-says-more-than-8"]
 fn bughunt_ms_08_too_many_errors_bound_is_8() {
     let good = valid_entr16();
     let mut bad = good.clone();
@@ -156,6 +159,12 @@ fn bughunt_ms_08_too_many_errors_bound_is_8() {
         !msg.contains("more than 8"),
         "a string with 5 substitutions is reported as: {msg:?} (the decoder corrects at most 4; 5 errors is not 'more than 8')"
     );
+    // T39 (spec 1.15): the exact text, and the bound the JSON envelope keeps.
+    assert_eq!(
+        msg,
+        "uncorrectable: repair fixes up to 4 changed characters, or up to 8 characters marked '?' at known positions, not both"
+    );
+    assert!(matches!(err, Error::TooManyErrors { bound: 8 }));
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +176,6 @@ fn bughunt_ms_08_too_many_errors_bound_is_8() {
 // BIP-93 quotation and why the BIP text alone does not settle it.
 // ---------------------------------------------------------------------------
 #[test]
-#[ignore = "deferred-minor: ms-repair-accepts-mixed-case-with-typo"]
 fn bughunt_ms_x1_mixed_case_correction() {
     let good = valid_entr16();
     // Upper-case one lowercase letter after the HRP (index 8 = the share-index
@@ -204,6 +212,19 @@ fn bughunt_ms_x1_mixed_case_correction() {
             .map(|c| (c.position, c.was, c.now))
             .collect::<Vec<_>>())
     );
+    // T38 (spec 1.14): refused BEFORE correcting, naming the first character whose case differs
+    // from the first cased character (the `S` made upper-case above), `Lower` being the case the
+    // string began in.
+    use ms_codec::codex32::{Case, Error as Cx};
+    assert!(
+        matches!(r, Err(Error::Codex32(Cx::InvalidCase(Case::Lower, 'S')))),
+        "{r:?}"
+    );
+    let c = ms_codec::correct_checksum(&mixed_bad);
+    assert!(
+        matches!(c, Err(Error::Codex32(Cx::InvalidCase(Case::Lower, 'S')))),
+        "{c:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -225,11 +246,6 @@ fn bughunt_ms_07_codec_non_alphabet_is_invalid_char() {
             format!("{}B{}", &upper[..12], &upper[13..]),
             'B',
         ),
-        (
-            "erasure mark ?",
-            format!("{}?{}", &good[..12], &good[13..]),
-            '?',
-        ),
     ] {
         match decode_with_correction(&s) {
             Err(Error::Codex32(ms_codec::codex32::Error::InvalidChar(c))) => {
@@ -237,12 +253,7 @@ fn bughunt_ms_07_codec_non_alphabet_is_invalid_char() {
             }
             other => panic!("{label}: want InvalidChar({want:?}), got {other:?}"),
         }
-        // decode() names the same character for a letter outside the
-        // alphabet. (For `?` in a lowercase string, decode's codex32 case
-        // check answers first, with InvalidCase: not asserted here.)
-        if want == '?' {
-            continue;
-        }
+        // decode() names the same character for a letter outside the alphabet.
         match decode(&s) {
             Err(Error::Codex32(ms_codec::codex32::Error::InvalidChar(c))) => {
                 assert_eq!(c, want, "{label}: decode names the same character")
@@ -250,4 +261,16 @@ fn bughunt_ms_07_codec_non_alphabet_is_invalid_char() {
             other => panic!("{label}: decode: want InvalidChar({want:?}), got {other:?}"),
         }
     }
+    // The erasure mark `?` (Daybreak T40/T45, spec 1.9): the strict `decode` refuses it as an
+    // invalid character, named as typed, in lowercase too; the correcting entry fills it.
+    let erased = format!("{}?{}", &good[..12], &good[13..]);
+    match decode(&erased) {
+        Err(Error::Codex32(ms_codec::codex32::Error::InvalidChar(c))) => {
+            assert_eq!(c, '?', "decode names the erasure mark as typed")
+        }
+        other => panic!("decode: want InvalidChar('?'), got {other:?}"),
+    }
+    let (_, _, changes) = decode_with_correction(&erased).expect("an erasure is filled");
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].was, '?');
 }

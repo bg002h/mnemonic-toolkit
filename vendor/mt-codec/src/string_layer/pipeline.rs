@@ -5,7 +5,7 @@
 //! `mt-cli`; this module deals in bytes and symbols only.
 
 use crate::consts::{
-    CHECKSUM_SYMBOLS, HEADER_SYMBOLS, HRP, INVARIANT_PREFIX_SYMBOLS, MT_REGULAR_CONST,
+    CHECKSUM_SYMBOLS, HEADER_SYMBOLS, HRP, INVARIANT_PREFIX_SYMBOLS, MT_REGULAR_CONST, VERSION,
 };
 use crate::error::{Error, Result};
 use crate::string_layer::bch::{
@@ -21,10 +21,13 @@ use crate::string_layer::header::ChunkHeader;
 /// this takes the display string rather than raw bytes, and takes it as the
 /// caller already has it.
 pub fn content_id_from_txid_display(txid_hex: &str) -> Result<u32> {
-    let head = txid_hex
-        .get(..5)
-        .ok_or(Error::InvalidStringLength(txid_hex.len()))?;
-    u32::from_str_radix(head, 16).map_err(|_| Error::InvalidHrp(txid_hex.to_string()))
+    let invalid = Error::InvalidTxid {
+        len: txid_hex.len(),
+    };
+    if txid_hex.len() != 64 || !txid_hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid);
+    }
+    u32::from_str_radix(&txid_hex[..5], 16).map_err(|_| invalid)
 }
 
 /// Render one chunk as an `mt1…` string.
@@ -142,13 +145,7 @@ impl DecodedChunk {
     /// The string BCH corrected the input to: `mt1` and the corrected
     /// symbols, lowercase, ungrouped.
     pub fn corrected_string(&self) -> String {
-        let mut s = String::with_capacity(HRP.len() + 1 + self.symbols.len());
-        s.push_str(HRP);
-        s.push('1');
-        for &v in &self.symbols {
-            s.push(ALPHABET[usize::from(v)] as char);
-        }
-        s
+        spell(&self.symbols)
     }
 
     /// The string a conforming encoder writes for this chunk's header and
@@ -205,47 +202,128 @@ pub struct DecodedSet {
     pub unreadable: Vec<Unreadable>,
 }
 
+/// One string whose checksum holds, as written or after correction. Nothing
+/// past the checksum has been read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CheckedString {
+    symbols: Vec<u8>,
+    /// How many symbols were corrected.
+    pub corrected: usize,
+    corrected_positions: Vec<usize>,
+    corrected_from: Vec<u8>,
+    corrected_to: Vec<u8>,
+}
+
+impl CheckedString {
+    /// The version: the first symbol of the data part.
+    pub fn version(&self) -> u8 {
+        // A verified string holds at least the checksum, so it has a symbol.
+        self.symbols.first().copied().unwrap_or(0)
+    }
+
+    /// The string with the corrections applied.
+    pub fn corrected_string(&self) -> String {
+        spell(&self.symbols)
+    }
+
+    /// The refusal of a version this release does not read.
+    pub fn unread_version(&self) -> Option<Error> {
+        (self.version() != VERSION).then(|| Error::UnknownVersion {
+            found: self.version(),
+            known: VERSION,
+        })
+    }
+}
+
+fn spell(symbols: &[u8]) -> String {
+    let mut s = String::with_capacity(HRP.len() + 1 + symbols.len());
+    s.push_str(HRP);
+    s.push('1');
+    for &v in symbols {
+        s.push(ALPHABET[usize::from(v)] as char);
+    }
+    s
+}
+
+/// Alphabet and checksum only, correcting up to `t = 4`. The header is not
+/// read, so a string of any version passes.
+pub fn check_string(s: &str) -> Result<CheckedString> {
+    checked(to_symbols(s)?)
+}
+
+fn checked(symbols: Vec<u8>) -> Result<CheckedString> {
+    // Try the string AS WRITTEN first (§1.1e): correction is a repair attempted
+    // on failure, never a preprocessing pass.
+    if symbols.len() > CHECKSUM_SYMBOLS && bch_verify_regular(HRP, &symbols) {
+        return Ok(CheckedString {
+            symbols,
+            corrected: 0,
+            corrected_positions: Vec::new(),
+            corrected_from: Vec::new(),
+            corrected_to: Vec::new(),
+        });
+    }
+    let r = crate::string_layer::bch::bch_correct_regular(HRP, &symbols)?;
+    // `corrected_positions` index into the same array that was handed in, so
+    // the pre-repair symbol is read from the ORIGINAL here.
+    let corrected_from: Vec<u8> = r
+        .corrected_positions
+        .iter()
+        .filter_map(|&i| symbols.get(i).copied())
+        .collect();
+    let corrected_to: Vec<u8> = r
+        .corrected_positions
+        .iter()
+        .filter_map(|&i| r.data.get(i).copied())
+        .collect();
+    Ok(CheckedString {
+        symbols: r.data,
+        corrected: r.corrections_applied,
+        corrected_positions: r.corrected_positions,
+        corrected_from,
+        corrected_to,
+    })
+}
+
 /// Parse and checksum-verify one `mt1` string, correcting up to `t = 4`.
+///
+/// The order is: alphabet and checksum, then the version, then the header.
 pub fn decode_chunk(s: &str, plan: Option<Chunking>) -> Result<DecodedChunk> {
     let symbols = to_symbols(s)?;
     if symbols.len() < HEADER_SYMBOLS + CHECKSUM_SYMBOLS {
-        return Err(Error::TooShort {
+        // Too short for a header. The version still comes first, where the
+        // checksum holds.
+        let too_short = Error::TooShort {
             len: symbols.len(),
             header: HEADER_SYMBOLS,
             checksum: CHECKSUM_SYMBOLS,
             min: HEADER_SYMBOLS + CHECKSUM_SYMBOLS,
-        });
-    }
-    // Try the string AS WRITTEN first (§1.1e): correction is a repair attempted
-    // on failure, never a preprocessing pass.
-    let (symbols, corrected, corrected_positions, (corrected_from, corrected_to)) =
-        if bch_verify_regular(HRP, &symbols) {
-            (symbols, 0, Vec::new(), (Vec::new(), Vec::new()))
-        } else {
-            let r = crate::string_layer::bch::bch_correct_regular(HRP, &symbols)?;
-            // `corrected_positions` index into the same array that was handed
-            // in, so the pre-repair symbol is read from the ORIGINAL here —
-            // after `r.data` shadows it there is nothing left to compare with.
-            let from: Vec<u8> = r
-                .corrected_positions
-                .iter()
-                .filter_map(|&i| symbols.get(i).copied())
-                .collect();
-            let to: Vec<u8> = r
-                .corrected_positions
-                .iter()
-                .filter_map(|&i| r.data.get(i).copied())
-                .collect();
-            (
-                r.data,
-                r.corrections_applied,
-                r.corrected_positions,
-                (from, to),
-            )
         };
+        return Err(checked(symbols)
+            .ok()
+            .and_then(|c| c.unread_version())
+            .unwrap_or(too_short));
+    }
+    let checked = checked(symbols)?;
+    if let Some(e) = checked.unread_version() {
+        return Err(e);
+    }
+    let CheckedString {
+        symbols,
+        corrected,
+        corrected_positions,
+        corrected_from,
+        corrected_to,
+    } = checked;
 
     let header = ChunkHeader::from_symbols(&symbols)?;
     let body = &symbols[HEADER_SYMBOLS..symbols.len() - CHECKSUM_SYMBOLS];
+    // An integral byte payload may leave up to four bits in the final
+    // symbol. A whole unused symbol is not padding, even if it is zero.
+    if body.len() * 5 % 8 > 4 {
+        return Err(Error::InvalidStringLength(symbols.len()));
+    }
 
     // The payload's byte length is known from the chunking rule, never inferred
     // from the symbol count — inferring it over-reads the final chunk's padding.
@@ -311,6 +389,18 @@ fn read_all(strings: &[String]) -> (Vec<DecodedChunk>, Vec<Unreadable>, Option<E
         }
     }
     (read, unreadable, first_error)
+}
+
+/// The version of every string, in the order given, comes before any field and
+/// before the set: the first string of an unread version refuses the whole
+/// input, whatever else would read.
+fn unread_version_guard(strings: &[String]) -> Result<()> {
+    for s in strings {
+        if let Err(e @ Error::UnknownVersion { .. }) = decode_chunk(s, None) {
+            return Err(e);
+        }
+    }
+    Ok(())
 }
 
 /// Group the readable chunks into one slot per index, under §1.1's duplicate
@@ -480,6 +570,7 @@ fn partial_length_check(count: usize, present: &[&DecodedChunk]) -> Result<()> {
 /// with [`Error::ChunkLengthMismatch`], so the result never depends on the
 /// order the strings arrived in.
 pub fn decode(strings: &[String]) -> Result<DecodedSet> {
+    unread_version_guard(strings)?;
     let (read, unreadable, first_error) = read_all(strings);
 
     // Nothing readable at all: the FIRST error is the honest answer. Reporting
@@ -580,6 +671,7 @@ impl PartialSet {
 /// ([`Error::PartialChunkLength`]). Unreadable strings are returned, not
 /// refused.
 pub fn decode_partial(strings: &[String]) -> Result<PartialSet> {
+    unread_version_guard(strings)?;
     let (read, unreadable, first_error) = read_all(strings);
     let Some(first) = read.first() else {
         return Err(first_error.unwrap_or(Error::MissingChunk {

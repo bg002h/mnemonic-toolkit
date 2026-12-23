@@ -119,12 +119,13 @@ impl StringLayerHeader {
     ///   `total_chunks == 0`, `total_chunks > MAX_CHUNKS`, or
     ///   `chunk_index >= total_chunks`.
     pub fn from_5bit_symbols(symbols: &[u8]) -> Result<(Self, usize)> {
-        if symbols.len() < SINGLE_HEADER_SYMBOLS {
-            return Err(Error::UnexpectedEnd);
-        }
-        let version = symbols[0] & 0x1F;
+        // The version comes before the length of the header.
+        let version = symbols.first().ok_or(Error::UnexpectedEnd)? & 0x1F;
         if version != VERSION_V0_1 {
             return Err(Error::UnsupportedVersion(version));
+        }
+        if symbols.len() < SINGLE_HEADER_SYMBOLS {
+            return Err(Error::UnexpectedEnd);
         }
         let type_byte = symbols[1] & 0x1F;
         match type_byte {

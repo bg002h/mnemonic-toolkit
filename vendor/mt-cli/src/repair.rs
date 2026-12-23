@@ -267,6 +267,9 @@ fn repair(
     const VERB: &str = "repair";
     separator_guard(&req.separator, VERB)?;
     in_with_dash_guard(req.input.is_some(), req.stdin_dash, VERB)?;
+    // §6j J1 / FIX_in_dash_stdin D1: `--in -` is the `-` form from here on.
+    let mut input = req.input.clone();
+    let stdin_dash = crate::cli::in_dash_to_stdin(&mut input) || req.stdin_dash;
     // §8.2i: writing over the typed strings would destroy the record of the
     // damaged plates, which is the evidence if a correction was wrong.
     validate::same_file_guard(
@@ -275,7 +278,7 @@ fn repair(
             Some(p) => mnemonic_io_lib::write::Endpoint::Path(p),
             None => mnemonic_io_lib::write::Endpoint::Stdout,
         },
-        input_endpoint(req.input.as_deref(), material.is_some(), req.stdin_dash),
+        input_endpoint(input.as_deref(), material.is_some(), stdin_dash),
     )?;
     // §8.2h where `encode` judges it (stdout redirected), but BEFORE reading,
     // so it is 8 alone.
@@ -290,19 +293,46 @@ fn repair(
     }
 
     let bytes = read_input_bytes_from(
-        &req.input,
+        &input,
         material,
-        req.stdin_dash,
+        stdin_dash,
         VERB,
         &mut *call.io.stdin,
         &mut *call.io.stderr,
     )?;
     let text = crate::cli::input_text(bytes, VERB)?;
     let read = read_strings::read(&text, VERB)?;
-    let strings = read.strings.clone();
+    if let Some(corrected) = corrected_unread(&read, VERB)? {
+        let mut notices: Vec<u8> = Vec::new();
+        transliteration_notices(&read, &mut notices);
+        if !notices.is_empty() && !notices.ends_with(b"\n\n") {
+            notices.push(b'\n');
+        }
+        let _ = call.io.stderr.write_all(&notices);
+        // R26: the report. No header is read, so a string is named by its
+        // place in the input.
+        for (place, k) in &corrected.changed {
+            let plural = if *k == 1 { "" } else { "s" };
+            let _ = writeln!(
+                call.io.stderr,
+                "  String {place} of the input was corrected ({k} symbol{plural})."
+            );
+        }
+        let _ = writeln!(
+            call.io.stderr,
+            "{}: corrected, but {}",
+            req.self_name, corrected.refusal
+        );
+        // No header is read, so no string is known to be the set's first:
+        // every one is printed in full.
+        let elide = vec![false; corrected.strings.len()];
+        write_strings(req, call, destination, &corrected.strings, &elide);
+        call.noted |= Exit::REPAIRED | Exit::UNVERIFIED | Exit::INVALID;
+        return Ok(());
+    }
     let set =
-        pipeline::decode_partial(&strings).map_err(|e| explain_failure(&strings, VERB, &e))?;
-    partial_unreadable_guard(&set, &strings, VERB)?;
+        pipeline::decode_partial(&read.strings).map_err(|e| explain_failure(&read, VERB, &e))?;
+    partial_unreadable_guard(&set, &read, VERB)?;
     padding_guard(&set.chunks, VERB)?;
     if let Some(bytes) = set.bytes() {
         content_id_guard(&bytes, &set.chunks, VERB)?;
@@ -336,8 +366,20 @@ fn repair(
         .iter()
         .map(|c| req.elide_prefix && c.header.index > 0)
         .collect();
+    write_strings(req, call, destination, &canonical, &elide);
+    Ok(())
+}
+
+/// The strings `repair` prints, in `encode`'s layout, to stdout or `--out`.
+fn write_strings(
+    req: &RepairRequest,
+    call: &mut Call<'_, '_>,
+    destination: mnemonic_io_lib::Destination,
+    strings: &[String],
+    elide: &[bool],
+) {
     let mut body = String::new();
-    for line in render(&canonical, &elide, req.group_size, &req.separator) {
+    for line in render(strings, elide, req.group_size, &req.separator) {
         body.push_str(&line);
         body.push('\n');
     }
@@ -370,7 +412,95 @@ fn repair(
         }
         (mnemonic_io_lib::Destination::Terminal, _) => call.stdout_write(&body),
     }
-    Ok(())
+}
+
+/// What is left of a run that corrected a string of a version this release
+/// does not read (`SPEC_versioning_v0_1` R26, R29).
+struct CorrectedUnread {
+    /// Every string as its own checksum corrected it, in input order.
+    strings: Vec<String>,
+    /// The refusal of the first unread string.
+    refusal: mt_codec::Error,
+    /// (place in the input from 1, symbols corrected) of every changed string.
+    changed: Vec<(usize, usize)>,
+}
+
+/// `None` when every string's version is read, or when nothing was corrected:
+/// both take the ordinary path, which refuses an unread version plainly (R28).
+/// A string that its checksum cannot correct is refused as ever.
+fn corrected_unread(
+    read: &read_strings::ReadStrings,
+    verb: &str,
+) -> Result<Option<CorrectedUnread>, Refusal> {
+    let checked: Vec<_> = read
+        .strings
+        .iter()
+        .map(|s| pipeline::check_string(s))
+        .collect();
+    let Some(refusal) = checked
+        .iter()
+        .filter_map(|c| c.as_ref().ok())
+        .find_map(pipeline::CheckedString::unread_version)
+    else {
+        return Ok(None);
+    };
+    if checked.iter().flatten().all(|c| c.corrected == 0) {
+        return Ok(None);
+    }
+    let strings: Result<Vec<String>, _> = checked
+        .iter()
+        .map(|c| c.as_ref().map(pipeline::CheckedString::corrected_string))
+        .collect();
+    // R29: a complete set among the read strings is still put together, and
+    // refused as today when it does not fit.
+    let (places, read_only): (Vec<usize>, Vec<String>) = read
+        .strings
+        .iter()
+        .zip(&checked)
+        .enumerate()
+        .filter(|(_, (_, c))| c.as_ref().is_ok_and(|c| c.unread_version().is_none()))
+        .map(|(i, (s, _))| (i + 1, s.clone()))
+        .unzip();
+    if !read_only.is_empty() {
+        let mut set =
+            pipeline::decode_partial(&read_only).map_err(|e| explain_failure(read, verb, &e))?;
+        // A refusal names a string by its place in the whole input.
+        for c in &mut set.chunks {
+            c.input_position = places[c.input_position - 1];
+        }
+        partial_unreadable_guard(&set, read, verb)?;
+        padding_guard(&set.chunks, verb)?;
+        if let Some(bytes) = set.bytes() {
+            content_id_guard(&bytes, &set.chunks, verb)?;
+        }
+    }
+    match strings {
+        Ok(strings) => {
+            let changed = checked
+                .iter()
+                .enumerate()
+                .filter_map(|(i, c)| {
+                    c.as_ref()
+                        .ok()
+                        .filter(|c| c.corrected > 0)
+                        .map(|c| (i + 1, c.corrected))
+                })
+                .collect();
+            Ok(Some(CorrectedUnread {
+                strings,
+                refusal,
+                changed,
+            }))
+        }
+        Err(_) => Err(explain_failure(
+            read,
+            verb,
+            &mt_codec::Error::MissingChunk {
+                missing: 1,
+                count: 0,
+            },
+        )),
+    }
 }
 
 /// R7 of decision 1f: a string `mt` could not read, where the strings that
@@ -378,7 +508,7 @@ fn repair(
 /// missing chunks, so nothing is printed: 2, in `explain_failure`'s words.
 fn partial_unreadable_guard(
     set: &mt_codec::string_layer::pipeline::PartialSet,
-    strings: &[String],
+    read: &read_strings::ReadStrings,
     verb: &str,
 ) -> Result<(), Refusal> {
     if set.is_complete() || set.unreadable.is_empty() {
@@ -386,7 +516,7 @@ fn partial_unreadable_guard(
     }
     let missing = set.missing().first().map_or(1, |i| i + 1);
     Err(explain_failure(
-        strings,
+        read,
         verb,
         &mt_codec::Error::MissingChunk {
             missing,

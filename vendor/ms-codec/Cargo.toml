@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.85"
 name = "ms-codec"
-version = "0.10.3"
+version = "0.11.0"
 build = false
 autolib = false
 autobins = false
@@ -100,6 +100,10 @@ name = "codex32_zeroize_debug"
 path = "tests/codex32_zeroize_debug.rs"
 
 [[test]]
+name = "daybreak"
+path = "tests/daybreak.rs"
+
+[[test]]
 name = "fixdoc_ms_codex32_ctors_m1_unscrubbed"
 path = "tests/fixdoc_ms_codex32_ctors_m1_unscrubbed.rs"
 
@@ -174,6 +178,10 @@ path = "tests/uppercase_envelope.rs"
 [[test]]
 name = "vectors"
 path = "tests/vectors.rs"
+
+[[test]]
+name = "versioning"
+path = "tests/versioning.rs"
 
 [[test]]
 name = "wire_format_invariant_cycle15m"

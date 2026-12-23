@@ -52,10 +52,11 @@ fn bip93_vector_4_payload_round_trips_as_ms_codec_entr() {
     // Round-trip: ms-codec decode recovers the same 32 bytes.
     let (tag, recovered) = decode(&s).expect("ms-codec must decode its own output");
     assert_eq!(tag, Tag::ENTR);
-    let Payload::Entr(recovered_bytes) = recovered else {
-        panic!("expected Payload::Entr after decode");
-    };
-    assert_eq!(recovered_bytes, payload_bytes);
+    let (recovered_bytes, language) = recovered
+        .into_entropy()
+        .expect("expected seed entropy after decode");
+    assert_eq!(language, None, "an Entr card carries no language byte");
+    assert_eq!(*recovered_bytes, payload_bytes);
 
     // Cross-format conformance: the ms-codec-emitted string is a valid BIP-93
     // codex32 string per the upstream parser (sub-format invariant).

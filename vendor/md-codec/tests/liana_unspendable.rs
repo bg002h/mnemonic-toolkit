@@ -171,7 +171,7 @@ fn a_tpub_wallet_derives_a_tpub_internal_key() {
 /// Step 1: round trip and version, over the NUMS-rooted corpus only (see the
 /// module comment above for why NOT `all_root_tr_vectors`).
 #[test]
-fn every_nums_rooted_tr_vector_round_trips_at_kind_1_and_reports_version_8() {
+fn every_nums_rooted_tr_vector_round_trips_at_kind_1_and_reports_version_1() {
     let vectors = nums_rooted_tr_vectors();
     // Derived from the live corpus, never hardcoded (today: 10). A filter
     // regression that starts matching nothing must fail LOUD here, not read
@@ -190,7 +190,7 @@ fn every_nums_rooted_tr_vector_round_trips_at_kind_1_and_reports_version_8() {
     for name in &vectors {
         iterated += 1;
         let d = kind1_from_vector(name);
-        assert_eq!(d.wire_version(), 8, "{name}");
+        assert_eq!(d.wire_version(), 1, "{name}");
         let (bytes, bits) = match encode_payload(&d) {
             Ok(v) => v,
             // SPEC §6 row 1 ONLY: a sortedmulti_a leaf
@@ -302,11 +302,11 @@ struct IdGolden {
     vectors: Vec<(String, String, String, String)>,
 }
 
-/// Step 2: stage 1a's committed golden, 65 4-tuples, byte-preserved. Do NOT
-/// regenerate it -- it is the pre-refactor baseline this stage must not
-/// silently move.
+/// Step 2: stage 1a's committed golden, 65 4-tuples, byte-preserved. It was
+/// regenerated once, by SPEC_versioning v0.1, which changed the ids of the
+/// NUMS `tr()` entries (the kind bit) and no other.
 #[test]
-fn every_existing_v4_identity_is_byte_preserved() {
+fn every_existing_identity_is_byte_preserved() {
     let g: IdGolden = serde_json::from_str(include_str!("golden/pre_refactor_ids.json")).unwrap();
     assert_eq!(
         g.count,

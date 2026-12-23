@@ -30,7 +30,6 @@ use miniscript::{
 use std::str::FromStr;
 use std::sync::Arc;
 
-use crate::header::Header;
 use crate::nums::{NUMS_H_POINT_X_ONLY_HEX, liana_unspendable_xpub};
 
 /// Convert an md1 [`Descriptor`] AST to a
@@ -46,7 +45,7 @@ use crate::nums::{NUMS_H_POINT_X_ONLY_HEX, liana_unspendable_xpub};
 ///
 /// - [`Error::NetworkRequiredForUnspendable`] when `d` carries a wire-kind-1
 ///   (Liana unspendable) internal key anywhere in its tree
-///   (`d.wire_version() == Header::WF_UNSPENDABLE_VERSION`) — its derived
+///   (`d.has_liana_key()`) — its derived
 ///   xpub's base58 prefix is network-dependent (SPEC §2 step 5), and this
 ///   network-less entry point refuses rather than silently guessing
 ///   mainnet. Call [`to_miniscript_descriptor_with_network`] instead.
@@ -66,10 +65,9 @@ pub fn to_miniscript_descriptor(
     // Step 3 (SPEC §4 / G-7): the network-less entry point delegates with
     // mainnet EXCEPT when `d` carries a wire-kind-1 internal key, in which
     // case guessing mainnet would silently render a mainnet xpub for a
-    // possibly-testnet wallet -- refuse instead. `wire_version()` is
-    // whole-tree (any `LianaUnspendable` node anywhere forces version 8), so
-    // this check alone covers every reachable position.
-    if d.wire_version() == Header::WF_UNSPENDABLE_VERSION {
+    // possibly-testnet wallet -- refuse instead. `has_liana_key()` walks the
+    // whole tree, so this check alone covers every reachable position.
+    if d.has_liana_key() {
         return Err(Error::NetworkRequiredForUnspendable);
     }
     to_miniscript_descriptor_with_network(d, chain, Network::Bitcoin)
@@ -424,7 +422,7 @@ fn build_descriptor_multi_public_key(
 pub fn to_miniscript_descriptor_multipath(
     d: &Descriptor,
 ) -> Result<miniscript::Descriptor<DescriptorPublicKey>, Error> {
-    if d.wire_version() == Header::WF_UNSPENDABLE_VERSION {
+    if d.has_liana_key() {
         return Err(Error::NetworkRequiredForUnspendable);
     }
     to_miniscript_descriptor_multipath_with_network(d, Network::Bitcoin)

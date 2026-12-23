@@ -221,3 +221,21 @@ fn r10_i19_nonzero_padding_stays_accepted() {
     assert_ne!(tampered, good);
     assert_eq!(result(&[tampered]), Ok(vec![0xA5]));
 }
+
+#[test]
+fn one_whole_extra_pad_symbol_is_not_a_byte_encoding() {
+    // Five, six and seven spare bits respectively. R10 above still permits
+    // arbitrary values in legitimate final pad bits.
+    for bytes in [5, 3, 1] {
+        let good = chunk(0x00abc, 1, 0, &vec![0xa5; bytes]);
+        let mut symbols = decode_string(&good).unwrap().data().to_vec();
+        symbols.push(0);
+        let extra = encode_5bit_to_string(&symbols).unwrap();
+        let want = mt_codec::Error::InvalidStringLength(extra.len() - 3);
+        assert_eq!(
+            mt_codec::pipeline::decode_chunk(&extra, None).unwrap_err(),
+            want
+        );
+        assert_eq!(decode(&[extra]).unwrap_err(), want);
+    }
+}

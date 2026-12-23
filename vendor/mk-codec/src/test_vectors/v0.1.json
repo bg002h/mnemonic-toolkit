@@ -520,7 +520,7 @@
     },
     {
       "description": "String-layer header `type` byte 0x02 is in the reserved range 0x02..=0x1F; decoders MUST reject (SPEC §2.5).",
-      "expected_error": "unsupported card type: 0x02",
+      "expected_error": "mk1 type 2 is not one this release reads (it reads 0, 1)",
       "input": {
         "strings": [
           "mk1qzqqqqqqqqqqqqqvy5namurdhk04"
@@ -588,28 +588,28 @@
       "name": "N11_cross_chunk_hash_mismatch"
     },
     {
-      "description": "Bytecode header has version=1; v0.1 only defines version=0.",
-      "expected_error": "unsupported version: 1",
+      "description": "String-layer header has version=1; v0.1 only defines version=0.",
+      "expected_error": "mk1 version 1 is not one this release reads (it reads 0)",
       "input": {
         "strings": [
-          "mk1qpzg69pqzqqu4l46hm02m0h0qvzg3vs7zqsrplj52329g4z52329g4z52329g4z52329g4z52329g4z52329g4z52spqc7yf5lnhne0dzrcq",
-          "mk1qpzg69ppu3e2uhvfj0nkp8hyauemx38khpye5yjexa9a7550sgjqnpdlqdy6tf3ryu0radee8hqq6"
+          "mk1ppzg69pqqsqu4l46hm02m0h0qvzg3vs7zqsrplj52329g4z52329g4z52329g4z52329g4z52329g4z52329g4z52spqc5kdrp27fcj745ly",
+          "mk1ppzg69ppu3e2uhvfj0nkp8hyauemx38khpye5yjexa9a7550sgjqnpdlq0y74taw4yzpx8xnl43pw"
         ],
-        "why": "SPEC §3.1 — version field bits 7..4 MUST be 0x0 in v0.1."
+        "why": "SPEC §2.5 — decoders MUST reject unknown versions."
       },
       "name": "N12_unsupported_version_v1"
     },
     {
-      "description": "Bytecode header has bit 3 (reserved) set (header byte 0x08).",
-      "expected_error": "reserved bits set in bytecode header",
+      "description": "Bytecode header has bit 1 (reserved) set (header byte 0x02).",
+      "expected_error": "mk1: reserved bits are not 0",
       "input": {
         "strings": [
-          "mk1qpzg69pqpqqu4l46hcpsfz9jrcgzqv872329g4z52329g4z52329g4z52329g4z52329g4z52329g4z5232qyr8yw2h96c28fupyjez8keaj",
-          "mk1qpzg69pp3xf7wcy7unhn8v6y76uynxsjtym5hh6j37pzgzv9hupkfsdugqeyvntkzj588t7"
+          "mk1qpzg69pqqgqu4l46hcpsfz9jrcgzqv872329g4z52329g4z52329g4z52329g4z52329g4z52329g4z5232qyr8yw2h96smzehfhc3vagpen",
+          "mk1qpzg69pp3xf7wcy7unhn8v6y76uynxsjtym5hh6j37pzgzv9hupe2sxl9clk8m3uet69jz5"
         ],
-        "why": "SPEC §3.1 — bits 0, 1, 3 are reserved and MUST be 0 in v0.1."
+        "why": "SPEC §3.1 — bits 0 and 1 are reserved and MUST be 0 in v0.1."
       },
-      "name": "N13_reserved_bits_set_bit3"
+      "name": "N13_reserved_bits_set_bit1"
     },
     {
       "description": "Bytecode declares stub_count=0; SPEC §4 rule 3 requires ≥ 1.",
@@ -715,6 +715,18 @@
         "why": "An empty `&[]` to `decode` has no chunks to process; this is the no-input-at-all case, distinct from header-types-disagree."
       },
       "name": "N23_empty_input"
+    },
+    {
+      "description": "Content version 1 in strings of version 0.",
+      "expected_error": "mk1: the strings say version 0 and their content says version 1",
+      "input": {
+        "strings": [
+          "mk1qpzg69pqpsqu4l46hm02m0h0qvzg3vs7zqsrplj52329g4z52329g4z52329g4z52329g4z52329g4z52329g4z52spqccyl0qfaacucdsvk",
+          "mk1qpzg69ppu3e2uhvfj0nkp8hyauemx38khpye5yjexa9a7550sgjqnpdlqdv6y5gyuhxcaz2nxtc98"
+        ],
+        "why": "SPEC §3.1 — the content version MUST be the version on the strings."
+      },
+      "name": "N24_content_version_differs"
     }
   ]
 }

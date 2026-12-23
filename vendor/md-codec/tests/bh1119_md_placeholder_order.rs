@@ -56,7 +56,7 @@ fn wsh_multi(indices: Vec<u8>) -> Node {
 
 #[test]
 fn e12_c2_identities_follow_the_canonical_spelling() {
-    let d = md_codec::decode::decode_md1_string("md1yppq2zcyxppgzcuqqcr8qpnypdll2zu").unwrap();
+    let d = md_codec::decode::decode_md1_string("md1pqggzskppsg2qk8qqxd8mprcu2rr2m5").unwrap();
     // N: D relabelled as e1's template parses.
     let mut n = d.clone();
     n.tree = wsh_multi(vec![1, 0]);
@@ -94,7 +94,7 @@ fn e12_c2_identities_follow_the_canonical_spelling() {
     );
     assert_eq!(
         hex(compute_md1_encoding_id(&n).unwrap().as_bytes()),
-        "a343d85c7e3fdc1a76a2b1adee39e2c0"
+        "fbae1980f1f33310507bef49ed80ea3c"
     );
     assert_eq!(
         hex(compute_wallet_policy_id(&n).unwrap().as_bytes()),

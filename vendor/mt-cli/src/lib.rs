@@ -25,6 +25,7 @@
 
 mod blocks;
 mod exit;
+mod gui_schema;
 mod input;
 mod locktime;
 mod node;
@@ -32,6 +33,7 @@ mod out;
 mod read_strings;
 mod refusal;
 mod report;
+mod stdio_contract;
 mod validate;
 
 mod cli;

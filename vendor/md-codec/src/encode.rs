@@ -5,7 +5,9 @@ use crate::error::Error;
 use crate::header::Header;
 use crate::origin_path::{PathDecl, PathDeclPaths};
 use crate::tlv::TlvSection;
-use crate::tree::{Body, InternalKey, Node, write_node};
+#[cfg(feature = "derive")]
+use crate::tree::InternalKey;
+use crate::tree::{Body, Node, write_node};
 use crate::use_site_path::UseSitePath;
 
 /// Top-level descriptor parsed/built from a v0.30 wire payload.
@@ -40,42 +42,26 @@ impl Descriptor {
         (32 - (self.n as u32).saturating_sub(1).leading_zeros()) as u8
     }
 
-    /// The minimum wire version that can express this tree (SPEC §3d).
-    /// NEVER a constant: identity.rs's two hash sites call write_node
-    /// directly, and a constant v4 would make kind 0 and kind 1 hash
-    /// identically while their addresses differ.
-    ///
-    /// CLOSED (stage 1b task 3): this function's return value used to be
-    /// able to outrun what `write_node`/`read_node` actually encoded — a
-    /// tree carrying `InternalKey::LianaUnspendable` returned 8 here (since
-    /// stage 1b task 2) while `Body::Tr`'s match arm (tree.rs) still wrote
-    /// the same v4 NUMS bit pattern for it that it wrote for `NumsPoint`,
-    /// because the kind bit didn't exist yet. Task 3 added it: `write_node`
-    /// now writes, and `read_node` now reads, a kind bit whenever
-    /// `wire_version() == Header::WF_UNSPENDABLE_VERSION`, so this
-    /// function's answer and the bytes `write_node` actually produces agree
-    /// again. A `LianaUnspendable` tree now round-trips through
-    /// `encode_md1_string` → `decode_md1_string` as `LianaUnspendable`, and
-    /// its chunk set reassembles cleanly through `split` → `reassemble`.
-    /// Version-4 bytes remain unchanged — stage 1a's byte-equality gate
-    /// still proves it over all 65 vendored vectors, none of which carry
-    /// `LianaUnspendable`.
+    /// The wire version of this descriptor's card: [`Header::VERSION`].
     pub fn wire_version(&self) -> u8 {
-        fn needs_v8(n: &Node) -> bool {
+        Header::VERSION
+    }
+
+    /// `true` when any `tr()` in the tree has Liana's unspendable internal key,
+    /// whose rendering depends on the network.
+    #[cfg(feature = "derive")]
+    pub(crate) fn has_liana_key(&self) -> bool {
+        fn has(n: &Node) -> bool {
             match &n.body {
                 Body::Tr { internal_key, tree } => {
                     *internal_key == InternalKey::LianaUnspendable
-                        || tree.as_deref().is_some_and(needs_v8)
+                        || tree.as_deref().is_some_and(has)
                 }
-                Body::Children(cs) | Body::Variable { children: cs, .. } => cs.iter().any(needs_v8),
+                Body::Children(cs) | Body::Variable { children: cs, .. } => cs.iter().any(has),
                 _ => false,
             }
         }
-        if needs_v8(&self.tree) {
-            Header::WF_UNSPENDABLE_VERSION
-        } else {
-            Header::WF_REDESIGN_VERSION
-        }
+        has(&self.tree)
     }
 
     /// Returns `true` iff this descriptor is in **wallet-policy mode** per
@@ -148,7 +134,17 @@ impl Descriptor {
 /// check is the decoder's: it does not type-check the miniscript.
 /// [`encode_payload_unadmitted`] does not run this check.
 pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
-    encode_payload_inner(d, Admission::Enforce, None)
+    refuse_unknown_field(d)?;
+    encode_payload_inner(d, Admission::Enforce)
+}
+
+/// No writer of a card writes a field this release does not know: it cannot
+/// know what it copies (SPEC_versioning section 5).
+fn refuse_unknown_field(d: &Descriptor) -> Result<(), Error> {
+    match d.tlv.unknown.first() {
+        Some((tag, _, _)) => Err(Error::UnknownTlv { tag: *tag }),
+        None => Ok(()),
+    }
 }
 
 /// Which checks `encode_payload_inner` runs. It changes NOTHING about the bytes
@@ -188,7 +184,7 @@ pub(crate) enum Admission {
 /// errors (a malformed tree, an over-long path) still surface, because those
 /// come from the writers themselves, not from the admission rules.
 pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
-    encode_payload_inner(d, Admission::SkipPolicy, None)
+    encode_payload_inner(d, Admission::SkipPolicy)
 }
 
 /// Serialise a card applying NO admission policy -- for COMPARISON, HASHING
@@ -217,26 +213,11 @@ pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, us
 /// stays the caller's job. Use the checked writers in `crate::authoring`
 /// for new backups.
 pub fn encode_payload_unadmitted(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
-    encode_payload_inner(d, Admission::SkipPolicy, None)
+    refuse_unknown_field(d)?;
+    encode_payload_inner(d, Admission::SkipPolicy)
 }
 
-/// `forced_version`, when `Some`, overrides the wire version this call
-/// writes (both the header field and the version threaded into
-/// `write_node`) instead of deriving it from `d.wire_version()`. `None` —
-/// every real caller — writes the minimal version the tree needs, exactly
-/// as before this parameter existed.
-///
-/// This is what lets [`crate::validate::validate_minimal_wire_version`]
-/// (SPEC §6 row 6) be tested at all: no *public* API can construct a
-/// non-minimal version (`encode_payload`/`encode_payload_for_identity` both
-/// pass `None`), so the refusal is otherwise unreachable and its test would
-/// be vacuous. See `encode_payload_at_forced_version` below, `#[cfg(test)]`
-/// only.
-fn encode_payload_inner(
-    d: &Descriptor,
-    admission: Admission,
-    forced_version: Option<u8>,
-) -> Result<(Vec<u8>, usize), Error> {
+fn encode_payload_inner(d: &Descriptor, admission: Admission) -> Result<(Vec<u8>, usize), Error> {
     let mut d_canonical = d.clone();
     crate::canonicalize::canonicalize_placeholder_indices(&mut d_canonical)?;
     let d = &d_canonical;
@@ -249,7 +230,6 @@ fn encode_payload_inner(
             crate::validate::validate_tap_script_tree(t)?;
         }
     }
-    let version = forced_version.unwrap_or_else(|| d.wire_version());
     // F-217: refuse to MINT a card that declares one key origin for two
     // different keys. Enforced on encode rather than on decode, deliberately:
     // this stops new impossible cards without making already-written ones
@@ -265,24 +245,23 @@ fn encode_payload_inner(
         // F-218: refuse to mint a policy that names more cosigners than it has.
         crate::validate::validate_no_duplicate_key_slots(d)?;
         // Stage 1b task 7 / SPEC §6: the wire-kind-1 (Liana unspendable)
-        // structural refusals, plus the minimum-version rule. Not in
+        // structural refusals. Not in
         // `decode_payload_with_opts` -- a refusal there would make existing
         // plates unreadable, the exact regression this function's own doc
         // comment (above) documents for F-217/F-218.
         crate::validate::validate_unspendable_shape(d)?;
-        crate::validate::validate_minimal_wire_version(d, version)?;
     }
 
     let mut w = BitWriter::new();
     let header = Header {
-        version,
+        version: Header::VERSION,
         divergent_paths: matches!(d.path_decl.paths, PathDeclPaths::Divergent(_)),
     };
     header.write(&mut w);
     d.path_decl.write(&mut w)?;
     d.use_site_path.write(&mut w)?;
     let kiw = d.key_index_width();
-    write_node(&mut w, &d.tree, kiw, version)?;
+    write_node(&mut w, &d.tree, kiw)?;
     d.tlv.write(&mut w, kiw)?;
     let total_bits = w.bit_len();
     let bytes = w.into_bytes();
@@ -296,21 +275,6 @@ fn encode_payload_inner(
         )?;
     }
     Ok((bytes, total_bits))
-}
-
-/// Test-only hook forcing a NON-MINIMAL wire version past what
-/// `Descriptor::wire_version()` would choose — the only way to make SPEC §6
-/// row 6's `NonMinimalWireVersion` refusal observable at all, since every
-/// real encoder path derives its version from the tree itself (see
-/// `encode_payload_inner`'s doc comment). Always runs under
-/// `Admission::Enforce`; a caller wanting to skip policy has
-/// `encode_payload_for_identity` already.
-#[cfg(test)]
-pub(crate) fn encode_payload_at_forced_version(
-    d: &Descriptor,
-    version: u8,
-) -> Result<(Vec<u8>, usize), Error> {
-    encode_payload_inner(d, Admission::Enforce, Some(version))
 }
 
 /// True for any character treated as a display separator on intake: ALL Unicode
@@ -354,15 +318,15 @@ pub fn strip_display_separators(s: &str) -> String {
 ///
 /// ```
 /// #[allow(deprecated)]
-/// let g = md_codec::encode::render_codex32_grouped("md1yqpqqxqq8xtwhw4xwn4qh", 4);
-/// assert_eq!(g, "md1y-qpqq-xqq8-xtwh-w4xw-n4qh");
+/// let g = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
+/// assert_eq!(g, "md1p-qqgq-psqw-3qj3-kpgc-eney");
 /// ```
 ///
 /// Calling it is a `deprecated` warning:
 ///
 /// ```compile_fail
 /// #![deny(deprecated)]
-/// let _ = md_codec::encode::render_codex32_grouped("md1yqpqqxqq8xtwhw4xwn4qh", 4);
+/// let _ = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
 /// ```
 #[deprecated(
     note = "display grouping is whitespace-only across the constellation; use render_grouped(s, group_size, ' ')"
@@ -489,6 +453,7 @@ mod unspendable_shape_tests {
     use crate::origin_path::OriginPath;
     use crate::tag::Tag;
     use crate::tlv::TlvSection;
+    use crate::tree::InternalKey;
 
     /// A kind-1 tr whose taptree contains a `sortedmulti_a` leaf, built
     /// directly from `Node`/`Body` -- `tests/common/` (where
@@ -585,53 +550,11 @@ mod unspendable_shape_tests {
             Err(Error::UnspendableWithSortedMultiA)
         ));
         let (bytes, bits) =
-            encode_payload_inner(&d, Admission::SkipPolicy, None).expect("mint-bypass encode");
+            encode_payload_inner(&d, Admission::SkipPolicy).expect("mint-bypass encode");
         assert_eq!(
             decode_payload(&bytes, bits).expect("a mint-side refusal reached decode"),
             d,
             "round-trip EQUALITY, not just is_ok() -- Task 3's kind bit means this now holds"
         );
-    }
-
-    /// A kind-0 (`NumsPoint`) root `tr()` -- no `LianaUnspendable` anywhere
-    /// in the tree -- with one placeholder leaf so `n=1`'s `@0` is
-    /// referenced (an unreferenced placeholder is `PlaceholderNotReferenced`,
-    /// a different, earlier check).
-    fn all_nums_tr() -> Descriptor {
-        Descriptor {
-            n: 1,
-            path_decl: PathDecl {
-                n: 1,
-                paths: PathDeclPaths::Shared(OriginPath { components: vec![] }),
-            },
-            use_site_path: UseSitePath::standard_multipath(),
-            tree: Node {
-                tag: Tag::Tr,
-                body: Body::Tr {
-                    internal_key: InternalKey::NumsPoint,
-                    tree: Some(Box::new(Node {
-                        tag: Tag::PkK,
-                        body: Body::KeyArg { index: 0 },
-                    })),
-                },
-            },
-            tlv: TlvSection::new_empty(),
-        }
-    }
-
-    /// SPEC §6 row 6, the minimum-version rule: forcing version 8 on a tree
-    /// with no kind-1 node anywhere must be refused at ENCODE. No public API
-    /// lets a caller pick a non-minimal version -- `encode_payload_at_forced_version`
-    /// is the `#[cfg(test)]`-only hook that makes this refusal observable at
-    /// all (see its own doc comment).
-    #[test]
-    fn version_8_with_no_kind_1_node_is_refused_at_encode() {
-        assert!(matches!(
-            encode_payload_at_forced_version(&all_nums_tr(), 8),
-            Err(Error::NonMinimalWireVersion {
-                got: 8,
-                minimal: Header::WF_REDESIGN_VERSION
-            })
-        ));
     }
 }

@@ -1244,7 +1244,7 @@ mod derive_feature_tests {
 
     /// `wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*))` at `--path bip48`: valid
     /// miniscript with a complete walk.
-    const MULTI_2_OF_2: &str = "md1ypfdsssj5qqcyxppggah9rg9v9gjh4";
+    const MULTI_2_OF_2: &str = "md1pq2tvyyy4qqxppsg2l3zya7xsu4njw";
 
     #[test]
     fn a_typed_card_is_summarised_only_when_the_type_rule_can_run() {

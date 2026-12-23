@@ -630,3 +630,143 @@ fn bh1119_mt_e8_unanswered_input_sum_overflow_prints_no_fee_figure() {
         r.err
     );
 }
+
+/// A null gettxout is a successful lookup with no UTXO. The claimed
+/// amounts still appear individually, but their sum cannot yield a fee.
+#[test]
+fn mt18_null_claimed_overflow_keeps_both_claims_and_fee_unknown() {
+    let stub = common::node_stub("", &[]);
+    let r = encode_offline_with(E8_PSBT, stub.path().to_str().unwrap());
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    assert!(r.err.contains("STATUS    PENDING"), "{}", r.err);
+    assert_eq!(
+        r.err.matches("PSBT-CLAIMED — unverified").count(),
+        2,
+        "{}",
+        r.err
+    );
+    let fees: Vec<_> = r
+        .err
+        .lines()
+        .filter(|l| l.starts_with("FEE       "))
+        .collect();
+    assert_eq!(fees.len(), 1, "{}", r.err);
+    assert!(fees[0].starts_with("FEE       UNKNOWN"), "{}", r.err);
+    assert!(!r.err.contains("WARNING: fee rate is"), "{}", r.err);
+}
+
+#[test]
+fn encode_warns_about_a_source_script_match_in_a_bound_parent() {
+    let (_, vout) = legacy_parent();
+    let r = encode_offline(&legacy_psbt(&[vout], None, false), &[]);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    assert!(
+        r.err
+            .contains("WARNING: output 0 matches input 0's script in its previous transaction."),
+        "{}",
+        r.err
+    );
+    assert!(!r.out.is_empty());
+}
+
+#[test]
+fn encode_warns_only_below_the_script_specific_dust_threshold() {
+    // This is the existing transaction-shape fixture. mt does not verify
+    // signatures. These edited amounts test warnings, not broadcastability.
+    for below in [false, true] {
+        let raw = mutated_raw_hex(|tx| {
+            let out = &mut tx.output[0];
+            let threshold = out.script_pubkey.minimal_non_dust().to_sat();
+            assert!(threshold > 0);
+            out.value = bitcoin::Amount::from_sat(threshold - u64::from(below));
+            tx.output.push(bitcoin::TxOut {
+                value: bitcoin::Amount::ZERO,
+                script_pubkey: bitcoin::ScriptBuf::new_op_return([]),
+            });
+        });
+        let r = encode_offline(&raw, &[]);
+        assert_eq!(r.code, Some(0), "{}", r.err);
+        assert_eq!(
+            r.err.contains("WARNING: possible dust at output 0"),
+            below,
+            "{}",
+            r.err
+        );
+        assert!(!r.err.contains("possible dust at output 1"), "{}", r.err);
+        // N13-dust: the body names Core's policy and the 3 sat/vB, not a library.
+        let flat = r.err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            flat.contains("Bitcoin Core's default relay policy (dust relay fee 3 sat/vB) treats this output as dust"),
+            below,
+            "{}",
+            r.err
+        );
+        assert!(
+            !flat.contains("the library's default dust policy"),
+            "{}",
+            r.err
+        );
+        assert_eq!(
+            flat.contains("Relay policy can change."),
+            below,
+            "{}",
+            r.err
+        );
+        assert!(!r.err.contains("WARNING: fee rate is"), "{}", r.err);
+        assert!(!r.out.is_empty());
+    }
+}
+
+/// N11, no node: a raw transaction with no values keeps the node remedy
+/// (there is no node to have answered).
+#[test]
+fn raw_transaction_without_a_node_keeps_the_node_reachable_remedy() {
+    let raw = mutated_raw_hex(|_| {});
+    let r = encode_offline(&raw, &[]);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    let flat = r.err.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("Supply the values with --input-value <index>:<amount>, or re-run with a node reachable so mt can fetch them. (§8.2e)"),
+        "{}",
+        r.err
+    );
+    assert!(
+        !flat.contains("encode the signed PSBT instead"),
+        "{}",
+        r.err
+    );
+}
+
+/// N13-dust (plants n13-dust-nzero, n13-dust-swapnums): the dust output is the
+/// SECOND one; the headline carries its value, the body the threshold.
+#[test]
+fn dust_warning_names_the_dust_output_its_value_and_the_threshold() {
+    let mut idx = 0;
+    let mut threshold = 0;
+    let raw = mutated_raw_hex(|tx| {
+        let script = tx.output[0].script_pubkey.clone();
+        threshold = script.minimal_non_dust().to_sat();
+        idx = tx.output.len();
+        tx.output.push(bitcoin::TxOut {
+            value: bitcoin::Amount::from_sat(threshold - 1),
+            script_pubkey: script,
+        });
+    });
+    let r = encode_offline(&raw, &[]);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    assert!(
+        r.err.contains(&format!(
+            "WARNING: possible dust at output {idx} ({} sat).",
+            threshold - 1
+        )),
+        "{}",
+        r.err
+    );
+    let flat = r.err.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains(&format!("Below {threshold} sat, Bitcoin Core's")),
+        "{}",
+        r.err
+    );
+    assert!(!r.err.contains("possible dust at output 0"), "{}", r.err);
+}

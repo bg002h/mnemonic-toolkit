@@ -334,14 +334,80 @@ pub fn low_fee_warning(tx: &Transaction, input_values: &[Option<u64>]) -> Option
         return None;
     }
     Some(Warning::new(
-        format!("fee rate is {rate:.1} sat/vB."),
+        format!("fee rate is {rate:.1} sat/vB ({fee} sat over {vb} vB)."),
         "This transaction may be engraved and then sit for years. A fee has to be \
          high enough to motivate a miner AT THE TIME IT IS BROADCAST, and nobody \
-         knows what that will be. If it turns out too low, the holder may need \
-         CPFP -- spending one of this transaction's outputs with a high-fee child, \
-         which needs no key from the signer -- or out-of-band submission directly \
-         to a miner, which bypasses relay policy entirely.",
+         knows what that will be. The rate uses the input values in the report; \
+         check any marked CLAIMED. If this transaction has not been broadcast, the \
+         signers can rebuild it at a higher fee and re-sign it before you engrave \
+         it. If the fee turns out too low later, the holder may need CPFP -- \
+         spending one of this transaction's outputs with a high-fee child, which \
+         needs a key for that output but none from the original signers; the fee \
+         and size above give the combined rate -- or out-of-band submission \
+         directly to a miner, which bypasses relay policy entirely. Neither is \
+         guaranteed.",
     ))
+}
+
+/// An encode-time estimate from the script and Bitcoin Core's default dust
+/// relay fee (3 sat/vB). Relay policy can change. This never sets a refusal threshold.
+pub fn dust_warnings(tx: &Transaction) -> impl Iterator<Item = Warning> + '_ {
+    tx.output.iter().enumerate().filter_map(|(n, o)| {
+        let threshold = o.script_pubkey.minimal_non_dust();
+        if o.value >= threshold {
+            return None;
+        }
+        Some(Warning::new(
+            format!("possible dust at output {n} ({} sat).", o.value.to_sat()),
+            format!(
+                "Below {} sat, Bitcoin Core's default relay policy (dust relay fee \
+                 3 sat/vB) treats this output as dust, and a node may refuse to relay \
+                 this transaction. Check the output with the signing wallet before \
+                 engraving. Relay policy can change.",
+                threshold.to_sat()
+            ),
+        ))
+    })
+}
+
+/// Call after `non_witness_utxo_guard` has checked every full parent.
+/// Exact script reuse is observable even though wallet ownership is unknown.
+/// As with input values, prefer the full parent to the witness record.
+pub fn source_script_warnings(psbt: &bitcoin::Psbt) -> Vec<Warning> {
+    let tx = &psbt.unsigned_tx;
+    let mut sources = std::collections::BTreeMap::new();
+    for (n, (txin, input)) in tx.input.iter().zip(&psbt.inputs).enumerate() {
+        if let Some(parent) = &input.non_witness_utxo {
+            if let Some(prev) = parent.output.get(txin.previous_output.vout as usize) {
+                // A bound match takes precedence over an earlier claimed one.
+                sources.insert(
+                    prev.script_pubkey.as_bytes(),
+                    (n, "in its previous transaction"),
+                );
+            }
+        } else if let Some(prev) = &input.witness_utxo {
+            sources
+                .entry(prev.script_pubkey.as_bytes())
+                .or_insert((n, "as claimed by the PSBT"));
+        }
+    }
+    tx.output
+        .iter()
+        .enumerate()
+        .filter_map(|(n, o)| {
+            let (input, source) = sources.get(o.script_pubkey.as_bytes())?;
+            Some(Warning::new(
+                format!("output {n} matches input {input}'s script {source}."),
+                format!(
+                    "This may send {} sat back to the source. If the source wallet \
+                     becomes unavailable, that amount may be inaccessible. Check the \
+                     intended recipient and recovery path before engraving. Script \
+                     equality alone cannot identify a wallet or detect other change.",
+                    o.value.to_sat()
+                ),
+            ))
+        })
+        .collect()
 }
 
 // ── §8.2d — non_witness_utxo must hash to the input's txid ───────────────────
@@ -1610,8 +1676,9 @@ pub fn file_mode_warning(path: Option<&std::path::Path>) -> Option<Warning> {
     // saying "a FIFO or a TTY is not a file whose mode means anything here" --
     // and §8.2h's comment, a few dozen lines below, records the measurement that
     // contradicts it: a NAMED fifo carries a mode (`mkfifo` gives 0666) and a
-    // third party reading it really does receive the bytes. Only the ANONYMOUS
-    // pipe behind `|` is 0600, which the mode test passes on its own. The
+    // third party reading it really does receive the bytes. The ANONYMOUS pipe
+    // behind `|` has no name, so nobody can open it: Linux gives it 0600 and
+    // passes the mode test, macOS gives 0660 with st_nlink 0 and io-lib exempts it. The
     // correction was made to the refusal at R0 round 0 and never to the warning
     // that shares its mask; this is that ruling reaching its second site.
     //
@@ -1681,8 +1748,9 @@ pub fn file_mode_warning(path: Option<&std::path::Path>) -> Option<Warning> {
 /// first version asked `is_file()`, and this comment claimed a FIFO "is not a
 /// file whose mode means anything". **Measured false:** a NAMED fifo carries a
 /// mode (`mkfifo` gives 0666) and a third party reading it really does receive
-/// the bytes. Only the ANONYMOUS pipe behind `|` is 0600, which the mode test
-/// passes on its own.
+/// the bytes. The ANONYMOUS pipe behind `|` has no name, so nobody can open it:
+/// Linux gives it 0600 and the mode test passes it; macOS gives 0660 with
+/// st_nlink 0 and io-lib exempts a FIFO with st_nlink 0.
 ///
 /// **CHARACTER DEVICES ARE EXEMPT, and that exemption is load-bearing:**
 /// `/dev/null` is mode **0666**, so a mode-only check would refuse
@@ -1808,8 +1876,9 @@ pub fn world_readable_stdout_guard(
 ///
 /// The mode is taken from [`mnemonic_io_lib::fd::stdout_mode`], so the char
 /// device exemption and the fail-open on a failed `fstat` are the shared ones —
-/// a terminal and `/dev/null` persist nothing, and an ANONYMOUS pipe is 0600, so
-/// the documented pipeline stays silent.
+/// a terminal and `/dev/null` persist nothing, and an ANONYMOUS pipe has no name
+/// (0600 on Linux; 0660 with st_nlink 0 on macOS, exempt), so the documented
+/// pipeline stays silent.
 ///
 /// The wording is DERIVED (F-260), so this new site does not reintroduce the
 /// defect the other two just lost.
@@ -2300,6 +2369,48 @@ fn thousands(n: u64) -> String {
     out
 }
 
+/// io-lib 0.1.5 writes a stream alias through the descriptor, but compares
+/// it by path. On macOS fdesc paths need not identify the underlying file.
+/// Use the writer's alias rules and compare the open regular file instead.
+#[cfg(unix)]
+fn stream_output_matches(fd: i32, input: mnemonic_io_lib::write::Endpoint<'_>) -> bool {
+    use mnemonic_io_lib::write::Endpoint;
+    use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+    use std::os::unix::fs::MetadataExt;
+
+    fn descriptor_metadata(fd: i32) -> Option<std::fs::Metadata> {
+        let owned = match fd {
+            0 => std::io::stdin().as_fd().try_clone_to_owned().ok()?,
+            1 => std::io::stdout().as_fd().try_clone_to_owned().ok()?,
+            2 => std::io::stderr().as_fd().try_clone_to_owned().ok()?,
+            _ => {
+                // SAFETY: this fcntl command takes an integer minimum fd.
+                // An invalid descriptor returns -1. Never own the caller's fd.
+                let dup = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 3) };
+                if dup < 0 {
+                    return None;
+                }
+                // SAFETY: fcntl returned a fresh descriptor owned here.
+                unsafe { OwnedFd::from_raw_fd(dup) }
+            }
+        };
+        std::fs::File::from(owned).metadata().ok()
+    }
+
+    let Some(out) = descriptor_metadata(fd).filter(|m| m.is_file()) else {
+        return false;
+    };
+    let source = match input {
+        Endpoint::Stdin => descriptor_metadata(0),
+        Endpoint::Stdout => descriptor_metadata(1),
+        Endpoint::Path(p) => match crate::stdio_contract::stdio_alias_of(p) {
+            Some(n) => descriptor_metadata(n),
+            None => std::fs::metadata(p).ok(),
+        },
+    };
+    source.is_some_and(|m| m.is_file() && m.dev() == out.dev() && m.ino() == out.ino())
+}
+
 /// §8.2i — the output is never one of the inputs (FIX_bh1119_mt_output_writes
 /// Q1). `output` is `encode`'s or `repair`'s `--out` (else standard output) or
 /// the standard output of `decode` and `inspect`; `input` is `--in`, else standard input, or
@@ -2315,7 +2426,23 @@ pub fn same_file_guard(
     let Some(input) = input else {
         return Ok(());
     };
-    if same_file(output, &[input]).is_none() {
+    // A stream alias is decided ONLY by the descriptor comparison (N1-a, as
+    // md's S3): it is never also run through `same_file`, so Linux CI runs the
+    // code macOS runs. A descriptor that cannot be duplicated is no match.
+    // Every other output keeps the library's `same_file`.
+    #[cfg(unix)]
+    let alias = match output {
+        Endpoint::Path(p) => crate::stdio_contract::stdio_alias_of(p),
+        _ => None,
+    };
+    #[cfg(not(unix))]
+    let alias: Option<i32> = None;
+    let same = match alias {
+        #[cfg(unix)]
+        Some(fd) => stream_output_matches(fd, input),
+        _ => same_file(output, &[input]).is_some(),
+    };
+    if !same {
         return Ok(());
     }
     let name = |e: &Endpoint<'_>, flag: &str, std_name: &str| match e {

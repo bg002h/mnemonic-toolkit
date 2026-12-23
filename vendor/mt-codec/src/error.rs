@@ -9,6 +9,22 @@ use thiserror::Error;
 /// What can go wrong reading or writing `mt1`.
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 pub enum Error {
+    /// The transaction id must be a complete hexadecimal display string.
+    #[error("expected a transaction id of 64 hexadecimal characters (received {len} bytes)")]
+    InvalidTxid {
+        /// Length of the supplied input, without echoing its contents.
+        len: usize,
+    },
+
+    /// A symbol supplied to the BCH encoder does not fit in five bits.
+    #[error("symbol {value} at data-part offset {position} is outside 0..=31")]
+    InvalidSymbol {
+        /// Zero-based symbol offset.
+        position: usize,
+        /// Supplied symbol value.
+        value: u8,
+    },
+
     /// A character outside bech32's alphabet. `1`, `b`, `i` and `o` are absent
     /// from the charset precisely because they are confusable when engraved.
     ///
@@ -54,8 +70,9 @@ pub enum Error {
         budget: usize,
     },
 
-    /// A wire `version` this build does not know.
-    #[error("unknown wire version {found}; this build understands {known}")]
+    /// A wire `version` this build does not read, on a string whose checksum
+    /// holds.
+    #[error("mt1 version {found} is not one this release reads (it reads {known})")]
     UnknownVersion {
         /// The version read from the header.
         found: u8,

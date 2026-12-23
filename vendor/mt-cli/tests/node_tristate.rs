@@ -198,6 +198,13 @@ fn bh1119_mt_c1_failed_gettxout_encode_warns_and_proceeds() {
         !e.contains("no bitcoind reachable"),
         "a node WAS reachable:\n{e}"
     );
+    // MT-11 (W2 hint): the node remedy no longer says "still starting up".
+    let flat = e.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("Check the node and its replies, then run mt again;"),
+        "{e}"
+    );
+    assert!(!flat.contains("still starting up"), "{e}");
 }
 
 /// C1: a `gettxout` reply that exits 0 but carries no readable `value` is no
@@ -640,6 +647,33 @@ fn bh1119_mt_c1_txindex_state_read_before_own_question_encode() {
     let s = index_syncs_after_own_question();
     let (rc, o, e) = run("encode", &s, &[]);
     assert_index_not_synced_encode(rc, &o, &e, "index synced after the own question");
+    assert!(e.contains(STATUS_INDEX_NOT_SYNCED), "{e}");
+    assert!(!e.contains("STATUS    DEAD"), "{e}");
+}
+
+#[test]
+fn encode_missing_parent_without_index_warns_before_cutting() {
+    let s = stub("  getindexinfo) echo '{}' ;;\n  gettxout) exit 0 ;;");
+    let (rc, o, e) = run("encode", &s, &[]);
+    assert_eq!(rc, Some(0), "{e}");
+    assert!(!o.is_empty());
+    // N9 headline, then Astra's body.
+    assert!(
+        e.contains("input status UNKNOWN: without a synced transaction index the node could not find an input's parent."),
+        "{e}"
+    );
+    assert!(e.contains("Do not build a replacement"), "{e}");
+    // N11, node answered: the PSBT remedy replaces the node remedy.
+    let flat = e.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("or encode the signed PSBT instead if it carries them. (§8.2e)"),
+        "{e}"
+    );
+    assert!(
+        !flat.contains("verify each input against its parent"),
+        "{e}"
+    );
+    assert!(!flat.contains("re-run with a node reachable"), "{e}");
 }
 
 /// N6 order 5 before 6 (review r1 M-1): an unanswered input outranks the
@@ -729,4 +763,75 @@ fn bh1119_mt_median_time_exponent_reply_is_not_1970() {
 fn bh1119_mt_median_time_integer_reply_is_read() {
     let row = locktime_row_with(r#"{"chain": "regtest", "mediantime": 1700000000}"#, 0);
     assert!(row.contains("current MTP 2023-11-14T22:13Z"), "{row}");
+}
+
+#[test]
+fn own_confirmation_after_the_initial_read_prevents_a_false_dead_verdict() {
+    let (own, _) = fixture_txids(&base());
+    for verb in ["encode", "inspect"] {
+        let s = stub(&format!(
+            "  gettxout) exit 0 ;;\n  getrawtransaction)\n    case \"$arg1\" in\n      {}*) if [ ! -e \"$0.asked\" ]; then : > \"$0.asked\";exit 5;fi ;;\n    esac\n    echo '{CONFIRMED}' ;;",
+            &own[..16]
+        ));
+        let (rc, o, e) = run(verb, &s, &[]);
+        assert_eq!(rc, Some(0), "{e}");
+        let display = if verb == "encode" { e } else { o };
+        assert!(display.contains("SPENT — ALREADY CONFIRMED"), "{display}");
+        assert!(!display.contains("STATUS    DEAD"), "{display}");
+    }
+}
+
+/// N9 negative (plant n9-ignoreindex: `unknown_parent |= NotFound` without `&& !txindex`):
+/// a SYNCED index that cannot find the parent means PENDING, and the UNKNOWN
+/// warning ("without a synced transaction index") would be a false statement.
+#[test]
+fn encode_missing_parent_with_a_synced_index_does_not_warn_unknown() {
+    let s = stub("  gettxout) exit 0 ;;");
+    let (rc, o, e) = run("encode", &s, &[]);
+    assert_eq!(rc, Some(0), "{e}");
+    assert!(!o.is_empty());
+    assert!(!e.contains("input status UNKNOWN"), "{e}");
+    assert!(!e.contains("Do not build a replacement"), "{e}");
+}
+
+/// MT-08 (plants mt08-nocache-txout, mt08-nocache-confirmed): encode's printed
+/// report must carry the readings its decision used. gettxout answers null the
+/// first time and a value afterwards; the own transaction is "not found" the
+/// first time and confirmed afterwards.
+#[test]
+fn encode_report_carries_the_readings_its_decision_used() {
+    let (own, _) = fixture_txids(&base());
+    let s = stub(&format!(
+        "  gettxout)\n    if [ -e \"$0.g-$arg1\" ]; then echo '{{\"value\": 3.00000000, \"scriptPubKey\": {{}}}}'; else : > \"$0.g-$arg1\"; exit 0; fi ;;\n  getrawtransaction)\n    case \"$arg1\" in\n      {}*) if [ -e \"$0.own\" ]; then echo '{CONFIRMED}'; exit 0; else : > \"$0.own\"; exit 5; fi ;;\n    esac\n    exit 5 ;;",
+        &own[..16]
+    ));
+    let (rc, o, e) = run("encode", &s, &[]);
+    assert_eq!(rc, Some(0), "{e}");
+    assert!(!o.is_empty());
+    assert!(e.contains("STATUS    PENDING"), "{e}");
+    assert!(!e.contains("ALREADY CONFIRMED"), "{e}");
+    assert!(!e.contains("from node"), "{e}");
+}
+
+/// MT-10 (plants mt10-enc-unanswered, mt10-rep-unanswered): the recheck of the
+/// own transaction itself fails. The node gave no answer, so the verdict is
+/// "unanswered", never DEAD, never a spent-input refusal.
+#[test]
+fn an_unanswered_own_recheck_is_not_dead() {
+    let (own, _) = fixture_txids(&base());
+    for verb in ["encode", "inspect"] {
+        let s = stub(&format!(
+            "  gettxout) exit 0 ;;\n  getrawtransaction)\n    case \"$arg1\" in\n      {}*) if [ ! -e \"$0.asked\" ]; then : > \"$0.asked\"; exit 5; fi; exit 1 ;;\n    esac\n    echo '{CONFIRMED}' ;;",
+            &own[..16]
+        ));
+        let (rc, o, e) = run(verb, &s, &[]);
+        assert_eq!(rc, Some(IO), "{verb}: {e}");
+        assert!(!e.contains("REFUSED"), "{verb}: {e}");
+        if verb == "encode" {
+            assert!(!o.trim().is_empty(), "no strings produced");
+            assert!(e.contains(ENCODE_UNANSWERED_HEADLINE), "{e}");
+        } else {
+            assert_unanswered_inspect(&o, "an unanswered own recheck");
+        }
+    }
 }

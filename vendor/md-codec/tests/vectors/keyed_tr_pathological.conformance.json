@@ -109,10 +109,10 @@
       "xpub": "xpub6DkyqSfHVB9mjk1MyTSUcHH1YCu6tL18b2sD36stDRdd8TfX6gL2r2scLsc42MZqZxVFJhvh5mzZyCQve4WbeKGUhzkvxuvqnWiWkB4ZNNE"
     }
   ],
-  "md1_encoding_id": "134ced9acfae98d8928295d5d32b5a66",
+  "md1_encoding_id": "6ae54754bcbb1098cfecf7ed4aa1c0eb",
   "name": "keyed_tr_pathological",
   "path": null,
   "template": "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@0/48'/0'/0'/2'/<0;1>/*,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))),{and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@3/48'/0'/3'/2'/<0;1>/*,@4/48'/0'/4'/2'/<0;1>/*,@5/48'/0'/5'/2'/<0;1>/*))),{and_v(v:older(65535),multi_a(2,@6/48'/0'/6'/2'/<0;1>/*,@7/48'/0'/7'/2'/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@8/48'/0'/8'/2'/<0;1>/*,@9/48'/0'/9'/2'/<0;1>/*,@10/48'/0'/10'/2'/<0;1>/*))}}})",
-  "wallet_descriptor_template_id": "44ad26a19b53048b6ff8957359a30c31",
-  "wallet_policy_id": "3a07603d8942ea8491db0ef8a4b64626"
+  "wallet_descriptor_template_id": "0058e6495412d26e393f14974368c97b",
+  "wallet_policy_id": "030231272f238fc251faa124e039114d"
 }

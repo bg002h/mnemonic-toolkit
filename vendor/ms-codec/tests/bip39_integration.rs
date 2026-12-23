@@ -18,13 +18,14 @@ fn bip39_12_word_round_trip_english() {
 
     let (tag, recovered_payload) = decode(&s).unwrap();
     assert_eq!(tag, Tag::ENTR);
-    let Payload::Entr(recovered_entropy) = recovered_payload else {
-        panic!("expected Payload::Entr after decode");
-    };
-    assert_eq!(recovered_entropy, entropy);
+    let (recovered_entropy, language) = recovered_payload
+        .into_entropy()
+        .expect("expected seed entropy after decode");
+    assert_eq!(language, None, "an Entr card carries no language byte");
+    assert_eq!(*recovered_entropy, entropy);
 
     let recovered_mnemonic =
-        Mnemonic::from_entropy_in(Language::English, &recovered_entropy).unwrap();
+        Mnemonic::from_entropy_in(Language::English, &recovered_entropy[..]).unwrap();
     assert_eq!(recovered_mnemonic.to_string(), phrase);
 }
 
@@ -42,13 +43,14 @@ fn bip39_24_word_round_trip_english() {
     assert_eq!(s.len(), 75);
 
     let (_tag, recovered_payload) = decode(&s).unwrap();
-    let Payload::Entr(recovered_entropy) = recovered_payload else {
-        panic!("expected Payload::Entr after decode");
-    };
-    assert_eq!(recovered_entropy, entropy);
+    let (recovered_entropy, language) = recovered_payload
+        .into_entropy()
+        .expect("expected seed entropy after decode");
+    assert_eq!(language, None, "an Entr card carries no language byte");
+    assert_eq!(*recovered_entropy, entropy);
 
     let recovered_mnemonic =
-        Mnemonic::from_entropy_in(Language::English, &recovered_entropy).unwrap();
+        Mnemonic::from_entropy_in(Language::English, &recovered_entropy[..]).unwrap();
     assert_eq!(recovered_mnemonic.to_string(), phrase);
 }
 
@@ -80,13 +82,14 @@ fn bip39_random_entropy_round_trips_at_all_word_counts() {
 
         let s = encode(Tag::ENTR, &Payload::Entr(entropy.clone())).unwrap();
         let (_tag, recovered_payload) = decode(&s).unwrap();
-        let Payload::Entr(recovered_entropy) = recovered_payload else {
-            panic!("expected Payload::Entr after decode");
-        };
-        assert_eq!(recovered_entropy, entropy);
+        let (recovered_entropy, language) = recovered_payload
+            .into_entropy()
+            .expect("expected seed entropy after decode");
+        assert_eq!(language, None, "an Entr card carries no language byte");
+        assert_eq!(*recovered_entropy, entropy);
 
         let recovered_mnemonic =
-            Mnemonic::from_entropy_in(Language::English, &recovered_entropy).unwrap();
+            Mnemonic::from_entropy_in(Language::English, &recovered_entropy[..]).unwrap();
         assert_eq!(recovered_mnemonic.to_string(), original_phrase);
     }
 }

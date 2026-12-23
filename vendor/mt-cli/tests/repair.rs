@@ -1005,8 +1005,17 @@ fn repair_help_says_corrected_not_verified() {
     ] {
         assert!(out.contains(flag), "{flag} missing from help:\n{out}");
     }
+    // Hidden (SPEC_repair_move §6.1): the verb runs and its help prints,
+    // but the root help no longer lists it, and its help leads with the
+    // pointer.
+    assert!(
+        out.starts_with(
+            "Deprecated: use `mnemonic repair --mt1` (it takes the same mt1 strings).\n"
+        ),
+        "{out}"
+    );
     let root = mt().arg("--help").output().unwrap();
-    assert!(String::from_utf8_lossy(&root.stdout).contains("repair"));
+    assert!(!String::from_utf8_lossy(&root.stdout).contains("repair"));
 }
 
 // ── the bearer warning under repair (review I1) ─────────────────────────────
@@ -1092,4 +1101,71 @@ fn repair_notice_and_bearer_warning_are_separated_by_a_blank_line() {
         assert!(err[..at].ends_with("\n\n"), "{err}");
         assert!(!err[..at].ends_with("\n\n\n"), "one blank line: {err}");
     }
+}
+
+// ── H-mt: hidden and deprecated (mnemonic-toolkit SPEC_repair_move §6.1) ────
+
+const NOTE: &str = common::repair_note::NOTE;
+
+/// The verb still runs; the note is the last stderr line, and never the
+/// first, so decision 1f's notice still leads.
+#[test]
+fn repair_hidden_note_is_last_and_never_first() {
+    let mut s = strings("even");
+    s[1] = damage_at(&s[1], &[40]);
+    let (code, out, err) = repair(&["--allow-world-readable"], &lines(&s));
+    assert_eq!(code, Some(REPAIRED), "{err}");
+    assert_eq!(out, lines(&strings("even")));
+    assert!(err.starts_with("mt repair: CORRECTED"), "{err}");
+    assert_eq!(err.trim_end().lines().last(), Some(NOTE), "{err}");
+    common::repair_note::strip(&err);
+}
+
+/// On a refusal the note follows the refusal: the exit status is the
+/// refusal's alone (the note adds nothing).
+#[test]
+fn repair_hidden_note_follows_a_refusal() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("out.txt");
+    let file = std::fs::File::create(&target).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    let f = tmp(&lines(&strings("even")));
+    let o = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
+        .env("PATH", "/nonexistent")
+        .args(["repair", "--in"])
+        .arg(f.path())
+        .stdout(file)
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert_eq!(o.status.code(), Some(REFUSED), "{err}");
+    assert!(err.starts_with("mt repair: REFUSED — §8.2h"), "{err}");
+    assert_eq!(err.trim_end().lines().last(), Some(NOTE), "{err}");
+    common::repair_note::strip(&err);
+}
+
+/// The write-failure line stays last (out.rs S1); the note comes just
+/// before it.
+#[test]
+fn repair_hidden_note_precedes_the_write_failure_line() {
+    let mut s = strings("even");
+    s[0] = damage_at(&s[0], &[33]);
+    let (code, _, err) = repair(&["--out", "/nonexistent/dir/strings.txt"], &lines(&s));
+    assert_eq!(code, Some(REPAIRED | IO), "{err}");
+    let last: Vec<&str> = err.trim_end().lines().rev().take(2).collect();
+    assert!(last[0].starts_with("mt: cannot write the output:"), "{err}");
+    assert_eq!(last[1], NOTE, "{err}");
+    common::repair_note::strip(&err);
+}
+
+/// A usage error prints clap's error alone.
+#[test]
+fn repair_hidden_usage_error_prints_no_note() {
+    let (code, _, err) = repair(&["--no-such-flag"], "");
+    assert_eq!(code, Some(USAGE), "{err}");
+    assert!(!err.contains("deprecated"), "{err}");
 }

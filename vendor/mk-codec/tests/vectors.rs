@@ -38,7 +38,7 @@ use sha2::{Digest, Sha256};
 /// round-trip equality. Drift here means the vector corpus was modified;
 /// any such change is a wire-format-relevant event and MUST be
 /// reviewed before landing.
-const V0_1_SHA256: &str = "7591561f61863f91a65f00f8b004d958ee03eb4a2272f593fb48c54c2e5c6caa";
+const V0_1_SHA256: &str = "de057fae1106065a877f5f7982bf2bdd22a7ecfde272ff2d6d3913ec15e7ce18";
 
 /// On-disk path to the canonical mk-codec vector corpus.
 ///

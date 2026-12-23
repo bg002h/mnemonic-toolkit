@@ -472,7 +472,7 @@ pub fn encode_node_unanswered_warning() -> crate::refusal::Warning {
          \x20 - what is its value, and so what fee does this actually pay?\n\
          \n\
          Engraving takes about 21 minutes per plate and is permanent. Check \
-         the node (one that is still starting up refuses calls), then run mt \
+         the node and its replies, then run mt \
          again; that takes seconds. If an input turns out to be spent, the \
          plate is scrap the moment it leaves the machine.",
     )

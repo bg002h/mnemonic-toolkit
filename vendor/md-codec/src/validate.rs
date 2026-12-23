@@ -581,10 +581,7 @@ pub fn validate_no_empty_origin_overrides(d: &Descriptor) -> Result<(), Error> {
 
 /// SPEC §6 rows 1, 2 and 4: the three ENCODE-SIDE structural refusals for a
 /// wire-kind-1 (Liana unspendable) taproot internal key that are decidable
-/// from the tree and use-site alone. Row 6 (the minimum-version rule) needs
-/// the wire version actually about to be written, which this function does
-/// not see — it lives separately, in
-/// [`validate_minimal_wire_version`].
+/// from the tree and use-site alone.
 ///
 /// Row 4 (kind 1 is meaningless anywhere but the descriptor's own root)
 /// applies wherever a `LianaUnspendable` internal key is found, walking the
@@ -702,124 +699,6 @@ fn contains_sortedmulti_a(node: &Node) -> bool {
         Body::Variable { children, .. } => children.iter().any(contains_sortedmulti_a),
         Body::Tr { tree: Some(t), .. } => contains_sortedmulti_a(t),
         _ => false,
-    }
-}
-
-/// SPEC §6 row 6 (the minimum-version rule): refuse writing
-/// [`crate::header::Header::WF_UNSPENDABLE_VERSION`] when the tree does not
-/// need it. Takes `version` — the value actually about to be written —
-/// rather than recomputing it, because the only way to observe this refusal
-/// is a caller that forces a non-minimal version past what
-/// `Descriptor::wire_version()` itself would choose: no public encoder path
-/// can construct that state, since `encode_payload_inner` always derives its
-/// version from `d.wire_version()`, which is minimal by construction.
-///
-/// **SOUND ONLY DOWNSTREAM OF ROW 4 (fix round 2, M4) — an undocumented
-/// ordering dependency this comment now names.** This function's predicate
-/// is `d.wire_version() != 8`, and `wire_version()` returns 8 if a
-/// `LianaUnspendable` internal key appears ANYWHERE in the tree, not only
-/// at the root. SPEC §6 row 6 states the predicate more narrowly: refuse
-/// when "the root `Tag::Tr` ... is at kind = 0 — or ... there is no `tr`
-/// at all". The two disagree on exactly ONE shape: a kind-0 (or non-`tr`)
-/// ROOT with a kind-1 `tr` nested somewhere below it — e.g.
-/// `wsh(tr(UNSPENDABLE(liana), ...))`. Judged by THIS function's predicate
-/// alone, forcing version 8 on that shape would NOT be refused (the tree
-/// "needs" 8 purely because of the nested key); judged by SPEC row 6's
-/// literal predicate it WOULD be, because the root itself carries no
-/// reason to need 8.
-///
-/// This function does not resolve that disagreement — it is resolved only
-/// by CALL ORDER. `encode_payload_inner` (`encode.rs`) calls
-/// [`validate_unspendable_shape`] (row 4) FIRST, and row 4 already refuses
-/// any non-root `LianaUnspendable` with `Error::UnspendableNotRootTr`
-/// before this function ever runs — so by the time the one real caller
-/// this crate has reaches `validate_minimal_wire_version`, the disagreeing
-/// shape above cannot exist. This function is `pub`, though: a caller that
-/// invokes it directly, on a descriptor row 4 has not screened, does not
-/// get that guarantee — the disagreement is real, only currently
-/// unreachable through this crate's own single call site.
-///
-/// Narrowing this function's own predicate to match row 6 literally was
-/// considered and set aside: it would require this function to also answer
-/// "what version does the disagreeing shape actually need", which is
-/// [`crate::encode::Descriptor::wire_version`]'s job — a function every
-/// real (non-forced) encode calls unconditionally, not only this
-/// refusal's test-only forced-version path — so changing its answer for a
-/// shape it currently reports 8 for is a larger, riskier change than
-/// documenting the dependency. Restructuring the call order in
-/// `encode_payload_inner` to make this function self-sufficient was
-/// likewise set aside, per instruction: it works correctly today and
-/// reordering encode-time policy checks is exactly the kind of change that
-/// re-earns a full review for no behavioural gain.
-pub fn validate_minimal_wire_version(d: &Descriptor, version: u8) -> Result<(), Error> {
-    let minimal = d.wire_version();
-    if version == crate::header::Header::WF_UNSPENDABLE_VERSION
-        && minimal != crate::header::Header::WF_UNSPENDABLE_VERSION
-    {
-        return Err(Error::NonMinimalWireVersion {
-            got: version,
-            minimal,
-        });
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod minimal_wire_version_ordering_dependency_tests {
-    use super::*;
-    use crate::header::Header;
-    use crate::origin_path::{OriginPath, PathDecl, PathDeclPaths};
-    use crate::tlv::TlvSection;
-
-    /// Fix round 2 (M4): measures the documented ordering dependency
-    /// directly rather than leaving it as an unverified claim in prose.
-    /// `wsh(tr(UNSPENDABLE(liana), pk(@0)))` is the one shape SPEC row 6's
-    /// literal (root-only) predicate and this function's actual
-    /// (whole-tree) predicate disagree on: the root is `Wsh`, not a
-    /// kind-1 `tr`, so row 6 would refuse forcing version 8 on it -- but
-    /// `Descriptor::wire_version()` reports 8 as NEEDED (it walks the
-    /// whole tree and finds the nested `LianaUnspendable`), so THIS
-    /// function alone does not refuse it. The full encode path is still
-    /// safe: `crates/md-codec/tests/liana_unspendable.rs`'s
-    /// `kind_1_nested_under_wsh_is_refused` pins that
-    /// `validate_unspendable_shape` (row 4) refuses this exact shape
-    /// before `validate_minimal_wire_version` ever runs.
-    #[test]
-    fn alone_it_does_not_catch_a_nested_kind_1_under_a_non_tr_root() {
-        let d = Descriptor {
-            n: 1,
-            path_decl: PathDecl {
-                n: 1,
-                paths: PathDeclPaths::Shared(OriginPath { components: vec![] }),
-            },
-            use_site_path: UseSitePath::standard_multipath(),
-            tree: Node {
-                tag: Tag::Wsh,
-                body: Body::Children(vec![Node {
-                    tag: Tag::Tr,
-                    body: Body::Tr {
-                        internal_key: InternalKey::LianaUnspendable,
-                        tree: Some(Box::new(Node {
-                            tag: Tag::PkK,
-                            body: Body::KeyArg { index: 0 },
-                        })),
-                    },
-                }]),
-            },
-            tlv: TlvSection::new_empty(),
-        };
-        assert_eq!(
-            d.wire_version(),
-            Header::WF_UNSPENDABLE_VERSION,
-            "the WHOLE-TREE predicate reports version 8 as needed"
-        );
-        assert!(
-            validate_minimal_wire_version(&d, Header::WF_UNSPENDABLE_VERSION).is_ok(),
-            "row 6's LITERAL (root-only) predicate would refuse this shape; this \
-             function's whole-tree predicate does not -- that gap is real and is \
-             closed only by row 4 running first in encode_payload_inner, not by \
-             this function"
-        );
     }
 }
 

@@ -14,9 +14,8 @@
 use bitcoin::bip32::{ChildNumber, Fingerprint};
 
 use crate::bytecode::header::BytecodeHeader;
-use crate::bytecode::path::encode_path;
+use crate::bytecode::path::{encode_path, validate_path};
 use crate::bytecode::xpub_compact::{XpubCompact, encode_xpub_compact};
-use crate::consts::MAX_PATH_COMPONENTS;
 use crate::error::{Error, Result};
 use crate::key_card::KeyCard;
 
@@ -52,51 +51,8 @@ fn check_structure(card: &KeyCard) -> Result<()> {
         return Err(Error::InvalidPolicyIdStubCount);
     }
 
-    // Encoder-side path cap. `decode_explicit_path` has always refused
-    // `count > MAX_PATH_COMPONENTS` with `PathTooDeep`, but `encode_path` wrote
-    // the count unchecked -- so the encoder could mint a well-formed card that
-    // this crate's OWN decoder refuses. That is a write-only card: engraved in
-    // metal and unrecoverable, produced at exit 0. Refusing here makes the
-    // write side agree with the read side (R2/C2, 2026-08-21).
-    //
-    // Checked before the depth/child guard below so the error names the real
-    // problem: an over-deep path also has an over-deep xpub, and reporting
-    // XpubOriginPathMismatch would send the operator after the wrong thing.
-    let component_count = card.origin_path.into_iter().count();
-    if component_count > MAX_PATH_COMPONENTS as usize {
-        // SATURATE, do not truncate. `Error::PathTooDeep` carries a `u8`, and
-        // this check deliberately runs BEFORE the depth/child guard below --
-        // so the guard cannot be relied on to bound the count, and `as u8`
-        // wrapped: 256 components reported "0 components", 300 reported "44".
-        //
-        // An earlier comment here claimed the truncation was unreachable
-        // BECAUSE of that guard. Moving this check above the guard is what
-        // made that false, and the claim shipped anyway (R7/B1, 2026-08-21).
-        // Diagnostics only -- the refusal was always correct -- but a refusal
-        // that misreports its own reason is the class R2 already filed against
-        // `XpubOriginPathMismatch`, reproduced in the fix for it.
-        //
-        // Saturation makes the number a floor rather than a lie: a path at or
-        // beyond 255 components reports 255, and every such path is refused.
-        let reported = u8::try_from(component_count).unwrap_or(u8::MAX);
-        return Err(Error::PathTooDeep(reported));
-    }
-
-    // R1: every path component's index must be below 2^31, in either form. A
-    // larger value cannot be written as one u32 without colliding with the
-    // hardened marker (bit 31).
-    for (i, component) in card.origin_path.into_iter().enumerate() {
-        let index = match component {
-            ChildNumber::Normal { index } | ChildNumber::Hardened { index } => *index,
-        };
-        if index >= 1 << 31 {
-            return Err(Error::InvalidPathComponent(format!(
-                "component {} index {} is out of the BIP 32 range 0..2^31",
-                i + 1,
-                index
-            )));
-        }
-    }
+    // Check path depth and component indices before reporting xpub disagreement.
+    let path_depth = validate_path(&card.origin_path)?;
 
     // Encoder-side invariant (SPEC_mk_v0_1.md §4): compact-73 reconstructs depth/
     // child_number from origin_path on decode; reject any xpub whose depth/
@@ -105,13 +61,12 @@ fn check_structure(card: &KeyCard) -> Result<()> {
     // expected_child mirrors reconstruct_xpub exactly: the terminal component,
     // or Normal{0} for an empty path (depth-0 / no-path key, e.g. a WIF). A card
     // encodes iff it survives compact-drop + reconstruction unchanged.
-    let path_depth = component_count;
     let path_child = card.origin_path.into_iter().last().copied();
     let expected_child = path_child.unwrap_or(ChildNumber::Normal { index: 0 });
-    if card.xpub.depth as usize != path_depth || card.xpub.child_number != expected_child {
+    if card.xpub.depth != path_depth || card.xpub.child_number != expected_child {
         return Err(Error::XpubOriginPathMismatch {
             xpub_depth: card.xpub.depth,
-            path_depth: path_depth as u8,
+            path_depth,
             xpub_child: card.xpub.child_number,
             path_child,
         });
@@ -171,7 +126,7 @@ fn serialize(card: &KeyCard) -> Result<Vec<u8>> {
     if let Some(fp) = &card.origin_fingerprint {
         out.extend_from_slice(fp.as_bytes());
     }
-    out.extend_from_slice(&encode_path(&card.origin_path));
+    out.extend_from_slice(&encode_path(&card.origin_path)?);
     let compact = XpubCompact::from_xpub(&card.xpub);
     encode_xpub_compact(&compact, &mut out);
     Ok(out)
@@ -181,6 +136,7 @@ fn serialize(card: &KeyCard) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::bytecode::test_helpers::synthetic_xpub;
+    use crate::consts::MAX_PATH_COMPONENTS;
     use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint};
     use std::str::FromStr;
 

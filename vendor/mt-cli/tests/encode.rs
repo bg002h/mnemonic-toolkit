@@ -751,21 +751,22 @@ fn out_names_the_file_it_wrote_and_the_mode_it_made_it() {
     let v = corpus()["vectors"].as_array().unwrap()[0].clone();
     let f = tmp_with(v["raw_hex"].as_str().unwrap().as_bytes());
     let dir = tempfile::tempdir().unwrap();
-    let dest = dir.path().join("strings.txt");
+    let dest = "strings.txt";
 
     let out = mt()
+        .current_dir(dir.path())
         .args(["encode"])
         .env("PATH", "/nonexistent")
         .arg("--in")
         .arg(f.path())
         .arg("--out")
-        .arg(&dest)
+        .arg(dest)
         .output()
         .unwrap();
     let err = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(out.status.success(), "{err}");
     assert!(
-        err.contains(&dest.display().to_string()),
+        err.contains(dest),
         "the artifact left in a file mt named on the command line, and the \
          operator must be told which: {err}"
     );

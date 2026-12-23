@@ -1648,15 +1648,15 @@ pub fn corrupt_chunk_at(chunk: &str, pos: usize, xor_mask: u8) -> String {
 pub const UNTYPED_CARDS: [(&str, &str); 3] = [
     (
         "untyped_review_or_b_thresh",
-        "md1f7xrgqq9qeuedejan9uuw2jemuklxheeuvn3jkxtsqrqjc5xsg3f8z5w9vqqw5d36huyrgmg",
+        "md1pnlddqqq9r8n9hxtkvhn3e2t80jmu6l883jwx2cewqqvztzs6pz9yu23c4s7jq0jyyftvcvs",
     ),
     (
         "untyped_review_or_b_pk_pk",
-        "md1fa7e5qq9qfcu49nhed7d0ncqpsfv2z5qd7jmntp59fk69",
+        "md1p6dw7sqq9p8rj5kwl9he470qqxp93g2s6548l4cuyzje5",
     ),
     (
         "untyped_review_r3_tap_leaf_v",
-        "md1fajunqq9qpcu49cqps8xjsgqjcysy6hxsr3",
+        "md1ps4hgsqq9q8rj5hqqxq6d9qqf8px8u3avrhmq",
     ),
 ];
 

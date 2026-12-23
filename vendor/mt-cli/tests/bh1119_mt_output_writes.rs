@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 mod common;
-use common::exit::{INVALID, IO, REFUSED, USAGE};
+use common::exit::{INVALID, IO, OK, REFUSED, USAGE};
 
 /// Offline: no `--bitcoin-cli`, and no `bitcoin-cli` on the child's `PATH`
 /// (a NAMED path that is missing adds 32, exit-code spec R9).
@@ -87,6 +87,12 @@ fn dir_with(name: &str, body: &str) -> (tempfile::TempDir, PathBuf) {
     (d, p)
 }
 
+// Name fixtures relative to the child's own directory. A long TMPDIR would
+// otherwise invoke the bearer redaction policy instead of testing these texts.
+fn relative<'a>(dir: &tempfile::TempDir, path: &'a Path) -> &'a Path {
+    path.strip_prefix(dir.path()).unwrap()
+}
+
 fn full() -> Stdio {
     Stdio::from(
         std::fs::OpenOptions::new()
@@ -110,8 +116,9 @@ fn run(c: &mut Command) -> Output {
 
 /// `mt <args>` under `ulimit -f 0` with SIGXFSZ ignored: every write to a
 /// regular file fails with EFBIG after the open.
-fn run_no_file_writes(args: &[&std::ffi::OsStr]) -> Output {
+fn run_no_file_writes(dir: &Path, args: &[&std::ffi::OsStr]) -> Output {
     Command::new("bash")
+        .current_dir(dir)
         .arg("-c")
         .arg(r#"trap '' XFSZ; ulimit -f 0; export PATH="$NO_NODE_PATH"; exec "$@""#)
         .env("NO_NODE_PATH", NO_NODE_PATH)
@@ -365,13 +372,16 @@ fn bh1119_mt_c3_failed_replacement_keeps_the_previous_file() {
     let (d, tx) = even_hex_file();
     let out = d.path().join("strings.txt");
     std::fs::write(&out, "OLD BACKUP\n").unwrap();
-    let o = run_no_file_writes(&[
-        "encode".as_ref(),
-        "--in".as_ref(),
-        tx.as_os_str(),
-        "--out".as_ref(),
-        out.as_os_str(),
-    ]);
+    let o = run_no_file_writes(
+        d.path(),
+        &[
+            "encode".as_ref(),
+            "--in".as_ref(),
+            relative(&d, &tx).as_os_str(),
+            "--out".as_ref(),
+            relative(&d, &out).as_os_str(),
+        ],
+    );
     assert_eq!(o.status.code(), Some(IO), "stderr:\n{}", err(&o));
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "OLD BACKUP\n");
     let mut names: Vec<String> = std::fs::read_dir(d.path())
@@ -387,14 +397,17 @@ fn bh1119_mt_c3_failed_replacement_says_the_file_is_unchanged() {
     let (d, tx) = even_hex_file();
     let out = d.path().join("strings.txt");
     std::fs::write(&out, "OLD BACKUP\n").unwrap();
-    let o = run_no_file_writes(&[
-        "encode".as_ref(),
-        "--in".as_ref(),
-        tx.as_os_str(),
-        "--out".as_ref(),
-        out.as_os_str(),
-    ]);
-    let p = out.display();
+    let o = run_no_file_writes(
+        d.path(),
+        &[
+            "encode".as_ref(),
+            "--in".as_ref(),
+            relative(&d, &tx).as_os_str(),
+            "--out".as_ref(),
+            relative(&d, &out).as_os_str(),
+        ],
+    );
+    let p = relative(&d, &out).display();
     assert_write_failure(
         &o,
         &format!(
@@ -411,14 +424,17 @@ fn bh1119_mt_c3_failed_replacement_says_the_file_is_unchanged() {
 fn bh1119_mt_c3_failed_new_file_leaves_nothing() {
     let (d, tx) = even_hex_file();
     let out = d.path().join("strings.txt");
-    let o = run_no_file_writes(&[
-        "encode".as_ref(),
-        "--in".as_ref(),
-        tx.as_os_str(),
-        "--out".as_ref(),
-        out.as_os_str(),
-    ]);
-    let p = out.display();
+    let o = run_no_file_writes(
+        d.path(),
+        &[
+            "encode".as_ref(),
+            "--in".as_ref(),
+            relative(&d, &tx).as_os_str(),
+            "--out".as_ref(),
+            relative(&d, &out).as_os_str(),
+        ],
+    );
+    let p = relative(&d, &out).display();
     assert_write_failure(
         &o,
         &format!(
@@ -442,12 +458,12 @@ fn bh1119_mt_c3_missing_directory_says_nothing_was_written() {
     let (d, tx) = even_hex_file();
     let out = d.path().join("no-such-dir").join("strings.txt");
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&tx)
+        .arg(relative(&d, &tx))
         .arg("--out")
-        .arg(&out));
-    let p = out.display();
+        .arg(relative(&d, &out)));
+    let p = relative(&d, &out).display();
     assert_write_failure(
         &o,
         &format!(
@@ -548,14 +564,14 @@ fn bh1119_mt_c3_successful_replacement_writes_0600_and_says_so() {
 
 #[test]
 fn bh1119_mt_i4_encode_in_equals_out_refused() {
-    let (_d, tx) = even_hex_file();
+    let (d, tx) = even_hex_file();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&tx)
+        .arg(relative(&d, &tx))
         .arg("--out")
-        .arg(&tx));
-    let p = tx.display();
+        .arg(relative(&d, &tx)));
+    let p = relative(&d, &tx).display();
     assert_same_file_refusal(
         REFUSED,
         &o,
@@ -573,17 +589,17 @@ fn bh1119_mt_i4_encode_out_hard_link_to_in_refused() {
     let link = d.path().join("hard.txt");
     std::fs::hard_link(&tx, &link).unwrap();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&tx)
+        .arg(relative(&d, &tx))
         .arg("--out")
-        .arg(&link));
+        .arg(relative(&d, &link)));
     assert_same_file_refusal(
         REFUSED,
         &o,
         "encode",
-        &format!("--out {}", link.display()),
-        &format!("--in {}", tx.display()),
+        &format!("--out {}", relative(&d, &link).display()),
+        &format!("--in {}", relative(&d, &tx).display()),
         false,
     );
     assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
@@ -595,55 +611,56 @@ fn bh1119_mt_i4_encode_out_symlink_to_in_refused() {
     let link = d.path().join("sym.txt");
     std::os::unix::fs::symlink(&tx, &link).unwrap();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&tx)
+        .arg(relative(&d, &tx))
         .arg("--out")
-        .arg(&link));
+        .arg(relative(&d, &link)));
     assert_same_file_refusal(
         REFUSED,
         &o,
         "encode",
-        &format!("--out {}", link.display()),
-        &format!("--in {}", tx.display()),
+        &format!("--out {}", relative(&d, &link).display()),
+        &format!("--in {}", relative(&d, &tx).display()),
         false,
     );
     assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
 }
 
 #[test]
-fn bh1119_mt_i4_encode_out_equals_stdin_refused() {
+fn bh1119_mt_i4_encode_out_equals_stdin_replaced() {
+    // FIX_stdio_contract D17 (Q1 ruled B; §6j J8, `-` is never the same file as
+    // an output): `encode` reads stdin to its end before it writes, and the
+    // write is a temp file and a rename, so the file it read is replaced.
     let (_d, tx) = even_hex_file();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
         .args(["encode", "--out"])
         .arg(&tx)
         .stdin(read_from(&tx)));
-    assert_same_file_refusal(
-        REFUSED,
-        &o,
-        "encode",
-        &format!("--out {}", tx.display()),
-        "standard input",
-        false,
+    let e = err(&o);
+    assert_eq!(o.status.code(), Some(OK), "stderr:\n{e}");
+    assert!(e.contains("mt: replaced "), "stderr:\n{e}");
+    assert!(
+        std::fs::read_to_string(&tx).unwrap().starts_with("mt1"),
+        "the file now holds the strings"
     );
-    assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
 }
 
 #[test]
 fn bh1119_mt_i4_encode_stdout_appends_to_in_refused() {
-    let (_d, tx) = even_hex_file();
+    let (d, tx) = even_hex_file();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&tx)
+        .arg(relative(&d, &tx))
         .stdout(append_to(&tx)));
     assert_same_file_refusal(
         REFUSED,
         &o,
         "encode",
         "standard output",
-        &format!("--in {}", tx.display()),
+        &format!("--in {}", relative(&d, &tx).display()),
         true,
     );
     assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
@@ -651,18 +668,18 @@ fn bh1119_mt_i4_encode_stdout_appends_to_in_refused() {
 
 #[test]
 fn bh1119_mt_i4_decode_stdout_appends_to_in_refused() {
-    let (_d, s) = even_strings_file();
+    let (d, s) = even_strings_file();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["decode", "--in"])
-        .arg(&s)
+        .arg(relative(&d, &s))
         .stdout(append_to(&s)));
     assert_same_file_refusal(
         REFUSED,
         &o,
         "decode",
         "standard output",
-        &format!("--in {}", s.display()),
+        &format!("--in {}", relative(&d, &s).display()),
         true,
     );
     assert_eq!(std::fs::read_to_string(&s).unwrap(), even_strings());
@@ -670,18 +687,18 @@ fn bh1119_mt_i4_decode_stdout_appends_to_in_refused() {
 
 #[test]
 fn bh1119_mt_i4_inspect_stdout_appends_to_in_refused() {
-    let (_d, s) = even_strings_file();
+    let (d, s) = even_strings_file();
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["inspect", "--in"])
-        .arg(&s)
+        .arg(relative(&d, &s))
         .stdout(append_to(&s)));
     assert_same_file_refusal(
         REFUSED,
         &o,
         "inspect",
         "standard output",
-        &format!("--in {}", s.display()),
+        &format!("--in {}", relative(&d, &s).display()),
         true,
     );
     assert_eq!(std::fs::read_to_string(&s).unwrap(), even_strings());
@@ -690,34 +707,36 @@ fn bh1119_mt_i4_inspect_stdout_appends_to_in_refused() {
 #[test]
 fn bh1119_mt_i4_decode_stdin_and_stdout_one_file_refused() {
     let (_d, s) = even_strings_file();
-    let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
-        .args(["decode"])
-        .stdin(read_from(&s))
-        .stdout(append_to(&s)));
-    assert_same_file_refusal(
-        REFUSED,
-        &o,
-        "decode",
-        "standard output",
-        "standard input",
-        true,
-    );
-    assert_eq!(std::fs::read_to_string(&s).unwrap(), even_strings());
+    for args in [&["decode"][..], &["decode", "--offline", "--in", "-"]] {
+        let o = run(mt()
+            .env("PATH", NO_NODE_PATH)
+            .args(args)
+            .stdin(read_from(&s))
+            .stdout(append_to(&s)));
+        assert_same_file_refusal(
+            REFUSED,
+            &o,
+            "decode",
+            "standard output",
+            "standard input",
+            true,
+        );
+        assert_eq!(std::fs::read_to_string(&s).unwrap(), even_strings());
+    }
 }
 
 /// The check runs before the input is read: a file that is not a transaction
 /// gets the same-file refusal, not the parse refusal.
 #[test]
 fn bh1119_mt_i4_refused_before_the_input_is_read() {
-    let (_d, g) = dir_with("g.txt", "not a transaction\n");
+    let (d, g) = dir_with("g.txt", "not a transaction\n");
     let o = run(mt()
-        .env("PATH", NO_NODE_PATH)
+        .current_dir(d.path())
         .args(["encode", "--in"])
-        .arg(&g)
+        .arg(relative(&d, &g))
         .arg("--out")
-        .arg(&g));
-    let p = g.display();
+        .arg(relative(&d, &g)));
+    let p = relative(&d, &g).display();
     assert_same_file_refusal(
         REFUSED,
         &o,
@@ -742,6 +761,55 @@ fn bh1119_mt_i4_distinct_out_is_written() {
         .arg(&out));
     assert_eq!(o.status.code(), Some(0), "stderr:\n{}", err(&o));
     assert!(std::fs::metadata(&out).unwrap().len() > 0);
+    assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
+}
+
+/// The writer uses the descriptor behind a stream alias. On macOS the
+/// path's own stat need not identify the file where those bytes would go.
+#[test]
+fn stream_alias_output_onto_the_input_is_refused() {
+    let (d, tx) = even_hex_file();
+    std::os::unix::fs::symlink("/dev/stdout", d.path().join("link")).unwrap();
+    for alias in ["/dev/stdout", "/dev/fd/1", "/dev/fd/9", "link"] {
+        let o = run(Command::new("/bin/sh")
+            .current_dir(d.path())
+            .env("PATH", NO_NODE_PATH)
+            .arg("-c")
+            .arg(r#"exec 9>>tx.hex; exec "$0" "$@""#)
+            .arg(bin())
+            .args(["encode", "--offline", "--in", "tx.hex", "--out", alias])
+            .stdout(append_to(&tx)));
+        assert_same_file_refusal(
+            REFUSED,
+            &o,
+            "encode",
+            &format!("--out {alias}"),
+            "--in tx.hex",
+            false,
+        );
+        assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
+    }
+}
+
+#[test]
+fn stream_alias_to_a_distinct_file_still_writes() {
+    let (d, tx) = even_hex_file();
+    let dest = d.path().join("out.txt");
+    std::fs::write(&dest, "").unwrap();
+    std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let o = run(mt()
+        .current_dir(d.path())
+        .args([
+            "encode",
+            "--offline",
+            "--in",
+            "tx.hex",
+            "--out",
+            "/dev/stdout",
+        ])
+        .stdout(append_to(&dest)));
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), even_strings());
     assert_eq!(std::fs::read_to_string(&tx).unwrap(), even_hex());
 }
 
@@ -810,4 +878,32 @@ fn closed_stdout_with_out_file_succeeds_and_nothing_goes_astray() {
     assert_eq!(o.status.code(), Some(0), "stderr:\n{e}");
     assert!(!e.contains(WRITE_LINE_PREFIX), "stderr:\n{e}");
     assert_eq!(std::fs::read_to_string(&out).unwrap(), even_strings());
+}
+
+/// MT-01 (plant mt01-aliasin): an INPUT given as a stream alias is resolved to
+/// its own descriptor. fd 9 is the input file; stdout is a different file, so
+/// nothing is the same file and the write must proceed.
+#[test]
+fn stream_alias_input_to_a_distinct_output_still_writes() {
+    let (d, _tx) = even_hex_file();
+    let dest = d.path().join("out.txt");
+    std::fs::write(&dest, "").unwrap();
+    std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let o = run(Command::new("/bin/sh")
+        .current_dir(d.path())
+        .env("PATH", NO_NODE_PATH)
+        .arg("-c")
+        .arg(r#"exec 9<tx.hex; exec "$0" "$@""#)
+        .arg(bin())
+        .args([
+            "encode",
+            "--offline",
+            "--in",
+            "/dev/fd/9",
+            "--out",
+            "/dev/stdout",
+        ])
+        .stdout(append_to(&dest)));
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), even_strings());
 }

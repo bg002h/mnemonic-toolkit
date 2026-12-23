@@ -212,66 +212,77 @@ fn decode_md1_string_lone_chunk_of_multi_is_incomplete() {
     );
 }
 
-fn near_cap_descriptor() -> Descriptor {
-    // Push toward 64 chunks via a giant unknown TLV. The wire-format
-    // encoder preserves unknown TLVs verbatim, so we can synthesize a
-    // payload of arbitrary size by stuffing the unknown vec.
-    //
-    // 64 chunks × 320 bits = 20480 bits ≈ 2560 bytes. Account for the
-    // chunk-header overhead and the TLV framing — aim for ~2700 bytes
-    // of unknown payload to land just under the cap.
+/// A wallet-policy card of 32 cosigners, the most the format holds, each with
+/// a fingerprint, a key and its own origin path of `depth` components.
+fn large_descriptor(depth: u32) -> Descriptor {
     use md_codec::tlv::TlvSection;
-    let big_payload: Vec<u8> = (0..2400).map(|i| (i % 251) as u8).collect();
-    let big_bit_len = big_payload.len() * 8;
+    let mut paths = Vec::new();
+    let mut fingerprints = Vec::new();
+    let mut pubkeys = Vec::new();
+    for cosigner in 0..32u8 {
+        let components = (0..depth)
+            .map(|i| PathComponent {
+                hardened: true,
+                value: u32::from(cosigner) * 100 + i + 1,
+            })
+            .collect();
+        paths.push(OriginPath { components });
+        fingerprints.push((cosigner, [cosigner + 1; 4]));
+        // Chain code, then a compressed point (the generator's x).
+        let mut xpub = [cosigner + 1; 65];
+        xpub[32..].copy_from_slice(&[
+            0x02, 0x79, 0xBE, 0x66, 0x7E, 0xF9, 0xDC, 0xBB, 0xAC, 0x55, 0xA0, 0x62, 0x95, 0xCE,
+            0x87, 0x0B, 0x07, 0x02, 0x9B, 0xFC, 0xDB, 0x2D, 0xCE, 0x28, 0xD9, 0x59, 0xF2, 0x81,
+            0x5B, 0x16, 0xF8, 0x17, 0x98,
+        ]);
+        pubkeys.push((cosigner, xpub));
+    }
     let mut tlv = TlvSection::new_empty();
-    // Tag 0x10 — unknown to v0.13 (well beyond 0x00..0x03 known tags).
-    tlv.unknown.push((0x10, big_payload, big_bit_len));
+    tlv.fingerprints = Some(fingerprints);
+    tlv.pubkeys = Some(pubkeys);
     Descriptor {
-        n: 1,
+        n: 32,
         path_decl: PathDecl {
-            n: 1,
-            paths: PathDeclPaths::Shared(OriginPath {
-                components: vec![PathComponent {
-                    hardened: true,
-                    value: 84,
-                }],
-            }),
+            n: 32,
+            paths: PathDeclPaths::Divergent(paths),
         },
         use_site_path: UseSitePath::standard_multipath(),
         tree: Node {
-            tag: Tag::Wpkh,
-            body: Body::KeyArg { index: 0 },
+            tag: Tag::Wsh,
+            body: Body::Children(vec![Node {
+                tag: Tag::SortedMulti,
+                body: Body::MultiKeys {
+                    k: 2,
+                    indices: (0..32).collect(),
+                },
+            }]),
         },
         tlv,
     }
 }
 
+fn near_cap_descriptor() -> Descriptor {
+    // 64 chunks x 320 bits = 20480 bits: 32 keys with 4-component origins
+    // land just under it.
+    large_descriptor(4)
+}
+
 fn over_cap_descriptor() -> Descriptor {
-    // Same shape as near-cap but inflated past 64 chunks.
-    // 64 × 320 = 20480 bits = 2560 bytes; add ~600 bytes to push over.
-    use md_codec::tlv::TlvSection;
-    let big_payload: Vec<u8> = (0..2700).map(|i| (i % 251) as u8).collect();
-    let big_bit_len = big_payload.len() * 8;
-    let mut tlv = TlvSection::new_empty();
-    tlv.unknown.push((0x10, big_payload, big_bit_len));
-    Descriptor {
-        n: 1,
-        path_decl: PathDecl {
-            n: 1,
-            paths: PathDeclPaths::Shared(OriginPath {
-                components: vec![PathComponent {
-                    hardened: true,
-                    value: 84,
-                }],
-            }),
-        },
-        use_site_path: UseSitePath::standard_multipath(),
-        tree: Node {
-            tag: Tag::Wpkh,
-            body: Body::KeyArg { index: 0 },
-        },
-        tlv,
-    }
+    // The same card with 15-component origins goes past 64 chunks.
+    large_descriptor(15)
+}
+
+/// A field this release does not know is never written, split included.
+#[test]
+fn split_refuses_a_card_with_unknown_tlv_16() {
+    use md_codec::error::Error;
+    let mut d = multi_chunk_descriptor();
+    d.tlv.unknown.push((0x10, vec![0x42], 8));
+    let err = split(&d).unwrap_err();
+    assert!(
+        matches!(err, Error::UnknownTlv { tag: 16 }),
+        "expected UnknownTlv {{ tag: 16 }}, got {err:?}"
+    );
 }
 
 #[test]
@@ -285,8 +296,8 @@ fn near_cap_descriptor_splits_to_at_most_64_chunks_and_round_trips() {
         chunks.len()
     );
     assert!(
-        chunks.len() >= 8,
-        "near-cap descriptor should produce many chunks (got {})",
+        chunks.len() > 55,
+        "near-cap descriptor should be near the cap (got {})",
         chunks.len()
     );
     let chunk_refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
@@ -299,8 +310,10 @@ fn over_cap_descriptor_rejected_with_chunk_count_exceeds_max() {
     use md_codec::error::Error;
     let d = over_cap_descriptor();
     let err = split(&d).unwrap_err();
+    let (bytes, _) = md_codec::encode_payload(&d).unwrap();
+    let expected = bytes.len().div_ceil(40);
     assert!(
-        matches!(err, Error::ChunkCountExceedsMax { needed } if needed > 64),
+        matches!(err, Error::ChunkCountExceedsMax { needed } if needed > 64 && needed == expected),
         "expected ChunkCountExceedsMax with needed > 64, got {:?}",
         err
     );

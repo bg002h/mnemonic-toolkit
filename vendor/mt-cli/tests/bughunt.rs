@@ -1516,3 +1516,33 @@ fn bughunt_mt_12b_mtl_repair_keeps_the_autocorrect_notice() {
         "the mtl repair printed a notice:\n{e}"
     );
 }
+
+#[test]
+fn reader_unknown_signature_size_is_refused_as_unsigned() {
+    // A version 2 output, its leaf [32-byte key, one opcode], one signature.
+    let mut spk = vec![0x52u8, 0x20];
+    spk.extend([0x44u8; 32]);
+    let mut leaf = vec![0x20u8];
+    leaf.extend([0x66u8; 32]);
+    leaf.push(0xb3);
+    let mut depth_1 = vec![0xc1u8];
+    depth_1.extend([0x55u8; 32]);
+    let mut depth_2 = depth_1.clone();
+    depth_2.extend([0x55u8; 32]);
+    for size in [63, 66, 100, 132, 324, 548, 2_420, 4_096] {
+        for cb in [vec![0xc1u8], depth_1.clone(), depth_2.clone()] {
+            let w = bitcoin::Witness::from_slice(&[vec![0x30u8; size], leaf.clone(), cb.clone()]);
+            let out = encode_psbt(&finalized(
+                bitcoin::ScriptBuf::from(spk.clone()),
+                None,
+                Some(w),
+            ));
+            assert_refused_with(
+                &out,
+                INVALID,
+                "mt encode: REFUSED — §8.6, input 0's satisfaction carries no signature",
+            );
+            assert!(out.stdout.is_empty(), "size {size}");
+        }
+    }
+}

@@ -21,6 +21,7 @@
 //! falls back to regular code. Decoders accept either per-chunk
 //! variant — mixed-code emit is wire-permitted by design.
 
+use crate::bytecode::header::content_version;
 use crate::bytecode::{decode_bytecode, encode_bytecode};
 use crate::consts::SINGLE_STRING_LONG_BYTES;
 use crate::error::{Error, Result};
@@ -109,11 +110,24 @@ pub fn decode(strings: &[&str]) -> Result<KeyCard> {
         ));
     }
 
-    // Decode each string at the BCH layer; collect (header, fragment_bytes).
+    // Every string's checksum, then every string's version, and only then any
+    // field.
+    let decoded = strings
+        .iter()
+        .map(|s| decode_string(s))
+        .collect::<Result<Vec<_>>>()?;
+    for d in &decoded {
+        if let Some(&version) = d.data().first() {
+            if version != VERSION_V0_1 {
+                return Err(Error::UnsupportedVersion(version));
+            }
+        }
+    }
+
+    // Collect (header, fragment_bytes).
     let mut parsed: Vec<(StringLayerHeader, Vec<u8>)> = Vec::with_capacity(strings.len());
-    for s in strings {
-        let decoded = decode_string(s)?;
-        let data_5bit = decoded.data();
+    for d in &decoded {
+        let data_5bit = d.data();
         let (header, consumed) = StringLayerHeader::from_5bit_symbols(data_5bit)?;
         let payload_5bit = &data_5bit[consumed..];
         let fragment = five_bit_to_bytes(payload_5bit).ok_or(Error::MalformedPayloadPadding)?;
@@ -126,7 +140,7 @@ pub fn decode(strings: &[&str]) -> Result<KeyCard> {
             return Err(Error::MixedHeaderTypes);
         }
         let (_, bytecode) = parsed.into_iter().next().expect("len == 1");
-        return decode_bytecode(&bytecode);
+        return decode_content(&bytecode);
     }
 
     // Chunked path: consume all into ChunkFragment list and reassemble.
@@ -135,7 +149,22 @@ pub fn decode(strings: &[&str]) -> Result<KeyCard> {
         .map(|(header, fragment)| ChunkFragment { header, fragment })
         .collect();
     let bytecode = reassemble_from_chunks(chunks)?;
-    decode_bytecode(&bytecode)
+    decode_content(&bytecode)
+}
+
+/// The content of strings of version [`VERSION_V0_1`]: its version must be
+/// theirs.
+fn decode_content(bytecode: &[u8]) -> Result<KeyCard> {
+    if let Some(&first) = bytecode.first() {
+        let inner = content_version(first);
+        if inner != VERSION_V0_1 {
+            return Err(Error::VersionDisagrees {
+                outer: VERSION_V0_1,
+                inner,
+            });
+        }
+    }
+    decode_bytecode(bytecode)
 }
 
 #[cfg(test)]
@@ -348,6 +377,20 @@ mod tests {
         let mut data_5bit = header.to_5bit_symbols();
         data_5bit.extend(bytes_to_5bit(bytecode));
         encode_5bit_to_string(&data_5bit).expect("synthetic singlestring encode")
+    }
+
+    /// R12: the single-string writer path, which no card is short enough to
+    /// reach through [`encode`]. The expected string is built from the header
+    /// symbols of version 0, type 0, written out here.
+    #[test]
+    fn versioning_mk_single_string_unchanged() {
+        let bytecode = [0x04u8; 40];
+        let mut data_5bit = vec![0u8, 0];
+        data_5bit.extend(bytes_to_5bit(&bytecode));
+        assert_eq!(
+            encode_bytecode_stream(&bytecode, None).unwrap(),
+            [encode_5bit_to_string(&data_5bit).unwrap()]
+        );
     }
 
     #[test]

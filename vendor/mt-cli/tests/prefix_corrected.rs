@@ -681,8 +681,21 @@ fn bh1119_mt_f_decode_json_unreadable_full_plate_correction_warnings_unchanged()
         &unreadable_full_prefix_n_then_all_elided(),
     );
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
+    let warnings = json_warnings(&s(&o.stderr));
+    let inspect = run(
+        "inspect",
+        &["--json"],
+        &unreadable_full_prefix_n_then_all_elided(),
+    );
     assert_eq!(
-        json_warnings(&s(&o.stderr)),
+        inspect.status.code(),
+        Some(REPAIRED),
+        "{}",
+        s(&inspect.stderr)
+    );
+    assert_eq!(json_warnings(&s(&inspect.stdout)), warnings);
+    assert_eq!(
+        warnings,
         [
             "no bitcoind reachable: nothing here is confirmed against the chain",
             "string 1 could not be read: BCH correction failed: regular code: more than 4 substitutions or pathological pattern",
@@ -694,4 +707,150 @@ fn bh1119_mt_f_decode_json_unreadable_full_plate_correction_warnings_unchanged()
             "chunk 6 needed 1 of 4 corrections",
         ]
     );
+}
+
+#[test]
+fn elided_wrong_length_uses_the_engraved_character_counts() {
+    let mut lines = even_elided();
+    lines[2].remove(18);
+    for verb in ["decode", "verify", "inspect", "repair"] {
+        let o = run(verb, &[], &join(&lines));
+        let err = s(&o.stderr);
+        assert_eq!(o.status.code(), Some(INVALID), "{verb}: {err}");
+        assert!(
+            err.contains("string 3: 75 characters (expected 76)"),
+            "{verb}: {err}"
+        );
+        assert!(!err.contains("most are 87"), "{verb}: {err}");
+    }
+}
+
+fn fallback_with_plate_damage(at: &[usize]) -> String {
+    let mut lines: Vec<_> = unreadable_full_prefix_n_then_all_elided()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    // Line 1 is the unreadable full copy, lines 2..7 the six elided copies.
+    lines[2] = damage(&lines[2], at);
+    join(&lines)
+}
+
+#[test]
+fn unreadable_full_prefix_leaves_four_repairs_for_a_peer_plate() {
+    let o = run("decode", &[], &fallback_with_plate_damage(&[5, 10, 15, 20]));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    let clean = run("decode", &[], &join(&even()));
+    assert!(clean.status.success());
+    assert_eq!(o.stdout, clean.stdout);
+    assert!(err.contains("chunk   2   4 of 4 symbols"), "{err}");
+    assert_eq!(
+        err.matches("pos   8   read n, corrected to j").count(),
+        1,
+        "{err}"
+    );
+    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+}
+
+#[test]
+fn inherited_prefix_does_not_justify_recutting_the_elided_plate() {
+    let o = run("decode", &[], &fallback_with_plate_damage(&[5, 10, 15]));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    assert!(err.contains("chunk   2   4 of 4 symbols"), "{err}");
+    // N20: the new paragraph wraps at the two-space indent like its sibling.
+    assert!(
+        err.contains(
+            "\n  Chunk 2 is at its correction limit. Its repair count includes a\n  restored prefix: check the full plate's prefix and this plate\n  separately."
+        ),
+        "{err}"
+    );
+    assert!(!err.contains("Re-cut it."), "{err}");
+    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+}
+
+#[test]
+fn two_inherited_symbols_appear_once_under_the_full_plate() {
+    let st = even();
+    let mut lines = vec![damage(&st[0], &[6, 7, 20, 25, 30])];
+    lines.extend(st.iter().map(|l| l[ELIDED_DROP..].to_string()));
+    let o = run("decode", &[], &join(&lines));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    let (_, rows) = err
+        .split_once("its prefix was restored onto the elided strings")
+        .unwrap();
+    for row in ["pos   7   read", "pos   8   read"] {
+        assert_eq!(err.matches(row).count(), 1, "{err}");
+        assert!(rows.contains(row), "{rows}");
+    }
+}
+
+#[test]
+fn duplicate_correction_position_belongs_to_the_kept_elided_copy() {
+    let st = even();
+    let mut lines = even_elided();
+    lines[1] = damage(&lines[1], &[5]);
+    // The second chunk's full copy needs two repairs. Its elided copy needs one.
+    lines.insert(1, damage(&st[1], &[16, 21]));
+    let o = run("decode", &[], &join(&lines));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+    assert!(!err.contains("pos  17"), "{err}");
+}
+
+#[test]
+fn prefix_evidence_survives_a_recovered_duplicate_tie() {
+    let mut lines: Vec<_> = unreadable_full_prefix_n_then_all_elided()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    // A later duplicate supplies the only correctable prefix. The earlier
+    // copy and this peer then tie at four corrections.
+    lines.push(damage(&lines[1], &[5, 10, 15]));
+    for line in &mut lines[1..=6] {
+        *line = damage(line, &[5, 10, 15, 20]);
+    }
+    let o = run("decode", &[], &join(&lines));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    assert_eq!(o.stdout, run("decode", &[], &join(&even())).stdout);
+    assert_eq!(
+        err.matches("pos   8   read n, corrected to j").count(),
+        1,
+        "{err}"
+    );
+}
+
+/// N20 (plant n20-noprefixcheck): an ELIDED plate at its correction limit whose
+/// repairs are all in its own symbols still says "Re-cut it"; the restored-prefix
+/// paragraph is only for an inherited prefix symbol.
+#[test]
+fn elided_plate_at_the_limit_with_no_prefix_repair_still_says_recut() {
+    let mut lines = even_elided();
+    lines[1] = damage(&lines[1], &[5, 10, 15, 20]);
+    let o = run("decode", &[], &join(&lines));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    assert!(
+        err.contains("Chunk 2 is at its correction limit. One more damaged symbol in"),
+        "{err}"
+    );
+    assert!(err.contains("Re-cut it."), "{err}");
+    assert!(!err.contains("restored prefix"), "{err}");
+}
+
+/// N20 (plant n20-noelidedcheck): a FULL plate at its limit with one repair
+/// inside the prefix is not "a restored prefix": that wording is for an elided plate.
+#[test]
+fn full_plate_at_the_limit_with_a_prefix_repair_still_says_recut() {
+    let mut lines = even();
+    // offsets 5 and 10 of the string are data positions 2 and 7 (inside the 8-symbol prefix)
+    lines[1] = damage(&lines[1], &[5, 10, 15, 20]);
+    let o = run("decode", &[], &join(&lines));
+    let err = s(&o.stderr);
+    assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
+    assert!(err.contains("Re-cut it."), "{err}");
+    assert!(!err.contains("restored prefix"), "{err}");
 }

@@ -28,8 +28,8 @@
 
 use crate::codex32::{Codex32String, Fe};
 use crate::consts::{
-    CHECKSUM_LEN_SHORT, HRP, MNEM_PREFIX, PREIMAGE_PREFIX, RESERVED_PREFIX, SEPARATOR,
-    SHARE_INDEX_V01, THRESHOLD_V01,
+    CHECKSUM_LEN_SHORT, HRP, MNEM_PREFIX, PREIMAGE_PREFIX, RESERVED_NOT_EMITTED_V01,
+    RESERVED_PREFIX, SEPARATOR, SHARE_INDEX_V01, TAG_ENTR, TAG_HASH, THRESHOLD_V01, VERSION,
 };
 use crate::error::{Error, Result};
 use crate::payload::Payload;
@@ -105,6 +105,35 @@ pub(crate) fn wire_string(c: &Codex32String) -> String {
     c.to_string().to_ascii_lowercase()
 }
 
+/// The version and then the kind of a first content byte: version:5, kind:3.
+fn check_header(first: u8) -> Result<()> {
+    let (version, kind) = (first >> 3, first & 0x07);
+    if version != VERSION {
+        return Err(Error::UnknownVersion { got: version });
+    }
+    if ![RESERVED_PREFIX, MNEM_PREFIX, PREIMAGE_PREFIX].contains(&kind) {
+        return Err(Error::UnknownKind { got: kind });
+    }
+    Ok(())
+}
+
+/// R69: an unshared `ms` card with the id `entr` or `hash` names its version and kind
+/// whatever its length, so they are judged before a length of no card is.
+pub(crate) fn check_version_and_kind(c: &Codex32String) -> Result<()> {
+    let s = wire_string(c);
+    let ours = extract_wire_fields(&s).is_ok_and(|f| {
+        f.hrp == HRP
+            && f.threshold_byte == THRESHOLD_V01
+            && f.share_index_byte == SHARE_INDEX_V01
+            && (f.id_bytes == TAG_ENTR || f.id_bytes == TAG_HASH)
+    });
+    if !ours {
+        return Ok(());
+    }
+    let data: Zeroizing<Vec<u8>> = Zeroizing::new(c.parts().data());
+    data.first().map_or(Ok(()), |&first| check_header(first))
+}
+
 /// Decode-side v0.2-migration seam. Given a BIP-93-validated codex32 string,
 /// extract `(Tag, Payload)` via prefix-byte dispatch. Enforces wire-format
 /// invariants: HRP="ms", threshold='0', share-index='s'.
@@ -115,7 +144,8 @@ pub(crate) fn wire_string(c: &Codex32String) -> String {
 /// - `0x02` (`MNEM_PREFIX`)     → `Payload::Mnem { language: rest[0], entropy: rest[1..] }`
 ///   (`.validate()` is called to reject unknown language codes immediately)
 /// - `0x03` (`PREIMAGE_PREFIX`) → `Payload::Preimage(rest)` iff rest is 32 bytes
-/// - any other prefix            → `Err(Error::ReservedPrefixViolation)`
+/// - a version other than 0     → `Err(Error::UnknownVersion)`
+/// - any other kind             → `Err(Error::UnknownKind)`
 pub(crate) fn discriminate(c: &Codex32String) -> Result<(Tag, Payload)> {
     let s = wire_string(c);
     let fields = extract_wire_fields(&s)?;
@@ -158,6 +188,15 @@ pub(crate) fn discriminate(c: &Codex32String) -> Result<(Tag, Payload)> {
         .map_err(|_| Error::TagInvalidAlphabet { got: tag_bytes })?;
     let tag = Tag::try_new(tag_str)?;
 
+    // An id that is not `entr` or `hash` is not ours: nothing of its content is
+    // read, so no version is claimed for it (R69).
+    if tag_bytes != TAG_ENTR && tag_bytes != TAG_HASH {
+        if RESERVED_NOT_EMITTED_V01.contains(&tag_bytes) {
+            return Err(Error::ReservedTagNotEmittedInV01 { got: tag_bytes });
+        }
+        return Err(Error::UnknownTag { got: tag_bytes });
+    }
+
     // Payload extraction via the upstream Parts::data(). For any string that
     // passed `extract_wire_fields` (s.len >= sep + 7 + 13 = at least 22 chars)
     // and `Codex32String::from_string` (s.len >= 48 for short codex32), the
@@ -173,7 +212,16 @@ pub(crate) fn discriminate(c: &Codex32String) -> Result<(Tag, Payload)> {
     // tail, shared with `combine_shares` (which has NO threshold/share-index
     // header to gate — the recovered secret-at-S carries a random id + threshold
     // k, so it must NOT route through the gate above).
-    let payload = dispatch_payload(&payload_with_prefix)?;
+    let payload = match dispatch_payload(&payload_with_prefix) {
+        // The id is matched to the kind before a field of the kind is judged (R69).
+        Err(Error::MnemUnknownLanguage(_)) if tag_bytes != TAG_ENTR => {
+            return Err(Error::TagKindMismatch {
+                tag: tag_bytes,
+                prefix: MNEM_PREFIX,
+            });
+        }
+        other => other?,
+    };
 
     Ok((tag, payload))
 }
@@ -187,11 +235,13 @@ pub(crate) fn discriminate(c: &Codex32String) -> Result<(Tag, Payload)> {
 /// - `0x00` (`RESERVED_PREFIX`) → `Payload::Entr(rest)`
 /// - `0x02` (`MNEM_PREFIX`)     → `Payload::Mnem { language: rest[0], entropy: rest[1..] }`
 /// - `0x03` (`PREIMAGE_PREFIX`) → `Payload::Preimage(rest)` iff rest is 32 bytes
-/// - any other prefix          → `Err(Error::ReservedPrefixViolation)`
+/// - a version other than 0    → `Err(Error::UnknownVersion)` (the top 5 bits)
+/// - any other kind            → `Err(Error::UnknownKind)` (the low 3 bits)
 ///
 /// `validate()` rejects unknown language codes / bad payload lengths. NOTE:
 /// `data` is `Codex32String::parts().data()` (`Parts::data()`), NOT `c.data()`.
 pub(crate) fn dispatch_payload(data: &[u8]) -> Result<Payload> {
+    check_header(data[0])?;
     let payload = match data[0] {
         RESERVED_PREFIX => {
             // 0x00 → Entr: strip prefix, rest is raw entropy bytes.
@@ -224,8 +274,9 @@ pub(crate) fn dispatch_payload(data: &[u8]) -> Result<Payload> {
                 .map_err(|_| Error::PreimageLengthMismatch { got: rest.len() })?;
             Payload::Preimage(Zeroizing::new(x))
         }
+        // `check_header` refused every other value; kept typed, never a panic.
         other => {
-            return Err(Error::ReservedPrefixViolation { got: other });
+            return Err(Error::UnknownKind { got: other & 0x07 });
         }
     };
     Ok(payload)
@@ -360,7 +411,7 @@ mod tests_discriminate {
         let c = Codex32String::from_seed(HRP, 0, "entr", Fe::S, &data).unwrap();
         assert!(matches!(
             discriminate(&c),
-            Err(Error::ReservedPrefixViolation { got: 0x01 })
+            Err(Error::UnknownKind { got: 1 })
         ));
     }
 

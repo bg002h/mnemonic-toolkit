@@ -305,7 +305,7 @@ fn raw_wire(d: &Descriptor) -> (Vec<u8>, usize) {
     d.path_decl.write(&mut w).unwrap();
     d.use_site_path.write(&mut w).unwrap();
     let kiw = d.key_index_width();
-    md_codec::tree::write_node(&mut w, &d.tree, kiw, version).unwrap();
+    md_codec::tree::write_node(&mut w, &d.tree, kiw).unwrap();
     d.tlv.write(&mut w, kiw).unwrap();
     let bits = w.bit_len();
     (w.into_bytes(), bits)

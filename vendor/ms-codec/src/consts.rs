@@ -13,8 +13,11 @@ pub const HRP: &str = "ms";
 /// BIP-93 separator character.
 pub const SEPARATOR: char = '1';
 
-/// v0.1 reserved-prefix byte (becomes the v0.2 type discriminator).
+/// The first content byte of an entr card: version 0, kind 0.
 pub const RESERVED_PREFIX: u8 = 0x00;
+
+/// The version this release reads and writes: the top 5 bits of the first content byte.
+pub(crate) const VERSION: u8 = 0;
 
 /// v0.1 emit-side threshold value (ASCII).
 pub const THRESHOLD_V01: u8 = b'0';

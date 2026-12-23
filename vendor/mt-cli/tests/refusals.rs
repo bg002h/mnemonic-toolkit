@@ -258,6 +258,27 @@ fn a_low_fee_warns_and_does_not_refuse() {
         err.contains("WARNING: fee rate is"),
         "no low-fee warning: {err}"
     );
+    // N13-lowfee: headline carries the fee and the size; no "parent fee".
+    assert!(
+        err.contains(&format!(" sat/vB ({vb} sat over {vb} vB).")),
+        "{err}"
+    );
+    assert!(!err.contains("parent fee"), "{err}");
+    for text in [
+        "A fee has to be high enough to motivate a miner AT THE TIME IT IS BROADCAST",
+        "The rate uses the input values in the report; check any marked CLAIMED.",
+        "If this transaction has not been broadcast, the signers can rebuild it at a higher fee and re-sign it before you engrave it.",
+        "which needs a key for that output but none from the original signers; the fee and size above give the combined rate",
+        "or out-of-band submission directly to a miner, which bypasses relay policy entirely. Neither is guaranteed.",
+    ] {
+        assert!(
+            err.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains(text),
+            "missing {text:?}: {err}"
+        );
+    }
     assert!(
         err.contains("CPFP"),
         "the warning must name the way out: {err}"
@@ -341,6 +362,51 @@ fn a_witness_utxo_alone_is_reported_as_claimed() {
     assert!(
         err.contains("CLAIMED — no input value verified"),
         "the FEE inherits the weakest provenance of any input: {err}"
+    );
+}
+
+#[test]
+fn mixed_input_provenance_keeps_the_fee_claimed() {
+    let mut psbt =
+        bitcoin::Psbt::deserialize(&b64_decode(&s(&base(), "finalized_psbt_b64"))).unwrap();
+    psbt.inputs[1].non_witness_utxo = None;
+    let (_, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    assert_eq!(rc, Some(OK), "{err}");
+    assert!(err.contains("TXID-BOUND"), "{err}");
+    assert!(err.contains("PSBT-CLAIMED — unverified"), "{err}");
+    assert!(
+        err.lines()
+            .any(|l| l
+                == "FEE       0.00100000 BTC   (CLAIMED — at least one input value unverified)"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_witness_script_match_is_a_claim_and_a_full_parent_takes_precedence() {
+    let mut psbt =
+        bitcoin::Psbt::deserialize(&b64_decode(&s(&base(), "finalized_psbt_b64"))).unwrap();
+    let script = psbt.unsigned_tx.output[0].script_pubkey.clone();
+    let vout = psbt.unsigned_tx.input[0].previous_output.vout as usize;
+    let input = &mut psbt.inputs[0];
+    assert_ne!(
+        input.non_witness_utxo.as_ref().unwrap().output[vout].script_pubkey,
+        script
+    );
+    input.witness_utxo.as_mut().unwrap().script_pubkey = script;
+    let (bound, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    assert_eq!(rc, Some(OK), "{err}");
+    assert!(!err.contains("output 0 matches input 0"), "{err}");
+    psbt.inputs[0].non_witness_utxo = None;
+    let (claimed, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    assert_eq!(rc, Some(OK), "{err}");
+    assert_eq!(
+        claimed, bound,
+        "changing metadata must not change the plate"
+    );
+    assert!(
+        err.contains("WARNING: output 0 matches input 0's script as claimed by the PSBT."),
+        "{err}"
     );
 }
 
@@ -891,6 +957,31 @@ fn bh1125_t2_ms1_anywhere_in_the_input_is_refused() {
         .success();
 }
 
+/// §8.9 covers the comparison channel too. Its format diagnostic must
+/// never show even the first eight characters of the supplied share.
+#[test]
+fn verify_transaction_refuses_ms1_before_sniffing_it() {
+    let cards = tmp(EVEN_MT1);
+    let tx = tmp(MS1);
+    for stdin in [false, true] {
+        let mut cmd = mt();
+        cmd.args(["verify", "--in"])
+            .arg(cards.path())
+            .arg("--transaction");
+        if stdin {
+            cmd.arg("-").write_stdin(MS1);
+        } else {
+            cmd.arg(tx.path());
+        }
+        let out = cmd.output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(INVALID));
+        assert!(err.contains("mt verify: REFUSED — §8.9,"));
+        assert!(!err.to_ascii_lowercase().contains(&MS1[..8]));
+        assert!(out.stdout.is_empty());
+    }
+}
+
 /// The T2 scan must not refuse a BINARY PSBT whose bytes happen to hold
 /// `\nms1…`: binary is recognised before any whitespace handling (§8.2e), and
 /// no "line" of it is text. Whatever `encode` says about these bytes, it is not
@@ -913,6 +1004,8 @@ fn bh1125_t2_a_binary_psbt_is_not_scanned_for_ms1() {
         .output()
         .unwrap();
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(!err.to_ascii_lowercase().contains(&MS1[..8]));
+    assert!(out.stdout.is_empty());
     assert!(
         !err.contains("§8.9"),
         "a binary PSBT was read as text:\n{err}"
@@ -1811,8 +1904,8 @@ fn does_not_refuse_an_owner_only_stdout() {
     assert!(written > 0, "the strings must actually be written");
 }
 
-/// `mt encode … | anything` has no file mode at all -- `S_ISFIFO`, not
-/// `S_ISREG`. Refusing here would break every pipeline `mt` exists to serve,
+/// `mt encode … | anything` has no file mode that matters -- `S_ISFIFO`, not
+/// `S_ISREG`, and no name to open. Refusing here would break every pipeline `mt` exists to serve,
 /// including the `stdout is the artifact` contract itself.
 #[test]
 fn does_not_refuse_a_pipe() {
@@ -1829,7 +1922,8 @@ fn does_not_refuse_a_pipe() {
 // The first §8.2h guard keyed on `is_file()`, and §8.2h's own text claimed a
 // FIFO "is not a file whose mode means anything". MEASURED FALSE: a NAMED fifo
 // carries a mode (0666 from mkfifo) and a third party reading it really does
-// receive the bytes. Only the ANONYMOUS pipe behind `|` is 0600.
+// receive the bytes. The ANONYMOUS pipe behind `|` has no name: 0600 on Linux,
+// 0660 with st_nlink 0 on macOS (exempt, see does_not_refuse_an_unnamed_fifo).
 
 #[cfg(unix)]
 fn encode_to_sink(body: &str, extra: &[&str], sink: std::fs::File) -> (String, Option<i32>) {
@@ -1874,6 +1968,36 @@ fn refuses_a_world_readable_named_fifo() {
         rc,
         Some(REFUSED),
         "a 0666 named FIFO is readable by others and really leaks: {err}"
+    );
+}
+
+/// A FIFO with no name has no path a third party can open: every anonymous
+/// pipe on macOS (st_nlink 0, mode 0660; the 2026-12-04 toolkit nightly) and a
+/// named fifo unlinked after it was opened, which is how Linux makes one here.
+#[test]
+#[cfg(unix)]
+fn does_not_refuse_an_unnamed_fifo() {
+    use std::os::unix::fs::PermissionsExt;
+    let v = base();
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("gone");
+    std::process::Command::new("mkfifo")
+        .arg(&p)
+        .status()
+        .unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o666)).unwrap();
+    let sink = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&p)
+        .unwrap();
+    std::fs::remove_file(&p).unwrap();
+
+    let (err, rc) = encode_to_sink(&s(&v, "finalized_psbt_b64"), &[], sink);
+    assert_eq!(
+        rc,
+        Some(OK),
+        "a fifo nobody can open by name cannot leak: {err}"
     );
 }
 
@@ -2348,7 +2472,7 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
             ],
             false,
             IO,
-            Some("cannot read the --in value (argument 3, 49 characters)"),
+            Some("cannot read the --in file"),
         ),
         label("the rest goes to the cold wallet at the bank"),
         // L1 review r1 I2: 44 letters with no `b`, `i`, `o` or `1`, which the
@@ -2375,7 +2499,7 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
             vec!["verify", "--in", short],
             false,
             IO,
-            Some("cannot read qpzry9x8gf2tvdw0s3jn54khce6mua7lqpzr"),
+            Some("cannot read the --in file"),
         ),
         // L1 review r2 I-2: `mt1-`/`mtl-` names and labels, on `--in`,
         // `--out` and `--to-label`.
@@ -2387,7 +2511,7 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
             ],
             false,
             IO,
-            Some("cannot read the --in value (argument 3, 50 characters)"),
+            Some("cannot read the --in file"),
         ),
         (
             vec![
@@ -2533,7 +2657,7 @@ fn clap_never_prints_an_argv_value() {
     let (code, _, err) = run(&["verify", "-", &long]);
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(
-        err.starts_with("error: unexpected argument 3 (40 characters) found")
+        err.starts_with("error: argument 3 (40 characters) is not a value mt accepts for '[-]...'")
             && !err.contains("xyzzo")
             && err.contains("TO PURGE WHAT ALREADY LEAKED")
             && err.contains("mt verify"),
@@ -2641,11 +2765,17 @@ fn unclassified_bearer_flag_values_are_never_echoed() {
             };
             assert_eq!(out.status.code(), Some(want), "{where_}\n{err}");
             let n = 2 + pl.before.len() + usize::from(!pl.joined);
-            let phrase = format!(
-                "the {} value (argument {n}, {} characters)",
-                pl.flag,
-                value.chars().count()
-            );
+            // FIX_stdio_contract D16 (§6j J9): an unreadable `--in` or
+            // `--transaction` file is named by its flag, never by position or
+            // path; the purge block above still says mt did not print it.
+            let phrase = match pl.flag {
+                "--in" | "--transaction" => format!("cannot read the {} file", pl.flag),
+                _ => format!(
+                    "the {} value (argument {n}, {} characters)",
+                    pl.flag,
+                    value.chars().count()
+                ),
+            };
             assert!(err.contains(&phrase), "{where_}: wants {phrase:?}\n{err}");
         }
     }
@@ -2714,4 +2844,76 @@ fn clap_text_keeps_what_mt_defines_and_names_nothing_typed() {
     let (code, err) = run(&["encode", "--to-label", "zzzzzz", "--group-size", "zzzzzz"]);
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(err.starts_with("error: argument 5 (6 characters)"), "{err}");
+}
+
+/// MT-12 (plants mt12-outputzero, mt12-claimedoverrides): the warning names the
+/// OUTPUT that matches and the input with the BOUND record, even when a later
+/// input claims the same script.
+#[test]
+fn a_source_script_match_names_the_matching_output_and_prefers_the_bound_input() {
+    let mut psbt =
+        bitcoin::Psbt::deserialize(&b64_decode(&s(&base(), "finalized_psbt_b64"))).unwrap();
+    let vout = psbt.unsigned_tx.input[0].previous_output.vout as usize;
+    let script = psbt.inputs[0].non_witness_utxo.as_ref().unwrap().output[vout]
+        .script_pubkey
+        .clone();
+    // Input 1 only claims the same script.
+    psbt.inputs[1].non_witness_utxo = None;
+    psbt.inputs[1].witness_utxo.as_mut().unwrap().script_pubkey = script.clone();
+    // The SECOND output pays that script; output 0 keeps its own.
+    // Move 5,000 sat from output 0 to the new output so the totals still balance.
+    let mut second = psbt.unsigned_tx.output[0].clone();
+    psbt.unsigned_tx.output[0].value -= bitcoin::Amount::from_sat(5_000);
+    second.script_pubkey = script;
+    second.value = bitcoin::Amount::from_sat(5_000);
+    psbt.unsigned_tx.output.push(second);
+    psbt.outputs.push(Default::default());
+    let (_, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    assert_eq!(rc, Some(OK), "{err}");
+    assert!(
+        err.contains("WARNING: output 1 matches input 0's script in its previous transaction."),
+        "{err}"
+    );
+    assert!(!err.contains("output 0 matches"), "{err}");
+}
+
+/// N13-lowfee (plants n13-low-gt, n13-low-swapfeevb, n13-low-rate0): the fee and
+/// the size are different numbers, the rate prints one decimal, and exactly
+/// 10 sat/vB is not low.
+#[test]
+fn the_low_fee_warning_prints_fee_then_size_and_stops_at_ten() {
+    let v = base();
+    let tx: bitcoin::Transaction = deserialize(&hex_to_bytes(&s(&v, "raw_hex"))).unwrap();
+    let out_total: u64 = tx.output.iter().map(|o| o.value.to_sat()).sum();
+    let vb = tx.weight().to_vbytes_ceil();
+    for (fee, want) in [
+        (
+            5 * vb,
+            Some(format!(
+                "WARNING: fee rate is 5.0 sat/vB ({} sat over {vb} vB).",
+                5 * vb
+            )),
+        ),
+        (
+            10 * vb - 1,
+            Some(format!("({} sat over {vb} vB).", 10 * vb - 1)),
+        ),
+        (10 * vb, None),
+    ] {
+        let claimed = out_total + fee;
+        let (_, err, rc) = encode(
+            &s(&v, "raw_hex"),
+            &[
+                "--input-value",
+                &format!("0:{}", sats_to_btc(claimed / 2)),
+                "--input-value",
+                &format!("1:{}", sats_to_btc(claimed - claimed / 2)),
+            ],
+        );
+        assert_eq!(rc, Some(OK), "{err}");
+        match want {
+            Some(w) => assert!(err.contains(&w), "fee {fee}: {err}"),
+            None => assert!(!err.contains("WARNING: fee rate is"), "fee {fee}: {err}"),
+        }
+    }
 }

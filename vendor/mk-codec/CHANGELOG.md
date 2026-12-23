@@ -12,6 +12,27 @@ updated.
 
 ## [Unreleased]
 
+### Changed (public API)
+
+- **One version rule** (`SPEC_versioning_v0_1`): the version of every string is judged after the checksum and before the chunk flag and fields; the version in the content must be the version on the strings (new `Error::VersionDisagrees { outer, inner }`). The content header byte is `[version:5][fingerprint:1][reserved:2]`; a version-0 card is written byte for byte as before. New texts for `Error::UnsupportedVersion`, `Error::UnsupportedCardType` and `Error::ReservedBitsSet`.
+- Test vectors: N12 is now a string header with version 1, N13 sets reserved bit 1, and N24 is a content version that differs from the strings'.
+
+## [0.7.0] — 2026-12-14
+
+Next release: 0.7.0 (`Cargo.toml` says 0.7.0 on this branch; no tag yet).
+
+**SemVer-minor, breaking for callers of `bytecode::encode_path`: it now returns a `Result`. Card bytes are unchanged.**
+
+### Changed
+
+- **`mk_codec::bytecode::encode_path` returns `Result<Vec<u8>>`** (it returned `Vec<u8>`). It refuses a path of more than ten components with `Error::PathTooDeep` (the count is saturated at 255 in the error, so a 256-component path no longer wraps to zero) and a component index of 2^31 or more with `Error::InvalidPathComponent`, the same checks the card writer makes. Valid paths encode to the same bytes as before. No first-party caller outside this crate. Migration: `encode_path(&path)?`.
+- `reassemble_from_chunks` refuses a fragment whose header version is not the supported one with `Error::UnsupportedVersion`, for every fragment (it used to read the version from the first only).
+- `encode_5bit_to_string` refuses a symbol of 32 or more with the new `Error::InvalidSymbol { position }` instead of checksumming it.
+
+### Added
+
+- `Error::InvalidSymbol { position }` (the position only; the data is never echoed).
+
 ## [0.6.0] — 2026-11-30
 
 `Cargo.toml` already says 0.6.0 for these changes; no `mk-codec-v0.6.0` tag
