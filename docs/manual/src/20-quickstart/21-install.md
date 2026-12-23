@@ -22,7 +22,16 @@ the 0.25.0 the installer pins) and lack flags it describes.
 
 ## Path A — the installer (prebuilt binaries)
 
-This is the recommended path. It needs no Rust toolchain:
+This is the recommended path. It needs no Rust toolchain.
+
+**If you hold `md1` cards made by earlier releases, read this first.** `md`
+0.25.0 and `me` 0.16.0 do not read them, and the installer replaces the programs
+in place. `mnemonic` 0.112.0 still reads those cards. To keep the `md` and `me`
+you have, put `--exclude md,me,mnemonic-gui` where the command below has
+`--no-gui`, or add `--root DIR` to install into another folder. No released SeedHammer II
+firmware supports the new `md1` and `mr1` cards yet. It cannot read the `md1`
+cards, and it does not refuse the `mr1` cards but counts each chunk of a split
+card as a separate card, so do not load new `mr1` cards on it.
 
 ```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/bg002h/mnemonic-toolkit/master/scripts/install.sh)" -- --no-gui

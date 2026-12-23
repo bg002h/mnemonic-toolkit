@@ -1059,6 +1059,20 @@ else
 fi
 echo
 
+# Said before anything is replaced: these releases do not read older md1 cards.
+if selected md || selected me; then
+    echo "NOTE: md 0.25.0 and me 0.16.0 do not read md1 cards made by earlier releases."
+    echo "      Keep those cards: mnemonic 0.112.0 still reads them. This installer replaces"
+    echo "      the programs in $BIN_DIR. To keep an earlier md or me, leave it"
+    echo "      out (--exclude md,me) or install into another folder (--root DIR). Earlier"
+    echo "      releases also stay on their GitHub release pages."
+fi
+if selected me; then
+    echo "NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet."
+    echo "      It cannot read the md1 cards, and it does not refuse the mr1 cards but counts"
+    echo "      each chunk of a split card as a separate card, so do not load new mr1 cards on it."
+fi
+
 for name in $ALL; do
     if ! selected "$name"; then
         printf 'skip     %s\n' "$name"

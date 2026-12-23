@@ -7,7 +7,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 S="$here/sibling-tags.sh"
-TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}}.XXXXXX")
+TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
 MD_C=e85c5dc979c96076757e2393770a8de96adc6ea4
@@ -131,8 +131,14 @@ lines=$(grep -hE 'cargo install .*--git https://github.com/bg002h/(descriptor-mn
 table=$(printf '%s\n' "$MD_T" "$MK_T" "$MS_T" | sort)
 row workflow_tags_match_the_table 0 test "$(echo "$lines" | grep -oE -- '--tag [^ ]+' | awk '{print $2}' | sort -u)" = "$table"
 row workflow_installs_are_locked 1 grep -v -- 'cargo install --locked ' <<<"$lines"
-for wf in manual quickstart technical-manual cross-tool-differential; do
-  f="$here/../.github/workflows/$wf.yml"
+words() { tr ' ' '\n' | grep . | sort -u | tr '\n' ' ' || true; }
+for f in "$here"/../.github/workflows/*.yml; do
+  grep -qE 'cargo install .*--git https://github.com/bg002h/(descriptor-mnemonic|mnemonic-key|mnemonic-secret) ' "$f" || continue
+  wf=$(basename "$f" .yml)
+  # Both checks must name every tool the workflow installs.
+  installed=$({ grep -E 'cargo install ' "$f" | grep -oE ' (md|mk|ms)-cli( |$)' | sed 's/-cli//'; } | words)
+  row "before_names_the_installs_in_$wf" 0 test "$(sed -n 's/.*ci\/sibling-tags\.sh before //p' "$f" | words)" = "$installed"
+  row "after_names_the_installs_in_$wf" 0 test "$(sed -n 's/.*ci\/sibling-tags\.sh after "[^"]*" //p' "$f" | words)" = "$installed"
   first=$(grep -n 'cargo install --locked --git' "$f" | head -n1 | cut -d: -f1 || true)
   last=$(grep -n 'cargo install --locked --git' "$f" | tail -n1 | cut -d: -f1 || true)
   b=$(grep -n 'ci/sibling-tags.sh before ' "$f" | cut -d: -f1 || true)

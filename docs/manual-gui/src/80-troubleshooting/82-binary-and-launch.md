@@ -74,12 +74,18 @@ the installed `md`. `mk` 0.21.0 and `me` 0.16.0 refuse the older `md1` cards
 too. Do not throw an older card away. The release notes of `md` 0.25.0 say
 how to make the new one.
 
+**SeedHammer II firmware.** No released SeedHammer II firmware supports the new
+`md1` and `mr1` cards yet. It cannot read the `md1` cards, and it does not
+refuse the `mr1` cards but counts each chunk of a split card as a separate card,
+so do not load new `mr1` cards on it.
+
 Some forms fail or behave differently:
 
 - **An existing file in an `ms` form's `--out` field is refused.** On the
   `ms` encode, repair and hashlock forms, `ms` 0.26.0 does not overwrite a
-  file (exit 8); `ms` 0.24.0 did. The message offers `--replace`, which these
-  forms do not have: name a new file, or run the command in a terminal. With
+  file (exit 8); `ms` 0.24.0 did (a hashlock `--random` preimage was already
+  refused). The message offers `--replace`, except with `--random`, and these
+  forms do not have it: name a new file, or run the command in a terminal. With
   `--out` and `--json` together, the secret goes to the file only and no
   longer into the JSON.
 - **A file name in the Restore or Export wallet `--output` field is refused.**
