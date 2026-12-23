@@ -1220,6 +1220,110 @@ fn versioning_ms1_id_and_kind_must_match() {
     }
 }
 
+/// A `hash` ms1 whose preimage is not 32 bytes: the codec's sentence and exit 2.
+#[test]
+fn versioning_ms1_preimage_length() {
+    let card = "ms10hashsqvg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zy52f68luh6fmed";
+    let ms1 = format!("ms1={card}");
+    for args in [
+        vec!["inspect", "--ms1", card],
+        vec!["convert", "--from", &ms1, "--to", "phrase"],
+    ] {
+        let out = run(&args);
+        assert_eq!(out.code, 2, "{args:?}: {}", out.stderr);
+        assert!(
+            out.stderr.contains(
+                "preimage payload is 20 bytes after the prefix; a hashlock preimage is exactly 32 bytes"
+            ),
+            "{}",
+            out.stderr
+        );
+        assert!(!out.stderr.contains("unhandled"), "{}", out.stderr);
+    }
+}
+
+/// verify-bundle reads a keyless one-string md1 (`wsh(pk)`, not a template it
+/// completes) at every general-route site, single-sig and multisig.
+#[test]
+fn versioning_verify_bundle_reads_a_single_md1() {
+    const MD1: &str = "md1pqztvyyy4qqxpzsdllwl0fk9k6rx";
+    const MK1: [&str; 2] = [
+        "mk1qpg4m4pqqsq52a6af4eutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qjuq3c9tru385fac",
+        "mk1qpg4m4pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nvzwz8qpm4xs9a0men698",
+    ];
+    let a = format!("@0.xpub={XPUB}");
+    let b = "@1.xpub=xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+    let cards = ["--md1", MD1, "--mk1", MK1[0], "--mk1", MK1[1]];
+    let single = vec!["--template", "bip84", "--slot", &a];
+    let multi = vec![
+        "--template",
+        "wsh-sortedmulti",
+        "--threshold",
+        "2",
+        "--slot",
+        &a,
+        "--slot",
+        b,
+        "--slot",
+        "@1.fingerprint=3442193e",
+        "--slot",
+        "@1.path=m/48'/0'/0'/2'",
+    ];
+    for shape in [single, multi] {
+        let mut args = vec!["verify-bundle", "--network", "mainnet"];
+        args.extend(shape.iter().copied());
+        args.extend(cards);
+        let out = run(&args);
+        assert!(
+            out.stdout.contains("md1_decode: ok"),
+            "{}{}",
+            out.stdout,
+            out.stderr
+        );
+        assert!(
+            out.stderr.contains("does not match md1 (48')"),
+            "{}",
+            out.stderr
+        );
+        assert!(
+            out.stderr.contains("parent_fingerprint at depth 3"),
+            "{}",
+            out.stderr
+        );
+        if args.contains(&"bip84") {
+            assert!(
+                out.stdout.contains("card declares a DIFFERENT key origin"),
+                "{}",
+                out.stdout
+            );
+        }
+    }
+    // Descriptor mode, a pathless one-string card: the partial decode reads it.
+    let desc = format!("wsh(pk([73c5da0a/48'/0'/0'/2']{XPUB}/<0;1>/*))");
+    let mut args = vec![
+        "verify-bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        &desc,
+    ];
+    args.extend([
+        "--md1",
+        "md1pqqgqpsg56ushg04wzrym9",
+        "--mk1",
+        MK1[0],
+        "--mk1",
+        MK1[1],
+    ]);
+    let out = run(&args);
+    assert!(
+        out.stdout.contains("md1_decode: ok"),
+        "{}{}",
+        out.stdout,
+        out.stderr
+    );
+}
+
 // ── --bundle-json. ──────────────────────────────────────────────────────────
 
 #[test]
@@ -1246,6 +1350,11 @@ fn versioning_bundle_json_version() {
         ),
         (r#""schema_version":"12345678901234567","#, "(not shown)"),
         (r#""schema_version":"5.0-beta_1+2","#, "5.0-beta_1+2"),
+        (
+            r#""schema_version":"1234567890123456","#,
+            "1234567890123456",
+        ),
+        (r#""schema_version":"4 ok","#, "(not shown)"),
     ] {
         // The card fields are not cards: the refusal comes before them.
         std::fs::write(&path, format!(r#"{{{member}"ms1":[],"mk1":7,"md1":[]}}"#)).unwrap();
@@ -1416,6 +1525,54 @@ fn versioning_manuals_have_no_old_text() {
         assert!(
             found > 0,
             "{place} has no old string any more: take its skip away (it was skipped: {why})"
+        );
+    }
+}
+
+/// With a scheme or a descriptor given, `verify-bundle` still reads an md1 of one string: it
+/// names the unknown field, and it decodes a good card.
+#[test]
+fn versioning_verify_bundle_names_an_unread_single_md1() {
+    let mk1 = strings("mk1-ok-set");
+    let slot = format!("@0.xpub={XPUB}");
+    let one = format!("sh(wpkh([73c5da0a/49'/0'/0']{XPUB}/<0;1>/*))");
+    let two = format!(
+        "wsh(multi(2,[73c5da0a/48'/0'/0'/2']{XPUB}/<0;1>/*,[73c5da0a/48'/0'/1'/2']{XPUB}/<2;3>/*))"
+    );
+    let field = vector("md1-field-4-single", 3);
+    // `md encode 'sh(wpkh(@0/<0;1>/*))'`: no template route takes it, so it reaches the checks.
+    let good = "md1pqqgqpsvqcfxah9lunmga3";
+    let unread = format!("md1_decode: fail {}", vector("md1-field-4-single", 4));
+    for (wallet, card, line) in [
+        (
+            vec!["--scheme", "bip84", "--slot", &slot],
+            field.as_str(),
+            unread.as_str(),
+        ),
+        (vec!["--descriptor", &one], field.as_str(), unread.as_str()),
+        (vec!["--descriptor", &two], field.as_str(), unread.as_str()),
+        (
+            vec!["--descriptor", &one],
+            good,
+            "md1_decode: ok decoded successfully",
+        ),
+    ] {
+        let mut args = vec![
+            "verify-bundle",
+            "--network",
+            "mainnet",
+            "--accept-coin-type-mismatch",
+        ];
+        args.extend(wallet);
+        args.extend(flagged("--mk1", &mk1));
+        args.extend(["--md1", card]);
+        let out = run(&args);
+        // The status is a sum: 2 for the md1, and 1 where the mk1 is of another key.
+        assert!(
+            out.code & 2 == 2 && out.stdout.lines().any(|l| l == line),
+            "{args:?}\n{}{}",
+            out.stdout,
+            out.stderr
         );
     }
 }
