@@ -321,6 +321,21 @@ fn versioning_tk_repair_unread() {
             }
         }
     }
+    // A read string that lacks a character, beside a whole unread set of its
+    // kind: the fault of the other set is never said of it.
+    for (flag, read, other) in [
+        ("--mk1", "mk1-ok-set", "mk1-version-1-set"),
+        ("--mk1", "mk1-ok-set", "mk1-content-version-2"),
+        ("--md1", "md1-ok-pkh", "md1-version-2-set"),
+    ] {
+        let mut set = strings(read);
+        set[0] = lacks(&set[0]);
+        set.extend(strings(other));
+        let mut args = vec!["repair"];
+        args.extend(flagged(flag, &set));
+        args.extend(["--max-indel", "1"]);
+        plain(&args, &vector(other, 4));
+    }
     // The same with the two in cards of two kinds, either one first.
     let short_ms1 = lacks(&vector("ms1-ok-entropy", 3));
     let short_mk1 = lacks(&strings("mk1-ok-set")[0]);

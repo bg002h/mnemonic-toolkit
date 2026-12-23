@@ -2153,7 +2153,7 @@ impl IndelOracle for Ms1IndelOracle {
                 }
                 let (corrected, _) = apply_ms_corrections(cand, &corrections);
                 let one = zeroize::Zeroizing::new(vec![corrected]);
-                indel_fault(CardKind::Ms1, &one)?;
+                indel_fault(CardKind::Ms1, &one, 0)?;
                 Some((one[0].clone(), off))
             }
             Err(_) => None,
@@ -2162,9 +2162,27 @@ impl IndelOracle for Ms1IndelOracle {
 }
 
 /// The sentence of the version rule (T1 to T5) for strings whose checksums all
-/// hold, if it refuses them.
-fn indel_fault(kind: CardKind, chunks: &[String]) -> Option<String> {
-    match repair_card(kind, chunks) {
+/// hold, if it refuses them. Only the set of `chunks[at]` (the searched string)
+/// is judged: the strings with its header version and set id. The fault of
+/// another set in the batch says nothing about it.
+fn indel_fault(kind: CardKind, chunks: &[String], at: usize) -> Option<String> {
+    let head = match kind {
+        CardKind::Ms1 => 0,
+        CardKind::Mk1 => 6,
+        CardKind::Md1 => 5,
+    };
+    let of = |s: &String| -> String {
+        let data = s.rsplit_once('1').map(|(_, d)| d).unwrap_or("");
+        data.chars().take(head).collect()
+    };
+    let set = zeroize::Zeroizing::new(
+        chunks
+            .iter()
+            .filter(|c| of(c) == of(&chunks[at]))
+            .cloned()
+            .collect::<Vec<String>>(),
+    );
+    match repair_card(kind, &set) {
         Err(RepairError::NotRead {
             sentence,
             outcome: None,
@@ -2200,7 +2218,7 @@ pub(crate) fn indel_candidate_fault(
             .position(|(i, c)| repair_chunk_one(kind, i, c).is_err())?,
     };
     with[index] = recovered.to_string();
-    let sentence = indel_fault(kind, &with)?;
+    let sentence = indel_fault(kind, &with, index)?;
     let refs: Vec<&str> = with.iter().map(|s| s.as_str()).collect();
     let error_name = match kind {
         CardKind::Ms1 => ms_codec::decode_with_correction(recovered)
@@ -2330,7 +2348,8 @@ impl IndelOracle for Mk1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match mk_codec::decode(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => indel_fault(CardKind::Mk1, &chunks).map(|_| (corrected_chunk, off)),
+            Err(_) => indel_fault(CardKind::Mk1, &chunks, self.failing_index)
+                .map(|_| (corrected_chunk, off)),
         }
     }
 }
@@ -2357,7 +2376,8 @@ impl IndelOracle for Md1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match md_codec::chunk::reassemble(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => indel_fault(CardKind::Md1, &chunks).map(|_| (corrected_chunk, off)),
+            Err(_) => indel_fault(CardKind::Md1, &chunks, self.failing_index)
+                .map(|_| (corrected_chunk, off)),
         }
     }
 }
