@@ -1155,12 +1155,10 @@ fn versioning_word_card_version_and_bits() {
 /// `word-card --from` reads the one-string form of an md1 card, as `md encode` writes it.
 #[test]
 fn versioning_word_card_from_single_md1() {
-    for id in ["md1-ok-pkh"] {
-        let set = strings(id);
-        assert_eq!(set.len(), 1);
-        let out = run(&["word-card", "--from", &set[0]]);
-        assert_eq!(out.code, 0, "{id}: {}", out.stderr);
-    }
+    let set = strings("md1-ok-pkh");
+    assert_eq!(set.len(), 1);
+    let out = run(&["word-card", "--from", &set[0]]);
+    assert_eq!(out.code, 0, "md1-ok-pkh: {}", out.stderr);
 }
 
 /// The bundle envelope reads an md1 of one string: a card of another wallet is refused as a
