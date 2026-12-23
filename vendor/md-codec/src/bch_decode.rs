@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn beta_has_order_93_regular() {
-        // β = G·ζ has order 93 (BIP 93 §"Generation of valid checksum").
+        // β = G·ζ has order 93 (BIP 93 §"Mathematical Companion").
         let mut p = Gf1024::ONE;
         for j in 1..=93 {
             p = p.mul(BETA);

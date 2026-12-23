@@ -447,7 +447,15 @@ In SI-Q-B, `<running>` is `; the check now running stops, and no result of it is
 
 > mr-sitting: plan \<path\> is a text plan: this mr-sitting runs only an approval from Refugium Wallet (refugium-approval-\<id\>.json). Make the Refugium again in Refugium Wallet, approve it, and start the sitting from there.
 
-**RF-M2:** (an approval of any format other than `refugium-offline-sitting-2`; exit 8)
+**RF-M2:** (an approval of any format other than `refugium-offline-sitting-3`; exit 8). When the format has a number other than 3:
+
+> mr-sitting: \<path\>: refugium-offline-sitting version \<n\> is not one this release reads (it reads 3). Approve the Refugium in the Refugium Wallet that belongs to this mr-sitting, and start the sitting from there.
+
+When the format is another text:
+
+> mr-sitting: \<path\>: format "\<value\>" is not one this release reads (it reads refugium-offline-sitting-3). Approve the Refugium in the Refugium Wallet that belongs to this mr-sitting, and start the sitting from there.
+
+When there is no format, or it is not text:
 
 > mr-sitting: \<path\> was approved by an older Refugium Wallet. Approve the Refugium again in this version and start the sitting from there.
 
@@ -764,6 +772,10 @@ Note: the Engrave step and the Save the kit payload plan… button this text nam
 **ST-KIT-03:**
 
 > mr-sitting: kit payload plan \<path\>: its digest line says \<given\>, but its records give \<computed\>: the plan changed after mr-gui wrote it; save it again from mr-gui
+
+When a card of the plan is of a version, a type or a field that this release does not read, or has reserved bits that are not 0, `kit-write` writes nothing (exit 2):
+
+> mr-sitting: kit payload plan \<path\>: nothing was written: card \<n\>: \<the card's refusal, for example `mr1 version 2 is not one this release reads (it reads 1)`\>
 
 **ST-KIT-04:**
 
@@ -1235,7 +1247,7 @@ mr-sitting --sitting-format
 The newest approval format this `mr-sitting` reads, on one line on stdout, exit 0:
 
 ```text
-refugium-offline-sitting-2
+refugium-offline-sitting-3
 ```
 
 Refugium Wallet asks this before it passes an approval to `mr-sitting sit`. `--sitting-format` reads no secret and takes no hardening, lock or file. It is answered before the other arguments are read, so `mr-sitting --help` does not list it. Given with any other argument, it is not answered and the command line is read as usual: `mr-sitting --sitting-format sit`, say, is the usual usage error on stderr, exit 64, while a `-h` or `--help` before it (`mr-sitting --help --sitting-format`), or a `-V` or `--version` right after `mr-sitting`, prints that text instead, exit 0.

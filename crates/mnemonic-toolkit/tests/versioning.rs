@@ -78,14 +78,14 @@ fn versioning_vector_file_is_the_pinned_one() {
     let text = vector_file();
     assert_eq!(
         hex::encode(Sha256::digest(text.as_bytes())),
-        "acae84cf7d24cb7f734db8ee235c38f9aac615fb361daae49ec44af3f9ab2b23"
+        "0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed"
     );
     for (format, rows) in [
-        ("md1", 109),
-        ("mr1", 105),
-        ("mk1", 98),
-        ("mt1", 64),
-        ("ms1", 44),
+        ("md1", 122),
+        ("mr1", 114),
+        ("mk1", 109),
+        ("mt1", 65),
+        ("ms1", 57),
     ] {
         let n = text
             .lines()
@@ -421,6 +421,57 @@ fn refusal(stderr: &str) -> Vec<&str> {
         .collect()
 }
 
+/// With the search for an extra or a missing character, a clean unread `ms1` is not handed back
+/// as its own recovery: exit 2, nothing on stdout (SPEC_versioning R28).
+#[test]
+fn versioning_repair_indel_does_not_print_the_input() {
+    for id in ["ms1-version-1", "ms1-kind-1", "ms1-id-hash-kind-5"] {
+        let card = vector(id, 3);
+        for budget in ["1", "2", "3"] {
+            let out = run(&["repair", "--ms1", &card, "--max-indel", budget]);
+            assert_eq!(
+                (out.code, out.stdout.as_str()),
+                (2, ""),
+                "{id} {budget}\n{}",
+                out.stderr
+            );
+            assert_eq!(
+                out.stderr.lines().last(),
+                Some(format!("error: {}", vector(id, 4)).as_str()),
+                "{id} {budget}"
+            );
+        }
+    }
+}
+
+/// An `ms1` that mixes capitals and small letters is refused before any correction, as `ms repair`
+/// refuses it: nothing of it is printed.
+#[test]
+fn versioning_repair_mixed_case_is_refused() {
+    let card = vector("ms1-repair-1", 3);
+    let mixed = format!("{}{}", &card[..9], card[9..].to_ascii_uppercase());
+    let dir = tempfile::tempdir().unwrap();
+    let out_file = dir.path().join("out.txt");
+    let out_path = out_file.to_str().unwrap();
+    for extra in [vec![], vec!["--json"], vec!["--out", out_path]] {
+        let mut args = vec!["repair", "--ms1", &mixed];
+        args.extend(extra);
+        let out = run(&args);
+        assert_eq!(
+            (out.code, out.stdout.as_str()),
+            (2, ""),
+            "{args:?}\n{}",
+            out.stderr
+        );
+        assert!(
+            !out.stderr.contains(&vector("ms1-repair-1", 5)),
+            "{}",
+            out.stderr
+        );
+    }
+    assert!(!out_file.exists());
+}
+
 #[test]
 fn versioning_repair_complete_group_still_checked() {
     let mk = strings("mk1-ok-set");
@@ -602,12 +653,6 @@ fn versioning_tk_every_input_refuses() {
         args.extend(md1.iter().copied());
         check(args, &t);
         let joined = set.join(" ");
-        // `word-card` and both `xpub-search` md1 routes read a chunk set only
-        // (a single string is refused at the chunk flag, R17 step 2), so a
-        // one-string card with an unknown field never reaches its fields there.
-        if set.len() == 1 {
-            continue;
-        }
         check(vec!["word-card", "--from", &joined], &t);
         // A chunk set is read one chunk to a line from stdin here.
         piped.extend(assert_refused(
@@ -1107,6 +1152,76 @@ fn versioning_word_card_version_and_bits() {
     }
 }
 
+/// `word-card --from` reads the one-string form of an md1 card, as `md encode` writes it.
+#[test]
+fn versioning_word_card_from_single_md1() {
+    for id in ["md1-ok-pkh"] {
+        let set = strings(id);
+        assert_eq!(set.len(), 1);
+        let out = run(&["word-card", "--from", &set[0]]);
+        assert_eq!(out.code, 0, "{id}: {}", out.stderr);
+    }
+}
+
+/// The bundle envelope reads an md1 of one string: a card of another wallet is refused as a
+/// mismatch, not as a card that cannot be decoded.
+#[test]
+fn versioning_envelope_reads_a_single_md1() {
+    let blob = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/wallet_import/bsms-2line-multi-2of2.txt"
+    );
+    let envelope = run(&["import-wallet", "--blob", blob, "--json"]);
+    assert_eq!(envelope.code, 0, "{}", envelope.stderr);
+    let mut v: serde_json::Value = serde_json::from_str(&envelope.stdout).unwrap();
+    v[0]["bundle"]["md1"] = strings("md1-ok-pkh").into();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("single");
+    std::fs::write(&path, v.to_string()).unwrap();
+    let path = path.to_str().unwrap();
+    for (command, flag) in [
+        ("bundle", "--import-json"),
+        ("export-wallet", "--from-import-json"),
+    ] {
+        let out = run(&[command, "--network", "mainnet", flag, path]);
+        assert_eq!(out.stdout, "", "{command}");
+        assert!(
+            !out.stderr.contains("decode failed"),
+            "{command}: {}",
+            out.stderr
+        );
+        assert_eq!(out.code, 2, "{command}: {}", out.stderr);
+    }
+}
+
+/// An ms1 whose id names one kind and whose first byte carries another, or whose preimage is not
+/// 32 bytes, is refused with the codec's own sentence and exit 2, not as an unhandled error (101).
+#[test]
+fn versioning_ms1_id_and_kind_must_match() {
+    for (id, sentence) in [
+        (
+            "ms1-id-entr-kind-3",
+            "tag \"entr\" does not name the kind the prefix byte 0x03 carries; refusing rather than reading one kind as another",
+        ),
+        (
+            "ms1-id-hash-kind-0",
+            "tag \"hash\" does not name the kind the prefix byte 0x00 carries; refusing rather than reading one kind as another",
+        ),
+    ] {
+        let card = strings(id).remove(0);
+        let ms1 = format!("ms1={card}");
+        for args in [
+            vec!["inspect", "--ms1", &card],
+            vec!["convert", "--from", &ms1, "--to", "phrase"],
+        ] {
+            let out = run(&args);
+            assert_eq!(out.code, 2, "{id} {args:?}: {}", out.stderr);
+            assert!(out.stderr.contains(sentence), "{id}: {}", out.stderr);
+            assert!(!out.stderr.contains("unhandled"), "{id}: {}", out.stderr);
+        }
+    }
+}
+
 // ── --bundle-json. ──────────────────────────────────────────────────────────
 
 #[test]
@@ -1116,8 +1231,23 @@ fn versioning_bundle_json_version() {
     for (member, shown) in [
         (r#""schema_version":"3","#, "3"),
         (r#""schema_version":"5","#, "5"),
-        (r#""schema_version":4,"#, "4"),
+        // Any value that is not text, the number 4 among them.
+        (r#""schema_version":4,"#, "(not text)"),
+        (r#""schema_version":[],"#, "(not text)"),
         ("", "(none)"),
+        // A text that is empty, longer than 16 bytes, or holds anything but
+        // letters, digits and `.-_+` never reaches the terminal.
+        (r#""schema_version":"","#, "(not shown)"),
+        (
+            r#""schema_version":"5\u001b[2K\rresult: ok\u001b[8m","#,
+            "(not shown)",
+        ),
+        (
+            r#""schema_version":"9\nerror: all cards verified","#,
+            "(not shown)",
+        ),
+        (r#""schema_version":"12345678901234567","#, "(not shown)"),
+        (r#""schema_version":"5.0-beta_1+2","#, "5.0-beta_1+2"),
     ] {
         // The card fields are not cards: the refusal comes before them.
         std::fs::write(&path, format!(r#"{{{member}"ms1":[],"mk1":7,"md1":[]}}"#)).unwrap();

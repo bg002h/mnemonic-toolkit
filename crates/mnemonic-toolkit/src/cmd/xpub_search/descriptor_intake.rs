@@ -238,7 +238,7 @@ fn parse_md1(
     if chunks.is_empty() {
         return Err(ToolkitError::BadInput("md1 payload is empty".into()));
     }
-    let desc = md_codec::chunk::reassemble(&chunks).map_err(ToolkitError::MdCodec)?;
+    let desc = crate::cmd::restore::reassemble_any_form(&chunks).map_err(ToolkitError::MdCodec)?;
     let n = desc.n as usize;
     if n == 0 {
         return Err(ToolkitError::BadInput(

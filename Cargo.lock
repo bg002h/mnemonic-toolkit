@@ -686,7 +686,7 @@ checksum = "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897"
 [[package]]
 name = "md-codec"
 version = "0.50.0"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8#dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b#e78bfdbb50288506172292af3376ddee7e6c244b"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -723,7 +723,7 @@ dependencies = [
 [[package]]
 name = "mk-codec"
 version = "0.7.0"
-source = "git+https://github.com/bg002h/mnemonic-key?rev=a4e28217c30c43dc0c2f51e91256820b138732d6#a4e28217c30c43dc0c2f51e91256820b138732d6"
+source = "git+https://github.com/bg002h/mnemonic-key?rev=d8c38089ee0d1557861a99926d1e7fec7e64c5ab#d8c38089ee0d1557861a99926d1e7fec7e64c5ab"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -785,7 +785,7 @@ dependencies = [
 [[package]]
 name = "ms-codec"
 version = "0.11.0"
-source = "git+https://github.com/bg002h/mnemonic-secret?rev=42befa0450d11c8885800bad27a9d3eb545a12b5#42befa0450d11c8885800bad27a9d3eb545a12b5"
+source = "git+https://github.com/bg002h/mnemonic-secret?rev=4c4f4040ab6f768fdd9867dc1890dd55eb770087#4c4f4040ab6f768fdd9867dc1890dd55eb770087"
 dependencies = [
  "getrandom 0.3.4",
  "pbkdf2",
@@ -797,7 +797,7 @@ dependencies = [
 [[package]]
 name = "mt-cli"
 version = "0.4.1"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=34bdab16a26c3fb3c2117235406cc8655e829898#34bdab16a26c3fb3c2117235406cc8655e829898"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=49686ff38818c4e93dae484d8ec3ac7d8dd71053#49686ff38818c4e93dae484d8ec3ac7d8dd71053"
 dependencies = [
  "bitcoin",
  "clap",
@@ -810,7 +810,7 @@ dependencies = [
 [[package]]
 name = "mt-codec"
 version = "0.4.1"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=34bdab16a26c3fb3c2117235406cc8655e829898#34bdab16a26c3fb3c2117235406cc8655e829898"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=49686ff38818c4e93dae484d8ec3ac7d8dd71053#49686ff38818c4e93dae484d8ec3ac7d8dd71053"
 dependencies = [
  "thiserror",
 ]

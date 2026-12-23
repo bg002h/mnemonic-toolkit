@@ -225,6 +225,20 @@ impl TlvSection {
     /// `key_index_width` is the bit-width of placeholder indices; `n` is the key count.
     pub fn read(r: &mut BitReader, key_index_width: u8, n: u8) -> Result<Self, Error> {
         let mut section = Self::new_empty();
+        section.read_fields(r, key_index_width, n)?;
+        Ok(section)
+    }
+
+    /// [`TlvSection::read`] into `self`. After an error `self` holds the fields
+    /// read before the fault, so the caller can name an unknown field that
+    /// stands before it (SPEC_versioning section 11).
+    pub(crate) fn read_fields(
+        &mut self,
+        r: &mut BitReader,
+        key_index_width: u8,
+        n: u8,
+    ) -> Result<(), Error> {
+        let section = self;
         let mut last_tag: Option<u8> = None;
         loop {
             // Save position so we can roll back if this would-be TLV is
@@ -325,7 +339,7 @@ impl TlvSection {
                 }
             }
         }
-        Ok(section)
+        Ok(())
     }
 }
 

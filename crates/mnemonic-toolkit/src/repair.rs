@@ -2843,6 +2843,13 @@ pub fn ms1_printed_despite_failure(chunks: &[String]) -> Option<RepairOutcome> {
     let [chunk] = chunks else {
         return None;
     };
+    // A string that mixes capitals and small letters is refused before any
+    // correction, as `ms repair` refuses it: keep the error.
+    if chunk.chars().any(|c| c.is_ascii_lowercase())
+        && chunk.chars().any(|c| c.is_ascii_uppercase())
+    {
+        return None;
+    }
     let corrections = ms1_correct_only(chunk)?;
     if corrections.is_empty() {
         return None;

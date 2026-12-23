@@ -215,6 +215,10 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
             "ms-shares split: --shares {} invalid for --threshold {}; require K <= N <= 31",
             n, k,
         ),
+        // The codec's own sentence, as `ms decode` prints it.
+        ms_codec::Error::TagKindMismatch { .. } | ms_codec::Error::PreimageLengthMismatch { .. } => {
+            e.to_string()
+        }
         // ReservedTagNotEmittedInV01 routes via From in error.rs to FutureFormat; never reached here.
         _ => format!("unhandled ms_codec::Error variant: {:?}", e),
     }

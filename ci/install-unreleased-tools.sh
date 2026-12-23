@@ -18,9 +18,9 @@
 # mnemonic-gui's manual is not built from them: it describes a released GUI.
 set -euo pipefail
 
-MD_REV=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8
-MS_REV=42befa0450d11c8885800bad27a9d3eb545a12b5
-MK_REV=a4e28217c30c43dc0c2f51e91256820b138732d6
+MD_REV=e78bfdbb50288506172292af3376ddee7e6c244b
+MS_REV=4c4f4040ab6f768fdd9867dc1890dd55eb770087
+MK_REV=d8c38089ee0d1557861a99926d1e7fec7e64c5ab
 
 [ "$#" -gt 0 ] || { echo "usage: $0 md|ms|mk ..." >&2; exit 2; }
 

@@ -2495,10 +2495,22 @@ fn load_bundle_json_into_args(args: &VerifyBundleArgs) -> Result<VerifyBundleArg
     })?;
     let schema = v.get("schema_version");
     if schema.and_then(|s| s.as_str()) != Some("4") {
+        // The value is printed only when it is short and plain: a prepared
+        // file must not send a second line or a control character to the
+        // terminal of the person who checks it.
+        let plain = |s: &str| {
+            !s.is_empty()
+                && s.len() <= 16
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'))
+        };
         let got = match schema {
             None => "(none)".to_string(),
-            Some(serde_json::Value::String(s)) => s.clone(),
-            Some(other) => other.to_string(),
+            Some(serde_json::Value::String(s)) if plain(s) => s.clone(),
+            Some(serde_json::Value::String(_)) => "(not shown)".to_string(),
+            // The number 4 is not the text "4": say so, or the line would read
+            // "schema_version 4 is not one this release reads (it reads 4)".
+            Some(_) => "(not text)".to_string(),
         };
         return Err(ToolkitError::BadInput(format!(
             "--bundle-json: schema_version {got} is not one this release reads (it reads 4)"
@@ -3138,8 +3150,10 @@ fn emit_multisig_checks(
     // dead card still errors here → `md1_decode` fails → `mismatch` (NOT a
     // false-pass, NOT `partial`).
     let supplied_md1_strs: Vec<&str> = supplied.md1.iter().map(|s| s.as_str()).collect();
-    let supplied_md_decoded =
-        md_codec::chunk::reassemble_with_opts(&supplied_md1_strs, md_codec::DecodeOpts::partial());
+    let supplied_md_decoded = crate::cmd::restore::reassemble_any_form_with_opts(
+        &supplied_md1_strs,
+        md_codec::DecodeOpts::partial(),
+    );
     if supplied_md_decoded.is_err() && !no_auto_repair {
         let chunks: Vec<String> = supplied.md1.to_vec();
         crate::repair::try_repair_and_short_circuit(
@@ -3802,7 +3816,10 @@ fn emit_md1_checks(
     // content-id oracle stays enforced (a doctored dead card still errors here →
     // `md1_decode` fails → `mismatch`). Expected-card decode (`:exp_desc`) stays
     // STRICT — the synthesized expected always carries an explicit origin.
-    match md_codec::chunk::reassemble_with_opts(&supplied_md1, md_codec::DecodeOpts::partial()) {
+    match crate::cmd::restore::reassemble_any_form_with_opts(
+        &supplied_md1,
+        md_codec::DecodeOpts::partial(),
+    ) {
         Ok(desc) => {
             checks.push(VerifyCheck {
                 name: "md1_decode".into(),
@@ -3991,7 +4008,7 @@ fn emit_watch_only_xpub_path_cross_check<E: std::io::Write>(
     // Decode md1; bail silently on failure — the regular `md1_decode` check
     // path will surface decode errors via the VerifyCheck schema.
     let md1_strs: Vec<&str> = supplied_md1.iter().map(|s| s.as_str()).collect();
-    let desc = match md_codec::chunk::reassemble(&md1_strs) {
+    let desc = match crate::cmd::restore::reassemble_any_form(&md1_strs) {
         Ok(d) => d,
         Err(_) => return,
     };
@@ -4201,7 +4218,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
     // Decode md1; bail silently on failure — regular `md1_decode` check path
     // surfaces decode errors via the VerifyCheck schema.
     let md1_strs: Vec<&str> = supplied_md1.iter().map(|s| s.as_str()).collect();
-    let desc = match md_codec::chunk::reassemble(&md1_strs) {
+    let desc = match crate::cmd::restore::reassemble_any_form(&md1_strs) {
         Ok(d) => d,
         Err(_) => return,
     };
@@ -4523,7 +4540,7 @@ fn md1_origin_check_from_strings(expected_md1: &[String], supplied_md1: &[&str])
     }
     let (Ok(e), Ok(a)) = (
         md_codec::chunk::reassemble(&exp_refs),
-        md_codec::chunk::reassemble(supplied_md1),
+        crate::cmd::restore::reassemble_any_form(supplied_md1),
     ) else {
         return skipped("md1 not decodable here; md1_decode carries that verdict");
     };

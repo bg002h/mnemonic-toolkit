@@ -923,8 +923,9 @@ fn repair_out_help_says_where_the_ms1_goes() {
         h.contains(
             "Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE, \
              created 0600. With --ms1, stdout still carries the report and the repaired \
-             string, as `ms repair --out` does; with --mt1, nothing goes to stdout. Only \
-             with --ms1 or --mt1. A corrected string that is not a card is not written"
+             string (`ms repair --out` prints neither); with --mt1, nothing goes to stdout. \
+             Only with --ms1 or --mt1. A corrected string that is not a card is not written \
+             (ms1 only; with --mt1 the file is written as `mt repair` writes it)"
         ),
         "{h}"
     );

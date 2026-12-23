@@ -15,14 +15,14 @@ fn versioning_vector_file_is_the_pinned_one() {
     let digest = Sha256::digest(VECTORS.as_bytes());
     assert_eq!(
         digest.as_slice(),
-        hex::decode("acae84cf7d24cb7f734db8ee235c38f9aac615fb361daae49ec44af3f9ab2b23").unwrap()
+        hex::decode("0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed").unwrap()
     );
     for (format, rows) in [
-        ("md1", 109),
-        ("mr1", 105),
-        ("mk1", 98),
-        ("mt1", 64),
-        ("ms1", 44),
+        ("md1", 122),
+        ("mr1", 114),
+        ("mk1", 109),
+        ("mt1", 65),
+        ("ms1", 57),
     ] {
         let found = VECTORS
             .lines()

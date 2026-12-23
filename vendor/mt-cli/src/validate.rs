@@ -2190,6 +2190,21 @@ pub fn has_signature_guard(tx: &Transaction) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// The indexes of the inputs whose scriptSig and witness hold nothing shaped like
+/// a signature, in order: §8.6 (b)'s test, for `mt verify --transaction`. An
+/// unsigned input is one, and so is a nested segwit input that has its redeem
+/// script and no witness.
+pub fn inputs_without_signature(tx: &Transaction) -> Vec<usize> {
+    let signed = |i: &bitcoin::TxIn| {
+        satisfaction_elements(i)
+            .iter()
+            .any(|(e, c)| sig_shape(e, *c).is_some())
+    };
+    (0..tx.input.len())
+        .filter(|&n| !signed(&tx.input[n]))
+        .collect()
+}
+
 /// §8.6 **(a)**: every signature must be `SIGHASH_ALL`, or taproot's
 /// `SIGHASH_DEFAULT`.
 ///

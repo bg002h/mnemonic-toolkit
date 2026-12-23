@@ -884,6 +884,15 @@ test  = "repair_out_dash_world_readable_refused"
 check = "src/validate.rs::world_readable_stdout_guard"
 class = "REFUSED"
 
+# A file given to `verify --transaction` with an unsigned input is a fault of the
+# file (2), as an unfinalized PSBT there is. Without the check the holder is told
+# that the plates hold other signing data.
+[[refusal]]
+spec  = "§1.1"
+test  = "verify_transaction_names_the_unsigned_inputs_of_the_file_given"
+check = "src/cli.rs::supplied_signed_guard"
+class = "INVALID"
+
 [[refusal]]
 spec  = "§8.9"
 test  = "verify_transaction_refuses_ms1_before_sniffing_it"

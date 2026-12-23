@@ -111,12 +111,17 @@ pub fn decode_payload_with_opts(
         });
     }
 
-    let tlv = TlvSection::read(&mut r, key_index_width, path_decl.n)?;
+    let mut tlv = TlvSection::new_empty();
+    let fields = tlv.read_fields(&mut r, key_index_width, path_decl.n);
     // A field this release does not know is refused unless the caller only
-    // shows the card (SPEC_versioning section 5).
-    if let (false, Some((tag, _, _))) = (opts.allow_unknown_fields, tlv.unknown.first()) {
-        return Err(Error::UnknownTlv { tag: *tag });
+    // shows the card (SPEC_versioning section 5), and before a fault in the
+    // bits after it (section 11), which nobody can show.
+    if let Some((tag, _, _)) = tlv.unknown.first() {
+        if !opts.allow_unknown_fields || fields.is_err() {
+            return Err(Error::UnknownTlv { tag: *tag });
+        }
     }
+    fields?;
 
     let descriptor = Descriptor {
         n: path_decl.n,
@@ -142,6 +147,7 @@ pub fn decode_payload_with_opts(
             crate::validate::validate_tap_script_tree(t)?;
         }
     }
+    crate::validate::validate_tap_tree_placement(&descriptor.tree)?;
     // Spec v0.13 §6.3 + §6.4: enforce explicit-origin and xpub-validity
     // after the v0.11 ordering / multipath / taptree checks. Order matters:
     // ordering must run first so subsequent checks see canonical indices.

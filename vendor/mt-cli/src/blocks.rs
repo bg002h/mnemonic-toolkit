@@ -138,10 +138,14 @@ pub fn verify_the_steel(form: Form) -> Warning {
             "when you are done, verify the ENGRAVING — not this output.",
             "SCAN the cut symbol with an ordinary QR reader and run:\n\n    \
              mt inspect --in scanned.hex\n\n\
-             It must report the same txid as the report above. Inspecting the \
-             file mt just produced tests nothing that can fail — and this \
-             machine has no camera, so nothing but you will ever look at the \
-             plate.",
+             It must report the same txid as the report above. A txid does not \
+             cover the signatures. To check every byte, run this with the PSBT \
+             or hex file you engraved from in place of tx.psbt:\n\n    \
+             mt encode --offline < scanned.hex | mt verify --transaction tx.psbt\n\n\
+             The strings it makes on the way are not for cutting. Its last \
+             line must begin `--transaction matches`. Checking the file mt just \
+             produced tests nothing that can fail — and this machine has no \
+             camera, so nothing but you will ever look at the plate.",
         ),
     }
 }
@@ -539,7 +543,7 @@ mod tests {
         let strings = verify_the_steel(Form::Strings).to_string();
         let record = verify_the_steel(Form::RawRecord).to_string();
         assert!(strings.contains("mt verify <") && !strings.contains("mt inspect"));
-        assert!(record.contains("mt inspect") && !record.contains("mt verify"));
+        assert!(record.contains("mt inspect") && !record.contains("mt verify <"));
         assert!(
             record.contains("SCAN"),
             "a QR plate is read by scanning it: {record}"

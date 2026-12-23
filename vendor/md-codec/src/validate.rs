@@ -313,6 +313,40 @@ fn walk_tap_tree_leaves(node: &Node) -> Result<(), Error> {
     }
 }
 
+/// Refuse a `TapTree` branch anywhere but in the script tree of a `tr()`: under
+/// `sh`, `wsh` or a miniscript operator it is not a descriptor and no renderer
+/// can show it. Walks the whole tree, tap leaves included.
+pub fn validate_tap_tree_placement(root: &Node) -> Result<(), Error> {
+    walk_tap_tree_placement(root, false)
+}
+
+fn walk_tap_tree_placement(node: &Node, branch_allowed: bool) -> Result<(), Error> {
+    if matches!(node.tag, Tag::TapTree) {
+        if !branch_allowed {
+            return Err(Error::OperatorContextViolation {
+                tag: Tag::TapTree,
+                context: crate::error::ContextKind::Fragment,
+            });
+        }
+        if let Body::Children(children) = &node.body {
+            for c in children {
+                walk_tap_tree_placement(c, true)?;
+            }
+        }
+        return Ok(());
+    }
+    match &node.body {
+        Body::Tr { tree: Some(t), .. } => walk_tap_tree_placement(t, true),
+        Body::Children(children) | Body::Variable { children, .. } => {
+            for c in children {
+                walk_tap_tree_placement(c, false)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 fn is_forbidden_leaf_tag(tag: Tag) -> bool {
     matches!(
         tag,

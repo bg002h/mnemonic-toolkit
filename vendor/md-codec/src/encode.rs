@@ -230,6 +230,7 @@ fn encode_payload_inner(d: &Descriptor, admission: Admission) -> Result<(Vec<u8>
             crate::validate::validate_tap_script_tree(t)?;
         }
     }
+    crate::validate::validate_tap_tree_placement(&d.tree)?;
     // F-217: refuse to MINT a card that declares one key origin for two
     // different keys. Enforced on encode rather than on decode, deliberately:
     // this stops new impossible cards without making already-written ones

@@ -123,7 +123,7 @@ fn check(r: &Row) -> Result<(), String> {
 #[test]
 fn versioning_mt_vectors() {
     let rows = rows();
-    assert_eq!(rows.len(), 64);
+    assert_eq!(rows.len(), 65);
     let wrong: Vec<String> = rows
         .iter()
         .filter_map(|r| check(r).err().map(|e| format!("{}: {e}", r.id)))
