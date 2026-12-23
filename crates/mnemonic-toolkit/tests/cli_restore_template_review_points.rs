@@ -500,3 +500,43 @@ fn declared_coin_types_are_checked_by_restore_and_verify_bundle() {
         assert_refused(&o, 8, "network mismatch (coin type)");
     }
 }
+
+#[test]
+fn verify_bundle_checks_every_ms1_card_of_a_single_sig_template() {
+    let mut args = s(&[
+        "bundle",
+        "--template",
+        "bip84",
+        "--network",
+        "mainnet",
+        "--md1-form",
+        "template",
+        "--json",
+    ]);
+    args.extend(s(&["--slot", &format!("@0.phrase={ABANDON}")]));
+    let o = mn(&args);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    let mut base = slot_seed();
+    for (flag, key) in [("--md1", "md1"), ("--mk1", "mk1")] {
+        for c in v[key].as_array().unwrap() {
+            base.extend(s(&[flag, c.as_str().unwrap()]));
+        }
+    }
+    let right = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    let wrong = "ms10entrsqrlllllllllllllllllllllllllsnrx3qek9l5q60";
+    let run = |ms1: &[&str]| {
+        let mut a = s(&["verify-bundle", "--network", "mainnet"]);
+        a.extend_from_slice(&base);
+        for m in ms1 {
+            a.extend(s(&["--ms1", m]));
+        }
+        mn(&a)
+    };
+    assert_eq!(run(&[right]).code, 0, "{}", run(&[right]).stderr);
+    for ms1 in [&[right, wrong][..], &["", wrong][..]] {
+        let o = run(ms1);
+        assert_eq!(o.code, 1, "{ms1:?}: {} {}", o.stdout, o.stderr);
+        assert!(o.stderr.contains("ms1_entropy_match"), "{}", o.stderr);
+    }
+}

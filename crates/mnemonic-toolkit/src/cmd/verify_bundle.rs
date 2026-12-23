@@ -1191,7 +1191,8 @@ fn verify_singlesig_template<W: Write, E: Write>(
     let mut checks: Vec<VerifyCheck> = Vec::new();
     // FIX #37: a supplied --ms1 is checked against the canonical seed slot's
     // card (`resolved`, which carries the entropy even under --origin).
-    if args.ms1.first().is_some_and(|m| !m.is_empty()) {
+    // Every supplied card, not only the first.
+    if args.ms1.iter().any(|m| !m.is_empty()) {
         let expected_seed = crate::synthesize::synthesize_unified(
             &resolved,
             template,
@@ -1202,7 +1203,9 @@ fn verify_singlesig_template<W: Write, E: Write>(
             crate::synthesize::Md1Form::Template,
         )?;
         let expected_ms1 = expected_seed.ms1.first().map(String::as_str).unwrap_or("");
-        checks.extend(ms1_card_checks(&args.ms1[0], expected_ms1, no_auto_repair));
+        for card in args.ms1.iter().filter(|m| !m.is_empty()) {
+            checks.extend(ms1_card_checks(card, expected_ms1, no_auto_repair));
+        }
     }
     checks.push(VerifyCheck {
         name: "md1_template_match".into(),
