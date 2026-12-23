@@ -2617,6 +2617,7 @@ pub(crate) fn version_refusal(kind: CardKind, chunks: &[String]) -> Option<Strin
         .filter(|c| repair_chunk_one(kind, 0, c).is_ok())
         .cloned()
         .collect();
+    let readable = zeroize::Zeroizing::new(readable); // an ms1 string is secret
     match repair_card(kind, &readable) {
         Err(RepairError::NotRead { sentence, .. }) => Some(sentence),
         _ => None,

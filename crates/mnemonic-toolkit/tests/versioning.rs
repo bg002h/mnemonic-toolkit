@@ -733,6 +733,30 @@ fn versioning_tk_every_input_refuses() {
         std::fs::write(&path, v.to_string()).unwrap();
         path.to_str().unwrap().to_string()
     };
+    // An envelope of the old release (md1 version 0): the refusal says what to
+    // do, and doing it gives an envelope that is read.
+    let old = written("old", &|b| b["md1"] = strings("md1-version-0-set").into());
+    let again = written("again", &|_| {});
+    for (command, flag) in [
+        ("bundle", "--import-json"),
+        ("export-wallet", "--from-import-json"),
+    ] {
+        let out = run(&[command, "--network", "mainnet", flag, &old]);
+        assert_eq!(out.stdout, "", "{command}");
+        let want = format!(
+            "error: {flag}: envelope.bundle.md1 decode failed: {}; re-create it with import-wallet from the same blob",
+            vector("md1-version-0-set", 4)
+        );
+        assert!(
+            out.stderr.lines().any(|l| l == want),
+            "{command}: {}",
+            out.stderr
+        );
+        assert_eq!(out.code, 2, "{command}");
+        // `envelope` above is what that command wrote from the same blob.
+        let out = run(&[command, "--network", "mainnet", flag, &again]);
+        assert_eq!(out.code, 0, "{command}: {}", out.stderr);
+    }
     for id in ["ms1-version-1", "ms1-kind-1"] {
         let s = vector(id, 3);
         let t = vector(id, 4);
@@ -761,7 +785,10 @@ fn versioning_tk_every_input_refuses() {
             piped.extend(assert_refused(
                 &[command[0], "--network", "mainnet", command[1], &path],
                 None,
-                &vector(id, 4),
+                &format!(
+                    "{}; re-create it with import-wallet from the same blob",
+                    vector(id, 4)
+                ),
             ));
         }
     }
