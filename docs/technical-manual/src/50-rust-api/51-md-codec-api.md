@@ -1,8 +1,10 @@
 # md-codec Rust API
 
 > **Version note.** This chapter documents `md-codec` **v0.32.0**. The current
-> release is newer: the toolkit builds against md-codec 0.48.7 (its
-> `Cargo.lock`). The API has changed since v0.32.0; check the crate's own
+> release is newer: the toolkit builds against md-codec 0.50.0 (its
+> `Cargo.lock`), whose wire format differs from the one tabled here: the version is
+> the first 5 bits, `Header::VERSION` is 1 and the chunk header is 38 bits (§II.1).
+> The API has changed since v0.32.0 too; check the crate's own
 > docs (`cargo doc -p md-codec`) for the current surface, and pin the version
 > you use rather than the `"0.32"` shown in the snippets below.
 
@@ -160,7 +162,7 @@ Top-level decoder (SPEC §13.2; `decode.rs`).
 
 ```rust
 use md_codec::decode_md1_string;
-let d = decode_md1_string("md1yqpqqxqq8xtwhw4xwn4qh")?;
+let d = decode_md1_string("md1pqqgqpsqw3qj3kpgceney")?;
 assert_eq!(d.n, 1);
 ```
 

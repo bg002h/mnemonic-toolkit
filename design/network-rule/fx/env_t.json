@@ -5,9 +5,9 @@
       "descriptor": "wpkh([73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#lxek0ef2",
       "master_fingerprint": "73c5da0a",
       "md1": [
-        "md1fkwsupqpqpm6j8pqqxqqks883w6pg25zpu3ssr0mjvzcsa5rf5sfn48qvmn2cutt",
-        "md1fkwsupqtd4z93hpxnz95xjswxaumvyr8z37ccpccsrhz8ql03lv04y7x3v7nh0ze",
-        "md1fkwsupq3rrxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95qcngq49s9nrnck"
+        "md1pnskwssqyq802guyqqcqz6qu79mg9p2sg8jxzqdlwfstzrksdxjvhzd7z83kctgr",
+        "md1pnskwssydk5gkxuy6vgks62pcmhndssvu28mrq8rzqwugura78upr7pulemgszad",
+        "md1pnskwsstyvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysks4h7g7galq5gfh"
       ],
       "mk1": [
         "mk1qpg397pqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms6mzamgctgratycf",

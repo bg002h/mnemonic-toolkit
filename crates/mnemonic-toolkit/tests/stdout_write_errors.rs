@@ -16,9 +16,9 @@ const MS: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const K1: &str = "mk1qpg397pqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms6mzamgctgratycf";
 const K1BAD: &str = "mk1qpg397pqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms6mzamgctgratycq";
 const K2: &str = "mk1qpg397pp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysk3l6fyxg6m66tmvhzh70a";
-const D1: &str = "md1fkwsupqpqpm6j8pqqxqqks883w6pg25zpu3ssr0mjvzcsa5rf5sfn48qvmn2cutt";
-const D2: &str = "md1fkwsupqtd4z93hpxnz95xjswxaumvyr8z37ccpccsrhz8ql03lv04y7x3v7nh0ze";
-const D3: &str = "md1fkwsupq3rrxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95qcngq49s9nrnck";
+const D1: &str = "md1pnskwssqyq802guyqqcqz6qu79mg9p2sg8jxzqdlwfstzrksdxjvhzd7z83kctgr";
+const D2: &str = "md1pnskwssydk5gkxuy6vgks62pcmhndssvu28mrq8rzqwugura78upr7pulemgszad";
+const D3: &str = "md1pnskwsstyvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysks4h7g7galq5gfh";
 const W: &str = "mnemonic: cannot write the output: No space left on device (os error 28)";
 
 struct Run {
@@ -428,7 +428,7 @@ fn r23_inspect_partial_dev_full_exits_1() {
     let r = run(
         "",
         Out::Full,
-        &["inspect", "--md1", "md1yppqqxp3cg2x3r70ckk4kjaf"],
+        &["inspect", "--md1", "md1pqggqpsvwzzsg4lv8r9r0g738"],
     );
     assert_eq!(r.rc, 36, "{}", r.stderr);
     assert_eq!(r.last(), W);

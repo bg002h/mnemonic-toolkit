@@ -573,8 +573,8 @@ fn liana_unspendable_internal_key_refuses_not_nums() {
     );
     assert_eq!(
         d.wire_version(),
-        8,
-        "a Liana tree must encode at wire version 8"
+        1,
+        "a Liana tree must encode at wire version 1"
     );
     let chunks = md_codec::chunk::split(&d).expect("split Liana md1");
     Command::cargo_bin("mnemonic")

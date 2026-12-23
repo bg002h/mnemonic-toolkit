@@ -686,7 +686,7 @@ mod tests {
     #[test]
     fn is_md1_card_detects_md1_hrp_and_rejects_descriptors() {
         assert!(is_md1_card(
-            "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np"
+            "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv"
         ));
         assert!(is_md1_card("  MD1ABCDE  ")); // case-insensitive + trim
         assert!(is_md1_card("md1aaa md1bbb")); // multi-token (chunked card)

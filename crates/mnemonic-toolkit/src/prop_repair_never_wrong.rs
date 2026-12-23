@@ -49,13 +49,13 @@ const VALID_MK1_REG: &str =
     "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
 
 /// Real 3-chunk bip84 md1 card (reassembles via `md_codec::chunk::reassemble`).
-const MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
-const MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
-const MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+const MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+const MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 
 /// Canonical v0.30 single-string (non-chunked) md1 — a COMPLETE card in one
 /// string, with NO cross-chunk hash. Used for the (c) documented-residual KAT.
-const VALID_SINGLE_MD1: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const VALID_SINGLE_MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
 
 // ---------------------------------------------------------------------------
 // Corruption helpers — all edits are DATA-part only (chars after the last
@@ -390,9 +390,7 @@ fn f4_a_touched_ms1_correction_is_unverified() {
     assert_eq!(&*outcome.corrected_chunks[0], VALID_MS1);
     match outcome.set_verify {
         SetVerify::Unverified { .. } => {}
-        SetVerify::Blessed
-        | SetVerify::IncompleteSet { .. }
-        | SetVerify::UnreadableVersion { .. } => {
+        SetVerify::Blessed | SetVerify::IncompleteSet { .. } | SetVerify::UnreadableVersion => {
             panic!("a touched ms1 correction must be Unverified (Cycle-F demotion)")
         }
     }
@@ -462,9 +460,7 @@ fn f4_c_single_string_non_chunked_md1_correction_is_unverified() {
     assert_eq!(&*outcome.corrected_chunks[0], VALID_SINGLE_MD1);
     match outcome.set_verify {
         SetVerify::Unverified { .. } => {}
-        SetVerify::Blessed
-        | SetVerify::IncompleteSet { .. }
-        | SetVerify::UnreadableVersion { .. } => {
+        SetVerify::Blessed | SetVerify::IncompleteSet { .. } | SetVerify::UnreadableVersion => {
             panic!("a touched non-chunked md1 correction must be Unverified (v0.86.0 demote)")
         }
     }

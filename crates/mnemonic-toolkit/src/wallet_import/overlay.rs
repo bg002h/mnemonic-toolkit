@@ -154,7 +154,8 @@ pub(crate) fn apply_seed_overlay(
                         }
                         Err(e) => {
                             return Err(ToolkitError::BadInput(format!(
-                                "import-wallet: --ms1 for cosigner {i}: ms_codec decode failed: {e:?}"
+                                "import-wallet: --ms1 for cosigner {i}: ms_codec decode failed: {}",
+                                crate::friendly::ms_decode_why(e)
                             )));
                         }
                     }

@@ -946,25 +946,17 @@ pub fn run<R: Read, W: Write, E: Write>(
     // does not stop on its non-fatal outcomes (R0 I1).
     let mut decided: Vec<(CardKind, Decided)> = Vec::with_capacity(groups.len());
     for (kind, chunks) in &groups {
-        // F-642: an md1 card at a wire version this build cannot read. BCH
-        // correction is version-agnostic, so a correctable SINGLE-STRING card
-        // keeps its correction. RULING 8: it is a VERIFY-ME candidate (20),
-        // NOT a verified repair (16) -- nothing past the BCH checksum checks
-        // it -- and the printed string does not decode here, so +2 (22,
-        // exit-code spec decision 6). Everything else -- a
-        // multi-string set (ruling 7), a clean card, an uncorrectable one --
-        // keeps today's error, unchanged. No output-class advisory: there is
-        // no decoded descriptor to classify, and the md1 kind-default
-        // (Template) would be a guess.
+        // SPEC_versioning R26-R30: corrected strings the version rule
+        // refuses are printed, with one line (T6), at 22 (16 + 4 + 2). An
+        // md1 card gets no output-class advisory: there is no decoded
+        // descriptor to classify.
         let result = match repair::repair_card(*kind, chunks) {
-            Err(RepairError::WireVersionUnsupported { got }) if *kind == CardKind::Md1 => {
-                match repair::correct_unreadable_md1(chunks, got) {
-                    Some(outcome) => {
-                        decided.push((*kind, Decided::Unreadable(outcome, got)));
-                        continue;
-                    }
-                    None => Err(RepairError::WireVersionUnsupported { got }),
-                }
+            Err(RepairError::NotRead {
+                sentence,
+                outcome: Some(outcome),
+            }) => {
+                decided.push((*kind, Decided::Unreadable(*outcome, sentence)));
+                continue;
             }
             // Decisions 6 and 7 (review I1, I2): an incomplete md1 set is
             // corrected chunk by chunk and printed (16, or 0 if clean), and a
@@ -1013,6 +1005,9 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    // R27: for a corrected card this release does not read, the `--out` line
+    // is printed after T6.
+    let mut out_not_written: Option<String> = None;
     // `--out` (ms-1): the repaired ms1 line alone goes to the file, created
     // 0600; the report stays on stdout. A corrected string that is not a card
     // is shown, never filed (exit-code spec decision 6), as `ms repair` does.
@@ -1043,7 +1038,8 @@ pub fn run<R: Read, W: Write, E: Write>(
             ),
             Some(Decided::Indel(IndelOutcome::Unique(c))) => Ok(format!("{}\n", *c.recovered)),
             Some(Decided::Indel(_)) => Err("more than one candidate was found; choose one by hand"),
-            Some(Decided::Unreadable(..)) | None => Err("there is no repaired ms1"),
+            Some(Decided::Unreadable(..)) => Err("this release does not read the corrected card"),
+            None => Err("there is no repaired ms1"),
         };
         match artifact {
             Ok(body) => {
@@ -1061,22 +1057,37 @@ pub fn run<R: Read, W: Write, E: Write>(
                 );
             }
             Err(why) => {
-                writeln!(stderr, "repair: --out {shown_out} was not written: {why}").ok();
+                let line = format!("repair: --out {shown_out} was not written: {why}");
+                if matches!(ms1, Some(Decided::Unreadable(..))) {
+                    out_not_written = Some(line);
+                } else {
+                    writeln!(stderr, "{line}").ok();
+                }
             }
         }
     }
 
     for (kind, d) in decided {
         match d {
-            Decided::Unreadable(outcome, got) => {
+            Decided::Unreadable(outcome, sentence) => {
                 total_repairs += outcome.repairs.len();
+                if kind != CardKind::Md1 {
+                    kinds.push(crate::secret_advisory::card_kind_class(kind));
+                }
                 if args.json {
                     emit_repair_json(&outcome, stdout)?;
                 } else {
                     emit_repair_text(&outcome, stdout)?;
                 }
-                for line in repair::unreadable_version_advisory(got) {
-                    writeln!(stderr, "{line}").ok();
+                writeln!(stderr, "repair: corrected, but {sentence}").ok();
+                // The first entry is the refused one; the rest of the group.
+                for n in outcome.not_a_card.iter().skip(1) {
+                    writeln!(stderr, "repair: error: {}", n.message).ok();
+                }
+                if kind == CardKind::Ms1 {
+                    if let Some(line) = out_not_written.take() {
+                        writeln!(stderr, "{line}").ok();
+                    }
                 }
                 // Ruling 8: a correction with no oracle (20), and the
                 // printed string does not decode here (+2, decision 6): 22.
@@ -1107,7 +1118,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                     repair::SetVerify::IncompleteSet { reason } => {
                         writeln!(stderr, "repair: {reason}").ok();
                     }
-                    repair::SetVerify::Blessed | repair::SetVerify::UnreadableVersion { .. } => {}
+                    repair::SetVerify::Blessed | repair::SetVerify::UnreadableVersion => {}
                 }
                 // Final-review ruling (b): a distributed share is named.
                 if let Some((threshold, index)) = outcome.share {
@@ -1195,8 +1206,8 @@ pub fn run<R: Read, W: Write, E: Write>(
 /// A group decided before anything is printed (final review M1).
 enum Decided {
     Repaired(RepairOutcome),
-    /// F-642: corrected at a wire version this build cannot read.
-    Unreadable(RepairOutcome, u8),
+    /// Corrected, and refused by the version rule with this sentence.
+    Unreadable(RepairOutcome, String),
     Indel(IndelOutcome),
 }
 
@@ -1341,8 +1352,8 @@ fn verdict_str(set_verify: &repair::SetVerify) -> &'static str {
         repair::SetVerify::Unverified { .. } => "candidate",
         // Decision 7: corrected; the rest of the chunk set verifies it.
         repair::SetVerify::IncompleteSet { .. } => "incomplete_set",
-        // F-642: corrected, but at a wire version this build cannot read.
-        repair::SetVerify::UnreadableVersion { .. } => "unreadable_version",
+        // Corrected, but refused by the version rule.
+        repair::SetVerify::UnreadableVersion => "unreadable_version",
     }
 }
 

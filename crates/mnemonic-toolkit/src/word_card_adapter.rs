@@ -237,9 +237,9 @@ mod tests {
         "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh",
     ];
     const MD1: [&str; 3] = [
-        "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np",
-        "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d",
-        "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn",
+        "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv",
+        "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt",
+        "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx",
     ];
     /// The re-encode of `MK1` under mk-codec 0.6.0 (derived `chunk_set_id`).
     const PINNED_REENCODE: [&str; 2] = [
@@ -277,12 +277,12 @@ mod tests {
         // `crates/md-cli/src/cmd/bytecode.rs:15,27`) reports `"payload_bits"`
         // by calling `encode_payload` directly (a separate CLI invocation path
         // from this adapter). Run once (2026-07-10) against the MD1 fixture
-        // above: `md bytecode <MD1 chunks> --json` → `"payload_bits": 644`
-        // (md-cli 0.11.3 binary / md-codec 0.41.0 source at
-        // descriptor-mnemonic `b9662e5f`; cross-checked against this
-        // workspace's own md-codec 0.40.0 dep, which computes the identical
-        // 644 via `Descriptor::canonical_payload_bytes()` for this fixture).
-        assert_eq!(cp.payload_bits, 644);
+        // above: `md bytecode <MD1 chunks> --json` → `"payload_bits": 646`
+        // (re-run 2026-12-22 with md-cli 0.24.0 at descriptor-mnemonic `dca903fc`,
+        // after the one version rule added one header bit per chunk; cross-checked
+        // against this workspace's own md-codec dep, which computes the identical
+        // count via `Descriptor::canonical_payload_bytes()` for this fixture).
+        assert_eq!(cp.payload_bits, 646);
     }
 
     #[test]

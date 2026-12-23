@@ -256,18 +256,34 @@ pub struct VerifyBundleArgs {
     pub accept_coin_type_mismatch: bool,
 }
 
-/// The network-rule sources of a verify-bundle run (Spec B unit 8a): each
-/// `--mk1` card (`the mk1 card`, or `mk1 card @N` when several; N is the
-/// card's position among the cards, first seen first) with its own origin
-/// coin; each slot origin coin of a keyed md1 bound to the card of that slot
-/// (`key @N`), else a coin with no key; the `--slot` keys. Decoding is best
-/// effort (R1-M1): a card that does not decode is no source, and the mode
-/// decodes, repairs and reports it as today.
-fn verify_bundle_network_sources(args: &VerifyBundleArgs) -> Vec<crate::network_rule::Source> {
-    use crate::network_rule::{key_coin, mk1_key_source, PathWho, Source, Who};
+/// SPEC_versioning R23: an `ms1` or `mk1` card the version rule refuses ends
+/// the run here, before any check row. A card that fails for another reason is
+/// left to the mode, which repairs and reports it. (`md1` is refused where the
+/// network rule reads it.)
+fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
+    for s in args.ms1.iter().filter(|s| !s.is_empty()) {
+        if let Err(
+            e @ (ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. }),
+        ) = ms_codec::decode(s)
+        {
+            return Err(e.into());
+        }
+    }
+    for card in mk1_card_groups(&args.mk1) {
+        if let Err(e) = mk_codec::decode(&card) {
+            if crate::repair::mk_not_read(&e) {
+                return Err(e.into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The `--mk1` strings, one group per card (by chunk-set id), first seen first.
+fn mk1_card_groups(mk1: &[String]) -> Vec<Vec<&str>> {
     let mut groups: Vec<Vec<&str>> = Vec::new();
     let mut index_of: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
-    for s in &args.mk1 {
+    for s in mk1 {
         match chunk_set_id_extract(s) {
             Some(csi) => {
                 let gi = *index_of.entry(csi).or_insert_with(|| {
@@ -279,6 +295,19 @@ fn verify_bundle_network_sources(args: &VerifyBundleArgs) -> Vec<crate::network_
             None => groups.push(vec![s.as_str()]),
         }
     }
+    groups
+}
+
+/// The network-rule sources of a verify-bundle run (Spec B unit 8a): each
+/// `--mk1` card (`the mk1 card`, or `mk1 card @N` when several; N is the
+/// card's position among the cards, first seen first) with its own origin
+/// coin; each slot origin coin of a keyed md1 bound to the card of that slot
+/// (`key @N`), else a coin with no key; the `--slot` keys. Decoding is best
+/// effort (R1-M1): a card that does not decode is no source, and the mode
+/// decodes, repairs and reports it as today.
+fn verify_bundle_network_sources(args: &VerifyBundleArgs) -> Vec<crate::network_rule::Source> {
+    use crate::network_rule::{key_coin, mk1_key_source, PathWho, Source, Who};
+    let groups = mk1_card_groups(&args.mk1);
     let several = groups.len() > 1;
     let mut cards: Vec<Option<crate::network_rule::KeySource>> = groups
         .iter()
@@ -646,6 +675,8 @@ pub fn run<W: Write, E: Write>(
     } else {
         args
     };
+
+    refuse_unread_cards(args)?;
 
     // Cycle B Phase 3a Site 1 — pin argv-string secret heap pages for the
     // remainder of the handler scope. Lands AFTER both apply_stdin_substitutions
@@ -2443,9 +2474,8 @@ fn apply_stdin_substitutions(
 /// v0.4.3 Phase Q: load a `bundle --json` envelope file and synthesize
 /// a VerifyBundleArgs with the extracted ms1/mk1/md1 vecs populated. Other
 /// args (re-derivation flags --slot/--phrase/etc) are preserved from the
-/// caller's args. v0.5: schema-version peek-and-reject deleted; envelopes
-/// that don't match the v0.5 schema-4 shape fail at the underlying field
-/// extraction (serde-style errors).
+/// caller's args. SPEC_versioning R54: any `schema_version` but `"4"` is
+/// refused before a card is read.
 fn load_bundle_json_into_args(args: &VerifyBundleArgs) -> Result<VerifyBundleArgs, ToolkitError> {
     let path = args
         .bundle_json
@@ -2463,6 +2493,17 @@ fn load_bundle_json_into_args(args: &VerifyBundleArgs) -> Result<VerifyBundleArg
     let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
         ToolkitError::BadInput(format!("--bundle-json {} parse: {e}", path.display()))
     })?;
+    let schema = v.get("schema_version");
+    if schema.and_then(|s| s.as_str()) != Some("4") {
+        let got = match schema {
+            None => "(none)".to_string(),
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+        };
+        return Err(ToolkitError::BadInput(format!(
+            "--bundle-json: schema_version {got} is not one this release reads (it reads 4)"
+        )));
+    }
     // Extract ms1 (MsField = Vec<String>) + mk1 (MkField — flat or nested) + md1 (Vec<String>).
     let ms1: Vec<String> = v["ms1"]
         .as_array()

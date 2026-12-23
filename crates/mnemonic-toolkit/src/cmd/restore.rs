@@ -6102,44 +6102,44 @@ mod taproot_override_predicate_tests {
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*))` — divergent override, NUMS
     // internal, plain MultiA leaf, non-hardened → RESTORABLE (the unlock).
     const NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1frh62pspq2tvyyy4qqxquszzs95czskp0prnchdq4hp5gmug4cyja6p372zc9gwrh7h9q2hq95869eapttw6g",
-        "md1frh62psvxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xgymjflqyj4xuqg",
-        "md1frh62psnt9flsdlkvt6f6cthyl98fejsahhtp2x7t365s9qhgfvt63yacv0jzrws489wwl2qk383gdnvgkmwn",
-        "md1frh62psmcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7q8x8rh5sd2v5hk",
+        "md1pj0n9scqypfdsssj5qqcrfqy9qtfs9pvz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4v6pqtve7f3a3kn",
+        "md1pj0n9scxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vxx2ef9f070l7w",
+        "md1pj0n9scgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75nz2yg368m0h3z",
+        "md1pj0n9scv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqslhatrf580knv",
     ];
     // Same shape but `sortedmulti_a` leaf — md-codec cannot render it back as a
     // non-root tap leaf (umbrella gap) → NOT restorable.
     const NUMS_SORTEDMULTI_A_OVERRIDE: &[&str] = &[
-        "md1ftf38pspq2tvyyy4qqxqujzzs95czskp0prnchdq4hp5gmug4cyja6p372zc9gwrh7h9q2hqlafphjqhy6vu7",
-        "md1ftf38psvxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xg7stmtpsjl5fdj",
-        "md1ftf38psnt9flsdlkvt6f6cthyl98fejsahhtp2x7t365s9qhgfvt63yacv0jzrws489wwl2qv67ruv8vzywrf",
-        "md1ftf38psmcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7q6gzlrcel29yrh",
+        "md1p4zvvqcqypfdsssj5qqcrfyy9qtfs9pvz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vlqht0gdcyc2qx",
+        "md1p4zvvqcxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vkxmn5c0d0yqm4",
+        "md1p4zvvqcgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75rzmw4vu92yg5e",
+        "md1p4zvvqcv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruq2j43gslxwvpp0",
     ];
     // `tr(@0,multi_a(2,@1/<0;1>/*,@2/<2;3>/*))` — real (non-NUMS) trunk key (D7
     // out of scope) → NOT restorable.
     const NON_NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1f3sl6zspqjtvyyy5qgjqgtqxnkqqdgzskp0npeutks2dcdzxlrzsezsqc27rchwsv0jskq40meejhx8ptl2",
-        "md1f3sl6zsdgwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagqkr2s9n7c2vsc",
-        "md1f3sl6zsndcjgnpya7k5edv487ph7e30f8tpwunu5knn9pm0wkz5duhr4fq2pwsjch4zfmsq6dryjtwrel8g",
-        "md1f3sl6zsmrussm59fetnh6s7yxw3wtcr89csx44yjeexeprfycsm9dhrv3waxk7qqfk9slcwmfzgkfetgnvw",
-        "md1f3sl6z3zeq339uepg0plpz2zll50ju3dcmghtxtfv0y025ltk2vc8a3ex8yqnc896wtrlv4g04rwua8nzh8",
-        "md1f3sl6z3fhqdghjmksz3ry92d3gv4ejtmu9f0zxf3clxvtlnnv86xy4qee32ay5gp9lt69yuy5m4",
+        "md1pjj863gqyzfdsssjspzgppvq6wcqp4q2zc97v883w6pfhp5gmuv2ry2qrptc0za6p372zczysxzgwje8uxe",
+        "md1pjj863gy4pcwl6u5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7lhxlg0x6vnl4nehqevm6akhxp",
+        "md1pjj863ggdhzfzvynh66n94j5lcxlmx9ayav9mj0jj6wv58da6c23hjuw4ypg96ztz75f8wrhwcz0k3sz7zn",
+        "md1pjj863gvv0jzrws489wwl2rcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrl48lgw9vmnk349",
+        "md1pjj863gstyzxyhny9pu8uyfgtl737tj9hrdzaved93u3a2nawefnqlk8ycusz0quhfev0aldk4djmv7pvag",
+        "md1pjj863gkxup4z7tw6q2yvs4fk9pjhxf00s49ugex8rue307wdslgcj5r8x9t5jsqz8vdwl5vf59ll",
     ];
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))` — hardened alt in @1's
     // override; watch-only cannot derive it → NOT restorable.
     const NUMS_MULTI_A_HARDENED_OVERRIDE: &[&str] = &[
-        "md1f36rfpspq2tvyyy4qqxquszzs95czshp0prnchdq4hp5gmug4cyja6p372zc9gwrh7h9q2hqrnqxdtcr2cxyl",
-        "md1f36rfpsvxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xgwcc03gsp4pm5n",
-        "md1f36rfpsnt9flsdlkvt6f6cthyl98fejsahhtp2x7t365s9qhgfvt63yacv0jzrws489wwl2qujdhx98lg3u6g",
-        "md1f36rfpsmcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qk49ams3vfwqr0",
+        "md1p7ukhscqypfdsssj5qqcrfqy9qtfs9pwz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vm7xe7wap50ycm",
+        "md1p7ukhscxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vjqxu27kd3mf62",
+        "md1p7ukhscgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua758yxpt2995mp4x",
+        "md1p7ukhscv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqs40rfy2r5pqlu",
     ];
     // `tr(NUMS,multi_a(2,@0,@1))` — NUMS plain MultiA but NO use-site override
     // → `taproot_override_card` false → predicate false (not the override leg).
     const NUMS_MULTI_A_NO_OVERRIDE: &[&str] = &[
-        "md1fmvwjpspq2tvyyy5qwgppgtcgu79mg9dcdzxlz9wpyhwsv0jskp2rsal4egz4ep5859pq3wt7la86whlwl",
-        "md1fmvwjpstl2rd0q6gghvalgy07r0ck4wcczrgalt7lhxlg0x6vnl4rdcjgnpya7k5edv4qwl2zn759k60rg",
-        "md1fmvwjpsnlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75qhvcxtekagrcz2",
-        "md1fmvwjpsmcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qv90lpeqtn6vyf",
+        "md1paej2scqypfdsssjsp5szzshs3eutks2ms6yd7y2uzfwaqcl9pvz58pmltjs9tjrg0g2z00aw2udyx4crt7",
+        "md1paej2sc84pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vkk2nlqwaurgcpyjqnus",
+        "md1paej2sct0anz7jwkzae8ef6wv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxwg8ssc50x0wmln",
+        "md1paej2scw9e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqdzhjvnjsuz9fr",
     ];
 
     #[test]

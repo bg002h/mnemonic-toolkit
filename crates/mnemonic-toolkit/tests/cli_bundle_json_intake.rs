@@ -59,9 +59,8 @@ fn verify_bundle_via_bundle_json_schema_4_round_trip() {
 
 #[test]
 fn verify_bundle_via_bundle_json_schema3_envelope_fails_at_field_extraction_v0_5() {
-    // v0.5 deletes the schema_version peek-and-reject branch. A schema-3
-    // envelope (ms1 as flat string, not array) now fails at the underlying
-    // `ms1` field extraction since v0.5 expects an array.
+    // SPEC_versioning R54: a schema_version other than "4" is refused by
+    // name, before any card or field is read.
     let tmpdir = tempfile::tempdir().unwrap();
     let path = tmpdir.path().join("schema3.json");
     let schema3_json = r#"{"schema_version":"3","mode":"full","network":"mainnet","template":"bip84","ms1":"ms10entrsqqqq","mk1":["mk1qstub"],"md1":["md1zstub"]}"#;
@@ -88,8 +87,9 @@ fn verify_bundle_via_bundle_json_schema3_envelope_fails_at_field_extraction_v0_5
         .failure();
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("ms1 field is not an array"),
-        "stderr should reject schema-3 envelope at ms1 array check; got: {stderr}"
+        stderr
+            .contains("--bundle-json: schema_version 3 is not one this release reads (it reads 4)"),
+        "stderr should name the unread schema_version; got: {stderr}"
     );
 }
 

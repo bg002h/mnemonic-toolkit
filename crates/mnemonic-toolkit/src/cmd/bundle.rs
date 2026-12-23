@@ -2713,7 +2713,8 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         }
         let (_tag, mut payload) = ms_codec::decode(ms1_str).map_err(|e| {
             ToolkitError::BadInput(format!(
-                "--import-json: envelope.bundle.ms1[{i}] decode failed: {e:?}"
+                "--import-json: envelope.bundle.ms1[{i}] decode failed: {}",
+                crate::friendly::ms_decode_why(&e)
             ))
         })?;
         // ms mnem Phase 3 (R2-I6): bind both Entr and Mnem payloads.

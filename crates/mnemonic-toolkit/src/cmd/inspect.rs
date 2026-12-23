@@ -150,6 +150,9 @@ pub fn run<R: Read, W: Write, E: Write>(
     // invocation (no multi-card ambiguity). A non-empty value forces exit 4
     // (VERIFY-ME) + a stderr note after the loop.
     let mut partial_indices: Option<Vec<u8>> = None;
+    // SPEC_versioning R34: an md1 field this release does not know. The known
+    // part is printed, then the run is refused (exit 2).
+    let mut unknown_tag: Option<u8> = None;
 
     // Emit per-kind reports in fixed (ms1, mk1, md1) order for deterministic
     // output regardless of CLI arg ordering.
@@ -189,6 +192,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         // stderr-note handling below. Computed BEFORE the emit borrow so the
         // marker/JSON render (which re-queries `d`) stays in the emit fns.
         if let InspectPayload::Md1(d) = &payload {
+            unknown_tag = d.tlv.unknown.first().map(|(tag, _, _)| *tag);
             let unres = d.unresolved_origin_indices();
             if !unres.is_empty() {
                 partial_indices = Some(unres);
@@ -213,6 +217,11 @@ pub fn run<R: Read, W: Write, E: Write>(
     // already on stdout; the origin is genuinely unspecified on this backup.
     if let Some(unres) = &partial_indices {
         crate::cmd::md1_partial::emit_partial_stderr_note(unres, stderr);
+    }
+    if let Some(tag) = unknown_tag {
+        return Err(ToolkitError::MdCodec(md_codec::Error::UnknownTlv { tag }));
+    }
+    if partial_indices.is_some() {
         return Ok(4);
     }
 
@@ -300,12 +309,16 @@ fn decode_card(kind: CardKind, chunks: &[&str]) -> Result<InspectPayload, Toolki
         // validator gauntlet). verify-bundle intake is NOT broadened here (its
         // `expected.md1 == args.md1` raw-string compare needs a separate
         // canonicalization — that residual stays on the FOLLOWUP).
-        CardKind::Md1 => Ok(InspectPayload::Md1(match chunks {
-            [single] => {
-                md_codec::decode_md1_string_with_opts(single, md_codec::DecodeOpts::partial())?
-            }
-            _ => md_codec::reassemble_with_opts(chunks, md_codec::DecodeOpts::partial())?,
-        })),
+        CardKind::Md1 => {
+            // SPEC_versioning R33: a showing command reads past a field it
+            // does not know.
+            let mut opts = md_codec::DecodeOpts::partial();
+            opts.allow_unknown_fields = true;
+            Ok(InspectPayload::Md1(match chunks {
+                [single] => md_codec::decode_md1_string_with_opts(single, opts)?,
+                _ => md_codec::reassemble_with_opts(chunks, opts)?,
+            }))
+        }
     }
 }
 
@@ -390,6 +403,14 @@ fn emit_inspect_text<W: Write>(
                 .map_err(ToolkitError::Io)?;
             writeln!(stdout, "path_decl_shape: {}", path_decl_shape(d))
                 .map_err(ToolkitError::Io)?;
+            for (tag, payload, bits) in &d.tlv.unknown {
+                writeln!(
+                    stdout,
+                    "unknown field 0x{tag:02x}: {bits} bits, {}",
+                    hex::encode(payload)
+                )
+                .map_err(ToolkitError::Io)?;
+            }
         }
     }
     Ok(())
@@ -456,6 +477,10 @@ enum InspectJson<'a> {
         /// cards so their JSON stays byte-identical (schema_version unchanged).
         #[serde(skip_serializing_if = "Option::is_none")]
         partial: Option<crate::format::PartialDecodeInfo>,
+        /// SPEC_versioning R36: `[[tag, hex, bits]]`, as `md --json` has it;
+        /// only when not empty.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        unknown: Vec<(u8, String, usize)>,
     },
 }
 
@@ -510,6 +535,12 @@ fn emit_inspect_json<W: Write>(
                 // P2.3: additive partial marker on a dead card only.
                 partial: (!unres.is_empty())
                     .then(|| crate::format::PartialDecodeInfo::missing_explicit_origin(unres)),
+                unknown: d
+                    .tlv
+                    .unknown
+                    .iter()
+                    .map(|(tag, payload, bits)| (*tag, hex::encode(payload), *bits))
+                    .collect(),
             }
         }
     };
@@ -584,6 +615,7 @@ mod inspect_envelope_tests {
             wallet_policy_mode: true,
             path_decl_shape: "Shared",
             partial: None,
+            unknown: Vec::new(),
         };
         let envelope = InspectEnvelope {
             schema_version: INSPECT_SCHEMA_VERSION,

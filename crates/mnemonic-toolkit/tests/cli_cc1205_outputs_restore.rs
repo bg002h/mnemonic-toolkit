@@ -1054,9 +1054,9 @@ fn cc1205_tk_mk_codec_060_verify_bundle_reader_refusal_has_no_remedy() {
         "mk1qpwlvhppdqa0rwjhgw7lc7vvlq2wlm4tyu67c5ketm8d228xj2uwxnzw2e55w02fpgyjckqmt8lax7h",
     ];
     let md1 = [
-        "md1fz97tpqpqpm6jzzqqvqpdqm6kmamc4gyqr5528eful7jpnmqj9scccsl239j9p37",
-        "md1fz97tpqvk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx6p67xa9wseqs7l83g4emnu",
-        "md1fz97tpq3mmlre3nupfmlw4vnntmzjm90va4fgu6ft3c6vfetxjqmj33krtt49e4x",
+        "md1psstgssqyq802gggqpsq95r02m0h0z4qsqwj3gl98nl6gx0vzgkzukga3amkzuw2",
+        "md1psstgssyj69nyk0pddjswey4f9xe0jhppwl7c0pk7qmg8tcm546fhqpfcfdunzwl",
+        "md1psstgssg800u0xx0s980a64jwd0v2tv4ank49rnf9w8rf389v6glp5plje253dcp",
     ];
     let mut a = vec![
         "verify-bundle".to_string(),
@@ -1113,9 +1113,9 @@ fn cc1205_tk_mk_codec_060_printed_remedy_runs() {
 #[test]
 fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
     const MD1: [&str; 3] = [
-        "md1fz97tpqpqpm6jzzqqvqpdqm6kmamc4gyqr5528eful7jpnmqj9scccsl239j9p37",
-        "md1fz97tpqvk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx6p67xa9wseqs7l83g4emnu",
-        "md1fz97tpq3mmlre3nupfmlw4vnntmzjm90va4fgu6ft3c6vfetxjqmj33krtt49e4x",
+        "md1psstgssqyq802gggqpsq95r02m0h0z4qsqwj3gl98nl6gx0vzgkzukga3amkzuw2",
+        "md1psstgssyj69nyk0pddjswey4f9xe0jhppwl7c0pk7qmg8tcm546fhqpfcfdunzwl",
+        "md1psstgssg800u0xx0s980a64jwd0v2tv4ank49rnf9w8rf389v6glp5plje253dcp",
     ];
     let mut args = vec!["repair", "--mk1", LEGACY_I8[0], "--mk1", LEGACY_I8[1]];
     for m in MD1 {

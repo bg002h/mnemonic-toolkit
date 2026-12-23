@@ -301,8 +301,8 @@ assert_eq!(bytes, restored);
 
 | Variant | Display | Emitted by | Source |
 |---|---|---|---|
-| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `unsupported version: {0}` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols`, `string_layer::chunk::reassemble_from_chunks` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `string_layer/chunk.rs::reassemble_from_chunks` |
-| `ReservedBitsSet`\index{Error::ReservedBitsSet} | `reserved bits set in bytecode header` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
+| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `mk1 version {0} is not one this release reads (it reads 0)` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols`, `string_layer::chunk::reassemble_from_chunks` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `string_layer/chunk.rs::reassemble_from_chunks` |
+| `ReservedBitsSet`\index{Error::ReservedBitsSet} | `mk1: reserved bits are not 0` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
 | `InvalidPolicyIdStubCount`\index{Error::InvalidPolicyIdStubCount} | `policy_id_stub_count must be >= 1` | `bytecode::encode::encode_bytecode`, `bytecode::decode::decode_bytecode` | `bytecode/encode.rs::encode_bytecode`; `bytecode/decode.rs::decode_bytecode` |
 | `InvalidPathIndicator(u8)`\index{Error::InvalidPathIndicator} | `invalid path indicator byte: 0x{0:02x}` | `bytecode::path::decode_path` | `bytecode/path.rs::decode_path` |
 | `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::decode_explicit_path` |

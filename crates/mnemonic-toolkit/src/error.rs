@@ -530,7 +530,8 @@ fn ms_codec_exit_code(e: &ms_codec::Error) -> u8 {
         | ms_codec::Error::TagInvalidAlphabet { .. }
         | ms_codec::Error::UnknownTag { .. }
         | ms_codec::Error::ReservedTagNotEmittedInV01 { .. }
-        | ms_codec::Error::ReservedPrefixViolation { .. }
+        | ms_codec::Error::UnknownVersion { .. }
+        | ms_codec::Error::UnknownKind { .. }
         | ms_codec::Error::IsShareNotSingleString { .. }
         | ms_codec::Error::SecretShareSuppliedToCombine
         | ms_codec::Error::InconsistentShareSet => INVALID,
@@ -560,6 +561,7 @@ fn mk_codec_exit_code(e: &mk_codec::Error) -> u8 {
         | mk_codec::Error::CrossChunkHashMismatch
         | mk_codec::Error::UnsupportedVersion(_)
         | mk_codec::Error::ReservedBitsSet
+        | mk_codec::Error::VersionDisagrees { .. }
         | mk_codec::Error::InvalidPolicyIdStubCount
         | mk_codec::Error::InvalidPathIndicator(_)
         | mk_codec::Error::PathTooDeep(_)
@@ -643,7 +645,8 @@ fn md_codec_exit_code(e: &md_codec::Error) -> u8 {
         | md_codec::Error::ChunkSymbolCountOutOfRange { .. }
         | md_codec::Error::StringSymbolCountOutOfRange { .. }
         | md_codec::Error::NetworkRequiredForUnspendable
-        | md_codec::Error::NonMinimalWireVersion { .. }
+        | md_codec::Error::VersionDisagrees { .. }
+        | md_codec::Error::UnknownTlv { .. }
         | md_codec::Error::UnspendableNotRootTr
         | md_codec::Error::UnspendableUseSiteNotCanonical { .. }
         | md_codec::Error::UnspendableWithSortedMultiA
@@ -953,6 +956,12 @@ impl ToolkitError {
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
                 "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Or use a sortedmulti scheme if BIP-67 ordering is intended."
             ),
+            // SPEC_versioning R22: a codec's version refusal is its own
+            // sentence, with nothing added.
+            ToolkitError::FutureFormat {
+                source: "mk_codec" | "md_codec",
+                detail,
+            } => detail.clone(),
             ToolkitError::FutureFormat { source, detail } => format!(
                 "{} reserved-not-emitted: {}; deferred to v0.2+",
                 source, detail,
@@ -1195,9 +1204,9 @@ impl ToolkitError {
 impl From<mk_codec::Error> for ToolkitError {
     fn from(e: mk_codec::Error) -> Self {
         match e {
-            mk_codec::Error::UnsupportedVersion(v) => ToolkitError::FutureFormat {
+            mk_codec::Error::UnsupportedVersion(_) => ToolkitError::FutureFormat {
                 source: "mk_codec",
-                detail: format!("unsupported version {}", v),
+                detail: e.to_string(),
             },
             other => ToolkitError::MkCodec(other),
         }
@@ -1207,12 +1216,10 @@ impl From<mk_codec::Error> for ToolkitError {
 impl From<md_codec::Error> for ToolkitError {
     fn from(e: md_codec::Error) -> Self {
         match e {
-            // v0.30 renamed UnsupportedVersion -> WireVersionMismatch.
-            // Routed to FutureFormat (exit 2); user-facing detail message kept as
-            // "unsupported version N" for CLI message stability.
-            md_codec::Error::WireVersionMismatch { got } => ToolkitError::FutureFormat {
+            // An unread version routes to FutureFormat (exit 2).
+            md_codec::Error::WireVersionMismatch { .. } => ToolkitError::FutureFormat {
                 source: "md_codec",
-                detail: format!("unsupported version {}", got),
+                detail: e.to_string(),
             },
             other => ToolkitError::MdCodec(other),
         }
@@ -1748,7 +1755,8 @@ mod tests {
                 ms_codec::Error::ReservedTagNotEmittedInV01 { got: *b"seed" },
                 INVALID,
             ),
-            (ms_codec::Error::ReservedPrefixViolation { got: 1 }, INVALID),
+            (ms_codec::Error::UnknownVersion { got: 1 }, INVALID),
+            (ms_codec::Error::UnknownKind { got: 1 }, INVALID),
             (
                 ms_codec::Error::UnexpectedStringLength {
                     got: 51,
@@ -1886,8 +1894,7 @@ mod tests {
             2,
         );
         assert_eq!(
-            ToolkitError::MsCodec(ms_codec::Error::ReservedPrefixViolation { got: 0x01 })
-                .exit_code(),
+            ToolkitError::MsCodec(ms_codec::Error::UnknownVersion { got: 1 }).exit_code(),
             2,
         );
         // Exit-1 (user-input) variants.
@@ -1993,6 +2000,10 @@ mod tests {
         let tk: ToolkitError = md_codec::Error::WireVersionMismatch { got: 99 }.into();
         assert_eq!(tk.exit_code(), 2);
         assert_eq!(tk.kind(), "FutureFormat");
+        assert_eq!(
+            tk.message(),
+            "md1 version 99 is not one this release reads (it reads 1)"
+        );
 
         // exit-2: the six remaining new variants must route to MdCodec.
         assert_eq!(

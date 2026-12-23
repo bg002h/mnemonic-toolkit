@@ -506,7 +506,7 @@ fn mt1_is_alone_in_a_call() {
 
 #[test]
 fn mt1_layout_flags_need_mt1() {
-    let md1 = "md1qqpqqxqxkceprx7rap4t";
+    let md1 = "md1pqqgqpsqw3qj3kpgceney";
     for extra in [
         vec!["--elide-prefix"],
         vec!["--group-size", "4"],
@@ -537,7 +537,7 @@ fn out_without_ms1_or_mt1_is_usage() {
         &[
             "repair",
             "--md1",
-            "md1qqpqqxqxkceprx7rap4t",
+            "md1pqqgqpsqw3qj3kpgceney",
             "--out",
             out.to_str().unwrap(),
         ],

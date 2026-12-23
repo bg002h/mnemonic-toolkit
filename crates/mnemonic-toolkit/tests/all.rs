@@ -298,6 +298,7 @@ mod secmn_tk_stops_1206;
 mod secmn_zeroize_hygiene;
 mod sparrow_unsorted_multi;
 mod stdout_write_errors;
+mod versioning;
 
 /// Every `tests/*.rs` file is either declared above, or is one of the separate
 /// `[[test]]` binaries named in the header.

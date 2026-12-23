@@ -57,7 +57,7 @@ fn bundle_origin_less_key_keeps_origin_message() {
 /// misleading classify_descriptor_form "keyless script" message.
 #[test]
 fn bundle_md1_card_on_descriptor_clear_refusal() {
-    let md1 = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    let md1 = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     let out = bin()
         .args(["bundle", "--descriptor", md1, "--network", "mainnet"])
         .assert()
@@ -86,7 +86,7 @@ fn bundle_md1_card_on_descriptor_clear_refusal() {
 /// --descriptor`, which refuses the same card, sending the user in a circle.
 #[test]
 fn verify_bundle_md1_card_on_descriptor_clear_refusal() {
-    let md1 = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    let md1 = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     let mk1 = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
     let out = bin()
         .args([
@@ -117,7 +117,7 @@ fn verify_bundle_md1_card_on_descriptor_clear_refusal() {
 /// entire card back inside an opaque `unrecognized name '<card>'` parse error.
 #[test]
 fn compare_cost_md1_card_on_descriptor_clear_refusal() {
-    let md1 = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    let md1 = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     let out = bin()
         .args(["compare-cost", "--descriptor", md1])
         .assert()

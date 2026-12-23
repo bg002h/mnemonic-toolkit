@@ -200,9 +200,9 @@ fn max_indel_5_is_clap_usage_error() {
 /// ONE chunk of a real 3-chunk md1 card; recover_indel locates + restores it.
 #[test]
 fn md1_multichunk_one_corrupted_recovers_exit_5() {
-    const MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
-    const MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
-    const MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+    const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+    const MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+    const MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
     let bad_c1 = ins_data(MD1_C1, 12, 'q'); // one inserted data char
     cmd()
         .args([

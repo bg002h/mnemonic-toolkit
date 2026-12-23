@@ -1846,7 +1846,7 @@ channels that keep the seed off the argv.
 | Flag | Purpose |
 |---|---|
 | `--from <FROM>` | seed source `ms1=<v>` / `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; value supports `@env:VAR` and `-` (stdin). Non-seed nodes (`xpub` / `xprv` / `wif` / …) are refused as an invalid input, exit 2 (`--from xpub is not a seed source for restore`; restore needs a master secret). `verify-bundle --from` on a keyless multisig template refuses them the same way. REQUIRED for single-sig restore **and for multisig-template completion** (the OWN seed); OPTIONAL in keyed-multisig (`--md1`) mode, where it cross-checks the own cosigner position (inferred by matching the derived key against the md1's slots) and that slot's engraved master fingerprint (a different engraved fingerprint refuses, exit 1, unless `--allow-mismatch`). See [Multisig template completion](#multisig-template-completion) |
-| `--md1 <MD1>` | (v0.44.0; multisig mode) the shared wallet-policy `md1` card chunk(s) — reconstructs the concrete watch-only multisig descriptor from the card alone. **(#28 phase 2) also accepts a keyless multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`), completed via `--from` + `--account` + `--cosigner` (see [Multisig template completion](#multisig-template-completion)). Repeat for chunked cards. A single `--md1` can be the non-chunked form that `md encode` prints for a short template (for example `md1yqpqqxqq8xtwhw4xwn4qh`); it restores exactly as the chunked card. `wsh` / `sh(wsh)`, taproot NUMS multisig (`tr-multi-a` / `tr-sortedmulti-a`), (v0.55.1) general NUMS-taproot policies in a tap tree of any depth, and (v0.55.3) non-NUMS key-path taproot (a real cosigner trunk key) for general policies + distinct-trunk multisig; the `@-in-both` shape (trunk key also a leaf key) or a `sortedmulti_a` leaf inside a multi-leaf tree is refused (exit 2). Watch-only (non-secret) |
+| `--md1 <MD1>` | (v0.44.0; multisig mode) the shared wallet-policy `md1` card chunk(s) — reconstructs the concrete watch-only multisig descriptor from the card alone. **(#28 phase 2) also accepts a keyless multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`), completed via `--from` + `--account` + `--cosigner` (see [Multisig template completion](#multisig-template-completion)). Repeat for chunked cards. A single `--md1` can be the non-chunked form that `md encode` prints for a short template (for example `md1pqqgqpsqw3qj3kpgceney`); it restores exactly as the chunked card. `wsh` / `sh(wsh)`, taproot NUMS multisig (`tr-multi-a` / `tr-sortedmulti-a`), (v0.55.1) general NUMS-taproot policies in a tap tree of any depth, and (v0.55.3) non-NUMS key-path taproot (a real cosigner trunk key) for general policies + distinct-trunk multisig; the `@-in-both` shape (trunk key also a leaf key) or a `sortedmulti_a` leaf inside a multi-leaf tree is refused (exit 2). Watch-only (non-secret) |
 | `--cosigner <@N=KEY>` | (v0.44.0; multisig mode) cross-check assertion `@N=<mk1-chunk\|xpub>` — cosigner at position `N` is this public key. Repeat the same `@N=` for each chunk of a multi-chunk `mk1`. A mismatch against the md1's slot is a hard error (exit 1) unless `--allow-mismatch`. **(#28 phase 2) for multisig-template completion** the bare form (`--cosigner <mk1>`, no `@N=`) supplies an UNASSIGNED cosigner the search places; the `@N=` form assigns it explicitly. Watch-only (non-secret) |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase; `-` reads stdin, `@env:VAR` the environment. Empty (default) = no passphrase |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`; mutually exclusive with `--from <node>=-`) |
@@ -4442,8 +4442,8 @@ re-cutting; 32 a file or device failed.*
 | `0` | all chunks already valid (no repair applied; input echoed to stdout unchanged); also a clean but INCOMPLETE mk1 or md1 chunk set (a lone chunk of a larger card), echoed; for md1 a stderr line says the set is incomplete; also a clean distributed `ms1` share of a K-of-N set (see [ms1 shares](#mnemonic-repair-ms1-shares) below) |
 | `16` | at least one chunk corrected AND self-verified (`REPAIR_APPLIED`) — mk1 (full `chunk_set_id` group reassembles) / **chunked** md1 (multi-chunk, or chunked-of-1 — content-id check passes), incl. a unique full-checksum `--max-indel` recovery that re-validates by reassembly (a non-chunked md1 indel cannot reassemble, so it is not among these — it exits 2); stdout = repair report + corrected chunks; also **a corrected mk1 or md1 chunk set that is INCOMPLETE** (a lone chunk of a larger card, or fewer chunks than the card's count): each chunk is corrected on its own and printed, and the rest of the set verifies the correction when it is reassembled, so it is not a no-oracle correction. An md1 set with a repeated index, an index past its count or more chunks than its count is not an incomplete set: it exits `2`; nor are mk1 short groups under different `chunk_set_id`s that together cover every index of one size (`2`, below) |
 | `20` | ambiguous (multiple `--max-indel` candidates), **or a candidate required ≥1 substitution with no self-oracle** — **every `--ms1` substitution correction (Cycle F — see [ms1 substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion) below)**, **every non-chunked `--md1` single-string correction (v0.86.0 — see [md1 non-chunked demotion](#mnemonic-repair-md1-non-chunked-demotion) below)** — verify each before trusting; all candidates are printed |
-| `22` | a corrected single string that is not a card: 16 + 4 + 2, a correction was applied, nothing checks it a second time, and the corrected string does not decode. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or (F-642) a single-string `--md1` at a wire version this build cannot read (see [md1 at an unreadable wire version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (F-642 prints its own two lines instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings |
-| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; an md1 at an unreadable wire version that is multi-string, clean, or uncorrectable); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it); also an mk1 card that decodes but is invalid (for example a depth-0 key with a parent fingerprint): `repair: error: this card is invalid (<reason>); it is read as written` (18 when a correction was applied). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
+| `22` | a corrected single string that is not a card: 16 + 4 + 2, a correction was applied, nothing checks it a second time, and the corrected string does not decode. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or strings or a chunk set the version rule refuses (see [Strings of an unread version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (refused versions print `repair: corrected, but …` instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings |
+| `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; strings of an unread version that need no correction or cannot be corrected); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it); also an mk1 card that decodes but is invalid (for example a depth-0 key with a parent fingerprint): `repair: error: this card is invalid (<reason>); it is read as written` (18 when a correction was applied). See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
 | `32` | a file, stdin or stdout failed (stdout failure adds 32 to the code above) |
 | `64` | a bad command line; nothing ran |
 
@@ -4689,36 +4689,28 @@ corrected codex32 string without user confirmation; this demotion
 closes the one md1 shape where the earlier content-id-based reasoning
 did not actually apply.
 
-### md1 at an unreadable wire version (F-642) {#mnemonic-repair-md1-unreadable-version}
+### Strings of an unread version {#mnemonic-repair-md1-unreadable-version}
 
-BCH correction does not read the payload, so it works on a card whose
-wire version this build cannot decode (md-codec 0.48.7 reads versions 4
-and 8). On a **single-string** `--md1` card at such a version,
-`mnemonic repair` keeps the correction: the report and corrected string
-go to stdout, the JSON `verdict` is `"unreadable_version"`, and the exit
-is `22`, a VERIFY-ME candidate. Two stderr lines follow:
-`repair: corrected, but this build cannot read wire version N (accepted:
-4, 8)`, then advice that depends on `N` — an even version above 8 may be
-a newer md's (`take the corrected card to a newer md`); any other version
-(odd, or a pre-v0.30 card, which reads as version 0) is `a pre-v0.30 or
-misread card`. There is no output-class advisory, since nothing was
-decoded to classify.
+BCH correction does not read the payload, so it works on strings this
+release refuses to read: an unread version or kind, a reserved bit that
+is not 0, content of another version, or an unknown field, in an `md1`,
+`mk1`, `ms1` or `mt1` string or chunk set. When characters were corrected,
+`mnemonic repair` keeps the correction: the report and every corrected
+string go to stdout, and stderr gives one line with the refusal, for
+example `repair: corrected, but md1 version 2 is not one this release
+reads (it reads 1)` (`--mt1` starts the line `mnemonic repair:`). The exit
+code is `22`, and in `--json` output the `verdict` is
+`"unreadable_version"`. There is no output-class advisory for `md1`, since
+nothing was decoded to classify.
 
 **Why `22`.** It is 16 + 4 + 2: a correction was applied (16), nothing
 past the BCH checksum checks it (4, as in the [md1 non-chunked
 demotion](#mnemonic-repair-md1-non-chunked-demotion), which exits `20`),
-and the corrected string is not a card this build can decode (2). Verify
-the corrected card with a build that reads its wire version before
-trusting it. `md repair` exits `22` on the same card.
+and the corrected string is not a card this release reads (2). `md repair`
+exits `22` on the same card.
 
-The branch is single-string only. A **multi-string** set at an
-unreadable version exits `2` with empty stdout: a build cannot read the
-chunk-header layout of a version it does not support, so it cannot tell
-one card's chunks from unrelated ones. A **clean** card at an unreadable
-version also exits `2`, never `0`, because a card this build cannot read
-is not "already valid". Both print the same
-`post-correction decode failed: wire-format version mismatch` error as
-before F-642.
+Strings that need no correction are not "already valid": the refusal is
+given alone, nothing is printed on stdout, and the exit code is `2`.
 
 ### Worked example
 
@@ -4751,9 +4743,8 @@ recovered card, `"candidate"` for a touched-but-unverified correction (exit `20`
 reachable for every `ms1` substitution-correction and (v0.86.0) every non-chunked `md1` single-string
 correction (see [md1 non-chunked
 demotion](#mnemonic-repair-md1-non-chunked-demotion) above). It is
-`"unreadable_version"` (F-642) for a single-string md1 corrected at a wire
-version this build cannot read, which exits `22` (see
-[md1 at an unreadable wire
+`"unreadable_version"` for corrected strings the version rule refuses,
+which exits `22` (see [Strings of an unread
 version](#mnemonic-repair-md1-unreadable-version) above), and
 `"incomplete_set"` for a correction in an incomplete mk1 or md1 chunk
 set, which exits `16` because the rest of the set verifies it when it is

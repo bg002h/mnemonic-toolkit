@@ -1077,7 +1077,7 @@ fn bsms_form_does_not_leak_into_non_bsms_format_output() {
 /// rust-miniscript parse error.
 #[test]
 fn md1_card_on_descriptor_clear_refusal() {
-    let md1 = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    let md1 = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")

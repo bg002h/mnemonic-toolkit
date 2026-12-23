@@ -398,7 +398,7 @@ fn bughunt_tk_11b_singlesig_nonstandard_usesite_template_form_refused() {
     assert_eq!(o.status.code(), Some(0), "control: {}", err_s(&o));
     assert_eq!(
         json(&o)["md1"],
-        serde_json::json!(["md1fvwrwqqpqqgqpsqqq3uaau4ctxyl7"])
+        serde_json::json!(["md1p65tgsqqyqpqqxqq53gxhz8hrtxe5"])
     );
 }
 
@@ -416,8 +416,8 @@ fn bughunt_tk_11b_restore_refuses_nonstandard_usesite_singlesig_template() {
         mn(&a)
     };
     for m in [
-        "md1fkykhqqpqqgzskqqzxcjnwq6cq0gv",
-        "md1fu85lqqpqqqqqnm3nr4htwmp8w",
+        "md1p75swsqqyqpq2zcqqq8jsaaexmvful8",
+        "md1phxeeqqqyqqqqdf8sxjvzdd6qj",
     ] {
         let o = restore(m, &[]);
         assert_eq!(o.status.code(), Some(2), "{m}: stderr:\n{}", err_s(&o));
@@ -425,7 +425,7 @@ fn bughunt_tk_11b_restore_refuses_nonstandard_usesite_singlesig_template() {
         assert!(err_s(&o).contains(want), "{m}: stderr:\n{}", err_s(&o));
     }
     let o = restore(
-        "md1fkykhqqpqqgzskqqzxcjnwq6cq0gv",
+        "md1p75swsqqyqpq2zcqqq8jsaaexmvful8",
         &["--expect-wallet-id", "1c0170fe"],
     );
     assert_eq!(o.status.code(), Some(2), "stderr:\n{}", err_s(&o));
@@ -435,7 +435,7 @@ fn bughunt_tk_11b_restore_refuses_nonstandard_usesite_singlesig_template() {
         err_s(&o)
     );
     // Control: the standard template card still completes.
-    let o = restore("md1fvwrwqqpqqgqpsqqq3uaau4ctxyl7", &[]);
+    let o = restore("md1p65tgsqqyqpqqxqq53gxhz8hrtxe5", &[]);
     assert_eq!(o.status.code(), Some(0), "control: {}", err_s(&o));
     assert!(
         out_s(&o).contains("first recv: bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"),

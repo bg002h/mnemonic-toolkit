@@ -343,3 +343,12 @@ fn raid_n3_r2_wire_golden() {
         (RAID_PAYLOAD_2.to_vec(), RAID_PAYLOAD_BITS)
     );
 }
+
+/// SPEC_versioning_v0_1 (guard): the version rule changes no card: the
+/// frozen word lists above are still what the encoder writes, and they read.
+#[test]
+fn versioning_word_card_strings_unchanged() {
+    mk1_kind_wire_golden();
+    md1_kind_wire_golden();
+    raid_n3_r2_wire_golden();
+}

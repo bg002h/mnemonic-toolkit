@@ -160,6 +160,8 @@ pub enum WcError {
     /// underdetermined, so refuse rather than emit a wrong xpub (plan §7 P5
     /// KAT 8; the funds-safety net for the cross-plate layer).
     RaidUnrecoverable,
+    /// The header CRC holds and a reserved bit of the header is not 0.
+    ReservedBits,
     /// A field-layer (8↔11 regroup) error surfaced while packing/unpacking.
     Regroup(regroup::RegroupError),
     /// A value-layer (Reed–Solomon) error surfaced while encoding/decoding.
@@ -176,6 +178,10 @@ pub enum WcError {
     /// candidate produced a tag-valid payload — the card cannot be recovered
     /// (plan §8 step 3). Refuse rather than emit a wrong payload.
     Uncorrectable,
+    /// The header CRC holds and its source kind is not one this release reads.
+    UnknownSourceKind(u8),
+    /// The header CRC holds and its version is not one this release reads.
+    UnsupportedVersion(u8),
     /// A word was not in the BIP-39 English wordlist (after case-folding).
     UnknownWord,
 }
@@ -201,6 +207,15 @@ impl core::fmt::Display for WcError {
             WcError::RaidUnrecoverable => write!(
                 f,
                 "word-card: RAID array has more than r plates missing — underdetermined, refuse"
+            ),
+            WcError::ReservedBits => write!(f, "word card: reserved bits are not 0"),
+            WcError::UnknownSourceKind(k) => write!(
+                f,
+                "word card source kind {k} is not one this release reads (it reads 0, 1)"
+            ),
+            WcError::UnsupportedVersion(v) => write!(
+                f,
+                "word card version {v} is not one this release reads (it reads 0)"
             ),
             WcError::Regroup(e) => write!(f, "word-card: {e}"),
             WcError::Rs(e) => write!(f, "word-card: {e}"),

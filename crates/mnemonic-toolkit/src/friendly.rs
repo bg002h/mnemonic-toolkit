@@ -41,6 +41,18 @@ pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     }
 }
 
+/// Why an `ms1` did not decode, for a caller that puts its own beginning
+/// before it: a version-rule refusal is the codec's own sentence (SPEC_versioning
+/// R22), every other error keeps its `Debug` form.
+pub(crate) fn ms_decode_why(e: &ms_codec::Error) -> String {
+    match e {
+        ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. } => {
+            e.to_string()
+        }
+        _ => format!("{e:?}"),
+    }
+}
+
 pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
     // Reuse ms-cli's mapping shape: most variants delegate to codex32_friendly,
     // structured variants get explicit messages. v0.1 toolkit is read-only on
@@ -147,8 +159,9 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
             "ms1 unknown tag {:?}",
             std::str::from_utf8(got).unwrap_or("<non-utf8>"),
         ),
-        ms_codec::Error::ReservedPrefixViolation { got } => {
-            format!("ms1 reserved-prefix byte was 0x{:02x}, expected 0x00", got,)
+        // SPEC_versioning R22: the codec's own sentence.
+        ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. } => {
+            e.to_string()
         }
         ms_codec::Error::UnexpectedStringLength { got, .. } => format!(
             "ms1 string length {} not in v0.1 set [50, 56, 62, 69, 75]",
@@ -233,13 +246,16 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             "mk1 BCH uncorrectable: {} (engraving error or transcription typo)",
             s,
         ),
-        E::UnsupportedCardType(b) => format!("mk1 unsupported card type: 0x{:02x}", b),
+        // SPEC_versioning R22: the codec's own sentence.
+        E::UnsupportedVersion(_)
+        | E::UnsupportedCardType(_)
+        | E::ReservedBitsSet
+        | E::VersionDisagrees { .. } => e.to_string(),
         E::MalformedPayloadPadding => "mk1 malformed payload padding".to_string(),
         E::ChunkSetIdMismatch => "mk1 chunk_set_id mismatch across chunks".to_string(),
         E::ChunkedHeaderMalformed(s) => format!("mk1 chunked-header malformed: {}", s),
         E::MixedHeaderTypes => "mk1 mixed string-layer header types".to_string(),
         E::CrossChunkHashMismatch => "mk1 cross-chunk integrity hash mismatch".to_string(),
-        E::ReservedBitsSet => "mk1 reserved bits set in bytecode header".to_string(),
         E::InvalidPolicyIdStubCount => "mk1 policy_id_stub_count must be ≥ 1".to_string(),
         E::InvalidPathIndicator(b) => format!("mk1 invalid path indicator byte: 0x{:02x}", b),
         E::PathTooDeep(n) => format!("mk1 path too deep: {} components (max 10)", n),
@@ -269,7 +285,6 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
         E::MasterParentFingerprintNonzero { .. }
         | E::MasterFingerprintMismatch { .. }
         | E::OriginParentFingerprintMismatch { .. } => format!("mk1 invalid card: {}", e),
-        // UnsupportedVersion routes via From → FutureFormat; never reached here.
         _ => format!("unhandled mk_codec::Error variant: {:?}", e),
     }
 }
@@ -314,15 +329,9 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         // v0.30 wire-format break removed ReservedHeaderBitSet; replaced
         // by the more general MalformedHeader { detail }.
         E::MalformedHeader { detail } => format!("md1 malformed header: {}", detail),
-        // v0.30 renamed UnsupportedVersion -> WireVersionMismatch.
-        // Routes via From → FutureFormat (exit 2); arm retained for
-        // exhaustiveness with a defensive message in case the routing
-        // is ever bypassed (e.g., direct construction in a test).
-        E::WireVersionMismatch { got } => {
-            format!(
-                "md1 wire-version mismatch: got {} (route via FutureFormat)",
-                got
-            )
+        // SPEC_versioning R22: the codec's own sentence.
+        E::WireVersionMismatch { .. } | E::VersionDisagrees { .. } | E::UnknownTlv { .. } => {
+            e.to_string()
         }
         // md-codec 0.43/0.44 funds-safety refusals.
         E::DuplicateKeySlots { a, b, n } => format!(
@@ -567,10 +576,6 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         E::NetworkRequiredForUnspendable => {
             crate::taproot_override_classify::LIANA_UNSPENDABLE_REFUSAL.to_string()
         }
-        E::NonMinimalWireVersion { got, minimal } => format!(
-            "md1 non-minimal wire version: {got} was requested but the tree needs only \
-             {minimal}"
-        ),
         E::UnspendableNotRootTr => "md1 Liana unspendable internal key found on a nested \
              tr(), not the descriptor's root tr(), where it has no meaning"
             .to_string(),
@@ -847,8 +852,8 @@ mod tests {
     // friendly message must be prose, not a `{:?}` dump. The variant name is
     // pinned per-row (not via a generic PascalCase scan) on purpose: some
     // friendly messages legitimately embed a CamelCase token — e.g.
-    // `WireVersionMismatch` renders "(route via FutureFormat)" — which a generic
-    // scan would false-trip on.
+    // a message may name `FutureFormat` — which a generic scan would false-trip
+    // on.
     //
     // The `!contains("unhandled")` guard is load-bearing ONLY for the two
     // wildcard mappers — `friendly_ms_codec` (`:`-arm) and `friendly_mk_codec`
@@ -866,7 +871,7 @@ mod tests {
         use md_codec::error::ContextKind;
         use md_codec::Error as E;
         use md_codec::Tag;
-        let rows: [(E, &str, &str); 52] = [
+        let rows: [(E, &str, &str); 53] = [
             (
                 E::BitStreamTruncated {
                     requested: 8,
@@ -884,7 +889,7 @@ mod tests {
             ),
             (
                 E::WireVersionMismatch { got: 9 },
-                "wire-version mismatch",
+                "md1 version 9 is not one this release reads (it reads 1)",
                 "WireVersionMismatch",
             ),
             (
@@ -1137,9 +1142,14 @@ mod tests {
                 "NetworkRequiredForUnspendable",
             ),
             (
-                E::NonMinimalWireVersion { got: 8, minimal: 4 },
-                "non-minimal wire version: 8",
-                "NonMinimalWireVersion",
+                E::VersionDisagrees { outer: 1, inner: 2 },
+                "md1: the strings say version 1 and their content says version 2",
+                "VersionDisagrees",
+            ),
+            (
+                E::UnknownTlv { tag: 0x04 },
+                "md1 field 0x04 is not one this release reads",
+                "UnknownTlv",
             ),
             (
                 E::UnspendableNotRootTr,
@@ -1177,7 +1187,7 @@ mod tests {
     fn mk_codec_remaining_arms_render_prose() {
         use mk_codec::Error as E;
         // PathTooDeep + XpubOriginPathMismatch are covered above; the rest here.
-        let rows: [(E, &str, &str); 19] = [
+        let rows: [(E, &str, &str); 20] = [
             (E::InvalidHrp("xx".into()), "wrong HRP", "InvalidHrp"),
             (E::MixedCase, "mixed case", "MixedCase"),
             (
@@ -1200,7 +1210,7 @@ mod tests {
             ),
             (
                 E::UnsupportedCardType(0x05),
-                "unsupported card type",
+                "mk1 type 5 is not one this release reads (it reads 0, 1)",
                 "UnsupportedCardType",
             ),
             (
@@ -1228,7 +1238,16 @@ mod tests {
                 "cross-chunk integrity hash mismatch",
                 "CrossChunkHashMismatch",
             ),
-            (E::ReservedBitsSet, "reserved bits set", "ReservedBitsSet"),
+            (
+                E::ReservedBitsSet,
+                "mk1: reserved bits are not 0",
+                "ReservedBitsSet",
+            ),
+            (
+                E::VersionDisagrees { outer: 0, inner: 1 },
+                "mk1: the strings say version 0 and their content says version 1",
+                "VersionDisagrees",
+            ),
             (
                 E::InvalidPolicyIdStubCount,
                 "policy_id_stub_count",
@@ -1286,7 +1305,7 @@ mod tests {
         // The Codex32 share arms + WrongHrp + IsShareNotSingleString +
         // SecretShareSuppliedToCombine + InvalidThreshold/ShareCount are covered
         // above; these are the remaining structural decode arms.
-        let rows: [(E, &str, &str); 7] = [
+        let rows: [(E, &str, &str); 8] = [
             (
                 E::ThresholdNotZero { got: b'2' },
                 "threshold not 0",
@@ -1312,9 +1331,14 @@ mod tests {
                 "UnknownTag",
             ),
             (
-                E::ReservedPrefixViolation { got: 0x01 },
-                "reserved-prefix byte",
-                "ReservedPrefixViolation",
+                E::UnknownVersion { got: 1 },
+                "ms1 version 1 is not one this release reads (it reads 0)",
+                "UnknownVersion",
+            ),
+            (
+                E::UnknownKind { got: 1 },
+                "ms1 kind 1 is not one this release reads (it reads 0, 2, 3)",
+                "UnknownKind",
             ),
             (
                 E::UnexpectedStringLength {

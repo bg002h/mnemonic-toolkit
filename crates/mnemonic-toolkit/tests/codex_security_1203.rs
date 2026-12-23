@@ -782,7 +782,7 @@ fn restore_keyed_multisig_md1_refuses_expect_wallet_id() {
 
 /// A hand-typed template md1 with one wrong character, plus the documented `--expect-wallet-id`,
 /// is a decode error (exit 2), not the "requires a keyless template md1" refusal.
-const MISTYPED_TEMPLATE_MD1: &str = "md1fvwrwqqppqgqpsqqq3uaau4ctxyl7";
+const MISTYPED_TEMPLATE_MD1: &str = "md1p65tgsqqpqpqqxqq53gxhz8hrtxe5";
 
 #[test]
 fn restore_expect_wallet_id_with_mistyped_md1_reports_the_decode_error() {
