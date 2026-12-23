@@ -29,12 +29,12 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [dependencies]
-# ms-codec 0.11.0 by git REV (the merge commit of the stress-test fixes, 4c4f4040); not on crates.io.
+# ms-codec 0.12.0 by git REV (the release commit of tag ms-codec-v0.12.0, f422eb85); not on crates.io.
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
-ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "4c4f4040ab6f768fdd9867dc1890dd55eb770087" }
-# mk-codec 0.7.0 by git REV (the merge commit of the stress-test fixes, d8c38089); not on crates.io.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "d8c38089ee0d1557861a99926d1e7fec7e64c5ab" }
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "f422eb85c774e952c52e176570d46bd025eb7fd8" }
+# mk-codec 0.8.0 by git REV (the release commit of tag mk-codec-v0.8.0, ff3bebe6); not on crates.io.
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10b084a176a34b38dd38ca680aac9d" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
 # STALE and cannot be refreshed. md-codec is unpublishable while it depends on
@@ -70,7 +70,8 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "d8c38089ee0d
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# e78bfdbb is the merge commit of the stress-test fixes on descriptor-mnemonic.
+# e85c5dc9 is the release commit of tag md-codec-v0.51.0.
+# e78bfdbb was the merge commit of the stress-test fixes on descriptor-mnemonic;
 # dca903fc was the merge commit of the one version rule (md1 version 1);
 # 309a6f0b was tag md-codec-v0.50.0; before it, e4b37cb1 was tag
 # md-codec-v0.49.0 (md-cli 0.22.0 and 0.22.1 build on it),
@@ -78,7 +79,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "d8c38089ee0d
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e78bfdbb50288506172292af3376ddee7e6c244b" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e85c5dc979c96076757e2393770a8de96adc6ea4" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC

@@ -2,8 +2,8 @@ name: cross-tool-differential
 
 # Stress Cycle D — cross-tool md1 DIFFERENTIAL harness.
 #
-# Builds the toolkit `mnemonic` binary, installs a pinned `md` (md-cli; see the
-# install step), and runs the `#[ignore]`-gated `cli_cross_tool_differential` integration
+# Builds the toolkit `mnemonic` binary, installs the tag-pinned `md` (md-cli),
+# and runs the `#[ignore]`-gated `cli_cross_tool_differential` integration
 # test with MNEMONIC_BIN + MD_BIN set. The test runs both walkers on a curated
 # descriptor corpus and compares their wallet_policy_id / template_id, pinning
 # the known wsh(pk)-shape divergence (toolkit keeps Check(PkK) in non-tap;
@@ -21,7 +21,7 @@ on:
       - 'crates/mnemonic-toolkit/src/parse_descriptor.rs'
       - 'crates/mnemonic-toolkit/tests/cli_cross_tool_differential.rs'
       - '.github/workflows/cross-tool-differential.yml'
-      - 'ci/install-unreleased-tools.sh'
+      - 'ci/sibling-tags.sh'
   workflow_dispatch:
     inputs:
       full:
@@ -48,7 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install md-cli (from a fixed commit, temporary)
+      - name: The md-cli tag still stands on the released commit
+        run: bash ci/sibling-tags.sh before md
+
+      - name: Install md-cli (tag-pinned)
         # Mirrors manual.yml's md-cli install. PIN THE TAG: the differential
         # gate compares the toolkit walker against THIS md-cli's walker, so a
         # future md-cli tag must not silently move the comparison baseline.
@@ -90,11 +93,10 @@ jobs:
         # only alongside a fix to cli_cross_tool_differential.rs's corpus
         # (retire or re-key the 10 now-invalid entries) or its oracle (add
         # an expected-BothError class for F-217-refused inputs).
-        #
-        # FOR NOW md is not a release tag but a fixed commit:
-        # ci/install-unreleased-tools.sh holds it, why, and what ends this
-        # (plan step 8a).
-        run: bash ci/install-unreleased-tools.sh md
+        run: cargo install --locked --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.25.0 md-cli --features cli-compiler
+
+      - name: The installed binary comes from the released commit
+        run: bash ci/sibling-tags.sh after "${CARGO_HOME:-$HOME/.cargo}" md
 
       - name: Build mnemonic binary (debug)
         run: cargo build --bin mnemonic
