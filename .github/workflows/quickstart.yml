@@ -62,7 +62,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           CHECK_NAME: quickstart
           GH_TOKEN: ${{ github.token }}
-        run: bash ci/doc-gate-guard.sh --book docs/quickstart --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/quickstart\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
+        run: bash ci/doc-gate-guard.sh --book docs/quickstart --also '^(\.github/actions/apt-cache/|ci/apt-cache(\.test)?\.sh$|ci/install-unreleased-tools\.sh$|docs/tools/render-mermaid-cache\.py$|\.github/workflows/quickstart\.yml$|ci/doc-gate-(guard\.sh|paths\.py)$|crates/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)'
 
       - name: Install pandoc + texlive
         timeout-minutes: 30
@@ -104,7 +104,7 @@ jobs:
           sudo chmod +x /usr/local/bin/lychee
 
       - name: Put cached sibling CLIs on PATH
-        # The three Install *-cli steps below install into
+        # The Install step below installs into
         # $RUNNER_TEMP/sibling-clis (their CARGO_INSTALL_ROOT); this puts its
         # bin/ first on PATH. It also reads the runner image name for the
         # cache key, so a cache built on one image is never restored on
@@ -118,7 +118,7 @@ jobs:
       - name: Restore cached sibling CLIs
         # On a hit each `cargo install` below finds its pinned package
         # already installed and skips the build (it still fetches the git
-        # repo); a changed tag or feature set reinstalls. cargo does not
+        # repo); a changed commit or feature set reinstalls. cargo does not
         # reinstall for a newer rustc, so the key also hashes
         # rust-toolchain.toml. Skipped on tags, so release assets are always
         # built from fresh installs.
@@ -126,33 +126,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sibling-clis
-          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/quickstart.yml', 'rust-toolchain.toml') }}
+          key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/quickstart.yml', 'ci/install-unreleased-tools.sh', 'rust-toolchain.toml') }}
 
-      - name: Install mk-cli
+      - name: Install mk, md and ms from fixed commits (temporary)
         if: steps.guard.outputs.relevant == 'true'
-        # Use package-name selector (`mk-cli`) instead of `--bin mk`: the
-        # mnemonic-key workspace ships multiple binaries (mk-codec's
-        # gen_mk_vectors + mk-cli's mk), and cargo refuses --bin disambig
-        # against a multi-binary workspace.
+        # Not release tags: ci/install-unreleased-tools.sh holds the commits,
+        # why, and what ends this (plan step 8a).
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.20.0 mk-cli
-
-      - name: Install md-cli
-        if: steps.guard.outputs.relevant == 'true'
-        # Mirrors the mk-cli install pattern above. Use package-name selector
-        # (`md-cli`); the descriptor-mnemonic workspace ships multiple binaries.
-        # `--features cli-compiler` matches scripts/install.sh's component pin.
-        env:
-          CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.24.0 md-cli --features cli-compiler
-
-      - name: Install ms-cli
-        if: steps.guard.outputs.relevant == 'true'
-        # Mirrors the mk-cli + md-cli install patterns above.
-        env:
-          CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.24.0 ms-cli
+        run: bash ci/install-unreleased-tools.sh mk md ms
 
       - name: Build mnemonic binary (debug)
         if: steps.guard.outputs.relevant == 'true'
