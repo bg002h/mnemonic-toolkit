@@ -289,6 +289,28 @@ fn restore_addresses(args: &[String]) -> Vec<String> {
 }
 
 /// Helper to push `--md1 <chunk>` for every chunk.
+/// The template with every declared path removed.
+fn without_paths(md1: &[String]) -> Vec<String> {
+    let refs: Vec<&str> = md1.iter().map(String::as_str).collect();
+    let mut d = md_codec::chunk::reassemble(&refs).unwrap();
+    d.path_decl.paths =
+        md_codec::PathDeclPaths::Shared(md_codec::OriginPath { components: vec![] });
+    d.tlv.origin_path_overrides = None;
+    md_codec::chunk::split(&d).unwrap()
+}
+
+/// Refused (exit 2), both paths named, no wallet printed.
+fn assert_declared_path_refusal(args: &[String]) {
+    let assert = mnemonic().args(args).assert().code(2);
+    let out = assert.get_output();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("m/99'/0'/") && stderr.contains("a --cosigner key card names m/"),
+        "{stderr}"
+    );
+    assert!(out.stdout.is_empty());
+}
+
 fn push_md1(args: &mut Vec<String>, md1: &[String]) {
     for c in md1 {
         args.push("--md1".into());
@@ -1434,6 +1456,8 @@ fn search_cosigner_subset_hard_ceiling_refuses() {
     let mk1_b = emit_cosigner_mk1("wsh-multi", "2", cos, 1);
     let mk1_c = emit_cosigner_mk1("wsh-multi", "2", cos, 2);
 
+    // The wide own range is only searched for a card that declares no path.
+    let md1 = without_paths(&md1);
     let mut args = vec!["restore".into(), "--network".into(), "mainnet".into()];
     push_md1(&mut args, &md1);
     args.extend([
@@ -1729,10 +1753,9 @@ fn default_family_bip87_address_search_completes_to_golden() {
 // ===========================================================================
 
 // ===========================================================================
-// C1 INVARIANT (funds-safety): the template's CARRIED path_decl is NEVER loaded
-// into the completion. A template md1 re-encoded with a deliberately WRONG
-// carried origin must STILL complete to the SAME wallet — proving the
-// per-slot origins are BUILT FRESH from the supplied keys, not the carried ones.
+// C1 INVARIANT (funds-safety): a carried path never reaches a wallet the keys do
+// not agree with. The keys' own origins are what is written; a card whose
+// declared path contradicts a key card is refused (it used to be ignored).
 // ===========================================================================
 
 #[test]
@@ -1794,13 +1817,20 @@ fn carried_origin_never_loaded_into_completion() {
         args.push("--cosigner".into());
         args.push(c.clone());
     }
-    // The completion BUILDS fresh origins from the supplied keys, so the wrong
-    // carried origin is irrelevant → same golden wallet.
-    let got = restore_addresses(&args);
-    assert_eq!(
-        got, golden,
-        "the carried (wrong) origin must NOT reach completion — fresh origins reproduce the wallet"
-    );
+    // Changed with the ruling that a declared path is never silently
+    // overridden: the card says m/99' and the key card says m/48'.
+    assert_declared_path_refusal(&args);
+    // The untampered card still completes to the golden wallet.
+    let untouched = args
+        .iter()
+        .map(|a| {
+            tampered_md1
+                .iter()
+                .position(|c| c == a)
+                .map_or_else(|| a.clone(), |i| md1[i].clone())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(restore_addresses(&untouched), golden);
 }
 
 // ===========================================================================
@@ -2312,11 +2342,10 @@ fn general_policy_address_search_completes_to_golden() {
 
 #[test]
 fn general_policy_carried_origin_never_loaded() {
-    // C1 for a DIVERGENT general template: the carried per-@N `path_decl` is
-    // NEVER loaded into completion. Tamper the carried origins to deliberately
-    // WRONG, non-canonical paths (m/99'/0'/N'); the completion must STILL reach
-    // the SAME golden — proving the per-slot origins are BUILT FRESH from the
-    // supplied keys (own --account / cosigner mk1), not the carried ones.
+    // C1 for a DIVERGENT general template: a carried per-@N `path_decl` that the
+    // key cards contradict never reaches a wallet. Tamper the carried origins to
+    // deliberately WRONG paths (m/99'/0'/N'); restore refuses (it used to ignore
+    // them; changed with the ruling that a declared path is never overridden).
     use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 
     let slots = p3b_slots();
@@ -2369,11 +2398,17 @@ fn general_policy_carried_origin_never_loaded() {
         "--json".into(),
     ]);
     push_general_cosigners(&mut args, &desc);
-    let got = restore_addresses(&args);
-    assert_eq!(
-        got, golden,
-        "the WRONG carried origin must NOT reach completion — fresh per-slot origins reproduce the wallet"
-    );
+    assert_declared_path_refusal(&args);
+    let untouched = args
+        .iter()
+        .map(|a| {
+            tampered_md1
+                .iter()
+                .position(|c| c == a)
+                .map_or_else(|| a.clone(), |i| md1[i].clone())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(restore_addresses(&untouched), golden);
 }
 
 #[test]

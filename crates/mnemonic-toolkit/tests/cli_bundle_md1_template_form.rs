@@ -102,15 +102,24 @@ fn template_md1_byte_identical_across_different_seeds() {
 }
 
 #[test]
-fn template_md1_byte_identical_across_accounts() {
-    for template in ["bip44", "bip84", "bip86"] {
-        let (out_0, _) = template_bundle(template, PHRASE_A, "0");
-        let (out_5, _) = template_bundle(template, PHRASE_A, "5");
-        assert_eq!(
-            md1_lines(&out_0),
-            md1_lines(&out_5),
-            "{template}: account must be normalized away in the template md1"
-        );
+fn template_md1_keeps_the_path_of_another_account() {
+    // Changed with the ruling that a path is left off only when it is the
+    // type's standard one: account 5 used to be dropped from the card, which
+    // then could not say which account it was.
+    for (template, purpose) in [("bip44", 44), ("bip84", 84), ("bip86", 86)] {
+        for (account, want) in [("0", vec![]), ("5", vec![purpose, 0, 5])] {
+            let (out, _) = template_bundle(template, PHRASE_A, account);
+            let lines = md1_lines(&out);
+            let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+            let d = md_codec::chunk::reassemble(&refs).unwrap();
+            let got: Vec<u32> = md_codec::canonicalize::expand_per_at_n(&d).unwrap()[0]
+                .origin_path
+                .components
+                .iter()
+                .map(|c| c.value)
+                .collect();
+            assert_eq!(got, want, "{template} account {account}");
+        }
     }
 }
 
@@ -239,12 +248,10 @@ fn template_form_refuses_multisig_template() {
 }
 
 #[test]
-fn template_form_refuses_bip49_nested_segwit() {
-    // bip49 = sh(wpkh(@0)). Post-md-codec-0.41.0 `canonical_origin(sh(wpkh))` is
-    // `Some(49')` (canonical), yet `cli_template_from_tree` has no `Sh` arm →
-    // template-admissibility FALSE → still refused (intentional divergence; the
-    // refusal is UNCHANGED, only canonical_origin's verdict moved).
-    let assert = mnemonic()
+fn template_form_emits_bip49_nested_segwit_with_its_path() {
+    // Was a refusal: `cli_template_from_tree` had no `sh(wpkh)` arm. The card
+    // is byte for byte the one the SeedHammer writes.
+    let out = mnemonic()
         .args([
             "bundle",
             "--scheme",
@@ -257,12 +264,11 @@ fn template_form_refuses_bip49_nested_segwit() {
             &format!("@0.phrase={PHRASE_A}"),
         ])
         .assert()
-        .failure()
-        .code(2);
-    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
-    assert!(
-        stderr.contains("single-sig") || stderr.contains("md1-form=policy"),
-        "bip49 refusal must name the single-sig/template constraint: {stderr}"
+        .success();
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    assert_eq!(
+        md1_lines(&stdout),
+        ["md1pu3hssqqyq8d3sssqrqcqqu3k7nkx2qktgv"]
     );
 }
 

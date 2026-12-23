@@ -168,7 +168,27 @@ fn restore_expect_wallet_id_canonical_id_refused_under_other_origin() {
         "--expect-wallet-id",
         &id,
     ]);
+    // Changed with the ruling that a card's path is never overridden: the
+    // account 3 card states m/84'/0'/3', so `--origin` 9' is refused. The id
+    // check itself is run on the account 0 card, which states no path.
     for c in template_md1("3") {
+        cmd.arg("--md1").arg(c);
+    }
+    cmd.assert().code(2);
+
+    let mut cmd = mnemonic();
+    cmd.args([
+        "restore",
+        "--network",
+        "mainnet",
+        "--from",
+        &format!("phrase={PHRASE_A}"),
+        "--origin",
+        "m/84'/0'/9'",
+        "--expect-wallet-id",
+        &id,
+    ]);
+    for c in template_md1("0") {
         cmd.arg("--md1").arg(c);
     }
     cmd.assert().code(1);
@@ -458,7 +478,10 @@ fn bundle_restore_hint_for_scheme_bundle_names_the_account() {
 }
 
 #[test]
-fn template_reports_unrepresentable_wallet_id_origin() {
+fn template_refuses_an_account_md1_cannot_state() {
+    // Changed with the ruling that another account's path stays on the card:
+    // md1 cannot encode account 2147483647, so no card is written (the card
+    // used to be written without the path; a keyed card was always refused).
     let out = mnemonic()
         .args([
             "bundle",
@@ -474,9 +497,13 @@ fn template_reports_unrepresentable_wallet_id_origin() {
             &format!("@0.phrase={PHRASE_A}"),
         ])
         .assert()
-        .success();
+        .code(2);
     let stderr = String::from_utf8_lossy(&out.get_output().stderr);
-    assert!(stderr.contains("wallet-id unavailable"), "{stderr}");
+    assert!(
+        stderr.contains("md1 varint overflow: 2147483647"),
+        "{stderr}"
+    );
+    assert!(out.get_output().stdout.is_empty());
     assert!(
         !stderr.contains("wallet-id (prefix):") && !stderr.contains("restore with:"),
         "{stderr}"

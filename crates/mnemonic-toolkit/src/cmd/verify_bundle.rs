@@ -71,6 +71,11 @@ pub struct VerifyBundleArgs {
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
     pub account: u32,
 
+    /// Whether `--account` was typed on the command line; set by the CLI after
+    /// parsing.
+    #[arg(skip)]
+    pub account_given: bool,
+
     /// #28 phase 1 — explicit origin derivation path for verifying + recomposing
     /// a keyless single-sig TEMPLATE bundle (`bundle --md1-form=template`).
     /// Overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
@@ -1071,7 +1076,16 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // relaxation of byte-identity (SPEC §2.2/INV-3/INV-4). `d` is the already-decoded
     // supplied card; `expected.md1` is toolkit-generated chunk-form (mirror :2902-2904).
     let expected_md1_refs: Vec<&str> = expected.md1.iter().map(String::as_str).collect();
-    let d_expected = md_codec::chunk::reassemble(&expected_md1_refs)?;
+    let mut d_expected = md_codec::chunk::reassemble(&expected_md1_refs)?;
+    // A card written before the path was kept states none: it is compared
+    // without one.
+    if md_codec::canonicalize::expand_per_at_n(d)?[0]
+        .origin_path
+        .components
+        .is_empty()
+    {
+        d_expected.path_decl = d.path_decl.clone();
+    }
     let md1_match =
         md_codec::compute_md1_encoding_id(d)? == md_codec::compute_md1_encoding_id(&d_expected)?;
     let mk1_match = match &expected.mk1 {
@@ -1298,6 +1312,7 @@ fn verify_multisig_template<W: Write, E: Write>(
         passphrase: &seed.passphrase,
         derive_language: seed.derive_language,
         own_accounts: vec![args.account],
+        accounts_typed: args.account_given,
         explicit_own_origin,
         cosigner_specs: &args.cosigner,
         // P4 — verify-bundle now exposes `--own-account-max` / `--search-cosigner-

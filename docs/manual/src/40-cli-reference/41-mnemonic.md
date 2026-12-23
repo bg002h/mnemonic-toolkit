@@ -461,7 +461,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, origin-conditional template `md1` — a backup of the wallet **type**, byte-identical (for a canonical type) across all users of that type ("one engraving for thousands"); keys/accounts are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** canonical single-sig (`bip44` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, and `tr(NUMS, multi_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: `tr(sortedmulti_a)`, hardened use-sites, and `bip49` (nested-segwit) — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, and `tr(NUMS, multi_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: `tr(sortedmulti_a)`, hardened use-sites, and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--json` | emit JSON output |
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
 | `--group-size <N>` | mstring display grouping: insert a separator every N characters in the emitted `ms1`/`mk1`/`md1` card strings; `0` = unbroken (**default 0** — pass `5` for the engraving-friendly five-character groups). Display only — `--json` and `verify-bundle` forensic strings always stay unbroken. The same flag (with `--separator`) is also accepted on `convert` (when emitting an `ms1`/`mk1` card) and on `ms-shares split` / `ms-shares combine --to ms1`. |
@@ -549,11 +549,11 @@ downstream-compatibility note for GUI consumers.
 
 `--md1-form=template` (#28) emits a **keyless single-sig template
 `md1`** instead of the full keyed wallet-policy card. The template is
-fingerprint-stripped and canonical-origin-elided, so it is
-**byte-identical across every user of the same wallet type** — a backup
-of the wallet *type* (`bip44` / `bip84` / `bip86`), not of one specific
-wallet ("one engraving for thousands"). It is account-agnostic: no
-fingerprint, no account, no origin is baked into the card.
+fingerprint-stripped. For `bip44` / `bip84` / `bip86` at account 0 on
+mainnet it carries no path either, so it is **byte-identical across every
+user of the same wallet type** ("one engraving for thousands"). For another
+account or a test network the card carries the path, and a `bip49` card
+always carries it (it is the card the SeedHammer writes).
 
 Because the card carries no keys, the toolkit prints the wallet's
 **`WalletPolicyId`** on **stderr** at emit time. Record it out-of-band
@@ -576,8 +576,15 @@ The wallet-id format supports origin steps up to 536870911. A larger
 index can produce a `wallet-id unavailable` warning. Keep the original
 paths and key cards and verify a known address before relying on the backup.
 
-Completion happens at restore time. Re-supply the seed plus the account
-or origin to turn the keyless template back into a fully-keyed wallet:
+Completion happens at restore time. Re-supply the seed to turn the keyless
+template back into a fully-keyed wallet. **A card that carries a path is
+restored at that path**; restore prints it as `path: m/… (from the card)`,
+and `--json` gives `origin` and `origin_source`. An `--origin` or
+`--account` that names another path is refused (exit 2):
+`--md1 carries the path m/<card>, and <--origin|--account> names m/<typed>.
+Restore does not mix them: drop <flag> to restore the card's path, or check
+that this is the right card.` The card's coin type must agree with
+`--network`. For a card with no path, `--account` or `--origin` chooses it:
 
 ```sh
 # canonical account (default origin m/<purpose>'/<coin>'/<account>'):
@@ -610,9 +617,19 @@ The single-sig reference flags work on `restore` here too: a wrong
 `✗ MISMATCH (overridden)` banner. `--format` is refused (exit 2); run
 without it to print the completed descriptor.
 
-The single-sig template form covers the canonical shapes `bip44` /
-`bip84` / `bip86` at the standard `/<0;1>/*` use-site; `bip49`
-(nested-segwit), non-canonical single-sig, and any other use-site (`/*`,
+No flag of this route is accepted and ignored. A `--scheme` that is not the
+card's type, or a `--cosigner` that is not the key the seed gives at the
+card's path (mismatch, exit 1, unless `--allow-mismatch`), is refused; a
+matching value is accepted. The multisig search flags (`--own-account-max`,
+`--search-cosigner-subset`, `--search-addr-min`/`-max`, `--search-chain`,
+`--recalibrate-threads`, `--accept-search-time`) are refused, as is
+`--language` beside `--from entropy=`. Restore needs the seed: a key card
+(`mk1`) alone is refused, and the refusal names the command that shows the
+addresses from the cards, `md address <md1> --from-mk1 <mk1>`.
+
+The single-sig template form covers the shapes `bip44` / `bip49` /
+`bip84` / `bip86` at the standard `/<0;1>/*` use-site; other single-key
+scripts and any other use-site (`/*`,
 `/<2;3>/*`, a hardened `/*h`) are refused (exit 2) — use
 `--md1-form=policy` for those. `restore` also refuses (exit 2) a
 single-sig template card with another use-site, which earlier versions
@@ -628,6 +645,16 @@ policies** have their own template form (phase 2, v0.60.0) — see
 (the shared policy, keys stripped) plus **N keyless cosigner `mk1` stub
 cards** — a reusable "engraving of the wallet *type*". `tr(sortedmulti_a)`
 and hardened use-sites are refused (use `--md1-form=policy`).
+
+**Paths.** The template leaves the paths off only when every key sits at the
+shape's standard path (`m/48'/0'/0'/2'` for `wsh`, `…/1'` for `sh(wsh)`).
+Otherwise every path stays on the card — this includes the default
+`bip87` family of `bundle --scheme` multisig, other accounts, and test
+networks. Restore reads them: your own key is derived at the card's paths,
+and a key is placed only at a slot that declares its path. A `--account`,
+`--origin`, `--own-account-max` or `--cosigner` key card that names a path
+the card does not declare is refused (exit 2) with both named. A card with
+no paths is completed as before, from those flags.
 
 Because a `multi()` descriptor is **order-sensitive** — N keys can be
 assigned to the N slots N! ways and only one assignment is the wallet you
@@ -1231,7 +1258,7 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--account <ACCOUNT>` | BIP-32 account index; must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--origin <ORIGIN>` | (#28) explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for verifying + recomposing a **keyless single-sig template** bundle (`bundle --md1-form=template`); overrides the canonical `m/<purpose>'/<coin>'/<account>'` default, mirroring [`restore --origin`](#mnemonic-restore). Only meaningful for a keyless single-sig template bundle; ignored otherwise. See [Template-only md1](#template-only-md1) |
+| `--origin <ORIGIN>` | (#28) explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for verifying + recomposing a **keyless single-sig template** bundle (`bundle --md1-form=template`); derives the key at this path instead of the canonical `m/<purpose>'/<coin>'/<account>'` default. Only meaningful for a keyless single-sig template bundle; ignored otherwise. See [Template-only md1](#template-only-md1) |
 | `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for a keyless single-sig template bundle. When set, verify-bundle recomputes the id from the completed, fully-keyed, explicit-origin wallet and matches its leading bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1). An empty, odd-length or non-hex, or longer-than-16-byte prefix is refused (exit 2), as on [`restore`](#mnemonic-restore). Only meaningful for a template bundle; on any other bundle it is refused (usage error, exit 64, `--expect-wallet-id requires a keyless template md1`). Checked under `--origin` too: the id covers the origin actually used. See [Template-only md1](#template-only-md1) |
 | `--from <FROM>` | (#28 phase 2) the operator's OWN seed for completing a keyless **multisig / general** TEMPLATE bundle (`bundle --md1-form=template`, n≥2). Same grammar + semantics as [`restore --from`](#mnemonic-restore) (`ms1=` / `phrase=` / `entropy=` / `seedqr=`; `@env:VAR` or stdin). REQUIRED to complete a multisig template; ignored for a single-sig template or keyed wallet-policy bundle. The own key is derived at `--account` (a single own account for verify) honoring `--origin`. See [Multisig template completion](#multisig-template-completion) |
 | `--cosigner <COSIGNER>` | (#28 phase 2) an UNASSIGNED cosigner key (`mk1` / xpub) for completing a keyless multisig / general TEMPLATE bundle; repeat per cosigner card. Same grammar + semantics as [`restore --cosigner`](#mnemonic-restore): the bare form is search-placed, `@N=<mk1\|xpub>` assigns it explicitly. Only meaningful with `--from` + a keyless multisig template. Distinct from `--mk1` (the engraved STUB cards the binding check validates) |
@@ -1852,8 +1879,8 @@ channels that keep the seed off the argv.
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`; mutually exclusive with `--from <node>=-`) |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`); one of `english` / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish`. A `mnem`-kind ms1 carries its own wire language; a conflicting `--language` is refused |
 | `--network <NETWORK>` | `mainnet` (default) / `testnet` / `signet` / `regtest` |
-| `--account <ACCOUNT>` | BIP-32 account index(es) (default 0). Single-sig restore + single-sig template completion: one account (the first value). **(#28 phase 2) MULTISIG template completion**: the comma-separated LIST of accounts the OWN seed is used at — one own key per account (e.g. `--account 0,1,2,3` for a 4-own-slot policy); the search places each own-derived key. See [Multisig template completion](#multisig-template-completion); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--origin <ORIGIN>` | explicit BIP-32 origin path (e.g. `m/84'/0'/7'`), as `m/...` or `@N=m/...`. **Without `--md1`:** the one path single-sig restore derives at (without `--scheme` its purpose `44'`/`49'`/`84'`/`86'` names the type; another purpose needs `--scheme`); a typed `--account` beside it is refused. **Keyless single-sig template `md1`** (see [Template-only md1](#template-only-md1)): the key's origin, overriding the canonical `m/<purpose>'/<coin>'/<account>'`. **Keyless multisig template `md1`:** your key's origin, `m/...` only (the search places your key). In these, a one-key wallet's key is `@0`, so `@0=m/...` is the same path, and the same path given twice is one path; two different paths, or `@N=` for any other N, are refused. **Keyed `--md1` (2026-11-26):** repeating, `@N=m/...` (a bare `m/...` for a single-key card) states the origin of a key whose card carries **none**; restore checks it against any `--cosigner @N=<xpub>` header, renders it as asserted by you, and exits 4. A key whose card carries an origin is refused. See [A key with no origin on the card](#multisig-cosigner-restore). Every `--origin` refusal exits 2, except two judged from the command line alone, which exit 64: a purpose with no single-sig type (add `--scheme`) and `--account` beside `--origin`. Its coin type (`0h`/`1h`) must agree with `--network` unless `--accept-coin-type-mismatch` is given (exit 8) |
+| `--account <ACCOUNT>` | BIP-32 account index(es) (default 0). Single-sig restore + single-sig template completion: one account. A template that carries a path is restored at it, and an account that names another path is refused. **(#28 phase 2) MULTISIG template completion**: the comma-separated LIST of accounts the OWN seed is used at — one own key per account (e.g. `--account 0,1,2,3` for a 4-own-slot policy); the search places each own-derived key. See [Multisig template completion](#multisig-template-completion); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
+| `--origin <ORIGIN>` | explicit BIP-32 origin path (e.g. `m/84'/0'/7'`), as `m/...` or `@N=m/...`. **Without `--md1`:** the one path single-sig restore derives at (without `--scheme` its purpose `44'`/`49'`/`84'`/`86'` names the type; another purpose needs `--scheme`); a typed `--account` beside it is refused. **Keyless single-sig template `md1`** (see [Template-only md1](#template-only-md1)): the key's origin, overriding the canonical `m/<purpose>'/<coin>'/<account>'` of a card with no path; a card that carries a path refuses another. **Keyless multisig template `md1`:** your key's origin, `m/...` only (the search places your key); a card that carries paths refuses one it does not declare. In these, a one-key wallet's key is `@0`, so `@0=m/...` is the same path, and the same path given twice is one path; two different paths, or `@N=` for any other N, are refused. **Keyed `--md1` (2026-11-26):** repeating, `@N=m/...` (a bare `m/...` for a single-key card) states the origin of a key whose card carries **none**; restore checks it against any `--cosigner @N=<xpub>` header, renders it as asserted by you, and exits 4. A key whose card carries an origin is refused. See [A key with no origin on the card](#multisig-cosigner-restore). Every `--origin` refusal exits 2, except two judged from the command line alone, which exit 64: a purpose with no single-sig type (add `--scheme`) and `--account` beside `--origin`. Its coin type (`0h`/`1h`) must agree with `--network` unless `--accept-coin-type-mismatch` is given (exit 8) |
 | `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for template-completion (single-sig phase 1 **and** multisig phase 2 id-search). Restore recomputes the id from the completed, fully-keyed wallet and matches its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length prefix (an advisory warns when shorter than 4 bytes — a collision footgun — but does not enforce it; the convenience prefix the `bundle` advisory prints is 4 bytes). For multisig the prefix must be **strong** (sized to the realized search space) or the search refuses an ambiguous match. Checked under `--origin` too: the id covers the origin actually used, so give the id the `bundle` run printed for that origin. On a restore with no keyless template md1 (a `--scheme` seed restore, or a keyed multisig `--md1`) the flag is refused (usage error, exit 64, `--expect-wallet-id requires a keyless template md1`), not ignored. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--own-account-max <OWN_ACCOUNT_MAX>` | (v0.70.0; #28 phase 2) RANGE fallback for the OWN seed's account(s) when the exact accounts are unknown: derive the own seed at **every** account in `0..K` and let the multisig-template **own-account subset-search** select the subset actually used. Own-only — the supplied `--cosigner` cards must be EXACT (over-supply cosigners with `--search-cosigner-subset`). Mutually exclusive with `--account` (clap `conflicts_with` — `--own-account-max K` ALONE passes; the `--account` default is ignored). `K ≤ 256`. The realized search space sizes the strong-prefix requirement, so a LONGER `--expect-wallet-id` prefix (or `--search-address`) is needed than for the exact-account path. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
 | `--search-cosigner-subset` | (v0.70.0; #28 phase 2) **OPT-IN bounded cosigner-subset search.** By default (OFF) a multisig template completion requires the supplied `--cosigner` cards to be EXACT (own-only — over-supplying cosigners refuses). With this flag the operator MAY over-supply `--cosigner` cards (unsure which/how many cosigners belong); the search resolves the correct cosigner subset too. The space grows to `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id` prefix is needed (a too-short prefix refuses; `--search-address` is the recommended collision-free mode for large opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`) + the adaptive time-cap. Mutually exclusive with `--cosigner @N=` (explicit placement). Composes with `--own-account-max` / `--account`. See [Subset-search / over-supply completion](#subset-search-over-supply-completion) |
