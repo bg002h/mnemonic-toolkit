@@ -27,6 +27,10 @@
 # Named in crates/mnemonic-toolkit/tests/design_artifacts_presence.rs
 # (ci/code-docs-check.sh).
 - ^CLAUDE\.md$
+# the two places tests/versioning.rs skips, and reads: the test fails when one
+# has no old string any more
+- ^docs/manual-gui/transcripts/tutorial/
+- ^docs/technical-manual/transcripts/md-codec-api-roundtrip\.out$
 # read by tests/cli_printed_text_drift.rs (the main CI test run)
 - ^docs/manual/src/40-cli-reference/41-mnemonic\.md$
 - ^docs/manual/src/30-workflows/38-bip85-children\.md$
