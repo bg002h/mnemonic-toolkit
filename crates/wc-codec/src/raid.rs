@@ -156,10 +156,15 @@ fn unpack_stripe(payload: &[u8], payload_bits: usize) -> Vec<u16> {
 /// Recover the exact `(payload_bytes, payload_bits)` from a width-`W` stripe by
 /// reading its length-prefix and trimming. Returns `RaidArrayMismatch` if the
 /// length-prefix is structurally impossible for this stripe width (a corrupt /
-/// foreign stripe).
+/// foreign stripe). The 6 bits beside the length are reserved: not zero is
+/// `ReservedBits` (SPEC_versioning R19). They are read here, after the plates
+/// are joined, because a `P₂` stripe does not keep them zero.
 fn stripe_to_payload(stripe: &[u16]) -> Result<(Vec<u8>, usize), WcError> {
     if stripe.len() < LEN_PREFIX_SYMBOLS {
         return Err(WcError::RaidArrayMismatch);
+    }
+    if stripe[1] & 0x3F != 0 {
+        return Err(WcError::ReservedBits);
     }
     let payload_bits = read_len_prefix(stripe[0], stripe[1]);
     let payload_syms = payload_bits.div_ceil(11);

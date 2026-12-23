@@ -2140,9 +2140,86 @@ impl IndelOracle for Ms1IndelOracle {
                     None
                 }
             }
+            Err(ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. }) => {
+                // The codec gives no corrections for a string it does not
+                // read: solve the checksum here under the same gate.
+                let corrections = ms1_correct_only(cand)?;
+                let off = corrections
+                    .iter()
+                    .filter(|c| !allowed.contains(&c.position))
+                    .count();
+                if off > e_subst {
+                    return None;
+                }
+                let (corrected, _) = apply_ms_corrections(cand, &corrections);
+                let one = zeroize::Zeroizing::new(vec![corrected]);
+                indel_fault(CardKind::Ms1, &one)?;
+                Some((one[0].clone(), off))
+            }
             Err(_) => None,
         }
     }
+}
+
+/// The sentence of the version rule (T1 to T5) for strings whose checksums all
+/// hold, if it refuses them.
+fn indel_fault(kind: CardKind, chunks: &[String]) -> Option<String> {
+    match repair_card(kind, chunks) {
+        Err(RepairError::NotRead {
+            sentence,
+            outcome: None,
+        }) => Some(sentence),
+        _ => None,
+    }
+}
+
+/// An indel candidate the version rule refuses.
+pub(crate) struct IndelFault {
+    /// The place of the searched string in the strings of its kind.
+    pub index: usize,
+    /// The codec's error name (`--json` `not_a_card.kind`).
+    pub error_name: String,
+    pub sentence: String,
+}
+
+/// Whether the card with `recovered` in the place of the searched string is
+/// refused by the version rule (`chunks` as given to [`recover_indel_card`]).
+pub(crate) fn indel_candidate_fault(
+    kind: CardKind,
+    chunks: &[String],
+    recovered: &str,
+) -> Option<IndelFault> {
+    // Wiped on drop: an ms1 string is secret.
+    let mut with: zeroize::Zeroizing<Vec<String>> =
+        zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect());
+    let index = match kind {
+        CardKind::Ms1 => 0,
+        CardKind::Mk1 | CardKind::Md1 => with
+            .iter()
+            .enumerate()
+            .position(|(i, c)| repair_chunk_one(kind, i, c).is_err())?,
+    };
+    with[index] = recovered.to_string();
+    let sentence = indel_fault(kind, &with)?;
+    let refs: Vec<&str> = with.iter().map(|s| s.as_str()).collect();
+    let error_name = match kind {
+        CardKind::Ms1 => ms_codec::decode_with_correction(recovered)
+            .err()
+            .map(|e| error_kind(&e)),
+        CardKind::Md1 => md_codec::decode_with_correction(&refs)
+            .err()
+            .map(|e| error_kind(&e)),
+        CardKind::Mk1 => with
+            .iter()
+            .find_map(|c| mk1_header_refusal(c))
+            .or_else(|| mk_codec::decode(&refs).err())
+            .map(|e| error_kind(&e)),
+    };
+    Some(IndelFault {
+        index,
+        error_name: error_name.unwrap_or_default(),
+        sentence,
+    })
 }
 
 /// ⊆-gated single-chunk BCH solve for mk1 (parse + residue + optional
@@ -2253,7 +2330,7 @@ impl IndelOracle for Mk1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match mk_codec::decode(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => None,
+            Err(_) => indel_fault(CardKind::Mk1, &chunks).map(|_| (corrected_chunk, off)),
         }
     }
 }
@@ -2280,7 +2357,7 @@ impl IndelOracle for Md1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match md_codec::chunk::reassemble(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => None,
+            Err(_) => indel_fault(CardKind::Md1, &chunks).map(|_| (corrected_chunk, off)),
         }
     }
 }

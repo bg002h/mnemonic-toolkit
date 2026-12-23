@@ -1014,6 +1014,17 @@ pub fn run<R: Read, W: Write, E: Write>(
                             )),
                         };
                     }
+                    IndelOutcome::Unique(c) => {
+                        // A recovered card the version rule refuses is
+                        // reported as a corrected one is (R29).
+                        match repair::indel_candidate_fault(*kind, chunks, &c.recovered) {
+                            Some(fault) => {
+                                let original = SecretString::new(chunks[fault.index].clone());
+                                decided.push((*kind, Decided::IndelUnread(c, original, fault)));
+                            }
+                            None => decided.push((*kind, Decided::Indel(IndelOutcome::Unique(c)))),
+                        }
+                    }
                     other => decided.push((*kind, Decided::Indel(other))),
                 }
             }
@@ -1045,6 +1056,9 @@ pub fn run<R: Read, W: Write, E: Write>(
                 Ok(body)
             }
             Some(Decided::Repaired(_)) => Err("the corrected string is not a card"),
+            Some(Decided::Unreadable(..) | Decided::IndelUnread(..)) => {
+                Err("this release does not read the corrected card")
+            }
             // §4.2 ms-1 (T1 review r1 M11): a candidate that needed a
             // substitution is a VERIFY-ME candidate, and a file would hold it
             // without its warning. It stays on stdout only.
@@ -1054,7 +1068,6 @@ pub fn run<R: Read, W: Write, E: Write>(
             ),
             Some(Decided::Indel(IndelOutcome::Unique(c))) => Ok(format!("{}\n", *c.recovered)),
             Some(Decided::Indel(_)) => Err("more than one candidate was found; choose one by hand"),
-            Some(Decided::Unreadable(..)) => Err("this release does not read the corrected card"),
             None => Err("there is no repaired ms1"),
         };
         match artifact {
@@ -1074,7 +1087,10 @@ pub fn run<R: Read, W: Write, E: Write>(
             }
             Err(why) => {
                 let line = format!("repair: --out {shown_out} was not written: {why}");
-                if matches!(ms1, Some(Decided::Unreadable(..))) {
+                if matches!(
+                    ms1,
+                    Some(Decided::Unreadable(..) | Decided::IndelUnread(..))
+                ) {
                     out_not_written = Some(line);
                 } else {
                     writeln!(stderr, "{line}").ok();
@@ -1153,6 +1169,29 @@ pub fn run<R: Read, W: Write, E: Write>(
                     invalid_seen = true;
                 }
             }
+            Decided::IndelUnread(c, original, fault) => {
+                total_repairs += 1;
+                if kind != CardKind::Md1 {
+                    kinds.push(crate::secret_advisory::card_kind_class(kind));
+                }
+                if c.subst_count >= 1 {
+                    substitution_seen = true;
+                }
+                if args.json {
+                    let outcome = unread_indel_outcome(kind, &c, original, &fault);
+                    emit_repair_json(&outcome, stdout)?;
+                } else {
+                    emit_indel_text(&[&c], stdout)?;
+                }
+                writeln!(stderr, "repair: corrected, but {}", fault.sentence).ok();
+                if kind == CardKind::Ms1 {
+                    if let Some(line) = out_not_written.take() {
+                        writeln!(stderr, "{line}").ok();
+                    }
+                }
+                candidate_seen = true;
+                invalid_seen = true;
+            }
             Decided::Indel(IndelOutcome::Unique(c)) => {
                 kinds.push(crate::secret_advisory::card_kind_class(kind));
                 if c.subst_count >= 1 {
@@ -1225,6 +1264,42 @@ enum Decided {
     /// Corrected, and refused by the version rule with this sentence.
     Unreadable(RepairOutcome, String),
     Indel(IndelOutcome),
+    /// Recovered by the indel search and refused by the version rule, with the
+    /// string as given.
+    IndelUnread(IndelCandidate, SecretString, repair::IndelFault),
+}
+
+/// The `--json` report of an unread indel recovery, in the shape of the other
+/// unread repairs. A missing or extra character has no corrected position.
+fn unread_indel_outcome(
+    kind: CardKind,
+    c: &IndelCandidate,
+    original: SecretString,
+    fault: &repair::IndelFault,
+) -> RepairOutcome {
+    let recovered = SecretString::new(c.recovered.to_string());
+    RepairOutcome {
+        kind,
+        corrected_chunks: vec![recovered.clone()],
+        repairs: vec![repair::RepairDetail {
+            chunk_index: fault.index,
+            original_chunk: original,
+            corrected_chunk: recovered,
+            corrected_positions: Vec::new(),
+        }],
+        set_verify: match kind {
+            CardKind::Md1 => repair::SetVerify::UnreadableVersion,
+            _ => repair::SetVerify::Unverified {
+                reason: String::new(),
+            },
+        },
+        not_a_card: vec![repair::NotACard {
+            kind: fault.error_name.clone(),
+            message: fault.sentence.clone(),
+        }],
+        incomplete: false,
+        share: None,
+    }
 }
 
 fn emit_repair_text<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result<(), ToolkitError> {

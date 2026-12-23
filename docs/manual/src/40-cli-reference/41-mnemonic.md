@@ -4844,6 +4844,24 @@ material (the usual stderr advisory applies). `md1` (chunked) recovers
 per-chunk like mk1, with cross-chunk reassembly validation. Default `0`
 disables the search (behavior unchanged).
 
+A unique recovery that this release does not read (see [Strings of an
+unread version](#mnemonic-repair-md1-unreadable-version)) is reported as a
+corrected string of that kind is: the recovered string alone goes to
+stdout, stderr gives `repair: corrected, but <reason>`, the exit code is
+`22`, and `--out` writes no file. The other strings of its set must need no
+correction. Under `--json` the report is the one for an unread string, not
+the candidate list: `verdict` is `"unreadable_version"` for `md1` and
+`"candidate"` for `ms1` and `mk1`, `not_a_card` gives the reason, and
+`corrected_positions` is empty. For example, this `ms1` string has one
+character missing:
+
+```sh
+printf '%s' 'ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqnfqaa294cduns' | mnemonic repair --ms1 - --max-indel 1
+# stdout: ms10entrspqqqqqqqqqqqqqqqqqqqqqqqqqqqnfqaa294cduns
+# stderr: repair: corrected, but ms1 version 1 is not one this release reads (it reads 0)
+# exit 22
+```
+
 ### Recovering an indel that also has a wrong character (`--max-subst`) {#mnemonic-repair-max-subst}
 
 `--max-subst <E>` (default 0) widens the indel search to also accept
@@ -6421,6 +6439,10 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   plate when decoding a card set** so the spare-parity consistency check can turn
   a mixed-vintage chimera (plates from two different wallets that share a cosigner
   set) into a loud `RaidArrayMismatch` refusal (constellation-eval F2).
+- **Reserved bits.** A word card with a reserved bit that is not 0 is
+  refused with `error: word card: reserved bits are not 0` (exit `2`), and
+  nothing of its content is printed. The 6 bits beside the length of a RAID
+  plate's content are reserved too; they are read once the plates are joined.
 - **Verify a `*recovered` xpub.** A plate reconstructed from RAID parity carries
   no integrity tag of its own, so decode emits an always-on `! verify:` advisory
   (text + `stderr`; a `verify_advisory` field in `--json`) for every MDS-solved
@@ -6450,7 +6472,7 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 | a non-`mk1` card under `--raid` | `2` |
 | a file, stdin or stdout failed | `32` |
 | an `mk1` card (a `--from` source, or one recovered by `--decode` / `--decode-plate`) that decodes but is invalid: a card minted before mk-codec 0.6.0 that breaks a key-origin rule. It is read as written and printed, with `word-card: warning: [plate <i>: \|card <i>: ]this card is invalid (<reason>); it is read as written` on stderr | `2` |
-| decode / reconstruct refusal (parse failure beyond the repair budget, integrity-tag or header-CRC mismatch, unknown BIP-39 word, `ms1` / unknown HRP, RAID array-id or parity mismatch, RAID underdetermined — more than `r` plates missing) | `2` |
+| decode / reconstruct refusal (parse failure beyond the repair budget, integrity-tag or header-CRC mismatch, a reserved bit that is not 0, unknown BIP-39 word, `ms1` / unknown HRP, RAID array-id or parity mismatch, RAID underdetermined — more than `r` plates missing) | `2` |
 
 ---
 

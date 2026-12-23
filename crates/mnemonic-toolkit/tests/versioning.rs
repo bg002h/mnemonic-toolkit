@@ -258,17 +258,67 @@ fn versioning_tk_repair_unread() {
             assert!(!Path::new(out_file).exists(), "{id}");
         }
     }
-    // A string that lacks a character, beside one that is not read.
+    // A string that lacks a character and is recovered with a fault T1 to T5:
+    // the recovered string alone on stdout, one T6 line, exit 22. Alone, or in
+    // a set where the other string is whole.
     let lacks = |s: &str| format!("{}{}", &s[..20], &s[21..]);
-    for id in ["mk1-version-1-set", "md1-version-2-set"] {
+    for id in [
+        "ms1-version-1",
+        "ms1-kind-1",
+        "mk1-version-1-set",
+        "mk1-content-version-2",
+        "mk1-content-reserved-1",
+        "md1-version-2-set",
+        "md1-content-version-2",
+        "md1-field-4-set",
+    ] {
         let flag = format!("--{}", &id[..3]);
-        for at in [0, 1] {
+        let sentence = vector(id, 4);
+        for at in 0..strings(id).len() {
             let mut set = strings(id);
+            let fixed = set[at].clone();
             set[at] = lacks(&set[at]);
             let mut args = vec!["repair"];
             args.extend(flagged(&flag, &set));
             args.extend(["--max-indel", "1"]);
-            plain(&args, &vector(id, 4));
+            assert_corrected_but(&args, std::slice::from_ref(&fixed), &sentence);
+            assert_eq!(run(&args).stdout, format!("{fixed}\n"), "{id} {at}");
+
+            let mut json = args.clone();
+            json.push("--json");
+            let out = run(&json);
+            assert_eq!(out.code, 22, "{id}: {}", out.stderr);
+            let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+            assert_eq!(v["kind"], &id[..3], "{id}");
+            let verdict = if flag == "--md1" {
+                "unreadable_version"
+            } else {
+                "candidate"
+            };
+            assert_eq!(v["verdict"], verdict, "{id}");
+            assert_eq!(v["not_a_card"]["message"], sentence.as_str(), "{id}");
+            assert_eq!(v["corrected_chunks"], serde_json::json!([fixed]), "{id}");
+            assert_eq!(v["repairs"][0]["chunk_index"], at, "{id}");
+            assert_eq!(v["repairs"][0]["original_chunk"], set[at].as_str(), "{id}");
+
+            if flag == "--ms1" {
+                args.extend(["--out", out_file]);
+                let out = run(&args);
+                assert_eq!(out.code, 22, "{id}: {}", out.stderr);
+                assert!(!Path::new(out_file).exists(), "{id}");
+                let lines: Vec<&str> = out.stderr.lines().collect();
+                let t6 = lines
+                    .iter()
+                    .position(|l| *l == format!("repair: corrected, but {sentence}"))
+                    .unwrap();
+                assert!(
+                    lines[t6 + 1].ends_with(
+                        "was not written: this release does not read the corrected card"
+                    ),
+                    "{}",
+                    out.stderr
+                );
+            }
         }
     }
     // The same with the two in cards of two kinds, either one first.
@@ -822,8 +872,104 @@ fn reheader(card: &[String], geom: usize, edit: impl Fn(&mut [u16])) -> String {
         .join(" ")
 }
 
+fn word_symbols(words: &[String]) -> Vec<u16> {
+    let list = bip39::Language::English.word_list();
+    words
+        .iter()
+        .map(|w| list.iter().position(|x| x == w).unwrap() as u16)
+        .collect()
+}
+
+/// A RAID plate (`--parity-words 4`, 3 ledger slots) with the stripe bits
+/// `flip` changed, and the tag, checkpoints, parity and stop-sign made again.
+fn restripe(card: &[String], flip: &[usize]) -> String {
+    let list = bip39::Language::English.word_list();
+    let refs: Vec<&str> = card.iter().map(String::as_str).collect();
+    let decoded = wc_codec::decode(&refs).unwrap();
+    let mut payload = decoded.payload.clone();
+    for &bit in flip {
+        payload[bit / 8] ^= 0x80 >> (bit % 8);
+    }
+    let digest = Sha256::digest(&payload[..decoded.payload_bits.div_ceil(8)]);
+    let bits: Vec<bool> = (0..decoded.payload_bits)
+        .map(|i| (payload[i / 8] >> (7 - i % 8)) & 1 == 1)
+        .chain((0..44).map(|i| (digest[i / 8] >> (7 - i % 8)) & 1 == 1))
+        .collect();
+    let mut packed = vec![0u8; bits.len().div_ceil(8)];
+    for (i, &b) in bits.iter().enumerate() {
+        packed[i / 8] |= u8::from(b) << (7 - i % 8);
+    }
+    let data = wc_codec::regroup::bits_to_symbols(&packed, bits.len());
+    let old = word_symbols(card);
+    let mut stream = old[..9].to_vec();
+    stream.extend(wc_codec::sync::interleave(&data));
+    let parity = wc_codec::rs::rs_parity(&stream, 4).unwrap();
+    // The ledger stands between the header and the data.
+    let body = stream.split_off(9);
+    stream.extend_from_slice(&old[9..15]);
+    stream.extend(body);
+    stream.extend(parity);
+    let mut hash = Sha256::new();
+    for &s in &stream {
+        hash.update(s.to_be_bytes());
+    }
+    let check = u16::from(hash.finalize()[31] & 0x7F);
+    stream.push(old[old.len() - 2]);
+    stream.push((old[old.len() - 1] & !0x7F) | check);
+    assert_eq!(stream.len(), old.len());
+    stream
+        .iter()
+        .map(|&s| list[usize::from(s)])
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The 6 reserved bits beside the length prefix of a RAID stripe (R19).
+fn assert_length_prefix_bits() {
+    let mk = strings("mk1-ok-set").join(" ");
+    let plates = word_cards(&["--raid", "1"], &[mk.clone(), mk]);
+    let decode = |first: &str, second: &str| {
+        run(&[
+            "word-card",
+            "--decode",
+            "--decode-plate",
+            first,
+            "--decode-plate",
+            second,
+        ])
+    };
+    let [a, b, p] = [0, 1, 2].map(|i| plates[i].join(" "));
+    // The rebuilt plate is the one the writer writes.
+    for (i, plate) in [&a, &b, &p].into_iter().enumerate() {
+        assert_eq!(&restripe(&plates[i], &[]), plate, "plate {i}");
+    }
+    for good in [decode(&a, &b), decode(&b, &p)] {
+        assert_eq!(good.code, 0, "{}", good.stderr);
+    }
+    // The length prefix is the first 16 bits of the stripe; 6 zero bits follow.
+    for bit in 16..22 {
+        for out in [
+            // Both data plates are there.
+            decode(&restripe(&plates[0], &[bit]), &b),
+            // The first plate is rebuilt from the other and the recovery plate.
+            decode(&b, &restripe(&plates[2], &[bit])),
+        ] {
+            assert_eq!(out.code, 2, "bit {bit}: {}{}", out.stdout, out.stderr);
+            assert_eq!(out.stdout, "", "bit {bit}");
+            assert!(
+                out.stderr
+                    .lines()
+                    .any(|l| l == "error: word card: reserved bits are not 0"),
+                "bit {bit}: {}",
+                out.stderr
+            );
+        }
+    }
+}
+
 #[test]
 fn versioning_word_card_version_and_bits() {
+    assert_length_prefix_bits();
     let mk = strings("mk1-ok-set");
     let mk = mk.join(" ");
     let solo = word_cards(&[], std::slice::from_ref(&mk)).remove(0);
