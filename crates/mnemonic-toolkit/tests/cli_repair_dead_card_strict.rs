@@ -18,15 +18,15 @@ use md_codec::origin_path::{OriginPath, PathDeclPaths};
 /// dead cards. Single-sig `wsh(pk)` (`m/48'/0'/0'`) + multisig
 /// `tr(sortedmulti_a)` (`m/87'/0'/0'`).
 const SS_MD1_ORIGIN: &[&str] = &[
-    "md1f9xlxpqpqpmvyyyqqcy2pdqhp5gmug4gy80cpxatjnpdtxhjvyuds54ar44wuc0a34",
-    "md1f9xlxpq036ekkrhtkv6grq7qcua7ej7xusqaaq2qptxulyg808qnqjq8s570kd4kkd",
-    "md1f9xlxpqsz3h36nf43a3dytlcf6saj9lwz9gc9uag7ce95hlcqu95t5qpd0qs94",
+    "md1pnj5qqsqyq8dssssqrq3g95zux3r03z4qsalqym4w2v94v67fsn3s2hdsj6ktpeutw",
+    "md1pnj5qqs878tx6cwawenfqvrcrrnhmxtcmjqrh5pgq9vmnu3qauuzgz2pz0k8gevpd6",
+    "md1pnj5qqs2q2x782dxk8k9530lp82rkghacg4rqhn4rmrykjllqqf0tcsj2hjz5cd",
 ];
 const MULTI_MD1_ORIGIN: &[&str] = &[
-    "md1fypsppspqfm67zzqqvpeyy9p0p9cdzxlr9pj9qps4cyst7a0v9dqxjg406uy6llxvywv2quayl75ggm8hqt",
-    "md1fypsppsvlcu6jsa6jdz69hy75rzqkjnyqzvheytfy9mjcppayp9n2lz42cd7ju7kdqa6uzgezf9vwalc8nl",
-    "md1fypspps3j7vgkacswhccv5tpx2s4feevxsd3mta6k0mpf2dw678vsdfa3pu0hswnvwhxsktnd8g86jpq9km",
-    "md1fypsppsu5lw2qhcnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhljyr8edgcxt4mqkq",
+    "md1pawlyqcqyp80tcggqpsxjgg2z7zts6yd7x2ry2qrptsfqha67c26qdy32l4cf4l7vcguc5d0hr0pzj9n7sg",
+    "md1pawlyqcyfl3e49pm4y695twfagxypd9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cjzesj0w9qjxn5",
+    "md1pawlyqcgn9uc3dm3qa03segkzv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdp0ds05qkagcjze",
+    "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 
 fn dead(md1_with_origin: &[&str]) -> Vec<String> {

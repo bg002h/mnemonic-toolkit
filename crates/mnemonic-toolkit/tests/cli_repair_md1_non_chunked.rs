@@ -9,7 +9,7 @@
 //! `repair_via_md_codec` delegation in `repair.rs` consumes the broadened API
 //! transparently once the dep is bumped to 0.35.
 //!
-//! Fixture: `md1yqpqqxqq8xtwhw4xwn4qh` — the canonical v0.30 single-string
+//! Fixture: `md1pqqgqpsqw3qj3kpgceney` — the canonical v0.30 single-string
 //! md1 produced by `md encode "wpkh(@0/<0;1>/*)"`; a non-chunked form.
 //!
 //! FOLLOWUP corrected: `md-codec-decode-with-correction-supports-non-chunked-md1`
@@ -29,7 +29,7 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 
 /// The canonical non-chunked md1 fixture (`md encode "wpkh(@0/<0;1>/*)"`).
-const VALID_NON_CHUNKED_MD1: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const VALID_NON_CHUNKED_MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
 
 /// Helper: flip the bech32 char at `pos` (0-indexed within the data portion
 /// after the `1` separator) to the next char in the bech32 alphabet (cyclic).
@@ -59,11 +59,11 @@ fn flip_at(s: &str, pos: usize) -> String {
 /// From toolkit v0.86.0 it exits 4 (see module doc).
 #[test]
 fn non_chunked_md1_single_error_repair_exits_4_and_recovers() {
-    // Flip position 3 in the data portion ('q' → 'p').
-    // Corrupted: md1yqppqxqq8xtwhw4xwn4qh  (position 3: q→p)
+    // Flip position 3 in the data portion (next bech32 symbol).
+    // Corrupted: md1pqqfqpsqw3qj3kpgceney  (position 3: g→f)
     let bad = flip_at(VALID_NON_CHUNKED_MD1, 3);
     assert_eq!(
-        bad, "md1yqppqxqq8xtwhw4xwn4qh",
+        bad, "md1pqqfqpsqw3qj3kpgceney",
         "sanity-check: corrupted fixture must match expected value"
     );
 

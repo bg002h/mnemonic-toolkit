@@ -23,11 +23,11 @@ const VALID_MK1_CHUNK0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2k
 const VALID_MK1_CHUNK1: &str =
     "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
 const VALID_MD1_CHUNK0: &str =
-    "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
 const VALID_MD1_CHUNK1: &str =
-    "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
+    "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
 const VALID_MD1_CHUNK2: &str =
-    "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+    "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 
 // `flip_at` lived here while cell 18a (Phase 4 placeholder) was active.
 // Phase 5 moved the corrupted-input cell to `cli_auto_repair.rs`, so this
@@ -224,15 +224,15 @@ fn inspect_json_envelope_schema_version_v_0_27_0() {
 const MD1_TEMPLATE_CORPUS: &[(&str, &str, &str)] = &[
     (
         "pathological_or_i",
-        "md1yzfdsssj5qqcyefnfgdsqr6zgqvzzcrfln7t3kzht2u",
+        "md1pqjtvyyy4qqxpx2v62rvqq7sjqrqskne622kjugtdu6",
         "wsh(or_i(and_v(v:pk(@0/<0;1>/*),after(1000000)),multi(2,@1/<0;1>/*,@2/<0;1>/*)))",
     ),
     (
         "tr_nums_sortedmulti_a",
-        "md1yz80tgggqps8ys3psu9rrkfee0tpv2",
+        "md1pq3m66zzqqvp5jzyxw9yf8wq8evkwy",
         "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))",
     ),
-    ("wpkh", "md1yqpqqxqq8xtwhw4xwn4qh", "wpkh(@0/<0;1>/*)"),
+    ("wpkh", "md1pqqgqpsqw3qj3kpgceney", "wpkh(@0/<0;1>/*)"),
 ];
 
 /// Re-chunk a frozen single-string md1 into the chunked wire form the toolkit's
@@ -529,7 +529,7 @@ fn inspect_positional_mk1_md1_only_does_not_fire_argv_advisory() {
 /// symbol. U+0161 truncates to 0x61 ('a'), so 0.47.0 read this card as valid.
 #[test]
 fn inspect_refuses_non_ascii_char_that_aliased_a_codex32_symbol() {
-    let aliased = VALID_MD1_CHUNK0.replacen("za5", "z\u{0161}5", 1);
+    let aliased = VALID_MD1_CHUNK0.replacen("ean9", "e\u{0161}n9", 1);
     Command::cargo_bin("mnemonic")
         .unwrap()
         .args([

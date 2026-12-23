@@ -15,7 +15,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `authoring::split` | [md-codec Rust API](#md-codec-rust-api) |
 | `authoring::validate` | [md-codec Rust API](#md-codec-rust-api) |
 | `AuthoringError` | [md-codec Rust API](#md-codec-rust-api) |
-| `auto-dispatch` | [md1 Wire Format](#md1-wire-format) |
 | `base58check` | [Network and Addressing](#network-and-addressing) |
 | `BCH code` | [codex32 and BCH](#codex32-and-bch) |
 | `bch_code_for_length` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -216,7 +215,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::PlaceholderIndexOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PlaceholderNotReferenced` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::ReservedBitsSet` | [mk1 Wire Format](#mk1-wire-format) |
-| `Error::ReservedPrefixViolation` | [ms1 Wire Format](#ms1-wire-format) |
+| `Error::UnknownKind` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::ReservedTagNotEmittedInV01` | [ms1 Wire Format](#ms1-wire-format) |
 | `Error::ShareIndexNotSecret` | [ms1 Wire Format](#ms1-wire-format) |
 | `Error::TagInvalidAlphabet` | [ms1 Wire Format](#ms1-wire-format) |
@@ -229,6 +228,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::UnexpectedEnd (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::UnexpectedStringLength` | [ms1 Wire Format](#ms1-wire-format) |
 | `Error::UnknownTag` | [ms1 Wire Format](#ms1-wire-format) |
+| `Error::UnknownVersion` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::UnsupportedCardType` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -532,6 +532,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `verify-bundle` | [Bundle Anatomy](#bundle-anatomy) |
 | `VerifyBundleJson` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `VerifyCheck` | [Bundle Anatomy](#bundle-anatomy) |
+| `version check (md1)` | [md1 Wire Format](#md1-wire-format) |
 | `VERSION_V0_1` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `walker normalisation` | [md1 Wire Format](#md1-wire-format) |
 | `walk_root` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |

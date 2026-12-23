@@ -39,10 +39,10 @@ const ORIGIN_MARKER: &str = "origin: \u{ab}unspecified \u{2014} supply on restor
 const DEAD_SINGLES: &[(&str, &str)] = &[
     (
         "sh_sortedmulti",
-        "md1yppqqxp3cg2x3r70ckk4kjaf",
+        "md1pqggqpsvwzzsg4lv8r9r0g738",
         // template rendered by descriptor_to_template
     ),
-    ("tr_taptree", "md1yppqqxqj2s4dk6hk0wrt5n3"),
+    ("tr_taptree", "md1pqggqpsyj5uzlqwllyxu7mf"),
 ];
 
 const DEAD_TEMPLATES: &[(&str, &str)] = &[
@@ -51,7 +51,7 @@ const DEAD_TEMPLATES: &[(&str, &str)] = &[
 ];
 
 /// A canonical (fully-specified) shape — BOUNDARY control. `wpkh(@0/<0;1>/*)`.
-const CANONICAL_SINGLE: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const CANONICAL_SINGLE: &str = "md1pqqgqpsqw3qj3kpgceney";
 const CANONICAL_TEMPLATE: &str = "wpkh(@0/<0;1>/*)";
 
 /// A KEYED, MULTI-CHUNK (4-chunk) `tr(sortedmulti_a(2,…))` card WITH origin
@@ -59,10 +59,10 @@ const CANONICAL_TEMPLATE: &str = "wpkh(@0/<0;1>/*)";
 /// its origin yields a KEYED multi-chunk DEAD card — the substrate for the
 /// content-id-oracle RED-proof (the doctoring needs 2+ chunks to mix set-ids).
 const KEYED_ORIGIN_MD1: &[&str] = &[
-    "md1fypsppspqfm67zzqqvpeyy9p0p9cdzxlr9pj9qps4cyst7a0v9dqxjg406uy6llxvywv2quayl75ggm8hqt",
-    "md1fypsppsvlcu6jsa6jdz69hy75rzqkjnyqzvheytfy9mjcppayp9n2lz42cd7ju7kdqa6uzgezf9vwalc8nl",
-    "md1fypspps3j7vgkacswhccv5tpx2s4feevxsd3mta6k0mpf2dw678vsdfa3pu0hswnvwhxsktnd8g86jpq9km",
-    "md1fypsppsu5lw2qhcnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhljyr8edgcxt4mqkq",
+    "md1pawlyqcqyp80tcggqpsxjgg2z7zts6yd7x2ry2qrptsfqha67c26qdy32l4cf4l7vcguc5d0hr0pzj9n7sg",
+    "md1pawlyqcyfl3e49pm4y695twfagxypd9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cjzesj0w9qjxn5",
+    "md1pawlyqcgn9uc3dm3qa03segkzv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdp0ds05qkagcjze",
+    "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 
 /// Elide the origin of a keyed card → a KEYED dead card (chunk-form). The tree

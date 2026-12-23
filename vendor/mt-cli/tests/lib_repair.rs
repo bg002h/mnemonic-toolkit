@@ -131,10 +131,12 @@ fn binary(path: &std::path::Path) -> (Option<i32>, Vec<u8>, String) {
         .arg("--allow-world-readable")
         .output()
         .unwrap();
+    // The binary's one difference from the library: `mt repair`'s
+    // deprecation note (SPEC_repair_move §6.1), checked in place and removed.
     (
         o.status.code(),
         o.stdout,
-        String::from_utf8_lossy(&o.stderr).into_owned(),
+        common::repair_note::strip(&String::from_utf8_lossy(&o.stderr)),
     )
 }
 

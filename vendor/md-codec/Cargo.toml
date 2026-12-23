@@ -271,6 +271,18 @@ name = "split_unadmitted"
 path = "tests/split_unadmitted.rs"
 
 [[test]]
+name = "versioning_refusals"
+path = "tests/versioning_refusals.rs"
+
+[[test]]
+name = "versioning_show_callers"
+path = "tests/versioning_show_callers.rs"
+
+[[test]]
+name = "versioning_vectors"
+path = "tests/versioning_vectors.rs"
+
+[[test]]
 name = "wallet_policy"
 path = "tests/wallet_policy.rs"
 

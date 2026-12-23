@@ -45,10 +45,10 @@
       "xpub": "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR"
     }
   ],
-  "md1_encoding_id": "ae3aee8697ecc0930c6da6c327274e2f",
+  "md1_encoding_id": "b047417e51dc92c02cdebc1141a64113",
   "name": "keyed_compose_tr_sole_sortedmulti_a",
   "path": null,
   "template": "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*))",
-  "wallet_descriptor_template_id": "e0863d3ccac31a64d3b5e14b85ccd6c0",
-  "wallet_policy_id": "26f098b7ae4b768fe2ddc813ae52b6bf"
+  "wallet_descriptor_template_id": "99296f4ea6e917b2fad58654fc522e72",
+  "wallet_policy_id": "dc1145daae4db9147223c66491ca189b"
 }

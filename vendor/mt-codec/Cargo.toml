@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mt-codec"
-version = "0.3.0"
+version = "0.4.1"
 build = false
 autolib = false
 autobins = false
@@ -60,8 +60,11 @@ path = "tests/partial.rs"
 name = "vectors"
 path = "tests/vectors.rs"
 
+[[test]]
+name = "versioning"
+path = "tests/versioning.rs"
+
 [dependencies]
-bitcoin = "0.32"
 thiserror = "2.0"
 
 [dev-dependencies]

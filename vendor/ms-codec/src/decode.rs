@@ -10,8 +10,7 @@
 
 use crate::codex32::Codex32String;
 use crate::consts::{
-    RESERVED_NOT_EMITTED_V01, TAG_ENTR, TAG_HASH, VALID_MNEM_STR_LENGTHS,
-    VALID_PREIMAGE_STR_LENGTHS, VALID_STR_LENGTHS,
+    TAG_ENTR, TAG_HASH, VALID_MNEM_STR_LENGTHS, VALID_PREIMAGE_STR_LENGTHS, VALID_STR_LENGTHS,
 };
 use crate::envelope;
 use crate::error::{Error, Result};
@@ -22,6 +21,69 @@ use crate::tag::Tag;
 /// pre-dispatch gate in `decode` before kind-specific binding.
 fn is_known_length(len: usize) -> bool {
     VALID_STR_LENGTHS.contains(&len) || VALID_MNEM_STR_LENGTHS.contains(&len)
+}
+
+/// Every length a card or a share of any kind can have: entr ∪ mnem ∪ hash, ascending.
+const ALL_CARD_LENGTHS: &[usize] = &[50, 51, 56, 58, 62, 64, 69, 70, 75, 77];
+
+/// The card lengths for the kind the string `s` (already known to start `ms1`) reads as, from
+/// the string as typed (Daybreak MS1-W4): `0hash` after `ms1` is a hashlock plate; `0entr` with
+/// first payload byte 0x00 (the 10th and 11th characters) is an entr card, 0x02 a mnem card;
+/// anything else (a share, a prefix that does not read) is every length.
+fn card_lengths(s: &str) -> &'static [usize] {
+    let symbol = |i: usize| {
+        s.as_bytes().get(i).and_then(|&c| {
+            CODEX32_ALPHABET
+                .iter()
+                .position(|&a| a == c.to_ascii_lowercase())
+        })
+    };
+    match s.get(3..8).map(str::to_ascii_lowercase).as_deref() {
+        Some("0hash") => VALID_PREIMAGE_STR_LENGTHS,
+        Some("0entr") => match (symbol(9), symbol(10)) {
+            (Some(hi), Some(lo)) => match ((hi as u8) << 3) | ((lo as u8) >> 2) {
+                0x00 => VALID_STR_LENGTHS,
+                0x02 => VALID_MNEM_STR_LENGTHS,
+                _ => ALL_CARD_LENGTHS,
+            },
+            _ => ALL_CARD_LENGTHS,
+        },
+        _ => ALL_CARD_LENGTHS,
+    }
+}
+
+/// The error for a string the code cannot correct: `NoCardLength` when its length is no card
+/// length for the kind it reads as, otherwise `TooManyErrors`. Asked only after correction
+/// failed, so a prefix substitution that makes a right length look wrong still repairs.
+fn uncorrectable(s: &str) -> Error {
+    let allowed = card_lengths(s);
+    if allowed.contains(&s.len()) {
+        Error::TooManyErrors { bound: 8 }
+    } else {
+        Error::NoCardLength {
+            got: s.len(),
+            allowed,
+        }
+    }
+}
+
+/// Refuse a string whose letters are not all one case, naming the first character whose case
+/// differs from the first cased character (BIP-93: all-lower or all-upper). The `Case` carried is
+/// the one the string began in.
+fn refuse_mixed_case(s: &str) -> Result<()> {
+    let mut letters = s.chars().filter(char::is_ascii_alphabetic);
+    if let Some(first) = letters.next() {
+        let upper = first.is_ascii_uppercase();
+        if let Some(c) = letters.find(|c| c.is_ascii_uppercase() != upper) {
+            let began = if upper {
+                crate::codex32::Case::Upper
+            } else {
+                crate::codex32::Case::Lower
+            };
+            return Err(Error::Codex32(crate::codex32::Error::InvalidCase(began, c)));
+        }
+    }
+    Ok(())
 }
 
 /// Return the kind-appropriate allowed-length set for error reporting.
@@ -45,15 +107,23 @@ fn allowed_for_kind(kind: PayloadKind) -> &'static [usize] {
 /// - Rule 10: payload byte length mismatch for the tag (here, via Payload::validate()).
 pub fn decode(s: &str) -> Result<(Tag, Payload)> {
     // §4 rule 9 (pre-dispatch): total string length must be in the union set.
-    if !is_known_length(s.len()) {
-        return Err(Error::UnexpectedStringLength {
-            got: s.len(),
-            allowed: VALID_STR_LENGTHS, // report the entr set as the primary allowed set
-        });
-    }
+    let wrong_length = || Error::UnexpectedStringLength {
+        got: s.len(),
+        allowed: VALID_STR_LENGTHS, // report the entr set as the primary allowed set
+    };
 
-    // §4 rule 1: delegate parse + checksum to rust-codex32.
-    let c = Codex32String::from_string(s.to_string())?;
+    // §4 rule 1: delegate parse + checksum to rust-codex32. A string whose checksum
+    // does not hold is told its length first, as before.
+    let c = match Codex32String::from_string(s.to_string()) {
+        Ok(c) => c,
+        Err(e) if is_known_length(s.len()) => return Err(e.into()),
+        Err(_) => return Err(wrong_length()),
+    };
+
+    if !is_known_length(s.len()) {
+        envelope::check_version_and_kind(&c)?;
+        return Err(wrong_length());
+    }
 
     // §4 rules 2, 3, 4, 8 + tag-alphabet rule 5: envelope (returns typed Payload).
     let (tag, payload) = envelope::discriminate(&c)?;
@@ -67,13 +137,6 @@ pub fn decode(s: &str) -> Result<(Tag, Payload)> {
         });
     }
 
-    // §4 rule 7: reserved-not-emitted tags.
-    if RESERVED_NOT_EMITTED_V01.contains(tag.as_bytes()) {
-        return Err(Error::ReservedTagNotEmittedInV01 {
-            got: *tag.as_bytes(),
-        });
-    }
-
     // §4 rule 6: tag must be in the v0.2 accept set (currently {entr}).
     // cycle-15 Lane M (slug #2): MOVE the decoded bytes straight into the
     // public `Payload` rather than cloning out of a throwaway `Zeroizing`
@@ -82,7 +145,7 @@ pub fn decode(s: &str) -> Result<(Tag, Payload)> {
     // already-moved-from buffer while allocating an EXTRA un-scrubbed heap copy
     // — net theater. The move is strictly fewer copies and byte-identical wire
     // behavior (`Payload::Entr(Vec<u8>)` shape is unchanged — bare-by-design per
-    // the deferred public-API slug; callers wrap at their use site, see payload.rs).
+    // the deferred public-API slug; the enum wipes its owned bytes on drop, see payload.rs).
     let payload = match *tag.as_bytes() {
         // Rule 6b (SPEC_ms_hashlock §1 rule 2): a single's tag must name the
         // kind its prefix byte carries. Checked BEFORE the per-tag arms so a
@@ -99,28 +162,19 @@ pub fn decode(s: &str) -> Result<(Tag, Payload)> {
             payload
         }
         x if x == TAG_ENTR => {
-            match payload {
-                Payload::Entr(data) => {
-                    let p = Payload::Entr(data);
-                    // §4 rule 10: validate payload length.
-                    p.validate()?;
-                    p
-                }
-                Payload::Mnem { language, entropy } => {
-                    let p = Payload::Mnem { language, entropy };
-                    // §4 rule 10: validate (language range + entropy length).
-                    p.validate()?;
-                    p
-                }
+            match &payload {
+                // §4 rule 10: validate payload length (and the Mnem language range).
+                Payload::Entr(_) | Payload::Mnem { .. } => payload.validate()?,
                 // Unreachable: rule 6b above refused the mismatch. Kept as a
                 // typed error, never a panic.
                 other => {
                     return Err(Error::TagKindMismatch {
                         tag: x,
-                        prefix: crate::envelope::prefix_of(&other),
+                        prefix: crate::envelope::prefix_of(other),
                     })
                 }
             }
+            payload
         }
         _ => {
             return Err(Error::UnknownTag {
@@ -204,6 +258,12 @@ fn parse_ms1_symbols(s: &str) -> Result<Vec<u8>> {
     let rest = &s[HRP_PREFIX.len()..];
     let mut symbols: Vec<u8> = Vec::with_capacity(rest.len());
     for c in rest.chars() {
+        // `?` marks an erased symbol (BIP-93: "Implementations interpret `?` as an erasure"). It
+        // is held as symbol 0 here; `correct_checksum` solves for it and reports it as `was '?'`.
+        if c == '?' {
+            symbols.push(0);
+            continue;
+        }
         let sym = if c.is_ascii() {
             let lc = c.to_ascii_lowercase() as u8;
             CODEX32_ALPHABET.iter().position(|&b| b == lc)
@@ -294,13 +354,22 @@ pub fn decode_with_correction(s: &str) -> Result<(Tag, Payload, Vec<CorrectionDe
 /// confirmation), and a share carries nothing that could tell. The returned
 /// string is secret material: callers hold it in `Zeroizing`.
 ///
-/// Errors: [`Error::WrongHrp`], [`Error::Codex32`] (`InvalidChar`), or
-/// [`Error::TooManyErrors`] when the errors exceed what the code corrects.
+/// Errors: [`Error::WrongHrp`], [`Error::Codex32`] (`InvalidChar`, or `InvalidCase` for a
+/// mixed-case string), [`Error::TooManyErrors`] when the errors exceed what the code corrects, or
+/// [`Error::NoCardLength`] instead when the string's length is no card length for its kind.
 pub fn correct_checksum(s: &str) -> Result<(String, Vec<CorrectionDetail>)> {
+    // BIP-93 case rule, before anything is corrected: a mixed-case string is refused.
+    refuse_mixed_case(s)?;
     // Parse data-part symbols. Length checks live in `decode` proper
     // (rule 9 is enforced there after we've potentially corrected, since
     // BCH correction does not change the string length).
     let symbols = parse_ms1_symbols(s)?;
+
+    // `?` marks an erased symbol: solve for the erasures. Erasures and substitutions are not
+    // combined (a string with `?` and any other error is uncorrectable).
+    if s.contains('?') {
+        return fill_erasures(s, symbols);
+    }
 
     // Polymod residue against ms1's target constant.
     let mut input = crate::bch::hrp_expand("ms");
@@ -313,7 +382,7 @@ pub fn correct_checksum(s: &str) -> Result<(String, Vec<CorrectionDetail>)> {
 
     // Attempt BCH correction.
     let (positions, magnitudes) = crate::bch_decode::decode_regular_errors(residue, symbols.len())
-        .ok_or(Error::TooManyErrors { bound: 8 })?;
+        .ok_or_else(|| uncorrectable(s))?;
 
     // Apply corrections; record (was, now) chars per position.
     let mut corrected = symbols.clone();
@@ -323,7 +392,7 @@ pub fn correct_checksum(s: &str) -> Result<(String, Vec<CorrectionDetail>)> {
             // Defensive: chien_search bounded pos to [0, L); but a
             // pathological 5+-error pattern could in principle skirt
             // that.
-            return Err(Error::TooManyErrors { bound: 8 });
+            return Err(uncorrectable(s));
         }
         let was_byte = corrected[pos];
         let now_byte = was_byte ^ mag;
@@ -343,10 +412,92 @@ pub fn correct_checksum(s: &str) -> Result<(String, Vec<CorrectionDetail>)> {
     verify_input.extend_from_slice(&corrected);
     let verify_residue = crate::bch::polymod_run(&verify_input) ^ crate::bch::MS_REGULAR_CONST;
     if verify_residue != 0 {
-        return Err(Error::TooManyErrors { bound: 8 });
+        return Err(uncorrectable(s));
     }
 
     Ok((encode_ms1_string(&corrected), details))
+}
+
+/// Most erasures (`?`) the code fills: the BCH code has minimum distance 9, so up to 8 symbols at
+/// known positions are determined by the rest.
+const MAX_ERASURES: usize = 8;
+
+/// Solve for the `?` symbols of `s` (`symbols` holds each as 0): the checksum is linear over GF(2),
+/// so each erased symbol's five bits are unknowns of one linear system, and the string is a codeword
+/// exactly when the residue equals [`crate::bch::MS_REGULAR_CONST`]. A unique solution is required,
+/// then a full recheck of the residue. Every failure (more than 8 erasures, no solution because a
+/// known symbol is wrong too, a non-unique solution) is [`uncorrectable`]: erasures and
+/// substitutions are not combined.
+fn fill_erasures(s: &str, symbols: Vec<u8>) -> Result<(String, Vec<CorrectionDetail>)> {
+    let symbols = zeroize::Zeroizing::new(symbols);
+    let erased: Vec<usize> = s[HRP_PREFIX.len()..]
+        .chars()
+        .enumerate()
+        .filter(|&(_, c)| c == '?')
+        .map(|(i, _)| i)
+        .collect();
+    if erased.len() > MAX_ERASURES {
+        return Err(uncorrectable(s));
+    }
+
+    let mut input = zeroize::Zeroizing::new(crate::bch::hrp_expand("ms"));
+    let offset = input.len();
+    input.extend_from_slice(&symbols);
+    // The residue the string must reach, offset by its value with every erasure at 0.
+    let base = crate::bch::polymod_run(&input);
+    let target = base ^ crate::bch::MS_REGULAR_CONST;
+
+    // One column per erased bit: the residue change when that bit is set (the polymod is affine,
+    // so a difference of two evaluations is linear). Reduced into an echelon basis keyed by the
+    // leading bit, each row remembering which columns it combines.
+    let mut basis: [(u128, u64); 128] = [(0, 0); 128];
+    for (k, &pos) in erased.iter().enumerate() {
+        for bit in 0..5 {
+            let col = k * 5 + bit;
+            input[offset + pos] = 1 << bit;
+            let mut row = (crate::bch::polymod_run(&input) ^ base, 1u64 << col);
+            input[offset + pos] = 0;
+            loop {
+                if row.0 == 0 {
+                    // A dependent column: the solution is not unique.
+                    return Err(uncorrectable(s));
+                }
+                let lead = 127 - row.0.leading_zeros() as usize;
+                if basis[lead].0 == 0 {
+                    basis[lead] = row;
+                    break;
+                }
+                row = (row.0 ^ basis[lead].0, row.1 ^ basis[lead].1);
+            }
+        }
+    }
+    // Reduce the target through the basis; what is left must vanish.
+    let mut rest = target;
+    let mut chosen = 0u64;
+    while rest != 0 {
+        let lead = 127 - rest.leading_zeros() as usize;
+        if basis[lead].0 == 0 {
+            return Err(uncorrectable(s));
+        }
+        rest ^= basis[lead].0;
+        chosen ^= basis[lead].1;
+    }
+
+    let mut details: Vec<CorrectionDetail> = Vec::with_capacity(erased.len());
+    for (k, &pos) in erased.iter().enumerate() {
+        let sym = ((chosen >> (k * 5)) & 0x1F) as u8;
+        input[offset + pos] = sym;
+        details.push(CorrectionDetail {
+            position: pos,
+            was: '?',
+            now: CODEX32_ALPHABET[sym as usize] as char,
+        });
+    }
+    // Full recheck of the filled string.
+    if crate::bch::polymod_run(&input) != crate::bch::MS_REGULAR_CONST {
+        return Err(uncorrectable(s));
+    }
+    Ok((encode_ms1_string(&input[offset..]), details))
 }
 
 #[cfg(test)]

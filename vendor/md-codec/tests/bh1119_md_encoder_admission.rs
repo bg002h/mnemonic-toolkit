@@ -95,7 +95,7 @@ use md_codec::{
     Error, decode_md1_string, decode_payload, encode_payload, encode_payload_unadmitted,
 };
 
-const CARD: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const CARD: &str = "md1pqqgqpsqw3qj3kpgceney";
 
 fn card() -> Descriptor {
     decode_md1_string(CARD).expect("decode the base card")

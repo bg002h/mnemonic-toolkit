@@ -29,7 +29,7 @@
       "xpub": "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"
     }
   ],
-  "md1_encoding_id": "20c424fbfef6218ce07694ad6865630c",
+  "md1_encoding_id": "04bfd822e471a77a55d8bd81901c1eb6",
   "name": "keyed_compose_tr_key_path_only",
   "path": null,
   "template": "tr(@0/48'/0'/0'/3'/<0;1>/*)",

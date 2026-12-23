@@ -133,13 +133,10 @@ fn rule_7_reserved_not_emitted_tags_rejected() {
 }
 
 #[test]
-fn rule_8_reserved_prefix_violation_rejected() {
+fn rule_8_unknown_kind_rejected() {
     // Build with prefix byte = 0x01 instead of 0x00.
     let s = build_with("ms", 0, "entr", Fe::S, 0x01, ENTROPY_16);
-    assert!(matches!(
-        decode(&s),
-        Err(Error::ReservedPrefixViolation { got: 0x01 })
-    ));
+    assert!(matches!(decode(&s), Err(Error::UnknownKind { got: 1 })));
 }
 
 #[test]

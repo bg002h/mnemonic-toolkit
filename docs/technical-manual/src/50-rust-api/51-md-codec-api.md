@@ -1,8 +1,10 @@
 # md-codec Rust API
 
 > **Version note.** This chapter documents `md-codec` **v0.32.0**. The current
-> release is newer: the toolkit builds against md-codec 0.48.7 (its
-> `Cargo.lock`). The API has changed since v0.32.0; check the crate's own
+> release is newer: the toolkit builds against md-codec 0.50.0 (its
+> `Cargo.lock`), whose wire format differs from the one tabled here: the version is
+> the first 5 bits, `Header::VERSION` is 1 and the chunk header is 38 bits (§II.1).
+> The API has changed since v0.32.0 too; check the crate's own
 > docs (`cargo doc -p md-codec`) for the current surface, and pin the version
 > you use rather than the `"0.32"` shown in the snippets below.
 
@@ -160,7 +162,7 @@ Top-level decoder (SPEC §13.2; `decode.rs`).
 
 ```rust
 use md_codec::decode_md1_string;
-let d = decode_md1_string("md1yqpqqxqq8xtwhw4xwn4qh")?;
+let d = decode_md1_string("md1pqqgqpsqw3qj3kpgceney")?;
 assert_eq!(d.n, 1);
 ```
 
@@ -200,7 +202,7 @@ Top-level encoder + `Descriptor` struct (SPEC §13.3; `encode.rs`).
 use md_codec::{Descriptor, encode_md1_string};
 use md_codec::encode::render_grouped;
 let card: String = encode_md1_string(&d)?;
-let grouped = render_grouped(&card, 4, ' '); // "md1y qpqq xqq8 xtwh w4xw n4qh"
+let grouped = render_grouped(&card, 4, ' '); // "md1p qqgq psqw 3qj3 kpgc eney"
 ```
 
 ### V.1.3.9 `error`\index{md\_codec::error}

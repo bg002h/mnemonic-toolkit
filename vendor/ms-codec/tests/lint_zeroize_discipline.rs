@@ -12,11 +12,10 @@
 //! `Payload::Entr(Vec<u8>)` shape is preserved per SPEC §3 OOS-2 and
 //! the v0.1.3 patch-tag semver compatibility plan).
 //!
-//! Public `Payload::Entr(Vec<u8>)` shape is intentionally unwrapped:
-//! widening the public type to `Payload::Entr(Zeroizing<Vec<u8>>)` is a
-//! breaking change deferred indefinitely. Callers are responsible for
-//! wrapping the returned `Vec<u8>` at their use site (mnemonic-toolkit
-//! does this; the contract is documented in `payload.rs` doc-comment).
+//! Public `Payload::Entr(Vec<u8>)` shape stays a plain `Vec<u8>`, but the
+//! enum itself wipes its owned bytes on drop (enum-level
+//! `zeroize::ZeroizeOnDrop`, Daybreak MS-05); `Payload::into_entropy` and
+//! `into_preimage` hand the allocation to a wiping owner.
 //!
 //! RED on Phase 2 first commit: no source uses `Zeroizing` yet.
 
@@ -53,9 +52,9 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["let data: Zeroizing<Vec<u8>>"],
     },
     ZeroizeRow {
-        label: "payload.rs documents caller-wrap contract",
+        label: "payload.rs derives wiping drop",
         source_file: "src/payload.rs",
-        evidence: &["Caller-wrap contract", "must wrap"],
+        evidence: &["Eq, zeroize::ZeroizeOnDrop)]"],
     },
     // v0.2 K-of-N (SPEC_ms_v0_2_kofn §2): shares.rs wraps the OWNED secret
     // material it handles — the CSPRNG defining-share payload (`encode_shares`)

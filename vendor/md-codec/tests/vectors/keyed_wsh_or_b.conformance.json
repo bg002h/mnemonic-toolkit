@@ -37,7 +37,7 @@
       "xpub": "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk"
     }
   ],
-  "md1_encoding_id": "f4773538ea077be762e43dea50d9b6fd",
+  "md1_encoding_id": "b9ad06402d6fc6d56399db2a4bbe2416",
   "name": "keyed_wsh_or_b",
   "path": null,
   "template": "wsh(or_b(pk(@0/48'/0'/0'/2'/<0;1>/*),s:pk(@1/48'/0'/1'/2'/<0;1>/*)))",

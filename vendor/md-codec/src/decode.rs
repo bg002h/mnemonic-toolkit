@@ -44,6 +44,11 @@ pub struct DecodeOpts {
     /// When `true`, `Error::MissingExplicitOrigin` is not raised at
     /// decode time. Default `false` (strict — today's behavior).
     pub allow_unresolved_origin: bool,
+    /// When `true`, a TLV field with a tag this release does not know is kept
+    /// in [`TlvSection::unknown`] instead of being refused with
+    /// [`Error::UnknownTlv`]. Default `false`. Only a command that SHOWS a card
+    /// sets it, and it must then report the field and fail.
+    pub allow_unknown_fields: bool,
 }
 
 impl DecodeOpts {
@@ -55,6 +60,7 @@ impl DecodeOpts {
     pub fn partial() -> Self {
         Self {
             allow_unresolved_origin: true,
+            allow_unknown_fields: false,
         }
     }
 }
@@ -86,7 +92,7 @@ pub fn decode_payload_with_opts(
     // `Descriptor::key_index_width` exactly; a stale formula silently
     // desyncs the bitstream.
     let key_index_width = (32 - (path_decl.n as u32).saturating_sub(1).leading_zeros()) as u8;
-    let tree = read_node(&mut r, key_index_width, header.version)?;
+    let tree = read_node(&mut r, key_index_width)?;
 
     // SPEC §11: root tag MUST be in {Sh, Wsh, Wpkh, Pkh, Tr} (the wrapper-tag
     // allow-list — structural body validation for `Sh`/`Wsh` is separate).
@@ -106,6 +112,11 @@ pub fn decode_payload_with_opts(
     }
 
     let tlv = TlvSection::read(&mut r, key_index_width, path_decl.n)?;
+    // A field this release does not know is refused unless the caller only
+    // shows the card (SPEC_versioning section 5).
+    if let (false, Some((tag, _, _))) = (opts.allow_unknown_fields, tlv.unknown.first()) {
+        return Err(Error::UnknownTlv { tag: *tag });
+    }
 
     let descriptor = Descriptor {
         n: path_decl.n,
@@ -162,16 +173,13 @@ pub fn decode_payload_with_opts(
 /// which is exact at the codex32 layer with ≤4 bits of trailing zero-padding —
 /// well within the v11 decoder's TLV-rollback tolerance.
 ///
-/// F-A2: in-band auto-dispatch per SPEC v0.30 §2.3. The chunked-flag lives in
-/// bit 0 (LSB) of the first 5-bit symbol (`[v3][v2][v1][v0][chunked]` for a
-/// chunk header vs `[divergent][v3][v2][v1][v0]` for a single payload). When
-/// set, the string is a chunk-form md1 and MUST route through the
-/// chunk-reassembly path (a 1-element set) rather than the single-payload
-/// primitive `decode_payload` — mirroring `decode_with_correction`'s
-/// single-string auto-dispatch. The usable single-payload version set {4,8,12}
-/// is all-even ⇒ every currently-valid single-payload string has first-symbol
-/// LSB = 0, so this dispatch never diverts an input that decodes today. No
-/// recursion cycle: `reassemble` → `decode_payload`, never back to here.
+/// F-A2: in-band auto-dispatch. The first 5-bit symbol is the version; the
+/// chunked flag is the first bit after it, in both forms. When set, the string
+/// is a chunk-form md1 and MUST route through the chunk-reassembly path (a
+/// 1-element set) rather than the single-payload primitive `decode_payload` —
+/// mirroring `decode_with_correction`'s single-string auto-dispatch. Both paths
+/// check the version before anything else. No recursion cycle: `reassemble` →
+/// `decode_payload`, never back to here.
 ///
 /// Strict (byte-identical to pre-P0 behavior). Delegates to
 /// [`decode_md1_string_with_opts`] with the default (strict) options.
@@ -186,9 +194,9 @@ pub fn decode_md1_string(s: &str) -> Result<Descriptor, Error> {
 /// `opts` reaches whichever layer actually performs the origin check.
 pub fn decode_md1_string_with_opts(s: &str, opts: DecodeOpts) -> Result<Descriptor, Error> {
     let (bytes, symbol_aligned_bit_count) = crate::codex32::unwrap_string(s)?;
-    // The first symbol occupies the top 5 bits of byte 0 (MSB-first packing),
-    // so its LSB (the chunked-flag) is bit 3 of byte 0.
-    let chunked_flag = bytes.first().map(|b| (b >> 3) & 0x01).unwrap_or(0);
+    // The version occupies the top 5 bits of byte 0 (MSB-first packing), so the
+    // chunked flag is bit 2 of byte 0.
+    let chunked_flag = bytes.first().map(|b| (b >> 2) & 0x01).unwrap_or(0);
     if chunked_flag == 1 {
         return crate::chunk::reassemble_with_opts(&[s], opts);
     }
@@ -207,9 +215,8 @@ mod tests {
     /// the wires these tests need, so they build them raw).
     fn raw_wire(d: &Descriptor) -> (Vec<u8>, usize) {
         let mut w = crate::bitstream::BitWriter::new();
-        let version = d.wire_version();
         crate::header::Header {
-            version,
+            version: crate::header::Header::VERSION,
             divergent_paths: matches!(
                 d.path_decl.paths,
                 crate::origin_path::PathDeclPaths::Divergent(_)
@@ -219,7 +226,7 @@ mod tests {
         d.path_decl.write(&mut w).unwrap();
         d.use_site_path.write(&mut w).unwrap();
         let kiw = d.key_index_width();
-        crate::tree::write_node(&mut w, &d.tree, kiw, version).unwrap();
+        crate::tree::write_node(&mut w, &d.tree, kiw).unwrap();
         d.tlv.write(&mut w, kiw).unwrap();
         let bits = w.bit_len();
         (w.into_bytes(), bits)

@@ -1,34 +1,33 @@
-//! 1-byte bytecode header — version + reserved + fingerprint flag.
-//!
-//! Per `design/SPEC_mk_v0_1.md` §3.1 (closure Q-8 lock):
+//! 1-byte bytecode header: version, fingerprint flag, reserved.
 //!
 //! ```text
-//! bit 7-4: version (4 bits)        — 0x0 in v0.1
-//! bit 3:   reserved                — MUST be 0 in v0.1
+//! bit 7-3: version (5 bits)        — 0, the number on the strings
 //! bit 2:   fingerprint flag        — 1 if origin_fingerprint is present
-//! bit 1:   reserved                — MUST be 0 in v0.1
-//! bit 0:   reserved                — MUST be 0 in v0.1
+//! bit 1-0: reserved                — MUST be 0
 //! ```
 //!
-//! Valid v0.1 header bytes: `0x00` and `0x04`. mk1's bit-allocation
-//! shape mirrors md1's; bit-2 fingerprint-flag semantics align at the
-//! cross-format pattern level (D-14).
+//! Valid header bytes: `0x00` and `0x04`.
 
 use crate::error::{Error, Result};
 
-/// Version field width (bits).
-const VERSION_SHIFT: u8 = 4;
+/// Version field position: the top five bits.
+const VERSION_SHIFT: u8 = 3;
 
 /// Bit-2 fingerprint flag mask.
 const FINGERPRINT_FLAG_MASK: u8 = 0b0000_0100;
 
-/// Reserved-bit mask in v0.1: bits 0, 1, 3.
-const RESERVED_MASK: u8 = 0b0000_1011;
+/// Reserved-bit mask: bits 0 and 1.
+const RESERVED_MASK: u8 = 0b0000_0011;
+
+/// The version in a content byte.
+pub(crate) fn content_version(byte: u8) -> u8 {
+    byte >> VERSION_SHIFT
+}
 
 /// Parsed mk1 bytecode header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BytecodeHeader {
-    /// Version field, range 0..=15.
+    /// Version field, range 0..=31.
     pub version: u8,
     /// Bit 2: when `true`, `origin_fingerprint` is present in the payload.
     pub fingerprint_flag: bool,
@@ -38,7 +37,7 @@ impl BytecodeHeader {
     /// Parse a single byte into a `BytecodeHeader`. Rejects unknown
     /// versions and any reserved bits set.
     pub fn parse(byte: u8) -> Result<Self> {
-        let version = byte >> VERSION_SHIFT;
+        let version = content_version(byte);
         if version != 0 {
             return Err(Error::UnsupportedVersion(version));
         }
@@ -53,7 +52,7 @@ impl BytecodeHeader {
 
     /// Serialize the header to its single-byte wire form.
     pub fn to_byte(self) -> u8 {
-        let mut byte = (self.version & 0x0F) << VERSION_SHIFT;
+        let mut byte = (self.version & 0x1F) << VERSION_SHIFT;
         if self.fingerprint_flag {
             byte |= FINGERPRINT_FLAG_MASK;
         }
@@ -83,15 +82,15 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_version() {
-        // version=1 in bits 7-4
+        // version=1 in bits 7-3
         assert!(matches!(
-            BytecodeHeader::parse(0x10),
+            BytecodeHeader::parse(0x08),
             Err(Error::UnsupportedVersion(1)),
         ));
-        // version=15 in bits 7-4
+        // version=31 in bits 7-3
         assert!(matches!(
-            BytecodeHeader::parse(0xF0),
-            Err(Error::UnsupportedVersion(15)),
+            BytecodeHeader::parse(0xF8),
+            Err(Error::UnsupportedVersion(31)),
         ));
     }
 
@@ -112,10 +111,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_reserved_bit_3() {
+    fn bit_3_is_the_low_version_bit() {
         assert!(matches!(
             BytecodeHeader::parse(0b0000_1000),
-            Err(Error::ReservedBitsSet),
+            Err(Error::UnsupportedVersion(1)),
         ));
     }
 

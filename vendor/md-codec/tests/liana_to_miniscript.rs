@@ -215,16 +215,12 @@ fn a_kind_1_descriptor_is_refused_by_the_single_path_network_less_entry_point() 
 /// Positive control: a kind-0 (ordinary NUMS) descriptor is completely
 /// unaffected by this task — the network-less entry points still work
 /// exactly as before, refusing NOTHING. Guards against an over-eager
-/// refusal that fires on `wire_version() == 4` too.
+/// refusal that fires on a kind-0 card too.
 #[test]
 fn a_kind_0_descriptor_still_works_on_the_network_less_entry_point() {
     let name = "keyed_compose_tr_nums_three_leaves";
     let d = decode_vendored(&load_vendored_phrase(name)).unwrap();
-    assert_eq!(
-        d.wire_version(),
-        4,
-        "{name} must still be a kind-0 (v4) vector"
-    );
+    assert_eq!(d.wire_version(), 1, "{name} is not at version 1");
     assert!(md_codec::to_miniscript_descriptor_multipath(&d).is_ok());
     assert!(md_codec::to_miniscript_descriptor(&d, 0).is_ok());
 }

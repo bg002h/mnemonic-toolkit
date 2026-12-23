@@ -160,6 +160,53 @@ pub enum Utxo {
     Unanswered,
 }
 
+/// Answers scoped to one transaction and one node. Share spendability
+/// observations across the encode decision and the printed report, including
+/// negative and failed replies. This does not freeze the chain between RPCs.
+pub(crate) struct Readings<'a> {
+    pub(crate) node: &'a Node,
+    index: Option<bool>,
+    confirmations: std::collections::BTreeMap<String, ParentState>,
+    outputs: std::collections::BTreeMap<(String, u32), Utxo>,
+}
+
+impl<'a> Readings<'a> {
+    pub(crate) fn new(node: &'a Node) -> Self {
+        Self {
+            node,
+            index: None,
+            confirmations: Default::default(),
+            outputs: Default::default(),
+        }
+    }
+
+    pub(crate) fn has_txindex(&mut self) -> bool {
+        *self.index.get_or_insert_with(|| self.node.has_txindex())
+    }
+
+    pub(crate) fn is_confirmed(&mut self, txid: &str) -> ParentState {
+        *self
+            .confirmations
+            .entry(txid.to_owned())
+            .or_insert_with(|| self.node.is_confirmed(txid))
+    }
+
+    // An input can have disappeared because this very transaction just
+    // confirmed. Refresh only that fact before inferring a competing spend.
+    pub(crate) fn recheck_own(&mut self, txid: &str) -> ParentState {
+        let state = self.node.is_confirmed(txid);
+        self.confirmations.insert(txid.to_owned(), state);
+        state
+    }
+
+    pub(crate) fn txout(&mut self, txid: &str, vout: u32) -> Utxo {
+        *self
+            .outputs
+            .entry((txid.to_owned(), vout))
+            .or_insert_with(|| self.node.txout(txid, vout))
+    }
+}
+
 impl Node {
     /// Locate `bitcoin-cli`. Absent or not runnable is **not a refusal** —
     /// §6a's posture is that offline operation is the constellation's default

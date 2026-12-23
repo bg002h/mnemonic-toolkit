@@ -144,9 +144,13 @@ impl fmt::Display for Refusal {
             self.section,
             self.verdict
         )?;
-        writeln!(f)?;
-        for line in wrap(&self.mechanism, 68) {
-            writeln!(f, "  {line}")?;
+        // A refusal whose whole text is its verdict (a codec sentence that
+        // nothing may follow) has no paragraph.
+        if !self.mechanism.is_empty() {
+            writeln!(f)?;
+            for line in wrap(&self.mechanism, 68) {
+                writeln!(f, "  {line}")?;
+            }
         }
         if internal {
             writeln!(f)?;

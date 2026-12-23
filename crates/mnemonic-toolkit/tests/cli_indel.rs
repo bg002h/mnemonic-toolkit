@@ -180,10 +180,68 @@ fn max_indel_0_is_unchanged_no_indel_mode() {
         .args(["repair", "--ms1", &bad, "--max-indel", "0"])
         .assert()
         .code(2)
-        // A normal repair-error path (NOT indel). An inserted char shifts the
-        // tail → far over t=4 → TooManyErrors.
-        .stderr(predicate::str::contains("too many errors"))
-        .stderr(predicate::str::contains("within --max-indel").not());
+        .stdout("")
+        // A normal repair-error path (NOT indel): the codec names the wrong
+        // length, and nothing says it was decoded after a correction.
+        .stderr(predicate::str::contains(
+            "repair: chunk 0: 51 characters is not a length this card can have \
+             (50, 56, 62, 69 or 75): a character is extra or missing (look for a correction mark)",
+        ))
+        .stderr(predicate::str::contains("post-correction decode failed").not())
+        .stderr(predicate::str::contains("--max-indel").not());
+}
+
+/// `ms1` + `data` + its checksum: a valid codeword of any length.
+fn ms1_with_checksum(data: &str) -> String {
+    const ALPHABET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let mut input = ms_codec::bch::hrp_expand("ms");
+    input.extend(
+        data.bytes()
+            .map(|c| ALPHABET.iter().position(|&a| a == c).unwrap() as u8),
+    );
+    input.extend([0u8; 13]);
+    let check = ms_codec::bch::polymod_run(&input) ^ ms_codec::bch::MS_REGULAR_CONST;
+    let tail: String = (0..13)
+        .map(|i| ALPHABET[(check >> (5 * (12 - i))) as usize & 31] as char)
+        .collect();
+    format!("ms1{data}{tail}")
+}
+
+/// The codec's other length sentence: a string whose checksum holds, at a
+/// length no card has.
+#[test]
+fn repair_wrong_length_with_a_good_checksum_prints_the_length_sentence() {
+    let q28 = "q".repeat(28);
+    assert_eq!(ms1_with_checksum(&format!("0entrs{q28}")), VALID_MS1);
+    // 53: a length no kind of card has (51 is a mnem length).
+    let bad = ms1_with_checksum(&format!("0entrs{q28}qqq"));
+    cmd()
+        .args(["repair", "--ms1", &bad])
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr(predicate::str::contains(
+            "repair: chunk 0: string length 53 outside v0.1 set [50, 56, 62, 69, 75]",
+        ))
+        .stderr(predicate::str::contains("post-correction decode failed").not());
+}
+
+/// Guard: the right length with too many errors keeps "too many errors".
+#[test]
+fn repair_right_length_too_many_errors_keeps_its_text() {
+    let bad = [3usize, 11, 19, 27, 35]
+        .iter()
+        .fold(VALID_MS1.to_string(), |s, &i| flip_data(&s, i));
+    assert_eq!(bad.len(), VALID_MS1.len());
+    cmd()
+        .args(["repair", "--ms1", &bad])
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr(predicate::str::contains(
+            "repair: chunk 0 has too many errors to correct uniquely",
+        ))
+        .stderr(predicate::str::contains("is not a length").not());
 }
 
 /// Test 8 — --max-indel 5 → clap usage error (exit 2); stderr mentions the 0..=4 range.
@@ -200,9 +258,9 @@ fn max_indel_5_is_clap_usage_error() {
 /// ONE chunk of a real 3-chunk md1 card; recover_indel locates + restores it.
 #[test]
 fn md1_multichunk_one_corrupted_recovers_exit_5() {
-    const MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
-    const MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
-    const MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+    const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+    const MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+    const MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
     let bad_c1 = ins_data(MD1_C1, 12, 'q'); // one inserted data char
     cmd()
         .args([

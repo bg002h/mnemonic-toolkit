@@ -54,6 +54,7 @@ use strum::{EnumIter, IntoEnumIterator};
 enum ErrorVariantName {
     InvalidHrp,
     MixedCase,
+    InvalidSymbol,
     InvalidStringLength,
     InvalidChar,
     BchUncorrectable,
@@ -65,6 +66,7 @@ enum ErrorVariantName {
     CrossChunkHashMismatch,
     UnsupportedVersion,
     ReservedBitsSet,
+    VersionDisagrees,
     InvalidPolicyIdStubCount,
     InvalidPathIndicator,
     PathTooDeep,
@@ -88,17 +90,19 @@ impl ErrorVariantName {
         match self {
             Self::InvalidHrp => "invalid HRP",
             Self::MixedCase => "mixed case",
+            Self::InvalidSymbol => "invalid five-bit symbol",
             Self::InvalidStringLength => "invalid data-part length",
             Self::InvalidChar => "invalid character",
             Self::BchUncorrectable => "BCH uncorrectable",
-            Self::UnsupportedCardType => "unsupported card type",
+            Self::UnsupportedCardType => "mk1 type",
             Self::MalformedPayloadPadding => "malformed payload padding",
             Self::ChunkSetIdMismatch => "chunk_set_id mismatch",
             Self::ChunkedHeaderMalformed => "chunked-header malformed",
             Self::MixedHeaderTypes => "mixed string-layer header types",
             Self::CrossChunkHashMismatch => "cross-chunk integrity hash mismatch",
-            Self::UnsupportedVersion => "unsupported version",
-            Self::ReservedBitsSet => "reserved bits set",
+            Self::UnsupportedVersion => "mk1 version",
+            Self::ReservedBitsSet => "mk1: reserved bits",
+            Self::VersionDisagrees => "mk1: the strings say version",
             Self::InvalidPolicyIdStubCount => "policy_id_stub_count must be >= 1",
             Self::InvalidPathIndicator => "invalid path indicator byte",
             Self::PathTooDeep => "path too deep",
@@ -121,6 +125,9 @@ impl ErrorVariantName {
 /// "must-have-negative-vector" check; returning `None` requires coverage.
 fn is_exempt(variant: &ErrorVariantName) -> Option<&'static str> {
     match variant {
+        ErrorVariantName::InvalidSymbol => Some(
+            "encoder-only: raw symbols are checked in the BCH encoder unit test. Decoding maps alphabet characters to five-bit values.",
+        ),
         ErrorVariantName::CardPayloadTooLarge => Some(
             "encoder-only: emitted from `split_into_chunks` (chunk.rs); not \
              reachable via `decode`'s string-input path because chunked input \

@@ -119,12 +119,11 @@ impl Gf1024 {
 /// `ζ` is `Y` itself, encoded as `(0, 1)` in `(lo, hi)` form. Used in
 /// tests to verify the field relation `ζ² = ζ + 1`; the runtime
 /// arithmetic uses [`BETA`] and [`GAMMA`] directly.
+///
+/// `ZETA` and the two `generator_polynomial_*` functions below are test-only:
+/// they are the DERIVATION of the packed `GEN_*` constants in `bch.rs`, kept so
+/// a future reader can see where those u128s come from.
 #[cfg(test)]
-/// Retained deliberately: `ZETA` and the two `generator_polynomial_*` functions
-/// below are the DERIVATION of the packed `GEN_*` constants in `bch.rs`. Nothing
-/// calls them now that `mk`'s constant-specific tests are gone, but they are the
-/// only record of where those u128s come from — and a future reader cannot
-/// reconstruct that from the packed values.
 #[allow(dead_code)]
 const ZETA: Gf1024 = Gf1024 { lo: 0, hi: 1 };
 

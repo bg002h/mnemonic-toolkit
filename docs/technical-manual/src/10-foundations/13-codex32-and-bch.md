@@ -79,7 +79,7 @@ The cleanest way to convince yourself the BCH math is concrete: walk through a s
 | Separator | `1` |
 | Data symbols | `yqpqqxqq` |
 | Check symbols | `8xtwhw4xwn4qh` |
-| Full card | `md1yqpqqxqq8xtwhw4xwn4qh` |
+| Full card | `md1pqqgqpsqw3qj3kpgceney` |
 
 Each character (data + check) is one GF(32) symbol. The decoder:
 

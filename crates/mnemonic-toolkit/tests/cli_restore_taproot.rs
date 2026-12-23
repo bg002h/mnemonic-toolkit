@@ -409,7 +409,7 @@ fn build_at_in_both_descriptor(
 /// `tr(<internal_key>, <tag>(k, <leaf_indices>))`, built directly. The
 /// `@-in-both` builder above passes `InternalKey::Slot(0)`; the F-642 Liana
 /// refusal test passes `InternalKey::LianaUnspendable` (md-codec 0.46.0 wire
-/// kind 1, which `chunk::split` encodes at wire version 8).
+/// kind 1, which `chunk::split` encodes at wire version 1).
 fn build_tr_leaf_descriptor(
     internal_key: md_codec::tree::InternalKey,
     n: u8,
@@ -573,8 +573,8 @@ fn liana_unspendable_internal_key_refuses_not_nums() {
     );
     assert_eq!(
         d.wire_version(),
-        8,
-        "a Liana tree must encode at wire version 8"
+        1,
+        "a Liana tree must encode at wire version 1"
     );
     let chunks = md_codec::chunk::split(&d).expect("split Liana md1");
     Command::cargo_bin("mnemonic")
@@ -584,8 +584,11 @@ fn liana_unspendable_internal_key_refuses_not_nums() {
         .code(2)
         .stdout(predicate::str::contains("tr(").not())
         .stderr(
-            predicate::str::contains("Liana unspendable internal key")
-                .and(predicate::str::contains("md descriptor --network")),
+            predicate::str::contains(
+                "this md1 carries a Liana unspendable internal key — the toolkit cannot \
+                 render it yet, and substituting",
+            )
+            .and(predicate::str::contains("md descriptor --network")),
         );
 }
 

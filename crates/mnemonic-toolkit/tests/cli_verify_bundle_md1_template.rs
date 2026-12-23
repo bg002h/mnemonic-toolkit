@@ -224,9 +224,9 @@ fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
     // elided-unresolvable origin (MissingExplicitOrigin) → report the decode error →
     // never "OK" (SPEC INV-5), before AND after Facet 1.
     const SS_MD1_ORIGIN: &[&str] = &[
-        "md1f9xlxpqpqpmvyyyqqcy2pdqhp5gmug4gy80cpxatjnpdtxhjvyuds54ar44wuc0a34",
-        "md1f9xlxpq036ekkrhtkv6grq7qcua7ej7xusqaaq2qptxulyg808qnqjq8s570kd4kkd",
-        "md1f9xlxpqsz3h36nf43a3dytlcf6saj9lwz9gc9uag7ce95hlcqu95t5qpd0qs94",
+        "md1pnj5qqsqyq8dssssqrq3g95zux3r03z4qsalqym4w2v94v67fsn3s2hdsj6ktpeutw",
+        "md1pnj5qqs878tx6cwawenfqvrcrrnhmxtcmjqrh5pgq9vmnu3qauuzgz2pz0k8gevpd6",
+        "md1pnj5qqs2q2x782dxk8k9530lp82rkghacg4rqhn4rmrykjllqqf0tcsj2hjz5cd",
     ];
     let mut d = md_codec::chunk::reassemble(SS_MD1_ORIGIN).expect("decode keyed wsh(pk) card");
     d.tlv.pubkeys = None; // → keyless template (fits a single non-chunked string)

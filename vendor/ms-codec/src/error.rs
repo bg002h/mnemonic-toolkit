@@ -72,9 +72,16 @@ pub enum Error {
     },
     /// The OS CSPRNG could not fill the buffer (`getrandom` failed closed).
     RandomnessUnavailable,
-    /// Reserved-prefix byte was not 0x00 (SPEC §4 rule 8).
-    ReservedPrefixViolation {
-        /// The non-zero prefix byte that was observed.
+    /// The content names a version this release does not read (the top 5 bits of the
+    /// first content byte).
+    UnknownVersion {
+        /// The version that was observed.
+        got: u8,
+    },
+    /// The content names a kind this release does not read (the low 3 bits of the
+    /// first content byte).
+    UnknownKind {
+        /// The kind that was observed.
         got: u8,
     },
     /// Total string length was outside the v0.1 emittable set (SPEC §4 rule 9).
@@ -94,8 +101,9 @@ pub enum Error {
         got: usize,
     },
     /// BCH error-correction (`bch_decode`) reported the input is uncorrectable
-    /// — the number of symbol errors exceeds the regular code's `t = 4`
-    /// correction capacity (singleton bound `d = 8`). Surfaced by
+    /// within the supported modes: up to four substitutions, or up to eight
+    /// `?`-marked erasures, never both. The actual number of damaged symbols is
+    /// unknown. Surfaced by
     /// [`crate::decode_with_correction`] when `bch_decode::decode_regular_errors`
     /// returns `None`, or when a post-correction re-verification step fails
     /// (catches pathological 5+-error patterns that fool the decoder into
@@ -108,6 +116,18 @@ pub enum Error {
     TooManyErrors {
         /// Singleton bound for the BCH regular code (always 8).
         bound: u8,
+    },
+    /// The string is uncorrectable AND its length is no card length for the kind
+    /// its prefix reads as (Daybreak MS1-W4): a character is extra or missing.
+    /// Surfaced by [`crate::correct_checksum`] and [`crate::decode_with_correction`]
+    /// where they would otherwise return [`Error::TooManyErrors`]; the length is
+    /// asked only after correction fails, so a prefix substitution that makes a
+    /// right length look wrong still repairs.
+    NoCardLength {
+        /// The string's length as typed.
+        got: usize,
+        /// The card lengths for the kind the string reads as (ascending).
+        allowed: &'static [usize],
     },
 
     // --- v0.2 K-of-N share variants (SPEC_ms_v0_2_kofn §2) ---
@@ -223,10 +243,15 @@ impl fmt::Display for Error {
                 "tag {:?} does not name the kind the prefix byte 0x{prefix:02x} carries; refusing rather than reading one kind as another",
                 String::from_utf8_lossy(tag)
             ),
-            Error::RandomnessUnavailable => write!(f, "the OS random source is unavailable; no preimage was produced"),
-            Error::ReservedPrefixViolation { got } => {
-                write!(f, "reserved-prefix byte was 0x{:02x}, expected 0x00", got)
-            }
+            Error::RandomnessUnavailable => write!(f, "the OS random source is unavailable. No result was produced"),
+            Error::UnknownVersion { got } => write!(
+                f,
+                "ms1 version {got} is not one this release reads (it reads 0)"
+            ),
+            Error::UnknownKind { got } => write!(
+                f,
+                "ms1 kind {got} is not one this release reads (it reads 0, 2, 3)"
+            ),
             Error::UnexpectedStringLength { got, allowed } => {
                 write!(f, "string length {} outside v0.1 set {:?}", got, allowed)
             }
@@ -237,8 +262,23 @@ impl fmt::Display for Error {
                 got,
                 expected
             ),
-            Error::TooManyErrors { bound } => {
-                write!(f, "more than {} errors; uncorrectable", bound)
+            Error::TooManyErrors { bound: _ } => write!(
+                f,
+                "uncorrectable: repair fixes up to 4 changed characters, or up to 8 characters marked '?' at known positions, not both"
+            ),
+            Error::NoCardLength { got, allowed } => {
+                let list = match allowed {
+                    [] => String::new(),
+                    [only] => only.to_string(),
+                    [init @ .., last] => format!(
+                        "{} or {last}",
+                        init.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ")
+                    ),
+                };
+                write!(
+                    f,
+                    "{got} characters is not a length this card can have ({list}): a character is extra or missing (look for a correction mark)"
+                )
             }
             Error::InvalidShareCount { k, n } => write!(
                 f,

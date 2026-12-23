@@ -321,9 +321,9 @@ const PREFLIP_MK1: &[&str] = &[
     "mk1qpg2shpp5nykk78g44wvx4ttk3jwrtg9zvkvevqf3mdfxd7nlzpzg9uk4f0m4kfyvy3du74ewl27m",
 ];
 const PREFLIP_MD1: &[&str] = &[
-    "md1fr7t0pqpqztvyyyvpsqtgrnchdq592pzhz47jmhnyushpvnthmqfuygcj9luxuqx",
-    "md1fr7t0pq25f7fmpfputrh78437r3krpf3j0l07wwqpkmfxfdduws60j3lk52ux2tp",
-    "md1fr7t0pqjk4es64dw6xfcddq5fjen9spx8d4yeh60ugyfqhj64qqf7w73e4vp2f7x",
+    "md1plvlvqsqyqfdsss3sxqpdqw0za5zs4gy2u2h6tw7vnjzu9jdwlveu23rnl9kx43a",
+    "md1plvlvqsy238e8v9y83vwlc7k8cwxcv9xxflaleecqxmdye94h36af5rp9h5wwxn9",
+    "md1plvlvqsg26hxr244mge8p45z3xtxvkqycak5nxlfl3q3yz7t25qs4gxayz2peq08",
 ];
 const PREFLIP_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 
@@ -424,7 +424,7 @@ fn flip4_preflip_elided_shwpkh_bundle_fails_verify_as_byte_mismatch() {
 // live) — so ONLY cli_template_from_tree stops it.
 // ============================================================================
 
-const FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1: &str = "md1fn3lnqqpqqqxqqzltp2wcfn0fqa";
+const FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1: &str = "md1p3mwlsqqyqqqcqwhrtxhr06ja7k";
 
 /// restore.rs:1645 guard — a keyless sh(wpkh) template md1 does NOT route to
 /// `run_singlesig_template_completion` and NEVER reaches `canonical_fallback`

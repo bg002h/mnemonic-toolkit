@@ -705,8 +705,8 @@ fn walk_tr(
     //
     // md-codec 0.46.0 replaced the `is_nums`/`key_index` pair with
     // `InternalKey`: NUMS -> `NumsPoint`, a key -> `Slot(idx)`. This parser
-    // never emits `LianaUnspendable` (wire version 8) -- that kind is spelled
-    // only by md-codec's own compose/encode path, not by a miniscript walk.
+    // never emits `LianaUnspendable` -- that kind is spelled only by
+    // md-codec's own compose/encode path, not by a miniscript walk.
     let internal_key_str = t.internal_key().to_string();
     let internal_key = if internal_key_str == NUMS_XONLY_HEX {
         md_codec::tree::InternalKey::NumsPoint

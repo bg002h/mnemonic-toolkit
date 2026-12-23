@@ -376,3 +376,39 @@ pub mod argv_spellings {
             .any(|w| e.contains(&w.iter().collect::<String>()))
     }
 }
+
+/// `mt repair` is hidden and deprecated (mnemonic-toolkit
+/// `design/SPEC_repair_move.md` §6.1, H-mt). Once it has parsed it prints one
+/// note on stderr: after decision 1f's notice (never first) and before the
+/// write-failure line (which stays last, out.rs S1). Rows that pin `mt
+/// repair`'s stderr go through [`repair_note::strip`].
+#[allow(dead_code)]
+pub mod repair_note {
+    /// The note, exactly.
+    pub const NOTE: &str = "note: `mt repair` is deprecated and will be removed in a later \
+        release; use `mnemonic repair --mt1`, which reads the same input and exits the same way.";
+
+    /// `stderr` without the note's line. Panics unless the note appears once,
+    /// as a whole line, and is followed by nothing or by the one
+    /// write-failure line.
+    pub fn strip(stderr: &str) -> String {
+        assert_eq!(
+            stderr.matches(NOTE).count(),
+            1,
+            "the deprecation note appears exactly once:\n{stderr}"
+        );
+        let line = format!("{NOTE}\n");
+        let at = stderr
+            .find(&line)
+            .unwrap_or_else(|| panic!("the note is a whole line:\n{stderr}"));
+        let after = &stderr[at + line.len()..];
+        assert!(
+            after.is_empty()
+                || (after.starts_with("mt: cannot write the output:")
+                    && after.matches('\n').count() == 1
+                    && after.ends_with('\n')),
+            "only the write-failure line may follow the note:\n{stderr}"
+        );
+        format!("{}{}", &stderr[..at], after)
+    }
+}

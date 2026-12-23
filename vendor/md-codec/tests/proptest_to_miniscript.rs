@@ -1033,7 +1033,8 @@ fn p8_encode_accepts_k_equal_n_boundary() {
 /// Coverage preservation: now that the encoder REFUSES k>n, the decode-side
 /// `KGreaterThanN` reject (`tree.rs` Multi/Thresh arms) is no longer reachable
 /// via encode-then-decode. This frozen wire payload is the exact pre-gate output
-/// of `encode_payload(wsh(multi(3,@0,@1)))` (captured 2026-06-12) — it pins that a
+/// of `encode_payload(wsh(multi(3,@0,@1)))` (captured 2026-06-12, its header
+/// re-written for md1 version 1) — it pins that a
 /// corrupt/hostile card whose multi field carries k>n still decodes to a clean
 /// `KGreaterThanN` (never a wrong descriptor, never a panic). If the wire format
 /// changes, regenerate by encoding the same tree before the gate (or assert the
@@ -1041,9 +1042,9 @@ fn p8_encode_accepts_k_equal_n_boundary() {
 #[test]
 fn p8_decode_still_rejects_k_greater_than_n() {
     let bytes = [
-        0xa0, 0x4e, 0x39, 0x52, 0xce, 0xf9, 0x6f, 0x9a, 0xf9, 0xe0, 0x01, 0x82, 0x18, 0x41, 0x40,
+        0x0a, 0x13, 0x8e, 0x54, 0xb3, 0xbe, 0x5b, 0xe6, 0xbe, 0x78, 0x00, 0x60, 0x86, 0x10, 0x50,
     ];
-    let err = decode_payload(&bytes, 114).expect_err("decode must reject the k>n wire payload");
+    let err = decode_payload(&bytes, 116).expect_err("decode must reject the k>n wire payload");
     assert!(
         matches!(err, Error::KGreaterThanN { k: 3, n: 2 }),
         "expected KGreaterThanN, got {err:?}"

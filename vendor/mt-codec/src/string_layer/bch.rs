@@ -20,12 +20,13 @@
 //! NUMS-derived target residues ([`crate::consts::MT_REGULAR_CONST`] /
 //! [`crate::consts::MT_LONG_CONST`]).
 //!
-//! This file exposes no top-level `encode_string` / `decode_string`: `mt1`'s
-//! header lives at the 5-bit symbol layer as **one 11-symbol header on every
-//! string** (`string_layer/header.rs`). An earlier version of this comment
-//! described a `SingleString`/`Chunked` split with 2- and 8-symbol headers —
-//! a shape `mt1` does not have and never shipped, since the operator's ruling
-//! removed the `chunked` bit in favour of per-field symbol alignment.
+//! This file exposes `encode_5bit_to_string` and `decode_string`, the top-level
+//! string entry points. `mt1`'s header lives at the 5-bit symbol layer as **one
+//! 11-symbol header on every string** (`string_layer/header.rs`). An earlier
+//! version of this comment described a `SingleString`/`Chunked` split with 2-
+//! and 8-symbol headers — a shape `mt1` does not have and never shipped, since
+//! the operator's ruling removed the `chunked` bit in favour of per-field symbol
+//! alignment.
 
 use super::bch_decode;
 use crate::consts::{HRP, MT_LONG_CONST, MT_REGULAR_CONST};
@@ -562,6 +563,16 @@ pub fn encode_5bit_to_string(data_5bit: &[u8]) -> Result<String, crate::Error> {
             return Err(Error::InvalidStringLength(long_total));
         }
     };
+
+    if let Some(position) = data_5bit
+        .iter()
+        .position(|&v| usize::from(v) >= ALPHABET.len())
+    {
+        return Err(Error::InvalidSymbol {
+            position,
+            value: data_5bit[position],
+        });
+    }
 
     let checksum: Vec<u8> = match code {
         BchCode::Regular => bch_create_checksum_regular(HRP, data_5bit).to_vec(),

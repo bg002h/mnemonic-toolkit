@@ -190,7 +190,9 @@ fn raw_wrong_length_fails_closed_every_length() {
         assert!(
             matches!(
                 &r,
-                Err(Error::TooManyErrors { .. }) | Err(Error::UnexpectedStringLength { .. })
+                Err(Error::TooManyErrors { .. })
+                    | Err(Error::UnexpectedStringLength { .. })
+                    | Err(Error::NoCardLength { .. })
             ),
             "len={len}: a deleted symbol must fail closed (got {r:?})"
         );

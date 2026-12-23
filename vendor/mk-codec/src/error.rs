@@ -31,6 +31,13 @@ pub enum Error {
     #[error("mixed case in input string")]
     MixedCase,
 
+    /// A caller passed a non-five-bit symbol to the raw BCH encoder.
+    #[error("invalid five-bit symbol at data-part offset {position}")]
+    InvalidSymbol {
+        /// Zero-based offset in the supplied symbols. Do not echo the data.
+        position: usize,
+    },
+
     /// Input string's data-part length is not a valid mk1 length:
     /// either below the regular-code minimum (14 5-bit symbols), in the
     /// reserved-invalid 94–95 gap between regular and long codes, or
@@ -65,7 +72,7 @@ pub enum Error {
 
     /// Chunk-header card-type byte is not in {0x00 SingleString, 0x01 Chunked}.
     /// The 5-bit type field's reserved range 0x02..=0x1F MUST be rejected.
-    #[error("unsupported card type: 0x{0:02x}")]
+    #[error("mk1 type {0} is not one this release reads (it reads 0, 1)")]
     UnsupportedCardType(u8),
 
     /// 5-bit payload symbols, after BCH verification, do not byte-align
@@ -104,13 +111,22 @@ pub enum Error {
 
     // ── Bytecode-layer errors (after string-layer reassembly) ────────────────
     /// Bytecode-header version != 0 in v0.1.
-    #[error("unsupported version: {0}")]
+    #[error("mk1 version {0} is not one this release reads (it reads 0)")]
     UnsupportedVersion(u8),
 
     /// A reserved bit in the bytecode header was set (bits 0, 1, 3 in v0.1;
     /// bit 2 is the fingerprint flag and is allowed).
-    #[error("reserved bits set in bytecode header")]
+    #[error("mk1: reserved bits are not 0")]
     ReservedBitsSet,
+
+    /// The version on the strings and the version in their content differ.
+    #[error("mk1: the strings say version {outer} and their content says version {inner}")]
+    VersionDisagrees {
+        /// The version in the string headers.
+        outer: u8,
+        /// The version in the first content byte.
+        inner: u8,
+    },
 
     /// `policy_id_stub_count == 0`. The spec requires ≥ 1.
     #[error("policy_id_stub_count must be >= 1")]
@@ -258,7 +274,7 @@ mod tests {
             ),
             (
                 Error::UnsupportedCardType(0x05),
-                "unsupported card type: 0x05",
+                "mk1 type 5 is not one this release reads (it reads 0, 1)",
             ),
             (
                 Error::ChunkedHeaderMalformed("total_chunks = 0".into()),
@@ -268,7 +284,10 @@ mod tests {
                 Error::InvalidXpubPublicKey("malformed compressed point".into()),
                 "invalid xpub public key: malformed compressed point",
             ),
-            (Error::UnsupportedVersion(1), "unsupported version: 1"),
+            (
+                Error::UnsupportedVersion(1),
+                "mk1 version 1 is not one this release reads (it reads 0)",
+            ),
             (
                 Error::InvalidPathIndicator(0x16),
                 "invalid path indicator byte: 0x16",
@@ -335,7 +354,7 @@ mod tests {
     fn static_variants_render() {
         assert_eq!(
             format!("{}", Error::ReservedBitsSet),
-            "reserved bits set in bytecode header",
+            "mk1: reserved bits are not 0",
         );
         assert_eq!(
             format!("{}", Error::CrossChunkHashMismatch),

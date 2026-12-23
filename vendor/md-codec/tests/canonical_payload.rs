@@ -290,7 +290,7 @@ fn assert_wrong_bits_not_silently_ok(d: &Descriptor, bytes: &[u8], wrong_bits: u
 
 #[test]
 fn kat5_total_bits_is_load_bearing() {
-    let d = cell_7_wsh_2of3_full();
+    let d = cell_1_wpkh_template_only();
     let (bytes, total_bits) = d.canonical_payload_bytes().expect("encodes");
 
     // The fixture is bit-unaligned (trailing zero-pad bits exist in the final

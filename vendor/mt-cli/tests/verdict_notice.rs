@@ -322,7 +322,7 @@ fn bh1119_mt_g_verify_missing_transaction_prints_no_ok() {
     );
     assert_eq!(
         e.lines().next().unwrap_or(""),
-        "mt verify: REFUSED — §1.1, cannot read /nonexistent/x.hex"
+        "mt verify: REFUSED — §1.1, cannot read the --transaction file"
     );
 }
 

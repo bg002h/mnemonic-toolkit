@@ -86,7 +86,7 @@ fn inspect_well_over_93_symbol_md1_exits_2() {
 #[test]
 fn inspect_in_domain_md1_does_not_trip_length_cap() {
     const VALID_MD1_CHUNK0: &str =
-        "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+        "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     // 64 data symbols — well under the 93 ceiling.
     assert!(VALID_MD1_CHUNK0.len() - 3 <= 93);
     bin()

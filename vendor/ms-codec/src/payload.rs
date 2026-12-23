@@ -30,16 +30,11 @@ impl PayloadKind {
 
 /// v0.1 payload.
 ///
-/// **Caller-wrap contract (SPEC v0.9.0 §1 item 2):** the `Vec<u8>` inside
-/// `Payload::Entr` is NOT zeroize-wrapped — widening the public type to
-/// `Zeroizing<Vec<u8>>` is a breaking change deferred indefinitely per
-/// SPEC §3 OOS-2. Callers MUST wrap the byte buffer at the use site
-/// (e.g., `let bytes = Zeroizing::new((*p.as_bytes()).to_vec());`)
-/// so that the secret-material lifetime ends with a scrubbed drop.
-/// ms-codec internally minimizes the un-scrubbed lifetime: encode + decode
-/// path locals are `Zeroizing<Vec<u8>>`; only the public `Payload::Entr`
-/// boundary is unwrapped.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Owned bytes are scrubbed on drop (enum-level `zeroize::ZeroizeOnDrop`), and `Debug` never prints
+/// them. Borrow with [`Self::as_bytes`], or transfer ownership with [`Self::into_entropy`] /
+/// [`Self::into_preimage`], which hand the same allocation to a wiping owner. Callers remain
+/// responsible for any copies they make; a by-value `match` that moves a field out no longer compiles.
+#[derive(Clone, PartialEq, Eq, zeroize::ZeroizeOnDrop)]
 #[non_exhaustive]
 pub enum Payload {
     /// A hashlock preimage, exactly 32 bytes; scrubbed on drop (SPEC_ms_hashlock §3).
@@ -53,17 +48,11 @@ pub enum Payload {
     /// FIPS-style entropy-quality checks would slow encoding and provide false
     /// assurance — they cannot detect attacker-supplied "pseudo-random" seeds
     /// crafted to pass standard randomness tests. See SPEC §3.6.
-    ///
-    /// **Caller-wrap reminder:** wrap this `Vec<u8>` in `Zeroizing` at the
-    /// use site so it scrubs on drop. ms-codec cannot wrap this for you
-    /// without a breaking public-API change.
     Entr(Vec<u8>),
     /// BIP-39 mnemonic entropy with wordlist language tag. On-wire payload:
     /// `[0x02][language_byte][entropy:N]` where `language_byte` indexes into
     /// `consts::MNEM_LANGUAGE_NAMES` (0 = English, 1 = Japanese, …, 9 = Portuguese).
     /// Entropy length MUST be in {16, 20, 24, 28, 32} bytes.
-    ///
-    /// **Caller-wrap reminder:** wrap `entropy` in `Zeroizing` at the use site.
     Mnem {
         /// BIP-39 wordlist language index (0..=9).
         language: u8,
@@ -72,7 +61,38 @@ pub enum Payload {
     },
 }
 
+impl std::fmt::Debug for Payload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Payload")
+            .field("kind", &self.kind())
+            .field("bytes", &"[REDACTED]")
+            .finish()
+    }
+}
+
 impl Payload {
+    /// Transfer ownership of seed entropy, keeping the allocation and its wipe-on-drop guarantee.
+    /// `Some((bytes, None))` for Entr, `Some((bytes, Some(language_byte)))` for Mnem, `None` for a
+    /// hashlock preimage (never seed entropy).
+    pub fn into_entropy(mut self) -> Option<(zeroize::Zeroizing<Vec<u8>>, Option<u8>)> {
+        match &mut self {
+            Self::Entr(bytes) => Some((zeroize::Zeroizing::new(std::mem::take(bytes)), None)),
+            Self::Mnem { language, entropy } => Some((
+                zeroize::Zeroizing::new(std::mem::take(entropy)),
+                Some(*language),
+            )),
+            Self::Preimage(_) => None,
+        }
+    }
+
+    /// Transfer a hashlock preimage into a wiping owner; `None` for a seed payload.
+    pub fn into_preimage(mut self) -> Option<zeroize::Zeroizing<[u8; 32]>> {
+        match &mut self {
+            Self::Preimage(x) => Some(std::mem::take(x)),
+            _ => None,
+        }
+    }
+
     /// Validate the payload's intrinsic structure (byte length for Entr/Mnem;
     /// language code range for Mnem).
     /// Encoder MUST call this before emitting; decoder calls it after extracting
@@ -92,15 +112,16 @@ impl Payload {
                 Ok(())
             }
             Payload::Mnem { language, entropy } => {
-                if *language >= 10 {
-                    return Err(Error::MnemUnknownLanguage(*language));
-                }
+                // The length of the kind before the fields of the kind (R69).
                 if !VALID_ENTR_LENGTHS.contains(&entropy.len()) {
                     return Err(Error::PayloadLengthMismatch {
                         tag: *Tag::ENTR.as_bytes(),
                         expected: VALID_ENTR_LENGTHS,
                         got: entropy.len(),
                     });
+                }
+                if *language >= 10 {
+                    return Err(Error::MnemUnknownLanguage(*language));
                 }
                 Ok(())
             }

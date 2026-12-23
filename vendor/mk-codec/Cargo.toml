@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mk-codec"
-version = "0.6.0"
+version = "0.7.0"
 build = false
 autolib = false
 autobins = false
@@ -111,33 +111,27 @@ name = "vectors"
 path = "tests/vectors.rs"
 
 [[test]]
+name = "versioning"
+path = "tests/versioning.rs"
+
+[[test]]
 name = "xpub_compact_external_oracle"
 path = "tests/xpub_compact_external_oracle.rs"
 
-[dependencies.bech32]
-version = "0.11"
-
-[dependencies.bitcoin]
-version = "0.32"
+[dependencies]
+bech32 = "0.11"
+bitcoin = "0.32"
+thiserror = "2.0"
 
 [dependencies.serde_json]
 version = "1"
 optional = true
 
-[dependencies.thiserror]
-version = "2.0"
-
-[dev-dependencies.hex]
-version = "0.4"
-
-[dev-dependencies.proptest]
-version = "1"
-
-[dev-dependencies.serde_json]
-version = "1"
-
-[dev-dependencies.sha2]
-version = "0.10"
+[dev-dependencies]
+hex = "0.4"
+proptest = "1"
+serde_json = "1"
+sha2 = "0.10"
 
 [dev-dependencies.strum]
 version = "0.26"

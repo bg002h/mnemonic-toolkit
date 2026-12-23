@@ -45,10 +45,10 @@
       "xpub": "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR"
     }
   ],
-  "md1_encoding_id": "16c093061faec4f6e9f0b3702744120b",
+  "md1_encoding_id": "62292520497ca70a9a339f77a2b77d9c",
   "name": "keyed_compose_tr_hash_leaf",
   "path": null,
   "template": "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*),and_v(v:pk(@2/48'/0'/2'/3'/<0;1>/*),and_v(v:sha256(a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8),after(1893456000)))})",
-  "wallet_descriptor_template_id": "b5889e1f6e30680945a8d8533c35a08e",
-  "wallet_policy_id": "3d15439976b5b45fd86f1eaacb558761"
+  "wallet_descriptor_template_id": "f065b146b55fde8bf4ba16abf4df7776",
+  "wallet_policy_id": "51b04372e72b11064b97ed216b1de94e"
 }

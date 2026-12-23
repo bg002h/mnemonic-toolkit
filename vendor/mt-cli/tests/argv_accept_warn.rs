@@ -414,12 +414,7 @@ fn mt_argv_aw_12_in_value_used_and_warned() {
         "mt decode",
     );
     assert!(r.err.starts_with(&h), "got:\n{}\nwant head:\n{h}", r.err);
-    assert!(
-        r.err
-            .contains("cannot read the --in value (argument 4, 87 characters)"),
-        "{}",
-        r.err
-    );
+    assert!(r.err.contains("cannot read the --in file"), "{}", r.err);
     assert_eq!(r.err.matches(PURGE).count(), 1, "{}", r.err);
     assert!(!r.err.contains("as below"), "{}", r.err);
     assert_no_echo(&fx.s[0], &r.err, "aw_12");
@@ -871,9 +866,8 @@ fn mt_argv_aw_28_verify_transaction_value_warns_with_verify_channel() {
     let h = head(&[warning(5, 444, E_TX_NOT)], &[CH_TX_VERIFY], "mt verify");
     assert!(r.err.starts_with(&h), "got:\n{}\nwant head:\n{h}", r.err);
     assert!(
-        r.err.contains(
-            "mt verify: REFUSED — §1.1, cannot read the --transaction value (argument 5, 444 characters)"
-        ),
+        r.err
+            .contains("mt verify: REFUSED — §1.1, cannot read the --transaction file"),
         "{}",
         r.err
     );
@@ -914,4 +908,57 @@ fn mt_argv_aw_30_repair_dash_beside_argv_material_reads_stdin() {
         "mt repair",
     );
     assert!(r.err.starts_with(&h), "got:\n{}\nwant head:\n{h}", r.err);
+}
+
+/// Duplicate options fail before a verb runs, even for a dense value that
+/// the carrier classifier did not recognise. Keep the purge recipe singular.
+#[test]
+fn conflicting_options_warn_once_for_dense_values_only() {
+    let fx = Fx::new();
+    let dotted = grouped(&fx.s[0], 4, ".");
+    for (value, count) in [
+        ("ordinary.txt", 0),
+        (dotted.as_str(), 1),
+        (fx.s[0].as_str(), 1),
+    ] {
+        for joined in [false, true] {
+            let option = format!("--in={value}");
+            let mut args = vec!["decode", "--in", "first.txt"];
+            if joined {
+                args.push(&option);
+            } else {
+                args.extend(["--in", value]);
+            }
+            let r = fx.run(&args);
+            assert_eq!(r.rc, USAGE);
+            assert!(r.out.is_empty());
+            assert!(r.err.contains("cannot be used multiple times"));
+            assert!(!r.err.contains(value));
+            assert_eq!(r.err.matches(PURGE).count(), count);
+        }
+    }
+}
+
+#[test]
+fn decode_in_dash_reads_stdin_alongside_argv_material() {
+    let fx = Fx::new();
+    let rest = fx.s[1..].join("\n");
+    let r = fx.run_stdin(&["decode", "--offline", "--in", "-", &fx.s[0]], &rest);
+    assert_eq!(r.rc, OK, "{}", r.err);
+    assert_eq!(lines(&r.out), 1);
+    assert_no_echo(&fx.s[0], &r.err, "decode --in -");
+}
+
+/// MT-03 (plant mt03-emptysurface): the purge recipe on the ArgumentConflict path
+/// matches the verb that was typed, not bare `mt`.
+#[test]
+fn conflict_purge_recipe_matches_the_typed_verb() {
+    let fx = Fx::new();
+    // A dotted value is dense but not a recognised carrier, so only the
+    // ArgumentConflict path can warn about it (an `mt1` value is caught earlier).
+    let dotted = grouped(&fx.s[0], 4, ".");
+    let r = fx.run(&["decode", "--in", "first.txt", "--in", dotted.as_str()]);
+    assert_eq!(r.rc, USAGE);
+    assert_eq!(r.err.matches(PURGE).count(), 1, "{}", r.err);
+    assert!(r.err.contains(r"sed -i '/\bmt decode\b/d'"), "{}", r.err);
 }

@@ -1,7 +1,7 @@
-//! Forward-compat tests: unknown TLV tags are skipped/preserved per D6.
+//! Forward-compat tests: an unknown TLV tag is never written, and is refused
+//! on read unless the caller allows it (SPEC_versioning v0.1).
 
 use md_codec::bitstream::BitWriter;
-use md_codec::decode::decode_payload;
 use md_codec::encode::{Descriptor, encode_payload};
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::tag::Tag;
@@ -54,9 +54,10 @@ fn bip84_descriptor_with_unknown_tlv() -> Descriptor {
 }
 
 #[test]
-fn unknown_tlv_round_trip_preserved() {
+fn unknown_tlv_is_refused_by_the_encoder() {
     let d = bip84_descriptor_with_unknown_tlv();
-    let (bytes, total_bits) = encode_payload(&d).unwrap();
-    let d2 = decode_payload(&bytes, total_bits).unwrap();
-    assert_eq!(d.tlv.unknown, d2.tlv.unknown);
+    assert!(matches!(
+        encode_payload(&d),
+        Err(md_codec::Error::UnknownTlv { tag: 0x04 })
+    ));
 }

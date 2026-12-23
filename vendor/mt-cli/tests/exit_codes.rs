@@ -303,7 +303,16 @@ fn assert_named_helper_fails(cli: &str, reason: &str, why: &str) {
         if verb == "encode" {
             assert!(out.starts_with("mt1"), "{why}: encode lost its strings");
         }
-        let prefix = format!("mt: --bitcoin-cli {cli}: ");
+        // A long TMPDIR can make the helper's own path look like a bearer.
+        let prefix = if mt_cli::argv::dense_value(cli) {
+            assert!(!err.contains(cli), "{why}, {verb}: echoed a dense path");
+            format!(
+                "mt: --bitcoin-cli the --bitcoin-cli value (argument 3, {} characters): ",
+                cli.chars().count()
+            )
+        } else {
+            format!("mt: --bitcoin-cli {cli}: ")
+        };
         let named: Vec<&str> = err.lines().filter(|l| l.starts_with(&prefix)).collect();
         assert_eq!(
             named.len(),
@@ -353,6 +362,11 @@ fn a_named_bitcoin_cli_with_no_usable_reply_is_io() {
 /// I2): a NAMED path that does not exist, or cannot be started, is 32.
 #[test]
 fn a_named_bitcoin_cli_that_is_missing_is_io() {
+    assert_named_helper_fails(
+        "/nonexistent/a-long-directory-for-redaction/bitcoin-cli",
+        "could not be started: ",
+        "missing dense path",
+    );
     assert_named_helper_fails(
         "/nonexistent/bitcoin-cli",
         "could not be started: ",

@@ -25,10 +25,10 @@ const P1: &str = "legal winner thank year wave sausage worth useful legal winner
 const P2: &str = "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
 
 const MULTI_MD1_ORIGIN: &[&str] = &[
-    "md1fypsppspqfm67zzqqvpeyy9p0p9cdzxlr9pj9qps4cyst7a0v9dqxjg406uy6llxvywv2quayl75ggm8hqt",
-    "md1fypsppsvlcu6jsa6jdz69hy75rzqkjnyqzvheytfy9mjcppayp9n2lz42cd7ju7kdqa6uzgezf9vwalc8nl",
-    "md1fypspps3j7vgkacswhccv5tpx2s4feevxsd3mta6k0mpf2dw678vsdfa3pu0hswnvwhxsktnd8g86jpq9km",
-    "md1fypsppsu5lw2qhcnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhljyr8edgcxt4mqkq",
+    "md1pawlyqcqyp80tcggqpsxjgg2z7zts6yd7x2ry2qrptsfqha67c26qdy32l4cf4l7vcguc5d0hr0pzj9n7sg",
+    "md1pawlyqcyfl3e49pm4y695twfagxypd9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cjzesj0w9qjxn5",
+    "md1pawlyqcgn9uc3dm3qa03segkzv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdp0ds05qkagcjze",
+    "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 const MULTI_MK1: &[&str] = &[
     "mk1qpfw9tpqqspyhz46hd9c4w4mhp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6ekwcd6phwst0a5u",
@@ -46,9 +46,9 @@ const SS_XPUB: &str = "xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9
 const SS_DESCRIPTOR: &str =
     "wsh(pk([b8688df1/48'/0'/0']xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9iyXaVCJXcZWcVbzttVPdoJpJvYNfBnQeFcunvuxcsKKAwxMw6S5S7s/<0;1>/*))";
 const SS_MD1_ORIGIN: &[&str] = &[
-    "md1f9xlxpqpqpmvyyyqqcy2pdqhp5gmug4gy80cpxatjnpdtxhjvyuds54ar44wuc0a34",
-    "md1f9xlxpq036ekkrhtkv6grq7qcua7ej7xusqaaq2qptxulyg808qnqjq8s570kd4kkd",
-    "md1f9xlxpqsz3h36nf43a3dytlcf6saj9lwz9gc9uag7ce95hlcqu95t5qpd0qs94",
+    "md1pnj5qqsqyq8dssssqrq3g95zux3r03z4qsalqym4w2v94v67fsn3s2hdsj6ktpeutw",
+    "md1pnj5qqs878tx6cwawenfqvrcrrnhmxtcmjqrh5pgq9vmnu3qauuzgz2pz0k8gevpd6",
+    "md1pnj5qqs2q2x782dxk8k9530lp82rkghacg4rqhn4rmrykjllqqf0tcsj2hjz5cd",
 ];
 const SS_MK1: &[&str] = &[
     "mk1qp0a7spqqsqh7lgtujux3r03lcpmpqyqsqygpqyqsqygpqyqsqyqfz9jre8sgup6wlszd6h9xz6kd0ycfcm78tx6cwawc4mc8w8mc22yh64y",

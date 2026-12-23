@@ -63,11 +63,11 @@ fn bip84_single_sig_payload_bit_count() {
         tlv: TlvSection::new_empty(),
     };
     let (_bytes, total_bits) = encode_payload(&d).unwrap();
-    // v0.30: header(5) + path-decl(5+26=31) + use-site(16) + tree(Tag::Wpkh
-    // 6-bit + kiw=0 at n=1) + TLV(0) = 58 bits. kiw drops to 0 (v0.30 §7
+    // v0.30: header(7) + path-decl(5+26=31) + use-site(16) + tree(Tag::Wpkh
+    // 6-bit + kiw=0 at n=1) + TLV(0) = 60 bits. kiw drops to 0 (v0.30 §7
     // formula ⌈log₂(n)⌉ at n=1 is 0); Wpkh tag widened to 6 bits in Phase A.
-    // Net unchanged vs the v0.18 pin of 58.
-    assert_eq!(total_bits, 58);
+    // md1 version 1 widens the header by 2 bits (58 -> 60).
+    assert_eq!(total_bits, 60);
 }
 
 fn bip48_path() -> OriginPath {

@@ -142,7 +142,7 @@ Source: `bg002h/mnemonic-secret/crates/ms-codec/src/error.rs` (10 variants). Dis
 | `TagInvalidAlphabet { got }` | id-field bytes not in the codex32 alphabet (defensive; unreachable after BIP-93 parse). | §II.3 "Tag type". |
 | `UnknownTag { got }` | id is structurally valid but not a member of `RESERVED_TAG_TABLE`. | §II.3 "`RESERVED_TAG_TABLE`". |
 | `ReservedTagNotEmittedInV01 { got }` | id is `seed`, `xprv`, `mnem`, or `prvk` — reserved-not-emitted in v0.1. Lifted to `ToolkitError::FutureFormat` (exit 3) by the toolkit's `From` impl. | §II.3 "`RESERVED_TAG_TABLE`"; only `entr` is emittable in v0.1. |
-| `ReservedPrefixViolation { got }` | Payload prefix byte ≠ `0x00`. | §II.3 "The `0x00` reserved-prefix byte" — v0.2 promotes the byte to a type discriminator. |
+| `UnknownVersion { got }` / `UnknownKind { got }` | The first content byte names a version other than `0`, or a kind other than `0`, `2`, `3`. | §II.3 "The `0x00` reserved-prefix byte" — v0.2 promotes the byte to a type discriminator. |
 | `UnexpectedStringLength { got, allowed }` | Total string length outside `{50, 56, 62, 69, 75}`. This rule rejects every BIP-93 long-code string in v0.1. | §II.3 "Length envelope (5 valid v0.1 lengths)". |
 | `PayloadLengthMismatch { tag, expected, got }` | After stripping the prefix byte, payload length ∉ `{16, 20, 24, 28, 32}` for tag `entr`. | §II.3 "`Payload::Entr` and entropy-length validation". |
 

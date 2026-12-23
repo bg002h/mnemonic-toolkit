@@ -27,78 +27,78 @@ use md_codec::descriptor_to_template;
 /// `(label, md1_wire_string, expected_template)` — frozen against md-cli 0.11.2.
 const CORPUS: &[(&str, &str, &str)] = &[
     // render_wrapper (wpkh leaf / KeyArg), render_key
-    ("wpkh", "md1yqpqqxqq8xtwhw4xwn4qh", "wpkh(@0/<0;1>/*)"),
+    ("wpkh", "md1pqqgqpsqw3qj3kpgceney", "wpkh(@0/<0;1>/*)"),
     // render_wrapper (sh + wsh nesting), render_multi
     (
         "sh_wsh_multi",
-        "md1yppqqxpsscy96gddy0v67f8tp",
+        "md1pqggqpsvyxppgq7zvtnska306s",
         "sh(wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*)))",
     ),
     // render_wrapper (wsh), render_multi (multi)
     (
         "wsh_multi",
-        "md1yppqqxppsg2vlumagltz27le",
+        "md1pqggqpsgvzzsu2rgrgtmydl5x",
         "wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*))",
     ),
     // render_multi (sortedmulti)
     (
         "wsh_sortedmulti",
-        "md1yppqqxppcg2zwgjsnaf20fmv",
+        "md1pqggqpsgwzzsgjdamx9rutn2h",
         "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
     ),
     // render_node Tag::Tr (NUMS literal internal key), render_tap_node,
     // render_multi (multi_a)
     (
         "tr_nums_multi_a",
-        "md1yz80tgggqps8yq3psc6g0fzjxsj620",
+        "md1pq3m66zzqqvp5szyx6a2ulqwlp26s4",
         "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,multi_a(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))",
     ),
     // render_multi (sortedmulti_a) under NUMS taproot
     (
         "tr_nums_sortedmulti_a",
-        "md1yz80tgggqps8ys3psu9rrkfee0tpv2",
+        "md1pq3m66zzqqvp5jzyxw9yf8wq8evkwy",
         "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))",
     ),
     // render_node Tag::Tr (non-NUMS internal key via render_key)
     (
         "tr_nonnums_keypath",
-        "md1yqpqqxqsqgprhfjpjaz6d",
+        "md1pqqgqpsy3xkm3f7hlwgtk",
         "tr(@0/<0;1>/*)",
     ),
     // non-NUMS taproot with a tap-script leaf (render_tap_node leaf + render_node pk)
     (
         "tr_nonnums_leaf",
-        "md1yp80tgggqpsyj5zpmragnq8pn7h",
+        "md1pqfm66zzqqvpy4ygy78p7hx5ea5",
         "tr(@0/<0;1>/*,pk(@1/<0;1>/*))",
     ),
     // pathological: render_binary (or_i), and_v, v: (verify), after, render_multi
     (
         "pathological_or_i",
-        "md1yzfdsssj5qqcyefnfgdsqr6zgqvzzcrfln7t3kzht2u",
+        "md1pqjtvyyy4qqxpx2v62rvqq7sjqrqskne622kjugtdu6",
         "wsh(or_i(and_v(v:pk(@0/<0;1>/*),after(1000000)),multi(2,@1/<0;1>/*,@2/<0;1>/*)))",
     ),
     // render_key with a per-@N use-site-path override (@1 differs)
     (
         "use_site_override",
-        "md1yppqqxppsg2qknq2zc2ktzhwekmddzh",
+        "md1pqggqpsgvzzs95czsk9asumhypvtmyx",
         "wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*))",
     ),
     // render_hash256 (sha256)
     (
         "sha256_leaf",
-        "md1yp80tgggqpsy5e54wsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqgtstwnn9zjd3s7",
+        "md1pqfm66zzqqvp9xd9t5qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzsqdf7x6s82fy8",
         "tr(@0/<0;1>/*,and_v(v:pk(@1/<0;1>/*),sha256(0000000000000000000000000000000000000000000000000000000000000001)))",
     ),
     // render_hash160 (hash160)
     (
         "hash160_leaf",
-        "md1yp80tgggqpsy5e540qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsdjl8890lrfs9z",
+        "md1pqfm66zzqqvp9xd9tcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyd6lr3fj036mqe",
         "tr(@0/<0;1>/*,and_v(v:pk(@1/<0;1>/*),hash160(0000000000000000000000000000000000000001)))",
     ),
     // render_wrapper_chain (`s:`, `snj:` letter chains), older
     (
         "wrapper_chain_thresh",
-        "md1yzfdsssj5qqcy6pz9qu2fey3fnf2wqqqqqjqu5afd8p60nnsc",
+        "md1pqjtvyyy4qqxpxsg3g8zjwfy2v62nsqqqqysdwv004d9xjmsf",
         "wsh(thresh(2,pk(@0/<0;1>/*),s:pk(@1/<0;1>/*),snj:and_v(v:pk(@2/<0;1>/*),older(144))))",
     ),
     // ---------------------------------------------------------------------
@@ -122,12 +122,12 @@ const CORPUS: &[(&str, &str, &str)] = &[
     // itself evidence that the rendered `v:j:` was unparseable.)
     (
         "verify_over_nonzero",
-        "md1ypfdsssj5qqcynx5fg2sajgf7wv98ku5s",
+        "md1pq2tvyyy4qqxpye4z2z5lza46z4279tfw",
         "wsh(and_v(vj:pk(@0/<0;1>/*),pk(@1/<0;1>/*)))",
     ),
     (
         "verify_over_zeronotequal",
-        "md1ypfdsssj5qqcynx53g2smkjr65kprh73r",
+        "md1pq2tvyyy4qqxpye4y2z52r0rms8tl0lz5",
         "wsh(and_v(vn:pk(@0/<0;1>/*),pk(@1/<0;1>/*)))",
     ),
 ];

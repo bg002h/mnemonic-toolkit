@@ -393,11 +393,10 @@ fn parse_header(words: &[u16]) -> Result<ParsedHeader, WcError> {
 
     // H0 fields.
     let mut hr = BitReader::new(&words[0..1]);
-    let _version = hr.read(4).unwrap();
+    let version = hr.read(4).unwrap() as u8;
     let src_code = hr.read(2).unwrap() as u16;
     let has_raid = hr.read(1).unwrap() != 0;
-    let _reserved = hr.read(4).unwrap();
-    let kind = source_kind_from_code(src_code).ok_or(WcError::HeaderCrcMismatch)?;
+    let h0_reserved = hr.read(4).unwrap();
 
     let header_words = header_word_count(has_raid);
     if words.len() < header_words {
@@ -422,16 +421,29 @@ fn parse_header(words: &[u16]) -> Result<ParsedHeader, WcError> {
         return Err(WcError::HeaderCrcMismatch);
     }
 
+    // GEOM C = U(3) | reserved(8).
+    let c = [geom_c];
+    let mut cr = BitReader::new(&c);
+    let u = cr.read(3).unwrap() as u8;
+    let geom_reserved = cr.read(8).unwrap();
+
+    // SPEC_versioning R19: version, then source kind, then reserved bits, on a
+    // header whose CRC holds.
+    if u16::from(version) != H0_VERSION {
+        return Err(WcError::UnsupportedVersion(version));
+    }
+    let kind = source_kind_from_code(src_code).ok_or(WcError::UnknownSourceKind(src_code as u8))?;
+    // The low 10 bits of H1, on a RAID plate.
+    let h1_reserved = if has_raid { words[2] & 0x3FF } else { 0 };
+    if h0_reserved != 0 || h1_reserved != 0 || geom_reserved != 0 {
+        return Err(WcError::ReservedBits);
+    }
+
     // GEOM A+B = payload_bits(16) | t(6).
     let ab = [geom_a, geom_b];
     let mut gr = BitReader::new(&ab);
     let payload_bits = gr.read(16).unwrap() as usize;
     let t = gr.read(6).unwrap() as u8;
-
-    // GEOM C = U(3) | reserved(8).
-    let c = [geom_c];
-    let mut cr = BitReader::new(&c);
-    let u = cr.read(3).unwrap() as u8;
 
     // Sanity: t in range. A corrupt-but-CRC-passing t is astronomically
     // unlikely, but a malformed/hostile word list must not panic downstream.

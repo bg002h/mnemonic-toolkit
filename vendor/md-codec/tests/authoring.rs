@@ -6,7 +6,7 @@ use common::{UNTYPED_CARDS, descriptor_from_tree, keyarg, node2, test_xpubs, tim
 use md_codec::validate::{recorded_origin, zero_delay_warning};
 use md_codec::{Descriptor, Tag, decode_md1_string, encode_payload_unadmitted};
 
-const KEYLESS: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const KEYLESS: &str = "md1pqqgqpsqw3qj3kpgceney";
 
 fn delayed(units: u32) -> Descriptor {
     descriptor_from_tree(

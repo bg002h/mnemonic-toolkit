@@ -166,8 +166,9 @@ impl Engine {
     fn set_check_case(&mut self, c: char) -> Result<(), Error> {
         if !c.is_ascii() {
             Err(Error::InvalidChar(c))
-        } else if c.is_numeric() {
-            // numbers don't affect case, nor are they affected by case
+        } else if !c.is_ascii_alphabetic() {
+            // only letters have a case: a digit, and any other character (which `Fe::from_char`
+            // then refuses as `InvalidChar`, named as typed), neither affects it nor is affected
             Ok(())
         } else {
             let is_lower = c.is_ascii_lowercase();

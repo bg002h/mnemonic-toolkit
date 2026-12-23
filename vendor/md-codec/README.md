@@ -65,7 +65,7 @@ Decode an engraved md1 card and encode it back:
 use md_codec::{decode_md1_string, descriptor_to_template, encode_md1_string};
 
 // A single-string card: `wpkh(@0/<0;1>/*)` with origin m/84'/0'/0'.
-let card = "md1yq802gggqpsqwgtua24e7ssf3";
+let card = "md1pqpm6jzzqqvqlqvrt6fr6t3wd";
 let descriptor = decode_md1_string(card)?;
 println!("template: {}", descriptor_to_template(&descriptor)?);
 
@@ -90,14 +90,14 @@ backup card may have a small number of damaged characters:
 ```rust
 use md_codec::decode_with_correction;
 
-// The card above with one character damaged (`gggq` engraved as `ggqq`).
-let inputs = ["md1yq802ggqqpsqwgtua24e7ssf3"];
+// The card above with one character damaged (`jzzq` engraved as `jz2q`).
+let inputs = ["md1pqpm6jz2qqvqlqvrt6fr6t3wd"];
 let (descriptor, corrections) = decode_with_correction(&inputs)?;
 for c in &corrections {
     println!("chunk {} pos {}: {:?} -> {:?}", c.chunk_index, c.position, c.was, c.now);
 }
 assert_eq!(corrections.len(), 1);
-assert_eq!(md_codec::encode_md1_string(&descriptor)?, "md1yq802gggqpsqwgtua24e7ssf3");
+assert_eq!(md_codec::encode_md1_string(&descriptor)?, "md1pqpm6jzzqqvqlqvrt6fr6t3wd");
 # Ok::<(), md_codec::Error>(())
 ```
 

@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mt-cli"
-version = "0.3.0"
+version = "0.4.1"
 build = false
 autolib = false
 autobins = false
@@ -82,8 +82,16 @@ name = "exit_codes"
 path = "tests/exit_codes.rs"
 
 [[test]]
+name = "gui_schema"
+path = "tests/gui_schema.rs"
+
+[[test]]
 name = "history_purge"
 path = "tests/history_purge.rs"
+
+[[test]]
+name = "in_dash_stdin"
+path = "tests/in_dash_stdin.rs"
 
 [[test]]
 name = "inspect"
@@ -114,12 +122,20 @@ name = "printed_remedies"
 path = "tests/printed_remedies.rs"
 
 [[test]]
+name = "reader_new_key_kinds"
+path = "tests/reader_new_key_kinds.rs"
+
+[[test]]
 name = "refusals"
 path = "tests/refusals.rs"
 
 [[test]]
 name = "repair"
 path = "tests/repair.rs"
+
+[[test]]
+name = "stdio_contract"
+path = "tests/stdio_contract.rs"
 
 [[test]]
 name = "tx_record"
@@ -133,9 +149,13 @@ path = "tests/tx_validity.rs"
 name = "verdict_notice"
 path = "tests/verdict_notice.rs"
 
+[[test]]
+name = "versioning"
+path = "tests/versioning.rs"
+
 [dependencies]
 bitcoin = "0.32"
-mnemonic-io-lib = "0.1.3"
+mnemonic-io-lib = "0.1.5"
 serde_json = "1"
 
 [dependencies.clap]
@@ -143,13 +163,16 @@ version = "4"
 features = ["derive"]
 
 [dependencies.mt-codec]
-version = "0.3.0"
+version = "0.4.1"
 path = "../mt-codec"
 
 [dev-dependencies]
 assert_cmd = "2"
 predicates = "3"
 tempfile = "3"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
 
 [lints.clippy]
 all = "warn"

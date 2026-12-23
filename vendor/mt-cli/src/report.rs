@@ -206,6 +206,17 @@ impl Report {
         node: Option<&Node>,
         claimed: &[(u32, u64, Provenance)],
     ) -> Self {
+        let mut readings = node.map(crate::node::Readings::new);
+        Self::build_with_readings(tx, txid, readings.as_mut(), claimed)
+    }
+
+    pub(crate) fn build_with_readings(
+        tx: &Transaction,
+        txid: &str,
+        mut readings: Option<&mut crate::node::Readings<'_>>,
+        claimed: &[(u32, u64, Provenance)],
+    ) -> Self {
+        let node = readings.as_ref().map(|r| r.node);
         // The operator's network, from the node. With none reachable mt falls
         // back to mainnet and SAYS SO in the row — an address rendered under the
         // wrong HRP is not an address anywhere, and silently showing one is
@@ -220,8 +231,8 @@ impl Report {
         // a guess about *why* the inputs are gone; this answers it exactly.
         // Whether "not found" is informative at all depends on the index.
         // Read BEFORE the own question (architect I-1).
-        let txindex = node.is_some_and(Node::has_txindex);
-        let own = node.map(|n| n.is_confirmed(txid));
+        let txindex = readings.as_deref_mut().is_some_and(|n| n.has_txindex());
+        let own = readings.as_deref_mut().map(|n| n.is_confirmed(txid));
         let already = own == Some(ParentState::Confirmed);
         let own_unanswered = own == Some(ParentState::Unanswered);
         let mut any_unanswered = false;
@@ -239,7 +250,7 @@ impl Report {
         for (idx, i) in tx.input.iter().enumerate() {
             let idx = idx as u32;
             let op = format!("{}:{}", i.previous_output.txid, i.previous_output.vout);
-            match node {
+            match readings.as_deref_mut() {
                 Some(n) => {
                     match n.txout(&i.previous_output.txid.to_string(), i.previous_output.vout) {
                         Utxo::Unspent(sats) => {
@@ -352,11 +363,18 @@ impl Report {
             None
         };
 
-        let status = if already {
+        // For inspect and decode, recheck a provisional DEAD before
+        // telling someone the plate is scrap.
+        let final_own = if any_dead && !already && !own_unanswered {
+            readings.map(|n| n.recheck_own(txid))
+        } else {
+            own
+        };
+        let status = if final_own == Some(ParentState::Confirmed) {
             Status::AlreadyConfirmed
         } else if node.is_none() {
             Status::Unknown
-        } else if own_unanswered {
+        } else if final_own == Some(ParentState::Unanswered) {
             Status::Unanswered
         } else if any_dead {
             Status::Dead
@@ -465,11 +483,12 @@ impl Report {
                 let _ = writeln!(s, "FEE       {}", btc(sats));
             }
             Some((sats, _)) => {
-                let _ = writeln!(
-                    s,
-                    "FEE       {}   (CLAIMED — no input value verified)",
-                    btc(sats)
-                );
+                let qualifier = if self.inputs.iter().any(|(_, _, prov)| prov.is_verified()) {
+                    "at least one input value unverified"
+                } else {
+                    "no input value verified"
+                };
+                let _ = writeln!(s, "FEE       {}   (CLAIMED — {qualifier})", btc(sats));
             }
             None => {
                 let _ = writeln!(

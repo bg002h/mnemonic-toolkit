@@ -13,17 +13,17 @@ use assert_cmd::Command;
 const P: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
-const ST: &[&str] = &["md1fvwrwqqpqqgqpsqqq3uaau4ctxyl7"];
-const MT: &[&str] = &["md1fnepzqqpqggqpsgwzzscgpwnp2wtc989"];
+const ST: &[&str] = &["md1p65tgsqqyqpqqxqq53gxhz8hrtxe5"];
+const MT: &[&str] = &["md1pk73dsqqyppqqxppcg2wvsdx779tpnzy"];
 const WP: &[&str] = &[
-    "md1ft0weqspqqgqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5j59s3jnsrcrhnlagpftrf9aqfy9j6p3r785yl",
-    "md1ft0weqsw0z8v4yslsp8q7nzlkkvym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xc6s5tcemnddc0a",
+    "md1pjk50sgqyqpqqxqqks883w6pg25zz22ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5rfrttp0fch4hy",
+    "md1pjk50sgyeugaj5jr7qyur6vt76esnw4xmrk8qe0yr02mhqrqxshncevms69k357he6px5mlngh0snkz2t7p",
 ];
 const MU: &[&str] = &[
-    "md1f2z66pspqggqpsgwzzshs3eutks2ms6yd7y2uzfwaqcl9pvz58pmltjs9tjrg0g2z0agq0qgsn6fcpf6fp",
-    "md1f2z66psw67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20urqehmwc38kt06k8",
-    "md1f2z66psh7e30f8tpwunu5a8x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emag0zrqnjvlfrtg629zl",
-    "md1f2z66psm5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ru8392dgv50vzh4",
+    "md1pcejqscqyppqqxppcg2z7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4wgdpapgfl4qrtkp22mk9tjyz",
+    "md1pcejqscymtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9flsghecdkgy6lq9q7",
+    "md1pcejqsc2lmx9ayav9mj0jn5uegwmm4s4r09ca2gzst5yk9agjwux8epphg2njh804pugg3n7tekjr5r6qq",
+    "md1pcejqscww3wtcr89csx44yjeexeprfycsm9dhrv3waxk7qqfk9slckgyvf0xg2rc0sr6yzr7flfatm0",
 ];
 
 struct Out {

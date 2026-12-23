@@ -50,7 +50,7 @@ use bitcoin::NetworkKind;
 use bitcoin::bip32::{ChainCode, ChildNumber, DerivationPath, Fingerprint, Xpub};
 use bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
 use mk_codec::bytecode::STANDARD_PATHS;
-use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
+use mk_codec::string_layer::bch::{bytes_to_5bit, decode_string, encode_5bit_to_string};
 use mk_codec::string_layer::chunk::split_into_chunks;
 use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
 use mk_codec::{KeyCard, bytecode::encode_bytecode, derive_chunk_set_id, encode_with_chunk_set_id};
@@ -426,6 +426,7 @@ fn fixtures() -> Vec<FixtureSpec> {
         n20_unexpected_end(),
         n21_trailing_bytes(),
         n23_empty_input(),
+        n24_content_version_differs(),
     ]
 }
 
@@ -623,7 +624,7 @@ fn n6_unsupported_card_type() -> FixtureSpec {
             0x02..=0x1F; decoders MUST reject (SPEC §2.5).",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: vec![s],
-            expected_error: "unsupported card type: 0x02".to_string(),
+            expected_error: "mk1 type 2 is not one this release reads (it reads 0, 1)".to_string(),
             why: "Only types 0x00 (SingleString) and 0x01 (Chunked) are defined in v0.1; \
                 0x02..=0x1F are reserved for future format extensions.",
         }),
@@ -766,42 +767,64 @@ fn n11_cross_chunk_hash_mismatch() -> FixtureSpec {
 }
 
 fn n12_unsupported_version() -> FixtureSpec {
-    // Bytecode header with version=1 (high nibble = 0x1, all flag bits 0
-    // → header byte = 0x10).
-    let mut bytecode = baseline_valid_bytecode();
-    bytecode[0] = 0x10u8;
+    // The strings of a valid card with version 1 in every string header.
+    let strings = wrap_bytecode_in_mk1(&baseline_valid_bytecode(), 0x12345)
+        .iter()
+        .map(|s| {
+            let mut data_5bit = decode_string(s).expect("decode").data().to_vec();
+            data_5bit[0] = 1;
+            encode_5bit_to_string(&data_5bit).expect("encode")
+        })
+        .collect();
     FixtureSpec {
         name: "N12_unsupported_version_v1",
-        description: "Bytecode header has version=1; v0.1 only defines version=0.",
+        description: "String-layer header has version=1; v0.1 only defines version=0.",
         kind: FixtureKind::Negative(NegativeInput {
-            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
-            expected_error: "unsupported version: 1".to_string(),
-            why: "SPEC §3.1 — version field bits 7..4 MUST be 0x0 in v0.1.",
+            input_strings: strings,
+            expected_error: "mk1 version 1 is not one this release reads (it reads 0)".to_string(),
+            why: "SPEC §2.5 — decoders MUST reject unknown versions.",
         }),
     }
 }
 
 fn n13_reserved_bits_set() -> FixtureSpec {
-    // Bytecode header with bit 3 set (header byte = 0x08 — version=0, bit 3=1,
-    // bit 2=0, bit 1=0, bit 0=0). Triggers ReservedBitsSet.
+    // Bytecode header with reserved bit 1 set (header byte = 0x02). Bit 3 is
+    // the low version bit (see N24).
     let mut bytecode = baseline_valid_bytecode();
-    bytecode[0] = 0x08u8;
+    bytecode[0] = 0x02u8;
     // Strip the (now flag-less) origin_fingerprint bytes since bit 2 is
     // unset, otherwise the decoder reads stub_count + stubs + path-from-
     // fp-bytes and gets confused. The baseline has fp-flag set originally;
-    // override to a no-fp shape: header(0x08) + stub_count(1) + stub(4 B)
+    // override to a no-fp shape: header(0x02) + stub_count(1) + stub(4 B)
     // + path indicator + xpub.
-    let mut rebuilt = vec![0x08u8, 0x01u8];
+    let mut rebuilt = vec![0x02u8, 0x01u8];
     rebuilt.extend_from_slice(&[0xCAu8, 0xFEu8, 0xBAu8, 0xBEu8]); // 1 stub
     rebuilt.push(0x03u8); // BIP 84 mainnet std-table indicator
     rebuilt.extend_from_slice(&bytecode[bytecode.len() - 73..]); // xpub_compact tail
     FixtureSpec {
-        name: "N13_reserved_bits_set_bit3",
-        description: "Bytecode header has bit 3 (reserved) set (header byte 0x08).",
+        name: "N13_reserved_bits_set_bit1",
+        description: "Bytecode header has bit 1 (reserved) set (header byte 0x02).",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: wrap_bytecode_in_mk1(&rebuilt, 0x12345),
-            expected_error: "reserved bits set in bytecode header".to_string(),
-            why: "SPEC §3.1 — bits 0, 1, 3 are reserved and MUST be 0 in v0.1.",
+            expected_error: "mk1: reserved bits are not 0".to_string(),
+            why: "SPEC §3.1 — bits 0 and 1 are reserved and MUST be 0 in v0.1.",
+        }),
+    }
+}
+
+fn n24_content_version_differs() -> FixtureSpec {
+    // Content version 1 (header byte bit 3, the low version bit) in strings
+    // of version 0.
+    let mut bytecode = baseline_valid_bytecode();
+    bytecode[0] |= 0x08u8;
+    FixtureSpec {
+        name: "N24_content_version_differs",
+        description: "Content version 1 in strings of version 0.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "mk1: the strings say version 0 and their content says version 1"
+                .to_string(),
+            why: "SPEC §3.1 — the content version MUST be the version on the strings.",
         }),
     }
 }

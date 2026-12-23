@@ -652,17 +652,10 @@ pub enum SetVerify {
     /// (`SPEC_constellation_exit_codes.md` decision 7). Auto-repair still
     /// never applies it (it is not `Blessed`). `reason` is the advisory text.
     IncompleteSet { reason: String },
-    /// F-642: a SINGLE-STRING md1 card whose wire version `got` this build
-    /// cannot read, and which BCH correction (`md_codec::correct_chunks`,
-    /// version-agnostic) DID correct. The correction is kept and reported;
-    /// there is no decoded descriptor behind it. Produced ONLY by
-    /// [`correct_unreadable_md1`], which only `mnemonic repair` calls --
-    /// `repair_card` never returns it, so the auto-repair sites (convert /
-    /// inspect / verify-bundle) never see it and still fail with
-    /// [`RepairError::WireVersionUnsupported`], exactly as before F-642.
-    /// `mnemonic repair` exits 4 on it (VERIFY-ME, ruling 8: nothing past
-    /// BCH verifies it); `md repair` (md-cli 0.19.0) exits 5 on the same card.
-    UnreadableVersion { got: u8 },
+    /// An `md1` set or card the version rule refuses (SPEC_versioning R26,
+    /// R29) which BCH correction did correct. Carried only inside
+    /// [`RepairError::NotRead`], so the auto-repair sites never see it.
+    UnreadableVersion,
 }
 
 #[derive(Debug)]
@@ -712,6 +705,12 @@ pub enum RepairError {
         chunk_index: Option<usize>,
         detail: String,
     },
+    /// The codec names a wrong length: no correction changes a length, so this
+    /// is not a fault found after one. `sentence` is the codec's `Display`.
+    WrongLength {
+        chunk_index: usize,
+        sentence: String,
+    },
     /// Cycle E (`mk1-repair-set-level-reverify`) — SPEC §2 rule 2, the
     /// FUNDS FIX. An mk1 chunk_set_id group is complete-and-consistent
     /// (every index `0..total_chunks` present exactly once) after
@@ -723,16 +722,16 @@ pub enum RepairError {
     /// `--max-indel` search can meaningfully act on, and routing it there
     /// would replace this variant's precise message with the generic
     /// "indel unrecoverable" one.
-    /// F-642: md-codec refused the (corrected) md1 set's WIRE VERSION
-    /// (`md_codec::Error::WireVersionMismatch`). Carved out of
-    /// `PostCorrectionDecodeFailed` so `mnemonic repair` can match it
-    /// structurally and keep a single-string correction
-    /// ([`correct_unreadable_md1`]); its Display is byte-identical to the
-    /// `PostCorrectionDecodeFailed { chunk_index: None }` text it replaced,
-    /// and it routes identically (exit 2, indel trigger), so every other
-    /// caller behaves exactly as before.
-    WireVersionUnsupported {
-        got: u8,
+    /// SPEC_versioning R26-R31: the strings are refused by the version rule
+    /// (an unread version or kind, a reserved bit, content of another version,
+    /// an unknown field). Its Display is the codec's own sentence (R22).
+    /// `outcome` holds the corrected strings when a correction was used, for
+    /// `mnemonic repair` to print (exit 22); `None` when nothing needed
+    /// correction (R28: the plain refusal). Routes as a failed decode (exit 2,
+    /// indel trigger) everywhere else.
+    NotRead {
+        sentence: String,
+        outcome: Option<Box<RepairOutcome>>,
     },
     /// Exit-code spec decision 6 (review C1): a group that needed no
     /// correction is complete but does not decode as a card. Atomic (2,
@@ -849,11 +848,10 @@ impl std::fmt::Display for RepairError {
                 Some(i) => write!(f, "repair: chunk {i} post-correction decode failed: {detail}"),
                 None => write!(f, "repair: post-correction decode failed: {detail}"),
             },
-            RepairError::WireVersionUnsupported { got } => write!(
-                f,
-                "repair: post-correction decode failed: {}",
-                md_codec::Error::WireVersionMismatch { got: *got }
-            ),
+            RepairError::WrongLength { chunk_index, sentence } => {
+                write!(f, "repair: chunk {chunk_index}: {sentence}")
+            }
+            RepairError::NotRead { sentence, .. } => f.write_str(sentence),
             RepairError::NotACard { group, detail } => write!(
                 f,
                 "repair: nothing to correct, but the input ({group}) is not a card: {detail}"
@@ -954,9 +952,9 @@ fn parse_chunk(
 }
 
 /// v0.86.0 (`toolkit-v0860-demote`) — read the md1 chunked-flag bit exactly
-/// as md-codec's own decoder does (`vendor/md-codec/src/chunk.rs:622`:
-/// `symbols.first().map(|s| s & 0x01)`): bit 0 of the first data-part 5-bit
-/// symbol; `0` = non-chunked (no reassembly oracle), `1` = chunked
+/// as md-codec does (SPEC_versioning R15): bit 4 of the SECOND data-part
+/// 5-bit symbol (the first is the version); `0` = non-chunked (no
+/// reassembly oracle), `1` = chunked
 /// (chunked-of-1 or a member of a multi-chunk set — has the oracle).
 ///
 /// `corrected` is the SAME string `md_codec::decode_with_correction` just
@@ -968,7 +966,7 @@ fn parse_chunk(
 /// (never silently leaves an unreadable card `Blessed`).
 fn is_non_chunked_md1(corrected: &str) -> bool {
     match parse_chunk(corrected, 0, CardKind::Md1) {
-        Ok((values, _code)) => values.first().is_none_or(|v| v & 0x01 == 0),
+        Ok((values, _code)) => values.get(1).is_none_or(|v| v & 0x10 == 0),
         Err(_) => true,
     }
 }
@@ -1388,7 +1386,33 @@ fn verify_mk1_set(
     let mut dominant: Option<GroupVerdict> = None;
     let mut not_a_card: Vec<NotACard> = Vec::new();
     let mut incomplete = false;
+    // SPEC_versioning R29: a header the version rule refuses is in no set
+    // here; every string's version comes before any string's type.
+    let refusals: Vec<Option<mk_codec::Error>> = corrected_chunks
+        .iter()
+        .map(|c| mk1_header_refusal(c))
+        .collect();
+    let header_refusal = refusals
+        .iter()
+        .flatten()
+        .find(|e| matches!(e, mk_codec::Error::UnsupportedVersion(_)))
+        .or_else(|| refusals.iter().flatten().next());
+    let mut not_read: Option<(String, String)> =
+        header_refusal.map(|e| (error_kind(e), e.to_string()));
+    // R28: nothing corrected, so the refusal is the plain one.
+    if let Some((_, sentence)) = &not_read {
+        if touched.is_empty() {
+            return Err(RepairError::NotRead {
+                sentence: sentence.clone(),
+                outcome: None,
+            });
+        }
+    }
     for (i, c) in corrected_chunks.iter().enumerate() {
+        if refusals[i].is_some() {
+            parsed.push(None);
+            continue;
+        }
         match parse_mk1_group_key(c, i) {
             Ok(p) => parsed.push(Some(p)),
             Err(e) => {
@@ -1505,6 +1529,17 @@ fn verify_mk1_set(
                     dominant = Some(fold_verdict(dominant, GroupVerdict::Bless));
                 }
             }
+            // R26, R28: a version-rule refusal keeps the corrected strings
+            // (one line, for the first refused card) or is the plain one.
+            Err(e) if mk_not_read(&e) => {
+                if !corrected {
+                    return Err(RepairError::NotRead {
+                        sentence: e.to_string(),
+                        outcome: None,
+                    });
+                }
+                not_read.get_or_insert_with(|| (error_kind(&e), e.to_string()));
+            }
             // Decision 6: a corrected string that is not chunked has no
             // oracle, so it is printed although it does not decode, at
             // 16 + 4 + 2 = 22 (as `mk repair`, `md repair`, `ms repair`).
@@ -1554,7 +1589,28 @@ fn verify_mk1_set(
         set_verify,
         not_a_card,
         incomplete,
+        not_read,
     })
+}
+
+/// SPEC_versioning: whether `e` is a refusal of the version rule.
+pub(crate) fn mk_not_read(e: &mk_codec::Error) -> bool {
+    use mk_codec::Error as E;
+    matches!(
+        e,
+        E::UnsupportedVersion(_)
+            | E::UnsupportedCardType(_)
+            | E::ReservedBitsSet
+            | E::VersionDisagrees { .. }
+    )
+}
+
+/// The version-rule refusal of `chunk`'s string-layer header, if it has one.
+fn mk1_header_refusal(chunk: &str) -> Option<mk_codec::Error> {
+    let decoded = decode_string(chunk).ok()?;
+    StringLayerHeader::from_5bit_symbols(decoded.data())
+        .err()
+        .filter(mk_not_read)
 }
 
 /// The mk-codec error variant that refuses `chunk`'s string-layer header
@@ -1578,6 +1634,9 @@ struct Mk1SetCheck {
     not_a_card: Vec<NotACard>,
     /// A short chunk set was supplied (decision 7).
     incomplete: bool,
+    /// The first string or card the version rule refuses, as `(kind,
+    /// sentence)`, when a correction was used.
+    not_read: Option<(String, String)>,
 }
 
 /// Primary entry point. Per-chunk atomic per D8: if ANY chunk fails, returns
@@ -1614,6 +1673,27 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
             // PM-r2-2 — a batch that folds to Reject suppresses ALL
             // output, not just the failing group).
             let check = verify_mk1_set(&corrected_chunks, &repairs)?;
+            if let Some((error_name, sentence)) = check.not_read {
+                let mut not_a_card = vec![NotACard {
+                    kind: error_name,
+                    message: sentence.clone(),
+                }];
+                not_a_card.extend(check.not_a_card);
+                return Err(not_read_with(
+                    sentence,
+                    RepairOutcome {
+                        kind,
+                        corrected_chunks,
+                        repairs,
+                        set_verify: SetVerify::Unverified {
+                            reason: String::new(),
+                        },
+                        not_a_card,
+                        incomplete: false,
+                        share: None,
+                    },
+                ));
+            }
             Ok(RepairOutcome {
                 kind,
                 corrected_chunks,
@@ -1630,6 +1710,7 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
             // by calling the sibling-codec helper once per supplied chunk.
             let mut corrected_chunks: Vec<SecretString> = Vec::with_capacity(chunks.len());
             let mut repairs: Vec<RepairDetail> = Vec::new();
+            let mut not_read: Option<(String, String)> = None;
             for (i, chunk) in chunks.iter().enumerate() {
                 // Pre-gate via parse_chunk to preserve the toolkit's
                 // pre-existing precise error variants (HrpMismatch with
@@ -1645,7 +1726,29 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
                         data_part_len: values.len(),
                     });
                 }
-                match repair_via_ms_codec(chunk, i)? {
+                let detail = match repair_via_ms_codec(chunk, i) {
+                    Ok(detail) => detail,
+                    // SPEC_versioning R29, R30: the string is corrected and
+                    // printed; its version or kind is not read.
+                    Err(RepairError::NotRead { sentence, .. }) => {
+                        let error_name = ms_codec::decode_with_correction(chunk)
+                            .err()
+                            .map(|e| error_kind(&e))
+                            .unwrap_or_default();
+                        not_read.get_or_insert((error_name, sentence));
+                        ms1_correct_only(chunk).filter(|c| !c.is_empty()).map(|c| {
+                            let (corrected, positions) = apply_ms_corrections(chunk, &c);
+                            RepairDetail {
+                                chunk_index: i,
+                                original_chunk: SecretString::new(chunk.clone()),
+                                corrected_chunk: SecretString::new(corrected),
+                                corrected_positions: positions,
+                            }
+                        })
+                    }
+                    Err(e) => return Err(e),
+                };
+                match detail {
                     Some(detail) => {
                         corrected_chunks.push(detail.corrected_chunk.clone());
                         repairs.push(detail);
@@ -1743,6 +1846,24 @@ pub fn repair_card(kind: CardKind, chunks: &[String]) -> Result<RepairOutcome, R
                 not_a_card,
                 incomplete: false,
                 share,
+            })
+            .and_then(|mut outcome| match not_read {
+                // R28: nothing corrected, so the refusal is the plain one.
+                Some((_, sentence)) if outcome.repairs.is_empty() => Err(RepairError::NotRead {
+                    sentence,
+                    outcome: None,
+                }),
+                Some((error_name, sentence)) => {
+                    outcome.not_a_card.insert(
+                        0,
+                        NotACard {
+                            kind: error_name,
+                            message: sentence.clone(),
+                        },
+                    );
+                    Err(not_read_with(sentence, outcome))
+                }
+                None => Ok(outcome),
             })
         }
         CardKind::Md1 => {
@@ -1861,10 +1982,7 @@ fn repair_share_natively(
 fn check_is_share(s: &str, chunk_index: usize) -> Result<(), RepairError> {
     match ms_codec::decode(s) {
         Err(ms_codec::Error::IsShareNotSingleString { .. }) => Ok(()),
-        Err(e) => Err(RepairError::PostCorrectionDecodeFailed {
-            chunk_index: Some(chunk_index),
-            detail: e.to_string(),
-        }),
+        Err(e) => Err(ms_decode_fault(chunk_index, e)),
         Ok((_tag, payload)) => {
             scrub_payload_husk(payload);
             Err(RepairError::PostCorrectionDecodeFailed {
@@ -1939,10 +2057,31 @@ fn repair_via_ms_codec(
             chunk_index,
             detail: format!("{e:?}"),
         }),
-        Err(other) => Err(RepairError::PostCorrectionDecodeFailed {
+        Err(e @ (MsErr::UnknownVersion { .. } | MsErr::UnknownKind { .. })) => {
+            Err(RepairError::NotRead {
+                sentence: e.to_string(),
+                outcome: None,
+            })
+        }
+        Err(other) => Err(ms_decode_fault(chunk_index, other)),
+    }
+}
+
+/// An `ms1` decode fault of a string: a wrong length is named as it is, any
+/// other fault as one found after correction.
+fn ms_decode_fault(chunk_index: usize, e: ms_codec::Error) -> RepairError {
+    use ms_codec::Error as MsErr;
+    match e {
+        MsErr::NoCardLength { .. } | MsErr::UnexpectedStringLength { .. } => {
+            RepairError::WrongLength {
+                chunk_index,
+                sentence: e.to_string(),
+            }
+        }
+        other => RepairError::PostCorrectionDecodeFailed {
             chunk_index: Some(chunk_index),
             detail: other.to_string(),
-        }),
+        },
     }
 }
 
@@ -2001,9 +2140,104 @@ impl IndelOracle for Ms1IndelOracle {
                     None
                 }
             }
+            Err(ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. }) => {
+                // The codec gives no corrections for a string it does not
+                // read: solve the checksum here under the same gate.
+                let corrections = ms1_correct_only(cand)?;
+                let off = corrections
+                    .iter()
+                    .filter(|c| !allowed.contains(&c.position))
+                    .count();
+                if off > e_subst {
+                    return None;
+                }
+                let (corrected, _) = apply_ms_corrections(cand, &corrections);
+                let one = zeroize::Zeroizing::new(vec![corrected]);
+                indel_fault(CardKind::Ms1, &one, 0)?;
+                Some((one[0].clone(), off))
+            }
             Err(_) => None,
         }
     }
+}
+
+/// The sentence of the version rule (T1 to T5) for strings whose checksums all
+/// hold, if it refuses them. Only the set of `chunks[at]` (the searched string)
+/// is judged: the strings with its header version and set id. The fault of
+/// another set in the batch says nothing about it.
+fn indel_fault(kind: CardKind, chunks: &[String], at: usize) -> Option<String> {
+    let head = match kind {
+        CardKind::Ms1 => 0,
+        CardKind::Mk1 => 6,
+        CardKind::Md1 => 5,
+    };
+    let of = |s: &String| -> String {
+        let data = s.rsplit_once('1').map(|(_, d)| d).unwrap_or("");
+        data.chars().take(head).collect()
+    };
+    let set = zeroize::Zeroizing::new(
+        chunks
+            .iter()
+            .filter(|c| of(c) == of(&chunks[at]))
+            .cloned()
+            .collect::<Vec<String>>(),
+    );
+    match repair_card(kind, &set) {
+        Err(RepairError::NotRead {
+            sentence,
+            outcome: None,
+        }) => Some(sentence),
+        _ => None,
+    }
+}
+
+/// An indel candidate the version rule refuses.
+pub(crate) struct IndelFault {
+    /// The place of the searched string in the strings of its kind.
+    pub index: usize,
+    /// The codec's error name (`--json` `not_a_card.kind`).
+    pub error_name: String,
+    pub sentence: String,
+}
+
+/// Whether the card with `recovered` in the place of the searched string is
+/// refused by the version rule (`chunks` as given to [`recover_indel_card`]).
+pub(crate) fn indel_candidate_fault(
+    kind: CardKind,
+    chunks: &[String],
+    recovered: &str,
+) -> Option<IndelFault> {
+    // Wiped on drop: an ms1 string is secret.
+    let mut with: zeroize::Zeroizing<Vec<String>> =
+        zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect());
+    let index = match kind {
+        CardKind::Ms1 => 0,
+        CardKind::Mk1 | CardKind::Md1 => with
+            .iter()
+            .enumerate()
+            .position(|(i, c)| repair_chunk_one(kind, i, c).is_err())?,
+    };
+    with[index] = recovered.to_string();
+    let sentence = indel_fault(kind, &with, index)?;
+    let refs: Vec<&str> = with.iter().map(|s| s.as_str()).collect();
+    let error_name = match kind {
+        CardKind::Ms1 => ms_codec::decode_with_correction(recovered)
+            .err()
+            .map(|e| error_kind(&e)),
+        CardKind::Md1 => md_codec::decode_with_correction(&refs)
+            .err()
+            .map(|e| error_kind(&e)),
+        CardKind::Mk1 => with
+            .iter()
+            .find_map(|c| mk1_header_refusal(c))
+            .or_else(|| mk_codec::decode(&refs).err())
+            .map(|e| error_kind(&e)),
+    };
+    Some(IndelFault {
+        index,
+        error_name: error_name.unwrap_or_default(),
+        sentence,
+    })
 }
 
 /// ⊆-gated single-chunk BCH solve for mk1 (parse + residue + optional
@@ -2114,7 +2348,8 @@ impl IndelOracle for Mk1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match mk_codec::decode(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => None,
+            Err(_) => indel_fault(CardKind::Mk1, &chunks, self.failing_index)
+                .map(|_| (corrected_chunk, off)),
         }
     }
 }
@@ -2141,7 +2376,8 @@ impl IndelOracle for Md1IndelOracle {
         let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         match md_codec::chunk::reassemble(&refs) {
             Ok(_) => Some((corrected_chunk, off)),
-            Err(_) => None,
+            Err(_) => indel_fault(CardKind::Md1, &chunks, self.failing_index)
+                .map(|_| (corrected_chunk, off)),
         }
     }
 }
@@ -2149,7 +2385,7 @@ impl IndelOracle for Md1IndelOracle {
 /// True iff the failure class warrants engaging the indel search (§1.7).
 ///
 /// Included: `HrpMismatch | TooManyErrors | PostCorrectionDecodeFailed |
-/// UnparseableInput | ReservedInvalidLength`. **`HrpMismatch` is INCLUDED**
+/// WrongLength | NotRead | UnparseableInput | ReservedInvalidLength`. **`HrpMismatch` is INCLUDED**
 /// (Phase-5 R0 amendment) so a prefix-region indel engages: `parse_chunk`
 /// validates the HRP before length, so dropping 'm' from `ms1…` surfaces as
 /// `HrpMismatch { found: "s" }`; excluding it would make the Phase-3 prefix
@@ -2176,8 +2412,10 @@ pub(crate) fn is_indel_trigger(e: &RepairError) -> bool {
         RepairError::HrpMismatch { .. }
         | RepairError::TooManyErrors { .. }
         | RepairError::PostCorrectionDecodeFailed { .. }
-        // F-642: carved out of PostCorrectionDecodeFailed; same routing.
-        | RepairError::WireVersionUnsupported { .. }
+        // A wrong length is what the indel search is for.
+        | RepairError::WrongLength { .. }
+        // A version-rule refusal is a failed decode; same routing.
+        | RepairError::NotRead { .. }
         | RepairError::UnparseableInput { .. }
         | RepairError::ReservedInvalidLength { .. } => true,
         RepairError::EmptyInput
@@ -2361,7 +2599,7 @@ fn repair_via_md_codec(chunks: &[String]) -> Result<RepairOutcome, RepairError> 
             bound: bound as usize,
         }),
         Err(MdErr::ChunkSetEmpty) => Err(RepairError::EmptyInput),
-        Err(MdErr::WireVersionMismatch { got }) => Err(RepairError::WireVersionUnsupported { got }),
+        Err(e) if md_not_read(&e) => Err(md1_not_read(chunks, e)),
         Err(MdErr::Codex32DecodeError(s)) => {
             // md-codec's Codex32DecodeError wraps stringy errors from the
             // codex32 wire-format parser, which doesn't expose a structured
@@ -2390,50 +2628,122 @@ fn repair_via_md_codec(chunks: &[String]) -> Result<RepairOutcome, RepairError> 
     }
 }
 
-/// F-642: keep a BCH correction on a SINGLE-STRING md1 card whose wire
-/// version this build cannot read. Converges on `md repair`'s
-/// `corrected_but_unsupported` (descriptor-mnemonic `cf35d61a`,
-/// `crates/md-cli/src/cmd/repair.rs`) in WHAT it keeps and reports; the exit
-/// differs by ruling 8 (`mnemonic repair` 4, `md repair` 5).
-///
-/// Returns `Some` only when `chunks` is ONE string and
-/// `md_codec::correct_chunks` corrected at least one character. `None` for:
-/// - a multi-string set (RULING 7, descriptor-mnemonic `23203195`): a build
-///   cannot read the chunk-header layout of a version it does not support,
-///   so nothing it checks can establish that the version is one card's own
-///   -- a single-string card in a set reads as a bit-shifted "version", and
-///   two genuine chunks from UNRELATED wallets pass any per-string check;
-/// - a clean card (no corrections): a card this build cannot read is not
-///   "already valid", so it must not reach the `repairs ? 5 : 0` success
-///   mapping;
-/// - a card `correct_chunks` cannot correct.
-///
-/// The caller surfaces its original [`RepairError::WireVersionUnsupported`]
-/// on every `None`.
-pub fn correct_unreadable_md1(chunks: &[String], got: u8) -> Option<RepairOutcome> {
-    if chunks.len() != 1 {
-        return None;
+/// SPEC_versioning: the sentence of the version rule for the strings of one
+/// card that pass or can be corrected, if it refuses them; a string that
+/// cannot is left out.
+pub(crate) fn version_refusal(kind: CardKind, chunks: &[String]) -> Option<String> {
+    let readable: Vec<String> = chunks
+        .iter()
+        .filter(|c| repair_chunk_one(kind, 0, c).is_ok())
+        .cloned()
+        .collect();
+    let readable = zeroize::Zeroizing::new(readable); // an ms1 string is secret
+    match repair_card(kind, &readable) {
+        Err(RepairError::NotRead { sentence, .. }) => Some(sentence),
+        _ => None,
     }
+}
+
+/// SPEC_versioning: whether `e` is a refusal of the version rule.
+fn md_not_read(e: &md_codec::Error) -> bool {
+    use md_codec::Error as E;
+    matches!(
+        e,
+        E::WireVersionMismatch { .. } | E::VersionDisagrees { .. } | E::UnknownTlv { .. }
+    )
+}
+
+fn not_read_with(sentence: String, outcome: RepairOutcome) -> RepairError {
+    RepairError::NotRead {
+        sentence,
+        outcome: Some(Box::new(outcome)),
+    }
+}
+
+/// SPEC_versioning R26, R28, R29, R38: an `md1` set or card the version rule
+/// refuses. BCH is version-agnostic, so each string is corrected by its own
+/// checksum and kept; a set is not put together. The read chunks beside a
+/// refused string are still put together and refused as they are alone, as
+/// `md repair` does (descriptor-mnemonic `crates/md-cli/src/cmd/repair.rs`).
+fn md1_not_read(chunks: &[String], e: md_codec::Error) -> RepairError {
+    let sentence = e.to_string();
+    let plain = RepairError::NotRead {
+        sentence: sentence.clone(),
+        outcome: None,
+    };
     let refs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
-    let (_, corrections) = md_codec::correct_chunks(&refs).ok()?;
+    let Ok((corrected, corrections)) = md_codec::correct_chunks(&refs) else {
+        return plain;
+    };
     if corrections.is_empty() {
-        return None;
+        return plain;
+    }
+    if let Some(why) = misfit_of_the_read_md1_chunks(&corrected) {
+        return RepairError::PostCorrectionDecodeFailed {
+            chunk_index: None,
+            detail: why,
+        };
     }
     let (corrected_chunks, repairs) = apply_md_corrections(chunks, &corrections);
-    Some(RepairOutcome {
-        kind: CardKind::Md1,
-        corrected_chunks,
-        repairs,
-        set_verify: SetVerify::UnreadableVersion { got },
-        // `--json`'s `not_a_card` (22), as `md repair --json`; the text form
-        // prints F-642's own two lines instead.
-        not_a_card: vec![NotACard {
-            kind: "WireVersionMismatch".to_string(),
-            message: md_codec::Error::WireVersionMismatch { got }.to_string(),
-        }],
-        incomplete: false,
-        share: None,
-    })
+    not_read_with(
+        sentence.clone(),
+        RepairOutcome {
+            kind: CardKind::Md1,
+            corrected_chunks,
+            repairs,
+            set_verify: SetVerify::UnreadableVersion,
+            not_a_card: vec![NotACard {
+                kind: error_kind(&e),
+                message: sentence,
+            }],
+            incomplete: false,
+            share: None,
+        },
+    )
+}
+
+/// Why the chunks of a read version among `strings` are not one set, if they
+/// are not: they are refused as they are without the strings beside them.
+/// Strings of another version and single strings are passed over, and so is a
+/// set that only lacks a chunk; a content version or unknown field is not a
+/// misfit.
+fn misfit_of_the_read_md1_chunks(strings: &[String]) -> Option<String> {
+    use md_codec::Error as E;
+    let chunk = |s: &str| {
+        md_codec::codex32::unwrap_string(s).is_ok_and(|(bytes, bits)| {
+            let mut r = md_codec::bitstream::BitReader::with_bit_limit(&bytes, bits);
+            md_codec::chunk::ChunkHeader::read(&mut r).is_ok()
+        })
+    };
+    // A string of a read version with no chunk flag is a single card only if
+    // it decodes as one: a wrong correction can clear a chunk's flag.
+    let broken = |s: &str| {
+        md_codec::codex32::unwrap_string(s).is_ok_and(|(bytes, _)| {
+            bytes
+                .first()
+                .is_some_and(|b| b >> 3 == md_codec::header::Header::VERSION)
+        }) && !matches!(
+            md_codec::decode::decode_md1_string(s),
+            Ok(_) | Err(E::VersionDisagrees { .. } | E::UnknownTlv { .. })
+        )
+    };
+    let read: Vec<String> = strings
+        .iter()
+        .filter(|s| chunk(s) || broken(s))
+        .cloned()
+        .collect();
+    // One broken single string is left as it is alone: printed, not trusted.
+    if read.is_empty() || (read.len() == 1 && !chunk(&read[0])) {
+        return None;
+    }
+    let refs: Vec<&str> = read.iter().map(String::as_str).collect();
+    match md_codec::chunk::reassemble(&refs) {
+        Ok(_) | Err(E::VersionDisagrees { .. } | E::UnknownTlv { .. }) => None,
+        Err(E::ChunkSetIncomplete { got, expected }) => {
+            short_set_of_distinct_md1_chunks(&read, got, expected).err()
+        }
+        Err(e) => Some(e.to_string()),
+    }
 }
 
 /// Exit-code spec decisions 6 and 7 (review I1, I2): the md1 shapes
@@ -2493,8 +2803,8 @@ pub fn md1_printed_despite_failure(
                 share: None,
             }))
         }
-        // An unreadable wire version keeps F-642's own path.
-        Err(md_codec::Error::WireVersionMismatch { .. }) => None,
+        // A version-rule refusal keeps its own path (`repair_card`).
+        Err(e) if md_not_read(&e) => None,
         Err(e) if single_unchunked && !corrections.is_empty() => {
             let (corrected_chunks, repairs) = apply_md_corrections(chunks, &corrections);
             Some(Ok(RepairOutcome {
@@ -2646,34 +2956,6 @@ fn short_set_of_distinct_md1_chunks(
         }
     }
     Ok(())
-}
-
-/// F-642: the two stderr lines `mnemonic repair` prints after keeping a
-/// correction on a card at an unreadable wire version. Worded as `md repair`
-/// words them (md-cli 0.19.0), with the toolkit's `repair:` prefix. The
-/// advice depends on `got`: wire versions have been even since v0.30, so an
-/// even version above the newest this build reads may be a newer md's; any
-/// other (odd, or at/below the newest -- e.g. a pre-v0.30 card, which shares
-/// the HRP and BCH constant and reads as version 0) is not from the future.
-pub fn unreadable_version_advisory(got: u8) -> [String; 2] {
-    let accepted: Vec<String> = (0..=u8::MAX)
-        .filter(|v| md_codec::header::Header::is_supported_version(*v))
-        .map(|v| v.to_string())
-        .collect();
-    let first = format!(
-        "repair: corrected, but this build cannot read wire version {got} (accepted: {})",
-        accepted.join(", ")
-    );
-    let newest = md_codec::header::Header::WF_UNSPENDABLE_VERSION;
-    let second = if got % 2 == 0 && got > newest {
-        format!("repair: take the corrected card to a newer md, which may read wire version {got}")
-    } else {
-        format!(
-            "repair: this looks like a pre-v0.30 or misread card; no md release reads wire \
-             version {got}"
-        )
-    };
-    [first, second]
 }
 
 /// Extract `chunk_index` from md-codec's `"chunk N: …"` error-string
@@ -3032,9 +3314,7 @@ mod tests {
                 assert!(reason.contains("BIP-93"), "reason: {reason}");
                 assert!(reason.contains("self-verified"), "reason: {reason}");
             }
-            SetVerify::Blessed
-            | SetVerify::IncompleteSet { .. }
-            | SetVerify::UnreadableVersion { .. } => {
+            SetVerify::Blessed | SetVerify::IncompleteSet { .. } | SetVerify::UnreadableVersion => {
                 panic!("a touched ms1 correction must NOT be Blessed")
             }
         }
@@ -3818,19 +4098,21 @@ mod tests {
 
     /// `is_indel_trigger` set (§1.7 — HrpMismatch INCLUDED so a prefix-region
     /// indel engages; the non-triggers pass through to today's typed error).
-    /// F-642: `WireVersionUnsupported` was carved out of
-    /// `PostCorrectionDecodeFailed { chunk_index: None }`; every caller other
-    /// than `mnemonic repair`'s single-string branch must see the SAME text
-    /// it saw before, and the same indel-trigger routing.
+    /// SPEC_versioning R22: a version-rule refusal is the codec's sentence
+    /// alone, and routes as a failed decode does for indel recovery.
     #[test]
-    fn wire_version_unsupported_renders_and_routes_as_before() {
-        let new = RepairError::WireVersionUnsupported { got: 12 };
-        let old = RepairError::PostCorrectionDecodeFailed {
-            chunk_index: None,
-            detail: md_codec::Error::WireVersionMismatch { got: 12 }.to_string(),
+    fn version_refusal_renders_the_sentence_and_routes_as_a_failed_decode() {
+        let sentence = md_codec::Error::WireVersionMismatch { got: 12 }.to_string();
+        let new = RepairError::NotRead {
+            sentence: sentence.clone(),
+            outcome: None,
         };
-        assert_eq!(new.to_string(), old.to_string());
-        assert_eq!(is_indel_trigger(&new), is_indel_trigger(&old));
+        let failed = RepairError::PostCorrectionDecodeFailed {
+            chunk_index: None,
+            detail: sentence.clone(),
+        };
+        assert_eq!(new.to_string(), sentence);
+        assert_eq!(is_indel_trigger(&new), is_indel_trigger(&failed));
     }
 
     #[test]
@@ -3881,9 +4163,9 @@ mod tests {
     // Real 3-chunk bip84 md1 card (from `mnemonic bundle`), verified to
     // reassemble. Corruption injection targets a mid-data index in the
     // failing chunk so the indel engine sees a single failing chunk.
-    const MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
-    const MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
-    const MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+    const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+    const MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+    const MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 
     #[test]
     fn indel_md1_fixture_reassembles() {
@@ -4134,7 +4416,7 @@ mod tests {
     /// `convert` / `inspect` / `xpub-search` / `verify-bundle`.
     #[test]
     fn try_repair_and_short_circuit_md1_non_chunked_unverified_falls_through_with_advisory() {
-        const VALID_SINGLE_MD1: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+        const VALID_SINGLE_MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
         let bad = flip_at(VALID_SINGLE_MD1, 3);
         let mut stdout: Vec<u8> = Vec::new();
         let mut stderr: Vec<u8> = Vec::new();
@@ -4177,7 +4459,7 @@ mod tests {
     /// pad check; self-validating (asserts the reject actually fires) to guard
     /// against bit-arithmetic drift.
     fn forged_non_zero_pad_md1() -> String {
-        const VALID_SINGLE_MD1: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+        const VALID_SINGLE_MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
         let desc = md_codec::decode_md1_string(VALID_SINGLE_MD1).expect("decode base md1");
         let (bytes, bit_len) = md_codec::encode_payload(&desc).expect("encode payload");
         // Extend the payload by ONE bit past its real end and set that bit

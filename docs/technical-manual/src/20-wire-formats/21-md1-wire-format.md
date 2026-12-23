@@ -28,64 +28,57 @@ The total card string length is capped at 93 characters (regular code). Payloads
 
 ### Header layout
 
-The header carries the wire-format version and mode-dispatch flags. Two header shapes exist, distinguished **in-band** by the first symbol's bit 0 (BIP draft §"Auto-dispatch and safe rejection"; reference impl at `crates/md-codec/src/header.rs`):
+The first 5-bit symbol of every `md1` string is the wire-format version and nothing else. This release writes and reads version `1` (the character `p`, so every card begins `md1p`). Two header shapes follow it, told apart by the **chunked** flag, the first bit after the version (reference impl at `crates/md-codec/src/header.rs` and `chunk.rs`):
 
-**Single-string header**\index{single-string header (md1)} (5 bits = one codex32 character):
-
-```text
-| 1:divergent_paths | 4:version |
-```
-
-- Bit 4 (MSB): `divergent_paths`\index{divergent\_paths} flag. When `1`, the path-declaration carries per-`@N` divergent paths (one path per placeholder); when `0`, a single shared path applies to all placeholders.
-- Bits 3–0: `version`. The 4-bit field absorbs the bit that v0.x reserved. v0.30 emits `0b0100` = 4.
-
-**Chunked header**\index{chunked header (md1)} (37 bits = 8 codex32 characters with 3 bits of trailing slack absorbed by the symbol grid):
+**Single-string header**\index{single-string header (md1)} (7 bits):
 
 ```text
-| 4:version | 1:chunked=1 | 20:chunk_set_id | 6:count-1 | 6:index |
+| 5:version | 1:chunked=0 | 1:divergent_paths |
 ```
 
-- Bits 36–33: `version`. Same 4-bit field as single-string. v0.30 = `0b0100`.
-- Bit 32: `chunked` flag, always `1` for chunked headers. This is the bit-0 discriminator of the first 5-bit symbol; auto-dispatch sees it before any other field.
-- Bits 31–12: `chunk_set_id`\index{chunk\_set\_id (md1)}, 20 bits. A deterministic per-encoding identifier shared by all chunks of one Template Card; used at reassembly time to detect mixed chunks. Derived from `Md1EncodingId`\index{Md1EncodingId} = leading 16 bytes of `SHA-256`\index{SHA-256}`(canonical bit-packed payload bytecode)`; the wire-level `chunk_set_id` is the leading 20 bits, MSB-first.
-- Bits 11–6: `count − 1`, 6 bits. Range `1..64`.
-- Bits 5–0: `index`, 6 bits. 0-indexed; range `0..(count − 1)`.
+- `version`: 5 bits, value `1`.
+- `chunked`: `0`.
+- `divergent_paths`\index{divergent\_paths}: when `1`, the path-declaration carries per-`@N` divergent paths (one path per placeholder); when `0`, a single shared path applies to all placeholders.
 
-### Auto-dispatch and safe rejection\index{auto-dispatch}
+**Chunked header**\index{chunked header (md1)} (38 bits):
 
-The decoder reads the first 5-bit symbol and dispatches by bit 0 (BIP draft §"Auto-dispatch and safe rejection"):
+```text
+| 5:version | 1:chunked=1 | 20:chunk_set_id | 6:count-1 | 6:index |
+```
 
-| First 5 bits | Mode | Action |
+- `version`: the same 5-bit field as in the single-string header.
+- `chunked`: `1`.
+- `chunk_set_id`\index{chunk\_set\_id (md1)}: 20 bits. A deterministic per-encoding identifier shared by all chunks of one Template Card; used at reassembly time to detect mixed chunks. Derived from `Md1EncodingId`\index{Md1EncodingId} = leading 16 bytes of `SHA-256`\index{SHA-256}`(canonical bit-packed payload bytecode)`; the wire-level `chunk_set_id` is the leading 20 bits, MSB-first.
+- `count − 1`: 6 bits. Range `1..64`.
+- `index`: 6 bits. 0-indexed; range `0..(count − 1)`.
+
+### Version check\index{version check (md1)}
+
+The decoder reads the version first, before the chunked flag and before any other field, and refuses any version but `1` by name (`md1 version N is not one this release reads (it reads 1)`). A version is therefore never mistaken for a flag, and no later layout has to fit around this one. Cards written by earlier releases are refused the same way:
+
+| Input | First symbol | Decoder verdict |
 |---|---|---|
-| `bit0 = 0` | single-payload | treat bits 4..1 as `(divergent_paths, version[3..1])` and bit 0 as `version[0]` |
-| `bit0 = 1` | chunked | treat bits 4..1 as the 4-bit version field; consume 32 more bits as chunk-header continuation |
+| pre-v0.30 | `q` = 0 (single-string) or `z` = 2 (chunked) | `md1 version N is not one this release reads (it reads 1)`, `N` = 0 or 2 |
+| v0.30 family, single-string | `y` = 4 (shared paths) | `md1 version 4 is not one this release reads (it reads 1)` |
+| v0.30 family, chunked | `f` = 9 | `md1 version 9 is not one this release reads (it reads 1)` |
 
-The 4-bit version field has 16 representable values, but the auto-dispatch constrains the usable subset: redesigned wire-format versions MUST have `v0 = 0` (even values), because `v0 = 1` would be mis-classified as chunked. Combined with the collisions against v0.x's 3-bit version, the usable v0.30-family WF-redesign version set is **{4, 8, 12}**. v0.30 uses `version = 4`; future major breaks would use 8 then 12.
-
-v0.x payloads are rejected cleanly without silent mis-decode:
-
-| Input | First 5 bits | Decoder verdict |
-|---|---|---|
-| v0.x single-payload (version = 0) | `[paths][0][0][0][0]` | bit 0 = 0 → single-payload; version = 0 → `Error::WireVersionMismatch { got: 0 }` |
-| v0.x chunked (version = 0) | `[0][0][0][1][0]` | bit 0 = 0 → single-payload; version = 2 → `Error::WireVersionMismatch { got: 2 }` |
-| v0.30 single-payload | `[paths][0][1][0][0]` | bit 0 = 0 → single-payload; version = 4 → accepted |
-| v0.30 chunked | `[0][1][0][0][1]` | bit 0 = 1 → chunked; version = 4 → accepted |
+The content of a chunk set carries the version too: a set whose strings say one version and whose content says another is refused (`Error::VersionDisagrees`).
 
 ### Chunking
 
 For payloads exceeding the single-string capacity (385 bits ≈ 48 bytes for the regular code), the encoder splits the bit-packed bytecode into N chunks. Each chunk:
 
-- Carries the 37-bit chunk header (above) instead of the 5-bit payload header.
+- Carries the 38-bit chunk header (above), then whole bytes of the payload.
 - Carries a fragment of the assembled bit stream as its payload.
 - Has its own BCH checksum (each chunk is independently codex32-verified).
 
-Reassembly: decoder collects N chunks, sorts by `index`, verifies all share the same `chunk_set_id`, concatenates their fragment bits, then runs the bytecode-layer decode on the joined stream prefixed with the 5-bit payload header reconstructed from the chunked-header version + a synthesised single-string-style `divergent_paths` bit recovered from the first chunk's reassembled bytecode.
+Reassembly: decoder collects N chunks, sorts by `index`, verifies all share the same `chunk_set_id`, concatenates their payload bytes, then runs the bytecode-layer decode on the joined payload, which begins with the 7-bit single-string header.
 
 Cross-chunk integrity check: after bytecode decode, recompute `Md1EncodingId` from the canonical bytecode and confirm the wire-carried `chunk_set_id` matches the leading 20 bits. Mismatch surfaces as `Error::ChunkSetIdMismatch`\index{Error::ChunkSetIdMismatch} `{ expected, derived }`.
 
 ## Bytecode layer
 
-The bytecode is a packed bit stream (no byte alignment between sections or operators) carrying — in this order — the **5-bit header**, **origin-path declaration**, **use-site-path declaration**, **tree**, and **TLV section**. The bit stream is laid out MSB-first; the final byte is zero-padded if the total bit count is not a multiple of 8.
+The bytecode is a packed bit stream (no byte alignment between sections or operators) carrying — in this order — the **7-bit header**, **origin-path declaration**, **use-site-path declaration**, **tree**, and **TLV section**. The bit stream is laid out MSB-first; the final byte is zero-padded if the total bit count is not a multiple of 8.
 
 ### Origin-path declaration\index{OriginPath}
 
@@ -236,26 +229,26 @@ Input: `wpkh(@0/<0;1>/*)`, no shared path declared, no TLVs.
 
 Encoder bytecode steps:
 
-1. **Header**: `divergent_paths = 0`, `version = 4` → bits `00100` (5 bits).
+1. **Header**: `version = 1`, `chunked = 0`, `divergent_paths = 0` → bits `0000100` (7 bits).
 2. **Origin-path declaration**: shared-mode. The path-decl always opens with a 5-bit `n − 1` field then a 4-bit `depth` field; for `n = 1` and depth-0 that is `00000 0000` (9 bits). No components follow.
 3. **Use-site-path declaration**: `multipath = [0, 1]`, `wildcard_hardened = 0` → bit-encoded per BIP-389 multipath rules (variable width).
 4. **Tree**: `wpkh(@0)` → `Tag::Wpkh` (6 bits) + `key_index = 0` (kiw = 0 bits for `n = 1`, suppressed) = 6 bits.
 5. **TLV section**: empty.
 
-Total used bytecode: 5 (header) + 9 (path-decl: 5 `n−1` + 4 `depth`) + use-site (variable) + 6 (wpkh) + 0 (TLV) = 36 bits used, padded to the next 5-bit boundary = 40 bits on wire = 8 data symbols. Combined with 13 check symbols + the 3-character `md1` HRP+separator: **24 characters total**.
+Total used bytecode: 7 (header) + 9 (path-decl: 5 `n−1` + 4 `depth`) + use-site (variable) + 6 (wpkh) + 0 (TLV) = 38 bits used, padded to the next 5-bit boundary = 40 bits on wire = 8 data symbols. Combined with 13 check symbols + the 3-character `md1` HRP+separator: **24 characters total**.
 
-Resulting card: `md1yqpqqxqq8xtwhw4xwn4qh` (matches corpus vector `crates/md-codec/tests/vectors/wpkh_basic.phrase.txt`).
+Resulting card: `md1pqqgqpsqw3qj3kpgceney` (matches corpus vector `crates/md-codec/tests/vectors/wpkh_basic.phrase.txt`).
 
 For the full bit-by-bit trace, see BIP draft §"Bit-layout example" (§II.1's encode walks are summary-shaped; the BIP carries the bit-by-bit layout).
 
 ## Worked decode: `wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))` (corpus vector `wsh_multi_2of3`)
 
-Card: `md1yzpqqxppsgsc8dua4tu0kekyl`. 28 characters total = 3 (HRP + separator `md1`) + 25 (data + check symbols).
+Card: `md1pqsgqpsgvzyxc8tgd7mjmuk3l`. 28 characters total = 3 (HRP + separator `md1`) + 25 (data + check symbols).
 
 Decoder steps:
 
 1. **HRP + BCH.** Verify `polymod(hrp_expand("md") || data_symbols || check_symbols) == MD_REGULAR_CONST`. Pass.
-2. **Header.** First 5-bit symbol = the integer value of character `y` = `4` = bits `00100`: `divergent_paths = 0`, `version = 4`. Single-payload mode.
+2. **Header.** First 5-bit symbol = the integer value of character `p` = `1`: the version. Then `chunked = 0` (single-string) and `divergent_paths = 0`.
 3. **Origin path.** Shared-mode. Read `n − 1` (5 bits) = 2 (so `n = 3`); read `depth` (4 bits) = 0 (no components).
 4. **Use-site path.** Multipath `[0, 1]`, wildcard non-hardened.
 5. **Tree.** Read 6-bit tag = `Tag::Wsh` (`0x02`); 1 child follows. Read 6-bit tag = `Tag::Multi` (`0x06`); body is `5-bit (k−1=1) | 5-bit (n−1=2) | 3 × kiw-bit key_index` where `kiw = ⌈log₂(3)⌉ = 2`, so 6 bits of indices = `00 01 10` = indices `0, 1, 2`.

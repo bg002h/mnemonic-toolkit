@@ -529,6 +529,9 @@ pub fn bch_correct_long(
 /// within long-code territory. Single-string mk1 may pick regular or long
 /// based on bytecode size.
 ///
+/// Symbols must fit in five bits. Otherwise the encoder returns
+/// [`Error::InvalidSymbol`](crate::Error::InvalidSymbol) before checksumming.
+///
 /// Returns the full string starting with [`crate::consts::HRP`] and the
 /// BIP 173 separator (`"mk1"`).
 pub fn encode_5bit_to_string(data_5bit: &[u8]) -> Result<String, crate::Error> {
@@ -551,6 +554,13 @@ pub fn encode_5bit_to_string(data_5bit: &[u8]) -> Result<String, crate::Error> {
             return Err(Error::InvalidStringLength(long_total));
         }
     };
+
+    if let Some(position) = data_5bit
+        .iter()
+        .position(|&v| usize::from(v) >= ALPHABET.len())
+    {
+        return Err(Error::InvalidSymbol { position });
+    }
 
     let checksum: Vec<u8> = match code {
         BchCode::Regular => bch_create_checksum_regular(HRP, data_5bit).to_vec(),
@@ -1206,6 +1216,21 @@ mod tests {
         out.extend_from_slice(header_symbols);
         out.extend(bytes_to_5bit(payload_bytes));
         out
+    }
+
+    #[test]
+    fn encoder_requires_five_bit_symbols_for_both_checksum_lengths() {
+        for len in [32, 81] {
+            let mut data: Vec<_> = (0..len).map(|i| (i % 32) as u8).collect();
+            let encoded = encode_5bit_to_string(&data).unwrap();
+            assert_eq!(decode_string(&encoded).unwrap().data(), data.as_slice());
+            let last = data.len() - 1;
+            data[last] = 32;
+            assert!(matches!(
+                encode_5bit_to_string(&data),
+                Err(crate::Error::InvalidSymbol { position }) if position == last
+            ));
+        }
     }
 
     #[test]

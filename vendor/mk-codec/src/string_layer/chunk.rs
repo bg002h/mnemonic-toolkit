@@ -187,7 +187,8 @@ pub fn split_into_chunks(
 /// Validates SPEC §4 rules 11–13 in order:
 ///
 /// 1. All chunks must be `Chunked` (mixing with `SingleString` is rejected).
-/// 2. All chunks share `chunk_set_id` and `total_chunks`
+/// 2. All chunks have the supported version ([`Error::UnsupportedVersion`])
+///    and share `chunk_set_id` and `total_chunks`
 ///    ([`Error::ChunkSetIdMismatch`], [`Error::ChunkedHeaderMalformed`]).
 /// 3. `chunk_index` values cover `0..total_chunks` exactly once
 ///    ([`Error::ChunkedHeaderMalformed`] on gaps, duplicates, or out-of-range).
@@ -230,11 +231,14 @@ pub fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>> {
     for chunk in chunks {
         match chunk.header {
             StringLayerHeader::Chunked {
-                version: _,
+                version,
                 chunk_set_id,
                 total_chunks,
                 chunk_index,
             } => {
+                if version != VERSION_V0_1 {
+                    return Err(Error::UnsupportedVersion(version));
+                }
                 if chunk_set_id != set_id {
                     return Err(Error::ChunkSetIdMismatch);
                 }
@@ -353,6 +357,21 @@ mod tests {
         chunks.reverse();
         let recovered = reassemble_from_chunks(chunks).unwrap();
         assert_eq!(recovered, bc);
+    }
+
+    #[test]
+    fn reassemble_checks_the_version_of_every_fragment() {
+        let chunks = split_into_chunks(&fixture_bytecode(84), 0xABCDE).unwrap();
+        for i in 0..chunks.len() {
+            let mut parts = chunks.clone();
+            if let StringLayerHeader::Chunked { version, .. } = &mut parts[i].header {
+                *version = 1;
+            }
+            assert!(matches!(
+                reassemble_from_chunks(parts),
+                Err(Error::UnsupportedVersion(1))
+            ));
+        }
     }
 
     #[test]

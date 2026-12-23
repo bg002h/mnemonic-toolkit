@@ -140,7 +140,7 @@ mod tests {
     fn rejects_unsupported_version() {
         let card = fixture_card_1stub_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
-        wire[0] = 0x10; // version=1
+        wire[0] = 0x08; // version=1
         assert!(matches!(
             decode_bytecode(&wire),
             Err(Error::UnsupportedVersion(1)),

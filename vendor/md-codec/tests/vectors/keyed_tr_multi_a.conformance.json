@@ -45,7 +45,7 @@
       "xpub": "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR"
     }
   ],
-  "md1_encoding_id": "0dfcf3b3c36f6de82eed59ce19ff90bd",
+  "md1_encoding_id": "468a4888bd4bdf5f72ea634da6e4cd18",
   "name": "keyed_tr_multi_a",
   "path": null,
   "template": "tr(@0/48'/0'/0'/2'/<0;1>/*,multi_a(2,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))",

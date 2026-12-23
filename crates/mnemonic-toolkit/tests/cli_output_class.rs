@@ -652,11 +652,11 @@ fn flip_bech32_p3(s: &str, pos: usize) -> String {
 
 const AUTO_REPAIR_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const AUTO_REPAIR_MD1_C0: &str =
-    "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+    "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
 const AUTO_REPAIR_MD1_C1: &str =
-    "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
+    "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
 const AUTO_REPAIR_MD1_C2: &str =
-    "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+    "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 const T_LINE: &str = "note: stdout is a keyless descriptor template (no keys)";
 
 /// Cycle F (`ms1-repair-demote-to-candidate`) FLIP — was: auto-repair

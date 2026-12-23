@@ -350,11 +350,11 @@ fn cell_b7_2_error_mapping_fidelity_ms1_too_many_errors_observable_exit_2() {
 
     // md1 path — 5-error md1 chunk in chunk 0 → atomic-fail with chunk_index:0.
     const VALID_MD1_CHUNK0: &str =
-        "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
+        "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
     const VALID_MD1_CHUNK1: &str =
-        "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
+        "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
     const VALID_MD1_CHUNK2: &str =
-        "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+        "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
     let bad_md1 = [3usize, 11, 19, 27, 35]
         .iter()
         .fold(VALID_MD1_CHUNK0.to_string(), |acc, &p| flip_at(&acc, p));
@@ -466,9 +466,9 @@ fn repair_ms1_stdin_dash_does_not_fire_argv_advisory() {
 // sibling and requires the same `(code, printed)`.
 // ============================================================================
 
-const PARITY_MD1_C0: &str = "md1fgdxlpqpqpm6jzzqqvqpdqw0za5zs4gyy55aq4vsmnhy4s6wyaypu34c7raqu8np";
-const PARITY_MD1_C1: &str = "md1fgdxlpqf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76es5cdeyrq7zdy0d";
-const PARITY_MD1_C2: &str = "md1fgdxlpq3xa2dk8vwpj7gx74hwqxqdp083jehp5tdrfa0n5zdfkqcdlrvnh5r62jn";
+const PARITY_MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+const PARITY_MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+const PARITY_MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 
 /// One substitution 8 characters from the end (inside the checksum).
 fn damage_near_end(s: &str) -> String {
