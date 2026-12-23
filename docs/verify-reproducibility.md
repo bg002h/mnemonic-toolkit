@@ -252,6 +252,7 @@ yourself:
 
 ```sh
 # Inside the container, materialize the source at two distinct paths and run:
+export GIT_SOURCES="$(sed -nE 's/^source = "git\+([^?"#]+)\?rev=([0-9a-f]{40})#[0-9a-f]{40}"$/\1@\2/p' Cargo.lock | grep -v rust-miniscript | sort -u | tr '\n' ' ')"
 ci/repro/double-build.sh /build-a/src /build-b/src   # binary + tar + libsecp .o identical
 ci/repro/cc-validate.sh  /build-a/src                # epoch load-bearing + zero __DATE__/path residue
 ci/repro/gzip-residue.sh mnemonic-<VER>-x86_64-linux-musl.tar.gz 03
@@ -306,6 +307,7 @@ honest **between** releases:
   the container at the two distinct paths:
 
   ```sh
+  export GIT_SOURCES="$(sed -nE 's/^source = "git\+([^?"#]+)\?rev=([0-9a-f]{40})#[0-9a-f]{40}"$/\1@\2/p' Cargo.lock | grep -v rust-miniscript | sort -u | tr '\n' ' ')"
   ci/repro/remap-off-negative.sh /build-a/src /build-b/src   # x86_64: no-remap binaries DIFFER
   BUILDER=cross ci/repro/remap-off-negative.sh /build-a/src /build-b/src   # aarch64: no-remap build leaks /project
   ```
@@ -461,6 +463,7 @@ built by `cross` in its own digest-pinned image, not in the repro-musl-mnemonic-
 
 ```sh
 # Host: register binfmt (qemu) + install cross, then materialize two paths.
+export GIT_SOURCES="$(sed -nE 's/^source = "git\+([^?"#]+)\?rev=([0-9a-f]{40})#[0-9a-f]{40}"$/\1@\2/p' Cargo.lock | grep -v rust-miniscript | sort -u | tr '\n' ' ')"
 docker run --privileged --rm tonistiigi/binfmt --install arm64   # or docker/setup-qemu-action
 cargo install --locked cross
 BUILDER=cross CROSS_COMMENT_EXPECT='GCC:' \
