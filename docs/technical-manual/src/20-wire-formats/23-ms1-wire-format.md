@@ -117,7 +117,7 @@ The payload (the bytes returned by `Parts::data()` after BIP-93 codex32 parsing)
 
 ### The `0x00` reserved-prefix byte
 
-Every v0.1 ms1 payload begins with a single byte of value `0x00`\index{reserved-prefix byte (ms1)}. In v0.1 this byte is reserved (decoder MUST reject any non-zero value with `Error::ReservedPrefixViolation`\index{Error::ReservedPrefixViolation}; `crates/ms-codec/src/envelope.rs::dispatch_payload`). In v0.2 it is **promoted to a type discriminator**, which makes the v0.2 share-encoding migration non-breaking for v0.1 strings — a v0.2 decoder seeing prefix `0x00` falls back to v0.1's "type tag is in BIP-93 `id` field" interpretation. See "v0.1 → v0.2 migration contract" below.
+Every v0.1 ms1 payload begins with a single byte of value `0x00`\index{reserved-prefix byte (ms1)}. Its top 5 bits are the version (`0`) and its low 3 bits the kind (`0`, `2` or `3`): the decoder refuses another version with `Error::UnknownVersion` and another kind with `Error::UnknownKind` (`crates/ms-codec/src/envelope.rs`). In v0.2 it is **promoted to a type discriminator**, which makes the v0.2 share-encoding migration non-breaking for v0.1 strings — a v0.2 decoder seeing prefix `0x00` falls back to v0.1's "type tag is in BIP-93 `id` field" interpretation. See "v0.1 → v0.2 migration contract" below.
 
 The reservation is unique to ms1 among the four m-format formats. md1 / mk1 use their own bytecode-header bytes for version + flag bits; ms1 has no bytecode header (BIP-93's `id` field carries the type tag and BIP-93 guarantees the parsing structure). The single reserved byte is the entire forward-compatibility budget for v0.1.
 
@@ -206,7 +206,7 @@ A v0.1 ms-codec decoder MUST reject input that meets any of the following condit
 | 5 | id-field bytes not in codex32 alphabet (defensive; unreachable after BIP-93 parse) | `TagInvalidAlphabet` |
 | 6 | id is a structurally valid 4-byte tag but not in `RESERVED_TAG_TABLE` | `UnknownTag` |
 | 7 | id is in `RESERVED_TAG_TABLE` but reserved-not-emitted in v0.1 (currently `seed`, `xprv`, `mnem`, `prvk`)\index{RESERVED\_TAG\_TABLE} | `ReservedTagNotEmittedInV01` |
-| 8 | Payload prefix byte ≠ `0x00` | `ReservedPrefixViolation` |
+| 8 | Version in the prefix byte ≠ `0`, or kind not `0`, `2` or `3` | `UnknownVersion`, `UnknownKind` |
 | 9 | Total string length ∉ `{50, 56, 62, 69, 75}` | `UnexpectedStringLength` |
 | 10 | After stripping prefix byte, payload length ∉ `{16, 20, 24, 28, 32}` for tag `entr` | `PayloadLengthMismatch` |
 

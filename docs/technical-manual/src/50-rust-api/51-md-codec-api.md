@@ -202,7 +202,7 @@ Top-level encoder + `Descriptor` struct (SPEC §13.3; `encode.rs`).
 use md_codec::{Descriptor, encode_md1_string};
 use md_codec::encode::render_grouped;
 let card: String = encode_md1_string(&d)?;
-let grouped = render_grouped(&card, 4, ' '); // "md1y qpqq xqq8 xtwh w4xw n4qh"
+let grouped = render_grouped(&card, 4, ' '); // "md1p qqgq psqw 3qj3 kpgc eney"
 ```
 
 ### V.1.3.9 `error`\index{md\_codec::error}
