@@ -2294,8 +2294,8 @@ non-NUMS distinct-trunk **multisig** also emits `bip388`. `--scheme` and
 `--expect-xpub` are single-sig only.
 
 **Liana unspendable internal key (v0.104.0).** An `md1` whose taproot
-internal key is Liana's unspendable key (`tr(UNSPENDABLE(liana),…)`: wire
-kind 1, md-codec wire version 8) is **refused** (exit 2). This applies to
+internal key is Liana's unspendable key (`tr(UNSPENDABLE(liana),…)`)
+is **refused** (exit 2). This applies to
 keyed and keyless template cards alike, in every completion mode
 (`--search-address`, explicit `--cosigner @N=`, `--expect-wallet-id`), and
 in `verify-bundle`, which runs the same completion engine. That key is an
@@ -4793,6 +4793,7 @@ better data for the failing chunk.
 | `chunk_index N` data-part length is 94 or 95 | `repair: chunk N data-part length L is in BIP-93's reserved-invalid band [94, 95]; re-type the chunk` |
 | `chunk_index N` data-part length triggers long code for an HRP whose codec doesn't define one (`ms` / `md`) | `repair: chunk N data-part length L would require the long BCH code, which is not defined for HRP 'X' in this codec version` |
 | No chunks supplied | `repair: no chunks supplied` |
+| `chunk_index N` is an `ms1` string of a length no card has | `repair: chunk N: <the codec's length sentence>`, for example `repair: chunk 0: 51 characters is not a length this card can have (50, 56, 62, 69 or 75): a character is extra or missing (look for a correction mark)` |
 | `chunk_index N` mixes upper and lower case (any kind; also under `--max-indel`) | `repair: chunk N parse failed before correction could run: string mixes upper and lower case (BIP-173 forbids mixed case)` |
 | Post-correction sibling-codec decode failed (`ms1` / `md1` only, v0.23.0+) | `repair: chunk N post-correction decode failed: <upstream codec Display>` (chunk index `N` is omitted when atomic-fail context lost the offending chunk's position). |
 

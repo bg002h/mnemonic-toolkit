@@ -102,7 +102,7 @@ pub(crate) fn liana_unspendable_card(d: &md_codec::Descriptor) -> bool {
 /// internal key. Used by `cmd::restore`'s refusal and by `friendly.rs`'s
 /// `NetworkRequiredForUnspendable` arm, so the refusal and any propagated
 /// md-codec error cannot say two different things.
-pub(crate) const LIANA_UNSPENDABLE_REFUSAL: &str = "this md1 carries a Liana unspendable internal key (wire kind 1, md-codec wire version 8) — the toolkit cannot render it yet, and substituting the BIP-341 NUMS point would describe a different wallet; use `md descriptor --network <net> <md1…>` to recover the descriptor from a keyed card, or for a keyless template card `md descriptor --network <net> --template <what `md decode <md1…>` prints> --key @i=<xpub> --fingerprint @i=<fp>`. The engraved card remains a faithful backup";
+pub(crate) const LIANA_UNSPENDABLE_REFUSAL: &str = "this md1 carries a Liana unspendable internal key — the toolkit cannot render it yet, and substituting the BIP-341 NUMS point would describe a different wallet; use `md descriptor --network <net> <md1…>` to recover the descriptor from a keyed card, or for a keyless template card `md descriptor --network <net> --template <what `md decode <md1…>` prints> --key @i=<xpub> --fingerprint @i=<fp>`. The engraved card remains a faithful backup";
 
 /// The CUSTOM (divergent per-cosigner) use-site on a NUMS-taproot card — the
 /// RESTORABLE `tr(NUMS, multi_a)` override subset that #26/v0.59.1 reconstructs

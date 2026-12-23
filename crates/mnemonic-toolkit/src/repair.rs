@@ -705,6 +705,12 @@ pub enum RepairError {
         chunk_index: Option<usize>,
         detail: String,
     },
+    /// The codec names a wrong length: no correction changes a length, so this
+    /// is not a fault found after one. `sentence` is the codec's `Display`.
+    WrongLength {
+        chunk_index: usize,
+        sentence: String,
+    },
     /// Cycle E (`mk1-repair-set-level-reverify`) — SPEC §2 rule 2, the
     /// FUNDS FIX. An mk1 chunk_set_id group is complete-and-consistent
     /// (every index `0..total_chunks` present exactly once) after
@@ -842,6 +848,9 @@ impl std::fmt::Display for RepairError {
                 Some(i) => write!(f, "repair: chunk {i} post-correction decode failed: {detail}"),
                 None => write!(f, "repair: post-correction decode failed: {detail}"),
             },
+            RepairError::WrongLength { chunk_index, sentence } => {
+                write!(f, "repair: chunk {chunk_index}: {sentence}")
+            }
             RepairError::NotRead { sentence, .. } => f.write_str(sentence),
             RepairError::NotACard { group, detail } => write!(
                 f,
@@ -1973,10 +1982,7 @@ fn repair_share_natively(
 fn check_is_share(s: &str, chunk_index: usize) -> Result<(), RepairError> {
     match ms_codec::decode(s) {
         Err(ms_codec::Error::IsShareNotSingleString { .. }) => Ok(()),
-        Err(e) => Err(RepairError::PostCorrectionDecodeFailed {
-            chunk_index: Some(chunk_index),
-            detail: e.to_string(),
-        }),
+        Err(e) => Err(ms_decode_fault(chunk_index, e)),
         Ok((_tag, payload)) => {
             scrub_payload_husk(payload);
             Err(RepairError::PostCorrectionDecodeFailed {
@@ -2057,10 +2063,25 @@ fn repair_via_ms_codec(
                 outcome: None,
             })
         }
-        Err(other) => Err(RepairError::PostCorrectionDecodeFailed {
+        Err(other) => Err(ms_decode_fault(chunk_index, other)),
+    }
+}
+
+/// An `ms1` decode fault of a string: a wrong length is named as it is, any
+/// other fault as one found after correction.
+fn ms_decode_fault(chunk_index: usize, e: ms_codec::Error) -> RepairError {
+    use ms_codec::Error as MsErr;
+    match e {
+        MsErr::NoCardLength { .. } | MsErr::UnexpectedStringLength { .. } => {
+            RepairError::WrongLength {
+                chunk_index,
+                sentence: e.to_string(),
+            }
+        }
+        other => RepairError::PostCorrectionDecodeFailed {
             chunk_index: Some(chunk_index),
             detail: other.to_string(),
-        }),
+        },
     }
 }
 
@@ -2267,7 +2288,7 @@ impl IndelOracle for Md1IndelOracle {
 /// True iff the failure class warrants engaging the indel search (§1.7).
 ///
 /// Included: `HrpMismatch | TooManyErrors | PostCorrectionDecodeFailed |
-/// UnparseableInput | ReservedInvalidLength`. **`HrpMismatch` is INCLUDED**
+/// WrongLength | NotRead | UnparseableInput | ReservedInvalidLength`. **`HrpMismatch` is INCLUDED**
 /// (Phase-5 R0 amendment) so a prefix-region indel engages: `parse_chunk`
 /// validates the HRP before length, so dropping 'm' from `ms1…` surfaces as
 /// `HrpMismatch { found: "s" }`; excluding it would make the Phase-3 prefix
@@ -2294,6 +2315,8 @@ pub(crate) fn is_indel_trigger(e: &RepairError) -> bool {
         RepairError::HrpMismatch { .. }
         | RepairError::TooManyErrors { .. }
         | RepairError::PostCorrectionDecodeFailed { .. }
+        // A wrong length is what the indel search is for.
+        | RepairError::WrongLength { .. }
         // A version-rule refusal is a failed decode; same routing.
         | RepairError::NotRead { .. }
         | RepairError::UnparseableInput { .. }

@@ -568,7 +568,7 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
             bits,
         ),
         // md-codec 0.46.0/0.47.0 (F-449): wire kind 1, Liana's unspendable
-        // internal key, legal only at wire version 8.
+        // internal key.
         // F-642: no toolkit route renders a Liana tree any more -- both restore
         // routes refuse it first (`cmd::restore::refuse_liana_unspendable`).
         // Should a future call propagate this error, it says exactly what that
