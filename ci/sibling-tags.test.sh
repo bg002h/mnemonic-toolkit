@@ -18,8 +18,10 @@ MD_T=descriptor-mnemonic-md-cli-v0.25.0
 MK_T=mk-cli-v0.21.0
 MS_T=ms-cli-v0.26.0
 
-# The stand-in: `ls-remote URL REF REF^{}` prints an annotated tag whose peeled
-# commit is $FAKE_<tool>.
+# The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
+# annotated one (tag object, then the peeled commit) unless FAKE_SHAPE=light
+# (the plain line only) or FAKE_SHAPE=peeled (the peeled line only). FAKE_PRE
+# and FAKE_POST are whole lines printed ahead of and behind it.
 cat >"$TMP/git" <<'STUB'
 #!/usr/bin/env bash
 ref=$3
@@ -29,9 +31,18 @@ case "$2" in
   */mnemonic-secret) c=$FAKE_MS ;;
   *) exit 3 ;;
 esac
-[ -n "$c" ] || exit 0
-printf '1111111111111111111111111111111111111111\t%s\n' "$ref"
-printf '%s\t%s^{}\n' "$c" "$ref"
+[ -z "${FAKE_PRE:-}" ] || printf '%s\n' "$FAKE_PRE"
+if [ -n "$c" ]; then
+  case "${FAKE_SHAPE:-annotated}" in
+    light) printf '%s\t%s\n' "$c" "$ref" ;;
+    peeled) printf '%s\t%s^{}\n' "$c" "$ref" ;;
+    *)
+      printf '1111111111111111111111111111111111111111\t%s\n' "$ref"
+      printf '%s\t%s^{}\n' "$c" "$ref"
+      ;;
+  esac
+fi
+[ -z "${FAKE_POST:-}" ] || printf '%s\n' "$FAKE_POST"
 STUB
 chmod +x "$TMP/git"
 
@@ -78,6 +89,28 @@ row before_tag_missing 1 before "" "$MK_C" "$MS_C" md
 row before_unknown_tool 2 before "$MD_C" "$MK_C" "$MS_C" mt
 row before_no_tool 2 before "$MD_C" "$MK_C" "$MS_C"
 row unknown_mode 2 bash "$S" sometime md
+
+# `git ls-remote` matches a pattern against the END of a ref name, so a ref such
+# as refs/tags/aa/refs/tags/<tag> comes back with the real one. Each decoy here
+# carries the released commit.
+decoy() { # prefix
+  printf '%s\trefs/tags/%s/refs/tags/%s\n%s\trefs/tags/%s/refs/tags/%s^{}' \
+    "$MD_C" "$1" "$MD_T" "$MD_C" "$1" "$MD_T"
+}
+shaped() { # shape pre post md-commit
+  FAKE_SHAPE=$1 FAKE_PRE=$2 FAKE_POST=$3 before "$4" "$MK_C" "$MS_C" md
+}
+row before_annotated_tag 0 shaped annotated "" "" "$MD_C"
+row before_lightweight_tag 0 shaped light "" "" "$MD_C"
+row before_lightweight_tag_moved 1 shaped light "" "" "$BAD"
+row before_decoy_ahead_of_a_moved_tag 1 shaped annotated "$(decoy aa)" "" "$BAD"
+row before_decoy_behind_a_moved_tag 1 shaped annotated "" "$(decoy zz)" "$BAD"
+row before_decoy_behind_a_moved_lightweight_tag 1 shaped light "" "$(decoy zz)" "$BAD"
+row before_decoy_ahead_of_a_good_tag 1 shaped annotated "$(decoy aa)" "" "$MD_C"
+row before_decoy_behind_a_good_tag 1 shaped annotated "" "$(decoy zz)" "$MD_C"
+row before_decoy_and_no_tag 1 shaped annotated "" "$(decoy zz)" ""
+row before_peeled_line_without_the_plain_one 1 shaped peeled "" "" "$MD_C"
+row before_line_of_another_shape 1 shaped annotated "" "warning: something" "$MD_C"
 
 crates good "$MD_L" "$MK_L" "$MS_L"
 row after_all_recorded 0 bash "$S" after "$TMP/good" mk md ms

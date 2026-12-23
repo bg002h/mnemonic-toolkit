@@ -66,8 +66,22 @@ for tool in "$@"; do
   url="https://github.com/bg002h/$repo"
   if [ "$mode" = before ]; then
     refs=$("${SIBLING_TAGS_GIT:-git}" ls-remote "$url" "refs/tags/$tag" "refs/tags/$tag^{}")
-    # An annotated tag's commit is its peeled (^{}) line, a plain tag's the only line.
-    got=$(awk '/\^\{\}$/ { peeled = $1; next } { plain = $1 } END { print peeled ? peeled : plain }' <<<"$refs")
+    # ls-remote matches its pattern against the END of a ref name, so another
+    # ref can come back beside the tag. Only the two exact names are taken; any
+    # other line refuses. An annotated tag's commit is its peeled (^{}) line, a
+    # lightweight tag's the plain one.
+    plain='' peeled=''
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      [[ $l =~ ^([0-9a-f]{40})$'\t'(.+)$ ]] || die "$repo: ls-remote printed a line of another shape: '$l'"
+      case "${BASH_REMATCH[2]}" in
+        "refs/tags/$tag") plain=${BASH_REMATCH[1]} ;;
+        "refs/tags/$tag^{}") peeled=${BASH_REMATCH[1]} ;;
+        *) die "$repo: ls-remote returned another ref beside $tag: '${BASH_REMATCH[2]}'" ;;
+      esac
+    done <<<"$refs"
+    [ -n "$plain" ] || die "$repo has no ref refs/tags/$tag"
+    got=${peeled:-$plain}
     [ "$got" = "$commit" ] || die "$repo tag $tag is at '$got', released at $commit"
     echo "ok $repo tag $tag is at $commit"
   else
