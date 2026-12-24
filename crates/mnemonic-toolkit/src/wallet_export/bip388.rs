@@ -191,6 +191,9 @@ pub(crate) fn format_bip388_wallet_policy(
     Ok(json!({
         "name": template.human_name(),
         "description_template": description_template,
+        // Coldcard Edge reads the template under this name only
+        // (`shared/wallet.py` `from_file`, new_edge 825ab7d).
+        "desc_template": description_template,
         "keys_info": keys_info,
     }))
 }
