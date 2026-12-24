@@ -330,9 +330,15 @@ pub(crate) fn refuse_edge_space(
     let Some(o) = origin.filter(|_| !exact) else {
         return Ok(());
     };
-    let kept = pass
+    // Judged without any line end at the end: the channel took one off, and a
+    // second one (or one in an argument) must not hide the space before it.
+    let mut line = pass;
+    while let Some(s) = line.strip_suffix('\n') {
+        line = s.strip_suffix('\r').unwrap_or(s);
+    }
+    let kept = line
         .strip_prefix('\u{feff}')
-        .unwrap_or(pass)
+        .unwrap_or(line)
         .trim_matches(|c| {
             matches!(
                 c,
@@ -340,7 +346,7 @@ pub(crate) fn refuse_edge_space(
                     ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
             )
         });
-    if kept.len() == pass.len() {
+    if kept.len() == line.len() {
         return Ok(());
     }
     Err(ToolkitError::Refused(if kept.is_empty() {

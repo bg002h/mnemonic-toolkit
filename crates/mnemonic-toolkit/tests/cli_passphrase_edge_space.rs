@@ -84,6 +84,27 @@ fn making_verbs_refuse_an_edge_space() {
     }
 }
 
+/// A second line end, or one in an argument, does not hide the space before
+/// it. Line ends with no space before them are taken as before.
+#[test]
+fn making_verbs_refuse_an_edge_space_before_a_line_end() {
+    for stdin in ["TREZOR \n\n", "TREZOR \r\n\r\n", "TREZOR\t\n\n\n"] {
+        let o = run(BUNDLE, &["--passphrase-stdin"], "", stdin);
+        refused(stdin, &o, "stdin", EDGE);
+    }
+    let o = run(
+        BUNDLE,
+        &["--allow-argv-secret", "--passphrase", "TREZOR \n"],
+        "",
+        "",
+    );
+    refused("argv", &o, "the command line", EDGE);
+    let o = run(BUNDLE, &["--passphrase", "@env:PW"], "TREZOR \n\n", "");
+    refused("env", &o, "environment variable PW", EDGE);
+    let o = run(BUNDLE, &["--passphrase-stdin"], "", "TREZOR\n\n");
+    assert_eq!(o.status.code(), Some(0), "{:?}", o.stderr);
+}
+
 #[test]
 fn making_verbs_refuse_a_passphrase_of_spaces_only() {
     for verb in [BUNDLE, SPLIT] {
