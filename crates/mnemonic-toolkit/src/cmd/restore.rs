@@ -6464,6 +6464,51 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 ));
                 break;
             }
+            // The same key under another path: the key is right, the md1's path
+            // or the supplied one is not, so the seat is not cross-checked.
+            // (A path the md1 does not state is settled further down.)
+            if !c.origin.is_empty() && !found_by_seed.contains(n) {
+                let said = match (&mk1_origin, header) {
+                    (Some((path, _)), _) if *path != c.origin => {
+                        Some((format!("the mk1 card given for @{n} says m/{path}"), ""))
+                    }
+                    (None, SuppliedHeader::Xpub { depth, child, .. })
+                        if usize::from(depth) != c.origin.len()
+                            || c.origin.as_ref().last() != Some(&child) =>
+                    {
+                        Some((
+                            format!(
+                                "the xpub given for @{n} says depth {depth}, child number {child}"
+                            ),
+                            " (a path of that many steps, ending in that number)",
+                        ))
+                    }
+                    _ => None,
+                };
+                if let Some((said, note)) = said {
+                    if !args.allow_mismatch {
+                        writeln!(stderr, "✗ MISMATCH").map_err(ToolkitError::Io)?;
+                        return Err(ToolkitError::SlotInputViolation {
+                            kind: "path-mismatch",
+                            message: format!(
+                                "the md1 puts the key of cosigner @{n} at m/{}, but {said}{note}. \
+                                 It is the same key, so one of the two paths is wrong, and a \
+                                 signer given the wrong one does not find the key. Look up the \
+                                 path where the key was exported. --allow-mismatch shows the \
+                                 md1's wallet as it stands.",
+                                c.origin
+                            ),
+                        });
+                    }
+                    mismatch = Some((
+                        "cosigner-path",
+                        said,
+                        format!("md1 cosigner @{n} at m/{}", c.origin),
+                        Some(*n),
+                    ));
+                    break;
+                }
+            }
             verified_positions.insert(*n);
             supplied_headers.insert(*n, header);
             if let Some(o) = mk1_origin {
@@ -6920,7 +6965,14 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         )
         .map_err(ToolkitError::Io)?;
     }
-    if mismatch.is_some() {
+    if let Some(("cosigner-path", said, expected, _)) = &mismatch {
+        writeln!(
+            stderr,
+            "✗ MISMATCH (overridden): {said}, but the descriptor above has {expected}. The key is \
+             the same; one of the two paths is wrong. Correct it before a signer uses this file"
+        )
+        .map_err(ToolkitError::Io)?;
+    } else if mismatch.is_some() {
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): a supplied cross-check key does NOT match the md1 wallet; \

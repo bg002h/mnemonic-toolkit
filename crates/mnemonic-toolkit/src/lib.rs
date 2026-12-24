@@ -217,6 +217,7 @@ mod friendly;
 pub mod indel;
 #[cfg(not(fuzzing))]
 mod indel;
+mod key_claims;
 #[cfg(fuzzing)]
 pub mod language;
 #[cfg(not(fuzzing))]

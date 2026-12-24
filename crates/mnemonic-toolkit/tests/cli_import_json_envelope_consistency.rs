@@ -301,8 +301,21 @@ fn k0_derived(xpub_path: &str, origin: &str) -> String {
     format!("[73c5da0a/{origin}]{}/<0;1>/*", Xpub::from_priv(&secp, &x))
 }
 
+/// The envelope agrees with itself, and its descriptor states a path that a
+/// key's own header contradicts: refused for that, with nothing on stdout.
+fn assert_header_refusal(out: &std::process::Output, what: &str) {
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{what}: {stderr}");
+    assert!(out.stdout.is_empty(), "{what}");
+    assert!(
+        stderr.contains("is not the path of this key"),
+        "{what}: {stderr}"
+    );
+    assert!(!stderr.contains("does not match key @"), "{what}: {stderr}");
+}
+
 #[test]
-fn envelope_honest_depth_3_and_5_origins_pass() {
+fn envelope_with_a_path_its_key_contradicts_makes_no_card() {
     let dir = tempfile::tempdir().unwrap();
     // depth-4 xpub with a depth-3 origin, and with a depth-5 origin.
     for (name, xpub_path, origin) in [
@@ -313,13 +326,7 @@ fn envelope_honest_depth_3_and_5_origins_pass() {
         let k = k0_derived(xpub_path, origin);
         let v = import(&PLAIN.replace("@0", &k), false);
         let p = write(dir.path(), &format!("{name}.json"), &v);
-        let b = bundle(&p, "signet");
-        assert_eq!(
-            b.status.code(),
-            Some(0),
-            "{name} bundle: {}",
-            String::from_utf8_lossy(&b.stderr)
-        );
+        assert_header_refusal(&bundle(&p, "signet"), name);
         for f in FORMATS {
             let e = export(&p, f);
             // Formats that cannot express a key are not this row's concern:
@@ -416,7 +423,7 @@ fn envc_template_md1_envelope_refused() {
 fn envc_honest_envelopes_pass() {
     let dir = tempfile::tempdir().unwrap();
     let fx = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wallet_import");
-    let mut cases: Vec<(PathBuf, &str)> = vec![
+    let cases: Vec<(PathBuf, &str)> = vec![
         (
             write(dir.path(), "plain.json", &import(PLAIN, false)),
             "signet",
@@ -442,8 +449,17 @@ fn envc_honest_envelopes_pass() {
             "signet",
         ),
     ];
-    cases.push((fx.join("envelope_v0_27_0.json"), "mainnet"));
-    cases.push((fx.join("envelope_v0_27_0_as_released.json"), "mainnet"));
+    // The two released envelopes agree with themselves, but their descriptor
+    // puts a depth-3 key at a four-step path: no card is made of them, and the
+    // export warns.
+    for name in ["envelope_v0_27_0.json", "envelope_v0_27_0_as_released.json"] {
+        let p = fx.join(name);
+        assert_header_refusal(&bundle(&p, "mainnet"), name);
+        let e = export(&p, "descriptor");
+        let stderr = String::from_utf8_lossy(&e.stderr);
+        assert_eq!(e.status.code(), Some(0), "{name}: {stderr}");
+        assert!(stderr.contains("is at depth 3"), "{name}: {stderr}");
+    }
     for (p, net) in &cases {
         let b = bundle(p, net);
         assert_eq!(

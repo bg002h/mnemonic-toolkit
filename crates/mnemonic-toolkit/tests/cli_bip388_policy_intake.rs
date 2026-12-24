@@ -20,8 +20,9 @@ fn policy_2of2() -> String {
 
 /// Single-key wpkh policy (n=1 → SingleSigWatchOnly in bundle).
 fn policy_singlesig() -> String {
+    let a = crate::key_at_path::key_at(A, "84'/0'/0'");
     format!(
-        r#"{{"name":"single","description_template":"wpkh(@0/**)","keys_info":["[704c7836/84'/0'/0']{A}"]}}"#
+        r#"{{"name":"single","description_template":"wpkh(@0/**)","keys_info":["[704c7836/84'/0'/0']{a}"]}}"#
     )
 }
 

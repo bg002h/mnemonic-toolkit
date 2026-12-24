@@ -39,6 +39,7 @@ md1's address derivation does not consult the SLIP-0132 hint:
 
 - `md address --key @N=<xpub>` accepts only the canonical `xpub` / `tpub` version bytes (`crates/md-cli/src/parse/keys.rs::parse_key`). A `zpub`, `ypub`, etc. input is rejected with `BadXpub { ... expected mainnet xpub version 0488B21E, got ... }`.
 - The descriptor's actual script shape comes from the on-card BIP-388 template, not from any hint baked into the xpub prefix.
+- `mnemonic bundle`, `export-wallet` and `verify-bundle` read the hint once, on intake: a prefix that names another script than the `--scheme` or descriptor is refused (exit 2, `src/key_claims.rs`).
 
 End users who hold their xpubs in SLIP-0132 form work through the toolkit's `mnemonic convert` subcommand: `mnemonic convert --from "zpub=…" --to xpub --network mainnet` normalizes the prefix without changing the underlying material. The reverse — emitting a SLIP-0132 prefix on output — is `--xpub-prefix zpub|ypub|Zpub|Ypub|...` on the convert side (`docs/manual/src/40-cli-reference/41-mnemonic.md:118`).
 

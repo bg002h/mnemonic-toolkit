@@ -8,6 +8,7 @@
 //!   the intentional wire-value change from deriving the origin from the typed
 //!   `DerivationPath` instead of the raw user string).
 
+use crate::key_at_path::key_at;
 use assert_cmd::Command;
 use serde_json::Value;
 
@@ -61,7 +62,7 @@ fn bundle_descriptor_mode_noncanonical_path_renders_canonical() {
     let v = bundle_json(&[
         "bundle",
         "--slot",
-        &format!("@0.xpub={SAMPLE_XPUB}"),
+        &format!("@0.xpub={}", key_at(SAMPLE_XPUB, "48h/0h/0h/2h")),
         "--slot",
         "@0.fingerprint=deadbeef",
         "--slot",
@@ -100,7 +101,7 @@ fn export_wallet_noncanonical_path_renders_canonical() {
             "--network",
             "mainnet",
             "--slot",
-            &format!("@0.xpub={SAMPLE_XPUB}"),
+            &format!("@0.xpub={}", key_at(SAMPLE_XPUB, "84h/0h/0h")),
             "--slot",
             "@0.fingerprint=deadbeef",
             "--slot",
@@ -137,13 +138,13 @@ fn bundle_distinctness_h_vs_apostrophe_paths_collide() {
             "--network",
             "mainnet",
             "--slot",
-            &format!("@0.xpub={SAMPLE_XPUB}"),
+            &format!("@0.xpub={}", key_at(SAMPLE_XPUB, "48h/0h/0h/2h")),
             "--slot",
             "@0.fingerprint=deadbeef",
             "--slot",
             "@0.path=48h/0h/0h/2h",
             "--slot",
-            &format!("@1.xpub={SAMPLE_XPUB}"),
+            &format!("@1.xpub={}", key_at(SAMPLE_XPUB, "48h/0h/0h/2h")),
             "--slot",
             "@1.fingerprint=deadbeef",
             "--slot",

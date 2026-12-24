@@ -421,7 +421,9 @@ pub(crate) fn descriptor_concrete_to_resolved_slots(
         })?;
         let path = DerivationPath::from_str(&format!("m{path_inner}"))
             .map_err(|e| ToolkitError::DescriptorParse(format!("derivation path: {e}")))?;
-        let (neutral, _variant) = normalize_xpub_prefix(xpub_str)?;
+        let (neutral, variant) = normalize_xpub_prefix(xpub_str)?;
+        let script = crate::key_claims::descriptor_script(body);
+        crate::key_claims::check_prefix(idx as u8, variant, script, &path)?;
         let xpub = Xpub::from_str(&neutral)
             .map_err(|e| ToolkitError::DescriptorParse(format!("xpub decode: {e}")))?;
         debug_assert_eq!(xpub_to_65(&xpub), keys[idx].payload);

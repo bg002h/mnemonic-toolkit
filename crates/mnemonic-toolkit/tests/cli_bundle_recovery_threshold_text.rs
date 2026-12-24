@@ -71,7 +71,7 @@ fn subst(template: &str) -> String {
     ] {
         d = d.replace(name, val);
     }
-    d
+    crate::key_at_path::keys_at_their_paths(&d, "48'/0'/0'/2'")
 }
 
 /// Substitute the keys in a template and run `bundle --descriptor`; return
@@ -702,8 +702,9 @@ fn template_bundle(extra: &[&str]) -> std::process::Output {
     .map(|s| s.to_string())
     .collect();
     for (i, (xpub, fp)) in TPL_XPUBS.iter().enumerate() {
+        let xpub = crate::key_at_path::key_at(xpub, "48'/0'/0'/2'");
         for (field, val) in [
-            ("xpub", *xpub),
+            ("xpub", xpub.as_str()),
             ("fingerprint", *fp),
             ("path", "48'/0'/0'/2'"),
         ] {

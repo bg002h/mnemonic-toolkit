@@ -45,7 +45,7 @@ fn bundle_json(descriptor: &str) -> serde_json::Value {
 
 #[test]
 fn descriptor_mode_2_of_3_bundle_json_reports_real_threshold_k() {
-    let v = bundle_json(DESC_2_OF_3);
+    let v = bundle_json(&crate::key_at_path::keys_at_their_paths(DESC_2_OF_3, ""));
     let m = &v["multisig"];
     assert_eq!(
         m["cosigner_count"].as_u64(),

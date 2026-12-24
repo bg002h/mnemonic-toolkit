@@ -296,12 +296,15 @@ fn build_descriptor(spec: &Value) -> Option<String> {
 /// `bundle --descriptor <concrete>` (no slots → watch-only path) → md1 chunks.
 /// FAILURE POLICY (R0-r1 C1): a gate-accepted descriptor MUST bundle — `.success()`
 /// panics (= property failure) otherwise.
+/// The pool's keys are master and depth-1 keys: their headers are set to their
+/// paths first, which neither `normalize` nor an address sees.
 fn bundle_md1(desc: &str) -> Vec<String> {
+    let desc = crate::key_at_path::keys_at_their_paths(desc, "");
     let out = bin()
         .args([
             "bundle",
             "--descriptor",
-            desc,
+            &desc,
             "--network",
             "mainnet",
             "--json",

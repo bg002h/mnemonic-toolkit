@@ -20,15 +20,17 @@ const X0: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GF
 const X1: &str = "xpub6Buxw9MmbkJr8dFGbbbjY46MzzbM8MCosN5AxgxVEstcQMYcAn7oV8DvwYouSbixK4zhej2oTUoMkFD6FaHu7tuZPLiGQ7VKcBcj8fmj4g9";
 
 fn slots(p0: &str, p1: &str) -> Vec<String> {
+    let x0 = crate::key_at_path::key_at(X0, p0);
+    let x1 = crate::key_at_path::key_at(X1, p1);
     vec![
         "--slot".into(),
-        format!("@0.xpub={X0}"),
+        format!("@0.xpub={x0}"),
         "--slot".into(),
         format!("@0.fingerprint={FP}"),
         "--slot".into(),
         format!("@0.path={p0}"),
         "--slot".into(),
-        format!("@1.xpub={X1}"),
+        format!("@1.xpub={x1}"),
         "--slot".into(),
         format!("@1.fingerprint={FP}"),
         "--slot".into(),

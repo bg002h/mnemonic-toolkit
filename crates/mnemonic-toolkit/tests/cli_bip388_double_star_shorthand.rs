@@ -31,11 +31,12 @@ const FP_B: &str = "97139860";
 /// whatever the caller supplied, so `/**` vs `/<0;1>/*` legitimately differ
 /// there and nowhere else).
 fn bundle_json_descriptor(desc: &str) -> Value {
+    let desc = crate::key_at_path::keys_at_their_paths(desc, "");
     let out = bin()
         .args([
             "bundle",
             "--descriptor",
-            desc,
+            &desc,
             "--network",
             "mainnet",
             "--json",
@@ -184,8 +185,9 @@ fn verify_bundle_concrete_double_star_accepts_against_explicit_reference_bundle(
     // reference (pre-existing, not expander-derived — non-tautological),
     // then verify-bundle it against a `/**`-spelled --descriptor. Both
     // spellings must describe the SAME wallet.
-    let explicit = format!("wpkh([{FP_A}/84'/0'/0']{A}/<0;1>/*)");
-    let shorthand = format!("wpkh([{FP_A}/84'/0'/0']{A}/**)");
+    let a = crate::key_at_path::key_at(A, "84'/0'/0'");
+    let explicit = format!("wpkh([{FP_A}/84'/0'/0']{a}/<0;1>/*)");
+    let shorthand = format!("wpkh([{FP_A}/84'/0'/0']{a}/**)");
 
     let bundle_out = bin()
         .args([

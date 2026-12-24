@@ -104,9 +104,10 @@ fn coldcard_ms_2of3_with_xfp_happy_path() {
         stdout.contains("bundles[0].source_metadata=none"),
         "stdout: {stdout}"
     );
-    // Silent stderr on the with-xfp fixture (row 1 of truth table for all cosigners).
+    // No XFP warning on the with-xfp fixture (row 1 of truth table for all
+    // cosigners). Keys of the samples do lie at other paths than they state.
     assert!(
-        !stderr.contains("warning:"),
+        crate::key_at_path::warns_only_of_paths(&stderr),
         "stderr must be silent on with-xfp happy-path; got: {stderr}"
     );
 }
@@ -118,7 +119,7 @@ fn coldcard_ms_2of3_no_xfp_happy_path() {
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stdout.contains("bundles[0].cosigners=3"));
     assert!(stdout.contains("bundles[0].threshold=2"));
-    assert!(!stderr.contains("warning:"));
+    assert!(crate::key_at_path::warns_only_of_paths(&stderr), "{stderr}");
 }
 
 #[test]
@@ -128,7 +129,7 @@ fn coldcard_ms_3of5_happy_path() {
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stdout.contains("bundles[0].cosigners=5"));
     assert!(stdout.contains("bundles[0].threshold=3"));
-    assert!(!stderr.contains("warning:"));
+    assert!(crate::key_at_path::warns_only_of_paths(&stderr), "{stderr}");
 }
 
 // ============================================================================

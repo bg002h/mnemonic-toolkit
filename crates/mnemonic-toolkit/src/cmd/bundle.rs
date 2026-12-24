@@ -6,6 +6,7 @@
 use crate::display_grouping::render_grouped;
 use crate::error::ToolkitError;
 use crate::format::{BundleJson, CosignerEntry, MkField, MultisigInfo};
+use crate::key_claims::{check_prefix, check_stated_key_paths, descriptor_script, template_script};
 use crate::language::CliLanguage;
 use crate::network::CliNetwork;
 use crate::parse::MultisigPathFamily;
@@ -659,6 +660,7 @@ fn bundle_run_unified<W: Write, E: Write>(
         args.multisig_path_family.unwrap_or_default(),
     )?;
 
+    check_stated_key_paths(&resolved, |_| "given with --slot @N.path=")?;
     // SPEC §4.11.b BIP-388 distinct-key check on resolved slots.
     check_resolved_slots_distinctness(&resolved)?;
 
@@ -747,19 +749,16 @@ fn check_resolved_slots_distinctness(slots: &[ResolvedSlot]) -> Result<(), Toolk
 /// Bug hunt 2026-11-25 toolkit#5: refuse a DEFAULTED origin path that the
 /// xpub's own BIP-32 header contradicts (depth differs from the path length, or
 /// the child number differs from the path's last component). Only called when
-/// no `@N.path=` was given; a typed path is not checked here. The refusal
-/// suggests no example path (FOLLOWUPS `tk-bh1125-r3-m1-refusal-example-path`):
-/// a typed path is not checked against the header, so a copied example would
-/// mint a card with a wrong origin.
+/// no `@N.path=` was given; a stated path is `check_stated_key_paths`' part. The
+/// refusal suggests no example path (FOLLOWUPS
+/// `tk-bh1125-r3-m1-refusal-example-path`): a header cannot tell two purposes
+/// apart, so a copied example could still state a wrong origin.
 pub(crate) fn check_defaulted_xpub_origin(
     idx: u8,
     xpub: &bitcoin::bip32::Xpub,
     default_path: &DerivationPath,
 ) -> Result<(), ToolkitError> {
-    let comps: Vec<bitcoin::bip32::ChildNumber> = default_path.into_iter().copied().collect();
-    let depth_ok = xpub.depth as usize == comps.len();
-    let child_ok = comps.last() == Some(&xpub.child_number);
-    if depth_ok && child_ok {
+    if crate::key_claims::header_fits_path(xpub, default_path) {
         return Ok(());
     }
     Err(ToolkitError::SlotInputViolation {
@@ -944,13 +943,13 @@ pub(crate) fn resolve_slots(
                     // BIP-48 `m/48'/0'/0'/2'` hardware-wallet xpub under the
                     // BIP-87 `m/87'/0'/0'` multisig default. Recording the guess
                     // would put an origin on the cards and exports at which no
-                    // signer finds this key. A path the operator TYPES keeps the
-                    // v0.37.10 tolerance (no depth check), so the refusal only
-                    // asks for that path to be stated.
+                    // signer finds this key. The refusal asks for the path to
+                    // be stated; the callers then check a stated one.
                     check_defaulted_xpub_origin(idx, &xpub, &default_path)?;
                     default_path
                 }
             };
+            check_prefix(idx, input_variant, template_script(template), &path)?;
             // v0.8.2 SPEC §5.1 — parse the optional `@N.master_xpub=` subkey
             // into a depth-0 Xpub. Only emitted by `--format coldcard`
             // singlesig (other formats silently ignore the slot per the
@@ -2265,6 +2264,12 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                     anno_path.clone()
                 }
             };
+            check_prefix(
+                idx,
+                input_variant,
+                descriptor_script(&descriptor_str),
+                &path,
+            )?;
             (xpub, fp, path, None, None)
         } else if subkeys.contains(&crate::slot_input::SlotSubkey::Entropy) {
             let entropy_hex = slot_inputs
@@ -2378,6 +2383,17 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             fp: fingerprint.to_bytes(),
         });
     }
+
+    check_stated_key_paths(&cosigners, |i| {
+        let typed = slots
+            .iter()
+            .any(|s| usize::from(s.index) == i && s.subkey == SlotSubkey::Path);
+        if typed {
+            "given with --slot @N.path="
+        } else {
+            "given in the descriptor"
+        }
+    })?;
 
     // SPEC §4.11.b BIP-388 distinct-key check (use bridging path: cosigners
     // already carry the typed path + entropy per slot post-v0.4.3 N alias merge).
@@ -2576,6 +2592,7 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     let body_no_csum =
         crate::wallet_import::json_envelope::descriptor_body_no_csum(&body, "--descriptor")?;
     let (descriptor, resolved_slots) = descriptor_concrete_to_resolved_slots(body_no_csum)?;
+    check_stated_key_paths(&resolved_slots, |_| "given in the descriptor")?;
 
     // SPEC_older_timelock_advisory Task 5 (Adapter-A, Site 3) — surface
     // BIP-68 consensus-masked older() operands on the finalized concrete-key
@@ -2896,6 +2913,11 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         true,
         "--import-json",
     )?;
+    // The keys as the descriptor writes them: an envelope's key cards follow
+    // their own paths, so their headers cannot show the contradiction.
+    let (_, stated) =
+        crate::wallet_import::pipeline::descriptor_concrete_to_resolved_slots(descriptor_body)?;
+    check_stated_key_paths(&stated, |_| "in the --import-json envelope's descriptor")?;
 
     // Synthesize. run_language defaults to English; import-json slots that
     // carry Some(wire_lang) override via unwrap_or in synthesize_descriptor,

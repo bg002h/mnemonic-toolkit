@@ -13,6 +13,30 @@ fn fixture_path(name: &str) -> PathBuf {
     PathBuf::from("tests/fixtures/wallet_import").join(name)
 }
 
+/// A wallet fixture whose keys agree with the path all of them share.
+fn blob_with_true_keys(fixture: &Path) -> tempfile::TempPath {
+    let text = std::fs::read_to_string(fixture).unwrap();
+    let text = crate::key_at_path::keys_at_their_paths(&text, "48'/0'/0'/2'");
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+    file.into_temp_path()
+}
+
+/// The `import-wallet --json` envelope of the 2-of-3 wallet that
+/// `envelope_v0_27_0.json` holds, with keys that agree with their paths.
+fn envelope_2of3() -> tempfile::TempPath {
+    let blob = blob_with_true_keys(&fixture_path("bsms-2line-multi-2of3.txt"));
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bsms", "--json", "--blob"])
+        .arg(&blob)
+        .assert()
+        .success();
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    file.write_all(&out.get_output().stdout).unwrap();
+    file.into_temp_path()
+}
+
 /// Compute BIP-380 checksum for a descriptor body (no trailing `#xxx`).
 fn checksum(desc_without_hash: &str) -> String {
     let mut eng = ChecksumEngine::new();
@@ -51,7 +75,7 @@ fn run_bundle_import_json_file(envelope_path: &Path) -> serde_json::Value {
 
 #[test]
 fn bundle_import_json_bsms_2of3_synthesizes_watch_only_bundle() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let val = run_bundle_import_json_file(&p);
     assert_eq!(val["mode"].as_str(), Some("watch-only"));
     assert_eq!(val["ms1"].as_array().unwrap().len(), 3);
@@ -64,8 +88,10 @@ fn bundle_import_json_bsms_2of3_synthesizes_watch_only_bundle() {
     }
     // Descriptor passthrough: envelope's bundle.descriptor matches output.
     let descriptor = val["descriptor"].as_str().unwrap();
+    let envelope: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
     assert!(
-        descriptor.starts_with("sh(multi(2,") && descriptor.contains("#ek6d38cp"),
+        descriptor.starts_with("sh(multi(2,") && envelope[0]["bundle"]["descriptor"] == descriptor,
         "envelope descriptor must round-trip verbatim through bundle --import-json; got: {descriptor}"
     );
 }
@@ -77,7 +103,7 @@ fn bundle_import_json_bsms_2of3_synthesizes_watch_only_bundle() {
 
 #[test]
 fn bundle_import_json_mk1_multi_decodes_to_n_slots_in_declaration_order() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let val = run_bundle_import_json_file(&p);
     let mk1_outer = val["mk1"].as_array().expect("mk1 outer array");
     assert_eq!(mk1_outer.len(), 3, "2-of-3 must emit 3 mk1 chunk arrays");
@@ -106,7 +132,7 @@ fn bundle_import_json_mk1_multi_decodes_to_n_slots_in_declaration_order() {
 
 #[test]
 fn bundle_import_json_with_template_flag_errors_mutex() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let assertion = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -134,7 +160,7 @@ fn bundle_import_json_with_template_flag_errors_mutex() {
 
 #[test]
 fn bundle_import_json_with_descriptor_flag_errors_mutex() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let assertion = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -163,10 +189,8 @@ fn bundle_import_json_with_descriptor_flag_errors_mutex() {
 fn multi_entry_envelope_json() -> String {
     // Two-entry envelope: same bundle shape repeated. Hand-rolled to avoid
     // dragging in a Bitcoin Core fixture.
-    let one_entry: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(fixture_path("envelope_v0_27_0.json")).unwrap(),
-    )
-    .unwrap();
+    let one_entry: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(envelope_2of3()).unwrap()).unwrap();
     let entry = &one_entry.as_array().unwrap()[0];
     serde_json::to_string(&serde_json::Value::Array(vec![
         entry.clone(),
@@ -237,7 +261,7 @@ fn bundle_import_json_index_picks_correct_descriptor() {
 
 #[test]
 fn bundle_import_json_index_out_of_bounds_errors() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let assertion = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -265,7 +289,7 @@ fn bundle_import_json_index_out_of_bounds_errors() {
 
 #[test]
 fn bundle_import_json_stdin_dash_reads_envelope() {
-    let envelope_json = std::fs::read_to_string(fixture_path("envelope_v0_27_0.json")).unwrap();
+    let envelope_json = std::fs::read_to_string(envelope_2of3()).unwrap();
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -292,7 +316,7 @@ fn bundle_import_json_stdin_dash_reads_envelope() {
 
 #[test]
 fn bundle_import_json_self_check_round_trip_passes() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -460,8 +484,8 @@ fn bundle_import_json_overlay_on_seeded_slot_errors_conflict() {
 fn bundle_import_json_tampered_descriptor_emits_bip380_checksum_error() {
     // Read the v0.27.0 envelope fixture, then mutate one byte of the
     // descriptor body (changing `b8688df1` to `b8688df0`); the original
-    // `#ek6d38cp` checksum no longer validates against the mutated body.
-    let envelope_path = fixture_path("envelope_v0_27_0.json");
+    // checksum no longer validates against the mutated body.
+    let envelope_path = envelope_2of3();
     let raw = std::fs::read_to_string(&envelope_path).unwrap();
     let mutated = raw.replace("b8688df1/48'/0'/0'", "b8688df0/48'/0'/0'");
     assert_ne!(raw, mutated, "fixture must contain the source fingerprint");
@@ -578,7 +602,7 @@ fn bundle_import_json_to_verify_bundle_round_trip_yields_ok() {
 
 #[test]
 fn bundle_import_json_stderr_threshold_uses_descriptor_k_not_cosigner_count() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -616,7 +640,8 @@ fn bundle_import_json_stderr_threshold_uses_descriptor_k_not_cosigner_count() {
 /// Run `import-wallet --format <fmt> --blob <blob> --json` and capture the
 /// envelope to a tempdir file. Then run `bundle --import-json --network
 /// mainnet` against the captured envelope and return its stderr.
-fn import_then_bundle_stderr(format: &str, blob_path: &Path) -> String {
+fn import_then_bundle_stderr(format: &str, fixture: &Path) -> String {
+    let blob_path = blob_with_true_keys(fixture);
     let tmpdir = tempfile::tempdir().unwrap();
     let envelope_path = tmpdir.path().join("envelope.json");
     let envelope_bytes = Command::cargo_bin("mnemonic")
@@ -721,7 +746,7 @@ fn bundle_import_json_stderr_threshold_coldcard_multisig_3of5() {
 // the bracketed `m/[fp/48'/0'/0'/2']` that the overloaded path_raw produced.
 #[test]
 fn bundle_import_json_cosigner_origin_path_is_bare_not_bracketed() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let val = run_bundle_import_json_file(&p);
     let cosigners = val["multisig"]["cosigners"]
         .as_array()
@@ -744,7 +769,7 @@ fn bundle_import_json_cosigner_origin_path_is_bare_not_bracketed() {
 // fingerprint-duplicated bracket `(fp @ [fp/path])`.
 #[test]
 fn bundle_import_json_engraving_card_origin_is_bare() {
-    let p = fixture_path("envelope_v0_27_0.json");
+    let p = envelope_2of3();
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -840,7 +865,7 @@ fn bundle_import_json_seeded_ms1_self_check_passes() {
 /// keys>), older(<operand>)))` descriptor. The 3 cosigner keys are lifted
 /// verbatim from the fixture.
 fn masked_older_envelope_json(operand: u32) -> String {
-    let raw = std::fs::read_to_string(fixture_path("envelope_v0_27_0.json")).unwrap();
+    let raw = std::fs::read_to_string(envelope_2of3()).unwrap();
     let env: serde_json::Value = serde_json::from_str(&raw).unwrap();
     let orig = env[0]["bundle"]["descriptor"].as_str().unwrap().to_string();
     // Extract `2,<k1>,<k2>,<k3>` from `sh(multi(2,...))#csum`.

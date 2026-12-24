@@ -161,6 +161,8 @@ pub(crate) fn derivation_path_to_origin_path(p: &DerivationPath) -> OriginPath {
 /// re-annotated with an account origin), or absent. We build a path of length
 /// `xpub.depth` whose terminal equals `xpub.child_number`, reusing the descriptor
 /// path's leading components for the (non-load-bearing, informational) intermediates.
+/// `bundle` refuses a deeper or shallower path before it comes here
+/// (`key_claims::check_stated_key_paths`); an absent one still does.
 /// See `design/SPEC_toolkit_mk1_origin_path.md` §3.2.
 pub(crate) fn mk1_origin_path(xpub: &Xpub, descriptor_path: &DerivationPath) -> DerivationPath {
     let depth = xpub.depth as usize;

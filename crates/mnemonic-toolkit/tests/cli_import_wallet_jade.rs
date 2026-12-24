@@ -87,9 +87,10 @@ fn jade_2of3_happy_path_explicit_format() {
         stdout.contains("bundles[0].source_metadata=none"),
         "stdout: {stdout}"
     );
-    // Silent stderr on happy-path (XFP truth-table row 1 across all cosigners).
+    // No XFP warning (truth-table row 1 across all cosigners). Key @2 of the
+    // sample does lie at another path than it states.
     assert!(
-        !stderr.contains("warning:"),
+        crate::key_at_path::warns_only_of_paths(&stderr),
         "stderr must be silent on happy-path; got: {stderr}"
     );
 }

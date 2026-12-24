@@ -1,3 +1,4 @@
+warning: import-wallet: key @0: the path m/84'/0'/0' in this file is not the path of this key. The key's own header says depth 4, child number 2': its path has 4 step(s) and ends in 2'. One of the two is wrong. If the path is wrong, look it up where the key was exported and give that one; if the key is wrong, export the key at the path you gave.
 note: stdout is watch-only — public keys only, cannot spend
 note: stdout is watch-only — public keys only, cannot spend
 warning: key [b8688df1/84'/0'/0'] has an origin path of 3 steps but its xpub is at depth 4; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (4 steps) in its [fingerprint/path] in the imported wallet.

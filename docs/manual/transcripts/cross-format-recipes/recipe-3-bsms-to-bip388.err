@@ -1,4 +1,5 @@
 warning: import-wallet: bsms: 2-line excerpt; full BIP-129 Round-2 carries token + signature + first-address verification fields; accepting reduced form
+warning: import-wallet: key @2: the path m/48'/0'/0'/2' in this file is not the path of this key. The key's own header says depth 3, child number 0': its path has 3 step(s) and ends in 0'. One of the two is wrong. If the path is wrong, look it up where the key was exported and give that one; if the key is wrong, export the key at the path you gave.
 note: stdout is watch-only — public keys only, cannot spend
 note: stdout is watch-only — public keys only, cannot spend
 warning: key [5436d724/48'/0'/0'/2'] has an origin path of 4 steps but its xpub is at depth 3; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (3 steps) in its [fingerprint/path] in the imported wallet.

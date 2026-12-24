@@ -298,12 +298,16 @@ fn bundle_descriptor_emits_watch_only() {
     // incidental fixed `/0/*` step now rejects; swap to `<0;1>/*` — this
     // cell's assertion is the watch-only-mode class, orthogonal to the
     // now-separately-covered fixed-step reject.
+    // Spec B unit 8a: a tpub at a coin-0 origin is TX-S; coin 1h here.
+    let descriptor = crate::key_at_path::keys_at_their_paths(
+        "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
+        "",
+    );
     let o = mnemonic()
         .args([
             "bundle",
             "--descriptor",
-            // Spec B unit 8a: a tpub at a coin-0 origin is TX-S; coin 1h here.
-            "wpkh([704c7836/84h/1h/0h]tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*)",
+            &descriptor,
             "--network",
             "testnet",
             "--no-engraving-card",

@@ -1538,6 +1538,9 @@ electrum|jade|sparrow|specter>"
     // Task 4 / Adapter A). After the descriptor selection is finalized, before
     // stdout emit. `p.descriptor: md_codec::Descriptor`; tree-walk per parsed import.
     for p in &parsed {
+        for line in crate::key_claims::path_warnings(&p.cosigners) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
         let adv = crate::timelock_advisory::older_advisories_tree(&p.descriptor);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
         // C1 — non-blocking advisory for shapes restore --md1 can't reconstruct

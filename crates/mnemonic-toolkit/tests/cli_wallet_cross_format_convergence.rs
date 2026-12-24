@@ -87,13 +87,15 @@ fn export_multisig(format: &str, template: &str, cosigners: &[(String, String)])
     .map(|s| s.to_string())
     .collect();
     a.extend(format_extras(format));
+    // The path that the callers derived the keys at.
+    let script = if template.starts_with("sh-") { 1 } else { 2 };
     for (i, (xpub, fp)) in cosigners.iter().enumerate() {
         a.push("--slot".into());
         a.push(format!("@{i}.xpub={xpub}"));
         a.push("--slot".into());
         a.push(format!("@{i}.fingerprint={fp}"));
         a.push("--slot".into());
-        a.push(format!("@{i}.path=m/48'/0'/0'/2'"));
+        a.push(format!("@{i}.path=m/48'/0'/0'/{script}'"));
     }
     let (ok, stdout, stderr) = run(&a, None);
     assert!(

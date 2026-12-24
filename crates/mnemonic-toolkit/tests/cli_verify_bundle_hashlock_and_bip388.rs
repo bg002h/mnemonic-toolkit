@@ -155,8 +155,9 @@ fn verify_bundle_accepts_bip388_policy_json() {
 #[test]
 fn verify_bundle_accepts_bip388_singlesig_policy_json() {
     // Identical to policy_singlesig() in cli_bip388_policy_intake.rs.
+    let a = crate::key_at_path::key_at(A, "84'/0'/0'");
     let policy = format!(
-        r#"{{"name":"single","description_template":"wpkh(@0/**)","keys_info":["[704c7836/84'/0'/0']{A}"]}}"#
+        r#"{{"name":"single","description_template":"wpkh(@0/**)","keys_info":["[704c7836/84'/0'/0']{a}"]}}"#
     );
 
     let bundle_out = Command::cargo_bin("mnemonic")

@@ -2406,7 +2406,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                 .find(|s| s.subkey == crate::slot_input::SlotSubkey::Xpub)
                 .map(|s| &*s.value)
                 .expect("contains() asserts presence");
-            let (xpub_str, _) = crate::slip0132::normalize_xpub_prefix(xpub_str)?;
+            let (xpub_str, input_variant) = crate::slip0132::normalize_xpub_prefix(xpub_str)?;
             let xpub = BipXpub::from_str(&xpub_str)
                 .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
             // FIX #44 (mirrors bundle.rs H7): parse the slot fingerprint strictly,
@@ -2449,6 +2449,12 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                     anno_path.clone()
                 }
             };
+            crate::key_claims::check_prefix(
+                idx,
+                input_variant,
+                crate::key_claims::descriptor_script(&descriptor_str),
+                &path,
+            )?;
             (xpub, fp, path, None, None)
         } else if subkeys.contains(&crate::slot_input::SlotSubkey::Entropy) {
             // v0.43.1 — raw-`entropy` cosigner in descriptor verify-bundle mode
@@ -3152,6 +3158,41 @@ fn ms1_ground_truth_compare(supplied_ms1: &str, expected_ms1: &str) -> Option<bo
     )
 }
 
+/// The supplied key card's path against the path the supplied `md1` states for
+/// the same key, `wire` being the `md1`'s own number for it. `Some(sentence)`
+/// when the two cards contradict each other: then one of them is wrong whatever
+/// the run's options say. An `md1` that states no path, or holds another key
+/// there, says nothing here (`md1_origin_match` and `*_xpub_match` do).
+fn key_card_against_md1_path(
+    card: &mk_codec::KeyCard,
+    md1: &md_codec::Descriptor,
+    wire: usize,
+) -> Option<String> {
+    let slot = md_codec::canonicalize::expand_per_at_n(md1)
+        .ok()?
+        .into_iter()
+        .nth(wire)?;
+    let key = md1
+        .tlv
+        .pubkeys
+        .as_ref()?
+        .iter()
+        .find(|(i, _)| usize::from(*i) == wire)?
+        .1;
+    if slot.origin_path.components.is_empty() || key != crate::synthesize::xpub_to_65(&card.xpub) {
+        return None;
+    }
+    let stated = crate::cmd::bundle::origin_to_derivation_path(&slot.origin_path).ok()?;
+    (stated != card.origin_path).then(|| {
+        format!(
+            "the two cards give one key two paths: the key card (mk1) says m/{}, the wallet \
+             card (md1) says m/{stated}. One of them is wrong. Look up the key's path where it \
+             was exported, and make the cards again with it",
+            card.origin_path
+        )
+    })
+}
+
 /// SPEC §5.7 verify-bundle check emission. Returns the 9-check array (single-sig)
 /// or 4+6N (multisig) per the SPEC's check-name ordering. Forensic fields
 /// populated per SPEC §5.7 rules: pass → all None; string-mismatch → expected/
@@ -3456,7 +3497,24 @@ pub fn emit_verify_checks_mapped(
     // 6. mk1_path_match.
     let exp_path = exp_card.origin_path.to_string();
     let act_path = mk_card.origin_path.to_string();
-    if exp_path == act_path {
+    let supplied_md1: Vec<&str> = supplied.md1.iter().map(String::as_str).collect();
+    let supplied_wallet = crate::cmd::restore::reassemble_any_form_with_opts(
+        &supplied_md1,
+        md_codec::DecodeOpts::partial(),
+    )
+    .ok();
+    let conflict = supplied_wallet
+        .as_ref()
+        .and_then(|d| key_card_against_md1_path(&mk_card, d, 0));
+    if let Some(detail) = conflict {
+        checks.push(VerifyCheck {
+            name: "mk1_path_match".into(),
+            failure: FailClass::No,
+            passed: false,
+            detail,
+            ..Default::default()
+        });
+    } else if exp_path == act_path {
         checks.push(VerifyCheck {
             name: "mk1_path_match".into(),
             failure: FailClass::No,
@@ -3982,7 +4040,20 @@ fn emit_multisig_checks(
                 }
                 let exp_p = exp.origin_path.to_string();
                 let act_p = sup.origin_path.to_string();
-                if exp_p == act_p {
+                let wire = typed_to_wire.map_or(Some(i), |m| m.get(i).copied());
+                let conflict = match (supplied_md_decoded.as_ref(), wire) {
+                    (Ok(d), Some(w)) => key_card_against_md1_path(sup, d, w),
+                    _ => None,
+                };
+                if let Some(detail) = conflict {
+                    checks.push(VerifyCheck {
+                        name: format!("mk1_path_match[{}]", i),
+                        failure: FailClass::No,
+                        passed: false,
+                        detail: format!("cosigner[{}] {detail}", i),
+                        ..Default::default()
+                    });
+                } else if exp_p == act_p {
                     checks.push(VerifyCheck {
                         name: format!("mk1_path_match[{}]", i),
                         failure: FailClass::No,
