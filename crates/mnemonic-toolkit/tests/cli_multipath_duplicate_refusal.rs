@@ -46,7 +46,7 @@ fn bundle(desc: &str, slots: &[String]) -> std::process::Output {
 
 #[test]
 fn bundle_concrete_duplicate_multipath_refused() {
-    let o = bundle(&single("/<0;0>/*"), &[format!("@0.xpub={T84}")]);
+    let o = bundle(&single("/<0;0>/*"), &[]);
     assert_refused(&o, 2, &p(0, "0;0", 0));
 }
 
@@ -64,7 +64,7 @@ fn bundle_multisig_second_key_duplicate_multipath_refused() {
     let d = format!(
         "wsh(sortedmulti(2,[73c5da0a/48h/1h/0h/2h]{TA}/<0;1>/*,[28645006/48h/1h/0h/2h]{TC}/<2;2>/*))"
     );
-    let o = bundle(&d, &[format!("@0.xpub={TA}"), format!("@1.xpub={TC}")]);
+    let o = bundle(&d, &[]);
     assert_refused(&o, 2, &p(1, "2;2", 2));
 }
 
@@ -91,7 +91,6 @@ fn import_wallet_descriptor_duplicate_multipath_refused() {
 
 #[test]
 fn verify_bundle_duplicate_multipath_refused() {
-    let x = format!("@0.xpub={T84}");
     let o = run(&[
         "verify-bundle",
         "--network",
@@ -102,8 +101,6 @@ fn verify_bundle_duplicate_multipath_refused() {
         "",
         "--descriptor",
         &single("/<0;0>/*"),
-        "--slot",
-        &x,
     ]);
     assert_refused(&o, 2, &p(0, "0;0", 0));
 }
@@ -111,7 +108,7 @@ fn verify_bundle_duplicate_multipath_refused() {
 #[test]
 fn bundle_distinct_multipath_still_accepted() {
     for t in ["/<0;1>/*", "/<0;1;2>/*"] {
-        let o = bundle(&single(t), &[format!("@0.xpub={T84}")]);
+        let o = bundle(&single(t), &[]);
         assert_eq!(o.status.code(), Some(0), "{t}");
         assert!(String::from_utf8_lossy(&o.stdout).contains("md1"), "{t}");
     }

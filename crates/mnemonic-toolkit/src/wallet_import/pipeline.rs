@@ -145,6 +145,39 @@ pub(crate) fn is_at_n_form(s: &str) -> bool {
     at_n_probe().is_match(s)
 }
 
+/// Refuse a `--slot` beside a descriptor that holds its own keys. It has no
+/// place for one, and a seed passed over there reads as a seed that fits.
+pub(crate) fn refuse_slot_beside_keys(
+    slots: &[crate::slot_input::SlotInput],
+) -> Result<(), ToolkitError> {
+    let Some(s) = slots.first() else {
+        return Ok(());
+    };
+    Err(ToolkitError::SlotInputViolation {
+        kind: "conflict",
+        message: format!(
+            "the descriptor holds its own keys, so --slot @{}.{}= was not used and not checked. \
+             Remove the slot.",
+            s.index,
+            s.subkey.as_str()
+        ),
+    })
+}
+
+/// Refuse an `--account` other than 0 beside a descriptor that holds its own
+/// keys: their paths are the ones it states.
+pub(crate) fn refuse_account_beside_keys(account: u32) -> Result<(), ToolkitError> {
+    if account == 0 {
+        return Ok(());
+    }
+    Err(ToolkitError::ModeInputViolation {
+        mode: "descriptor",
+        flag: "--account",
+        message: "--account != 0 is meaningful only with --scheme; the descriptor holds its own \
+                  keys and paths. Remove --account.",
+    })
+}
+
 /// Which descriptor form a user string is. Discriminant only — no payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DescriptorForm {

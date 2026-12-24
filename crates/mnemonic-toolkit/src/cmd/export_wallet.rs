@@ -665,6 +665,8 @@ pub fn run<W: Write, E: Write>(
                     .into(),
             ));
         }
+        crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
+        crate::wallet_import::pipeline::refuse_account_beside_keys(args.account)?;
         // Descriptor passthrough: parse + canonicalize via miniscript.
         // SPEC bip388-double-star-shorthand-support §0 item 5 — a literal
         // `/**` concrete descriptor genuinely ACCEPTS here (closing the

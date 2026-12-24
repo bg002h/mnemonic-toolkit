@@ -258,6 +258,7 @@ mod cli_template_states_no_path;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;
 mod cli_unrestorable_shape_advisory;
+mod cli_unused_beside_keys;
 mod cli_verify_bundle_card_reading;
 mod cli_verify_bundle_entropy_slot;
 mod cli_verify_bundle_every_card;

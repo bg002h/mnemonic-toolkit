@@ -2187,6 +2187,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
             classify_descriptor_form, descriptor_concrete_to_resolved_slots, DescriptorForm,
         };
         if classify_descriptor_form(&descriptor_str)? == DescriptorForm::Concrete {
+            crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
             let body_no_csum = crate::wallet_import::json_envelope::descriptor_body_no_csum(
                 &descriptor_str,
                 "--descriptor",

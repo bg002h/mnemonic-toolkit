@@ -219,6 +219,8 @@ pub mod mode_text {
     pub const DESCRIPTOR_WITH_THRESHOLD: &str = "--threshold is meaningful only with a multisig --scheme; descriptor mode encodes K directly.";
     pub const DESCRIPTOR_WITH_PATH_FAMILY: &str = "--multisig-path-family is meaningful only with --scheme; descriptor mode encodes paths directly via @i/path syntax.";
     pub const DESCRIPTOR_WITH_NONZERO_ACCOUNT: &str = "--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.";
+    pub const IMPORT_JSON_WITH_NONZERO_ACCOUNT: &str = "--account != 0 is meaningful only with --scheme; the --import-json envelope states its keys and paths. Remove --account.";
+    pub const IMPORT_JSON_WITH_THRESHOLD: &str = "--threshold is meaningful only with a multisig --scheme; the --import-json envelope's descriptor states K. Remove --threshold.";
 }
 
 /// The network rule for a bundle run (Spec B unit 8a): refuse (exit 8) or
@@ -385,6 +387,20 @@ fn run_inner<W: Write, E: Write>(
     // Mutex with --scheme / --descriptor / --descriptor-file is enforced
     // by clap (`conflicts_with_all` on the `--import-json` arg).
     if args.import_json.is_some() {
+        if args.account != 0 {
+            return Err(ToolkitError::ModeInputViolation {
+                mode: "import-json",
+                flag: "--account",
+                message: mode_text::IMPORT_JSON_WITH_NONZERO_ACCOUNT,
+            });
+        }
+        if args.threshold.is_some() {
+            return Err(ToolkitError::ModeViolation {
+                mode: "import-json",
+                flag: "--threshold",
+                message: mode_text::IMPORT_JSON_WITH_THRESHOLD,
+            });
+        }
         return bundle_run_from_import_json(args, stdin, stdout, stderr).map(|()| 0);
     }
 
@@ -480,6 +496,8 @@ fn run_inner<W: Write, E: Write>(
         };
         use crate::wallet_import::pipeline::{classify_descriptor_form, DescriptorForm};
         if classify_descriptor_form(&body)? == DescriptorForm::Concrete {
+            crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
+            crate::wallet_import::pipeline::refuse_account_beside_keys(args.account)?;
             // The network rule (Spec B R8a.1, R8a.2): every key and origin
             // coin type of the descriptor against the run, before any card.
             let bare = body.split('#').next().unwrap_or(&body);
@@ -1901,11 +1919,9 @@ fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSl
         threshold: card_threshold,
         n,
         language: args.language.map(|l| l.human_name()),
-        passphrase_used: args
-            .passphrase
-            .as_ref()
-            .map(|p| !p.is_empty())
-            .unwrap_or(false),
+        // Only a seed takes a passphrase: beside keys alone it was not used.
+        passphrase_used: args.passphrase.as_ref().is_some_and(|p| !p.is_empty())
+            && resolved.iter().any(|s| s.entropy.is_some()),
         privacy_preserving: args.privacy_preserving,
         per_slot,
         md1_chunk_set_id,

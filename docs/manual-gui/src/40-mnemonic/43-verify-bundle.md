@@ -159,7 +159,9 @@ See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sor
 User-supplied BIP-388 descriptor for the re-parse path. XOR with
 `--descriptor-file` (the GUI disables one when the other has a
 value). Mutually-required-one-of with `--scheme`. Same semantics
-as [`mnemonic bundle --descriptor`](#mnemonic-bundle-descriptor).
+as [`mnemonic bundle --descriptor`](#mnemonic-bundle-descriptor): a
+`--slot` beside a descriptor that holds its own keys is refused, because
+its seed would not be checked.
 
 ## `--descriptor-file` {#mnemonic-verify-bundle-descriptor-file}
 

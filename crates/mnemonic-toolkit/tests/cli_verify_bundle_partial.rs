@@ -42,7 +42,6 @@ const MULTI_MS1: &[&str] = &[
 ];
 
 // ── FROZEN: `mnemonic bundle --descriptor wsh(pk([b8688df1/48'/0'/0']XPUB/<0;1>/*))` ──
-const SS_XPUB: &str = "xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9iyXaVCJXcZWcVbzttVPdoJpJvYNfBnQeFcunvuxcsKKAwxMw6S5S7s";
 const SS_DESCRIPTOR: &str =
     "wsh(pk([b8688df1/48'/0'/0']xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9iyXaVCJXcZWcVbzttVPdoJpJvYNfBnQeFcunvuxcsKKAwxMw6S5S7s/<0;1>/*))";
 const SS_MD1_ORIGIN: &[&str] = &[
@@ -323,8 +322,6 @@ fn verify_bundle_descriptor_singlesig_elided_md1_is_partial_exit_4() {
         "mainnet".into(),
         "--descriptor".into(),
         SS_DESCRIPTOR.into(),
-        "--slot".into(),
-        format!("@0.xpub={SS_XPUB}"),
         "--no-auto-repair".into(),
     ];
     push_flag(&mut args, "--mk1", SS_MK1);
@@ -353,8 +350,6 @@ fn verify_bundle_descriptor_singlesig_original_md1_stays_ok() {
         "mainnet".into(),
         "--descriptor".into(),
         SS_DESCRIPTOR.into(),
-        "--slot".into(),
-        format!("@0.xpub={SS_XPUB}"),
         "--no-auto-repair".into(),
     ];
     push_flag(&mut args, "--mk1", SS_MK1);

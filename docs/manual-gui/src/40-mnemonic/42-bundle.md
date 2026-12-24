@@ -238,8 +238,9 @@ and `--descriptor-file`). When used, the conditional-visibility
 engine disables `--descriptor-file`. Several other flags become
 refused under descriptor-mode: `--threshold` and
 `--multisig-path-family` are not permitted because the descriptor
-itself fully specifies them. A non-zero `--account` is refused only
-for a canonical `@i` shape (see [`--account`](#mnemonic-bundle-account));
+itself fully specifies them. A descriptor that holds its own keys
+refuses every `--slot` and a non-zero `--account` (exit 2). With `@i`
+places, a non-zero `--account` is refused only for a canonical shape (see [`--account`](#mnemonic-bundle-account));
 the GUI pins `--account` to `0` whenever `--descriptor` is set, so the
 form never sends one.
 
@@ -274,7 +275,8 @@ with `--scheme`, `--descriptor`, and `--descriptor-file` (the
 conditional-visibility engine disables those when this has a value).
 A seed overlay (`--slot @N.phrase=`) applies to slots where the
 envelope's `ms1[N] == ""` (watch-only); supplying an overlay for an
-already-seeded slot is `BadInput`.
+already-seeded slot is `BadInput`. `--threshold` and a non-zero
+`--account` are refused: the envelope states them.
 
 Two value shapes: a filesystem path or `-` (stdin). The GUI renders
 this as a Path widget; `stdio_sentinel: true` (accepts `-`).
