@@ -582,6 +582,32 @@ fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
     })
 }
 
+/// The rules a wallet must keep before `verify-bundle` compares cards with it: md-codec's
+/// refusals of one key in two slots at one use-site, two keys at one origin, a wrong Liana
+/// unspendable shape and a key with no origin path. Cards that match a wallet that breaks one
+/// match a wallet that is not what it says, so the answer is never ok.
+///
+/// Two rules of `authoring_check` are left out, because neither changes what the comparison
+/// says: the miniscript type check and `sortedmulti()` inside a combinator. A card with such a
+/// tree can be in hand, and whether it is a card of this descriptor has an answer. (Its
+/// timelock rules refuse nothing: it rewrites every `older()` they would refuse.)
+///
+/// Run on `d` itself, so a refusal names the slots as the descriptor numbers them.
+fn compare_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::validate;
+    validate::validate_origin_key_consistency(d)?;
+    validate::validate_no_duplicate_key_slots(d)?;
+    validate::validate_unspendable_shape(d)?;
+    for (idx, _) in d.tlv.pubkeys.as_deref().unwrap_or_default() {
+        if validate::recorded_origin(d, *idx).is_none() {
+            return Err(ToolkitError::BadInput(
+                md_codec::authoring::AuthoringError::MissingOrigin(*idx).to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Produce a `Bundle` from a pre-parsed `md_codec::Descriptor` + per-`@N`
 /// cosigner key info. Dispatches to single-card mk1 (n=1) or n-card mk1 (n≥2)
 /// per SPEC §4.10. Annotation cross-checks + BIP-388 distinctness enforcement
@@ -614,8 +640,9 @@ enum CardUse {
     Compare,
 }
 
-/// The cards an existing policy-form backup should hold, for `verify-bundle`. No rule for new
-/// cards runs: a card made before a rule existed must still be comparable. Never engrave these.
+/// The cards a policy-form backup of this wallet should hold, for `verify-bundle`. Refuses a
+/// wallet that breaks a funds rule (`compare_check`). Never engrave these: the miniscript type
+/// check does not run.
 pub fn expected_descriptor_bundle(
     descriptor: &Descriptor,
     cosigners: &[CosignerKeyInfo],
@@ -670,7 +697,10 @@ fn synthesize_descriptor_for(
             authoring_check(descriptor)?;
             md_codec::chunk::split(descriptor)
         }
-        CardUse::Compare => md_codec::chunk::split_unadmitted(descriptor),
+        CardUse::Compare => {
+            compare_check(descriptor)?;
+            md_codec::chunk::split_unadmitted(descriptor)
+        }
     }
     .map_err(ToolkitError::from)?;
 
@@ -2017,6 +2047,46 @@ mod tests {
             .unwrap_err();
             assert!(err.message().contains(says), "{text}: {}", err.message());
             assert_eq!(err.exit_code(), 2);
+        }
+    }
+
+    /// `verify-bundle` compares with no card of a wrong Liana unspendable shape. No text
+    /// `--descriptor` takes names Liana's key, so the tree is changed here.
+    #[test]
+    fn expected_bundle_refuses_a_wrong_unspendable_shape() {
+        use md_codec::tree::{Body, InternalKey};
+        const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+        let expected = |leaf: &str, liana: bool| {
+            let (mut d, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
+                &format!("tr({NUMS},{leaf})"),
+                crate::parse_descriptor::ScriptCtx::MultiSig,
+                2,
+            );
+            if liana {
+                let Body::Tr { internal_key, .. } = &mut d.tree.body else {
+                    panic!("not a tr()");
+                };
+                *internal_key = InternalKey::LianaUnspendable;
+            }
+            expected_descriptor_bundle(&d, &cosigners, false, bip39::Language::English)
+        };
+        let good = "multi_a(2,@0/<0;1>/*,@1/<0;1>/*)";
+        let sorted = "sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*)";
+        let other_path = "multi_a(2,@0/<0;1>/*,@1/<2;3>/*)";
+        // Controls: the same leaves under the NUMS point, and Liana's own shape.
+        for (leaf, liana) in [
+            (good, false),
+            (sorted, false),
+            (other_path, false),
+            (good, true),
+        ] {
+            let got = expected(leaf, liana);
+            assert!(got.is_ok(), "{leaf}: {}", got.err().unwrap().message());
+        }
+        for (leaf, says) in [(sorted, "sortedmulti_a"), (other_path, "@1")] {
+            let err = expected(leaf, true).expect_err(leaf);
+            assert_eq!(err.exit_code(), 2, "{leaf}");
+            assert!(err.message().contains(says), "{leaf}: {}", err.message());
         }
     }
 

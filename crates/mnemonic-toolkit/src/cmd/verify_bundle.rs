@@ -2714,7 +2714,9 @@ fn verify_emit_from_expected<W: Write, E: Write>(
 
 /// Returns true if any two slots share the same (xpub, path) pair.
 /// Used by the concrete-descriptor verify-bundle fork to enforce BIP-388
-/// distinctness (verify-bundle exits 4, not 2).
+/// distinctness (exit 2). One key at one use-site under two claimed origins is
+/// not seen here, since a slot does not hold its use-site: `compare_check`
+/// (`synthesize.rs`) refuses it for both forks, whatever origins are claimed.
 fn dup_xpub_path(slots: &[crate::synthesize::ResolvedSlot]) -> bool {
     for i in 0..slots.len() {
         for j in (i + 1)..slots.len() {

@@ -98,7 +98,8 @@ pub fn mk1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitErro
 /// Lift an `md1` card (one string of either form, or a chunk set) to its canonical
 /// Word-Card payload.
 ///
-/// Reuses `cmd::restore::reassemble_any_form` → `Descriptor::canonical_payload_bytes`, which returns the bit-precise
+/// Reuses `cmd::restore::reassemble_any_form` → `md_codec::encode_payload_unadmitted` (the
+/// card exists; none of md-codec's rules for new cards runs), which returns the bit-precise
 /// `(bytes, total_bits)`. `payload_bits` carries the EXACT `total_bits`
 /// (load-bearing — see module doc) and `kind = SourceKind::Md1Descriptor`.
 pub fn md1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitError> {

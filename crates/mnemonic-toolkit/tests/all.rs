@@ -251,6 +251,7 @@ mod cli_verify_bundle_every_card;
 mod cli_verify_bundle_exit_tier;
 mod cli_verify_bundle_forensics;
 mod cli_verify_bundle_full;
+mod cli_verify_bundle_funds_rules;
 mod cli_verify_bundle_hashlock_and_bip388;
 mod cli_verify_bundle_md1_template;
 mod cli_verify_bundle_md1_template_multisig;

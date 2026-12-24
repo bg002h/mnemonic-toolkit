@@ -1119,8 +1119,12 @@ pub struct DescriptorBinding {
 /// v0.37.9 deleted the formerly-separate `path_raw: String` cache; the typed
 /// `DerivationPath` is the single source of truth.
 ///
+/// One key at one use-site under two claimed origins is refused after this, on
+/// the descriptor, which holds the use-sites: `authoring_check` for `bundle`,
+/// `compare_check` for `verify-bundle` (`synthesize.rs`).
+///
 /// Symmetric across bundle creation (exit 2 via §6.6 row 13) and verify-bundle
-/// (caller re-wraps to `Bip388VerifyDistinctness` for exit 4 + §4.11.c text).
+/// (caller re-wraps to `Bip388VerifyDistinctness` for exit 2 + §4.11.c text).
 pub fn check_key_vector_distinctness(binding: &DescriptorBinding) -> Result<(), ToolkitError> {
     let cs = &binding.cosigners;
     for i in 0..cs.len() {
