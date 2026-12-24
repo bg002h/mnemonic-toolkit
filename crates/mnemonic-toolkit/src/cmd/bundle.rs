@@ -66,6 +66,12 @@ pub struct BundleArgs {
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space, a tab or a byte-order mark. Without this flag such a passphrase
+    /// is refused (exit 8). `restore` then needs the same characters.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-32 account index (default 0). Non-zero values produce md1 with
     /// PathDeclPaths::Divergent per SPEC §4.2.
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
@@ -335,6 +341,8 @@ fn run_inner<W: Write, E: Write>(
     // written, before `@env:` resolution (a variable whose value is `-` is that
     // literal value, not stdin).
     let slot_stdin_idxs = crate::slot_input::stdin_slot_positions(&args.slot);
+    let pp_origin =
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin);
     let env_resolved_owned;
     let args: &BundleArgs = if needs_env_sentinel_resolution(args) {
         env_resolved_owned = resolve_env_sentinels(args)?;
@@ -362,6 +370,11 @@ fn run_inner<W: Write, E: Write>(
         .iter()
         .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.value.as_bytes()))
         .collect();
+    crate::passphrase_input::refuse_edge_space(
+        pp_origin.as_ref(),
+        args.passphrase_exact,
+        args.passphrase.as_deref().unwrap_or(""),
+    )?;
 
     // v0.27.0 — `--import-json` dispatch short-circuits before template /
     // descriptor mode pre-checks. The envelope carries everything needed
@@ -4185,6 +4198,7 @@ mod self_check_ms1_tests {
             language: None,
             passphrase: None,
             passphrase_stdin: false,
+            passphrase_exact: false,
             account: 0,
             json: false,
             no_engraving_card: true,
@@ -4379,6 +4393,7 @@ mod self_check_mk1_xpub_binding_tests {
             language: None,
             passphrase: None,
             passphrase_stdin: false,
+            passphrase_exact: false,
             account: 0,
             json: false,
             no_engraving_card: true,

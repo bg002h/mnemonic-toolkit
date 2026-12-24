@@ -355,6 +355,8 @@ fn stdin_passphrase_stdin_preserves_trailing_whitespace_r0_note_2() {
             "--from",
             &from_arg,
             "--passphrase-stdin",
+            // Without this the split refuses an edge space (§6j J4).
+            "--passphrase-exact",
             "--group-threshold",
             "1",
             "--group",

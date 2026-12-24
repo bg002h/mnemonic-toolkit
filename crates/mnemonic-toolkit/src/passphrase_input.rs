@@ -283,6 +283,82 @@ pub(crate) fn strip_one_newline(s: &mut String) {
     }
 }
 
+/// Where a `--passphrase` came from and how to give none there, for
+/// [`refuse_edge_space`]. Taken from the flags AS WRITTEN, before `@env:` or
+/// stdin is resolved.
+pub(crate) struct PassphraseOrigin {
+    from: String,
+    none: &'static str,
+}
+
+/// [`PassphraseOrigin`] of the flags as written; `None` when no passphrase is given.
+pub(crate) fn origin(value: Option<&str>, stdin_flag: bool) -> Option<PassphraseOrigin> {
+    let flag = if stdin_flag {
+        "leave out --passphrase-stdin"
+    } else {
+        "leave out --passphrase"
+    };
+    let (from, none) = match source(value, stdin_flag) {
+        PassphraseSource::Absent => return None,
+        PassphraseSource::Stdin if stdin_is_terminal() => {
+            ("the prompt".to_owned(), "answer with an empty line")
+        }
+        PassphraseSource::Stdin => ("stdin".to_owned(), flag),
+        PassphraseSource::Env => {
+            let var = value.unwrap_or("").trim_start_matches("@env:");
+            (format!("environment variable {var}"), flag)
+        }
+        PassphraseSource::Argv => ("the command line".to_owned(), flag),
+    };
+    Some(PassphraseOrigin { from, none })
+}
+
+/// A verb that MAKES something with a passphrase refuses one that begins or
+/// ends with a space, a tab or a byte-order mark, or holds nothing else
+/// (constellation uniformity spec §6j J4; exit 8): nobody can see that space on
+/// paper or on a screen, and the passphrase without it opens another wallet.
+/// `exact` is `--passphrase-exact`. The verbs that READ a passphrase use it as
+/// given and do not call this.
+///
+/// A space is U+0009 or a character whose NFKD form is exactly U+0020, judged
+/// before NFKD, so a leading U+00B4 is not one. No text shows the passphrase.
+pub(crate) fn refuse_edge_space(
+    origin: Option<&PassphraseOrigin>,
+    exact: bool,
+    pass: &str,
+) -> Result<(), ToolkitError> {
+    let Some(o) = origin.filter(|_| !exact) else {
+        return Ok(());
+    };
+    let kept = pass
+        .strip_prefix('\u{feff}')
+        .unwrap_or(pass)
+        .trim_matches(|c| {
+            matches!(
+                c,
+                '\t' | ' ' | '\u{a0}' | '\u{2000}'
+                    ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+            )
+        });
+    if kept.len() == pass.len() {
+        return Ok(());
+    }
+    Err(ToolkitError::Refused(if kept.is_empty() {
+        format!(
+            "the passphrase from {} held only spaces, tabs or a byte-order mark. To use them as \
+             the passphrase, give --passphrase-exact; for no passphrase, {}.",
+            o.from, o.none
+        )
+    } else {
+        format!(
+            "the passphrase from {} begins or ends with spaces, tabs or a byte-order mark, so it \
+             was not used. Remove them; or, if they are part of the passphrase, give \
+             --passphrase-exact.",
+            o.from
+        )
+    }))
+}
+
 /// Resolve `--passphrase @env:VAR`: the variable's value under the stdin
 /// byte rule ([`strip_one_newline`]). Unset / invalid name → the toolkit's
 /// `EnvVarMissing` error naming `VAR`. Every subcommand's `@env:` pre-pass

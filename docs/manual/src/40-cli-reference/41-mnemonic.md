@@ -170,6 +170,20 @@ passphrase `-`, or one beginning `@env:`, on the command line; pipe it on
 stdin instead. As a separate argument, a value that begins with `-` (other
 than `-` itself) is a usage error (exit 64); write `--passphrase=<value>`.
 
+**`bundle` and `slip39 split` refuse a space at an end.** They make a backup,
+and nobody can see on paper or on a screen that the passphrase begins or ends
+with a space, a tab or a byte-order mark. They stop with exit 8 and make
+nothing:
+
+```text
+error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.
+```
+
+With `--passphrase-exact` the passphrase is used exactly as given. Write down
+that it has a space at an end: every later command needs it. The commands that
+read a backup, such as `restore` and `slip39 combine`, always use the passphrase
+as given and have no such flag.
+
 **An empty passphrase from a private channel is announced, not refused.**
 When `-`, `--passphrase-stdin` or `@env:VAR` yields an empty value (empty
 stdin, a lone newline, an empty variable), one stderr line says so and the
@@ -460,6 +474,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--language <LANGUAGE>` | BIP-39 wordlist for the input phrase |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, and `tr(NUMS, multi_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: `tr(sortedmulti_a)`, hardened use-sites, and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--json` | emit JSON output |
@@ -3055,6 +3070,7 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | `--from <phrase=…\|entropy=…>` | master secret as `phrase=<value-or->` or `entropy=<hex-or->`; `=-` reads from stdin |
 | `--passphrase <P>` | SLIP-39 passphrase (NOT the BIP-39 mnemonic-extension passphrase); `-` reads stdin, `@env:VAR` the environment |
 | `--passphrase-stdin` | read `--passphrase` from stdin (single stdin per invocation) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
 | `--group-threshold <G>` | groups required to reconstruct (1 ≤ G ≤ group count) |
 | `--group <N,T>` | repeating group spec (`<member_count>,<member_threshold>`); position in argv = SLIP-39 `group_idx` |
 | `--iteration-exponent <E>` | PBKDF2 cost; iterations = 10000 · 2^E (range 0..=15, default 0); E ≥ 5 emits a perf advisory |

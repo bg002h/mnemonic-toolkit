@@ -102,6 +102,12 @@ pub struct Slip39SplitArgs {
     #[arg(long = "passphrase-stdin", default_value_t = false)]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space, a tab or a byte-order mark. Without this flag such a passphrase
+    /// is refused (exit 8). `combine` then needs the same characters.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// Groups required to reconstruct (1 <= group-threshold <= group_count).
     #[arg(long = "group-threshold", required = true)]
     pub group_threshold: u8,
@@ -482,6 +488,11 @@ fn run_split<R: Read, W: Write, E: Write>(
     // Resolve --passphrase (Zeroizing + mlock pin).
     let passphrase = resolve_passphrase(args.passphrase.as_ref(), args.passphrase_stdin, stdin)?;
     let _pin_pp = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
+    crate::passphrase_input::refuse_edge_space(
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin).as_ref(),
+        args.passphrase_exact,
+        &passphrase,
+    )?;
 
     // Parse master secret to entropy bytes (rows 1, 2).
     let master_entropy = parse_master_to_entropy(&args.from, args.language, from_value.as_str())?;
