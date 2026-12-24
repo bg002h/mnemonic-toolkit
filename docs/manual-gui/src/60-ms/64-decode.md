@@ -16,6 +16,7 @@ line so users notice when the default may not match their wallet.
 - [`--language`](#ms-decode-language) — BIP-39 wordlist for the recovered phrase (default `english`, with explicit-default annotation)
 - [`--json`](#ms-decode-json) — emit a single JSON object on stdout
 - [`--in`](#ms-decode-in) — read the `ms1` string from a file
+- [`--out`](#ms-decode-out) — write the recovered phrase to a new file instead of showing it
 
 ## `--language` {#ms-decode-language}
 
@@ -107,6 +108,14 @@ positional. It is the private channel that frees stdin: a path on
 argv is not secret, so a run that uses it shows no run-confirm modal. The GUI lets only
 one input source through: the first filled source wins and the others
 grey out, because the CLI refuses `--in` alongside them.
+
+## `--out` {#ms-decode-out}
+
+Path widget. Write the recovered phrase (for a preimage card, its 64 hex
+characters) to a new owner-only file (`0600`). The output panel then
+carries no secret. An existing FILE is refused (exit 8) unless the
+`--replace` box is ticked or you answer **Replace** at **Run** (see
+[An existing output file](#an-existing-output-file)). `-` means stdout.
 
 ## Positional `ms1`
 

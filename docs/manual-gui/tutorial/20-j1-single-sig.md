@@ -14,8 +14,8 @@ demo-seed baseline the orientation chapter left us on.
 ## Bundle the single-signature card set {#tut-j1-01-bundle-single-sig}
 
 Start from the demo-seed baseline: the `bundle` form already carries
-`--network mainnet` and `--template bip84` (the native-segwit
-single-sig template — the alternatives are `bip44`, `bip49`, and
+`--network mainnet` and `--scheme bip84` (the native-segwit
+single-sig scheme — the alternatives are `bip44`, `bip49`, and
 `bip86`). The only change is the seed. In the **Slot rows** block, flip
 the single row's subkey drop-down from `xpub` to `phrase` and type the
 demo phrase into its value box. The box shows the words as you type;

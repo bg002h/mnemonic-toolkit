@@ -417,7 +417,7 @@ field order is part of the schema, schema_version `"4"`):
   "master_fingerprint": "73c5da0a",
   "ms1": ["ms10entrsq..."],
   "mk1": ["mk1qprsqhpqq..."],
-  "md1": ["md1fgdxlpq...", "md1fgdxlpq..."],
+  "md1": ["md1pean9ss...", "md1pean9ss..."],
   "multisig": null,
   "privacy_preserving": false
 }

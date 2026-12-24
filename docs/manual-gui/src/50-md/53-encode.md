@@ -130,7 +130,7 @@ with identical semantics.
 Origin-path override. Single shared path that overrides the
 encoder's inferred per-placeholder paths. Three accepted forms:
 
-- **Named:** `bip44`, `bip48`, `bip49`, `bip84`, `bip86`. From md-cli v0.24.0, named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest.
+- **Named:** `bip44`, `bip48`, `bip49`, `bip84`, `bip86`. Named forms use coin type `0'` on mainnet and `1'` on testnet, signet and regtest.
 - **Hex:** `0xNN` (raw purpose byte).
 - **Literal:** `m/...` (full BIP-32 path string).
 

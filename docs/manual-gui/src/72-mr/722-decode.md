@@ -17,7 +17,7 @@ Text field, repeating. Another card of this set's chain, one card per value (a c
 
 ## `--network` {#mr-decode-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
 ## Positional `mr1`
 

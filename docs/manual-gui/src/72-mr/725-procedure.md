@@ -8,7 +8,7 @@ In the subcommand selector the form is titled **Procedure (a named procedure, st
 
 ## `--network` {#mr-procedure-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty, and **Run** does not wait for it here.
 
 ## Positional `name`
 

@@ -7,6 +7,6 @@
   --held                 text  (repeating) -> <empty>
   --height               number  (required) -> <unset>
   --time                 number  (required) -> <unset>
-  --network              dropdown[main,signet,testnet,regtest]  -> main
+  --network              dropdown[main,signet,testnet,regtest]  -> <empty>
   mr1 strings and ITEMs  positional...  -> <empty>
   [ Run ]

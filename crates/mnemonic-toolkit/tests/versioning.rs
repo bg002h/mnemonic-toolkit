@@ -1487,16 +1487,10 @@ fn versioning_manuals_have_no_old_text() {
     assert!(files.len() > 50);
     // The places not checked, each with why. A place with no old string any
     // more fails the test, so that its skip goes away.
-    const SKIPPED: [(&str, &str); 2] = [
-        (
-            "docs/manual-gui/transcripts/tutorial/",
-            "copies of mnemonic-gui's snapshots, made again in step 8a",
-        ),
-        (
-            "docs/technical-manual/transcripts/md-codec-api-roundtrip.out",
-            "its crate is pinned to release tags, moved with the seven tags",
-        ),
-    ];
+    const SKIPPED: [(&str, &str); 1] = [(
+        "docs/technical-manual/transcripts/md-codec-api-roundtrip.out",
+        "its crate is pinned to release tags, moved with the seven tags",
+    )];
     let mut skipped_hits = [0usize; SKIPPED.len()];
     let mut hits = Vec::new();
     for f in files {

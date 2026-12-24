@@ -52,7 +52,7 @@ Number field. A whole number, at least 0 and at most 4294967295. The tip's media
 
 ## `--network` {#mr-lost-or-stolen-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
 ## Positional `mr1 strings and ITEMs`
 

@@ -157,7 +157,7 @@ Text field. The card's digest (16 hex digits), given only once every holder has 
 
 ## `--network` {#mr-member-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
 ## Positional `mr1`
 

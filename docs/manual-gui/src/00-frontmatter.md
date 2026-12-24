@@ -14,13 +14,11 @@ manual.
 > terms. See the `LICENSE` file in the source repository.
 
 This manual (released under its own `manual-gui-v*` tags) tracks
-`mnemonic-gui v0.70.0` and the CLI versions that release pinned
-(toolkit `v0.111.0`, md-cli `v0.24.0`, ms-cli `v0.24.0`, mk-cli
-`v0.20.0`, mr-cli `v0.1.0-alpha.3`, mt-cli `v0.4.0` and
-mnemonic-engrave `v0.15.0`). The
-toolkit installer pins newer releases than these
-(see [When the installer is ahead of the GUI](#installer-ahead)), and no
-`mr`, which it does not install. The manual is a *living document*:
+`mnemonic-gui v0.73.0` and the CLI versions that release pinned
+(toolkit `v0.113.0`, md-cli `v0.25.0`, ms-cli `v0.26.0`, mk-cli
+`v0.21.0`, mr-cli `v0.1.0-alpha.4`, mt-cli `v0.5.0` and
+mnemonic-engrave `v0.16.0`). The toolkit installer installs these, all
+but `mr`. The manual is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the
 corresponding GitHub release and pushes the rendered HTML to
 `https://bg002h.github.io/mnemonic-toolkit/manual-gui/`.

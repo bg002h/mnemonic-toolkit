@@ -67,7 +67,7 @@ larger you hand the raw descriptor straight to `export-wallet` and
 ## Canonicalise the descriptor {#tut-j3-10-canonicalise}
 
 Validate the hand-written vault descriptor with `export-wallet`.
-Select the Template drop-down's **`(none)`** entry to unlock
+Select the `--scheme` drop-down's **`(none)`** entry to unlock
 **`--descriptor`**, load the four-tier `wsh(or_i(…))` descriptor, and
 set **`--format`** `descriptor`. The filled form is below.
 
@@ -171,9 +171,9 @@ eleven cosigners with their `84'/0'/N'` origins.
 
 The round-trip proof. Restore the vault from its `md1` chunks alone
 (chained from the previous `bundle --json` run into the **`--md1`**
-rows; Template set to **`(none)`** — an `md1` restore needs no template,
+rows; `--scheme` set to **`(none)`** — an `md1` restore needs no scheme,
 and `(none)` clears the form's default `bip44`, which as a single-sig
-template would be refused in `--md1` mode). The filled form is below.
+scheme would be refused in `--md1` mode). The filled form is below.
 
 The panel reconstructs the descriptor and its **first receive
 address** — `bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss`,

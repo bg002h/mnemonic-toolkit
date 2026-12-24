@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`scripts/install.sh` installs `mnemonic-gui-v0.73.0`** (was v0.72.0). Its pins are the releases the installer already installs. `first_signed` is unchanged. The GUI manual, the manual's `mt` chapter and the Examples golden move with it, and the `manual-gui` workflow's install lines move to the new tags (CI change).
+
 ## mnemonic-toolkit [0.113.0] — 2026-12-23
 
 - **Fix that changes results: `restore` of a template card uses the paths the card carries (funds).** Releases 0.59.0 through 0.112.0 ignored it: `restore --md1` of a keyless BIP-44, 84 or 86 template showed the wallet at account 0 of the type's standard path (or at your `--account`/`--origin`), with exit 0 and no warning. `bundle` in those releases wrote such cards without a path; a card that states one (made with `md`) is the affected case. Now the card's path is used and printed, and an `--origin` or `--account` that names another is refused (exit 2). `verify-bundle` reads the card's path the same way. A multisig template card was affected too, one written by `bundle` included: those releases derived your key at the cosigners' path family, not at the path the card gives for it, and with every other key placed by `--cosigner @N=` printed that wallet with exit 0.

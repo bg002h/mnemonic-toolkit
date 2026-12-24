@@ -8,6 +8,6 @@
   --min-lead        text  -> <hint:30>
   --beyond-horizon  checkbox  -> [ ] off
   --card            text  (repeating) -> <empty>
-  --network         dropdown[main,signet,testnet,regtest]  -> main
+  --network         dropdown[main,signet,testnet,regtest]  -> <empty>
   mr1               positional...  (required) -> <empty>
   [ Run ]

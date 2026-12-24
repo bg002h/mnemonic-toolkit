@@ -28,7 +28,7 @@ whatever shape your spending wallet imports.
 - [`--account`](#mnemonic-export-wallet-account) — BIP-32 account index (default 0)
 - [`--slot`](#mnemonic-export-wallet-slot) — repeating slot input (the public material)
 - [`--format`](#mnemonic-export-wallet-format) — output format (default `bitcoin-core`)
-- [`--output`](#mnemonic-export-wallet-output) — output path (`-` = stdout, default)
+- [`--out`](#mnemonic-export-wallet-out) — output path for a new file (`-` = stdout, default)
 - [`--range`](#mnemonic-export-wallet-range) — Bitcoin Core `range` field (default `0,999`)
 - [`--timestamp`](#mnemonic-export-wallet-timestamp) — Bitcoin Core `timestamp` field (default `0`; rescan from genesis)
 - [`--bitcoin-core-version`](#mnemonic-export-wallet-bitcoin-core-version) — `24` or `25` (default `25`)
@@ -350,16 +350,17 @@ lines. The round-trip partner of
 [`import-wallet --format descriptor`](#mnemonic-import-wallet-format-descriptor):
 the emitted text is re-importable verbatim. Singlesig and multisig.
 
-## `--output` {#mnemonic-export-wallet-output}
+## `--out` {#mnemonic-export-wallet-out}
 
-Output destination path. Default `-` (stdout). Pass a filesystem
+Output destination path (it was `--output` in earlier releases). Default `-` (stdout). Pass a filesystem
 path to write the wallet artifact to disk; this is also the
 recommended pattern for non-text formats that benefit from
 explicit `.json` filenames.
 
 The path must be NEW: an existing path (a file, the file that supplied
 `--from-import-json -` on stdin, a link) is refused with exit 32 and
-left untouched.
+left untouched; the GUI stops such a run before it starts (see
+[An existing output file](#an-existing-output-file)).
 
 The GUI renders this as a Path widget. The schema sets
 `stdio_sentinel: true` for this flag — the GUI accepts `-` as a
@@ -555,7 +556,7 @@ format.
 
    (extract from `mk decode <canonical mk1>` if you don't have
    it on hand). The slot is `xpub` (public; not refused).
-5. Leave `--format` at `bitcoin-core` and `--output` at `-`.
+5. Leave `--format` at `bitcoin-core` and `--out` at `-`.
 6. Click **Run**. No run-confirm modal (no secret-class flag
    value). The output panel renders the
    `importdescriptors` JSON on stdout:

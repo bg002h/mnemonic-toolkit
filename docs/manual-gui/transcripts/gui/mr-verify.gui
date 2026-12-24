@@ -11,6 +11,6 @@
   --passphrase-file       seat-row(path:open)  (repeating) -> =<empty>
   --seat-check            text  (repeating) -> <empty>
   --card                  text  (repeating) -> <empty>
-  --network               dropdown[main,signet,testnet,regtest]  -> main
+  --network               dropdown[main,signet,testnet,regtest]  -> <empty>
   mr1                     positional...  -> <empty>
   [ Run ]

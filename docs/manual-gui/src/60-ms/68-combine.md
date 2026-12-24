@@ -22,6 +22,7 @@ is the unshared sentinel and is rejected). The toolkit front-end is
 - [`--to`](#ms-combine-to) — output form for the recovered secret (`phrase`|`entropy`|`ms1`; default `phrase`)
 - [`--json`](#ms-combine-json) — emit a single JSON object on stdout instead of text
 - [`--in`](#ms-combine-in) — read the shares from a file, one per line
+- [`--out`](#ms-combine-out) — write the recovered secret to a new file instead of showing it
 
 ## Positional `shares`
 
@@ -70,6 +71,14 @@ the positional or stdin. Display separators are stripped per line, as
 the stdin path already does, so a grouped share typed back off metal
 re-ingests. A path on argv is not secret, so a run that uses it is not a secret-bearing run. The GUI greys out the other input source once
 one is filled.
+
+## `--out` {#ms-combine-out}
+
+Path widget. Write the recovered secret, in the `--to` form, to a new
+owner-only file (`0600`). The output panel then carries no secret. An
+existing FILE is refused (exit 8) unless the `--replace` box is ticked or
+you answer **Replace** at **Run** (see
+[An existing output file](#an-existing-output-file)). `-` means stdout.
 
 ## Worked example — recombine 2-of-3
 

@@ -47,9 +47,9 @@ one run stands in for `Examples.pdf`'s `bundle … --json | jq -r
 ## Restore to a descriptor {#tut-j5-23-restore-descriptor}
 
 Reconstruct the wallet from that `md1` card and emit a **bare canonical
-descriptor**. Select **Restore …**, set **Template** to **`(none)`** (an
-`md1` restore needs no template — clearing the form's default `bip44`
-avoids the single-sig-template refusal in `--md1` mode), set
+descriptor**. Select **Restore …**, set **`--scheme`** to **`(none)`** (an
+`md1` restore needs no scheme — clearing the form's default `bip44`
+avoids the single-sig-scheme refusal in `--md1` mode), set
 **`--format`** to `descriptor`, and let the `md1` chunks chain in from
 the bundle-JSON step's run. The filled form is below.
 
@@ -83,7 +83,7 @@ Journey 2's: same wallet, rebuilt from the card alone.
 
 ## Restore for Bitcoin Core {#tut-j5-24-restore-core}
 
-The same restore (Template stays `(none)`) with **`--format`** switched
+The same restore (`--scheme` stays `(none)`) with **`--format`** switched
 to `bitcoin-core` emits
 the ready-to-import `importdescriptors` array (external `.../0/*` and
 change `.../1/*` requests, each with an `"active": true` range). The

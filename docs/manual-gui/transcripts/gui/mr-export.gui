@@ -19,6 +19,6 @@
   --no-child-discovery        checkbox  -> [ ] off
   --accept-unconfirmed-seeds  checkbox  -> [ ] off
   --seat-check                text  (repeating) -> <empty>
-  --network                   dropdown[main,signet,testnet,regtest]  -> main
+  --network                   dropdown[main,signet,testnet,regtest]  -> <empty>
   mr1                         positional...  (required) -> <empty>
   [ Run ]

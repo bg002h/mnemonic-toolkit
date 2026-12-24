@@ -77,7 +77,7 @@ syntax and refusal table at the matching per-flag section.
 [`--format`](#mnemonic-export-wallet-format) ·
 [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) ·
 [`--network`](#mnemonic-export-wallet-network) ·
-[`--output`](#mnemonic-export-wallet-output) ·
+[`--out`](#mnemonic-export-wallet-out) ·
 [`--range`](#mnemonic-export-wallet-range) ·
 [`--slot`](#mnemonic-export-wallet-slot) ·
 [`--taproot-internal-key`](#mnemonic-export-wallet-taproot-internal-key) ·
@@ -260,7 +260,8 @@ syntax and refusal table at the matching per-flag section.
 ### `ms decode` {#flag-index-ms-decode}
 
 [`--json`](#ms-decode-json) ·
-[`--language`](#ms-decode-language)
+[`--language`](#ms-decode-language) ·
+[`--out`](#ms-decode-out)
 
 ### `ms verify` {#flag-index-ms-verify}
 
@@ -287,6 +288,7 @@ syntax and refusal table at the matching per-flag section.
 [`--out`](#ms-hashlock-out) ·
 [`--phrase-looks-like-digest-ok`](#ms-hashlock-phrase-looks-like-digest-ok) ·
 [`--random`](#ms-hashlock-random) ·
+[`--replace`](#ms-hashlock-replace) ·
 [`--separator`](#ms-hashlock-separator)
 
 ## `mk` tab
@@ -584,7 +586,7 @@ syntax and refusal table at the matching per-flag section.
 
 ### `me sysw-show` {#flag-index-me-sysw-show}
 
-(no flags)
+[`--path-stdin`](#me-sysw-show-path-stdin)
 
 ### `me sysw-wipe` {#flag-index-me-sysw-wipe}
 

@@ -7,8 +7,9 @@ wallet-policy template plus the bound public-key references that
 the bundle's `mk1` cards carry.
 
 The `md` tab's pinned upstream version is
-`md-cli v0.24.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: md 0.24.0`.
+`md-cli v0.25.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: md 0.25.0`. It reads the `md1` cards of
+the current format only (see [Older cards](#older-cards)).
 
 ## Subcommand index
 
@@ -54,7 +55,7 @@ The subcommands group into six families:
 
 All thirteen subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form `Pinned:
-md 0.24.0` label + subcommand selector ComboBox + per-subcommand
+md 0.25.0` label + subcommand selector ComboBox + per-subcommand
 `?` help-icon; per-flag widgets; an action bar with **Copy
 command**, **Run** buttons; an always-on `Preview:` line. None of
 the md-tab subcommands accept slot input (`allows_slots: false`

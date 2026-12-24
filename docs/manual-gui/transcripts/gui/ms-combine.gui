@@ -1,6 +1,8 @@
 [ ms > combine ]
-  --to    dropdown[phrase,entropy,ms1]  -> phrase
-  --json  checkbox  -> [ ] off
-  --in    path  (required) -> <empty> [browse:open]
-  shares  positional...  (required, secret) -> <shown> [load]
+  --to       dropdown[phrase,entropy,ms1]  -> phrase
+  --json     checkbox  -> [ ] off
+  --in       path  (required) -> <empty> [browse:open]
+  --out      path(stdio)  -> <empty> [browse:save]
+  --replace  checkbox  -> [ ] off
+  shares     positional...  (required, secret) -> <shown> [load]
   [ Run ]

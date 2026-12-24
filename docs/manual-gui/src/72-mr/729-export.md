@@ -112,7 +112,7 @@ Text field, repeating. A seat's seat check as its holder compared it, as the kit
 
 ## `--network` {#mr-export-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
 ## Positional `mr1`
 

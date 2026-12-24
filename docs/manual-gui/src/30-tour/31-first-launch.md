@@ -12,6 +12,12 @@ secret-bearing flow and the run-confirm modal; chapter 33 covers the
 
 ## Launch and the three-panel layout
 
+The window says first, above the tabs, on every form:
+
+> For experts. This program is a set of forms for the mnemonic
+> command-line tools. To make, use or restore a wallet, use Refugium
+> Wallet instead.
+
 Run `mnemonic-gui` from a terminal (or your desktop launcher). On
 first launch the window opens with three panels — a top **tab strip**,
 a central **form**, and an **output panel** (each described below). The
@@ -30,11 +36,13 @@ those chrome elements are out of the generated form render and are
 described in prose below.
 
 The `Pinned: <cli> <version>` banner the GUI shows above each form
-(e.g. `Pinned: mnemonic 0.111.0`) is the CLI release the GUI was
+(e.g. `Pinned: mnemonic 0.113.0`) is the CLI release the GUI was
 **built against**, written in the same format as that CLI's
-`--version` output. The GUI does not read the installed binary's
-version; compare it yourself (`mnemonic --version`). The banner is
-distinct from the git-tag form `mnemonic-toolkit-v0.111.0` that lives
+`--version` output. The banner does not show the installed version.
+The GUI asks a binary for it only before a **Run** that carries a
+secret, and refuses an older one; before any other Run, compare it
+yourself (`mnemonic --version`). The banner is
+distinct from the git-tag form `mnemonic-toolkit-v0.113.0` that lives
 in `docs/manual-gui/pinned-upstream.toml` and drives CI install. The
 two artifacts pin the same release; only their string formats
 differ.

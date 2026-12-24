@@ -1,6 +1,6 @@
 # `mt` — per-tab reference {#tab-mt}
 
-The `mt` tab covers the `mt` CLI (`mt-cli`) of mnemonic-transaction: it turns a signed Bitcoin transaction into `mt1` strings to engrave by hand (or a `tx:` record for QR plates) and reads them back. The tab's pinned upstream version is `mt-cli v0.4.0` (`mt 0.4.0`). The constellation installer installs `mt`.
+The `mt` tab covers the `mt` CLI (`mt-cli`) of mnemonic-transaction: it turns a signed Bitcoin transaction into `mt1` strings to engrave by hand (or a `tx:` record for QR plates) and reads them back. The tab's pinned upstream version is `mt-cli v0.5.0` (`mt 0.5.0`). The constellation installer installs `mt`.
 
 ## Subcommand index
 
@@ -31,4 +31,4 @@ The output pane masks the stdout of `mt encode` and `mt decode`, which is bearer
 
 ## Identity probe
 
-Before the tab is enabled the GUI checks that the `mt` on your `PATH` is mnemonic-transaction's: its `--version` must start with `mt` and its `gui-schema` must name the CLI `mt`. A different program called `mt` (the tape tool, for example) disables the tab, and the tooltip names the path it found. The GUI refuses a secret-bearing run when `mt` is older than 0.4.0.
+Before the tab is enabled the GUI checks that the `mt` on your `PATH` is mnemonic-transaction's: its `--version` must start with `mt` and its `gui-schema` must name the CLI `mt`. A different program called `mt` (the tape tool, for example) disables the tab, and the tooltip names the path it found. The GUI refuses a secret-bearing run when `mt` is older than 0.5.0.

@@ -1,4 +1,4 @@
 [ mr > procedure ]
-  --network  dropdown[main,signet,testnet,regtest]  -> main
+  --network  dropdown[main,signet,testnet,regtest]  -> <empty>
   name       positional  -> <empty>
   [ Run ]

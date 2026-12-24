@@ -1,4 +1,4 @@
 [ mr > repair ]
-  --network    dropdown[main,signet,testnet,regtest]  -> main
+  --network    dropdown[main,signet,testnet,regtest]  -> <empty>
   mr1 strings  positional...  (required) -> <empty>
   [ Run ]

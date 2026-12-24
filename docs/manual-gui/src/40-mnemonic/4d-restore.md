@@ -52,7 +52,7 @@ for every secret-bearing invocation.
 - [`--allow-mismatch`](#mnemonic-restore-allow-mismatch) — emit descriptors even when a reference does not match
 - [`--passphrase`](#mnemonic-restore-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
 - [`--passphrase-stdin`](#mnemonic-restore-passphrase-stdin) — read `--passphrase` from stdin
-- [`--output`](#mnemonic-restore-output) — write the stdout content to a file (`-` = stdout, default)
+- [`--out`](#mnemonic-restore-out) — write the stdout content to a new file (`-` = stdout, default)
 - [`--json`](#mnemonic-restore-json) — emit a single structured JSON object on stdout
 - [`--md1`](#mnemonic-restore-md1) — the shared wallet-policy `md1` card chunk(s) (multisig mode; repeating)
 - [`--cosigner`](#mnemonic-restore-cosigner) — cross-check / unassigned cosigner key (multisig mode; repeating)
@@ -518,12 +518,14 @@ of the two channels when both must stay off the argv). Schema-`secret:
 true`. The GUI renders it disabled: it sets the flag itself when it
 sends the passphrase over stdin (see [Secret channels](#secret-channels-linux)).
 
-## `--output` {#mnemonic-restore-output}
+## `--out` {#mnemonic-restore-out}
 
-Write the stdout content to a NEW file. Default `-` (stdout); the
+Write the stdout content to a NEW file (it was `--output` in earlier
+releases). Default `-` (stdout); the
 verification block / banners / advisory still go to stderr. An existing
-path is refused (exit 32) and left untouched. The GUI
-renders this as a Path widget; `stdio_sentinel: true`.
+path is refused (exit 32) and left untouched, and the GUI stops such a run
+before it starts (see [An existing output file](#an-existing-output-file)).
+The GUI renders this as a Path widget; `stdio_sentinel: true`.
 
 ## `--json` {#mnemonic-restore-json}
 

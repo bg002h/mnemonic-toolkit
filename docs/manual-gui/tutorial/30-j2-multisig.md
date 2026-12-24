@@ -18,11 +18,11 @@ sections 3 and 3.4.
 
 Two mechanics recur below and are worth naming once. **Unlocking the
 descriptor field:** `export-wallet` and `bundle` will not accept a
-literal descriptor while a **Template** is selected (a template and a
+literal descriptor while a **`--scheme`** is selected (a scheme and a
 hand-written descriptor are mutually exclusive inputs). Selecting the
-Template drop-down's **`(none)`** entry clears it and enables the
-**`--descriptor`** text box — an honest "clear Template to unlock
-Descriptor" moment you will see at every canonicalise, BSMS, and
+`--scheme` drop-down's **`(none)`** entry clears it and enables the
+**`--descriptor`** text box — a "clear the scheme to unlock the
+descriptor" moment you will see at every canonicalise, BSMS, and
 engrave step. **Materialised defaults:** the panel's `argv:` line
 spells out flags the form fills for you (`--network mainnet`,
 `--language english`, and so on) even when you did not touch them; the
@@ -36,7 +36,7 @@ multisig **fingerprint** from their seed alone. Select **Convert
 (between formats)**, set the composite **`--from`** selector to
 `phrase` and type the demo phrase (the field shows the words; the
 filled-form shot below shows the public phrase), choose **`--to`** `fingerprint`, and set
-**`--template`** `wsh-sortedmulti` (which implies the `m/87'/0'/0'`
+**`--scheme`** `wsh-sortedmulti` (which implies the `m/87'/0'/0'`
 path). The filled form is below; the run panel returns
 `fingerprint: 73c5da0a`.
 
@@ -103,8 +103,8 @@ With all three cosigners' fingerprints and xpubs in hand, the
 coordinator assembles the 2-of-3 descriptor
 `wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub…,[b8688df1/87'/0'/0']xpub…,[28645006/87'/0'/0']xpub…))`
 and validates it with `export-wallet`. First the **`(none)`** unlock:
-open the **Template** drop-down and select `(none)` — this clears the
-template and enables the **`--descriptor`** box (a template and a
+open the **`--scheme`** drop-down and select `(none)` — this clears the
+scheme and enables the **`--descriptor`** box (a scheme and a
 literal descriptor cannot both be set). Paste the assembled descriptor
 there and set **`--format`** to `descriptor`. The filled form is below.
 
@@ -138,7 +138,7 @@ their own records before trusting it.
 ## Export the BSMS record {#tut-j2-05-bsms}
 
 Re-run `export-wallet` on the same descriptor with **`--format`**
-switched to `bsms` (the Template stays on `(none)`, the descriptor
+switched to `bsms` (`--scheme` stays on `(none)`, the descriptor
 stays pasted). The panel returns a **BSMS 1.0** record (BIP-129): the
 canonical descriptor, the `/0/*,/1/*` external/change derivation, and
 the wallet's **first receive address**,
@@ -210,7 +210,7 @@ each cosigner *additionally* backs up their own seed as a single-sig
 
 If instead you hold all three seeds yourself, one `bundle` run can emit
 the whole set. This is the **convenient but less-safe** path from
-`Examples.pdf` section 3.4. On the `bundle` form set **`--template`**
+`Examples.pdf` section 3.4. On the `bundle` form set **`--scheme`**
 `wsh-sortedmulti` and **`--multisig-path-family`** `bip87`, click
 **`+ Add slot`** twice to reach three rows, set their `@N` indices to
 `0`, `1`, `2`, and set **`--threshold`** to `2`. Then flip each row's
@@ -258,10 +258,10 @@ Finally, prove the shared `md1` card alone rebuilds the wallet — no
 seeds needed. Select **Restore (re-derive a wallet export from a
 source)**. The `md1` chunks are chained automatically from the previous
 `bundle --json` run and typed into the repeating **`--md1`** rows; the
-**Template** drop-down is set to **`(none)`** — restoring from an `md1`
-card needs no template (the card already carries the full policy), and
+**`--scheme`** drop-down is set to **`(none)`** — restoring from an `md1`
+card needs no scheme (the card already carries the full policy), and
 `(none)` cleanly clears the form's default `bip44`, which as a
-*single-sig* template would be refused in `--md1` mode (exit 2). The
+*single-sig* scheme would be refused in `--md1` mode (exit 2). The
 filled form is below.
 
 The **`--format`** field materialises to its default, `bitcoin-core`,

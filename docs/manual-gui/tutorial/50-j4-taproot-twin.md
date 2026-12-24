@@ -26,7 +26,7 @@ pinned mis-formatted depth-≥2 taptrees (the upstream PR-#953 bug). The
 revision pinned since toolkit 0.104.0 carries that fix, so the tree now
 exports.
 
-Select **Export Wallet (watch-only)**, take the Template drop-down's
+Select **Export Wallet (watch-only)**, take the `--scheme` drop-down's
 **`(none)`** entry, load the four-leaf `tr(…)` descriptor, and set
 **`--format`** `descriptor`. The filled form is below.
 
@@ -68,7 +68,7 @@ Now canonicalise the depth-1 twin. It keeps the same four tiers
 but arranges them as two script leaves — Leaf A = tiers 1 or 2
 (absolute-lock + hashlock), Leaf B = tiers 3 or 4 (relative-lock) —
 under a real cooperative internal key `Kint` (`[73c5da0a/84'/0'/4']`).
-Unlock **`--descriptor`** with the Template **`(none)`** entry, load the
+Unlock **`--descriptor`** with the `--scheme` **`(none)`** entry, load the
 `tr(Kint,{or_i(…),or_i(…)})` descriptor, and set **`--format`**
 `descriptor`. The filled form is below.
 
@@ -136,8 +136,8 @@ xpubs the result is watch-only (no `ms1`, one `mk1` per key, one shared
 
 ## Restore from the card {#tut-j4-17-restore}
 
-Restore the Taproot vault from its `md1` chunks (Template set to
-**`(none)`** — an `md1` restore needs no template, and `(none)` clears
+Restore the Taproot vault from its `md1` chunks (`--scheme` set to
+**`(none)`** — an `md1` restore needs no scheme, and `(none)` clears
 the form's default single-sig `bip44`, which would be refused in `--md1`
 mode; chunks chained from the previous `bundle --json` run). The filled
 form is below.
@@ -173,7 +173,7 @@ Taproot feature — not an unspendable stand-in.
 ## Export for Bitcoin Core {#tut-j4-18-core-export}
 
 Export the same Taproot wallet for Bitcoin Core. On `export-wallet`,
-Template **`(none)`**, load the depth-1 descriptor, set **`--format`**
+`--scheme` **`(none)`**, load the depth-1 descriptor, set **`--format`**
 `bitcoin-core`. The filled form is below. The panel's standard output is
 the `importdescriptors` request array (external and change ranges), ready
 to load into a blank Core descriptor wallet.
@@ -270,7 +270,7 @@ When a wallet has **no** cooperative signer, Taproot still applies: put
 a provably-unspendable **NUMS** point in the key-path so the only way to
 spend is through the script tree. This step canonicalises a
 NUMS-internal Taproot 2-of-3, `tr(50929b74…NUMS…,sortedmulti_a(2,…))`.
-Template **`(none)`**, paste the descriptor, **`--format`**
+`--scheme` **`(none)`**, paste the descriptor, **`--format`**
 `descriptor`. The filled form is below; the panel returns the canonical
 descriptor with checksum `…#8nz0lwja`. The `50929b74c1a04954…803ac0`
 key is the BIP-341 NUMS `H` point — nobody knows its private key, so the
@@ -325,7 +325,7 @@ Transcript only.
 ## NUMS restore {#tut-j4-nums-restore}
 
 The NUMS Taproot multisig round-trips from its `md1` card, exactly like
-the cooperative-key vault (Template `(none)`; chunks chained
+the cooperative-key vault (`--scheme` `(none)`; chunks chained
 from the feed above). Transcript only — the interaction mirrors the
 restore step.
 
