@@ -211,11 +211,95 @@ pub(crate) fn canonicalize_bitcoin_core(blob: &[u8]) -> Result<String, ToolkitEr
 ///
 /// Returns the empty string for byte-identical inputs (no diff to render).
 /// Header is fixed to `--- input` / `+++ output`.
+///
+/// Both sides go through [`public_copy`] here, so that no caller can print a
+/// line of a wallet file that may hold a private field.
 pub(crate) fn unified_diff(old: &str, new: &str) -> String {
-    similar::TextDiff::from_lines(old, new)
+    similar::TextDiff::from_lines(&public_copy(old).0, &public_copy(new).0)
         .unified_diff()
         .header("input", "output")
         .to_string()
+}
+
+/// Stands for a value that [`public_copy`] does not show.
+const LEFT_OUT: &str = "(left out)";
+
+/// The fields of the JSON wallet files whose contents may be shown: those the
+/// readers use, all of them public. The contents of any other field are left
+/// out, since a wallet file can hold a seed or a private key under any name.
+#[rustfmt::skip]
+const PUBLIC_FIELDS: &[&str] = &[
+    // Bitcoin Core
+    "wallet_name", "descriptors", "desc", "timestamp", "active", "internal", "range", "next",
+    "next_index",
+    // Coldcard
+    "chain", "xpub", "_pub", "xfp", "account", "name", "first", "deriv", "p2pkh_deriv",
+    "p2wpkh_deriv", "p2sh_p2wpkh_deriv", "p2pkh", "p2wpkh", "p2sh_p2wpkh",
+    "bip44", "bip45", "bip49", "bip84", "bip86", "bip48_1", "bip48_2",
+    // Electrum
+    "seed_version", "wallet_type", "use_encryption", "keystore", "type", "derivation",
+    "root_fingerprint", "ckcc_xfp", "label", "hw_type",
+    // Jade
+    "id", "multisig_name", "multisig_file",
+    // Sparrow
+    "network", "policyType", "scriptType", "defaultPolicy", "miniscript", "script", "keystores",
+    "source", "walletModel", "keyDerivation", "masterFingerprint", "derivationPath",
+    "extendedPublicKey",
+    // Specter
+    "blockheight", "descriptor", "devices",
+];
+
+/// A copy of a wallet file that may be shown, and whether anything was left out
+/// of it. JSON is written again from its parsed form, so that not even a field
+/// that is written twice comes through as it stood; a line of another text, or
+/// of a string, that holds a private key is left out.
+pub(crate) fn public_copy(text: &str) -> (String, bool) {
+    let mut left_out = false;
+    let copy = match serde_json::from_str::<Value>(text) {
+        Ok(mut value) => {
+            hide_private(&mut value, &mut left_out);
+            serde_json::to_string_pretty(&value).map_or_else(|_| LEFT_OUT.into(), |s| s + "\n")
+        }
+        Err(_) => hide_private_lines(text, &mut left_out),
+    };
+    (copy, left_out)
+}
+
+fn hide_private(value: &mut Value, left_out: &mut bool) {
+    match value {
+        Value::Object(fields) => {
+            for (name, v) in fields.iter_mut() {
+                if PUBLIC_FIELDS.contains(&name.as_str()) || is_cosigner_name(name) {
+                    hide_private(v, left_out);
+                } else if !matches!(v, Value::Null | Value::Bool(_)) {
+                    *v = Value::String(LEFT_OUT.into());
+                    *left_out = true;
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| hide_private(v, left_out)),
+        Value::String(s) => *s = hide_private_lines(s, left_out),
+        _ => {}
+    }
+}
+
+/// Electrum's cosigner fields, `x1/` or `x1`.
+fn is_cosigner_name(name: &str) -> bool {
+    crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
+}
+
+fn hide_private_lines(text: &str, left_out: &mut bool) -> String {
+    let private = crate::cmd::xpub_search::address_of_seed::private_key_re();
+    text.split_inclusive('\n')
+        .map(|line| {
+            if !private.is_match(line) {
+                return line.to_string();
+            }
+            *left_out = true;
+            let end = if line.ends_with('\n') { "\n" } else { "" };
+            format!("{LEFT_OUT}{end}")
+        })
+        .collect()
 }
 
 /// Strip an optional trailing `#<checksum>` from a descriptor, parse via
@@ -491,10 +575,8 @@ fn path_components_for_canonical(path: &bitcoin::bip32::DerivationPath) -> Strin
 ///
 /// The canonicalization is **semantic, not byte-exact**: two blobs that
 /// differ only in top-level key order / dropped extra fields canonicalize
-/// to the same string. The `keystore` / `xN/` sub-objects are preserved
-/// verbatim (their internal key order is wire-determined by Electrum's
-/// Python dict serialization; we do NOT reorder them at this layer because
-/// nested sub-object key order is not load-bearing for Electrum's loader).
+/// to the same string. Of the `keystore` / `xN/` sub-objects only the public
+/// fields are kept ([`public_keystore`]): Electrum stores the seed beside them.
 pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError> {
     use crate::wallet_import::electrum::{
         classify_wallet_type, is_multisig_cosigner_key, ElectrumWalletType,
@@ -536,12 +618,12 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
     let mut canonical: BTreeMap<String, Value> = BTreeMap::new();
     for (k, v) in obj.iter() {
         if ELECTRUM_PRESERVED_TOP_LEVEL_KEYS.contains(&k.as_str()) {
-            canonical.insert(k.clone(), v.clone());
+            canonical.insert(k.clone(), public_keystore(v));
             continue;
         }
         // Preserve `xN/` cosigner sub-objects for the matched n.
         if is_multisig_cosigner_key(k, n) {
-            canonical.insert(k.clone(), v.clone());
+            canonical.insert(k.clone(), public_keystore(v));
         }
     }
 
@@ -550,6 +632,30 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
     })?;
     text.push('\n');
     Ok(text)
+}
+
+/// The public fields of an Electrum keystore; `seed`, `xprv`, `passphrase`,
+/// `keypairs` and any other field are dropped. Any other value is kept as it is.
+fn public_keystore(value: &Value) -> Value {
+    const PUBLIC: &[&str] = &[
+        "type",
+        "xpub",
+        "derivation",
+        "root_fingerprint",
+        "ckcc_xfp",
+        "label",
+        "hw_type",
+    ];
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .filter(|(k, _)| PUBLIC.contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 /// SPEC §11.5 — canonicalize a Blockstream Jade `get_registered_multisig`

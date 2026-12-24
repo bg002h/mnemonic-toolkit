@@ -234,6 +234,13 @@ pub(super) fn parse_text(
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
+        // Before any refusal below can repeat the line.
+        if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(trimmed) {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: coldcard-multisig: parse error: line {line_no} holds a private key \
+                 (it is not repeated here); a setup file holds public keys only"
+            )));
+        }
 
         if let Some(key) = line_key(raw_line) {
             // `Key: value` shape. Extract value after the FIRST `:`.

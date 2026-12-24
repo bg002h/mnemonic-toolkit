@@ -68,7 +68,7 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, public_copy, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -1699,6 +1699,10 @@ fn emit_json_envelope<W: Write, E: Write>(
         _ => None,
     };
 
+    if matches!(canon_orig, Some(Ok(_))) {
+        emit_left_out_notice(stderr, &String::from_utf8_lossy(blob))?;
+    }
+
     for p in parsed {
         // v0.27.0 SPEC §3.2.1 — synthesize the full BundleJson via
         // descriptor-mode synthesis (`synthesize_descriptor`). Both v0.26.0
@@ -2428,27 +2432,41 @@ fn emit_roundtrip_stderr_warning<E: Write>(
             if lossy == canon {
                 return Ok(());
             }
-            let diff = unified_diff(&lossy, &canon);
-            writeln!(
-                stderr,
-                "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; diff below"
-            )
-            .map_err(ToolkitError::Io)?;
-            write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
-            return Ok(());
+            return emit_diff(stderr, &lossy, &canon);
         }
     };
     if original_text == canon {
         return Ok(());
     }
-    let diff = unified_diff(original_text, &canon);
+    emit_diff(stderr, original_text, &canon)
+}
+
+fn emit_diff<E: Write>(stderr: &mut E, original: &str, canon: &str) -> Result<(), ToolkitError> {
+    let diff = unified_diff(original, canon);
+    let what = if diff.is_empty() {
+        "only layout or field order differs"
+    } else {
+        "diff below"
+    };
     writeln!(
         stderr,
-        "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; diff below"
+        "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; {what}"
     )
     .map_err(ToolkitError::Io)?;
     write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
-    Ok(())
+    emit_left_out_notice(stderr, original)
+}
+
+/// Say once that the diff does not show everything.
+fn emit_left_out_notice<E: Write>(stderr: &mut E, original: &str) -> Result<(), ToolkitError> {
+    if !public_copy(original).1 {
+        return Ok(());
+    }
+    writeln!(
+        stderr,
+        "notice: import-wallet: the roundtrip diff leaves out the contents of fields that are not read here, which may be private"
+    )
+    .map_err(ToolkitError::Io)
 }
 
 pub(crate) fn network_human_name(n: bitcoin::Network) -> &'static str {
