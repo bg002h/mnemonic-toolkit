@@ -23,7 +23,8 @@ the failure as a top-of-form banner or an output-panel error.
 
 The GUI's `Pinned:` labels are the CLI releases it was built
 against; `docs/manual-gui/pinned-upstream.toml` records the same tags
-for this manual:
+for this manual, except for `mt` and `me`, where it records the newer
+releases the installer pins:
 
 - `mnemonic-toolkit-v0.111.0`
 - `descriptor-mnemonic-md-cli-v0.24.0`
@@ -33,8 +34,8 @@ for this manual:
 - `mt-cli-v0.4.0`
 - `v0.15.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs `mt` from this list, newer releases of
-`mnemonic`, `md`, `ms`, `mk` and `me` (next section), and not `mr`. Run each
+The toolkit installer installs newer releases of `mnemonic`, `md`, `ms`,
+`mk`, `mt` and `me` (next section), and not `mr`. Run each
 binary with `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -53,16 +54,19 @@ section lists those it installs newer than these.
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs five CLI releases newer than
+The toolkit installer currently installs six CLI releases newer than
 this GUI was built against:
 
 - `mnemonic-toolkit-v0.113.0` (the GUI's label reads `Pinned: mnemonic 0.111.0`)
 - `descriptor-mnemonic-md-cli-v0.25.0`
 - `ms-cli-v0.26.0`
 - `mk-cli-v0.21.0`
+- `mt-cli-v0.5.0`
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
-`mt` is the pinned release.
+On the `mt` tab, `mt` 0.5.0 refuses a Verify whose transaction file holds the
+same transaction with other signatures (exit 1); `mt` 0.4.0 reported it as
+matching.
 
 **New `md1` cards.** `mnemonic` 0.113.0 and `md` 0.25.0 write and read `md1`
 cards of a new version only; they begin `md1p`. They do not read `md1` cards
@@ -113,12 +117,16 @@ Some forms fail or behave differently:
   now shown as you type it (the prompt reads
   `Enter seed input; finish with EOF on a new line.`). The toolkit's
   CHANGELOG for 0.112.0 and 0.113.0 lists every change to `mnemonic`; the
-  CHANGELOGs of `md`, `ms`, `mk` and `me` list theirs.
+  CHANGELOGs of `md`, `ms`, `mk`, `mt` and `me` list theirs.
 - **Template cards and repair.** `mnemonic` 0.113.0 uses the path that a
   template card carries. `restore` and `verify-bundle` refuse (exit 2) an
-  `--origin`, `--account`, `--scheme`, `--threshold`, `--cosigner` or declared
-  coin type that contradicts the card, and the flags they used to accept and
-  ignore on a template card. If you restored from a template card with an
+  `--origin`, `--account` or `--scheme` that contradicts the card, and
+  `verify-bundle` a `--threshold` that is not a multisig card's. A `--network`
+  that contradicts the coin type of the card's path is refused with exit 8,
+  and on a single-key card a `restore --cosigner` that is not the key your
+  seed gives is a mismatch (exit 1). The flags they used to accept and ignore
+  on a template card are refused too (for example `restore --own-account-max`
+  on a single-key card, exit 64). If you restored from a template card with an
   earlier release, read the 0.113.0 release notes: the wallet you were shown
   may not be the card's wallet. `repair` prints the corrected string, then
   `repair: corrected, but <reason>`, and exits 22 when it corrected a string

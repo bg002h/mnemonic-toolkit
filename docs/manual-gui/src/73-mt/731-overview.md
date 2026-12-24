@@ -1,6 +1,6 @@
 # `mt` — per-tab reference {#tab-mt}
 
-The `mt` tab covers the `mt` CLI (`mt-cli`) of mnemonic-transaction: it turns a signed Bitcoin transaction into `mt1` strings to engrave by hand (or a `tx:` record for QR plates) and reads them back. The tab's pinned upstream version is `mt-cli v0.4.0` (`mt 0.4.0`, per `docs/manual-gui/pinned-upstream.toml`). The constellation installer installs `mt`.
+The `mt` tab covers the `mt` CLI (`mt-cli`) of mnemonic-transaction: it turns a signed Bitcoin transaction into `mt1` strings to engrave by hand (or a `tx:` record for QR plates) and reads them back. The tab's pinned upstream version is `mt-cli v0.4.0` (`mt 0.4.0`). The constellation installer installs `mt`.
 
 ## Subcommand index
 

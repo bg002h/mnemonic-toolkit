@@ -62,7 +62,7 @@ component_info() {
             echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.21.0|mk|"
             ;;
         mt)
-            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.4.0|mt|"
+            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.5.0|mt|"
             ;;
         me)
             echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.16.0|me|"
