@@ -425,10 +425,9 @@ fn run_options(args: &VerifyBundleArgs) -> String {
         options.push("the descriptor given".into());
     } else if let Some(scheme) = args.template {
         options.push(format!("--scheme {}", scheme.human_name()));
-        options.push(match args.own_account_max {
-            Some(k) => format!("--own-account-max {k}"),
-            None => format!("--account {}", args.account),
-        });
+        // `--own-account-max` is read only for an md1 with no keys, whose runs
+        // never reach this note: the account compared here is `--account`'s.
+        options.push(format!("--account {}", args.account));
         if let Some(family) = args.multisig_path_family {
             options.push(format!("--multisig-path-family {}", family.human_name()));
         }

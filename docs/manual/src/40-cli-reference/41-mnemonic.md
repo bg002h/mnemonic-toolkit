@@ -3782,7 +3782,7 @@ The two outputs match byte-for-byte.
 - `seedqr: decode: invalid word index N at position M (must be 0..=2047)`
 - `seedqr: decode: BIP-39 checksum failure: <bip39-crate-diagnostic>`
 - `seedqr: encode: invalid word count: N (only 12, 15, 18, 21, or 24 supported)`
-- `seedqr: encode: BIP-39 checksum failure: <bip39-crate-diagnostic>`
+- `seedqr: encode: BIP-39 checksum failure: <bip39-crate-diagnostic>` (an unknown word: `mnemonic contains an unknown word (word number N, counted from 1)`)
 - `seedqr encode only accepts phrase=<value> or phrase=-`
 
 ---

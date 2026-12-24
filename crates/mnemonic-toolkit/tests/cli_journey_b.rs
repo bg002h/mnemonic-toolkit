@@ -193,7 +193,146 @@ fn j_c1_options_name_the_family_and_threshold() {
     );
 }
 
+/// A scheme run does not read `--own-account-max`: the note names the account
+/// the cards were compared with, and following it passes.
+#[test]
+fn j_c1_own_account_max_note_names_the_account_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let slot = format!("@0.phrase={P}");
+    let wallet = ["--scheme", "bip84", "--slot", &slot];
+    let mut made = wallet.to_vec();
+    made.extend(["--account", "1"]);
+    let file = bundle_file(&dir, &made);
+    let mut args = vec!["verify-bundle", "--network", "testnet"];
+    args.extend(wallet);
+    args.extend(["--bundle-json", &file]);
+    let mut wrong = args.clone();
+    wrong.extend(["--own-account-max", "3"]);
+    let o = run(&wrong);
+    assert_eq!(o.rc, 1, "{}{}", o.stdout, o.stderr);
+    assert_eq!(
+        last(&o.stderr),
+        options_note("--network testnet, --scheme bip84, --account 0")
+    );
+    args.extend(["--account", "1"]);
+    let o = run(&args);
+    assert_eq!(o.rc, 0, "{}{}", o.stdout, o.stderr);
+}
+
+/// A descriptor file counts as a descriptor.
+#[test]
+fn j_c1_options_name_a_descriptor_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("desc.txt");
+    std::fs::write(&path, "pkh(@0/<0;1>/*)\n").unwrap();
+    let o = verify_bip84(&["--descriptor-file", path.to_str().unwrap()]);
+    assert_eq!(o.rc, 1, "{}{}", o.stdout, o.stderr);
+    assert_eq!(
+        last(&o.stderr),
+        options_note("--network testnet, the descriptor given")
+    );
+}
+
+/// The multisig `md1_xpub_match` text.
+#[test]
+fn j_c1_multisig_md1_row_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = format!("@0.phrase={P}");
+    let b = "@1.phrase=legal winner thank year wave sausage worth useful legal winner thank yellow";
+    let slots = ["--threshold", "2", "--slot", &a, "--slot", b];
+    let mut shape = vec!["--scheme", "wsh-sortedmulti"];
+    shape.extend(slots);
+    let file = bundle_file(&dir, &shape);
+    let mut args = vec![
+        "verify-bundle",
+        "--network",
+        "testnet",
+        "--scheme",
+        "sh-wsh-sortedmulti",
+        "--bundle-json",
+        &file,
+    ];
+    args.extend(slots);
+    let o = run(&args);
+    assert_eq!(o.rc, 1, "{}{}", o.stdout, o.stderr);
+    assert!(
+        has_line(
+            &o.stdout,
+            "md1_xpub_match: fail md1 is not the wallet this run's options describe: policy tree (threshold/script-type/order)"
+        ),
+        "{}",
+        o.stdout
+    );
+}
+
 // ── J-I8. ───────────────────────────────────────────────────────────────────
+
+/// The commands that put their own beginning before the `bip39` text.
+#[test]
+fn j_i8_seedqr_and_silent_payment_count_from_1() {
+    let bad = P.replacen("abandon abandon", "abandon abandn", 1);
+    let why = "mnemonic contains an unknown word (word number 2, counted from 1)";
+    let seedqr = format!("error: seedqr: encode: BIP-39 checksum failure: {why}");
+    for (args, line) in [
+        (
+            vec!["seedqr", "encode", "--from", "phrase=-"],
+            seedqr.clone(),
+        ),
+        (
+            vec![
+                "seedqr",
+                "encode",
+                "--variant",
+                "compact",
+                "--from",
+                "phrase=-",
+            ],
+            seedqr,
+        ),
+        (
+            vec!["silent-payment", "--network", "signet", "--secret-stdin"],
+            format!("error: silent-payment: BIP-39 phrase: {why}"),
+        ),
+    ] {
+        let o = run_in(&args, &bad);
+        assert_eq!(o.rc, 2, "{args:?} {}", o.stderr);
+        assert!(has_line(&o.stderr, &line), "{args:?} {}", o.stderr);
+    }
+}
+
+/// `--slot @0.phrase=` with a wrong second word, after `args`.
+fn slot_phrase_counts_from_1(args: &[&str], prefix: &str) {
+    let slot = format!(
+        "@0.phrase={}",
+        P.replacen("abandon abandon", "abandon abandn", 1)
+    );
+    let mut args = args.to_vec();
+    args.extend(["--slot", &slot]);
+    let o = run(&args);
+    let line = format!(
+        "error: {prefix}--slot @0.phrase=: BIP-39 parse error: mnemonic contains an unknown word (word number 2, counted from 1)"
+    );
+    assert_eq!(o.rc, 2, "{}", o.stderr);
+    assert!(has_line(&o.stderr, &line), "{}", o.stderr);
+}
+
+#[test]
+fn j_i8_import_wallet_slot_phrase_counts_from_1() {
+    let blob = "tests/fixtures/wallet_import/bsms-2line-sortedmulti-2of2.txt";
+    slot_phrase_counts_from_1(
+        &["import-wallet", "--blob", blob, "--format", "bsms"],
+        "import-wallet: ",
+    );
+}
+
+#[test]
+fn j_i8_bundle_import_json_slot_phrase_counts_from_1() {
+    let envelope = "tests/fixtures/wallet_import/envelope_v0_27_0.json";
+    slot_phrase_counts_from_1(
+        &["bundle", "--network", "mainnet", "--import-json", envelope],
+        "",
+    );
+}
 
 fn unknown_word(n: usize) -> String {
     format!(
@@ -394,6 +533,52 @@ fn old_card_row5_version_2_gets_the_other_note() {
     assert_eq!(
         line_after(&o.stderr, line),
         Some(OTHER_NOTE),
+        "{}",
+        o.stderr
+    );
+}
+
+/// Every version number of the first note.
+#[test]
+fn old_card_every_listed_version_gets_the_keep_note() {
+    for version in [4u8, 8, 9, 17, 20, 24] {
+        let card = md_codec::codex32::wrap_payload(&[version << 3, 0, 0, 0, 0], 40).unwrap();
+        let o = run(&["inspect", &card]);
+        assert_eq!(o.rc, 2, "{version}: {}", o.stderr);
+        let line =
+            format!("error: md1 version {version} is not one this release reads (it reads 1)");
+        assert_eq!(
+            line_after(&o.stderr, &line),
+            Some(KEEP_NOTE),
+            "{version}: {}",
+            o.stderr
+        );
+    }
+}
+
+/// A card with a dropped character: the note follows the second
+/// `repair: corrected, but` line too.
+#[test]
+fn old_card_repair_one_dropped_character() {
+    let short = &OLD_MD1[0][..OLD_MD1[0].len() - 1];
+    let o = run(&[
+        "repair",
+        "--max-indel",
+        "1",
+        "--md1",
+        short,
+        "--md1",
+        OLD_MD1[1],
+        "--md1",
+        OLD_MD1[2],
+    ]);
+    assert_eq!(o.rc, 22, "{}{}", o.stdout, o.stderr);
+    assert!(has_line(&o.stdout, OLD_MD1[0]), "{}", o.stdout);
+    let corrected =
+        "repair: corrected, but md1 version 9 is not one this release reads (it reads 1)";
+    assert_eq!(
+        line_after(&o.stderr, corrected),
+        Some(KEEP_NOTE),
         "{}",
         o.stderr
     );

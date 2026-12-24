@@ -34,6 +34,18 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
     }
 }
 
+/// The `bip39` crate's own text for a caller that puts its own beginning
+/// before it, with the word counted from 1 (the crate counts from 0).
+pub(crate) fn bip39_why(e: &bip39::Error) -> String {
+    match e {
+        bip39::Error::UnknownWord(idx) => format!(
+            "mnemonic contains an unknown word (word number {}, counted from 1)",
+            idx + 1,
+        ),
+        _ => e.to_string(),
+    }
+}
+
 pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     match e {
         BitcoinErrorKind::Bip32(b) => format!("BIP-32 error: {}", b),

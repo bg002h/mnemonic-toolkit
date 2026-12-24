@@ -2807,7 +2807,10 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         // SAFETY: third-party-blocked — `bip39::Mnemonic` has no Drop+Zeroize.
         // FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`.
         let mnemonic = bip39::Mnemonic::parse_in(language.into(), user_ms1).map_err(|e| {
-            ToolkitError::BadInput(format!("--slot @{i}.phrase=: BIP-39 parse error: {e}"))
+            ToolkitError::BadInput(format!(
+                "--slot @{i}.phrase=: BIP-39 parse error: {}",
+                crate::friendly::bip39_why(&e)
+            ))
         })?;
         let entropy = Zeroizing::new(mnemonic.to_entropy());
         let passphrase: Zeroizing<String> =

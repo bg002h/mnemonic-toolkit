@@ -214,11 +214,15 @@ fn versioning_tk_repair_unread() {
         if flag == "--md1" {
             want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
         }
-        assert!(
-            clean.stderr.ends_with(&format!("{want}\n")),
-            "{flag}: {}",
-            clean.stderr
-        );
+        // The last lines, whole: not a line that only ends with `want`.
+        let mut tail: Vec<&str> = clean
+            .stderr
+            .lines()
+            .rev()
+            .take(want.lines().count())
+            .collect();
+        tail.reverse();
+        assert_eq!(tail.join("\n"), want, "{flag}: {}", clean.stderr);
     }
     // With the search for an extra or a missing character, every call that
     // ends without a candidate says why the string is not read (R28).
@@ -234,11 +238,14 @@ fn versioning_tk_repair_unread() {
         if sentence.starts_with("md1 version ") {
             want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
         }
-        assert!(
-            out.stderr.ends_with(&format!("{want}\n")),
-            "{args:?}: {}",
-            out.stderr
-        );
+        let mut tail: Vec<&str> = out
+            .stderr
+            .lines()
+            .rev()
+            .take(want.lines().count())
+            .collect();
+        tail.reverse();
+        assert_eq!(tail.join("\n"), want, "{args:?}: {}", out.stderr);
     };
     let dir = tempfile::tempdir().unwrap();
     let out_file = dir.path().join("out.txt");
