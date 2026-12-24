@@ -633,4 +633,50 @@ fn restore_takes_the_key_as_mr_writes_it_without_its_place() {
         stderr.contains("states no path") && stderr.contains("m/84'/1'/0' was not checked"),
         "{stderr}"
     );
+    // The seat's own note says it too, in the text and in the JSON, and
+    // nothing calls the seat plainly cross-checked.
+    let word = "key matches the card; its header states no path, so the path is the card's word";
+    assert!(
+        stdout.contains(word) && !stdout.contains("cross-checked"),
+        "{stdout}"
+    );
+    args.push("--json".into());
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stderr}");
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["wallets"][0]["cosigner_keys"][0]["note"], word);
+    assert_eq!(report["verification"]["status"], "verified");
+}
+
+/// The same header beside a card whose origin fingerprint is the key's OWN:
+/// that is a master key at an account path, and one of the two is wrong.
+#[test]
+fn restore_refuses_a_master_key_at_an_account_path() {
+    let (xpub, _) = key(SEED_A, "m/84'/1'/0'");
+    let own = xpub.fingerprint().to_string();
+    let bare = Xpub {
+        depth: 0,
+        parent_fingerprint: Default::default(),
+        child_number: 0.into(),
+        ..xpub
+    };
+    // Cards of this key with its own fingerprint as the origin's.
+    let md1: Vec<String> = include_str!("fixtures/own_fingerprint_origin_0.113.1.txt")
+        .lines()
+        .filter(|l| l.starts_with("md1"))
+        .map(String::from)
+        .collect();
+    let mut args = strs(&["restore", "--network", "signet"]);
+    args.extend(flag_all("--md1", &md1));
+    args.extend(flag_all("--cosigner", &[format!("@0={bare}")]));
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!((code, stdout.as_str()), (1, ""), "{stderr}");
+    for want in [
+        "MISMATCH",
+        "m/84'/1'/0'",
+        &format!("is a master key ({own} is its own fingerprint), whose path is m"),
+    ] {
+        assert!(stderr.contains(want), "no {want:?} in: {stderr}");
+    }
+    assert!(!stderr.contains("was not checked"), "{stderr}");
 }

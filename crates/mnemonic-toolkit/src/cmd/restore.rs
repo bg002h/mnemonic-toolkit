@@ -6623,6 +6623,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // origin asserted for it.
     let mut supplied_headers: std::collections::BTreeMap<u8, SuppliedHeader> =
         std::collections::BTreeMap::new();
+    // Seats whose key was checked and whose md1 path nothing checked.
+    let mut path_unchecked: std::collections::BTreeSet<u8> = std::collections::BTreeSet::new();
     // The origin each mk1 card given with --cosigner @N records (a non-empty
     // path, and the fingerprint when the card carries one). Review r1 I1: for
     // a key whose md1 carries no origin this is a card-recorded origin.
@@ -6662,23 +6664,34 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             // The same key under another path: the key is right, the md1's path
             // or the supplied one is not, so the seat is not cross-checked.
             // (A path the md1 does not state is settled further down.)
+            // `mr` writes a key that no seed or plate gave without its place
+            // (depth 0, no parent): such a header states no path.
+            let states_nothing = mk1_origin.is_none()
+                && matches!(header, SuppliedHeader::Xpub { depth, child, parent }
+                    if crate::key_claims::header_states_nothing(depth, child, parent));
             if !c.origin.is_empty() && !found_by_seed.contains(n) {
+                let own_fingerprint = {
+                    use bitcoin::hashes::{hash160, Hash};
+                    let id = hash160::Hash::hash(&c.key65[32..]).to_byte_array();
+                    Fingerprint::from([id[0], id[1], id[2], id[3]])
+                };
                 let said = match (&mk1_origin, header) {
                     (Some((path, _)), _) if *path != c.origin => {
                         Some((format!("the mk1 card given for @{n} says m/{path}"), ""))
                     }
-                    // `mr` writes a key that no seed or plate gave without its
-                    // place (depth 0, no parent): it states no path.
-                    (
-                        None,
-                        SuppliedHeader::Xpub {
-                            depth,
-                            child,
-                            parent,
-                        },
-                    ) if !crate::key_claims::header_states_nothing(depth, child, parent)
-                        && (usize::from(depth) != c.origin.len()
-                            || c.origin.as_ref().last() != Some(&child)) =>
+                    // The key's own fingerprint is the one the card gives as
+                    // its master's: it is a master key, and its path is m.
+                    _ if states_nothing && own_fingerprint == c.fingerprint => Some((
+                        format!(
+                            "the xpub given for @{n} is a master key ({own_fingerprint} is its own \
+                             fingerprint), whose path is m"
+                        ),
+                        "",
+                    )),
+                    (None, SuppliedHeader::Xpub { depth, child, .. })
+                        if !states_nothing
+                            && (usize::from(depth) != c.origin.len()
+                                || c.origin.as_ref().last() != Some(&child)) =>
                     {
                         Some((
                             format!(
@@ -6713,25 +6726,20 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     break;
                 }
             }
-            if let (
-                None,
-                false,
-                SuppliedHeader::Xpub {
-                    depth,
-                    child,
-                    parent,
-                },
-            ) = (&mk1_origin, c.origin.is_empty(), header)
+            // The seed proved its own seat's path (`own_pos`, `found_by_seed`).
+            if states_nothing
+                && !c.origin.is_empty()
+                && !found_by_seed.contains(n)
+                && own_pos != Some(*n)
             {
-                if crate::key_claims::header_states_nothing(depth, child, parent) {
-                    writeln!(
-                        stderr,
-                        "note: the xpub given for @{n} is the md1's key and states no path, so the \
-                         md1's path m/{} was not checked against it",
-                        c.origin
-                    )
-                    .map_err(ToolkitError::Io)?;
-                }
+                writeln!(
+                    stderr,
+                    "note: the xpub given for @{n} is the md1's key and states no path, so the \
+                     md1's path m/{} was not checked against it",
+                    c.origin
+                )
+                .map_err(ToolkitError::Io)?;
+                path_unchecked.insert(*n);
             }
             verified_positions.insert(*n);
             supplied_headers.insert(*n, header);
@@ -6987,6 +6995,10 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                          card's fingerprint is genuine; key not independently verified"
                 .to_string(),
             _ if Some(c.idx) == own_pos => "← your seed (verified)".to_string(),
+            _ if path_unchecked.contains(&c.idx) => {
+                "key matches the card; its header states no path, so the path is the card's word"
+                    .to_string()
+            }
             _ if key_checked => "cross-checked".to_string(),
             _ => "from md1 (not independently verified)".to_string(),
         };
