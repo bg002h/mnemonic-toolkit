@@ -350,7 +350,7 @@ The `--format sparrow` selector for `mnemonic export-wallet`, emitting a Sparrow
 
 ## Specter (wallet-export format)
 
-The `--format specter` selector for `mnemonic export-wallet`, emitting a Specter Desktop wallet-import JSON (`label`, `blockheight`, `descriptor`, `devices`). `descriptor` is the canonical BIP-380 form WITH `#checksum` suffix. Requires `--wallet-name <STRING>` (refusal: `ExportWalletMissingFields { format: "specter", missing: [WalletName] }`). Emitter: `wallet_export/specter.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.6 (output shape) and §V.4.5.10 (compatibility matrix).
+The `--format specter` selector for `mnemonic export-wallet`, emitting a Specter Desktop wallet-import JSON (`label`, `blockheight`, `descriptor`, `devices`). `descriptor` is the receive descriptor (every key at `/0/*`) WITH `#checksum` suffix. Requires `--wallet-name <STRING>` (refusal: `ExportWalletMissingFields { format: "specter", missing: [WalletName] }`). Emitter: `wallet_export/specter.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.6 (output shape) and §V.4.5.10 (compatibility matrix).
 
 ## Tag::ENTR
 

@@ -618,8 +618,8 @@ Representative singlesig output (`emit_sparrow_wallet_json` at `wallet_export/sp
 | Emitter | `SpecterEmitter` (`wallet_export/specter.rs::SpecterEmitter`) |
 | Output | JSON object (`label`, `blockheight`, `descriptor`, `devices`) |
 | `extension()` | `"json"` |
-| Accepted shapes | every template + every BIP-388-parseable `--descriptor` |
-| Refused shapes | missing `--wallet-name` → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) |
+| Accepted shapes | every template + every `--descriptor` whose keys are all at `/<0;1>/*` or all at `/0/*` |
+| Refused shapes | missing `--wallet-name` → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`); a key at any other path → `BadInput` (`wallet_export/specter.rs::receive_descriptor`) |
 | `collect_missing` | returns `[WalletName]` when `!inputs.wallet_name_was_user_supplied` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) |
 | Vendor-specific flags | `--wallet-name <STRING>` (REQUIRED; Specter's UX requires a wallet label) |
 
@@ -629,12 +629,16 @@ Representative 2-of-3 `wsh-sortedmulti` output (`emit_specter_wallet_json` at `w
 {
   "label": "VaultColdStorage",
   "blockheight": 0,
-  "descriptor": "wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../<0;1>/*,[28645006/48'/0'/0'/2']xpub6DnEB.../<0;1>/*,[5436d724/48'/0'/0'/2']xpub6Buxw.../<0;1>/*))#he0ej3xr",
-  "devices": ["unknown", "unknown", "unknown"]
+  "descriptor": "wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../0/*,[28645006/48'/0'/0'/2']xpub6DnEB.../0/*,[5436d724/48'/0'/0'/2']xpub6Buxw.../0/*))#...",
+  "devices": [
+    {"type": "other", "label": "VaultColdStorage key 1"},
+    {"type": "other", "label": "VaultColdStorage key 2"},
+    {"type": "other", "label": "VaultColdStorage key 3"}
+  ]
 }
 ```
 
-`label` is the user-supplied `--wallet-name` (required). `blockheight` is `0` by default (`--blockheight <N>` is deferred to FOLLOWUPS). `descriptor` is the canonical BIP-380 form **with** `#<checksum>` suffix — distinct from Sparrow, which strips it for taproot multisig. `devices` is a vendor-string array of length equal to the cosigner count (1 for singlesig); every entry is the placeholder `"unknown"` because cosigner-vendor metadata is not threaded through the codecs at HEAD.
+`label` is the user-supplied `--wallet-name` (required). `blockheight` is `0` by default (`--blockheight <N>` is deferred to FOLLOWUPS). `descriptor` is the receive descriptor, every key at `/0/*`, with its own `#<checksum>`: Specter Desktop reads no other form and adds the change chain `/1/*` itself. `devices` holds one object per key of the descriptor, in its order; `type` is Specter's `other`, because the codecs carry no vendor.
 
 #### V.4.5.9.7 `--format electrum`
 

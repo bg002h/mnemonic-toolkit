@@ -487,7 +487,7 @@ preserves Specter-specific metadata:
 | `devices` | top-level `devices[]` | `Vec<{device_type, label}>` |
 | `dropped_fields` | runtime | any Specter fields not lifted into the bundle |
 
-### Round-trip example
+### Re-export example
 
 ```sh
 mnemonic import-wallet --format specter \
@@ -495,6 +495,10 @@ mnemonic import-wallet --format specter \
 mnemonic export-wallet --from-import-json envelope.json \
   --format specter --wallet-name "Specter re-export" > specter_re.json
 ```
+
+`specter_re.json` is for Specter Desktop, which reads only a receive
+descriptor at `/0/*` and adds the change chain `/1/*` itself. `import-wallet`
+refuses it for that `/0/*` (see below), so keep `envelope.json` for the toolkit.
 
 `blockheight` is preserved in the provenance metadata but DROPPED on
 the canonicalize-side comparison (it's wallet-state, not key-state —
@@ -509,7 +513,9 @@ cannot apply (there is no second chain in the blob to merge with) and it
 hits the
 [use-site residue reject](40-cli-reference/41-mnemonic.md#non-representable-use-site-steps)
 (exit 2). A Specter export whose `descriptor` field is already the
-multipath `/<0;1>/*` form is unaffected.
+multipath `/<0;1>/*` form is unaffected. For a file that Specter Desktop or
+`export-wallet --format specter` wrote, the change chain is `/1/*`: replace
+`/0/*` by `/<0;1>/*` for every key and leave the `#<checksum>` out.
 
 ## Coldcard single-sig wallet.json (`--format coldcard`) {#coldcard-singlesig}
 

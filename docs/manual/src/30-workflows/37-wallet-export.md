@@ -136,8 +136,10 @@ than 16 characters.
 
 Import into Sparrow via *File → Import Wallet → Sparrow → Import
 File* (or paste the JSON). `--format specter` likewise emits
-Specter's native single-object shape (`label`, `descriptor`,
-`devices`), imported via *Add Wallet → Import → Multisig*. The
+Specter's native single-object shape (`label`, `blockheight`, `descriptor`,
+`devices`), imported via *Add Wallet → Import → Multisig*. Its descriptor
+states the receive chain `/0/*` only, the one form Specter reads; Specter adds
+the change chain `/1/*` itself. The
 BIP-388 wallet-policy export (`--format bip388`, above) remains
 available for any wallet that prefers the portable wallet-policy
 shape.

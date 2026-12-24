@@ -1,7 +1,9 @@
 //! SPEC v0.8 §8 — Specter Desktop wallet-import emitter.
 //!
-//! Format reference (canonical import-shape authority, NOT the REST GET
-//! schema): <https://github.com/cryptoadvance/specter-desktop/blob/master/src/cryptoadvance/specter/util/wallet_importer.py>.
+//! Format reference: what Specter Desktop itself reads
+//! (`src/cryptoadvance/specter/util/wallet_importer.py`) and writes
+//! (`wallet.py`, `account_map`); `wallet_importer.py` is the same file in
+//! v2.5.0 and on master (2026-12-24).
 //!
 //! Shape: a single JSON object with four fields in this order:
 //! `label`, `blockheight`, `descriptor`, `devices`.
@@ -13,13 +15,16 @@
 //!   when `--wallet-name` was not user-supplied).
 //! - `blockheight`: `0` by default; the `--blockheight <N>` flag is
 //!   deferred to FOLLOWUPS.
-//! - `descriptor`: canonical BIP-380 descriptor WITH `#<checksum>` suffix
-//!   (Specter expects the checksum; cross-verifies against the bitcoin-core
-//!   branch byte-exact via `pipeline::build_descriptor_string`).
-//! - `devices`: array of vendor strings; length = cosigner count for
-//!   multisig (1 for singlesig). The toolkit emits `"unknown"` placeholders
-//!   because cosigner-vendor metadata is not threaded through the codecs.
+//! - `descriptor`: the RECEIVE descriptor, every key at `/0/*`, with its own
+//!   BIP-380 checksum. Specter refuses any other form ("Descriptor key has
+//!   wrong derivation, only /0/* derivation is supported.") and adds the
+//!   change chain `/1/*` itself (`Wallet.merge_descriptors`).
+//! - `devices`: one `{"type", "label"}` object per key, in the descriptor's
+//!   order; Specter reads `cosigners_types[i]["label"]` and `["type"]`. The
+//!   toolkit does not know the vendors, so `type` is Specter's `other`; the
+//!   labels only tell the keys apart, and Specter lets the user change them.
 
+use super::bsms::extract_key_suffix;
 use super::{EmitInputs, MissingField, WalletFormatEmitter};
 use crate::error::ToolkitError;
 use serde::Serialize;
@@ -47,28 +52,65 @@ impl WalletFormatEmitter for SpecterEmitter {
 }
 
 #[derive(Serialize)]
+struct SpecterDevice {
+    r#type: &'static str,
+    label: String,
+}
+
+#[derive(Serialize)]
 struct SpecterWallet<'a> {
     label: &'a str,
     blockheight: u32,
-    descriptor: &'a str,
-    devices: Vec<&'static str>,
+    descriptor: String,
+    devices: Vec<SpecterDevice>,
 }
 
 /// SPEC v0.8 §8 — Specter Desktop wallet JSON emitter.
 pub(crate) fn emit_specter_wallet_json(inputs: &EmitInputs) -> Result<String, ToolkitError> {
-    // Cosigner count: 1 for singlesig (descriptor-passthrough may have 0
-    // resolved slots — fall back to 1 in that case since Specter expects
-    // at least one device entry).
-    let n = inputs.resolved_slots.len().max(1);
-    let devices: Vec<&'static str> = vec!["unknown"; n];
-
+    let (descriptor, keys) = receive_descriptor(&inputs.canonical_descriptor)?;
     let wallet = SpecterWallet {
         label: inputs.wallet_name,
         blockheight: 0,
-        descriptor: &inputs.canonical_descriptor,
-        devices,
+        descriptor,
+        devices: (1..=keys)
+            .map(|i| SpecterDevice {
+                r#type: "other",
+                label: format!("{} key {i}", inputs.wallet_name),
+            })
+            .collect(),
     };
 
     serde_json::to_string_pretty(&wallet)
         .map_err(|e| ToolkitError::Internal(format!("--format specter: serialize: {e}")))
+}
+
+/// The wallet's receive descriptor and the number of its keys. Refuses a wallet
+/// that Specter would not read, or would read with other change addresses.
+fn receive_descriptor(canonical: &str) -> Result<(String, usize), ToolkitError> {
+    let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical)
+        .map_err(|e| ToolkitError::DescriptorParse(format!("--descriptor parse: {e}")))?;
+    let keys: Vec<Option<String>> = parsed
+        .iter_pk()
+        .map(|k| extract_key_suffix(&k.to_string()))
+        .collect();
+    let all_at = |path: &str| keys.iter().all(|k| k.as_deref() == Some(path));
+    let receive = if all_at("/0/*") {
+        parsed
+    } else if all_at("/<0;1>/*") {
+        parsed
+            .into_single_descriptors()
+            .ok()
+            .and_then(|both| both.into_iter().next())
+            .ok_or_else(|| {
+                ToolkitError::Internal("--format specter: no receive descriptor".into())
+            })?
+    } else {
+        return Err(ToolkitError::BadInput(
+            "--format specter: Specter reads only wallets whose every key receives at /0/* and \
+             takes change at /1/* (written /<0;1>/*), and this wallet has a key at another path \
+             or a key without one. Use --format descriptor or --format bitcoin-core for it."
+                .into(),
+        ));
+    };
+    Ok((receive.to_string(), keys.len()))
 }

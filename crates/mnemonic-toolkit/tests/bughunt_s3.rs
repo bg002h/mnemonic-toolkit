@@ -470,7 +470,6 @@ fn bughunt_tk_21_bip388_export_from_descriptor_taproot_nums_multisig() {
 /// #22 - `devices` is documented as "length = cosigner count for multisig";
 /// a `--descriptor` 2-of-3 must list 3, not 1.
 #[test]
-#[ignore = "deferred-minor: specter-export-descriptor-mode-device-count"]
 fn bughunt_tk_22_specter_export_descriptor_mode_device_count() {
     let desc = format!(
         "wsh(sortedmulti(2,[{FP_A}/48'/0'/0'/2']{XPUB_A}/<0;1>/*,[{FP_B}/48'/0'/0'/2']{XPUB_B}/<0;1>/*,[{FP_C}/48'/0'/0'/2']{XPUB_C}/<0;1>/*))"

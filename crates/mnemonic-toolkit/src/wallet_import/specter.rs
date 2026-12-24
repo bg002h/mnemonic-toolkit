@@ -23,9 +23,9 @@
 //! (`VENDOR_MARKER_KEYS` in `bitcoin_core.rs:81` excludes any blob carrying
 //! `blockheight` from Bitcoin Core's positive sniff per SPEC §6.1.1).
 //!
-//! Legacy-shape note: the `wallet_export/specter.rs` emitter in this crate
-//! produces `devices: Vec<&'static str>` (string array — `["unknown"]`).
-//! Newer Specter exports use the object-form `[{"type":..., "label":...}]`.
+//! Legacy-shape note: up to v0.113.1 the `wallet_export/specter.rs` emitter in
+//! this crate produced a string array (`["unknown"]`); it and Specter itself
+//! write the object-form `[{"type":..., "label":...}]`.
 //! The sniff predicate is shape-tolerant on the `devices` element type (any
 //! JSON array satisfies sniff); the parse impl (P2B) handles both shapes.
 //!
