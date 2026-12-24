@@ -260,6 +260,246 @@ fn derive_child_and_silent_payment_use_the_edge_space_under_passphrase_exact() {
     }
 }
 
+const ADDRESSES: &[&str] = &[
+    "addresses",
+    "--network",
+    "signet",
+    "--from",
+    "phrase=@env:PH",
+    "--address-type",
+    "p2wpkh",
+    "--count",
+    "1",
+];
+/// First signet p2wpkh address of the public phrase with `TREZOR`, and with
+/// `TREZOR` and one space.
+const ADDR_CLEAN: &str = "tb1qfwxzlmn42rh6wu6gt4f0yrfpe4gf0jtwgxagrr";
+const ADDR_SPACE: &str = "tb1qqwxh32mfdvewyfylae0qngvhglw4vj9d32sjf4";
+
+const CONVERT_FP: &[&str] = &[
+    "convert",
+    "--from",
+    "phrase=@env:PH",
+    "--to",
+    "fingerprint",
+    "--template",
+    "bip84",
+];
+
+/// `addresses` prints addresses to be paid, and what `convert` derives from a
+/// passphrase is built on: both refuse, on every way in.
+#[test]
+fn addresses_and_convert_refuse_an_edge_space() {
+    for verb in [ADDRESSES, CONVERT_FP] {
+        for pw in [" TREZOR\n", "TREZOR \n", "TREZOR\t\n", "\u{feff}TREZOR\n"] {
+            let o = run(verb, &["--passphrase-stdin"], "", pw);
+            refused(verb[0], &o, "stdin", EDGE);
+        }
+        let o = run(verb, &["--passphrase", "-"], "", "TREZOR\u{feff}\n");
+        refused(verb[0], &o, "stdin", EDGE);
+        let o = run(verb, &["--passphrase", "@env:PW"], "TREZOR ", "");
+        refused(verb[0], &o, "environment variable PW", EDGE);
+        let o = run(
+            verb,
+            &["--allow-argv-secret", "--passphrase", "TREZOR "],
+            "",
+            "",
+        );
+        refused(verb[0], &o, "the command line", EDGE);
+        let o = run(verb, &["--passphrase-stdin"], "", "  \n");
+        refused(verb[0], &o, "stdin", &format!("{ONLY}--passphrase-stdin."));
+    }
+}
+
+#[test]
+fn addresses_and_convert_keep_every_other_passphrase_and_passphrase_exact() {
+    for (verb, clean, spaced) in [
+        (ADDRESSES, ADDR_CLEAN, ADDR_SPACE),
+        (CONVERT_FP, "b4e3f5ed", "1727e924"),
+    ] {
+        for (extra, pw, want) in [
+            (&["--passphrase-stdin"][..], "TREZOR\n", clean),
+            (
+                &["--passphrase-stdin", "--passphrase-exact"][..],
+                "TREZOR\n",
+                clean,
+            ),
+            (
+                &["--passphrase-stdin", "--passphrase-exact"][..],
+                "TREZOR \n",
+                spaced,
+            ),
+        ] {
+            let o = run(verb, extra, "", pw);
+            let out = String::from_utf8_lossy(&o.stdout);
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert_eq!(o.status.code(), Some(0), "{} {pw:?}: {err}", verb[0]);
+            assert!(out.contains(want), "{} {pw:?}: {out}", verb[0]);
+        }
+        for pw in ["a b\n", "\n"] {
+            let o = run(verb, &["--passphrase-stdin"], "", pw);
+            assert_eq!(o.status.code(), Some(0), "{pw:?}: {:?}", o.stderr);
+        }
+    }
+}
+
+/// Every `convert` output that uses the BIP-39 passphrase, from every source
+/// that has one.
+#[test]
+fn every_convert_output_that_uses_the_passphrase_refuses_an_edge_space() {
+    let zeros = "0".repeat(32);
+    let seedqr = format!("{}0003", "0000".repeat(11));
+    let dir = tempfile::tempdir().unwrap();
+    let out_dir = dir.path().to_str().unwrap();
+    let entropy = format!("entropy={zeros}");
+    let seedqr = format!("seedqr={seedqr}");
+    let rows: &[&[&str]] = &[
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "xpub",
+            "--template",
+            "bip84",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "xprv",
+            "--template",
+            "bip84",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "wif",
+            "--path",
+            "m/84'/1'/0'/0/0",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "address",
+            "--script-type",
+            "p2wpkh",
+            "--path",
+            "m/84'/1'/0'/0/0",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "bip38",
+            "--path",
+            "m/84'/0'/0'/0/0",
+            "--bip38-passphrase",
+            "@env:PW",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "entropy,fingerprint",
+            "--template",
+            "bip84",
+        ],
+        &[
+            "--allow-argv-secret",
+            "--from",
+            &entropy,
+            "--to",
+            "fingerprint",
+            "--template",
+            "bip84",
+        ],
+        &[
+            "--allow-argv-secret",
+            "--from",
+            &seedqr,
+            "--to",
+            "xpub",
+            "--template",
+            "bip84",
+        ],
+        &[
+            "--from",
+            "phrase=@env:PH",
+            "--to",
+            "phrase",
+            "--phrase-out-dir",
+            out_dir,
+            "--name-with-passphrase-fp",
+        ],
+    ];
+    for row in rows {
+        let mut verb = vec!["convert"];
+        verb.extend_from_slice(row);
+        let o = run(&verb, &["--passphrase-stdin"], "x", "TREZOR \n");
+        refused(&row.join(" "), &o, "stdin", EDGE);
+    }
+    assert_eq!(
+        std::fs::read_dir(out_dir).unwrap().count(),
+        0,
+        "a file was written"
+    );
+}
+
+/// The passphrase plays no part, or the space is in a BIP-38 passphrase (which
+/// keeps its bytes, spec §6j J4): nothing new is refused.
+#[test]
+fn convert_takes_an_edge_space_where_no_bip39_passphrase_is_used() {
+    for to in ["entropy", "ms1"] {
+        let verb = ["convert", "--from", "phrase=@env:PH", "--to", to];
+        let o = run(&verb, &["--passphrase-stdin"], "", "TREZOR \n");
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{to}: {err}");
+        assert!(err.contains("--passphrase ignored"), "{to}: {err}");
+    }
+    let verb = [
+        "convert",
+        "--from",
+        "phrase=@env:PH",
+        "--to",
+        "bip38",
+        "--path",
+        "m/84'/0'/0'/0/0",
+        "--bip38-passphrase",
+        "@env:PW",
+    ];
+    let o = run(&verb, &[], "x ", "");
+    assert_eq!(o.status.code(), Some(0), "{:?}", o.stderr);
+}
+
+/// `addresses` also derives from an Electrum seed and passphrase, and prints
+/// addresses to be paid; a `--from` that takes no passphrase keeps its own
+/// refusal.
+#[test]
+fn addresses_refuses_an_edge_space_on_an_electrum_seed() {
+    let verb = [
+        "addresses",
+        "--from",
+        "electrum-phrase=@env:PW",
+        "--address-type",
+        "p2wpkh",
+    ];
+    let electrum =
+        "wild father tree among universe such mobile favorite target dynamic credit identify";
+    let o = run(&verb, &["--passphrase-stdin"], electrum, "TREZOR \n");
+    refused("electrum", &o, "stdin", EDGE);
+    let verb = [
+        "addresses",
+        "--from",
+        "xpub=@env:PW",
+        "--address-type",
+        "p2wpkh",
+    ];
+    let o = run(&verb, &["--passphrase-stdin"], "x", "TREZOR \n");
+    assert_eq!(o.status.code(), Some(64), "{:?}", o.stderr);
+}
+
 /// An xprv is the master already: the passphrase is ignored with a warning, as
 /// before, so there is nothing to refuse.
 #[test]

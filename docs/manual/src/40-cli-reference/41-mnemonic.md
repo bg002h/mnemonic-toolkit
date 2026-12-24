@@ -170,12 +170,14 @@ passphrase `-`, or one beginning `@env:`, on the command line; pipe it on
 stdin instead. As a separate argument, a value that begins with `-` (other
 than `-` itself) is a usage error (exit 64); write `--passphrase=<value>`.
 
-**`bundle`, `slip39 split`, `derive-child` and `silent-payment` refuse a space
-at an end.** They make something (a backup, child words, an address to be paid),
-and nobody can see on paper or on a screen that the passphrase begins or ends
-with a space, a tab or a byte-order mark. They stop with exit 8 and make
-nothing. (`derive-child` and `silent-payment` ignore the passphrase for an xprv
-or tprv, as before, and refuse nothing there.)
+**`bundle`, `slip39 split`, `derive-child`, `silent-payment`, `addresses` and
+`convert` refuse a space at an end.** What they give is kept, paid to or built
+on (a backup, child words, addresses, keys), and nobody can see on paper or on a
+screen that the passphrase begins or ends with a space, a tab or a byte-order
+mark. They stop with exit 8 and print nothing. Where the passphrase plays no
+part, nothing is refused: `derive-child` and `silent-payment` ignore it for an
+xprv or tprv, and `convert` refuses only when an output is derived from it (not
+for `--to entropy` or `--to ms1`, and not for `--bip38-passphrase`).
 
 ```text
 error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.
@@ -1593,6 +1595,7 @@ mnemonic convert --from <NODE>=<value> --to <NODE> [--to <NODE>]... [OPTIONS]
 | `--language <LANGUAGE>` | BIP-39 wordlist |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); BIP-38 V3 use case |
+| `--passphrase-exact` | use the BIP-39 passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) when an output is derived from it (`--to xpub`, `xprv`, `fingerprint`, `wif`, `address`, `bip38` from a `phrase=`, `seedqr=` or `entropy=` source, or `--name-with-passphrase-fp`) |
 | `--bip38-passphrase <BIP38_PASSPHRASE>` | distinct BIP-38 Scrypt passphrase channel (v0.8 BREAKING — separate from `--passphrase`). On a composite `(seedqr\|phrase\|entropy)→bip38` edge, `--bip38-passphrase` is **required**; an unset value is refused (it would otherwise encrypt the BIP-38 layer with the empty passphrase, since `--passphrase` feeds only BIP-39 PBKDF2). Pass `--bip38-passphrase ""` to deliberately use an empty BIP-38 passphrase. `-` reads it from stdin and `@env:VAR` from the environment (the `--passphrase` rule); a literal emits the argv-leakage advisory. |
 | `--bip38-passphrase-stdin` | read `--bip38-passphrase` from stdin (raw, NULL-byte preserving); closes the BIP-38 V3 spec NULL-byte passphrase argv gap |
 | `--electrum-version <ELECTRUM_VERSION>` | Electrum seed-version selector for `(Entropy, ElectrumPhrase)` |
@@ -4052,7 +4055,8 @@ List a wallet's receive/change addresses (batch). The watch-only complement to `
 ```text
 mnemonic addresses --from <SOURCE> --address-type <T> [--account <N>] \
                    [--count <N> | --range <A,B>] [--chain <receive|change|both>] \
-                   [--network <NET>] [--passphrase <V> | --passphrase-stdin] [--language <L>] [--json]
+                   [--network <NET>] [--passphrase <V> | --passphrase-stdin] [--passphrase-exact] \
+                   [--language <L>] [--json]
 ```
 
 `--from` accepts an account `xpub=` (derived directly) or a seed source (`phrase=` / `entropy=` / `seedqr=` / `electrum-phrase=`). For a BIP-39 seed source, `--address-type` selects the BIP-44/49/84/86 account path (`p2pkh`→44', `p2sh-p2wpkh`→49', `p2wpkh`→84', `p2tr`→86') at `m/<purpose>'/<coin>'/<account>'`, and the addresses are `m/<chain>/<index>` under it. For an `xpub=` source the xpub *is* the account key, so `--account` / `--passphrase` do not apply (supplying them is an error). Secret values support `@env:VAR` and `-` (stdin).
@@ -4072,6 +4076,7 @@ mnemonic addresses --from <SOURCE> --address-type <T> [--account <N>] \
 | `--network <NET>` | `mainnet` \| `testnet` \| `signet` \| `regtest`. Defaults to mainnet; an xpub of another class is refused (exit 8) |
 | `--passphrase <V>` | BIP-39 passphrase (seed sources); `-` reads stdin, `@env:VAR` the environment |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8), for an `electrum-phrase=` source too, although Electrum itself drops a space or tab at an end |
 | `--language <L>` | BIP-39 wordlist language for `phrase=`/`seedqr=` (default `english`); ignored for `electrum-phrase=` (the Electrum seed is stretched from the raw phrase string, not decoded via a wordlist) |
 | `--json` | emit a JSON envelope instead of the text rows |
 | `--help` | print help |

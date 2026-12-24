@@ -65,6 +65,12 @@ pub struct AddressesArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space, a tab or a byte-order mark. Without this flag such a passphrase
+    /// is refused (exit 8).
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
     #[arg(long, value_enum)]
     pub language: Option<CliLanguage>,
@@ -172,6 +178,18 @@ pub fn run<R: Read, W: Write, E: Write>(
     // handler-scope local scrubs on drop (mlock-pinned below; mlock != scrub).
     let passphrase: zeroize::Zeroizing<String> =
         crate::passphrase_input::resolve_or_empty(pp_value, args.passphrase_stdin, stdin)?;
+    // The addresses printed here are paid to: an edge space is refused (spec
+    // 6j J4) on every source that uses the passphrase.
+    if matches!(
+        from.node,
+        NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr | NodeType::ElectrumPhrase
+    ) {
+        crate::passphrase_input::refuse_edge_space(
+            crate::passphrase_input::origin(pp_value, args.passphrase_stdin).as_ref(),
+            args.passphrase_exact,
+            &passphrase,
+        )?;
+    }
 
     // Resolved `--from` value (stdin / @env: / literal).
     let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
