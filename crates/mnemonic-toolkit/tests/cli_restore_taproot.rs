@@ -557,13 +557,14 @@ fn at_in_both_tr_refuses_structurally() {
 }
 
 /// F-642: a Liana unspendable internal key (md-codec 0.46.0 wire kind 1) is
-/// REFUSED by restore, never mapped to the BIP-341 NUMS point. `tr(<Liana>,
-/// multi_a(2, @0, @1))` is otherwise exactly a Template-arm shape: had the
-/// classifier folded `LianaUnspendable` into `TaprootInternalKey::Nums`, the
-/// Template arm would print `tr(NUMS, multi_a(...))` and exit 0 -- a DIFFERENT
-/// wallet at DIFFERENT addresses, since Liana's key is derived from the leaves.
+/// never mapped to the BIP-341 NUMS point. `tr(<Liana>, multi_a(2, @0, @1))` is
+/// otherwise exactly a Template-arm shape: had the classifier folded
+/// `LianaUnspendable` into `TaprootInternalKey::Nums`, the Template arm would
+/// print `tr(NUMS, multi_a(...))` -- a DIFFERENT wallet at DIFFERENT addresses,
+/// since Liana's key is derived from the leaves. It restores with that derived
+/// key (F-649; Liana's own addresses are checked in `cli_liana_restore`).
 #[test]
-fn liana_unspendable_internal_key_refuses_not_nums() {
+fn liana_unspendable_internal_key_restores_not_nums() {
     let d = build_tr_leaf_descriptor(
         md_codec::tree::InternalKey::LianaUnspendable,
         2,
@@ -581,14 +582,11 @@ fn liana_unspendable_internal_key_refuses_not_nums() {
         .unwrap()
         .args(restore_args(&chunks))
         .assert()
-        .code(2)
-        .stdout(predicate::str::contains("tr(").not())
-        .stderr(
-            predicate::str::contains(
-                "this md1 carries a Liana unspendable internal key — the toolkit cannot \
-                 render it yet, and substituting",
-            )
-            .and(predicate::str::contains("md descriptor --network")),
+        .success()
+        .stdout(
+            predicate::str::contains("descriptor: tr(xpub661MyMwAqRbc")
+                .and(predicate::str::contains("/<0;1>/*,multi_a(2,["))
+                .and(predicate::str::contains(NUMS_HEX).not()),
         );
 }
 

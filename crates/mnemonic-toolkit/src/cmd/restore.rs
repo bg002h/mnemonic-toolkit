@@ -2936,12 +2936,9 @@ pub(crate) fn complete_multisig_template<E: Write>(
 ) -> Result<MultisigCompletion, ToolkitError> {
     use mnemonic_toolkit::permutation_search as ps;
 
-    // F-642 (review I-1): the one Liana (wire-kind-1) rule, FIRST, so every
-    // mode of this shared engine (search-address, explicit `@N=`,
-    // expect-wallet-id; restore AND verify-bundle) refuses with the same exit
-    // 2 and wording as the keyed route, before any candidate render can turn
-    // md-codec's `NetworkRequiredForUnspendable` into a false NO MATCH.
-    refuse_liana_unspendable(d)?;
+    // FIRST, so every mode of this shared engine (restore AND verify-bundle)
+    // refuses as the keyed route does.
+    refuse_malformed_liana(d)?;
 
     let network = ctx.network;
     let n = d.n as usize;
@@ -4703,8 +4700,9 @@ enum TaprootRestore {
     /// depth (depth-≥2 since the 2026-08-20 miniscript pin) — the
     /// faithful arm (`faithful_multisig_descriptor`), v0.55.1 (T3-partial of
     /// FOLLOWUP `restore-general-and-multi-leaf-taproot-roundtrip`); v0.55.3
-    /// extends it to a non-NUMS (real cosigner) trunk key.
-    GeneralFaithful(TaprootInternalKey),
+    /// extends it to a non-NUMS (real cosigner) trunk key. `None`: Liana's
+    /// unspendable key, which no `TaprootInternalKey` names (F-649).
+    GeneralFaithful(Option<TaprootInternalKey>),
 }
 
 /// Classify a taproot wallet-policy md1 tree for restore. The single-leaf
@@ -4742,20 +4740,17 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
             (inner, TaprootInternalKey::Cosigner(*key_index))
         }
         // md-codec 0.46.0 wire kind 1: Liana's unspendable internal key, an
-        // xpub DERIVED from the leaf keys (descriptor-mnemonic SPEC §2). This
-        // restore has no arm that renders it: the Template arm would emit the
-        // BIP-341 NUMS point in its place -- a DIFFERENT wallet at DIFFERENT
-        // addresses -- and the faithful arm's network-less renderer refuses it
-        // (`NetworkRequiredForUnspendable`). Refused before either can run,
-        // never mapped to `TaprootInternalKey::Nums`. `md descriptor
-        // --network` renders it (md-cli 0.19.0).
-        // Unreachable: `run_multisig` calls `refuse_liana_unspendable` before
-        // classifying. Kept as defense in depth, returning the SAME refusal
-        // (one wording), never folded into `TaprootInternalKey::Nums`.
+        // xpub DERIVED from the leaf keys (descriptor-mnemonic SPEC §2). ALWAYS
+        // the faithful arm, whose renderer derives it, a single `multi_a` leaf
+        // included: the Template arm can only write NUMS or a cosigner there,
+        // and NUMS is a DIFFERENT wallet at DIFFERENT addresses.
         Body::Tr {
             internal_key: InternalKey::LianaUnspendable,
-            ..
-        } => return Err(liana_unspendable_refusal()),
+            tree: Some(inner),
+        } => {
+            ensure_taptree_wellformed(inner)?;
+            return Ok(TaprootRestore::GeneralFaithful(None));
+        }
         Body::Tr { tree: None, .. } => {
             return Err(bad(
                 "--md1 taproot tree has no script leaf (keypath-only tr is single-sig, not multisig)",
@@ -4795,7 +4790,7 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
             ))
         }
         _ => {
-            if subtree_contains_sortedmulti_a(inner) {
+            if sortedmulti_a_beside_other_leaves(inner) {
                 return Err(ToolkitError::ModeInputViolation {
                     mode: "restore",
                     flag: "--md1",
@@ -4803,7 +4798,7 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
                 });
             }
             ensure_taptree_wellformed(inner)?;
-            Ok(TaprootRestore::GeneralFaithful(internal_key))
+            Ok(TaprootRestore::GeneralFaithful(Some(internal_key)))
         }
     }
 }
@@ -4849,23 +4844,6 @@ fn refuse_at_in_both(
         }
     }
     Ok(())
-}
-
-/// `true` iff `Tag::SortedMultiA` occurs anywhere in the subtree (the §3
-/// pre-gate for the GeneralFaithful arm — a clear refusal instead of
-/// md-codec's converter-internal "must be a tap-leaf root child" error).
-/// A single-leaf root `SortedMultiA` never reaches this (Template arm first).
-fn subtree_contains_sortedmulti_a(n: &md_codec::tree::Node) -> bool {
-    use md_codec::tree::Body;
-    if n.tag == md_codec::Tag::SortedMultiA {
-        return true;
-    }
-    match &n.body {
-        Body::Children(c) => c.iter().any(subtree_contains_sortedmulti_a),
-        Body::Variable { children, .. } => children.iter().any(subtree_contains_sortedmulti_a),
-        Body::Tr { tree, .. } => tree.as_deref().is_some_and(subtree_contains_sortedmulti_a),
-        _ => false,
-    }
 }
 
 /// Refuse a MALFORMED tap-script tree.
@@ -4922,7 +4900,8 @@ fn ensure_taptree_wellformed(inner: &md_codec::tree::Node) -> Result<(), Toolkit
 /// refuses a multisig template (`MissingField::Threshold`) when it is false.
 ///
 /// `taproot_internal_key` is `Some(Nums)` or `Some(Cosigner(idx))` for a
-/// taproot md1 (threaded from the §3 classification), `None` for wsh/sh-wsh —
+/// taproot md1 (threaded from the §3 classification), `None` for wsh/sh-wsh and
+/// for Liana's unspendable key (general arm only: the payload is `descriptor`) —
 /// so the `--format` payload's emitted descriptor carries the correct internal
 /// key. (Non-NUMS real-trunk support: v0.55.3.)
 #[allow(clippy::too_many_arguments)]
@@ -5197,39 +5176,18 @@ impl miniscript::Translator<DescriptorPublicKey> for ReconstructTranslator {
 // (`use super::*`) resolve the bare names unchanged. Logic is byte-identical —
 // a pure relocation, no behavior change.
 pub(crate) use crate::taproot_override_classify::{
-    liana_unspendable_card, restorable_taproot_override_card, taproot_override_card,
-    LIANA_UNSPENDABLE_REFUSAL,
+    restorable_taproot_override_card, sortedmulti_a_beside_other_leaves, taproot_override_card,
 };
 
-/// F-642: THE refusal for a wire-kind-1 (Liana unspendable) internal key, as
-/// the ONE rule every restore route applies. It is called at the entry of both
-/// routes that can receive such a card:
-/// - the keyed wallet-policy route (`run_multisig`, straight after decode);
-/// - the keyless template-completion engine (`complete_multisig_template`),
-///   which `restore` and `verify-bundle` share.
-///
-/// Before this existed, only the keyed route's classifier refused. The engine
-/// let the card through to md-codec's network-less renderer, whose
-/// `NetworkRequiredForUnspendable` `--search-address` swallowed as "not this
-/// assignment": a false "✗ NO MATCH" on correct cards (review I-1).
-///
-/// The predicate is md-codec's own (`liana_unspendable_card`), and this
-/// function holds the only copy of the wording. `classify_taproot_restore`'s
-/// Liana arm, now unreachable behind the keyed call, returns the same error
-/// rather than a second copy of it.
-pub(crate) fn refuse_liana_unspendable(d: &md_codec::Descriptor) -> Result<(), ToolkitError> {
-    if liana_unspendable_card(d) {
-        return Err(liana_unspendable_refusal());
-    }
-    Ok(())
-}
-
-fn liana_unspendable_refusal() -> ToolkitError {
-    ToolkitError::ModeInputViolation {
-        mode: "restore",
-        flag: "--md1",
-        message: LIANA_UNSPENDABLE_REFUSAL,
-    }
+/// Refuse a card with Liana's unspendable internal key in a form that would be
+/// another wallet in Liana than here: a `sortedmulti_a` leaf, a key at a
+/// use-site other than `/<0;1>/*`, or a nested `tr()`. The rule and its texts
+/// are md-codec's, which applies it when it WRITES a card and not when it reads
+/// one; so restore asks. Called at the entry of both routes that can receive
+/// such a card: the keyed one (`run_multisig`) and the template engine
+/// (`complete_multisig_template`). Every other card passes.
+fn refuse_malformed_liana(d: &md_codec::Descriptor) -> Result<(), ToolkitError> {
+    md_codec::validate::validate_unspendable_shape(d).map_err(ToolkitError::from)
 }
 
 /// Reconstruct the faithful concrete watch-only descriptor STRING from a general
@@ -5248,7 +5206,13 @@ fn faithful_multisig_descriptor(
     // divergent `@1/<2;3>/*` reconstructs to ITS group, not the baseline
     // `<0;1>` collapse the old single-path `to_miniscript_descriptor(d, 0)`
     // produced. The `ReconstructTranslator` below is now network-correction ONLY.
-    let ms0 = md_codec::to_miniscript::to_miniscript_descriptor_multipath(d).map_err(|e| {
+    // `_with_network`: the entry point that also renders Liana's derived
+    // internal key (F-649).
+    let ms0 = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
+        d,
+        network.to_bitcoin_network(),
+    )
+    .map_err(|e| {
         // A `cannot wrap a fragment of type B` error is the known `pk(@N)`/
         // `pkh(@N)` double-Check shape (PART 2); other errors are unrelated, so
         // attribute the slug conditionally rather than blaming it for everything.
@@ -5852,8 +5816,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
     let mut d = reassemble_any_form(&md1_refs).map_err(|e| bad(format!("--md1 decode: {e}")))?;
 
-    // F-642: the one Liana (wire-kind-1) rule, applied before anything else.
-    refuse_liana_unspendable(&d)?;
+    refuse_malformed_liana(&d)?;
 
     // --- 2. Gate: wallet-policy requirement (taproot multisig handled in §3) ---
     if !d.is_wallet_policy() {
@@ -5941,7 +5904,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     (None, Some(ik))
                 }
                 TaprootRestore::Template(t, ik) => (Some(t), Some(ik)),
-                TaprootRestore::GeneralFaithful(ik) => (None, Some(ik)),
+                TaprootRestore::GeneralFaithful(ik) => (None, ik),
             }
         } else if d.tlv.use_site_path_overrides.is_some() {
             // C1 (P2.1): an override card carries per-`@N` divergent suffixes the

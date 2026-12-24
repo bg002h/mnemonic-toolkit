@@ -585,13 +585,12 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         ),
         // md-codec 0.46.0/0.47.0 (F-449): wire kind 1, Liana's unspendable
         // internal key.
-        // F-642: no toolkit route renders a Liana tree any more -- both restore
-        // routes refuse it first (`cmd::restore::refuse_liana_unspendable`).
-        // Should a future call propagate this error, it says exactly what that
-        // refusal says (one wording), not a second, divergent text.
-        E::NetworkRequiredForUnspendable => {
-            crate::taproot_override_classify::LIANA_UNSPENDABLE_REFUSAL.to_string()
-        }
+        // `restore` and `verify-bundle` render it with the network (F-649); a
+        // command that asks md-codec without one gets this text.
+        E::NetworkRequiredForUnspendable => "this md1 carries a Liana unspendable internal \
+             key, which this command cannot render. `mnemonic restore --md1 <md1…>` and \
+             `md descriptor --network <net> <md1…>` show its descriptor"
+            .to_string(),
         E::UnspendableNotRootTr => "md1 Liana unspendable internal key found on a nested \
              tr(), not the descriptor's root tr(), where it has no meaning"
             .to_string(),

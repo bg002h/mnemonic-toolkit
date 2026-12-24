@@ -2391,22 +2391,18 @@ emits `descriptor` / `bitcoin-core` only (`bip388` / `green` refused), while a
 non-NUMS distinct-trunk **multisig** also emits `bip388`. `--scheme` and
 `--expect-xpub` are single-sig only.
 
-**Liana unspendable internal key (v0.104.0).** An `md1` whose taproot
-internal key is Liana's unspendable key (`tr(UNSPENDABLE(liana),…)`)
-is **refused** (exit 2). This applies to
-keyed and keyless template cards alike, in every completion mode
+**Liana unspendable internal key.** An `md1` whose taproot internal key is
+Liana's unspendable key (`tr(UNSPENDABLE(liana),…)`) restores, as a keyed
+card and as a keyless template card in every completion mode
 (`--search-address`, explicit `--cosigner @N=`, `--expect-wallet-id`), and
 in `verify-bundle`, which runs the same completion engine. That key is an
-xpub derived from the leaf keys, which no restore route here renders, and
-substituting the BIP-341 NUMS point would describe a different wallet at
-different addresses. The refusal names the tool that renders it:
-`md descriptor --network <net> <md1…>` for a keyed card; for a keyless
-template card, `md descriptor --network <net> --scheme <T> --key
-@i=<xpub> --fingerprint @i=<fp>`, where `<T>` is what `md decode <md1…>`
-prints. (`md descriptor --from-mk1` can refuse such a card as ambiguous
-when every slot declares the same path and no fingerprint.) The engraved
-card remains a faithful backup.
-`mnemonic inspect` still decodes the card (`template:
+xpub derived from the leaf keys, so the descriptor begins
+`tr(xpub661MyMwAqRbc…/<0;1>/*,…)` (`tpub` on a test network); it is not the
+BIP-341 NUMS point, which would be a different wallet. The card is labeled
+a general policy, and the `--format` list of general taproot policies
+applies. Refused (exit 2) is Liana's key in a form Liana never makes: with
+a `sortedmulti_a` leaf, or with a key at a path other than `/<0;1>/*`.
+`mnemonic inspect` decodes the card (`template:
 tr(UNSPENDABLE(liana),…)`).
 
 ---
