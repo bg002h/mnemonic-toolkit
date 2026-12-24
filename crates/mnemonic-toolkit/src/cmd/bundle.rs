@@ -1420,6 +1420,24 @@ fn emit_unified<W: Write, E: Write>(
     Ok(())
 }
 
+/// Print the advisories for a shape `restore --md1` cannot rebuild from the
+/// card this run writes. A template card with `sortedmulti_a` in a tap tree
+/// completes, so that one is said of keyed cards only.
+fn emit_unrestorable_shapes<E: Write>(
+    args: &BundleArgs,
+    descriptor: &md_codec::Descriptor,
+    stderr: &mut E,
+) {
+    use crate::unrestorable_advisory::{
+        emit_advisories, unrestorable_advisories, UnrestorableShape,
+    };
+    let mut found = unrestorable_advisories(descriptor);
+    if args.md1_form.is_template() {
+        found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+    }
+    emit_advisories(&found, stderr);
+}
+
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
 /// single-sig template bundle on stderr. Best-effort advisory: any failure to
 /// recover the type / key is silently skipped (the cards on stdout are the
@@ -2515,8 +2533,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
     // reconstruct (sortedmulti-in-combinator / use-site overrides / hardened
     // wildcard). The engraved card is still emitted (a faithful backup).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 1) — LOUD funds-safety warning for a RESTORABLE-but-no-precedent
     // shape (a CUSTOM use-site on a tr(NUMS,multi_a) card). Distinct from the calm
     // advisory above; the card still restores (proceed-and-warn).
@@ -2567,8 +2584,7 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 3) — non-blocking unrestorable-shape advisory (concrete-key path).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 3) — LOUD funds-safety warning for a CUSTOM use-site on a
     // tr(NUMS,multi_a) card (concrete-key path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
@@ -2899,8 +2915,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 2) — non-blocking unrestorable-shape advisory (import-json path).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 2) — LOUD funds-safety warning for a CUSTOM use-site on a
     // tr(NUMS,multi_a) card (import-json path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);

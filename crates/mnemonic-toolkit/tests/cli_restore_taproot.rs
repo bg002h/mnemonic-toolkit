@@ -366,6 +366,104 @@ fn tr_sortedmulti_a_in_2leaf_refuses() {
         ));
 }
 
+/// The stderr of `bundle --descriptor <desc> <more>` (exit 0).
+fn bundle_stderr(desc: &str, more: &[&str]) -> String {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["bundle", "--descriptor", desc, "--network", "mainnet"])
+        .args(more)
+        .assert()
+        .success()
+        .get_output()
+        .stderr
+        .clone();
+    String::from_utf8(out).unwrap()
+}
+
+/// `md-codec-sortedmulti-a-to-miniscript-rendering-gap`: `bundle` says, when it
+/// writes the card, that `restore --md1` cannot rebuild the wallet of (7). At
+/// any depth of the tree, and only for that shape.
+#[test]
+fn bundle_says_restore_cannot_rebuild_sortedmulti_a_in_a_tree() {
+    const ADVISORY: &str = "advisory: restore --md1 cannot reconstruct this descriptor";
+    for tree in [
+        format!("{{sortedmulti_a(2,{K0},{K1}),pk({K2})}}"),
+        format!("{{pk({K2}),{{sortedmulti_a(1,{K0}),pk({K1})}}}}"),
+    ] {
+        let desc = format!("tr(NUMS,{tree})");
+        let err = bundle_stderr(&desc, &[]);
+        let line = err
+            .lines()
+            .find(|l| l.starts_with(ADVISORY))
+            .unwrap_or_else(|| panic!("no advisory for {desc}: {err}"));
+        assert!(line.contains("sortedmulti_a"), "{line}");
+        assert!(line.contains("keep the full descriptor"), "{line}");
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(restore_args(&bundle_md1(&desc).0))
+            .assert()
+            .code(2);
+    }
+    // These restore, so nothing is said.
+    for restorable in [
+        format!("tr(NUMS,sortedmulti_a(2,{K0},{K1}))"),
+        format!("tr({K2},sortedmulti_a(2,{K0},{K1}))"),
+        format!("tr(NUMS,{{multi_a(2,{K0},{K1}),pk({K2})}})"),
+    ] {
+        let err = bundle_stderr(&restorable, &[]);
+        assert!(!err.contains(ADVISORY), "{restorable}: {err}");
+    }
+    // The TEMPLATE card of the refused shape completes (its keys come from the
+    // mk1 cards), so the line would be untrue there.
+    let desc = format!("tr(NUMS,{{sortedmulti_a(2,{K0},{K1}),pk({K2})}})");
+    let err = bundle_stderr(&desc, &["--md1-form", "template"]);
+    assert!(!err.contains(ADVISORY), "template: {err}");
+}
+
+/// The ground of the template case above: that card completes, to the address
+/// of the sorted keys (K0 and K1 are in sorted order at index 0, so it is
+/// `GOLDEN_ADDR_MULTI_A_2LEAF`).
+#[test]
+fn template_card_with_sortedmulti_a_in_a_tree_completes() {
+    let desc = format!("tr(NUMS,{{sortedmulti_a(2,{K0},{K1}),pk({K2})}})");
+    let json = |form: &str| -> Value {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["bundle", "--descriptor", &desc, "--network", "mainnet"])
+            .args(["--json", "--md1-form", form])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        serde_json::from_slice(&out).unwrap()
+    };
+    let strings = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_str().unwrap().to_string())
+            .collect()
+    };
+    let mut a = restore_args(&strings(&json("template")["md1"]));
+    let keyed = json("policy");
+    for n in [1usize, 2] {
+        for c in strings(&keyed["mk1"][n]) {
+            a.extend(["--cosigner".to_string(), format!("@{n}={c}")]);
+        }
+    }
+    a.extend(["--from", "phrase=-", "--origin", "m/87'/0'/0'"].map(String::from));
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(&a)
+        .write_stdin(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        )
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(GOLDEN_ADDR_MULTI_A_2LEAF));
+}
+
 // ─── @-in-both structural guard (funds-safety crux, v0.55.3) ────────────────
 
 /// Build a `tr(@trunk, multi_a(k, <indices>))` wallet-policy `Descriptor`

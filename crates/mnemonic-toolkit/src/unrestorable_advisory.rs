@@ -19,6 +19,8 @@
 //!      `restore-md1-taproot-use-site-override-arm`). NON-hardened
 //!      `tr(NUMS, multi_a(...))` override cards are NOW restorable (#26) — no
 //!      advisory for them.
+//!   4. `sortedmulti_a` in a tap tree with other leaves, on a KEYED card
+//!      (`sortedmulti_a_beside_other_leaves`, the restore refusal's predicate).
 //!
 //! NOTE (P2.4, #26): non-taproot non-hardened overrides AND non-hardened
 //! `tr(NUMS, multi_a)` taproot overrides are now RESTORABLE (faithful per-`@N`
@@ -53,6 +55,10 @@ pub enum UnrestorableShape {
     /// `sortedmulti_a` tap leaf or a non-NUMS internal/trunk key (non-hardened
     /// `tr(NUMS, multi_a)` overrides are restorable and fire NO advisory).
     TaprootUseSiteOverride,
+    /// `sortedmulti_a` in a tap tree with other leaves. Only a KEYED card: the
+    /// template card of this shape completes, so `bundle --md1-form template`
+    /// leaves this one out.
+    SortedMultiAInTapTree,
 }
 
 /// A collected unrestorable-shape advisory.
@@ -87,12 +93,17 @@ impl UnrestorableAdvisory {
                 cards ARE restorable). The engraved card is a faithful backup; keep the full \
                 descriptor to restore. Tracked: restore-md1-taproot-use-site-override-arm"
                 .to_string(),
+            UnrestorableShape::SortedMultiAInTapTree => "advisory: restore --md1 cannot \
+                reconstruct this descriptor — its taproot tree has a sortedmulti_a leaf beside \
+                other leaves. The engraved card is a faithful backup; keep the full descriptor \
+                to restore. Tracked: md-codec-sortedmulti-a-to-miniscript-rendering-gap"
+                .to_string(),
         }
     }
 }
 
 /// Collect the unrestorable-shape advisories for a descriptor. At most ONE entry
-/// per shape (each is a single structural fact), so the result holds 0..=3 items.
+/// per shape (each is a single structural fact), so the result holds 0..=4 items.
 pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableAdvisory> {
     let mut out = Vec::new();
     // P2.4 parity: the hardened + taproot-override predicates are the SAME ones
@@ -119,6 +130,14 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
         out.push(UnrestorableAdvisory {
             shape: UnrestorableShape::TaprootUseSiteOverride,
         });
+    }
+    // The predicate of the keyed restore's refusal (`classify_taproot_restore`).
+    if let Body::Tr { tree: Some(t), .. } = &desc.tree.body {
+        if crate::taproot_override_classify::sortedmulti_a_beside_other_leaves(t) {
+            out.push(UnrestorableAdvisory {
+                shape: UnrestorableShape::SortedMultiAInTapTree,
+            });
+        }
     }
     out
 }

@@ -298,10 +298,15 @@ the full descriptor to restore. The shapes are:
   *divergent* per-cosigner suffixes is still refused. This is the **override**
   case only: a **baseline** non-NUMS key-path taproot card (no divergent
   per-cosigner suffixes) **is** restorable since v0.55.3 — see
-  [restore](#mnemonic-restore).
+  [restore](#mnemonic-restore);
+- **a `sortedmulti_a` leaf beside other leaves of a taproot tree** (e.g.
+  `tr(NUMS,{sortedmulti_a(2,…),pk(…)})`), on a keyed card. A card with
+  `sortedmulti_a` as its only leaf restores, and so does the `--md1-form
+  template` card of this shape, which prints no advisory.
 
-Both pending taproot legs are tracked by FOLLOWUP
-`restore-md1-taproot-use-site-override-arm`.
+The two override legs are tracked by FOLLOWUP
+`restore-md1-taproot-use-site-override-arm`, the last shape by
+`md-codec-sortedmulti-a-to-miniscript-rendering-gap`.
 
 `md encode` refuses the first shape (`sortedmulti()` inside a combinator);
 `bundle` writes its card with the advisory.
@@ -355,9 +360,9 @@ This list is about **keyed wallet-policy `md1` cards**. A **keyless
 multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`) is a
 different artifact: it carries no keys by design and **is restorable** —
 you complete it by re-supplying the keys (see [Multisig template
-completion](#multisig-template-completion)). Only `tr(sortedmulti_a)` and
-hardened use-sites are refused as templates (they are refused at *emit*
-time, so no such template card exists to restore).
+completion](#multisig-template-completion)). `sortedmulti()` inside a
+combinator and hardened use-sites are refused as templates at *emit* time,
+so no such template card exists to restore.
 
 ### Non-representable use-site steps {#non-representable-use-site-steps}
 
