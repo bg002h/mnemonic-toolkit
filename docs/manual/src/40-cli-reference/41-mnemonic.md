@@ -4831,8 +4831,8 @@ For any other number:
 note: this does not mean that the card is bad: another release may read it. Keep the card.
 ```
 
-Under `--json`, `repair` gives the same text, without `note: `, as
-`not_a_card.note`; the note is still printed on stderr. An `ms1` or `mk1`
+Under `--json`, `repair` gives the same text, without the `note:` head,
+as `not_a_card.note`; the note is still printed on stderr. An `ms1` or `mk1`
 version refusal has no note.
 
 Strings that need no correction are not "already valid": the refusal is
