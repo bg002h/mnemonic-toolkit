@@ -190,9 +190,9 @@ mt-cli-tag-implied  = "mt-cli-v0.4.0"
 # the installer installs.
 me-tag-implied      = "v0.16.0"
 
-# The installer runs AHEAD of mnemonic-gui v0.72.0: mnemonic toolkit 0.112.0
-# (it renames the `--output` flag of `restore` and `export-wallet` to `--out`),
-# and md 0.25.0, ms 0.26.0, mk 0.21.0 and me 0.16.0 (new `md1` cards). This
+# The installer runs AHEAD of mnemonic-gui v0.72.0: mnemonic toolkit 0.113.0,
+# md 0.25.0, ms 0.26.0, mk 0.21.0 and me 0.16.0 (new `md1` cards; since toolkit
+# 0.112.0 `restore` and `export-wallet` take `--out`, not `--output`). This
 # manual keeps documenting the GUI's tier above; the installer installs the
 # tags below, and src/80-troubleshooting/82-binary-and-launch.md's
 # {#installer-ahead} section tells the reader what differs. Read by
