@@ -24,6 +24,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `verify-message` reads BIP-322 signatures with the prefix `smp`,** which the finished BIP requires; it called them INVALID. A form it does not check (the full form `ful`, a proof of funds `pof`, a script other than a plain multisig, an uncompressed key) is an error, "not checked", exit 2, and no longer INVALID. A signature that cannot be read is an error too.
 - **`word-card --decode` names every wrong word,** also in the parity, the ledger and the stop words, with the right word beside it, and exits 16. Ten of twenty parity words could be wrong and the report said `erasures_filled: 0`, exit 0. `--json` gains `wrong_words` (`schema_version` "3").
 - **Fix: `restore --search-address` with bare xpubs no longer says NO MATCH when the keys and the address are right.** A taproot multisig, or a policy with a later spend path, could not be built without the paths of the keys; restore now takes them from the md1 card. If no wallet can be built, or `--expect-wallet-id` cannot be compared because a bare xpub has no master fingerprint, it says so (exit 2).
+- **Fix: `slip39 combine` says "too many shares"** and which ones to give, instead of "insufficient shares: need 2, got 3". SLIP-0039 allows exactly as many as are needed, so a surplus stays refused; help and manual said more would do.
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 

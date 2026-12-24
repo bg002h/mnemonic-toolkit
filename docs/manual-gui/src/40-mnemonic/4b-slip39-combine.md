@@ -4,7 +4,8 @@ The reconstruction companion to
 [`mnemonic slip39-split`](#mnemonic-slip39-split). Combines K
 SLIP-39 share mnemonics back into the master secret. The K shares
 must satisfy the threshold structure declared at split time
-(per-group `member_threshold` AND group-layer `group_threshold`).
+(per-group `member_threshold` AND group-layer `group_threshold`), and
+there must be exactly as many as are needed: SLIP-0039 refuses more.
 
 The same SLIP-39 passphrase used at split time MUST be supplied
 here; without it (or with a wrong one), the reconstruction
@@ -188,6 +189,7 @@ abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 | Trigger | Refusal |
 |---|---|
 | Insufficient shares to satisfy thresholds | byte-exact per `cmd/slip39.rs:678-683`: `slip39 combine: insufficient shares for group <groups>: need <N>, got <M>` (group-level sentinel) OR `slip39 combine: insufficient shares for group <i>: need <N>, got <M>` (per-group) |
+| More shares than are needed | `slip39 combine: too many shares: combine takes exactly as many as are needed. …`, naming the shares to give (exit 2) |
 | Shares from inconsistent split sets (different identifiers / iteration-exponents) | SLIP-39 library refusal at the share-set-inconsistency check |
 | More than one `--share -` | `slip39: at most one stdin consumer per invocation (across --share, --from, and --passphrase-stdin)` |
 | `--passphrase` AND `--passphrase-stdin` | clap-level `conflicts_with` |

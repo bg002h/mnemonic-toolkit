@@ -3040,7 +3040,7 @@ exit `2`.
 SLIP-39\index{SLIP-39} (Trezor's `SLIP-0039`) is the K-of-N threshold
 share-splitting standard for cryptocurrency seeds. Two sub-subcommands:
 `split` (master secret → groups × members of SLIP-39 mnemonic shares)
-and `combine` (≥K shares → master secret). Unlike the all-N XOR
+and `combine` (exactly K shares → master secret). Unlike the all-N XOR
 scheme in [`seed-xor`](#mnemonic-seed-xor), this IS a true threshold
 scheme — any K-of-N subset of shares reconstructs.
 
@@ -3384,6 +3384,7 @@ binary does not read).
 | `combine` shares: unknown SLIP-39 word at position I in share J | `slip39 combine: share at position J: word at index I not in SLIP-39 wordlist` | 2 |
 | `combine` shares: digest verification failure | `slip39 combine: reconstructed master digest mismatch — a share was substituted, corrupted, or the shares do not reconstruct the intended secret; this check runs BEFORE passphrase decryption and does NOT verify --passphrase (a wrong --passphrase still exits 0 with a different, incorrect master)` | 2 |
 | `combine` shares: insufficient share count for one or more required groups | `slip39 combine: insufficient shares for group <idx>: need <member_threshold>, got <K>` | 2 |
+| `combine` shares: more than are needed (a third share of a 2-of-3 group, or a share of another group beside a complete one); SLIP-0039 wants exactly the threshold | `slip39 combine: too many shares: combine takes exactly as many as are needed. Leave the others out and give only shares <i>, <j> and <k>, counted in the order you gave them` | 2 |
 | `combine` shares: mismatching group thresholds across shares | `slip39 combine: shares disagree on group_threshold` | 2 |
 | `combine` shares: mismatching group counts across shares | `slip39 combine: shares disagree on group_count` | 2 |
 | `combine` shares: duplicate member index within a single group | `slip39 combine: duplicate member index <I> in group <G>` | 2 |

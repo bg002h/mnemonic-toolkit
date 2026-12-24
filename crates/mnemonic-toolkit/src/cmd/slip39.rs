@@ -9,7 +9,7 @@
 //! Two sub-subcommands:
 //!   - `split`: master secret (BIP-39 phrase or hex entropy) → N SLIP-39
 //!     shares organized in 1..=16 groups.
-//!   - `combine`: ≥K SLIP-39 shares → master secret (hex entropy or
+//!   - `combine`: exactly K SLIP-39 shares → master secret (hex entropy or
 //!     BIP-39 phrase), per the share-set's recorded group/member thresholds.
 //!
 //! Cycle A/B discipline rails:
@@ -70,7 +70,7 @@ pub struct Slip39Args {
 pub enum Slip39Command {
     /// Split a master secret into SLIP-39 shares (1..=16 groups × 1..=16 members).
     Split(Slip39SplitArgs),
-    /// Combine ≥K SLIP-39 shares back into the master secret.
+    /// Combine SLIP-39 shares back into the master secret: exactly as many as are needed.
     Combine(Slip39CombineArgs),
 }
 
@@ -845,6 +845,17 @@ fn map_slip39_error(e: Slip39Error) -> ToolkitError {
             } else {
                 format!("slip39 combine: insufficient shares for group {group_idx}: need {needed}, got {got}")
             }
+        }
+        TooManyShares { keep } => {
+            let numbers: Vec<String> = keep.iter().map(|i| (i + 1).to_string()).collect();
+            let list = match numbers.split_last() {
+                Some((last, [])) => format!("share {last}"),
+                Some((last, rest)) => format!("shares {} and {last}", rest.join(", ")),
+                None => String::new(),
+            };
+            format!(
+                "slip39 combine: too many shares: combine takes exactly as many as are needed. Leave the others out and give only {list}, counted in the order you gave them"
+            )
         }
         GroupThresholdMismatch => "slip39 combine: shares disagree on group_threshold".to_string(),
         GroupCountMismatch => "slip39 combine: shares disagree on group_count".to_string(),

@@ -237,6 +237,7 @@ mod cli_slip39_happy_paths;
 mod cli_slip39_json;
 mod cli_slip39_language_advisory;
 mod cli_slip39_stdin;
+mod cli_slip39_too_many_shares;
 mod cli_slot_path_reaches_the_card;
 mod cli_snet_build_descriptor_network_warn;
 mod cli_snet_coldcard_account_bound;
