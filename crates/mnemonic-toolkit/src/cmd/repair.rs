@@ -347,14 +347,14 @@ impl Inputs {
     }
 }
 
-/// The device and inode of a regular file, where the platform has them.
+/// The device and inode of a file, pipe or terminal, where the platform has them.
 #[cfg(unix)]
 fn file_id(m: &std::fs::Metadata) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    m.is_file().then(|| (m.dev(), m.ino()))
+    Some((m.dev(), m.ino()))
 }
 
-/// Whether `out` names the regular file stdout is already writing to.
+/// Whether `out` names the file, pipe or terminal stdout is already writing to.
 #[cfg(unix)]
 fn same_file_as_stdout(out: &std::path::Path) -> bool {
     use std::os::fd::AsFd;
@@ -387,9 +387,13 @@ fn out_conflict(
         out.to_str(),
         Some("-" | "/dev/stdout" | "/dev/fd/1" | "/proc/self/fd/1")
     );
-    let why = if alias || same_file_as_stdout(out) {
+    let fd = crate::stdio_alias::stdio_alias_of(out);
+    let why = if alias || fd == Some(1) || same_file_as_stdout(out) {
         "is stdout, which already carries the output; the repaired strings go to \
          stdout or to a separate --out file, never to both"
+    } else if fd == Some(2) {
+        "is stderr, which carries the messages; the repaired strings go to stdout or \
+         to a separate --out file"
     } else if input.is_some_and(|i| crate::stdio_alias::same_file(out, i)) {
         "is the --in file, which the input is read from; the repaired strings may not \
          overwrite it"
@@ -1120,6 +1124,18 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    // The advisory offers `--out FILE` only where the same call would write it:
+    // `--out` needs `--ms1`, and files only what the match above files.
+    let offers_out = args.ms1.is_some()
+        && decided.iter().any(|(k, d)| {
+            *k == CardKind::Ms1
+                && match d {
+                    Decided::Repaired(o) => o.not_a_card.is_empty(),
+                    Decided::Indel(IndelOutcome::Unique(c)) => c.subst_count == 0,
+                    _ => false,
+                }
+        });
+
     for (kind, d) in decided {
         // Under `--out` the ms1 group prints nothing secret.
         let to_file = args.out.is_some() && kind == CardKind::Ms1;
@@ -1266,7 +1282,11 @@ pub fn run<R: Read, W: Write, E: Write>(
         kinds.retain(|c| *c != crate::secret_advisory::OutputClass::PrivateKeyMaterial);
     }
     if let Some(c) = crate::secret_advisory::worst_class_on_stdout(&kinds) {
-        crate::secret_advisory::emit_output_class_advisory_offering_out(c, stderr);
+        if offers_out {
+            crate::secret_advisory::emit_output_class_advisory_offering_out(c, stderr);
+        } else {
+            crate::secret_advisory::emit_output_class_advisory(c, stderr);
+        }
     }
 
     // Substitution-bearing recovery advisory: candidates used a substitution

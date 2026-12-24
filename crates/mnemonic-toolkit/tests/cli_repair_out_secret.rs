@@ -231,6 +231,82 @@ fn repair_out_keeps_the_public_report_of_a_mixed_call() {
     assert_private_file(&f);
 }
 
+/// `--out` that reaches stdout or stderr under another name is refused before
+/// any read: the ms1 is on neither stream and nothing says it was written.
+#[test]
+fn repair_out_naming_an_open_stream_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink("/dev/stdout", &link).unwrap();
+    let mut names = vec![link.to_str().unwrap(), "/dev/./stdout", "/dev/stderr"];
+    if cfg!(target_os = "linux") {
+        names.push("/proc/thread-self/fd/1");
+    }
+    for name in names {
+        for json in [false, true] {
+            let mut a = vec!["--ms1", "-", "--out", name];
+            if json {
+                a.push("--json");
+            }
+            let r = repair(&a, BAD);
+            assert_eq!(r.code, Some(8), "{name}: {}{}", r.out, r.err);
+            assert!(!r.out.contains(&GOOD[4..30]), "{name}: {}", r.out);
+            assert!(!r.err.contains(&GOOD[4..30]), "{name}: {}", r.err);
+            assert!(
+                !r.err.contains("wrote the private file"),
+                "{name}: {}",
+                r.err
+            );
+        }
+    }
+}
+
+/// The advisory offers `--out FILE` only where the same call with `--out FILE`
+/// writes the file.
+#[test]
+fn advisory_offers_out_only_where_out_works() {
+    let dir = tempfile::tempdir().unwrap();
+    let bad = dir.path().join("bad.txt");
+    std::fs::write(&bad, format!("{BAD}\n")).unwrap();
+    let bad = bad.to_str().unwrap();
+    let subst = dropped_and_flipped();
+    for (args, stdin, offered) in [
+        (&["--ms1", "-"][..], BAD, true),
+        (&["--ms1", "--in", bad][..], "", true),
+        (&["-"][..], BAD, false),
+        (&["--in", bad][..], "", false),
+        (
+            &["--ms1", "-"][..],
+            "ms12testsqqqqqqqqqqqqqqqqqqqqqqqqqqqqkwe5qqrp6ykwa",
+            false,
+        ),
+        (
+            &["--ms1", "-", "--max-indel", "1", "--max-subst", "1"][..],
+            subst.as_str(),
+            false,
+        ),
+    ] {
+        let r = repair(args, stdin);
+        assert!(
+            r.err.contains("warning: stdout carries private key"),
+            "{}",
+            r.err
+        );
+        assert_eq!(
+            r.err.contains("rerun with --out FILE"),
+            offered,
+            "{args:?}: {}",
+            r.err
+        );
+        let f = dir.path().join("o.ms1");
+        let mut a = args.to_vec();
+        a.extend(["--out", f.to_str().unwrap()]);
+        let r = repair(&a, stdin);
+        assert_eq!(f.exists(), offered, "{args:?}: {}", r.err);
+        let _ = std::fs::remove_file(&f);
+    }
+}
+
 /// The advisory's file remedy, run as printed in each shell installed here,
 /// against an existing file of mode 0644. bash must be present.
 #[test]
@@ -284,5 +360,56 @@ fn advisory_file_remedy_runs_in_bash_zsh_and_fish() {
         assert_eq!(String::from_utf8_lossy(&o.stdout), "", "{shell}");
         assert_private_file(&f);
         eprintln!("{shell}: ran `{line}`");
+    }
+}
+
+/// The advisory says "screen" on a terminal and "encrypt" on a pipe, each with
+/// the `--out FILE` offer only where `--out` works (util-linux `script`).
+#[cfg(target_os = "linux")]
+#[test]
+fn terminal_advisory_names_the_screen() {
+    const HEAD: &str = "warning: stdout carries private key material (can spend) \u{2014} ";
+    const SCREEN: &str =
+        "it is on this screen and in the terminal's scrollback: clear both when done";
+    const ENCRYPT: &str = "encrypt it (e.g. '| age -e ...')";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("bad.txt"), format!("{BAD}\n")).unwrap();
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    for (args, on_terminal, on_pipe) in [
+        (
+            "--ms1 -",
+            " (or rerun with --out FILE)",
+            " or rerun with --out FILE, which writes it owner-only",
+        ),
+        ("-", "", ""),
+    ] {
+        let line = format!("\"$M\" repair {args} < bad.txt");
+        let o = std::process::Command::new("script")
+            .args(["-qec", &line, "/dev/null"])
+            .current_dir(dir.path())
+            .env("M", &bin)
+            .env("SHELL", "/bin/sh")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("util-linux script");
+        let screen = String::from_utf8_lossy(&o.stdout).replace('\r', "");
+        let lines: Vec<&str> = screen
+            .lines()
+            .filter(|l| l.contains("private key material"))
+            .collect();
+        assert_eq!(lines.len(), 1, "{args}: {screen}");
+        assert!(
+            lines[0].ends_with(&format!("{HEAD}{SCREEN}{on_terminal}")),
+            "{args}: {}",
+            lines[0]
+        );
+        let r = repair(&args.split(' ').collect::<Vec<_>>(), BAD);
+        assert!(
+            r.err
+                .lines()
+                .any(|l| l == format!("{HEAD}{ENCRYPT}{on_pipe}")),
+            "{args}: {}",
+            r.err
+        );
     }
 }
