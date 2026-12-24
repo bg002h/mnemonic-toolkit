@@ -21,6 +21,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 | `--plan <PLAN>` | The approval file mr-gui wrote (I1) |
 | `--hand-back <HAND_BACK>` | The hand-back to write (I2), at delivery; it must not exist (RF-M12) |
 | `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
+| `--passphrase-exact` | Take every passphrase of this sitting exactly as typed, a space or tab at its start or end included (without this, such a passphrase is asked for again) |
 | `--closing-out <CLOSING_OUT>` | The transfer destination of the closing check result (I9); needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
@@ -140,6 +141,20 @@ A brought seed may also be given as its CompactSeedQR: a scanner in hex mode sen
 **ST-PP-03:**
 
 > the same passphrase again:
+
+**ST-PP-10:** (without `--passphrase-exact`: an answer to a seed's
+passphrase question that begins or ends with a space, a tab or a
+byte-order mark is not used; the line is shown and the question is asked
+again)
+
+> the passphrase begins or ends with spaces, tabs or a byte-order mark, so it was not used. If they are only a slip, type it again without them. If they are part of the passphrase, this sitting cannot take it: stop the sitting (Ctrl-C) and run the same command again with --passphrase-exact added after `mr-sitting sit`. The stop wipes the seeds made so far.
+
+An answer made of nothing else reads "the passphrase held only spaces,
+tabs or a byte-order mark, so it was not used.", and in place of "If they
+are only a slip, type it again without them." it reads "Type your
+passphrase here, or press Enter alone for none." (where none is allowed)
+or "Type your passphrase here." (where it is not). `mr-sitting root` and
+`child` refuse such a passphrase instead.
 
 In the full-screen terminal, an answer whose bytes are not UTF-8 text is never turned into a replacement character (a passphrase would derive another wallet): the answer is refused, the line is cleared and the question is asked again, with this line shown (secmn pp-s1-1):
 
@@ -399,6 +414,14 @@ With swap active it reads "... this computer's disk (swap) can still hold those 
 
 > The seed backup page you printed is still a file in this program's memory, \<path\>, which this program could not remove: delete it now; the print system (CUPS) keeps each printed page as a file on this computer's disk for a day, which clearing the queue does not remove and this program cannot check: run lpstat -W all -o, then cancel -x \<job\> for each of your jobs it lists before you leave this computer.
 
+When `lp` takes a seed backup page or the recovery sheet and reports no
+job number, a screen titled `Print queue`, left with Enter, says:
+
+> A page with a seed was printed and its print job's number was not reported, so mr-sitting cannot purge it. Before you leave this computer, in another terminal, run lpstat -W all -o, then cancel -x \<job\> for each of your jobs it lists.
+
+The sentence is said again with the last backup list, below the screen
+when the run ends, and by the signal fallback and the emergency stop.
+
 After the recovery sheet the line starts "The recovery sheet you printed was removed from this program's memory, but ..." (after both, "Each seed backup page and the recovery sheet you printed were removed from this program's memory, but ..."); a recovery sheet that could not be removed reads "The recovery sheet you printed is still a file in this program's memory, \<path\>, ...".
 
 Then, with no skip:
@@ -546,6 +569,7 @@ mr-sitting root --network <net> --letters <L,…|none> --from coins|dice|pills|d
 | `--network <NETWORK>` | Network: main, signet, testnet or regtest |
 | `--letters <L,…>` | The letters this root's plate names, B to P, or `none` [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, none] |
 | `--from <FROM>` | Where the draws come from; they are read from stdin. `coins`: 237 coin flips; `dice`: Dice, hashed (at least 92 rolls); `pills`: 22 Entropia pill draws; `dice-hand`: Dice, hand-checkable (§9.2): 237 bits from the rolls, no hash |
+| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a passphrase is refused) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help (see a summary with `-h`) |
 
@@ -572,6 +596,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `--check` | Check the root's children against the card's seats and print no words (needs a card) |
 | `--letters <L,…>` | The letters to print or check, B to P, comma-separated (default: with a card, every letter of its seats but A and the hot seat's; without a card, the letters the plate names) [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--card <mr1>` | With --check and a card: another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card |
+| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a passphrase is refused); `--check` always takes it as typed |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
