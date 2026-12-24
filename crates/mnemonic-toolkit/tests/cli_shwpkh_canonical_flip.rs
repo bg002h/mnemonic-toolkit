@@ -426,9 +426,8 @@ fn flip4_preflip_elided_shwpkh_bundle_fails_verify_as_byte_mismatch() {
 
 const FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1: &str = "md1p3mwlsqqyqqqcqwhrtxhr06ja7k";
 
-/// restore.rs:1645 guard — a keyless sh(wpkh) template md1 does NOT route to
-/// `run_singlesig_template_completion` and NEVER reaches `canonical_fallback`
-/// with a 49' derivation. It refuses via the multisig keyless-md1 gate.
+/// A keyless sh(wpkh) card is a BIP-49 template now. This forged one has a
+/// use-site other than `/<0;1>/*`, so completion still refuses it.
 #[test]
 fn guard_restore_keyless_shwpkh_template_refuses_never_49prime() {
     let assert = Command::cargo_bin("mnemonic")
@@ -447,28 +446,24 @@ fn guard_restore_keyless_shwpkh_template_refuses_never_49prime() {
         .failure()
         .code(2);
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
-    // The refusal is the MULTISIG keyless-md1 gate — NOT a single-sig template
-    // completion, and NOT any origin derivation (49' or otherwise).
     assert!(
-        stderr.contains("template-only") && stderr.contains("wallet-policy md1"),
-        "keyless sh(wpkh) template restore must refuse via the multisig keyless-md1 gate, \
-         not route to single-sig template completion; got:\n{stderr}"
+        stderr.contains("use-site path other than /<0;1>/*"),
+        "got:\n{stderr}"
     );
-    assert!(
-        !stderr.contains("49'"),
-        "restore must NEVER derive a 49' origin for a keyless sh(wpkh) template; got:\n{stderr}"
-    );
+    assert!(assert.get_output().stdout.is_empty());
 }
 
 #[test]
 fn guard_restore_wallet_id_names_unsupported_keyless_template() {
+    // wsh(pk): a single-key script no restore route completes (sh(wpkh), the
+    // former example, is a BIP-49 template now).
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
         .args([
             "restore",
             "--md1",
-            FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1,
+            "md1pea8jsqqyq802gggqpsg5q4uj85r53yu404",
             "--from",
             SEED,
             "--network",
@@ -486,11 +481,9 @@ fn guard_restore_wallet_id_names_unsupported_keyless_template() {
     assert!(!stderr.contains("requires a keyless template"), "{stderr}");
 }
 
-/// verify_bundle.rs:391 VERIFY-side guard (mirror of the restore guard) — the
-/// same keyless sh(wpkh) template md1 does NOT route into
-/// `verify_singlesig_template`. With no `--scheme`/`--descriptor` it falls
-/// through and demands one (proving it was NOT recognised as a keyless
-/// single-sig template).
+/// VERIFY side: the same forged card is read as a BIP-49 template and does not
+/// match the one expected for the seed. (The test name is from when `sh(wpkh)`
+/// was no template shape.)
 #[test]
 fn guard_verify_keyless_shwpkh_template_never_singlesig_template_path() {
     // Any mk1 chunk-vector satisfies clap's `--mk1` requirement; routing is
@@ -513,21 +506,16 @@ fn guard_verify_keyless_shwpkh_template_never_singlesig_template_path() {
         ])
         .assert()
         .failure()
-        .code(2);
+        .code(1);
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("--scheme is required")
-            && stderr.contains("not a keyless single-sig template"),
-        "keyless sh(wpkh) template verify must fall through (NOT route into the single-sig \
-         template verify path) and demand --scheme/--descriptor; got:\n{stderr}"
+        stderr.contains("supplied md1 does NOT match the expected template"),
+        "{stderr}"
     );
 }
 
-/// Companion (mirror UNCHANGED) — the toolkit still REFUSES to EMIT a keyless
-/// sh(wpkh) template (`--md1-form=template`); only the stale COMMENT reasoning
-/// (canonical_origin==None) changed, not the refusal itself
-/// (`cli_template_from_tree` stays no-`Sh`-arm). Guards the S4 "do not fix the
-/// mirror" invariant.
+/// `sh(wpkh(@0/*))` is refused for its use-site (`/*`): a single-sig template
+/// completes only at `/<0;1>/*`. (`sh(wpkh)` itself is a template shape.)
 #[test]
 fn mirror_unchanged_shwpkh_template_emit_still_refused() {
     let assert = Command::cargo_bin("mnemonic")
@@ -551,6 +539,6 @@ fn mirror_unchanged_shwpkh_template_emit_still_refused() {
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
     assert!(
         stderr.contains("md1-form=policy"),
-        "sh(wpkh) template emission must still refuse and route to --md1-form=policy; got:\n{stderr}"
+        "a `/*` use-site must refuse and route to --md1-form=policy; got:\n{stderr}"
     );
 }

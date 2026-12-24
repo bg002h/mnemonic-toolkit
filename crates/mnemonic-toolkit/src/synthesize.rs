@@ -48,23 +48,20 @@ impl Bundle {
 /// - `Policy` (default, = pre-#28 behavior): the FULL wallet-policy md1 —
 ///   keyed (pubkeys/fingerprints present), explicit origin. Identifies THIS
 ///   wallet; binding stub roots on `WalletPolicyId`.
-/// - `Template`: a KEYLESS, fingerprint-stripped, canonical-origin-ELIDED
-///   single-sig md1 — a backup of the wallet *TYPE* (e.g. BIP-84 single-sig),
-///   byte-identical across all users of that type ("one engraving for
-///   thousands"). Binding stub roots on the key-stable
-///   `WalletDescriptorTemplateId`. REQUIRES `descriptor.n == 1 &&
-///   cli_template_from_tree(&tree).is_some()` (the three origin-elidable
-///   pkh/wpkh/tr-keypath single-sig types); every other shape is refused with
-///   `TemplateFormUnsupportedShape`. NB (md-codec 0.41.0+):
-///   `canonical_origin(&tree).is_some()` is necessary-but-not-sufficient — it now
-///   also admits bip49 `sh(wpkh)`, which `cli_template_from_tree` (no `Sh` arm)
-///   still rejects — so `cli_template_from_tree` is the actual admissibility gate.
+/// - `Template`: a KEYLESS, fingerprint-stripped template md1 — a backup of
+///   the wallet *TYPE*. The path is left off only when every slot sits at the
+///   shape's standard path (such cards are byte-identical across all users of
+///   the type); a BIP-49 `sh(wpkh)` card always carries its path. Binding stub roots on the key-stable
+///   `WalletDescriptorTemplateId`. A single-key script outside those four is
+///   refused with `TemplateFormUnsupportedShape`; `cli_template_from_tree` is
+///   the single-sig admissibility gate. Multisig and general policies: see
+///   `template_admissible`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, Default)]
 pub enum Md1Form {
     /// Full keyed wallet-policy md1 (default; identifies this wallet).
     #[default]
     Policy,
-    /// Keyless, origin-elided single-sig template md1 (shareable per type).
+    /// Keyless template md1 (shareable).
     Template,
 }
 
@@ -388,28 +385,38 @@ pub(crate) fn is_order_independent_shape(tree: &md_codec::tree::Node) -> bool {
     }
 }
 
+/// The descriptor's template text (`wpkh(@0/<0;1>/*)`), for a refusal.
+pub(crate) fn script_text(d: &Descriptor) -> String {
+    md_codec::descriptor_to_template(d).unwrap_or_else(|_| "this descriptor shape".to_string())
+}
+
 /// #28 phase 1 — map a canonical single-sig descriptor TREE to its
 /// `CliTemplate` (the type the keyless template encodes). Returns the type only
-/// for the three ORIGIN-ELIDABLE single-sig template shapes — `pkh(@0)` → bip44,
-/// `wpkh(@0)` → bip84, `tr(@0)` key-path (no TapTree) → bip86 (NOT the inverse
-/// of `script_type_from_template`).
+/// for the four single-sig template shapes — `pkh(@0)` → bip44, `sh(wpkh(@0))`
+/// → bip49, `wpkh(@0)` → bip84, `tr(@0)` key-path (no TapTree) → bip86 (NOT the
+/// inverse of `script_type_from_template`).
 ///
-/// **Intentional divergence from `canonical_origin` (md-codec 0.41.0+):** this
-/// once MIRRORED `md_codec::canonical_origin::canonical_origin`'s shape
-/// dispatch, but 0.41.0 flipped `canonical_origin(sh(wpkh))` `None`→`Some(49')`.
-/// `canonical_origin(&tree).is_some()` is now NECESSARY-BUT-NOT-SUFFICIENT for
-/// template-admissibility; THIS function is the real gate. It deliberately keeps
-/// NO `Sh` arm, so bip49 `sh(wpkh)` — now canonical — still returns `None` and
-/// is still refused at template emit (the refusal is UNCHANGED; only
-/// `canonical_origin`'s classification moved). Everything else (multisig,
-/// taproot-with-tree, bare wsh, …) likewise returns `None` — exactly the shapes
-/// `--md1-form=template` refuses at emit, so this never has to invent a type for
-/// a non-template md1.
+/// `canonical_origin(&tree).is_some()` is NECESSARY-BUT-NOT-SUFFICIENT for
+/// template-admissibility (it also admits multisig wrappers); THIS function is
+/// the single-sig gate. Everything else (multisig, taproot-with-tree, bare wsh,
+/// …) returns `None` — exactly the shapes `--md1-form=template` refuses at emit,
+/// so this never has to invent a type for a non-template md1.
 pub fn cli_template_from_tree(tree: &md_codec::tree::Node) -> Option<CliTemplate> {
     use md_codec::tag::Tag;
     use md_codec::tree::Body;
     match (&tree.tag, &tree.body) {
         (Tag::Pkh, Body::KeyArg { .. }) => Some(CliTemplate::Bip44),
+        (Tag::Sh, Body::Children(c))
+            if matches!(
+                c.as_slice(),
+                [md_codec::tree::Node {
+                    tag: Tag::Wpkh,
+                    body: Body::KeyArg { .. },
+                }]
+            ) =>
+        {
+            Some(CliTemplate::Bip49)
+        }
         (Tag::Wpkh, Body::KeyArg { .. }) => Some(CliTemplate::Bip84),
         (Tag::Tr, Body::Tr { tree: None, .. }) => Some(CliTemplate::Bip86),
         _ => None,
@@ -1043,16 +1050,10 @@ pub fn synthesize_unified(
 ///           `sortedmulti`-in-a-combinator; AND
 ///       (b) it has NO hardened use-site (`has_hardened_use_site` — #25; an xpub
 ///           cannot derive a hardened public child → unrestorable).
-///   - **n == 1 (single-sig — UNCHANGED from phase 1):** admit ONLY the three
-///     ORIGIN-ELIDABLE template types — `cli_template_from_tree(tree).is_some()`
-///     (pkh/bip44, wpkh/bip84, tr-keypath/bip86). This keeps bip49 `sh(wpkh)`
-///     and a degenerate nested-multi/sortedmulti 1-of-1 (R0 I1) REFUSED, as
-///     phase 1 pinned them — they are not "standard single-sig template" types
-///     and route to `--md1-form=policy`. NB (md-codec 0.41.0+): bip49 `sh(wpkh)`
-///     is now `canonical_origin=Some`, so this gate CANNOT key off
-///     `canonical_origin` — `cli_template_from_tree` (no `Sh` arm) is what still
-///     refuses it. The refusal is unchanged; only `canonical_origin`'s verdict
-///     moved (intentional divergence).
+///   - **n == 1 (single-sig):** admit ONLY the four template types —
+///     `cli_template_from_tree(tree).is_some()` (pkh/bip44, sh(wpkh)/bip49,
+///     wpkh/bip84, tr-keypath/bip86). A degenerate nested-multi/sortedmulti
+///     1-of-1 (R0 I1) stays REFUSED and routes to `--md1-form=policy`.
 ///
 /// Refusals → `TemplateFormUnsupportedShape`.
 ///
@@ -1093,9 +1094,10 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
 ///   1. `tlv.pubkeys = None`
 ///   2. `tlv.fingerprints = None`
 ///   3. **C1-conditional origin (the load-bearing emit decision):**
-///      - `canonical_origin(&tree).is_some()` (canonical single-sig + canonical
-///        multisig `wsh(multi/sortedmulti)`, `sh(wsh(...))`) → ELIDE to
-///        `Shared(empty)` — byte-identical-shareable, account-agnostic.
+///      - `canonical_origin(&tree).is_some()` AND every slot's path equals it
+///        → ELIDE to `Shared(empty)` — byte-identical-shareable. EXCEPT bip49
+///        `sh(wpkh)`, which keeps its path. Any other path (another account, a
+///        test network, BIP-87) stays on the card.
 ///      - `canonical_origin(&tree).is_none()` (general policy — `wsh(or_i(...))`,
 ///        `thresh`, timelocks; e.g. degrade2) → KEEP the source per-`@N` origins
 ///        (`Divergent` when accounts differ). Eliding to empty here makes
@@ -1128,6 +1130,18 @@ fn synthesize_template_descriptor(
     // (it must render via `to_miniscript_descriptor`, which needs pubkeys) — so
     // it is called BEFORE the keyless mutations below.
     if !template_admissible(descriptor) {
+        // A single-key script with no template type is named: the general text
+        // below is about shapes it is not.
+        if descriptor.n == 1 && cli_template_from_tree(&descriptor.tree).is_none() {
+            return Err(ToolkitError::TemplateFormUnsupportedShape {
+                message: format!(
+                    "--md1-form=template cannot template {}: of single-key scripts it templates \
+                     only pkh, wpkh, sh(wpkh) and tr key-path; use --md1-form=policy for a \
+                     faithful keyed backup",
+                    script_text(descriptor)
+                ),
+            });
+        }
         return Err(ToolkitError::TemplateFormUnsupportedShape {
             message: "--md1-form=template cannot template this descriptor shape: it either \
                  does not render (e.g. tr(sortedmulti_a) — the rust-miniscript v13 \
@@ -1155,8 +1169,18 @@ fn synthesize_template_descriptor(
     // `synthesize_unified` already built it (`Shared`/`Divergent`) from the
     // source per-`@N` origins. Origins are re-supplied at completion and the
     // template-id is origin-invariant, so binding is unchanged either way.
-    if md_codec::canonical_origin::canonical_origin(&descriptor.tree).is_some() {
-        template.path_decl.paths = PathDeclPaths::Shared(OriginPath { components: vec![] });
+    // A canonical wrapper may leave the path off, but only as follows.
+    // A path is left off only when EVERY slot's path is the shape's standard
+    // one. BIP-49 always keeps it: its card is, byte for byte, the one the
+    // SeedHammer writes.
+    if let Some(standard) = md_codec::canonical_origin::canonical_origin(&descriptor.tree) {
+        let all_standard = md_codec::canonicalize::expand_per_at_n(descriptor)
+            .map_err(ToolkitError::from)?
+            .iter()
+            .all(|slot| slot.origin_path == standard);
+        if all_standard && cli_template_from_tree(&descriptor.tree) != Some(CliTemplate::Bip49) {
+            template.path_decl.paths = PathDeclPaths::Shared(OriginPath { components: vec![] });
+        }
     }
     // else: leave `template.path_decl.paths` as the cloned source origins.
 

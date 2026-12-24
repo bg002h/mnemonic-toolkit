@@ -166,14 +166,14 @@ pub struct BundleArgs {
 
     /// #28 phase 1 — what the md1 card encodes. `policy` (default) = the FULL
     /// keyed wallet-policy md1 (pre-#28 behavior, identifies THIS wallet).
-    /// `template` = a KEYLESS, fingerprint-stripped, canonical-origin-elided
-    /// single-sig template md1 — a backup of the wallet TYPE, byte-identical
-    /// across all users of that type ("one engraving for thousands"). The
-    /// account/origin is supplied at restore (`--account`/`--origin`); the
-    /// specific wallet is identified out-of-band by the `WalletPolicyId`
-    /// printed on stderr. REQUIRES a canonical single-sig shape (bip44/84/86);
-    /// multisig / non-canonical / bip49-nested-segwit are refused (use
-    /// `--md1-form=policy`).
+    /// `template` = a KEYLESS, fingerprint-stripped template md1: the wallet's
+    /// shape without its keys (single-sig BIP-44/49/84/86, multisig, and
+    /// general policies). The path is left off only when every key sits at the
+    /// shape's standard path (mainnet, account 0); any other path is written on
+    /// the card, and a BIP-49 card always carries its path. The specific wallet
+    /// is identified out-of-band by the wallet-id printed on stderr. Refused
+    /// for other single-key scripts, hardened use-sites and shapes that do not
+    /// render (use `--md1-form=policy`).
     #[arg(long = "md1-form", value_enum, default_value_t = crate::synthesize::Md1Form::Policy)]
     pub md1_form: crate::synthesize::Md1Form,
 

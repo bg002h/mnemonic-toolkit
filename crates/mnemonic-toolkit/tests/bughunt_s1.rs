@@ -398,7 +398,7 @@ fn bughunt_tk_02_singlesig_template_md1_honours_reference_flags() {
     assert!(stdout.is_empty(), "(d) stdout must be empty:\n{stdout}");
     assert!(
         stderr.contains(
-            "error: --format is not supported when completing a keyless single-sig template md1; run without --format to print the completed descriptor, or (canonical origin only) restore with --scheme <bip44|bip84|bip86> --account <N> --format <FORMAT> and no --md1"
+            "error: --format is not supported when completing a keyless single-sig template md1; run without --format to print the completed descriptor, or (canonical origin only) restore with --scheme <bip44|bip49|bip84|bip86> --account <N> --format <FORMAT> and no --md1"
         ),
         "(d) stderr:\n{stderr}"
     );

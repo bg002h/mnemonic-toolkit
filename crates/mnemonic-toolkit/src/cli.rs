@@ -257,11 +257,25 @@ pub fn run() -> ExitCode {
         .and_then(|mut m| {
             crate::network_rule::set_network_given(arg_typed(&m, "network"));
             let account_typed = arg_typed(&m, "account");
+            let search_range_typed: Vec<&'static str> = [
+                ("search_addr_min", "--search-addr-min"),
+                ("search_addr_max", "--search-addr-max"),
+                ("search_chain", "--search-chain"),
+            ]
+            .into_iter()
+            .filter(|(id, _)| arg_typed(&m, id))
+            .map(|(_, flag)| flag)
+            .collect();
             let mut cli =
                 Cli::from_arg_matches_mut(&mut m).map_err(|e| e.format(&mut Cli::command()))?;
             // Step 8a-0: restore refuses a typed `--account` beside `--origin`.
             if let Command::Restore(a) = &mut cli.command {
                 a.account_given = account_typed;
+                a.search_range_given = search_range_typed.clone();
+            }
+            if let Command::VerifyBundle(a) = &mut cli.command {
+                a.account_given = account_typed;
+                a.search_range_given = search_range_typed;
             }
             Ok(cli)
         });

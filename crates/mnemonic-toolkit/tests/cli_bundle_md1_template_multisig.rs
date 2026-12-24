@@ -142,9 +142,9 @@ fn canonical_multisig_template_byte_identical_across_seeds() {
 }
 
 #[test]
-fn canonical_multisig_template_byte_identical_across_accounts() {
-    // Same key-set, but different account index in the origin path → the
-    // template md1 (origin-elided) must normalize the account away.
+fn canonical_multisig_template_keeps_the_path_of_another_account() {
+    // Changed with the ruling that a path is left off only when every slot's
+    // is the standard one: account 5 used to be dropped from the card.
     let args_0 = canonical_multisig_template_args(
         "wsh-multi",
         "2",
@@ -157,11 +157,20 @@ fn canonical_multisig_template_byte_identical_across_accounts() {
     );
     let (out_0, _) = bundle_ok(&args_0);
     let (out_5, _) = bundle_ok(&args_5);
-    assert_eq!(
-        md1_lines(&out_0),
-        md1_lines(&out_5),
-        "wsh-multi template account must be normalized away (elided origin)"
-    );
+    for (out, want) in [(&out_0, vec![]), (&out_5, vec![48, 0, 5, 2])] {
+        let lines = md1_lines(out);
+        let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let d = md_codec::chunk::reassemble(&refs).unwrap();
+        for slot in md_codec::canonicalize::expand_per_at_n(&d).unwrap() {
+            let got: Vec<u32> = slot
+                .origin_path
+                .components
+                .iter()
+                .map(|c| c.value)
+                .collect();
+            assert_eq!(got, want);
+        }
+    }
 }
 
 #[test]

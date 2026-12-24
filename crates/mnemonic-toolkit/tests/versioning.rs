@@ -1540,8 +1540,9 @@ fn versioning_verify_bundle_names_an_unread_single_md1() {
         "wsh(multi(2,[73c5da0a/48'/0'/0'/2']{XPUB}/<0;1>/*,[73c5da0a/48'/0'/1'/2']{XPUB}/<2;3>/*))"
     );
     let field = vector("md1-field-4-single", 3);
-    // `md encode 'sh(wpkh(@0/<0;1>/*))'`: no template route takes it, so it reaches the checks.
-    let good = "md1pqqgqpsvqcfxah9lunmga3";
+    // A keyless wsh(pk): no template route takes it, so it reaches the checks.
+    // (The former `sh(wpkh)` card is a BIP-49 template now.)
+    let good = "md1pea8jsqqyq802gggqpsg5q4uj85r53yu404";
     let unread = format!("md1_decode: fail {}", vector("md1-field-4-single", 4));
     for (wallet, card, line) in [
         (

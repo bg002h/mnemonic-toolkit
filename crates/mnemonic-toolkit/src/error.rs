@@ -390,16 +390,10 @@ pub enum ToolkitError {
         message: String,
     },
     /// #28 phase 1 — `bundle --md1-form=template` was requested for a
-    /// descriptor shape the keyless single-sig template form does not support:
-    /// either `descriptor.n > 1` (multisig) or the shape is not one of the three
-    /// origin-elidable single-sig template types (`cli_template_from_tree(&tree)`
-    /// is `None` — a non-canonical wrapper, a custom origin, bare wsh, or bip49
-    /// nested segwit `sh(wpkh)`). The keyless template MUST be origin-elidable and
-    /// single-sig to be byte-shareable. NB (md-codec 0.41.0+): bip49 `sh(wpkh)` is
-    /// now `canonical_origin=Some`, so `canonical_origin` alone no longer
-    /// classifies it — `cli_template_from_tree` (no `Sh` arm) is the gate that
-    /// still refuses it (intentional divergence). Use `--md1-form=policy` for
-    /// these shapes. Exit 2.
+    /// descriptor shape the keyless template form does not support: a
+    /// single-key script other than the four `cli_template_from_tree` names
+    /// (pkh, sh(wpkh), wpkh, tr key-path), a shape that does not render, or a
+    /// hardened use-site. Use `--md1-form=policy` for these. Exit 2.
     TemplateFormUnsupportedShape {
         message: String,
     },
