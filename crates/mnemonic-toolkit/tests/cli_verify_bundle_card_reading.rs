@@ -1,0 +1,144 @@
+//! How `verify-bundle` reads a card and what it says about it:
+//! - `tk-verify-bundle-ms1-uppercase-mismatch`: a card is compared by what it
+//!   decodes to, so one engraved in capitals is the same card;
+//! - `toolkit-verify-bundle-mk1-stub`: a key card names its wallet, and one of
+//!   another wallet is not ok;
+//! - `tk-verify-bundle-skipped-says-passed`: a check that did not run never
+//!   reads as passed.
+
+use assert_cmd::Command;
+use serde_json::Value;
+
+const SEED_A: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const SEED_B: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+
+fn run(args: &[String]) -> (i32, String, String) {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .arg("--allow-argv-secret")
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+fn strs(args: &[&str]) -> Vec<String> {
+    args.iter().map(|s| s.to_string()).collect()
+}
+
+/// The cards of one run of `bundle`: `mk1` one list per key.
+struct Cards {
+    ms1: Vec<String>,
+    mk1: Vec<Vec<String>>,
+    md1: Vec<String>,
+}
+
+fn bundle(options: &[&str], phrases: &[&str], form: &str) -> Cards {
+    let mut args = strs(&["bundle", "--network", "signet", "--md1-form", form]);
+    args.extend(strs(options));
+    for (i, p) in phrases.iter().enumerate() {
+        args.extend(["--slot".into(), format!("@{i}.phrase={p}")]);
+    }
+    args.push("--json".into());
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stderr}");
+    let v: Value = serde_json::from_str(&stdout).unwrap();
+    let list = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_str().unwrap().to_string())
+            .collect()
+    };
+    let mk1 = if phrases.len() == 1 {
+        vec![list(&v["mk1"])]
+    } else {
+        v["mk1"].as_array().unwrap().iter().map(list).collect()
+    };
+    Cards {
+        ms1: list(&v["ms1"]),
+        mk1,
+        md1: list(&v["md1"]),
+    }
+}
+
+impl Cards {
+    fn upper(&self) -> Cards {
+        let up = |v: &Vec<String>| v.iter().map(|s| s.to_uppercase()).collect::<Vec<_>>();
+        Cards {
+            ms1: up(&self.ms1),
+            mk1: self.mk1.iter().map(up).collect(),
+            md1: up(&self.md1),
+        }
+    }
+
+    fn flags(&self) -> Vec<String> {
+        let mk1 = self.mk1.iter().flatten();
+        let all = (self.ms1.iter().map(|s| ("--ms1", s)))
+            .chain(mk1.map(|s| ("--mk1", s)))
+            .chain(self.md1.iter().map(|s| ("--md1", s)));
+        all.flat_map(|(f, s)| [f.to_string(), s.clone()]).collect()
+    }
+}
+
+const SINGLE: &[&str] = &["--scheme", "bip84"];
+const MULTI: &[&str] = &[
+    "--scheme",
+    "wsh-multi",
+    "--threshold",
+    "2",
+    "--multisig-path-family",
+    "bip48",
+];
+
+fn verify(options: &[&str], phrases: &[&str], cards: &Cards) -> Vec<String> {
+    let mut args = strs(&["verify-bundle", "--network", "signet"]);
+    args.extend(strs(options));
+    for (i, p) in phrases.iter().enumerate() {
+        args.extend(["--slot".into(), format!("@{i}.phrase={p}")]);
+    }
+    args.extend(cards.flags());
+    args
+}
+
+#[test]
+fn cards_in_capitals_are_the_same_cards() {
+    for (options, phrases) in [(SINGLE, &[SEED_A][..]), (MULTI, &[SEED_A, SEED_B][..])] {
+        let cards = bundle(options, phrases, "policy").upper();
+        let (code, stdout, stderr) = run(&verify(options, phrases, &cards));
+        assert_eq!(code, 0, "{options:?}\n{stdout}\n{stderr}");
+        assert!(stdout.contains("result: ok"), "{stdout}");
+    }
+}
+
+#[test]
+fn template_cards_in_capitals_are_the_same_cards() {
+    let single = bundle(SINGLE, &[SEED_A], "template").upper();
+    let (code, stdout, stderr) = run(&verify(&[], &[SEED_A], &single));
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let multi = bundle(MULTI, &[SEED_A, SEED_B], "template");
+    let mut args = strs(&["verify-bundle", "--network", "signet", "--from"]);
+    args.push(format!("phrase={SEED_A}"));
+    for c in &multi.mk1[1] {
+        args.extend(["--cosigner".into(), format!("@1={c}")]);
+    }
+    args.extend(strs(&["--origin", "m/48'/1'/0'/2'"]));
+    args.extend(multi.upper().flags());
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+}
+
+#[test]
+fn an_ms1_of_another_seed_still_fails() {
+    let mut cards = bundle(SINGLE, &[SEED_A], "policy").upper();
+    cards.ms1 = bundle(SINGLE, &[SEED_B], "policy").upper().ms1;
+    let (code, stdout, _) = run(&verify(SINGLE, &[SEED_A], &cards));
+    assert_eq!(code, 1, "{stdout}");
+    assert!(stdout.contains("ms1_entropy_match: fail"), "{stdout}");
+}

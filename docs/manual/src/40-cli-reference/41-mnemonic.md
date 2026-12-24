@@ -1388,6 +1388,13 @@ positional with no recognised HRP is refused (exit 2) without being echoed. A
 `--md1`/`--mk1` value with the wrong HRP names that HRP only when it is a
 known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
 
+### What is compared: the content, not the spelling
+
+Every card is compared by what it decodes to. A string in capitals (as in a QR
+code) or with spaces is the same card. An `ms1` whose letters differ and that
+holds the same seed says `ms1_entropy_match: ok ms1 holds the same seed
+(written differently)`.
+
 ### A mismatch, and an `md1` card of another version
 
 A mismatch says that the cards and this run's options disagree. Check the

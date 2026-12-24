@@ -1232,8 +1232,20 @@ fn verify_singlesig_template<W: Write, E: Write>(
     }
     let md1_match =
         md_codec::compute_md1_encoding_id(d)? == md_codec::compute_md1_encoding_id(&d_expected)?;
+    // The key card by what it decodes to, too: capitals and the order of the
+    // strings do not make another card.
     let mk1_match = match &expected.mk1 {
-        crate::format::MkField::Single(chunks) => chunks == &args.mk1,
+        crate::format::MkField::Single(chunks) => {
+            let supplied: Vec<&str> = args.mk1.iter().map(String::as_str).collect();
+            let want: Vec<&str> = chunks.iter().map(String::as_str).collect();
+            match (
+                crate::repair::decode_mk1(&supplied),
+                mk_codec::decode(&want),
+            ) {
+                (Ok(card), Ok(want)) => card == want,
+                _ => false,
+            }
+        }
         crate::format::MkField::Multi(_) => false,
     };
     let mut checks: Vec<VerifyCheck> = Vec::new();
@@ -3027,12 +3039,12 @@ fn ms1_card_checks(
                 detail: "decoded successfully".into(),
                 ..Default::default()
             });
-            if supplied_ms1 == expected_ms1 {
+            if same_ms1_card(supplied_ms1, expected_ms1) {
                 checks.push(VerifyCheck {
                     name: "ms1_entropy_match".into(),
                     failure: FailClass::No,
                     passed: true,
-                    detail: "ms1 byte-identical".into(),
+                    detail: ms1_match_words(supplied_ms1, expected_ms1).into(),
                     ..Default::default()
                 });
             } else {
@@ -3154,8 +3166,33 @@ fn ms1_ground_truth_compare(supplied_ms1: &str, expected_ms1: &str) -> Option<bo
         outcome
             .corrected_chunks
             .first()
-            .is_some_and(|c| &**c == expected_ms1),
+            .is_some_and(|c| same_ms1_card(c, expected_ms1)),
     )
+}
+
+/// Whether two ms1 cards hold one seed: the same entropy in the same word
+/// list. A card in capitals, as a plate may show it, is the same card; one that
+/// names English and one that names no list are too.
+fn same_ms1_card(a: &str, b: &str) -> bool {
+    let read = |card: &str| -> Option<(zeroize::Zeroizing<Vec<u8>>, u8)> {
+        let english = crate::language::bip39_to_wire_code(bip39::Language::English);
+        match &ms_codec::decode(card).ok()?.1 {
+            ms_codec::Payload::Entr(b) => Some((zeroize::Zeroizing::new(b.clone()), english)),
+            ms_codec::Payload::Mnem { language, entropy } => {
+                Some((zeroize::Zeroizing::new(entropy.clone()), *language))
+            }
+            _ => None,
+        }
+    };
+    a == b || read(a).is_some_and(|x| read(b).is_some_and(|y| x == y))
+}
+
+fn ms1_match_words(supplied: &str, expected: &str) -> &'static str {
+    if supplied == expected {
+        "ms1 byte-identical"
+    } else {
+        "ms1 holds the same seed (written differently)"
+    }
 }
 
 /// The supplied key card's path against the path the supplied `md1` states for
@@ -3835,12 +3872,12 @@ fn emit_multisig_checks(
                         detail: format!("cosigner[{}] ms1 decoded", i),
                         ..Default::default()
                     });
-                    if s == exp_ms1 {
+                    if same_ms1_card(s, exp_ms1) {
                         checks.push(VerifyCheck {
                             name: format!("ms1_entropy_match[{}]", i),
                             failure: FailClass::No,
                             passed: true,
-                            detail: format!("cosigner[{}] ms1 byte-identical", i),
+                            detail: format!("cosigner[{i}] {}", ms1_match_words(s, exp_ms1)),
                             ..Default::default()
                         });
                     } else {

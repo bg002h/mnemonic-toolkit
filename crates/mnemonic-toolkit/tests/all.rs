@@ -249,6 +249,7 @@ mod cli_template_slot_sites;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;
 mod cli_unrestorable_shape_advisory;
+mod cli_verify_bundle_card_reading;
 mod cli_verify_bundle_entropy_slot;
 mod cli_verify_bundle_every_card;
 mod cli_verify_bundle_exit_tier;
