@@ -1399,6 +1399,9 @@ fn emit_unified<W: Write, E: Write>(
     // unchanged. Computed from the FULLY-KEYED, EXPLICIT-origin, presence-`0b11`
     // descriptor (NOT the elided template — origin-significant).
     if args.md1_form.is_template() {
+        if let Some(note) = unstated_path_note(bundle) {
+            let _ = writeln!(stderr, "{note}");
+        }
         emit_template_wallet_id_advisory(args, bundle, resolved, stderr);
     }
     // SPEC §5.5.a: output-class advisory — PrivateKeyMaterial when any ms1
@@ -1436,6 +1439,35 @@ fn emit_unrestorable_shapes<E: Write>(
         emit_template_search_advisory(descriptor, stderr);
     }
     emit_advisories(&found, stderr);
+}
+
+/// The note for a keyless wallet card that states no key path (Brian
+/// 2026-12-24): its slots, and the standard path of its script type. The first
+/// two sentences are `md encode`'s. The card states no path only when every key
+/// of the run is at the standard one (`synthesize_template_descriptor`).
+fn unstated_path_note(bundle: &Bundle) -> Option<String> {
+    let strs: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let card = md_codec::chunk::reassemble(&strs).ok()?;
+    let slots: Vec<String> = md_codec::canonicalize::expand_per_at_n(&card)
+        .ok()?
+        .iter()
+        .filter(|s| s.origin_path.components.is_empty())
+        .map(|s| format!("@{}", s.idx))
+        .collect();
+    if slots.is_empty() {
+        return None;
+    }
+    let standard = md_codec::canonical_origin::canonical_origin(&card.tree)?;
+    let mut test = standard.clone();
+    test.components.get_mut(1)?.value = 1;
+    Some(format!(
+        "note: this card has no keys and states no path for {}. The standard path of this script \
+         type is m/{} (on a test network m/{}). The keys of this run are at the standard path, and \
+         each key card (mk1) records it.",
+        slots.join(", "),
+        origin_to_derivation_path(&standard).ok()?,
+        origin_to_derivation_path(&test).ok()?,
+    ))
 }
 
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless

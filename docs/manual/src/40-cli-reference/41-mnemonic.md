@@ -594,7 +594,12 @@ fingerprint-stripped. For `bip44` / `bip84` / `bip86` at account 0 on
 mainnet it carries no path either, so it is **byte-identical across every
 user of the same wallet type** ("one engraving for thousands"). For another
 account or a test network the card carries the path, and a `bip49` card
-always carries it (it is the card the SeedHammer writes).
+always carries it (it is the card the SeedHammer writes). When a template card
+states no path, single-sig or multisig, `bundle` says so on **stderr** with the
+standard path of the script type: `note: this card has no keys and states no
+path for @0. The standard path of this script type is m/84'/0'/0' (on a test
+network m/84'/1'/0'). The keys of this run are at the standard path, and each
+key card (mk1) records it.` The card itself does not change.
 
 Because the card carries no keys, the toolkit prints the wallet's
 **`WalletPolicyId`** on **stderr** at emit time. Record it out-of-band

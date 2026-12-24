@@ -246,6 +246,7 @@ mod cli_stdio_contract;
 mod cli_template_card_fingerprint;
 mod cli_template_key_cards;
 mod cli_template_slot_sites;
+mod cli_template_states_no_path;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;
 mod cli_unrestorable_shape_advisory;
