@@ -120,9 +120,10 @@ install root: /home/user/.cargo (binaries in /home/user/.cargo/bin)
 platform: linux-x86_64-gnu
 source: pinned GitHub release binaries, sha256-verified
 
-NOTE: mnemonic 0.113.0, md 0.25.0 and me 0.16.0 do not read md1 cards made by
-      earlier releases. Keep those cards, and keep the earlier programs until new
-      cards are made and checked. This installer replaces the programs in
+NOTE: the mnemonic, md and me installed here do not read md1 cards made by
+      releases from before 2026-12-23. Keep those cards, and keep the earlier
+      programs until new cards are made and checked. This installer replaces
+      the programs in
       /home/user/.cargo/bin. To keep the earlier ones, leave them out
       (--exclude mnemonic,md,me) or install into another folder (--root DIR).
       Earlier releases also stay on their GitHub release pages.
