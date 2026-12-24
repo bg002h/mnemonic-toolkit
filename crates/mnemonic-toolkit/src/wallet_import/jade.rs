@@ -72,11 +72,8 @@ pub(crate) struct JadeSourceMetadata {
     /// SPEC §11.4.1 truth-table telemetry (`xfp_was_blob_supplied`,
     /// `xfp_header_disagreed`) verbatim.
     pub(crate) coldcard_compat: ColdcardMultisigSourceMetadata,
-    /// Future-proof: Jade-specific field names that were present in the
-    /// JSON wrapper but not consumed into typed metadata. Currently empty
-    /// (`multisig_name` / `id` are preserved-but-unused JSON envelope
-    /// fields). Reserved for the SeedQR variant (Q1 lock; new FOLLOWUP
-    /// `wallet-import-jade-seedqr` at Phase P14A).
+    /// Names of the fields beside `multisig_file` that the import passes over
+    /// (all but `id` and `multisig_name`), as named in the stderr notice.
     pub(crate) jade_specific_fields: Vec<String>,
 }
 
@@ -129,6 +126,38 @@ impl WalletFormatParser for JadeParser {
                 )
             })?;
 
+        // Fields beside the file. Jade's other reply form states the wallet in
+        // these fields (docs/index.rst, get_registered_multisig); one here
+        // could contradict the file, so it stops the import. The rest is named.
+        let mut jade_specific_fields: Vec<String> = Vec::new();
+        for key in obj.keys() {
+            match key.as_str() {
+                "id" | "multisig_name" | "multisig_file" => {}
+                "descriptor"
+                | "variant"
+                | "sorted"
+                | "threshold"
+                | "num_signers"
+                | "signers"
+                | "master_blinding_key" => {
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: jade: parse error: `{key}` beside `multisig_file` could \
+                         state another wallet than the file, so nothing was made. Import the \
+                         file's text alone (--format coldcard-multisig)"
+                    )));
+                }
+                other => jade_specific_fields.push(other.to_string()),
+            }
+        }
+        if !jade_specific_fields.is_empty() {
+            writeln!(
+                stderr,
+                "notice: import-wallet: jade: dropped envelope fields {}: not preserved in bundle output (key-state only)",
+                jade_specific_fields.join(", ")
+            )
+            .map_err(ToolkitError::Io)?;
+        }
+
         // Delegate to Coldcard multisig text parser (SPEC §11.4).
         let mut parsed = parse_coldcard_multisig_text(multisig_file.as_bytes(), stderr)?;
 
@@ -148,7 +177,7 @@ impl WalletFormatParser for JadeParser {
         };
         parsed.provenance = ImportProvenance::Jade(JadeSourceMetadata {
             coldcard_compat,
-            jade_specific_fields: Vec::new(),
+            jade_specific_fields,
         });
 
         Ok(vec![parsed])

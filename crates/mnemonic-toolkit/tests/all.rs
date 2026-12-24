@@ -131,6 +131,7 @@ mod cli_gui_schema_v5_extensions;
 mod cli_help_fixtures;
 mod cli_hrp_case_insensitive;
 mod cli_import_json_envelope_consistency;
+mod cli_import_published_files;
 mod cli_import_wallet_account_preserve;
 mod cli_import_wallet_bitcoin_core;
 mod cli_import_wallet_bsms;

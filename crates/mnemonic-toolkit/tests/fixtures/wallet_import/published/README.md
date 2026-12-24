@@ -1,0 +1,10 @@
+# Files that other programs publish
+
+Copied byte for byte from the other program's own repository, so that a row
+cannot pass on a shape that only this toolkit writes. They hold public keys
+only.
+
+| folder / file | from | revision |
+|---|---|---|
+| `jade/multisig_file_*.dat`, `jade/multisig_bad_file_sorted.dat` | Blockstream/Jade, `test_data/` (MIT) | c8d4602f |
+| `sparrow/bsms-multisig-1.bsms`, `sparrow/bsms-multisig-5.bsms` | sparrowwallet/sparrow, `src/test/resources/com/sparrowwallet/sparrow/io/bsms/` (Apache-2.0) | 26c6e192 |

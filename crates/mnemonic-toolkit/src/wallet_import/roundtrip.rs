@@ -411,7 +411,10 @@ pub(crate) fn canonicalize_coldcard_multisig(blob: &[u8]) -> Result<String, Tool
             (cosigner_line, path)
         })
         .collect();
-    paired.sort_by(|a, b| a.0.cmp(&b.0));
+    // An unsorted wallet's key order is part of the wallet: kept as written.
+    if meta.sorted {
+        paired.sort_by(|a, b| a.0.cmp(&b.0));
+    }
 
     // Homogeneous derivation → single shared `Derivation:` line (the common
     // case, byte-identical to the pre-cycle-13a canonical form). Heterogeneous
@@ -443,6 +446,9 @@ pub(crate) fn canonicalize_coldcard_multisig(blob: &[u8]) -> Result<String, Tool
         out.push_str(&format!("Derivation: {shared}\n"));
     }
     out.push_str(&format!("Format: {}\n", format_str));
+    if !meta.sorted {
+        out.push_str("Sorted: False\n");
+    }
     out.push('\n');
     for (cosigner_line, path) in &paired {
         if !homogeneous {

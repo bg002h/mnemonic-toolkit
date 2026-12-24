@@ -108,10 +108,12 @@ pub(crate) struct ColdcardMultisigSourceMetadata {
     /// the two disagreed (WARNING surfaced via stderr). `false` for the
     /// silent-match row and for rows where `xfp_was_blob_supplied=false`.
     pub(crate) xfp_header_disagreed: bool,
-    /// Future-proof: parser-encountered field names that were NOT consumed
-    /// into typed metadata fields. Currently empty (header schema is
-    /// closed); reserved for forward-compat with firmware extensions.
+    /// Always empty: a line the parser does not know stops the import. Kept
+    /// for the `--json` envelope's shape.
     pub(crate) dropped_fields: Vec<String>,
+    /// `false` when the file says `Sorted: False` (Jade): the script is
+    /// `multi(...)` in the file's key order.
+    pub(crate) sorted: bool,
 }
 
 /// SPEC §11.4 — K-of-N policy as parsed from the `Policy:` header line.
@@ -191,7 +193,8 @@ pub(super) fn parse_text(
     //   - `Format: <P2WSH | P2SH-P2WSH | P2SH>` (script-type)
     //   - `<XFP_hex>: <xpub>` (cosigner entry — shared-derivation shape)
     //   - bare `<xpub>` (cosigner entry — per-cosigner shape)
-    //   - anything else (unrecognized → preserve in dropped_fields for diagnostics)
+    //   - `Sorted: True | False` (Jade: the key order)
+    //   - anything else → refused by name (it could state another wallet)
     let mut name: Option<String> = None;
     let mut policy: Option<PolicyKOfN> = None;
     let mut script_format: Option<ColdcardMsFormat> = None;
@@ -200,7 +203,6 @@ pub(super) fn parse_text(
     // block. For per-cosigner shape: the path immediately precedes each xpub.
     let mut shared_derivation: Option<String> = None;
     let mut cosigners_raw: Vec<RawCosigner> = Vec::new();
-    let mut dropped_fields: Vec<String> = Vec::new();
 
     // Per-cosigner-shape staging: when we see a `Derivation:` AFTER a
     // cosigner has been recorded (or AFTER `Format:` when no cosigner yet),
@@ -217,6 +219,9 @@ pub(super) fn parse_text(
     let mut first_policy_line: Option<usize> = None;
     let mut first_format_line: Option<usize> = None;
     let mut first_xfp_line: Option<usize> = None;
+    let mut first_sorted_line: Option<usize> = None;
+    // Jade's `Sorted:` line; a file without one is sorted (BIP-67).
+    let mut sorted = true;
 
     for (line_idx, raw_line) in normalized.lines().enumerate() {
         let line_no = line_idx + 1; // 1-based for user-facing errors.
@@ -239,6 +244,7 @@ pub(super) fn parse_text(
                 ("Policy", &mut first_policy_line),
                 ("Format", &mut first_format_line),
                 ("XFP", &mut first_xfp_line),
+                ("Sorted", &mut first_sorted_line),
             ]
             .into_iter()
             .find(|(canon, _)| key.eq_ignore_ascii_case(canon));
@@ -252,12 +258,16 @@ pub(super) fn parse_text(
                 }
                 *first = Some(line_no);
             }
-            // Rule C: a case-variant `Derivation` key is refused (Coldcard
-            // lowercases labels and would read it as a path line).
-            if key != "Derivation" && key.eq_ignore_ascii_case("Derivation") {
+            // Rule C: a case-variant header is refused (Coldcard and Jade read
+            // labels in any case, so passing it over would drop what it says).
+            // `Sorted` and `BlindingKey` are read in any case, as Jade does.
+            if let Some(canon) = ["Derivation", "Name", "Policy", "Format", "XFP"]
+                .into_iter()
+                .find(|canon| key != *canon && key.eq_ignore_ascii_case(canon))
+            {
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-                     `{key}:` must be spelled `Derivation:`"
+                     `{key}:` must be spelled `{canon}:`"
                 )));
             }
             match key {
@@ -317,8 +327,38 @@ pub(super) fn parse_text(
                             .or_else(|| current_derivation.clone()),
                     });
                 }
+                // Jade writes `Sorted: False` for a wallet that keeps its key
+                // order (Jade 1.0.38 main/multisig.c:643), and reads true or
+                // false in any case (main/process/register_multisig.c:388).
+                k if k.eq_ignore_ascii_case("Sorted") => {
+                    sorted = if value.eq_ignore_ascii_case("true") {
+                        true
+                    } else if value.eq_ignore_ascii_case("false") {
+                        false
+                    } else {
+                        return Err(ToolkitError::ImportWalletParse(format!(
+                            "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                             `Sorted:` must be `True` or `False`, got `{value}`"
+                        )));
+                    };
+                }
+                k if k.eq_ignore_ascii_case("BlindingKey") => {
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                         `BlindingKey:` marks a wallet for the Liquid network. The cards are \
+                         for Bitcoin and cannot hold a blinding key, so nothing was made. If \
+                         you use this wallet on Bitcoin too, import a copy of the file without \
+                         that line; back up the blinding key yourself"
+                    )));
+                }
+                // A line that is passed over could state another wallet.
                 unknown => {
-                    dropped_fields.push(unknown.to_string());
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                         `{unknown}:` is not known here and could change the wallet, so \
+                         nothing was made. Import the wallet's output descriptor instead \
+                         (--format descriptor)"
+                    )));
                 }
             }
         } else {
@@ -521,7 +561,7 @@ pub(super) fn parse_text(
     // Synthesize the descriptor body using the `[fp/path]xpub` bracket form
     // + `/<0;1>/*` multipath suffix (SPEC §11.4 — the multipath suffix is
     // implied by the multisig context). Wrap per script_format.
-    let descriptor_body_raw = build_descriptor_body(policy.k, &resolved, script_format)?;
+    let descriptor_body_raw = build_descriptor_body(policy.k, &resolved, script_format, sorted)?;
 
     // Re-checksum via miniscript engine for canonical BIP-380 form.
     let csum = compute_bip380_checksum(&descriptor_body_raw)?;
@@ -580,7 +620,8 @@ pub(super) fn parse_text(
         script_format,
         xfp_was_blob_supplied,
         xfp_header_disagreed,
-        dropped_fields,
+        dropped_fields: Vec::new(),
+        sorted,
     };
 
     Ok(ParsedImport {
@@ -720,13 +761,13 @@ fn derivation_path_components(s: &str) -> String {
 }
 
 /// Build the descriptor body string (sans `#<csum>`) given the script
-/// format + cosigners. Uses `sortedmulti` per Coldcard convention (every
-/// Coldcard multisig export emits sortedmulti — the lexicographic key sort
-/// is part of the script-image canonical form).
+/// format + cosigners. `sortedmulti`, as every Coldcard setup file means, or
+/// `multi` in the file's key order when the file says `Sorted: False` (Jade).
 fn build_descriptor_body(
     k: u8,
     cosigners: &[ResolvedCosigner],
     script_format: ColdcardMsFormat,
+    sorted: bool,
 ) -> Result<String, ToolkitError> {
     if cosigners.is_empty() {
         return Err(ToolkitError::ImportWalletParse(
@@ -737,7 +778,8 @@ fn build_descriptor_body(
         .iter()
         .map(|c| format!("{}{}/<0;1>/*", c.path_raw, c.xpub))
         .collect();
-    let inner = format!("sortedmulti({k},{})", key_parts.join(","));
+    let multi = if sorted { "sortedmulti" } else { "multi" };
+    let inner = format!("{multi}({k},{})", key_parts.join(","));
     let wrapped = match script_format {
         ColdcardMsFormat::P2wsh => format!("wsh({inner})"),
         ColdcardMsFormat::P2shP2wsh => format!("sh(wsh({inner}))"),

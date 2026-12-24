@@ -130,6 +130,7 @@ impl WalletFormatParser for BsmsParser {
                 // (the field name is a legacy mismatch but the wire shape
                 // is stable; see SPEC §10.3).
                 let body = lines[1];
+                check_path_restrictions(body, lines[2])?;
                 let derivation_path = lines[2].to_string();
                 let first_address = lines[3].to_string();
                 (
@@ -281,6 +282,42 @@ impl WalletFormatParser for BsmsParser {
             },
         }])
     }
+}
+
+/// BIP-129 line 3 limits the wallet to certain paths. The cards watch the
+/// chains that the descriptor writes (`/**` is `/0/*` and `/1/*`), so a limit
+/// to any other path is another wallet. Sparrow and Coldcard Edge refuse such
+/// a record as well.
+fn check_path_restrictions(descriptor: &str, line: &str) -> Result<(), ToolkitError> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let multipath =
+        R.get_or_init(|| Regex::new(r"/<([0-9;]+)>/\*").expect("multipath regex is fixed"));
+    let limit = line.trim();
+    if limit.is_empty() || limit.eq_ignore_ascii_case("No path restrictions") {
+        return Ok(());
+    }
+    let mut chains: Vec<&str> = Vec::new();
+    if descriptor.contains("/**") {
+        chains.extend(["0", "1"]);
+    }
+    for cap in multipath.captures_iter(descriptor) {
+        chains.extend(cap.get(1).expect("regex has group 1").as_str().split(';'));
+    }
+    let known = limit.split(',').all(|path| {
+        path.trim()
+            .strip_prefix('/')
+            .and_then(|p| p.strip_suffix("/*"))
+            .is_some_and(|chain| chains.contains(&chain))
+    });
+    if known {
+        return Ok(());
+    }
+    Err(ToolkitError::ImportWalletParse(format!(
+        "import-wallet: bsms: parse error: line 3 limits the wallet to `{limit}`, which is not \
+         among the paths of its descriptor (`/**` is `/0/*` and `/1/*`), so its cards would \
+         watch other addresses and nothing was made. Ask the coordinator for a record without \
+         that limit, or for a descriptor that writes the paths out"
+    )))
 }
 
 /// SPEC §4.1 — BSMS first-address verification, on the RUN network (Spec B
