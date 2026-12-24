@@ -153,7 +153,7 @@ impl WalletFormatParser for JadeParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: jade: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                jade_specific_fields.join(", ")
+                super::roundtrip::shown_names(&jade_specific_fields)
             )
             .map_err(ToolkitError::Io)?;
         }

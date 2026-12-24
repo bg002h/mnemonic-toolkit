@@ -281,7 +281,7 @@ impl WalletFormatParser for SpecterParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: specter: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }
@@ -347,7 +347,7 @@ fn parse_device(i: usize, d: &Value) -> Result<SpecterDeviceMarker, ToolkitError
         });
     }
     Err(ToolkitError::ImportWalletParse(format!(
-        "import-wallet: specter: parse error: devices[{i}] must be an object or string, got {d:?}"
+        "import-wallet: specter: parse error: devices[{i}] must be an object or string"
     )))
 }
 

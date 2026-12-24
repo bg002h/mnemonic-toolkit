@@ -235,10 +235,9 @@ fn setup_file_refusals_do_not_repeat_the_line() {
     }
 }
 
-/// The BIP-39 test vector for zero entropy (published), and its first half.
+/// The BIP-39 test vector for zero entropy (published).
 const SEED: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const HALF: &str = "abandon abandon abandon abandon abandon about";
 
 /// A path after the last cosigner belongs to nobody: the line is refused by
 /// number, whatever it holds.
@@ -265,7 +264,7 @@ fn setup_file_name_that_reads_as_a_secret_is_not_shown() {
     let text = fixture("coldcard-ms-2of3-p2wsh-with-xfp.txt");
     let unusual = format!("one two three {SEED}");
     let ms1 = "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx4nzvca9cmczlw";
-    for secret in [SEED, HALF, HEX_KEY, unusual.as_str(), ms1] {
+    for secret in [SEED, HEX_KEY, unusual.as_str(), ms1] {
         let named = text.replace("Name: TestMs2of3", &format!("Name: {secret}"));
         for (what, file) in setup_file_and_jade_reply(&named) {
             for extra in [&[][..], &["--json"][..]] {
@@ -281,5 +280,200 @@ fn setup_file_name_that_reads_as_a_secret_is_not_shown() {
     for (what, file) in setup_file_and_jade_reply(&named) {
         let (_, stdout, _) = import(what, &file, &["--json"]);
         assert!(stdout.contains(name), "{what}");
+    }
+}
+
+/// Every name, label and other free text that a reader shows: a seed phrase or
+/// an ms1 string there comes out nowhere, whether the file is read or refused.
+#[test]
+fn free_text_of_every_format_is_not_shown_when_it_is_a_secret() {
+    let ms1 = "backup ms10 test sxxx xxxx xxxx xxxx xxxx xxxx xxxx x4nz vca9 cmcz lw";
+    // (format, field, file, pointer of the text; "+" adds a field of that name)
+    let rows = [
+        ("sparrow", "name", "sparrow-singlesig-p2wpkh.json", "/name"),
+        (
+            "sparrow",
+            "keystore label",
+            "sparrow-singlesig-p2wpkh.json",
+            "/keystores/0/label",
+        ),
+        (
+            "sparrow",
+            "field name",
+            "sparrow-singlesig-p2wpkh.json",
+            "+",
+        ),
+        (
+            "sparrow",
+            "network",
+            "sparrow-singlesig-p2wpkh.json",
+            "/network",
+        ),
+        (
+            "sparrow",
+            "policyType",
+            "sparrow-singlesig-p2wpkh.json",
+            "/policyType",
+        ),
+        (
+            "electrum",
+            "label",
+            "electrum-standard-bip84-mainnet.json",
+            "/keystore/label",
+        ),
+        (
+            "electrum",
+            "cosigner label",
+            "electrum-multisig-2of3-wsh.json",
+            "/x1~1/label",
+        ),
+        (
+            "electrum",
+            "field name",
+            "electrum-standard-bip84-mainnet.json",
+            "+",
+        ),
+        (
+            "electrum",
+            "wallet_type",
+            "electrum-standard-bip84-mainnet.json",
+            "/wallet_type",
+        ),
+        (
+            "electrum",
+            "root_fingerprint",
+            "electrum-standard-bip84-mainnet.json",
+            "/keystore/root_fingerprint",
+        ),
+        (
+            "specter",
+            "label",
+            "specter-singlesig-p2wpkh.json",
+            "/label",
+        ),
+        (
+            "specter",
+            "device",
+            "specter-singlesig-p2wpkh.json",
+            "/devices/0",
+        ),
+        (
+            "specter",
+            "field name",
+            "specter-singlesig-p2wpkh.json",
+            "+",
+        ),
+        (
+            "bitcoin-core",
+            "wallet_name",
+            "core-bip84-mainnet.json",
+            "/wallet_name",
+        ),
+        ("bitcoin-core", "field name", "core-bip84-mainnet.json", "+"),
+        (
+            "coldcard",
+            "field name",
+            "coldcard-singlesig-bip84-mainnet.json",
+            "+",
+        ),
+        (
+            "coldcard",
+            "chain",
+            "coldcard-singlesig-bip84-mainnet.json",
+            "/chain",
+        ),
+        (
+            "coldcard",
+            "account",
+            "coldcard-singlesig-bip84-mainnet.json",
+            "/account",
+        ),
+        (
+            "jade",
+            "multisig_name",
+            "jade-multisig-2of3-p2wsh.json",
+            "/multisig_name",
+        ),
+        ("jade", "id", "jade-multisig-2of3-p2wsh.json", "/id"),
+        ("jade", "field name", "jade-multisig-2of3-p2wsh.json", "+"),
+    ];
+    let check = |what: &str, text: &str, secret: &str| {
+        for extra in [&[][..], &["--json"][..]] {
+            let (_, stdout, stderr) = import(what, text, extra);
+            for shown in [&stdout, &stderr] {
+                let bare = !shown.contains(secret) && !shown.contains("abandon");
+                assert!(bare, "{what} {extra:?}: {shown}");
+            }
+        }
+    };
+    for secret in [SEED, ms1] {
+        for (format, field, file, at) in rows {
+            let mut w: Value = serde_json::from_str(&fixture(file)).unwrap();
+            if at == "+" {
+                w[secret] = json!(1);
+            } else {
+                *w.pointer_mut(at).unwrap() = json!(secret);
+            }
+            check(&format!("{format}, {field}"), &w.to_string(), secret);
+        }
+        let mut devices: Value =
+            serde_json::from_str(&fixture("specter-singlesig-p2wpkh.json")).unwrap();
+        devices["devices"] = json!([{"type": secret, "label": secret}]);
+        check("specter, device object", &devices.to_string(), secret);
+
+        // Nunchuk writes a setup file; this is Jade's published sample of one.
+        let nunchuk = fixture("published/jade/multisig_file_nunchuk.dat");
+        let at = nunchuk.find("Name:").unwrap();
+        let end = at + nunchuk[at..].find('\n').unwrap();
+        let named = format!("{}Name: {secret}{}", &nunchuk[..at], &nunchuk[end..]);
+        check("nunchuk, Name", &named, secret);
+    }
+}
+
+/// How a person writes a secret down, and what is an ordinary name.
+#[test]
+fn a_secret_is_known_in_groups_quotes_and_numbers_and_a_name_is_not_one() {
+    let numbered: String = SEED
+        .split(' ')
+        .enumerate()
+        .map(|(i, w)| format!("{}.{w} ", i + 1))
+        .collect();
+    let hex: Vec<&str> = (0..16).map(|i| &HEX_KEY[i * 4..i * 4 + 4]).collect();
+    let secrets = [
+        "MS10 TEST SXXX XXXX XXXX XXXX XXXX XXXX XXXX X4NZ VCA9 CMCZ LW".to_string(),
+        "ms10-test-sxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-x4nz-vca9-cmcz-lw".to_string(),
+        "card \"ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx4nzvca9cmczlw\"".to_string(),
+        format!("backup {SEED}"),
+        format!("'{SEED}'"),
+        SEED.replace(' ', ", "),
+        numbered.trim().to_string(),
+        hex.join(" "),
+    ];
+    let names = [
+        "Family vault 2 of 3",
+        "Family will open this vault when all agree about gold right now",
+    ];
+    let shown = |name: &str| {
+        let mut w: Value = serde_json::from_str(&fixture("sparrow-singlesig-p2wpkh.json")).unwrap();
+        w["name"] = json!(name);
+        let (code, stdout, stderr) = import("name", &w.to_string(), &["--json"]);
+        assert_eq!(code, 0, "{stderr}");
+        let envelope: Value = serde_json::from_str(&stdout).unwrap();
+        envelope[0]["sparrow_source_metadata"]["label"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    for secret in &secrets {
+        assert_eq!(shown(secret), "(left out)", "{secret}");
+    }
+    // The sentence is 12 words of the English BIP-39 list without a checksum.
+    let sentence = names[1].to_lowercase();
+    assert_eq!(sentence.split(' ').count(), 12);
+    assert!(sentence
+        .split(' ')
+        .all(|w| bip39::Language::English.find_word(w).is_some()));
+    for name in names {
+        assert_eq!(shown(name), name);
     }
 }

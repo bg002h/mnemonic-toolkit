@@ -64,7 +64,7 @@
 //! the SPEC §11.4.1 truth table; the WARNING stderr message is emitted
 //! during `parse` (not `sniff`).
 
-use super::roundtrip::{reads_as_secret, LEFT_OUT};
+use super::roundtrip::shown_text;
 use super::{
     pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
     ParsedImport, WalletFormatParser,
@@ -289,11 +289,7 @@ pub(super) fn parse_text(
                 "Name" => {
                     // Free text: read whatever it says, but never shown when
                     // it is a seed phrase or a private key.
-                    name = Some(if reads_as_secret(&value) {
-                        LEFT_OUT.to_string()
-                    } else {
-                        value
-                    });
+                    name = Some(shown_text(&value).to_string());
                 }
                 "Policy" => {
                     policy = Some(parse_policy(&value, line_no)?);
@@ -861,7 +857,7 @@ pub(super) fn is_known_setup_line(line: &str) -> bool {
     };
     let value = value.trim();
     match key.trim() {
-        "Name" => !reads_as_secret(value),
+        "Name" => shown_text(value) == value,
         "Policy" => parse_policy(value, 0).is_ok(),
         "Format" => parse_script_format(value, 0).is_ok(),
         "Derivation" => DerivationPath::from_str(value).is_ok(),

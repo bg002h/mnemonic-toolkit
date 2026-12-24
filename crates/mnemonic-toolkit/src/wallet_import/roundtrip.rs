@@ -269,6 +269,14 @@ pub(crate) fn public_copy(text: &str) -> (String, bool) {
 fn hide_private(value: &mut Value, left_out: &mut bool) {
     match value {
         Value::Object(fields) => {
+            // A field's own name can be anything too.
+            for name in fields.keys().cloned().collect::<Vec<_>>() {
+                if reads_as_secret(&name) {
+                    fields.remove(&name);
+                    fields.insert(LEFT_OUT.into(), Value::String(LEFT_OUT.into()));
+                    *left_out = true;
+                }
+            }
             for (name, v) in fields.iter_mut() {
                 if let ("multisig_file", Value::String(s)) = (name.as_str(), &mut *v) {
                     *s = known_setup_lines(s, left_out);
@@ -294,34 +302,79 @@ fn is_cosigner_name(name: &str) -> bool {
     crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
 }
 
-/// Whether a free text (a wallet name, a label) reads as a private key or a
-/// seed phrase: an extended private or WIF key, 64 hex digits, an ms1 string,
-/// a run of 6 words of one BIP-39 list, or 12 words of any kind.
-pub(crate) fn reads_as_secret(text: &str) -> bool {
+/// A name, a label or another free text of a wallet file as it may be shown, on
+/// stdout, on stderr or in the `--json` envelope: itself, or [`LEFT_OUT`] when
+/// it reads as a private key or a seed phrase. Every reader uses this.
+pub(crate) fn shown_text(text: &str) -> &str {
+    if reads_as_secret(text) {
+        LEFT_OUT
+    } else {
+        text
+    }
+}
+
+/// [`shown_text`] for a list of field names in a notice, with control
+/// characters escaped.
+pub(crate) fn shown_names(names: &[String]) -> String {
+    let shown: Vec<String> = names
+        .iter()
+        .map(|n| shown_text(n).escape_debug().to_string())
+        .collect();
+    shown.join(", ")
+}
+
+/// [`shown_text`] for every string of a JSON value.
+pub(crate) fn show_strings(value: &mut Value) {
+    match value {
+        Value::String(s) => *s = shown_text(s).to_string(),
+        Value::Array(items) => items.iter_mut().for_each(show_strings),
+        Value::Object(fields) => fields.values_mut().for_each(show_strings),
+        _ => {}
+    }
+}
+
+/// An extended private or WIF key; 64 hex digits or an ms1 string, also in
+/// groups or quotes; a BIP-39 or Electrum phrase whose checksum holds, among
+/// any other text; or 20 words and more (a SLIP-39 share). A sentence of
+/// dictionary words has no valid checksum and is no secret.
+fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
         return true;
     }
-    let hex_run = text
+    let joined: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace() && !"-,\"'`".contains(*c))
+        .collect::<String>()
+        .to_lowercase();
+    let run_of = |s: &str, set: &str| s.chars().take_while(|c| set.contains(*c)).count();
+    let hex_run = joined
         .split(|c: char| !c.is_ascii_hexdigit())
         .any(|run| run.len() >= 64);
+    // BIP-93: a 128-bit seed makes 48 characters, 45 of them after `ms1`.
+    let ms1 = joined
+        .match_indices("ms1")
+        .any(|(i, m)| run_of(&joined[i + m.len()..], "qpzry9x8gf2tvdw0s3jn54khce6mua7l") >= 45);
+    if hex_run || ms1 {
+        return true;
+    }
     let words: Vec<String> = text
-        .split_whitespace()
-        .map(|w| {
-            let bare = w.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_ascii_digit());
-            bare.nfkd().collect::<String>().to_lowercase()
-        })
+        .split(|c: char| !c.is_alphabetic())
         .filter(|w| !w.is_empty())
+        .map(|w| w.nfkd().collect::<String>().to_lowercase())
         .collect();
-    hex_run
-        || words.len() >= 12
-        || text
-            .split_whitespace()
-            .any(crate::argv_shape::looks_like_ms1)
-        || bip39::Language::ALL.iter().any(|lang| {
+    let valid = |lang: bip39::Language, phrase: &[String]| {
+        phrase.iter().all(|w| lang.find_word(w).is_some()) && {
+            let phrase = zeroize::Zeroizing::new(phrase.join(" "));
+            bip39::Mnemonic::parse_in(lang, phrase.as_str()).is_ok()
+                || crate::electrum::validate_seed_version(&phrase).is_ok()
+        }
+    };
+    words.len() >= 20
+        || [12, 15, 18, 21, 24].iter().any(|&n| {
             words
-                .windows(6)
-                .any(|run| run.iter().all(|w| lang.find_word(w).is_some()))
+                .windows(n)
+                .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
         })
 }
 

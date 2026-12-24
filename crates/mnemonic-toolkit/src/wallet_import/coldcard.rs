@@ -221,9 +221,9 @@ impl WalletFormatParser for ColdcardParser {
             "BTC" => ColdcardChain::Btc,
             "XTN" => ColdcardChain::Xtn,
             "XRT" => ColdcardChain::Xrt,
-            other => {
+            _ => {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: coldcard: parse error: `chain` must be \"BTC\", \"XTN\" or \"XRT\", got {other:?}"
+                    "import-wallet: coldcard: parse error: `chain` must be \"BTC\", \"XTN\" or \"XRT\""
                 )));
             }
         };
@@ -250,7 +250,8 @@ impl WalletFormatParser for ColdcardParser {
         if let Some(v) = obj.get("account") {
             if v.as_u64().is_none() {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: coldcard: parse error: `account` must be a non-negative integer, got {v}"
+                    "import-wallet: coldcard: parse error: `account` must be a non-negative integer, got {}",
+                    super::roundtrip::shown_text(&v.to_string())
                 )));
             }
         }
@@ -370,7 +371,7 @@ impl WalletFormatParser for ColdcardParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: coldcard: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }

@@ -354,7 +354,8 @@ impl WalletFormatParser for ElectrumParser {
         }
         let wallet_type = classify_wallet_type(wallet_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {wallet_type_str:?} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")"
+                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {:?} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")",
+                super::roundtrip::shown_text(wallet_type_str)
             ))
         })?;
 
@@ -420,7 +421,7 @@ impl WalletFormatParser for ElectrumParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: electrum: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }
@@ -576,7 +577,8 @@ fn build_standard_descriptor(
             // 8-hex validation (lowercase by Electrum emit convention; accept either).
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {fp:?}"
+                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {:?}",
+                    super::roundtrip::shown_text(&fp)
                 )));
             }
             fp
@@ -949,7 +951,8 @@ fn parse_multisig_cosigner(
         Some(fp) => {
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {fp:?}"
+                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {:?}",
+                    super::roundtrip::shown_text(&fp)
                 )));
             }
             fp

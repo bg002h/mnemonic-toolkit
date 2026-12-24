@@ -96,7 +96,7 @@ impl WalletFormatParser for BsmsParser {
             }
             return Err(ToolkitError::ImportWalletParse(format!(
                 "import-wallet: bsms: parse error: expected header `BSMS 1.0` on line 1, got {:?}",
-                header
+                super::roundtrip::shown_text(header)
             )));
         }
 

@@ -67,6 +67,7 @@
 //!   the general template-mode substitution branch (the existing Step 5
 //!   loop handles `tr(@0/**)` → `tr([fp/86'/0'/0']xpub/<0;1>/*)` cleanly).
 
+use super::roundtrip::shown_text;
 use super::{
     pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
     ParsedImport, WalletFormatParser,
@@ -162,36 +163,57 @@ fn script_head(policy_type: SparrowPolicyType, script_type: &str) -> Option<(&st
     })
 }
 
+/// The name of a keystore in Sparrow's script: its label's letters and digits
+/// (drongo `Keystore.getScriptName`). Compared without letter case, since older
+/// versions wrote it in lower case.
+fn script_name(text: &str) -> String {
+    let name: String = text.chars().filter(|c| c.is_alphanumeric()).collect();
+    match name.is_empty() {
+        true => "keystore".to_string(),
+        false => name.to_lowercase(),
+    }
+}
+
 /// A script with the names of the keystores, as Sparrow writes it, in the
-/// `@N/**` form. `Ok(None)` for a script that is no such script.
+/// `@N/**` form. `Ok(None)` when it is not the whole script of these keystores:
+/// one wrapper around one name, or around `sortedmulti(k,<every name once>)`.
 fn script_from_names(
     policy_type: SparrowPolicyType,
     script_type: &str,
     script: &str,
-    n: usize,
+    labels: &[String],
     stderr: &mut dyn Write,
 ) -> Result<Option<String>, ToolkitError> {
     let Some((head, tail)) = script_head(policy_type, script_type) else {
         return Ok(None);
     };
-    let inner = script
-        .strip_prefix(head)
-        .and_then(|s| s.strip_suffix(tail))
-        .filter(|s| !s.is_empty());
+    let is_name = |s: &str| !s.is_empty() && s.chars().all(char::is_alphanumeric);
+    let inside = |script_type: &str| {
+        let (head, tail) = script_head(policy_type, script_type)?;
+        script.strip_prefix(head)?.strip_suffix(tail)
+    };
     if policy_type == SparrowPolicyType::Single {
+        let own = |s: &str| is_name(s) && script_name(s) == script_name(&labels[0]);
+        if inside(script_type).is_some_and(own) {
+            return Ok(Some(format!("{head}@0/**{tail}")));
+        }
         // An old Sparrow left `pkh(<name>)` in a P2WPKH wallet; its addresses
         // are those of `scriptType`.
-        if !inner.is_some_and(|s| !s.contains('(')) {
-            writeln!(
-                stderr,
-                "notice: import-wallet: sparrow: the file's script is {}, but its scriptType is {script_type}; Sparrow makes the addresses from scriptType, and so does this import",
-                shown(script)
-            )
-            .map_err(ToolkitError::Io)?;
+        if !["P2PKH", "P2SH_P2WPKH", "P2WPKH", "P2TR"]
+            .iter()
+            .any(|t| inside(t).is_some_and(own))
+        {
+            return Ok(None);
         }
+        writeln!(
+            stderr,
+            "notice: import-wallet: sparrow: the file's script is {:?}, but its scriptType is {script_type}; Sparrow makes the addresses from scriptType, and so does this import",
+            shown_text(script)
+        )
+        .map_err(ToolkitError::Io)?;
         return Ok(Some(format!("{head}@0/**{tail}")));
     }
-    let Some((k, names)) = inner
+    let Some((k, names)) = inside(script_type)
         .and_then(|s| {
             s.strip_prefix("sortedmulti(")
                 .or_else(|| s.strip_prefix("multi("))
@@ -201,9 +223,17 @@ fn script_from_names(
     else {
         return Ok(None);
     };
-    let k: usize = k.trim().parse().unwrap_or(0);
-    let names: std::collections::HashSet<&str> = names.split(',').map(str::trim).collect();
-    if !(1..=n).contains(&k) || names.len() != n || names.contains("") {
+    let n = labels.len();
+    let k: usize = k.parse().unwrap_or(0);
+    let mut names: Vec<&str> = names.split(',').collect();
+    if !(1..=n).contains(&k) || !names.iter().all(|s| is_name(s)) {
+        return Ok(None);
+    }
+    // Every keystore once, in any order: Sparrow sorts the keys.
+    let mut wanted: Vec<String> = labels.iter().map(|l| script_name(l)).collect();
+    wanted.sort();
+    names.sort_by_key(|s| script_name(s));
+    if !names.iter().map(|s| script_name(s)).eq(wanted) {
         return Ok(None);
     }
     let keys: Vec<String> = (0..n).map(|i| format!("@{i}/**")).collect();
@@ -211,15 +241,6 @@ fn script_from_names(
         "{head}sortedmulti({k},{}){tail}",
         keys.join(",")
     )))
-}
-
-/// A script for a message: names and key references only, never a private key.
-fn shown(script: &str) -> String {
-    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(script) {
-        "<script contains a private key; not shown>".to_string()
-    } else {
-        format!("`{script}`")
-    }
 }
 
 /// The network that the file states, for the network rule in `import_wallet`.
@@ -234,7 +255,8 @@ fn stated_network(
         "TESTNET" | "TESTNET4" | "SIGNET" | "REGTEST" => Class::Test,
         _ => {
             return Err(ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: the file states the network `{stated}`, which is not a Bitcoin network known here"
+                "import-wallet: sparrow: parse error: the file states the network {:?}, which is not a Bitcoin network known here",
+                shown_text(stated)
             )));
         }
     };
@@ -475,7 +497,8 @@ impl WalletFormatParser for SparrowParser {
         }
         let policy_type = SparrowPolicyType::from_str(policy_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: `policyType` must be \"SINGLE\" or \"MULTI\", got {policy_type_str:?}"
+                "import-wallet: sparrow: parse error: `policyType` must be \"SINGLE\" or \"MULTI\", got {:?}",
+                shown_text(policy_type_str)
             ))
         })?;
         let script_type = obj
@@ -540,19 +563,27 @@ impl WalletFormatParser for SparrowParser {
 
         // Sparrow's own file: names in the script. A script with `@N` or with
         // whole keys was written by the toolkit and is checked as it stands.
+        let labels: Vec<String> = keystores_arr
+            .iter()
+            .map(|ks| ks.get("label").and_then(|l| l.as_str()).unwrap_or(""))
+            .map(String::from)
+            .collect();
         let script_template = if script_template.contains(['@', '[']) {
             script_template
         } else {
-            script_from_names(policy_type, &script_type, &script_template, n, stderr)?
+            script_from_names(policy_type, &script_type, &script_template, &labels, stderr)?
                 .unwrap_or(script_template)
         };
+        // One key: the whole script, not its beginning. The toolkit never wrote
+        // the key itself there, and neither does Sparrow.
         if policy_type == SparrowPolicyType::Single
             && !script_head(policy_type, &script_type)
-                .is_some_and(|(head, _)| script_template.starts_with(head))
+                .is_some_and(|(head, tail)| script_template == format!("{head}@0/**{tail}"))
         {
             return Err(ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: the file's scriptType `{script_type}` and its script {} are for different wallets",
-                shown(&script_template)
+                "import-wallet: sparrow: parse error: the file's script {:?} is not the {:?} wallet of its one keystore. For a custom policy, use the original descriptor with --format descriptor.",
+                shown_text(&script_template),
+                shown_text(&script_type)
             )));
         }
 
@@ -751,7 +782,7 @@ impl WalletFormatParser for SparrowParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: sparrow: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }
@@ -834,7 +865,8 @@ fn parse_keystore(i: usize, ks: &Value) -> Result<KeystoreParts, ToolkitError> {
     // doesn't parse as a u32 byte sequence.
     if master_fingerprint.len() != 8 || !master_fingerprint.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(ToolkitError::ImportWalletParse(format!(
-            "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.masterFingerprint must be 8 hex chars, got {master_fingerprint:?}"
+            "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.masterFingerprint must be 8 hex chars, got {:?}",
+            shown_text(&master_fingerprint)
         )));
     }
     let path = |name: &str| key_derivation.get(name).and_then(|v| v.as_str());

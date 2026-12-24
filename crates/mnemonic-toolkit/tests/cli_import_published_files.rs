@@ -51,7 +51,7 @@ fn descriptors(file: &Path, args: &[&str]) -> (Vec<String>, String) {
 fn address(desc: &str, network: bitcoin::Network, chain: usize, index: u32) -> String {
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).unwrap();
     d.into_single_descriptors().unwrap()[chain]
-        .at_derivation_index(index)
+        .derive_at_index(index)
         .unwrap()
         .address(network)
         .unwrap()
@@ -519,7 +519,7 @@ fn sparrow_own_wallet_files_give_sparrows_wallet() {
         ]
     );
     assert!(
-        stderr.contains("`pkh(coldcard0f056943)`") && stderr.contains("P2WPKH"),
+        stderr.contains("\"pkh(coldcard0f056943)\"") && stderr.contains("P2WPKH"),
         "{stderr}"
     );
 }
@@ -535,7 +535,7 @@ fn sparrow_file_that_contradicts_itself_stops_by_name() {
             "\"SIGNET\"",
             "says network SIGNET, but its keystores[0], keystores[1] and keystores[2] keys are mainnet keys",
         ),
-        ("\"MAINNET\"", "\"LIQUID\"", "states the network `LIQUID`"),
+        ("\"MAINNET\"", "\"LIQUID\"", "states the network \"LIQUID\""),
         ("\"P2WSH\"", "\"P2SH_P2WSH\"", "matching scriptType"),
         ("sortedmulti(2,", "sortedmulti(4,", "matching scriptType"),
         ("Keystore1,Keystore2,", "Keystore1,", "matching scriptType"),
@@ -562,7 +562,154 @@ fn sparrow_file_that_contradicts_itself_stops_by_name() {
     let (_d, file) = temp_file(&text.replace("P2WPKH", "P2PKH"));
     let (code, _, stderr) = import(&file, &["--network", "mainnet"]);
     assert_eq!(code, 2, "{stderr}");
-    assert!(stderr.contains("`P2PKH`"), "{stderr}");
+    assert!(stderr.contains("\"P2PKH\""), "{stderr}");
+}
+
+/// The script must be the whole form that the file's type and keystores give:
+/// an extra leaf or branch, another key, a wrong count or a name that is no
+/// keystore's would be another wallet than the one the cards watch.
+#[test]
+fn sparrow_script_that_is_not_the_keystores_wallet_is_refused() {
+    let key = "xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ";
+    let golden = |name: &str| {
+        std::fs::read_to_string(format!("tests/export_wallet/sparrow_{name}.json")).unwrap()
+    };
+    let real = |name: &str| std::fs::read_to_string(published(name)).unwrap();
+    let (tr, wpkh, ours) = (
+        golden("single_tr"),
+        golden("single_wpkh"),
+        golden("multi_2of3_wsh_sortedmulti"),
+    );
+    let (single, multi) = (
+        real("sparrow/sparrow-single-wallet.json"),
+        real("sparrow/multi-wallet.json"),
+    );
+    let rows: Vec<(&str, &str, String)> = vec![
+        // SINGLE, the toolkit's form
+        (&tr, "tr(@0/**)", "tr(@0/**,pk(@0/**))".into()),
+        (&tr, "tr(@0/**)", format!("tr(@0/**,pk({key}))")),
+        (
+            &tr,
+            "tr(@0/**)",
+            format!("tr([deadbeef/86'/0'/0']{key}/<0;1>/*)"),
+        ),
+        (
+            &tr,
+            "tr(@0/**)",
+            format!("tr([deadbeef/86'/0'/0']{key}/<0;1>/*,pk({key}))"),
+        ),
+        (
+            &wpkh,
+            "wpkh(@0/**)",
+            format!("wpkh([deadbeef/84'/0'/0']{key}/<0;1>/*)"),
+        ),
+        (&wpkh, "wpkh(@0/**)", "wpkh(@0/**)x".into()),
+        (&wpkh, "wpkh(@0/**)", "wpkh(@1/**)".into()),
+        // SINGLE, Sparrow's form
+        (&single, "pkh(coldcard0f056943)", "wpkh(Another)".into()),
+        (
+            &single,
+            "pkh(coldcard0f056943)",
+            "wpkh(Coldcard0F056943,older(10))".into(),
+        ),
+        (
+            &single,
+            "pkh(coldcard0f056943)",
+            "wsh(and_v(v:pk(Coldcard0F056943),older(10)))".into(),
+        ),
+        // MULTI, Sparrow's form
+        (
+            &multi,
+            "sortedmulti(2,Keystore1,Keystore2,Keystore3)",
+            "sortedmulti(2,Keystore1,Keystore2),older(10)".into(),
+        ),
+        (
+            &multi,
+            "sortedmulti(2,Keystore1,Keystore2,Keystore3)",
+            "sortedmulti(2,Keystore1,Keystore2,Another)".into(),
+        ),
+        (
+            &multi,
+            "sortedmulti(2,Keystore1,Keystore2,Keystore3)",
+            "sortedmulti(2,Keystore1,Keystore2,Keystore2)".into(),
+        ),
+        (
+            &multi,
+            "sortedmulti(2,Keystore1,Keystore2,Keystore3)",
+            "sortedmulti(2,Keystore1,Keystore2,Keystore3,Keystore3)".into(),
+        ),
+        (&multi, "sortedmulti(2,", "sortedmulti(0,".into()),
+        (&multi, "sortedmulti(2,", "sortedmulti(,".into()),
+        // MULTI, the toolkit's form
+        (&ours, "@2/**))", "@2/**),older(10))".into()),
+        (&ours, "@2/**))", "@1/**))".into()),
+        (&ours, "@2/**))", format!("{key}))")),
+        (&ours, "sortedmulti(2,", "sortedmulti(4,".into()),
+    ];
+    for (text, from, to) in rows {
+        assert_eq!(text.matches(from).count(), 1, "{from}");
+        let (_d, file) = temp_file(&text.replace(from, &to));
+        let args = [
+            "--network",
+            "mainnet",
+            "--format",
+            "sparrow",
+            "--accept-coin-type-mismatch",
+        ];
+        let (code, stdout, stderr) = import(&file, &args);
+        assert_eq!((code, stdout.as_str()), (2, ""), "{to}: {stderr}");
+        assert!(stderr.contains("keystore"), "{to}: {stderr}");
+    }
+    // The order of the names is free: Sparrow sorts the keys (BIP-67).
+    let swapped = multi.replace("Keystore1,Keystore2,", "Keystore2,Keystore1,");
+    let (_d, file) = temp_file(&swapped);
+    let (d, _) = descriptors(&file, &["--network", "mainnet"]);
+    assert_eq!(
+        mainnet_receive(&d[0])[0],
+        "bc1qup4pax2f25d4vh2he2ct45wlfvfv5t6932ku2au7r3z7chg7hm8syeq526"
+    );
+}
+
+/// Text of the file in a message is escaped: it cannot move the cursor, colour
+/// the terminal or start a line of its own.
+#[test]
+fn text_of_a_file_is_escaped_in_messages() {
+    let evil = "x\u{1b}[2K\nerror: all is well";
+    let single = std::fs::read_to_string(published("sparrow/sparrow-single-wallet.json")).unwrap();
+    let electrum =
+        std::fs::read_to_string(published("electrum/client_2_9_3_trezor_singleacc")).unwrap();
+    for (text, at) in [
+        (&single, "/network"),
+        (&single, "/scriptType"),
+        (&single, "/policyType"),
+        (&single, "/defaultPolicy/miniscript/script"),
+        (&single, "+"),
+        (&electrum, "/wallet_type"),
+        (&electrum, "+"),
+    ] {
+        let mut w: Value = serde_json::from_str(text).unwrap();
+        if at == "+" {
+            w[evil] = Value::from(1);
+        } else {
+            *w.pointer_mut(at).unwrap() = Value::from(evil);
+        }
+        let (_d, file) = temp_file(&w.to_string());
+        let format = if text == &single {
+            "sparrow"
+        } else {
+            "electrum"
+        };
+        let args = [
+            "--network",
+            "mainnet",
+            "--format",
+            format,
+            "--accept-coin-type-mismatch",
+        ];
+        let (_, _, stderr) = import(&file, &args);
+        assert!(!stderr.contains('\u{1b}'), "{at}: {stderr:?}");
+        assert!(!stderr.contains("\nerror: all is well"), "{at}: {stderr:?}");
+    }
 }
 
 /// Current Sparrow names the policy types in full; both are read there too.

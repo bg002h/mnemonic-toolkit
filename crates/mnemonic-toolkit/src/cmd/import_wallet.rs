@@ -68,7 +68,7 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, public_copy, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -2312,6 +2312,13 @@ fn emit_json_envelope<W: Write, E: Write>(
                         .collect(),
                 ),
             );
+        }
+
+        // Names, labels and other free text of the file, for every format.
+        for (name, value) in env.iter_mut() {
+            if name.ends_with("source_metadata") || name == "bsms_audit" {
+                show_strings(value);
+            }
         }
 
         envelopes.push(serde_json::Value::Object(env));
