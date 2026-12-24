@@ -191,6 +191,7 @@ mod cli_older_advisory;
 mod cli_output_class;
 mod cli_p3_argv_refusal;
 mod cli_p3_grouping_surface;
+mod cli_passphrase_line_ends;
 mod cli_placeholder_order_binding;
 mod cli_positional_hrp_autodetect;
 mod cli_printed_text_drift;

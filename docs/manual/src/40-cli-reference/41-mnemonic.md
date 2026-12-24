@@ -161,7 +161,9 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 
 A passphrase that differs by one byte is a different wallet, so leading and
 trailing spaces, a second trailing newline and interior newlines are all
-kept. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
+kept. A passphrase that holds a line break or another control character gets a
+stderr `warning:` (check the file for an extra empty line): it is used as it is,
+and it opens another wallet than the text without it. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
 `--passphrase -` beside another input read from stdin is refused (one
 stdin per invocation) — including a file path that is stdin, such as
 `--secret-file -`, `--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`

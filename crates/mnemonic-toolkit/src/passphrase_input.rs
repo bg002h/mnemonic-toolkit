@@ -37,6 +37,9 @@
 //!    `--bip38-passphrase` and `--decrypt-password` ([`SecretFlag`]).
 //! 2. A private channel (`-`, the `*-stdin` flag, `@env:VAR`) that yields an
 //!    EMPTY value prints one stderr warning ([`empty_warning`]) and proceeds.
+//!    A PASSPHRASE that still holds a line break or another control character
+//!    prints one stderr warning ([`control_warning`]), on argv too, and proceeds
+//!    (hunt p1, `tk-bh1125-ms-parity-companion`; as `ms derive`).
 //! 3. When a stdin secret is read and stdin is a terminal, a prompt goes to
 //!    stderr first, echo is switched off where the terminal allows it, and one
 //!    line is read (a terminal user presses Enter, not Ctrl-D).
@@ -241,6 +244,9 @@ pub(crate) fn emit_argv_note_for<E: Write>(
 ) {
     if source(value, stdin_flag) == PassphraseSource::Argv {
         let _ = writeln!(stderr, "{}", argv_note(f));
+        if *f != DECRYPT_PASSWORD && value.is_some_and(|v| v.chars().any(char::is_control)) {
+            let _ = writeln!(stderr, "{}", control_warning(f, "the command line", ""));
+        }
     }
 }
 
@@ -265,6 +271,29 @@ pub(crate) fn empty_warning(f: &SecretFlag, origin: &str) -> String {
 fn warn_if_empty(f: &SecretFlag, origin: &str, value: &str) {
     if value.is_empty() {
         let _ = writeln!(std::io::stderr(), "{}", empty_warning(f, origin));
+    }
+}
+
+/// The line for a passphrase that still holds a line break (or another control
+/// character) after the one trailing line end is gone: a file with an extra empty
+/// line, or with two lines. It is the passphrase (uniformity spec §6j J4, step
+/// 1), and it opens another wallet than the text without it. As `ms derive` says
+/// it; the value is not shown.
+fn control_warning(f: &SecretFlag, origin: &str, after: &str) -> String {
+    format!(
+        "warning: {} from {origin} contains a line break or another control character{after}; it is \
+         used exactly as it is, and it opens another wallet than without it. Most wallets cannot \
+         type it: check for an extra blank line or a second line",
+        f.flag
+    )
+}
+
+/// Print [`control_warning`] if it applies. Passphrases only: a wrong decryption
+/// password opens nothing. To the PROCESS stderr, like [`warn_if_empty`].
+fn warn_if_control(f: &SecretFlag, origin: &str, value: &str) {
+    if *f != DECRYPT_PASSWORD && value.chars().any(char::is_control) {
+        let after = " (after removing one trailing line end)";
+        let _ = writeln!(std::io::stderr(), "{}", control_warning(f, origin, after));
     }
 }
 
@@ -297,7 +326,9 @@ pub(crate) fn resolve_env_for(f: &SecretFlag, value: &str) -> Result<String, Too
     let mut v = crate::env_sentinel::resolve_env_var_sentinel(value, f.flag)?;
     strip_one_newline(&mut v);
     let var = value.strip_prefix("@env:").unwrap_or(value);
-    warn_if_empty(f, &format!("environment variable {var}"), &v);
+    let origin = format!("environment variable {var}");
+    warn_if_empty(f, &origin, &v);
+    warn_if_control(f, &origin, &v);
     Ok(v)
 }
 
@@ -727,6 +758,7 @@ pub(crate) fn read_stdin_secret<R: Read + ?Sized>(
 ) -> Result<String, ToolkitError> {
     let buf = read_stdin_raw(f, stdin)?;
     warn_if_empty(f, "stdin", &buf);
+    warn_if_control(f, "stdin", &buf);
     Ok(buf.to_string())
 }
 

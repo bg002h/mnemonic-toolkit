@@ -27,6 +27,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `slip39 combine` says "too many shares"** and which ones to give, instead of "insufficient shares: need 2, got 3". SLIP-0039 allows exactly as many as are needed, so a surplus stays refused; help and manual said more would do.
 - **Fix: `repair --md1` and `inspect --md1` no longer call a card with public keys "a keyless descriptor template (no keys)".** They say "watch-only", as `md repair` does, and "may carry public keys" for strings that are not a whole card.
 - **`import-wallet` of a Coldcard file with several wallets asks which one.** It took one (taproot first, then `bip84`) and did not name the others, so their coins could be missed. It now refuses (exit 2) and lists each wallet with its path and first address; `--select-descriptor bip44`, `bip49`, `bip84` or `bip86` chooses, and the ones left out are named. A file with one wallet is imported as before.
+- **A passphrase with a line break or another control character is warned of,** on every channel of `--passphrase` and `--bip38-passphrase`: a file with an extra empty line opens another wallet, and that passed without a word. The wallet does not change: one trailing line end is removed, as before.
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 
