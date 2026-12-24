@@ -1340,8 +1340,14 @@ fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> Tool
         .map(|s| s.split_once('=').map_or(s.as_str(), |(_, v)| v))
         .filter(|v| v.to_lowercase().starts_with("mk1"))
         .collect();
+    // A string typed in groups is printed without its spaces, so the printed
+    // command runs.
+    let joined = |v: &[&str]| -> String {
+        let one = |s: &&str| s.split_whitespace().collect::<String>();
+        v.iter().map(one).collect::<Vec<_>>().join(" ")
+    };
     let mk1 = if !mk1.is_empty() && crate::repair::decode_mk1(&mk1).is_ok() {
-        mk1.join(" ")
+        joined(&mk1)
     } else {
         "<mk1>".to_string()
     };
@@ -1360,7 +1366,7 @@ fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> Tool
          carries no key; the seed derives it). Supply --from ms1=…/phrase=…/entropy=…/seedqr=…. \
          Without a seed, md-cli shows the addresses of this md1 with its key card: md address {} \
          --from-mk1 {mk1}{network}",
-        args.md1.join(" ")
+        joined(&args.md1.iter().map(String::as_str).collect::<Vec<_>>())
     ))
 }
 
@@ -1849,9 +1855,12 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
 /// permutable unit.
 #[derive(Clone, Debug)]
 pub(crate) struct CandidateKey {
-    key65: [u8; 65],
-    fingerprint: Fingerprint,
-    origin: DerivationPath,
+    pub(crate) key65: [u8; 65],
+    pub(crate) fingerprint: Fingerprint,
+    pub(crate) origin: DerivationPath,
+    /// The depth and child number a bare `--cosigner` xpub states about itself
+    /// (`None` for a key that records its origin).
+    header: Option<(u8, ChildNumber)>,
     /// True for an own-seed-derived key (for the "your seed" annotation + the
     /// own-position gate); false for a cosigner mk1/xpub.
     is_own: bool,
@@ -3112,6 +3121,17 @@ pub(crate) fn complete_multisig_template<E: Write>(
                     origin_text(&c.origin)
                 )));
             }
+            let comps: Vec<ChildNumber> = slot.into_iter().copied().collect();
+            if let Some((depth, child)) = c.header.filter(|_| !comps.is_empty()) {
+                if depth as usize != comps.len() || comps.last() != Some(&child) {
+                    return Err(bad(format!(
+                        "--md1 carries the path {} for @{nn}, and the --cosigner @{nn} xpub \
+                         states depth {depth}, child number {child}: it is not the key at that \
+                         path. Give the xpub of that path, or check that this is the right card.",
+                        origin_text(slot)
+                    )));
+                }
+            }
         }
         for c in &unassigned_cosigners {
             if !c.origin.is_empty() && !paths.iter().any(|p| p.is_empty() || *p == c.origin) {
@@ -3425,6 +3445,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 fingerprint: master_fingerprint,
                 origin,
                 is_own: true,
+                header: None,
             });
         }
     } else {
@@ -3441,6 +3462,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 fingerprint: acct_key.master_fingerprint,
                 origin,
                 is_own: true,
+                header: None,
             });
         }
     }
@@ -3976,6 +3998,7 @@ fn decode_cosigner_card(
             key65: crate::synthesize::xpub_to_65(&xpub),
             fingerprint: Fingerprint::default(),
             origin: DerivationPath::master(),
+            header: Some((xpub.depth, xpub.child_number)),
             is_own: false,
         })
     }
@@ -3996,6 +4019,7 @@ fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitErro
         key65: crate::synthesize::xpub_to_65(&kc.xpub),
         fingerprint: kc.origin_fingerprint.unwrap_or_default(),
         origin: kc.origin_path,
+        header: None,
         is_own: false,
     })
 }

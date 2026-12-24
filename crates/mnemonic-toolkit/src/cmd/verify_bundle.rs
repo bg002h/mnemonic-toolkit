@@ -386,7 +386,9 @@ fn tx_v_applies(checks: &[VerifyCheck]) -> bool {
     failed.peek().is_some()
         && failed.all(|c| {
             let base = c.name.split('[').next().unwrap_or(&c.name);
-            NETWORK_ROWS.contains(&base)
+            // A row about one supplied card (another wallet's, damaged, given
+            // twice, missing) says nothing about the network.
+            NETWORK_ROWS.contains(&base) && !c.detail.contains("--mk1 card")
         })
 }
 
@@ -1241,11 +1243,19 @@ fn verify_singlesig_template<W: Write, E: Write>(
         } else {
             format!("the --slot key has {}", slot.fingerprint)
         };
+        let unknown = slot.fingerprint == Default::default();
+        let unchecked = format!(
+            "skipped: --md1 declares master fingerprint {card} for @0, and the --slot key states \
+             none, so it could not be checked"
+        );
         checks.push(VerifyCheck {
             name: "card_fingerprint_match".into(),
             failure: FailClass::No,
             passed: fp_held,
-            detail: if fp_held {
+            decode_error: unknown.then(|| unchecked.clone()),
+            detail: if unknown {
+                unchecked.clone()
+            } else if fp_held {
                 "the key has the master fingerprint --md1 declares for @0".into()
             } else {
                 crate::cmd::restore::card_fingerprint_sentence(card, 0, &got)
@@ -1609,30 +1619,96 @@ fn verify_multisig_template<W: Write, E: Write>(
     // The stubs above name the template only, which another account or another
     // wallet of the same shape shares: each --mk1 card must also hold one of the
     // completed wallet's keys.
-    let held: Vec<[u8; 65]> = outcome
-        .completed
-        .tlv
-        .pubkeys
-        .iter()
-        .flatten()
-        .map(|(_, key)| *key)
-        .collect();
-    for (k, group) in mk1_card_groups(&args.mk1).iter().enumerate() {
-        let detail = match crate::repair::decode_mk1(group) {
-            Ok(card) if held.contains(&crate::synthesize::xpub_to_65(&card.xpub)) => continue,
-            Ok(_) => "holds none of the wallet's cosigner keys".to_string(),
-            Err(e) => format!(
-                "does not decode: {}",
-                crate::friendly::friendly_mk_codec(&e)
-            ),
+    // The path and fingerprint are the placed key's, or, for a key given as a
+    // bare xpub, the ones --md1 declares for the slot.
+    let declared = md_codec::canonicalize::expand_per_at_n(d).map_err(ToolkitError::from)?;
+    let declared_fps = crate::cmd::restore::card_fingerprints(d);
+    let mut card_of_slot: Vec<Option<usize>> = vec![None; outcome.assignment.len()];
+    let groups = mk1_card_groups(&args.mk1);
+    for (k, group) in groups.iter().enumerate() {
+        let mut fail = |name: &str, detail: String| {
+            checks.push(VerifyCheck {
+                name: name.into(),
+                failure: FailClass::No,
+                passed: false,
+                detail: format!("--mk1 card {} {detail}", k + 1),
+                ..Default::default()
+            })
         };
-        checks.push(VerifyCheck {
-            name: "mk1_xpub_match".into(),
-            failure: FailClass::No,
-            passed: false,
-            detail: format!("--mk1 card {} {detail}", k + 1),
-            ..Default::default()
-        });
+        let card = match crate::repair::decode_mk1(group) {
+            Ok(card) => card,
+            Err(e) => {
+                let e = crate::friendly::friendly_mk_codec(&e);
+                fail("mk1_xpub_match", format!("does not decode: {e}"));
+                continue;
+            }
+        };
+        let key65 = crate::synthesize::xpub_to_65(&card.xpub);
+        let holds = |slot: &usize| outcome.pool[outcome.assignment[*slot]].key65 == key65;
+        let slots = 0..card_of_slot.len();
+        let free = slots
+            .clone()
+            .find(|n| holds(n) && card_of_slot[*n].is_none());
+        let Some(slot) = free.or_else(|| slots.clone().find(holds)) else {
+            fail(
+                "mk1_xpub_match",
+                "holds none of the wallet's cosigner keys".into(),
+            );
+            continue;
+        };
+        if let Some(first) = card_of_slot[slot] {
+            fail(
+                "mk1_xpub_match",
+                format!(
+                    "holds the key of cosigner slot @{slot}, as --mk1 card {} does",
+                    first + 1
+                ),
+            );
+            continue;
+        }
+        card_of_slot[slot] = Some(k);
+        let key = &outcome.pool[outcome.assignment[slot]];
+        let path = if key.origin.is_empty() {
+            crate::cmd::bundle::origin_to_derivation_path(&declared[slot].origin_path)?
+        } else {
+            key.origin.clone()
+        };
+        if !path.is_empty() && card.origin_path != path {
+            fail(
+                "mk1_path_match",
+                format!(
+                    "states the path m/{} for the key of cosigner slot @{slot}, which lies at \
+                     m/{path}",
+                    card.origin_path
+                ),
+            );
+        }
+        let known = Some(key.fingerprint)
+            .filter(|f| *f != Default::default())
+            .or(declared_fps[slot]);
+        let stated = card.origin_fingerprint.filter(|f| *f != Default::default());
+        if let (Some(known), Some(stated)) = (known, stated) {
+            if known != stated {
+                fail(
+                    "mk1_fingerprint_match",
+                    format!(
+                        "states master fingerprint {stated} for the key of cosigner slot \
+                         @{slot}, which has {known}"
+                    ),
+                );
+            }
+        }
+    }
+    if !groups.is_empty() {
+        for (slot, _) in card_of_slot.iter().enumerate().filter(|(_, c)| c.is_none()) {
+            checks.push(VerifyCheck {
+                name: "mk1_xpub_match".into(),
+                failure: FailClass::No,
+                passed: false,
+                detail: format!("no readable --mk1 card holds the key of cosigner slot @{slot}"),
+                ..Default::default()
+            });
+        }
     }
 
     let own_pos = outcome.own_position();

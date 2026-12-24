@@ -446,6 +446,44 @@ fn testnet_cosigner_in_a_mainnet_wallet_stays_refused() {
     );
 }
 
+/// B's key card at m/48'/0'/0'/2'.
+const SEAT_MK1_B: &[&str] = &[
+    "mk1qp4ranpqqsq3ydzk0zux3r03q5zg3vs7llvu2xd8x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emag0zr8gh9upnj6a37g86zvz3zlz0",
+    "mk1qp4ranppwyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7r750k0d2s22cjlfltjxk4",
+];
+
+/// The wallet at `addr` is not one the card allows: no key may sit at a slot
+/// whose path or master fingerprint says otherwise.
+fn assert_no_seating(md1: &str, addr: &str) {
+    let mut args = s(&["restore", "--network", "mainnet", "--from"]);
+    args.push(format!("phrase={ABANDON}"));
+    args.extend(s(&["--md1", md1, "--search-address", addr]));
+    for c in SEAT_MK1_B {
+        args.extend(s(&["--cosigner", c]));
+    }
+    let out = mn(&args);
+    assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
+    assert!(out.stderr.contains("search mismatch"), "{}", out.stderr);
+}
+
+#[test]
+fn a_key_never_sits_at_a_slot_with_another_fingerprint() {
+    // multi(2,A,B) with both fingerprints declared; the address is multi(2,B,A).
+    assert_no_seating(
+        "md1pq2tvyyy4qqxppsg2z7z883w6ptwrg3hcscnvmdt405dnw5",
+        "bc1qsks3qr92vdnr80q6y9vv6h4qwlzza9w8ts2pjp74wjj6ahvud5dsc3vhxe",
+    );
+}
+
+#[test]
+fn a_key_never_sits_at_a_slot_with_another_path() {
+    // @1 declares 48'/0'/1'/2'; B's card is its 48'/0'/0'/2' key.
+    assert_no_seating(
+        "md1pg2tvyyy5jmpprj5qqcyxppgudhh4e2u6kzf7",
+        "bc1qfh8mp50mzvchjc5yuc06sexj3f2rxx32dfrshsys9ryvdqxxvyhqhzu5vj",
+    );
+}
+
 #[test]
 fn verify_bundle_accepts_the_template_cards_with_paths() {
     for case in [&CASE_A, &CASE_C, &CASE_D] {

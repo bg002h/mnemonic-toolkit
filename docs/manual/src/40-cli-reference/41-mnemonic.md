@@ -611,8 +611,13 @@ supplied `--ms1` is compared against the seed (the `ms1_decode` /
 `ms1_entropy_match` rows); a card for a different seed fails (exit 1), and
 when several are given the row says which one (`--ms1 card 2: …`). For a
 multisig template a card passes when its seed holds the key of one of the
-completed wallet's slots, and each `--mk1` card must hold one of the
-completed wallet's keys (a failed `mk1_xpub_match` row names the card).
+completed wallet's slots. Each `--mk1` card takes one slot: it must hold
+that slot's key, and when `--mk1` cards are given every slot needs one (a
+failed `mk1_xpub_match` row names the card, or the slot that has none). The
+path a card states (`mk1_path_match`) and its master fingerprint, when it
+states one (`mk1_fingerprint_match`), must agree with the slot's; for a
+`--cosigner` given as a bare xpub they are compared with what `--md1`
+declares for the slot.
 
 **A declared master fingerprint is compared.** A template `md1` may declare a
 master fingerprint for a slot (`md encode --fingerprint`; the cards
@@ -625,6 +630,8 @@ On a multisig template it is compared for every slot that declares one, with
 your own key and with each key card that carries a fingerprint (a bare xpub
 carries none). `verify-bundle` compares it too: a single-sig template gets a
 `card_fingerprint_match` row, and a multisig template is refused (exit 1).
+A key that states no fingerprint (`--slot @0.wif=`) is not compared, and the
+row says `skipped:`.
 `verify-bundle` also compares a single-sig template's path as it is written,
 so a card that writes the standard path out (as `md encode` does when the
 path is in the template) fails `md1_template_match` although `restore` reads
@@ -755,7 +762,10 @@ keys must fill all N slots), a strong `--expect-wallet-id` prefix, and an
 **ambiguity / no-match** refusal (≥2 assignments match, or none does).
 Per-slot origins in the completed wallet are **built fresh** from the keys
 placed there; where the template card declares a slot's path, only a key at
-that path is placed in it.
+that path is placed in it. A `--cosigner @N=` xpub records no path, but it
+states its depth and child number; where they do not fit the path the card
+declares for slot N, it is refused (exit 2). `verify-bundle` refuses it the
+same way.
 
 When the exact own account(s) are unknown, **`--own-account-max K`**
 (v0.70.0) over-supplies the own candidates and the engine selects the

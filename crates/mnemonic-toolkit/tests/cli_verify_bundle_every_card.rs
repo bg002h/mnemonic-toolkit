@@ -227,6 +227,22 @@ fn every_mk1_card_is_compared_on_the_multisig_template_route() {
 }
 
 #[test]
+fn a_wrong_key_card_beside_a_right_one_fails_and_is_not_a_network_problem() {
+    let (wallet, md1, mk1, _) = multisig_template(0);
+    let (_, _, other, _) = multisig_template(1);
+    // Own card right, cosigner plate from account 1 (3 strings).
+    let cards = [
+        mk1[..mk1.len() / 2].to_vec(),
+        other[other.len() / 2..].to_vec(),
+    ]
+    .concat();
+    let o = verify(&wallet, &md1, &cards, &[]);
+    assert_failed_row(&o, "second card", "mk1_xpub_match", "--mk1 card 2");
+    let text = format!("{}{}", o.stdout, o.stderr);
+    assert!(!text.contains("may be for another network"), "{text}");
+}
+
+#[test]
 fn every_mk1_card_is_compared_on_the_keyed_multisig_route() {
     let (_, wallet, c) = keyed_routes().pop().unwrap();
     let foreign = bundle(
