@@ -451,7 +451,8 @@ level.
 `bip48` or `bip87`. Same semantics as
 [`mnemonic bundle --multisig-path-family`](#mnemonic-bundle-multisig-path-family);
 the verifier needs the same path family the bundle was emitted
-under.
+under. It is greyed until the template is a multisig one, so a
+single-key check does not send it.
 
 ### Outline {#mnemonic-verify-bundle-multisig-path-family-outline}
 

@@ -22,7 +22,7 @@ Number field. A whole number, at least 0 and at most 4294967295. The shape k of 
 
 ## `--network` {#mr-units-network}
 
-Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`.
+Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty, and **Run** does not wait for it here.
 
 ## Positional `template|mr1`
 

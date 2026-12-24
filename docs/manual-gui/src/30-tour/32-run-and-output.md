@@ -196,7 +196,7 @@ exit: 0 — done, every check passed
 stdout:
   •••• ••••••••••••••••••••••••••••••••••••••••••••••••••
 stderr:
-  warning: stdout carries private key material (can spend) — redirect or encrypt (e.g. '> file.txt' or '| age -e ...')
+  warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
 ```
 
 Tick **reveal** to read it, and the `stdout:` area then shows the `ms1`
@@ -212,6 +212,33 @@ That same `ms1` string is the canonical worked-example seed-secret
 card used throughout the CLI manual's quickstart. You have just
 demonstrated that the GUI's `mnemonic convert --from phrase --to
 ms1` produces the same output as the CLI invocation it wraps.
+
+## An existing output file {#an-existing-output-file}
+
+When a form names an output file that already exists, the GUI asks or
+stops before anything runs. What happens depends on the command:
+
+- **The command replaces files** (for example `md encode --out`,
+  `me seal --out`, `mnemonic repair --out`): the GUI asks *"A file already
+  exists at PATH. Replace it?"*, with **Replace** and **Go back**.
+- **The command replaces a file only with `--replace`** (`ms encode`,
+  `ms decode`, `ms repair`, `ms combine`, and `ms hashlock` from a phrase):
+  the same question, and **Replace** adds `--replace` for that one run.
+  The command line shown and copied for the run holds the flag; the box
+  itself is left as it was. With the box already ticked there is no question.
+- **The command never replaces a file** (**Export wallet**, **Restore**,
+  `ms split`, `ms hashlock --random`, and the `--json-out` of
+  `mnemonic seed-xor-split` and `slip39-split`): the window says *"A file
+  already exists at PATH. This command never replaces a file. Choose
+  another file name."* and offers only **Go back**.
+
+## The result area
+
+**Run**, the **Copy** buttons and the `Preview:` line stay in the window at
+every size. The result takes the height that is left, and you can resize
+it. A public result has a **Copy** button, which leaves out the final line
+break. A new run, or a change of form or tab, drops the result, its staged
+copy and **reveal** together.
 
 ## What the output panel does NOT do
 

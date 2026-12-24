@@ -37,7 +37,7 @@ inputs — [`--phrase`](#ms-split-phrase) XOR
 - [`--language`](#ms-split-language) — BIP-39 wordlist for `--phrase` (default `english`; a non-English value is refused under `--hex`)
 - [`--json`](#ms-split-json) — emit a single JSON object on stdout instead of multi-line text
 - [`--in`](#ms-split-in) — read the BIP-39 phrase from a file (never hex)
-- [`--out`](#ms-split-out) — write the artifact to a file (owner-only `0600`, overwrites)
+- [`--out`](#ms-split-out) — write the artifact to a new file (owner-only `0600`; never replaces)
 
 ## `--group-size` {#ms-split-group-size}
 
@@ -196,11 +196,12 @@ run that uses it is not a secret-bearing run.
 
 ## `--out` {#ms-split-out}
 
-Path widget. Write the canonical artifact to FILE, **owner-only
-(`0600`)** — the mode is set on the open file, so an existing `0644`
-target is tightened too. It **overwrites** and truncates. Not to be
-confused with [`ms gen-man --out`](#ms-gen-man), which takes a
-directory.
+Path widget. Write the canonical artifact to a **new** FILE,
+**owner-only (`0600`)**. An existing FILE is never replaced, because each
+run draws a new share set and a set written over could not be made again:
+`ms` refuses it (exit 8), and the GUI stops the run before it starts (see
+[An existing output file](#an-existing-output-file)). Not to be confused
+with [`ms gen-man --out`](#ms-gen-man), which takes a directory.
 
 ## Worked example — split entropy 2-of-3
 

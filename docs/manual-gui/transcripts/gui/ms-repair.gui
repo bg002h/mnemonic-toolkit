@@ -1,6 +1,7 @@
 [ ms > repair ]
-  --ms1   text  (required, secret) -> <shown> [load]
-  --json  checkbox  -> [ ] off
-  --in    path  (required) -> <empty> [browse:open]
-  --out   path  -> <empty> [browse:save]
+  --ms1      text  (required, secret) -> <shown> [load]
+  --json     checkbox  -> [ ] off
+  --in       path  (required) -> <empty> [browse:open]
+  --out      path  -> <empty> [browse:save]
+  --replace  checkbox  -> [ ] off
   [ Run ]

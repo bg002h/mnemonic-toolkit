@@ -50,12 +50,9 @@ per-tab chapters:
 - `mk encode` — `--origin-fingerprint` XOR
   `--privacy-preserving`; see [§73](#mk-encode).
 
-Known v0.3.0 gap: bundle multisig flags
-(`--multisig-path-family`, `--threshold`) do **not** disable
-under single-sig templates (FOLLOWUP
-`gui-bundle-multisig-flags-conditional`). Filling them under
-`--template bip84` etc. surfaces a runtime CLI refusal at **Run**
-time, not a Disabled state at form-fill time.
+On `mnemonic bundle` and `verify-bundle`,
+`--multisig-path-family` and `--threshold` are greyed out until
+`--scheme` names a multisig scheme.
 
 ## Output panel troubles
 

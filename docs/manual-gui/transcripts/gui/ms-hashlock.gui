@@ -7,6 +7,7 @@
   --random                       checkbox  (required) -> [ ] off
   --method                       dropdown[hardened,sha256]  -> hardened [disabled]
   --out                          path  -> <empty> [browse:save]
+  --replace                      checkbox  -> [ ] off
   --json                         checkbox  -> [ ] off
   --no-engraving-card            checkbox  -> [ ] off
   --emit-record                  checkbox  -> [ ] off [disabled]

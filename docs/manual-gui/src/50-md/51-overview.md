@@ -7,8 +7,9 @@ wallet-policy template plus the bound public-key references that
 the bundle's `mk1` cards carry.
 
 The `md` tab's pinned upstream version is
-`md-cli v0.24.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: md 0.24.0`.
+`md-cli v0.25.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: md 0.25.0`. It reads the `md1` cards of
+the current format only (see [Older cards](#older-cards)).
 
 ## Subcommand index
 

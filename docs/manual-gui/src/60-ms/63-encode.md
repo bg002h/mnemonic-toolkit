@@ -36,7 +36,7 @@ language and the binary refuses a non-English `--language` with
 - [`--no-engraving-card`](#ms-encode-no-engraving-card) — suppress the stderr engraving card
 - [`--json`](#ms-encode-json) — emit a single JSON object on stdout instead of multi-line text
 - [`--in`](#ms-encode-in) — read the BIP-39 phrase from a file (never hex)
-- [`--out`](#ms-encode-out) — write the artifact to a file (owner-only `0600`, overwrites)
+- [`--out`](#ms-encode-out) — write the artifact to a new file (owner-only `0600`)
 
 ## `--group-size` {#ms-encode-group-size}
 
@@ -213,9 +213,12 @@ run that uses it is not a secret-bearing run.
 ## `--out` {#ms-encode-out}
 
 Path widget. Write the canonical artifact to FILE, **owner-only
-(`0600`)** — the mode is set on the open file, so an existing `0644`
-target is tightened too. It **overwrites** and truncates. Not to be
-confused with [`ms gen-man --out`](#ms-gen-man), which takes a
+(`0600`)**. An existing FILE is not overwritten on its own: at **Run**
+the GUI asks **Replace it?** (see
+[An existing output file](#an-existing-output-file)), and **Replace** adds
+`--replace` for that one run. Ticking the `--replace` box does the same
+without asking. Without either, `ms` refuses an existing FILE (exit 8).
+Not to be confused with [`ms gen-man --out`](#ms-gen-man), which takes a
 directory.
 
 ## Worked example — phrase → ms1

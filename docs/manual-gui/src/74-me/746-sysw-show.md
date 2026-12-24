@@ -6,6 +6,13 @@ In the subcommand selector the form is titled **Sysw show (read a blob back)**.
 
 > **GUI form:** see [GUI Forms › me › sysw-show](#gui-form-me-sysw-show).
 
+## `--path-stdin` {#me-sysw-show-path-stdin}
+
+Boolean. Read the container's file name from standard input, one line,
+taken as it stands, instead of from the `file` argument. A name `-` then
+means a file named `-`. The form does not draw this flag; it shows the
+`file` field only.
+
 ## Positional `file`
 
 The blob file to read back. Required.

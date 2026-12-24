@@ -1,10 +1,16 @@
 # `mr` — per-tab reference {#tab-mr}
 
-The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.3` (`mr 0.1.0-alpha.3`, per `docs/manual-gui/pinned-upstream.toml`).
+The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.4` (`mr 0.1.0-alpha.4`, per `docs/manual-gui/pinned-upstream.toml`). It reads the `mr1` cards of this release only; an older `mr1` card is refused (see [Older cards](#older-cards)).
 
 ## `mr` is not installed for you {#mr-availability}
 
-mnemonic-refugium is a private repository with no release archive. The constellation installer therefore does **not** install `mr`, and neither does a public `cargo install`. The `mr` tab stays **disabled** until an `mr` that passes the GUI's identity probe is on your `PATH`. The probe asks the binary for `--version` (the first word must be `mr`) and then for `gui-schema` (which must name the CLI `mr`); a binary that fails either is rejected, and the tab's tooltip names the path it found. If `mr` is missing altogether, the tab is disabled and its tooltip prints an install line and notes that `mr` has no release archive yet.
+mnemonic-refugium has no release archive, so the constellation installer does **not** install `mr`. Build it from its tag:
+
+```sh
+cargo install --locked --git https://github.com/bg002h/mnemonic-refugium --tag mr-cli-v0.1.0-alpha.4 mr-cli
+```
+
+The `mr` tab stays **disabled** until an `mr` that passes the GUI's identity probe is on your `PATH`. The probe asks the binary for `--version` (the first word must be `mr`) and then for `gui-schema` (which must name the CLI `mr`); a binary that fails either is rejected, and the tab's tooltip names the path it found. If `mr` is missing altogether, the tab is disabled and its tooltip prints an install line and notes that `mr` has no release archive yet.
 
 ## Subcommand index
 
@@ -27,7 +33,12 @@ The other `mr` verbs (for example `create`, `upgrade`, `root` and `child`) are n
 
 All ten subcommands follow the form scaffolding described in [chapter 31](#first-launch-walkthrough): a subcommand selector with a per-subcommand `?` help-icon, per-flag widgets, an action bar with **Copy command** and **Run**, and an always-on `Preview:` line. None of them accepts slot input.
 
-Every verb takes the card as its `mr1` positional (a repeating positional, one string per row; `mr procedure` takes a procedure name instead, and `mr units` a template name or the card), and every verb has a `--network` dropdown: `main` (the default), `signet`, `testnet` or `regtest`.
+Every verb takes the card as its `mr1` positional (a repeating positional, one string per row; `mr procedure` takes a procedure name instead, and `mr units` a template name or the card), and every verb has a `--network` dropdown: `main`, `signet`, `testnet` or `regtest`.
+
+**You choose the network.** The GUI does not assume mainnet: the field starts
+empty and says *"Choose the network this Refugium is on."*, and **Run** is off
+until you choose, except on `mr procedure` and `mr units`. One choice serves
+every `mr` form; it is saved between runs and always stands in the command.
 
 ## No typed seeds {#mr-no-typed-seeds}
 
@@ -46,4 +57,4 @@ These rows are on `mr verify`, `member`, `address` and `export`. The GUI passes 
 
 ## Pinned versions
 
-The GUI's floor for `mr` is `0.1.0-alpha.3`. The version gate applies to a secret-bearing run only, and it compares the numeric triple (`0.1.0`), so it does not tell the alpha releases apart.
+The GUI's floor for `mr` is `0.1.0-alpha.4`. The version check runs before a **Run** that carries a secret, and the `mr` forms never carry one, so an older `mr` is not refused here: check it with `mr --version`.

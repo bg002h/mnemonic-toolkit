@@ -36,14 +36,12 @@ graphics-stack notes you may need.
 
    The installer installs six CLIs: `mnemonic`, `md`, `ms`, `mk`, `mt` and
    `me` (the last two give the `mt` and `me` tabs). It does **not** install
-   `mr`: mnemonic-refugium is a private repository with no release archive,
-   so the `mr` tab stays disabled until an `mr` that passes the GUI's
-   identity probe is on your `$PATH` (see [the `mr` tab](#mr-availability)).
+   `mr`: mnemonic-refugium has no release archive,
+   so the `mr` tab stays disabled until you build `mr` from its tag
+   (see [the `mr` tab](#mr-availability)).
    A tab whose CLI is missing is greyed out; the other tabs work.
 
-   The installer puts the tags this GUI is built against in place, or
-   newer ones where it has moved ahead (see
-   [When the installer is ahead of the GUI](#installer-ahead)); if you
+   The installer puts the tags this GUI is built against in place; if you
    install the CLIs another way, stay at or above them
    (see [Version pinning](#version-pinning)). Verify with
    `mnemonic --version` etc.
@@ -66,7 +64,7 @@ graphics-stack notes you may need.
 Path A — install from source via `cargo` (recommended pre-v1.0):
 
 ```sh
-cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.72.0 mnemonic-gui
+cargo install --locked --git https://github.com/bg002h/mnemonic-gui --tag mnemonic-gui-v0.73.0 mnemonic-gui
 ```
 
 Always pass `--tag`: without it cargo builds the repository's default

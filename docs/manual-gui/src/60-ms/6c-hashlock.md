@@ -44,7 +44,8 @@ sha256 record whatever your wallet's kind is"* until you pick one.
 - [`--in`](#ms-hashlock-in) — read the preimage plate (`ms1`) from a file
 - [`--random`](#ms-hashlock-random) — 32 random bytes; requires `--out`
 - [`--method`](#ms-hashlock-method) — phrase → preimage method (phrase source only)
-- [`--out`](#ms-hashlock-out) — write the preimage `ms1` to a file, owner-only
+- [`--out`](#ms-hashlock-out) — write the preimage `ms1` to a new file, owner-only
+- [`--replace`](#ms-hashlock-replace) — let `--out` replace an existing file (never with `--random`)
 - [`--json`](#ms-hashlock-json) — one JSON object on stdout, which then carries the secret
 - [`--no-engraving-card`](#ms-hashlock-no-engraving-card) — suppress the stderr card
 - [`--emit-record`](#ms-hashlock-emit-record) — also print a `phrase:` record on the card (phrase source only)
@@ -153,7 +154,15 @@ cheaper to guess.
 ## `--out` {#ms-hashlock-out}
 
 Path widget. Write the preimage `ms1` string to FILE, owner-only. It
-never suppresses stdout.
+never suppresses stdout. An existing FILE is refused (exit 8) unless
+`--replace` is set; see [An existing output file](#an-existing-output-file).
+
+## `--replace` {#ms-hashlock-replace}
+
+Boolean. Let `--out` replace an existing file; the old contents are gone.
+It needs `--out`. It cannot be used with `--random` (exit 64): a random
+preimage is never written over a file, because the one written over could
+not be made again.
 
 ## `--json` {#ms-hashlock-json}
 

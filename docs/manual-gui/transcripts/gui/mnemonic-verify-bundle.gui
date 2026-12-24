@@ -23,7 +23,7 @@
   --md1                     text  (required, repeating) -> <empty>
   --bundle-json             path  -> <empty> [browse:open]
   --json                    checkbox  -> [ ] off
-  --multisig-path-family    dropdown[bip48,bip87]  -> bip48
+  --multisig-path-family    dropdown[bip48,bip87]  -> bip48 [disabled]
   --privacy-preserving      checkbox  -> [ ] off
   --threshold               number  -> <unset> [disabled]
   --no-auto-repair          checkbox  -> [ ] off

@@ -2,5 +2,7 @@
   --language  dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --json      checkbox  -> [ ] off
   --in        path  -> <empty> [browse:open]
+  --out       path(stdio)  -> <empty> [browse:save]
+  --replace   checkbox  -> [ ] off
   ms1         positional  (secret) -> <shown> [load]
   [ Run ]

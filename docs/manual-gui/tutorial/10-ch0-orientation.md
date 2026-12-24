@@ -13,12 +13,14 @@ captures these shots renders the app's own frame only, so what you see
 below the top heading is exactly what the app draws). The window has
 four regions, top to bottom:
 
-- **The tab strip.** A `mnemonic-gui` heading, then one button per
-  constellation CLI: `mnemonic`, `md`, `ms`, `mk`. The active tab is
+- **The tab strip.** First a line for experts: *"For experts. This
+  program is a set of forms for the mnemonic command-line tools. To
+  make, use or restore a wallet, use Refugium Wallet instead."* Then a
+  `mnemonic-gui` heading and one button per constellation CLI:
+  `mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me`. The active tab is
   marked with `◀`. Every journey in this book stays on the `mnemonic`
-  tab. A CLI missing from your `$PATH` would render greyed out; in this
-  book all four are present.
-- **The subcommand row.** A `Pinned: mnemonic 0.111.0` label, the
+  tab. A CLI missing from your `$PATH` would render greyed out.
+- **The subcommand row.** A `Pinned: mnemonic 0.113.0` label, the
   **subcommand** ComboBox (the drop-down that selects `bundle`,
   `convert`, `export-wallet`, `restore`, and so on), and a `?`
   help-icon that deep-links into the reference manual.
@@ -36,7 +38,7 @@ four regions, top to bottom:
 The orientation shot at the end of this chapter is the fresh
 application on launch, sitting on the `mnemonic` tab with `bundle`
 selected. This is the **demo-seed baseline**: the form arrives
-pre-filled with `--network mainnet`, `--template bip84`, `--language
+pre-filled with `--network mainnet`, `--scheme bip84`, `--language
 english`, `--account 0`, and one empty Xpub slot row — the reproducible
 starting state every capture in this book begins from. Journey 1
 mutates exactly this form.
@@ -66,7 +68,7 @@ bytes; read the screenshot for what the panel looks like in the app.
 
 ## Why the outputs are reproducible
 
-The book pins a single **tier**: the `Pinned: mnemonic 0.111.0` line you
+The book pins a single **tier**: the `Pinned: mnemonic 0.113.0` line you
 see in every shot is the command-line release the GUI was built
 against. The capture harness refuses to render or run a single step
 unless every spawned CLI reports that exact version — a wrong-tier
@@ -156,7 +158,7 @@ confirm modal, the `argv:` echo, or the saved session state.
 The `Preview:` line and the post-run `argv:` line show the app's **real
 argument vector**, including flags the form fills in for you as
 defaults. So a run may echo `--network mainnet --language english
---template …` even when you only touched one field — those are the
+--scheme …` even when you only touched one field — those are the
 form's materialised defaults, not something you typed. The shell
 examples in `Examples.pdf` write the shortest command that works and
 omit such defaults; the GUI is explicit about them. When a journey's
@@ -186,9 +188,9 @@ journeys build on. Turn the page to Journey 1 to fill it in.
 
 The launch window on the `mnemonic` tab, `bundle` selected — the
 demo-seed baseline described above, captured before any field is
-touched. The form already carries `--network mainnet`, `--template
+touched. The form already carries `--network mainnet`, `--scheme
 bip84`, `--language english`, and `--account 0`; the `Preview:` line
-reads `mnemonic bundle --network mainnet --template bip84 --language
+reads `mnemonic bundle --network mainnet --scheme bip84 --language
 english`; the output panel shows `(no run yet)`. Journey 1 starts here.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-ch0-00-orientation-form.png)

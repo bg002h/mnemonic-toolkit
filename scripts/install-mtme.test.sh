@@ -26,7 +26,7 @@ echo "[install-mtme.test] $REAL_SH"
 # ── version_of, signing_keys, trusted_keys: the real functions ───────────
 eval "$(sed -n '/^version_of() {/,/^}/p; /^version_ge() {/,/^}/p; /^signing_keys() {/,/^}/p; /^trusted_keys() {/,/^}/p' "$REAL_SH")"
 for row in mnemonic-toolkit-v0.111.0=0.111.0 descriptor-mnemonic-md-cli-v0.24.0=0.24.0 \
-           mnemonic-gui-v0.72.0=0.72.0 mt-cli-v0.5.0=0.5.0 v0.16.0=0.16.0 \
+           mnemonic-gui-v0.73.0=0.73.0 mt-cli-v0.5.0=0.5.0 v0.16.0=0.16.0 \
            mr-cli-v0.1.0-alpha.2=0.1.0-alpha.2; do
     got=$(version_of "${row%%=*}")
     if [ "$got" = "${row#*=}" ]; then ok "version_of ${row%%=*} = $got"

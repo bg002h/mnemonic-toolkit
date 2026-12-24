@@ -21,7 +21,7 @@ positional — an `ms1` is single-chunk by codex32 specification (HRP
 - [`--ms1`](#ms-repair-ms1) — the `ms1` string to repair (`-` reads stdin; secret-bearing; or use `--in`)
 - [`--json`](#ms-repair-json) — emit a single JSON envelope on stdout instead of the text report
 - [`--in`](#ms-repair-in) — read the `ms1` string from a file
-- [`--out`](#ms-repair-out) — write the artifact to a file (owner-only `0600`, overwrites)
+- [`--out`](#ms-repair-out) — write the artifact to a new file (owner-only `0600`)
 
 ## `--ms1` {#ms-repair-ms1}
 
@@ -54,10 +54,11 @@ grey out, because the CLI refuses `--in` alongside them.
 ## `--out` {#ms-repair-out}
 
 Path widget. Write the canonical artifact to FILE, **owner-only
-(`0600`)** — the mode is set on the open file, so an existing `0644`
-target is tightened too. It **overwrites** and truncates. Not to be
-confused with [`ms gen-man --out`](#ms-gen-man), which takes a
-directory.
+(`0600`)**. An existing FILE is replaced only with `--replace`: at
+**Run** the GUI asks **Replace it?**, and **Replace** adds the flag for that
+run; the `--replace` box does the same without asking (see
+[An existing output file](#an-existing-output-file)). Not to be confused
+with [`ms gen-man --out`](#ms-gen-man), which takes a directory.
 
 ## Exit codes
 

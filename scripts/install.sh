@@ -68,7 +68,7 @@ component_info() {
             echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.16.0|me|"
             ;;
         mnemonic-gui)
-            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.72.0|mnemonic-gui|"
+            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.73.0|mnemonic-gui|"
             ;;
         *)
             return 1
