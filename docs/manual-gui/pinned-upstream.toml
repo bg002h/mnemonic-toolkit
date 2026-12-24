@@ -200,7 +200,7 @@ me-tag-implied      = "v0.16.0"
 # newer than [manual-gui]'s. Delete this table (and that section) when the
 # GUI re-pins.
 [installer-ahead]
-toolkit-tag-implied = "mnemonic-toolkit-v0.112.0"
+toolkit-tag-implied = "mnemonic-toolkit-v0.113.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.25.0"
 ms-cli-tag-implied  = "ms-cli-v0.26.0"
 mk-cli-tag-implied  = "mk-cli-v0.21.0"
