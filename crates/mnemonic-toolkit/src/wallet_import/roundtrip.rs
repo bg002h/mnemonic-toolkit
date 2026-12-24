@@ -339,14 +339,17 @@ pub(crate) fn show_strings(value: &mut Value) {
 /// dictionary words has no valid checksum and is no secret.
 fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
+    use zeroize::Zeroizing;
     if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
         return true;
     }
-    let joined: String = text
-        .chars()
-        .filter(|c| !c.is_whitespace() && !"-,\"'`".contains(*c))
-        .collect::<String>()
-        .to_lowercase();
+    // The text may be a secret: every working copy of it is wiped.
+    let mut joined = Zeroizing::new(String::with_capacity(2 * text.len()));
+    joined.extend(
+        text.chars()
+            .filter(|c| !c.is_whitespace() && !"-,\"'`".contains(*c))
+            .flat_map(char::to_lowercase),
+    );
     let run_of = |s: &str, set: &str| s.chars().take_while(|c| set.contains(*c)).count();
     let hex_run = joined
         .split(|c: char| !c.is_ascii_hexdigit())
@@ -358,16 +361,21 @@ fn reads_as_secret(text: &str) -> bool {
     if hex_run || ms1 {
         return true;
     }
-    let words: Vec<String> = text
+    let words: Vec<Zeroizing<String>> = text
         .split(|c: char| !c.is_alphabetic())
         .filter(|w| !w.is_empty())
-        .map(|w| w.nfkd().collect::<String>().to_lowercase())
+        .map(|w| Zeroizing::new(w.nfkd().flat_map(char::to_lowercase).collect()))
         .collect();
-    let valid = |lang: bip39::Language, phrase: &[String]| {
+    let valid = |lang: bip39::Language, phrase: &[Zeroizing<String>]| {
         phrase.iter().all(|w| lang.find_word(w).is_some()) && {
-            let phrase = zeroize::Zeroizing::new(phrase.join(" "));
-            bip39::Mnemonic::parse_in(lang, phrase.as_str()).is_ok()
-                || crate::electrum::validate_seed_version(&phrase).is_ok()
+            let mut text = Zeroizing::new(String::with_capacity(512));
+            for word in phrase {
+                text.push_str(word);
+                text.push(' ');
+            }
+            let phrase = text.trim_end();
+            bip39::Mnemonic::parse_in(lang, phrase).is_ok()
+                || crate::electrum::validate_seed_version(phrase).is_ok()
         }
     };
     words.len() >= 20
