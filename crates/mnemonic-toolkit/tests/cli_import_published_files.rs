@@ -794,6 +794,60 @@ fn sparrow_export_has_only_the_fields_that_sparrow_writes() {
     }
 }
 
+// ---- Bitcoin Core: `listdescriptors` ---------------------------------------
+
+/// Bitcoin Core 31.1 (regtest), `createwallet`, `encryptwallet`,
+/// `listdescriptors`: encrypting makes a new seed, and the old descriptors stay,
+/// inactive and without `internal`. The addresses are Core's own: the first
+/// `getnewaddress legacy` and `getnewaddress bech32` after it, and
+/// `deriveaddresses` for the old legacy descriptor.
+#[test]
+fn core_wallet_encrypted_after_creation_is_read() {
+    let file = published("bitcoin-core/encrypted-after-creation.json");
+    let first = |d: &str| address(d, bitcoin::Network::Regtest, 0, 0);
+    let (all, stderr) = descriptors(&file, &["--network", "regtest"]);
+    assert_eq!(all.len(), 8, "{all:?}");
+    assert_eq!(first(&all[0]), "n37tHRtCydnZ6hdD1zgTLCHio7aWRDsHsw");
+    assert_eq!(first(&all[1]), "mo7daTFZKhVsQmHj48vw654Y7UQom2vftx");
+    assert!(
+        stderr.contains("4 inactive receive/change pair(s)"),
+        "{stderr}"
+    );
+    for select in ["active-receive", "active-change"] {
+        let args = ["--network", "regtest", "--select-descriptor", select];
+        let (d, stderr) = descriptors(&file, &args);
+        assert_eq!(d.len(), 4, "{select}: {d:?}");
+        assert!(d.iter().all(|d| d.contains("[a301b18c/")), "{d:?}");
+        assert_eq!(first(&d[3]), "bcrt1q40ujchvnnk3mt5tr8h5kxxvwj3wf7h4es4zq54");
+        assert!(!stderr.contains("inactive"), "{stderr}");
+    }
+}
+
+/// An inactive entry that the import cannot read stops `all`, not the active
+/// ones. The entry is the one of Bitcoin Core's `wallet_listdescriptors.py`.
+#[test]
+fn core_active_selection_is_not_stopped_by_an_inactive_entry() {
+    let text =
+        std::fs::read_to_string(published("bitcoin-core/encrypted-after-creation.json")).unwrap();
+    let mut wallet: Value = serde_json::from_str(&text).unwrap();
+    wallet["descriptors"].as_array_mut().unwrap().insert(0, serde_json::json!({
+        "active": false,
+        "desc": "combo(0227d85ba011276cf25b51df6a188b75e604b38770a462b2d0e9fb2fc839ef5d3f)#np574htj",
+        "timestamp": 1296688602
+    }));
+    let (_d, file) = temp_file(&wallet.to_string());
+    let (code, _, stderr) = import(&file, &["--network", "regtest"]);
+    assert_eq!(code, 2, "{stderr}");
+    let select = [
+        "--network",
+        "regtest",
+        "--select-descriptor",
+        "active-receive",
+    ];
+    let (d, _) = descriptors(&file, &select);
+    assert_eq!(d.len(), 4, "{d:?}");
+}
+
 // ---- BIP-129: Sparrow's `Bip129Test` records -------------------------------
 
 /// Sparrow's `multisig-1.bsms` gives the first address that the record states.

@@ -1389,7 +1389,13 @@ electrum|jade|sparrow|specter>"
 
     let mut parsed: Vec<ParsedImport> = match format_str {
         "bsms" => BsmsParser::parse(&blob, stderr)?,
-        "bitcoin-core" => BitcoinCoreParser::parse(&blob, stderr)?,
+        "bitcoin-core" => {
+            let active_only = matches!(
+                parse_select(&args.select_descriptor)?,
+                SelectDescriptor::ActiveReceive | SelectDescriptor::ActiveChange
+            );
+            crate::wallet_import::bitcoin_core::parse_entries(&blob, active_only, stderr)?
+        }
         "coldcard" => ColdcardParser::parse(&blob, stderr)?,
         "coldcard-multisig" => ColdcardMultisigParser::parse(&blob, stderr)?,
         "descriptor" => DescriptorParser::parse(&blob, stderr)?,
