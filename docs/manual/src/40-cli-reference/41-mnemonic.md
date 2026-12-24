@@ -1270,8 +1270,8 @@ would be REFUSED before the command line was parsed.
 
 Expected output (one block per cosigner; final `result: ok`):
 
-```{.text include="41-inheritance.out" lines="5-28"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 5-28 at build
+```{.text include="41-inheritance.out" lines="5-31"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 5-31 at build
 ```
 
 Per SPEC §5.8 emission rule (v0.21.0+), descriptor mode populates
@@ -1394,6 +1394,12 @@ Every card is compared by what it decodes to. A string in capitals (as in a QR
 code) or with spaces is the same card. An `ms1` whose letters differ and that
 holds the same seed says `ms1_entropy_match: ok ms1 holds the same seed
 (written differently)`.
+
+The row `mk1_wallet_match` (`mk1_wallet_match[i]` for each cosigner) compares
+the wallet a key card names, the policy id stub in the `mk1`, with this wallet.
+One key can stand in two wallets, and the other wallet's key card then has the
+right key, fingerprint and path. It fails this row (exit 1) with both stubs:
+look for this wallet's own key card, or make the cards again.
 
 ### A mismatch, and an `md1` card of another version
 

@@ -283,6 +283,11 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
       "detail": "path matches"
     },
     {
+      "name": "mk1_wallet_match",
+      "passed": true,
+      "detail": "the key card (mk1) names this wallet"
+    },
+    {
       "name": "md1_decode",
       "passed": true,
       "detail": "decoded successfully"
@@ -325,7 +330,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 
 | Field | Type | Semantics |
 |---|---|---|
-| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
+| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `mk1_wallet_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
 | `passed` | `bool` | check outcome |
 | `detail` | `String` | one-line human summary |
 | `expected` | `Option<String>` | string-mismatch expected (omitted if `None`) |

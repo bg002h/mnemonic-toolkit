@@ -39,7 +39,7 @@ fn bundle_json_schema_field_order() {
 }
 
 #[test]
-fn verify_bundle_json_emits_10_checks_in_spec_order() {
+fn verify_bundle_json_emits_11_checks_in_spec_order() {
     let fixture =
         std::fs::read_to_string("tests/vectors/v0_1/bip84-mainnet.txt").expect("fixture exists");
     let ms1 = fixture
@@ -90,10 +90,9 @@ fn verify_bundle_json_emits_10_checks_in_spec_order() {
     assert_eq!(v["schema_version"], "4");
     assert_eq!(v["result"], "ok");
     let checks = v["checks"].as_array().expect("checks is an array");
-    // 10, not 9: `md1_origin_match` joined the md1 rows -- nothing had been
-    // comparing the key ORIGIN, which is how a dropped `--slot @N.path=` could
-    // still report `result: ok`.
-    assert_eq!(checks.len(), 10, "10 checks emitted (SPEC §2.2)");
+    // 11: the SPEC §2.2 rows, `md1_origin_match` (the key ORIGIN) and
+    // `mk1_wallet_match` (the wallet that the key card names).
+    assert_eq!(checks.len(), 11, "11 checks emitted (SPEC §2.2)");
     let names: Vec<&str> = checks.iter().map(|c| c["name"].as_str().unwrap()).collect();
     assert_eq!(
         names,
@@ -104,6 +103,7 @@ fn verify_bundle_json_emits_10_checks_in_spec_order() {
             "mk1_xpub_match",
             "mk1_fingerprint_match",
             "mk1_path_match",
+            "mk1_wallet_match",
             "md1_decode",
             "md1_wallet_policy",
             "md1_xpub_match",

@@ -193,7 +193,7 @@ A canonical BIP-84 single-sig bundle from the public abandon test mnemonic (`aba
 Cross-card binding (verifiable from the captured transcripts):
 
 - The engraving-card identifiers print as `# ms1: 1c017 / # mk1: 1c017 / # md1: 1c01`. The two formats use different bit-lengths of the same `policy_id` stub (md1 emits 16 bits = 4 hex; mk1/ms1 emit 20 bits = 5 hex, both via `bundle.rs::build_unified_card`), but the leading 16 bits `1c01` are shared across all three. (For a multisig bundle the shared prefix is the leading 15 bits; see §IV.2.) That common prefix is the bundle-level binding — cards from a different bundle would not all share it.
-- `mnemonic verify-bundle` against this triple, with the original `--slot @0.phrase=abandon...about`, produces the ten-line `ok` log at `transcripts/mnemonic-verify-bundle-bip84-abandon.cmd`/`.out`.
+- `mnemonic verify-bundle` against this triple, with the original `--slot @0.phrase=abandon...about`, produces the `ok` log of eleven rows at `transcripts/mnemonic-verify-bundle-bip84-abandon.cmd`/`.out`.
 
 A reader who later wants to confirm a recovered set of cards belongs together re-runs the same `verify-bundle` invocation; the cross-binding (xpub, fingerprint, origin path, md1 wallet-policy) all surface as named checks, and the `result: ok` last line is the green light for spending.
 

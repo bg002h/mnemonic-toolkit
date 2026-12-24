@@ -142,3 +142,50 @@ fn an_ms1_of_another_seed_still_fails() {
     assert_eq!(code, 1, "{stdout}");
     assert!(stdout.contains("ms1_entropy_match: fail"), "{stdout}");
 }
+
+/// The same two keys in the other order are another `wsh(multi)` wallet. Its
+/// key cards hold the right keys and paths; only the wallet they name differs.
+#[test]
+fn key_cards_of_another_wallet_fail() {
+    let ab = bundle(MULTI, &[SEED_A, SEED_B], "policy");
+    let ba = bundle(MULTI, &[SEED_B, SEED_A], "policy");
+    let mixed = Cards {
+        ms1: ab.ms1.clone(),
+        mk1: vec![ba.mk1[1].clone(), ba.mk1[0].clone()],
+        md1: ab.md1.clone(),
+    };
+    let (code, stdout, stderr) = run(&verify(MULTI, &[SEED_A, SEED_B], &mixed));
+    assert_eq!(code, 1, "{stdout}\n{stderr}");
+    assert!(stdout.contains("result: mismatch"), "{stdout}");
+    for i in 0..2 {
+        assert!(
+            stdout.contains(&format!("mk1_wallet_match[{i}]: fail")),
+            "{stdout}"
+        );
+    }
+
+    // Single-sig: the same key and path, for another wallet.
+    let mut mixed = bundle(SINGLE, &[SEED_A], "policy");
+    let refs: Vec<&str> = mixed.mk1[0].iter().map(String::as_str).collect();
+    let mut card = mk_codec::decode(&refs).unwrap();
+    card.policy_id_stubs = vec![[0xde, 0xad, 0xbe, 0xef]];
+    mixed.mk1 = vec![mk_codec::encode(&card).unwrap()];
+    let (code, stdout, stderr) = run(&verify(SINGLE, &[SEED_A], &mixed));
+    assert_eq!(code, 1, "{stdout}\n{stderr}");
+    assert!(stdout.contains("mk1_wallet_match: fail"), "{stdout}");
+}
+
+/// Key cards made with the wallet's template card name the same wallet by its
+/// template: they stay good beside its policy card.
+#[test]
+fn key_cards_of_this_wallets_template_pass() {
+    let policy = bundle(MULTI, &[SEED_A, SEED_B], "policy");
+    let template = bundle(MULTI, &[SEED_A, SEED_B], "template");
+    let mixed = Cards {
+        ms1: policy.ms1.clone(),
+        mk1: template.mk1.clone(),
+        md1: policy.md1.clone(),
+    };
+    let (code, stdout, stderr) = run(&verify(MULTI, &[SEED_A, SEED_B], &mixed));
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+}

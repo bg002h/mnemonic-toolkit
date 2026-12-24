@@ -91,7 +91,7 @@ Each surfaces as a distinct `mk1_decode[i]` `detail` and `decode_error` (`verify
 
 **Precedence: `XpubNotInPolicy > DecodeFailed > NotSupplied`** (`verify_bundle.rs::emit_multisig_checks`, enforced by the two-pass algorithm at `verify_bundle.rs::emit_multisig_checks`). The first pass attempts xpub-based mapping; surplus successfully-decoded cards with no matching slot promote a `NotSupplied` slot to `XpubNotInPolicy`. The second pass assigns `DecodeFailed` to remaining unfilled slots. The ordering matters because a single forensic message should describe the most-actionable failure: an `XpubNotInPolicy` finding tells the user "this card is from a different wallet" — strictly more diagnostic than "you forgot a card."
 
-The three dependent checks (`mk1_xpub_match[i]` / `mk1_fingerprint_match[i]` / `mk1_path_match[i]`) cascade-skip with `passed: true, decode_error: "skipped: mk1[{i}] decode failed"` (`verify_bundle.rs::emit_multisig_checks`) — vacuous-skip because no oracle is available.
+The four dependent checks (`mk1_xpub_match[i]` / `mk1_fingerprint_match[i]` / `mk1_path_match[i]` / `mk1_wallet_match[i]`, which compares the card's policy id stub) cascade-skip with `passed: true, decode_error: "skipped: mk1[{i}] decode failed"` (`verify_bundle.rs::emit_multisig_checks`) — vacuous-skip because no oracle is available.
 
 ## Invariant 5 — BIP-388 distinct-key enforcement
 

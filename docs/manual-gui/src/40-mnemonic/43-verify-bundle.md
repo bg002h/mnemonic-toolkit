@@ -532,7 +532,7 @@ multisig). The slot editor renders identically.
 6. Click **Run**. The run-confirm modal appears (the `@0.phrase=`
    slot row is secret-class). Click **Run** in the modal.
 
-The output panel renders the SPEC §5.4 9-element check schema on
+The output panel renders the SPEC §5.4 check schema, 11 rows here, on
 stdout (one line per named check, format `<name>: ok|fail [detail]`,
 plus a final `result: ok|mismatch` line):
 
@@ -543,6 +543,7 @@ mk1_decode: ok decoded successfully
 mk1_xpub_match: ok xpub matches
 mk1_fingerprint_match: ok fingerprint matches
 mk1_path_match: ok path matches
+mk1_wallet_match: ok the key card (mk1) names this wallet
 md1_decode: ok decoded successfully
 md1_wallet_policy: ok wallet-policy mode confirmed
 md1_xpub_match: ok 65-byte xpub matches expected
@@ -553,9 +554,9 @@ result: ok
 (Note: a single-sig bundle's wire format is 2 mk1 strings + 3
 md1 strings — the multi-string serialization is one card per
 output line in `mnemonic bundle`'s stdout, but the verifier's
-9-element check schema operates per-named-check, NOT per-string.
+check schema operates per-named-check, NOT per-string.
 Multisig invocations use the per-cosigner-interleaved
-`6N + 3` schema variant per `verify_bundle.rs::run_multisig`.)
+`7N + 4` schema variant per `verify_bundle.rs::run_multisig`.)
 
 A real bundle that has drifted from its master (passphrase typo,
 wrong template, wrong account index) reports `fail` on the

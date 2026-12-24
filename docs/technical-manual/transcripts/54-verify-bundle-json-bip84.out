@@ -33,6 +33,11 @@
       "detail": "path matches"
     },
     {
+      "name": "mk1_wallet_match",
+      "passed": true,
+      "detail": "the key card (mk1) names this wallet"
+    },
+    {
       "name": "md1_decode",
       "passed": true,
       "detail": "decoded successfully"

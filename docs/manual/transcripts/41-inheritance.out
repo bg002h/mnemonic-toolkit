@@ -9,18 +9,21 @@ mk1_decode[0]: ok cosigner[0] mk1 decoded
 mk1_xpub_match[0]: ok cosigner[0] xpub matches
 mk1_fingerprint_match[0]: ok cosigner[0] fingerprint matches
 mk1_path_match[0]: ok cosigner[0] path matches
+mk1_wallet_match[0]: ok cosigner[0] the key card (mk1) names this wallet
 ms1_decode[1]: ok cosigner[1] ms1 decoded
 ms1_entropy_match[1]: ok cosigner[1] ms1 byte-identical
 mk1_decode[1]: ok cosigner[1] mk1 decoded
 mk1_xpub_match[1]: ok cosigner[1] xpub matches
 mk1_fingerprint_match[1]: ok cosigner[1] fingerprint matches
 mk1_path_match[1]: ok cosigner[1] path matches
+mk1_wallet_match[1]: ok cosigner[1] the key card (mk1) names this wallet
 ms1_decode[2]: ok cosigner[2] ms1 decoded
 ms1_entropy_match[2]: ok cosigner[2] ms1 byte-identical
 mk1_decode[2]: ok cosigner[2] mk1 decoded
 mk1_xpub_match[2]: ok cosigner[2] xpub matches
 mk1_fingerprint_match[2]: ok cosigner[2] fingerprint matches
 mk1_path_match[2]: ok cosigner[2] path matches
+mk1_wallet_match[2]: ok cosigner[2] the key card (mk1) names this wallet
 md1_decode: ok decoded successfully
 md1_wallet_policy: ok wallet-policy mode confirmed
 md1_xpub_match: ok all 3 pubkeys match expected (multiset) and decoded policy (tree + use-site path) matches

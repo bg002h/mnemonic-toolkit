@@ -31,10 +31,10 @@ const MULTI_MD1_ORIGIN: &[&str] = &[
     "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 const MULTI_MK1: &[&str] = &[
-    "mk1qpfw9tpqqspyhz46hd9c4w4mhp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6ekwcd6phwst0a5u",
-    "mk1qpfw9tpp9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cye0xytwug8tuvx29stjumlc4fwgpyujvu593",
-    "mk1qpfw92pqqspyhz46hd9c4w4m9pj9qps8qjyty8k08pch6zv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdpw2er454nss4mwzzcr",
-    "mk1qpfw92pp8mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu36g9z6qcur7zmg7rpd6h6",
+    "mk1qpvtp2pqqspx9s4wte3v9tj7hp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6dzlls4df6anssgf",
+    "mk1qpvtp2pp9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cye0xytwug8tuvx29f2u5dzg7d8dqttrs2esf",
+    "mk1qpvtptpqqspx9s4wte3v9tj79pj9qps8qjyty8k08pch6zv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdpw2dhynguuwpkka0yk",
+    "mk1qpvtptpp8mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu3l0zldysl9xhvv8820dqu",
 ];
 const MULTI_MS1: &[&str] = &[
     "ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6",
