@@ -154,3 +154,83 @@ fn setup_file_refusal_does_not_repeat_a_private_key() {
         assert!(stderr.contains("private key"), "{stderr}");
     }
 }
+
+/// What a person may have written into a setup file: a phrase, a raw key.
+const PHRASE: &str = "dummyseed zebra zone zoo dummypass";
+const HEX_KEY: &str = "e8f32e723decf4051aefac8e2c93c9c5b214313817cdb01a1494b917c8436b35";
+
+/// The setup file as it is, and inside a Jade reply.
+fn setup_file_and_jade_reply(text: &str) -> [(&'static str, String); 2] {
+    let reply = json!({"id": "1", "multisig_name": "w", "multisig_file": text});
+    [
+        ("setup file", text.to_string()),
+        ("jade", reply.to_string()),
+    ]
+}
+
+/// A comment is not shown in the diff, whatever it says; the known lines are.
+#[test]
+fn setup_file_comment_is_left_out_of_the_diff() {
+    let text = fixture("coldcard-ms-2of3-p2wsh-with-xfp.txt");
+    for secret in [PHRASE, HEX_KEY] {
+        for (what, file) in setup_file_and_jade_reply(&format!("# {secret}\n{text}")) {
+            for extra in [&[][..], &["--json"][..]] {
+                let (code, stdout, stderr) = import(what, &file, extra);
+                assert_eq!(code, 0, "{what}: {stderr}");
+                assert!(!stdout.contains(secret), "{what}: {stdout}");
+                assert!(!stderr.contains(secret), "{what}: {stderr}");
+                if !extra.is_empty() {
+                    assert!(stdout.contains("(left out)"), "{what}");
+                    assert!(stdout.contains("Policy: 2 of 3"), "{what}");
+                    assert!(stderr.contains("which may be private"), "{what}: {stderr}");
+                }
+            }
+        }
+    }
+}
+
+/// A refusal names the line or the cosigner and the kind of fault, not the text.
+#[test]
+fn setup_file_refusals_do_not_repeat_the_line() {
+    let text = fixture("coldcard-ms-2of3-p2wsh-with-xfp.txt");
+    let key = text.find(": xpub").unwrap() + 2;
+    let end = key + text[key..].find('\n').unwrap();
+    let instead = |label: &str, value: &str| {
+        let at = text.find(&format!("\n{label}:")).unwrap() + 1;
+        let end = at + text[at..].find('\n').unwrap();
+        format!("{}{label}: {value}{}", &text[..at], &text[end..])
+    };
+    for secret in [PHRASE, HEX_KEY] {
+        let files = [
+            (
+                "cosigner",
+                format!("{}{secret}{}", &text[..key], &text[end..]),
+            ),
+            ("bare line", format!("{text}{secret}\n")),
+            ("bare first line", format!("{secret}\n{text}")),
+            ("unknown header", format!("{text}{secret}: 1\n")),
+            ("Policy", instead("Policy", secret)),
+            ("Format", instead("Format", secret)),
+            ("Derivation", instead("Derivation", secret)),
+            ("XFP", instead("XFP", secret)),
+            ("Sorted", format!("Sorted: {secret}\n{text}")),
+        ];
+        for (place, file) in files {
+            for (what, file) in setup_file_and_jade_reply(&file) {
+                for extra in [&[][..], &["--json"][..]] {
+                    let what = format!("{what}, {place}");
+                    let (code, stdout, stderr) = import(&what, &file, extra);
+                    assert_eq!((code, stdout.as_str()), (2, ""), "{what}: {stderr}");
+                    let repeated = [secret, "DUMMYSEED", "zebra", "ZEBRA"]
+                        .iter()
+                        .any(|s| stderr.contains(s));
+                    assert!(!repeated, "{what}: {stderr}");
+                    assert!(
+                        stderr.contains("line ") || stderr.contains("cosigner"),
+                        "{what}: {stderr}"
+                    );
+                }
+            }
+        }
+    }
+}

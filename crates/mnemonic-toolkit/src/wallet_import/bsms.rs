@@ -312,8 +312,13 @@ fn check_path_restrictions(descriptor: &str, line: &str) -> Result<(), ToolkitEr
     if known {
         return Ok(());
     }
+    // Shown only when it is written like paths; it may be anything else.
+    let limit = match limit.chars().all(|c| "0123456789/*,;<>'h ".contains(c)) {
+        true => format!("`{limit}`"),
+        false => "something that is not a list of paths".to_string(),
+    };
     Err(ToolkitError::ImportWalletParse(format!(
-        "import-wallet: bsms: parse error: line 3 limits the wallet to `{limit}`, which is not \
+        "import-wallet: bsms: parse error: line 3 limits the wallet to {limit}, which is not \
          among the paths of its descriptor (`/**` is `/0/*` and `/1/*`), so its cards would \
          watch other addresses and nothing was made. Ask the coordinator for a record without \
          that limit, or for a descriptor that writes the paths out"

@@ -199,7 +199,7 @@ fn setup_file_sorted_line_is_read_as_jade_reads_it() {
     );
     assert_eq!((code, stdout.as_str()), (2, ""), "{stderr}");
     assert!(
-        stderr.contains("line 7: `Sorted:` must be `True` or `False`, got `Maybe`"),
+        stderr.contains("line 7: `Sorted:` must be `True` or `False`") && !stderr.contains("Maybe"),
         "{stderr}"
     );
     let (_d, twice) = edited(
@@ -517,5 +517,6 @@ fn bsms_record_for_other_paths_stops_by_name() {
     let (_d, file) = edited("sparrow/bsms-multisig-1.bsms", "/0/*,/1/*", "receive only");
     let (code, _, stderr) = import(&file, &["--network", "mainnet"]);
     assert_eq!(code, 2, "{stderr}");
-    assert!(stderr.contains("`receive only`"), "{stderr}");
+    assert!(stderr.contains("not a list of paths"), "{stderr}");
+    assert!(!stderr.contains("receive only"), "{stderr}");
 }

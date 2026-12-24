@@ -19,6 +19,7 @@
 //! normalizes any cosmetic differences in the descriptor body (whitespace,
 //! checksum hash itself) while preserving key payload + origin annotation.
 
+use crate::cmd::xpub_search::address_of_seed::private_key_re;
 use crate::error::ToolkitError;
 use miniscript::descriptor::checksum::Engine as ChecksumEngine;
 use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
@@ -251,8 +252,9 @@ const PUBLIC_FIELDS: &[&str] = &[
 
 /// A copy of a wallet file that may be shown, and whether anything was left out
 /// of it. JSON is written again from its parsed form, so that not even a field
-/// that is written twice comes through as it stood; a line of another text, or
-/// of a string, that holds a private key is left out.
+/// that is written twice comes through as it stood; a string in it that holds a
+/// private key is left out. Any other text, and Jade's `multisig_file`, is a
+/// multisig setup file, of which only the lines of a known form are kept.
 pub(crate) fn public_copy(text: &str) -> (String, bool) {
     let mut left_out = false;
     let copy = match serde_json::from_str::<Value>(text) {
@@ -260,7 +262,7 @@ pub(crate) fn public_copy(text: &str) -> (String, bool) {
             hide_private(&mut value, &mut left_out);
             serde_json::to_string_pretty(&value).map_or_else(|_| LEFT_OUT.into(), |s| s + "\n")
         }
-        Err(_) => hide_private_lines(text, &mut left_out),
+        Err(_) => known_setup_lines(text, &mut left_out),
     };
     (copy, left_out)
 }
@@ -269,7 +271,9 @@ fn hide_private(value: &mut Value, left_out: &mut bool) {
     match value {
         Value::Object(fields) => {
             for (name, v) in fields.iter_mut() {
-                if PUBLIC_FIELDS.contains(&name.as_str()) || is_cosigner_name(name) {
+                if let ("multisig_file", Value::String(s)) = (name.as_str(), &mut *v) {
+                    *s = known_setup_lines(s, left_out);
+                } else if PUBLIC_FIELDS.contains(&name.as_str()) || is_cosigner_name(name) {
                     hide_private(v, left_out);
                 } else if !matches!(v, Value::Null | Value::Bool(_)) {
                     *v = Value::String(LEFT_OUT.into());
@@ -278,7 +282,10 @@ fn hide_private(value: &mut Value, left_out: &mut bool) {
             }
         }
         Value::Array(items) => items.iter_mut().for_each(|v| hide_private(v, left_out)),
-        Value::String(s) => *s = hide_private_lines(s, left_out),
+        Value::String(s) if private_key_re().is_match(s) => {
+            *s = LEFT_OUT.into();
+            *left_out = true;
+        }
         _ => {}
     }
 }
@@ -288,11 +295,15 @@ fn is_cosigner_name(name: &str) -> bool {
     crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
 }
 
-fn hide_private_lines(text: &str, left_out: &mut bool) -> String {
-    let private = crate::cmd::xpub_search::address_of_seed::private_key_re();
+/// The lines of a setup file that the reader knows, and blank ones; a comment or
+/// any other line is left out, since a person can have written anything there.
+fn known_setup_lines(text: &str, left_out: &mut bool) -> String {
+    use crate::wallet_import::coldcard_multisig::is_known_setup_line;
     text.split_inclusive('\n')
         .map(|line| {
-            if !private.is_match(line) {
+            if line.trim().is_empty()
+                || (is_known_setup_line(line) && !private_key_re().is_match(line))
+            {
                 return line.to_string();
             }
             *left_out = true;
@@ -1128,11 +1139,16 @@ mod tests {
 
     #[test]
     fn unified_diff_nonempty_on_difference() {
-        let d = unified_diff("foo\nbar\n", "foo\nbaz\n");
+        // Lines of a known form; any other line is left out.
+        let d = unified_diff(
+            "Name: a\nPolicy: 1 of 2\nfoo\n",
+            "Name: a\nPolicy: 2 of 2\n",
+        );
         assert!(d.contains("--- input"));
         assert!(d.contains("+++ output"));
-        assert!(d.contains("-bar"));
-        assert!(d.contains("+baz"));
+        assert!(d.contains("-Policy: 1 of 2"));
+        assert!(d.contains("+Policy: 2 of 2"));
+        assert!(d.contains("-(left out)") && !d.contains("foo"));
     }
 
     // ========================================================================
@@ -2183,17 +2199,17 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
 
     #[test]
     fn unified_diff_renders_descriptor_diff() {
-        // Two semantically-different BSMS blobs (different threshold);
+        // Two semantically-different Bitcoin Core files (BSMS prints no diff);
         // diff must contain both `-` and `+` markers.
-        let blob_2of2 = read_fixture("bsms-2line-sortedmulti-2of2.txt");
-        let blob_2of3 = read_fixture("bsms-2line-sortedmulti-2of3.txt");
+        let blob_2of2 = read_fixture("core-bip84-mainnet.json");
+        let blob_2of3 = read_fixture("core-bip86-mainnet.json");
         let a = std::str::from_utf8(&blob_2of2).unwrap();
         let b = std::str::from_utf8(&blob_2of3).unwrap();
         let d = unified_diff(a, b);
         assert!(d.contains("--- input"));
         assert!(d.contains("+++ output"));
-        // The two fixtures differ in cosigner count → diff must contain
-        // descriptor-body change markers.
+        // The two fixtures differ in their descriptors → diff must contain
+        // change markers.
         assert!(d
             .lines()
             .any(|l| l.starts_with('-') && !l.starts_with("---")));

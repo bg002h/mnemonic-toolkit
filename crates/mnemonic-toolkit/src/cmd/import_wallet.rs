@@ -2464,7 +2464,7 @@ fn emit_left_out_notice<E: Write>(stderr: &mut E, original: &str) -> Result<(), 
     }
     writeln!(
         stderr,
-        "notice: import-wallet: the roundtrip diff leaves out the contents of fields that are not read here, which may be private"
+        "notice: import-wallet: the roundtrip diff leaves out fields and lines that are not read here, which may be private"
     )
     .map_err(ToolkitError::Io)
 }
