@@ -356,6 +356,134 @@ fn coldcard_published_setup_files_give_coldcards_wallet() {
     }
 }
 
+// ---- Electrum: `tests/test_storage_upgrade/`, and its script type rule -----
+
+/// Two of Electrum's own wallet files (hardware wallets, no seed inside): the
+/// first receive address is the one that Electrum stored in the same file.
+#[test]
+fn electrum_published_wallets_give_their_stored_first_address() {
+    for (name, head) in [
+        ("client_2_9_3_trezor_singleacc", "pkh("),
+        ("client_3_2_3_ledger_standard_keystore_changes", "wpkh("),
+    ] {
+        let file = published(&format!("electrum/{name}"));
+        let blob: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let (d, _) = descriptors(&file, &["--network", "mainnet"]);
+        assert!(d[0].starts_with(head), "{name}: {}", d[0]);
+        assert_eq!(
+            mainnet_receive(&d[0])[0],
+            blob["addresses"]["receiving"][0].as_str().unwrap(),
+            "{name}"
+        );
+    }
+}
+
+/// Electrum takes the script type from the key's prefix alone
+/// (`electrum/wallet.py:4473` at 397b390d, release 4.9.0:
+/// `self.txin_type = 'p2pkh' if xtype == 'standard' else xtype`). A plain
+/// `tpub` is P2PKH on every path; a path that is usual for another type is
+/// named. The address is Core 31.1's for `pkh` of the key.
+#[test]
+fn electrum_script_type_is_the_keys_not_the_paths() {
+    let wallet = |xpub: &str, path: &str| {
+        let text = serde_json::json!({
+            "seed_version": 59, "wallet_type": "standard", "use_encryption": false,
+            "keystore": {"type": "bip32", "xpub": xpub, "derivation": path,
+                         "root_fingerprint": "0f056943", "label": ""}
+        });
+        let (_d, file) = temp_file(&text.to_string());
+        let (d, stderr) = descriptors(&file, &["--network", "regtest"]);
+        (d[0].clone(), stderr)
+    };
+    let tpub = "tpubDF2rnouQaaYrXF4noGTv6rQYmx87cQ4GrUdhpvXkhtChwQPbdGTi8GA88NUaSrwZBwNsTkC9bFkkC8vDyGBVVAQTZ2AS6gs68RQXtXcCvkP";
+    for (path, usual) in [
+        ("m/84h/1h/0h/0h", Some("P2WPKH")),
+        ("m/49'/1'/0'/0'", Some("P2SH-P2WPKH")),
+        ("m/86h/1h/0h/0h", Some("P2TR")),
+        ("m/44h/1h/0h/0h", None),
+        ("m/0h/1h/2h/3h", None),
+    ] {
+        let (d, stderr) = wallet(tpub, path);
+        assert_eq!(
+            address(&d, bitcoin::Network::Regtest, 0, 0),
+            "mfeiCpRmLDu1qZkax4ZG5trPeUF2PqLDsT",
+            "{path}"
+        );
+        let said = stderr.contains("warning: import-wallet: electrum: the key makes this a P2PKH");
+        assert_eq!(said, usual.is_some(), "{path}: {stderr}");
+        if let Some(usual) = usual {
+            assert!(
+                stderr.contains(&format!("usual one for {usual} ")),
+                "{stderr}"
+            );
+        }
+    }
+    // The other way round: a segwit key on the usual path of P2PKH.
+    let vpub = "vpub5Y5a91QvDT3yog4bmgbqFo7GPXpRpozogzQeDArSPzsY8SKGHTgjSswhxhGkRonUQ9tyo9ZSQ1ecLKkVUyewWEUJZdwgUQycvG86FV7sdhZ";
+    let (d, stderr) = wallet(vpub, "m/44h/1h/0h");
+    assert!(d.starts_with("wpkh("), "{d}");
+    assert!(stderr.contains("the key makes this a P2WPKH"), "{stderr}");
+}
+
+/// Coldcard writes the fingerprint as `ckcc_xfp`, a little-endian number that
+/// Electrum turns into the root fingerprint (`electrum/wallet_db.py:530`). The
+/// single-key address is Sparrow 2.5.7's, the multisig one Core's on Coldcard's
+/// own descriptor.
+#[test]
+fn coldcards_electrum_files_keep_the_fingerprint() {
+    for (name, head, first) in [
+        (
+            "electrum-single.json",
+            "wpkh([0f056943/84'/1'/0'",
+            "bcrt1qupyd58ndsh7lut0et0vtrq432jvu9jtdx8fgyv",
+        ),
+        (
+            "el-p2wsh-myself.json",
+            "wsh(sortedmulti(2,[0f056943/48'/1'/0'/2'",
+            "bcrt1qafdvz3k4sjwn5lmq44yk5tzag4tyfq72mcqq5nzrsqepmsynrt9s3q7res",
+        ),
+        (
+            "el-p2sh-myself.json",
+            "sh(sortedmulti(2,[0f056943/45'",
+            "2NCjUaj1M9De7bLpVuAmeMAP1yUruR9K9ZC",
+        ),
+    ] {
+        let file = published(&format!("coldcard/{name}"));
+        let (d, stderr) = descriptors(&file, &["--network", "regtest"]);
+        assert!(d[0].starts_with(head), "{name}: {}", d[0]);
+        assert!(!d[0].contains("[00000000"), "{name}: {}", d[0]);
+        assert!(!stderr.contains("is null"), "{name}: {stderr}");
+        assert_eq!(address(&d[0], bitcoin::Network::Regtest, 0, 0), first);
+    }
+}
+
+/// Since file version 55 Electrum writes the cosigner keys as `x1`, not `x1/`
+/// (`electrum/wallet_db.py`, `_convert_version_55`). Both are read; a file with
+/// both forms of one key is refused.
+#[test]
+fn electrum_multisig_keys_without_a_slash_are_read() {
+    let text = std::fs::read_to_string(published("coldcard/el-p2wsh-myself.json")).unwrap();
+    let old: serde_json::Map<String, Value> = serde_json::from_str(&text).unwrap();
+    let mut new: serde_json::Map<String, Value> = old
+        .iter()
+        .map(|(k, v)| (k.trim_end_matches('/').to_string(), v.clone()))
+        .collect();
+    new["seed_version"] = Value::from(75);
+    let (_d, file) = temp_file(&Value::Object(new.clone()).to_string());
+    let (d, stderr) = descriptors(&file, &["--network", "regtest"]);
+    assert_eq!(
+        address(&d[0], bitcoin::Network::Regtest, 0, 0),
+        "bcrt1qafdvz3k4sjwn5lmq44yk5tzag4tyfq72mcqq5nzrsqepmsynrt9s3q7res"
+    );
+    assert!(!stderr.contains("dropped envelope fields"), "{stderr}");
+
+    new.insert("x2/".into(), old["x3/"].clone());
+    let (_d, file) = temp_file(&Value::Object(new).to_string());
+    let (code, _, stderr) = import(&file, &["--network", "regtest"]);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(stderr.contains("both `x2` and `x2/`"), "{stderr}");
+}
+
 // ---- BIP-129: Sparrow's `Bip129Test` records -------------------------------
 
 /// Sparrow's `multisig-1.bsms` gives the first address that the record states.

@@ -497,7 +497,8 @@ fn path_components_for_canonical(path: &bitcoin::bip32::DerivationPath) -> Strin
 /// nested sub-object key order is not load-bearing for Electrum's loader).
 pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError> {
     use crate::wallet_import::electrum::{
-        classify_wallet_type, ElectrumWalletType, ELECTRUM_PRESERVED_TOP_LEVEL_KEYS,
+        classify_wallet_type, is_multisig_cosigner_key, ElectrumWalletType,
+        ELECTRUM_PRESERVED_TOP_LEVEL_KEYS,
     };
 
     let value: Value = serde_json::from_slice(blob).map_err(|e| {
@@ -539,7 +540,7 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
             continue;
         }
         // Preserve `xN/` cosigner sub-objects for the matched n.
-        if is_canonical_cosigner_key(k, n) {
+        if is_multisig_cosigner_key(k, n) {
             canonical.insert(k.clone(), v.clone());
         }
     }
@@ -549,25 +550,6 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
     })?;
     text.push('\n');
     Ok(text)
-}
-
-/// Local predicate: `k` matches `xN/` for `1 <= N <= n`. Mirrors
-/// `wallet_import::electrum::is_multisig_cosigner_key` (private to that
-/// module; re-implemented here to keep roundtrip.rs from depending on
-/// internal helpers).
-fn is_canonical_cosigner_key(k: &str, n: usize) -> bool {
-    if n == 0 {
-        return false;
-    }
-    let stripped = match k.strip_prefix('x').and_then(|s| s.strip_suffix('/')) {
-        Some(s) => s,
-        None => return false,
-    };
-    let parsed: usize = match stripped.parse() {
-        Ok(v) => v,
-        Err(_) => return false,
-    };
-    parsed >= 1 && parsed <= n
 }
 
 /// SPEC §11.5 — canonicalize a Blockstream Jade `get_registered_multisig`
