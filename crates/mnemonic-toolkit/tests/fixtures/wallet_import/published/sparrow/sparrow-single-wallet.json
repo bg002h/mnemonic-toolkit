@@ -1,0 +1,30 @@
+{
+  "name": "sparrow-single-wallet",
+  "network": "MAINNET",
+  "policyType": "SINGLE",
+  "scriptType": "P2WPKH",
+  "defaultPolicy": {
+    "name": "Default",
+    "miniscript": {
+      "script": "pkh(coldcard0f056943)"
+    }
+  },
+  "keystores": [
+    {
+      "label": "Coldcard 0F056943",
+      "source": "HW_AIRGAPPED",
+      "walletModel": "COLDCARD",
+      "keyDerivation": {
+        "masterFingerprint": "0f056943",
+        "derivationPath": "m/84'/1'/123'"
+      },
+      "extendedPublicKey": "xpub6Bk6kLkkWp92wNueF3EALV6pqrp2YPAipAG49REEebQ47hJkthrUy26pvFYKjvad47vfZCWQzgKQSUKTJ7XH8AXyf7uXvvp92wSR3z7H3hg"
+    }
+  ],
+  "purposeNodes": [],
+  "transactions": {},
+  "detachedLabels": {},
+  "walletTables": {},
+  "silentPaymentAddresses": {},
+  "utxoMixes": {}
+}

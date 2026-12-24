@@ -371,6 +371,40 @@ fn import_network_sources(
             keys,
         }];
     }
+    // Sparrow states its network too. A file whose keys all agree with their
+    // own paths but not with that statement contradicts itself; any other fault
+    // is the keys' own and is named by the rule for keys below.
+    if let Some((stated, class)) = p
+        .provenance
+        .sparrow_source_metadata()
+        .and_then(|m| m.stated_network.as_ref())
+    {
+        let keys: Vec<(usize, KeySource)> = p
+            .cosigners
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let source = xpub_key_source(Who::key(i), &c.xpub, blob_text, Some(&c.path));
+                (i, source)
+            })
+            .collect();
+        let sound = |k: &KeySource| k.coins.iter().all(|c| Class::of_coin(c.coin) == k.class);
+        if keys.iter().all(|(_, k)| sound(k)) && keys.iter().any(|(_, k)| k.class != *class) {
+            return vec![Source::Stated {
+                file: file.to_string(),
+                text: format!("network {stated}"),
+                net: StatedNet::Class(*class),
+                device: Device::Signer,
+                keys: keys
+                    .into_iter()
+                    .map(|(i, key)| SectionKey {
+                        section: format!("keystores[{i}]"),
+                        key,
+                    })
+                    .collect(),
+            }];
+        }
+    }
     let who = |i: usize| match format {
         "jade" => Who::stem("jade key", first + i),
         "coldcard-multisig" => Who::stem("coldcard-multisig key", first + i),

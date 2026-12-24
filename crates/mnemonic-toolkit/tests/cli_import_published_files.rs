@@ -478,6 +478,175 @@ fn electrum_multisig_keys_without_a_slash_are_read() {
     assert!(stderr.contains("both `x2` and `x2/`"), "{stderr}");
 }
 
+// ---- Sparrow: files that Sparrow itself wrote ------------------------------
+
+/// `multi-wallet.json` was written by the released Sparrow 2.5.7 from public
+/// keys; `sparrow-single-wallet.json` is Sparrow's published test wallet of that
+/// name (an encrypted file) as Sparrow opens it. The script holds the names of
+/// the keystores, and the path field is `derivationPath`. Addresses: Sparrow's
+/// own for the first, Core 31.1's `wpkh` of the key for the second, whose script
+/// says `pkh(...)`: Sparrow goes by `scriptType`.
+#[test]
+fn sparrow_own_wallet_files_give_sparrows_wallet() {
+    let (d, stderr) = descriptors(
+        &published("sparrow/multi-wallet.json"),
+        &["--network", "mainnet"],
+    );
+    assert!(
+        d[0].starts_with("wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']"),
+        "{}",
+        d[0]
+    );
+    assert_eq!(
+        mainnet_receive(&d[0]),
+        [
+            "bc1qup4pax2f25d4vh2he2ct45wlfvfv5t6932ku2au7r3z7chg7hm8syeq526",
+            "bc1q4lzqg8v064s7a5e2tfsg8hgxxj5tdlyqmchdy7q0a0w7axplv43qzxnq2z"
+        ]
+    );
+    assert!(!stderr.contains("unsorted"), "{stderr}");
+
+    let (d, stderr) = descriptors(
+        &published("sparrow/sparrow-single-wallet.json"),
+        &["--network", "mainnet", "--accept-coin-type-mismatch"],
+    );
+    assert!(d[0].starts_with("wpkh([0f056943/84'/1'/123']"), "{}", d[0]);
+    assert_eq!(
+        mainnet_receive(&d[0]),
+        [
+            "bc1qc58ys2dphtphg6yuugdf3d0kufmk0tye9nwm2v",
+            "bc1qg55sn75txrffheh4s0nken95hh0dnnwyrt4962"
+        ]
+    );
+    assert!(
+        stderr.contains("`pkh(coldcard0f056943)`") && stderr.contains("P2WPKH"),
+        "{stderr}"
+    );
+}
+
+/// What the file states and the import cannot follow is named, not passed over.
+#[test]
+fn sparrow_file_that_contradicts_itself_stops_by_name() {
+    let multi = "sparrow/multi-wallet.json";
+    let old_path = "\"derivation\": \"m/9'\", \"derivationPath\": \"m/48'/0'/0'/2'\"";
+    for (from, to, says) in [
+        (
+            "\"MAINNET\"",
+            "\"SIGNET\"",
+            "says network SIGNET, but its keystores[0], keystores[1] and keystores[2] keys are mainnet keys",
+        ),
+        ("\"MAINNET\"", "\"LIQUID\"", "states the network `LIQUID`"),
+        ("\"P2WSH\"", "\"P2SH_P2WSH\"", "matching scriptType"),
+        ("sortedmulti(2,", "sortedmulti(4,", "matching scriptType"),
+        ("Keystore1,Keystore2,", "Keystore1,", "matching scriptType"),
+        ("\"MULTI\"", "\"SINGLE_SP\"", "silent payment"),
+        (
+            "\"derivationPath\": \"m/48'/0'/0'/2'\"",
+            old_path,
+            "two different paths",
+        ),
+    ] {
+        let (_d, file) = edited(multi, from, to);
+        let (code, stdout, stderr) =
+            import(&file, &["--network", "mainnet", "--format", "sparrow"]);
+        let want = if to == "\"SIGNET\"" { 8 } else { 2 };
+        assert_eq!(
+            (code, stdout.as_str()),
+            (want, ""),
+            "{from} -> {to}: {stderr}"
+        );
+        assert!(stderr.contains(says), "{from} -> {to}: {stderr}");
+    }
+    // `scriptType` decides in Sparrow; our own script form must agree with it.
+    let text = std::fs::read_to_string("tests/export_wallet/sparrow_single_wpkh.json").unwrap();
+    let (_d, file) = temp_file(&text.replace("P2WPKH", "P2PKH"));
+    let (code, _, stderr) = import(&file, &["--network", "mainnet"]);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(stderr.contains("`P2PKH`"), "{stderr}");
+}
+
+/// Current Sparrow names the policy types in full; both are read there too.
+#[test]
+fn sparrow_policy_types_are_read_in_both_spellings() {
+    let (_d, file) = edited("sparrow/multi-wallet.json", "\"MULTI\"", "\"MULTI_HD\"");
+    descriptors(&file, &["--network", "mainnet"]);
+}
+
+/// The wallet file that Sparrow's Export button saves is a database, or
+/// encrypted; a wallet with its seed in Sparrow holds no public key. Both say
+/// what to export instead.
+#[test]
+fn sparrow_storage_and_seed_wallets_say_what_to_export() {
+    let (_d, file) = temp_file("");
+    for head in [
+        &b"H:2,block:9\0\xff"[..],
+        b"SPRW1\n\xff\x01",
+        b"U1BSVzEAAAA=",
+    ] {
+        std::fs::write(&file, head).unwrap();
+        for extra in [&[][..], &["--format", "sparrow"][..]] {
+            let args = [&["--network", "mainnet"][..], extra].concat();
+            let (code, _, stderr) = import(&file, &args);
+            assert_eq!(code, 2, "{stderr}");
+            assert!(stderr.contains("Output Descriptor"), "{stderr}");
+            assert!(stderr.contains("--format descriptor"), "{stderr}");
+        }
+    }
+    let text = std::fs::read_to_string(published("sparrow/sparrow-single-wallet.json")).unwrap();
+    let mut wallet: Value = serde_json::from_str(&text).unwrap();
+    wallet["keystores"] = serde_json::json!([{"label": "Hot", "source": "SW_SEED",
+        "walletModel": "SEED", "seed": {"type": "BIP39"},
+        "keyDerivation": {"derivationPath": "m/84'/0'/0'"}}]);
+    let (_d, file) = temp_file(&wallet.to_string());
+    let (code, _, stderr) = import(&file, &["--network", "mainnet"]);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(stderr.contains("Output Descriptor"), "{stderr}");
+}
+
+/// Our export uses no field that Sparrow's own file does not have. With the
+/// path under `derivation` Sparrow 2.5.7 failed on every export ("NULL not
+/// allowed for column derivationPath"); with `derivationPath` it opened the
+/// three golden files and showed the addresses below.
+#[test]
+fn sparrow_export_has_only_the_fields_that_sparrow_writes() {
+    fn fields(v: &Value, at: &str, out: &mut std::collections::BTreeSet<String>) {
+        match v {
+            Value::Object(o) => o.iter().for_each(|(k, v)| {
+                out.insert(format!("{at}.{k}"));
+                fields(v, &format!("{at}.{k}"), out);
+            }),
+            Value::Array(a) => a.iter().for_each(|v| fields(v, at, out)),
+            _ => {}
+        }
+    }
+    let read = |path: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let mut theirs = Default::default();
+    let sparrows = published("sparrow/multi-wallet.json");
+    fields(&read(sparrows.to_str().unwrap()), "", &mut theirs);
+    for (name, first) in [
+        (
+            "multi_2of3_wsh_sortedmulti",
+            "bc1qup4pax2f25d4vh2he2ct45wlfvfv5t6932ku2au7r3z7chg7hm8syeq526",
+        ),
+        (
+            "single_tr",
+            "bc1p68a8a3vuv2cxzs7e2gjc5v3qy3zdnfaxwftyqe9k9nquvm6r4w2ssldtzp",
+        ),
+        ("single_wpkh", "bc1qzmtrqsfuaf6l6kkcsseumq26ukaphfj9skkug6"),
+    ] {
+        let golden = format!("tests/export_wallet/sparrow_{name}.json");
+        let mut ours = Default::default();
+        fields(&read(&golden), "", &mut ours);
+        let extra: Vec<_> = ours.difference(&theirs).collect();
+        assert!(extra.is_empty(), "{name}: {extra:?}");
+        assert!(ours.contains(".keystores.keyDerivation.derivationPath"));
+        let (d, _) = descriptors(golden.as_ref(), &["--network", "mainnet"]);
+        assert_eq!(mainnet_receive(&d[0])[0], first, "{name}");
+    }
+}
+
 // ---- BIP-129: Sparrow's `Bip129Test` records -------------------------------
 
 /// Sparrow's `multisig-1.bsms` gives the first address that the record states.

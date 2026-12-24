@@ -12,3 +12,7 @@ only.
 | `coldcard/electrum-single.json` | Coldcard/firmware, `docs/sample-electrum-wallets/` | 8ba875bd |
 | `electrum/client_*` | spesmilo/electrum, `tests/test_storage_upgrade/` (MIT) | 397b390d |
 | `sparrow/bsms-multisig-1.bsms`, `sparrow/bsms-multisig-5.bsms` | sparrowwallet/sparrow, `src/test/resources/com/sparrowwallet/sparrow/io/bsms/` (Apache-2.0) | 26c6e192 |
+| `sparrow/sparrow-single-wallet.json` | sparrowwallet/sparrow, the encrypted test file `sparrow-single-wallet` of the same folder, opened by Sparrow 2.5.7's own classes and written out as JSON | 26c6e192 |
+
+One file is not published but was written by the other program itself:
+`sparrow/multi-wallet.json` by the released Sparrow 2.5.7, from public keys.

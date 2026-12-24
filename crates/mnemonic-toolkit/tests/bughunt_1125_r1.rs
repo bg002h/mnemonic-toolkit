@@ -201,7 +201,7 @@ fn r1_i3_multisig_exports_keep_an_explicit_master_path() {
                 .unwrap()
                 .iter()
                 .map(|k| {
-                    k["keyDerivation"]["derivation"]
+                    k["keyDerivation"]["derivationPath"]
                         .as_str()
                         .unwrap()
                         .to_string()

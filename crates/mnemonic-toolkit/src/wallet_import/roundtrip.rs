@@ -900,8 +900,12 @@ pub(crate) fn canonicalize_sparrow(blob: &[u8]) -> Result<String, ToolkitError> 
         if let Some(fp) = key_derivation.get("masterFingerprint") {
             ckd.insert("masterFingerprint".to_string(), fp.clone());
         }
-        if let Some(d) = key_derivation.get("derivation") {
-            ckd.insert("derivation".to_string(), d.clone());
+        // `derivation` is what the toolkit wrote up to 0.113.1.
+        if let Some(d) = key_derivation
+            .get("derivationPath")
+            .or_else(|| key_derivation.get("derivation"))
+        {
+            ckd.insert("derivationPath".to_string(), d.clone());
         }
         ck.insert(
             "keyDerivation".to_string(),

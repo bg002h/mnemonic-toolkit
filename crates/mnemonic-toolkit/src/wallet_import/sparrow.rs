@@ -1,14 +1,14 @@
 //! Sparrow Wallet wallet-import parser.
 //!
 //! Per `design/SPEC_wallet_import_v0_28_0.md` §11.1. Accepts the JSON shape
-//! that Sparrow's `Wallet.toJSON()` emits — the inverse of
+//! that Sparrow's `JsonPersistence` writes, and
 //! `wallet_export/sparrow.rs`'s `emit_sparrow_wallet_json`:
 //!
 //! ```json
 //! {
 //!   "name": "<wallet-label>",
-//!   "network": "mainnet|testnet|signet|regtest",
-//!   "policyType": "SINGLE|MULTI",
+//!   "network": "MAINNET|TESTNET|TESTNET4|SIGNET|REGTEST" (any letter case),
+//!   "policyType": "SINGLE|MULTI" (or "SINGLE_HD|MULTI_HD"),
 //!   "scriptType": "P2WPKH|P2TR|P2WSH|P2SH_P2WSH|...",
 //!   "defaultPolicy": {
 //!     "name": "Default",
@@ -21,13 +21,19 @@
 //!       "walletModel": "SPARROW|...",
 //!       "keyDerivation": {
 //!         "masterFingerprint": "<lowercase 8-hex>",
-//!         "derivation": "m/..."
+//!         "derivationPath": "m/..."
 //!       },
 //!       "extendedPublicKey": "<xpub-or-tpub>"
 //!     }, ...
 //!   ]
 //! }
 //! ```
+//!
+//! Sparrow writes the names of the keystores into the script
+//! (`wsh(sortedmulti(2,Keystore1,Keystore2))`) and uses only the threshold of
+//! it; the script type is `scriptType` and the keys are the keystores, sorted
+//! by BIP-67. The toolkit writes `@N/**` there and wrote the path as
+//! `derivation` up to 0.113.1; both are read.
 //!
 //! Sniff (SPEC §11.1) is positive-marker on `policyType` + `scriptType` +
 //! `defaultPolicy.miniscript.script` + `keystores`. Vendor markers are
@@ -66,6 +72,7 @@ use super::{
     ParsedImport, WalletFormatParser,
 };
 use crate::error::ToolkitError;
+use crate::network_rule::Class;
 use crate::parse_descriptor;
 use crate::synthesize::{xpub_to_65, ResolvedSlot};
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
@@ -104,6 +111,9 @@ pub(crate) struct SparrowSourceMetadata {
     pub(crate) policy_type: SparrowPolicyType,
     pub(crate) script_type: String,
     pub(crate) dropped_fields: Vec<String>,
+    /// The file's `network` as written, and whether it is mainnet or a test
+    /// network.
+    pub(crate) stated_network: Option<(String, Class)>,
 }
 
 /// SPEC §11.1 — Sparrow's `policyType` discriminant.
@@ -116,11 +126,119 @@ pub(crate) enum SparrowPolicyType {
 impl SparrowPolicyType {
     pub(crate) fn from_str(s: &str) -> Option<Self> {
         match s {
-            "SINGLE" => Some(Self::Single),
-            "MULTI" => Some(Self::Multi),
+            "SINGLE" | "SINGLE_HD" => Some(Self::Single),
+            "MULTI" | "MULTI_HD" => Some(Self::Multi),
             _ => None,
         }
     }
+}
+
+/// Sparrow's word for a silent payment wallet, which has no address list.
+const SILENT_PAYMENTS: &str = "SINGLE_SP";
+
+/// What to do when a Sparrow file cannot be read: every Sparrow wallet has an
+/// output descriptor.
+const EXPORT_DESCRIPTOR: &str = "In Sparrow, open the wallet, choose File > Export Wallet > Output Descriptor, and import that file with --format descriptor";
+
+/// Sparrow's own storage: an H2 database (`.mv.db`, plain or encrypted with
+/// `SPRW1`), or an encrypted JSON file (the same mark in Base64).
+fn is_sparrow_storage(blob: &[u8]) -> bool {
+    [&b"H:2,"[..], b"SPRW1", b"U1BSVz"]
+        .iter()
+        .any(|magic| blob.starts_with(magic))
+}
+
+/// The script head that Sparrow means by a `scriptType`.
+fn script_head(policy_type: SparrowPolicyType, script_type: &str) -> Option<(&str, &str)> {
+    Some(match (policy_type, script_type) {
+        (SparrowPolicyType::Single, "P2PKH") => ("pkh(", ")"),
+        (SparrowPolicyType::Single, "P2SH_P2WPKH") => ("sh(wpkh(", "))"),
+        (SparrowPolicyType::Single, "P2WPKH") => ("wpkh(", ")"),
+        (SparrowPolicyType::Single, "P2TR") => ("tr(", ")"),
+        (SparrowPolicyType::Multi, "P2SH") => ("sh(", ")"),
+        (SparrowPolicyType::Multi, "P2SH_P2WSH") => ("sh(wsh(", "))"),
+        (SparrowPolicyType::Multi, "P2WSH") => ("wsh(", ")"),
+        _ => return None,
+    })
+}
+
+/// A script with the names of the keystores, as Sparrow writes it, in the
+/// `@N/**` form. `Ok(None)` for a script that is no such script.
+fn script_from_names(
+    policy_type: SparrowPolicyType,
+    script_type: &str,
+    script: &str,
+    n: usize,
+    stderr: &mut dyn Write,
+) -> Result<Option<String>, ToolkitError> {
+    let Some((head, tail)) = script_head(policy_type, script_type) else {
+        return Ok(None);
+    };
+    let inner = script
+        .strip_prefix(head)
+        .and_then(|s| s.strip_suffix(tail))
+        .filter(|s| !s.is_empty());
+    if policy_type == SparrowPolicyType::Single {
+        // An old Sparrow left `pkh(<name>)` in a P2WPKH wallet; its addresses
+        // are those of `scriptType`.
+        if !inner.is_some_and(|s| !s.contains('(')) {
+            writeln!(
+                stderr,
+                "notice: import-wallet: sparrow: the file's script is {}, but its scriptType is {script_type}; Sparrow makes the addresses from scriptType, and so does this import",
+                shown(script)
+            )
+            .map_err(ToolkitError::Io)?;
+        }
+        return Ok(Some(format!("{head}@0/**{tail}")));
+    }
+    let Some((k, names)) = inner
+        .and_then(|s| {
+            s.strip_prefix("sortedmulti(")
+                .or_else(|| s.strip_prefix("multi("))
+        })
+        .and_then(|s| s.strip_suffix(')'))
+        .and_then(|s| s.split_once(','))
+    else {
+        return Ok(None);
+    };
+    let k: usize = k.trim().parse().unwrap_or(0);
+    let names: std::collections::HashSet<&str> = names.split(',').map(str::trim).collect();
+    if !(1..=n).contains(&k) || names.len() != n || names.contains("") {
+        return Ok(None);
+    }
+    let keys: Vec<String> = (0..n).map(|i| format!("@{i}/**")).collect();
+    Ok(Some(format!(
+        "{head}sortedmulti({k},{}){tail}",
+        keys.join(",")
+    )))
+}
+
+/// A script for a message: names and key references only, never a private key.
+fn shown(script: &str) -> String {
+    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(script) {
+        "<script contains a private key; not shown>".to_string()
+    } else {
+        format!("`{script}`")
+    }
+}
+
+/// The network that the file states, for the network rule in `import_wallet`.
+fn stated_network(
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Option<(String, Class)>, ToolkitError> {
+    let Some(stated) = obj.get("network").and_then(|v| v.as_str()) else {
+        return Ok(None);
+    };
+    let class = match stated.to_ascii_uppercase().as_str() {
+        "MAINNET" => Class::Main,
+        "TESTNET" | "TESTNET4" | "SIGNET" | "REGTEST" => Class::Test,
+        _ => {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: sparrow: parse error: the file states the network `{stated}`, which is not a Bitcoin network known here"
+            )));
+        }
+    };
+    Ok(Some((stated.to_string(), class)))
 }
 
 /// Fields the toolkit's `ParsedImport` preserves verbatim from a Sparrow blob.
@@ -240,17 +358,22 @@ impl WalletFormatParser for SparrowParser {
     /// SPEC §11.1 — positive-marker sniff. Returns `true` iff the blob:
     ///
     /// 1. Parses as JSON whose top-level value is an object.
-    /// 2. Contains `policyType` ∈ {`"SINGLE"`, `"MULTI"`} at top level.
+    /// 2. Contains a `policyType` that Sparrow writes at top level.
     /// 3. Contains `scriptType` (any string) at top level.
     /// 4. Contains `defaultPolicy.miniscript.script` (nested string).
     /// 5. Contains a non-empty `keystores` array at top level.
     ///
-    /// All five must hold; absence of any single marker → `false`. The
+    /// Sparrow's own storage is accepted as well; `parse` then says what to
+    /// export instead. Otherwise all five must hold; absence of any single marker → `false`. The
     /// `policyType` value-set check (#2) rejects blobs that contain the
     /// `policyType` key but with an unrecognized value (defense-in-depth
     /// against the Bitcoin Core vendor-marker exclusion: if Core's
     /// `policyType` set ever drifts, this sniff stays strict).
     fn sniff(blob: &[u8]) -> bool {
+        // Named here so that the holder is told what to export instead.
+        if is_sparrow_storage(blob) {
+            return true;
+        }
         let value: Value = match serde_json::from_slice(blob) {
             Ok(v) => v,
             Err(_) => return false,
@@ -259,11 +382,11 @@ impl WalletFormatParser for SparrowParser {
             Some(o) => o,
             None => return false,
         };
-        // (2) policyType ∈ {SINGLE, MULTI}
+        // (2) policyType
         let policy_type_ok = obj
             .get("policyType")
             .and_then(|v| v.as_str())
-            .map(|s| s == "SINGLE" || s == "MULTI")
+            .map(|s| s == SILENT_PAYMENTS || SparrowPolicyType::from_str(s).is_some())
             .unwrap_or(false);
         if !policy_type_ok {
             return false;
@@ -317,6 +440,11 @@ impl WalletFormatParser for SparrowParser {
     /// 9. Emit stderr NOTICE per SPEC §2.4 listing dropped envelope fields.
     /// 10. Wrap in `ParsedImport` with `ImportProvenance::Sparrow(...)`.
     fn parse(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
+        if is_sparrow_storage(blob) {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: sparrow: this is Sparrow's own wallet storage (a database or an encrypted file), which is not read here. {EXPORT_DESCRIPTOR}"
+            )));
+        }
         // Step 1: JSON parse.
         let value: Value = serde_json::from_slice(blob).map_err(|e| {
             ToolkitError::ImportWalletParse(format!(
@@ -340,6 +468,11 @@ impl WalletFormatParser for SparrowParser {
                     "import-wallet: sparrow: parse error: missing or non-string top-level `policyType`".to_string(),
                 )
             })?;
+        if policy_type_str == SILENT_PAYMENTS {
+            return Err(ToolkitError::ImportWalletParse(
+                "import-wallet: sparrow: this is a silent payment wallet (policyType SINGLE_SP); the cards cannot hold one, so nothing was made".to_string(),
+            ));
+        }
         let policy_type = SparrowPolicyType::from_str(policy_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
                 "import-wallet: sparrow: parse error: `policyType` must be \"SINGLE\" or \"MULTI\", got {policy_type_str:?}"
@@ -402,6 +535,25 @@ impl WalletFormatParser for SparrowParser {
         let mut keystores: Vec<KeystoreParts> = Vec::with_capacity(n);
         for (i, ks) in keystores_arr.iter().enumerate() {
             keystores.push(parse_keystore(i, ks)?);
+        }
+        let stated_network = stated_network(obj)?;
+
+        // Sparrow's own file: names in the script. A script with `@N` or with
+        // whole keys was written by the toolkit and is checked as it stands.
+        let script_template = if script_template.contains(['@', '[']) {
+            script_template
+        } else {
+            script_from_names(policy_type, &script_type, &script_template, n, stderr)?
+                .unwrap_or(script_template)
+        };
+        if policy_type == SparrowPolicyType::Single
+            && !script_head(policy_type, &script_type)
+                .is_some_and(|(head, _)| script_template.starts_with(head))
+        {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: sparrow: parse error: the file's scriptType `{script_type}` and its script {} are for different wallets",
+                shown(&script_template)
+            )));
         }
 
         // Step 6 (v0.31.2 Cycle 9): full taproot import via path-split.
@@ -609,6 +761,7 @@ impl WalletFormatParser for SparrowParser {
             policy_type,
             script_type,
             dropped_fields,
+            stated_network,
         };
 
         // Reconstruct the "original_descriptor" the toolkit propagates into
@@ -650,6 +803,15 @@ fn parse_keystore(i: usize, ks: &Value) -> Result<KeystoreParts, ToolkitError> {
             "import-wallet: sparrow: parse error: keystores[{i}] is not an object"
         ))
     })?;
+    if obj
+        .get("extendedPublicKey")
+        .and_then(|v| v.as_str())
+        .is_none()
+    {
+        return Err(ToolkitError::ImportWalletParse(format!(
+            "import-wallet: sparrow: parse error: keystores[{i}].extendedPublicKey missing or not a string; Sparrow leaves it out of a wallet that it holds the seed of. {EXPORT_DESCRIPTOR}"
+        )));
+    }
     let key_derivation = obj
         .get("keyDerivation")
         .and_then(|v| v.as_object())
@@ -675,15 +837,20 @@ fn parse_keystore(i: usize, ks: &Value) -> Result<KeystoreParts, ToolkitError> {
             "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.masterFingerprint must be 8 hex chars, got {master_fingerprint:?}"
         )));
     }
-    let derivation = key_derivation
-        .get("derivation")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| {
-            ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.derivation missing or not a string"
-            ))
-        })?
-        .to_string();
+    let path = |name: &str| key_derivation.get(name).and_then(|v| v.as_str());
+    let derivation = match (path("derivationPath"), path("derivation")) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation has two different paths, `derivationPath` and `derivation`"
+            )));
+        }
+        (Some(p), _) | (None, Some(p)) => p.to_string(),
+        (None, None) => {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.derivationPath missing or not a string"
+            )));
+        }
+    };
     let xpub = obj
         .get("extendedPublicKey")
         .and_then(|v| v.as_str())
