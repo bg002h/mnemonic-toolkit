@@ -619,6 +619,20 @@ fn bundle_import_json_stderr_threshold_uses_descriptor_k_not_cosigner_count() {
 fn import_then_bundle_stderr(format: &str, blob_path: &Path) -> String {
     let tmpdir = tempfile::tempdir().unwrap();
     let envelope_path = tmpdir.path().join("envelope.json");
+    // The Coldcard and Jade fixtures state each key's own fingerprint, which
+    // `bundle` refuses as an origin; a real file states the master's.
+    let mut blob = std::fs::read_to_string(blob_path).unwrap();
+    for (own, master) in [
+        ("34A3A4F1", "B8688DF1"),
+        ("FF9DFBCF", "28645006"),
+        ("B7F7DFEA", "5436D724"),
+        ("D880D7D8", "11111111"),
+        ("A7BEA80D", "22222222"),
+    ] {
+        blob = blob.replace(own, master);
+    }
+    let blob_copy = tmpdir.path().join("blob");
+    std::fs::write(&blob_copy, blob).unwrap();
     let envelope_bytes = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -627,7 +641,7 @@ fn import_then_bundle_stderr(format: &str, blob_path: &Path) -> String {
             "--format",
             format,
             "--blob",
-            blob_path.to_str().unwrap(),
+            blob_copy.to_str().unwrap(),
             "--json",
         ])
         .assert()

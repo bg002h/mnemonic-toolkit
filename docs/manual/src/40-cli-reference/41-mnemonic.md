@@ -509,6 +509,17 @@ the same way but names only the second branch,
 `verify-bundle`, prints the bare `error: mk1 invalid card: <reason>`. An existing card that
 breaks such a rule is still read; see [`word-card`](#mnemonic-word-card).
 
+A key below the master whose origin begins with the key's own fingerprint
+(`mnemonic convert --from xpub=… --to fingerprint` printed that number up to
+0.113.1) is refused too, with exit `2`: `error: key @0: the origin
+[e99b8628/84'/1'/0'] must begin with the master fingerprint, but e99b8628 is
+this key's own fingerprint: no signer finds its key by it. …`. `bundle`,
+`verify-bundle` and `export-wallet` say it. `import-wallet`, and
+`export-wallet --from-import-json`, show the wallet as its file has it and
+print the same sentence as a `warning:`. The addresses of such a wallet are
+right, but its cards name no signer: make them again with the master
+fingerprint.
+
 One exception to both rows: `--self-check` runs after the cards are
 written, so a self-check failure leaves them on stdout (or in the
 `--output` file) and exits non-zero: `101`, with `bundle mismatch on
@@ -1581,7 +1592,7 @@ mnemonic convert --from <NODE>=<value> --to <NODE> [--to <NODE>]... [OPTIONS]
 | Flag | Purpose |
 |---|---|
 | `--from <FROM>` | source node (`phrase=…`, `seedqr=…`, `entropy=…`, `xpub=…`, `xprv=…`, `wif=…`, `ms1=…`, `mk1=…`, `bip38=…`, `minikey=…`, `electrum-phrase=…`); `=-` reads from stdin. `seedqr=<digits>` (v0.31.6+) decodes a 48/60/72/84/96-digit SeedQR string to a BIP-39 phrase then projects to any phrase-reachable target |
-| `--to <TO>` | target node; repeating for multi-output. `seedqr` is NOT a valid target (input-only); use `mnemonic seedqr encode` to emit a SeedQR digit-string |
+| `--to <TO>` | target node; repeating for multi-output. `seedqr` is NOT a valid target (input-only); use `mnemonic seedqr encode` to emit a SeedQR digit-string. `fingerprint` is the master fingerprint, the one an origin `[fingerprint/path]` begins with: from a seed, or from an `xpub` or `xprv` that is the master key. An account key cannot give it and is refused (exit 2); the message names the number the key does have, which is its own fingerprint and no origin (from a `wif`, `fingerprint` is that one key's) |
 | `--network <NETWORK>` | mainnet / testnet / signet / regtest; default mainnet. Every `--to` is computed for this network: a key, xprv, mk1 card or WIF of the other network is refused (exit 8), and a `--path` coin type (`0h`/`1h`) that disagrees with it is refused unless `--accept-coin-type-mismatch` is given. Nothing is inferred from an xpub |
 | `--scheme <SCHEME>` | as for `bundle` |
 | `--path <PATH>` | BIP-32 path from the master key, literal `m/...` only. For `--to xpub`/`--to xprv` it overrides the `--scheme`/`--account` path (and makes `--scheme` optional); required for `--to wif`, `--to address` from a seed, and composite `--to bip38`. Does not change `--to fingerprint` (always the master fingerprint). Refused (exit 2) with a non-zero `--account`, or when no requested target uses it |

@@ -20,6 +20,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - Manual: the `export-wallet --descriptor` example and two `xpub-search` examples run as printed.
 
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
+- **`convert --from xpub` (or `xprv`) `--to fingerprint` refuses a key below the master** (exit 2). It printed that key's own fingerprint, where help and manual promise the master's. Cards made with that number name no signer. `bundle`, `verify-bundle` and `export-wallet` refuse an origin that begins with the key's own fingerprint; `import-wallet` warns. If you typed a fingerprint that came from an account key, check your cards with `verify-bundle`.
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 

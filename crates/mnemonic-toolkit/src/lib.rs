@@ -221,6 +221,7 @@ mod indel;
 pub mod language;
 #[cfg(not(fuzzing))]
 mod language;
+mod master_fingerprint;
 #[cfg(fuzzing)]
 pub mod network;
 #[cfg(not(fuzzing))]

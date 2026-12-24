@@ -50,7 +50,7 @@ use crate::language::CliLanguage;
 use crate::network::CliNetwork;
 use crate::secret_advisory::secret_in_argv_warning;
 use crate::slot_input::{SlotInput, SlotSubkey};
-use crate::synthesize::synthesize_descriptor;
+use crate::synthesize::synthesize_descriptor_as_read;
 use crate::wallet_import::{
     apply_select_descriptor,
     bitcoin_core::BitcoinCoreParser,
@@ -1548,6 +1548,12 @@ electrum|jade|sparrow|specter>"
         // tr(NUMS,multi_a) card (import-wallet engraves the same md1 as bundle).
         let fs = crate::unrestorable_advisory::funds_safety_advisories(&p.descriptor);
         crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+        for (i, c) in p.cosigners.iter().enumerate() {
+            let fault = crate::master_fingerprint::slot_fault(i, &c.xpub, c.fingerprint, &c.path);
+            if let Some(fault) = fault {
+                crate::master_fingerprint::warn(&fault, stderr)?;
+            }
+        }
     }
 
     // Emit stdout.
@@ -1701,19 +1707,13 @@ fn emit_json_envelope<W: Write, E: Write>(
 
     for p in parsed {
         // v0.27.0 SPEC §3.2.1 — synthesize the full BundleJson via
-        // descriptor-mode synthesis (`synthesize_descriptor`). Both v0.26.0
+        // descriptor-mode synthesis (`synthesize_descriptor_as_read`). Both v0.26.0
         // wallet-import formats (BSMS Round-2 + Bitcoin Core listdescriptors)
         // carry a literal descriptor, so descriptor-mode synthesis applies
         // uniformly.
         // import-wallet always re-emits English entr cards (no phrase input here);
         // run_language=English is correct and preserves pre-fix behavior.
-        let bundle = synthesize_descriptor(
-            &p.descriptor,
-            &p.cosigners,
-            false,
-            bip39::Language::English,
-            crate::synthesize::Md1Form::Policy,
-        )?;
+        let bundle = synthesize_descriptor_as_read(&p.descriptor, &p.cosigners)?;
 
         // Per §3.2.1 row `template`: descriptor-mode → `None`.
         // Per §3.2.1 row `descriptor`: source from `original_descriptor`

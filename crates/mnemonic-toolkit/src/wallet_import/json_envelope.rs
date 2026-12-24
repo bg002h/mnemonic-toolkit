@@ -371,16 +371,13 @@ pub(crate) fn envelope_to_resolved_slots<E: std::io::Write>(
 
 /// Per-cosigner `mk_codec::KeyCard → ResolvedSlot` decode (§3.6.1).
 ///
-/// `card.origin_fingerprint` falls back to `card.xpub.fingerprint()` when
-/// missing (privacy-preserving envelopes). v0.27.0 wallet-import-emitted
-/// envelopes always carry the master fingerprint (Phase 4 synthesizes
-/// with `privacy_preserving: false`), but hand-crafted / intermediate
-/// envelopes might omit it; mirror sortedmulti's xpub-fingerprint
-/// fallback so the consumer is robust.
+/// `card.origin_fingerprint` may be missing (privacy-preserving, hand-crafted
+/// or intermediate envelopes; v0.27.0 wallet-import envelopes always carry
+/// it). The master key's own fingerprint then stands in; for a key below the
+/// master it is `00000000`, "not known". It used to be the key's own number,
+/// which is no master fingerprint.
 ///
 /// v0.27.1 Phase 2 I5 fold: emit a stderr NOTICE when the fallback fires.
-/// Master-fp and current-xpub-fp are semantically distinct — substituting
-/// silently produces wallets with mismatched origin annotations downstream.
 /// Closes the self-confessed `let _ = slot_idx; // reserved` gap by wiring
 /// `slot_idx` through to the NOTICE template.
 pub(crate) fn mk1_card_to_resolved_slot<E: std::io::Write>(
@@ -391,14 +388,22 @@ pub(crate) fn mk1_card_to_resolved_slot<E: std::io::Write>(
     let fingerprint = match card.origin_fingerprint {
         Some(fp) => fp,
         None => {
-            let substituted = card.xpub.fingerprint();
+            // Only the master key's own fingerprint is the master's; an
+            // account key's own number is no origin (`master_fingerprint`).
+            let (known, says) = if card.xpub.depth == 0 {
+                (card.xpub.fingerprint(), "the key is the master key")
+            } else {
+                (
+                    bitcoin::bip32::Fingerprint::default(),
+                    "not known; a signer that checks key origins may refuse this wallet",
+                )
+            };
             writeln!(
                 stderr,
-                "notice: import-wallet: mk1[{slot_idx}]: origin_fingerprint absent; substituting xpub-derived fingerprint {} (master-fp and current-xpub-fp may differ; downstream wallets may show mismatched origins)",
-                substituted.to_string().to_lowercase()
+                "notice: import-wallet: mk1[{slot_idx}]: origin_fingerprint absent; using {known} as the master fingerprint ({says})",
             )
             .map_err(ToolkitError::Io)?;
-            substituted
+            known
         }
     };
     Ok(ResolvedSlot {
@@ -958,10 +963,9 @@ mod tests {
     }
 
     /// v0.27.1 Phase 2 I5 fold — when `KeyCard.origin_fingerprint == None`,
-    /// `mk1_card_to_resolved_slot` substitutes `card.xpub.fingerprint()` BUT
-    /// emits a stderr NOTICE naming the slot index + the substituted hex.
-    /// Closes the prior `let _ = slot_idx; // reserved` silent-substitution
-    /// gap. Master-fp and current-xpub-fp are semantically distinct.
+    /// `mk1_card_to_resolved_slot` writes `00000000` for a key below the master
+    /// and emits a stderr NOTICE naming the slot index + the number written.
+    /// Master-fp and current-xpub-fp are semantically distinct.
     #[test]
     fn mk1_card_to_resolved_slot_missing_origin_fingerprint_emits_notice() {
         use std::str::FromStr;
@@ -986,11 +990,12 @@ mod tests {
             "NOTICE must explain the substitution; got: {stderr_str}"
         );
         assert!(
-            stderr_str.contains("mismatched origins"),
-            "NOTICE must warn about downstream wallets; got: {stderr_str}"
+            stderr_str.contains("using 00000000 as the master fingerprint (not known"),
+            "NOTICE must say that the master fingerprint is not known; got: {stderr_str}"
         );
-        // Resolved fingerprint equals xpub-derived.
-        assert_eq!(slot.fingerprint, xpub.fingerprint());
+        // Not the key's own number: this key is below the master.
+        assert!(xpub.depth > 0);
+        assert_eq!(slot.fingerprint, bitcoin::bip32::Fingerprint::default());
     }
 
     /// Regression guard: present `origin_fingerprint` does NOT emit a NOTICE.

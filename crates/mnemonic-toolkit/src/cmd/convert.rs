@@ -178,7 +178,9 @@ pub struct ConvertArgs {
     ///   xpub             BIP-32 extended public key
     ///   xprv             BIP-32 extended private key (secret)
     ///   wif              Wallet Import Format private key (secret)
-    ///   fingerprint      4-byte master fingerprint (hex)
+    ///   fingerprint      4-byte master fingerprint (hex); from an xpub or xprv
+    ///                    only if it is the master key (from a wif, the
+    ///                    fingerprint of that one key)
     ///   path             BIP-32 derivation path
     ///   ms1              m-format constellation ms1 seed-card string (secret)
     ///   mk1              m-format constellation mk1 xpub-card string
@@ -1917,7 +1919,7 @@ fn compute_outputs(
             for &t in targets {
                 let v = match t {
                     Xpub => xpub.to_string(),
-                    Fingerprint => xpub.fingerprint().to_string().to_lowercase(),
+                    Fingerprint => crate::master_fingerprint::of_master_key(&xpub)?.to_string(),
                     _ => {
                         return Err(ToolkitError::BadInput(format!(
                             "--from xprv --to {} is not a defined edge",
@@ -1937,7 +1939,7 @@ fn compute_outputs(
             let mut out = Vec::with_capacity(targets.len());
             for &t in targets {
                 let v = match t {
-                    Fingerprint => xpub.fingerprint().to_string().to_lowercase(),
+                    Fingerprint => crate::master_fingerprint::of_master_key(&xpub)?.to_string(),
                     // SPEC v0.6.1 §2 — encoding-only normalization. Default
                     // emit is the neutral xpub/tpub; any --xpub-prefix swap
                     // happens in run() after compute_outputs.

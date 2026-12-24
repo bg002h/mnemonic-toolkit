@@ -55,6 +55,16 @@ fn run_explicit_json(path: &str) -> assert_cmd::assert::Assert {
 // §11.5 — happy-path parse via explicit --format jade
 // ============================================================================
 
+/// stderr without the warning that a key's own fingerprint stands in its origin:
+/// the fixtures state it so (`cli_master_fingerprint.rs`).
+fn other_lines(stderr: &str) -> String {
+    let lines = stderr.lines();
+    lines
+        .filter(|l| !l.contains("is this key's own fingerprint"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn jade_2of3_happy_path_explicit_format() {
     let out = run_explicit(FIX_2OF3).success();
@@ -89,7 +99,7 @@ fn jade_2of3_happy_path_explicit_format() {
     );
     // Silent stderr on happy-path (XFP truth-table row 1 across all cosigners).
     assert!(
-        !stderr.contains("warning:"),
+        !other_lines(&stderr).contains("warning:"),
         "stderr must be silent on happy-path; got: {stderr}"
     );
 }

@@ -249,7 +249,10 @@ Emit a WIF single private key.
 
 ### `fingerprint` {#mnemonic-convert-to-fingerprint}
 
-Emit an 8-hex-character master fingerprint.
+Emit an 8-hex-character master fingerprint. From an `xpub` or `xprv`
+this works for the master key only: a key below the master is refused
+(exit 2), because its own fingerprint is not the master's. Take the
+master fingerprint from the signer, or from the seed.
 
 ### `path` {#mnemonic-convert-to-path}
 
