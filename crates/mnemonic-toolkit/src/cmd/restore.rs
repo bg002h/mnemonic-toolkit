@@ -264,7 +264,9 @@ pub struct RestoreArgs {
     #[arg(long)]
     pub expect_xpub: Option<String>,
 
-    /// Emit descriptors even when a reference does not match (loud banner, exit 0).
+    /// Emit descriptors even when a reference (--expect-*, or a master
+    /// fingerprint a template --md1 declares) does not match (loud banner,
+    /// exit 0).
     #[arg(long)]
     pub allow_mismatch: bool,
 
@@ -1657,6 +1659,19 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     let mut ref_mismatch = SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub)
         .mismatch()
         .map(|(reference, derived, expected)| (reference, derived, expected, None));
+    if let Some(card) = card_fingerprints(d)[0] {
+        if !fingerprint_fits(Some(card), master_fingerprint) {
+            let got = format!("this seed gives {master_fingerprint}");
+            writeln!(stderr, "{}", card_fingerprint_sentence(card, 0, &got))
+                .map_err(ToolkitError::Io)?;
+            ref_mismatch.get_or_insert((
+                "card fingerprint",
+                fp_str.clone(),
+                card.to_string(),
+                Some(0),
+            ));
+        }
+    }
     if let Some(c) = &cosigner {
         if ref_mismatch.is_none() && c.key65 != crate::synthesize::xpub_to_65(&acct.account_xpub) {
             ref_mismatch = Some((
@@ -1850,6 +1865,8 @@ pub(crate) struct CandidateKey {
 /// → fresh-descriptor build) lives once, behind this struct — so the two
 /// surfaces can never drift on a silent-wrong-wallet decision.
 pub(crate) struct MultisigCompletionCtx<'a> {
+    /// `--allow-mismatch`: go on past a fingerprint the card declares.
+    pub allow_mismatch: bool,
     /// The seed entropy already resolved by the caller (stdin/`@env:`/etc.).
     pub entropy: &'a [u8],
     /// The BIP-39 passphrase (already resolved; empty = none).
@@ -2220,9 +2237,12 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
         "check this wallet with --expect-wallet-id or --search-address",
     )?;
     refuse_unread_flags(
-        &[("--allow-mismatch", args.allow_mismatch)],
+        &[(
+            "--allow-mismatch",
+            args.allow_mismatch && card_fingerprints(d).iter().all(Option::is_none),
+        )],
         "multisig",
-        "there is no reference a mismatch could override",
+        "it declares no fingerprint, so there is no reference a mismatch could override",
     )?;
     let network = args.network.unwrap_or(CliNetwork::Mainnet);
 
@@ -2279,6 +2299,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
     // floors → mode → search → fresh-descriptor build) lives in
     // `complete_multisig_template`, shared byte-for-byte with `verify-bundle`.
     let ctx = MultisigCompletionCtx {
+        allow_mismatch: args.allow_mismatch,
         network_given: args.network.is_some(),
         accept_coin_type: args.accept_coin_type_mismatch,
         entropy: &seed.entropy,
@@ -2303,7 +2324,21 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
     };
     match complete_multisig_template(d, &ctx, stderr)? {
         MultisigCompletion::Completed(outcome) => {
-            emit_completed_multisig(&outcome, args, network, stdout, stderr)
+            let code = emit_completed_multisig(&outcome, args, network, stdout, stderr)?;
+            let used = card_fingerprints(&outcome.completed);
+            let other = card_fingerprints(d)
+                .iter()
+                .zip(used)
+                .any(|(card, key)| card.is_some() && key.is_some() && *card != key);
+            if args.allow_mismatch && other {
+                writeln!(
+                    stderr,
+                    "✗ MISMATCH (overridden): a key of this wallet does not have the master \
+                     fingerprint --md1 declares for its slot; do not use these descriptors."
+                )
+                .map_err(ToolkitError::Io)?;
+            }
+            Ok(code)
         }
         MultisigCompletion::Listed(list) => {
             emit_candidate_list(&list, args, network, stdout, stderr)
@@ -2662,6 +2697,86 @@ fn declared_conflict(declared: &[DerivationPath], what: &str) -> ToolkitError {
     ))
 }
 
+/// The master fingerprint the card declares for each slot. 00000000 declares
+/// none.
+pub(crate) fn card_fingerprints(d: &md_codec::Descriptor) -> Vec<Option<Fingerprint>> {
+    let mut out = vec![None; d.n as usize];
+    for (i, fp) in d.tlv.fingerprints.iter().flatten() {
+        if let Some(slot) = out.get_mut(*i as usize) {
+            *slot = (*fp != [0u8; 4]).then(|| Fingerprint::from(*fp));
+        }
+    }
+    out
+}
+
+/// What is said when the card's fingerprint for `@slot` is not the key's.
+pub(crate) fn card_fingerprint_sentence(card: Fingerprint, slot: usize, got: &str) -> String {
+    format!(
+        "--md1 declares master fingerprint {card} for @{slot}, and {got}: another seed, or a \
+         missing or other passphrase."
+    )
+}
+
+/// A key without a fingerprint (a bare xpub) constrains nothing.
+fn fingerprint_fits(card: Option<Fingerprint>, key: Fingerprint) -> bool {
+    card.is_none_or(|f| key == f || key == Fingerprint::default())
+}
+
+/// The first slot whose declared fingerprint no key that could sit there has:
+/// `(slot, the card's, the fingerprint found, what it came from)`.
+fn card_fingerprint_mismatch(
+    card: &[Option<Fingerprint>],
+    declared: Option<&[DerivationPath]>,
+    own: &[CandidateKey],
+    assigned: &std::collections::BTreeMap<u8, CandidateKey>,
+    unassigned: &[CandidateKey],
+) -> Option<(usize, Fingerprint, Fingerprint, String)> {
+    for (&i, key) in assigned {
+        let Some(Some(f)) = card.get(i as usize) else {
+            continue;
+        };
+        if !fingerprint_fits(Some(*f), key.fingerprint) {
+            let got = format!("the --cosigner @{i}= key has {}", key.fingerprint);
+            return Some((i as usize, *f, key.fingerprint, got));
+        }
+    }
+    let seed = own.first()?.fingerprint;
+    let mut got = format!("this seed gives {seed}");
+    if !unassigned.is_empty() {
+        let given: Vec<String> = unassigned
+            .iter()
+            .map(|k| k.fingerprint.to_string())
+            .collect();
+        got = format!("{got} and the --cosigner keys have {}", given.join(", "));
+    }
+    let path_fits = |key: &CandidateKey, i: usize| {
+        declared.is_none_or(|p| p[i].is_empty() || key.origin.is_empty() || key.origin == p[i])
+    };
+    let open: Vec<usize> = (0..card.len())
+        .filter(|i| !assigned.contains_key(&(*i as u8)))
+        .collect();
+    for &i in &open {
+        let Some(f) = card[i] else { continue };
+        let held = own
+            .iter()
+            .chain(unassigned)
+            .any(|k| path_fits(k, i) && fingerprint_fits(Some(f), k.fingerprint));
+        if !held {
+            return Some((i, f, seed, got));
+        }
+    }
+    // Your seed has to sit somewhere.
+    let mine: Vec<usize> = open
+        .into_iter()
+        .filter(|&i| own.iter().any(|k| path_fits(k, i)))
+        .collect();
+    if mine.iter().any(|&i| fingerprint_fits(card[i], seed)) {
+        return None;
+    }
+    let i = *mine.first()?;
+    card[i].map(|f| (i, f, seed, got))
+}
+
 /// The account step (the third) of a path.
 fn account_of(path: &DerivationPath) -> Option<u32> {
     match path.into_iter().nth(2) {
@@ -2685,7 +2800,11 @@ fn seat(
     pool: &[CandidateKey],
     assignment: &[usize],
     reorder: bool,
+    card: &[Option<Fingerprint>],
 ) -> Option<Vec<usize>> {
+    if card.iter().any(Option::is_some) {
+        return seat_by_fingerprint(declared, named, pool, assignment, reorder, card);
+    }
     let Some(declared) = declared else {
         return Some(assignment.to_vec());
     };
@@ -2723,6 +2842,65 @@ fn seat(
                 let i = left.iter().position(|&pi| fits(pi, slot))?;
                 *place = Some(left.remove(i));
             }
+        }
+    }
+    seated.into_iter().collect()
+}
+
+/// [`seat`] on a card that declares fingerprints: a key sits only where the
+/// path and the fingerprint both fit.
+fn seat_by_fingerprint(
+    declared: Option<&[DerivationPath]>,
+    named: &[DerivationPath],
+    pool: &[CandidateKey],
+    assignment: &[usize],
+    reorder: bool,
+    card: &[Option<Fingerprint>],
+) -> Option<Vec<usize>> {
+    let fits = |pi: usize, i: usize| {
+        let key = &pool[pi];
+        let path = declared.is_none_or(|p| {
+            if p[i].is_empty() {
+                !key.is_own || named.contains(&key.origin)
+            } else {
+                key.origin.is_empty() || key.origin == p[i]
+            }
+        });
+        path && fingerprint_fits(card[i], key.fingerprint)
+    };
+    if !reorder {
+        return assignment
+            .iter()
+            .enumerate()
+            .all(|(i, &pi)| fits(pi, i))
+            .then(|| assignment.to_vec());
+    }
+    // A bipartite matching of keys to slots (augmenting paths).
+    fn place(
+        pi: usize,
+        fits: &dyn Fn(usize, usize) -> bool,
+        seated: &mut [Option<usize>],
+        tried: &mut [bool],
+    ) -> bool {
+        for i in 0..seated.len() {
+            if tried[i] || !fits(pi, i) {
+                continue;
+            }
+            tried[i] = true;
+            if seated[i].is_none_or(|other| place(other, fits, seated, tried)) {
+                seated[i] = Some(pi);
+                return true;
+            }
+        }
+        false
+    }
+    let mut keys = assignment.to_vec();
+    keys.sort_by_key(|&pi| !pool[pi].is_own);
+    let mut seated: Vec<Option<usize>> = vec![None; assignment.len()];
+    for pi in keys {
+        let mut tried = vec![false; seated.len()];
+        if !place(pi, &fits, &mut seated, &mut tried) {
+            return None;
         }
     }
     seated.into_iter().collect()
@@ -3267,6 +3445,32 @@ pub(crate) fn complete_multisig_template<E: Write>(
         }
     }
 
+    // ---- The fingerprints the card declares ---------------------------------
+    let mut card_fps = card_fingerprints(d);
+    if let Some((slot, card, got_fp, got)) = card_fingerprint_mismatch(
+        &card_fps,
+        declared.as_deref(),
+        &own_keys,
+        &assigned_cosigners,
+        &unassigned_cosigners,
+    ) {
+        let sentence = card_fingerprint_sentence(card, slot, &got);
+        if !ctx.allow_mismatch {
+            let _ = writeln!(stderr, "\u{2717} MISMATCH");
+            let _ = writeln!(stderr, "{sentence}");
+            return Err(ToolkitError::RestoreMismatch {
+                reference: "card fingerprint",
+                derived: got_fp.to_string(),
+                expected: card.to_string(),
+                slot: Some(slot as u8),
+            });
+        }
+        let _ = writeln!(stderr, "{sentence}");
+    }
+    if ctx.allow_mismatch {
+        card_fps.clear();
+    }
+
     // ---- EXPLICIT mode (all `--cosigner @N=`, no search) --------------------
     // (both subset-search modes are mutually exclusive with @N= — gated above —
     // so this only runs on the exact path.)
@@ -3507,6 +3711,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &pool,
             assignment,
             collapse_orderings,
+            &card_fps,
         )
     };
     let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {

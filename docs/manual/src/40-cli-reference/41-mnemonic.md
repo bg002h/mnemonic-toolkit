@@ -606,11 +606,29 @@ that origin (at the canonical origin of a `--scheme` / `--account` bundle
 the id is the same as in earlier releases). `--expect-wallet-id` on a
 route that has no keyless template md1 to check it against is refused as
 a usage error (exit 64, `--expect-wallet-id requires a keyless template
-md1`), not ignored. On `verify-bundle`, a
+md1`), not ignored. On `verify-bundle`, every
 supplied `--ms1` is compared against the seed (the `ms1_decode` /
-`ms1_entropy_match` rows of the keyed single-sig check); a card for a
-different seed fails (exit 1). For a multisig template the card passes when
-its seed holds the key of one of the completed wallet's slots.
+`ms1_entropy_match` rows); a card for a different seed fails (exit 1), and
+when several are given the row says which one (`--ms1 card 2: …`). For a
+multisig template a card passes when its seed holds the key of one of the
+completed wallet's slots, and each `--mk1` card must hold one of the
+completed wallet's keys (a failed `mk1_xpub_match` row names the card).
+
+**A declared master fingerprint is compared.** A template `md1` may declare a
+master fingerprint for a slot (`md encode --fingerprint`; the cards
+`mnemonic bundle` and the SeedHammer write declare none, and `00000000`
+declares none). `restore` compares it with the fingerprint your seed gives,
+passphrase included: a difference is a mismatch (exit 1) that prints both
+fingerprints, and means another seed, or a missing or other passphrase.
+`--allow-mismatch` overrides it, on single-sig and multisig templates alike.
+On a multisig template it is compared for every slot that declares one, with
+your own key and with each key card that carries a fingerprint (a bare xpub
+carries none). `verify-bundle` compares it too: a single-sig template gets a
+`card_fingerprint_match` row, and a multisig template is refused (exit 1).
+`verify-bundle` also compares a single-sig template's path as it is written,
+so a card that writes the standard path out (as `md encode` does when the
+path is in the template) fails `md1_template_match` although `restore` reads
+it.
 
 `verify-bundle` reads a template bundle's flags as `restore` does. It uses
 the card's path and refuses (exit 2) an `--origin` or `--account` that names
@@ -629,8 +647,8 @@ The single-sig reference flags work on `restore` here too: a wrong
 without it to print the completed descriptor.
 
 A multisig template takes `--format`, `--expect-xpub` (exit 64),
-`--expect-fingerprint` and `--allow-mismatch` as refusals too, and a
-`--scheme` that is not the card's type; check such a wallet with
+`--expect-fingerprint` as a refusal too, `--allow-mismatch` as one when the
+card declares no fingerprint, and a `--scheme` that is not the card's type; check such a wallet with
 `--expect-wallet-id` or `--search-address`.
 
 No flag of this route is accepted and ignored. A `--scheme` that is not the
@@ -1295,8 +1313,8 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--accept-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0** (as on [`restore`](#mnemonic-restore)): accepted so existing scripts do not fail, but there is no search-time ceiling any more; the completion reports a measured estimate and progress instead |
 | `--slot <SLOT>` | repeating slot input `@N.<subkey>=<value>`; subkeys mirror `mnemonic bundle --slot` (`phrase`, `seedqr`, `entropy`, `ms1`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv`); for secret-bearing subkeys `=-` reads from stdin. `seedqr` (v0.31.3+) decodes a 48- or 96-digit SeedQR string inline. `ms1` (v0.41.0+) decodes a raw BIP-93 codex32 secret inline (language-preserving; `--language` conflicting with the slot's wire language is refused with exit 2; a K-of-N share is rejected with a pointer to `ms-shares combine`, except the share at index `s`, the secret itself, which `ms-shares combine` does not take), mirroring `mnemonic bundle --slot @N.ms1=`. The same slot checks as `bundle --scheme` apply (since bug hunt 2026-11-25): `@N.path=` / `@N.fingerprint=` beside a seed slot is refused, and an `@N.xpub=` slot with no `@N.path=` whose header contradicts the default origin is refused (both exit 2). |
 | `--bundle-json <PATH>` | read the bundle from a JSON file emitted by `bundle --json`. `-` reads stdin; a file named `-` is `./-`. |
-| `--ms1 <STRING>` | repeating; one ms1 card. `--ms1 -` reads one card from stdin (at most one; empty or separator-only stdin is refused); `--ms1 @env:VAR` also works. An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)) |
-| `--mk1 <STRING>` | repeating; one mk1 card |
+| `--ms1 <STRING>` | repeating; one ms1 card. Every card given is compared: one that holds no seed of this wallet is a failed `ms1_entropy_match` row (exit 1). On a watch-only run the card's seed must give the key on one of the `mk1` cards, at its path, with the `--passphrase` given. `--ms1 -` reads one card from stdin (at most one; empty or separator-only stdin is refused); `--ms1 @env:VAR` also works. An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)) |
+| `--mk1 <STRING>` | repeating; one mk1 card. Every card given is compared; on a multisig wallet one that no cosigner slot takes is a failed `mk1_xpub_match` row (exit 1) |
 | `--md1 <STRING>` | repeating; one md1 card |
 | `--json` | JSON output |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
@@ -1917,7 +1935,7 @@ channels that keep the seed off the argv.
 | `--scheme <SCHEME>` | restrict to a single wallet type (`bip44` / `bip49` / `bip84` / `bip86`); omit = emit all four. A multisig template is refused (restore is single-sig) |
 | `--expect-fingerprint <EXPECT_FINGERPRINT>` | reference master fingerprint (8 hex digits); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not 8 hex digits is refused (exit 2), with or without `--allow-mismatch` |
 | `--expect-xpub <EXPECT_XPUB>` | reference account xpub (requires `--scheme`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not an extended public key is refused (exit 2), with or without `--allow-mismatch` |
-| `--allow-mismatch` | emit descriptors even when a reference does not match (loud `✗ MISMATCH (overridden)` banner, exit 0) |
+| `--allow-mismatch` | emit descriptors even when a reference (an `--expect-*` value, or a master fingerprint a template `--md1` declares) does not match (loud `✗ MISMATCH (overridden)` banner, exit 0) |
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
 | `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |

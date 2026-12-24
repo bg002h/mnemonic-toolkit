@@ -1182,6 +1182,16 @@ fn verify_singlesig_template<W: Write, E: Write>(
     {
         d_expected.path_decl = d.path_decl.clone();
     }
+    // The synthesized template declares no fingerprint. A declared one that
+    // holds is compared by `card_fingerprint_match`; one that does not also
+    // fails the card comparison.
+    // A watch-only `--slot @0.xpub=` with no fingerprint has 00000000.
+    let declared_fp = crate::cmd::restore::card_fingerprints(d)[0];
+    let fp_held = declared_fp
+        .is_none_or(|card| slot.fingerprint == card || slot.fingerprint == Default::default());
+    if fp_held {
+        d_expected.tlv.fingerprints = d.tlv.fingerprints.clone();
+    }
     let md1_match =
         md_codec::compute_md1_encoding_id(d)? == md_codec::compute_md1_encoding_id(&d_expected)?;
     let mk1_match = match &expected.mk1 {
@@ -1203,8 +1213,15 @@ fn verify_singlesig_template<W: Write, E: Write>(
             crate::synthesize::Md1Form::Template,
         )?;
         let expected_ms1 = expected_seed.ms1.first().map(String::as_str).unwrap_or("");
-        for card in args.ms1.iter().filter(|m| !m.is_empty()) {
-            checks.extend(ms1_card_checks(card, expected_ms1, no_auto_repair));
+        for (k, card) in args.ms1.iter().enumerate() {
+            if card.is_empty() {
+                continue;
+            }
+            let mut rows = ms1_card_checks(card, expected_ms1, no_auto_repair);
+            if args.ms1.len() > 1 {
+                name_ms1_card(&mut rows, k);
+            }
+            checks.extend(rows);
         }
     }
     checks.push(VerifyCheck {
@@ -1218,6 +1235,24 @@ fn verify_singlesig_template<W: Write, E: Write>(
         },
         ..Default::default()
     });
+    if let Some(card) = declared_fp {
+        let got = if canonical_slot.entropy.is_some() {
+            format!("this seed gives {}", slot.fingerprint)
+        } else {
+            format!("the --slot key has {}", slot.fingerprint)
+        };
+        checks.push(VerifyCheck {
+            name: "card_fingerprint_match".into(),
+            failure: FailClass::No,
+            passed: fp_held,
+            detail: if fp_held {
+                "the key has the master fingerprint --md1 declares for @0".into()
+            } else {
+                crate::cmd::restore::card_fingerprint_sentence(card, 0, &got)
+            },
+            ..Default::default()
+        });
+    }
     checks.push(VerifyCheck {
         name: "mk1_template_stub_bind".into(),
         failure: FailClass::No,
@@ -1408,6 +1443,7 @@ fn verify_multisig_template<W: Write, E: Write>(
     // verify surface `--account` is a single own account (multi-own-account
     // completion is restore-only this cycle).
     let ctx = MultisigCompletionCtx {
+        allow_mismatch: false,
         entropy: &seed.entropy,
         passphrase: &seed.passphrase,
         derive_language: seed.derive_language,
@@ -1530,7 +1566,11 @@ fn verify_multisig_template<W: Write, E: Write>(
 
     // A supplied `--ms1` card (typed, or from `--bundle-json`) must hold the
     // seed of one of the wallet's keys.
-    for card in args.ms1.iter().filter(|c| !c.is_empty()) {
+    for (k, card) in args.ms1.iter().enumerate() {
+        if card.is_empty() {
+            continue;
+        }
+        let named = checks.len();
         if let Err(e) = ms_codec::decode(card) {
             checks.push(VerifyCheck {
                 name: "ms1_decode".into(),
@@ -1540,6 +1580,9 @@ fn verify_multisig_template<W: Write, E: Write>(
                 decode_error: Some(crate::friendly::friendly_ms_codec(&e)),
                 ..Default::default()
             });
+            if args.ms1.len() > 1 {
+                name_ms1_card(&mut checks[named..], k);
+            }
             continue;
         }
         let (entropy, language) = crate::cmd::restore::resolve_seed_entropy(
@@ -1556,6 +1599,38 @@ fn verify_multisig_template<W: Write, E: Write>(
                 Some(p) => format!("the ms1 card's seed holds the key of cosigner slot @{p}"),
                 None => "the ms1 card's seed holds none of the wallet's cosigner keys".into(),
             },
+            ..Default::default()
+        });
+        if args.ms1.len() > 1 {
+            name_ms1_card(&mut checks[named..], k);
+        }
+    }
+
+    // The stubs above name the template only, which another account or another
+    // wallet of the same shape shares: each --mk1 card must also hold one of the
+    // completed wallet's keys.
+    let held: Vec<[u8; 65]> = outcome
+        .completed
+        .tlv
+        .pubkeys
+        .iter()
+        .flatten()
+        .map(|(_, key)| *key)
+        .collect();
+    for (k, group) in mk1_card_groups(&args.mk1).iter().enumerate() {
+        let detail = match crate::repair::decode_mk1(group) {
+            Ok(card) if held.contains(&crate::synthesize::xpub_to_65(&card.xpub)) => continue,
+            Ok(_) => "holds none of the wallet's cosigner keys".to_string(),
+            Err(e) => format!(
+                "does not decode: {}",
+                crate::friendly::friendly_mk_codec(&e)
+            ),
+        };
+        checks.push(VerifyCheck {
+            name: "mk1_xpub_match".into(),
+            failure: FailClass::No,
+            passed: false,
+            detail: format!("--mk1 card {} {detail}", k + 1),
             ..Default::default()
         });
     }
@@ -1713,6 +1788,7 @@ fn run_full<W: Write, E: Write>(
         stdout,
         stderr,
     )?);
+    checks.extend(unread_ms1_checks(args, &expected, false, no_auto_repair)?);
     Ok(())
 }
 
@@ -1799,6 +1875,7 @@ fn run_watch_only<W: Write, E: Write>(
         stdout,
         stderr,
     )?);
+    checks.extend(unread_ms1_checks(args, &expected, false, no_auto_repair)?);
     Ok(())
 }
 
@@ -1908,6 +1985,7 @@ fn run_multisig<W: Write, E: Write>(
         stdout,
         stderr,
     )?);
+    checks.extend(unread_ms1_checks(args, &expected, true, no_auto_repair)?);
     Ok(())
 }
 
@@ -2437,7 +2515,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         md1: &args.md1,
     };
     let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
-    let checks = emit_verify_checks_mapped(
+    let mut checks = emit_verify_checks_mapped(
         &expected,
         &supplied,
         descriptor.n > 1,
@@ -2447,6 +2525,12 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         stdout,
         stderr,
     )?;
+    checks.extend(unread_ms1_checks(
+        args,
+        &expected,
+        descriptor.n > 1,
+        no_auto_repair,
+    )?);
 
     let any_fail = checks.iter().any(|c| !c.passed);
     let tx_v = tx_v_applies(&checks);
@@ -2968,6 +3052,92 @@ pub fn emit_verify_checks(
     )
 }
 
+/// Says in each row which `--ms1` card it is about.
+fn name_ms1_card(rows: &mut [VerifyCheck], k: usize) {
+    for row in rows {
+        row.detail = format!("--ms1 card {}: {}", k + 1, row.detail);
+    }
+}
+
+/// The `--ms1` cards the positional rows do not read (more cards than slots, or
+/// a card at a watch-only slot). Each must hold the seed of one of the run's
+/// keys: its `--ms1` card, or a key card's key at that card's path.
+fn unread_ms1_checks(
+    args: &VerifyBundleArgs,
+    expected: &Bundle,
+    is_multisig: bool,
+    no_auto_repair: bool,
+) -> Result<Vec<VerifyCheck>, ToolkitError> {
+    let slots = if is_multisig { expected.ms1.len() } else { 1 };
+    let key_cards: Vec<&Vec<String>> = match &expected.mk1 {
+        crate::format::MkField::Single(chunks) => vec![chunks],
+        crate::format::MkField::Multi(cards) => cards.iter().collect(),
+    };
+    let mut checks = Vec::new();
+    for (k, card) in args.ms1.iter().enumerate() {
+        let read = k < slots && expected.ms1.get(k).is_some_and(|m| !m.is_empty());
+        if read || card.is_empty() {
+            continue;
+        }
+        if ms_codec::decode(card).is_err() {
+            let mut rows = ms1_card_checks(card, "", no_auto_repair);
+            name_ms1_card(&mut rows, k);
+            checks.extend(rows);
+            continue;
+        }
+        let mut held = expected.ms1.contains(card);
+        if !held {
+            let (entropy, language) = crate::cmd::restore::resolve_seed_entropy(
+                &crate::cmd::convert::NodeType::Ms1,
+                card,
+                args.language,
+            )?;
+            for chunks in &key_cards {
+                let strs: Vec<&str> = chunks.iter().map(String::as_str).collect();
+                let Ok(key_card) = crate::repair::decode_mk1(&strs) else {
+                    continue;
+                };
+                let account = crate::derive_slot::derive_bip32_from_entropy_at_path(
+                    &entropy,
+                    args.passphrase.as_deref().unwrap_or(""),
+                    language,
+                    args.network,
+                    &key_card.origin_path,
+                )?;
+                if account.account_xpub == key_card.xpub {
+                    held = true;
+                    break;
+                }
+            }
+        }
+        let mut rows = vec![
+            VerifyCheck {
+                name: "ms1_decode".into(),
+                failure: FailClass::Invalid,
+                passed: true,
+                detail: "decoded successfully".into(),
+                ..Default::default()
+            },
+            VerifyCheck {
+                name: "ms1_entropy_match".into(),
+                failure: FailClass::No,
+                passed: held,
+                detail: if held {
+                    "the card's seed holds a key of this wallet".into()
+                } else {
+                    "the card's seed holds none of this wallet's keys (at their paths, with this \
+                     passphrase)"
+                        .into()
+                },
+                ..Default::default()
+            },
+        ];
+        name_ms1_card(&mut rows, k);
+        checks.extend(rows);
+    }
+    Ok(checks)
+}
+
 /// `emit_verify_checks` with the holder's typed-`@N` -> md1-stored-index map
 /// (FIX tk-bundle-index §3.3; `None` = identity). md1 numbers placeholders by
 /// first occurrence while the cards keep the typed numbers.
@@ -3017,7 +3187,11 @@ pub fn emit_verify_checks_mapped(
     } else {
         let supplied_ms1 = supplied.ms1.first().map(|s| s.as_str()).unwrap_or("");
         let expected_ms1 = expected.ms1.first().map(|s| s.as_str()).unwrap_or("");
-        checks.extend(ms1_card_checks(supplied_ms1, expected_ms1, no_auto_repair));
+        let mut rows = ms1_card_checks(supplied_ms1, expected_ms1, no_auto_repair);
+        if supplied.ms1.len() > 1 {
+            name_ms1_card(&mut rows, 0);
+        }
+        checks.extend(rows);
     }
 
     // 3. mk1_decode — must succeed for checks 4/5/6 to run.
@@ -3410,6 +3584,29 @@ fn emit_multisig_checks(
             }
         }
     }
+
+    // A card that no slot took and no slot row reports.
+    let reported = card_for_cosigner
+        .iter()
+        .filter(|c| {
+            matches!(
+                c,
+                Err(MappingFailure::XpubNotInPolicy | MappingFailure::DecodeFailed(_))
+            )
+        })
+        .count();
+    let left_over: Vec<usize> = supplied_decoded
+        .iter()
+        .enumerate()
+        .filter(|(_, decoded)| match decoded {
+            Ok(card) => !card_for_cosigner
+                .iter()
+                .any(|c| matches!(c, Ok(placed) if std::ptr::eq(*placed, card))),
+            Err(_) => true,
+        })
+        .map(|(gi, _)| gi)
+        .skip(reported)
+        .collect();
 
     // 6N per-cosigner emission.
     #[allow(clippy::needless_range_loop)]
@@ -3941,6 +4138,16 @@ fn emit_multisig_checks(
                 ..Default::default()
             });
         }
+    }
+
+    for gi in left_over {
+        checks.push(VerifyCheck {
+            name: "mk1_xpub_match".into(),
+            failure: FailClass::No,
+            passed: false,
+            detail: format!("--mk1 card {} matches no cosigner of this bundle", gi + 1),
+            ..Default::default()
+        });
     }
 
     Ok(checks)
