@@ -86,11 +86,12 @@ pub struct RepairArgs {
     #[arg(long = "in", value_name = "FILE")]
     pub input: Option<std::path::PathBuf>,
 
-    /// Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE,
-    /// created 0600. With --ms1, stdout still carries the report and the repaired
-    /// string (`ms repair --out` prints neither); with --mt1, nothing goes to stdout.
-    /// Only with --ms1 or --mt1. A corrected string that is not a card is not written
-    /// (ms1 only; with --mt1 the file is written as `mt repair` writes it).
+    /// Write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE,
+    /// created 0600. With --ms1, stdout carries no report and no repaired ms1,
+    /// and --json prints only public fields (as `ms repair --out`); with --mt1,
+    /// nothing goes to stdout. Only with --ms1 or --mt1. A corrected string that
+    /// is not a card, or a candidate that is not confirmed, is not written (ms1
+    /// only; with --mt1 the file is written as `mt repair` writes it).
     #[arg(long, value_name = "FILE")]
     pub out: Option<std::path::PathBuf>,
 
@@ -346,14 +347,14 @@ impl Inputs {
     }
 }
 
-/// The device and inode of a regular file, where the platform has them.
+/// The device and inode of a file, pipe or terminal, where the platform has them.
 #[cfg(unix)]
 fn file_id(m: &std::fs::Metadata) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    m.is_file().then(|| (m.dev(), m.ino()))
+    Some((m.dev(), m.ino()))
 }
 
-/// Whether `out` names the regular file stdout is already writing to.
+/// Whether `out` names the file, pipe or terminal stdout is already writing to.
 #[cfg(unix)]
 fn same_file_as_stdout(out: &std::path::Path) -> bool {
     use std::os::fd::AsFd;
@@ -386,9 +387,13 @@ fn out_conflict(
         out.to_str(),
         Some("-" | "/dev/stdout" | "/dev/fd/1" | "/proc/self/fd/1")
     );
-    let why = if alias || same_file_as_stdout(out) {
+    let fd = crate::stdio_alias::stdio_alias_of(out);
+    let why = if alias || fd == Some(1) || same_file_as_stdout(out) {
         "is stdout, which already carries the output; the repaired strings go to \
          stdout or to a separate --out file, never to both"
+    } else if fd == Some(2) {
+        "is stderr, which carries the messages; the repaired strings go to stdout or \
+         to a separate --out file"
     } else if input.is_some_and(|i| crate::stdio_alias::same_file(out, i)) {
         "is the --in file, which the input is read from; the repaired strings may not \
          overwrite it"
@@ -1037,8 +1042,9 @@ pub fn run<R: Read, W: Write, E: Write>(
     // is printed after T6.
     let mut out_not_written: Option<String> = None;
     // `--out` (ms-1): the repaired ms1 line alone goes to the file, created
-    // 0600; the report stays on stdout. A corrected string that is not a card
-    // is shown, never filed (exit-code spec decision 6), as `ms repair` does.
+    // 0600, and nothing secret goes to stdout (DP2, DP3), written or not. A
+    // corrected string that is not a card is never filed (exit-code spec
+    // decision 6), as `ms repair` does.
     if let Some(out) = &args.out {
         let shown_out = crate::argv_shape::shown("--out", &out.to_string_lossy());
         let ms1 = decided
@@ -1065,10 +1071,14 @@ pub fn run<R: Read, W: Write, E: Write>(
             // without its warning. It stays on stdout only.
             Some(Decided::Indel(IndelOutcome::Unique(c))) if c.subst_count >= 1 => Err(
                 "the recovered string is a candidate that needed a substitution (--max-subst), \
-                 not a confirmed correction; it is on stdout: verify it, then save it yourself",
+                 not a confirmed correction: run again without --out to see it, verify it, then \
+                 save it yourself",
             ),
             Some(Decided::Indel(IndelOutcome::Unique(c))) => Ok(format!("{}\n", *c.recovered)),
-            Some(Decided::Indel(_)) => Err("more than one candidate was found; choose one by hand"),
+            Some(Decided::Indel(_)) => Err(
+                "more than one candidate was found: run again without --out to see them, then \
+                 choose one by hand",
+            ),
             None => Err("there is no repaired ms1"),
         };
         match artifact {
@@ -1085,6 +1095,20 @@ pub fn run<R: Read, W: Write, E: Write>(
                     existed,
                     scan.value_position("out"),
                 );
+                // Corrected positions; for an indel recovery, the characters
+                // put back or taken out.
+                let n: usize = match ms1 {
+                    Some(Decided::Repaired(o)) => {
+                        o.repairs.iter().map(|r| r.corrected_positions.len()).sum()
+                    }
+                    Some(Decided::Indel(IndelOutcome::Unique(c))) => c.indel_count,
+                    _ => 0,
+                };
+                writeln!(
+                    stderr,
+                    "repair: wrote the private file. Corrected symbols: {n}"
+                )
+                .ok();
             }
             Err(why) => {
                 let line = format!("repair: --out {shown_out} was not written: {why}");
@@ -1100,7 +1124,21 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    // The advisory offers `--out FILE` only where the same call would write it:
+    // `--out` needs `--ms1`, and files only what the match above files.
+    let offers_out = args.ms1.is_some()
+        && decided.iter().any(|(k, d)| {
+            *k == CardKind::Ms1
+                && match d {
+                    Decided::Repaired(o) => o.not_a_card.is_empty(),
+                    Decided::Indel(IndelOutcome::Unique(c)) => c.subst_count == 0,
+                    _ => false,
+                }
+        });
+
     for (kind, d) in decided {
+        // Under `--out` the ms1 group prints nothing secret.
+        let to_file = args.out.is_some() && kind == CardKind::Ms1;
         match d {
             Decided::Unreadable(outcome, sentence) => {
                 total_repairs += outcome.repairs.len();
@@ -1108,8 +1146,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                     kinds.push(crate::secret_advisory::card_class(kind, &[]));
                 }
                 if args.json {
-                    emit_repair_json(&outcome, stdout)?;
-                } else {
+                    emit_repair_json(&outcome, to_file, stdout)?;
+                } else if !to_file {
                     emit_repair_text(&outcome, stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {sentence}").ok();
@@ -1135,8 +1173,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 let shown = outcome.shown();
                 kinds.push(crate::secret_advisory::card_class(kind, &shown));
                 if args.json {
-                    emit_repair_json(&outcome, stdout)?;
-                } else {
+                    emit_repair_json(&outcome, to_file, stdout)?;
+                } else if !to_file {
                     emit_repair_text(&outcome, stdout)?;
                 }
                 // Cycle E (mk1 incomplete chunk_set_id group — a partial-
@@ -1184,8 +1222,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 }
                 if args.json {
                     let outcome = unread_indel_outcome(kind, &c, original, &fault);
-                    emit_repair_json(&outcome, stdout)?;
-                } else {
+                    emit_repair_json(&outcome, to_file, stdout)?;
+                } else if !to_file {
                     emit_indel_text(&[&c], stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {}", fault.sentence).ok();
@@ -1207,8 +1245,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                     substitution_seen = true;
                 }
                 if args.json {
-                    emit_indel_json("unique", &[&c], stdout)?;
-                } else {
+                    emit_indel_json("unique", &[&c], to_file, stdout)?;
+                } else if !to_file {
                     emit_indel_text(&[&c], stdout)?;
                 }
                 total_repairs += 1;
@@ -1223,8 +1261,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 }
                 let refs: Vec<&IndelCandidate> = v.iter().collect();
                 if args.json {
-                    emit_indel_json("ambiguous", &refs, stdout)?;
-                } else {
+                    emit_indel_json("ambiguous", &refs, to_file, stdout)?;
+                } else if !to_file {
                     emit_indel_text(&refs, stdout)?;
                 }
                 writeln!(
@@ -1244,8 +1282,16 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Output-class advisory: worst class over all card kinds written to stdout.
     // Supersedes D9 ms1-only gate: mk1→WatchOnly, md1→by its content, ms1→PrivateKeyMaterial.
+    // Under `--out` the ms1 (the only private class) is not on stdout.
+    if args.out.is_some() {
+        kinds.retain(|c| *c != crate::secret_advisory::OutputClass::PrivateKeyMaterial);
+    }
     if let Some(c) = crate::secret_advisory::worst_class_on_stdout(&kinds) {
-        crate::secret_advisory::emit_output_class_advisory(c, stderr);
+        if offers_out {
+            crate::secret_advisory::emit_output_class_advisory_offering_out(c, stderr);
+        } else {
+            crate::secret_advisory::emit_output_class_advisory(c, stderr);
+        }
     }
 
     // Substitution-bearing recovery advisory: candidates used a substitution
@@ -1368,7 +1414,9 @@ struct RepairJson<'a> {
     /// A distributed K-of-N ms1 share, as `ms repair --json`.
     #[serde(skip_serializing_if = "Option::is_none")]
     share: Option<ShareJson>,
-    corrected_chunks: &'a [SecretString],
+    /// Absent under `--out`: the file holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    corrected_chunks: Option<&'a [SecretString]>,
     repairs: Vec<RepairJsonDetail<'a>>,
 }
 
@@ -1390,19 +1438,28 @@ struct ShareJson {
 #[derive(serde::Serialize)]
 struct RepairJsonDetail<'a> {
     chunk_index: usize,
-    original_chunk: &'a str,
-    corrected_chunk: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    original_chunk: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    corrected_chunk: Option<&'a str>,
     corrected_positions: Vec<RepairJsonPosition>,
 }
 
 #[derive(serde::Serialize)]
 struct RepairJsonPosition {
     position: usize,
-    was: String,
-    now: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    was: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    now: Option<String>,
 }
 
-fn emit_repair_json<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result<(), ToolkitError> {
+/// `public_only` (DP2, `--out`): positions only; no chunk, `was` or `now`.
+fn emit_repair_json<W: Write>(
+    outcome: &RepairOutcome,
+    public_only: bool,
+    stdout: &mut W,
+) -> Result<(), ToolkitError> {
     let envelope = RepairJson {
         schema_version: "1",
         kind: kind_str(outcome.kind),
@@ -1417,21 +1474,21 @@ fn emit_repair_json<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result
             threshold,
             index: index.to_string(),
         }),
-        corrected_chunks: &outcome.corrected_chunks,
+        corrected_chunks: (!public_only).then_some(&outcome.corrected_chunks[..]),
         repairs: outcome
             .repairs
             .iter()
             .map(|r| RepairJsonDetail {
                 chunk_index: r.chunk_index,
-                original_chunk: &r.original_chunk,
-                corrected_chunk: &r.corrected_chunk,
+                original_chunk: (!public_only).then(|| &*r.original_chunk),
+                corrected_chunk: (!public_only).then(|| &*r.corrected_chunk),
                 corrected_positions: r
                     .corrected_positions
                     .iter()
                     .map(|(p, w, n)| RepairJsonPosition {
                         position: *p,
-                        was: w.to_string(),
-                        now: n.to_string(),
+                        was: (!public_only).then(|| w.to_string()),
+                        now: (!public_only).then(|| n.to_string()),
                     })
                     .collect(),
             })
@@ -1484,7 +1541,9 @@ struct IndelJson<'a> {
 
 #[derive(serde::Serialize)]
 struct IndelCandidateJson<'a> {
-    recovered: &'a str,
+    /// Absent under `--out`: the file holds it, or nothing does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recovered: Option<&'a str>,
     indel_count: usize,
     region: &'static str,
     direction: &'static str,
@@ -1506,9 +1565,9 @@ fn direction_str(d: IndelDirection) -> &'static str {
     }
 }
 
-fn candidate_json(c: &IndelCandidate) -> IndelCandidateJson<'_> {
+fn candidate_json(c: &IndelCandidate, public_only: bool) -> IndelCandidateJson<'_> {
     IndelCandidateJson {
-        recovered: c.recovered.as_str(),
+        recovered: (!public_only).then(|| c.recovered.as_str()),
         indel_count: c.indel_count,
         region: region_str(c.region),
         direction: direction_str(c.direction),
@@ -1532,6 +1591,7 @@ fn emit_indel_text<W: Write>(
 fn emit_indel_json<W: Write>(
     status: &'static str,
     cands: &[&IndelCandidate],
+    public_only: bool,
     stdout: &mut W,
 ) -> Result<(), ToolkitError> {
     let confident = cands.iter().all(|c| c.subst_count == 0);
@@ -1539,7 +1599,10 @@ fn emit_indel_json<W: Write>(
         schema_version: "1",
         status,
         confident,
-        candidates: cands.iter().map(|c| candidate_json(c)).collect(),
+        candidates: cands
+            .iter()
+            .map(|c| candidate_json(c, public_only))
+            .collect(),
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("indel JSON serialize: {e}")))?;
@@ -1579,7 +1642,7 @@ mod tests {
         assert_eq!(String::from_utf8(text).unwrap(), "ms1aaa\nms1bbb\n");
 
         let mut json = Vec::new();
-        emit_indel_json("ambiguous", &refs, &mut json).unwrap();
+        emit_indel_json("ambiguous", &refs, false, &mut json).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&json).expect("valid JSON envelope");
         assert_eq!(v["schema_version"], "1");
         assert_eq!(v["status"], "ambiguous");

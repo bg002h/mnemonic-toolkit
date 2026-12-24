@@ -17,4 +17,4 @@ md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
 # origin path: m/84'/0'/0'
 # Template: bip84
 # md1: 1c01
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

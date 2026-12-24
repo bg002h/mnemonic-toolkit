@@ -22,9 +22,12 @@ PrivateKeyMaterial ≻ WatchOnly ≻ Template ≻ inert
 A command's class is the **worst (max) class over all artifacts actually written to stdout this invocation** (`worst_class_on_stdout`). Most commands are fixed-class; the **multi-artifact commands** — `bundle`, `repair`, `inspect`, `import-wallet`, `convert` — compute the max.
 
 ### 2.2 The emitted lines (exact bytes — pinned [folds M5])
-Em-dash is U+2014. The **PrivateKeyMaterial** line is byte-identical to ms-cli's advisory (Daybreak DP1 as amended by architect R1, 2026-12-13; `secret_advisory.rs:70`). With `set -o noclobber` the shell refuses an existing file, which `umask 077` alone would leave at its old mode.
-- **PrivateKeyMaterial** (`warning:` — it is a hazard):
-  `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')`
+Em-dash is U+2014. The **PrivateKeyMaterial** lines are byte-identical to ms-cli's (`SPEC_daybreak_ms1.md` 1.1 DP1, "Screen-aware", 2026-12-14; `secret_advisory.rs` `advisory_line`). They name no shell redirect: `set -o noclobber` fails in fish.
+- **PrivateKeyMaterial** (`warning:` — it is a hazard), one of four, picked by where fd 1 goes and whether the verb takes `--out FILE` for the secret (only `repair` does):
+  - a terminal, `repair`: `warning: stdout carries private key material (can spend) — it is on this screen and in the terminal's scrollback: clear both when done (or rerun with --out FILE)`
+  - a terminal, other verbs: `warning: stdout carries private key material (can spend) — it is on this screen and in the terminal's scrollback: clear both when done`
+  - a pipe or file, `repair`: `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or rerun with --out FILE, which writes it owner-only`
+  - a pipe or file, other verbs: `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')`
 - **WatchOnly** (`note:` — informational):
   `note: stdout is watch-only — public keys only, cannot spend`
 - **Template** (`note:`):
