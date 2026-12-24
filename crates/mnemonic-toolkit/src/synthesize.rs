@@ -369,19 +369,41 @@ pub fn build_keyed_template_descriptor(
 /// True iff `tree` is a `sortedmulti`/`sortedmulti_a` (order-INDEPENDENT) wallet
 /// — any `@N`→key assignment yields the same wallet, so the loud order-dependent
 /// warning is softened. Walks `wsh(...)`/`sh(...)`/`tr(IK, ...)` wrappers to the
-/// inner leaf. A `SortedMulti` in a COMBINATOR (not a sole multisig leaf) is NOT
-/// order-independent overall — but such a shape does not render (refused at
-/// admission), so it never reaches the warning.
+/// inner leaf. A cosigner key as the INTERNAL key of `tr` has a place of its own:
+/// another key there is another wallet (`sorted_leaf_trunk`). A `SortedMulti` in
+/// a COMBINATOR (not a sole multisig leaf) is NOT order-independent overall —
+/// but such a shape does not render (refused at admission), so it never reaches
+/// the warning.
 pub(crate) fn is_order_independent_shape(tree: &md_codec::tree::Node) -> bool {
     use md_codec::tag::Tag;
-    use md_codec::tree::Body;
+    use md_codec::tree::{Body, InternalKey};
     match (&tree.tag, &tree.body) {
         (Tag::SortedMulti, _) | (Tag::SortedMultiA, _) => true,
         (_, Body::Children(children)) if children.len() == 1 => {
             is_order_independent_shape(&children[0])
         }
-        (Tag::Tr, Body::Tr { tree: Some(t), .. }) => is_order_independent_shape(t),
+        (
+            Tag::Tr,
+            Body::Tr {
+                internal_key: InternalKey::NumsPoint | InternalKey::LianaUnspendable,
+                tree: Some(t),
+            },
+        ) => is_order_independent_shape(t),
         _ => false,
+    }
+}
+
+/// The slot of the internal key of `tr(@t, sortedmulti_a(…))`: the wallet is
+/// fixed by WHICH key sits at `@t`, and the order of the others does not matter.
+/// `None` for every other tree.
+pub(crate) fn sorted_leaf_trunk(tree: &md_codec::tree::Node) -> Option<usize> {
+    use md_codec::tree::{Body, InternalKey};
+    match &tree.body {
+        Body::Tr {
+            internal_key: InternalKey::Slot(t),
+            tree: Some(leaf),
+        } if is_order_independent_shape(leaf) => Some(usize::from(*t)),
+        _ => None,
     }
 }
 
@@ -2759,6 +2781,18 @@ mod tests {
             },
         };
         assert!(is_order_independent_shape(&tr_sma));
+        assert_eq!(sorted_leaf_trunk(&tr_sma), None);
+        // tr(@2, sortedmulti_a) → only the leaf is; tr(@2, multi_a) → nothing is.
+        let under_slot = |tag: Tag| Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: md_codec::tree::InternalKey::Slot(2),
+                tree: Some(Box::new(leaf(tag))),
+            },
+        };
+        assert!(!is_order_independent_shape(&under_slot(Tag::SortedMultiA)));
+        assert_eq!(sorted_leaf_trunk(&under_slot(Tag::SortedMultiA)), Some(2));
+        assert_eq!(sorted_leaf_trunk(&under_slot(Tag::MultiA)), None);
         let tr_ma = Node {
             tag: Tag::Tr,
             body: Body::Tr {

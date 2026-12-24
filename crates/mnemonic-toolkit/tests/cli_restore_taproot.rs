@@ -581,6 +581,289 @@ fn template_card_with_a_one_key_sorted_leaf_completes_by_address() {
     assert_eq!(shown(&found), addresses);
 }
 
+// ─── --search-address with a cosigner key at the trunk ──────────────────────
+//
+// `tk-search-address-sorted-trunk-no-match`: `tr(<cosigner>,sortedmulti_a(…))`
+// is order-independent in its leaf only. Every wallet below is Bitcoin Core
+// 31.1's (`deriveaddresses`, receive then change, indexes 0 to 2).
+
+/// The own seed's key at account 1.
+const OWN1: &str = "[73c5da0a/87'/0'/1']xpub6DBjiYnc4ewKwoHeHhV9KkQ98119CHFgX7nZjf5K2WS8Xi97s7kcremjvb4mQk8KqHwXodzFAxaZxUFx2unqEb77oww1FAH7XqtJLwFvENy/<0;1>/*";
+const TRUNK_K0: [[&str; 3]; 2] = [
+    [
+        "bc1punal7ukdgugndywkx5untd5mugvcfewz2jlcvhhgaw67cfuz9nvstzv7kt",
+        "bc1pry3exm2sgjavueg524c6m92svyntr8ht6qfl3tm75rxv92kh2rpqgdhw3y",
+        "bc1p9hkltdennnpv79neneru2zptjsjjr0u58x2xg4xy0f0zxmpzsapqeex23y",
+    ],
+    [
+        "bc1ph3tzr4gsw5snsa6kq9eervhyq9aehtaa0rszhva87xe6d7y3fk8smjg2r5",
+        "bc1p0xvf49crrtqjq70rr5l9wgjfnyg7nmj8h0njtcqds9evvf4m6hmsl0pw2j",
+        "bc1p23tycvn0pe4c8tm6wkvsppc2pj7cx4vdv3um3c4ep58r0d4lmj9s722smz",
+    ],
+];
+const TRUNK_K1: [[&str; 3]; 2] = [
+    [
+        "bc1pyy3uw2pfse8dncxv9jmsauhy4llq2f60pdg2p606ayr5846a2ezsrwxvhj",
+        "bc1pl26ulqp9hp7tg3883zfe27t5hqtvqyv7xkpe8h2h4myh0ra9580q0wflmv",
+        "bc1pzlkr3cxl5cyc8afskqt4engn8cdufafnhaukv29jd5nq32fu8mpsy2pmsm",
+    ],
+    [
+        "bc1pptst3dmet3sj5z894slf59c0n9pexk8e53u65l7nn8j5z0krsees2dyrfc",
+        "bc1pxqpk6xmcw59clxfw8wjfrm09vxc6waa6e6a8tedm0txj9syvlkuqysd8kc",
+        "bc1pldef9w88ktkf6znqttandndzfysu2rkttewpuz0d5n480kk6dqdswyh4j0",
+    ],
+];
+const TRUNK_K2: [[&str; 3]; 2] = [
+    [
+        "bc1pzzpugq56ylc85m4q90gyyy7dsmdfdlzxdmz3dsvezq4946598s3shxp2j9",
+        "bc1prvnaw5840d7whxl5mugu074ce3vqt6xj6x4ldwk5f9m6nf270cpsz26stu",
+        "bc1p077xptsy4u70vql0pkp886rhdjydk4h00udq084jk3y345k7m9nq095sj5",
+    ],
+    [
+        "bc1pgk5u3jmwkupccpax3ett7gnfqpunz7fnf56rr8eqmskfj7h0x8eqn8nzqe",
+        "bc1pvyltnc0tw6e892k6p5vv292u2laa0q6jxh4u7uf3jg96atr64a8sghj570",
+        "bc1p7svynvtpwjcugekvmdt754gv77yz80xw5kzeg0e54zjufva4lreqeggt70",
+    ],
+];
+
+/// The fingerprint of a key of the trio, `[<fp>`.
+fn fp(key: &str) -> &str {
+    key.split('/').next().unwrap()
+}
+
+/// `restore --search-address <address>` of the template of `desc`, the key
+/// cards given in the order `order` (indexes into the other slots' cards).
+fn search(
+    desc: &str,
+    own: usize,
+    reverse: bool,
+    address: &str,
+    more: &[&str],
+) -> (String, String, i32) {
+    let (mut args, cards, _) = template_completion(desc, own);
+    let mut slots: Vec<usize> = cards.iter().map(|(n, _)| *n).collect();
+    slots.dedup();
+    if reverse {
+        slots.reverse();
+    }
+    for slot in slots {
+        let card: Vec<(usize, String)> =
+            cards.iter().filter(|(n, _)| *n == slot).cloned().collect();
+        args.extend(cosigner_args(&card, false));
+    }
+    args.extend(["--search-address", address].map(String::from));
+    args.extend(more.iter().map(|s| s.to_string()));
+    complete(&args)
+}
+
+/// (a) Whichever key is the trunk, and in whatever order the key cards are
+/// given, any address of the wallet completes it, to that wallet.
+#[test]
+fn search_address_completes_a_sorted_leaf_under_each_trunk() {
+    for (trunk, a, b, own, core) in [
+        (K0, K1, K2, 0, TRUNK_K0),
+        (K1, K0, K2, 1, TRUNK_K1),
+        (K1, K2, K0, 2, TRUNK_K1),
+        (K2, K0, K1, 1, TRUNK_K2),
+        (K2, K1, K0, 2, TRUNK_K2),
+    ] {
+        let desc = format!("tr({trunk},sortedmulti_a(2,{a},{b}))");
+        for (address, reverse) in [(core[0][0], false), (core[0][2], true), (core[1][1], false)] {
+            let (out, err, code) =
+                search(&desc, own, reverse, address, &["--search-chain", "both"]);
+            assert_eq!(code, 0, "{desc} by {address}: {err}");
+            assert_eq!(shown(&out), core[0], "{desc} by {address}");
+            assert!(
+                out.contains(&format!("descriptor: tr({}/", fp(trunk))),
+                "{desc} by {address}: {out}"
+            );
+        }
+    }
+}
+
+/// (a) The searches over more keys than slots try each trunk too: own accounts
+/// 0 and 1 with the own key at the trunk or in the leaf, and a key card of
+/// another wallet.
+#[test]
+fn search_address_subset_searches_try_each_trunk() {
+    const OWN1_TRUNK: [&str; 3] = [
+        "bc1pk20ezsdzv72wzmn5tqtfpqfy9v29zvgvxk9v8vaq6z8cng54kkgq9zq037",
+        "bc1px2cwyk2ljt8pqf6xlyu7jjmqunh49w0ph5y63twhsrv8pskdk0sqwcj38h",
+        "bc1psh4yd48y0qsgaf8ks3lumy73yrtz7mfh67pavcrhtv6t77drvzvql9pqse",
+    ];
+    const OWN1_LEAF: [&str; 3] = [
+        "bc1pzny4stle4w0mkmxqavu90k3a0j0z3hanclh37dee7m02xmx4kzks6azq4y",
+        "bc1ppvfcarsxude0kt5wjstx960t7n0k9n93xkp8dql5dpzphvzsxjqs24jglp",
+        "bc1pn8a29j76g8qqhqcrpj7xdg4jz2lwfl29rwgwh4ytm0kce7nej3as7y0edk",
+    ];
+    let without_origin = |args: Vec<String>| -> Vec<String> {
+        let at = args.iter().position(|a| a == "--origin").unwrap();
+        let mut args = args;
+        args.drain(at..at + 2);
+        args
+    };
+    for (desc, own, core) in [
+        (
+            format!("tr({OWN1},sortedmulti_a(2,{K1},{K2}))"),
+            0,
+            OWN1_TRUNK,
+        ),
+        (
+            format!("tr({K2},sortedmulti_a(2,{OWN1},{K1}))"),
+            1,
+            OWN1_LEAF,
+        ),
+    ] {
+        let (args, cards, _) = template_completion(&desc, own);
+        let mut args = without_origin(args);
+        args.extend(cosigner_args(&cards, false));
+        args.extend(["--own-account-max", "2", "--search-address", core[0]].map(String::from));
+        let (out, err, code) = complete(&args);
+        assert_eq!(code, 0, "{desc}: {err}");
+        assert_eq!(shown(&out), core, "{desc}");
+    }
+
+    // One card too many: the key of the `zoo … wrong` seed is not in the wallet.
+    const OTHER: &str = "[3f635a63/87'/0'/0']xpub6DVvJu3xFotP7byMCoCa9B5EmDcCo9Yznz7kuEogMemnYTMumxxCnXhk1pfJZHPuoX79HbjaeAgnUVvf4kdrsRCyCeWEaA1ScWhHa75ENr8/<0;1>/*";
+    let (_, other, _) = template_completion(&format!("tr({OTHER},sortedmulti_a(2,{K0},{K1}))"), 1);
+    let other: Vec<_> = other.into_iter().filter(|(n, _)| *n == 0).collect();
+    let (mut args, cards, _) =
+        template_completion(&format!("tr({K2},sortedmulti_a(2,{K0},{K1}))"), 1);
+    args.extend(cosigner_args(&other, false));
+    args.extend(cosigner_args(&cards, false));
+    args.extend(
+        [
+            "--search-cosigner-subset",
+            "--search-address",
+            TRUNK_K2[0][0],
+        ]
+        .map(String::from),
+    );
+    let (out, err, code) = complete(&args);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(shown(&out), TRUNK_K2[0]);
+}
+
+/// (a) A template that declares master fingerprints (`md` writes them, `bundle`
+/// does not) seats the trunk by them; with `--allow-mismatch` they are set
+/// aside, and the search still tries every key there.
+#[test]
+fn search_address_with_a_trunk_key_reads_declared_fingerprints() {
+    let desc = format!("tr({K2},sortedmulti_a(2,{K0},{K1}))");
+    let (args, cards, _) = template_completion(&desc, 1);
+    let md1: Vec<String> = args
+        .iter()
+        .zip(args.iter().skip(1))
+        .filter(|(flag, _)| *flag == "--md1")
+        .map(|(_, c)| c.clone())
+        .collect();
+    let rest = args[args.iter().rposition(|a| a == "--md1").unwrap() + 2..].to_vec();
+    const RIGHT: [[u8; 4]; 3] = [
+        [0x28, 0x64, 0x50, 0x06],
+        [0x73, 0xc5, 0xda, 0x0a],
+        [0xb8, 0x68, 0x8d, 0xf1],
+    ];
+    let mut wrong = RIGHT;
+    wrong[0] = [1, 2, 3, 4];
+    for (fingerprints, more) in [(RIGHT, None), (wrong, Some("--allow-mismatch"))] {
+        let refs: Vec<&str> = md1.iter().map(String::as_str).collect();
+        let mut d = md_codec::chunk::reassemble(&refs).unwrap();
+        d.tlv.fingerprints = Some((0u8..).zip(fingerprints).collect());
+        let mut a = restore_args(&md_codec::chunk::split(&d).unwrap());
+        a.extend(rest.clone());
+        a.extend(cosigner_args(&cards, false));
+        a.extend(["--search-address", TRUNK_K2[0][1]].map(String::from));
+        a.extend(more.map(String::from));
+        let (out, err, code) = complete(&a);
+        assert_eq!(code, 0, "{more:?}: {err}");
+        assert_eq!(shown(&out), TRUNK_K2[0], "{more:?}");
+    }
+}
+
+/// (b) An address of another wallet of the same keys is NO MATCH, with nothing
+/// shown: another trunk order beyond the range, and the unsorted leaf.
+#[test]
+fn search_address_with_a_trunk_key_never_completes_another_wallet() {
+    let desc = format!("tr({K2},sortedmulti_a(2,{K0},{K1}))");
+    for (what, address) in [
+        (
+            "tr(K2,multi_a(2,K0,K1)) at 1",
+            "bc1pplq6gpam99c3xzrmzv6cjra7r7plc7ehn7datelu6de53tfqqrkschsamw",
+        ),
+        (
+            "tr(NUMS,sortedmulti_a(2,K0,K1,K2)) at 0",
+            "bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8",
+        ),
+        ("its own change address, receive searched", TRUNK_K2[1][0]),
+    ] {
+        let (out, err, code) = search(&desc, 1, false, address, &[]);
+        assert_eq!(code, 1, "{what}: {err}");
+        assert!(err.contains("NO MATCH"), "{what}: {err}");
+        assert!(!out.contains("descriptor:"), "{what}: {out}");
+    }
+}
+
+/// (c) The shapes without a sorted leaf under a trunk key are searched as
+/// before: `multi_a` under a trunk key, a NUMS trunk, and `wsh(sortedmulti)`.
+#[test]
+fn search_address_controls_complete_as_before() {
+    for (desc, own, core) in [
+        (
+            format!("tr({K2},multi_a(2,{K1},{K0}))"),
+            2,
+            [
+                "bc1ph43ym820zhwxgpkrq4302k64d6clv85qy9jly9cm9u69rhzj4ezqv6c8ef",
+                "bc1prvnaw5840d7whxl5mugu074ce3vqt6xj6x4ldwk5f9m6nf270cpsz26stu",
+                "bc1pmhs22dg2ethtw96pu294kzv3q3sqwr4v9h22sh32xd0krlqtv35q7z09xf",
+            ],
+        ),
+        (
+            format!("tr(NUMS,sortedmulti_a(2,{K1},{K0},{K2}))"),
+            1,
+            [
+                "bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8",
+                "bc1p2a8vl07tz7geggcyxprmnyqvayktpzekvy95m2rpmve2x6xgdk2sy5k3er",
+                "bc1pgs7vqesj9amxpcy6dhjgv55yqkrzw45tyh72jdy5atajn79j0umsn4mqs4",
+            ],
+        ),
+        (
+            format!("wsh(sortedmulti(2,{K2},{K0},{K1}))"),
+            1,
+            [
+                "bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl",
+                "bc1qqhrkv7gzcprqd4zrd87h2cnfhrtzc0yntzz775p7n39lpf7j9rwsy06qmj",
+                "bc1q2hq6tna53acjetl4v7jkywrd4zryv6epqk4sg25ez3tdvj6l90rqzrgtms",
+            ],
+        ),
+    ] {
+        let (out, err, code) = search(&desc, own, true, core[0], &[]);
+        assert_eq!(code, 0, "{desc}: {err}");
+        assert_eq!(shown(&out), core, "{desc}");
+        let (_, err, code) = search(
+            &desc,
+            own,
+            false,
+            TRUNK_K2[0][1],
+            &["--search-addr-max", "1"],
+        );
+        assert_eq!(code, 1, "{desc}: {err}");
+        assert!(err.contains("NO MATCH"), "{desc}: {err}");
+    }
+}
+
+/// `bundle` does not say of a trunk key that any slot will do for it.
+#[test]
+fn a_trunk_key_is_not_called_order_independent() {
+    const NOTE: &str = "ORDER-INDEPENDENT";
+    for (desc, said) in [
+        (format!("tr({K2},sortedmulti_a(2,{K0},{K1}))"), false),
+        (format!("tr(NUMS,sortedmulti_a(2,{K0},{K1}))"), true),
+    ] {
+        let err = bundle_stderr(&desc, &["--md1-form", "template"]);
+        assert_eq!(err.contains(NOTE), said, "{desc}: {err}");
+    }
+}
+
 // ─── @-in-both structural guard (funds-safety crux, v0.55.3) ────────────────
 
 /// Build a `tr(@trunk, multi_a(k, <indices>))` wallet-policy `Descriptor`

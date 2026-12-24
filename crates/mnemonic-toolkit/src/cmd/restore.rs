@@ -2915,6 +2915,45 @@ fn seat_by_fingerprint(
     seated.into_iter().collect()
 }
 
+/// [`seat`] for a sorted leaf under a trunk key: `key` sits at slot `t` if it
+/// fits there, and the other keys of `assignment` in any order that fits.
+fn seat_around_trunk(
+    declared: Option<&[DerivationPath]>,
+    named: &[DerivationPath],
+    pool: &[CandidateKey],
+    assignment: &[usize],
+    (t, key): (usize, usize),
+    card: &[Option<Fingerprint>],
+) -> Option<Vec<usize>> {
+    // `card` is empty when `--allow-mismatch` set the fingerprints aside.
+    fn without<T: Clone>(all: &[T], t: usize) -> Vec<T> {
+        let mut rest = all.to_vec();
+        if t < rest.len() {
+            rest.remove(t);
+        }
+        rest
+    }
+    seat(
+        declared.map(|d| &d[t..=t]),
+        named,
+        pool,
+        &[key],
+        false,
+        card.get(t..=t).unwrap_or_default(),
+    )?;
+    let others: Vec<usize> = assignment.iter().copied().filter(|&k| k != key).collect();
+    let mut seated = seat(
+        declared.map(|d| without(d, t)).as_deref(),
+        named,
+        pool,
+        &others,
+        true,
+        &without(card, t),
+    )?;
+    seated.insert(t, key);
+    Some(seated)
+}
+
 /// #28 phase 2 — the SHARED, arg-struct-NEUTRAL multisig-template completion
 /// engine. Given a keyless MULTISIG/general template `d` + the resolved
 /// [`MultisigCompletionCtx`], runs the IDENTICAL funds-safety completion both
@@ -3534,7 +3573,15 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // supplied the ID evaluator runs. Keying only on `addr_search` would collapse
     // orderings underneath it and leave the original defect fully live for that
     // combination.
-    let collapse_orderings = sorted_shape && addr_search && !id_search;
+    //
+    // With a cosigner key at the trunk (`tr(@t, sortedmulti_a(…))`) only the
+    // leaf's order drops out, so each set of keys stands for `n` wallets, one for
+    // each key at `@t`. The enumeration still gives a set once; the address
+    // evaluator tries every key of it at the trunk (`trunk_choices` in all).
+    let trunk = crate::synthesize::sorted_leaf_trunk(&d.tree);
+    let collapse_orderings = (sorted_shape || trunk.is_some()) && addr_search && !id_search;
+    let trunk = trunk.filter(|_| collapse_orderings);
+    let trunk_choices: u128 = if trunk.is_some() { n as u128 } else { 1 };
 
     // --- §5a premise gates (own-only) / Floor 1(ii) every slot supplied ------
     let realized_s: u128 = if opt_in {
@@ -3585,9 +3632,11 @@ pub(crate) fn complete_multisig_template<E: Write>(
                           --cosigner cards, or raise --own-account-max.",
             });
         }
-        if s > REALIZED_S_MAX {
+        // The ceiling is on the wallets tried, the trunk's choices included.
+        let tried = s.saturating_mul(trunk_choices);
+        if tried > REALIZED_S_MAX {
             return Err(refused(format!(
-                "opt-in cosigner-subset search space ({s} candidates) exceeds the hard ceiling \
+                "opt-in cosigner-subset search space ({tried} candidates) exceeds the hard ceiling \
                  of {REALIZED_S_MAX}: narrow --own-account-max or supply fewer --cosigner cards."
             )));
         }
@@ -3628,9 +3677,10 @@ pub(crate) fn complete_multisig_template<E: Write>(
         // W1: the SAME predicate the enumeration uses, not the shape alone.
         let s = ps::s_own(k_own, j, m_cosigners, collapse_orderings)
             .ok_or_else(|| refused("multisig template: subset-search candidate space overflow"))?;
-        if s > REALIZED_S_MAX {
+        let tried = s.saturating_mul(trunk_choices);
+        if tried > REALIZED_S_MAX {
             return Err(refused(format!(
-                "own-account subset-search space ({s} candidates) exceeds the hard ceiling of \
+                "own-account subset-search space ({tried} candidates) exceeds the hard ceiling of \
                  {REALIZED_S_MAX}: narrow --own-account-max or supply more --cosigner cards."
             )));
         }
@@ -3717,7 +3767,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     };
     // The sorted-collapse evaluator-filter applies ONLY on the EXACT path (both
     // subset paths already collapsed orderings enumeration-side).
-    let apply_identity_filter = sorted_shape && !over_supply && !opt_in;
+    let apply_identity_filter = collapse_orderings && !over_supply && !opt_in;
 
     // The fresh-descriptor builder shared by both evaluators: under an
     // assignment (slot → pool index) BUILD the keyed descriptor from the
@@ -3733,9 +3783,27 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &card_fps,
         )
     };
-    let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
-        let assignment = seated(assignment)
-            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?;
+    // Every wallet the keys of an enumerated assignment stand for: one, or with a
+    // sorted leaf under a trunk key one for each key that may sit at the trunk.
+    let seatings = |assignment: &[usize]| -> Vec<Vec<usize>> {
+        let Some(t) = trunk else {
+            return seated(assignment).into_iter().collect();
+        };
+        assignment
+            .iter()
+            .filter_map(|&key| {
+                seat_around_trunk(
+                    declared.as_deref(),
+                    &named_paths,
+                    &pool,
+                    assignment,
+                    (t, key),
+                    &card_fps,
+                )
+            })
+            .collect()
+    };
+    let build_seated = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
         let triples: Vec<crate::synthesize::TemplateSlotKey> = assignment
             .iter()
             .map(|&pi| {
@@ -3748,6 +3816,11 @@ pub(crate) fn complete_multisig_template<E: Write>(
             })
             .collect();
         crate::synthesize::build_keyed_template_descriptor(d, &triples)
+    };
+    let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
+        let assignment = seated(assignment)
+            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?;
+        build_seated(&assignment)
     };
 
     // Supplied prefix length, recorded for the §3.4a(a) mode. Zero on the
@@ -3813,15 +3886,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             chains: ctx.search_chain.to_scope(),
         };
         let scope = ctx.search_chain;
-        let evaluator = |assignment: &[usize], addr_idx: u64| -> bool {
-            // SORTED collapse (EXACT path only): only the identity placement is
-            // evaluated (all placements are the same wallet). On the over-supply
-            // path the generator already collapsed orderings enumeration-side, so
-            // this filter is OFF there (else it would discard every non-first
-            // subset — SPEC §3 R0-r1 I-1).
-            if apply_identity_filter && !assignment.iter().enumerate().all(|(i, &v)| i == v) {
-                return false;
-            }
+        let at_target = |seating: &[usize], addr_idx: u64| -> bool {
             // The engine's address_index encodes (idx << 1) | chain_bit (M2).
             let idx = (addr_idx >> 1) as u32;
             let chain_bit = (addr_idx & 1) as u32;
@@ -3832,7 +3897,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 CliSearchChain::Change => 1,
                 CliSearchChain::Both => chain_bit,
             };
-            let Ok(cand) = build_candidate(assignment) else {
+            let Ok(cand) = build_seated(seating) else {
                 return false;
             };
             let Ok(desc_str) = candidate_descriptor_string(&cand, network) else {
@@ -3846,6 +3911,17 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 Err(_) => false,
             }
         };
+        let evaluator = |assignment: &[usize], addr_idx: u64| -> bool {
+            // SORTED collapse (EXACT path only): only the identity placement is
+            // evaluated (all placements are the same wallet, or with a trunk key
+            // the same `seatings`). On the over-supply path the generator already
+            // collapsed orderings enumeration-side, so this filter is OFF there
+            // (else it would discard every non-first subset — SPEC §3 R0-r1 I-1).
+            if apply_identity_filter && !assignment.iter().enumerate().all(|(i, &v)| i == v) {
+                return false;
+            }
+            seatings(assignment).iter().any(|s| at_target(s, addr_idx))
+        };
         // address-search is collision-free (full scriptPubKey) ⇒ a match is
         // provably unique ⇒ first-match early-exit is SAFE on EITHER subset path
         // (own-only over-supply OR opt-in cosigner-subset) — distinct subsets ⇒
@@ -3856,7 +3932,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
         // collapses to a single identity candidate, so full-scan is cheap and
         // unchanged).
         let early_exit = over_supply || opt_in;
-        run_capped_search(
+        let found = run_capped_search(
             &evaluator,
             &enumeration,
             ps::SearchMode::Address(range),
@@ -3866,7 +3942,26 @@ pub(crate) fn complete_multisig_template<E: Write>(
             ctx.accept_search_time.as_deref(),
             ctx.recalibrate_threads,
             stderr,
-        )?
+        )?;
+        // The engine names the keys; with a trunk key, name the seating too. Two
+        // seatings at one address would be two wallets: ambiguous.
+        match found {
+            ps::SearchOutcome::Unique {
+                assignment,
+                address_index,
+            } if trunk.is_some() => {
+                let mut hits = seatings(&assignment);
+                hits.retain(|s| at_target(s, address_index));
+                match <[Vec<usize>; 1]>::try_from(hits) {
+                    Ok([assignment]) => ps::SearchOutcome::Unique {
+                        assignment,
+                        address_index,
+                    },
+                    Err(_) => ps::SearchOutcome::Ambiguous,
+                }
+            }
+            other => other,
+        }
     } else {
         // ---- no mode given → refuse (SPEC §2 precedence (d)) ---------------
         return Err(ToolkitError::ModeInputViolation {
@@ -3954,8 +4049,14 @@ pub(crate) fn complete_multisig_template<E: Write>(
     };
 
     // --- Build the completed watch-only wallet (the caller emits/binds) ------
-    let completed = build_candidate(&assignment)?;
-    let assignment = seated(&assignment).unwrap_or(assignment);
+    // With a trunk key the assignment is seated already; to seat it again could
+    // move the trunk's key.
+    let assignment = match trunk {
+        Some(_) => assignment,
+        None => seated(&assignment)
+            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?,
+    };
+    let completed = build_seated(&assignment)?;
     // SPEC §3.4a(a): record WHICH mode resolved this, so the shared emitter
     // claims only what the mode supports.
     let mode = if id_search {

@@ -719,7 +719,9 @@ assigned to the N slots N! ways and only one assignment is the wallet you
 funded — `bundle` prints a **loud key-ordering warning** plus the
 order-sensitive **`WalletPolicyId`** (the completion checksum) on
 **stderr** at emit time. (For order-independent `sortedmulti` the warning
-is softened — slot order does not change the wallet.) Record the
+is softened — slot order does not change the wallet. It is not softened for
+`tr(<cosigner key>,sortedmulti_a(…))`: another key as the internal key is
+another wallet.) Record the
 `WalletPolicyId` out-of-band; it (or a known address) is what lets restore
 pick the correct assignment.
 
