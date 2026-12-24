@@ -59,8 +59,8 @@ for this manual:
 - `mt-cli-v0.5.0`
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, except a newer `ms`
-(next section) and `mr`, which it does not install. Run each binary with
+The toolkit installer installs these releases, except a newer
+`mnemonic` and `ms` (next section) and `mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -79,19 +79,35 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs one CLI release newer than this
-GUI was built against: `ms-cli-v0.26.1` (the GUI's label reads
-`Pinned: ms 0.26.0`). `mnemonic`, `md`, `mk`, `mt` and `me` are the pinned
-releases. `ms --version` printing 0.26.1 is expected. Measured: the
-`ms gui-schema` output of 0.26.0 and 0.26.1 is the same, so the forms do
-not change. One message differs:
+The toolkit installer currently installs two CLI releases newer than this
+GUI was built against: `mnemonic-toolkit-v0.113.1` (the GUI's label reads
+`Pinned: mnemonic 0.113.0`) and `ms-cli-v0.26.1` (`Pinned: ms 0.26.0`).
+`md`, `mk`, `mt` and `me` are the pinned releases. `mnemonic --version`
+printing 0.113.1 and `ms --version` printing 0.26.1 are expected. Measured:
+the `gui-schema` output of each is the same as that of the pinned release,
+so the forms do not change. What reads differently in the output panel:
 
-- **A word that is not in the wordlist is now numbered from 1.** 0.26.1
-  prints `error: unknown BIP-39 word: word number 12 is not in the
-  selected wordlist (counted from 1; did you pick the right
-  --language?)` for a wrong twelfth word; 0.26.0 printed `error: unknown
-  BIP-39 word at position 11 (not in selected wordlist; did you pick the
-  right --language?)`, counting from 0.
+- **Verify bundle refuses an `md1` card of another version before its
+  check rows**: `error: md1 version 9 is not one this release reads (it
+  reads 1)`, exit 2, nothing on stdout. 0.113.0 printed the rows, with
+  `md1_decode: fail …` and `result: mismatch`.
+- **A `note:` line follows a refusal of an `md1` version.** It says that
+  the card is not thereby bad and, for the versions that cards of earlier
+  releases show, that `mnemonic` 0.112.0 and `md` 0.24.0 read them. Keep
+  the card.
+- **The mismatch texts of Verify bundle name the options compared
+  with.** The closing `note:` lists the network, scheme or descriptor of
+  the run and says to keep the cards. The `md1_xpub_match` and
+  `md1_origin_match` details are reworded. Exit codes and the other rows
+  are the same.
+- **A word that is not in the wordlist is numbered from 1**, by both
+  programs. For a wrong twelfth word `ms` 0.26.1 prints `error: unknown
+  BIP-39 word: word number 12 is not in the selected wordlist (counted
+  from 1; did you pick the right --language?)`; 0.26.0 printed `error:
+  unknown BIP-39 word at position 11 (not in selected wordlist; did you
+  pick the right --language?)`, counting from 0. `mnemonic seed-xor
+  combine` numbers its shares from 1 too (`share number 2`, where 0.113.0
+  printed `share at position 1`).
 
 ## When the GUI is older than the CLI
 

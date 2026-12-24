@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
+
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.0`** (was v0.72.0). Its pins are the releases the installer installed before this one. `first_signed` is unchanged. The GUI manual, the manual's `mt` chapter and the Examples golden move with it, and the `manual-gui` workflow's install lines move to the new tags (CI change).
