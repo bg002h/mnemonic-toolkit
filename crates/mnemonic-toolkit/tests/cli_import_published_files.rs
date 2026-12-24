@@ -292,6 +292,70 @@ fn jade_reply_fields_beside_the_file_are_not_passed_over() {
     assert!(stderr.contains("`sorted`"), "{stderr}");
 }
 
+/// BlueWallet's setup file, as Jade publishes it: the keys are `Zpub`. The
+/// addresses are Sparrow 2.5.7's own for the same keys.
+#[test]
+fn setup_file_with_slip132_keys_is_read() {
+    let name = "jade/multisig_file_bw.dat";
+    let (d, _) = descriptors(&published(name), &["--network", "mainnet"]);
+    assert!(d[0].starts_with("wsh(sortedmulti(1,"), "{}", d[0]);
+    assert_eq!(
+        mainnet_receive(&d[0]),
+        [
+            "bc1qx0hqfrxk9an6gagwdl86ej97j2ulf9ww9r9hfjmngka50hqry8ss69dtcj",
+            "bc1q72vn322559mnucun5hyw44zh6lu9v8xfh7rdeurceapkrjqwlwgqepls3s"
+        ]
+    );
+    // The prefix names a script; one that the file does not state is refused.
+    let (_d, file) = edited(name, "Format: P2WSH", "Format: P2SH");
+    let (code, stdout, stderr) = import(&file, &["--network", "mainnet"]);
+    assert_eq!((code, stdout.as_str()), (2, ""), "{stderr}");
+    assert!(
+        stderr.contains("`Zpub` is for P2WSH, but the file states a P2SH wallet"),
+        "{stderr}"
+    );
+}
+
+// ---- Coldcard: `testing/data/multisig/`, `docs/sample-electrum-wallets/` ---
+
+/// Coldcard's three published setup files. The P2SH one has no `Format:` line.
+/// Addresses: Core 31.1 on the `desc-*.txt` that Coldcard publishes beside each.
+#[test]
+fn coldcard_published_setup_files_give_coldcards_wallet() {
+    let rows = [
+        (
+            "p2sh",
+            "sh(sortedmulti(2,[0f056943/45'",
+            "2NCjUaj1M9De7bLpVuAmeMAP1yUruR9K9ZC",
+        ),
+        (
+            "p2sh-p2wsh",
+            "sh(wsh(sortedmulti(2,[0f056943/48'/1'/0'/1'",
+            "2MzrH47gyB7r4a9MUvEGq4qSM5amPbe6DMS",
+        ),
+        (
+            "p2wsh",
+            "wsh(sortedmulti(2,[0f056943/48'/1'/0'/2'",
+            "bcrt1qafdvz3k4sjwn5lmq44yk5tzag4tyfq72mcqq5nzrsqepmsynrt9s3q7res",
+        ),
+    ];
+    for (name, head, first) in rows {
+        let file = published(&format!("coldcard/export-{name}-myself.txt"));
+        let (d, stderr) = descriptors(&file, &["--network", "regtest"]);
+        assert!(d[0].starts_with(head), "{name}: {}", d[0]);
+        assert_eq!(
+            address(&d[0], bitcoin::Network::Regtest, 0, 0),
+            first,
+            "{name}"
+        );
+        assert_eq!(
+            stderr.contains("no `Format:` line; read as P2SH"),
+            name == "p2sh",
+            "{name}: {stderr}"
+        );
+    }
+}
+
 // ---- BIP-129: Sparrow's `Bip129Test` records -------------------------------
 
 /// Sparrow's `multisig-1.bsms` gives the first address that the record states.

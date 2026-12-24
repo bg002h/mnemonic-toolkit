@@ -7,4 +7,5 @@ only.
 | folder / file | from | revision |
 |---|---|---|
 | `jade/multisig_file_*.dat`, `jade/multisig_bad_file_sorted.dat` | Blockstream/Jade, `test_data/` (MIT) | c8d4602f |
+| `coldcard/export-*-myself.txt` | Coldcard/firmware, `testing/data/multisig/` | 8ba875bd |
 | `sparrow/bsms-multisig-1.bsms`, `sparrow/bsms-multisig-5.bsms` | sparrowwallet/sparrow, `src/test/resources/com/sparrowwallet/sparrow/io/bsms/` (Apache-2.0) | 26c6e192 |

@@ -12,7 +12,8 @@
 //! Top-of-blob lines (UTF-8; CRLF normalized to LF) contain ALL of:
 //! - `Name:` line-prefix
 //! - `Policy:` line-prefix
-//! - `Format:` line-prefix
+//! - `Format:` line-prefix, or a cosigner line `<8 hex>: <key>` (Coldcard
+//!   writes no `Format:` line for a P2SH wallet)
 //!
 //! Any leading `# …` comment lines and blank lines are tolerated. The
 //! `XFP:` header line is OPTIONAL (firmware-variance). Sniff scans the
@@ -150,8 +151,12 @@ impl WalletFormatParser for ColdcardMultisigParser {
         let header_lines: Vec<&str> = normalized.lines().take(20).collect();
         let has_name = header_lines.iter().any(|l| line_key(l) == Some("Name"));
         let has_policy = header_lines.iter().any(|l| line_key(l) == Some("Policy"));
-        let has_format = header_lines.iter().any(|l| line_key(l) == Some("Format"));
-        has_name && has_policy && has_format
+        // Coldcard writes no `Format:` line for a P2SH wallet; its cosigner
+        // lines (`<8 hex>: <key>`) tell the file apart then.
+        let has_format_or_key = header_lines.iter().any(|l| {
+            line_key(l).is_some_and(|k| k == "Format" || (is_xfp_hex(k) && l.contains("pub")))
+        });
+        has_name && has_policy && has_format_or_key
     }
 
     fn parse(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
@@ -407,11 +412,32 @@ pub(super) fn parse_text(
             "import-wallet: coldcard-multisig: parse error: missing `Policy:` header".to_string(),
         )
     })?;
-    let script_format = script_format.ok_or_else(|| {
-        ToolkitError::ImportWalletParse(
-            "import-wallet: coldcard-multisig: parse error: missing `Format:` header".to_string(),
-        )
-    })?;
+    // Coldcard writes no `Format:` line for a P2SH wallet and reads a file
+    // without one as P2SH (firmware shared/multisig.py `render_export`,
+    // `from_simple_text`). A BIP-48 path that names a segwit script says
+    // otherwise, so that file is refused.
+    let script_format = match script_format {
+        Some(f) => f,
+        None if cosigners_raw
+            .iter()
+            .filter_map(|c| c.per_line_path.as_deref().or(shared_derivation.as_deref()))
+            .any(is_bip48_segwit_path) =>
+        {
+            return Err(ToolkitError::ImportWalletParse(
+                "import-wallet: coldcard-multisig: parse error: missing `Format:` header; \
+                 without it the wallet is P2SH, but its BIP-48 path is for a segwit wallet"
+                    .to_string(),
+            ));
+        }
+        None => {
+            writeln!(
+                stderr,
+                "notice: import-wallet: coldcard-multisig: the file has no `Format:` line; read as P2SH, as Coldcard writes and reads it"
+            )
+            .map_err(ToolkitError::Io)?;
+            ColdcardMsFormat::P2sh
+        }
+    };
 
     if cosigners_raw.len() as u8 != policy.n {
         return Err(ToolkitError::ImportWalletParse(format!(
@@ -465,7 +491,9 @@ pub(super) fn parse_text(
         // unrecoverable from a child xpub (child→parent is one-way). So the
         // depth byte of the decoded xpub is the authoritative discriminator
         // (independent of the declared `Derivation:` path).
-        let xpub_parse_result = Xpub::from_str(&raw.xpub_str);
+        // BlueWallet writes the keys with their SLIP-132 prefix.
+        let neutral = neutral_cosigner_key(i, &raw.xpub_str, script_format)?;
+        let xpub_parse_result = Xpub::from_str(&neutral);
         let computed_fp: Option<Fingerprint> =
             xpub_parse_result.as_ref().ok().map(|x| x.fingerprint());
         let computed_depth: Option<u8> = xpub_parse_result.as_ref().ok().map(|x| x.depth);
@@ -709,6 +737,51 @@ fn parse_script_format(value: &str, line_no: usize) -> Result<ColdcardMsFormat, 
              Format `{other}` is not one of `P2WSH`, `P2SH-P2WSH`, `P2SH`"
         ))),
     }
+}
+
+/// A cosigner key in its neutral `xpub`/`tpub` form. A SLIP-132 multisig prefix
+/// (`Zpub`, `Ypub`, ...) must name the script that the file states; a
+/// single-signature prefix names none and is refused. A key that cannot be
+/// read is returned as written; the caller reports it.
+fn neutral_cosigner_key(
+    i: usize,
+    key: &str,
+    script_format: ColdcardMsFormat,
+) -> Result<String, ToolkitError> {
+    let Ok((neutral, variant)) = crate::slip0132::normalize_xpub_prefix(key) else {
+        return Ok(key.to_string());
+    };
+    let stated = match script_format {
+        ColdcardMsFormat::P2wsh => "P2WSH",
+        ColdcardMsFormat::P2shP2wsh => "P2SH-P2WSH",
+        ColdcardMsFormat::P2sh => "P2SH",
+    };
+    let meant = match variant {
+        None => return Ok(neutral),
+        Some("Zpub" | "Vpub") => "P2WSH",
+        Some("Ypub" | "Upub") => "P2SH-P2WSH",
+        Some(_) => "a single-signature wallet",
+    };
+    if meant == stated {
+        return Ok(neutral);
+    }
+    Err(ToolkitError::ImportWalletParse(format!(
+        "import-wallet: coldcard-multisig: parse error: cosigner {i}: a key with the prefix \
+         `{}` is for {meant}, but the file states a {stated} wallet",
+        variant.unwrap_or_default()
+    )))
+}
+
+/// `true` for a BIP-48 path whose script type is wrapped or native segwit
+/// (`48h/<coin>/<account>/1h` or `/2h`).
+fn is_bip48_segwit_path(path: &str) -> bool {
+    use bitcoin::bip32::ChildNumber::Hardened;
+    DerivationPath::from_str(path).is_ok_and(|p| {
+        matches!(
+            p.as_ref(),
+            [Hardened { index: 48 }, _, _, Hardened { index: 1 | 2 }, ..]
+        )
+    })
 }
 
 /// Parse an 8-hex-char fingerprint (case-insensitive). Used for both the
