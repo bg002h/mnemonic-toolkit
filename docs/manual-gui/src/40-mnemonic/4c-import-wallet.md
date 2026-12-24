@@ -35,7 +35,7 @@ pointer.
 - [`--decrypt-password`](#mnemonic-import-wallet-decrypt-password) — Electrum BIE1 storage password (inline)
 - [`--decrypt-password-file`](#mnemonic-import-wallet-decrypt-password-file) — read the BIE1 password from a file
 - [`--decrypt-password-stdin`](#mnemonic-import-wallet-decrypt-password-stdin) — read the BIE1 password from stdin
-- [`--network`](#mnemonic-import-wallet-network) — re-bind imported network (disambiguate signet/regtest)
+- [`--network`](#mnemonic-import-wallet-network) — the imported wallet's network (no preset: choose one)
 
 ## `--blob` {#mnemonic-import-wallet-blob}
 
@@ -62,10 +62,13 @@ prefix `BSMS 1.0\n`; Bitcoin Core blobs are JSON objects with a
 `descriptors: [...]` array; the hardware-wallet exports
 (`coldcard` / `coldcard-multisig` / `electrum` / `jade` / `sparrow` /
 `specter`) sniff by their characteristic JSON / text shapes. The GUI
-renders this flag as a Dropdown with a `?` help-icon. Nine values:
+renders this flag as a Dropdown with a `?` help-icon. It starts empty
+(`(none)`): no format is preset, so the tool sniffs. Nine formats and
+`(none)`:
 
 ### Outline {#mnemonic-import-wallet-format-outline}
 
+- [`(none)`](#mnemonic-import-wallet-format-)
 - [`bitcoin-core`](#mnemonic-import-wallet-format-bitcoin-core)
 - [`bsms`](#mnemonic-import-wallet-format-bsms)
 - [`coldcard`](#mnemonic-import-wallet-format-coldcard)
@@ -75,6 +78,10 @@ renders this flag as a Dropdown with a `?` help-icon. Nine values:
 - [`jade`](#mnemonic-import-wallet-format-jade)
 - [`sparrow`](#mnemonic-import-wallet-format-sparrow)
 - [`specter`](#mnemonic-import-wallet-format-specter)
+
+### `(none)` {#mnemonic-import-wallet-format-}
+
+No format sent: what the form starts with. The tool sniffs the blob.
 
 ### `bsms` {#mnemonic-import-wallet-format-bsms}
 
@@ -311,7 +318,9 @@ Boolean toggle (it routes the GUI's stdin to the subprocess).
 
 ## `--network` {#mnemonic-import-wallet-network}
 
-The network of the imported wallet. Absent = mainnet: nothing is
+The network of the imported wallet. The form presets none: Run stays
+off with `Choose the network first.` until you choose one. (On the
+command line, leaving the flag out means mainnet.) Nothing is
 inferred from the blob. Every key of the blob (and a Coldcard file's
 stated `chain`) must be of this network, so a testnet, signet or
 regtest export is imported with that network picked; a contradiction is
@@ -327,7 +336,7 @@ Dropdown with a `?` help-icon.
 
 ### `mainnet` {#mnemonic-import-wallet-network-mainnet}
 
-Mainnet, the default. A blob of test-network keys is refused.
+Mainnet. A blob of test-network keys is refused.
 
 ### `testnet` {#mnemonic-import-wallet-network-testnet}
 
@@ -365,7 +374,8 @@ embedded in the descriptor's key sources.
    @0.phrase=<words>` row with the BIP-39 phrase. On Linux the GUI
    keeps it off argv itself; you may also type `@env:MY_MS1_0` and
    export `MY_MS1_0=<ms1-value>` in the shell that launches the GUI.
-6. Leave `--json` unset for engraving-card stdout (recommended
+6. Choose the blob's network in `--network` (Run waits for it).
+   Leave `--json` unset for engraving-card stdout (recommended
    for visual inspection); toggle on for machine-readable output.
 7. Click **Run**.
    - If a `--ms1` or secret-bearing `--slot` row is filled, the
@@ -383,7 +393,8 @@ Screenshot: TODO post-v0.11.0-GUI tag.
 Generate the blob (`bitcoin-cli listdescriptors > /tmp/core-export.json`
 — *do not* pass `true`; toolkit refuses `xprv` descriptors), pick
 it via the file-picker, set `--select-descriptor` to `active-receive`
-to filter to the external chain, toggle `--json` on, click **Run**
+to filter to the external chain, choose the wallet's network in
+`--network`, toggle `--json` on, click **Run**
 (no run-confirm modal — no secret-bearing flag). The output panel
 renders a JSON envelope array with one entry per matched descriptor;
 each carries `bundle`, `source_format: "bitcoin-core"`,

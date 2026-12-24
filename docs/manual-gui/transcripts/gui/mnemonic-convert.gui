@@ -3,8 +3,8 @@
   --separator                dropdown[space]  -> space
   --from                     composite[phrase,seedqr,entropy,xpub,xprv,wif,fingerprint,path,ms1,mk1,bip38,minikey,electrum-phrase,address]  (required) -> phrase=<empty>
   --to                       dropdown[phrase,entropy,xpub,xprv,wif,fingerprint,path,ms1,mk1,bip38,minikey,electrum-phrase,address]  (required, repeating) -> phrase
-  --network                  dropdown[mainnet,testnet,signet,regtest]  -> mainnet
-  --scheme                   dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  -> bip44 [disabled]
+  --network                  dropdown[mainnet,testnet,signet,regtest]  -> <empty>
+  --scheme                   dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  -> <empty> [disabled]
   --path                     text  -> <empty> [disabled]
   --language                 dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --passphrase               text  (secret) -> <masked> [reveal] [load]
@@ -16,7 +16,7 @@
   --xpub-prefix              text  -> <empty> [disabled]
   --electrum-version         dropdown[standard,segwit]  -> standard [disabled]
   --electrum-language        text  -> <empty> [disabled]
-  --script-type              dropdown[p2wpkh,p2sh-p2wpkh,p2tr]  -> p2wpkh [disabled]
+  --script-type              dropdown[(none),p2wpkh,p2sh-p2wpkh,p2tr]  -> <empty> [disabled]
   --name-with-passphrase-fp  checkbox  -> [ ] off [disabled]
   --phrase-out-dir           path  -> <empty> [browse:dir]
   --json                     checkbox  -> [ ] off

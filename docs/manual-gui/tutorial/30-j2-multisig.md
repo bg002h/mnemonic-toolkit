@@ -18,16 +18,16 @@ sections 3 and 3.4.
 
 Two mechanics recur below and are worth naming once. **Unlocking the
 descriptor field:** `export-wallet` and `bundle` will not accept a
-literal descriptor while a **`--scheme`** is selected (a scheme and a
-hand-written descriptor are mutually exclusive inputs). Selecting the
-`--scheme` drop-down's **`(none)`** entry clears it and enables the
-**`--descriptor`** text box — a "clear the scheme to unlock the
-descriptor" moment you will see at every canonicalise, BSMS, and
-engrave step. **Materialised defaults:** the panel's `argv:` line
-spells out flags the form fills for you (`--network mainnet`,
-`--language english`, and so on) even when you did not touch them; the
-wallet is identical to the shorter `Examples.pdf` command, just written
-in full.
+literal descriptor while a **`--scheme`** is chosen (a scheme and a
+hand-written descriptor are mutually exclusive inputs). A fresh form has
+no scheme chosen, so the **`--descriptor`** text box is ready for it; on
+`export-wallet` you may still pick the drop-down's **`(none)`** entry,
+and if you chose a scheme earlier, `(none)` clears it. **Choose the
+network:** no form presets one, so every running step starts by choosing
+`mainnet` in `--network`. **Materialised defaults:** the panel's `argv:`
+line spells out flags the form fills for you (`--language english`, and
+so on) even when you did not touch them; the wallet is identical to the
+shorter `Examples.pdf` command, just written in full.
 
 ## Convert the fingerprint {#tut-j2-02-convert-fingerprint}
 
@@ -35,7 +35,8 @@ On cosigner 0's device, `convert` derives that cosigner's BIP-87
 multisig **fingerprint** from their seed alone. Select **Convert
 (between formats)**, set the composite **`--from`** selector to
 `phrase` and type the demo phrase (the field shows the words; the
-filled-form shot below shows the public phrase), choose **`--to`** `fingerprint`, and set
+filled-form shot below shows the public phrase), choose **`--to`** `fingerprint`, choose
+**`--network`** `mainnet`, and set
 **`--scheme`** `wsh-sortedmulti` (which implies the `m/87'/0'/0'`
 path). The filled form is below; the run panel returns
 `fingerprint: 73c5da0a`.
@@ -102,11 +103,11 @@ carry out only the fingerprint and the xpub.
 With all three cosigners' fingerprints and xpubs in hand, the
 coordinator assembles the 2-of-3 descriptor
 `wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub…,[b8688df1/87'/0'/0']xpub…,[28645006/87'/0'/0']xpub…))`
-and validates it with `export-wallet`. First the **`(none)`** unlock:
-open the **`--scheme`** drop-down and select `(none)` — this clears the
-scheme and enables the **`--descriptor`** box (a scheme and a
-literal descriptor cannot both be set). Paste the assembled descriptor
-there and set **`--format`** to `descriptor`. The filled form is below.
+and validates it with `export-wallet`. Choose `mainnet` in
+**`--network`**, open the **`--scheme`** drop-down and select `(none)`
+(a scheme and a literal descriptor cannot both be set), paste the
+assembled descriptor into the **`--descriptor`** box and set
+**`--format`** to `descriptor`. The filled form is below.
 
 The panel returns the canonical descriptor with its BIP-380 checksum
 appended: `…#4wup4at0`. This is the coordinator's authoritative wallet
@@ -172,9 +173,10 @@ they built the same wallet.
 ## Bundle the watch-only card set {#tut-j2-06-bundle-watch-only}
 
 Now engrave the **shared** card set from the public descriptor. Switch
-to `bundle` and paste the descriptor straight into its **`--descriptor`**
-box (the form-to-form route the GUI uses in place of `--descriptor-file`).
-The filled form is below.
+to `bundle`, choose `mainnet` in **`--network`**, and paste the
+descriptor straight into its **`--descriptor`** box (the form-to-form
+route the GUI uses in place of `--descriptor-file`); with a descriptor no
+scheme is chosen. The filled form is below.
 
 Because only public xpubs were supplied, the panel prints a watch-only
 set: the `ms1` entropy card is omitted (there is no secret to back up),
@@ -210,8 +212,9 @@ each cosigner *additionally* backs up their own seed as a single-sig
 
 If instead you hold all three seeds yourself, one `bundle` run can emit
 the whole set. This is the **convenient but less-safe** path from
-`Examples.pdf` section 3.4. On the `bundle` form set **`--scheme`**
-`wsh-sortedmulti` and **`--multisig-path-family`** `bip87`, click
+`Examples.pdf` section 3.4. On the `bundle` form choose **`--network`**
+`mainnet`, **`--scheme`** `wsh-sortedmulti` and
+**`--multisig-path-family`** `bip87` (none of the three is preset), click
 **`+ Add slot`** twice to reach three rows, set their `@N` indices to
 `0`, `1`, `2`, and set **`--threshold`** to `2`. Then flip each row's
 subkey to `phrase` and type the three demo seeds. In the filled-form
@@ -256,24 +259,24 @@ the per-device flow above.
 
 Finally, prove the shared `md1` card alone rebuilds the wallet — no
 seeds needed. Select **Restore (re-derive a wallet export from a
-source)**. The `md1` chunks are chained automatically from the previous
-`bundle --json` run and typed into the repeating **`--md1`** rows; the
-**`--scheme`** drop-down is set to **`(none)`** — restoring from an `md1`
-card needs no scheme (the card already carries the full policy), and
-`(none)` cleanly clears the form's default `bip44`, which as a
-*single-sig* scheme would be refused in `--md1` mode (exit 2). The
-filled form is below.
+source)** and choose `mainnet` in **`--network`**. Paste the `md1`
+strings that step 06 or 07 printed, one per line, into **`--md1`**.
+Leave **`--scheme`** at `(none)` —
+restoring from an `md1` card needs no scheme (the card already carries
+the full policy), and a *single-sig* scheme would be refused in `--md1`
+mode (exit 2). The filled form is below.
 
-The **`--format`** field materialises to its default, `bitcoin-core`,
-so the panel's standard output is a ready-to-import `importdescriptors`
-array (external `.../0/*` and change `.../1/*` requests); standard error
-carries the restore summary — the descriptor, the **first receive
-address** `bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl`
-(byte-for-byte the address from the BSMS step — same wallet), each
-cosigner's fingerprint, and an `UNVERIFIED` reminder to cross-check
-those fingerprints before importing. To emit a bare descriptor or the
-text summary instead, change the **Format** drop-down (Journey 5 does
-exactly that).
+The **`--format`** field also starts at `(none)`, so the panel's
+standard output is the plain text summary — the descriptor, the **first
+receive address**
+`bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl`
+(byte-for-byte the address from the BSMS step — same wallet) and each
+cosigner's fingerprint. Standard error carries an `UNVERIFIED` line to
+cross-check those fingerprints before importing, so the exit line is
+amber: `exit: 0 — done, but not everything was checked: read the
+UNVERIFIED line in stderr`. To emit a bare descriptor or a Bitcoin Core
+payload instead, choose it in **`--format`** (Journey 5 does exactly
+that).
 
 ![GUI form (screenshot)](../figures/tutorial/tut-j2-08-restore-form.png)
 

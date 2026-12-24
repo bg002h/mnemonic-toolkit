@@ -29,7 +29,7 @@ load-bearing element of the on-screen security model.
 
 ## Outline {#mnemonic-verify-bundle-outline}
 
-- [`--network`](#mnemonic-verify-bundle-network) — Bitcoin network (required)
+- [`--network`](#mnemonic-verify-bundle-network) — Bitcoin network (required; no preset: choose one)
 - [`--scheme`](#mnemonic-verify-bundle-scheme) — named wallet scheme (required unless `--descriptor*`)
 - [`--descriptor`](#mnemonic-verify-bundle-descriptor) — user-supplied BIP-388 descriptor (XOR with `--descriptor-file`)
 - [`--descriptor-file`](#mnemonic-verify-bundle-descriptor-file) — descriptor read from file
@@ -60,7 +60,9 @@ load-bearing element of the on-screen security model.
 
 ## `--network` {#mnemonic-verify-bundle-network}
 
-The Bitcoin network the bundle was emitted under. Required.
+The Bitcoin network the bundle was emitted under. Required. There is
+no preset: Run stays off with `Choose the network first.` until you
+choose one.
 Determines BIP-32 chain coin-type, address HRP, BCH-code variant.
 Same 4 values + descriptions as
 [`mnemonic bundle --network`](#mnemonic-bundle-network).
@@ -93,7 +95,11 @@ See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
 The named wallet scheme the bundle was emitted under. Same 10
 values as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme).
 Marked `Required` by the conditional-visibility engine when
-neither `--descriptor` nor `--descriptor-file` is set.
+neither `--descriptor` nor `--descriptor-file` is set. There is no
+preset: Run stays off with
+`Choose the scheme the bundle was made with first.` until you choose
+one. A descriptor, typed or read from a file, stands in for the
+scheme, and the scheme is then not sent.
 
 ### Outline {#mnemonic-verify-bundle-scheme-outline}
 
@@ -452,12 +458,21 @@ level.
 [`mnemonic bundle --multisig-path-family`](#mnemonic-bundle-multisig-path-family);
 the verifier needs the same path family the bundle was emitted
 under. It is greyed until the template is a multisig one, so a
-single-key check does not send it.
+single-key check does not send it. There is no preset: with a
+multisig scheme, Run stays off with
+`Choose the multisig path family the bundle was made with first.`
+until you choose one.
 
 ### Outline {#mnemonic-verify-bundle-multisig-path-family-outline}
 
+- [`(choose)`](#mnemonic-verify-bundle-multisig-path-family-)
 - [`bip48`](#mnemonic-verify-bundle-multisig-path-family-bip48)
 - [`bip87`](#mnemonic-verify-bundle-multisig-path-family-bip87)
+
+### `(choose)` {#mnemonic-verify-bundle-multisig-path-family-}
+
+Nothing chosen: what the form starts with. With a multisig scheme,
+Run stays off until you choose the family the bundle was made with.
 
 ### `bip48` {#mnemonic-verify-bundle-multisig-path-family-bip48}
 
@@ -496,10 +511,10 @@ multisig). The slot editor renders identically.
 
 1. Switch to **mnemonic** tab; pick **Verify Bundle (round-trip)**.
 2. Set `--network` to `mainnet`, `--scheme` to `bip84`.
-3. Clear `--multisig-path-family` (same single-sig caveat as
-   bundle; FOLLOWUP `gui-bundle-multisig-flags-conditional`).
-4. In the slot editor, change the seeded `@0.xpub` row to
-   `@0.phrase=` and paste the canonical phrase
+3. `--multisig-path-family` stays greyed out for a single-sig
+   scheme.
+4. In the slot editor click **+ Add slot**, set the row's subkey from
+   `xpub` to `phrase` and paste the canonical phrase
    `abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about`.
 5. Add three rows to the form (or paste into the repeating
    `--ms1` / `--mk1` / `--md1` text fields if rendered as

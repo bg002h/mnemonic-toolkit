@@ -297,8 +297,10 @@ disambiguates which SegWit / Taproot derivation path applies).
 ## `--network` {#mnemonic-convert-network}
 
 Same 4 values as [`mnemonic bundle --network`](#mnemonic-bundle-network).
-Optional; default `mainnet` for every `--to` node. A key source
-(xpub, xprv, mk1, WIF) of another network is refused (exit 8).
+There is no preset: Run stays off with `Choose the network first.`
+until you choose one, and the chosen network always stands in the
+command. A key source (xpub, xprv, mk1, WIF) of another network is
+refused (exit 8).
 
 ### Outline {#mnemonic-convert-network-outline}
 
@@ -327,7 +329,8 @@ See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
 
 Same 10 values as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme).
 Used when `--to` involves derivation (e.g., `--to address` or
-`--to xpub`) to disambiguate the BIP-32 path family.
+`--to xpub`) to disambiguate the BIP-32 path family. There is no
+preset scheme.
 
 ### Outline {#mnemonic-convert-scheme-outline}
 
@@ -526,13 +529,19 @@ only with `--from electrum-phrase` or `--to electrum-phrase`.
 Dropdown. Script-type selector for `(Xpub, Address)` derivation
 — disambiguates which SegWit / Taproot family the address belongs
 to. Required when `--to address` and the source does not
-unambiguously imply the script type.
+unambiguously imply the script type. The form presets no script type:
+the list starts empty (`(none)` sends nothing).
 
 ### Outline {#mnemonic-convert-script-type-outline}
 
+- [`(none)`](#mnemonic-convert-script-type-)
 - [`p2wpkh`](#mnemonic-convert-script-type-p2wpkh)
 - [`p2sh-p2wpkh`](#mnemonic-convert-script-type-p2sh-p2wpkh)
 - [`p2tr`](#mnemonic-convert-script-type-p2tr)
+
+### `(none)` {#mnemonic-convert-script-type-}
+
+Nothing chosen: what the form starts with. No `--script-type` is sent.
 
 ### `p2wpkh` {#mnemonic-convert-script-type-p2wpkh}
 
@@ -593,7 +602,7 @@ walkthrough.
    ```
 
 3. `--to`: pick `ms1`.
-4. Leave all other flags empty.
+4. `--network`: choose `mainnet`. Leave all other flags empty.
 5. Click **Run**. The run-confirm modal appears (the `phrase`
    node is secret-class). Click **Run** in the modal.
 
@@ -610,20 +619,22 @@ string `ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f`
 is byte-identical to the bundle output and to the
 `docs/manual/src/40-cli-reference/43-ms.md:40` reference.
 
-## Worked example — multi-output (xpub → fingerprint + path + address)
+## Worked example — multi-output (xpub → fingerprint + address)
 
-1. `--from`: `xpub` with the canonical mainnet BIP-84 xpub
+1. `--from`: `xpub` with the canonical mainnet BIP-84 account xpub
    (extract from `mk decode <canonical mk1>`).
-2. `--to`: add three rows: `fingerprint`, `path`, `address`.
-3. `--script-type`: `p2wpkh`.
-4. **Run** (no modal — xpub source is public).
+2. `--to`: add two rows: `fingerprint`, `address`.
+3. `--network`: choose `mainnet`.
+4. `--script-type`: `p2wpkh`; `--path`: `m/0/0` (below the account
+   key).
+5. **Run** (no modal — xpub source is public).
 
-Output panel stdout (one line per `--to` row in declaration order):
+Output panel stdout (one line per `--to` row in declaration order;
+the fingerprint is the given key's own, not the master's):
 
 ```text
-73c5da0a
-m/84'/0'/0'
-bc1q...
+fingerprint: fd13aac9
+address: bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu
 ```
 
 ## Refusals

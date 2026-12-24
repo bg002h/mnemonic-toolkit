@@ -51,8 +51,8 @@ per-tab chapters:
   `--privacy-preserving`; see [§73](#mk-encode).
 
 On `mnemonic bundle` and `verify-bundle`,
-`--multisig-path-family` and `--threshold` are greyed out until
-`--scheme` names a multisig scheme.
+`--multisig-path-family` is greyed out until `--scheme` names a multisig
+scheme, and `--threshold` is greyed out once it names a single-key one.
 
 ## Output panel troubles
 

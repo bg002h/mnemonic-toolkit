@@ -31,7 +31,7 @@ longer the load-bearing element of the on-screen security model.
 
 - [`--group-size`](#mnemonic-bundle-group-size) — mstring display grouping width (default 0 = unbroken; `5` for engraving blocks)
 - [`--separator`](#mnemonic-bundle-separator) — grouping separator for `--group-size` (default `space`)
-- [`--network`](#mnemonic-bundle-network) — Bitcoin network for derivations + address encoding (required)
+- [`--network`](#mnemonic-bundle-network) — Bitcoin network for derivations + address encoding (required; no preset: choose one)
 - [`--scheme`](#mnemonic-bundle-scheme) — named wallet scheme (required unless `--descriptor*`)
 - [`--descriptor`](#mnemonic-bundle-descriptor) — user-supplied BIP-388 descriptor (XOR with `--descriptor-file`)
 - [`--descriptor-file`](#mnemonic-bundle-descriptor-file) — descriptor read from a single-line UTF-8 file
@@ -43,7 +43,7 @@ longer the load-bearing element of the on-screen security model.
 - [`--account`](#mnemonic-bundle-account) — BIP-32 account index (default 0; with a descriptor, refused for canonical `@i` shapes; the GUI pins it to 0)
 - [`--json`](#mnemonic-bundle-json) — emit envelope JSON (`ms1`/`mk1`/`md1` + metadata)
 - [`--no-engraving-card`](#mnemonic-bundle-no-engraving-card) — suppress the human-readable engraving-card panel
-- [`--multisig-path-family`](#mnemonic-bundle-multisig-path-family) — `bip48` or `bip87` (default `bip87`)
+- [`--multisig-path-family`](#mnemonic-bundle-multisig-path-family) — `bip48` or `bip87` (no preset: choose one for a multisig scheme)
 - [`--md1-form`](#mnemonic-bundle-md1-form) — what the `md1` encodes: `policy` (keyed) or `template` (keyless)
 - [`--privacy-preserving`](#mnemonic-bundle-privacy-preserving) — suppress master fingerprint from `mk1` + engraving card
 - [`--self-check`](#mnemonic-bundle-self-check) — re-parse the emitted bundle and verify round-trip
@@ -85,7 +85,10 @@ read-aloud-friendly grouping used by the engraving panel.
 
 ## `--network` {#mnemonic-bundle-network}
 
-The Bitcoin network the bundle targets. Required, no default.
+The Bitcoin network the bundle targets. Required. There is no
+preset: the list starts at `(choose)`, Run stays off with
+`Choose the network first.` until you choose one, and the chosen
+network always stands in the command, `--network mainnet` included.
 Determines BIP-32 chain coin-type (0 for mainnet; 1 for testnet /
 signet / regtest), the address HRP / version bytes embedded in the
 emitted descriptor, and the BCH-code variant the cards encode. The
@@ -133,6 +136,11 @@ The named wallet scheme the bundle materialises. Marked
 `--descriptor` or `--descriptor-file` is set; clap-level
 `required_unless_present_any` enforces the same constraint.
 The GUI Dropdown widget renders this flag with a `?` help-icon.
+
+There is no preset scheme. Without a descriptor or an import
+envelope, Run stays off with `Choose the wallet's scheme first.`
+until you choose one. A descriptor, typed or read from a file, stands
+in for the scheme: the scheme is then switched off and not sent.
 
 The 10 templates split into two families: 4 single-sig (`bip44`,
 `bip49`, `bip84`, `bip86`) and 6 multisig (`wsh-multi` /
@@ -246,6 +254,10 @@ Tolerates a trailing newline. XOR with `--descriptor` (the GUI
 disables one when the other has a value). Useful for descriptors
 that exceed shell-quote-friendly length, or for sharing
 descriptors via filesystem rather than copy-paste.
+
+While a descriptor file is given, the form switches `--scheme`,
+`--threshold` and `--multisig-path-family` off and sends none of
+them; the tool refuses the file with any of the three.
 
 The GUI renders this flag as a Path widget: a text field that
 accepts a filesystem path string, with a **Browse…** button beside it
@@ -453,12 +465,21 @@ through downstream tooling without the panel cluttering stderr.
 ## `--multisig-path-family` {#mnemonic-bundle-multisig-path-family}
 
 Dropdown. The BIP-32 path family used for multisig templates.
-Two allowed values; default `bip87`.
+Two allowed values. The form presets neither: the field is greyed out
+until a multisig scheme is chosen, then starts at `(choose)`, and Run
+stays off with `Choose the multisig path family first.` until you
+choose one.
 
 ### Outline {#mnemonic-bundle-multisig-path-family-outline}
 
+- [`(choose)`](#mnemonic-bundle-multisig-path-family-)
 - [`bip48`](#mnemonic-bundle-multisig-path-family-bip48)
 - [`bip87`](#mnemonic-bundle-multisig-path-family-bip87)
+
+### `(choose)` {#mnemonic-bundle-multisig-path-family-}
+
+Nothing chosen: what the form starts with. With a multisig scheme,
+Run stays off until you choose a family.
 
 ### `bip48` {#mnemonic-bundle-multisig-path-family-bip48}
 
@@ -470,13 +491,14 @@ hardware wallets and Sparrow's earlier multisig defaults.
 ### `bip87` {#mnemonic-bundle-multisig-path-family-bip87}
 
 The BIP-87 multisig path family
-(`m/87'/<coin>'/<account>'/...`). The current default; preferred
+(`m/87'/<coin>'/<account>'/...`). The CLI's own default; preferred
 for new multisig setups and matches modern hardware-wallet
-conventions.
+conventions. For an existing wallet, choose the family its keys were
+made with.
 
 Refused under descriptor mode (the descriptor specifies the
-path family directly). With a multisig template and this field
-cleared, the CLI still uses BIP-87 but warns and exits 4, because the
+path family directly). On the command line, a multisig template
+without this flag uses BIP-87 but warns and exits 4, because the
 cards record a path the command did not name (see Advisories
 below).
 
@@ -549,6 +571,35 @@ For multisig templates, the GUI's slot editor expects N cosigner
 rows (where N = total slot rows after the master row); K is the
 number that must sign to spend.
 
+There is no preset number: with a multisig scheme, Run stays off with
+`Enter the number of signatures the wallet needs (threshold) first.`
+until you enter one. The number stays as you enter it. While it is
+larger than the number of key rows, the form says
+`More signatures than keys: add the missing keys or lower the threshold.`
+in amber, and the tool refuses it. With more than one key and a
+threshold of 1, the form says `Any one of these keys alone can spend.`
+in amber.
+
+::: warning
+Earlier versions of the GUI lowered a number entered before the keys,
+without a word: 3-of-3 could become 1-of-3. If you made a wallet of
+several keys with an earlier version, check how many signatures it
+needs. Read the number in the wallet's descriptor, as your wallet
+program shows it, or on the wallet's `md1` card: on the `md` tab pick
+[`Decode`](#md-decode), paste the card's strings into `strings` and
+click **Run**. The number is the one just after `multi(`,
+`sortedmulti(`, `multi_a(` or `sortedmulti_a(`: `sortedmulti(2,…)` needs
+two signatures. If `md` answers that the card's version is not one it
+reads, the card is from an earlier release: keep it, and read the number
+from the descriptor or with the program that made the card (see
+[Older cards](#older-cards)).
+
+If the number is lower than you meant, making new cards does not repair
+the wallet: it keeps its addresses and its number. Make a new wallet
+with the right number, move the coins to it, and keep the old cards and
+words until the old wallet is empty.
+:::
+
 ## `--slot` {#mnemonic-bundle-slot}
 
 The repeating input flag. Grammar: `@N.<subkey>=<value>` per
@@ -600,13 +651,8 @@ have the cosigner's public material only).
 2. Set `--network` to `mainnet`, `--scheme` to `bip84`. Leave
    `--account` (defaults to 0), `--language`, and `--passphrase`
    empty.
-3. **Clear `--multisig-path-family`** (it is seeded to `bip87`
-   on first launch — see chapter 31's default-launch state).
-   Leaving the seeded `bip87` value with a single-sig template
-   triggers the `mode_text::PATH_FAMILY_WITHOUT_MULTISIG` refusal
-   listed in the table below; the GUI's conditional-visibility
-   engine does not yet auto-disable this flag for single-sig
-   templates (FOLLOWUP `gui-bundle-multisig-flags-conditional`).
+3. `--multisig-path-family` and `--threshold` stay greyed out for a
+   single-sig scheme; nothing of them is sent.
 4. In the slot editor, the seeded default row is `@0` with
    subkey `xpub`. Change subkey to `phrase` (the row's value
    field flips to a `SecretLineEdit` that shows what you type).
@@ -658,9 +704,10 @@ phrase + descriptor reconstruct the same three card strings.
 ## Refusals
 
 The CLI refuses several inconsistent flag combinations with
-mode-violation errors. The GUI does not pre-validate; it submits
-the form and surfaces the CLI's refusal in the output panel's
-stderr region.
+mode-violation errors. Run waits for the network, the scheme, and for
+a multisig scheme the path family and the threshold. For the other
+refusals the GUI submits the form and surfaces the CLI's refusal in
+the output panel's stderr region.
 
 All `mode:` strings below are byte-exact mirrors of the
 `mode_text::*` constants at
@@ -699,7 +746,7 @@ region after the run completes.
 | `--self-check` failure (re-derivation drift) | exits non-zero with `self-check failed: round-trip drift on <card-class>` |
 | Descriptor mode: an `@N` with no inline `[fp/path]@N` and no `@N.path` slot, so the toolkit chose the origin (a canonical shape's canonical origin, or the BIP-48 / BIP-87 default; a BIP-48 origin, canonical or default, only for a descriptor with two or more keys) | `warning: no origin was given for @N; the toolkit chose m/<path> (<why>) and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.`, then `warning: to state this path explicitly, run:` and the command with the path stated (secrets typed inline shown as `<...>`). The cards and JSON are written as usual and the run **exits 4** (Brian's ruling of 2026-11-26) |
 | Descriptor mode: an `@N.path` slot that disagrees with the inline `[fp/path]@N` path, or an `@N.fingerprint` slot that disagrees with the inline fingerprint | refused with `error: slot @N path mismatch: …` (or the fingerprint form); nothing is written and the run **exits 2**: the input disagrees with itself (Brian's ruling of 2026-11-26; the path case was 1 before) |
-| Multisig `--scheme` with `--multisig-path-family` cleared | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4**. The GUI seeds the field with `bip48` on a multisig template, so a run that keeps it records BIP-48 (`m/48'/<coin>'/<account>'/2'` and the like), not the CLI's BIP-87 default, and exits 0 |
+| Multisig `--scheme` without `--multisig-path-family` (command line only; the form keeps Run off until you choose a family) | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4** |
 
 Note that the GUI's command-line preview always uses the inline
 form (the GUI does not pipe argv via stdin by default); the

@@ -155,7 +155,7 @@ jobs:
         # Mirrors the mk-cli + md-cli install patterns above.
         env:
           CARGO_INSTALL_ROOT: ${{ runner.temp }}/sibling-clis
-        run: cargo install --locked --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.0 ms-cli
+        run: cargo install --locked --git https://github.com/bg002h/mnemonic-secret --tag ms-cli-v0.26.1 ms-cli
 
       - name: The installed binaries come from the released commits
         if: steps.guard.outputs.relevant == 'true'

@@ -89,9 +89,9 @@ Which chain(s) to list — `receive` / `change` / `both`. Default
 
 ## `--network` {#mnemonic-addresses-network}
 
-The Bitcoin network selector. Defaults to `mainnet`; an xpub of
-another class is refused (exit 8). The GUI renders this as a Dropdown
-widget.
+The Bitcoin network selector. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. An xpub of another
+class is refused (exit 8). The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-addresses-network-outline}
 
@@ -205,7 +205,8 @@ this as a checkbox.
 1. Switch to the **mnemonic** tab; pick **addresses** in the
    subcommand selector.
 2. Set `--from` to `xpub=<your account-level xpub>`.
-3. Set `--address-type` to `p2wpkh` and `--count` to `3`.
+3. Choose the network in `--network`; set `--address-type` to `p2wpkh`
+   and `--count` to `3`.
 4. Click **Run** (no run-confirm modal — an xpub is public).
 
 Stdout (text mode prints two-space-indented `<index>  <address>`

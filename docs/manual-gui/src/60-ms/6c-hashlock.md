@@ -221,7 +221,7 @@ every other source.
 
 ```text
 argv: ms hashlock --hashlock-phrase-stdin --kind sha256
-exit: 0 — done, every check passed
+exit: 0 — done
 stdout:
 hash:3cf5d421caf2a9c8eb9de1d400866ea7d475e6ba978861bb0167a37cb70a4c12
 stderr:

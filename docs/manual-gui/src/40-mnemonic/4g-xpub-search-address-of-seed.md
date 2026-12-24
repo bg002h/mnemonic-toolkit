@@ -40,7 +40,7 @@ line, use `@env:VAR` or stdin: the CLI refuses an inline secret unless
 - [`--external-only`](#mnemonic-xpub-search-address-of-seed-external-only) — search the receive chain only
 - [`--independent-paths`](#mnemonic-xpub-search-address-of-seed-independent-paths) — multisig: each seed at its own path
 - [`--refugium-seats`](#mnemonic-xpub-search-address-of-seed-refugium-seats) — add the Refugium seat paths
-- [`--network`](#mnemonic-xpub-search-address-of-seed-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-xpub-search-address-of-seed-network) — network selector (no preset: choose one)
 - [`--json`](#mnemonic-xpub-search-address-of-seed-json) — emit a JSON envelope instead of text
 
 ## `--target-address` {#mnemonic-xpub-search-address-of-seed-target-address}
@@ -211,7 +211,7 @@ Boolean flag. Add the Refugium seat paths `m/270028'/coin'/n'`: all 256 for one 
 
 ## `--network` {#mnemonic-xpub-search-address-of-seed-network}
 
-The Bitcoin network. Defaults to `mainnet`; also sets the coin level of every path. A target address of another network is refused (exit 8). The GUI renders this as a Dropdown widget.
+The Bitcoin network. There is no preset: Run stays off with `Choose the network first.` until you choose one. It also sets the coin level of every path. A target address of another network is refused (exit 8). The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-xpub-search-address-of-seed-network-outline}
 
@@ -245,7 +245,8 @@ Boolean flag. Emit one JSON document on stdout (`mode: "address-of-seed"`) inste
 1. Switch to the **mnemonic** tab; pick **xpub-search:
    address-of-seed** in the subcommand selector.
 2. Enter `@env:SEED_A` in `--phrase`.
-3. Add an address the wallet holds to the `--target-address` rows.
+3. Add an address the wallet holds to the `--target-address` rows, and
+   choose its network in `--network`.
 4. Click **Run**.
 
 Stdout (text form, match):

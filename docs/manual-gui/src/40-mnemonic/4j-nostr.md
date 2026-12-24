@@ -33,7 +33,7 @@ example.
 - [`--all-script-types`](#mnemonic-nostr-all-script-types) — emit all four script types
 - [`--import`](#mnemonic-nostr-import) — append a Bitcoin Core `importdescriptors` recipe
 - [`--json`](#mnemonic-nostr-json) — emit JSON instead of the human-readable block
-- [`--network`](#mnemonic-nostr-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-nostr-network) — network selector (no preset: choose one)
 - [`--pubkey`](#mnemonic-nostr-pubkey) — public key (`npub1…` or 64-hex x-only); watch-only
 - [`--script-type`](#mnemonic-nostr-script-type) — address/descriptor script type (default `p2tr`)
 - [`--secret`](#mnemonic-nostr-secret) — secret key (`nsec1…` or 64-hex scalar)
@@ -65,7 +65,9 @@ includes `"electrum"`. The GUI renders this as a checkbox.
 ## `--network` {#mnemonic-nostr-network}
 
 The Bitcoin network selector — affects the address HRP and WIF version
-byte. Default `mainnet`. The GUI renders this as a Dropdown widget.
+byte. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. The GUI renders this as
+a Dropdown widget.
 
 ### Outline {#mnemonic-nostr-network-outline}
 
@@ -137,7 +139,8 @@ The GUI renders this as a Text widget.
 1. Switch to the **mnemonic** tab; pick **nostr** in the subcommand
    selector.
 2. Paste an `npub1…` key into `--pubkey`.
-3. Leave `--script-type` empty (defaults to `p2tr`).
+3. Choose the network in `--network`. Leave `--script-type` empty
+   (defaults to `p2tr`).
 4. Click **Run** (no run-confirm modal — an `npub` is public).
 
 The output block renders the x-only key, script type, descriptor, and

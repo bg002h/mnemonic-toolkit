@@ -1,10 +1,10 @@
 [ mk > address ]
   --in            path  -> <empty> [browse:open]
-  --address-type  dropdown[p2pkh,p2sh-p2wpkh,p2wpkh,p2tr]  -> p2pkh
+  --address-type  dropdown[(none),p2pkh,p2sh-p2wpkh,p2wpkh,p2tr]  -> <empty>
   --count         text  -> <empty>
   --range         text  -> <empty>
   --chain         dropdown[receive,change,both]  -> receive
-  --network       dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network       dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --json          checkbox  -> [ ] off
   mk1-strings     positional...  -> <empty>
   [ Run ]

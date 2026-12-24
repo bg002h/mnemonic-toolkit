@@ -2,7 +2,7 @@
   --template                  text  (required) -> <empty>
   --key                       text  (repeating) -> <empty>
   --fingerprint               text  (repeating) -> <empty>
-  --network                   dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network                   dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --chain                     number  -> <unset>
   --change                    checkbox  -> [ ] off
   --index                     number  -> <unset>

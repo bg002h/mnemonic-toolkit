@@ -72,16 +72,26 @@ you click **Run** for the first time.
 ## Default-launch state
 
 The first time you open the GUI, the active tab is `mnemonic` and
-the subcommand selector is set to `bundle`. The bundle form opens on
-the seeded defaults shown in the render above — `--network mainnet`
-and a `bip44` single-sig `--scheme`, with the multisig-only
-`--multisig-path-family` (default `bip48`) and `--threshold` greyed
-out because the template is single-sig, `--account` left unset, and an
-empty slot editor (0 rows). These defaults are visible scaffolding so
-the form is not empty on first look; they are NOT a wallet you should
-fund. The bundle subcommand still needs a secret-class seed — supplied
-through the slot editor (e.g. `--slot @0.phrase=`) — to actually run,
-which is why we do not click **Run** here; chapter 32 picks that up.
+the subcommand selector is set to `bundle`. The bundle form opens as
+shown in the render above: `--network` and `--scheme` hold no choice.
+`--multisig-path-family` is greyed out until `--scheme` names a multisig
+scheme, and `--threshold` is greyed out once it names a single-key one.
+The live window also starts with `--account` at `0` and one empty
+`xpub` slot row (the render does not show those two). The form does not
+guess the network or the scheme: **Run** stays off and the form says what it
+waits for (first `Choose the network first.`). The bundle subcommand
+also needs a secret-class seed — supplied through the slot editor
+(e.g. `--slot @0.phrase=`) — to actually run, which is why we do not
+click **Run** here; chapter 32 picks that up.
+
+If you used an earlier version, a settings file it saved loses once,
+on first load, the values that version preset: `mainnet`, `--scheme
+bip44` (and `bip84` on Bundle), Restore's and Import wallet's `--format
+bitcoin-core`, the path family `bip48`, the threshold 2, the address type
+`p2pkh` of `mk address`, the script type `p2wpkh` of `convert`, the
+origin path `bip44` of `ms derive`, `--as descriptor` of `sysw-pack`, and
+`tr` and `tap` on the `md` forms. If you had chosen one of these
+yourself, choose it once more. Other saved values stay.
 
 ## Pick a tab — switch to `mk`
 

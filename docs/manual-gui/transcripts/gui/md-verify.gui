@@ -2,7 +2,7 @@
   --template      text  (required) -> <empty>
   --key           text  (repeating) -> <empty>
   --fingerprint   text  (repeating) -> <empty>
-  --network       dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network       dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --in            path  -> <empty> [browse:open]
   --path          text  -> <empty>
   --experimental  checkbox  -> [ ] off

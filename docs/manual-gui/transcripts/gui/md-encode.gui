@@ -2,12 +2,12 @@
   --group-size             number  -> <unset>
   --separator              dropdown[space]  -> space
   --from-policy            text  (required) -> <empty>
-  --context                dropdown[tap,segwitv0]  -> tap
+  --context                dropdown[(choose),tap,segwitv0]  -> <empty>
   --unspendable-key        text  -> <empty>
   --path                   text  -> <empty>
   --key                    text  (repeating) -> <empty>
   --fingerprint            text  (repeating) -> <empty>
-  --network                dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network                dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --force-chunked          checkbox  -> [ ] off
   --policy-id-fingerprint  checkbox  -> [ ] off
   --json                   checkbox  -> [ ] off

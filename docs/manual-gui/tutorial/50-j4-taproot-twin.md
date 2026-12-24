@@ -26,9 +26,10 @@ pinned mis-formatted depth-≥2 taptrees (the upstream PR-#953 bug). The
 revision pinned since toolkit 0.104.0 carries that fix, so the tree now
 exports.
 
-Select **Export Wallet (watch-only)**, take the `--scheme` drop-down's
-**`(none)`** entry, load the four-leaf `tr(…)` descriptor, and set
-**`--format`** `descriptor`. The filled form is below.
+Select **Export Wallet (watch-only)**, choose `mainnet` in
+**`--network`** (every export and bundle step below does the same), take
+the `--scheme` drop-down's **`(none)`** entry, load the four-leaf
+`tr(…)` descriptor, and set **`--format`** `descriptor`. The filled form is below.
 
 The run exits 0. Standard output is the canonical four-leaf descriptor,
 checksum `…#trqmzhua`: the two `after(…)` + hashlock tiers pair under
@@ -136,11 +137,11 @@ xpubs the result is watch-only (no `ms1`, one `mk1` per key, one shared
 
 ## Restore from the card {#tut-j4-17-restore}
 
-Restore the Taproot vault from its `md1` chunks (`--scheme` set to
-**`(none)`** — an `md1` restore needs no scheme, and `(none)` clears
-the form's default single-sig `bip44`, which would be refused in `--md1`
-mode; chunks chained from the previous `bundle --json` run). The filled
-form is below.
+Restore the Taproot vault from its `md1` chunks (choose `mainnet` in
+`--network`; leave `--scheme` at **`(none)`** — an `md1` restore needs
+no scheme, and a single-sig scheme would be refused in `--md1` mode;
+chunks chained from the previous `bundle --json` run). The filled form is
+below.
 
 The panel reconstructs the descriptor and its **first receive
 address**, `bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c`

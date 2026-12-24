@@ -1,5 +1,5 @@
 [ md > compile ]
-  --context          dropdown[tap,segwitv0]  (required) -> tap
+  --context          dropdown[(choose),tap,segwitv0]  (required) -> <empty>
   --unspendable-key  text  -> <empty>
   --json             checkbox  -> [ ] off
   expr               positional  (required) -> <empty>

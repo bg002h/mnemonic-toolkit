@@ -22,7 +22,7 @@ Required is widget-layer).
 - [`--template`](#md-address-template) — BIP-388 template (XOR with `[PHRASES]` positional)
 - [`--key`](#md-address-key) — concrete xpub for placeholder `@i` (repeating; requires `--template`)
 - [`--fingerprint`](#md-address-fingerprint) — master fingerprint for `@i` (repeating; requires `--template`)
-- [`--network`](#md-address-network) — network for xpub validation + address rendering (default `mainnet`)
+- [`--network`](#md-address-network) — network for xpub validation + address rendering (no preset: choose one)
 - [`--chain`](#md-address-chain) — multipath alternative selector (0 = receive, 1 = change)
 - [`--change`](#md-address-change) — sugar for `--chain 1`
 - [`--index`](#md-address-index) — starting index along the wildcard (default 0)
@@ -63,7 +63,8 @@ to provide complete origin metadata.
 ## `--network` {#md-address-network}
 
 Bitcoin network for xpub validation AND for address-prefix
-rendering. Default `mainnet`. Same 4 values as
+rendering. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. Same 4 values as
 [`mnemonic bundle --network`](#mnemonic-bundle-network).
 
 ### Outline {#md-address-network-outline}
@@ -205,9 +206,9 @@ form is the more common end-user invocation: paste the engraved
 ## Worked example — derive 5 addresses from canonical bundle
 
 1. **md** tab; pick **Address (derive from md1)**.
-2. Paste the canonical 3 `md1` strings into the `phrases`
-   positional, separated by spaces.
-3. `--network`: leave at default (`mainnet`).
+2. Paste the canonical 3 `md1` strings, one per line, into the
+   `phrases` positional: each string gets a row of its own.
+3. `--network`: choose `mainnet`.
 4. `--chain`: leave at default (0 = receive).
 5. `--index`: leave at default (0).
 6. `--count`: set to `5`.
@@ -225,8 +226,9 @@ mainnet, the first address is the well-known
 3. `--template`: paste `wpkh(@0/<0;1>/*)`.
 4. Add `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V`.
 5. Add `--fingerprint` row: `@0=73c5da0a`.
-6. Set `--count` to `3`.
-7. **Run**.
+6. `--network`: choose `mainnet`.
+7. Set `--count` to `3`.
+8. **Run**.
 
 Output: 3 addresses on stdout, identical to the first 3 from the
 md1-positional invocation above (the template + xpub form

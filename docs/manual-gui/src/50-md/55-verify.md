@@ -11,7 +11,7 @@ the supplied `--template`. Emits per-string pass/fail.
 - [`--template`](#md-verify-template) — BIP-388 template (required)
 - [`--key`](#md-verify-key) — concrete xpub for placeholder `@i` (repeating)
 - [`--fingerprint`](#md-verify-fingerprint) — master fingerprint for `@i` (repeating)
-- [`--network`](#md-verify-network) — network for xpub validation (default `mainnet`)
+- [`--network`](#md-verify-network) — network for xpub validation (no preset: choose one)
 - [`--in`](#md-verify-in) — read the `md1` strings from a file, one per line
 - [`--path`](#md-verify-path) — override the inferred origin path with one shared path
 - [`--experimental`](#md-verify-experimental) — accept a template with a signature-free spend path
@@ -35,7 +35,8 @@ to provide complete origin metadata for verification.
 
 ## `--network` {#md-verify-network}
 
-Bitcoin network for xpub validation. Default `mainnet`. Same 4
+Bitcoin network for xpub validation. There is no preset: Run stays off
+with `Choose the network first.` until you choose one. Same 4
 values as [`mnemonic bundle --network`](#mnemonic-bundle-network).
 
 ### Outline {#md-verify-network-outline}
@@ -97,7 +98,8 @@ One or more `md1` strings to verify. Required, repeating.
 4. Optionally add `--fingerprint` row: `@0=73c5da0a`.
 5. Paste the canonical 3 md1 strings into the `strings`
    positional.
-6. **Run**.
+6. Choose `mainnet` in `--network`.
+7. **Run**.
 
 The output panel reports per-string `pass`/`fail` with a final
 `verdict: pass` or `verdict: fail` line.

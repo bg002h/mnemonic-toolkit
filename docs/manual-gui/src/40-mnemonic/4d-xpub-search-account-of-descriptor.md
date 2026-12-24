@@ -36,7 +36,7 @@ this phrase — chain watchers have swept it continuously since 2017.
 - [`--descriptor`](#mnemonic-xpub-search-account-of-descriptor-descriptor) — wallet descriptor; shape auto-detected
 - [`--descriptor-from`](#mnemonic-xpub-search-account-of-descriptor-descriptor-from) — explicit shape override (`literal=`/`md1=`/`bip388=`; `-` for stdin)
 - [`--language`](#mnemonic-xpub-search-account-of-descriptor-language) — BIP-39 wordlist (default `english`)
-- [`--network`](#mnemonic-xpub-search-account-of-descriptor-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-xpub-search-account-of-descriptor-network) — network selector (no preset: choose one)
 - [`--min-account`](#mnemonic-xpub-search-account-of-descriptor-min-account) — lower bound of account iteration (default `0`)
 - [`--number-of-accounts`](#mnemonic-xpub-search-account-of-descriptor-number-of-accounts) — window size (default `20`)
 - [`--max-account`](#mnemonic-xpub-search-account-of-descriptor-max-account) — optional upper bound
@@ -186,8 +186,9 @@ BIP-39 Spanish wordlist.
 
 ## `--network` {#mnemonic-xpub-search-account-of-descriptor-network}
 
-The Bitcoin network selector for the searched derivations. Optional;
-defaults to `mainnet`. Determines the BIP-32 coin-type (0 mainnet; 1
+The Bitcoin network selector for the searched derivations. There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. Determines the BIP-32 coin-type (0 mainnet; 1
 testnet/signet/regtest). The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-xpub-search-account-of-descriptor-network-outline}
@@ -258,7 +259,8 @@ report. The envelope carries `matched_cosigners[]` (each with
    it), so it never reaches argv; see [Secret channels](#secret-channels).
 3. Paste the 2-of-3 wallet descriptor (literal-xpub or `md1`) into
    the `--descriptor` field.
-4. Leave the range knobs at their defaults (`--min-account 0`,
+4. Choose the wallet's network in `--network`. Leave the range knobs
+   at their defaults (`--min-account 0`,
    `--number-of-accounts 20`).
 5. Click **Run** and confirm the modal; its **Secrets:** line reads
    `--phrase ← stdin via --phrase-stdin + '\r\n' (typed)`.

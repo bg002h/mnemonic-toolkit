@@ -33,7 +33,7 @@ this phrase — chain watchers have swept it continuously since 2017.
 - [`--passphrase-stdin`](#mnemonic-xpub-search-path-of-xpub-passphrase-stdin) — read the passphrase from stdin
 - [`--target-xpub`](#mnemonic-xpub-search-path-of-xpub-target-xpub) — target xpub or `mk1` card carrying an xpub
 - [`--language`](#mnemonic-xpub-search-path-of-xpub-language) — BIP-39 wordlist (default `english`)
-- [`--network`](#mnemonic-xpub-search-path-of-xpub-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-xpub-search-path-of-xpub-network) — network selector (no preset: choose one)
 - [`--min-account`](#mnemonic-xpub-search-path-of-xpub-min-account) — lower bound of account iteration (default `0`)
 - [`--number-of-accounts`](#mnemonic-xpub-search-path-of-xpub-number-of-accounts) — window size (default `20`)
 - [`--max-account`](#mnemonic-xpub-search-path-of-xpub-max-account) — optional upper bound
@@ -148,8 +148,9 @@ BIP-39 Spanish wordlist.
 
 ## `--network` {#mnemonic-xpub-search-path-of-xpub-network}
 
-The Bitcoin network selector for the searched derivations. Optional;
-defaults to `mainnet`. The GUI renders this as a Dropdown widget.
+The Bitcoin network selector for the searched derivations. There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-xpub-search-path-of-xpub-network-outline}
 
@@ -216,7 +217,8 @@ renders this as a checkbox.
    `--phrase-stdin` itself (the toggle stays greyed: the GUI manages
    it), so it never reaches argv; see [Secret channels](#secret-channels).
 3. Paste the target xpub (or `mk1` card) into `--target-xpub`.
-4. Leave the range knobs at their defaults.
+4. Choose the xpub's network in `--network`. Leave the range knobs at
+   their defaults.
 5. Click **Run** and confirm the modal; its **Secrets:** line reads
    `--phrase ← stdin via --phrase-stdin + '\r\n' (typed)`.
 

@@ -24,7 +24,7 @@ depend on [`--language`](#ms-derive-language); when omitted,
 - [`--phrase`](#ms-derive-phrase) — BIP-39 mnemonic (alternative to the `ms1`, secret-bearing)
 - [`--origin-path`](#ms-derive-origin-path) — account origin path, by derivation scheme name; emits an account xpub
 - [`--account`](#ms-derive-account) — account index for `--origin-path` (default `0`)
-- [`--network`](#ms-derive-network) — `mainnet` (default) or `testnet`; coin-type + xpub/tpub serialization
+- [`--network`](#ms-derive-network) — `mainnet` or `testnet` (no preset: choose one); coin-type + xpub/tpub serialization
 - [`--passphrase`](#ms-derive-passphrase) — BIP-39 passphrase (secret-bearing)
 - [`--passphrase-stdin`](#ms-derive-passphrase-stdin) — read the BIP-39 passphrase from stdin
 - [`--language`](#ms-derive-language) — BIP-39 wordlist (load-bearing; default `english`)
@@ -66,7 +66,8 @@ run-confirm modal. Parsed under [`--language`](#ms-derive-language).
 
 ## `--origin-path` {#ms-derive-origin-path}
 
-Account origin path, by derivation scheme name. Dropdown widget. When
+Account origin path, by derivation scheme name. Dropdown widget; the
+form presets none (`(none)`). When
 supplied, `ms derive` additionally emits an **account xpub**; without
 it, only the master fingerprint is emitted. `bip44` (legacy P2PKH),
 `bip49` (P2SH-P2WPKH), `bip84` (native P2WPKH) and `bip86` (P2TR) are
@@ -91,8 +92,9 @@ Account index for [`--origin-path`](#ms-derive-origin-path). Text widget
 
 ## `--network` {#ms-derive-network}
 
-Network selector. Dropdown widget; `mainnet` (default) or
-`testnet`. Sets the coin-type in the derivation path and the xpub
+Network selector. Dropdown widget; `mainnet` or `testnet`. There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. Sets the coin-type in the derivation path and the xpub
 (`xpub`) vs tpub (`tpub`) serialization of the account key.
 
 ## `--passphrase` {#ms-derive-passphrase}
@@ -203,8 +205,8 @@ derived from it.
    ```
 
 3. [`--origin-path`](#ms-derive-origin-path): `bip84`.
-4. Leave [`--account`](#ms-derive-account) at `0`,
-   [`--network`](#ms-derive-network) at `mainnet`,
+4. Choose `mainnet` in [`--network`](#ms-derive-network). Leave
+   [`--account`](#ms-derive-account) at `0` and
    [`--language`](#ms-derive-language) at default `english`.
 5. Click **Run**. The run-confirm modal fires (secret-bearing
    `ms1`); confirm to proceed.

@@ -2,7 +2,7 @@
   --all-script-types  checkbox  -> [ ] off
   --import            text  -> <empty>
   --json              checkbox  -> [ ] off
-  --network           dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network           dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --no-auto-repair    checkbox  -> [ ] off
   --pubkey            text  -> <empty>
   --script-type       text  -> <empty>

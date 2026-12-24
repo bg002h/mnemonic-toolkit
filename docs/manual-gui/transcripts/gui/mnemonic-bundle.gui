@@ -1,8 +1,8 @@
 [ mnemonic > bundle ]
   --group-size            number  -> <unset>
   --separator             dropdown[space]  -> space
-  --network               dropdown[mainnet,testnet,signet,regtest]  (required) -> mainnet
-  --scheme                dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  (required) -> bip44
+  --network               dropdown[mainnet,testnet,signet,regtest]  (required) -> <empty>
+  --scheme                dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  (required) -> <empty>
   --descriptor            text  -> <empty>
   --descriptor-file       path  -> <empty> [browse:open]
   --import-json           path(stdio)  -> <empty> [browse:open]
@@ -13,11 +13,11 @@
   --account               number  -> <unset>
   --json                  checkbox  -> [ ] off
   --no-engraving-card     checkbox  -> [ ] off
-  --multisig-path-family  dropdown[bip48,bip87]  -> bip48 [disabled]
+  --multisig-path-family  dropdown[(choose),bip48,bip87]  -> <empty> [disabled]
   --md1-form              dropdown[policy,template]  -> policy
   --privacy-preserving    checkbox  -> [ ] off
   --self-check            checkbox  -> [ ] off
-  --threshold             number  -> <unset> [disabled]
+  --threshold             number  -> <unset>
   --no-auto-repair        checkbox  -> [ ] off
   [ slot editor: 0 rows ]
   [ Run ]

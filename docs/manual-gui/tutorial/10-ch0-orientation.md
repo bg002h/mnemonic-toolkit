@@ -37,11 +37,12 @@ four regions, top to bottom:
 
 The orientation shot at the end of this chapter is the fresh
 application on launch, sitting on the `mnemonic` tab with `bundle`
-selected. This is the **demo-seed baseline**: the form arrives
-pre-filled with `--network mainnet`, `--scheme bip84`, `--language
-english`, `--account 0`, and one empty Xpub slot row — the reproducible
-starting state every capture in this book begins from. Journey 1
-mutates exactly this form.
+selected. This is the **demo-seed baseline**: the form arrives with
+`--language english`, `--account 0` and one empty Xpub slot row, and
+with **no** `--network` and **no** `--scheme` chosen — the form does not
+guess either, and **Run** stays off until you choose them. It is the
+reproducible starting state every capture in this book begins from.
+Journey 1 mutates exactly this form.
 
 ## Two shots per step
 
@@ -157,9 +158,10 @@ confirm modal, the `argv:` echo, or the saved session state.
 
 The `Preview:` line and the post-run `argv:` line show the app's **real
 argument vector**, including flags the form fills in for you as
-defaults. So a run may echo `--network mainnet --language english
---scheme …` even when you only touched one field — those are the
-form's materialised defaults, not something you typed. The shell
+defaults. So a run may echo `--language english` even when you never
+touched that field — that is one of the form's materialised defaults,
+not something you typed. (`--network` and `--scheme` are not defaults:
+you choose them.) The shell
 examples in `Examples.pdf` write the shortest command that works and
 omit such defaults; the GUI is explicit about them. When a journey's
 `argv:` line carries more tokens than the matching `Examples.pdf`
@@ -188,9 +190,10 @@ journeys build on. Turn the page to Journey 1 to fill it in.
 
 The launch window on the `mnemonic` tab, `bundle` selected — the
 demo-seed baseline described above, captured before any field is
-touched. The form already carries `--network mainnet`, `--scheme
-bip84`, `--language english`, and `--account 0`; the `Preview:` line
-reads `mnemonic bundle --network mainnet --scheme bip84 --language
-english`; the output panel shows `(no run yet)`. Journey 1 starts here.
+touched. `--network` and `--scheme` read `(choose)`; the form carries
+`--language english` and `--account 0`; the `Preview:` line reads
+`mnemonic bundle --language english`, with **Run disabled — Choose the
+network first.** under it; the output panel shows `(no run yet)`.
+Journey 1 starts here.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-ch0-00-orientation-form.png)

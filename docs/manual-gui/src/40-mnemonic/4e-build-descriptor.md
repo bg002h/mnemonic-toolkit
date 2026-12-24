@@ -41,7 +41,7 @@ built from a hand-authored policy.
 - [`--emit-spec`](#mnemonic-build-descriptor-emit-spec) — print the lowered + gate-validated spec JSON instead of building
 - [`--allow`](#mnemonic-build-descriptor-allow) — reviewed opt-out of ONE funds-safety sanity rule per occurrence (repeatable)
 - [`--format`](#mnemonic-build-descriptor-format) — emit a single bare artifact (`descriptor` / `bip388`)
-- [`--network`](#mnemonic-build-descriptor-network) — Bitcoin network (default `mainnet`; every key is checked against it)
+- [`--network`](#mnemonic-build-descriptor-network) — Bitcoin network (no preset: choose one; every key is checked against it)
 - [`--json`](#mnemonic-build-descriptor-json) — emit a structured JSON envelope for the GUI
 
 ## `--spec` {#mnemonic-build-descriptor-spec}
@@ -253,7 +253,9 @@ The BIP-388 wallet-policy JSON.
 
 ## `--network` {#mnemonic-build-descriptor-network}
 
-Bitcoin network. Default `mainnet`. Every key's version and origin
+Bitcoin network. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. In tree mode the copy
+buttons wait for it too (`Copy spec JSON` stays on). Every key's version and origin
 coin type is checked against it (a contradiction is refused, exit 8),
 and the human-view first receive address is shown for it. Dropdown; same 4
 values as [`bundle --network`](#mnemonic-bundle-network). The GUI
@@ -300,7 +302,8 @@ Boolean toggle.
 3. Add three `--key` rows (the primary 2-of-3 quorum) and set
    `--threshold` to `2`. Add one `--recovery-key` row and set
    `--older` to `52560` (~1 year of blocks).
-4. Set `--format` to `descriptor`. Click **Run** (no run-confirm modal
+4. Choose the keys' network in `--network` and set `--format` to
+   `descriptor`. Click **Run** (no run-confirm modal
    — every field is public xpub material).
 
 The output panel renders the concrete descriptor on stdout:

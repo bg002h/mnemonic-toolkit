@@ -36,7 +36,7 @@ material` advisory — never paste `b_spend` into a scanning service.
 - [`--change-address`](#mnemonic-silent-payment-change-address) — also emit the m=0 change address (own-detection only)
 - [`--json`](#mnemonic-silent-payment-json) — emit JSON envelope instead of text
 - [`--label`](#mnemonic-silent-payment-label) — emit a labeled address for label m (repeatable; m≥1)
-- [`--network`](#mnemonic-silent-payment-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-silent-payment-network) — network selector (no preset: choose one)
 - [`--passphrase`](#mnemonic-silent-payment-passphrase) — BIP-39 passphrase (inline)
 - [`--passphrase-stdin`](#mnemonic-silent-payment-passphrase-stdin) — read the passphrase from stdin
 - [`--secret`](#mnemonic-silent-payment-secret) — seed-bearing secret (inline)
@@ -72,8 +72,9 @@ renders this as a repeating Number input (one row per occurrence).
 
 ## `--network` {#mnemonic-silent-payment-network}
 
-The Bitcoin network selector. Default `mainnet` → `sp` address +
-coin-type 0; `testnet`/`signet`/`regtest` → `tsp` address +
+The Bitcoin network selector. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. `mainnet` → `sp`
+address + coin-type 0; `testnet`/`signet`/`regtest` → `tsp` address +
 coin-type 1. The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-silent-payment-network-outline}
@@ -146,7 +147,7 @@ as a checkbox.
 2. Type the seed into **`--secret`**. On Linux the GUI sends it over
    `--secret-stdin` itself (the toggle stays greyed: the GUI manages
    it), so it never reaches argv; see [Secret channels](#secret-channels).
-3. Leave `--account` at `0` and `--network` at `mainnet`.
+3. Leave `--account` at `0` and choose `mainnet` in `--network`.
 4. Click **Run** and confirm the modal.
 
 The address and the scan/spend **public** keys are publishable — hand

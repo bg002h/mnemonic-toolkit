@@ -31,8 +31,9 @@ Start with the **guided builder** and watch it decline. `build-descriptor`
 runs a satisfiability and cost preview that it deliberately **bounds**
 for funds-safety; an eleven-key, four-branch policy blows past that
 envelope. Select **Build Descriptor (policy-tree spec → wsh descriptor +
-BIP-388)** and point its **`--spec`** field at the policy JSON
-(`policy.json`). The filled form is below.
+BIP-388)**, choose `mainnet` in **`--network`**, and point its
+**`--spec`** field at the policy JSON (`policy.json`). The filled form
+is below.
 
 The run **refuses** with exit code 2 and one diagnostic on standard
 error: `[over_envelope] root: policy exceeds the always-previewable
@@ -67,9 +68,9 @@ larger you hand the raw descriptor straight to `export-wallet` and
 ## Canonicalise the descriptor {#tut-j3-10-canonicalise}
 
 Validate the hand-written vault descriptor with `export-wallet`.
-Select the `--scheme` drop-down's **`(none)`** entry to unlock
-**`--descriptor`**, load the four-tier `wsh(or_i(…))` descriptor, and
-set **`--format`** `descriptor`. The filled form is below.
+Choose `mainnet` in **`--network`**, select the `--scheme` drop-down's
+**`(none)`** entry, load the four-tier `wsh(or_i(…))` descriptor into
+**`--descriptor`**, and set **`--format`** `descriptor`. The filled form is below.
 
 The panel returns the full canonical descriptor — every `after`/`older`
 lock, the shared `sha256` hashlock, and the `multi(...)` threshold in
@@ -131,8 +132,9 @@ Remember this address — the restore step reproduces it exactly.
 
 Because every one of the eleven keys is **distinct**, this is a valid
 BIP-388 wallet policy, so `bundle` will engrave it (a key-reusing
-policy would be refused). Paste the descriptor into `bundle`'s
-**`--descriptor`** box. The filled form is below.
+policy would be refused). On `bundle`, choose `mainnet` in
+**`--network`** and paste the descriptor into the **`--descriptor`**
+box. The filled form is below.
 
 With only public xpubs supplied, the panel prints the watch-only set:
 the `ms1` card omitted, one `mk1` card per cosigner (eleven of them),
@@ -171,9 +173,10 @@ eleven cosigners with their `84'/0'/N'` origins.
 
 The round-trip proof. Restore the vault from its `md1` chunks alone
 (chained from the previous `bundle --json` run into the **`--md1`**
-rows; `--scheme` set to **`(none)`** — an `md1` restore needs no scheme,
-and `(none)` clears the form's default `bip44`, which as a single-sig
-scheme would be refused in `--md1` mode). The filled form is below.
+rows; choose `mainnet` in `--network` and leave `--scheme` at
+**`(none)`** — an `md1` restore needs no scheme, and a single-sig scheme
+would be refused in `--md1` mode). With `--format` also at `(none)` the
+output is the plain text summary. The filled form is below.
 
 The panel reconstructs the descriptor and its **first receive
 address** — `bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss`,

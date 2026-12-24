@@ -21,7 +21,7 @@ the bottom of the window updates in place:
 +--------------------------------------------------------------+
 | ☑ show command-line  ☑ show stdout  ☑ show stderr            |
 | argv: mk inspect mk1qprsqhpqqsq3cqtsleeutks...854wq4 mk1q... |
-| exit: 0 — done, every check passed                           |
+| exit: 0 — done                                               |
 | stdout:                                                      |
 |   xpub:                xpub6CatWdiZiodmU...VMrjPC7PW6V       |
 |   origin_fingerprint:  73c5da0a                              |
@@ -62,7 +62,10 @@ whitespace normalised:
 
 - **The exact legend is the last paragraph (new codes).** The code is decoded with the
   constellation's codes (see the user manual's exit-code appendix):
-  `exit: 0 — done, every check passed`; a sum from 1 to 63 names each
+  `exit: 0 — done`. When a run succeeds but not everything was
+  checked, the line is amber and reads `exit: 0 — done, but not
+  everything was checked: read the UNVERIFIED line in stderr`. A sum
+  from 1 to 63 names each
   bit, for example `exit: 20 = 4 + 16 — verify the result before
   trusting it; a correction was applied: re-engrave the damaged plate`;
   `64 — bad command line, nothing ran`; `101 — internal error (a bug;
@@ -117,7 +120,8 @@ Now switch back to the **mnemonic** tab and pick **Convert (between
 formats)** from the subcommand selector. The `convert` form
 appears, with `--from` (a NodeValueComposite flag — pick the
 `phrase` node from its dropdown) and `--to` (a Dropdown flag — pick
-`ms1`) as the two required flags.
+`ms1`) as the two required flags. The form also waits for a network
+(`Choose the network first.`).
 
 :::danger
 The next paragraphs walk through entering a BIP-39 phrase into the
@@ -135,8 +139,9 @@ secret-bearing GUI run.
 Fill in the form:
 
 ```text
---from   [ phrase ▾ ] = abandon abandon ... about
---to     [ ms1 ▾ ]
+--from     [ phrase ▾ ] = abandon abandon ... about
+--to       [ ms1 ▾ ]
+--network  [ mainnet ▾ ]
 ```
 
 Click **Run**. Because the `phrase` node is in the secret-class
@@ -191,7 +196,7 @@ shows it **masked** (every non-blank character a bullet, a **reveal** box
 beside the note *secret output is masked*):
 
 ```text
-exit: 0 — done, every check passed
+exit: 0 — done
 [ ] reveal   secret output is masked
 stdout:
   •••• ••••••••••••••••••••••••••••••••••••••••••••••••••

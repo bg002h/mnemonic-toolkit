@@ -38,15 +38,21 @@ the other wrappers (exit 2).
 
 ## `--wrapper` {#md-compose-wrapper}
 
-Dropdown, **required** (clap-required; the form opens on `tr`). The
-script wrapper the paths are lowered into.
+Dropdown, **required**. The script wrapper the paths are lowered into.
+There is no preset: Run stays off with
+`Choose the script wrapper first.` until you choose one.
 
 ### Outline {#md-compose-wrapper-outline}
 
+- [`(choose)`](#md-compose-wrapper-)
 - [`tr`](#md-compose-wrapper-tr)
 - [`wsh`](#md-compose-wrapper-wsh)
 - [`sh-wsh`](#md-compose-wrapper-sh-wsh)
 - [`sh`](#md-compose-wrapper-sh)
+
+### `(choose)` {#md-compose-wrapper-}
+
+The starting state: no wrapper chosen yet.
 
 ### `tr` {#md-compose-wrapper-tr}
 
@@ -151,7 +157,7 @@ sign, so you need some other way to spend from it.
 
 ```text
 argv: md compose --wrapper wsh --spend-path 2of3
-exit: 0 — done, every check passed
+exit: 0 — done
 stdout:
 wsh(sortedmulti(2,@0/48'/0'/0'/2'/<0;1>/*,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))
 stderr:

@@ -6,7 +6,7 @@
   --from-mk1                  text  (repeating) -> <empty>
   --from-mk1-file             path  -> <empty> [browse:open]
   --seat                      text  (repeating) -> <empty> [disabled]
-  --network                   dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network                   dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --chain                     number  -> <unset>
   --change                    checkbox  -> [ ] off
   --emit                      dropdown[(none),md1]  -> <empty> [disabled]
