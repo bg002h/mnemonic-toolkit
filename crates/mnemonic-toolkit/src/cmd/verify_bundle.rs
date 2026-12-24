@@ -265,10 +265,10 @@ pub struct VerifyBundleArgs {
     pub accept_coin_type_mismatch: bool,
 }
 
-/// SPEC_versioning R23: an `ms1` or `mk1` card the version rule refuses ends
-/// the run here, before any check row. A card that fails for another reason is
-/// left to the mode, which repairs and reports it. (`md1` is refused where the
-/// network rule reads it.)
+/// SPEC_versioning R23: an `ms1` or `mk1` card the version rule refuses, or an
+/// `md1` card of another wire version, ends the run here, before any check row.
+/// A card that fails for another reason is left to the mode, which repairs and
+/// reports it.
 fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
     for s in args.ms1.iter().filter(|s| !s.is_empty()) {
         if let Err(
@@ -283,6 +283,22 @@ fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
             if crate::repair::mk_not_read(&e) {
                 return Err(e.into());
             }
+        }
+    }
+    let md1: Vec<&str> = args
+        .md1
+        .iter()
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if !md1.is_empty() {
+        if let Err(e @ md_codec::Error::WireVersionMismatch { .. }) =
+            crate::cmd::restore::reassemble_any_form_with_opts(
+                &md1,
+                md_codec::DecodeOpts::partial(),
+            )
+        {
+            return Err(e.into());
         }
     }
     Ok(())
@@ -392,14 +408,35 @@ fn tx_v_applies(checks: &[VerifyCheck]) -> bool {
         })
 }
 
-fn emit_tx_v<E: Write>(applies: bool, network: CliNetwork, stderr: &mut E) {
+fn emit_tx_v<E: Write>(applies: bool, args: &VerifyBundleArgs, stderr: &mut E) {
     if applies {
         let _ = writeln!(
             stderr,
             "{}",
-            crate::network_rule::texts::v(crate::network_rule::RunNet::new(network, true))
+            crate::network_rule::texts::v(&run_options(args))
         );
     }
+}
+
+/// The options that describe the wallet this run compared the cards with.
+fn run_options(args: &VerifyBundleArgs) -> String {
+    let mut options = vec![format!("--network {}", args.network.human_name())];
+    if args.descriptor.is_some() || args.descriptor_file.is_some() {
+        options.push("the descriptor given".into());
+    } else if let Some(scheme) = args.template {
+        options.push(format!("--scheme {}", scheme.human_name()));
+        options.push(match args.own_account_max {
+            Some(k) => format!("--own-account-max {k}"),
+            None => format!("--account {}", args.account),
+        });
+        if let Some(family) = args.multisig_path_family {
+            options.push(format!("--multisig-path-family {}", family.human_name()));
+        }
+        if let Some(k) = args.threshold {
+            options.push(format!("--threshold {k}"));
+        }
+    }
+    options.join(", ")
 }
 
 /// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
@@ -946,7 +983,7 @@ pub fn run<W: Write, E: Write>(
         }
         writeln!(stdout, "result: {}", result).map_err(ToolkitError::Io)?;
     }
-    emit_tx_v(tx_v, args.network, stderr);
+    emit_tx_v(tx_v, args, stderr);
     if partial {
         crate::cmd::md1_partial::emit_partial_stderr_note(&partial_indices, stderr);
     }
@@ -1365,7 +1402,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
         }
     }
 
-    emit_tx_v(tx_v, args.network, stderr);
+    emit_tx_v(tx_v, args, stderr);
     Ok(verdict_exit_code(&checks, false))
 }
 
@@ -1774,7 +1811,7 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
-    emit_tx_v(tx_v, args.network, stderr);
+    emit_tx_v(tx_v, args, stderr);
     Ok(verdict_exit_code(&checks, false))
 }
 
@@ -2670,7 +2707,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         }
         writeln!(stdout, "result: {}", result_str).map_err(ToolkitError::Io)?;
     }
-    emit_tx_v(tx_v, args.network, stderr);
+    emit_tx_v(tx_v, args, stderr);
     if partial {
         crate::cmd::md1_partial::emit_partial_stderr_note(&partial_indices, stderr);
     }
@@ -4150,7 +4187,7 @@ fn emit_multisig_checks(
                         failure: FailClass::No,
                         passed: false,
                         detail: format!(
-                            "md1 reconstructs a DIFFERENT wallet — structural policy mismatch: {}",
+                            "md1 is not the wallet this run's options describe: {}",
                             classes.join(", ")
                         ),
                         expected: Some(format!("{:?}", expected_md_decoded.tree)),
@@ -4333,7 +4370,7 @@ fn emit_md1_checks(
                         failure: FailClass::No,
                         passed: false,
                         detail: format!(
-                            "md1 reconstructs a DIFFERENT wallet — structural policy mismatch: {}",
+                            "md1 is not the wallet this run's options describe: {}",
                             classes.join(", ")
                         ),
                         expected: Some(format!("{:?}", exp_desc.tree)),
@@ -4941,8 +4978,7 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
             failure: FailClass::No,
             passed: false,
             detail: format!(
-                "the card declares a DIFFERENT key origin than expected — a signer \
-                 following it looks for a key that is not there ({})",
+                "the card's key origin is not the one this run's options give ({})",
                 contradictions.join("; ")
             ),
             ..Default::default()

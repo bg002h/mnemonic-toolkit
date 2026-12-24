@@ -797,7 +797,7 @@ fn ms1_of_signet_bundle() -> String {
         .to_string()
 }
 
-const TX_V_MAINNET: &str = "note: every mismatch above is a coin-type or key-version row: the bundle may be for another network than --network mainnet; rerun with the network the bundle was made for.";
+const TX_V_MAINNET: &str = "note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (--network mainnet, --scheme bip84, --account 0). If the bundle was made with other options, rerun with those. Keep the cards.";
 
 #[test]
 fn nr8a_verify_bundle_network_refused_exit_8() {
@@ -846,22 +846,14 @@ fn nr8a_verify_bundle_cause_line() {
     // that does not decode is INVALID (spec §7f).
     let o = verify("vb_signet_bip84.txt", &["--network", "signet"]);
     assert_eq!(o.status.code(), Some(2), "{}", err(&o));
-    assert!(
-        !err(&o).contains("note: every mismatch above"),
-        "{}",
-        err(&o)
-    );
+    assert!(!err(&o).contains("note: these rows"), "{}", err(&o));
     // The consistent run: exit 0, no TX-V.
     let o = verify(
         "vb_signet_bip84.txt",
         &["--network", "signet", "--ms1", &ms1],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
-    assert!(
-        !err(&o).contains("note: every mismatch above"),
-        "{}",
-        err(&o)
-    );
+    assert!(!err(&o).contains("note: these rows"), "{}", err(&o));
 }
 
 #[test]

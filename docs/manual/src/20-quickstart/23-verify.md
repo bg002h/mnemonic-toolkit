@@ -63,6 +63,8 @@ Each line is a discrete check. The four checks per card type are:
 Final line `result: ok` with exit status 0 means the bundle is
 internally consistent and matches the seed. `result: mismatch` would
 mean one of the sub-checks failed; the failing line names the cause.
+A mismatch says that the cards and this run's options disagree. Check the
+scheme, the account and the network before you doubt a card.
 
 An mk1 card with a few wrong characters (up to four) is not a failure line.
 `verify-bundle` repairs it with the BCH error-correcting code, finishes

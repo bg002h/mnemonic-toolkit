@@ -21,8 +21,8 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             n,
         ),
         bip39::Error::UnknownWord(idx) => format!(
-            "unknown BIP-39 word at position {} (not in selected wordlist; did you pick the right --language?)",
-            idx,
+            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; did you pick the right --language?)",
+            idx + 1,
         ),
         bip39::Error::InvalidChecksum => {
             "BIP-39 checksum failure (last word does not match the entropy)".to_string()

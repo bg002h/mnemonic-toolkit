@@ -529,9 +529,11 @@ the result line. Legs, all with literal strings:
   and the key is a mainnet xpub, so no source contradicts the run).
   `verify-bundle --network mainnet --template bip84 --slot @0.phrase=$P --ms1
   <ms1 of vb_signet_bip84.txt> --mk1 .. --md1 ..`: today rc 4 with exactly the
-  four rows failing; after: the same rows, then `note: every mismatch above is
-  a coin-type or key-version row: the bundle may be for another network than
-  --network mainnet; rerun with the network the bundle was made for.`, exit 4.
+  four rows failing; after: the same rows, then `note: these rows do not by
+  themselves mean a bad card. The cards were compared with the wallet that this
+  run's options describe (--network mainnet, --scheme bip84, --account 0). If
+  the bundle was made with other options, rerun with those. Keep the cards.`,
+  exit 4.
 - negative: `vb_signet_bip84.txt` with `--network signet` and no `--ms1`: only
   `ms1_decode` fails (re-run today: rc 4); after: the same rows, no TX-V, exit 4.
 - The mainnet refusal leg (`nr8a_verify_bundle_network_refused_exit_8`) passes
@@ -733,7 +735,7 @@ derive-child, import-wallet, silent-payment. nostr never sets `secret_input`.
 - A18 A BSMS blob's declared first address is an address HRP the §4.1
   import-wallet row does not list as a source. Not a source here; the audit
   runs on the run network after the check (R1-I1). FOLLOWUP for the spec owner.
-- A19 TX-V's "every mismatch above is a coin-type or key-version row" is
+- A19 TX-V's condition (every failed row is a network-sensitive row) is
   read as the four rows named in unit 8a (R1-I2). Spec owner to confirm the
   row set.
 

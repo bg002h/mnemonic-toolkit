@@ -209,10 +209,15 @@ fn versioning_tk_repair_unread() {
             "{}",
             clean.stderr
         );
-        assert_eq!(
-            clean.stderr.lines().last(),
-            Some(format!("error: {sentence}").as_str()),
-            "{flag}"
+        // An md1 version refusal is followed by its note.
+        let mut want = format!("error: {sentence}");
+        if flag == "--md1" {
+            want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
+        }
+        assert!(
+            clean.stderr.ends_with(&format!("{want}\n")),
+            "{flag}: {}",
+            clean.stderr
         );
     }
     // With the search for an extra or a missing character, every call that
@@ -225,10 +230,14 @@ fn versioning_tk_repair_unread() {
             "{args:?}\n{}",
             out.stderr
         );
-        assert_eq!(
-            out.stderr.lines().last(),
-            Some(format!("error: {sentence}").as_str()),
-            "{args:?}"
+        let mut want = format!("error: {sentence}");
+        if sentence.starts_with("md1 version ") {
+            want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
+        }
+        assert!(
+            out.stderr.ends_with(&format!("{want}\n")),
+            "{args:?}: {}",
+            out.stderr
         );
     };
     let dir = tempfile::tempdir().unwrap();
@@ -1292,7 +1301,7 @@ fn versioning_verify_bundle_reads_a_single_md1() {
         );
         if args.contains(&"bip84") {
             assert!(
-                out.stdout.contains("card declares a DIFFERENT key origin"),
+                out.stdout.contains("the card's key origin is not the one"),
                 "{}",
                 out.stdout
             );

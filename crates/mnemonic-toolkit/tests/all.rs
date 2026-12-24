@@ -158,6 +158,7 @@ mod cli_inspect;
 mod cli_inspect_partial;
 mod cli_intake_grouped;
 mod cli_invalidchecksum_redaction;
+mod cli_journey_b;
 mod cli_json_envelopes;
 mod cli_json_out_mode_siblings;
 mod cli_liana_template_refusal;

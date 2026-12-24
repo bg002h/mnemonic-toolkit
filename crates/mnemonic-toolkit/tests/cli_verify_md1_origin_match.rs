@@ -108,7 +108,7 @@ fn a_different_declared_origin_fails() {
         "a card declaring a different origin must FAIL, got:\n{out}"
     );
     assert!(
-        out.contains("looks for a key that is not there"),
+        out.contains("the card's key origin is not the one this run's options give"),
         "the failure must say what goes wrong, got:\n{out}"
     );
 }

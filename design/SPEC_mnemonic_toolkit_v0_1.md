@@ -646,7 +646,7 @@ Five friendly mappers, one per error source:
 |---|---|
 | `BadEntropyBitCount(n)` | "BIP-39 entropy bit count `n` invalid (must be 128, 160, 192, 224, or 256)" |
 | `BadWordCount(n)` | "BIP-39 word count `n` invalid (must be 12, 15, 18, 21, or 24)" |
-| `UnknownWord(idx)` | "unknown BIP-39 word at position `idx` (not in selected wordlist; did you pick the right --language?)" |
+| `UnknownWord(idx)` | "unknown BIP-39 word: word number `idx + 1` is not in the selected wordlist (counted from 1; did you pick the right --language?)" |
 | `InvalidChecksum` | "BIP-39 checksum failure (last word does not match the entropy)" |
 | `AmbiguousLanguages(_)` | "BIP-39 phrase parses under multiple wordlists; specify --language explicitly" |
 

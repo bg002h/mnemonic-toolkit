@@ -1593,6 +1593,24 @@ fn verify_mk1_set(
     })
 }
 
+/// The note that goes with an md1 wire-version refusal in `message`, without
+/// its `note: ` head: the card is not to be thrown away. `None` for every other
+/// message.
+pub(crate) fn md1_version_note(message: &str) -> Option<&'static str> {
+    let (_, rest) = message.split_once("md1 version ")?;
+    let (version, rest) = rest.split_once(' ')?;
+    if !rest.starts_with("is not one this release reads") {
+        return None;
+    }
+    // What the 5-bit reader shows for the version 4 and 8 cards that
+    // md 0.24.0 and mnemonic 0.112.0 write: single, single with the paths
+    // flag, and chunked.
+    Some(match version.parse::<u8>().ok()? {
+        4 | 8 | 9 | 17 | 20 | 24 => "md1 cards made by earlier releases show this version. That does not make the card bad: mnemonic 0.112.0 and md 0.24.0 read them. Keep the card, and one of those programs, until you have made a new card and checked it.",
+        _ => "this does not mean that the card is bad: another release may read it. Keep the card.",
+    })
+}
+
 /// SPEC_versioning: whether `e` is a refusal of the version rule.
 pub(crate) fn mk_not_read(e: &mk_codec::Error) -> bool {
     use mk_codec::Error as E;

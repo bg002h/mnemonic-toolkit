@@ -19,7 +19,7 @@ const D2: &str = "md1pnskwssydk5gkxuy6vgks62pcmhndssvu28mrq8rzqwugura78upr7pulem
 const D3: &str = "md1pnskwsstyvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysks4h7g7galq5gfh";
 
 const WC: &str = "error: BIP-39 word count 1 invalid (must be 12, 15, 18, 21, or 24)";
-const R6_ERR: &str = "error: seed-xor combine: share at position 0 has invalid BIP-39 checksum (not a parseable mnemonic in --language english): mnemonic has an invalid word count: 1. Word count must be 12, 15, 18, 21, or 24";
+const R6_ERR: &str = "error: seed-xor combine: share number 1 has invalid BIP-39 checksum (not a parseable mnemonic in --language english): mnemonic has an invalid word count: 1. Word count must be 12, 15, 18, 21, or 24";
 const SLIP_SPLIT_ERR: &str =
     "error: slip39 split: input phrase must be 12/15/18/21/24 words; got 1";
 const SLIP_COMBINE_ERR: &str =
