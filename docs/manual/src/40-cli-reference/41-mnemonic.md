@@ -643,6 +643,15 @@ declares for the slot (a slot with no path lies at the script's standard
 path; with no declared fingerprint the card's is not compared). A string
 given twice fails `mk1_xpub_match` too.
 
+**A `--cosigner` given as a bare xpub** states no path and no master
+fingerprint, so it takes both from the slot of the `md1` where it sits, if the
+`md1` states them. `--search-address` then completes every scheme. In a sorted
+wallet an address does not tell which key sits at which path: where the xpubs
+do not tell it either, the wallet is shown with no path for them. The wallet id
+covers the master fingerprints, so `--expect-wallet-id` needs the mk1 key cards;
+with a bare xpub that does not match, the answer is that the id was not checked
+(exit 2). `NO MATCH` means that every wallet these keys can make was compared.
+
 **A declared master fingerprint is compared.** A template `md1` may declare a
 master fingerprint for a slot (`md encode --fingerprint`; the cards
 `mnemonic bundle` and the SeedHammer write declare none, and `00000000`
