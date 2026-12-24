@@ -8,6 +8,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`restore --md1` and `verify-bundle` rebuild a card with Liana's unspendable internal key** (`tr(UNSPENDABLE(liana),…)`), keyed or as a template; they refused it since v0.104.0. The key is derived from the leaf keys and is never replaced by the BIP-341 NUMS point; the addresses are checked against those Liana gave. Liana's key with a `sortedmulti_a` leaf or at a path other than `/<0;1>/*` is refused (exit 2).
+- **`bundle` and `import-wallet` say when `restore --md1` cannot rebuild a `sortedmulti_a` leaf beside other leaves of a taproot tree.** Before, nothing was said until the restore refused. The template card of that shape restores, so `--md1-form template` prints no such line.
+- **Security: a file with a secret (`--json-out`, `repair --out`) is not written into a stream another user can read**: a FIFO another user owns, a FIFO of your own that lets others open it (make one with `mkfifo -m 600`), or another user's terminal (`mnemonic-io-lib` 0.1.7, was 0.1.5).
+- Manual: the `export-wallet --descriptor` example and two `xpub-search` examples run as printed.
+
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24

@@ -162,6 +162,7 @@ mod cli_journey_b;
 mod cli_json_envelopes;
 mod cli_json_out_mode_siblings;
 mod cli_liana_restore;
+mod cli_manual_printed_commands;
 mod cli_md1_length_cap;
 mod cli_mk1_repair_reverify;
 mod cli_mnem_emit_preserve;

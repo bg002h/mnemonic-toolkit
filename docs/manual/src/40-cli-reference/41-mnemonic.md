@@ -5339,8 +5339,9 @@ PHRASE="abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 
 # Derive the BIP-84 account-0 xpub for this seed (via mnemonic bundle or external tool); call it ZPUB.
 
-# Find the path under the seed that produces ZPUB:
-mnemonic xpub-search path-of-xpub --phrase "$PHRASE" --target-xpub "$ZPUB"
+# Find the path under the seed that produces ZPUB. The phrase goes on stdin:
+# one typed on the command line is refused (exit 8).
+printf '%s' "$PHRASE" | mnemonic xpub-search path-of-xpub --phrase-stdin --target-xpub "$ZPUB"
 ```
 
 Stdout (text form):
@@ -5726,7 +5727,7 @@ Stdout (text form, match):
 ```text
 match: m/84'/0'/0'  (template=bip84, account=0)
 target-xpub: xpub6... (normalized from zpub; variant=zpub)
-searched: 140 candidate paths
+searched: 161 candidate paths
 ```
 
 **Candidate-list scan (`--passphrase-candidates-file`).** Supply a text file of
@@ -5736,8 +5737,8 @@ matching **file line** (the passphrase itself is shown only under `--json`):
 
 ```sh
 printf 'hunter2\nsatoshi\ncorrect horse battery staple\n' > candidates.txt
-mnemonic xpub-search passphrase-of-xpub \
-    --phrase "$PHRASE" \
+printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
+    --phrase-stdin \
     --passphrase-candidates-file candidates.txt \
     --target-xpub "$ZPUB"
 ```
@@ -5747,7 +5748,7 @@ Stdout (text form, match on line 2) — plus a `note: candidates.txt holds candi
 ```text
 match: candidate on line 2 derives the target xpub at m/84'/0'/0' (template=bip84, account=0)
 target-xpub: xpub6... (normalized from zpub; variant=zpub)
-searched: 140 candidate paths per passphrase
+searched: 161 candidate paths per passphrase
 ```
 
 #### JSON output

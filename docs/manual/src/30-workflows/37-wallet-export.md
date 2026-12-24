@@ -145,19 +145,23 @@ shape.
 ## From a user-supplied descriptor
 
 If you have a descriptor string that doesn't match a built-in
-template:
+template, give it whole, each key with its origin (test keys here):
 
 ```sh
 mnemonic export-wallet \
-  --descriptor 'tr(NUMS,sortedmulti_a(2,@0/*,@1/*,@2/*))' \
-  --slot @0.xpub=<xpub-0> \
-  --slot @1.xpub=<xpub-1> \
-  --slot @2.xpub=<xpub-2> \
+  --descriptor 'wsh(or_d(pk([b8688df1/48h/0h/0h/2h]xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX/<0;1>/*),and_v(v:pkh([28645006/48h/0h/0h/2h]xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6/<0;1>/*),older(26280))))' \
   --format bip388
 ```
 
-The toolkit accepts any BIP-388-conformant descriptor and binds the
-slotted xpubs into it.
+The policy it prints has this `description_template`, and the two keys
+under `keys_info`:
+
+```text
+wsh(or_d(pk(@0/**),and_v(v:pkh(@1/**),older(26280))))
+```
+
+`export-wallet --descriptor` does not take `@N` placeholders with
+`--slot`; those go with `--scheme`, or with `bundle --descriptor`.
 
 ## Taproot multisig export
 
