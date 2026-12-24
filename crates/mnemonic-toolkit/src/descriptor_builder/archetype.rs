@@ -349,25 +349,18 @@ pub fn validate_params(
         // `after` is absolute (a wall-clock/height moment) and the `older` tiers
         // are relative (a delay per UTXO), so they live in different reference
         // frames and cannot be totally ordered offline — the decidable invariant
-        // is future-ness. Classify via the BIP-65 500_000_000 height/time split,
-        // refuse fail-closed below the conservative static past-floors. STRICT `<`
-        // (monotone-safe: only false-NEGATIVE on a borderline-recent locktime,
-        // never false-POSITIVE on a legit future one). Future values are silent.
+        // is future-ness, by this computer's clock. Future values are silent.
         if let Some(after) = params.after {
             let is_height = after < 500_000_000;
-            let past = if is_height {
-                after < crate::timelock_advisory::ABS_HEIGHT_PAST_FLOOR
-            } else {
-                after < crate::timelock_advisory::ABS_TIME_PAST_FLOOR
-            };
-            if past {
+            let now = crate::timelock_advisory::clock_now();
+            if crate::timelock_advisory::absolute_locktime_is_past(after, now) {
                 diags.push(param_diag(
                     AFTER,
                     format!(
                         "decaying-multisig --after ({after}) encodes an absolute locktime \
-                         that is already in the past ({}), so the final-key tier would be \
-                         spendable immediately and the decay ladder collapses; use a future \
-                         {} value, or author the policy with --spec",
+                         that is already in the past ({}, by this computer's clock), so the \
+                         final-key tier would be spendable immediately and the decay ladder \
+                         collapses; use a future {} value, or author the policy with --spec",
                         if is_height {
                             "block height"
                         } else {

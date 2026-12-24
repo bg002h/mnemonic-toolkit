@@ -166,7 +166,8 @@ as a Number widget.
 ## `--after` {#mnemonic-build-descriptor-after}
 
 `decaying-multisig` tier-3 absolute locktime (block height, or unix
-time past the BIP-65 threshold). Range `1 ≤ N ≤ 0x7fffffff`. The GUI
+time past the BIP-65 threshold). Range `1 ≤ N ≤ 0x7fffffff`. A locktime
+that is already past by this computer's clock is refused (exit 2). The GUI
 renders this as a Number widget.
 
 ## `--hash` {#mnemonic-build-descriptor-hash}

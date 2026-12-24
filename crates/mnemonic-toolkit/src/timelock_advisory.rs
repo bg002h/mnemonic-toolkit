@@ -64,18 +64,40 @@ pub fn older_consensus_masked(n: u32) -> Option<TimelockMaskConsequence> {
     }
 }
 
-/// Conservative static "already-past" block-height floor for the
-/// decaying-multisig D-decay-abs future-ness check. A mainnet height mined long
-/// ago (~mid-2025); chosen safely below any plausible *future* height yet above
-/// all genesis-era heights, so a legitimate forward-dated height is never
-/// refused. Monotone-safe: shrinks the false-negative window over time, never
-/// false-positive. See `design/BRAINSTORM_cycle6_timelock_decay.md` §4.2.
-pub const ABS_HEIGHT_PAST_FLOOR: u32 = 900_000;
+/// A mainnet block that is certainly past, and its header's time. The height
+/// floor of [`absolute_locktime_is_past`] counts from here.
+const PAST_BLOCK: (u64, u64) = (900_000, 1_749_188_499);
 
-/// Conservative static "already-past" MTP-time floor (Unix seconds, ~2025-06-15
-/// UTC) for the decaying-multisig D-decay-abs future-ness check. Same
-/// monotone-safe rationale as [`ABS_HEIGHT_PAST_FLOOR`].
-pub const ABS_TIME_PAST_FLOOR: u32 = 1_750_000_000;
+/// A Unix time that is certainly past (June 2025).
+const PAST_TIME: u64 = 1_750_000_000;
+
+/// Slower than blocks come (one in about 600 seconds), so that the height
+/// counted with it stays below the real one and a height still ahead is not
+/// refused.
+const SLOW_BLOCK_SECONDS: u64 = 612;
+
+/// Whether an `after(n)` value (BIP 65: a height below 500,000,000, else a Unix
+/// time) is past at `now`, the clock's Unix time. The decaying-multisig
+/// D-decay-abs check (`design/BRAINSTORM_cycle6_timelock_decay.md` §4.2) asks
+/// this. The floor moves with the clock, so it does not go stale between
+/// releases; a clock set back never brings it below the fixed values above.
+/// A height within some weeks behind the chain's tip can still pass.
+pub fn absolute_locktime_is_past(after: u32, now: u64) -> bool {
+    let after = u64::from(after);
+    if after < 500_000_000 {
+        let (height, time) = PAST_BLOCK;
+        after < height + now.saturating_sub(time) / SLOW_BLOCK_SECONDS
+    } else {
+        after < now.max(PAST_TIME)
+    }
+}
+
+/// This computer's clock, as Unix time (0 when it stands before 1970).
+pub fn clock_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
 
 impl TimelockAdvisory {
     /// The stderr advisory line (SPEC §5). Two forms by consequence.
@@ -235,6 +257,26 @@ fn walk_node(node: &Node, seen: &mut BTreeSet<u32>, out: &mut Vec<TimelockAdviso
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The floor follows the clock, stays below the real chain, and never falls
+    /// under its fixed start. mempool.space gave block 981,472 at 1,798,145,812.
+    #[test]
+    fn the_absolute_floor_follows_the_clock() {
+        const DEC_2026: u64 = 1_798_145_812;
+        for past in [500_000, 905_000, 975_000, 1_749_999_999, 1_798_145_811] {
+            assert!(absolute_locktime_is_past(past, DEC_2026), "{past}");
+        }
+        for ahead in [981_473, 4_000_000, 1_798_145_812, u32::MAX] {
+            assert!(!absolute_locktime_is_past(ahead, DEC_2026), "{ahead}");
+        }
+        // Five years on, a height that was ahead is past.
+        assert!(absolute_locktime_is_past(1_200_000, DEC_2026 + 157_788_000));
+        // A clock set back to 1970.
+        assert!(absolute_locktime_is_past(899_999, 0));
+        assert!(!absolute_locktime_is_past(900_000, 0));
+        assert!(absolute_locktime_is_past(1_749_999_999, 0));
+        assert!(!absolute_locktime_is_past(1_750_000_000, 0));
+    }
 
     #[test]
     fn predicate_classifies_operands() {
