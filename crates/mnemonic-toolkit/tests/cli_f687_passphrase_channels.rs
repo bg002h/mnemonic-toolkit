@@ -108,6 +108,19 @@ fn every_vector_case_holds() {
                 .iter()
                 .map(|a| a.as_str().unwrap().to_string()),
         );
+        // These cases pin that the channel keeps an edge space. `convert`
+        // refuses one without `--passphrase-exact` (spec 6j J4); the vector
+        // file is shared with mnemonic-secret, so the flag is added here.
+        if [
+            "dash keeps leading and trailing spaces",
+            "env keeps leading and trailing spaces",
+            "a space-padded dash admitted by the override is the literal",
+            "an equals-joined dash with trailing space is the literal",
+        ]
+        .contains(&name)
+        {
+            argv.push("--passphrase-exact".into());
+        }
         let env: Vec<(String, String)> = case["env"]
             .as_object()
             .map(|m| {
@@ -1502,6 +1515,56 @@ fn a_terminal_gets_a_prompt_and_no_echo() {
     assert_eq!(r.code, Some(0), "{}", r.stderr);
     assert!(r.stdout.contains(BIP38_OUT), "{}", r.stdout);
     assert!(r.echo_after);
+}
+
+/// `addresses` and `convert` refuse an edge space typed at the prompt too
+/// (spec 6j J4).
+#[cfg(target_os = "linux")]
+#[test]
+fn addresses_and_convert_refuse_an_edge_space_typed_at_the_prompt() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    for argv in [
+        [
+            "addresses",
+            "--from",
+            "phrase=@env:F687_SEED",
+            "--address-type",
+            "p2wpkh",
+            "--passphrase-stdin",
+        ]
+        .to_vec(),
+        [
+            "convert",
+            "--from",
+            "phrase=@env:F687_SEED",
+            "--to",
+            "fingerprint",
+            "--scheme",
+            "bip84",
+            "--passphrase-stdin",
+        ]
+        .to_vec(),
+    ] {
+        let r = run_on_a_terminal(
+            &bin,
+            &argv,
+            &[("F687_SEED", SEED)],
+            "Enter passphrase: ",
+            b"TREZOR \n",
+        );
+        assert_eq!(r.code, Some(8), "{}: {}", argv[0], r.stderr);
+        assert!(
+            r.stderr.contains(
+                "the passphrase from the prompt begins or ends with spaces, tabs or a \
+                 byte-order mark, so it was not used."
+            ),
+            "{}: {}",
+            argv[0],
+            r.stderr
+        );
+        assert!(r.stdout.is_empty(), "{}: {}", argv[0], r.stdout);
+        assert!(r.echo_after);
+    }
 }
 
 /// Ctrl-C at the prompt: the process dies of SIGINT (the conventional

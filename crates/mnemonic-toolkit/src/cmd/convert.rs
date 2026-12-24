@@ -282,6 +282,12 @@ pub struct ConvertArgs {
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the BIP-39 passphrase exactly as given, also when it begins or ends
+    /// with a space, a tab or a byte-order mark. Without this flag such a
+    /// passphrase is refused (exit 8) when an output is derived from it.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// SPEC v0.9.0 §1 item 1 — read `--bip38-passphrase` from stdin (raw,
     /// preserving NULL bytes; strips a single trailing `\r?\n`). Closes
     /// the survey §5 argv-leakage gap for the BIP-38 Scrypt passphrase
@@ -1106,6 +1112,32 @@ pub fn run<R: Read, W: Write, E: Write>(
         return Err(ToolkitError::BadInput(
             NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into(),
         ));
+    }
+
+    // What convert derives from a BIP-39 passphrase is paid to or built on: an
+    // edge space is refused (spec 6j J4) when an output, or the
+    // `--name-with-passphrase-fp` file name, is derived from it.
+    let uses_bip39_passphrase = matches!(
+        primary.node,
+        NodeType::Seedqr | NodeType::Phrase | NodeType::Entropy
+    ) && (args.name_with_passphrase_fp
+        || targets.iter().any(|t| {
+            matches!(
+                t,
+                NodeType::Xpub
+                    | NodeType::Xprv
+                    | NodeType::Fingerprint
+                    | NodeType::Wif
+                    | NodeType::Address
+                    | NodeType::Bip38
+            )
+        }));
+    if uses_bip39_passphrase {
+        crate::passphrase_input::refuse_edge_space(
+            crate::passphrase_input::origin(pp_argv, args.passphrase_stdin).as_ref(),
+            args.passphrase_exact,
+            effective_passphrase.as_deref().map_or("", String::as_str),
+        )?;
     }
 
     // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the
