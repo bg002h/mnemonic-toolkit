@@ -263,7 +263,9 @@ fn setup_file_with_blinding_key_is_read_with_a_warning() {
             && stderr.contains("Liquid"),
         "{stderr}"
     );
-    let (_, stdout, stderr) = import(&file, &["--network", "mainnet", "--json"]);
+    let (code, stdout, stderr) = import(&file, &["--network", "mainnet"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stdout.contains("(left out)"), "{stdout}");
     assert!(!format!("{stdout}{stderr}").contains("3172ae4169b206645a52df2ef79dff7a"));
 }
 
@@ -883,4 +885,139 @@ fn bsms_record_for_other_paths_stops_by_name() {
     assert_eq!(code, 2, "{stderr}");
     assert!(stderr.contains("not a list of paths"), "{stderr}");
     assert!(!stderr.contains("receive only"), "{stderr}");
+}
+
+// ---- Our exports beside the other program's own file ------------------------
+
+/// Import a published file, export it in its own format, return the text.
+fn exported(file: &Path, network: &str, format: &str, index: &str) -> String {
+    let (code, envelope, stderr) = import(file, &["--network", network]);
+    assert_eq!(code, 0, "{stderr}");
+    let (_d, envelope) = temp_file(&envelope);
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["export-wallet", "--network", network, "--format", format])
+        .args(["--from-import-json-index", index, "--from-import-json"])
+        .arg(&envelope)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{format}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The lines of a setup file in any order, without comments: both programs read
+/// them in any order, and the keys are sorted (BIP-67).
+fn setup_lines(text: &str) -> Vec<String> {
+    let mut lines: Vec<String> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(str::to_ascii_uppercase)
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn setup_file_exports_hold_the_lines_of_the_published_file() {
+    for (name, network, format) in [
+        ("coldcard/export-p2wsh-myself.txt", "testnet", "coldcard"),
+        (
+            "coldcard/export-p2wsh-myself.txt",
+            "testnet",
+            "coldcard-multisig",
+        ),
+        ("jade/multisig_file_p2wsh.dat", "mainnet", "jade"),
+    ] {
+        let file = published(name);
+        let theirs = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(
+            setup_lines(&exported(&file, network, format, "0")),
+            setup_lines(&theirs),
+            "{format}"
+        );
+    }
+}
+
+/// Coldcard's Electrum file and ours hold the same wallet: the type, and each
+/// cosigner's key and path. Ours has the fingerprint as `root_fingerprint`.
+#[test]
+fn electrum_export_holds_the_keys_of_coldcards_file() {
+    let file = published("coldcard/el-p2wsh-myself.json");
+    let theirs: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let ours: Value = serde_json::from_str(&exported(&file, "testnet", "electrum", "0")).unwrap();
+    assert_eq!(ours["wallet_type"], theirs["wallet_type"]);
+    for i in ["x1/", "x2/", "x3/", "x4/"] {
+        for field in ["xpub", "derivation"] {
+            assert!(theirs[i][field].is_string());
+            assert_eq!(ours[i][field], theirs[i][field], "{i} {field}");
+        }
+        let xfp = theirs[i]["ckcc_xfp"].as_u64().unwrap() as u32;
+        let hex = bitcoin::bip32::Fingerprint::from(xfp.to_le_bytes()).to_string();
+        assert_eq!(ours[i]["root_fingerprint"], hex.as_str(), "{i}");
+    }
+}
+
+/// Descriptors in the other program's own text: Coldcard's descriptor file, and
+/// the two active wpkh entries that Bitcoin Core listed.
+#[test]
+fn descriptor_exports_are_the_other_programs_descriptors() {
+    let body = |d: &str| {
+        let d = d.split('#').next().unwrap();
+        d.trim().replace('\'', "h")
+    };
+    // Coldcard writes the receive chain only, `/0/*`.
+    let file = published("coldcard/export-p2wsh-myself.txt");
+    let theirs = std::fs::read_to_string(published("coldcard/desc-p2wsh-myself.txt")).unwrap();
+    let ours = exported(&file, "testnet", "descriptor", "0");
+    let mut ours: Vec<String> = body(&ours.replace("/<0;1>/*", "/0/*"))
+        .split(',')
+        .map(|s| s.replace(')', ""))
+        .collect();
+    let mut theirs: Vec<String> = body(&theirs)
+        .split(',')
+        .map(|s| s.replace(')', ""))
+        .collect();
+    ours.sort();
+    theirs.sort();
+    assert_eq!(ours, theirs);
+
+    let file = published("bitcoin-core/encrypted-after-creation.json");
+    let theirs: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let ours: Value =
+        serde_json::from_str(&exported(&file, "regtest", "bitcoin-core", "6")).unwrap();
+    for (i, entry) in [(0, 12), (1, 13)] {
+        assert_eq!(
+            body(ours[i]["desc"].as_str().unwrap()),
+            body(theirs["descriptors"][entry]["desc"].as_str().unwrap())
+        );
+        assert_eq!(
+            ours[i]["internal"],
+            theirs["descriptors"][entry]["internal"]
+        );
+    }
+}
+
+/// Coldcard's published generic export: the first address is the one that the
+/// file states for the section.
+#[test]
+fn coldcard_generic_export_gives_its_first_address() {
+    let file = published("coldcard/coldcard-export.json");
+    let theirs: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let (d, _) = descriptors(&file, &["--network", "testnet"]);
+    let section = ["bip44", "bip49", "bip84", "bip86"]
+        .into_iter()
+        .find(|s| {
+            let deriv = theirs[s]["deriv"].as_str().unwrap_or("-");
+            d[0].replace('\'', "h")
+                .contains(&deriv.replace('\'', "h").replacen("m/", "/", 1))
+        })
+        .expect("the import takes one section");
+    assert_eq!(
+        address(&d[0], bitcoin::Network::Testnet, 0, 0),
+        theirs[section]["first"].as_str().unwrap()
+    );
 }

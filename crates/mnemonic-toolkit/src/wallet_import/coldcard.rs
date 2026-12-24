@@ -222,9 +222,10 @@ impl WalletFormatParser for ColdcardParser {
             "XTN" => ColdcardChain::Xtn,
             "XRT" => ColdcardChain::Xrt,
             _ => {
-                return Err(ToolkitError::ImportWalletParse(format!(
+                return Err(ToolkitError::ImportWalletParse(
                     "import-wallet: coldcard: parse error: `chain` must be \"BTC\", \"XTN\" or \"XRT\""
-                )));
+                        .to_string(),
+                ));
             }
         };
         let network = chain.to_network();

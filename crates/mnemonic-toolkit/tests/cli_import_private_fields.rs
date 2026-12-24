@@ -433,10 +433,9 @@ fn free_text_of_every_format_is_not_shown_when_it_is_a_secret() {
 /// How a person writes a secret down, and what is an ordinary name.
 #[test]
 fn a_secret_is_known_in_groups_quotes_and_numbers_and_a_name_is_not_one() {
-    let numbered: String = SEED
-        .split(' ')
-        .enumerate()
-        .map(|(i, w)| format!("{}.{w} ", i + 1))
+    let numbered: Vec<String> = (1..)
+        .zip(SEED.split(' '))
+        .map(|(i, w)| format!("{i}.{w}"))
         .collect();
     let hex: Vec<&str> = (0..16).map(|i| &HEX_KEY[i * 4..i * 4 + 4]).collect();
     let secrets = [
@@ -446,7 +445,7 @@ fn a_secret_is_known_in_groups_quotes_and_numbers_and_a_name_is_not_one() {
         format!("backup {SEED}"),
         format!("'{SEED}'"),
         SEED.replace(' ', ", "),
-        numbered.trim().to_string(),
+        numbered.join(" "),
         hex.join(" "),
     ];
     let names = [

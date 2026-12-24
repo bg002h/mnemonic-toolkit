@@ -53,7 +53,6 @@ use crate::slot_input::{SlotInput, SlotSubkey};
 use crate::synthesize::synthesize_descriptor;
 use crate::wallet_import::{
     apply_select_descriptor,
-    bitcoin_core::BitcoinCoreParser,
     bsms::BsmsParser,
     coldcard::ColdcardParser,
     coldcard_multisig::ColdcardMultisigParser,

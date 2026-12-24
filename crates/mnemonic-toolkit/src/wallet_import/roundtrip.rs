@@ -382,16 +382,19 @@ fn reads_as_secret(text: &str) -> bool {
 /// any other line is left out, since a person can have written anything there.
 fn known_setup_lines(text: &str, left_out: &mut bool) -> String {
     use crate::wallet_import::coldcard_multisig::is_known_setup_line;
-    text.split_inclusive('\n')
-        .map(|line| {
-            if line.trim().is_empty() || is_known_setup_line(line) {
-                return line.to_string();
-            }
-            *left_out = true;
-            let end = if line.ends_with('\n') { "\n" } else { "" };
-            format!("{LEFT_OUT}{end}")
-        })
-        .collect()
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if line.trim().is_empty() || is_known_setup_line(line) {
+            out.push_str(line);
+            continue;
+        }
+        *left_out = true;
+        out.push_str(LEFT_OUT);
+        if line.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// Strip an optional trailing `#<checksum>` from a descriptor, parse via
