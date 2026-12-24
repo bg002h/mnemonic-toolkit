@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.113.1] — 2026-12-24
+
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.0`** (was v0.72.0). Its pins are the releases the installer installed before this one. `first_signed` is unchanged. The GUI manual, the manual's `mt` chapter and the Examples golden move with it, and the `manual-gui` workflow's install lines move to the new tags (CI change).
 - **`scripts/install.sh` installs `mt-cli-v0.5.0`** (was v0.4.0). `first_signed` is unchanged.
 - **Changed: `verify-bundle` refuses an `md1` card of another version before its check rows**, with exit 2 and nothing on stdout; before, it failed the `md1_decode` row and printed `result: mismatch`. `--bundle-json` is the same.
