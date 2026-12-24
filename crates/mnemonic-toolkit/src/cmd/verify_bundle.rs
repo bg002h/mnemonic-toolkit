@@ -1620,7 +1620,9 @@ fn verify_multisig_template<W: Write, E: Write>(
     // wallet of the same shape shares: each --mk1 card must also hold one of the
     // completed wallet's keys.
     // The path and fingerprint are the placed key's, or, for a key given as a
-    // bare xpub, the ones --md1 declares for the slot.
+    // bare xpub, the ones --md1 declares for the slot (a slot with no path lies
+    // at the script's standard path).
+    let standard = crate::cmd::bundle::canonical_origin_for_network(&d.tree, args.network);
     let declared = md_codec::canonicalize::expand_per_at_n(d).map_err(ToolkitError::from)?;
     let declared_fps = crate::cmd::restore::card_fingerprints(d);
     let mut card_of_slot: Vec<Option<usize>> = vec![None; outcome.assignment.len()];
@@ -1635,7 +1637,22 @@ fn verify_multisig_template<W: Write, E: Write>(
                 ..Default::default()
             })
         };
-        let card = match crate::repair::decode_mk1(group) {
+        // A string given twice is said as that, and the card is read once.
+        let plain = |s: &str| s.split_whitespace().collect::<String>().to_lowercase();
+        let mut once: Vec<&str> = Vec::new();
+        for s in group {
+            if !once.iter().any(|t| plain(t) == plain(s)) {
+                once.push(s);
+            }
+        }
+        if once.len() < group.len() {
+            fail(
+                "mk1_xpub_match",
+                "has a string that was given more than once: give each string of a card once"
+                    .into(),
+            );
+        }
+        let card = match crate::repair::decode_mk1(&once) {
             Ok(card) => card,
             Err(e) => {
                 let e = crate::friendly::friendly_mk_codec(&e);
@@ -1669,7 +1686,9 @@ fn verify_multisig_template<W: Write, E: Write>(
         card_of_slot[slot] = Some(k);
         let key = &outcome.pool[outcome.assignment[slot]];
         let path = if key.origin.is_empty() {
-            crate::cmd::bundle::origin_to_derivation_path(&declared[slot].origin_path)?
+            let own = &declared[slot].origin_path;
+            let lies = standard.as_ref().filter(|_| own.components.is_empty());
+            crate::cmd::bundle::origin_to_derivation_path(lies.unwrap_or(own))?
         } else {
             key.origin.clone()
         };

@@ -617,7 +617,9 @@ failed `mk1_xpub_match` row names the card, or the slot that has none). The
 path a card states (`mk1_path_match`) and its master fingerprint, when it
 states one (`mk1_fingerprint_match`), must agree with the slot's; for a
 `--cosigner` given as a bare xpub they are compared with what `--md1`
-declares for the slot.
+declares for the slot (a slot with no path lies at the script's standard
+path; with no declared fingerprint the card's is not compared). A string
+given twice fails `mk1_xpub_match` too.
 
 **A declared master fingerprint is compared.** A template `md1` may declare a
 master fingerprint for a slot (`md encode --fingerprint`; the cards

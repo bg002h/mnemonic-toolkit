@@ -131,12 +131,36 @@ fn each_mk1_card_of_a_multisig_template_matches_its_slot() {
         "mk1_path_match: --mk1 card 2 states the path m/48'/0'/7'/2' for the key of cosigner \
          slot @1, which lies at m/48'/0'/0'/2'",
     );
+    // The same card beside a bare xpub: a template with no path stands for the
+    // script's standard path.
+    let bare = [key(LEGAL, P48).0];
+    assert_only_row(
+        &verify(&md1, &bare, &[good[0].clone(), path[1].clone()].concat()),
+        "mk1_path_match: --mk1 card 2 states the path m/48'/0'/7'/2' for the key of cosigner \
+         slot @1, which lies at m/48'/0'/0'/2'",
+    );
     let (_, fp) = cards(P48, Some("deadbeef"));
     assert_only_row(
         &verify(&md1, &good[1], &[good[0].clone(), fp[1].clone()].concat()),
         "mk1_fingerprint_match: --mk1 card 2 states master fingerprint deadbeef for the key of \
          cosigner slot @1, which has b8688df1",
     );
+}
+
+#[test]
+fn a_key_card_given_twice_is_named_as_that() {
+    let (md1, good) = cards(P48, None);
+    for i in [0, 1] {
+        let o = verify(&md1, &good[1], &[good.concat(), good[i].clone()].concat());
+        let row = format!(
+            "--mk1 card {} has a string that was given more than once: give each string of a \
+             card once",
+            i + 1
+        );
+        assert_only_row(&o, &row);
+        assert!(!o.1.contains("does not decode"), "{}", o.1);
+        assert!(!o.1.contains("no readable --mk1 card"), "{}", o.1);
+    }
 }
 
 #[test]
