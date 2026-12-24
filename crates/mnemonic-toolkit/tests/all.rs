@@ -265,6 +265,7 @@ mod cli_verify_message;
 mod cli_verify_nonce;
 mod cli_wallet_cross_format_convergence;
 mod cli_word_card;
+mod cli_word_card_wrong_words;
 mod cli_xpub_search_account_of_descriptor;
 mod cli_xpub_search_address_of_seed;
 mod cli_xpub_search_address_of_xpub;

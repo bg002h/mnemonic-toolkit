@@ -196,7 +196,7 @@ fn raid1_reconstructs_one_dropped_data_plate() {
     let out = output.stdout.clone();
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
 
-    assert_eq!(v["schema_version"], "2");
+    assert_eq!(v["schema_version"], "3");
     assert_eq!(v["n"], 3);
     assert_eq!(v["reconstructed"], serde_json::json!([0]));
     // The recovered array's xpubs match the originals in order.
@@ -365,7 +365,7 @@ fn within_budget_substitution_is_repaired() {
         .args(["word-card", "--decode", "--json", "-"])
         .write_stdin(corrupted)
         .assert()
-        .success()
+        .code(16) // read, and a word to stamp again
         .get_output()
         .stdout
         .clone();
@@ -419,7 +419,7 @@ fn encode_json_envelope_shape_is_stable() {
         .stdout
         .clone();
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert_eq!(v["schema_version"], "2");
+    assert_eq!(v["schema_version"], "3");
     assert_eq!(v["mode"], "encode");
     assert_eq!(v["raid"], 0);
     let card = &v["cards"][0];
@@ -449,7 +449,7 @@ fn decode_json_envelope_shape_is_stable() {
         .stdout
         .clone();
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert_eq!(v["schema_version"], "2");
+    assert_eq!(v["schema_version"], "3");
     assert_eq!(v["mode"], "decode");
     assert_eq!(v["source_kind"], "mk1");
     assert!(v["erasures_filled"].is_u64());
@@ -650,7 +650,7 @@ fn word_card_decode_stop_sign_misstamp_recovers_xpub() {
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert_eq!(
             out.status.code(),
-            Some(0),
+            Some(16),
             "{row}: {}",
             String::from_utf8_lossy(&out.stderr)
         );

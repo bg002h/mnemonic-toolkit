@@ -6497,7 +6497,7 @@ mnemonic word-card --decode --decode-plate "<WORDS>" --decode-plate "<WORDS>"...
 | `--parity-pct <PCT>` | Reed–Solomon parity as a PERCENTAGE of the data-symbol count `K` (`m = ceil(K * pct / 100)`), an alternative to `--parity-words`. E.g. `--parity-pct 25` ≈ a 25% redundancy budget. Mutually exclusive with `--parity-words` |
 | `--raid <0\|1\|2>` | RAID recovery tier: `0` = no RAID (a single solo card; default), `1` = one XOR recovery plate (RAID-5, survives any 1 lost plate), `2` = two recovery plates (RAID-6, survives any 2). RAID requires `≥ 2` `mk1` data cards via repeated `--from`. Default `0` |
 | `--integrity-bits <BITS>` | integrity-tag bit width `t` (the non-linear SHA-256 truncation that catches an RS miscorrection at `≤ 2⁻ᵗ`). Default `44` (4 words); minimum `33` |
-| `--json` | emit a single JSON envelope on stdout instead of the text-form report (`schema_version: "2"`) |
+| `--json` | emit a single JSON envelope on stdout instead of the text-form report (`schema_version: "3"`) |
 | `--no-auto-repair` | global flag; skip auto-fire repair on decode failures (see [`verify-bundle` auto-fire](#mnemonic-verify-bundle)) |
 | `--help` | print help and exit |
 
@@ -6525,6 +6525,7 @@ echo "$WORDS" | mnemonic word-card --decode -
 # source_kind: mk1
 # truncated: false
 # erasures_filled: 0
+# wrong_words: 0
 # xpub: xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V
 # policy_id_stub_count: 1
 # mk1: mk1qp02pcpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdz9lrx0gj4nwfhg
@@ -6572,7 +6573,19 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 - **`--parity-words` vs `--parity-pct`.** The two are mutually exclusive.
   `--parity-words N` is an absolute symbol budget; `--parity-pct P` scales the
   budget to the card size (`ceil(K · P / 100)`). With neither, the card is
-  detection-only (`0` parity) — a corrupted word is flagged but not auto-fixed.
+  detection-only (`0` parity): one wrong word in the header or the payload, and
+  `--decode` refuses the card.
+- **Wrong words are named.** After a decode the whole card is built again from
+  what was recovered, and every word given is compared with it: payload, parity,
+  ledger and stop words. `wrong_words: 0` means that each word is right. Otherwise
+  a line for each says its place, the word given and the right one
+  (``word 91: `zoo` should be `cat` ``), or that a word is missing or one too
+  many; stderr says to stamp the card again, and the exit code is `16`. The
+  payload is right all the same. Places count from 1 in the words given; for a
+  missing word, in the whole card. In `--json` the list is `wrong_words`, with
+  `position`, `given` and `correct` (`null` for a missing or a surplus word) and,
+  for a RAID decode, `plate_given`, counted from 1 in the order of
+  `--decode-plate`.
 - **Repair budget.** The `m` parity words are spent per damaged *block*, not
   per damaged word. The data words are laid out in blocks of about √K words
   (`K` = data words; one block of all `K` when `K < 16`), each followed by a
@@ -6622,7 +6635,7 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   the underlying xpub / descriptor identity. The re-emitted `mk1` chunks on
   decode may differ byte-for-byte from the input chunks (the `policy_id_stub` is
   re-derived) while preserving the same xpub.
-- The `--json` wire-shape (`schema_version: "2"`) is **not** covered by the GUI
+- The `--json` wire-shape (`schema_version: "3"`) is **not** covered by the GUI
   `schema_mirror` gate (which enforces clap flag-name parity only); GUI consumers
   self-update via the paired-PR rule.
 
@@ -6630,7 +6643,8 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 
 | Condition | Exit |
 |---|---|
-| success (encode or decode) | `0` |
+| success (encode, or decode of a card whose words are all right) | `0` |
+| decoded, but the card has wrong, missing or surplus words (`wrong_words`): stamp it again | `16` |
 | bad command line (no `--from`, no words to decode, `--raid` other than 0/1/2 or with too few cards, `--integrity-bits` below floor, `-` mixed with other `<WORD>` values) | `64` |
 | a non-`mk1` card under `--raid` | `2` |
 | a file, stdin or stdout failed | `32` |

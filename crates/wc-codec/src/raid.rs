@@ -94,6 +94,9 @@ pub struct RaidRecovery {
     /// The data-plate indices that were reconstructed via the RAID solve (the
     /// plates that were missing from the input set), ascending.
     pub reconstructed: Vec<usize>,
+    /// [`Decoded::wrong_words`](crate::Decoded::wrong_words) of each plate given,
+    /// in the order given.
+    pub wrong_words: Vec<Vec<crate::WrongWord>>,
 }
 
 // ===========================================================================
@@ -406,6 +409,7 @@ pub fn raid_reconstruct(plates: &[Vec<&str>]) -> Result<RaidRecovery, WcError> {
 
     // --- Decode every plate (self-healing per-plate via RS+tag). ---------
     let mut decoded: Vec<DecodedPlate> = Vec::with_capacity(plates.len());
+    let mut wrong_words = Vec::with_capacity(plates.len());
     for words in plates {
         let d = decode(words)?;
         let meta = d.raid.ok_or(WcError::RaidArrayMismatch)?; // a solo card is not an array plate
@@ -422,6 +426,7 @@ pub fn raid_reconstruct(plates: &[Vec<&str>]) -> Result<RaidRecovery, WcError> {
             0
         };
         let stripe = unpack_stripe(&d.payload, d.payload_bits);
+        wrong_words.push(d.wrong_words);
         decoded.push(DecodedPlate {
             role,
             wire_index,
@@ -540,6 +545,7 @@ pub fn raid_reconstruct(plates: &[Vec<&str>]) -> Result<RaidRecovery, WcError> {
     Ok(RaidRecovery {
         payloads,
         reconstructed: missing,
+        wrong_words,
     })
 }
 

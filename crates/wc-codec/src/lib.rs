@@ -90,6 +90,17 @@ pub struct RepairSummary {
     pub erasures_filled: usize,
 }
 
+/// A word of the card that is wrong, missing or too many.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrongWord {
+    /// Its place, from 1: in the words given; for a missing word, in the whole card.
+    pub position: usize,
+    /// The word given; `None` where the card has a word that was not given.
+    pub given: Option<String>,
+    /// The word the card should have; `None` where the word given is one too many.
+    pub correct: Option<String>,
+}
+
 /// The RAID metadata a Word-Card plate carries (plan §4.2 H1 + array-id), exposed
 /// on [`Decoded::raid`] iff the plate's H0 `has-raid` bit was set (a RAID plate).
 /// A solo card decodes with `raid == None`.
@@ -123,6 +134,11 @@ pub struct Decoded {
     pub truncated: bool,
     /// A small repair summary (erasures filled).
     pub repair: RepairSummary,
+    /// Every word that is not the one the card should have, in card order. Empty
+    /// means that each word given was compared and is right: the payload was
+    /// encoded again and the whole card compared with it, parity, ledger and
+    /// stop sign too.
+    pub wrong_words: Vec<WrongWord>,
     /// The RAID plate metadata, present iff this card carried a RAID header
     /// (H0 `has-raid = 1`); `None` for a solo card (plan §4.2).
     pub raid: Option<RaidMeta>,
