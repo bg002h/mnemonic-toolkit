@@ -30,25 +30,25 @@ Used by [`mnemonic bundle`](#mnemonic-bundle-network) /
 
 ### `TEMPLATES` (10 values) {#dropdown-templates}
 
-Used by [`mnemonic bundle`](#mnemonic-bundle-template) /
-[`verify-bundle`](#mnemonic-verify-bundle-template) /
-[`convert`](#mnemonic-convert-template) `--template`.
-[`export-wallet`](#mnemonic-export-wallet-template) and
-[`restore`](#mnemonic-restore-template) `--template` use an **11-value
+Used by [`mnemonic bundle`](#mnemonic-bundle-scheme) /
+[`verify-bundle`](#mnemonic-verify-bundle-scheme) /
+[`convert`](#mnemonic-convert-scheme) `--scheme`.
+[`export-wallet`](#mnemonic-export-wallet-scheme) and
+[`restore`](#mnemonic-restore-scheme) `--scheme` use an **11-value
 variant** — the same 10 plus an appended GUI-only `(none)` unset sentinel
-(so the reader can clear the template and drive `--descriptor` / an `--md1`
+(so the reader can clear the scheme and drive `--descriptor` / an `--md1`
 restore).
 
-- [`bip44`](#mnemonic-bundle-template-bip44)
-- [`bip49`](#mnemonic-bundle-template-bip49)
-- [`bip84`](#mnemonic-bundle-template-bip84)
-- [`bip86`](#mnemonic-bundle-template-bip86)
-- [`wsh-multi`](#mnemonic-bundle-template-wsh-multi)
-- [`wsh-sortedmulti`](#mnemonic-bundle-template-wsh-sortedmulti)
-- [`sh-wsh-multi`](#mnemonic-bundle-template-sh-wsh-multi)
-- [`sh-wsh-sortedmulti`](#mnemonic-bundle-template-sh-wsh-sortedmulti)
-- [`tr-multi-a`](#mnemonic-bundle-template-tr-multi-a)
-- [`tr-sortedmulti-a`](#mnemonic-bundle-template-tr-sortedmulti-a)
+- [`bip44`](#mnemonic-bundle-scheme-bip44)
+- [`bip49`](#mnemonic-bundle-scheme-bip49)
+- [`bip84`](#mnemonic-bundle-scheme-bip84)
+- [`bip86`](#mnemonic-bundle-scheme-bip86)
+- [`wsh-multi`](#mnemonic-bundle-scheme-wsh-multi)
+- [`wsh-sortedmulti`](#mnemonic-bundle-scheme-wsh-sortedmulti)
+- [`sh-wsh-multi`](#mnemonic-bundle-scheme-sh-wsh-multi)
+- [`sh-wsh-sortedmulti`](#mnemonic-bundle-scheme-sh-wsh-sortedmulti)
+- [`tr-multi-a`](#mnemonic-bundle-scheme-tr-multi-a)
+- [`tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sortedmulti-a)
 
 ### `LANGUAGES` (`mnemonic` tab, 10 values, fused tokens) {#dropdown-languages-mnemonic}
 

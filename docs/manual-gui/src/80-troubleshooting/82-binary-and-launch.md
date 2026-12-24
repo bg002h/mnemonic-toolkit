@@ -33,7 +33,7 @@ There is no converter. **Do not throw an older card away**, and keep the
 program that reads it until the new card is made and checked. Installing the
 new tools replaces the old programs, so first copy your old `mnemonic`, `md`,
 `mr` and `me` to another folder. The toolkit's CHANGELOG for this release
-gives the steps.
+gives the steps for `md1` cards.
 
 **SeedHammer II firmware.** No released SeedHammer II firmware supports the new
 `md1` and `mr1` cards yet. It cannot read the `md1` cards, and it does not
