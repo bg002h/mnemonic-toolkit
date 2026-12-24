@@ -658,6 +658,79 @@ fn json_envelope_shape_byte_exact() {
     assert_eq!(r0["script_type"], "p2wpkh");
 }
 
+/// Run the verb on the account zpub: exit code, stdout, stderr.
+fn search(targets: &[&str], extra: &[&str]) -> (Option<i32>, String, String) {
+    let zpub = xpub_as_zpub(&account_xpub_at("m/84'/0'/0'"));
+    let mut cmd = Command::cargo_bin("mnemonic").unwrap();
+    cmd.args(["xpub-search", "address-of-xpub", "--xpub", &zpub]);
+    for t in targets {
+        cmd.args(["--target-address", t]);
+    }
+    let out = cmd.args(extra).output().unwrap();
+    (
+        out.status.code(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+/// An address as mail or a QR code gives it: capitals, a space, a line end. The
+/// verb said "no match" for the wallet's own first address (w-paste F1).
+#[test]
+fn a_pasted_address_matches_with_spaces_and_in_capitals() {
+    let addr = p2wpkh_addr(
+        &child_at(&account_xpub_at("m/84'/0'/0'"), 0, 0),
+        NetworkKind::Main,
+    );
+    let upper = addr.to_uppercase();
+    for typed in [format!("{addr} "), format!(" {addr}\n"), upper] {
+        let (code, stdout, stderr) = search(&[&typed], &[]);
+        assert_eq!(code, Some(0), "{typed:?}: {stdout}{stderr}");
+        let line = format!("match: {} → 0/0  ", typed.trim());
+        assert!(stdout.starts_with(&line), "{typed:?}: {stdout}");
+    }
+}
+
+/// A value that is no address was "no match", which reads as "not this wallet".
+#[test]
+fn a_target_that_is_no_address_is_refused_not_unmatched() {
+    let addr = p2wpkh_addr(
+        &child_at(&account_xpub_at("m/84'/0'/0'"), 0, 0),
+        NetworkKind::Main,
+    );
+    let short = &addr[..addr.len() - 1];
+    let uri = format!("bitcoin:{addr}");
+    for typed in [short, uri.as_str(), "hello", ""] {
+        for extra in [&[][..], &["--json"][..]] {
+            let (code, stdout, stderr) = search(&[&addr, typed], extra);
+            assert_eq!(code, Some(2), "{typed:?}: {stdout}{stderr}");
+            assert_eq!(stdout, "", "{typed:?}");
+            assert!(
+                stderr.contains("--target-address") && stderr.contains("is not an address"),
+                "{typed:?}: {stderr}"
+            );
+        }
+    }
+}
+
+/// The advice after "no match" names flags this verb has: it named three that
+/// clap refuses here. Followed, it finds the address.
+#[test]
+fn no_match_advice_names_only_flags_the_verb_has() {
+    let addr = p2wpkh_addr(
+        &child_at(&account_xpub_at("m/84'/0'/0'"), 1, 30),
+        NetworkKind::Main,
+    );
+    let (code, _, stderr) = search(&[&addr], &[]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("--gap-limit"), "{stderr}");
+    for flag in ["--max-account", "--number-of-accounts", "--add-path"] {
+        assert!(!stderr.contains(flag), "{flag}: {stderr}");
+    }
+    let (code, stdout, stderr) = search(&[&addr], &["--gap-limit", "40"]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+}
+
 #[test]
 fn no_match_json_envelope_has_scan_counts() {
     // No-match result should carry scanned_external + scanned_internal counts.

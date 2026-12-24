@@ -1084,6 +1084,15 @@ impl ToolkitError {
             // `WcError`'s own Display already carries the `word-card: …` prefix
             // and a refuse/repair-aware message; surface it verbatim.
             ToolkitError::WordCard(e) => format!("{e}"),
+            // This verb starts at one xpub: it has no account and no path flags.
+            ToolkitError::XpubSearchNoMatch {
+                mode: mode @ "address-of-xpub",
+                searched,
+            } => format!(
+                "no match in searched set: mode={mode}, addresses searched={searched}; \
+                 raise --gap-limit, leave out --external-only if you gave it, and check that \
+                 the xpub and --address-type are the wallet's"
+            ),
             ToolkitError::XpubSearchNoMatch { mode, searched } => format!(
                 "no match in searched set: mode={mode}, paths searched={searched}; \
                  widen the range with --max-account / --number-of-accounts, or supply \

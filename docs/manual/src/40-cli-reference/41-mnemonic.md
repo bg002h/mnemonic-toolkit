@@ -5691,8 +5691,8 @@ mnemonic xpub-search address-of-xpub \
 |---|---|
 | `--xpub <XPUB-OR-MK1>` | parent xpub (any SLIP-0132 single-sig prefix: `xpub`/`tpub`/`ypub`/`upub`/`zpub`/`vpub`) OR an `mk1...` bech32 card carrying an xpub. Multisig prefixes (`Ypub`/`Zpub`/`Upub`/`Vpub`) refused |
 | `--xpub-stdin` | read parent xpub from stdin (single line, trailing newline stripped); mutex with `--xpub` |
-| `--target-address <ADDR>` | target address to search for; repeatable; at least one required |
-| `--gap-limit <N>` | the index window `[0, N)` scanned on each chain (not BIP-44's "N consecutive unused addresses" rule). Default `20` |
+| `--target-address <ADDR>` | target address to search for; repeatable; at least one required. Spaces around it and capitals (a QR code writes them) do not matter; a value that is no address is refused (exit 2) before the search |
+| `--gap-limit <N>` | the index window `[0, N)` scanned on each chain (not BIP-44's "N consecutive unused addresses" rule). Default `20`. After "no match", raise it |
 | `--external-only` | restrict scan to the external (receive) chain; skip change chain. Default scans both |
 | `--address-type <TYPE>` | explicit script-type for child-address rendering (`p2pkh` / `p2sh-p2wpkh` / `p2wpkh` / `p2tr`). Required for neutral `xpub`/`tpub`; overrides prefix-inferred type otherwise |
 | `--network <NET>` | network selector: `mainnet` / `testnet` / `signet` / `regtest`. Defaults to mainnet; an xpub of another class is refused. The (possibly mk1-decoded) `--xpub` and every `--target-address` must be of this network, or the run is refused (exit 8) before any search |
@@ -5785,6 +5785,7 @@ P3 takes no secret material; auto-fire BCH repair does not apply.
 | Both `--xpub` and `--xpub-stdin` supplied | clap mutex error |
 | Neither `--xpub` nor `--xpub-stdin` supplied | `supply --xpub <VALUE> or --xpub-stdin` |
 | No `--target-address` supplied | clap `required` error |
+| `--target-address hello` | `--target-address hello is not an address. Give the whole address, and nothing beside it (no "bitcoin:" either).` |
 
 ### `mnemonic xpub-search passphrase-of-xpub`
 

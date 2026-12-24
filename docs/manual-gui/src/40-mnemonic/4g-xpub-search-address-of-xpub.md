@@ -49,6 +49,8 @@ checkbox.
 ## `--target-address` {#mnemonic-xpub-search-address-of-xpub-target-address}
 
 A target address to search for, repeatable; at least one is required.
+Spaces around it and capitals do not matter; a value that is no address
+is refused (exit 2) before the search.
 The GUI renders this as a repeating Text input (one row per
 occurrence; the argv assembler emits one `--target-address` token per
 row). The per-target results appear in the output in user-supplied
