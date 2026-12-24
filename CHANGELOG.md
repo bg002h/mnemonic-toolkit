@@ -21,6 +21,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
 - **`convert --from xpub` (or `xprv`) `--to fingerprint` refuses a key below the master** (exit 2). It printed that key's own fingerprint, where help and manual promise the master's. Cards made with that number name no signer. `bundle`, `verify-bundle` and `export-wallet` refuse an origin that begins with the key's own fingerprint; `import-wallet` warns. If you typed a fingerprint that came from an account key, check your cards with `verify-bundle`.
+- **Fix: `verify-message` reads BIP-322 signatures with the prefix `smp`,** which the finished BIP requires; it called them INVALID. A form it does not check (the full form `ful`, a proof of funds `pof`, a script other than a plain multisig, an uncompressed key) is an error, "not checked", exit 2, and no longer INVALID. A signature that cannot be read is an error too.
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 

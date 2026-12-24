@@ -4129,7 +4129,7 @@ The address layer cannot disambiguate testnet / testnet4 / signet (shared `tb1` 
 **Verify** a Bitcoin message signature (verification only — `mnemonic` never signs). Two formats are supported and partition cleanly by address type:
 
 - **legacy** "Bitcoin Signed Message" (the `signmessage`/`verifymessage` format) — **P2PKH only**.
-- **[BIP-322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki) simple** — **P2WPKH / P2SH-P2WPKH / P2TR**.
+- **[BIP-322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki) simple** — **P2WPKH / P2SH-P2WPKH / P2TR** (key path) and **P2WSH** with a plain multisig. The signature is read with its prefix `smp`, which the BIP requires, and without it, as older tools write it.
 
 ```text
 mnemonic verify-message --address <ADDR> --message <MSG> --signature <B64> [--format <auto|legacy|bip322>]
@@ -4146,7 +4146,7 @@ With `--format auto` (default) the format is chosen by address type: P2PKH → l
 | `--message <MSG>` | the signed message, inline (exact bytes) |
 | `--message-file <PATH>` | read the message from a file (a single trailing newline is stripped). `-` reads stdin; a file named `-` is `./-`. |
 | `--message-stdin` | read the message from stdin (a single trailing newline is stripped) |
-| `--signature <B64>` | the signature (base64): a 65-byte recoverable sig (legacy) or a BIP-322 witness encoding |
+| `--signature <B64>` | the signature: a 65-byte recoverable signature in base64 (legacy), or a BIP-322 simple signature, with or without its prefix `smp` |
 | `--format <auto\|legacy\|bip322>` | signature format (default `auto` — legacy for P2PKH, BIP-322 otherwise) |
 | `--json` | emit a JSON envelope instead of the human-readable line |
 | `--help` | print help |
@@ -4155,11 +4155,13 @@ Exactly one of `--message` / `--message-file` / `--message-stdin` is required.
 
 ### Exit codes
 
-A **valid** signature exits 0. A cleanly-decoded signature that simply does **not** verify exits 1 with the structured `valid: false` result on stdout (no error on stderr). Malformed input — a bad address, an undecodable signature, or `--format legacy` on a non-P2PKH address — exits 2 with an error on stderr.
+A **valid** signature exits 0. A cleanly-decoded signature that simply does **not** verify exits 1 with the structured `valid: false` result on stdout (no error on stderr). Malformed input — a bad address, a signature that cannot be read (cut off, or not base64), or `--format legacy` on a non-P2PKH address — exits 2 with an error on stderr.
+
+A signature of a form that this tool does not check exits 2 too, with `error: … not checked: <why>. The signature may be valid; check it with a tool that knows this form`. That says nothing about the signer, and the answer is never `INVALID`.
 
 ### Scope
 
-Verification only. Signing is out of scope. Taproot **script-path** and arbitrary-script (BIP-322 *full*) signatures are not yet covered (BIP-322 *simple* only).
+Verification only. Signing is out of scope. Not checked (exit 2): the BIP-322 *full* form (prefix `ful`) and proofs of funds (`pof`); a taproot **script path** or annex; a P2WSH script other than a plain multisig; an uncompressed key; and an old-style 65-byte signature for an address that is not P2PKH.
 
 ---
 

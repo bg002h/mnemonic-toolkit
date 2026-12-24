@@ -179,7 +179,136 @@ fn bip322_key_binding_holds(addr: &Address, signature: &str) -> Option<bool> {
     Some(expected == addr.script_pubkey())
 }
 
-/// BIP-322 *simple* verify — P2WPKH / P2SH-P2WPKH / P2TR (crate refuses P2PKH).
+/// What the form of a BIP-322 simple signature allows this tool to say.
+#[derive(Debug, PartialEq, Eq)]
+enum Coverage {
+    /// The crate checks this form; its answer counts.
+    Checked,
+    /// No proof of this address can look like this.
+    Invalid,
+    /// A form that can be valid and that this tool does not check.
+    NotChecked(&'static str),
+}
+
+const SCRIPT: &str = "it spends by a script other than a plain multisig of compressed keys";
+const UNCOMPRESSED: &str = "its key is uncompressed";
+
+/// The body of a BIP-322 signature: the finished BIP begins it with the name of
+/// its form. Signatures from before that rule have no prefix and are simple.
+fn bip322_simple_body(signature: &str) -> Result<&str, ToolkitError> {
+    let form = match signature.get(..3) {
+        Some("smp") => return Ok(&signature[3..]),
+        Some("ful") => "the full form (prefix `ful`)",
+        Some("pof") => "a proof of funds (prefix `pof`)",
+        _ => return Ok(signature),
+    };
+    Err(not_checked(&format!(
+        "it is {form}, and this tool checks the simple form (prefix `smp`)"
+    )))
+}
+
+fn not_checked(why: &str) -> ToolkitError {
+    ToolkitError::VerifyMessage(format!(
+        "not checked: {why}. The signature may be valid; check it with a tool that knows this form"
+    ))
+}
+
+/// The witness stack of a simple signature. A signature that cannot be read is
+/// an error, not an answer about the signer.
+fn bip322_witness(body: &str) -> Result<bitcoin::Witness, ToolkitError> {
+    use base64::Engine as _;
+    use bitcoin::consensus::Decodable;
+
+    let unreadable = |what: String| {
+        ToolkitError::VerifyMessage(format!(
+            "the signature cannot be read ({what}); check that it was copied whole"
+        ))
+    };
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(body)
+        .map_err(|e| unreadable(format!("not base64: {e}")))?;
+    if raw.len() == 65 && (27..=42).contains(&raw[0]) {
+        return Err(not_checked(
+            "it is a 65-byte \"Bitcoin Signed Message\" signature, which this tool checks only for \
+             an address that begins with 1, m or n",
+        ));
+    }
+    let mut cursor = bitcoin::io::Cursor::new(&raw[..]);
+    let witness = bitcoin::Witness::consensus_decode_from_finite_reader(&mut cursor)
+        .map_err(|e| unreadable(format!("not a witness stack: {e}")))?;
+    if cursor.position() != raw.len() as u64 {
+        return Err(unreadable("there are bytes after its end".into()));
+    }
+    Ok(witness)
+}
+
+/// Which simple signatures the crate checks, by address type and witness. It
+/// answers "no" to every other form, valid ones too, so those are sorted out
+/// here: `Invalid` only where the witness cannot belong to the address.
+fn bip322_coverage(addr: &Address, witness: &bitcoin::Witness) -> Coverage {
+    use bitcoin::address::AddressData;
+    use bitcoin::hashes::{hash160, sha256, Hash};
+    use bitcoin::{Script, ScriptBuf, WScriptHash};
+
+    let last = witness.last().unwrap_or_default();
+    match addr.to_address_data() {
+        AddressData::P2pkh { .. } => Coverage::NotChecked(
+            "the simple form carries no signature for an address of this type (P2PKH)",
+        ),
+        AddressData::P2sh { script_hash } => {
+            // A witness script inside P2SH: the address commits to its hash.
+            let program = ScriptBuf::new_p2wsh(&WScriptHash::hash(last));
+            if witness.len() != 1 && program.script_hash() == script_hash {
+                return Coverage::NotChecked(SCRIPT);
+            }
+            Coverage::Checked
+        }
+        AddressData::Segwit { witness_program } => {
+            let program = witness_program.program().as_bytes();
+            match (witness_program.version().to_num(), program.len()) {
+                (0, 20) => {
+                    let controls = hash160::Hash::hash(last).to_byte_array() == program;
+                    if witness.len() != 2 || !controls {
+                        Coverage::Invalid
+                    } else if last.len() != 33 {
+                        Coverage::NotChecked(UNCOMPRESSED)
+                    } else {
+                        Coverage::Checked
+                    }
+                }
+                (0, 32) => {
+                    let script = Script::from_bytes(last);
+                    let compressed = script
+                        .instructions()
+                        .all(|i| i.is_ok_and(|i| i.push_bytes().is_none_or(|k| k.len() == 33)));
+                    if witness.is_empty() || sha256::Hash::hash(last).to_byte_array() != program {
+                        Coverage::Invalid
+                    } else if script.is_multisig() && compressed {
+                        Coverage::Checked
+                    } else {
+                        Coverage::NotChecked(SCRIPT)
+                    }
+                }
+                (1, 32) => match witness.len() {
+                    0 => Coverage::Invalid,
+                    // BIP-341: a signature of 65 bytes may not end in 0x00.
+                    1 if last.len() == 65 && last[64] == 0 => Coverage::Invalid,
+                    1 => Coverage::Checked,
+                    _ if last.first() == Some(&0x50) => {
+                        Coverage::NotChecked("its witness carries a taproot annex")
+                    }
+                    _ => Coverage::NotChecked("it spends by a taproot script, not by the key"),
+                },
+                _ => Coverage::NotChecked("this tool does not know this kind of address"),
+            }
+        }
+        _ => Coverage::NotChecked("this tool does not know this kind of address"),
+    }
+}
+
+/// BIP-322 *simple* verify — P2WPKH / P2SH-P2WPKH / P2TR key path / P2WSH plain
+/// multisig. A valid form that the crate does not check is an error ("not
+/// checked"), never `false` ([`bip322_coverage`]).
 ///
 /// The input here is attacker-supplied by definition, so the crate call is
 /// isolated with `catch_unwind` and any unwind surfaced as a clean error rather
@@ -203,13 +332,20 @@ fn bip322_key_binding_holds(addr: &Address, signature: &str) -> Option<bool> {
 fn verify_bip322(address: &str, message: &str, signature: &str) -> Result<bool, ToolkitError> {
     // MUST precede the crate call — see `bip322_key_binding_holds`. Without it
     // the crate accepts a signature from a key that does not control `address`.
-    if bip322_key_binding_holds(&parse_addr(address)?, signature) == Some(false) {
+    let addr = parse_addr(address)?;
+    let signature = bip322_simple_body(signature.trim())?;
+    match bip322_coverage(&addr, &bip322_witness(signature)?) {
+        Coverage::Checked => {}
+        Coverage::Invalid => return Ok(false),
+        Coverage::NotChecked(why) => return Err(not_checked(why)),
+    }
+    if bip322_key_binding_holds(&addr, signature) == Some(false) {
         return Ok(false);
     }
     let prev_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        bip322::verify_simple_encoded(address.trim(), message, signature.trim()).is_ok()
+        bip322::verify_simple_encoded(address.trim(), message, signature).is_ok()
     }));
     std::panic::set_hook(prev_hook);
     outcome.map_err(|_| {
@@ -228,6 +364,9 @@ pub(crate) fn verify_message(
     fmt: SigFormat,
 ) -> Result<VerifyOutcome, ToolkitError> {
     let is_p2pkh = parse_addr(address)?.address_type() == Some(AddressType::P2pkh);
+    let prefixed = ["smp", "ful", "pof"]
+        .iter()
+        .any(|p| signature.trim().starts_with(p));
     match fmt {
         SigFormat::Legacy => Ok(VerifyOutcome {
             valid: verify_legacy(address, message, signature)?,
@@ -237,7 +376,7 @@ pub(crate) fn verify_message(
             valid: verify_bip322(address, message, signature)?,
             format_matched: "bip322",
         }),
-        SigFormat::Auto if is_p2pkh => Ok(VerifyOutcome {
+        SigFormat::Auto if is_p2pkh && !prefixed => Ok(VerifyOutcome {
             valid: verify_legacy(address, message, signature)?,
             format_matched: "legacy",
         }),
