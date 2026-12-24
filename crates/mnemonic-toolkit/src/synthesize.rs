@@ -574,6 +574,7 @@ fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
                 .to_string(),
         ));
     }
+    overlapping_multipath_check(d)?;
     let mut probe = d.clone();
     probe_node(&mut probe.tree);
     md_codec::authoring::validate(&probe).map_err(|e| match e {
@@ -582,10 +583,59 @@ fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
     })
 }
 
+/// BIP-388: where one key is used at `<M;N>` and at `<P;Q>`, the two sets must be disjoint;
+/// its invalid example is `<0;1>` with `<1;2>`. A step in both gives one public key twice, in
+/// one script or in two. md-codec refuses one key in two slots only when the whole use-site is
+/// the same (`validate_no_duplicate_key_slots`), and that case is left to it.
+///
+/// Only paths with the same wildcard are held against each other: `/0/*` and `/0/*h` give
+/// different keys. A path with no multipath has no set, and the rule says nothing of it.
+fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    // A descriptor that does not expand is refused by the check that owns the reason.
+    let Ok(slots) = md_codec::canonicalize::expand_per_at_n(d) else {
+        return Ok(());
+    };
+    for (i, a) in slots.iter().enumerate() {
+        for b in &slots[i + 1..] {
+            let (pa, pb) = (&a.use_site_path, &b.use_site_path);
+            let (Some(ma), Some(mb)) = (&pa.multipath, &pb.multipath) else {
+                continue;
+            };
+            if a.xpub.is_none()
+                || a.xpub != b.xpub
+                || pa == pb
+                || pa.wildcard_hardened != pb.wildcard_hardened
+            {
+                continue;
+            }
+            let shared: Vec<String> = ma
+                .iter()
+                .filter(|s| mb.contains(s))
+                .map(|s| format!("{}{}", s.value, if s.hardened { "'" } else { "" }))
+                .collect();
+            if shared.is_empty() {
+                continue;
+            }
+            return Err(ToolkitError::BadInput(format!(
+                "slots @{} and @{} hold the same key and share {} {} of their multipaths, so one \
+                 public key would be used twice in this wallet. BIP-388 allows a repeated key only \
+                 with multipaths that have no step in common, such as <0;1> and <2;3>. Give each \
+                 slot its own key.",
+                a.idx,
+                b.idx,
+                if shared.len() == 1 { "step" } else { "steps" },
+                shared.join(" and "),
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The rules a wallet must keep before `verify-bundle` compares cards with it: md-codec's
 /// refusals of one key in two slots at one use-site, two keys at one origin, a wrong Liana
-/// unspendable shape and a key with no origin path. Cards that match a wallet that breaks one
-/// match a wallet that is not what it says, so the answer is never ok.
+/// unspendable shape and a key with no origin path; and `overlapping_multipath_check`. Cards
+/// that match a wallet that breaks one match a wallet that is not what it says, so the answer
+/// is never ok.
 ///
 /// Two rules of `authoring_check` are left out, because neither changes what the comparison
 /// says: the miniscript type check and `sortedmulti()` inside a combinator. A card with such a
@@ -597,6 +647,7 @@ fn compare_check(d: &Descriptor) -> Result<(), ToolkitError> {
     use md_codec::validate;
     validate::validate_origin_key_consistency(d)?;
     validate::validate_no_duplicate_key_slots(d)?;
+    overlapping_multipath_check(d)?;
     validate::validate_unspendable_shape(d)?;
     for (idx, _) in d.tlv.pubkeys.as_deref().unwrap_or_default() {
         if validate::recorded_origin(d, *idx).is_none() {

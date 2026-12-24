@@ -179,13 +179,57 @@ fn two_keys_at_one_origin_are_never_ok() {
     }
 }
 
-/// One key at two use-site paths, under two origins, gives different keys at
-/// every index. No rule here refuses it, and it is compared as before.
+fn bundle(wallet: &[String]) -> (String, String, i32) {
+    let args = ["bundle", "--network", "mainnet", "--no-engraving-card"];
+    let mut args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    args.extend_from_slice(wallet);
+    run(&args)
+}
+
+/// BIP-388: the multipath steps of a repeated key must be disjoint. Its own
+/// invalid example is `<0;1>` with `<1;2>`, so a step shared in another
+/// position counts too. `bundle` makes no card and `verify-bundle` never says
+/// ok; both name the slots and the step.
+#[test]
+fn one_key_with_overlapping_multipaths_is_refused() {
+    for (site, steps) in [
+        ("/<0;2>/*", "step 0"),
+        ("/<1;2>/*", "step 1"),
+        ("/<1;0>/*", "steps 0 and 1"),
+    ] {
+        let from = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", B, site)];
+        let bad = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", A, site)];
+        let cards = cards(&from, &bad);
+        for wallet in [concrete(&bad), placeholders(&bad)] {
+            for (verb, (out, err, code)) in [
+                ("bundle", bundle(&wallet)),
+                ("verify-bundle", verify(&wallet, &cards)),
+            ] {
+                assert!(!out.contains("result: ok"), "{verb} {site}\n{out}");
+                assert_eq!(code, 2, "{verb} {site}\n{out}{err}");
+                assert!(out.is_empty(), "{verb} {site}\n{out}");
+                let says = format!("slots @0 and @1 hold the same key and share {steps}");
+                assert!(err.contains(&says), "{verb} {site}\n{err}");
+            }
+        }
+    }
+}
+
+/// Controls: one key at disjoint steps, under two origins, gives different
+/// keys everywhere, and two keys may use the same steps. Both are accepted.
 #[test]
 fn one_key_at_two_use_sites_is_compared() {
-    let from = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", B, "/<2;3>/*")];
-    let wallet = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", A, "/<2;3>/*")];
-    let (out, err, code) = verify(&concrete(&wallet), &cards(&from, &wallet));
-    assert_eq!(code, 0, "{out}{err}");
-    assert!(out.contains("result: ok"), "{out}");
+    for site in ["/<2;3>/*", "/<0;2>/*"] {
+        let from = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", B, site)];
+        let same_key = [TWO_PATHS[0], ("b8688df1", "48'/0'/0'", A, site)];
+        let good = if site == "/<2;3>/*" { same_key } else { from };
+        let cards = cards(&from, &good);
+        for wallet in [concrete(&good), placeholders(&good)] {
+            let (_, err, code) = bundle(&wallet);
+            assert_eq!(code, 0, "{site}\n{err}");
+            let (out, err, code) = verify(&wallet, &cards);
+            assert_eq!(code, 0, "{site}\n{out}{err}");
+            assert!(out.contains("result: ok"), "{site}\n{out}");
+        }
+    }
 }
