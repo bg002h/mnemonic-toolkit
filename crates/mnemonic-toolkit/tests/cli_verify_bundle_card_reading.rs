@@ -189,3 +189,84 @@ fn key_cards_of_this_wallets_template_pass() {
     let (code, stdout, stderr) = run(&verify(MULTI, &[SEED_A, SEED_B], &mixed));
     assert_eq!(code, 0, "{stdout}\n{stderr}");
 }
+
+/// Every row whose check did not run: `passed` is null in the JSON, and the
+/// text says "not checked", never "ok".
+#[test]
+fn a_check_that_did_not_run_does_not_say_passed() {
+    // A damaged ms1 (auto-repair off): the seed comparison cannot run.
+    let mut damaged = bundle(SINGLE, &[SEED_A], "policy");
+    let last = damaged.ms1[0].pop().unwrap();
+    damaged.ms1[0].push(if last == 'q' { 'p' } else { 'q' });
+    // A string of the mk1 is missing: its comparisons cannot run.
+    damaged.mk1[0].pop().unwrap();
+    let mut args = strs(&["--no-auto-repair"]);
+    args.extend(verify(SINGLE, &[SEED_A], &damaged));
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 2, "{stdout}\n{stderr}");
+    let skipped = [
+        "ms1_entropy_match",
+        "mk1_xpub_match",
+        "mk1_fingerprint_match",
+        "mk1_path_match",
+        "mk1_wallet_match",
+    ];
+    for name in skipped {
+        let row = stdout
+            .lines()
+            .find(|l| l.starts_with(&format!("{name}:")))
+            .unwrap_or_else(|| panic!("no {name} row: {stdout}"));
+        assert!(row.starts_with(&format!("{name}: not checked")), "{row}");
+    }
+
+    args.push("--json".into());
+    let (_, stdout, stderr) = run(&args);
+    let v: Value = serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("{e}: {stderr}"));
+    for name in skipped {
+        let row = v["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap();
+        assert_eq!(row["passed"], Value::Null, "{row}");
+        assert_eq!(row["status"], "not checked", "{row}");
+    }
+    for row in v["checks"].as_array().unwrap() {
+        let want = match &row["passed"] {
+            Value::Bool(true) => "ok",
+            Value::Bool(false) => "fail",
+            _ => "not checked",
+        };
+        assert_eq!(row["status"], want, "{row}");
+    }
+}
+
+/// The rows a watch-only seat leaves unchecked say so too, and the run as a
+/// whole is still ok.
+#[test]
+fn a_watch_only_seat_says_not_checked() {
+    let cards = bundle(SINGLE, &[SEED_A], "policy");
+    let refs: Vec<&str> = cards.mk1[0].iter().map(String::as_str).collect();
+    let card = mk_codec::decode(&refs).unwrap();
+    let watch = Cards {
+        ms1: vec![],
+        ..cards
+    };
+    let mut args = strs(&["verify-bundle", "--network", "signet", "--scheme", "bip84"]);
+    args.extend([
+        "--slot".into(),
+        format!("@0.xpub={}", card.xpub),
+        "--slot".into(),
+        "@0.fingerprint=73c5da0a".into(),
+    ]);
+    args.extend(watch.flags());
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(stdout.contains("ms1_decode: not checked"), "{stdout}");
+    assert!(
+        stdout.contains("ms1_entropy_match: not checked"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("result: ok"), "{stdout}");
+}

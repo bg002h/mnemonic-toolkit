@@ -320,6 +320,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 {
   "name": "ms1_decode",
   "passed": false,
+  "status": "fail",
   "detail": "ms1[0] decoded as 20-byte entropy; expected 16",
   "expected": "ms10entrsqqq...cj9s",
   "actual": "ms10entrsqyq...rxz4",
@@ -331,14 +332,15 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 | Field | Type | Semantics |
 |---|---|---|
 | `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `mk1_wallet_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
-| `passed` | `bool` | check outcome |
+| `passed` | `bool` or `null` | check outcome; `null` when the check did not run |
+| `status` | `String` | `ok`, `fail`, or `not checked` (then `detail` or `decode_error` says why) |
 | `detail` | `String` | one-line human summary |
 | `expected` | `Option<String>` | string-mismatch expected (omitted if `None`) |
 | `actual` | `Option<String>` | string-mismatch actual (omitted if `None`) |
 | `diff_byte_offset` | `Option<usize>` | first differing UTF-8 byte (omitted if `None`) |
 | `decode_error` | `Option<String>` | decode-failure text or `"skipped: <reason>"` (omitted if `None`) |
 
-(Source: `format.rs::VerifyCheck`. All four forensic fields use `#[serde(skip_serializing_if = "Option::is_none")]`.)
+(Source: `format.rs::VerifyCheck`, whose own `Serialize` adds `status` and writes `passed: null`; in Rust `passed` stays a `bool` that is `true` for a skipped row. All four forensic fields use `#[serde(skip_serializing_if = "Option::is_none")]`.)
 
 ### V.4.5.4 `MultisigInfo`\index{MultisigInfo}
 

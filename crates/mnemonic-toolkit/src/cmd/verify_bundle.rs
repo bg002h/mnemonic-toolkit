@@ -972,13 +972,7 @@ pub fn run<W: Write, E: Write>(
         writeln!(stdout).map_err(ToolkitError::Io)?;
     } else {
         for c in &checks {
-            let status = if c.passed { "ok" } else { "fail" };
-            if c.detail.is_empty() {
-                writeln!(stdout, "{}: {}", c.name, status).map_err(ToolkitError::Io)?;
-            } else {
-                writeln!(stdout, "{}: {} {}", c.name, status, c.detail)
-                    .map_err(ToolkitError::Io)?;
-            }
+            writeln!(stdout, "{}", c.line()).map_err(ToolkitError::Io)?;
         }
         writeln!(stdout, "result: {}", result).map_err(ToolkitError::Io)?;
     }
@@ -1387,21 +1381,12 @@ fn verify_singlesig_template<W: Write, E: Write>(
             "wallet_type": template.human_name(),
             "descriptor": descriptor,
             "first_receive": first_recv,
-            "checks": checks.iter().map(|c| serde_json::json!({
-                "name": c.name, "passed": c.passed, "detail": c.detail,
-            })).collect::<Vec<_>>(),
+            "checks": checks.iter().map(VerifyCheck::short_json).collect::<Vec<_>>(),
         });
         writeln!(stdout, "{}", serde_json::to_string(&json).unwrap()).map_err(ToolkitError::Io)?;
     } else {
         for c in &checks {
-            writeln!(
-                stderr,
-                "{} {}: {}",
-                if c.passed { "✓" } else { "✗" },
-                c.name,
-                c.detail
-            )
-            .map_err(ToolkitError::Io)?;
+            writeln!(stderr, "{}", c.marked_line()).map_err(ToolkitError::Io)?;
         }
         if any_fail {
             writeln!(stdout, "mismatch").map_err(ToolkitError::Io)?;
@@ -1792,21 +1777,12 @@ fn verify_multisig_template<W: Write, E: Write>(
             "own_position": own_pos,
             "descriptor": descriptor,
             "first_receive": first_recv,
-            "checks": checks.iter().map(|c| serde_json::json!({
-                "name": c.name, "passed": c.passed, "detail": c.detail,
-            })).collect::<Vec<_>>(),
+            "checks": checks.iter().map(VerifyCheck::short_json).collect::<Vec<_>>(),
         });
         writeln!(stdout, "{}", serde_json::to_string(&json).unwrap()).map_err(ToolkitError::Io)?;
     } else {
         for c in &checks {
-            writeln!(
-                stderr,
-                "{} {}: {}",
-                if c.passed { "✓" } else { "✗" },
-                c.name,
-                c.detail
-            )
-            .map_err(ToolkitError::Io)?;
+            writeln!(stderr, "{}", c.marked_line()).map_err(ToolkitError::Io)?;
         }
         if any_fail {
             writeln!(stdout, "mismatch").map_err(ToolkitError::Io)?;
@@ -2713,13 +2689,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         writeln!(stdout).map_err(ToolkitError::Io)?;
     } else {
         for c in &checks {
-            let status = if c.passed { "ok" } else { "fail" };
-            if c.detail.is_empty() {
-                writeln!(stdout, "{}: {}", c.name, status).map_err(ToolkitError::Io)?;
-            } else {
-                writeln!(stdout, "{}: {} {}", c.name, status, c.detail)
-                    .map_err(ToolkitError::Io)?;
-            }
+            writeln!(stdout, "{}", c.line()).map_err(ToolkitError::Io)?;
         }
         writeln!(stdout, "result: {}", result_str).map_err(ToolkitError::Io)?;
     }
@@ -3298,7 +3268,8 @@ fn key_card_against_md1_path(
 /// or 4+7N (multisig) per the SPEC's check-name ordering. Forensic fields
 /// populated per SPEC §5.7 rules: pass → all None; string-mismatch → expected/
 /// actual/diff_byte_offset; decode-failure → decode_error; watch-only short-
-/// circuit → passed: true + decode_error: "skipped: watch-only slot".
+/// circuit → passed: true + decode_error: "skipped: watch-only slot" (printed as
+/// "not checked", `passed: null` in the JSON).
 ///
 /// `expected.ms1[i].is_empty()` discriminates watch-only slots per SPEC §5.7
 /// (the §5.8 MsField wire-format defines the empty-string sentinel; §5.7

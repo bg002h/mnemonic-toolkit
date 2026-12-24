@@ -57,6 +57,8 @@ Single-sig (N=1) uses a separate path: `emit_md1_checks` (`verify_bundle.rs::emi
 
 †Rows marked `<e>` or `<mk_codec error message>` carry the `format!("{:?}", e)` Debug representation of the underlying codec error (`verify_bundle.rs::emit_multisig_checks`, `verify_bundle.rs::emit_multisig_checks`), not the `Display` form.
 
+The table and the text below give the values in the program. On output a row whose `decode_error` starts `skipped:` and that did not fail reads `not checked: <why>`, in `--json` `"status": "not checked"` with `"passed": null`: a check that did not run is not shown as a pass.
+
 \index{cascade-skip}Three principles to internalize:
 
 - **Case 1 is silent absorption.** Supplying `--ms1 ms1...` to a slot whose expected ms1 is empty is *not* an error — the table treats it as a noop. This is essential for hybrid multisig: a user re-running `verify-bundle` after stamping with the original CLI invocation may pass all ms1 strings for all slots; only the secret-bearing slots are checked.

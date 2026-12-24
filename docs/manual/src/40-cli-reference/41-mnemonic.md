@@ -674,7 +674,7 @@ your own key and with each key card that carries a fingerprint (a bare xpub
 carries none). `verify-bundle` compares it too: a single-sig template gets a
 `card_fingerprint_match` row, and a multisig template is refused (exit 1).
 A key that states no fingerprint (`--slot @0.wif=`) is not compared, and the
-row says `skipped:`.
+row says `not checked:`.
 `verify-bundle` also compares a single-sig template's path as it is written,
 so a card that writes the standard path out (as `md encode` does when the
 path is in the template) fails `md1_template_match` although `restore` reads
@@ -1277,7 +1277,7 @@ PLACEHOLDER — generated from transcripts/41-inheritance.out lines 5-31 at buil
 Per SPEC §5.8 emission rule (v0.21.0+), descriptor mode populates
 `ms1[i]` for every phrase-bearing slot, so the round-trip reports
 all three slots as `ok` on both `ms1_decode` and `ms1_entropy_match`.
-The `skipped: watch-only slot` report appears only when a slot was
+The `not checked: watch-only slot` report appears only when a slot was
 bound via `--slot @i.xpub=` rather than `@i.phrase=` (the "hybrid"
 case in SPEC §5.8). Pre-v0.21.0 bundles — where `ms1[1+]` was `""`
 despite phrases being supplied for those slots — are rejected by
@@ -1400,6 +1400,16 @@ the wallet a key card names, the policy id stub in the `mk1`, with this wallet.
 One key can stand in two wallets, and the other wallet's key card then has the
 right key, fingerprint and path. It fails this row (exit 1) with both stubs:
 look for this wallet's own key card, or make the cards again.
+
+### A check that did not run {#verify-bundle-not-checked}
+
+A row is `ok`, `fail` or `not checked`. `not checked: <why>` says that the
+check had nothing to compare (a watch-only slot has no `ms1`, a card that does
+not decode has no key) and proves nothing: `result: ok` speaks for the rows
+that ran. In `--json` such a row has `"status": "not checked"` and
+`"passed": null`, and every row has a `status`. Up to v0.113.1 it said
+`"passed": true`, so read `status`, or count only `passed == true` as a pass.
+The exit code does not change for a row that did not run.
 
 ### A mismatch, and an `md1` card of another version
 
