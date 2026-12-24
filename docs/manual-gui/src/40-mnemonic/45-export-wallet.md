@@ -156,7 +156,9 @@ until you enter one. The number stays as you enter it, and the form
 shows the same amber lines as
 [`mnemonic bundle --threshold`](#mnemonic-bundle-threshold). If you
 made a wallet of several keys with an earlier version of the GUI,
-check how many signatures it needs.
+check how many signatures it needs: the warning under
+[`mnemonic bundle --threshold`](#mnemonic-bundle-threshold) says where
+to read the number and what to do if it is too low.
 
 ## `--multisig-path-family` {#mnemonic-export-wallet-multisig-path-family}
 
@@ -565,15 +567,17 @@ format.
 2. Set `--scheme` to `bip84`, `--network` to `mainnet`.
 3. `--multisig-path-family` and `--threshold` stay greyed out for a
    single-sig scheme.
-4. In the slot editor, change `@0.xpub` to the canonical mainnet
-   BIP-84 m/84'/0'/0' xpub:
+4. In the slot editor click **+ Add slot** first. Set the row,
+   `@0.xpub`, to the canonical mainnet BIP-84 m/84'/0'/0' xpub:
 
    ```text
    xpub6CatWdiZiodmU...VMrjPC7PW6V
    ```
 
    (extract from `mk decode <canonical mk1>` if you don't have
-   it on hand). The slot is `xpub` (public; not refused).
+   it on hand). The slot is `xpub` (public; not refused). Click
+   **+ Add slot** again, set that row to `@0.fingerprint` and type
+   `73c5da0a`.
 5. Leave `--format` at `bitcoin-core` and `--out` at `-`.
 6. Click **Run**. No run-confirm modal (no secret-class flag
    value). The output panel renders the

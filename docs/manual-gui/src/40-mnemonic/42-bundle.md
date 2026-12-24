@@ -584,7 +584,20 @@ in amber.
 Earlier versions of the GUI lowered a number entered before the keys,
 without a word: 3-of-3 could become 1-of-3. If you made a wallet of
 several keys with an earlier version, check how many signatures it
-needs.
+needs. Read the number in the wallet's descriptor, as your wallet
+program shows it, or on the wallet's `md1` card: on the `md` tab pick
+[`Decode`](#md-decode), paste the card's strings into `strings` and
+click **Run**. The number is the one just after `multi(`,
+`sortedmulti(`, `multi_a(` or `sortedmulti_a(`: `sortedmulti(2,…)` needs
+two signatures. If `md` answers that the card's version is not one it
+reads, the card is from an earlier release: keep it, and read the number
+from the descriptor or with the program that made the card (see
+[Older cards](#older-cards)).
+
+If the number is lower than you meant, making new cards does not repair
+the wallet: it keeps its addresses and its number. Make a new wallet
+with the right number, move the coins to it, and keep the old cards and
+words until the old wallet is empty.
 :::
 
 ## `--slot` {#mnemonic-bundle-slot}

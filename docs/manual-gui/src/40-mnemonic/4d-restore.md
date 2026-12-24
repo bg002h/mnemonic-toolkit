@@ -79,10 +79,12 @@ OPTIONAL in keyed-multisig (`--md1`) mode, where it cross-checks the
 own cosigner position (inferred by matching the derived key against the
 md1's slots).
 
-The GUI renders this as a NodeValueComposite widget (a Dropdown
-selecting the node + a value field). Schema-`secret: true` — the value
-is the master secret. The value field renders as a `SecretLineEdit`;
-any non-empty value triggers the run-confirm modal, which shows
+The GUI renders this as one text field, with no node drop-down: write
+the node and `=` in front of the value, as in `phrase=abandon … about`.
+Without it Run stays off with
+`Write what this is in front of the value: phrase= for seed words, ms1= for a seed card.`
+The value is the master secret, and a run with it raises the
+run-confirm modal, which shows
 `phrase=-` on Linux (the phrase goes on stdin; it is
 `phrase=@env:MNEMONIC_GUI_S0` when another secret of the run, such as a
 `--passphrase` with its own stdin switch, already has stdin); on macOS
@@ -659,13 +661,14 @@ the recorded value looks wrong.
 
 ## Worked example — single-sig BIP-84 restore from the canonical phrase
 
-1. Switch to **mnemonic** tab; pick **Restore (watch-only document)**
-   in the subcommand selector.
-2. In the `--from` composite, choose node `phrase` and paste the
-   canonical phrase into the value field (it shows the words):
+1. Switch to **mnemonic** tab; pick
+   **Restore (re-derive a wallet export from a source)** in the
+   subcommand selector.
+2. In the `--from` field, type `phrase=` and then the canonical phrase
+   (the field shows the words):
 
    ```text
-   abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
+   phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
    ```
 
 3. Set `--scheme` to `bip84`, `--network` to `mainnet`. Optionally

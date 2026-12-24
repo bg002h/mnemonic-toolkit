@@ -27,16 +27,18 @@ longer marked required: fill one or the other.
 ## Positional `md1-strings`
 
 One or more `md1` strings, supplied as positional arguments.
-Required (at least one). Repeating. The GUI renders this as a
-text field that accepts whitespace-separated strings; pass
-multiple by separating with spaces.
+Required (at least one). Repeating: one string to a row. Paste
+several at once with one per line and each gets a row of its own;
+strings separated by spaces on one line stay one value, which `md`
+refuses.
 
 ## Worked example
 
 1. **md** tab; pick **Inspect (decode + pretty-print)** from the
    subcommand selector.
-2. Paste the canonical 3 `md1` strings into the `md1-strings`
-   positional field, separated by spaces.
+2. Paste the canonical 3 `md1` strings, one per line, into the
+   `md1-strings` positional field: each string gets a row of its
+   own.
 3. Leave `--json` unchecked.
 4. Click **Run** (no run-confirm modal — `md1` is public material).
 

@@ -206,8 +206,8 @@ form is the more common end-user invocation: paste the engraved
 ## Worked example — derive 5 addresses from canonical bundle
 
 1. **md** tab; pick **Address (derive from md1)**.
-2. Paste the canonical 3 `md1` strings into the `phrases`
-   positional, separated by spaces.
+2. Paste the canonical 3 `md1` strings, one per line, into the
+   `phrases` positional: each string gets a row of its own.
 3. `--network`: choose `mainnet`.
 4. `--chain`: leave at default (0 = receive).
 5. `--index`: leave at default (0).
@@ -226,8 +226,9 @@ mainnet, the first address is the well-known
 3. `--template`: paste `wpkh(@0/<0;1>/*)`.
 4. Add `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V`.
 5. Add `--fingerprint` row: `@0=73c5da0a`.
-6. Set `--count` to `3`.
-7. **Run**.
+6. `--network`: choose `mainnet`.
+7. Set `--count` to `3`.
+8. **Run**.
 
 Output: 3 addresses on stdout, identical to the first 3 from the
 md1-positional invocation above (the template + xpub form

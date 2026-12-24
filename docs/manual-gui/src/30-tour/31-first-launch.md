@@ -73,10 +73,10 @@ you click **Run** for the first time.
 
 The first time you open the GUI, the active tab is `mnemonic` and
 the subcommand selector is set to `bundle`. The bundle form opens as
-shown in the render above: `--network` and `--scheme` hold no choice,
-the multisig-only `--multisig-path-family` (`(choose)`) and
-`--threshold` are greyed out until you choose a multisig scheme,
-and the live window also starts with `--account` at `0` and one empty
+shown in the render above: `--network` and `--scheme` hold no choice.
+`--multisig-path-family` is greyed out until `--scheme` names a multisig
+scheme, and `--threshold` is greyed out once it names a single-key one.
+The live window also starts with `--account` at `0` and one empty
 `xpub` slot row (the render does not show those two). The form does not
 guess the network or the scheme: **Run** stays off and the form says what it
 waits for (first `Choose the network first.`). The bundle subcommand

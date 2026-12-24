@@ -266,10 +266,8 @@ slot as Required when neither is filled.
 
 The output panel renders the encoded `md1` string on stdout.
 For the canonical template + xpub + fingerprint combination,
-the output should match one of the canonical 3 `md1` strings
-documented in [§51](#md-per-tab-reference) (the bundle emission
-splits md1 into 3 chunks; this single-template invocation
-emits the chunk corresponding to the supplied template).
+the output is the three canonical `md1` strings
+documented in [§51](#md-per-tab-reference).
 
 ## Worked example — compile from policy
 

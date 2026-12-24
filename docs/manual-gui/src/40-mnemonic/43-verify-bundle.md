@@ -513,8 +513,8 @@ multisig). The slot editor renders identically.
 2. Set `--network` to `mainnet`, `--scheme` to `bip84`.
 3. `--multisig-path-family` stays greyed out for a single-sig
    scheme.
-4. In the slot editor, change the seeded `@0.xpub` row to
-   `@0.phrase=` and paste the canonical phrase
+4. In the slot editor click **+ Add slot**, set the row's subkey from
+   `xpub` to `phrase` and paste the canonical phrase
    `abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about`.
 5. Add three rows to the form (or paste into the repeating
    `--ms1` / `--mk1` / `--md1` text fields if rendered as

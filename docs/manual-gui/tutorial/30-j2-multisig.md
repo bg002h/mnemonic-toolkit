@@ -259,9 +259,9 @@ the per-device flow above.
 
 Finally, prove the shared `md1` card alone rebuilds the wallet — no
 seeds needed. Select **Restore (re-derive a wallet export from a
-source)** and choose `mainnet` in **`--network`**. The `md1` chunks are
-chained automatically from the previous `bundle --json` run and typed
-into the repeating **`--md1`** rows. Leave **`--scheme`** at `(none)` —
+source)** and choose `mainnet` in **`--network`**. Paste the `md1`
+strings that step 06 or 07 printed, one per line, into **`--md1`**.
+Leave **`--scheme`** at `(none)` —
 restoring from an `md1` card needs no scheme (the card already carries
 the full policy), and a *single-sig* scheme would be refused in `--md1`
 mode (exit 2). The filled form is below.
