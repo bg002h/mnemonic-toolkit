@@ -540,15 +540,28 @@ per-BIP derivation blocks:
 | Mk4 (2023+) | + `bip86` block (taproot) | adds `bip86` |
 | Q (2024+) | + `bip48_1` / `bip48_2` (multisig hints) | adds `bip48_*` |
 
-### Dominant-BIP selection
+### Several wallets in one file
 
-Coldcard typically exports several per-BIP blocks side-by-side. The
-parser picks ONE dominant block per the heuristic at SPEC §11.3.1:
-`bip86` (taproot) > `bip84` (P2WPKH) > `bip49` (P2SH-P2WPKH) > `bip44`
-(P2PKH); fall back to legacy top-level `xpub` with SLIP-132-prefix
-inference (`zpub` → BIP-84, `ypub` → BIP-49, `xpub` → BIP-44). A
-top-level `xpub` at depth 0 is the master xpub that current firmware
-writes beside its per-BIP blocks, not an account xpub: with no
+A Coldcard file usually holds several wallets, one for each address type:
+`bip44` (P2PKH), `bip49` (P2SH-P2WPKH), `bip84` (P2WPKH) and `bip86`
+(taproot). With more than one, `import-wallet` takes none by itself (exit
+2). It lists each with its path and its first address, computed from the
+key, and the option that chooses it:
+
+```text
+error: import-wallet: coldcard: this Coldcard file holds 3 wallets, one for each address type. Choose the one to import (compare the first address with your wallet; coins may lie in more than one):
+  --select-descriptor bip44   m/44'/1'/0'   first address mkpZhYtJu2r87Js3pDiWJDmPte2NRZ8bJV
+  --select-descriptor bip49   m/49'/1'/0'   first address 2Mww8dCYPUpKHofjgcXcBCEGmniw9CoaiD2
+  --select-descriptor bip84   m/84'/1'/0'   first address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl
+```
+
+With the option it imports that wallet and names the ones left out; import
+each of them in its own run. A file with one wallet needs no option.
+
+A file with no such block falls back to the legacy top-level `xpub` with
+SLIP-132-prefix inference (`zpub` → BIP-84, `ypub` → BIP-49, `xpub` →
+BIP-44). A top-level `xpub` at depth 0 is the master xpub that current
+firmware writes beside its per-BIP blocks, not an account xpub: with no
 `bip44`/`bip49`/`bip84`/`bip86` block it is refused (exit 2). The
 `bip48_*` multisig-hint blocks are IGNORED by the single-sig parser
 (use [Coldcard multisig text](#coldcard-multisig) instead).
@@ -573,9 +586,9 @@ preserves Coldcard-specific metadata:
 |---|---|---|
 | `chain` | top-level `chain` | `Btc` (mainnet) / `Xtn` (testnet) |
 | `xfp` | top-level `xfp` | 4-byte master fingerprint |
-| `bip_derivation` | dominant block | `Bip44` / `Bip49` / `Bip84` / `Bip86` |
-| `raw_account` | dominant block | `account` integer (typically 0); a present `account` that is not a non-negative JSON integer (`"5"`, `-1`, `1.5`, `null`) is refused (exit 2) |
-| `dropped_fields` | runtime | per-BIP blocks not selected as dominant |
+| `bip_derivation` | the imported block | `Bip44` / `Bip49` / `Bip84` / `Bip86` |
+| `raw_account` | top-level `account` | `account` integer (typically 0); a present `account` that is not a non-negative JSON integer (`"5"`, `-1`, `1.5`, `null`) is refused (exit 2) |
+| `dropped_fields` | runtime | the wallets left out, and top-level fields that are not kept |
 
 ### Round-trip example
 

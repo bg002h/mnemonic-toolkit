@@ -136,6 +136,7 @@ mod cli_import_wallet_bitcoin_core;
 mod cli_import_wallet_bsms;
 mod cli_import_wallet_bsms_encrypted;
 mod cli_import_wallet_coldcard;
+mod cli_import_wallet_coldcard_choice;
 mod cli_import_wallet_coldcard_multisig;
 mod cli_import_wallet_descriptor;
 mod cli_import_wallet_electrum;

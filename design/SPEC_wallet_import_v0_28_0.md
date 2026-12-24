@@ -371,17 +371,17 @@ The disjunction in the third clause absorbs Coldcard firmware variance (differen
 | Coldcard Mk4 (2023+) | + `bip86` (taproot) | adds `bip86` block |
 | Coldcard Q (2024+) | + `bip48_1`/`bip48_2` (multisig hints) | adds `bip48_*` blocks |
 
-**Parse contract:** Extract `chain` → network mapping (BTC → mainnet, XTN → testnet). Extract `xfp` → master fingerprint; `xfp` must be exactly 8 hex digits, and any other character is refused (`ImportWalletParse`, exit 2). A present `account` must be a non-negative JSON integer that fits in a u32, wherever it appears; anything else (a string, a negative or fractional number, `null`, a boolean) is refused (`ImportWalletParse`, exit 2), never read as 0 (FIX_bughunt_tk_g2 #29, #31). Dominant-BIP selection per heuristic at SPEC §11.3.1 below.
+**Parse contract:** Extract `chain` → network mapping (BTC → mainnet, XTN → testnet). Extract `xfp` → master fingerprint; `xfp` must be exactly 8 hex digits, and any other character is refused (`ImportWalletParse`, exit 2). A present `account` must be a non-negative JSON integer that fits in a u32, wherever it appears; anything else (a string, a negative or fractional number, `null`, a boolean) is refused (`ImportWalletParse`, exit 2), never read as 0 (FIX_bughunt_tk_g2 #29, #31). Selection of the wallet: SPEC §11.3.1 below.
 
-**§11.3.1 Dominant-BIP selection:**
+**§11.3.1 Selection (amended 2026-12-24, promise hunt p1):**
 
-Coldcard single-sig exports list multiple BIP-derivation blocks side-by-side. The parser picks ONE dominant block per network heuristic:
+Coldcard single-sig exports list multiple BIP-derivation blocks side-by-side; each is a wallet of its own. The parser never picks one for the holder:
 
-1. If `bip86` block present → select BIP-86 (taproot; most modern).
-2. Else if `bip84` block present → select BIP-84 (P2WPKH).
-3. Else if `bip49` block present → select BIP-49 (P2SH-P2WPKH).
-4. Else if `bip44` block present → select BIP-44 (P2PKH).
-5. Else if top-level `xpub` present (legacy firmware) → infer BIP from xpub's SLIP-132 prefix (zpub→BIP-84, ypub→BIP-49, xpub→BIP-44). A depth-0 top-level `xpub` is the master xpub current firmware writes beside its per-BIP blocks, never an account xpub: it is refused (`ImportWalletParse`, exit 2) (FIX_bughunt_tk_g2 #49).
+1. One of `bip44` / `bip49` / `bip84` / `bip86` present → that block.
+2. Several present, and `--select-descriptor bipNN` names one → that block; stderr names the ones left out, and they are in `dropped_fields`.
+3. Several present and none named → refuse (exit 2), one line per wallet: the option that chooses it, its path, its first receive address computed from the key.
+4. `--select-descriptor bipNN` names a block the file does not have → refuse (exit 2) with the same list.
+5. No such block, but a top-level `xpub` (legacy firmware) → infer BIP from xpub's SLIP-132 prefix (zpub→BIP-84, ypub→BIP-49, xpub→BIP-44). A depth-0 top-level `xpub` is the master xpub current firmware writes beside its per-BIP blocks, never an account xpub: it is refused (`ImportWalletParse`, exit 2) (FIX_bughunt_tk_g2 #49).
 6. `bip48_1` / `bip48_2` blocks (multisig-context) → IGNORED by single-sig parser; the multisig text file (Phase P4) is the authoritative multisig surface.
 
 **Provenance:** `ImportProvenance::Coldcard(ColdcardSourceMetadata)`:
