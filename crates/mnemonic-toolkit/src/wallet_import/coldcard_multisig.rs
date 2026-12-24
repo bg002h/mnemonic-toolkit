@@ -64,6 +64,7 @@
 //! the SPEC §11.4.1 truth table; the WARNING stderr message is emitted
 //! during `parse` (not `sniff`).
 
+use super::roundtrip::{reads_as_secret, LEFT_OUT};
 use super::{
     pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
     ParsedImport, WalletFormatParser,
@@ -286,7 +287,13 @@ pub(super) fn parse_text(
             }
             match key {
                 "Name" => {
-                    name = Some(value);
+                    // Free text: read whatever it says, but never shown when
+                    // it is a seed phrase or a private key.
+                    name = Some(if reads_as_secret(&value) {
+                        LEFT_OUT.to_string()
+                    } else {
+                        value
+                    });
                 }
                 "Policy" => {
                     policy = Some(parse_policy(&value, line_no)?);
@@ -356,14 +363,14 @@ pub(super) fn parse_text(
                         )));
                     };
                 }
+                // Jade writes it when a blinding key was registered with the
+                // wallet; the Bitcoin wallet is the same with and without it.
                 k if k.eq_ignore_ascii_case("BlindingKey") => {
-                    return Err(ToolkitError::ImportWalletParse(format!(
-                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-                         `BlindingKey:` marks a wallet for the Liquid network. The cards are \
-                         for Bitcoin and cannot hold a blinding key, so nothing was made. If \
-                         you use this wallet on Bitcoin too, import a copy of the file without \
-                         that line; back up the blinding key yourself"
-                    )));
+                    writeln!(
+                        stderr,
+                        "warning: import-wallet: coldcard-multisig: line {line_no}: `BlindingKey:` is for this wallet on the Liquid network. The cards are for the Bitcoin wallet of the same keys and do not hold it; if you use the wallet on Liquid, back the blinding key up yourself"
+                    )
+                    .map_err(ToolkitError::Io)?;
                 }
                 // A line that is passed over could state another wallet. Its
                 // name is shown when it is one word, as a header's is.
@@ -418,6 +425,14 @@ pub(super) fn parse_text(
                 )));
             }
         }
+    }
+
+    // A path that no cosigner line took would be passed over.
+    if pending_per_cosigner_path.is_some() {
+        return Err(ToolkitError::ImportWalletParse(format!(
+            "import-wallet: coldcard-multisig: parse error: line {pending_derivation_line}: \
+             `Derivation:` line with no cosigner line after it"
+        )));
     }
 
     // Header completeness checks.
@@ -836,17 +851,26 @@ fn is_one_word(key: &str) -> bool {
     key.len() <= 20 && key.chars().all(|c| c.is_ascii_alphabetic())
 }
 
-/// A line that this reader knows: a header, a cosigner line, or a bare key.
-/// Deny by default: what may be shown of a setup file goes by this.
+/// A line that this reader knows and that may be shown: a header whose value
+/// has the form that the header takes, a cosigner line, or a bare key. Deny by
+/// default: what may be shown of a setup file goes by this.
 pub(super) fn is_known_setup_line(line: &str) -> bool {
-    const HEADERS: [&str; 6] = ["Name", "Policy", "Format", "Derivation", "XFP", "Sorted"];
     let line = line.trim();
     let Some((key, value)) = line.split_once(':') else {
         return public_key_shown(line).is_some();
     };
-    let key = key.trim();
-    HEADERS.iter().any(|h| key.eq_ignore_ascii_case(h))
-        || (is_xfp_hex(key) && public_key_shown(value.trim()).is_some())
+    let value = value.trim();
+    match key.trim() {
+        "Name" => !reads_as_secret(value),
+        "Policy" => parse_policy(value, 0).is_ok(),
+        "Format" => parse_script_format(value, 0).is_ok(),
+        "Derivation" => DerivationPath::from_str(value).is_ok(),
+        "XFP" => is_xfp_hex(value),
+        key if key.eq_ignore_ascii_case("Sorted") => {
+            value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("false")
+        }
+        key => is_xfp_hex(key) && public_key_shown(value).is_some(),
+    }
 }
 
 /// Predicate: is the given line-key purely 8 hex characters (cosigner XFP

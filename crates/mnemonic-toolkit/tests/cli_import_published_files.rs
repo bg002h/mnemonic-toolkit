@@ -242,27 +242,13 @@ fn setup_file_unknown_line_stops_the_import_by_name() {
     );
 }
 
-/// `multisig_file_jade.dat` carries a blinding key: a wallet for the Liquid
-/// network. It stops by name; without that line it is the unsorted wallet.
+/// `multisig_file_jade.dat` carries a blinding key, for the same wallet on the
+/// Liquid network. The Bitcoin wallet is read, a warning says that the cards do
+/// not hold that key, and the key itself is shown nowhere.
 #[test]
-fn setup_file_with_blinding_key_stops_by_name() {
-    let name = "jade/multisig_file_jade.dat";
-    let (code, stdout, stderr) = import(&published(name), &["--network", "mainnet"]);
-    assert_eq!((code, stdout.as_str()), (2, ""), "{stderr}");
-    assert!(stderr.contains("line 6: `BlindingKey:`"), "{stderr}");
-    assert!(stderr.contains("Liquid"), "{stderr}");
-    assert!(
-        !stderr.contains("3172ae4169b206645a52df2ef79dff7a"),
-        "the key itself is not repeated: {stderr}"
-    );
-
-    let text = std::fs::read_to_string(published(name)).unwrap();
-    let kept: Vec<&str> = text
-        .lines()
-        .filter(|l| !l.starts_with("BlindingKey"))
-        .collect();
-    let (_d, file) = temp_file(&(kept.join("\n") + "\n"));
-    let (d, _) = descriptors(&file, &["--network", "mainnet"]);
+fn setup_file_with_blinding_key_is_read_with_a_warning() {
+    let file = published("jade/multisig_file_jade.dat");
+    let (d, stderr) = descriptors(&file, &["--network", "mainnet"]);
     assert!(d[0].starts_with("wsh(multi(1,"), "{}", d[0]);
     assert_eq!(
         mainnet_receive(&d[0]),
@@ -271,6 +257,14 @@ fn setup_file_with_blinding_key_stops_by_name() {
             "bc1qx3qtpq3jculncu2eyvhy26p34cwu9qgmsr0cwemgvjjr4t90g6pqpss452"
         ]
     );
+    assert!(
+        stderr.contains("warning: ")
+            && stderr.contains("line 6: `BlindingKey:`")
+            && stderr.contains("Liquid"),
+        "{stderr}"
+    );
+    let (_, stdout, stderr) = import(&file, &["--network", "mainnet", "--json"]);
+    assert!(!format!("{stdout}{stderr}").contains("3172ae4169b206645a52df2ef79dff7a"));
 }
 
 /// Jade's JSON reply may hold more than the file: a field there that states the

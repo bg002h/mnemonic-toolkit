@@ -234,3 +234,52 @@ fn setup_file_refusals_do_not_repeat_the_line() {
         }
     }
 }
+
+/// The BIP-39 test vector for zero entropy (published), and its first half.
+const SEED: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const HALF: &str = "abandon abandon abandon abandon abandon about";
+
+/// A path after the last cosigner belongs to nobody: the line is refused by
+/// number, whatever it holds.
+#[test]
+fn setup_file_derivation_after_the_last_cosigner_is_refused() {
+    let text = fixture("coldcard-ms-2of3-p2wsh-with-xfp.txt");
+    let line = text.lines().count() + 1;
+    for value in [SEED, HEX_KEY, "m/48'/0'/0'/2'"] {
+        for (what, file) in setup_file_and_jade_reply(&format!("{text}Derivation: {value}\n")) {
+            for extra in [&[][..], &["--json"][..]] {
+                let (code, stdout, stderr) = import(what, &file, extra);
+                assert_eq!((code, stdout.as_str()), (2, ""), "{what}: {stderr}");
+                assert!(stderr.contains(&format!("line {line}: ")), "{stderr}");
+                assert!(!stderr.contains(value), "{what}: {stderr}");
+            }
+        }
+    }
+}
+
+/// A name is free text: the file is read, but a name that reads as a seed
+/// phrase or a private key is not shown anywhere. Any other name is.
+#[test]
+fn setup_file_name_that_reads_as_a_secret_is_not_shown() {
+    let text = fixture("coldcard-ms-2of3-p2wsh-with-xfp.txt");
+    let unusual = format!("one two three {SEED}");
+    let ms1 = "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx4nzvca9cmczlw";
+    for secret in [SEED, HALF, HEX_KEY, unusual.as_str(), ms1] {
+        let named = text.replace("Name: TestMs2of3", &format!("Name: {secret}"));
+        for (what, file) in setup_file_and_jade_reply(&named) {
+            for extra in [&[][..], &["--json"][..]] {
+                let (code, stdout, stderr) = import(what, &file, extra);
+                assert_eq!(code, 0, "{what}: {stderr}");
+                assert!(!stdout.contains(secret), "{what}: {stdout}");
+                assert!(!stderr.contains(secret), "{what}: {stderr}");
+            }
+        }
+    }
+    let name = "Family vault, 2 of 3 (home)";
+    let named = text.replace("Name: TestMs2of3", &format!("Name: {name}"));
+    for (what, file) in setup_file_and_jade_reply(&named) {
+        let (_, stdout, _) = import(what, &file, &["--json"]);
+        assert!(stdout.contains(name), "{what}");
+    }
+}

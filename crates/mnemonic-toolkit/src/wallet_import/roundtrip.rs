@@ -19,7 +19,6 @@
 //! normalizes any cosmetic differences in the descriptor body (whitespace,
 //! checksum hash itself) while preserving key payload + origin annotation.
 
-use crate::cmd::xpub_search::address_of_seed::private_key_re;
 use crate::error::ToolkitError;
 use miniscript::descriptor::checksum::Engine as ChecksumEngine;
 use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
@@ -222,8 +221,8 @@ pub(crate) fn unified_diff(old: &str, new: &str) -> String {
         .to_string()
 }
 
-/// Stands for a value that [`public_copy`] does not show.
-const LEFT_OUT: &str = "(left out)";
+/// Stands for a value that is not shown.
+pub(crate) const LEFT_OUT: &str = "(left out)";
 
 /// The fields of the JSON wallet files whose contents may be shown: those the
 /// readers use, all of them public. The contents of any other field are left
@@ -282,7 +281,7 @@ fn hide_private(value: &mut Value, left_out: &mut bool) {
             }
         }
         Value::Array(items) => items.iter_mut().for_each(|v| hide_private(v, left_out)),
-        Value::String(s) if private_key_re().is_match(s) => {
+        Value::String(s) if reads_as_secret(s) => {
             *s = LEFT_OUT.into();
             *left_out = true;
         }
@@ -295,15 +294,44 @@ fn is_cosigner_name(name: &str) -> bool {
     crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
 }
 
+/// Whether a free text (a wallet name, a label) reads as a private key or a
+/// seed phrase: an extended private or WIF key, 64 hex digits, an ms1 string,
+/// a run of 6 words of one BIP-39 list, or 12 words of any kind.
+pub(crate) fn reads_as_secret(text: &str) -> bool {
+    use unicode_normalization::UnicodeNormalization;
+    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
+        return true;
+    }
+    let hex_run = text
+        .split(|c: char| !c.is_ascii_hexdigit())
+        .any(|run| run.len() >= 64);
+    let words: Vec<String> = text
+        .split_whitespace()
+        .map(|w| {
+            let bare = w.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_ascii_digit());
+            bare.nfkd().collect::<String>().to_lowercase()
+        })
+        .filter(|w| !w.is_empty())
+        .collect();
+    hex_run
+        || words.len() >= 12
+        || text
+            .split_whitespace()
+            .any(crate::argv_shape::looks_like_ms1)
+        || bip39::Language::ALL.iter().any(|lang| {
+            words
+                .windows(6)
+                .any(|run| run.iter().all(|w| lang.find_word(w).is_some()))
+        })
+}
+
 /// The lines of a setup file that the reader knows, and blank ones; a comment or
 /// any other line is left out, since a person can have written anything there.
 fn known_setup_lines(text: &str, left_out: &mut bool) -> String {
     use crate::wallet_import::coldcard_multisig::is_known_setup_line;
     text.split_inclusive('\n')
         .map(|line| {
-            if line.trim().is_empty()
-                || (is_known_setup_line(line) && !private_key_re().is_match(line))
-            {
+            if line.trim().is_empty() || is_known_setup_line(line) {
                 return line.to_string();
             }
             *left_out = true;
