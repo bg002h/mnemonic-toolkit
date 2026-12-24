@@ -56,7 +56,7 @@ section lists those it installs newer than these.
 The toolkit installer currently installs five CLI releases newer than
 this GUI was built against:
 
-- `mnemonic-toolkit-v0.112.0` (the GUI's label reads `Pinned: mnemonic 0.111.0`)
+- `mnemonic-toolkit-v0.113.0` (the GUI's label reads `Pinned: mnemonic 0.111.0`)
 - `descriptor-mnemonic-md-cli-v0.25.0`
 - `ms-cli-v0.26.0`
 - `mk-cli-v0.21.0`
@@ -64,15 +64,14 @@ this GUI was built against:
 
 `mt` is the pinned release.
 
-**New `md1` cards.** `md` 0.25.0 writes and reads `md1` cards of a new
-version only; they begin `md1p`. Until `mnemonic` 0.113.0 and the new GUI are
-installed, `mnemonic` 0.112.0 does not read `md1` cards made by `md` 0.25.0,
-and `md` 0.25.0 does not read `md1` cards made by `mnemonic` 0.112.0 (or by
-`md` 0.24.0), so take all tools from the same day. In GUI 0.72.0 this holds
-for the forms on the `mnemonic` tab, which run `mnemonic`; the `md` tab runs
-the installed `md`. `mk` 0.21.0 and `me` 0.16.0 refuse the older `md1` cards
-too. Do not throw an older card away. The release notes of `md` 0.25.0 say
-how to make the new one.
+**New `md1` cards.** `mnemonic` 0.113.0 and `md` 0.25.0 write and read `md1`
+cards of a new version only; they begin `md1p`. They do not read `md1` cards
+made by `mnemonic` 0.112.0 or `md` 0.24.0, and those do not read the new cards,
+so take all tools from the same day. GUI 0.72.0 runs the installed `mnemonic`
+for the forms on its `mnemonic` tab and the installed `md` for its `md` tab, so
+both tabs read the cards that those programs read. `mk` 0.21.0 and `me` 0.16.0
+refuse the older `md1` cards too. Do not throw an older card away. The release
+notes of `mnemonic` 0.113.0 and of `md` 0.25.0 say how to make the new one.
 
 **SeedHammer II firmware.** No released SeedHammer II firmware supports the new
 `md1` and `mr1` cards yet. It cannot read the `md1` cards, and it does not
@@ -113,8 +112,17 @@ Some forms fail or behave differently:
   path. A seed you type in a terminal at a copied command's stdin prompt is
   now shown as you type it (the prompt reads
   `Enter seed input; finish with EOF on a new line.`). The toolkit's
-  CHANGELOG for 0.112.0 lists every change to `mnemonic`; the CHANGELOGs of
-  `md`, `ms`, `mk` and `me` list theirs.
+  CHANGELOG for 0.112.0 and 0.113.0 lists every change to `mnemonic`; the
+  CHANGELOGs of `md`, `ms`, `mk` and `me` list theirs.
+- **Template cards and repair.** `mnemonic` 0.113.0 uses the path that a
+  template card carries. `restore` and `verify-bundle` refuse (exit 2) an
+  `--origin`, `--account`, `--scheme`, `--threshold`, `--cosigner` or declared
+  coin type that contradicts the card, and the flags they used to accept and
+  ignore on a template card. If you restored from a template card with an
+  earlier release, read the 0.113.0 release notes: the wallet you were shown
+  may not be the card's wallet. `repair` prints the corrected string, then
+  `repair: corrected, but <reason>`, and exits 22 when it corrected a string
+  that it cannot read.
 
 ## When the GUI is older than the CLI
 

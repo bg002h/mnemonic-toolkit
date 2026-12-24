@@ -104,7 +104,7 @@ $ sh "$REPO/scripts/install.sh" --list
 platform: linux-x86_64-gnu
 COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                              BINARY
 ---------       -------------        --------       -------                              ------
-mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.112.0            mnemonic-0.112.0-x86_64-linux-musl.tar.gz
+mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.113.0            mnemonic-0.113.0-x86_64-linux-musl.tar.gz
 md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.25.0   md-0.25.0-linux-amd64.tar.gz
 ms              ms-cli               (none)         ms-cli-v0.26.0                       ms-0.26.0-x86_64-linux-musl.tar.gz
 mk              mk-cli               (none)         mk-cli-v0.21.0                       mk-0.21.0-x86_64-linux-musl.tar.gz
@@ -129,11 +129,11 @@ NOTE: mnemonic 0.113.0, md 0.25.0 and me 0.16.0 do not read md1 cards made by
 NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet.
       It cannot read the md1 cards, and it does not refuse the mr1 cards but counts
       each chunk of a split card as a separate card, so do not load new mr1 cards on it.
-install  mnemonic (release mnemonic-toolkit-v0.112.0: mnemonic-0.112.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.112.0/mnemonic-0.112.0-x86_64-linux-musl.tar.gz
+install  mnemonic (release mnemonic-toolkit-v0.113.0: mnemonic-0.113.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.113.0/mnemonic-0.113.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.112.0'
+  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.113.0'
   [dry-run] install /home/user/.cargo/bin/mnemonic
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mnemonic" gen-man --out "/home/user/.local/share/man/man1"
 install  md (release descriptor-mnemonic-md-cli-v0.25.0: md-0.25.0-linux-amd64.tar.gz)
