@@ -13,12 +13,19 @@ use crate::error::ToolkitError;
 use crate::slip0132::{neutral_for, path_implied_xpub_prefix, XpubPrefix};
 use crate::synthesize::ResolvedSlot;
 use crate::template::CliTemplate;
-use bitcoin::bip32::{DerivationPath, Xpub};
+use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
 
 /// Whether an xpub's header (depth, child number) agrees with `path`.
 pub(crate) fn header_fits_path(xpub: &Xpub, path: &DerivationPath) -> bool {
     let steps = path.as_ref();
     usize::from(xpub.depth) == steps.len() && steps.last().is_none_or(|c| *c == xpub.child_number)
+}
+
+/// Whether a header is that of a master key. `mr` writes a key that no seed or
+/// plate gave the same way (its card holds no header), so beside a path such a
+/// header does not show that the path is wrong.
+pub(crate) fn header_states_nothing(depth: u8, child: ChildNumber, parent: Fingerprint) -> bool {
+    depth == 0 && child == ChildNumber::Normal { index: 0 } && parent == Fingerprint::default()
 }
 
 /// Why the header of `xpub` rules `path` out. `given` says where the path was

@@ -6504,9 +6504,18 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     (Some((path, _)), _) if *path != c.origin => {
                         Some((format!("the mk1 card given for @{n} says m/{path}"), ""))
                     }
-                    (None, SuppliedHeader::Xpub { depth, child, .. })
-                        if usize::from(depth) != c.origin.len()
-                            || c.origin.as_ref().last() != Some(&child) =>
+                    // `mr` writes a key that no seed or plate gave without its
+                    // place (depth 0, no parent): it states no path.
+                    (
+                        None,
+                        SuppliedHeader::Xpub {
+                            depth,
+                            child,
+                            parent,
+                        },
+                    ) if !crate::key_claims::header_states_nothing(depth, child, parent)
+                        && (usize::from(depth) != c.origin.len()
+                            || c.origin.as_ref().last() != Some(&child)) =>
                     {
                         Some((
                             format!(
@@ -6539,6 +6548,26 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                         Some(*n),
                     ));
                     break;
+                }
+            }
+            if let (
+                None,
+                false,
+                SuppliedHeader::Xpub {
+                    depth,
+                    child,
+                    parent,
+                },
+            ) = (&mk1_origin, c.origin.is_empty(), header)
+            {
+                if crate::key_claims::header_states_nothing(depth, child, parent) {
+                    writeln!(
+                        stderr,
+                        "note: the xpub given for @{n} is the md1's key and states no path, so the \
+                         md1's path m/{} was not checked against it",
+                        c.origin
+                    )
+                    .map_err(ToolkitError::Io)?;
                 }
             }
             verified_positions.insert(*n);

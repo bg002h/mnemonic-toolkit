@@ -592,3 +592,45 @@ fn restore_multisig_names_the_seat_with_two_paths() {
     );
     assert!(stderr.contains("m/48'/1'/7'/1'"), "{stderr}");
 }
+
+/// `mr` writes a key that no seed or plate gave with depth 0 and no parent:
+/// that header states no path, so it cannot call the md1's path wrong.
+#[test]
+fn restore_takes_the_key_as_mr_writes_it_without_its_place() {
+    let p = "m/84'/1'/0'";
+    let (xpub, fp) = key(SEED_A, p);
+    let mut args = strs(&[
+        "bundle",
+        "--network",
+        "signet",
+        "--scheme",
+        "bip84",
+        "--json",
+    ]);
+    args.extend(slot(0, &xpub, &fp, p));
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stderr}");
+    let cards: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let md1: Vec<String> = cards["md1"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap().to_string())
+        .collect();
+    let bare = Xpub {
+        depth: 0,
+        parent_fingerprint: Default::default(),
+        child_number: 0.into(),
+        ..xpub
+    };
+    let mut args = strs(&["restore", "--network", "signet"]);
+    args.extend(flag_all("--md1", &md1));
+    args.extend(flag_all("--cosigner", &[format!("@0={bare}")]));
+    let (code, stdout, stderr) = run(&args);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(!stderr.contains("MISMATCH"), "{stderr}");
+    assert!(
+        stderr.contains("states no path") && stderr.contains("m/84'/1'/0' was not checked"),
+        "{stderr}"
+    );
+}

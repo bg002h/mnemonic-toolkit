@@ -565,6 +565,11 @@ Such a pair was made without a word before this release: the key card has the
 path that fits the key. `import-wallet` reads files that other programs wrote,
 so there a wrong path is a warning (`warning: import-wallet: key @0: the path …`).
 
+`mr` writes a key that no seed or plate gave without its place: depth 0 and no
+parent, as a master key has. `restore --cosigner` does not hold such a header
+against the `md1`'s path, and says so: `note: the xpub given for @1 is the md1's
+key and states no path, so the md1's path m/87'/0'/0' was not checked against it`.
+
 ### Worked example
 
 See [Your first bundle](#your-first-bundle) for a single-sig
