@@ -633,11 +633,21 @@ fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
     Ok(())
 }
 
-/// The rules a wallet must keep before `verify-bundle` compares cards with it: md-codec's
-/// refusals of one key in two slots at one use-site, two keys at one origin, a wrong Liana
-/// unspendable shape and a key with no origin path; and `overlapping_multipath_check`. Cards
-/// that match a wallet that breaks one match a wallet that is not what it says, so the answer
-/// is never ok.
+/// The rules between the keys of a wallet's slots, for every card form and use: md-codec's
+/// refusals of two keys at one origin and of one key in two slots at one use-site, and
+/// `overlapping_multipath_check`. A template card (`--md1-form template`) shows no key, so it
+/// cannot show a broken rule either: run this on the keyed descriptor, before its keys go.
+fn key_slot_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::validate;
+    validate::validate_origin_key_consistency(d)?;
+    validate::validate_no_duplicate_key_slots(d)?;
+    overlapping_multipath_check(d)
+}
+
+/// What a wallet must keep, beside `key_slot_check`, before `verify-bundle` compares cards with
+/// it: md-codec's refusals of a wrong Liana unspendable shape and of a key with no origin path.
+/// Cards that match a wallet that breaks one match a wallet that is not what it says, so the
+/// answer is never ok.
 ///
 /// Two rules of `authoring_check` are left out, because neither changes what the comparison
 /// says: the miniscript type check and `sortedmulti()` inside a combinator. A card with such a
@@ -647,9 +657,6 @@ fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
 /// Run on `d` itself, so a refusal names the slots as the descriptor numbers them.
 fn compare_check(d: &Descriptor) -> Result<(), ToolkitError> {
     use md_codec::validate;
-    validate::validate_origin_key_consistency(d)?;
-    validate::validate_no_duplicate_key_slots(d)?;
-    overlapping_multipath_check(d)?;
     validate::validate_unspendable_shape(d)?;
     for (idx, _) in d.tlv.pubkeys.as_deref().unwrap_or_default() {
         if validate::recorded_origin(d, *idx).is_none() {
@@ -727,6 +734,7 @@ fn synthesize_descriptor_for(
             cosigners.len()
         )));
     }
+    key_slot_check(descriptor)?;
 
     // #28 phase 1 — keyless single-sig template form. The four descriptor
     // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1, and

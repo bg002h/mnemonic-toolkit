@@ -758,6 +758,10 @@ another wallet.) Record the
 `WalletPolicyId` out-of-band; it (or a known address) is what lets restore
 pick the correct assignment.
 
+Both card forms refuse (exit 2) one key in two slots, unless the slots' paths
+after the key share no step (`/<0;1>/*` and `/<2;3>/*`), and two keys at one
+origin. A template card shows no keys, so it could not show such a mistake.
+
 **Completion** re-supplies the keys and lets a parallel permutation-search
 engine place them. Provide:
 

@@ -186,6 +186,36 @@ fn bundle(wallet: &[String]) -> (String, String, i32) {
     run(&args)
 }
 
+/// The same bundle with a keyless wallet card.
+fn template_bundle(wallet: &[String]) -> (String, String, i32) {
+    let mut args = wallet.to_vec();
+    args.extend(["--md1-form".to_string(), "template".to_string()]);
+    bundle(&args)
+}
+
+/// `bundle` makes no card of such a wallet in either form: the template card
+/// holds no keys, so nothing on it would show the fault later.
+#[test]
+fn neither_form_makes_cards_of_one_key_in_two_slots() {
+    let two_origins = [GOOD[0], ("b8688df1", "48'/0'/0'", A, "/<0;1>/*")];
+    let two_keys = [GOOD[0], ("73c5da0a", "87'/0'/0'", B, "/<0;1>/*")];
+    for (bad, says) in [
+        (two_origins, "md1 slots @0 and @1 carry the SAME key"),
+        (two_keys, "md1 slots @0 and @1 both declare"),
+    ] {
+        for wallet in [concrete(&bad), placeholders(&bad)] {
+            for (form, (out, err, code)) in [
+                ("policy", bundle(&wallet)),
+                ("template", template_bundle(&wallet)),
+            ] {
+                assert_eq!(code, 2, "{form}\n{out}{err}");
+                assert!(out.is_empty(), "{form}\n{out}");
+                assert!(err.contains(says), "{form}\n{err}");
+            }
+        }
+    }
+}
+
 /// BIP-388: the multipath steps of a repeated key must be disjoint. Its own
 /// invalid example is `<0;1>` with `<1;2>`, so a step shared in another
 /// position counts too. `bundle` makes no card and `verify-bundle` never says
@@ -203,6 +233,7 @@ fn one_key_with_overlapping_multipaths_is_refused() {
         for wallet in [concrete(&bad), placeholders(&bad)] {
             for (verb, (out, err, code)) in [
                 ("bundle", bundle(&wallet)),
+                ("bundle template", template_bundle(&wallet)),
                 ("verify-bundle", verify(&wallet, &cards)),
             ] {
                 assert!(!out.contains("result: ok"), "{verb} {site}\n{out}");
@@ -226,6 +257,8 @@ fn one_key_at_two_use_sites_is_compared() {
         let cards = cards(&from, &good);
         for wallet in [concrete(&good), placeholders(&good)] {
             let (_, err, code) = bundle(&wallet);
+            assert_eq!(code, 0, "{site}\n{err}");
+            let (_, err, code) = template_bundle(&wallet);
             assert_eq!(code, 0, "{site}\n{err}");
             let (out, err, code) = verify(&wallet, &cards);
             assert_eq!(code, 0, "{site}\n{out}{err}");
