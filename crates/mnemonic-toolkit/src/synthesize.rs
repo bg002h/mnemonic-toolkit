@@ -395,6 +395,12 @@ pub(crate) fn is_order_independent_shape(tree: &md_codec::tree::Node) -> bool {
     }
 }
 
+/// `is_order_independent_shape`, and every key at the same use-site: with
+/// `sortedmulti(2,@0/<0;1>/*,@1/<2;3>/*)` another placement is another wallet.
+pub(crate) fn is_order_independent(d: &Descriptor) -> bool {
+    d.tlv.use_site_path_overrides.is_none() && is_order_independent_shape(&d.tree)
+}
+
 /// The slot of the internal key of `tr(@t, sortedmulti_a(…))`: the wallet is
 /// fixed by WHICH key sits at `@t`, and the order of the others does not matter.
 /// `None` for every other tree.
@@ -565,6 +571,17 @@ fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
             _ => {}
         }
     }
+    nested_sortedmulti_check(d)?;
+    let mut probe = d.clone();
+    probe_node(&mut probe.tree);
+    md_codec::authoring::validate(&probe).map_err(|e| match e {
+        md_codec::authoring::AuthoringError::Codec(e) => ToolkitError::from(e),
+        other => ToolkitError::BadInput(other.to_string()),
+    })
+}
+
+/// `sortedmulti()` inside another fragment, refused for a new card of either form.
+fn nested_sortedmulti_check(d: &Descriptor) -> Result<(), ToolkitError> {
     if crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&d.tree) {
         return Err(ToolkitError::BadInput(
             "sortedmulti() is valid only as the sole child of sh() or wsh() (BIP-383, BIP-388); \
@@ -576,13 +593,7 @@ fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
                 .to_string(),
         ));
     }
-    overlapping_multipath_check(d)?;
-    let mut probe = d.clone();
-    probe_node(&mut probe.tree);
-    md_codec::authoring::validate(&probe).map_err(|e| match e {
-        md_codec::authoring::AuthoringError::Codec(e) => ToolkitError::from(e),
-        other => ToolkitError::BadInput(other.to_string()),
-    })
+    Ok(())
 }
 
 /// BIP-388: where one key is used at `<M;N>` and at `<P;Q>`, the two sets must be disjoint;
@@ -1297,6 +1308,7 @@ fn synthesize_template_descriptor(
     // any hardened use-site (#25). `template_admissible` runs on the KEYED input
     // (it must render via `to_miniscript_descriptor`, which needs pubkeys) — so
     // it is called BEFORE the keyless mutations below.
+    nested_sortedmulti_check(descriptor)?;
     if !template_admissible(descriptor) {
         // A single-key script with no template type is named: the general text
         // below is about shapes it is not.
@@ -1312,8 +1324,7 @@ fn synthesize_template_descriptor(
         }
         return Err(ToolkitError::TemplateFormUnsupportedShape {
             message: "--md1-form=template cannot template this descriptor shape: it either \
-                 does not render (e.g. tr(sortedmulti_a) — the rust-miniscript v13 \
-                 SortedMultiA gap — or sortedmulti inside a combinator), or it uses a \
+                 does not render, or it uses a \
                  hardened use-site path (/*h or a hardened multipath alt) which an xpub \
                  cannot derive, or it is single-sig with a use-site other than /<0;1>/* (a \
                  single-sig template completes only at /<0;1>/*); use --md1-form=policy for \

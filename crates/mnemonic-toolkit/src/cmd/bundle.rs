@@ -1617,7 +1617,7 @@ fn single_sig_origin_flag(
 /// multisig/general template emit. `template_desc` is the keyless template.
 fn emit_template_order_warning<E: Write>(template_desc: &md_codec::Descriptor, stderr: &mut E) {
     let n = template_desc.n as u64;
-    if crate::synthesize::is_order_independent_shape(&template_desc.tree) {
+    if crate::synthesize::is_order_independent(template_desc) {
         // sortedmulti* — order-independent: any assignment yields the same
         // wallet, so the warning is softened.
         let _ = writeln!(

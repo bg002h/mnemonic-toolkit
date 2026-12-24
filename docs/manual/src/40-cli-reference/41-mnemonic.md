@@ -754,7 +754,8 @@ order-sensitive **`WalletPolicyId`** (the completion checksum) on
 **stderr** at emit time. (For order-independent `sortedmulti` the warning
 is softened — slot order does not change the wallet. It is not softened for
 `tr(<cosigner key>,sortedmulti_a(…))`: another key as the internal key is
-another wallet.) Record the
+another wallet; nor when the slots use different paths after the key, such as
+`/<0;1>/*` and `/<2;3>/*`.) Record the
 `WalletPolicyId` out-of-band; it (or a known address) is what lets restore
 pick the correct assignment.
 

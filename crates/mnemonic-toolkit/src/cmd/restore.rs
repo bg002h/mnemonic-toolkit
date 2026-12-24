@@ -3561,7 +3561,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // fix introduced.
     let id_search = ctx.expect_wallet_id.is_some();
     let addr_search = ctx.search_address.is_some();
-    let sorted_shape = crate::synthesize::is_order_independent_shape(&d.tree);
+    let sorted_shape = crate::synthesize::is_order_independent(d);
     // The collapse is sound only when the SEARCH TARGET is order-independent.
     // An ADDRESS is: every placement of a sorted wallet has the same
     // scriptPubKey. A WALLET-ID is NOT: `compute_wallet_policy_id` never sorts,
@@ -3911,7 +3911,32 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 Err(_) => false,
             }
         };
+        // Slots of a sorted leaf that differ in use-site are not interchangeable, so
+        // every order is tried; two slots alike in use-site, path and fingerprint
+        // are, and only their pool order is evaluated.
+        let site = |i: usize| {
+            let own = d.tlv.use_site_path_overrides.iter().flatten();
+            own.clone()
+                .find(|(s, _)| usize::from(*s) == i)
+                .map_or(&d.use_site_path, |(_, p)| p)
+        };
+        let alike: Vec<(usize, usize)> =
+            if !sorted_shape && crate::synthesize::is_order_independent_shape(&d.tree) {
+                (0..n)
+                    .flat_map(|j| (0..j).map(move |i| (i, j)))
+                    .filter(|&(i, j)| {
+                        site(i) == site(j)
+                            && declared.as_ref().is_none_or(|p| p[i] == p[j])
+                            && card_fps.get(i) == card_fps.get(j)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
         let evaluator = |assignment: &[usize], addr_idx: u64| -> bool {
+            if alike.iter().any(|&(i, j)| assignment[i] > assignment[j]) {
+                return false;
+            }
             // SORTED collapse (EXACT path only): only the identity placement is
             // evaluated (all placements are the same wallet, or with a trunk key
             // the same `seatings`). On the over-supply path the generator already

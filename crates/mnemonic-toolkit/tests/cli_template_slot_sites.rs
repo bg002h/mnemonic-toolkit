@@ -1,0 +1,233 @@
+//! Review of pull request 367, I-1 and I-2. A `sortedmulti` template whose
+//! slots use different paths after the key (`/<0;1>/*` and `/<2;3>/*`) is NOT
+//! order-independent: another key at a slot is another wallet. And the template
+//! form's refusal of a nested `sortedmulti()` gives no advice that then fails.
+//! Addresses are held against rust-miniscript's own derivation of the
+//! descriptor given to `bundle`.
+
+use assert_cmd::Command;
+use bip39::Mnemonic;
+use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
+use bitcoin::secp256k1::Secp256k1;
+use miniscript::{Descriptor, DescriptorPublicKey};
+use std::str::FromStr;
+
+const OWN: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const OTHER: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+const THIRD: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
+const PATH: &str = "48'/1'/0'/2'";
+
+/// The signet key of `phrase` with its origin, as a descriptor writes it.
+fn key(phrase: &str) -> String {
+    let secp = Secp256k1::new();
+    let seed = Mnemonic::parse(phrase).unwrap().to_seed("");
+    let master = Xpriv::new_master(bitcoin::NetworkKind::Test, &seed).unwrap();
+    let child = master
+        .derive_priv(&secp, &DerivationPath::from_str(PATH).unwrap())
+        .unwrap();
+    let xpub = Xpub::from_priv(&secp, &child);
+    format!("[{}/{PATH}]{xpub}", master.fingerprint(&secp))
+}
+
+fn run(args: &[String]) -> (i32, String, String) {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .arg("--allow-argv-secret")
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+/// The first two receive addresses of `descriptor`.
+fn receive(descriptor: &str) -> Vec<String> {
+    let secp = Secp256k1::new();
+    let d = Descriptor::<DescriptorPublicKey>::from_str(descriptor).unwrap();
+    let chain = d.into_single_descriptors().unwrap().remove(0);
+    (0..2)
+        .map(|i| {
+            chain
+                .derive_at_index(i)
+                .unwrap()
+                .derived_descriptor(&secp)
+                .address(bitcoin::Network::Signet)
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+/// `bundle --md1-form template`: the md1 cards, the key cards by slot, stderr.
+fn template(descriptor: &str) -> (Vec<String>, Vec<Vec<String>>, String) {
+    let args = [
+        "bundle",
+        "--network",
+        "signet",
+        "--md1-form",
+        "template",
+        "--json",
+        "--descriptor",
+        descriptor,
+    ];
+    let (code, stdout, stderr) = run(&args.map(String::from));
+    assert_eq!(code, 0, "{descriptor}: {stderr}");
+    let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let list = |v: &serde_json::Value| -> Vec<String> {
+        let cards = v.as_array().unwrap().iter();
+        cards.map(|c| c.as_str().unwrap().to_string()).collect()
+    };
+    let mk1 = v["mk1"].as_array().unwrap().iter().map(list).collect();
+    (list(&v["md1"]), mk1, stderr)
+}
+
+/// `restore` of the template with the OWN seed and `extra`: exit code, the
+/// addresses shown, stderr.
+fn restore(md1: &[String], extra: &[String]) -> (i32, Vec<String>, String) {
+    let mut args = ["restore", "--network", "signet", "--count", "2", "--json"]
+        .map(String::from)
+        .to_vec();
+    args.extend(["--from".into(), format!("phrase={OWN}")]);
+    for card in md1 {
+        args.extend(["--md1".into(), card.clone()]);
+    }
+    args.extend_from_slice(extra);
+    let (code, stdout, stderr) = run(&args);
+    let shown = serde_json::from_str::<serde_json::Value>(&stdout)
+        .ok()
+        .and_then(|v| {
+            let rows = v["wallets"][0]["first_addresses"].as_array()?.iter();
+            rows.map(|a| {
+                let text = a.as_str().or_else(|| a["address"].as_str());
+                text.map(String::from)
+            })
+            .collect()
+        })
+        .unwrap_or_default();
+    (code, shown, stderr)
+}
+
+/// `--cosigner` for each chunk of a key card, at `slot` (or at none).
+fn cosigner(card: &[String], slot: Option<usize>) -> Vec<String> {
+    let at = slot.map_or(String::new(), |i| format!("@{i}="));
+    card.iter()
+        .flat_map(|c| ["--cosigner".to_string(), format!("{at}{c}")])
+        .collect()
+}
+
+const SCRIPTS: [(&str, &str); 2] = [
+    ("wsh(sortedmulti(2,", "))"),
+    ("sh(wsh(sortedmulti(2,", ")))"),
+];
+
+/// I-1, `bundle`: the note that any order gives the wallet is false here, and a
+/// holder who followed it (`--cosigner @0=` for the key of `@1`) got another
+/// wallet's addresses. Where the slots' paths agree the note still stands.
+#[test]
+fn a_swapped_cosigner_is_another_wallet_and_bundle_does_not_deny_it() {
+    let (own, other) = (key(OWN), key(OTHER));
+    for (head, tail) in SCRIPTS {
+        let wallet = format!("{head}{own}/<0;1>/*,{other}/<2;3>/*{tail}");
+        let swapped = format!("{head}{other}/<0;1>/*,{own}/<2;3>/*{tail}");
+        let (md1, mk1, stderr) = template(&wallet);
+        assert!(!stderr.contains("ORDER-INDEPENDENT"), "{head}: {stderr}");
+        assert!(stderr.contains("ORDER-DEPENDENT"), "{head}: {stderr}");
+
+        let (code, right, stderr) = restore(&md1, &cosigner(&mk1[1], Some(1)));
+        assert_eq!((code, right), (0, receive(&wallet)), "{head}: {stderr}");
+        let (code, wrong, stderr) = restore(&md1, &cosigner(&mk1[1], Some(0)));
+        assert_eq!((code, &wrong), (0, &receive(&swapped)), "{head}: {stderr}");
+        assert_ne!(wrong, receive(&wallet), "{head}");
+        assert!(stderr.contains("WITHOUT verifying"), "{head}: {stderr}");
+
+        let same = format!("{head}{own}/<0;1>/*,{other}/<0;1>/*{tail}");
+        let (_, _, stderr) = template(&same);
+        assert!(stderr.contains("ORDER-INDEPENDENT"), "{head}: {stderr}");
+    }
+}
+
+/// I-1, `restore`: the wallet's own address finds it in every order of the
+/// keys, with two slots at two paths, and with three of which two share one.
+#[test]
+fn an_address_search_finds_the_wallet_in_every_key_order() {
+    let keys = [OWN, OTHER, THIRD].map(|p| (p, key(p)));
+    let two = [[0, 1], [1, 0]].map(|o| (o.to_vec(), vec!["<0;1>", "<2;3>"]));
+    let three = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ]
+    .map(|o| (o.to_vec(), vec!["<0;1>", "<0;1>", "<2;3>"]));
+    let mut missed = Vec::new();
+    for (order, sites) in two.into_iter().chain(three) {
+        for (head, tail) in SCRIPTS {
+            let seats: Vec<String> = order
+                .iter()
+                .zip(&sites)
+                .map(|(k, site)| format!("{}/{site}/*", keys[*k].1))
+                .collect();
+            let wallet = format!("{head}{}{tail}", seats.join(","));
+            let (md1, mk1, _) = template(&wallet);
+            let mut extra: Vec<String> = order
+                .iter()
+                .zip(&mk1)
+                .filter(|(k, _)| keys[**k].0 != OWN)
+                .flat_map(|(_, card)| cosigner(card, None))
+                .collect();
+            let addresses = receive(&wallet);
+            extra.extend(["--search-address".into(), addresses[0].clone()]);
+            let (code, shown, stderr) = restore(&md1, &extra);
+            if (code, &shown) != (0, &addresses) {
+                missed.push(format!(
+                    "{head} {order:?}: exit {code}, {shown:?}: {stderr}"
+                ));
+            }
+        }
+    }
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+}
+
+/// I-2: both forms refuse a nested `sortedmulti()` with one text, and a form
+/// that a refusal names is one that makes the cards.
+#[test]
+fn a_nested_sortedmulti_refusal_names_no_form_that_refuses_too() {
+    let (own, other, third) = (key(OWN), key(OTHER), key(THIRD));
+    let descriptor = format!(
+        "wsh(or_i(sortedmulti(2,{own}/<0;1>/*,{other}/<0;1>/*),\
+         and_v(v:pkh({third}/<0;1>/*),older(1000))))"
+    );
+    let form = |form: &str| {
+        let args = [
+            "bundle",
+            "--network",
+            "signet",
+            "--md1-form",
+            form,
+            "--descriptor",
+            &descriptor,
+        ];
+        run(&args.map(String::from))
+    };
+    let (code, stdout, refusal) = form("template");
+    assert_eq!((code, stdout.as_str()), (2, ""), "{refusal}");
+    if let Some((_, advice)) = refusal.rsplit_once("--md1-form=") {
+        let named = advice.split_whitespace().next().unwrap();
+        let (code, _, stderr) = form(named);
+        assert_eq!(code, 0, "the refusal names {named}, which says: {stderr}");
+    }
+    let (code, stdout, policy) = form("policy");
+    assert_eq!((code, stdout.as_str()), (2, ""), "{policy}");
+    let said = |text: &str| -> Vec<String> {
+        let lines = text.lines().filter(|l| l.starts_with("error:"));
+        lines.map(String::from).collect()
+    };
+    assert_eq!(said(&refusal), said(&policy));
+    assert!(refusal.contains("every seed"), "{refusal}");
+}
