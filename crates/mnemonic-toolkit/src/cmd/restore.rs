@@ -795,6 +795,13 @@ pub fn run<R: Read, W: Write, E: Write>(
         return run_multisig(args, stdin, stdout, stderr);
     }
 
+    if !args.cosigner.is_empty() {
+        return Err(usage(
+            "--cosigner requires --md1: without the wallet card, restore shows the single-signature \
+             wallets of the --from seed, not the wallet it shares with that key. Give the \
+             wallet's md1 card with --md1, or drop --cosigner for the single-signature wallets",
+        ));
+    }
     reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     reject_unused_search_address(args.search_address.as_deref())?;
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present

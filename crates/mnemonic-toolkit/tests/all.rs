@@ -201,6 +201,7 @@ mod cli_repair_mt1;
 mod cli_repair_parity;
 mod cli_repair_unsupported_version;
 mod cli_restore;
+mod cli_restore_cosigner_alone;
 mod cli_restore_from_xpub_is_invalid;
 mod cli_restore_md1_template;
 mod cli_restore_md1_template_cycle13b;
