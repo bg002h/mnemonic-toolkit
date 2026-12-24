@@ -120,11 +120,12 @@ install root: /home/user/.cargo (binaries in /home/user/.cargo/bin)
 platform: linux-x86_64-gnu
 source: pinned GitHub release binaries, sha256-verified
 
-NOTE: md 0.25.0 and me 0.16.0 do not read md1 cards made by earlier releases.
-      Keep those cards: mnemonic 0.112.0 still reads them. This installer replaces
-      the programs in /home/user/.cargo/bin. To keep an earlier md or me, leave it
-      out (--exclude md,me) or install into another folder (--root DIR). Earlier
-      releases also stay on their GitHub release pages.
+NOTE: mnemonic 0.113.0, md 0.25.0 and me 0.16.0 do not read md1 cards made by
+      earlier releases. Keep those cards, and keep the earlier programs until new
+      cards are made and checked. This installer replaces the programs in
+      /home/user/.cargo/bin. To keep the earlier ones, leave them out
+      (--exclude mnemonic,md,me) or install into another folder (--root DIR).
+      Earlier releases also stay on their GitHub release pages.
 NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet.
       It cannot read the md1 cards, and it does not refuse the mr1 cards but counts
       each chunk of a split card as a separate card, so do not load new mr1 cards on it.

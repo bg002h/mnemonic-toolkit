@@ -24,11 +24,13 @@ the 0.25.0 the installer pins) and lack flags it describes.
 
 This is the recommended path. It needs no Rust toolchain.
 
-**If you hold `md1` cards made by earlier releases, read this first.** `md`
-0.25.0 and `me` 0.16.0 do not read them, and the installer replaces the programs
-in place. `mnemonic` 0.112.0 still reads those cards. To keep the `md` and `me`
-you have, put `--exclude md,me,mnemonic-gui` where the command below has
-`--no-gui`, or add `--root DIR` to install into another folder. No released SeedHammer II
+**If you hold `md1` cards made by earlier releases, read this first.**
+`mnemonic` 0.113.0, `md` 0.25.0 and `me` 0.16.0 do not read them. Keep those
+cards, and keep the earlier programs until new cards are made and checked. The
+installer replaces the programs in place. To keep the earlier ones, put
+`--exclude mnemonic,md,me,mnemonic-gui` where the command below has `--no-gui`,
+or add `--root DIR` to install into another folder. Earlier releases also stay
+on their GitHub release pages. No released SeedHammer II
 firmware supports the new `md1` and `mr1` cards yet. It cannot read the `md1`
 cards, and it does not refuse the `mr1` cards but counts each chunk of a split
 card as a separate card, so do not load new `mr1` cards on it.
