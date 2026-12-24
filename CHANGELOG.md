@@ -8,7 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
-- **`scripts/install.sh` installs `mnemonic-gui-v0.73.0`** (was v0.72.0). Its pins are the releases the installer already installs. `first_signed` is unchanged. The GUI manual, the manual's `mt` chapter and the Examples golden move with it, and the `manual-gui` workflow's install lines move to the new tags (CI change).
+- **`scripts/install.sh` installs `mnemonic-gui-v0.73.0`** (was v0.72.0). Its pins are the releases the installer installed before this one. `first_signed` is unchanged. The GUI manual, the manual's `mt` chapter and the Examples golden move with it, and the `manual-gui` workflow's install lines move to the new tags (CI change).
+- **`scripts/install.sh` installs `mt-cli-v0.5.0`** (was v0.4.0). `first_signed` is unchanged.
 - **Changed: `verify-bundle` refuses an `md1` card of another version before its check rows**, with exit 2 and nothing on stdout; before, it failed the `md1_decode` row and printed `result: mismatch`. `--bundle-json` is the same.
 - **A `note:` line follows every refusal of an `md1` version**, saying that the card is not to be thrown away and, for the versions cards of earlier releases show, that `mnemonic` 0.112.0 and `md` 0.24.0 read them. `repair --json` gives it as `not_a_card.note`.
 - **The `verify-bundle` mismatch texts name the options compared with**, not a card. The closing `note:` lists the network, scheme or descriptor of the run; the `md1_xpub_match` and `md1_origin_match` details are reworded. Exit codes and the other rows are unchanged.
