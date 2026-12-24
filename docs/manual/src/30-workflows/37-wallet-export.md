@@ -196,7 +196,10 @@ type's *public* account xpub with `convert`, then bind it with
 key and never reaches `export-wallet`, so the watch-only boundary holds.
 
 The master fingerprint identifies the master key independent of the
-derivation path, so it is the same for all four types — derive it once:
+derivation path, so it is the same for all four types — derive it once.
+If the wallet has a BIP-39 passphrase, put it in an environment variable and
+add `--passphrase @env:VAR` to every `convert` line: without it, the keys and
+the fingerprint are another wallet's.
 
 ```sh
 read -rs PHRASE
@@ -296,7 +299,8 @@ The most direct form binds an account xpub straight to a template. Add
 `--slot @N.fingerprint=<mfp>` for a real key origin — without it the
 origin defaults to the all-zeros `[00000000/…]` placeholder and `export-wallet` prints a warning naming that key (derive the
 master fingerprint once with `convert`, exactly as in the four-types
-recipe above):
+recipe above, and with `--passphrase @env:VAR` if the wallet has a BIP-39
+passphrase):
 
 ```sh
 read -rs PHRASE

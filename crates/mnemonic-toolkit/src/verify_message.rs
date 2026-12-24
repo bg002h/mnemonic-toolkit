@@ -248,7 +248,7 @@ fn bip322_witness(body: &str) -> Result<bitcoin::Witness, ToolkitError> {
 fn bip322_coverage(addr: &Address, witness: &bitcoin::Witness) -> Coverage {
     use bitcoin::address::AddressData;
     use bitcoin::hashes::{hash160, sha256, Hash};
-    use bitcoin::{Script, ScriptBuf, WScriptHash};
+    use bitcoin::{Script, ScriptBuf, WPubkeyHash, WScriptHash};
 
     let last = witness.last().unwrap_or_default();
     match addr.to_address_data() {
@@ -260,6 +260,11 @@ fn bip322_coverage(addr: &Address, witness: &bitcoin::Witness) -> Coverage {
             let program = ScriptBuf::new_p2wsh(&WScriptHash::hash(last));
             if witness.len() != 1 && program.script_hash() == script_hash {
                 return Coverage::NotChecked(SCRIPT);
+            }
+            // P2WPKH inside P2SH, with a key the crate does not check.
+            let program = ScriptBuf::new_p2wpkh(&WPubkeyHash::hash(last));
+            if witness.len() == 2 && last.len() == 65 && program.script_hash() == script_hash {
+                return Coverage::NotChecked(UNCOMPRESSED);
             }
             Coverage::Checked
         }

@@ -363,3 +363,18 @@ fn unreadable_signature_is_an_error_not_invalid() {
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
     assert!(err.contains("not checked: "), "{err}");
 }
+
+/// The spender of a P2SH-P2WPKH address with an UNCOMPRESSED key signed this
+/// (test key 0x1111). BIP-322 has no rule against such a key and the tool does
+/// not check it: that is "not checked", as for P2WPKH, and never INVALID.
+#[test]
+fn an_uncompressed_key_behind_p2sh_is_not_checked() {
+    let address = "2MtGWxysodhvKveutQkVKWH4HjMxFTt7vTe";
+    let sig = "smpAkgwRQIhAJ6y36po4AK/eR5woHc+nKdphkeuNP0zkdwo4NLZZl4XAiBMuUkSg8x2j7TEfc8NUNMCwic5DqoZHnzBp6JyeeOJ5wFBBHWSqrXUNhjdoT+6ceOZPNdRenEtPaSWZMBu4b09H3CvVU7od690KE1awK7xzPqKsnqSIq6XehtFfXnThhbqpBA=";
+    let (code, out, err) = check(address, "Hello World", sig);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("its key is uncompressed"), "{err}");
+    // Another address: the key is not the one it commits to.
+    let (code, out, _) = check(P2SH_ADDR, "Hello World", sig);
+    assert_eq!(code, 1, "{out}");
+}

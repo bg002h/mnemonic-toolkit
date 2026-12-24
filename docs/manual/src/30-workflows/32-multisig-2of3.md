@@ -212,7 +212,10 @@ their own air-gapped device:
 
    Output is the cosigner's xpub at the multisig derivation path and
    their master fingerprint. The phrase is read from stdin
-   (`--from phrase=-`); a phrase on the command line is refused.
+   (`--from phrase=-`); a phrase on the command line is refused. A
+   cosigner with a BIP-39 passphrase puts it in an environment variable
+   and adds `--passphrase @env:VAR`: without it, the xpub and the
+   fingerprint are another wallet's.
 
 2. **On the coordinator's machine**, with only the three xpubs (no
    secrets), run:

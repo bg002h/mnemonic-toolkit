@@ -248,3 +248,30 @@ fn imported_own_fingerprint_origin_warns_and_makes_no_cards() {
         assert_eq!(err.contains(&own), warned, "{err}");
     }
 }
+
+/// The refusal names a command for the seed. A wallet with a BIP-39 passphrase
+/// has another master fingerprint: the text must say so, and its command, run
+/// with what it says to add, gives the number of that wallet.
+#[test]
+fn the_advice_covers_a_wallet_with_a_passphrase() {
+    let (_, err, code) = to_fingerprint(&format!("xpub={ACCOUNT}"), &["--to", "fingerprint"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains(
+            "--scheme bip84 (for a wallet with a BIP-39 passphrase add --passphrase @env:VAR"
+        ),
+        "{err}"
+    );
+    let a = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .env("VAR", "TREZOR")
+        .args(
+            "convert --from phrase=- --to fingerprint --scheme bip84 --passphrase @env:VAR"
+                .split(' '),
+        )
+        .write_stdin(PHRASE)
+        .assert()
+        .success();
+    let out = String::from_utf8(a.get_output().stdout.clone()).unwrap();
+    assert_eq!(out, "fingerprint: b4e3f5ed\n");
+}

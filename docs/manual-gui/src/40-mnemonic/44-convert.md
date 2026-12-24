@@ -252,7 +252,8 @@ Emit a WIF single private key.
 Emit an 8-hex-character master fingerprint. From an `xpub` or `xprv`
 this works for the master key only: a key below the master is refused
 (exit 2), because its own fingerprint is not the master's. Take the
-master fingerprint from the signer, or from the seed.
+master fingerprint from the signer, or from the seed (with the
+wallet's BIP-39 passphrase, if it has one).
 
 ### `path` {#mnemonic-convert-to-path}
 

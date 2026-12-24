@@ -13,7 +13,8 @@ use miniscript::ForEachKey;
 
 /// How to get the master fingerprint.
 const TAKE_IT_FROM: &str = "Take the master fingerprint from the signer, or from the seed: \
-    mnemonic convert --from phrase=- --to fingerprint --scheme bip84";
+    mnemonic convert --from phrase=- --to fingerprint --scheme bip84 (for a wallet with a BIP-39 \
+    passphrase add --passphrase @env:VAR: without it the number is another wallet's)";
 
 /// The master fingerprint that `key` can prove: its own, if it is the master
 /// key. Any key below the master is refused; the text says what the key's own

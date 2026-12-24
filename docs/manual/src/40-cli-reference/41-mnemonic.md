@@ -540,7 +540,8 @@ this key's own fingerprint: no signer finds its key by it. …`. `bundle`,
 `export-wallet --from-import-json`, show the wallet as its file has it and
 print the same sentence as a `warning:`. The addresses of such a wallet are
 right, but its cards name no signer: make them again with the master
-fingerprint.
+fingerprint. The command that the sentence ends with needs the wallet's BIP-39
+passphrase too, if it has one (`--passphrase @env:VAR`).
 
 One exception to both rows: `--self-check` runs after the cards are
 written, so a self-check failure leaves them on stdout (or in the
