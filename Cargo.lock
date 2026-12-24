@@ -732,9 +732,9 @@ dependencies = [
 
 [[package]]
 name = "mnemonic-io-lib"
-version = "0.1.5"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "538140eb6e130ca135ddf4848c3fb0f47431d07d3d330be1001c15201263b2b7"
+checksum = "d93b5b3b4ecffffba3073f0ab02cf89607ce1363ef6315fe28e45526f1d7cf72"
 
 [[package]]
 name = "mnemonic-toolkit"
