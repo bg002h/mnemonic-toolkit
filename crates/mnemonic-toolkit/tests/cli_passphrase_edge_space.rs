@@ -105,6 +105,22 @@ fn making_verbs_refuse_an_edge_space_before_a_line_end() {
     assert_eq!(o.status.code(), Some(0), "{:?}", o.stderr);
 }
 
+/// "Begins or ends with ... a byte-order mark": the end counts as the start does.
+#[test]
+fn making_verbs_refuse_a_byte_order_mark_at_the_end() {
+    for stdin in ["TREZOR\u{feff}\n", "TREZOR \u{feff}\n", "TREZOR\u{feff} \n"] {
+        let o = run(BUNDLE, &["--passphrase-stdin"], "", stdin);
+        refused(stdin, &o, "stdin", EDGE);
+    }
+    let o = run(BUNDLE, &["--passphrase-stdin"], "", "\u{feff}\u{feff}\n");
+    refused(
+        "only marks",
+        &o,
+        "stdin",
+        &format!("{ONLY}--passphrase-stdin."),
+    );
+}
+
 #[test]
 fn making_verbs_refuse_a_passphrase_of_spaces_only() {
     for verb in [BUNDLE, SPLIT] {

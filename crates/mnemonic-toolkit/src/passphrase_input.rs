@@ -336,16 +336,13 @@ pub(crate) fn refuse_edge_space(
     while let Some(s) = line.strip_suffix('\n') {
         line = s.strip_suffix('\r').unwrap_or(s);
     }
-    let kept = line
-        .strip_prefix('\u{feff}')
-        .unwrap_or(line)
-        .trim_matches(|c| {
-            matches!(
-                c,
-                '\t' | ' ' | '\u{a0}' | '\u{2000}'
-                    ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-            )
-        });
+    let kept = line.trim_matches(|c| {
+        matches!(
+            c,
+            '\t' | ' ' | '\u{a0}' | '\u{2000}'
+                ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        )
+    });
     if kept.len() == line.len() {
         return Ok(());
     }
