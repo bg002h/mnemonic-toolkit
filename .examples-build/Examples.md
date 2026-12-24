@@ -107,7 +107,7 @@ COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                     
 mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.113.1            mnemonic-0.113.1-x86_64-linux-musl.tar.gz
 md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.26.0   md-0.26.0-linux-amd64.tar.gz
 ms              ms-cli               (none)         ms-cli-v0.26.1                       ms-0.26.1-x86_64-linux-musl.tar.gz
-mk              mk-cli               (none)         mk-cli-v0.21.0                       mk-0.21.0-x86_64-linux-musl.tar.gz
+mk              mk-cli               (none)         mk-cli-v0.22.0                       mk-0.22.0-x86_64-linux-musl.tar.gz
 mt              mt-cli               (none)         mt-cli-v0.5.0                        mt-0.5.0-x86_64-linux-musl.tar.gz
 me              mnemonic-engrave     (none)         v0.16.0                              mnemonic-engrave-v0.16.0-linux-musl-amd64.tar.gz
 mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.73.1                 mnemonic-gui-v0.73.1-x86_64-linux.tar.gz
@@ -151,11 +151,11 @@ install  ms (release ms-cli-v0.26.1: ms-0.26.1-x86_64-linux-musl.tar.gz)
   [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.26.1'
   [dry-run] install /home/user/.cargo/bin/ms
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/ms" gen-man --out "/home/user/.local/share/man/man1"
-install  mk (release mk-cli-v0.21.0: mk-0.21.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.21.0/mk-0.21.0-x86_64-linux-musl.tar.gz
+install  mk (release mk-cli-v0.22.0: mk-0.22.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.22.0/mk-0.22.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.21.0'
+  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.22.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
 install  mt (release mt-cli-v0.5.0: mt-0.5.0-x86_64-linux-musl.tar.gz)

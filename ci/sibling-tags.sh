@@ -37,8 +37,8 @@ lookup() {
       ;;
     mk)
       repo=mnemonic-key pkg=mk-cli
-      tag=mk-cli-v0.21.0
-      commit=ff3bebe6fb10b084a176a34b38dd38ca680aac9d
+      tag=mk-cli-v0.22.0
+      commit=dfa7a349f2b9eb0b7d9cc6070ca999d241d54bfe
       ;;
     ms)
       repo=mnemonic-secret pkg=ms-cli

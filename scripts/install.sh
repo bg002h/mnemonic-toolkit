@@ -59,7 +59,7 @@ component_info() {
             echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.26.1|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.21.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.22.0|mk|"
             ;;
         mt)
             echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.5.0|mt|"
@@ -207,7 +207,7 @@ trusted_keys() {
 # release that publishes a .minisig while its entry is empty or above the pin
 # (otherwise a stripped signature on it would pass as "unsigned"). ms 0.20.2
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
-# first signed mk release, and the pinned mk 0.21.0 is signed too.
+# first signed mk release, and the pinned mk 0.22.0 is signed too.
 # mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
 # the release; 0.63.0 and earlier carry none), and the pinned 0.73.1 is signed.
 # mt 0.1.1 is the first signed mt release (0.1.0 has no .minisig); every me

@@ -11,11 +11,11 @@ TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXX
 trap 'rm -r -- "$TMP"' EXIT
 
 MD_C=7a8fb7fe85c190d5b95e201a186c7cb8f8182f42
-MK_C=ff3bebe6fb10b084a176a34b38dd38ca680aac9d
+MK_C=dfa7a349f2b9eb0b7d9cc6070ca999d241d54bfe
 MS_C=8f6b0dfe51a697cef95fb6475622609935a1c8b2
 BAD=0000000000000000000000000000000000000000
 MD_T=descriptor-mnemonic-md-cli-v0.26.0
-MK_T=mk-cli-v0.21.0
+MK_T=mk-cli-v0.22.0
 MS_T=ms-cli-v0.26.1
 
 # The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
@@ -78,7 +78,7 @@ line() { # pkg version repo tag commit
   printf '"%s %s (git+https://github.com/bg002h/%s?tag=%s#%s)" = ["x"]' "$@"
 }
 MD_L=$(line md-cli 0.26.0 descriptor-mnemonic "$MD_T" "$MD_C")
-MK_L=$(line mk-cli 0.21.0 mnemonic-key "$MK_T" "$MK_C")
+MK_L=$(line mk-cli 0.22.0 mnemonic-key "$MK_T" "$MK_C")
 MS_L=$(line ms-cli 0.26.1 mnemonic-secret "$MS_T" "$MS_C")
 
 row before_all_tags_on_their_commits 0 before "$MD_C" "$MK_C" "$MS_C" mk md ms

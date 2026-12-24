@@ -1,5 +1,7 @@
 # `mk` (mk-cli) reference
 
+<!-- cspell:ignore mkfifo -->
+
 The standalone CLI for the mk1 format (mnemonic-key / mk-codec).
 Ten subcommands. Most users will use `mnemonic bundle` and
 `mnemonic verify-bundle` instead; `mk` is for direct key-card
@@ -9,7 +11,7 @@ integrating mk1 into a non-toolkit pipeline.
 
 `mk-cli` ships in the `bg002h/mnemonic-key` repo as a separate
 binary alongside the `mk-codec` library; install with
-`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.21.0 mk-cli`.
+`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.22.0 mk-cli`.
 
 Every subcommand below accepts `--help` (`-h`) for inline help.
 
@@ -39,8 +41,9 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set`. `-` reads stdin; a file named `-` is `./-`. |
 | `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
-| `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it |
+| `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it. From mk-cli v0.22.0, a FIFO another user owns, a FIFO of your own that gives group or other any access (make one with `mkfifo -m 600`), and a character device that neither you nor root owns are refused (exit `32`) |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
+| `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time (mk-cli v0.22.0; see [below](#mk-coin-type)) |
 | `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. Rarely needed: since mk-codec 0.5.0 the derived default is already deterministic, so re-encoding a card reproduces its strings byte for byte. |
 | `--group-size <N>` | group each mk1 string on stdout every N characters, for hand engraving (default `0` = unbroken). `--out` receives the same bytes; `--json` stays unbroken. Separator-stripping on intake means grouped and unbroken cards both re-ingest on `decode`/`verify`/etc. |
 | `--separator <space>` | the separator for `--group-size`: `space` (keyword, the default) or the literal `" "`. Whitespace only: `hyphen` and `comma` (and the literals `-` and `,`) are refused (exit 64); a card already grouped with them still decodes |
@@ -123,6 +126,35 @@ supplied and the prefix's implied script type contradicts it (for
 example a `zpub` with an `m/49'/…` path), `mk` refuses the input with
 an `InvalidInput` error (exit 2) and an actionable message naming the
 expected path and the alternative prefix to use.
+
+### A path of the other network {#mk-coin-type}
+
+From mk-cli v0.22.0, `mk encode` refuses (exit 8, no card is made) an origin
+path whose coin type disagrees with its key: a mainnet key (`xpub`) at a
+test-network path (coin type `1h`), or a test-network key (`tpub`) at a
+mainnet path (`0h`). With `--keys`, every such record is named, one
+`error:` line each. For example:
+
+```sh
+mk encode \
+  --xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V \
+  --origin-fingerprint 73c5da0a \
+  --origin-path "m/84'/1'/0'" \
+  --policy-id-stub deadbeef
+```
+
+prints, on stderr:
+
+```text
+error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If this wallet already exists, first look up the path of the key with fingerprint 73c5da0a in the wallet's own software. If it shows another path, rerun with the key and the path it shows, without the flag. If it shows m/84h/1h/0h and the wallet is on mainnet, change neither key nor path (another path is another wallet): add --accept-coin-type-mismatch; the output is then for mainnet and this warning is printed every time. If the wallet, old or new, is for a test network, export the key again at m/84h/1h/0h with its signer set to a test network (a tpub), and rerun with that key. For a new wallet on mainnet, export the key again from its signer at the mainnet path (coin type 0h), and rerun with that key and that path.
+```
+
+With `--accept-coin-type-mismatch` the same command makes the card, keeps the
+path as written, and prints one warning for each such key:
+
+```text
+warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here.
+```
 
 ---
 
@@ -568,6 +600,7 @@ Use `-` as a positional argument to read one mk1 string per line from stdin.
 | `--range <A,B>` | inclusive index range `A..=B`, at most 1000000 indices; conflicts with `--count` |
 | `--chain <WHICH>` | `receive` (default) \| `change` \| `both` |
 | `--network <NET>` | `mainnet` \| `testnet` \| `signet` \| `regtest`; defaults to the xpub's version bytes and must agree with its network kind |
+| `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time (mk-cli v0.22.0). Without it such a card is refused, exit 8 |
 | `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
 
@@ -593,6 +626,23 @@ JSON mode (here with `--count 2`):
 
 ```{.json include="44-mk-address-json.out"}
 ```
+
+**A card whose path is of the other network (mk-cli v0.22.0).** When the
+card's coin type disagrees with its key, `mk address` prints no address and
+exits 8. For the card that the `--accept-coin-type-mismatch` example
+[above](#mk-coin-type) makes:
+
+```sh
+mk address \
+  mk1qpuwknpqqsqaatd7aaeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdqrx0dk97e2up3x \
+  mk1qpuwknpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n03660cpqdlg4k0ayk55r
+```
+
+```text
+error: network mismatch (coin type): the mk1 card's path m/84h/1h/0h is a test-network path (coin type 1h), but the mk1 card is a mainnet key (xpub). Nothing was written. If this wallet already exists, first look up the path of the key with fingerprint 73c5da0a in the wallet's own software. If it shows another path, make the mk1 card again with the key and the path it shows. If it shows m/84h/1h/0h and the wallet is on mainnet, change neither key nor path (another path is another wallet): add --accept-coin-type-mismatch; the output is then for mainnet and this warning is printed every time. If the wallet, old or new, is for a test network, export the key again at m/84h/1h/0h with its signer set to a test network (a tpub), and make the mk1 card again from that key. For a new wallet on mainnet, export the key again from its signer at the mainnet path (coin type 0h), and make the mk1 card again from that key, with that path.
+```
+
+`mk decode`, `mk inspect` and `mk derive` read such a card as before.
 
 ---
 
@@ -678,7 +728,7 @@ codes 1 to 63 are sums of the bits below.
 | 0 | Success. |
 | 1 | A check said no: `mk verify` content mismatch with an expected-* flag, a key that is not a cosigner of the policy, an origin that contradicts its policy, a `--keys` batch membership failure. |
 | 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode, a bad stub, fingerprint, origin path or SLIP-132 xpub (from mk-cli v0.20.0, an unparsable `--xpub` or key-record xpub is refused with the fixed text `invalid xpub (not echoed). Supply an extended public key exported by the wallet.`, and none of its text, first characters or length is printed), a bad key record (a record without the `[fingerprint/path]xpub` shape is refused with its length in characters, but not its text), an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A private extended key gets its own refusal that says so; from mk-cli v0.20.0, no other bad `--xpub` text is echoed. |
-| 8 | Refused: an output file that is also an input, or a card of the other network given to `address`. |
+| 8 | Refused: an output file that is also an input, a card of the other network given to `address` (`--network` disagrees with its xpub), or, in `encode` and `address`, a path whose coin type disagrees with its key (`--accept-coin-type-mismatch` goes on). |
 | 16 | A BCH correction was applied and the corrected value used: `mk repair`, and also `decode`, `verify`, `inspect`, `address` and `derive` on a damaged card (re-engrave it). |
 | 18 | `16 + 2`: a corrected card that is still invalid for the verb, for example one that fails validation (`mk repair` prints it with an error line). |
 | 22 | `16 + 4 + 2`: `mk repair` corrected a string that is not a card — a single (not chunked) string that does not decode, or a chunk whose header does not parse; it is printed. |
