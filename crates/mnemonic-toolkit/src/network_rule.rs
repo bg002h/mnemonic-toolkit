@@ -924,11 +924,11 @@ pub mod texts {
     /// TX-R.
     pub const R: &str = "warning: This rehearsal used your real seeds. Everything it engraved or printed from them is as secret as your real kit: destroy it, do not discard it.";
 
-    /// TX-V (verify-bundle cause line).
-    pub fn v(run: RunNet) -> String {
+    /// TX-V (verify-bundle mismatch note). `options` names the wallet the
+    /// run described: the network and its scheme flags or descriptor.
+    pub fn v(options: &str) -> String {
         format!(
-            "note: every mismatch above is a coin-type or key-version row: the bundle may be for another network than --network {}; rerun with the network the bundle was made for.",
-            run.name()
+            "note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe ({options}). If the bundle was made with other options, rerun with those. Keep the cards."
         )
     }
 }
@@ -1861,7 +1861,7 @@ mod tests {
         assert_eq!(texts::N, "warning: nothing here names a network and no --network was given: read as mainnet. For a signet, testnet or regtest wallet, rerun with --network signet, --network testnet or --network regtest.");
         assert_eq!(texts::t(SIGNET, "descriptor"), "warning: this run is on signet, a test network, because --network says so; this descriptor names no network. A wallet holding real bitcoin is read with --network mainnet.");
         assert_eq!(texts::R, "warning: This rehearsal used your real seeds. Everything it engraved or printed from them is as secret as your real kit: destroy it, do not discard it.");
-        assert_eq!(texts::v(MAINNET), "note: every mismatch above is a coin-type or key-version row: the bundle may be for another network than --network mainnet; rerun with the network the bundle was made for.");
+        assert_eq!(texts::v("--network mainnet, the descriptor given"), "note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (--network mainnet, the descriptor given). If the bundle was made with other options, rerun with those. Keep the cards.");
     }
 
     #[test]

@@ -166,7 +166,7 @@ pub fn encode(phrase: &str) -> Result<String, SeedqrError> {
             .join(" "),
     );
     Mnemonic::parse_in(Language::English, &*normalized)
-        .map_err(|e| SeedqrError::ChecksumFailure(e.to_string()))?;
+        .map_err(|e| SeedqrError::ChecksumFailure(crate::friendly::bip39_why(&e)))?;
 
     // Map each word to its index via linear search. The SeedQR digit string
     // IS the secret return-carrier; build it in Zeroizing scratch.
@@ -215,7 +215,7 @@ pub fn encode_compact(phrase: &str) -> Result<String, SeedqrError> {
             .join(" "),
     );
     let m = Mnemonic::parse_in(Language::English, &*normalized)
-        .map_err(|e| SeedqrError::ChecksumFailure(e.to_string()))?;
+        .map_err(|e| SeedqrError::ChecksumFailure(crate::friendly::bip39_why(&e)))?;
 
     // The raw BIP-39 entropy is the highest-value secret here; wrap before
     // hex-encoding so the byte buffer scrubs on drop.

@@ -1543,9 +1543,9 @@ fn bughunt_tk_39_singlesig_md1_with_other_usesite_or_script_does_not_pass() {
         }
         let row = check(&j, "md1_xpub_match");
         let want = if label == "script type pkh" {
-            "md1 reconstructs a DIFFERENT wallet — structural policy mismatch: policy tree (threshold/script-type/order)"
+            "md1 is not the wallet this run's options describe: policy tree (threshold/script-type/order)"
         } else {
-            "md1 reconstructs a DIFFERENT wallet — structural policy mismatch: use-site path (change-chain/multipath)"
+            "md1 is not the wallet this run's options describe: use-site path (change-chain/multipath)"
         };
         if code != Some(1)
             || j["result"] != "mismatch"

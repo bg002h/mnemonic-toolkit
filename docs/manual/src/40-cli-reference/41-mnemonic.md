@@ -1340,6 +1340,23 @@ positional with no recognised HRP is refused (exit 2) without being echoed. A
 `--md1`/`--mk1` value with the wrong HRP names that HRP only when it is a
 known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
 
+### A mismatch, and an `md1` card of another version
+
+A mismatch says that the cards and this run's options disagree. Check the
+scheme, the account and the network before you doubt a card. When only the
+key and path rows fail, a last `note:` line on stderr names the options the
+cards were compared with:
+
+```text
+note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (--network testnet, --scheme bip44, --account 0). If the bundle was made with other options, rerun with those. Keep the cards.
+```
+
+An `md1` card of another version (for example one made by an earlier
+release) is not compared at all: `verify-bundle` stops before the first row,
+with exit `2`, the refusal and its `note:` line (see [Strings of an unread
+version](#mnemonic-repair-md1-unreadable-version)). `--bundle-json` is the
+same.
+
 ### Non-representable use-site steps
 
 `verify-bundle` applies the same [use-site residue reject](#non-representable-use-site-steps)
@@ -2839,7 +2856,7 @@ stdout-replacement).
 |---|---|
 | Partial word count not in `{11, 14, 17, 20, 23}` | `final-word: got K words; expected one of [11, 14, 17, 20, 23] ...` |
 | Empty partial (0 words after `split_whitespace`) | `final-word: empty partial phrase; need 11/14/17/20/23 words ...` |
-| Unknown word at position I | `final-word: unknown BIP-39 word at position I (not in selected wordlist; did you pick the right --language?)` |
+| Unknown word | `final-word: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; did you pick the right --language?)` |
 | `--from` variant other than `phrase=` | `final-word --from only accepts phrase=<value> or phrase=-` |
 
 ### Advisories
@@ -2962,8 +2979,8 @@ Field order is part of the schema (SHA-pinned in
 | `combine --shares` < 2 | `seed-xor combine: --shares must be >= 2; got N` |
 | `combine --share` count mismatch vs `--shares` | `seed-xor combine: --shares N requires exactly N --share arguments; got K --share values for --shares N` |
 | `combine` mixed-length shares | `seed-xor combine: all shares must be the same word count; got mix of {K1, K2, ...}` |
-| `combine` share at position I has BIP-39 checksum failure | `seed-xor combine: share at position I has invalid BIP-39 checksum (...)` |
-| `combine` unknown word in share at position I | `seed-xor combine: share at position I: unknown BIP-39 word at index J ...` |
+| `combine` share number I has BIP-39 checksum failure | `seed-xor combine: share number I has invalid BIP-39 checksum (...)` |
+| `combine` unknown word in share number I | `seed-xor combine: share number I: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; ...)` |
 | `--from` or `--share` variant other than `phrase=` | `seed-xor only accepts phrase=<value> or phrase=-` |
 | Two or more `--share phrase=-` (multi-stdin) | `seed-xor combine: at most one --share value may be \`-\` (single stdin per invocation)` |
 
@@ -3765,7 +3782,7 @@ The two outputs match byte-for-byte.
 - `seedqr: decode: invalid word index N at position M (must be 0..=2047)`
 - `seedqr: decode: BIP-39 checksum failure: <bip39-crate-diagnostic>`
 - `seedqr: encode: invalid word count: N (only 12, 15, 18, 21, or 24 supported)`
-- `seedqr: encode: BIP-39 checksum failure: <bip39-crate-diagnostic>`
+- `seedqr: encode: BIP-39 checksum failure: <bip39-crate-diagnostic>` (an unknown word: `mnemonic contains an unknown word (word number N, counted from 1)`)
 - `seedqr encode only accepts phrase=<value> or phrase=-`
 
 ---
@@ -4530,7 +4547,9 @@ re-cutting; 32 a file or device failed.*
 
 A clean `md1` card of an earlier release also ends with `2`, with
 `md1 version N is not one this release reads (it reads 1)`. It is not
-damaged: **keep it**, and read it with the programs that made it.
+damaged: **keep it**, and read it with the programs that made it. A
+`note:` line says so (see [Strings of an unread
+version](#mnemonic-repair-md1-unreadable-version)).
 
 **Every group is decided before anything is printed.** A call that
 mixes kinds (`--ms1`, `--mk1` and `--md1` together) or several groups
@@ -4798,6 +4817,24 @@ An `md1` card of an earlier release is one of these. It is not a bad card:
 **keep it**, with the corrected strings, and read it with the programs that
 made it. This release has not checked the correction.
 
+After a refusal of an `md1` version, here and on every other command of
+`mnemonic`, one `note:` line follows on stderr. For the numbers cards of
+earlier releases show (4, 8, 9, 17, 20 and 24):
+
+```text
+note: md1 cards made by earlier releases show this version. That does not make the card bad: mnemonic 0.112.0 and md 0.24.0 read them. Keep the card, and one of those programs, until you have made a new card and checked it.
+```
+
+For any other number:
+
+```text
+note: this does not mean that the card is bad: another release may read it. Keep the card.
+```
+
+Under `--json`, `repair` gives the same text, without the `note:` head,
+as `not_a_card.note`; the note is still printed on stderr. An `ms1` or `mk1`
+version refusal has no note.
+
 Strings that need no correction are not "already valid": the refusal is
 given alone, nothing is printed on stdout, and the exit code is `2`.
 
@@ -4844,7 +4881,9 @@ standalone `ms repair --json` byte-matches this field's position.
 Three more fields follow `verdict`, each absent unless it applies, as
 `ms`, `md` and `mk repair --json` carry them:
 
-- `"not_a_card": {"kind": "<error kind>", "message": "<reason>"}` at
+- `"not_a_card": {"kind": "<error kind>", "message": "<reason>"}` (with a
+  third member, `"note"`, for an `md1` version refusal; see [Strings of an
+  unread version](#mnemonic-repair-md1-unreadable-version)) at
   exit `22`: the corrected string is not a card (`kind` names the
   codec's error, for example `IsShareNotSingleString` or
   `WireVersionMismatch`; `WireVersionMismatch` on an `md1` card of an

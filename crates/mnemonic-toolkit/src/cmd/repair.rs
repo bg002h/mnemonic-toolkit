@@ -1113,6 +1113,9 @@ pub fn run<R: Read, W: Write, E: Write>(
                     emit_repair_text(&outcome, stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {sentence}").ok();
+                if let Some(note) = repair::md1_version_note(&sentence) {
+                    writeln!(stderr, "note: {note}").ok();
+                }
                 // The first entry is the refused one; the rest of the group.
                 for n in outcome.not_a_card.iter().skip(1) {
                     writeln!(stderr, "repair: error: {}", n.message).ok();
@@ -1185,6 +1188,9 @@ pub fn run<R: Read, W: Write, E: Write>(
                     emit_indel_text(&[&c], stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {}", fault.sentence).ok();
+                if let Some(note) = repair::md1_version_note(&fault.sentence) {
+                    writeln!(stderr, "note: {note}").ok();
+                }
                 if kind == CardKind::Ms1 {
                     if let Some(line) = out_not_written.take() {
                         writeln!(stderr, "{line}").ok();
@@ -1365,6 +1371,9 @@ struct RepairJson<'a> {
 struct NotACardJson<'a> {
     kind: &'a str,
     message: &'a str,
+    /// The stderr note of an md1 wire-version refusal, without `note: `.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'static str>,
 }
 
 #[derive(serde::Serialize)]
@@ -1396,6 +1405,7 @@ fn emit_repair_json<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result
         not_a_card: outcome.not_a_card.first().map(|n| NotACardJson {
             kind: &n.kind,
             message: &n.message,
+            note: repair::md1_version_note(&n.message),
         }),
         incomplete: outcome.incomplete,
         share: outcome.share.map(|(threshold, index)| ShareJson {

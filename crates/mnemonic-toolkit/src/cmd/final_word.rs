@@ -142,8 +142,9 @@ fn map_final_word_error(e: FinalWordError) -> ToolkitError {
              (target = K+1 must be in {{12,15,18,21,24}})",
         )),
         FinalWordError::UnknownWord { position } => ToolkitError::BadInput(format!(
-            "final-word: unknown BIP-39 word at position {position} \
-             (not in selected wordlist; did you pick the right --language?)",
+            "final-word: unknown BIP-39 word: word number {} is not in the selected wordlist \
+             (counted from 1; did you pick the right --language?)",
+            position + 1,
         )),
     }
 }

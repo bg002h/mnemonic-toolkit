@@ -209,11 +209,20 @@ fn versioning_tk_repair_unread() {
             "{}",
             clean.stderr
         );
-        assert_eq!(
-            clean.stderr.lines().last(),
-            Some(format!("error: {sentence}").as_str()),
-            "{flag}"
-        );
+        // An md1 version refusal is followed by its note.
+        let mut want = format!("error: {sentence}");
+        if flag == "--md1" {
+            want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
+        }
+        // The last lines, whole: not a line that only ends with `want`.
+        let mut tail: Vec<&str> = clean
+            .stderr
+            .lines()
+            .rev()
+            .take(want.lines().count())
+            .collect();
+        tail.reverse();
+        assert_eq!(tail.join("\n"), want, "{flag}: {}", clean.stderr);
     }
     // With the search for an extra or a missing character, every call that
     // ends without a candidate says why the string is not read (R28).
@@ -225,11 +234,18 @@ fn versioning_tk_repair_unread() {
             "{args:?}\n{}",
             out.stderr
         );
-        assert_eq!(
-            out.stderr.lines().last(),
-            Some(format!("error: {sentence}").as_str()),
-            "{args:?}"
-        );
+        let mut want = format!("error: {sentence}");
+        if sentence.starts_with("md1 version ") {
+            want.push_str("\nnote: this does not mean that the card is bad: another release may read it. Keep the card.");
+        }
+        let mut tail: Vec<&str> = out
+            .stderr
+            .lines()
+            .rev()
+            .take(want.lines().count())
+            .collect();
+        tail.reverse();
+        assert_eq!(tail.join("\n"), want, "{args:?}: {}", out.stderr);
     };
     let dir = tempfile::tempdir().unwrap();
     let out_file = dir.path().join("out.txt");
@@ -1292,7 +1308,7 @@ fn versioning_verify_bundle_reads_a_single_md1() {
         );
         if args.contains(&"bip84") {
             assert!(
-                out.stdout.contains("card declares a DIFFERENT key origin"),
+                out.stdout.contains("the card's key origin is not the one"),
                 "{}",
                 out.stdout
             );

@@ -145,8 +145,8 @@ Field order is part of the schema (SHA-pinned via `tests/cli_seed_xor_json.rs` a
 | 3 | `combine --share` count mismatch vs `--shares` | 1 | `seed-xor combine: --shares N requires exactly N --share arguments; got K --share values for --shares N` |
 | 4 | `combine` mixed-length shares | 1 | `seed-xor combine: all shares must be the same word count; got mix of {K1, K2, ...}` |
 | 5 | `combine` mixed-language shares (one parses as english, another as spanish) | 1 | `seed-xor combine: all shares must use the same BIP-39 language; got mix of {L1, L2, ...}` |
-| 6 | `combine` share at position I has BIP-39 checksum failure | 1 | `seed-xor combine: share at position I has invalid BIP-39 checksum (not a parseable mnemonic in --language <L>)` |
-| 7 | `combine` unknown word in share at position I | 1 | (reuse `friendly_bip39` for `bip39::Error::UnknownWord`; prefix with `seed-xor combine: share at position I:`) |
+| 6 | `combine` share number I has BIP-39 checksum failure | 1 | `seed-xor combine: share number I has invalid BIP-39 checksum (not a parseable mnemonic in --language <L>)` |
+| 7 | `combine` unknown word in share number I | 1 | `seed-xor combine: share number I: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; did you pick the right --language?)` |
 | 8 | `--from` or `--share` variant other than `phrase=` | 1 | `seed-xor only accepts phrase=<value> or phrase=-` |
 | 9 | Two or more `--share phrase=-` slots (multi-stdin) | 1 | `seed-xor combine: at most one --share value may be `-` (single stdin per invocation)` |
 

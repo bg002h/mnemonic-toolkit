@@ -21,8 +21,8 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             n,
         ),
         bip39::Error::UnknownWord(idx) => format!(
-            "unknown BIP-39 word at position {} (not in selected wordlist; did you pick the right --language?)",
-            idx,
+            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; did you pick the right --language?)",
+            idx + 1,
         ),
         bip39::Error::InvalidChecksum => {
             "BIP-39 checksum failure (last word does not match the entropy)".to_string()
@@ -31,6 +31,18 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             "BIP-39 phrase parses under multiple wordlists; specify --language explicitly"
                 .to_string()
         }
+    }
+}
+
+/// The `bip39` crate's own text for a caller that puts its own beginning
+/// before it, with the word counted from 1 (the crate counts from 0).
+pub(crate) fn bip39_why(e: &bip39::Error) -> String {
+    match e {
+        bip39::Error::UnknownWord(idx) => format!(
+            "mnemonic contains an unknown word (word number {}, counted from 1)",
+            idx + 1,
+        ),
+        _ => e.to_string(),
     }
 }
 

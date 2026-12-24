@@ -169,7 +169,8 @@ pub(crate) fn apply_seed_overlay(
                     let mnemonic =
                         bip39::Mnemonic::parse_in(language.into(), &**phrase).map_err(|e| {
                             ToolkitError::BadInput(format!(
-                                "import-wallet: --slot @{i}.phrase=: BIP-39 parse error: {e}"
+                                "import-wallet: --slot @{i}.phrase=: BIP-39 parse error: {}",
+                                crate::friendly::bip39_why(&e)
                             ))
                         })?;
                     (Zeroizing::new(mnemonic.to_entropy()), language.into())

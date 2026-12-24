@@ -181,7 +181,7 @@ Reuse `ToolkitError::exit_code()`:
 |---|---|---|
 | 0 words / empty partial | 1 | `final-word: empty partial phrase; need 11/14/17/20/23 words for a target of 12/15/18/21/24` |
 | Word count not in {11,14,17,20,23} | 1 | `final-word: got K words; expected one of [11, 14, 17, 20, 23] (target = K+1 must be in {12,15,18,21,24})` |
-| Unknown word | 1 | `final-word: unknown BIP-39 word at position I (not in selected wordlist; did you pick the right --language?)` |
+| Unknown word | 1 | `final-word: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; did you pick the right --language?)` |
 | `--from` variant other than `phrase=` | 1 | `final-word --from only accepts phrase=<value> or phrase=-` (suffixed by `; got <node>=` at runtime) |
 
 ### §2.6 Advisories (stderr, non-fatal)

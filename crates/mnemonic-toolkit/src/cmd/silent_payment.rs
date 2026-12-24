@@ -196,7 +196,12 @@ fn resolve_master_xpriv<E: Write>(
     if s.split_whitespace().count() >= 2 {
         let mnemonic = bip39::Mnemonic::parse_in(bip39::Language::English, s)
             .or_else(|_| bip39::Mnemonic::parse(s))
-            .map_err(|e| ToolkitError::SilentPayment(format!("BIP-39 phrase: {e}")))?;
+            .map_err(|e| {
+                ToolkitError::SilentPayment(format!(
+                    "BIP-39 phrase: {}",
+                    crate::friendly::bip39_why(&e)
+                ))
+            })?;
         let seed = crate::derive_slot::derive_master_seed(&mnemonic, passphrase);
         return Xpriv::new_master(network.network_kind(), &seed[..])
             .map_err(|e| ToolkitError::SilentPayment(format!("master xpriv: {e}")));
