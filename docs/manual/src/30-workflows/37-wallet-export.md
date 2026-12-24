@@ -105,13 +105,13 @@ mnemonic export-wallet \
   --wallet-name "VaultColdStorage" \
   --slot @0.xpub=<xpub-0> \
   --slot @0.fingerprint=<fp-0> \
-  --slot @0.path=m/48'/0'/0'/2' \
+  --slot @0.path=m/48h/0h/0h/2h \
   --slot @1.xpub=<xpub-1> \
   --slot @1.fingerprint=<fp-1> \
-  --slot @1.path=m/48'/0'/0'/2' \
+  --slot @1.path=m/48h/0h/0h/2h \
   --slot @2.xpub=<xpub-2> \
   --slot @2.fingerprint=<fp-2> \
-  --slot @2.path=m/48'/0'/0'/2' \
+  --slot @2.path=m/48h/0h/0h/2h \
   --out sparrow-wallet.json
 ```
 

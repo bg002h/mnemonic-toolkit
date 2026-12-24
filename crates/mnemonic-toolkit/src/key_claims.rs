@@ -56,13 +56,79 @@ pub(crate) fn header_conflict(
 const PATH_REMEDY: &str = "If the path is wrong, look it up where the key was exported and give \
                            that one; if the key is wrong, export the key at the path you gave.";
 
-/// Refuse, before a card is made, a stated path that a key's own header
-/// contradicts. `given(i)` says where key `@i`'s path was stated. A seed's key
-/// is derived at its path, so it cannot disagree.
+/// The path meant by one that begins with a known purpose WITHOUT its hardening
+/// mark (`m/84/1/0/0/0` gives `m/84h/1h/0h/0/0`); `None` for every other path. A
+/// shell takes the `'` marks out of a path that is typed without quotes, and what
+/// is left reads as a good path of keys that no wallet watches.
+fn path_meant(path: &DerivationPath) -> Option<String> {
+    let steps = path.as_ref();
+    let hardened = match steps.first()? {
+        ChildNumber::Normal { index: 45 } => 1,
+        ChildNumber::Normal { index: 48 } => 4,
+        ChildNumber::Normal {
+            index: 44 | 49 | 84 | 86 | 87,
+        } => 3,
+        _ => return None,
+    };
+    Some(h_path(steps, hardened))
+}
+
+/// `m/84h/1h/0`: a path in the spelling a shell leaves alone, its first
+/// `hardened` steps marked whether they are or not.
+fn h_path(steps: &[ChildNumber], hardened: usize) -> String {
+    let mut text = "m".to_string();
+    for (i, step) in steps.iter().enumerate() {
+        text += &match step {
+            ChildNumber::Normal { index } if i >= hardened => format!("/{index}"),
+            ChildNumber::Normal { index } | ChildNumber::Hardened { index } => {
+                format!("/{index}h")
+            }
+        };
+    }
+    text
+}
+
+/// Refuse a path that [`path_meant`] reads otherwise, before a key, an address or
+/// a card is made at it. `exact` is `--path-exact`; `of` says whose path it is
+/// (empty for `convert --path`); `from_xpub`: the source is an xpub, from which
+/// the path meant cannot be derived.
+pub(crate) fn check_purpose_mark(
+    path: &DerivationPath,
+    exact: bool,
+    of: &str,
+    from_xpub: bool,
+) -> Result<(), ToolkitError> {
+    let Some(meant) = path_meant(path).filter(|_| !exact) else {
+        return Ok(());
+    };
+    let purpose = path.as_ref()[0];
+    let read = h_path(path.as_ref(), 0);
+    let start = if from_xpub {
+        " An xpub has no hardened steps below it: start from the seed, or from the xpub at the \
+         last step marked h."
+    } else {
+        ""
+    };
+    Err(ToolkitError::BadInput(format!(
+        "{of}the path {read} begins with {purpose} without its hardening mark, so nothing was \
+         made. A shell takes a ' away when the path is not in quotes. The path is probably \
+         {meant}: h means the same as ' and needs no quotes.{start} If {read} is right as it \
+         stands, add --path-exact."
+    )))
+}
+
+/// Refuse, before a card is made, a stated path whose purpose lost its mark
+/// ([`check_purpose_mark`]), and one that a key's own header contradicts.
+/// `given(i)` says where key `@i`'s path was stated. A seed's key is derived at
+/// its path, so its header cannot disagree.
 pub(crate) fn check_stated_key_paths(
     slots: &[ResolvedSlot],
+    exact: bool,
     given: impl Fn(usize) -> &'static str,
 ) -> Result<(), ToolkitError> {
+    for (i, s) in slots.iter().enumerate() {
+        check_purpose_mark(&s.path, exact, &format!("key @{i}: "), false)?;
+    }
     for (i, s) in slots
         .iter()
         .enumerate()

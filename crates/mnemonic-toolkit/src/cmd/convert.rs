@@ -250,6 +250,13 @@ pub struct ConvertArgs {
     #[arg(long, verbatim_doc_comment)]
     pub path: Option<String>,
 
+    /// Take --path as it stands, also when it begins with 44, 45, 48, 49, 84,
+    /// 86 or 87 without a hardening mark (`h` or `'`). Without this flag such a
+    /// path is refused (exit 2): a shell takes a `'` away when the path is not
+    /// in quotes.
+    #[arg(long = "path-exact")]
+    pub path_exact: bool,
+
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
@@ -1045,6 +1052,17 @@ pub fn run<R: Read, W: Write, E: Write>(
     // 5.0c) A non-zero `--account` must be read by at least one requested target.
     if args.account != 0 && !targets.iter().any(|&t| reads_account(primary.node, t)) {
         return Err(refusal_account_unused());
+    }
+
+    // 5.0d) A known purpose without its hardening mark (the shell took the `'`).
+    // A path that does not parse is refused where it is used.
+    if let Some(Ok(path)) = args.path.as_deref().map(parse_literal_path) {
+        crate::key_claims::check_purpose_mark(
+            &path,
+            args.path_exact,
+            "",
+            primary.node == NodeType::Xpub,
+        )?;
     }
 
     // 5.a) SPEC §11.a — `--xpub-prefix` (non-default) requires explicit `--network`.

@@ -197,6 +197,13 @@ pub struct BundleArgs {
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
     #[arg(long = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
+
+    /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
+    /// 84, 86 or 87 without a hardening mark (`h` or `'`). Without this flag
+    /// such a path is refused (exit 2): a shell takes a `'` away when the path
+    /// is not in quotes.
+    #[arg(long = "path-exact")]
+    pub path_exact: bool,
 }
 
 /// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
@@ -691,7 +698,7 @@ fn bundle_run_unified<W: Write, E: Write>(
         args.multisig_path_family.unwrap_or_default(),
     )?;
 
-    check_stated_key_paths(&resolved, |_| "given with --slot @N.path=")?;
+    check_stated_key_paths(&resolved, args.path_exact, |_| "given with --slot @N.path=")?;
     // SPEC §4.11.b BIP-388 distinct-key check on resolved slots.
     check_resolved_slots_distinctness(&resolved)?;
 
@@ -2445,7 +2452,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
         });
     }
 
-    check_stated_key_paths(&cosigners, |i| {
+    check_stated_key_paths(&cosigners, args.path_exact, |i| {
         let typed = slots
             .iter()
             .any(|s| usize::from(s.index) == i && s.subkey == SlotSubkey::Path);
@@ -2653,7 +2660,9 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     let body_no_csum =
         crate::wallet_import::json_envelope::descriptor_body_no_csum(&body, "--descriptor")?;
     let (descriptor, resolved_slots) = descriptor_concrete_to_resolved_slots(body_no_csum)?;
-    check_stated_key_paths(&resolved_slots, |_| "given in the descriptor")?;
+    check_stated_key_paths(&resolved_slots, args.path_exact, |_| {
+        "given in the descriptor"
+    })?;
 
     // SPEC_older_timelock_advisory Task 5 (Adapter-A, Site 3) — surface
     // BIP-68 consensus-masked older() operands on the finalized concrete-key
@@ -2978,7 +2987,9 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // their own paths, so their headers cannot show the contradiction.
     let (_, stated) =
         crate::wallet_import::pipeline::descriptor_concrete_to_resolved_slots(descriptor_body)?;
-    check_stated_key_paths(&stated, |_| "in the --import-json envelope's descriptor")?;
+    check_stated_key_paths(&stated, args.path_exact, |_| {
+        "in the --import-json envelope's descriptor"
+    })?;
 
     // Synthesize. run_language defaults to English; import-json slots that
     // carry Some(wire_lang) override via unwrap_or in synthesize_descriptor,
@@ -4299,6 +4310,7 @@ mod self_check_ms1_tests {
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
+            path_exact: false,
         }
     }
 
@@ -4494,6 +4506,7 @@ mod self_check_mk1_xpub_binding_tests {
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
+            path_exact: false,
         }
     }
 

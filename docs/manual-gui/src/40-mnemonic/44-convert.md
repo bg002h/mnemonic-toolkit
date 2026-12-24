@@ -394,7 +394,9 @@ See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sor
 An explicit BIP-32 derivation path string (e.g., `m/84'/0'/0'`).
 Overrides the path derived from `--scheme` + `--account` +
 `--script-type`. Use when the destination edge needs a non-default
-path (e.g., for cosigner-derivation pivots).
+path (e.g., for cosigner-derivation pivots). A path that begins with 44,
+45, 48, 49, 84, 86 or 87 without a hardening mark (`h` or `'`) is refused
+(exit 2), and the message prints the path that was probably meant.
 
 ## `--language` {#mnemonic-convert-language}
 
