@@ -50,7 +50,7 @@ use crate::language::CliLanguage;
 use crate::network::CliNetwork;
 use crate::secret_advisory::secret_in_argv_warning;
 use crate::slot_input::{SlotInput, SlotSubkey};
-use crate::synthesize::synthesize_descriptor;
+use crate::synthesize::synthesize_descriptor_as_read;
 use crate::wallet_import::{
     apply_select_descriptor,
     bitcoin_core::BitcoinCoreParser,
@@ -151,13 +151,15 @@ pub struct ImportWalletArgs {
     )]
     pub format: Option<String>,
 
-    /// Multi-descriptor selector for Bitcoin Core blobs (SPEC §5.3).
-    /// Accepts an integer (`0`, `1`, ...), `active-receive`, `active-change`,
-    /// or `all` (default). BSMS blobs coerce non-default values to `all`
-    /// with a stderr NOTICE.
+    /// Which wallet of a file with several. Bitcoin Core: an integer (`0`,
+    /// `1`, ...), `active-receive`, `active-change`, or `all` (default).
+    /// Coldcard: the address type `bip44`, `bip49`, `bip84` or `bip86`; a file
+    /// with more than one is refused without it, and the refusal lists them
+    /// with their first addresses. BSMS and Specter files hold one descriptor:
+    /// the flag does nothing there (stderr NOTICE).
     #[arg(
         long = "select-descriptor",
-        value_name = "N|active-receive|active-change|all",
+        value_name = "N|active-receive|active-change|all|bip44|bip49|bip84|bip86",
         default_value = "all"
     )]
     pub select_descriptor: String,
@@ -1353,10 +1355,28 @@ electrum|jade|sparrow|specter>"
         ));
     }
 
+    let select = parse_select(&args.select_descriptor)?;
+    let coldcard_choice = match select {
+        SelectDescriptor::Coldcard(bip) if format_str == "coldcard" => Some(bip),
+        SelectDescriptor::Coldcard(_) => {
+            return Err(ToolkitError::Usage(format!(
+                "--select-descriptor {}: only a Coldcard file is chosen from by address type, and \
+                 this is a {format_str} file",
+                args.select_descriptor
+            )));
+        }
+        _ => None,
+    };
+    // Said after the network rule: a file on the wrong network, or on two, is
+    // not one to choose from.
+    let choice_refusal = (format_str == "coldcard")
+        .then(|| ColdcardParser::choice_refusal(&blob, coldcard_choice))
+        .flatten();
     let mut parsed: Vec<ParsedImport> = match format_str {
         "bsms" => BsmsParser::parse(&blob, stderr)?,
         "bitcoin-core" => BitcoinCoreParser::parse(&blob, stderr)?,
-        "coldcard" => ColdcardParser::parse(&blob, stderr)?,
+        "coldcard" if choice_refusal.is_some() => ColdcardParser::parse_any(&blob)?,
+        "coldcard" => ColdcardParser::parse_choice(&blob, coldcard_choice, stderr)?,
         "coldcard-multisig" => ColdcardMultisigParser::parse(&blob, stderr)?,
         "descriptor" => DescriptorParser::parse(&blob, stderr)?,
         "electrum" => ElectrumParser::parse(&blob, stderr)?,
@@ -1422,6 +1442,9 @@ electrum|jade|sparrow|specter>"
             }
         }
     }
+    if let Some(refusal) = choice_refusal {
+        return Err(refusal);
+    }
     let rebound = run_net.net.to_bitcoin_network();
     for p in parsed.iter_mut() {
         p.network = rebound;
@@ -1479,7 +1502,6 @@ electrum|jade|sparrow|specter>"
     // multi-descriptor envelope), so coercing to `all` matches SPEC §5.3's
     // intent (active-receive / active-change semantics require per-entry
     // metadata that Specter doesn't carry).
-    let select = parse_select(&args.select_descriptor)?;
     let mut parsed = match format_str {
         "bsms" => match select {
             SelectDescriptor::All => parsed,
@@ -1505,19 +1527,16 @@ electrum|jade|sparrow|specter>"
                 parsed
             }
         },
-        // v0.28.0 Phase P3C: Coldcard single-sig coerce arm. Coldcard's
-        // generic-wallet-export carries exactly one dominant-BIP descriptor
-        // per blob (single-sig by construction; bipNN sub-objects are
-        // exposed but the parser picks ONE dominant per SPEC §11.3.1), so
-        // `--select-descriptor` is meaningless — coerce non-`all` to `all`
-        // + emit NOTICE per the bsms/specter precedent.
+        // Coldcard: the parser took the one wallet of the file, or the one of
+        // the address type chosen. The other selectors mean nothing here:
+        // NOTICE per the bsms/specter precedent.
         "coldcard" => match select {
-            SelectDescriptor::All => parsed,
+            SelectDescriptor::All | SelectDescriptor::Coldcard(_) => parsed,
             _ => {
                 let _ = writeln!(
                     stderr,
                     "notice: import-wallet: coldcard: --select-descriptor {} has no effect; \
-                     Coldcard single-sig carries a single descriptor",
+                     this Coldcard file holds one single-signature wallet",
                     args.select_descriptor
                 );
                 parsed
@@ -1551,6 +1570,12 @@ electrum|jade|sparrow|specter>"
         // tr(NUMS,multi_a) card (import-wallet engraves the same md1 as bundle).
         let fs = crate::unrestorable_advisory::funds_safety_advisories(&p.descriptor);
         crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+        for (i, c) in p.cosigners.iter().enumerate() {
+            let fault = crate::master_fingerprint::slot_fault(i, &c.xpub, c.fingerprint, &c.path);
+            if let Some(fault) = fault {
+                crate::master_fingerprint::warn(&fault, stderr)?;
+            }
+        }
     }
 
     // Emit stdout.
@@ -1598,8 +1623,8 @@ electrum|jade|sparrow|specter>"
 }
 
 /// Parse the `--select-descriptor` flag value into a SelectDescriptor variant.
-/// Accepts `all`, `active-receive`, `active-change`, or an integer (mapped to
-/// `ByIndex(N)`).
+/// Accepts `all`, `active-receive`, `active-change`, an integer (mapped to
+/// `ByIndex(N)`), or an address type of a Coldcard file (`bip84`).
 fn parse_select(s: &str) -> Result<SelectDescriptor, ToolkitError> {
     match s {
         "all" => Ok(SelectDescriptor::All),
@@ -1609,8 +1634,11 @@ fn parse_select(s: &str) -> Result<SelectDescriptor, ToolkitError> {
             if let Ok(n) = other.parse::<usize>() {
                 return Ok(SelectDescriptor::ByIndex(n));
             }
+            if let Some(bip) = crate::wallet_import::coldcard::ColdcardBip::from_name(other) {
+                return Ok(SelectDescriptor::Coldcard(bip));
+            }
             Err(ToolkitError::Usage(format!(
-                "--select-descriptor: invalid value `{other}`; expected `N` (integer), `active-receive`, `active-change`, or `all`"
+                "--select-descriptor: invalid value `{other}`; expected `N` (integer), `active-receive`, `active-change`, `all`, or for a Coldcard file `bip44`, `bip49`, `bip84` or `bip86`"
             )))
         }
     }
@@ -1704,19 +1732,13 @@ fn emit_json_envelope<W: Write, E: Write>(
 
     for p in parsed {
         // v0.27.0 SPEC §3.2.1 — synthesize the full BundleJson via
-        // descriptor-mode synthesis (`synthesize_descriptor`). Both v0.26.0
+        // descriptor-mode synthesis (`synthesize_descriptor_as_read`). Both v0.26.0
         // wallet-import formats (BSMS Round-2 + Bitcoin Core listdescriptors)
         // carry a literal descriptor, so descriptor-mode synthesis applies
         // uniformly.
         // import-wallet always re-emits English entr cards (no phrase input here);
         // run_language=English is correct and preserves pre-fix behavior.
-        let bundle = synthesize_descriptor(
-            &p.descriptor,
-            &p.cosigners,
-            false,
-            bip39::Language::English,
-            crate::synthesize::Md1Form::Policy,
-        )?;
+        let bundle = synthesize_descriptor_as_read(&p.descriptor, &p.cosigners)?;
 
         // Per §3.2.1 row `template`: descriptor-mode → `None`.
         // Per §3.2.1 row `descriptor`: source from `original_descriptor`

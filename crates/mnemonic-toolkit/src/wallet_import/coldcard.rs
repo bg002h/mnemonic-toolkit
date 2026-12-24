@@ -85,9 +85,8 @@ impl ColdcardChain {
     }
 }
 
-/// SPEC §11.3.1 — Coldcard's dominant-BIP selection result. The single-sig
-/// parser picks ONE of these per blob; bip48_* multisig hints are explicitly
-/// excluded (multisig case is `--format coldcard-multisig`).
+/// The address types of a Coldcard export: one wallet each. The holder chooses
+/// where a file holds several; bip48_* multisig hints are explicitly excluded (multisig case is `--format coldcard-multisig`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ColdcardBip {
     Bip44,
@@ -97,6 +96,18 @@ pub(crate) enum ColdcardBip {
 }
 
 impl ColdcardBip {
+    const ALL: [ColdcardBip; 4] = [
+        ColdcardBip::Bip44,
+        ColdcardBip::Bip49,
+        ColdcardBip::Bip84,
+        ColdcardBip::Bip86,
+    ];
+
+    /// The choice `--select-descriptor <name>`: the name of the block.
+    pub(crate) fn from_name(name: &str) -> Option<ColdcardBip> {
+        Self::ALL.into_iter().find(|b| b.as_json_key() == name)
+    }
+
     /// JSON sub-object key for this BIP (e.g., `"bip44"`).
     pub(crate) fn as_json_key(self) -> &'static str {
         match self {
@@ -117,12 +128,12 @@ pub(crate) struct ColdcardSourceMetadata {
     pub(crate) chain: ColdcardChain,
     /// Top-level `xfp` decoded to 4-byte master fingerprint.
     pub(crate) xfp: [u8; 4],
-    /// Dominant-BIP block selected per SPEC §11.3.1 (bip86 > bip84 > bip49 > bip44).
+    /// The block that was imported.
     pub(crate) bip_derivation: ColdcardBip,
     /// Top-level `account` field (u32). Default 0 if absent (legacy firmware).
     pub(crate) raw_account: u32,
     /// Top-level fields encountered in the blob but not preserved on the
-    /// import-side provenance (mirrors `CoreSourceMetadata.dropped_fields`).
+    /// import-side provenance, the wallets left out among them (mirrors `CoreSourceMetadata.dropped_fields`).
     pub(crate) dropped_fields: Vec<String>,
 }
 
@@ -188,8 +199,9 @@ impl WalletFormatParser for ColdcardParser {
     /// 2. Extract `chain` (BTC, XTN or XRT; the network rule checks it).
     /// 3. Decode `xfp` → 4-byte master fingerprint.
     /// 4. Extract optional `account` (default 0).
-    /// 5. Dominant-BIP selection per SPEC §11.3.1:
-    ///    bip86 > bip84 > bip49 > bip44 > legacy-top-level-xpub (SLIP-132 infer).
+    /// 5. The one bip44/49/84/86 block, else the legacy top-level xpub
+    ///    (SLIP-132 infer). Several blocks are several wallets: see
+    ///    [`ColdcardParser::parse_choice`].
     /// 6. Build synthetic descriptor with `[xfp/deriv_no_m]xpub/<0;1>/*` shape,
     ///    wrapper per BIP (`pkh`, `sh(wpkh(...))`, `wpkh`, `tr`).
     /// 7. Feed through `concrete_keys_to_placeholders` → `parse_descriptor`.
@@ -197,6 +209,133 @@ impl WalletFormatParser for ColdcardParser {
     /// 9. Emit stderr NOTICE per SPEC §2.4 listing dropped envelope fields.
     /// 10. Wrap in `ParsedImport` with `ImportProvenance::Coldcard(...)`.
     fn parse(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
+        Self::parse_choice(blob, None, stderr)
+    }
+}
+
+impl ColdcardParser {
+    /// Parse the wallet of the address type `choice`. A file with several wallets
+    /// and no choice is refused, and each wallet is named: to take one of them
+    /// would hide the others, and coins may lie in any.
+    pub(crate) fn parse_choice(
+        blob: &[u8],
+        choice: Option<ColdcardBip>,
+        stderr: &mut dyn Write,
+    ) -> Result<Vec<ParsedImport>, ToolkitError> {
+        if let Some(refusal) = Self::choice_refusal(blob, choice) {
+            return Err(refusal);
+        }
+        let (value, held) = Self::held(blob);
+        let Some(taken) = choice
+            .or(held.first().copied())
+            .filter(|b| held.contains(b))
+        else {
+            return Self::parse_one(blob, stderr);
+        };
+        let mut parsed = Self::parse_one(&Self::only(&value, taken), stderr)?;
+        let left_out: Vec<&str> = held
+            .iter()
+            .filter(|b| **b != taken)
+            .map(|b| b.as_json_key())
+            .collect();
+        if !left_out.is_empty() {
+            writeln!(
+                stderr,
+                "notice: import-wallet: coldcard: took the {} wallet; left out {} (import each with \
+                 its own --select-descriptor)",
+                taken.as_json_key(),
+                left_out.join(", ")
+            )
+            .map_err(ToolkitError::Io)?;
+        }
+        for p in &mut parsed {
+            if let ImportProvenance::Coldcard(m) = &mut p.provenance {
+                m.dropped_fields
+                    .extend(left_out.iter().map(|b| b.to_string()));
+            }
+        }
+        Ok(parsed)
+    }
+
+    /// The wallets of the file. A file that is no JSON object has none;
+    /// `parse_one` says what is wrong with it.
+    fn held(blob: &[u8]) -> (Value, Vec<ColdcardBip>) {
+        let value: Value = serde_json::from_slice(blob).unwrap_or(Value::Null);
+        let held = ColdcardBip::ALL
+            .into_iter()
+            .filter(|b| value.get(b.as_json_key()).is_some_and(Value::is_object))
+            .collect();
+        (value, held)
+    }
+
+    /// The refusal of a file that holds several wallets and no choice was made,
+    /// or that does not hold the wallet chosen.
+    pub(crate) fn choice_refusal(blob: &[u8], choice: Option<ColdcardBip>) -> Option<ToolkitError> {
+        let (value, held) = Self::held(blob);
+        let what = match choice {
+            Some(bip) if !held.is_empty() && !held.contains(&bip) => {
+                format!("no {} wallet. It holds:", bip.as_json_key())
+            }
+            None if held.len() > 1 => format!(
+                "{} wallets, one for each address type. Choose the one to import (compare the \
+                 first address with your wallet; coins may lie in more than one):",
+                held.len()
+            ),
+            _ => return None,
+        };
+        Some(ToolkitError::BadInput(format!(
+            "import-wallet: coldcard: this Coldcard file holds {what}\n{}",
+            Self::list(&value, &held)
+        )))
+    }
+
+    /// Any one wallet of the file: enough to check the file's networks before
+    /// [`ColdcardParser::choice_refusal`] is given.
+    pub(crate) fn parse_any(blob: &[u8]) -> Result<Vec<ParsedImport>, ToolkitError> {
+        let (value, held) = Self::held(blob);
+        let one = held.first().map(|b| Self::only(&value, *b));
+        Self::parse_one(one.as_deref().unwrap_or(blob), &mut std::io::sink())
+    }
+
+    /// The export with `taken` as its only single-signature wallet.
+    fn only(value: &Value, taken: ColdcardBip) -> Vec<u8> {
+        let mut one = value.clone();
+        if let Some(obj) = one.as_object_mut() {
+            obj.retain(|k, _| ColdcardBip::from_name(k).is_none_or(|b| b == taken));
+        }
+        one.to_string().into_bytes()
+    }
+
+    /// One line for each wallet: the words that choose it, its path and its
+    /// first address, computed from the key.
+    fn list(value: &Value, held: &[ColdcardBip]) -> String {
+        let line = |bip: &ColdcardBip| {
+            let what = Self::first_address(&Self::only(value, *bip))
+                .unwrap_or_else(|e| format!("cannot be read: {}", e.message()));
+            format!("  --select-descriptor {}   {what}", bip.as_json_key())
+        };
+        held.iter().map(line).collect::<Vec<_>>().join("\n")
+    }
+
+    fn first_address(one: &[u8]) -> Result<String, ToolkitError> {
+        use std::str::FromStr;
+        let parsed = Self::parse_one(one, &mut std::io::sink())?;
+        let wallet = parsed
+            .first()
+            .ok_or_else(|| ToolkitError::Internal("coldcard: no wallet parsed".into()))?;
+        let descriptor = miniscript::Descriptor::from_str(&wallet.original_descriptor)
+            .map_err(|e| ToolkitError::BadInput(e.to_string()))?;
+        let first =
+            crate::derive_address::derive_receive_addresses(&descriptor, 1, wallet.network)?;
+        Ok(format!(
+            "m/{}   first address {}",
+            wallet.cosigners[0].path,
+            first.concat()
+        ))
+    }
+
+    /// Parse a file with at most one single-signature block.
+    fn parse_one(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
         // Step 1: JSON parse.
         let value: Value = serde_json::from_slice(blob).map_err(|e| {
             ToolkitError::ImportWalletParse(format!(
@@ -265,7 +404,7 @@ impl WalletFormatParser for ColdcardParser {
             None => 0,
         };
 
-        // Step 5: dominant-BIP selection per SPEC §11.3.1.
+        // Step 5: the one block (`parse_choice` left one).
         let (bip_derivation, account_xpub_str, deriv_path_str_opt) =
             select_dominant_bip(obj, network)?;
 
@@ -429,10 +568,10 @@ fn parse_xfp_hex(s: &str) -> Result<[u8; 4], ToolkitError> {
     Ok(out)
 }
 
-/// SPEC §11.3.1 dominant-BIP selection. Returns `(bip, account_xpub_string,
+/// The one block of a file, or its legacy top-level xpub. Returns `(bip, account_xpub_string,
 /// derivation_path_string_or_none)`.
 ///
-/// Order: bip86 > bip84 > bip49 > bip44 > legacy-top-level-xpub. bip48_*
+/// `parse_choice` leaves at most one of bip44/49/84/86. bip48_*
 /// blocks are ignored (multisig case is `--format coldcard-multisig`).
 ///
 /// For per-bipN sub-objects: extracts `xpub` + `deriv` fields. Legacy fallback
@@ -442,13 +581,7 @@ fn select_dominant_bip(
     obj: &serde_json::Map<String, Value>,
     network: bitcoin::Network,
 ) -> Result<(ColdcardBip, String, Option<String>), ToolkitError> {
-    // Order: 86 > 84 > 49 > 44.
-    for bip in [
-        ColdcardBip::Bip86,
-        ColdcardBip::Bip84,
-        ColdcardBip::Bip49,
-        ColdcardBip::Bip44,
-    ] {
+    for bip in ColdcardBip::ALL {
         let key = bip.as_json_key();
         if let Some(sub) = obj.get(key).and_then(|v| v.as_object()) {
             let xpub = sub
@@ -943,42 +1076,33 @@ mod tests {
         }
     }
 
+    /// A file of several wallets: none is taken without a choice, and the choice
+    /// is the one parsed.
     #[test]
-    fn parse_dominant_bip_selection_bip86_wins_over_bip84() {
-        // Modern firmware emits ALL of bip44/bip49/bip84/bip86 in one blob.
-        // Dominant order is bip86 > bip84 > bip49 > bip44.
+    fn parse_several_blocks_needs_a_choice() {
         let blob = format!(
             r#"{{
                 "chain":"BTC","xfp":"B8688DF1","account":0,
-                "bip44": {{"name":"p2pkh","deriv":"m/44'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_84}","first":"1..."}},
                 "bip49": {{"name":"p2wpkh-p2sh","deriv":"m/49'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_49}","_pub":"ypub...","first":"3..."}},
                 "bip84": {{"name":"p2wpkh","deriv":"m/84'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_84}","_pub":"zpub...","first":"bc1q..."}},
                 "bip86": {{"name":"p2tr","deriv":"m/86'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_84}","first":"bc1p..."}}
             }}"#,
         );
-        let parsed = parse(blob.as_bytes()).unwrap();
-        match &parsed[0].provenance {
-            ImportProvenance::Coldcard(m) => assert_eq!(m.bip_derivation, ColdcardBip::Bip86),
-            _ => panic!("provenance"),
-        }
-        assert!(parsed[0].original_descriptor.starts_with("tr("));
-    }
-
-    #[test]
-    fn parse_dominant_bip_selection_bip84_wins_over_bip49_and_bip44() {
-        // No bip86 present — bip84 dominates.
-        let blob = format!(
-            r#"{{
-                "chain":"BTC","xfp":"B8688DF1","account":0,
-                "bip44": {{"name":"p2pkh","deriv":"m/44'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_84}","first":"1..."}},
-                "bip49": {{"name":"p2wpkh-p2sh","deriv":"m/49'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_49}","_pub":"ypub...","first":"3..."}},
-                "bip84": {{"name":"p2wpkh","deriv":"m/84'/0'/0'","xfp":"B8688DF1","xpub":"{XPUB_84}","_pub":"zpub...","first":"bc1q..."}}
-            }}"#,
-        );
-        let parsed = parse(blob.as_bytes()).unwrap();
-        match &parsed[0].provenance {
-            ImportProvenance::Coldcard(m) => assert_eq!(m.bip_derivation, ColdcardBip::Bip84),
-            _ => panic!("provenance"),
+        let refused = parse(blob.as_bytes()).unwrap_err().message();
+        assert!(refused.contains("holds 3 wallets"), "{refused}");
+        for (bip, wrapper) in [
+            (ColdcardBip::Bip49, "sh(wpkh("),
+            (ColdcardBip::Bip84, "wpkh("),
+            (ColdcardBip::Bip86, "tr("),
+        ] {
+            let mut said = Vec::new();
+            let parsed =
+                ColdcardParser::parse_choice(blob.as_bytes(), Some(bip), &mut said).unwrap();
+            match &parsed[0].provenance {
+                ImportProvenance::Coldcard(m) => assert_eq!(m.bip_derivation, bip),
+                _ => panic!("provenance"),
+            }
+            assert!(parsed[0].original_descriptor.starts_with(wrapper));
         }
     }
 

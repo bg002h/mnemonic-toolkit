@@ -2852,6 +2852,18 @@ fn seat(
             }
         }
     }
+    // Then a bare xpub whose depth and last step are those of the path.
+    for (place, slot) in seated.iter_mut().zip(declared) {
+        let told = |pi: usize| {
+            let known = pool[pi].header.is_some_and(|(depth, _)| depth > 0);
+            known && pool[pi].origin.is_empty() && header_fits(&pool[pi], slot)
+        };
+        if place.is_none() && !slot.is_empty() {
+            if let Some(i) = left.iter().position(|&pi| told(pi)) {
+                *place = Some(left.remove(i));
+            }
+        }
+    }
     for with_path in [true, false] {
         for (place, slot) in seated.iter_mut().zip(declared) {
             if place.is_none() && slot.is_empty() != with_path {
@@ -2884,6 +2896,8 @@ fn seat_by_fingerprint(
         });
         path && fingerprint_fits(card[i], key.fingerprint)
     };
+    let fits_header =
+        |pi: usize, i: usize| fits(pi, i) && declared.is_none_or(|p| header_fits(&pool[pi], &p[i]));
     if !reorder {
         return assignment
             .iter()
@@ -2912,14 +2926,109 @@ fn seat_by_fingerprint(
     }
     let mut keys = assignment.to_vec();
     keys.sort_by_key(|&pi| !pool[pi].is_own);
-    let mut seated: Vec<Option<usize>> = vec![None; assignment.len()];
-    for pi in keys {
-        let mut tried = vec![false; seated.len()];
-        if !place(pi, &fits, &mut seated, &mut tried) {
-            return None;
+    let seat_all = |fits: &dyn Fn(usize, usize) -> bool| -> Option<Vec<usize>> {
+        let mut seated: Vec<Option<usize>> = vec![None; keys.len()];
+        for &pi in &keys {
+            let mut tried = vec![false; seated.len()];
+            if !place(pi, fits, &mut seated, &mut tried) {
+                return None;
+            }
         }
+        seated.into_iter().collect()
+    };
+    seat_all(&fits_header).or_else(|| seat_all(&fits))
+}
+
+/// Can `key` be the key at `path`, as far as its xpub shows? A bare xpub states
+/// its depth and its last step. A key with another source states its path, and
+/// one of depth 0 (as `restore` prints the keys of an md1 card) states nothing.
+fn header_fits(key: &CandidateKey, path: &DerivationPath) -> bool {
+    key.header.is_none_or(|(depth, child)| {
+        depth == 0
+            || path.is_empty()
+            || (depth as usize == path.len() && path.into_iter().last() == Some(&child))
+    })
+}
+
+/// The path and the master fingerprint of the key at `slot` of `seating`. A bare
+/// xpub states neither: it takes what the card states for its slot. In a sorted
+/// wallet (`unordered`) an address does not tell which key sits where, so the
+/// key takes them only if no other bare xpub could sit there instead.
+fn stated_origin(
+    pool: &[CandidateKey],
+    seating: &[usize],
+    slot: usize,
+    declared: Option<&[DerivationPath]>,
+    card: &[Option<Fingerprint>],
+    unordered: &dyn Fn(usize) -> bool,
+) -> (DerivationPath, Fingerprint) {
+    let key = &pool[seating[slot]];
+    let bare = |k: &CandidateKey| k.header.is_some() && k.origin.is_empty();
+    let as_given = (key.origin.clone(), key.fingerprint);
+    let path_of = |i: usize| declared.map(|d| &d[i]).filter(|p| !p.is_empty());
+    let fp_of = |i: usize| card.get(i).copied().flatten();
+    let fits = |k: &CandidateKey, i: usize| path_of(i).is_none_or(|p| header_fits(k, p));
+    if !bare(key) || !fits(key, slot) {
+        return as_given;
     }
-    seated.into_iter().collect()
+    let or_another = unordered(slot)
+        && (0..seating.len()).any(|i| {
+            let other = &pool[seating[i]];
+            i != slot
+                && unordered(i)
+                && bare(other)
+                && (path_of(i), fp_of(i)) != (path_of(slot), fp_of(slot))
+                && fits(key, i)
+                && fits(other, slot)
+        });
+    if or_another {
+        return as_given;
+    }
+    (
+        path_of(slot).cloned().unwrap_or(as_given.0),
+        fp_of(slot).unwrap_or(as_given.1),
+    )
+}
+
+/// A search that built no candidate has compared nothing: that is not "no
+/// match". `target` is what was asked for, `cause` why no wallet was built.
+fn not_checked(
+    target: &str,
+    cause: &str,
+    pool: &[CandidateKey],
+    declared: Option<&[DerivationPath]>,
+) -> ToolkitError {
+    let paths = declared.unwrap_or_default();
+    let stray = pool.iter().find_map(|k| {
+        let none = !paths.is_empty() && !paths.iter().any(|p| header_fits(k, p));
+        k.header.filter(|_| none)
+    });
+    let cause = match stray {
+        Some((depth, child)) => format!(
+            "a --cosigner xpub states depth {depth}, child number {child}, and --md1 has no key at \
+             such a path; it states {}",
+            distinct_paths(paths)
+                .iter()
+                .map(origin_text)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        None => cause.to_string(),
+    };
+    bad(format!(
+        "{target} was not checked: no wallet can be built from these keys ({cause}). Give the mk1 \
+         key card of each cosigner, or the xpub of the path that --md1 states."
+    ))
+}
+
+/// The wallet id covers the master fingerprint of every key. Without one, an id
+/// that does not match says nothing about the keys.
+fn wallet_id_not_checked() -> ToolkitError {
+    bad(
+        "--expect-wallet-id was not checked: the wallet id also covers the master fingerprint of \
+         each key, and a bare xpub does not carry it. Give the mk1 key card of each cosigner, or \
+         check with an address: --search-address.",
+    )
 }
 
 /// [`seat`] for a sorted leaf under a trunk key: `key` sits at slot `t` if it
@@ -3544,6 +3653,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             d,
             &own_keys,
             &assigned_cosigners,
+            (declared.as_deref(), &card_fps),
             ctx.expect_wallet_id.as_deref(),
             stderr,
         )
@@ -3810,19 +3920,42 @@ pub(crate) fn complete_multisig_template<E: Write>(
             })
             .collect()
     };
+    let unordered = |slot: usize| collapse_orderings && trunk != Some(slot);
     let build_seated = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
         let triples: Vec<crate::synthesize::TemplateSlotKey> = assignment
             .iter()
-            .map(|&pi| {
-                let c = &pool[pi];
+            .enumerate()
+            .map(|(slot, &pi)| {
+                let (origin, fingerprint) = stated_origin(
+                    &pool,
+                    assignment,
+                    slot,
+                    declared.as_deref(),
+                    &card_fps,
+                    &unordered,
+                );
                 crate::synthesize::TemplateSlotKey {
-                    key65: c.key65,
-                    fingerprint: c.fingerprint.to_bytes(),
-                    origin: crate::synthesize::derivation_path_to_origin_path(&c.origin),
+                    key65: pool[pi].key65,
+                    fingerprint: fingerprint.to_bytes(),
+                    origin: crate::synthesize::derivation_path_to_origin_path(&origin),
                 }
             })
             .collect();
         crate::synthesize::build_keyed_template_descriptor(d, &triples)
+    };
+    // The first cause why a candidate could not be built. An order that puts a
+    // bare xpub at a path that is not its own is ruled out by the card; it says
+    // nothing if that key has another place.
+    let unbuilt: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let note_unbuilt = |seating: &[usize], cause: &ToolkitError| {
+        let ruled_out = declared.as_deref().is_some_and(|paths| {
+            seating.iter().zip(paths).any(|(&pi, at)| {
+                !header_fits(&pool[pi], at) && paths.iter().any(|p| header_fits(&pool[pi], p))
+            })
+        });
+        if !ruled_out {
+            let _ = unbuilt.set(cause.message());
+        }
     };
     let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
         let assignment = seated(assignment)
@@ -3854,15 +3987,20 @@ pub(crate) fn complete_multisig_template<E: Write>(
             ps::validate_prefix_strength(prefix.len(), realized_s).map_err(map_search_error)?;
         }
         let evaluator = |assignment: &[usize], _addr_idx: u64| -> bool {
-            match build_candidate(assignment) {
-                Ok(cand) => match md_codec::compute_wallet_policy_id(&cand) {
-                    Ok(id) => {
-                        let b = id.as_bytes();
-                        b.len() >= prefix.len() && b[..prefix.len()] == prefix[..]
-                    }
-                    Err(_) => false,
-                },
-                Err(_) => false,
+            let Some(seating) = seated(assignment) else {
+                return false; // the card rules this order out
+            };
+            let id = build_seated(&seating)
+                .and_then(|c| md_codec::compute_wallet_policy_id(&c).map_err(ToolkitError::from));
+            match id {
+                Ok(id) => {
+                    let b = id.as_bytes();
+                    b.len() >= prefix.len() && b[..prefix.len()] == prefix[..]
+                }
+                Err(e) => {
+                    note_unbuilt(&seating, &e);
+                    false
+                }
             }
         };
         // id-search / prefix-id NEVER gets early-exit (full-scan ambiguity
@@ -3904,18 +4042,19 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 CliSearchChain::Change => 1,
                 CliSearchChain::Both => chain_bit,
             };
-            let Ok(cand) = build_seated(seating) else {
-                return false;
-            };
-            let Ok(desc_str) = candidate_descriptor_string(&cand, network) else {
-                return false;
-            };
-            let Ok(parsed) = MsDescriptor::<DescriptorPublicKey>::from_str(&desc_str) else {
-                return false;
-            };
-            match script_pubkey_at(&parsed, chain, idx) {
+            let spk = build_seated(seating)
+                .and_then(|cand| candidate_descriptor_string(&cand, network))
+                .and_then(|text| {
+                    MsDescriptor::<DescriptorPublicKey>::from_str(&text)
+                        .map_err(|e| bad(format!("candidate descriptor parse: {e}")))
+                })
+                .and_then(|parsed| script_pubkey_at(&parsed, chain, idx));
+            match spk {
                 Ok(spk) => spk == target_spk,
-                Err(_) => false,
+                Err(e) => {
+                    note_unbuilt(seating, &e);
+                    false
+                }
             }
         };
         // Slots of a sorted leaf that differ in use-site are not interchangeable, so
@@ -4009,6 +4148,18 @@ pub(crate) fn complete_multisig_template<E: Write>(
     let assignment = match outcome {
         ps::SearchOutcome::Unique { assignment, .. } => assignment,
         ps::SearchOutcome::None => {
+            let target = match id_search {
+                true => "--expect-wallet-id",
+                false => "--search-address: the address",
+            };
+            if let Some(cause) = unbuilt.get() {
+                return Err(not_checked(target, cause, &pool, declared.as_deref()));
+            }
+            let no_fingerprint = pool.iter().any(|k| k.fingerprint == Fingerprint::default())
+                && card_fps.iter().filter(|f| f.is_some()).count() < n;
+            if id_search && no_fingerprint {
+                return Err(wallet_id_not_checked());
+            }
             writeln!(stderr, "✗ NO MATCH").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-search",
@@ -4109,8 +4260,9 @@ pub(crate) fn complete_multisig_template<E: Write>(
 
 /// Decode a `--cosigner` card — one or more `mk1` chunks, or a single bare xpub
 /// — into a `CandidateKey`. mk1 carries the origin (fingerprint + path); a bare
-/// xpub has no origin so it gets an EMPTY origin (the search still verifies via
-/// id/addr; the mk1 is the norm). The fallible inner is `try_decode_cosigner_card`.
+/// xpub has no origin so it gets an EMPTY origin, and takes the one the template
+/// states for its slot ([`stated_origin`]; the search still verifies via id/addr;
+/// the mk1 is the norm). The fallible inner is `try_decode_cosigner_card`.
 fn decode_cosigner_card(
     chunks: &[&str],
     network: CliNetwork,
@@ -4524,6 +4676,7 @@ fn complete_explicit_assignment<E: Write>(
     d: &md_codec::Descriptor,
     own_keys: &[CandidateKey],
     assigned: &std::collections::BTreeMap<u8, CandidateKey>,
+    (declared, card_fps): (Option<&[DerivationPath]>, &[Option<Fingerprint>]),
     expect_wallet_id: Option<&str>,
     stderr: &mut E,
 ) -> Result<MultisigCompletionOutcome, ToolkitError> {
@@ -4563,14 +4716,21 @@ fn complete_explicit_assignment<E: Write>(
          produces a wrong wallet silently. Record + check --expect-wallet-id or a receive address."
     );
 
+    let seating: Vec<usize> = (0..n).collect();
     let triples: Vec<crate::synthesize::TemplateSlotKey> = placed
         .iter()
-        .map(|c| crate::synthesize::TemplateSlotKey {
-            key65: c.key65,
-            fingerprint: c.fingerprint.to_bytes(),
-            origin: crate::synthesize::derivation_path_to_origin_path(&c.origin),
+        .enumerate()
+        .map(|(slot, c)| {
+            let (origin, fingerprint) =
+                stated_origin(&placed, &seating, slot, declared, card_fps, &|_| false);
+            crate::synthesize::TemplateSlotKey {
+                key65: c.key65,
+                fingerprint: fingerprint.to_bytes(),
+                origin: crate::synthesize::derivation_path_to_origin_path(&origin),
+            }
         })
         .collect();
+    let no_fingerprint = triples.iter().any(|t| t.fingerprint == [0u8; 4]);
     let completed = crate::synthesize::build_keyed_template_descriptor(d, &triples)?;
 
     // A2 (2026-09-17): HONOUR `--expect-wallet-id` HERE. This path used to
@@ -4590,6 +4750,9 @@ fn complete_explicit_assignment<E: Write>(
         let id = md_codec::compute_wallet_policy_id(&completed).map_err(ToolkitError::from)?;
         let got = id.as_bytes();
         if got.len() < prefix.len() || got[..prefix.len()] != prefix[..] {
+            if no_fingerprint {
+                return Err(wallet_id_not_checked());
+            }
             let _ = writeln!(stderr, "✗ NO MATCH");
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-explicit",

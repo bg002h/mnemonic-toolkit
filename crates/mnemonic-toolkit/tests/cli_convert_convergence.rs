@@ -8,10 +8,10 @@
 //! found F3/F4 in `bundle`. Self-contained — only the `mnemonic` binary; no
 //! sibling md/ms/mk binary, no network → default `cargo test`, no `#[ignore]`.
 //!
-//! Note F-fp (by-design, not a bug): `phrase/entropy→fingerprint` emit the
-//! MASTER fingerprint (depth-0, template/account-independent); `xprv/xpub→
-//! fingerprint` emit the account NODE's own fingerprint. Different keys, so the
-//! matrix never asserts those two equal — C1a covers master-fp invariance.
+//! Note F-fp: `--to fingerprint` is the MASTER fingerprint (depth-0,
+//! template/account-independent) from every source; an account xprv/xpub, which
+//! cannot give it, is refused (`cli_master_fingerprint.rs`). C1a covers
+//! master-fp invariance.
 
 use assert_cmd::Command;
 
@@ -23,7 +23,6 @@ const DIGITS_24: &str = "0000000000000000000000000000000000000000000000000000000
 const MS1_24: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqcwugpdxtfme2w";
 
 const MASTER_FP: &str = "5436d724";
-const ACCT_NODE_FP: &str = "2bd87e08";
 const BIP84_MAINNET_XPUB: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9";
 const BIP84_TESTNET_TPUB: &str = "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M";
 
@@ -47,24 +46,6 @@ fn convert_value(args: &[&str]) -> String {
         .find(": ")
         .expect("convert output must be '<node>: <value>'");
     line[colon + 2..].to_string()
-}
-
-/// Run a compound `--to a,b,...`; return per-node values keyed by node name.
-fn convert_lines(args: &[&str]) -> std::collections::BTreeMap<String, String> {
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .args(args)
-        .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    stdout
-        .lines()
-        .filter_map(|l| {
-            l.find(": ")
-                .map(|c| (l[..c].to_string(), l[c + 2..].to_string()))
-        })
-        .collect()
 }
 
 // ===========================================================================
@@ -109,8 +90,7 @@ fn c1a_master_fp_template_account_invariant() {
 }
 
 // ===========================================================================
-// C2 — phrase→xpub (template) == phrase→xprv→xpub; folds in the account-node
-// fingerprint leg (xprv→xpub,fingerprint).
+// C2 — phrase→xpub (template) == phrase→xprv→xpub.
 // ===========================================================================
 #[test]
 fn c2_phrase_xpub_vs_phrase_xprv_xpub() {
@@ -136,25 +116,14 @@ fn c2_phrase_xpub_vs_phrase_xprv_xpub() {
         "--network",
         "mainnet",
     ]);
-    // Compound: xprv→xpub AND xprv→fingerprint (account-node fp) in one call.
-    let m = convert_lines(&[
-        "convert",
-        "--from",
-        &format!("xprv={xprv}"),
-        "--to",
-        "xpub,fingerprint",
-    ]);
+    let neutered = convert_value(&["convert", "--from", &format!("xprv={xprv}"), "--to", "xpub"]);
     assert_eq!(
         x1, BIP84_MAINNET_XPUB,
         "C2: phrase→xpub == pinned bip84 acct xpub"
     );
     assert_eq!(
-        m["xpub"], x1,
+        neutered, x1,
         "C2: phrase→xprv→xpub == phrase→xpub (account key preserved through neuter)"
-    );
-    assert_eq!(
-        m["fingerprint"], ACCT_NODE_FP,
-        "C2: account-node fp via xprv→fingerprint"
     );
 }
 

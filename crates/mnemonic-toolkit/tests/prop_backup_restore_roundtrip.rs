@@ -25,13 +25,14 @@ use std::str::FromStr;
 
 // ── Origin-annotated key pool (R0-r1 C1: bundle rejects origin-LESS concrete
 //    keys). Distinct (fingerprint, path) pairs carry key identity through O1 normalization;
-//    each fingerprint is the key's own (depth 0) or its parent's (depth 1), as mk-codec 0.6.0 requires. ──
+//    each key says depth 4 and child 2h, as its path does, and no fingerprint is the
+//    key's own (`bundle` refuses that as a master fingerprint). ──
 const KEYS: &[&str] = &[
-    "[41d63b50/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13",
-    "[3442193e/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8",
-    "[bd16bee5/48h/0h/0h/2h]xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB",
-    "[ad85d955/48h/0h/0h/2h]xpub661MyMwAqRbcGczjuMoRm6dXaLDEhW1u34gKenbeYqAix21mdUKJyuyu5F1rzYGVxyL6tmgBUAEPrEz92mBXjByMRiJdba9wpnN37RLLAXa",
-    "[3442193e/48h/0h/1h/2h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw",
+    "[5ed63b50/48h/0h/0h/2h]xpub6DYLKsxfR6wLssLhTGB1qKdQwqgE8t4MzuxTYaqzV4FvNpSutccPiETijpNwtp6MqRAEh2aGSB2NPis5yCdEEtzzqapNZQZm8Lm48ebKMoz",
+    "[5e42193e/48h/0h/0h/2h]xpub6DYLKsxfR6wLuCPCpibwB8ecq1ChhPeGbzQArM5cEz4G7bCT4KbVL54buikzMy9kknAaxN36eRhGEdVx1JfdgeLurQigzMdG2FaFLFqvyhW",
+    "[5e16bee5/48h/0h/0h/2h]xpub6DYLKsxfR6wLtotXvsgDdLNP5CM8P1u6HaBu9HpSDNB8QaDeEUNRkyECFpqy5DWifLQNs2hG3WCWxREB8VanpZLriLv9pr7vLdFMc9Z6hgP",
+    "[5e85d955/48h/0h/0h/2h]xpub6DYLKsxfR6wLuvrGHzXpe56Ja5GQ48U7F3ervKXaMb6cDiGF6XD9vT1pRwdcvFgRQxHnqhoTNwo7CbeDPQe9Kkruc17T7iXa2wSHDSzdcmH",
+    "[5e42193e/48h/0h/1h/2h]xpub6DvBYRnhZbjb4uCjojee8fiuSFZnJogsAPkWfYknywM7g4XPooj5dLYH9VEdNmtcQuZ6t5hR5M6QzJC48bUsioXJLZ9YNrdZULWNi1c9649",
 ];
 
 /// Fresh-key allocator (no replacement → never collides → no RepeatedPubkeys).
@@ -559,8 +560,8 @@ fn generator_covers_all_fragments() {
 
 // ── Permanent oracle self-test cells (R0-r1 I3): each oracle must REJECT a
 //    known-bad pair, so an oracle weakened by a later refactor is caught. ──
-const D_A: &str = "[41d63b50/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
-const D_B: &str = "[3442193e/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+const D_A: &str = "[5ed63b50/48h/0h/0h/2h]xpub6DYLKsxfR6wLssLhTGB1qKdQwqgE8t4MzuxTYaqzV4FvNpSutccPiETijpNwtp6MqRAEh2aGSB2NPis5yCdEEtzzqapNZQZm8Lm48ebKMoz";
+const D_B: &str = "[5e42193e/48h/0h/0h/2h]xpub6DYLKsxfR6wLuCPCpibwB8ecq1ChhPeGbzQArM5cEz4G7bCT4KbVL54buikzMy9kknAaxN36eRhGEdVx1JfdgeLurQigzMdG2FaFLFqvyhW";
 
 #[test]
 fn oracle1_rejects_dropped_timelock() {

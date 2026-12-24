@@ -267,9 +267,7 @@ pub fn slip39_combine(
         by_group.entry(s.group_index).or_default().push(s);
     }
 
-    // Per-group: member_threshold uniformity, distinct member indices,
-    // exact threshold count. Run group-level Shamir recovery on each.
-    let mut group_shares: Vec<(u8, Zeroizing<Vec<u8>>)> = Vec::with_capacity(by_group.len());
+    // Per-group: member_threshold uniformity, distinct member indices.
     for (&group_idx, gs) in &by_group {
         let mt = gs[0].member_threshold;
         for s in gs.iter().skip(1) {
@@ -288,16 +286,56 @@ pub fn slip39_combine(
                 });
             }
         }
-        // Strict-equal count check. Plan §3.4 step 5: BOTH too few AND
-        // too many shares trigger InsufficientShares (the algorithm
-        // needs == threshold).
-        if gs.len() != mt as usize {
+    }
+
+    // SLIP-0039: the number of groups and the number of shares of each group
+    // MUST equal their thresholds. Where enough groups are complete, whatever
+    // else was given is too many; else a group that is short is named.
+    let gt = first.group_threshold;
+    let complete: Vec<u8> = by_group
+        .iter()
+        .filter(|(_, gs)| gs.len() >= gs[0].member_threshold as usize)
+        .map(|(&group_idx, _)| group_idx)
+        .collect();
+    if complete.len() >= gt as usize {
+        let mut keep: Vec<usize> = Vec::new();
+        for group_idx in &complete[..gt as usize] {
+            let members = shares.iter().enumerate();
+            let members = members.filter(|(_, s)| s.group_index == *group_idx);
+            keep.extend(
+                members
+                    .map(|(i, _)| i)
+                    .take(by_group[group_idx][0].member_threshold as usize),
+            );
+        }
+        if keep.len() < shares.len() {
+            keep.sort_unstable();
+            return Err(Slip39Error::TooManyShares { keep });
+        }
+    }
+
+    for (&group_idx, gs) in &by_group {
+        let needed = gs[0].member_threshold;
+        if gs.len() < needed as usize {
             return Err(Slip39Error::InsufficientShares {
                 group_idx,
-                needed: mt,
+                needed,
                 got: gs.len() as u8,
             });
         }
+    }
+    if complete.len() < gt as usize {
+        return Err(Slip39Error::InsufficientShares {
+            group_idx: GROUP_LEVEL_SENTINEL,
+            needed: gt,
+            got: complete.len() as u8,
+        });
+    }
+
+    // Run group-level Shamir recovery on each group.
+    let mut group_shares: Vec<(u8, Zeroizing<Vec<u8>>)> = Vec::with_capacity(by_group.len());
+    for (&group_idx, gs) in &by_group {
+        let mt = gs[0].member_threshold;
         // Member-level Shamir recovery. Per-share value clones land in
         // Zeroizing<Vec<u8>> so the intermediate share-value copies
         // scrub on Drop, mirroring the Share.value field's own
@@ -308,17 +346,6 @@ pub fn slip39_combine(
             .collect();
         let gv = recover_secret(mt, &pts)?;
         group_shares.push((group_idx, gv));
-    }
-
-    // Group-level threshold check. Strict-equal (same justification as
-    // member-level above).
-    let gt = first.group_threshold;
-    if group_shares.len() != gt as usize {
-        return Err(Slip39Error::InsufficientShares {
-            group_idx: GROUP_LEVEL_SENTINEL,
-            needed: gt,
-            got: group_shares.len() as u8,
-        });
     }
 
     // Group-level Shamir recovery → EMS.

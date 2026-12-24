@@ -25,9 +25,8 @@ const TREZOR_12_BIP84_TESTNET_VPUB: &str = "vpub5Y6cjg78GGuNLsaPhmYsiw4gYX3HoQiR
 const TREZOR_12_BIP84_TESTNET_UPUB: &str = "upub5DGMS1SD7bMtVaPGsQmFWqyBNYtqrnivGbviSBHdwUCn9nLN8HLr6fE5isXy5Gr399HqCKsR4nWUQzopSzKA8euazKS97Jj9m1SXTNjmvtM";
 
 /// Hash160 of the BIP-84 account-level xpub's own pubkey. NOT the wallet's
-/// master fingerprint (`5436d724` for the trezor-24 seed); this is the
-/// fingerprint of the account xpub node itself, used by `convert --from xpub
-/// --to fingerprint`.
+/// master fingerprint (`5436d724` for the trezor-24 seed), so `convert --from
+/// xpub --to fingerprint` refuses the key and says so.
 const TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT: &str = "2bd87e08";
 
 /// Wallet master fingerprint for the trezor-24 seed; emitted by `convert
@@ -40,7 +39,7 @@ const TREZOR_24_MASTER_FINGERPRINT: &str = "5436d724";
 // ============================================================================
 
 #[test]
-fn input_normalizer_zpub_to_fingerprint_matches_xpub() {
+fn input_normalizer_zpub_to_fingerprint_is_refused_as_xpub() {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -52,16 +51,15 @@ fn input_normalizer_zpub_to_fingerprint_matches_xpub() {
             "fingerprint",
         ])
         .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    assert_eq!(
-        stdout,
-        format!("fingerprint: {TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT}\n")
-    );
+        .code(2)
+        .stdout("");
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    let own = format!("{TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT} is this key's own fingerprint");
+    assert!(stderr.contains(&own), "{stderr}");
 }
 
 #[test]
-fn input_normalizer_ypub_to_fingerprint_matches_xpub() {
+fn input_normalizer_ypub_to_fingerprint_is_refused_as_xpub() {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -73,12 +71,11 @@ fn input_normalizer_ypub_to_fingerprint_matches_xpub() {
             "fingerprint",
         ])
         .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    assert_eq!(
-        stdout,
-        format!("fingerprint: {TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT}\n")
-    );
+        .code(2)
+        .stdout("");
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    let own = format!("{TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT} is this key's own fingerprint");
+    assert!(stderr.contains(&own), "{stderr}");
 }
 
 #[test]

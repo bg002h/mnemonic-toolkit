@@ -384,6 +384,9 @@ pub(crate) enum SelectDescriptor {
     ByIndex(usize),
     ActiveReceive,
     ActiveChange,
+    /// One address type of a Coldcard export; `ColdcardParser::parse_choice`
+    /// has applied it.
+    Coldcard(coldcard::ColdcardBip),
 }
 
 /// Apply the `--select-descriptor` filter to a `Vec<ParsedImport>`. See SPEC
@@ -411,7 +414,7 @@ pub(crate) fn apply_select_descriptor(
     select: SelectDescriptor,
 ) -> Result<Vec<ParsedImport>, ToolkitError> {
     match select {
-        SelectDescriptor::All => Ok(parsed),
+        SelectDescriptor::All | SelectDescriptor::Coldcard(_) => Ok(parsed),
         SelectDescriptor::ByIndex(n) => {
             if n >= parsed.len() {
                 return Err(ToolkitError::ImportWalletParse(format!(

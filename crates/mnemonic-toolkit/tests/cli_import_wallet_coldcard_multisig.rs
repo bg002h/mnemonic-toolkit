@@ -72,6 +72,16 @@ fn run_stdin(blob: &str) -> assert_cmd::assert::Assert {
 // §11.4 — happy-path parse via explicit --format coldcard-multisig
 // ============================================================================
 
+/// stderr without the warning that a key's own fingerprint stands in its origin:
+/// the fixtures state it so (`cli_master_fingerprint.rs`).
+fn other_lines(stderr: &str) -> String {
+    let lines = stderr.lines();
+    lines
+        .filter(|l| !l.contains("is this key's own fingerprint"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn coldcard_ms_2of3_with_xfp_happy_path() {
     let out = run_explicit(FIX_2OF3_WITH_XFP).success();
@@ -107,7 +117,7 @@ fn coldcard_ms_2of3_with_xfp_happy_path() {
     // No XFP warning on the with-xfp fixture (row 1 of truth table for all
     // cosigners). Keys of the samples do lie at other paths than they state.
     assert!(
-        crate::key_at_path::warns_only_of_paths(&stderr),
+        crate::key_at_path::warns_only_of_paths(&other_lines(&stderr)),
         "stderr must be silent on with-xfp happy-path; got: {stderr}"
     );
 }
@@ -119,7 +129,8 @@ fn coldcard_ms_2of3_no_xfp_happy_path() {
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stdout.contains("bundles[0].cosigners=3"));
     assert!(stdout.contains("bundles[0].threshold=2"));
-    assert!(crate::key_at_path::warns_only_of_paths(&stderr), "{stderr}");
+    let others = other_lines(&stderr);
+    assert!(crate::key_at_path::warns_only_of_paths(&others), "{stderr}");
 }
 
 #[test]
@@ -129,7 +140,8 @@ fn coldcard_ms_3of5_happy_path() {
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(stdout.contains("bundles[0].cosigners=5"));
     assert!(stdout.contains("bundles[0].threshold=3"));
-    assert!(crate::key_at_path::warns_only_of_paths(&stderr), "{stderr}");
+    let others = other_lines(&stderr);
+    assert!(crate::key_at_path::warns_only_of_paths(&others), "{stderr}");
 }
 
 // ============================================================================

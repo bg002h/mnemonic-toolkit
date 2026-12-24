@@ -48,7 +48,7 @@ fn json_public_from_node_includes_from_value() {
             "--from",
             &format!("xpub={TREZOR_BIP84_MAINNET_XPUB}"),
             "--to",
-            "fingerprint",
+            "xpub",
             "--json",
         ])
         .assert()

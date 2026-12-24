@@ -860,6 +860,7 @@ pub fn run<W: Write, E: Write>(
     // `--slot` arm runs the same rule and cannot trip it (a builder-produced
     // descriptor never carries a sigless branch) — a CONSEQUENCE of the uniform
     // gate, not an exemption from it. That is why the note printer runs on both.
+    crate::master_fingerprint::check_descriptor(&canonical)?;
     let allowed = allow_set(&args.allow);
     let fired = export_admission_gate(&canonical, &allowed, emission_kind(args.format))?;
     emit_export_allow_notes(&args.allow, &fired, stderr)?;
@@ -1205,6 +1206,7 @@ fn run_from_import_json<W: Write, E: Write>(
     // descriptor CAN be sigless (this was the R3-1 hole — a sigless `wsh`
     // envelope exited 0 flagless), so it is waivable in exactly the same way
     // and with exactly the same wordings.
+    crate::master_fingerprint::warn_descriptor(&canonical_descriptor, stderr)?;
     let allowed = allow_set(&args.allow);
     let fired = export_admission_gate(&canonical_descriptor, &allowed, emission_kind(args.format))?;
     emit_export_allow_notes(&args.allow, &fired, stderr)?;

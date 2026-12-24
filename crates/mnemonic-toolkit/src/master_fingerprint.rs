@@ -1,0 +1,122 @@
+//! The master fingerprint, and the number that is mistaken for it.
+//!
+//! An origin `[fingerprint/path]` names the MASTER key by its fingerprint
+//! (BIP-380). Every extended key has a fingerprint of its own (BIP-32: the
+//! first four bytes of the hash160 of its public key), and only the master's
+//! own number is the master's. An account key's own number in an origin gives
+//! right addresses and a card that no signer recognizes.
+
+use crate::error::ToolkitError;
+use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
+use miniscript::descriptor::DescriptorPublicKey;
+use miniscript::ForEachKey;
+
+/// How to get the master fingerprint.
+const TAKE_IT_FROM: &str = "Take the master fingerprint from the signer, or from the seed: \
+    mnemonic convert --from phrase=- --to fingerprint --scheme bip84";
+
+/// The master fingerprint that `key` can prove: its own, if it is the master
+/// key. Any key below the master is refused; the text says what the key's own
+/// number is and that it is no origin.
+pub(crate) fn of_master_key(key: &Xpub) -> Result<Fingerprint, ToolkitError> {
+    let own = key.fingerprint();
+    if key.depth == 0 {
+        return Ok(own);
+    }
+    // At depth 1 the parent that BIP-32 records in the key is the master.
+    let find = if key.depth == 1 {
+        format!(
+            "The master fingerprint is {}: at depth 1 the key records it as its parent's.",
+            key.parent_fingerprint
+        )
+    } else {
+        TAKE_IT_FROM.to_string()
+    };
+    Err(ToolkitError::BadInput(format!(
+        "--to fingerprint gives the master fingerprint, and this key is not the master key (its \
+         depth is {depth}). {own} is this key's own fingerprint. Do not use it as an origin, in \
+         @N.fingerprint= or on a card: no signer finds its key by it. {find}",
+        depth = key.depth,
+    )))
+}
+
+/// What is wrong with the origin `[fingerprint/path]` of the key at slot `slot`: it states a path
+/// below the master and gives the key's own fingerprint as the master's. A key whose header says
+/// depth 0 is left out: its own fingerprint is a master's as far as the key shows.
+pub(crate) fn slot_fault(
+    slot: usize,
+    key: &Xpub,
+    fingerprint: Fingerprint,
+    path: &DerivationPath,
+) -> Option<String> {
+    origin_fault(&format!("key @{slot}: "), key, fingerprint, path)
+}
+
+/// Refuse a [`slot_fault`].
+pub(crate) fn check_slot(
+    slot: usize,
+    key: &Xpub,
+    fingerprint: Fingerprint,
+    path: &DerivationPath,
+) -> Result<(), ToolkitError> {
+    refuse(slot_fault(slot, key, fingerprint, path))
+}
+
+/// Refuse a concrete descriptor that holds a key with such an origin.
+pub(crate) fn check_descriptor(descriptor: &str) -> Result<(), ToolkitError> {
+    refuse(descriptor_fault(descriptor))
+}
+
+/// Say it of a wallet that came from a file, which is passed on as it is.
+pub(crate) fn warn_descriptor<E: std::io::Write>(
+    descriptor: &str,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    match descriptor_fault(descriptor) {
+        Some(fault) => warn(&fault, stderr),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn warn<E: std::io::Write>(fault: &str, stderr: &mut E) -> Result<(), ToolkitError> {
+    writeln!(stderr, "warning: {fault}").map_err(ToolkitError::Io)
+}
+
+fn refuse(fault: Option<String>) -> Result<(), ToolkitError> {
+    fault.map_or(Ok(()), |f| Err(ToolkitError::BadInput(f)))
+}
+
+fn descriptor_fault(descriptor: &str) -> Option<String> {
+    // The export has parsed this string already; a string that does not parse
+    // is refused by the check that owns the reason.
+    let d = crate::parse_descriptor::parse_descriptor_lenient(descriptor).ok()?;
+    let mut fault = None;
+    d.for_each_key(|k| {
+        let (xpub, origin) = match k {
+            DescriptorPublicKey::Single(_) => return true,
+            DescriptorPublicKey::XPub(x) => (&x.xkey, &x.origin),
+            DescriptorPublicKey::MultiXPub(x) => (&x.xkey, &x.origin),
+        };
+        if let Some((fingerprint, path)) = origin {
+            fault = origin_fault("", xpub, *fingerprint, path);
+        }
+        fault.is_none()
+    });
+    fault
+}
+
+fn origin_fault(
+    who: &str,
+    key: &Xpub,
+    fingerprint: Fingerprint,
+    path: &DerivationPath,
+) -> Option<String> {
+    let mistaken = key.depth > 0 && !path.is_empty() && key.fingerprint() == fingerprint;
+    mistaken.then(|| {
+        format!(
+            "{who}the origin [{fingerprint}/{path}] must begin with the master fingerprint, but \
+             {fingerprint} is this key's own fingerprint: no signer finds its key by it. \
+             {TAKE_IT_FROM}"
+        )
+    })
+}

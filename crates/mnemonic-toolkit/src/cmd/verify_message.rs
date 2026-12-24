@@ -13,7 +13,7 @@ pub enum VerifyFormat {
     Auto,
     /// legacy "Bitcoin Signed Message" (P2PKH only).
     Legacy,
-    /// BIP-322 simple (P2WPKH / P2SH-P2WPKH / P2TR).
+    /// BIP-322 simple (P2WPKH / P2SH-P2WPKH / P2TR / P2WSH plain multisig).
     Bip322,
 }
 
@@ -53,8 +53,9 @@ pub struct VerifyMessageArgs {
     #[arg(long = "message-stdin")]
     pub message_stdin: bool,
 
-    /// The signature (base64): a 65-byte recoverable sig (legacy) or a BIP-322
-    /// witness-stack encoding.
+    /// The signature: a 65-byte recoverable signature in base64 (legacy), or a
+    /// BIP-322 simple signature, with or without its prefix `smp`. The full form
+    /// (`ful`) and a proof of funds (`pof`) are not checked (exit 2).
     #[arg(long)]
     pub signature: String,
 

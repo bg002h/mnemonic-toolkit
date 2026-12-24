@@ -161,7 +161,9 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 
 A passphrase that differs by one byte is a different wallet, so leading and
 trailing spaces, a second trailing newline and interior newlines are all
-kept. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
+kept. A passphrase that holds a line break or another control character gets a
+stderr `warning:` (check the file for an extra empty line): it is used as it is,
+and it opens another wallet than the text without it. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
 `--passphrase -` beside another input read from stdin is refused (one
 stdin per invocation) — including a file path that is stdin, such as
 `--secret-file -`, `--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`
@@ -510,6 +512,17 @@ the same way but names only the second branch,
 `verify-bundle`, prints the bare `error: mk1 invalid card: <reason>`. An existing card that
 breaks such a rule is still read; see [`word-card`](#mnemonic-word-card).
 
+A key below the master whose origin begins with the key's own fingerprint
+(`mnemonic convert --from xpub=… --to fingerprint` printed that number up to
+0.113.1) is refused too, with exit `2`: `error: key @0: the origin
+[e99b8628/84'/1'/0'] must begin with the master fingerprint, but e99b8628 is
+this key's own fingerprint: no signer finds its key by it. …`. `bundle`,
+`verify-bundle` and `export-wallet` say it. `import-wallet`, and
+`export-wallet --from-import-json`, show the wallet as its file has it and
+print the same sentence as a `warning:`. The addresses of such a wallet are
+right, but its cards name no signer: make them again with the master
+fingerprint.
+
 One exception to both rows: `--self-check` runs after the cards are
 written, so a self-check failure leaves them on stdout (or in the
 `--output` file) and exits non-zero: `101`, with `bundle mismatch on
@@ -671,6 +684,15 @@ states one (`mk1_fingerprint_match`), must agree with the slot's; for a
 declares for the slot (a slot with no path lies at the script's standard
 path; with no declared fingerprint the card's is not compared). A string
 given twice fails `mk1_xpub_match` too.
+
+**A `--cosigner` given as a bare xpub** states no path and no master
+fingerprint, so it takes both from the slot of the `md1` where it sits, if the
+`md1` states them. `--search-address` then completes every scheme. In a sorted
+wallet an address does not tell which key sits at which path: where the xpubs
+do not tell it either, the wallet is shown with no path for them. The wallet id
+covers the master fingerprints, so `--expect-wallet-id` needs the mk1 key cards;
+with a bare xpub that does not match, the answer is that the id was not checked
+(exit 2). `NO MATCH` means that every wallet these keys can make was compared.
 
 **A declared master fingerprint is compared.** A template `md1` may declare a
 master fingerprint for a slot (`md encode --fingerprint`; the cards
@@ -1649,7 +1671,7 @@ mnemonic convert --from <NODE>=<value> --to <NODE> [--to <NODE>]... [OPTIONS]
 | Flag | Purpose |
 |---|---|
 | `--from <FROM>` | source node (`phrase=…`, `seedqr=…`, `entropy=…`, `xpub=…`, `xprv=…`, `wif=…`, `ms1=…`, `mk1=…`, `bip38=…`, `minikey=…`, `electrum-phrase=…`); `=-` reads from stdin. `seedqr=<digits>` (v0.31.6+) decodes a 48/60/72/84/96-digit SeedQR string to a BIP-39 phrase then projects to any phrase-reachable target |
-| `--to <TO>` | target node; repeating for multi-output. `seedqr` is NOT a valid target (input-only); use `mnemonic seedqr encode` to emit a SeedQR digit-string |
+| `--to <TO>` | target node; repeating for multi-output. `seedqr` is NOT a valid target (input-only); use `mnemonic seedqr encode` to emit a SeedQR digit-string. `fingerprint` is the master fingerprint, the one an origin `[fingerprint/path]` begins with: from a seed, or from an `xpub` or `xprv` that is the master key. An account key cannot give it and is refused (exit 2); the message names the number the key does have, which is its own fingerprint and no origin (from a `wif`, `fingerprint` is that one key's) |
 | `--network <NETWORK>` | mainnet / testnet / signet / regtest; default mainnet. Every `--to` is computed for this network: a key, xprv, mk1 card or WIF of the other network is refused (exit 8), and a `--path` coin type (`0h`/`1h`) that disagrees with it is refused unless `--accept-coin-type-mismatch` is given. Nothing is inferred from an xpub |
 | `--scheme <SCHEME>` | as for `bundle` |
 | `--path <PATH>` | BIP-32 path from the master key, literal `m/...` only. For `--to xpub`/`--to xprv` it overrides the `--scheme`/`--account` path (and makes `--scheme` optional); required for `--to wif`, `--to address` from a seed, and composite `--to bip38`. Does not change `--to fingerprint` (always the master fingerprint). Refused (exit 2) with a non-zero `--account`, or when no requested target uses it |
@@ -2546,7 +2568,7 @@ mnemonic import-wallet --blob <FILE|-> [OPTIONS]
 | `--blob <FILE\|->` | path to the third-party wallet blob; `-` reads from stdin (required UNLESS `--bsms-round1` is supplied as a standalone Round-1 verify mode) |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
 | `--format <bitcoin-core\|bsms\|coldcard\|coldcard-multisig\|descriptor\|electrum\|jade\|sparrow\|specter>` | format override; if absent, auto-detected via sniff (SPEC §6). **`descriptor` (v0.58.0)** reads a watch-only descriptor from a text file, tolerating leading `#`-comment lines + blank lines (so it accepts `export-wallet --format green` / `--format descriptor` output and any hand-written/foreign commented descriptor); singlesig **and** multisig; the BIP-380 checksum is validated if present (tolerated if absent). `descriptor` is **explicit-only** — it is never auto-sniffed (a bare descriptor is too generic), so `--format descriptor` is required |
-| `--select-descriptor <N\|active-receive\|active-change\|all>` | multi-descriptor selector for Bitcoin Core blobs (SPEC §5.3); accepts integer index, `active-receive`, `active-change`, or `all` (default); BSMS blobs coerce non-default values to `all` with stderr NOTICE |
+| `--select-descriptor <N\|active-receive\|active-change\|all\|bip44\|bip49\|bip84\|bip86>` | which wallet of a file with several. Bitcoin Core (SPEC §5.3): integer index, `active-receive`, `active-change`, or `all` (default). Coldcard: the address type; a file with more than one is refused without it ([Coldcard](#coldcard-singlesig)). An address type with another format is a usage error (exit 64). BSMS blobs coerce non-default values to `all` with stderr NOTICE |
 | `--ms1 <STRING>` | seed overlay (SPEC §8.3): supply the secret material that matches the blob's declared xpub at the cosigner's origin path; repeatable + positional cosigner-index — the i-th `--ms1` applies to cosigner i; cosigners not addressed by any `--ms1[N]` flag remain watch-only (no entropy attached); accepts the `@env:VAR` sentinel; empty-string `""` preserves the v0.25.1 watch-only sentinel An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)); pass it as `@env:VAR`. |
 | `--slot <@N.phrase=<phrase>>` | per-slot seed overlay; equivalent to `--ms1` but the phrase is converted to entropy and the derived xpub at the cosigner's origin path is compared against the blob's xpub; mutually exclusive with `--ms1[N]` for the same N; accepts `@env:VAR`; only the `phrase` subkey is accepted on `import-wallet` in v0.26.0 |
 | `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
@@ -3089,7 +3111,7 @@ exit `2`.
 SLIP-39\index{SLIP-39} (Trezor's `SLIP-0039`) is the K-of-N threshold
 share-splitting standard for cryptocurrency seeds. Two sub-subcommands:
 `split` (master secret → groups × members of SLIP-39 mnemonic shares)
-and `combine` (≥K shares → master secret). Unlike the all-N XOR
+and `combine` (exactly K shares → master secret). Unlike the all-N XOR
 scheme in [`seed-xor`](#mnemonic-seed-xor), this IS a true threshold
 scheme — any K-of-N subset of shares reconstructs.
 
@@ -3433,6 +3455,7 @@ binary does not read).
 | `combine` shares: unknown SLIP-39 word at position I in share J | `slip39 combine: share at position J: word at index I not in SLIP-39 wordlist` | 2 |
 | `combine` shares: digest verification failure | `slip39 combine: reconstructed master digest mismatch — a share was substituted, corrupted, or the shares do not reconstruct the intended secret; this check runs BEFORE passphrase decryption and does NOT verify --passphrase (a wrong --passphrase still exits 0 with a different, incorrect master)` | 2 |
 | `combine` shares: insufficient share count for one or more required groups | `slip39 combine: insufficient shares for group <idx>: need <member_threshold>, got <K>` | 2 |
+| `combine` shares: more than are needed (a third share of a 2-of-3 group, or a share of another group beside a complete one); SLIP-0039 wants exactly the threshold | `slip39 combine: too many shares: combine takes exactly as many as are needed. Leave the others out and give only shares <i>, <j> and <k>, counted in the order you gave them` | 2 |
 | `combine` shares: mismatching group thresholds across shares | `slip39 combine: shares disagree on group_threshold` | 2 |
 | `combine` shares: mismatching group counts across shares | `slip39 combine: shares disagree on group_count` | 2 |
 | `combine` shares: duplicate member index within a single group | `slip39 combine: duplicate member index <I> in group <G>` | 2 |
@@ -4187,7 +4210,7 @@ The address layer cannot disambiguate testnet / testnet4 / signet (shared `tb1` 
 **Verify** a Bitcoin message signature (verification only — `mnemonic` never signs). Two formats are supported and partition cleanly by address type:
 
 - **legacy** "Bitcoin Signed Message" (the `signmessage`/`verifymessage` format) — **P2PKH only**.
-- **[BIP-322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki) simple** — **P2WPKH / P2SH-P2WPKH / P2TR**.
+- **[BIP-322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki) simple** — **P2WPKH / P2SH-P2WPKH / P2TR** (key path) and **P2WSH** with a plain multisig. The signature is read with its prefix `smp`, which the BIP requires, and without it, as older tools write it.
 
 ```text
 mnemonic verify-message --address <ADDR> --message <MSG> --signature <B64> [--format <auto|legacy|bip322>]
@@ -4204,7 +4227,7 @@ With `--format auto` (default) the format is chosen by address type: P2PKH → l
 | `--message <MSG>` | the signed message, inline (exact bytes) |
 | `--message-file <PATH>` | read the message from a file (a single trailing newline is stripped). `-` reads stdin; a file named `-` is `./-`. |
 | `--message-stdin` | read the message from stdin (a single trailing newline is stripped) |
-| `--signature <B64>` | the signature (base64): a 65-byte recoverable sig (legacy) or a BIP-322 witness encoding |
+| `--signature <B64>` | the signature: a 65-byte recoverable signature in base64 (legacy), or a BIP-322 simple signature, with or without its prefix `smp` |
 | `--format <auto\|legacy\|bip322>` | signature format (default `auto` — legacy for P2PKH, BIP-322 otherwise) |
 | `--json` | emit a JSON envelope instead of the human-readable line |
 | `--help` | print help |
@@ -4213,11 +4236,13 @@ Exactly one of `--message` / `--message-file` / `--message-stdin` is required.
 
 ### Exit codes
 
-A **valid** signature exits 0. A cleanly-decoded signature that simply does **not** verify exits 1 with the structured `valid: false` result on stdout (no error on stderr). Malformed input — a bad address, an undecodable signature, or `--format legacy` on a non-P2PKH address — exits 2 with an error on stderr.
+A **valid** signature exits 0. A cleanly-decoded signature that simply does **not** verify exits 1 with the structured `valid: false` result on stdout (no error on stderr). Malformed input — a bad address, a signature that cannot be read (cut off, or not base64), or `--format legacy` on a non-P2PKH address — exits 2 with an error on stderr.
+
+A signature of a form that this tool does not check exits 2 too, with `error: … not checked: <why>. The signature may be valid; check it with a tool that knows this form`. That says nothing about the signer, and the answer is never `INVALID`.
 
 ### Scope
 
-Verification only. Signing is out of scope. Taproot **script-path** and arbitrary-script (BIP-322 *full*) signatures are not yet covered (BIP-322 *simple* only).
+Verification only. Signing is out of scope. Not checked (exit 2): the BIP-322 *full* form (prefix `ful`) and proofs of funds (`pof`); a taproot **script path** or annex; a P2WSH script other than a plain multisig; an uncompressed key; and an old-style 65-byte signature for an address that is not P2PKH.
 
 ---
 
@@ -6553,7 +6578,7 @@ mnemonic word-card --decode --decode-plate "<WORDS>" --decode-plate "<WORDS>"...
 | `--parity-pct <PCT>` | Reed–Solomon parity as a PERCENTAGE of the data-symbol count `K` (`m = ceil(K * pct / 100)`), an alternative to `--parity-words`. E.g. `--parity-pct 25` ≈ a 25% redundancy budget. Mutually exclusive with `--parity-words` |
 | `--raid <0\|1\|2>` | RAID recovery tier: `0` = no RAID (a single solo card; default), `1` = one XOR recovery plate (RAID-5, survives any 1 lost plate), `2` = two recovery plates (RAID-6, survives any 2). RAID requires `≥ 2` `mk1` data cards via repeated `--from`. Default `0` |
 | `--integrity-bits <BITS>` | integrity-tag bit width `t` (the non-linear SHA-256 truncation that catches an RS miscorrection at `≤ 2⁻ᵗ`). Default `44` (4 words); minimum `33` |
-| `--json` | emit a single JSON envelope on stdout instead of the text-form report (`schema_version: "2"`) |
+| `--json` | emit a single JSON envelope on stdout instead of the text-form report (`schema_version: "3"`) |
 | `--no-auto-repair` | global flag; skip auto-fire repair on decode failures (see [`verify-bundle` auto-fire](#mnemonic-verify-bundle)) |
 | `--help` | print help and exit |
 
@@ -6581,6 +6606,7 @@ echo "$WORDS" | mnemonic word-card --decode -
 # source_kind: mk1
 # truncated: false
 # erasures_filled: 0
+# wrong_words: 0
 # xpub: xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V
 # policy_id_stub_count: 1
 # mk1: mk1qp02pcpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdz9lrx0gj4nwfhg
@@ -6628,7 +6654,19 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 - **`--parity-words` vs `--parity-pct`.** The two are mutually exclusive.
   `--parity-words N` is an absolute symbol budget; `--parity-pct P` scales the
   budget to the card size (`ceil(K · P / 100)`). With neither, the card is
-  detection-only (`0` parity) — a corrupted word is flagged but not auto-fixed.
+  detection-only (`0` parity): one wrong word in the header or the payload, and
+  `--decode` refuses the card.
+- **Wrong words are named.** After a decode the whole card is built again from
+  what was recovered, and every word given is compared with it: payload, parity,
+  ledger and stop words. `wrong_words: 0` means that each word is right. Otherwise
+  a line for each says its place, the word given and the right one
+  (``word 91: `zoo` should be `cat` ``), or that a word is missing or one too
+  many; stderr says to stamp the card again, and the exit code is `16`. The
+  payload is right all the same. Places count from 1 in the words given; for a
+  missing word, in the whole card. In `--json` the list is `wrong_words`, with
+  `position`, `given` and `correct` (`null` for a missing or a surplus word) and,
+  for a RAID decode, `plate_given`, counted from 1 in the order of
+  `--decode-plate`.
 - **Repair budget.** The `m` parity words are spent per damaged *block*, not
   per damaged word. The data words are laid out in blocks of about √K words
   (`K` = data words; one block of all `K` when `K < 16`), each followed by a
@@ -6678,7 +6716,7 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   the underlying xpub / descriptor identity. The re-emitted `mk1` chunks on
   decode may differ byte-for-byte from the input chunks (the `policy_id_stub` is
   re-derived) while preserving the same xpub.
-- The `--json` wire-shape (`schema_version: "2"`) is **not** covered by the GUI
+- The `--json` wire-shape (`schema_version: "3"`) is **not** covered by the GUI
   `schema_mirror` gate (which enforces clap flag-name parity only); GUI consumers
   self-update via the paired-PR rule.
 
@@ -6686,7 +6724,8 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
 
 | Condition | Exit |
 |---|---|
-| success (encode or decode) | `0` |
+| success (encode, or decode of a card whose words are all right) | `0` |
+| decoded, but the card has wrong, missing or surplus words (`wrong_words`): stamp it again | `16` |
 | bad command line (no `--from`, no words to decode, `--raid` other than 0/1/2 or with too few cards, `--integrity-bits` below floor, `-` mixed with other `<WORD>` values) | `64` |
 | a non-`mk1` card under `--raid` | `2` |
 | a file, stdin or stdout failed | `32` |

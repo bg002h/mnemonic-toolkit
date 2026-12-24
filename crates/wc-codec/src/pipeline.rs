@@ -46,7 +46,7 @@ use crate::field;
 use crate::regroup;
 use crate::rs;
 use crate::sync;
-use crate::{Decoded, EncodeOpts, RepairSummary, SourceKind, WcError};
+use crate::{Decoded, EncodeOpts, RepairSummary, SourceKind, WcError, WrongWord};
 use sha2::{Digest, Sha256};
 
 // ===========================================================================
@@ -979,7 +979,174 @@ pub fn decode(words: &[&str]) -> Result<Decoded, WcError> {
             n < l,
         ))
     });
-    select_geometry(primary, alternate)
+    let mut decoded = select_geometry(primary, alternate)?;
+    decoded.wrong_words = compare_whole_card(&header, &syms, &decoded.payload)?;
+    Ok(decoded)
+}
+
+/// Every word of `syms` against the card of the recovered `payload`. The RS pass
+/// reports only the damage it had to fill; a wrong parity, ledger or stop-sign
+/// word can pass it unseen.
+///
+/// The number of parity words is not in the header, so each number that the
+/// ledger, the stop sign or the count of the words given names is tried, and the
+/// card nearest to the words is the one compared with. No wrong words: the list
+/// IS that card.
+fn compare_whole_card(
+    header: &ParsedHeader,
+    syms: &[u16],
+    payload: &[u8],
+) -> Result<Vec<WrongWord>, WcError> {
+    let u = header.u as usize;
+    let ledger_start = header.geom.header_words;
+    let fixed = header.geom.kprime + 2 * u + 2;
+    let slots: Vec<Option<u16>> = (0..u)
+        .map(|i| {
+            let at = ledger_start + 2 * i;
+            syms.get(at..at + 2)
+                .and_then(|s| parse_ledger_slot(s[0], s[1]))
+        })
+        .collect();
+
+    let mut totals: Vec<usize> = slots.iter().flatten().map(|&c| c as usize).collect();
+    for tail in syms.windows(2).rev().take(2) {
+        totals.extend(parse_stop_sign_marker(tail[0], tail[1]).map(|c| c as usize));
+    }
+    let n = syms.len();
+    totals.extend([n, n + 1, n.saturating_sub(1)]);
+    let mut tried = Vec::new();
+    totals.retain(|&t| {
+        let new = t >= fixed && t <= sync_field_cap() && !tried.contains(&t);
+        tried.push(t);
+        new
+    });
+    if totals.is_empty() {
+        totals.push(fixed);
+    }
+
+    let mut best: Option<Vec<WrongWord>> = None;
+    for total in totals {
+        let opts = EncodeOpts {
+            parity_words: total - fixed,
+            integrity_bits: header.t,
+            u_slots: header.u,
+        };
+        let words = encode_inner(
+            header.kind,
+            payload,
+            header.payload_bits,
+            &opts,
+            header.raid,
+        )?;
+        let mut card: Vec<u16> = words
+            .iter()
+            .filter_map(|w| crate::wordmap::word_to_symbol(w))
+            .collect();
+        let as_made = card_differences(syms, &card);
+        // An upgraded card keeps the count of each earlier length: rising
+        // counts in the first slots, the last of them this length.
+        let filled: Vec<u16> = slots.iter().map_while(|s| *s).collect();
+        let upgraded = filled.len() > 1
+            && filled.windows(2).all(|w| w[0] < w[1])
+            && filled.last().map(|&c| c as usize) == Some(total);
+        let as_upgraded = upgraded.then(|| {
+            for (i, &count) in filled.iter().enumerate() {
+                let at = ledger_start + 2 * i;
+                card[at..at + 2].copy_from_slice(&build_ledger_slot(count));
+            }
+            let stop_at = card.len() - 2;
+            let stop = build_stop_sign(total as u16, &card[..stop_at]);
+            card[stop_at..].copy_from_slice(&stop);
+            card_differences(syms, &card)
+        });
+        for found in std::iter::once(as_made).chain(as_upgraded) {
+            if best.as_ref().is_none_or(|b| slips(&found) < slips(b)) {
+                best = Some(found);
+            }
+        }
+        // The ledger's own number comes first; one slip is as near as a damaged
+        // card gets.
+        if best.as_ref().is_some_and(|b| slips(b) <= 1) {
+            break;
+        }
+    }
+    Ok(best.unwrap_or_default())
+}
+
+/// How many slips made these differences. A card cut off at its end is one slip,
+/// however many words are lost: it is no reason to call the ledger wrong.
+fn slips(found: &[WrongWord]) -> usize {
+    let cut_off = found.iter().rev().take_while(|w| w.given.is_none()).count();
+    found.len() - cut_off.saturating_sub(1)
+}
+
+/// The fewest changes that turn `given` into `card`.
+fn card_differences(given: &[u16], card: &[u16]) -> Vec<WrongWord> {
+    let word = |s: u16| crate::wordmap::symbol_to_word(s).map(str::to_string);
+    if given.len() == card.len() {
+        let swapped: Vec<usize> = (0..card.len()).filter(|&i| given[i] != card[i]).collect();
+        // A shift takes two changes at least, so this cannot be beaten.
+        if swapped.len() <= 2 {
+            let wrong = |i: usize| WrongWord {
+                position: i + 1,
+                given: word(given[i]),
+                correct: word(card[i]),
+            };
+            return swapped.into_iter().map(wrong).collect();
+        }
+    }
+    let width = card.len() + 1;
+    // cost[i * width + j]: the changes between the first i words given and the
+    // first j words of the card.
+    let mut cost = vec![0u16; (given.len() + 1) * width];
+    for i in 0..=given.len() {
+        for j in 0..width {
+            cost[i * width + j] = if i == 0 || j == 0 {
+                (i + j) as u16
+            } else {
+                let same = u16::from(given[i - 1] != card[j - 1]);
+                (cost[(i - 1) * width + j - 1] + same)
+                    .min(cost[(i - 1) * width + j] + 1)
+                    .min(cost[i * width + j - 1] + 1)
+            };
+        }
+    }
+    let (mut i, mut j) = (given.len(), card.len());
+    let mut out = Vec::new();
+    while i > 0 || j > 0 {
+        let here = cost[i * width + j];
+        if i > 0 && j > 0 {
+            let differs = given[i - 1] != card[j - 1];
+            if here == cost[(i - 1) * width + j - 1] + u16::from(differs) {
+                (i, j) = (i - 1, j - 1);
+                if differs {
+                    out.push(WrongWord {
+                        position: i + 1,
+                        given: word(given[i]),
+                        correct: word(card[j]),
+                    });
+                }
+                continue;
+            }
+        }
+        if j > 0 && here == cost[i * width + j - 1] + 1 {
+            j -= 1;
+            out.push(WrongWord {
+                position: j + 1,
+                given: None,
+                correct: word(card[j]),
+            });
+        } else {
+            i -= 1;
+            out.push(WrongWord {
+                position: i + 1,
+                given: word(given[i]),
+                correct: None,
+            });
+        }
+    }
+    out.reverse();
+    out
 }
 
 /// Rule 4 of the bh-tk-I6 FIX: only a unique tag-verified payload is returned.
@@ -1273,6 +1440,7 @@ fn make_decoded(
         repair: RepairSummary {
             erasures_filled: erasures.len() + extra_erasures,
         },
+        wrong_words: Vec::new(),
         raid: header.raid.as_ref().map(raid_meta),
     }
 }
@@ -1290,6 +1458,7 @@ mod tests {
             repair: RepairSummary {
                 erasures_filled: erasures,
             },
+            wrong_words: Vec::new(),
             raid: None,
         }
     }

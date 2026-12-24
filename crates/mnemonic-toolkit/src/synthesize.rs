@@ -704,10 +704,28 @@ pub fn synthesize_descriptor(
     )
 }
 
-/// What the cards are for: new ones to engrave, or the expected copy of a backup that exists.
+/// [`synthesize_descriptor`] for the envelope of `import-wallet`, which states the wallet as its
+/// file has it.
+pub(crate) fn synthesize_descriptor_as_read(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        false,
+        bip39::Language::English,
+        Md1Form::Policy,
+        CardUse::Read,
+    )
+}
+
+/// What the cards are for: new ones to engrave, the wallet of a file as it reads, or the expected
+/// copy of a backup that exists.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CardUse {
     Mint,
+    Read,
     Compare,
 }
 
@@ -746,6 +764,13 @@ fn synthesize_descriptor_for(
         )));
     }
     key_slot_check(descriptor)?;
+    // Every road to a card, and to the copy that `verify-bundle` compares with, passes here.
+    // `import-wallet` shows what the file says and warns (`master_fingerprint::slot_fault`).
+    if card_use != CardUse::Read {
+        for (i, c) in cosigners.iter().enumerate() {
+            crate::master_fingerprint::check_slot(i, &c.xpub, c.fingerprint, &c.path)?;
+        }
+    }
 
     // #28 phase 1 — keyless single-sig template form. The four descriptor
     // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1, and
@@ -765,7 +790,7 @@ fn synthesize_descriptor_for(
     stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
     let md1 = match card_use {
-        CardUse::Mint => {
+        CardUse::Mint | CardUse::Read => {
             authoring_check(descriptor)?;
             md_codec::chunk::split(descriptor)
         }
