@@ -50,7 +50,7 @@ set -eu
 component_info() {
     case "$1" in
         mnemonic)
-            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.113.0|mnemonic|"
+            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.113.1|mnemonic|"
             ;;
         md)
             echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.25.0|md|cli-compiler"
@@ -1061,9 +1061,10 @@ echo
 
 # Said before anything is replaced: these releases do not read older md1 cards.
 if selected mnemonic || selected md || selected me; then
-    echo "NOTE: mnemonic 0.113.0, md 0.25.0 and me 0.16.0 do not read md1 cards made by"
-    echo "      earlier releases. Keep those cards, and keep the earlier programs until new"
-    echo "      cards are made and checked. This installer replaces the programs in"
+    echo "NOTE: the mnemonic, md and me installed here do not read md1 cards made by"
+    echo "      releases from before 2026-12-23. Keep those cards, and keep the earlier"
+    echo "      programs until new cards are made and checked. This installer replaces"
+    echo "      the programs in"
     echo "      $BIN_DIR. To keep the earlier ones, leave them out"
     echo "      (--exclude mnemonic,md,me) or install into another folder (--root DIR)."
     echo "      Earlier releases also stay on their GitHub release pages."
