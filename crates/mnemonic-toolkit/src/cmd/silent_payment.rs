@@ -48,6 +48,12 @@ pub struct SilentPaymentArgs {
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space, a tab or a byte-order mark. Without this flag such a passphrase
+    /// is refused (exit 8).
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// Bitcoin network: mainnet → `sp` address + coin-type 0; testnet/signet/
     /// regtest → `tsp` address + coin-type 1.
     #[arg(long, value_enum, default_value_t = CliNetwork::Mainnet)]
@@ -290,6 +296,15 @@ pub fn run<R: Read, W: Write, E: Write>(
     let passphrase: Zeroizing<String> =
         crate::passphrase_input::resolve_or_empty(pp_value, args.passphrase_stdin, stdin)?;
     let _pin_pass = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
+    // An address to be paid is made here. An xprv/tprv ignores the passphrase
+    // (warned below), so there is nothing to refuse for one.
+    if Xpriv::from_str(secret.trim()).is_err() {
+        crate::passphrase_input::refuse_edge_space(
+            crate::passphrase_input::origin(pp_value, args.passphrase_stdin).as_ref(),
+            args.passphrase_exact,
+            &passphrase,
+        )?;
+    }
 
     let secp = bitcoin::secp256k1::Secp256k1::new();
     let master = resolve_master_xpriv(&secret, &passphrase, args.network, stderr)?;

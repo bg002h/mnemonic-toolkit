@@ -132,3 +132,132 @@ fn passphrase_exact_uses_the_edge_space() {
         );
     }
 }
+
+const DERIVE: &[&str] = &[
+    "derive-child",
+    "--from",
+    "phrase=@env:PH",
+    "--application",
+    "bip39",
+    "--length",
+    "12",
+    "--index",
+    "0",
+];
+
+/// The public phrase in a file, for `silent-payment --secret-file`.
+fn secret_file() -> tempfile::NamedTempFile {
+    let f = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(f.path(), PHRASE).unwrap();
+    f
+}
+
+/// `derive-child` and `silent-payment` make something too: child words, and an
+/// address to be paid.
+#[test]
+fn derive_child_and_silent_payment_refuse_an_edge_space() {
+    let file = secret_file();
+    let silent: &[&str] = &[
+        "silent-payment",
+        "--network",
+        "signet",
+        "--secret-file",
+        file.path().to_str().unwrap(),
+    ];
+    for verb in [DERIVE, silent] {
+        let o = run(verb, &["--passphrase-stdin"], "", "TREZOR \n");
+        refused(verb[0], &o, "stdin", EDGE);
+        let o = run(verb, &["--passphrase", "-"], "", " TREZOR\n");
+        refused(verb[0], &o, "stdin", EDGE);
+        let o = run(verb, &["--passphrase", "@env:PW"], "TREZOR ", "");
+        refused(verb[0], &o, "environment variable PW", EDGE);
+        let o = run(
+            verb,
+            &["--allow-argv-secret", "--passphrase", "TREZOR "],
+            "",
+            "",
+        );
+        refused(verb[0], &o, "the command line", EDGE);
+        let o = run(verb, &["--passphrase-stdin"], "", "  \n");
+        refused(verb[0], &o, "stdin", &format!("{ONLY}--passphrase-stdin."));
+    }
+}
+
+#[test]
+fn derive_child_and_silent_payment_use_the_edge_space_under_passphrase_exact() {
+    let file = secret_file();
+    let silent: &[&str] = &[
+        "silent-payment",
+        "--network",
+        "signet",
+        "--secret-file",
+        file.path().to_str().unwrap(),
+    ];
+    for (verb, with_space, without) in [
+        (DERIVE, "option love merit", "climb typical because"),
+        (
+            silent,
+            "tsp1qqgdlw5qn3ctwtqnxqm70rp48fwuzzrv0ld573fxlhyles0k73sfdjq6tcsgpxfdwcnkzdwysw4wqh6khlenvdaa26ccsa9hwjd6yxqsmpsl8z9qs",
+            "tsp1qqdl78wd59txtfaxsmrxlkw70fte5qa37aec2awetfm8wr2845t9r5qeyuxx2ahssmga53wjtektr3tf2d0xavq8ar0nahp27gq65wuu76c5j7qkh",
+        ),
+    ] {
+        for (extra, pw, want) in [
+            (
+                &["--passphrase-stdin", "--passphrase-exact"][..],
+                "TREZOR \n",
+                with_space,
+            ),
+            (&["--passphrase-stdin"][..], "TREZOR\n", without),
+            (
+                &["--passphrase-stdin", "--passphrase-exact"][..],
+                "TREZOR\n",
+                without,
+            ),
+        ] {
+            let o = run(verb, extra, "", pw);
+            let out = String::from_utf8_lossy(&o.stdout);
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert_eq!(o.status.code(), Some(0), "{} {pw:?}: {err}", verb[0]);
+            assert!(out.contains(want), "{} {pw:?}: {out}", verb[0]);
+        }
+    }
+}
+
+/// An xprv is the master already: the passphrase is ignored with a warning, as
+/// before, so there is nothing to refuse.
+#[test]
+fn derive_child_and_silent_payment_still_ignore_a_passphrase_on_an_xprv() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    // BIP-32 test vector 1, master.
+    let xprv = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+    std::fs::write(file.path(), xprv).unwrap();
+    let silent: &[&str] = &[
+        "silent-payment",
+        "--secret-file",
+        file.path().to_str().unwrap(),
+    ];
+    let derive: &[&str] = &[
+        "derive-child",
+        "--from",
+        "xprv=@env:PH",
+        "--application",
+        "bip39",
+        "--length",
+        "12",
+        "--index",
+        "0",
+    ];
+    for verb in [derive, silent] {
+        let o = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(verb)
+            .arg("--passphrase-stdin")
+            .env("PH", xprv)
+            .write_stdin("TREZOR \n")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{}: {err}", verb[0]);
+        assert!(err.contains("ignored"), "{}: {err}", verb[0]);
+    }
+}

@@ -8,7 +8,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
-- **Changed: `bundle` and `slip39 split` refuse a passphrase with a space at an end** (exit 8, nothing made): one that begins or ends with a space, a tab or a byte-order mark, or holds nothing else. The space does not show on paper or on a screen, and the passphrase without it opens another wallet. New flag `--passphrase-exact` on both uses the passphrase exactly as given, as before. `restore`, `slip39 combine` and every other reader are unchanged: they use the passphrase as given, so every backup made before still restores the same wallet.
+- **Changed: `bundle`, `slip39 split`, `derive-child` and `silent-payment` refuse a passphrase with a space at an end** (exit 8, nothing made): one that begins or ends with a space, a tab or a byte-order mark, or holds nothing else. The space does not show on paper or on a screen, and the passphrase without it opens another wallet. New flag `--passphrase-exact` on all four uses the passphrase exactly as given, as before. `restore`, `slip39 combine` and every other reader are unchanged: they use the passphrase as given, so every backup made before still restores the same wallet.
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24

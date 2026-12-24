@@ -170,10 +170,12 @@ passphrase `-`, or one beginning `@env:`, on the command line; pipe it on
 stdin instead. As a separate argument, a value that begins with `-` (other
 than `-` itself) is a usage error (exit 64); write `--passphrase=<value>`.
 
-**`bundle` and `slip39 split` refuse a space at an end.** They make a backup,
+**`bundle`, `slip39 split`, `derive-child` and `silent-payment` refuse a space
+at an end.** They make something (a backup, child words, an address to be paid),
 and nobody can see on paper or on a screen that the passphrase begins or ends
 with a space, a tab or a byte-order mark. They stop with exit 8 and make
-nothing:
+nothing. (`derive-child` and `silent-payment` ignore the passphrase for an xprv
+or tprv, as before, and refuse nothing there.)
 
 ```text
 error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.
@@ -2740,6 +2742,7 @@ mnemonic derive-child --from <FROM> --application <APP> --length <LEN> --index <
 | `--language <LANGUAGE>` | BIP-39 wordlist + BIP-85 language code for `--application bip39` |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase, only for `--from phrase=…` |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
 | `--dice-sides <DICE_SIDES>` | required for `--application dice`; range `2..=2^31-1` |
 | `--help` | print help |
 
@@ -4022,6 +4025,7 @@ The scan key is derived at `m/352'/<coin>'/<account>'/1'/0` and the spend key at
 | `--secret-stdin` | read the seed-bearing secret from stdin |
 | `--passphrase <P>` | BIP-39 mnemonic-extension passphrase ("25th word"). Applies to phrase / ms1 / entropy-hex inputs; **ignored (with a warning) for an xprv input** (the xprv is already the master). SECRET: leaks via argv; prefer `--passphrase -` / `--passphrase-stdin` (stdin) or `--passphrase @env:VAR` |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (whitespace-preserving — significant PBKDF2 salt). Mutually exclusive with `--passphrase`, and with `--secret-stdin` (one stdin per invocation) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
 | `--network <mainnet\|testnet\|signet\|regtest>` | mainnet → `sp` address + coin-type 0; testnet/signet/regtest → `tsp` address + coin-type 1 (default mainnet). An xprv/tprv `--secret` of the other network (including against the default) is refused (exit 8, nothing written); phrase/ms1/entropy-hex secrets mint the master at `--network` |
 | `--account <N>` | BIP-32 account index `m/352'/coin'/<account>'/…` (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--label <m>` | emit a labeled address for label m (repeatable); **m≥1**. `--label 0` is refused — m=0 is the reserved BIP-352 change label and must never be published |
