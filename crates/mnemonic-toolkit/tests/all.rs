@@ -196,6 +196,7 @@ mod cli_printed_text_drift;
 mod cli_repair;
 mod cli_repair_dead_card_strict;
 mod cli_repair_inputs;
+mod cli_repair_md1_class;
 mod cli_repair_md1_non_chunked;
 mod cli_repair_mt1;
 mod cli_repair_parity;

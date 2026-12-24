@@ -1105,7 +1105,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             Decided::Unreadable(outcome, sentence) => {
                 total_repairs += outcome.repairs.len();
                 if kind != CardKind::Md1 {
-                    kinds.push(crate::secret_advisory::card_kind_class(kind));
+                    kinds.push(crate::secret_advisory::card_class(kind, &[]));
                 }
                 if args.json {
                     emit_repair_json(&outcome, stdout)?;
@@ -1132,7 +1132,8 @@ pub fn run<R: Read, W: Write, E: Write>(
             }
             Decided::Repaired(outcome) => {
                 total_repairs += outcome.repairs.len();
-                kinds.push(crate::secret_advisory::card_kind_class(kind));
+                let shown = outcome.shown();
+                kinds.push(crate::secret_advisory::card_class(kind, &shown));
                 if args.json {
                     emit_repair_json(&outcome, stdout)?;
                 } else {
@@ -1176,7 +1177,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             Decided::IndelUnread(c, original, fault) => {
                 total_repairs += 1;
                 if kind != CardKind::Md1 {
-                    kinds.push(crate::secret_advisory::card_kind_class(kind));
+                    kinds.push(crate::secret_advisory::card_class(kind, &[]));
                 }
                 if c.subst_count >= 1 {
                     substitution_seen = true;
@@ -1200,7 +1201,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 invalid_seen = true;
             }
             Decided::Indel(IndelOutcome::Unique(c)) => {
-                kinds.push(crate::secret_advisory::card_kind_class(kind));
+                let shown = [c.recovered.as_str()];
+                kinds.push(crate::secret_advisory::card_class(kind, &shown));
                 if c.subst_count >= 1 {
                     substitution_seen = true;
                 }
@@ -1212,7 +1214,10 @@ pub fn run<R: Read, W: Write, E: Write>(
                 total_repairs += 1;
             }
             Decided::Indel(IndelOutcome::Ambiguous(v)) => {
-                kinds.push(crate::secret_advisory::card_kind_class(kind));
+                for c in &v {
+                    let shown = [c.recovered.as_str()];
+                    kinds.push(crate::secret_advisory::card_class(kind, &shown));
+                }
                 if v.iter().any(|c| c.subst_count >= 1) {
                     substitution_seen = true;
                 }
@@ -1238,7 +1243,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     // Output-class advisory: worst class over all card kinds written to stdout.
-    // Supersedes D9 ms1-only gate: mk1→WatchOnly, md1→Template, ms1→PrivateKeyMaterial.
+    // Supersedes D9 ms1-only gate: mk1→WatchOnly, md1→by its content, ms1→PrivateKeyMaterial.
     if let Some(c) = crate::secret_advisory::worst_class_on_stdout(&kinds) {
         crate::secret_advisory::emit_output_class_advisory(c, stderr);
     }

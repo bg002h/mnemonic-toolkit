@@ -39,12 +39,15 @@ pub fn secret_in_argv_warning<W: Write>(stderr: &mut W, flag: &str, alternative:
 }
 
 /// Security class of what a command wrote to stdout. Variant declaration order
-/// is ascending sensitivity (Template < WatchOnly < PrivateKeyMaterial) so
+/// is ascending sensitivity (Template < MaybePublicKeys < WatchOnly < PrivateKeyMaterial) so
 /// `#[derive(Ord)]`'s `.max()` returns the most-sensitive class. "inert" is the
 /// ABSENCE of a class (modeled as `Option::None`), not a variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OutputClass {
     Template,
+    /// Strings of an md1 card that do not make the whole card: they do not tell
+    /// whether it holds public keys.
+    MaybePublicKeys,
     WatchOnly,
     PrivateKeyMaterial,
 }
@@ -54,12 +57,27 @@ pub fn worst_class_on_stdout(artifacts: &[OutputClass]) -> Option<OutputClass> {
     artifacts.iter().copied().max()
 }
 
-/// Map a repaired/inspected card kind to its output class.
-pub fn card_kind_class(kind: crate::repair::CardKind) -> OutputClass {
+/// The output class of a repaired/inspected card, from its kind and `strings`,
+/// the ones shown. An md1 card with public keys is watch-only, as `md repair`
+/// says of it; only its content tells it from a keyless one.
+pub fn card_class(kind: crate::repair::CardKind, strings: &[&str]) -> OutputClass {
     match kind {
         crate::repair::CardKind::Ms1 => OutputClass::PrivateKeyMaterial,
         crate::repair::CardKind::Mk1 => OutputClass::WatchOnly,
-        crate::repair::CardKind::Md1 => OutputClass::Template,
+        crate::repair::CardKind::Md1 => {
+            let opts = md_codec::DecodeOpts::partial();
+            let card = match strings {
+                [single] => md_codec::decode_md1_string_with_opts(single, opts),
+                _ => md_codec::reassemble_with_opts(strings, opts),
+            };
+            match card {
+                Ok(d) if d.tlv.pubkeys.as_ref().is_some_and(|k| !k.is_empty()) => {
+                    OutputClass::WatchOnly
+                }
+                Ok(_) => OutputClass::Template,
+                Err(_) => OutputClass::MaybePublicKeys,
+            }
+        }
     }
 }
 
@@ -69,6 +87,7 @@ pub fn emit_output_class_advisory<W: Write + ?Sized>(class: OutputClass, stderr:
         OutputClass::PrivateKeyMaterial =>
             "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')",
         OutputClass::WatchOnly => "note: stdout is watch-only — public keys only, cannot spend",
+        OutputClass::MaybePublicKeys => "note: stdout may carry public keys (the strings printed cannot be read as a whole card); it cannot spend",
         OutputClass::Template => "note: stdout is a keyless descriptor template (no keys)",
     };
     let _ = writeln!(stderr, "{line}");
@@ -131,13 +150,13 @@ mod tests {
 
     #[test]
     fn card_kind_maps_to_class() {
-        use super::{card_kind_class, OutputClass};
+        use super::{card_class, OutputClass};
         use crate::repair::CardKind;
+        // md1 by its content: `tests/cli_repair_md1_class.rs`.
         assert_eq!(
-            card_kind_class(CardKind::Ms1),
+            card_class(CardKind::Ms1, &[]),
             OutputClass::PrivateKeyMaterial
         );
-        assert_eq!(card_kind_class(CardKind::Mk1), OutputClass::WatchOnly);
-        assert_eq!(card_kind_class(CardKind::Md1), OutputClass::Template);
+        assert_eq!(card_class(CardKind::Mk1, &[]), OutputClass::WatchOnly);
     }
 }

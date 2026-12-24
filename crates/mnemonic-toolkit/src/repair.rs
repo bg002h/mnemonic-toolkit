@@ -610,6 +610,13 @@ pub struct RepairOutcome {
     pub share: Option<(u32, char)>,
 }
 
+impl RepairOutcome {
+    /// The strings a report of this repair shows.
+    pub fn shown(&self) -> Vec<&str> {
+        self.corrected_chunks.iter().map(|c| &**c).collect()
+    }
+}
+
 /// Why a printed string is not a card (exit-code spec decision 6). `kind`
 /// is the codec error's variant name and `message` the stderr line, as the
 /// siblings' `--json` `not_a_card: {kind, message}`.
@@ -3158,10 +3165,10 @@ pub fn emit_repair_report<O: Write + ?Sized, E: Write + ?Sized>(
     )?;
 
     // Output-class advisory: emit unconditionally for all card kinds
-    // (ms1→PrivateKeyMaterial, mk1→WatchOnly, md1→Template). Supersedes
+    // (ms1→PrivateKeyMaterial, mk1→WatchOnly, md1→by its content). Supersedes
     // the former Ms1-only D9 guard (removed in Cycle B P3).
     crate::secret_advisory::emit_output_class_advisory(
-        crate::secret_advisory::card_kind_class(outcome.kind),
+        crate::secret_advisory::card_class(outcome.kind, &outcome.shown()),
         stderr,
     );
 

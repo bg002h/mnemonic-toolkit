@@ -657,7 +657,6 @@ const AUTO_REPAIR_MD1_C1: &str =
     "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
 const AUTO_REPAIR_MD1_C2: &str =
     "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
-const T_LINE: &str = "note: stdout is a keyless descriptor template (no keys)";
 
 /// Cycle F (`ms1-repair-demote-to-candidate`) FLIP — was: auto-repair
 /// short-circuit (inspect, 1-char-corrupt ms1) → exit 5, repaired ms1 on
@@ -694,7 +693,7 @@ fn auto_repair_short_circuit_ms1_no_longer_applies_after_cycle_f_demotion() {
 /// Auto-repair short-circuit (inspect, 1-char-corrupt md1) → exit 5,
 /// repaired md1 on stdout → Template (T) advisory line. [folds C1 widening]
 #[test]
-fn auto_repair_short_circuit_md1_emits_template() {
+fn auto_repair_short_circuit_md1_with_keys_is_watch_only() {
     let bad = flip_bech32_p3(AUTO_REPAIR_MD1_C0, 20);
     let o = mnemonic()
         .env("MNEMONIC_FORCE_TTY", "1")
@@ -711,10 +710,7 @@ fn auto_repair_short_circuit_md1_emits_template() {
         .unwrap();
     assert_eq!(o.status.code(), Some(2), "expected exit 5: {}", stderr(&o));
     let s = stderr(&o);
-    assert!(
-        s.contains(T_LINE),
-        "md1 auto-repair must emit T advisory: {s}"
-    );
+    assert!(s.contains(W_LINE), "the md1 card has public keys: {s}");
 }
 
 /// Cycle F FLIP (mirrors the inspect cell above) — was: auto-repair

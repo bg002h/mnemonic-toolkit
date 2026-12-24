@@ -25,6 +25,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **`word-card --decode` names every wrong word,** also in the parity, the ledger and the stop words, with the right word beside it, and exits 16. Ten of twenty parity words could be wrong and the report said `erasures_filled: 0`, exit 0. `--json` gains `wrong_words` (`schema_version` "3").
 - **Fix: `restore --search-address` with bare xpubs no longer says NO MATCH when the keys and the address are right.** A taproot multisig, or a policy with a later spend path, could not be built without the paths of the keys; restore now takes them from the md1 card. If no wallet can be built, or `--expect-wallet-id` cannot be compared because a bare xpub has no master fingerprint, it says so (exit 2).
 - **Fix: `slip39 combine` says "too many shares"** and which ones to give, instead of "insufficient shares: need 2, got 3". SLIP-0039 allows exactly as many as are needed, so a surplus stays refused; help and manual said more would do.
+- **Fix: `repair --md1` and `inspect --md1` no longer call a card with public keys "a keyless descriptor template (no keys)".** They say "watch-only", as `md repair` does, and "may carry public keys" for strings that are not a whole card.
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24
 

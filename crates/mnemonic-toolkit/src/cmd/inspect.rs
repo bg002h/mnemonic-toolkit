@@ -157,8 +157,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Emit per-kind reports in fixed (ms1, mk1, md1) order for deterministic
     // output regardless of CLI arg ordering.
     for (kind, chunks) in &groups {
-        kinds.push(crate::secret_advisory::card_kind_class(*kind));
         let chunks_ref: Vec<&str> = chunks.iter().map(String::as_str).collect();
+        kinds.push(crate::secret_advisory::card_class(*kind, &chunks_ref));
 
         let payload = match decode_card(*kind, &chunks_ref) {
             Ok(p) => p,
