@@ -195,6 +195,7 @@ mod cli_repair_dead_card_strict;
 mod cli_repair_inputs;
 mod cli_repair_md1_non_chunked;
 mod cli_repair_mt1;
+mod cli_repair_out_secret;
 mod cli_repair_parity;
 mod cli_repair_unsupported_version;
 mod cli_restore;

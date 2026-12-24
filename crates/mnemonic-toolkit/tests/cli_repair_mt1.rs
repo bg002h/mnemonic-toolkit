@@ -915,17 +915,18 @@ fn help(args: &[&str]) -> String {
 
 #[test]
 fn repair_out_help_says_where_the_ms1_goes() {
-    // I-2 (SECRET): with --ms1 the repaired string is also on stdout, as `ms
-    // repair --out` does; the help may not say "instead of stdout".
+    // I-2 (SECRET): the help says where the repaired string goes. With --ms1
+    // --out it is not on stdout (ms-1 DP3), as `ms repair --out`.
     let h = help(&["repair", "--help"]);
-    assert!(!h.contains("instead of stdout"), "{h}");
+    assert!(!h.contains("stdout still carries"), "{h}");
     assert!(
         h.contains(
-            "Also write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE, \
-             created 0600. With --ms1, stdout still carries the report and the repaired \
-             string (`ms repair --out` prints neither); with --mt1, nothing goes to stdout. \
-             Only with --ms1 or --mt1. A corrected string that is not a card is not written \
-             (ms1 only; with --mt1 the file is written as `mt repair` writes it)"
+            "Write the repaired ms1 (or, with --mt1, the repaired mt1 set) to FILE, \
+             created 0600. With --ms1, stdout carries no report and no repaired ms1, and \
+             --json prints only public fields (as `ms repair --out`); with --mt1, nothing \
+             goes to stdout. Only with --ms1 or --mt1. A corrected string that is not a \
+             card, or a candidate that is not confirmed, is not written (ms1 only; with \
+             --mt1 the file is written as `mt repair` writes it)"
         ),
         "{h}"
     );

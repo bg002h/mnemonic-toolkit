@@ -8,6 +8,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (secret): `repair --ms1 --out FILE` keeps the repaired `ms1` off stdout.** Text mode prints no report and no string; `--json` prints only public fields (no `corrected_chunks`, `original_chunk`, `corrected_chunk`, `was`, `now` or indel `recovered`); stderr says `repair: wrote the private file. Corrected symbols: <n>`, and no private-key advisory fires. This now holds when the file is not written too: run again without `--out` to see an unconfirmed candidate. Before, the report and the corrected string were printed with `--out`. A script that read them from stdout reads FILE.
+- **Fix (secret): the private-key advisory no longer prints a shell redirect.** Its `'umask 077; set -o noclobber' first, then '> file.txt'` failed in fish, and `>` then wrote the secret into an existing file at its old mode. The line is now `ms`'s: encrypt it, or (on `repair`) rerun with `--out FILE`; on a terminal it says to clear the screen and scrollback.
+
 - **`scripts/install.sh` installs `mnemonic-gui-v0.73.1`** (was v0.73.0) **and `ms-cli-v0.26.1`** (was v0.26.0). `first_signed` is unchanged. The GUI manual and the Examples golden move with them, and the `ms` install lines of the `manual`, `quickstart` and `technical-manual` workflows move to the new tag (CI change).
 
 ## mnemonic-toolkit [0.113.1] — 2026-12-24

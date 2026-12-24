@@ -126,7 +126,7 @@ mod linux_rows {
     use super::*;
 
     const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n";
-    const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')\n";
+    const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
     const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.\n";
@@ -373,16 +373,14 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r27() {
-        check("R27", 0, &format!("{MS1}\nrc=0\n1\n{MS1}\n"), "");
+        check("R27", 0, &format!("rc=0\n1\n{MS1}\n"), "");
     }
     #[test]
     fn stdio_r27d() {
         check(
             "R27d",
             0,
-            &format!(
-                "{MS1}\nrc=0\n0\nmnemonic: replaced the --out value (argument 5, 50 characters)\n"
-            ),
+            "rc=0\n0\nmnemonic: replaced the --out value (argument 5, 50 characters)\n",
             "",
         );
     }
