@@ -194,11 +194,13 @@ fn liana_card(case: &serde_json::Value) -> md_codec::Descriptor {
     d
 }
 
-/// Liana's key in a form Liana never makes: md-codec does not write such a card
-/// but reads one, and this machine and Liana would show different wallets for
-/// it. Refused (exit 2) keyed and as a template, with nothing shown.
+/// Liana's key in a form md1 cards do not hold: md-codec does not write such a
+/// card but reads one. Liana never makes the `sortedmulti_a` leaf; it does make
+/// `/<2;3>/*`, for a signer in two spending paths (Liana v15.0,
+/// `descriptors/mod.rs:952`). Refused (exit 2) keyed and as a template, with
+/// nothing shown; the `<2;3>` texts name the descriptor Liana shows.
 #[test]
-fn restore_refuses_liana_key_in_a_form_liana_never_makes() {
+fn restore_refuses_liana_key_in_a_form_md1_cards_do_not_hold() {
     use md_codec::tree::{Body, Node};
     use md_codec::use_site_path::{Alternative, UseSitePath};
     fn sort_leaves(n: &mut Node) {
@@ -225,10 +227,15 @@ fn restore_refuses_liana_key_in_a_form_liana_never_makes() {
             })
             .to_vec(),
     );
-    other_path.use_site_path = use_site;
+    other_path.use_site_path = use_site.clone();
+    let mut one_key_other_path = good.clone();
+    one_key_other_path.tlv.use_site_path_overrides = Some(vec![(1, use_site)]);
+    const NOT_REBUILT: &str = "; this version does not rebuild a Liana wallet with another path; \
+         use the descriptor Liana shows";
     for (what, card, says) in [
         ("sortedmulti_a", sorted, "sortedmulti_a leaf is refused"),
-        ("<2;3>", other_path, "requires the canonical <0;1>/*"),
+        ("<2;3>", other_path, NOT_REBUILT),
+        ("@1 <2;3>", one_key_other_path, NOT_REBUILT),
     ] {
         let mut template = card.clone();
         template.tlv.pubkeys = None;

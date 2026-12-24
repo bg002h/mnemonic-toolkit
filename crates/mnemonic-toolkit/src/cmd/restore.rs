@@ -5179,9 +5179,10 @@ pub(crate) use crate::taproot_override_classify::{
     restorable_taproot_override_card, sortedmulti_a_beside_other_leaves, taproot_override_card,
 };
 
-/// Refuse a card with Liana's unspendable internal key in a form that would be
-/// another wallet in Liana than here: a `sortedmulti_a` leaf, a key at a
-/// use-site other than `/<0;1>/*`, or a nested `tr()`. The rule and its texts
+/// Refuse a card with Liana's unspendable internal key in a form md1 cards do
+/// not hold: a `sortedmulti_a` leaf or a nested `tr()`, which Liana never makes,
+/// or a key at a use-site other than `/<0;1>/*`, which Liana does make for a
+/// signer in two spending paths. The rule and its texts
 /// are md-codec's, which applies it when it WRITES a card and not when it reads
 /// one; so restore asks. Called at the entry of both routes that can receive
 /// such a card: the keyed one (`run_multisig`) and the template engine

@@ -301,8 +301,11 @@ the full descriptor to restore. The shapes are:
   [restore](#mnemonic-restore);
 - **a `sortedmulti_a` leaf beside other leaves of a taproot tree** (e.g.
   `tr(NUMS,{sortedmulti_a(2,…),pk(…)})`), on a keyed card. A card with
-  `sortedmulti_a` as its only leaf restores, and so does the `--md1-form
-  template` card of this shape, which prints no advisory.
+  `sortedmulti_a` as its only leaf restores. The `--md1-form template` card of
+  this shape restores with `--expect-wallet-id`, or with each cosigner at its
+  slot (`--cosigner @N=`); `--search-address` reports it AMBIGUOUS, because the
+  keys of a sorted leaf match in any order. Record the wallet-id that `bundle`
+  prints.
 
 The two override legs are tracked by FOLLOWUP
 `restore-md1-taproot-use-site-override-arm`, the last shape by
@@ -466,7 +469,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, and `tr(NUMS, multi_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: `tr(sortedmulti_a)`, hardened use-sites, and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: hardened use-sites and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--json` | emit JSON output |
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
 | `--group-size <N>` | mstring display grouping: insert a separator every N characters in the emitted `ms1`/`mk1`/`md1` card strings; `0` = unbroken (**default 0** — pass `5` for the engraving-friendly five-character groups). Display only — `--json` and `verify-bundle` forensic strings always stay unbroken. The same flag (with `--separator`) is also accepted on `convert` (when emitting an `ms1`/`mk1` card) and on `ms-shares split` / `ms-shares combine --to ms1`. |
@@ -692,7 +695,7 @@ policies** have their own template form (phase 2, v0.60.0) — see
 **`tr(NUMS, multi_a)`**. Such a bundle emits ONE keyless template `md1`
 (the shared policy, keys stripped) plus **N keyless cosigner `mk1` stub
 cards** — a reusable "engraving of the wallet *type*". `tr(sortedmulti_a)`
-and hardened use-sites are refused (use `--md1-form=policy`).
+is admitted too. Hardened use-sites are refused (use `--md1-form=policy`).
 
 **Paths.** The template leaves the paths off only when every key sits at the
 shape's standard path (`m/48'/0'/0'/2'` for `wsh`, `…/1'` for `sh(wsh)`).
@@ -2399,14 +2402,19 @@ non-NUMS distinct-trunk **multisig** also emits `bip388`. `--scheme` and
 **Liana unspendable internal key.** An `md1` whose taproot internal key is
 Liana's unspendable key (`tr(UNSPENDABLE(liana),…)`) restores, as a keyed
 card and as a keyless template card in every completion mode
-(`--search-address`, explicit `--cosigner @N=`, `--expect-wallet-id`), and
-in `verify-bundle`, which runs the same completion engine. That key is an
+(`--search-address`, explicit `--cosigner @N=`, `--expect-wallet-id`).
+`verify-bundle` runs the same completion engine, so it takes the template
+card; it cannot yet check a keyed one, because `--descriptor` cannot name
+Liana's key. That key is an
 xpub derived from the leaf keys, so the descriptor begins
 `tr(xpub661MyMwAqRbc…/<0;1>/*,…)` (`tpub` on a test network); it is not the
 BIP-341 NUMS point, which would be a different wallet. The card is labeled
 a general policy, and the `--format` list of general taproot policies
-applies. Refused (exit 2) is Liana's key in a form Liana never makes: with
-a `sortedmulti_a` leaf, or with a key at a path other than `/<0;1>/*`.
+applies. Refused (exit 2): Liana's key with a `sortedmulti_a` leaf, which
+Liana never makes, and Liana's key with any key at a path other than
+`/<0;1>/*`. Liana does make the second: a signer used in two spending paths
+gets `/<2;3>/*` in the second one. An md1 card does not hold that wallet yet
+(`md encode` refuses it), so keep the descriptor Liana shows.
 `mnemonic inspect` decodes the card (`template:
 tr(UNSPENDABLE(liana),…)`).
 

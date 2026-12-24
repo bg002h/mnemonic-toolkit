@@ -414,29 +414,29 @@ fn bundle_says_restore_cannot_rebuild_sortedmulti_a_in_a_tree() {
         assert!(!err.contains(ADVISORY), "{restorable}: {err}");
     }
     // The TEMPLATE card of the refused shape completes (its keys come from the
-    // mk1 cards), so the line would be untrue there.
+    // mk1 cards), so the line would be untrue there; it has a line of its own
+    // (`template_card_with_sortedmulti_a_in_a_tree_completes`).
     let desc = format!("tr(NUMS,{{sortedmulti_a(2,{K0},{K1}),pk({K2})}})");
     let err = bundle_stderr(&desc, &["--md1-form", "template"]);
     assert!(!err.contains(ADVISORY), "template: {err}");
 }
 
-/// The ground of the template case above: that card completes, to the address
-/// of the sorted keys (K0 and K1 are in sorted order at index 0, so it is
-/// `GOLDEN_ADDR_MULTI_A_2LEAF`).
-#[test]
-fn template_card_with_sortedmulti_a_in_a_tree_completes() {
-    let desc = format!("tr(NUMS,{{sortedmulti_a(2,{K0},{K1}),pk({K2})}})");
-    let json = |form: &str| -> Value {
-        let out = Command::cargo_bin("mnemonic")
+/// `bundle --md1-form template` of `desc`, whose slot `own` is the key of the
+/// all-`abandon` seed: the `restore` arguments of the completion without the
+/// mode, the key cards of the other slots, and the stderr of `bundle`.
+fn template_completion(desc: &str, own: usize) -> (Vec<String>, Vec<(usize, String)>, String) {
+    let json = |form: &str| -> (Value, String) {
+        let a = Command::cargo_bin("mnemonic")
             .unwrap()
-            .args(["bundle", "--descriptor", &desc, "--network", "mainnet"])
+            .args(["bundle", "--descriptor", desc, "--network", "mainnet"])
             .args(["--json", "--md1-form", form])
             .assert()
-            .success()
-            .get_output()
-            .stdout
-            .clone();
-        serde_json::from_slice(&out).unwrap()
+            .success();
+        let o = a.get_output();
+        (
+            serde_json::from_slice(&o.stdout).unwrap(),
+            String::from_utf8(o.stderr.clone()).unwrap(),
+        )
     };
     let strings = |v: &Value| -> Vec<String> {
         v.as_array()
@@ -445,23 +445,140 @@ fn template_card_with_sortedmulti_a_in_a_tree_completes() {
             .map(|c| c.as_str().unwrap().to_string())
             .collect()
     };
-    let mut a = restore_args(&strings(&json("template")["md1"]));
-    let keyed = json("policy");
-    for n in [1usize, 2] {
-        for c in strings(&keyed["mk1"][n]) {
-            a.extend(["--cosigner".to_string(), format!("@{n}={c}")]);
+    let (template, stderr) = json("template");
+    let mut args = restore_args(&strings(&template["md1"]));
+    args.extend(
+        [
+            "--from",
+            "phrase=-",
+            "--origin",
+            "m/87'/0'/0'",
+            "--count",
+            "3",
+        ]
+        .map(String::from),
+    );
+    let (keyed, _) = json("policy");
+    let mut cards = Vec::new();
+    for (n, card) in keyed["mk1"].as_array().unwrap().iter().enumerate() {
+        if n != own {
+            cards.extend(strings(card).into_iter().map(|c| (n, c)));
         }
     }
-    a.extend(["--from", "phrase=-", "--origin", "m/87'/0'/0'"].map(String::from));
-    Command::cargo_bin("mnemonic")
+    (args, cards, stderr)
+}
+
+/// `restore` with `args`, the seed on stdin: (stdout, stderr, exit code).
+fn complete(args: &[String]) -> (String, String, i32) {
+    let a = Command::cargo_bin("mnemonic")
         .unwrap()
-        .args(&a)
+        .args(args)
         .write_stdin(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
         )
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(GOLDEN_ADDR_MULTI_A_2LEAF));
+        .assert();
+    let o = a.get_output();
+    (
+        String::from_utf8(o.stdout.clone()).unwrap(),
+        String::from_utf8(o.stderr.clone()).unwrap(),
+        o.status.code().unwrap(),
+    )
+}
+
+/// The addresses `restore` printed.
+fn shown(out: &str) -> Vec<&str> {
+    out.lines()
+        .filter_map(|l| l.trim().strip_prefix("first recv: "))
+        .collect()
+}
+
+/// `--cosigner` arguments, at their slots or for the search to place.
+fn cosigner_args(cards: &[(usize, String)], at_slot: bool) -> Vec<String> {
+    cards
+        .iter()
+        .flat_map(|(n, c)| {
+            let v = if at_slot {
+                format!("@{n}={c}")
+            } else {
+                c.clone()
+            };
+            ["--cosigner".to_string(), v]
+        })
+        .collect()
+}
+
+/// The wallet id `bundle --md1-form template` prints for the holder to record.
+fn wallet_id(bundle_stderr: &str) -> String {
+    bundle_stderr
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("wallet-id (hex):"))
+        .unwrap_or_else(|| panic!("no wallet-id: {bundle_stderr}"))
+        .trim()
+        .to_string()
+}
+
+const TEMPLATE_ADVISORY: &str = "advisory: this template has a sortedmulti_a leaf beside other \
+     leaves: restore --search-address cannot complete it. Record the wallet-id and restore with \
+     --expect-wallet-id.";
+
+/// The TEMPLATE card of the shape of (7) completes with `--expect-wallet-id`
+/// and with each cosigner at its slot, to the wallet Bitcoin Core 31.1 derives
+/// from the descriptor (`deriveaddresses`, three indexes: at index 0 alone it
+/// equals the `multi_a` wallet). `--search-address` cannot, and `bundle` says
+/// so when it writes the card.
+#[test]
+fn template_card_with_sortedmulti_a_in_a_tree_completes() {
+    const CORE: [&str; 3] = [
+        "bc1pw49n2w6ydsnmdcufryu6r3agpw3k4hmkhkzfr9z3wqs3xuvx74as88s86m",
+        "bc1ph7yqdepdyhvdw2vhukql568mez274g4uphuvux0u8wc6c6ruvttq5630ha",
+        "bc1plsmffwvfxukvsgqpk7qq8pw2j72pfjwkskdsk95xhdrykjnp42zqmedz96",
+    ];
+    let desc = format!("tr(NUMS,{{sortedmulti_a(2,{K0},{K1}),pk({K2})}})");
+    let (base, cards, bundled) = template_completion(&desc, 0);
+    assert!(
+        bundled.lines().any(|l| l == TEMPLATE_ADVISORY),
+        "bundle names the road that works: {bundled}"
+    );
+
+    let mut by_id = base.clone();
+    by_id.extend(cosigner_args(&cards, false));
+    by_id.extend(["--expect-wallet-id".to_string(), wallet_id(&bundled)]);
+    let mut by_slot = base.clone();
+    by_slot.extend(cosigner_args(&cards, true));
+    for (road, args) in [("--expect-wallet-id", by_id), ("@N=", by_slot)] {
+        let (out, err, code) = complete(&args);
+        assert_eq!(code, 0, "{road}: {err}");
+        assert!(out.contains(",{sortedmulti_a(2,["), "{road}: {out}");
+        assert_eq!(shown(&out), CORE, "{road}");
+    }
+
+    let mut by_address = base;
+    by_address.extend(cosigner_args(&cards, false));
+    by_address.extend(["--search-address", CORE[0]].map(String::from));
+    let (out, err, code) = complete(&by_address);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("AMBIGUOUS"), "{err}");
+    assert!(!out.contains("descriptor:"), "{out}");
+}
+
+/// The line is for a leaf whose keys can change places. A `sortedmulti_a` leaf
+/// of ONE key has a single order, and its template completes by address.
+#[test]
+fn template_card_with_a_one_key_sorted_leaf_completes_by_address() {
+    let desc = format!("tr(NUMS,{{pk({K2}),{{sortedmulti_a(1,{K0}),pk({K1})}}}})");
+    let (base, cards, bundled) = template_completion(&desc, 1);
+    assert!(!bundled.contains("advisory: this template"), "{bundled}");
+    let mut by_slot = base.clone();
+    by_slot.extend(cosigner_args(&cards, true));
+    let (out, err, code) = complete(&by_slot);
+    assert_eq!(code, 0, "{err}");
+    let addresses = shown(&out);
+    let mut by_address = base;
+    by_address.extend(cosigner_args(&cards, false));
+    by_address.extend(["--search-address".to_string(), addresses[0].to_string()]);
+    let (found, err, code) = complete(&by_address);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(shown(&found), addresses);
 }
 
 // ─── @-in-both structural guard (funds-safety crux, v0.55.3) ────────────────

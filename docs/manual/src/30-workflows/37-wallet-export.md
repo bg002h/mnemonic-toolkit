@@ -161,7 +161,7 @@ wsh(or_d(pk(@0/**),and_v(v:pkh(@1/**),older(26280))))
 ```
 
 `export-wallet --descriptor` does not take `@N` placeholders with
-`--slot`; those go with `--scheme`, or with `bundle --descriptor`.
+`--slot`. `--slot` goes with `--scheme`, or with `bundle --descriptor`.
 
 ## Taproot multisig export
 

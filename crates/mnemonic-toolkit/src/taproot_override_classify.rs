@@ -67,9 +67,9 @@ pub(crate) fn restorable_taproot_override_card(d: &md_codec::Descriptor) -> bool
             tree: Some(inner),
         } => inner.tag == md_codec::Tag::MultiA,
         // Non-NUMS trunk (D7 out of scope), a wire-kind-1 Liana unspendable
-        // key (Liana takes only `<0;1>/*` at every key, and md-codec refuses to
-        // make such a card), keypath-only tr (`tree: None`), or a non-`Tr` body
-        // all fall through to unrestorable.
+        // key (Liana gives a signer in two spending paths `<2;3>/*` in the
+        // second, but md-codec does not write such a card), keypath-only tr
+        // (`tree: None`), or a non-`Tr` body all fall through to unrestorable.
         _ => false,
     }
 }
@@ -92,9 +92,28 @@ fn subtree_contains_sortedmulti_a(n: &md_codec::tree::Node) -> bool {
 /// `sortedmulti_a` that is not the tree's single leaf: the shape the restore of
 /// a KEYED card refuses (`cmd::restore::classify_taproot_restore`) and `bundle`
 /// warns about (`unrestorable_advisory`), from this one expression. A template
-/// card of the same shape completes.
+/// card of the same shape completes with `--expect-wallet-id` or with each
+/// cosigner at its slot, not with `--search-address`
+/// (`sorted_leaf_of_many_beside_other_leaves`).
 pub(crate) fn sortedmulti_a_beside_other_leaves(inner: &md_codec::tree::Node) -> bool {
     inner.tag != md_codec::Tag::SortedMultiA && subtree_contains_sortedmulti_a(inner)
+}
+
+/// `sortedmulti_a_beside_other_leaves` with two or more keys in such a leaf.
+/// Those keys give the same address in any order, so an address names two or
+/// more assignments of a template card: `--search-address` says AMBIGUOUS.
+pub(crate) fn sorted_leaf_of_many_beside_other_leaves(inner: &md_codec::tree::Node) -> bool {
+    use md_codec::tree::Body;
+    fn has(n: &md_codec::tree::Node) -> bool {
+        match &n.body {
+            Body::MultiKeys { indices, .. } => {
+                n.tag == md_codec::Tag::SortedMultiA && indices.len() > 1
+            }
+            Body::Children(c) | Body::Variable { children: c, .. } => c.iter().any(has),
+            _ => false,
+        }
+    }
+    sortedmulti_a_beside_other_leaves(inner) && has(inner)
 }
 
 /// The CUSTOM (divergent per-cosigner) use-site on a NUMS-taproot card — the

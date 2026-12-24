@@ -1422,18 +1422,19 @@ fn emit_unified<W: Write, E: Write>(
 
 /// Print the advisories for a shape `restore --md1` cannot rebuild from the
 /// card this run writes. A template card with `sortedmulti_a` in a tap tree
-/// completes, so that one is said of keyed cards only.
+/// completes, but not by address: it gets the line that names the road.
 fn emit_unrestorable_shapes<E: Write>(
     args: &BundleArgs,
     descriptor: &md_codec::Descriptor,
     stderr: &mut E,
 ) {
     use crate::unrestorable_advisory::{
-        emit_advisories, unrestorable_advisories, UnrestorableShape,
+        emit_advisories, emit_template_search_advisory, unrestorable_advisories, UnrestorableShape,
     };
     let mut found = unrestorable_advisories(descriptor);
     if args.md1_form.is_template() {
         found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+        emit_template_search_advisory(descriptor, stderr);
     }
     emit_advisories(&found, stderr);
 }

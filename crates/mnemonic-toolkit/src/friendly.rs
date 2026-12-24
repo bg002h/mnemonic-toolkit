@@ -596,13 +596,14 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
             .to_string(),
         E::UnspendableUseSiteNotCanonical { idx } => match idx {
             None => "md1 Liana unspendable internal key requires the canonical <0;1>/* \
-                     use-site path; this card's shared use-site differs, which derives a \
-                     different wallet than Liana would"
+                     use-site path; this card's shared use-site differs; this version does not \
+                     rebuild a Liana wallet with another path; use the descriptor Liana shows"
                 .to_string(),
             Some(i) => format!(
                 "md1 Liana unspendable internal key requires the canonical <0;1>/* \
                  use-site path at every key; @{i} carries its own different use-site \
-                 path, which derives a different wallet than Liana would"
+                 path; this version does not rebuild a Liana wallet with another path; use the \
+                 descriptor Liana shows"
             ),
         },
         E::UnspendableWithSortedMultiA => "md1 Liana unspendable internal key with a \

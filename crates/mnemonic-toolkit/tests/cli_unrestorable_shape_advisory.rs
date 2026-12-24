@@ -316,6 +316,49 @@ fn import_wallet_hardened_wildcard_fires_advisory() {
     );
 }
 
+/// A `sortedmulti_a` leaf beside another leaf is named on every surface that
+/// writes a keyed card: `bundle` with `@N` and `--slot`, `import-wallet`, and
+/// `bundle --import-json` of what `import-wallet` printed. (`bundle` with a
+/// whole descriptor: `cli_restore_taproot.rs`.)
+#[test]
+fn sortedmulti_a_in_a_tap_tree_fires_on_every_surface() {
+    let fires = |surface: &str, stderr: &[u8]| {
+        let stderr = String::from_utf8_lossy(stderr);
+        assert!(
+            stderr
+                .lines()
+                .any(|l| l.starts_with(ADVISORY_PREFIX) && l.contains("sortedmulti_a leaf beside")),
+            "{surface}: {stderr}"
+        );
+    };
+    let slots =
+        bundle_three_cosigner("tr(NUMS,{sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*),pk(@2/<0;1>/*)})")
+            .code(4);
+    fires("bundle @N --slot", &slots.get_output().stderr);
+
+    // The account keys of C0, C1 and C2 at m/87'/0'/0'.
+    let descriptor = "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,\
+        {sortedmulti_a(2,\
+        [73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,\
+        [b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*),\
+        pk([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*)})";
+    let imported = bin()
+        .args(["import-wallet", "--format", "descriptor", "--blob", "-"])
+        .args(["--network", "mainnet", "--json"])
+        .write_stdin(descriptor)
+        .assert()
+        .success();
+    fires("import-wallet", &imported.get_output().stderr);
+
+    let bundled = bin()
+        .args(["bundle", "--network", "mainnet", "--import-json", "-"])
+        .args(["--json", "--no-engraving-card"])
+        .write_stdin(imported.get_output().stdout.clone())
+        .assert()
+        .success();
+    fires("bundle --import-json", &bundled.get_output().stderr);
+}
+
 // ── Clean negatives: NO false positives (the predicate-parity guard) ──────────
 
 /// All THREE restorable sole-child sortedmulti positions must NOT fire (R0-r1 I1):

@@ -57,7 +57,7 @@ pub enum UnrestorableShape {
     TaprootUseSiteOverride,
     /// `sortedmulti_a` in a tap tree with other leaves. Only a KEYED card: the
     /// template card of this shape completes, so `bundle --md1-form template`
-    /// leaves this one out.
+    /// says `emit_template_search_advisory` in its place.
     SortedMultiAInTapTree,
 }
 
@@ -147,6 +147,21 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
 pub fn emit_advisories<E: Write>(advisories: &[UnrestorableAdvisory], stderr: &mut E) {
     for a in advisories {
         let _ = writeln!(stderr, "{}", a.message());
+    }
+}
+
+/// For a TEMPLATE card: name the restore road that works when a sorted leaf
+/// beside other leaves makes every address search ambiguous.
+pub fn emit_template_search_advisory<E: Write>(desc: &md_codec::Descriptor, stderr: &mut E) {
+    if let Body::Tr { tree: Some(t), .. } = &desc.tree.body {
+        if crate::taproot_override_classify::sorted_leaf_of_many_beside_other_leaves(t) {
+            let _ = writeln!(
+                stderr,
+                "advisory: this template has a sortedmulti_a leaf beside other leaves: restore \
+                 --search-address cannot complete it. Record the wallet-id and restore with \
+                 --expect-wallet-id."
+            );
+        }
     }
 }
 
