@@ -36,7 +36,7 @@ this phrase — chain watchers have swept it continuously since 2017.
 - [`--passphrase-candidates-file`](#mnemonic-xpub-search-passphrase-of-xpub-passphrase-candidates-file) — scan a file of candidate passphrases (one per line)
 - [`--target-xpub`](#mnemonic-xpub-search-passphrase-of-xpub-target-xpub) — target xpub or `mk1` card carrying an xpub
 - [`--language`](#mnemonic-xpub-search-passphrase-of-xpub-language) — BIP-39 wordlist (default `english`)
-- [`--network`](#mnemonic-xpub-search-passphrase-of-xpub-network) — network selector (default `mainnet`)
+- [`--network`](#mnemonic-xpub-search-passphrase-of-xpub-network) — network selector (no preset: choose one)
 - [`--min-account`](#mnemonic-xpub-search-passphrase-of-xpub-min-account) — lower bound of account iteration (default `0`)
 - [`--number-of-accounts`](#mnemonic-xpub-search-passphrase-of-xpub-number-of-accounts) — window size (default `20`)
 - [`--max-account`](#mnemonic-xpub-search-passphrase-of-xpub-max-account) — optional upper bound
@@ -169,8 +169,9 @@ BIP-39 Spanish wordlist.
 
 ## `--network` {#mnemonic-xpub-search-passphrase-of-xpub-network}
 
-The Bitcoin network selector for the searched derivations. Optional;
-defaults to `mainnet`. The GUI renders this as a Dropdown widget.
+The Bitcoin network selector for the searched derivations. There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. The GUI renders this as a Dropdown widget.
 
 ### Outline {#mnemonic-xpub-search-passphrase-of-xpub-network-outline}
 
@@ -249,7 +250,8 @@ path-lookup separately via [`path-of-xpub`](#mnemonic-xpub-search-path-of-xpub).
    passphrase, which has no stdin left, through its own environment
    variable (`--passphrase @env:MNEMONIC_GUI_S1`); neither reaches argv. See
    [Secret channels](#secret-channels).
-3. Paste the target xpub (or `mk1` card) into `--target-xpub`.
+3. Paste the target xpub (or `mk1` card) into `--target-xpub`, and
+   choose its network in `--network`.
 4. Click **Run** and confirm the modal.
 
 Stdout (text form, match) — captured against the pinned `mnemonic`

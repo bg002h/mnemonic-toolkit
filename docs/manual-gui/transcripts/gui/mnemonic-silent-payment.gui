@@ -3,7 +3,7 @@
   --change-address    checkbox  -> [ ] off
   --json              checkbox  -> [ ] off
   --label             number  (repeating) -> <unset>
-  --network           dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network           dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --no-auto-repair    checkbox  -> [ ] off
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]

@@ -42,8 +42,8 @@ lookup() {
       ;;
     ms)
       repo=mnemonic-secret pkg=ms-cli
-      tag=ms-cli-v0.26.0
-      commit=f422eb85c774e952c52e176570d46bd025eb7fd8
+      tag=ms-cli-v0.26.1
+      commit=8f6b0dfe51a697cef95fb6475622609935a1c8b2
       ;;
     *) usage ;;
   esac

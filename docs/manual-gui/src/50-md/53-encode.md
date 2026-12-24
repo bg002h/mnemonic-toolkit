@@ -28,7 +28,7 @@ is chosen).
 - [`--path`](#md-encode-path) — origin-path override (named / hex / literal `m/...`)
 - [`--key`](#md-encode-key) — concrete xpub for placeholder `@i` (repeating)
 - [`--fingerprint`](#md-encode-fingerprint) — master fingerprint for `@i` (repeating)
-- [`--network`](#md-encode-network) — Bitcoin network (default `mainnet`)
+- [`--network`](#md-encode-network) — Bitcoin network (no preset: choose one)
 - [`--force-chunked`](#md-encode-force-chunked) — force chunked encoding even for short policies
 - [`--policy-id-fingerprint`](#md-encode-policy-id-fingerprint) — print the freshly-computed PolicyId fingerprint after the phrase
 - [`--json`](#md-encode-json) — emit JSON output
@@ -91,12 +91,19 @@ when neither input mode has been chosen.
 Script context for `--from-policy` compilation. Dropdown widget;
 2 valid values. Conditionally **Required when `--from-policy` is
 set**; Hidden when the `[TEMPLATE]` positional is used (the
-positional path does not need context disambiguation).
+positional path does not need context disambiguation). There is no
+preset: with `--from-policy` filled, Run stays off with
+`Choose the script context first.` until you choose one.
 
 ### Outline {#md-encode-context-outline}
 
+- [`(choose)`](#md-encode-context-)
 - [`tap`](#md-encode-context-tap)
 - [`segwitv0`](#md-encode-context-segwitv0)
+
+### `(choose)` {#md-encode-context-}
+
+The starting state: no context chosen yet.
 
 ### `tap` {#md-encode-context-tap}
 
@@ -155,7 +162,8 @@ provide complete origin metadata for the encoded card.
 ## `--network` {#md-encode-network}
 
 Bitcoin network for xpub validation and JSON output labeling.
-Default `mainnet`. Same 4 values as
+There is no preset: Run stays off with `Choose the network first.`
+until you choose one. Same 4 values as
 [`mnemonic bundle --network`](#mnemonic-bundle-network).
 
 ### Outline {#md-encode-network-outline}
@@ -253,7 +261,7 @@ slot as Required when neither is filled.
 4. Add `--fingerprint` row: `@0=73c5da0a`.
 5. Set `--path bip84` (named-path override; on mainnet this is
    `m/84'/0'/0'`).
-6. Leave `--network` at default (`mainnet`).
+6. Choose `mainnet` in `--network`.
 7. Click **Run**. No run-confirm modal (no secret-class flag).
 
 The output panel renders the encoded `md1` string on stdout.
@@ -270,7 +278,8 @@ emits the chunk corresponding to the supplied template).
 3. `--from-policy`: paste `pk(@0)`.
 4. `--context`: pick `tap`.
 5. Add `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V`.
-6. **Run**.
+6. Choose `mainnet` in `--network`.
+7. **Run**.
 
 The encoder compiles the policy `pk(@0)` to the Taproot template
 `tr(@0/<0;1>/*)`, binds the xpub to `@0`, and emits the

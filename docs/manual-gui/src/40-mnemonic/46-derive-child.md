@@ -38,7 +38,7 @@ invocation that uses a real master.
 - [`--application`](#mnemonic-derive-child-application) — BIP-85 application token (required)
 - [`--length`](#mnemonic-derive-child-length) — per-app length (required; 0 for `xprv` / `hd-seed`)
 - [`--index`](#mnemonic-derive-child-index) — hardened child index 0..2^31 (required)
-- [`--network`](#mnemonic-derive-child-network) — Bitcoin network (default `mainnet`; for `hd-seed` / `xprv` apps)
+- [`--network`](#mnemonic-derive-child-network) — Bitcoin network (no preset: choose one; used by the `hd-seed` / `xprv` apps)
 - [`--language`](#mnemonic-derive-child-language) — BIP-39 wordlist (default `english`; for `--application bip39`)
 - [`--passphrase`](#mnemonic-derive-child-passphrase) — BIP-39 passphrase (XOR with `--passphrase-stdin`; only for `--from phrase=`)
 - [`--passphrase-stdin`](#mnemonic-derive-child-passphrase-stdin) — read `--passphrase` from stdin
@@ -173,8 +173,9 @@ yields an independent child secret; index 0 is the conventional
 ## `--network` {#mnemonic-derive-child-network}
 
 Same 4 values + descriptions as
-[`mnemonic bundle --network`](#mnemonic-bundle-network). Default
-`mainnet`. Used by the `hd-seed` and `xprv` applications to
+[`mnemonic bundle --network`](#mnemonic-bundle-network). There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. Used by the `hd-seed` and `xprv` applications to
 select the emitted xprv's network prefix.
 
 ### Outline {#mnemonic-derive-child-network-outline}
@@ -296,8 +297,8 @@ Common values: 6 (cubic die), 10 (decahedral), 20 (icosahedral),
 3. `--application`: pick `bip39`.
 4. `--length`: `12` (emit a 12-word child phrase).
 5. `--index`: `0` (first child).
-6. Leave `--language` at default (`english`); leave
-   `--passphrase` empty.
+6. Choose `mainnet` in `--network` (Run waits for it). Leave
+   `--language` at default (`english`); leave `--passphrase` empty.
 7. Click **Run**. The run-confirm modal appears (the `phrase`
    node is secret-class). Click **Run** in the modal.
 
@@ -321,7 +322,8 @@ by changing `--index`.
 3. `--length`: `100` (emit 100 rolls).
 4. `--dice-sides`: `6`.
 5. `--index`: `0`.
-6. **Run** + modal confirm.
+6. `--network`: `mainnet`.
+7. **Run** + modal confirm.
 
 Output: 100 lines, one digit `1`-`6` per line — deterministic
 random rolls. Use case: BIP-85 dice for hand-rolling further

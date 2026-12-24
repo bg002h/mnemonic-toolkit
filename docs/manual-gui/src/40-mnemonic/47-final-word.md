@@ -53,10 +53,12 @@ flag, no default. Two value shapes:
 The partial word count must be exactly one of `{11, 14, 17, 20,
 23}`. Any other count is refused with `final-word: got K words;
 expected one of [11, 14, 17, 20, 23]`. Each word must be a valid
-entry in the selected `--language` wordlist; an unknown word at
-position I is refused with `final-word: unknown BIP-39 word at
-position I (not in selected wordlist; did you pick the right
---language?)`.
+entry in the selected `--language` wordlist; an unknown word is refused
+with `final-word: unknown BIP-39 word: word number N is not in the
+selected wordlist (counted from 1; did you pick the right --language?)`
+(`mnemonic` 0.113.1, which the installer installs; see
+[When the installer is ahead of the GUI](#installer-ahead)). `mnemonic`
+0.113.0 printed `unknown BIP-39 word at position I`, counting from 0.
 
 The GUI renders this flag as a NodeValueComposite widget — a
 single-row text field labelled `--from` with a single composite
@@ -211,7 +213,7 @@ vector's last word).
 |---|---|
 | Partial word count not in `{11, 14, 17, 20, 23}` | `final-word: got K words; expected one of [11, 14, 17, 20, 23] ...` |
 | Empty partial (0 words after `split_whitespace`) | `final-word: empty partial phrase; need 11/14/17/20/23 words ...` |
-| Unknown word at position I | `final-word: unknown BIP-39 word at position I (not in selected wordlist; did you pick the right --language?)` |
+| Unknown word (number N, counted from 1) | `final-word: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; did you pick the right --language?)` |
 | `--from` variant other than `phrase=` | `final-word --from only accepts phrase=<value> or phrase=-` |
 
 The GUI does not pre-validate the partial — it submits the form and

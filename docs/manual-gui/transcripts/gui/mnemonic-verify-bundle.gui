@@ -1,6 +1,6 @@
 [ mnemonic > verify-bundle ]
-  --network                 dropdown[mainnet,testnet,signet,regtest]  (required) -> mainnet
-  --scheme                  dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  (required) -> bip44
+  --network                 dropdown[mainnet,testnet,signet,regtest]  (required) -> <empty>
+  --scheme                  dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  (required) -> <empty>
   --descriptor              text  -> <empty>
   --descriptor-file         path  -> <empty> [browse:open]
   --language                dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
@@ -23,9 +23,9 @@
   --md1                     text  (required, repeating) -> <empty>
   --bundle-json             path  -> <empty> [browse:open]
   --json                    checkbox  -> [ ] off
-  --multisig-path-family    dropdown[bip48,bip87]  -> bip48 [disabled]
+  --multisig-path-family    dropdown[(choose),bip48,bip87]  -> <empty> [disabled]
   --privacy-preserving      checkbox  -> [ ] off
-  --threshold               number  -> <unset> [disabled]
+  --threshold               number  -> <unset>
   --no-auto-repair          checkbox  -> [ ] off
   [ slot editor: 0 rows ]
   [ card intake: 0 rows ]

@@ -59,7 +59,8 @@ for this manual:
 - `mt-cli-v0.5.0`
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these, all but `mr`. Run each binary with
+The toolkit installer installs these releases, except a newer `ms`
+(next section) and `mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -75,6 +76,22 @@ card. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than this
+GUI was built against: `ms-cli-v0.26.1` (the GUI's label reads
+`Pinned: ms 0.26.0`). `mnemonic`, `md`, `mk`, `mt` and `me` are the pinned
+releases. `ms --version` printing 0.26.1 is expected. Measured: the
+`ms gui-schema` output of 0.26.0 and 0.26.1 is the same, so the forms do
+not change. One message differs:
+
+- **A word that is not in the wordlist is now numbered from 1.** 0.26.1
+  prints `error: unknown BIP-39 word: word number 12 is not in the
+  selected wordlist (counted from 1; did you pick the right
+  --language?)` for a wrong twelfth word; 0.26.0 printed `error: unknown
+  BIP-39 word at position 11 (not in selected wordlist; did you pick the
+  right --language?)`, counting from 0.
 
 ## When the GUI is older than the CLI
 

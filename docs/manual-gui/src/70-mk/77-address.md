@@ -29,7 +29,7 @@ addresses`) for multisig.
 - [`--count`](#mk-address-count) — addresses per chain from index 0 (default 10; XOR `--range`)
 - [`--range`](#mk-address-range) — inclusive index range `A,B` (XOR `--count`)
 - [`--chain`](#mk-address-chain) — which chain(s): `receive`|`change`|`both`
-- [`--network`](#mk-address-network) — network override (`mainnet`|`testnet`|`signet`|`regtest`)
+- [`--network`](#mk-address-network) — network (`mainnet`|`testnet`|`signet`|`regtest`; no preset: choose one)
 - [`--json`](#mk-address-json) — emit structured JSON instead of text rows
 - [`--in`](#mk-address-in) — read `mk1` strings from a file, one per line
 
@@ -64,10 +64,11 @@ output groups rows by chain (`receive` first, then `change`).
 
 ## `--network` {#mk-address-network}
 
-Dropdown — `mainnet` · `testnet` · `signet` · `regtest`. Optional
-network override. Defaults to the network implied by the xpub's
-version bytes; when supplied it MUST agree with the xpub's network
-kind, otherwise the runtime refuses. See the canonical
+Dropdown — `mainnet` · `testnet` · `signet` · `regtest`. There is no
+preset: Run stays off with `Choose the network first.` until you choose
+one. (On the command line the flag is optional and defaults to the
+network implied by the xpub's version bytes.) The choice MUST agree
+with the xpub's network kind, otherwise the runtime refuses. See the canonical
 [`network` reference](#mnemonic-bundle-network-outline) for the
 shared four-value enum.
 
@@ -94,7 +95,7 @@ worked example reproducible.
 2. Paste both canonical `mk1` strings (one per row) into the
    `mk1-strings` field.
 3. `--count`: `3`.
-4. Leave `--chain` at `receive`.
+4. Leave `--chain` at `receive`; choose `mainnet` in `--network`.
 5. **Run** (no run-confirm modal — `mk address` operates on
    public material).
 

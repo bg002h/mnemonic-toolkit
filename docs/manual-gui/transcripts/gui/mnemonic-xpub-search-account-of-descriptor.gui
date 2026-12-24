@@ -8,7 +8,7 @@
   --descriptor          text  -> <empty>
   --descriptor-from     text  -> <empty>
   --language            dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
-  --network             dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network             dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --min-account         number  -> <unset>
   --number-of-accounts  number  -> <unset>
   --max-account         number  -> <unset>

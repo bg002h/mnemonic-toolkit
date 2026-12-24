@@ -12,11 +12,11 @@ trap 'rm -r -- "$TMP"' EXIT
 
 MD_C=e85c5dc979c96076757e2393770a8de96adc6ea4
 MK_C=ff3bebe6fb10b084a176a34b38dd38ca680aac9d
-MS_C=f422eb85c774e952c52e176570d46bd025eb7fd8
+MS_C=8f6b0dfe51a697cef95fb6475622609935a1c8b2
 BAD=0000000000000000000000000000000000000000
 MD_T=descriptor-mnemonic-md-cli-v0.25.0
 MK_T=mk-cli-v0.21.0
-MS_T=ms-cli-v0.26.0
+MS_T=ms-cli-v0.26.1
 
 # The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
 # annotated one (tag object, then the peeled commit) unless FAKE_SHAPE=light
@@ -79,7 +79,7 @@ line() { # pkg version repo tag commit
 }
 MD_L=$(line md-cli 0.25.0 descriptor-mnemonic "$MD_T" "$MD_C")
 MK_L=$(line mk-cli 0.21.0 mnemonic-key "$MK_T" "$MK_C")
-MS_L=$(line ms-cli 0.26.0 mnemonic-secret "$MS_T" "$MS_C")
+MS_L=$(line ms-cli 0.26.1 mnemonic-secret "$MS_T" "$MS_C")
 
 row before_all_tags_on_their_commits 0 before "$MD_C" "$MK_C" "$MS_C" mk md ms
 row before_md_tag_moved 1 before "$BAD" "$MK_C" "$MS_C" mk md ms

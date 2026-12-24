@@ -3,7 +3,7 @@
   --application       dropdown[bip39,hd-seed,xprv,hex,password-base64,password-base85,dice,rsa,rsa-gpg]  (required) -> bip39
   --length            number  (required) -> <unset>
   --index             number  (required) -> <unset>
-  --network           dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network           dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --language          dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]

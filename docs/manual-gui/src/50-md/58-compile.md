@@ -17,12 +17,18 @@ toolkit produce the matching template that `md encode` would emit.
 ## `--context` {#md-compile-context}
 
 The script context for compilation. Dropdown widget; **required**
-at the clap level.
+at the clap level. There is no preset: Run stays off with
+`Choose the script context first.` until you choose one.
 
 ### Outline {#md-compile-context-outline}
 
+- [`(choose)`](#md-compile-context-)
 - [`tap`](#md-compile-context-tap)
 - [`segwitv0`](#md-compile-context-segwitv0)
+
+### `(choose)` {#md-compile-context-}
+
+The starting state: no context chosen yet.
 
 ### `tap` {#md-compile-context-tap}
 

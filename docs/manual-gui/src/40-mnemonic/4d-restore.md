@@ -41,7 +41,7 @@ for every secret-bearing invocation.
 - [`--from`](#mnemonic-restore-from) — seed source `ms1=`/`phrase=`/`entropy=`/`seedqr=` (required for single-sig)
 - [`--format`](#mnemonic-restore-format) — importable wallet-software payload via an `export-wallet` emitter
 - [`--scheme`](#mnemonic-restore-scheme) — restrict to a single single-sig wallet scheme
-- [`--network`](#mnemonic-restore-network) — Bitcoin network (default `mainnet`)
+- [`--network`](#mnemonic-restore-network) — Bitcoin network (no preset: choose one)
 - [`--language`](#mnemonic-restore-language) — BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`)
 - [`--account`](#mnemonic-restore-account) — BIP-32 account index(es) (default 0)
 - [`--count`](#mnemonic-restore-count) — number of first-receive addresses to show per wallet type (default 1)
@@ -107,6 +107,10 @@ block goes to stderr so the payload pipes cleanly; with `--json` the
 payload is embedded as the `import_payload` field. The GUI renders this
 flag with a `?` help-icon.
 
+The list starts empty, `(none)`: no format is preset. Restore then
+gives the plain restore document, as text, and not an importable
+Bitcoin Core file; choose `bitcoin-core` here when you want that file.
+
 ### Outline {#mnemonic-restore-format-outline}
 
 - [`bitcoin-core`](#mnemonic-restore-format-bitcoin-core)
@@ -122,6 +126,11 @@ flag with a `?` help-icon.
 - [`descriptor`](#mnemonic-restore-format-descriptor)
 - [`bitcoin-core-addresses`](#mnemonic-restore-format-bitcoin-core-addresses)
 - [`coldcard-edge`](#mnemonic-restore-format-coldcard-edge)
+- [`(none)`](#mnemonic-restore-format-)
+
+### `(none)` {#mnemonic-restore-format-}
+
+No format sent: what the form starts with.
 
 ### `bitcoin-core` {#mnemonic-restore-format-bitcoin-core}
 
@@ -208,9 +217,8 @@ from `--md1`, not `--scheme`). The same 10 values as
 [`bundle --scheme`](#mnemonic-bundle-scheme), **plus** the GUI-only
 `(none)` unset sentinel below; for restore only the four single-sig
 values are meaningful (a multisig value refuses in single-sig mode). On
-a fresh form the dropdown materialises to `bip44` (the first option —
-`--scheme` has no schema default), so the reader selects `(none)` to
-clear it. `bundle`'s `--scheme` has no such sentinel — export-wallet
+a fresh form no scheme is chosen; `(none)` undoes a choice.
+`bundle`'s `--scheme` has no such sentinel — export-wallet
 and restore carry it; bundle / verify-bundle / convert stay at 10. The
 GUI renders this flag with a `?` help-icon.
 
@@ -278,8 +286,8 @@ Multisig — refused for single-sig restore. See
 
 The empty-string unset sentinel — **no template selected**. Like
 [`export-wallet --scheme (none)`](#mnemonic-export-wallet-scheme-),
-it is an **appended** entry the reader selects deliberately: restore's
-`--scheme` still materialises to `bip44` on load, so choosing `(none)`
+it is an **appended** entry the reader selects deliberately, to undo a
+scheme choice (a fresh form already has none). Choosing `(none)`
 clears `--scheme` from the assembled argv and flips
 `has_value("--scheme")` to false. Its restore semantics differ from
 export-wallet's, and depend on the restore mode:
@@ -292,13 +300,9 @@ export-wallet's, and depend on the restore mode:
 - **Multisig-cosigner restore** (`--md1 <card>`): `(none)` **removes a
   single-sig template the CLI refuses**. A single-sig `--scheme` in
   `--md1` mode is a mode violation — `mnemonic restore --md1 … --scheme
-  bip84` **exits 2** — but the GUI form materialises `bip44` on load, so
-  a reader driving a multisig restore had to know to change it.
-  Selecting `(none)` clears the inert, refused flag so the multisig
-  restore runs cleanly from the `md1` card alone. This is the fix for
-  the papercut where the GUI's default single-sig template leaked into a
-  `--md1` restore (previously worked around by picking an arbitrary
-  multisig value "for consistency").
+  bip84` **exits 2**. The form presets no scheme, so a multisig restore
+  from the `md1` card alone needs nothing done here; selecting
+  `(none)` removes a scheme chosen earlier.
 
 Like export-wallet's, it is a GUI-render-scoped affordance only — the
 toolkit's projected conditional rules are unchanged; it emits no
@@ -307,9 +311,10 @@ the masked copy-command string.
 
 ## `--network` {#mnemonic-restore-network}
 
-The Bitcoin network. Default `mainnet`. Same 4 values + descriptions as
-[`bundle --network`](#mnemonic-bundle-network). The GUI renders this
-flag with a `?` help-icon.
+The Bitcoin network. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. Same 4 values +
+descriptions as [`bundle --network`](#mnemonic-bundle-network). The GUI
+renders this flag with a `?` help-icon.
 
 ### Outline {#mnemonic-restore-network-outline}
 

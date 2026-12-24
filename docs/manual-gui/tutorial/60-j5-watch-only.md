@@ -15,8 +15,9 @@ the app chaining each step's output into the next.
 ## Bundle as JSON {#tut-j5-22-bundle-json}
 
 The watch-only export starts by producing the `md1` card in a
-machine-readable shape. On `bundle`, paste Journey 2's 2-of-3
-descriptor into **`--descriptor`** and tick **`--json`**. The filled
+machine-readable shape. On `bundle`, choose `mainnet` in
+**`--network`**, paste Journey 2's 2-of-3 descriptor into
+**`--descriptor`** and tick **`--json`**. The filled
 form is below. The panel's standard output is the JSON bundle; its
 `md1` array is exactly the card set the two restores below consume. This
 one run stands in for `Examples.pdf`'s `bundle … --json | jq -r
@@ -47,9 +48,9 @@ one run stands in for `Examples.pdf`'s `bundle … --json | jq -r
 ## Restore to a descriptor {#tut-j5-23-restore-descriptor}
 
 Reconstruct the wallet from that `md1` card and emit a **bare canonical
-descriptor**. Select **Restore …**, set **`--scheme`** to **`(none)`** (an
-`md1` restore needs no scheme — clearing the form's default `bip44`
-avoids the single-sig-scheme refusal in `--md1` mode), set
+descriptor**. Select **Restore …**, choose `mainnet` in **`--network`**,
+leave **`--scheme`** at **`(none)`** (an `md1` restore needs no scheme,
+and a single-sig scheme would be refused in `--md1` mode), set
 **`--format`** to `descriptor`, and let the `md1` chunks chain in from
 the bundle-JSON step's run. The filled form is below.
 

@@ -1,6 +1,6 @@
 [ md > decompose ]
   --in         path  (required) -> <empty> [browse:open]
   --emit       dropdown[all,template,keys,fingerprints,descriptor,commands]  -> all
-  --network    dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network    dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   descriptors  positional  (required) -> <empty>
   [ Run ]

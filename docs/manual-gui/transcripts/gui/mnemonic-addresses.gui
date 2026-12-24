@@ -5,7 +5,7 @@
   --count             number  -> <unset>
   --range             text  -> <empty>
   --chain             dropdown[receive,change,both]  -> receive
-  --network           dropdown[mainnet,testnet,signet,regtest]  -> mainnet
+  --network           dropdown[mainnet,testnet,signet,regtest]  -> <empty>
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
   --language          dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english

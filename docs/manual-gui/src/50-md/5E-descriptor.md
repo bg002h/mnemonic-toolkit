@@ -43,7 +43,7 @@ one exception: a `--key` row holding a **private** key (see
 - [`--from-mk1`](#md-descriptor-from-mk1) — `mk1` key cards to seat into a keyless policy card (repeating; mode C)
 - [`--from-mk1-file`](#md-descriptor-from-mk1-file) — read `mk1` key cards from a file (mode C)
 - [`--seat`](#md-descriptor-seat) — assert which card seats a slot (repeating; mode C)
-- [`--network`](#md-descriptor-network) — network for xpub validation (default `mainnet`)
+- [`--network`](#md-descriptor-network) — network for xpub validation (no preset: choose one)
 - [`--chain`](#md-descriptor-chain) — collapse the multipath group to one chain (XOR with `--change`)
 - [`--change`](#md-descriptor-change) — sugar for `--chain 1`
 - [`--emit`](#md-descriptor-emit) — `md1`: print the keyed card instead of the descriptor (mode C only)
@@ -112,8 +112,9 @@ one slot; greyed until a key card is given. Same rule as
 
 ## `--network` {#md-descriptor-network}
 
-Dropdown; default `mainnet`. The network the xpubs are validated
-against.
+Dropdown. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. The network the xpubs
+are validated against.
 
 ### Outline {#md-descriptor-network-outline}
 
@@ -231,10 +232,11 @@ policy card's phrases (mode C). Mutually exclusive with `--template`.
 2. `--template`: `wpkh(@0/<0;1>/*)`.
 3. Add a `--key` row:
    `@0=[73c5da0a/84'/0'/0']xpub6CatWdiZi…VMrjPC7PW6V`.
-4. **Run**.
+4. Choose `mainnet` in `--network`.
+5. **Run**.
 
 ```text
-exit: 0 — done, every check passed
+exit: 0 — done
 stdout:
 wpkh([73c5da0a/84'/0'/0']xpub6BemYiVNp19ZzsXfZEitq3w1XJmqRCJcSbxPVjjkZEbmdd445fc9CJ9qiRzFf5MLa3KsF6tb8rWoVUfQW489vNiYJUAYvfiaDBP3Tq1adUC/<0;1>/*)#j8a2anzg
 stderr:

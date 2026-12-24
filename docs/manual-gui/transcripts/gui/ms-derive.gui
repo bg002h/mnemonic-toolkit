@@ -1,9 +1,9 @@
 [ ms > derive ]
   --hex               text  (secret) -> <shown> [load]
   --phrase            text  (secret) -> <shown> [load]
-  --origin-path       dropdown[bip44,bip49,bip84,bip86,bip48-p2wsh,bip48-p2sh-p2wsh,bip48,bip48-p2tr,bg002h-tr,bg002h-wsh]  -> bip44
+  --origin-path       dropdown[(none),bip44,bip49,bip84,bip86,bip48-p2wsh,bip48-p2sh-p2wsh,bip48,bip48-p2tr,bg002h-tr,bg002h-wsh]  -> <empty>
   --account           text  -> <hint:0>
-  --network           dropdown[mainnet,testnet]  -> mainnet
+  --network           dropdown[mainnet,testnet]  -> <empty>
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
   --language          dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english

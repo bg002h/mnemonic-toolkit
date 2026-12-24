@@ -23,8 +23,8 @@ whatever shape your spending wallet imports.
 - [`--scheme`](#mnemonic-export-wallet-scheme) — named wallet scheme (mutually-required-one-of with `--descriptor`)
 - [`--descriptor`](#mnemonic-export-wallet-descriptor) — user-supplied BIP-388 descriptor (XOR with `--scheme`)
 - [`--threshold`](#mnemonic-export-wallet-threshold) — multisig threshold K (1 ≤ K ≤ N)
-- [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) — `bip48` or `bip87` (default `bip87`)
-- [`--network`](#mnemonic-export-wallet-network) — Bitcoin network (default `mainnet`)
+- [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) — `bip48` or `bip87` (no preset: choose one for a multisig scheme)
+- [`--network`](#mnemonic-export-wallet-network) — Bitcoin network (no preset: choose one)
 - [`--account`](#mnemonic-export-wallet-account) — BIP-32 account index (default 0)
 - [`--slot`](#mnemonic-export-wallet-slot) — repeating slot input (the public material)
 - [`--format`](#mnemonic-export-wallet-format) — output format (default `bitcoin-core`)
@@ -49,10 +49,10 @@ engine marks both as `Required` when neither is set, and
 as [`mnemonic bundle --scheme`](#mnemonic-bundle-scheme), **plus**
 the GUI-only `(none)` unset sentinel below — export-wallet's dropdown
 appends an empty entry so the reader can clear `--scheme` and drive
-`--descriptor` instead. On a fresh form the dropdown materialises to
-`bip44` (the first option — `--scheme` has no schema default),
-so `--descriptor` starts `Disabled` and the reader chooses `(none)`
-to unlock it. `bundle`'s `--scheme` has no such sentinel — the
+`--descriptor` instead. There is no preset scheme: on a fresh form
+the list is empty, so `--descriptor` is open for typing, and choosing
+a scheme switches `--descriptor` off until you pick `(none)` again.
+`bundle`'s `--scheme` has no such sentinel — the
 11-vs-10 asymmetry is intended: **export-wallet and
 [restore](#mnemonic-restore-scheme-) carry the sentinel; bundle /
 verify-bundle / convert stay at 10.**
@@ -116,8 +116,8 @@ See [`mnemonic bundle --scheme tr-sortedmulti-a`](#mnemonic-bundle-scheme-tr-sor
 The empty-string unset sentinel — **no template selected**. Unlike
 [`build-descriptor --scheme`](#mnemonic-build-descriptor-scheme),
 where `(none)` is the Dropdown's *default*, here `(none)` is an
-**appended** entry the reader selects deliberately: export-wallet's
-`--scheme` still materialises to `bip44` on load, so choosing
+**appended** entry the reader selects deliberately, to undo a
+scheme choice: a fresh form already has no scheme. Choosing
 `(none)` clears `--scheme` from the assembled argv, flips
 `has_value("--scheme")` to false, and lets the conditional-visibility
 engine stop marking [`--descriptor`](#mnemonic-export-wallet-descriptor)
@@ -146,19 +146,36 @@ single-sig refusal as [`mnemonic bundle --threshold`](#mnemonic-bundle-threshold
 **Required for `--format sparrow` with multisig templates** (per
 the chapter's notes section in the CLI manual at
 `docs/manual/src/40-cli-reference/41-mnemonic.md:172`):
-Bitcoin Core / BIP-388 / Coldcard / Jade auto-default `K = N`,
-but Sparrow refuses with a missing-info error.
+on the command line, Bitcoin Core / BIP-388 / Coldcard / Jade
+auto-default `K = N`, but Sparrow refuses with a missing-info error.
+
+The form asks for the number with every multisig scheme: there is no
+preset, and Run stays off with
+`Enter the number of signatures the wallet needs (threshold) first.`
+until you enter one. The number stays as you enter it, and the form
+shows the same amber lines as
+[`mnemonic bundle --threshold`](#mnemonic-bundle-threshold). If you
+made a wallet of several keys with an earlier version of the GUI,
+check how many signatures it needs.
 
 ## `--multisig-path-family` {#mnemonic-export-wallet-multisig-path-family}
 
 `bip48` or `bip87`. Same semantics as
 [`mnemonic bundle --multisig-path-family`](#mnemonic-bundle-multisig-path-family).
-Default `bip87`.
+There is no preset: the field is greyed out until a multisig scheme
+is chosen, and then Run stays off with
+`Choose the multisig path family first.` until you choose one.
 
 ### Outline {#mnemonic-export-wallet-multisig-path-family-outline}
 
+- [`(choose)`](#mnemonic-export-wallet-multisig-path-family-)
 - [`bip48`](#mnemonic-export-wallet-multisig-path-family-bip48)
 - [`bip87`](#mnemonic-export-wallet-multisig-path-family-bip87)
+
+### `(choose)` {#mnemonic-export-wallet-multisig-path-family-}
+
+Nothing chosen: what the form starts with. With a multisig scheme,
+Run stays off until you choose a family.
 
 ### `bip48` {#mnemonic-export-wallet-multisig-path-family-bip48}
 
@@ -171,8 +188,9 @@ See [`mnemonic bundle --multisig-path-family bip87`](#mnemonic-bundle-multisig-p
 ## `--network` {#mnemonic-export-wallet-network}
 
 Same 4 values + descriptions as
-[`mnemonic bundle --network`](#mnemonic-bundle-network). Default
-`mainnet`.
+[`mnemonic bundle --network`](#mnemonic-bundle-network). There is no
+preset: Run stays off with `Choose the network first.` until you
+choose one.
 
 ### Outline {#mnemonic-export-wallet-network-outline}
 
@@ -545,8 +563,8 @@ format.
 
 1. **mnemonic** tab; pick **Export Wallet (watch-only)**.
 2. Set `--scheme` to `bip84`, `--network` to `mainnet`.
-3. Clear `--multisig-path-family` (single-sig template; same
-   FOLLOWUP as `bundle`).
+3. `--multisig-path-family` and `--threshold` stay greyed out for a
+   single-sig scheme.
 4. In the slot editor, change `@0.xpub` to the canonical mainnet
    BIP-84 m/84'/0'/0' xpub:
 

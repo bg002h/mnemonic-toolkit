@@ -25,7 +25,7 @@ positional below.
 
 - [`--in`](#md-decompose-in) — read the descriptor from a file (XOR with the positional)
 - [`--emit`](#md-decompose-emit) — which artifact to print (default `all`)
-- [`--network`](#md-decompose-network) — network the descriptor's xpubs must belong to (default `mainnet`)
+- [`--network`](#md-decompose-network) — network the descriptor's xpubs must belong to (no preset: choose one)
 
 ## `--in` {#md-decompose-in}
 
@@ -80,8 +80,9 @@ policy.md1`, plus one `mk1` card per key via
 
 ## `--network` {#md-decompose-network}
 
-Dropdown; default `mainnet`. The network the descriptor's extended
-keys must belong to.
+Dropdown. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. The network the
+descriptor's extended keys must belong to.
 
 ### Outline {#md-decompose-network-outline}
 
@@ -129,10 +130,10 @@ command would carry the key.
 1. **md** tab; pick **Decompose (descriptor -> template, keys, fingerprints)**.
 2. Paste into the positional:
    `wpkh([73c5da0a/84'/0'/0']xpub6CatWdiZi…VMrjPC7PW6V/<0;1>/*)`.
-3. Leave `--emit` at `all`; **Run**.
+3. Choose `mainnet` in `--network`, leave `--emit` at `all`; **Run**.
 
 ```text
-exit: 0 — done, every check passed
+exit: 0 — done
 stdout:
 # template — `md encode <TEMPLATE>` / `md descriptor --template`
 wpkh(@0/84'/0'/0'/<0;1>/*)

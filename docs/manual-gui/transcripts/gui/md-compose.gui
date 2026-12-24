@@ -1,9 +1,9 @@
 [ md > compose ]
-  --wrapper       dropdown[tr,wsh,sh-wsh,sh]  (required) -> tr
+  --wrapper       dropdown[(choose),tr,wsh,sh-wsh,sh]  (required) -> <empty>
   --spend-path    text  (required, repeating) -> <empty>
   --scheme        text  (required) -> <empty>
   --experimental  checkbox  -> [ ] off
   --json          checkbox  -> [ ] off
-  --unspendable   dropdown[(none),nums,liana]  -> <empty>
+  --unspendable   dropdown[(none),nums,liana]  -> <empty> [disabled]
   --md-only       checkbox  -> [ ] off
   [ Run ]

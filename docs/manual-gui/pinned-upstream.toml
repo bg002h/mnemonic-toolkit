@@ -177,12 +177,16 @@
 # pinned-upstream.toml. The installer installs these, all but mr, so the
 # [installer-ahead] table and §82's {#installer-ahead} section are gone.
 #
+# v0.73.0 -> v0.73.1: the GUI tag bumps to mnemonic-gui-v0.73.1, whose CLI
+# pins are unchanged (verified against the tag's own pinned-upstream.toml).
+# The installer runs ahead on ms (ms-cli-v0.26.1), declared below.
+#
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.73.0"
+tag = "mnemonic-gui-v0.73.1"
 
 [manual-gui]
 toolkit-tag-implied = "mnemonic-toolkit-v0.113.0"
@@ -192,3 +196,12 @@ mk-cli-tag-implied  = "mk-cli-v0.21.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.4"
 mt-cli-tag-implied  = "mt-cli-v0.5.0"
 me-tag-implied      = "v0.16.0"
+
+# A patch release of `ms` shipped after the GUI release. This manual keeps
+# documenting the GUI's tier above; the installer installs the tag below, and
+# src/80-troubleshooting/82-binary-and-launch.md's {#installer-ahead} section
+# tells the reader what differs. Read by tests/check_cli_pins.py, which accepts
+# it only while it equals scripts/install.sh's pin and is newer than
+# [manual-gui]'s. Delete this table (and that section) when the GUI re-pins.
+[installer-ahead]
+ms-cli-tag-implied = "ms-cli-v0.26.1"

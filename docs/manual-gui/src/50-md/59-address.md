@@ -22,7 +22,7 @@ Required is widget-layer).
 - [`--template`](#md-address-template) — BIP-388 template (XOR with `[PHRASES]` positional)
 - [`--key`](#md-address-key) — concrete xpub for placeholder `@i` (repeating; requires `--template`)
 - [`--fingerprint`](#md-address-fingerprint) — master fingerprint for `@i` (repeating; requires `--template`)
-- [`--network`](#md-address-network) — network for xpub validation + address rendering (default `mainnet`)
+- [`--network`](#md-address-network) — network for xpub validation + address rendering (no preset: choose one)
 - [`--chain`](#md-address-chain) — multipath alternative selector (0 = receive, 1 = change)
 - [`--change`](#md-address-change) — sugar for `--chain 1`
 - [`--index`](#md-address-index) — starting index along the wildcard (default 0)
@@ -63,7 +63,8 @@ to provide complete origin metadata.
 ## `--network` {#md-address-network}
 
 Bitcoin network for xpub validation AND for address-prefix
-rendering. Default `mainnet`. Same 4 values as
+rendering. There is no preset: Run stays off with
+`Choose the network first.` until you choose one. Same 4 values as
 [`mnemonic bundle --network`](#mnemonic-bundle-network).
 
 ### Outline {#md-address-network-outline}
@@ -207,7 +208,7 @@ form is the more common end-user invocation: paste the engraved
 1. **md** tab; pick **Address (derive from md1)**.
 2. Paste the canonical 3 `md1` strings into the `phrases`
    positional, separated by spaces.
-3. `--network`: leave at default (`mainnet`).
+3. `--network`: choose `mainnet`.
 4. `--chain`: leave at default (0 = receive).
 5. `--index`: leave at default (0).
 6. `--count`: set to `5`.
