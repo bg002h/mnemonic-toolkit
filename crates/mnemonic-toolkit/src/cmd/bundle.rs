@@ -2532,8 +2532,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
-    // reconstruct (sortedmulti-in-combinator / use-site overrides / hardened
-    // wildcard). The engraved card is still emitted (a faithful backup).
+    // reconstruct (sortedmulti_a beside other leaves / use-site overrides /
+    // hardened wildcard). The engraved card is still emitted (a faithful backup).
     emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 1) — LOUD funds-safety warning for a RESTORABLE-but-no-precedent
     // shape (a CUSTOM use-site on a tr(NUMS,multi_a) card). Distinct from the calm

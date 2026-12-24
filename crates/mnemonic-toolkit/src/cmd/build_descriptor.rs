@@ -143,7 +143,7 @@ pub enum CliArchetype {
     KofnRecovery,
     /// `or_d(pk(P), and_v(v:pkh(H), older(N)))`
     SimpleTimelockedInheritance,
-    /// `or_i(sortedmulti(k1,…), and_v(v:older(N), thresh(k2, pk…)))`
+    /// `or_i(multi(k1,…), and_v(v:older(N), thresh(k2, pk…)))`
     TieredRecovery,
 }
 

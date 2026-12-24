@@ -536,40 +536,46 @@ pub type CosignerKeyInfo = ResolvedSlot;
 
 /// md-codec's new-card checks (`md_codec::authoring::validate`: a key on the card with no
 /// origin path, a policy that fails the miniscript type check), run on a probe copy of `d`.
-/// `bundle` also backs up wallets that already hold funds, so two shapes it mints with an
-/// advisory stay advisory-only (architect-md-authoring-adopt-1215): a consensus-masked
-/// `older()` (SPEC_older_timelock_advisory §2) and `sortedmulti()` inside a combinator
-/// (`unrestorable_advisory`). The probe rewrites only those (a masked `older` to a 1-unit
-/// lock of the same unit, a combinator `sortedmulti` to `multi`, which type the same), so
-/// every other check still runs on them. The card is written from `d`, never the probe.
+/// `bundle` also backs up wallets that already hold funds, so a consensus-masked `older()`
+/// (SPEC_older_timelock_advisory §2) stays advisory-only (architect-md-authoring-adopt-1215):
+/// the probe rewrites it to a 1-unit lock of the same unit, which types the same, so every
+/// other check still runs. The card is written from `d`, never the probe. `sortedmulti()`
+/// inside a combinator was minted with an advisory too; it restores in no tool, so it is
+/// refused here first, with its own text (review-md-116-s1, ruling 3).
 /// md-codec's own refusals are bad input, exit 2, with md-codec's text; a wire or
 /// descriptor error keeps its ordinary md-codec routing.
 fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
     use md_codec::tag::Tag;
     use md_codec::tree::{Body, Node};
-    fn probe_node(n: &mut Node, combinator_sortedmulti: bool) {
+    fn probe_node(n: &mut Node) {
         if let (Tag::Older, Body::Timelock(v)) = (n.tag, &mut n.body) {
             if crate::timelock_advisory::older_consensus_masked(*v).is_some() {
                 *v = (*v & 0x0040_0000) | 1;
             }
         }
-        if combinator_sortedmulti && n.tag == Tag::SortedMulti {
-            n.tag = Tag::Multi;
-        }
         match &mut n.body {
             Body::Children(c) | Body::Variable { children: c, .. } => {
                 for child in c.iter_mut() {
-                    probe_node(child, combinator_sortedmulti);
+                    probe_node(child);
                 }
             }
-            Body::Tr { tree: Some(t), .. } => probe_node(t, combinator_sortedmulti),
+            Body::Tr { tree: Some(t), .. } => probe_node(t),
             _ => {}
         }
     }
+    if crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&d.tree) {
+        return Err(ToolkitError::BadInput(
+            "sortedmulti() is valid only as the sole child of sh() or wsh() (BIP-383, BIP-388); \
+             here it is inside another fragment. Bitcoin Core refuses such a descriptor, and no \
+             restore command here can rebuild a wallet from a card of it, so no card was made. \
+             For a new wallet, write multi() with the keys in a fixed order: that is a different \
+             wallet with different addresses. If this wallet already holds coins, keep the full \
+             descriptor text and every seed."
+                .to_string(),
+        ));
+    }
     let mut probe = d.clone();
-    let combinator_sortedmulti =
-        crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&probe.tree);
-    probe_node(&mut probe.tree, combinator_sortedmulti);
+    probe_node(&mut probe.tree);
     md_codec::authoring::validate(&probe).map_err(|e| match e {
         md_codec::authoring::AuthoringError::Codec(e) => ToolkitError::from(e),
         other => ToolkitError::BadInput(other.to_string()),
@@ -590,6 +596,49 @@ pub fn synthesize_descriptor(
     privacy_preserving: bool,
     run_language: bip39::Language,
     md1_form: Md1Form,
+) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        privacy_preserving,
+        run_language,
+        md1_form,
+        CardUse::Mint,
+    )
+}
+
+/// What the cards are for: new ones to engrave, or the expected copy of a backup that exists.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CardUse {
+    Mint,
+    Compare,
+}
+
+/// The cards an existing policy-form backup should hold, for `verify-bundle`. No rule for new
+/// cards runs: a card made before a rule existed must still be comparable. Never engrave these.
+pub fn expected_descriptor_bundle(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+    privacy_preserving: bool,
+    run_language: bip39::Language,
+) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        privacy_preserving,
+        run_language,
+        Md1Form::Policy,
+        CardUse::Compare,
+    )
+}
+
+fn synthesize_descriptor_for(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+    privacy_preserving: bool,
+    run_language: bip39::Language,
+    md1_form: Md1Form,
+    card_use: CardUse,
 ) -> Result<Bundle, ToolkitError> {
     let n = descriptor.n as usize;
     if cosigners.len() != n {
@@ -616,8 +665,14 @@ pub fn synthesize_descriptor(
     let mut stub = [0u8; 4];
     stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
-    authoring_check(descriptor)?;
-    let md1 = md_codec::chunk::split(descriptor).map_err(ToolkitError::from)?;
+    let md1 = match card_use {
+        CardUse::Mint => {
+            authoring_check(descriptor)?;
+            md_codec::chunk::split(descriptor)
+        }
+        CardUse::Compare => md_codec::chunk::split_unadmitted(descriptor),
+    }
+    .map_err(ToolkitError::from)?;
 
     let mk1 = if n == 1 {
         let c = &cosigners[0];
@@ -1897,8 +1952,9 @@ mod tests {
         assert_eq!(err.exit_code(), 2);
     }
 
-    /// tk-A ruling: the two advisory-only shapes still mint (a deployed wallet keeps its
-    /// backup), so the md-codec writer check must not refuse them here.
+    /// tk-A ruling: a consensus-masked `older()` still mints (a deployed wallet keeps its
+    /// backup), so the md-codec writer check must not refuse it here. `sortedmulti()` in a
+    /// combinator minted too until md-codec 0.52.0: it restores in no tool.
     #[test]
     fn md_authoring_advisory_shapes_still_mint() {
         for (text, n) in [
@@ -1909,10 +1965,6 @@ mod tests {
             (
                 "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(4194304)))",
                 2,
-            ),
-            (
-                "wsh(or_d(pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
-                3,
             ),
         ] {
             let (descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
@@ -1932,18 +1984,21 @@ mod tests {
     }
 
     /// tk-A ruling: the advisory carve-out does not switch the other writer checks off. A
-    /// masked `older()` or a combinator `sortedmulti()` in a policy that fails the
-    /// miniscript type check is still refused for the type check (MD-01).
+    /// masked `older()` in a policy that fails the miniscript type check is still refused
+    /// for the type check (MD-01). A combinator `sortedmulti()` is refused first, with
+    /// the text that says what to do.
     #[test]
     fn md_authoring_advisory_shapes_keep_the_type_check() {
-        for (text, n) in [
+        for (text, n, says) in [
             (
                 "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(65536)))",
                 2,
+                "miniscript type check",
             ),
             (
                 "wsh(and_v(v:pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
                 3,
+                "sortedmulti() is valid only as the sole child of sh() or wsh()",
             ),
         ] {
             let (mut descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
@@ -1960,11 +2015,7 @@ mod tests {
                 Md1Form::Policy,
             )
             .unwrap_err();
-            assert!(
-                err.message().contains("miniscript type check"),
-                "{text}: {}",
-                err.message()
-            );
+            assert!(err.message().contains(says), "{text}: {}", err.message());
             assert_eq!(err.exit_code(), 2);
         }
     }

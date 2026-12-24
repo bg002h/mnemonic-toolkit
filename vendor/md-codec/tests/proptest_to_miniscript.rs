@@ -18,12 +18,13 @@ mod common;
 use bitcoin::Network;
 use common::{
     W_BOUNDARY_TIMELOCKS, canon, collect_tags_and_locks, descriptor_from_tree,
-    descriptor_with_pubkeys, hash20, hash32, keyarg, multikeys, node2, node3, thresh_node,
-    timelock, tr_node, typed_descriptor_strategy, wire_descriptor_strategy, wrap,
+    descriptor_with_pubkeys, hash20, hash32, keyarg, md1_string_unadmitted, multikeys, node2,
+    node3, thresh_node, timelock, tr_node, typed_descriptor_strategy, wire_descriptor_strategy,
+    wrap,
 };
-use md_codec::chunk::{reassemble, split};
+use md_codec::chunk::{reassemble, split, split_unadmitted};
 use md_codec::decode::{decode_md1_string, decode_payload};
-use md_codec::encode::{encode_md1_string, encode_payload};
+use md_codec::encode::{encode_md1_string, encode_payload, encode_payload_unadmitted};
 use md_codec::to_miniscript::to_miniscript_descriptor;
 use md_codec::tree::{Body, Node};
 use md_codec::{Descriptor, Error, Tag};
@@ -112,7 +113,8 @@ fn p6_chain(d: &Descriptor) -> String {
 }
 
 /// P7 oracle: `to_miniscript_descriptor` returns a clean `Err` (never a
-/// panic, never a wrong descriptor) AND the wire round-trip stays exact.
+/// panic, never a wrong descriptor), the writers of new cards refuse it, AND
+/// the wire round-trip of a card that already exists stays exact.
 fn assert_p7_clean_refusal(d: &Descriptor) {
     let c = canon(d);
     let res = to_miniscript_descriptor(&c, 0);
@@ -121,14 +123,24 @@ fn assert_p7_clean_refusal(d: &Descriptor) {
         "P7: expected clean refusal, got Ok({})",
         res.unwrap()
     );
-    let (bytes, bits) = encode_payload(&c).expect("P7: wire-valid input encodes");
+    assert!(
+        matches!(encode_payload(&c), Err(Error::NotMiniscript { .. })),
+        "P7: no new card"
+    );
+    let (bytes, bits) = encode_payload_unadmitted(&c).expect("P7: wire-valid input encodes");
     assert_eq!(
         decode_payload(&bytes, bits).expect("P7: payload decodes"),
         c,
         "P7: payload round-trip must stay exact"
     );
-    assert_string_round_trip_or_oversize_reject(&c, "P7");
-    let chunks = split(&c).expect("P7: splits");
+    match md1_string_unadmitted(&c) {
+        Ok(s) => assert_eq!(decode_md1_string(&s).expect("P7: string decodes"), c),
+        Err(e) => assert!(
+            matches!(e, Error::PayloadTooLongForSingleString { .. }),
+            "P7: {e:?}"
+        ),
+    }
+    let chunks = split_unadmitted(&c).expect("P7: splits");
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     assert_eq!(
         reassemble(&refs).expect("P7: reassembles"),
@@ -1020,7 +1032,10 @@ fn p8_encode_accepts_k_equal_n_boundary() {
     let thresh = descriptor_from_tree(
         wrap(
             Tag::Wsh,
-            thresh_node(2, vec![keyarg(Tag::PkK, 0), keyarg(Tag::PkK, 1)]),
+            thresh_node(
+                2,
+                vec![keyarg(Tag::PkK, 0), wrap(Tag::Swap, keyarg(Tag::PkK, 1))],
+            ),
         ),
         true,
     );

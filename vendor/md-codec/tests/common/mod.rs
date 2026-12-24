@@ -3,7 +3,7 @@
 #![allow(dead_code, unused_imports)]
 
 use md_codec::canonicalize::canonicalize_placeholder_indices;
-use md_codec::encode::Descriptor;
+use md_codec::encode::{Descriptor, encode_payload_unadmitted};
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::tag::Tag;
 use md_codec::tlv::TlvSection;
@@ -824,6 +824,12 @@ pub fn descriptor_strategy() -> BoxedStrategy<Descriptor> {
     .boxed()
 }
 
+/// The one-string card of `d`, with no rule for new cards applied.
+pub fn md1_string_unadmitted(d: &Descriptor) -> Result<String, md_codec::Error> {
+    let (bytes, bits) = encode_payload_unadmitted(d)?;
+    md_codec::codex32::wrap_payload(&bytes, bits)
+}
+
 /// canonicalize a descriptor (the fixpoint helper).
 pub fn canon(d: &Descriptor) -> Descriptor {
     let mut c = d.clone();
@@ -1216,7 +1222,7 @@ pub fn wire_descriptor_strategy() -> BoxedStrategy<Descriptor> {
         .prop_map(|d| {
             let c = canon(&d);
             let (_bytes, total_bits) =
-                md_codec::encode::encode_payload(&c).expect("W-tier descriptor must encode");
+                encode_payload_unadmitted(&c).expect("W-tier descriptor must encode");
             assert!(
                 total_bits <= 18_000,
                 "W-tier payload budget exceeded: {total_bits} bits > 18,000"

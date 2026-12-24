@@ -80,7 +80,7 @@ mod fixtures_test {
     fn tiered_recovery() {
         check(
             include_str!("../../tests/fixtures/descriptor_builder/tiered-recovery.json"),
-            "wsh(or_i(sortedmulti(2,A,B),and_v(v:older(4032),thresh(2,pk(C),s:pk(D),s:pk(E)))))",
+            "wsh(or_i(multi(2,A,B),and_v(v:older(4032),thresh(2,pk(C),s:pk(D),s:pk(E)))))",
         );
     }
 

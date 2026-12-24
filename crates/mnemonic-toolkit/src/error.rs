@@ -646,6 +646,7 @@ fn md_codec_exit_code(e: &md_codec::Error) -> u8 {
         | md_codec::Error::UnspendableNotRootTr
         | md_codec::Error::UnspendableUseSiteNotCanonical { .. }
         | md_codec::Error::UnspendableWithSortedMultiA
+        | md_codec::Error::NotMiniscript { .. }
         | md_codec::Error::WireVersionMismatch { .. } => INVALID,
     }
 }

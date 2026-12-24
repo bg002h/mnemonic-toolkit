@@ -389,7 +389,7 @@ fn v7_archetypes_get_general_line() {
     for (t, n) in [
         // tiered
         (
-            "wsh(or_i(sortedmulti(2,K0,K1),and_v(v:older(1000),thresh(2,pk(K2),s:pk(K3)))))",
+            "wsh(or_i(multi(2,K0,K1),and_v(v:older(1000),thresh(2,pk(K2),s:pk(K3)))))",
             4,
         ),
         // decaying

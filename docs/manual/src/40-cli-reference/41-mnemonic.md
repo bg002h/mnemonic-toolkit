@@ -284,7 +284,6 @@ descriptor has one of these shapes, this command prints a non-blocking advisory
 to stderr at engrave time — the card is still emitted (a faithful backup); keep
 the full descriptor to restore. The shapes are:
 
-- `sortedmulti()` **inside a combinator** (not the sole child of `wsh`/`sh`);
 - a **hardened use-site** — a hardened wildcard (`/*h`) on the shared suffix or
   inside a per-cosigner override (a hardened child cannot be derived from an xpub);
 - **per-cosigner use-site overrides on a `tr(sortedmulti_a)` card** — the
@@ -311,8 +310,12 @@ The two override legs are tracked by FOLLOWUP
 `restore-md1-taproot-use-site-override-arm`, the last shape by
 `md-codec-sortedmulti-a-to-miniscript-rendering-gap`.
 
-`md encode` refuses the first shape (`sortedmulti()` inside a combinator);
-`bundle` writes its card with the advisory.
+`sortedmulti()` **inside a combinator** (not the sole child of `wsh`/`sh`) is
+**refused** (exit 2), here, by `import-wallet --json` and by `md encode`: Bitcoin Core
+refuses such a descriptor and no restore command can rebuild a wallet from a
+card of it. Up to v0.113.1 this command made the card with an advisory. Such a
+card is still read by `verify-bundle`, `word-card`, `inspect` and `md decode`.
+If the wallet holds coins, keep the full descriptor text and every seed.
 
 Non-hardened **per-cosigner use-site path overrides** (cosigners with divergent
 derivation suffixes) are **reconstructed faithfully** and no longer fire the
@@ -6214,12 +6217,17 @@ equivalent `--spec` by hand.
 | `simple-timelocked-inheritance` | `or_d(pk(P), and_v(v:pkh(H), older(N)))` — owner spends anytime; heir after `N` blocks | `--key` ×1, `--recovery-key` ×1, `--older` |
 | `kofn-recovery` | `or_d(multi(k,K…), and_v(v:pk(R), older(N)))` — k-of-n multisig; single recovery key after `N` blocks | `--key` ×n (≥2), `--threshold`, `--recovery-key` ×1, `--older` |
 | `decaying-multisig` | `andor(multi(k1,T1…), older(N1), andor(multi(k2,T2…), older(N2), and_v(v:pk(F), after(T))))` — quorum decays through a recovery quorum to a final key | `--key` ×n (≥2), `--threshold`, `--older`, `--recovery-key` ×n (≥2), `--recovery-threshold`, `--recovery-older` (> `--older`), `--final-key` ×1, `--after` |
-| `tiered-recovery` | `or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` — primary sorted multisig OR a timelocked recovery threshold of distinct keys | `--key` ×n (≥2), `--threshold`, `--older`, `--recovery-key` ×n (≥2), `--recovery-threshold` |
+| `tiered-recovery` | `or_i(multi(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` — primary multisig OR a timelocked recovery threshold of distinct keys | `--key` ×n (≥2), `--threshold`, `--older`, `--recovery-key` ×n (≥2), `--recovery-threshold` |
 | `hashlock-gated` | `andor(pk(A), sha256(H), and_v(v:pk(B), older(N)))` — primary key + SHA-256 preimage; recovery key after `N` blocks | `--key` ×1, `--hash`, `--recovery-key` ×1, `--older` |
 
 Notes:
 
 - **Key order is significant** — argv order maps into the quorum untouched.
+- `tiered-recovery` used `sortedmulti` up to v0.113.1. With the same keys it
+  now makes a **different wallet with different addresses**. For a wallet made
+  before, keep its descriptor and its cards; `verify-bundle` still checks
+  them, and `bundle` no longer makes new ones (see
+  [unrestorable shapes](#unrestorable-shapes)).
 - `--older` means "the timelock gating the recovery path" everywhere except
   `decaying-multisig`, where it is the **tier-1** timelock (the table above
   is the disambiguator).

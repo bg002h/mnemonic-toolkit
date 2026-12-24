@@ -127,7 +127,10 @@ pub fn to_miniscript_descriptor_with_network(
 ///   the standard witness-item and scriptSig limits, each over the WORST
 ///   satisfaction; r3 m-3), and each script, every tap leaf included, has
 ///   some satisfaction (r4 I-1: `Tap`'s limits check does not ask).
-pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
+///
+/// `Err` holds the rule the tree breaks, in words, with each synthetic key
+/// written `@N`: the made-up xpubs must never reach a holder.
+pub(crate) fn tree_type_check(d: &Descriptor) -> Result<(), String> {
     use bitcoin::bip32::{Xpriv, Xpub};
     use bitcoin::secp256k1::Secp256k1;
     let secp = Secp256k1::signing_only();
@@ -135,9 +138,8 @@ pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
     for i in 0..d.n {
         // A distinct master xpub per slot: the Liana unspendable recipe
         // needs xpub leaf keys, and an xpub works in every context.
-        let Ok(master) = Xpriv::new_master(Network::Bitcoin, &[i; 32]) else {
-            return false;
-        };
+        let master =
+            Xpriv::new_master(Network::Bitcoin, &[i; 32]).map_err(|e| format!("@{i}: {e}"))?;
         keys.push(DescriptorPublicKey::XPub(DescriptorXKey {
             origin: None,
             xkey: Xpub::from_priv(&secp, &master),
@@ -145,30 +147,54 @@ pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
             wildcard: Wildcard::None,
         }));
     }
-    let Ok(desc) = node_to_descriptor(&d.tree, &keys, Network::Bitcoin, Some(0)) else {
-        return false;
-    };
-    fn script_ok<Ctx: ScriptContext>(ms: &Miniscript<DescriptorPublicKey, Ctx>) -> bool {
-        Ctx::top_level_type_check(ms).is_ok() && ms.within_resource_limits()
+    synthetic_tree_check(&d.tree, &keys).map_err(|reason| {
+        keys.iter().enumerate().fold(reason, |r, (i, k)| {
+            r.replace(&k.to_string(), &format!("@{i}"))
+        })
+    })
+}
+
+/// The checks of [`tree_type_check`], over keys already built.
+fn synthetic_tree_check(tree: &Node, keys: &[DescriptorPublicKey]) -> Result<(), String> {
+    fn script_ok<Ctx: ScriptContext>(
+        ms: &Miniscript<DescriptorPublicKey, Ctx>,
+    ) -> Result<(), String> {
+        // Upstream's own text for this prints the script's debug form.
+        Ctx::top_level_type_check(ms)
+            .map_err(|_| "the whole script, or a whole tap leaf, must be of type B".to_string())?;
+        // What `within_resource_limits` asks, keeping the reason.
+        Ctx::check_local_validity(ms).map_err(|e| e.to_string())
     }
     use miniscript::descriptor::ShInner;
+    let desc = node_to_descriptor(tree, keys, Network::Bitcoin, Some(0)).map_err(|e| match e {
+        // Upstream's text for a non-B top prints the script's debug form,
+        // made-up keys included (and not in a form the `@N` pass can match).
+        Error::AddressDerivationFailed { detail } if detail.starts_with("non-T miniscript:") => {
+            "the whole script, or a whole tap leaf, must be of type B".to_string()
+        }
+        Error::AddressDerivationFailed { detail } => detail,
+        other => other.to_string(),
+    })?;
     match &desc {
         miniscript::Descriptor::Wsh(w) => script_ok(w.as_inner()),
         miniscript::Descriptor::Sh(sh) => match sh.as_inner() {
             ShInner::Wsh(w) => script_ok(w.as_inner()),
             ShInner::Ms(ms) => script_ok(ms),
-            ShInner::Wpkh(_) => true,
+            ShInner::Wpkh(_) => Ok(()),
         },
-        // md review r4 I-1: `Tap`'s `within_resource_limits` passes a leaf
+        // md review r4 I-1: `Tap`'s `check_local_validity` passes a leaf
         // with no satisfaction at all (its consensus check reads `sat_data`
         // only when present), so ask for one, per leaf: a leaf that can never
         // be satisfied is a spend path that does not exist.
-        miniscript::Descriptor::Tr(tr) => tr.leaves().all(|leaf| {
+        miniscript::Descriptor::Tr(tr) => tr.leaves().try_for_each(|leaf| {
             let ms = leaf.miniscript();
-            script_ok(ms) && Tap::max_satisfaction_size(ms).is_some()
+            script_ok(ms)?;
+            Tap::max_satisfaction_size(ms)
+                .map(|_| ())
+                .ok_or_else(|| "a tap leaf can never be satisfied".to_string())
         }),
         miniscript::Descriptor::Bare(b) => script_ok(b.as_inner()),
-        miniscript::Descriptor::Pkh(_) | miniscript::Descriptor::Wpkh(_) => true,
+        miniscript::Descriptor::Pkh(_) | miniscript::Descriptor::Wpkh(_) => Ok(()),
     }
 }
 

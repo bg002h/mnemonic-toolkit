@@ -5,8 +5,9 @@
 //! refusals are LOUD (not silent funds-loss — `restore` exits non-zero and the
 //! card is a faithful backup), but the user got no warning at engrave time. This
 //! advisory closes that gap with a NON-BLOCKING stderr note that fires IFF
-//! restore would refuse, across three shapes:
-//!   1. sortedmulti() inside a combinator (not the sole wsh/sh child),
+//! restore would refuse, across the shapes:
+//!   1. (REFUSED since md-codec 0.52.0, no card: sortedmulti() inside a
+//!      combinator, not the sole wsh/sh child),
 //!   2. a HARDENED use-site path anywhere (`/*h` wildcard or a hardened alt,
 //!      baseline OR per-cosigner override),
 //!   3. a TAPROOT (`tr`) root carrying per-cosigner use-site overrides (deferred).
@@ -107,21 +108,31 @@ fn restore_md1(cards: &[String]) -> assert_cmd::assert::Assert {
 
 // ── Positive cells: advisory fires + non-blocking + restore-refuse parity ─────
 
-/// Shape 1 — sortedmulti() inside a combinator. The GAP-3 descriptor
-/// (`prop_backup_restore_roundtrip.rs:684`). bundle exit 0 + advisory; restore
-/// refuses ("sole child" … "faithful backup").
+/// Shape 1 — sortedmulti() inside a combinator. No card is made of it any more
+/// (exit 2, md-codec 0.52.0), on either surface, and nothing calls a card a
+/// backup above the refusal. `restore` of a card made before still refuses.
 #[test]
-fn shape1_sortedmulti_in_combinator_fires_and_restore_refuses() {
-    let out = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(4);
-    let o = out.get_output();
-    let stderr = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        stderr.contains(ADVISORY_PREFIX) && stderr.contains("sortedmulti"),
-        "shape-1 advisory must fire on stderr; got: {stderr}"
-    );
-    // Parity: restore of the emitted card refuses loudly.
-    let cards = md1_cards(&o.stdout);
-    let r = restore_md1(&cards).failure();
+fn shape1_sortedmulti_in_combinator_is_refused_and_restore_refuses() {
+    const REFUSED: &str = "sortedmulti() is valid only as the sole child of sh() or wsh()";
+    const OLD: &str = include_str!("fixtures/old_cards/tiered-recovery-0.113.1.json");
+    let v: Value = serde_json::from_str(OLD).unwrap();
+    let bundled = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(2);
+    let imported = bin()
+        .args(["import-wallet", "--format", "descriptor", "--blob", "-"])
+        .args(["--network", "mainnet", "--json"])
+        .write_stdin(v["descriptor"].as_str().unwrap())
+        .assert()
+        .code(2);
+    for out in [&bundled, &imported] {
+        let o = out.get_output();
+        let stderr = String::from_utf8_lossy(&o.stderr);
+        assert!(stderr.contains(REFUSED), "{stderr}");
+        assert!(stderr.contains("so no card was made"), "{stderr}");
+        assert!(stderr.contains("write multi() with the keys"), "{stderr}");
+        assert!(!stderr.contains("faithful backup"), "{stderr}");
+        assert!(o.stdout.is_empty(), "no card: {:?}", o.stdout);
+    }
+    let r = restore_md1(&md1_cards(OLD.as_bytes())).failure();
     let rerr = String::from_utf8_lossy(&r.get_output().stderr);
     assert!(
         rerr.contains("sole child") && rerr.contains("faithful backup"),
@@ -415,7 +426,7 @@ fn shared_suffix_unhardened_no_advisory() {
 /// advisory text (mirror `cli_older_advisory.rs` invariant 4).
 #[test]
 fn json_stdout_clean_advisory_on_stderr() {
-    let out = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(4);
+    let out = bundle_two_cosigner("wsh(multi(2,@0/*h,@1/*h))").code(4);
     let o = out.get_output();
     let stdout = String::from_utf8_lossy(&o.stdout);
     let stderr = String::from_utf8_lossy(&o.stderr);

@@ -1,6 +1,6 @@
 //! Multi-card chunking round-trip tests.
 
-use md_codec::chunk::{derive_chunk_set_id, split};
+use md_codec::chunk::{derive_chunk_set_id, split, split_unadmitted};
 use md_codec::encode::Descriptor;
 use md_codec::identity::compute_md1_encoding_id;
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
@@ -288,8 +288,9 @@ fn split_refuses_a_card_with_unknown_tlv_16() {
 #[test]
 fn near_cap_descriptor_splits_to_at_most_64_chunks_and_round_trips() {
     use md_codec::chunk::reassemble;
+    // 32 keys in one sortedmulti is over miniscript's 20: a wire-size row only.
     let d = near_cap_descriptor();
-    let chunks = split(&d).unwrap();
+    let chunks = split_unadmitted(&d).unwrap();
     assert!(
         chunks.len() <= 64,
         "near-cap descriptor must produce ≤64 chunks (got {})",
@@ -309,8 +310,8 @@ fn near_cap_descriptor_splits_to_at_most_64_chunks_and_round_trips() {
 fn over_cap_descriptor_rejected_with_chunk_count_exceeds_max() {
     use md_codec::error::Error;
     let d = over_cap_descriptor();
-    let err = split(&d).unwrap_err();
-    let (bytes, _) = md_codec::encode_payload(&d).unwrap();
+    let err = split_unadmitted(&d).unwrap_err();
+    let (bytes, _) = md_codec::encode_payload_unadmitted(&d).unwrap();
     let expected = bytes.len().div_ceil(40);
     assert!(
         matches!(err, Error::ChunkCountExceedsMax { needed } if needed > 64 && needed == expected),

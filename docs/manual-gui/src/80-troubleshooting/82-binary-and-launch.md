@@ -60,7 +60,7 @@ for this manual:
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
 The toolkit installer installs these releases, except a newer
-`mnemonic` and `ms` (next section) and `mr`, which it does not install. Run each binary with
+`mnemonic`, `md` and `ms` (next section) and `mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -79,13 +79,25 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs two CLI releases newer than this
+The toolkit installer currently installs three CLI releases newer than this
 GUI was built against: `mnemonic-toolkit-v0.113.1` (the GUI's label reads
-`Pinned: mnemonic 0.113.0`) and `ms-cli-v0.26.1` (`Pinned: ms 0.26.0`).
-`md`, `mk`, `mt` and `me` are the pinned releases. `mnemonic --version`
-printing 0.113.1 and `ms --version` printing 0.26.1 are expected. Measured:
-the `gui-schema` output of each is the same as that of the pinned release,
-so the forms do not change. What reads differently in the output panel:
+`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.26.0`
+(`Pinned: md 0.25.0`) and `ms-cli-v0.26.1` (`Pinned: ms 0.26.0`).
+`mk`, `mt` and `me` are the pinned releases. `mnemonic --version`
+printing 0.113.1, `md --version` printing 0.26.0 and `ms --version` printing
+0.26.1 are expected. Measured: the `gui-schema` output of `mnemonic` and `ms`
+is the same as that of the pinned release, and `md` adds one flag,
+`--accept-coin-type-mismatch`, which the forms do not show. What reads
+differently in the output panel:
+
+- **`md` refuses a key whose origin path is of the other network** (exit 8)
+  on the address, descriptor, decompose and encode forms: a mainnet key at a
+  path with coin type `1h`, or a test-network key at coin type `0h`. The
+  refusal says what to look up first. A wallet that really uses such a path
+  needs `--accept-coin-type-mismatch`; the forms have no field for it, so run
+  the copied command in a terminal with the flag added.
+- **`md` checks a `#checksum` typed after a template**; a wrong one is
+  refused.
 
 - **Verify bundle refuses an `md1` card of another version before its
   check rows**: `error: md1 version 9 is not one this release reads (it

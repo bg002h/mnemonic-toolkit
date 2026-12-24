@@ -86,7 +86,7 @@ mod checked {
     fn checked_writers_share_one_policy_and_keep_bytes_for_valid_templates() {
         for (_, text) in UNTYPED_CARDS {
             for err in refusals(&decode_md1_string(text).unwrap()) {
-                assert!(matches!(err, AuthoringError::NotMiniscript), "{err}");
+                assert!(matches!(err, AuthoringError::NotMiniscript { .. }), "{err}");
             }
         }
         let d = decode_md1_string(KEYLESS).unwrap();

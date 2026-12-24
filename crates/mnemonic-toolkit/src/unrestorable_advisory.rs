@@ -4,9 +4,10 @@
 //! `bundle` and `import-wallet` engrave a wire-faithful md1 card for the
 //! descriptor shapes that `restore --md1` then REFUSES (loudly — the card stays a
 //! faithful backup, but mechanical watch-only reconstruction is unavailable):
-//!   1. `sortedmulti()` inside a combinator (not the sole child of `wsh`/`sh`) —
-//!      md-codec's pinned miniscript 13.0.0 has no `Terminal::SortedMulti` leaf
-//!      (`to_miniscript.rs`), so restore refuses ("sole child of wsh/sh").
+//!   1. (no advisory: REFUSED) `sortedmulti()` inside a combinator (not the sole
+//!      child of `wsh`/`sh`). No card is made of it since md-codec 0.52.0
+//!      (`synthesize::authoring_check`, on `tree_has_sortedmulti_in_combinator`);
+//!      `restore` still refuses a card made before.
 //!   2. a HARDENED use-site path anywhere — baseline OR a per-cosigner override,
 //!      `/*h` wildcard OR a hardened multipath alt — from which watch-only
 //!      addresses cannot be derived (`md_codec::has_hardened_use_site`; restore
@@ -49,8 +50,6 @@ pub enum UnrestorableShape {
     /// A hardened use-site path anywhere (baseline or override; `/*h` wildcard
     /// or a hardened multipath alt). Watch-only cannot derive hardened.
     HardenedWildcard,
-    /// `sortedmulti()` nested inside a combinator (shape 1).
-    SortedMultiInCombinator,
     /// A taproot (`tr`) override card OUTSIDE the restorable subset — a
     /// `sortedmulti_a` tap leaf or a non-NUMS internal/trunk key (non-hardened
     /// `tr(NUMS, multi_a)` overrides are restorable and fire NO advisory).
@@ -80,12 +79,6 @@ impl UnrestorableAdvisory {
                 card is a faithful backup; keep the full descriptor to restore. Tracked: \
                 restore-md1-per-key-use-site-and-hardened-wildcard"
                 .to_string(),
-            UnrestorableShape::SortedMultiInCombinator => "advisory: restore --md1 cannot \
-                reconstruct this descriptor — it places sortedmulti() inside a combinator \
-                (sortedmulti must be the sole child of wsh/sh). The engraved card is a faithful \
-                backup; keep the full descriptor to restore. Tracked: \
-                bundle-accepts-sortedmulti-in-combinator-restore-cannot"
-                .to_string(),
             UnrestorableShape::TaprootUseSiteOverride => "advisory: restore --md1 cannot \
                 reconstruct this descriptor — it is a taproot policy carrying per-cosigner \
                 use-site path overrides in a shape not yet restorable (a sortedmulti_a tap leaf, \
@@ -103,7 +96,7 @@ impl UnrestorableAdvisory {
 }
 
 /// Collect the unrestorable-shape advisories for a descriptor. At most ONE entry
-/// per shape (each is a single structural fact), so the result holds 0..=4 items.
+/// per shape (each is a single structural fact), so the result holds 0..=3 items.
 pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableAdvisory> {
     let mut out = Vec::new();
     // P2.4 parity: the hardened + taproot-override predicates are the SAME ones
@@ -113,11 +106,6 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
     if md_codec::to_miniscript::has_hardened_use_site(desc) {
         out.push(UnrestorableAdvisory {
             shape: UnrestorableShape::HardenedWildcard,
-        });
-    }
-    if tree_has_sortedmulti_in_combinator(&desc.tree) {
-        out.push(UnrestorableAdvisory {
-            shape: UnrestorableShape::SortedMultiInCombinator,
         });
     }
     // P2.4 (#26): fire IFF restore REFUSES — i.e. a taproot override card OUTSIDE
@@ -368,13 +356,6 @@ mod tests {
 
     #[test]
     fn message_forms_carry_prefix_and_shape() {
-        let m1 = UnrestorableAdvisory {
-            shape: UnrestorableShape::SortedMultiInCombinator,
-        }
-        .message();
-        assert!(
-            m1.contains("advisory: restore --md1 cannot reconstruct") && m1.contains("sortedmulti")
-        );
         let m2 = UnrestorableAdvisory {
             shape: UnrestorableShape::TaprootUseSiteOverride,
         }

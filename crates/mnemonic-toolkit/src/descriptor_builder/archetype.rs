@@ -206,7 +206,7 @@ pub const ARCHETYPE_REGISTRY: &[ArchetypeDef] = &[
     },
     ArchetypeDef {
         id: "tiered-recovery",
-        summary: "primary sorted multisig OR a timelocked recovery threshold \
+        summary: "primary multisig OR a timelocked recovery threshold \
                   of distinct keys",
         params: &[
             p(KEY, true, true, 2, ParamKind::Key),
@@ -555,7 +555,7 @@ fn lower_simple_timelocked_inheritance(params: &ArchetypeParams) -> PolicyNode {
     ]))
 }
 
-/// `or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
+/// `or_i(multi(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
 /// presets SPEC §6 (`s:` wraps on thresh subs 2..n — the fixture canon).
 fn lower_tiered_recovery(params: &ArchetypeParams) -> PolicyNode {
     let id = "tiered-recovery";
@@ -573,7 +573,7 @@ fn lower_tiered_recovery(params: &ArchetypeParams) -> PolicyNode {
         })
         .collect();
     PolicyNode::OrI(Box::new([
-        PolicyNode::Sortedmulti(MultiSpec {
+        PolicyNode::Multi(MultiSpec {
             k: req(params.threshold, "--threshold", id),
             keys: params.keys.clone(),
         }),

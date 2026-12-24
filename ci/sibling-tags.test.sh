@@ -10,11 +10,11 @@ S="$here/sibling-tags.sh"
 TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
-MD_C=e85c5dc979c96076757e2393770a8de96adc6ea4
+MD_C=7a8fb7fe85c190d5b95e201a186c7cb8f8182f42
 MK_C=ff3bebe6fb10b084a176a34b38dd38ca680aac9d
 MS_C=8f6b0dfe51a697cef95fb6475622609935a1c8b2
 BAD=0000000000000000000000000000000000000000
-MD_T=descriptor-mnemonic-md-cli-v0.25.0
+MD_T=descriptor-mnemonic-md-cli-v0.26.0
 MK_T=mk-cli-v0.21.0
 MS_T=ms-cli-v0.26.1
 
@@ -77,7 +77,7 @@ crates() { # dir, line...
 line() { # pkg version repo tag commit
   printf '"%s %s (git+https://github.com/bg002h/%s?tag=%s#%s)" = ["x"]' "$@"
 }
-MD_L=$(line md-cli 0.25.0 descriptor-mnemonic "$MD_T" "$MD_C")
+MD_L=$(line md-cli 0.26.0 descriptor-mnemonic "$MD_T" "$MD_C")
 MK_L=$(line mk-cli 0.21.0 mnemonic-key "$MK_T" "$MK_C")
 MS_L=$(line ms-cli 0.26.1 mnemonic-secret "$MS_T" "$MS_C")
 
@@ -114,13 +114,13 @@ row before_line_of_another_shape 1 shaped annotated "" "warning: something" "$MD
 
 crates good "$MD_L" "$MK_L" "$MS_L"
 row after_all_recorded 0 bash "$S" after "$TMP/good" mk md ms
-crates moved "$(line md-cli 0.25.0 descriptor-mnemonic "$MD_T" "$BAD")" "$MK_L" "$MS_L"
+crates moved "$(line md-cli 0.26.0 descriptor-mnemonic "$MD_T" "$BAD")" "$MK_L" "$MS_L"
 row after_other_commit 1 bash "$S" after "$TMP/moved" mk md ms
 crates absent "$MK_L" "$MS_L"
 row after_package_not_recorded 1 bash "$S" after "$TMP/absent" mk md ms
 crates twice "$MD_L" "$(line md-cli 0.24.0 descriptor-mnemonic "$MD_T" "$BAD")"
 row after_package_recorded_twice 1 bash "$S" after "$TMP/twice" md
-crates fork "$(line md-cli 0.25.0 elsewhere "$MD_T" "$MD_C")"
+crates fork "$(line md-cli 0.26.0 elsewhere "$MD_T" "$MD_C")"
 row after_other_repository 1 bash "$S" after "$TMP/fork" md
 row after_no_crates_toml 1 bash "$S" after "$TMP/nowhere" md
 row after_no_tool 2 bash "$S" after "$TMP/good"

@@ -114,8 +114,8 @@ after `N` blocks. Parameters: `--key` ×1, `--recovery-key` ×1,
 
 ### `tiered-recovery` {#mnemonic-build-descriptor-scheme-tiered-recovery}
 
-`or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
-a primary sorted multisig OR a timelocked recovery threshold of
+`or_i(multi(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
+a primary multisig OR a timelocked recovery threshold of
 distinct keys. Parameters: `--key` ×n (≥2), `--threshold`, `--older`,
 `--recovery-key` ×n (≥2), `--recovery-threshold`.
 

@@ -2616,7 +2616,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    use crate::synthesize::synthesize_descriptor;
+    use crate::synthesize::expected_descriptor_bundle;
     // SPEC_older_timelock_advisory Task 6 — non-blocking consensus-masked older()
     // advisory (Adapter A). Hooked in the form-agnostic tail so it fires for BOTH
     // the @N-placeholder verify path AND the bare-concrete-descriptor fork (both
@@ -2630,12 +2630,11 @@ fn verify_emit_from_expected<W: Write, E: Write>(
     // in synthesize_descriptor correctly falls back to run_language for those
     // slots, matching the emit semantics of the original bundle --descriptor call.
     let run_language: bip39::Language = args.language.unwrap_or_default().into();
-    let expected = synthesize_descriptor(
+    let expected = expected_descriptor_bundle(
         &descriptor,
         cosigners,
         args.privacy_preserving,
         run_language,
-        crate::synthesize::Md1Form::Policy,
     )?;
 
     // SPEC §5.7: descriptor-mode emits the same 9 / 4+6N schema as template-mode.

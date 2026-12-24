@@ -70,7 +70,10 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# e85c5dc9 is the release commit of tag md-codec-v0.51.0.
+# 7a8fb7fe is the release commit of tag md-codec-v0.52.0: its writers refuse a
+# tree that is not valid miniscript, so a check or a word card of an EXISTING
+# card uses the `_unadmitted` writers.
+# e85c5dc9 was the release commit of tag md-codec-v0.51.0.
 # e78bfdbb was the merge commit of the stress-test fixes on descriptor-mnemonic;
 # dca903fc was the merge commit of the one version rule (md1 version 1);
 # 309a6f0b was tag md-codec-v0.50.0; before it, e4b37cb1 was tag
@@ -79,7 +82,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e85c5dc979c96076757e2393770a8de96adc6ea4" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "7a8fb7fe85c190d5b95e201a186c7cb8f8182f42" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC

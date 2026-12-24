@@ -96,10 +96,10 @@ fn key_leaf(rng: &mut Rng, a: &mut Alloc) -> Value {
 /// `Tag::SortedMulti` byte-exact (md-codec's P7 proves it), but md-codec's
 /// renderer pins crates.io miniscript 13.0.0 (no `Terminal::SortedMulti`) while
 /// the toolkit pins git 95fdd1c (which has it) — the two-miniscripts split.
-/// (The asymmetry where build/bundle accept sortedmulti-in-combinator but
-/// restore refuses it is filed as FOLLOWUP `bundle-accepts-sortedmulti-in-
-/// combinator-restore-cannot`, found by this harness; pinned by the
-/// `sortedmulti_in_combinator_bundles_but_restore_refuses_loudly` cell above.)
+/// (`bundle` accepted sortedmulti-in-combinator that restore refuses, FOLLOWUP
+/// `bundle-accepts-sortedmulti-in-combinator-restore-cannot`, found by this
+/// harness; it refuses it since md-codec 0.52.0, pinned by the
+/// `sortedmulti_in_combinator_is_refused_by_bundle_and_restore` cell below.)
 fn multi(rng: &mut Rng, a: &mut Alloc, max_n: usize, allow_sorted: bool) -> (Value, &'static str) {
     let avail = a.remaining().min(max_n).max(1);
     let n = rng.range(1, avail as u64) as usize;
@@ -747,24 +747,18 @@ fn divergent_use_site_override_roundtrips_faithfully() {
     }
 }
 
-/// GAP-3 contract — `sortedmulti` inside a combinator engraves a FAITHFUL card
-/// (bundle exit 0; the md1 wire round-trips byte-exact — md-codec's P7 proves
-/// it) but `restore --md1` refuses LOUDLY with the sole-child message, never a
-/// silent wrong reconstruction. Pinned with the STDERR SUBSTRING (not just
-/// `.failure()`) because the chosen shape reuses @1: when the deferred faithful
-/// nested-sortedmulti reconstruction lands (FOLLOWUP
-/// `bundle-accepts-sortedmulti-in-combinator-restore-cannot`), a `.failure()`
-/// could stay green for the WRONG reason (repeated-pubkey sanity) — the
-/// substring forces this cell red at that transition for a conscious re-pin.
-/// The refusal is the RENDERER (md-codec pins crates.io miniscript 13.0.0,
-/// which lacks `Terminal::SortedMulti`; the toolkit pins git 95fdd1c, which has
-/// it), NOT a wire limitation.
+/// GAP-3 contract — `sortedmulti` inside a combinator: `bundle` makes no card of
+/// it (exit 2, since md-codec 0.52.0), and `restore --md1` of a card made
+/// before refuses LOUDLY with the sole-child message, never a silent wrong
+/// reconstruction. Pinned with the STDERR SUBSTRINGS (not just `.failure()`):
+/// the shape given to `bundle` reuses @1, so a `.failure()` could stay green for
+/// the WRONG reason (repeated-pubkey sanity).
 #[test]
-fn sortedmulti_in_combinator_bundles_but_restore_refuses_loudly() {
+fn sortedmulti_in_combinator_is_refused_by_bundle_and_restore() {
     const C0: &str =
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
     const C1: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
-    let out = bin()
+    bin()
         .args([
             "bundle",
             "--descriptor",
@@ -779,18 +773,20 @@ fn sortedmulti_in_combinator_bundles_but_restore_refuses_loudly() {
             "--no-engraving-card",
         ])
         .assert()
-        .code(4);
-    let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
-    let md1: Vec<String> = v["md1"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|x| x.as_str().unwrap().to_string())
-        .collect();
+        .code(2)
+        .stdout("")
+        .stderr(predicate::str::contains(
+            "sortedmulti() is valid only as the sole child of sh() or wsh()",
+        ));
+    // A bundle mnemonic-toolkit 0.113.1 made of the shape (`cli_old_md1_cards`).
+    let v: Value = serde_json::from_str(include_str!(
+        "fixtures/old_cards/tiered-recovery-0.113.1.json"
+    ))
+    .unwrap();
     let mut a = vec!["restore".to_string(), "--network".into(), "mainnet".into()];
-    for c in &md1 {
+    for c in v["md1"].as_array().unwrap() {
         a.push("--md1".into());
-        a.push(c.clone());
+        a.push(c.as_str().unwrap().to_string());
     }
     bin().args(&a).assert().failure().stderr(
         predicate::str::contains("sole child").and(predicate::str::contains("faithful backup")),

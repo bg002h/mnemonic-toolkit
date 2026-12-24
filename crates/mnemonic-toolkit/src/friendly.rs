@@ -591,6 +591,7 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
              key, which this command cannot render. `mnemonic restore --md1 <md1…>` and \
              `md descriptor --network <net> <md1…>` show its descriptor"
             .to_string(),
+        E::NotMiniscript { .. } => e.to_string(),
         E::UnspendableNotRootTr => "md1 Liana unspendable internal key found on a nested \
              tr(), not the descriptor's root tr(), where it has no meaning"
             .to_string(),

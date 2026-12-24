@@ -184,6 +184,7 @@ mod cli_network_rule_vectors;
 mod cli_non_canonical_descriptor;
 mod cli_non_utf8_input;
 mod cli_nostr;
+mod cli_old_md1_cards;
 mod cli_older_advisory;
 mod cli_output_class;
 mod cli_p3_argv_refusal;

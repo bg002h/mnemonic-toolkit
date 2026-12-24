@@ -708,6 +708,16 @@ pub enum Error {
          root tr(); found nested under an outer wrapper, where it has no meaning"
     )]
     UnspendableNotRootTr,
+
+    /// A new card was refused: its tree fails
+    /// [`crate::policy_shape::policy_type_checks`], the check that decides
+    /// whether a card can be turned back into a descriptor. Raised only by
+    /// the writers of new cards; no reader returns it.
+    #[error("the policy fails the miniscript type check: {reason}")]
+    NotMiniscript {
+        /// The rule the tree breaks. Keys appear as `@N`, never as an xpub.
+        reason: String,
+    },
 }
 
 /// `Error::UnspendableUseSiteNotCanonical`'s locator (F-638): empty for the

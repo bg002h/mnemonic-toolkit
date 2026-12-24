@@ -234,8 +234,8 @@ pub const SINGLE_STRING_PAYLOAD_BIT_LIMIT: usize = 64 * 5;
 /// Note: `bytes_per_chunk` could be 0 if `payload_bytes` were empty, but the
 /// encoder validates `n ≥ 1` so the payload is always non-empty.
 ///
-/// This low-level writer applies wire admission via `encode_payload`.
-/// New wallet backups should use `crate::authoring::split` to enforce all
+/// This low-level writer applies wire admission and the miniscript type check
+/// via `encode_payload` ([`Error::NotMiniscript`]). New wallet backups should use `crate::authoring::split` to enforce all
 /// authoring checks. To re-emit a card that already exists,
 /// which mint policy may now refuse, see [`split_unadmitted`].
 pub fn split(d: &Descriptor) -> Result<Vec<String>, Error> {
@@ -249,8 +249,8 @@ pub fn split(d: &Descriptor) -> Result<Vec<String>, Error> {
 /// Same strings as [`split`] for every descriptor that function accepts
 /// (the same payload bytes, header version, chunk-set id and chunk sizing);
 /// the only difference is that the mint-time rules (F-217 origin/key
-/// consistency, F-218 duplicate key slots, SPEC §6's kind-1 shape rules and
-/// the minimum-version rule) are not consulted, as in
+/// consistency, F-218 duplicate key slots, SPEC §6's kind-1 shape rules, the
+/// self-decode and the miniscript type check) are not consulted, as in
 /// [`crate::encode_payload_unadmitted`]. The chunk-set id already came from
 /// the non-admitting [`crate::compute_md1_encoding_id`], so it is unchanged.
 ///

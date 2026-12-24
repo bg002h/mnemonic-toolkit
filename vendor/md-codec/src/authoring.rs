@@ -7,7 +7,6 @@
 //! These checks do not certify spendability, threshold safety or key custody.
 //! Existing cards use the ordinary reader and identity APIs.
 
-use crate::policy_shape::policy_type_checks;
 use crate::validate::{recorded_origin, validate_relative_timelocks, zero_delay_value};
 use crate::{DecodeOpts, Descriptor, Error};
 use bitcoin::bip32::{ChildNumber, Xpub};
@@ -21,8 +20,11 @@ pub enum AuthoringError {
     #[error(transparent)]
     Codec(#[from] Error),
     /// The script failed the same context-dependent check used for display.
-    #[error("the policy fails the miniscript type check")]
-    NotMiniscript,
+    #[error("the policy fails the miniscript type check: {reason}")]
+    NotMiniscript {
+        /// As in [`Error::NotMiniscript`].
+        reason: String,
+    },
     /// The card would claim a relative lock with no required waiting time.
     #[error(
         "older({0}) is not what consensus enforces: BIP-68 reads only the low 16 bits (and bit 22 for units), and they are 0 here, so this lock requires no waiting time. Set the low 16 bits to the delay you want (512-second units when bit 22 is set)."
@@ -72,14 +74,15 @@ pub fn pack_account_key(
 /// Keyless templates retain their existing path rules. An omitted path is
 /// never inferred from a familiar wrapper for a key actually on the card.
 pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), AuthoringError> {
-    let (bytes, bits) = crate::encode_payload(d)?;
+    // Includes the miniscript type check.
+    let (bytes, bits) = crate::encode_payload(d).map_err(|e| match e {
+        Error::NotMiniscript { reason } => AuthoringError::NotMiniscript { reason },
+        other => AuthoringError::Codec(other),
+    })?;
     let card = crate::decode_payload_with_opts(&bytes, bits, DecodeOpts::partial())?;
     validate_relative_timelocks(&card.tree)?;
     if let Some(value) = zero_delay_value(&card.tree) {
         return Err(AuthoringError::ZeroDelay(value));
-    }
-    if !policy_type_checks(&card) {
-        return Err(AuthoringError::NotMiniscript);
     }
     for (idx, _) in card.tlv.pubkeys.as_deref().unwrap_or_default() {
         if recorded_origin(&card, *idx).is_none() {

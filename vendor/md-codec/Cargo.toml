@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "md-codec"
-version = "0.51.0"
+version = "0.52.0"
 build = false
 autolib = false
 autobins = false
@@ -153,6 +153,10 @@ path = "tests/correct_chunks.rs"
 [[test]]
 name = "display_grouping_conformance"
 path = "tests/display_grouping_conformance.rs"
+
+[[test]]
+name = "encode_typecheck"
+path = "tests/encode_typecheck.rs"
 
 [[test]]
 name = "forward_compat"
