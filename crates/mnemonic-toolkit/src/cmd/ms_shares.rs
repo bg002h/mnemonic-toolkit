@@ -95,8 +95,8 @@ pub struct MsSharesCombineArgs {
     /// A codex32 K-of-N share string. Repeating; supply at least K. At most
     /// ONE may be `-` (stdin).
     ///
-    /// An inline share on argv is REFUSED (argv is public) unless the global
-    /// `--allow-argv-secret` is given. Use `--share -` (stdin, ONE share) and
+    /// An inline share is used with a warning because argv is public.
+    /// Use `--share -` (stdin, ONE share) and
     /// `--share @env:VAR` for each further share.
     #[arg(
         long = "share",
