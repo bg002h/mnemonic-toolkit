@@ -566,3 +566,14 @@ struct CombineJson<'a> {
     entropy_hex: Option<&'a str>,
     ms1: Option<&'a str>,
 }
+
+#[test]
+fn manual_ms_shares_passphrase_note() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/manual/src/40-cli-reference/41-mnemonic.md");
+    let manual = std::fs::read_to_string(path).unwrap();
+    assert!(manual.contains(&format!(
+        "The last stderr line of both, in text and `--json` modes, is\n`{PASSPHRASE_NOTE}`"
+    )));
+    assert!(manual.contains("Both `split` and `combine` emit private key material on stdout"));
+}

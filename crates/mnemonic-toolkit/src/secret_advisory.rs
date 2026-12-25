@@ -192,3 +192,23 @@ mod tests {
         assert_eq!(card_class(CardKind::Mk1, &[]), OutputClass::WatchOnly);
     }
 }
+
+#[test]
+fn manual_private_output_quotes_match_advisories() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/manual/src");
+    let manual = std::fs::read_to_string(root.join("40-cli-reference/41-mnemonic.md"))
+        .unwrap()
+        .replace("\\|", "|");
+    let quick = std::fs::read_to_string(root.join("20-quickstart/24-recover.md")).unwrap();
+    let line = |file, tty| advisory_line(OutputClass::PrivateKeyMaterial, file, tty);
+    assert!(quick.lines().any(|l| l == line(false, false)));
+    for (file, tty, count) in [
+        (false, false, 4),
+        (false, true, 1),
+        (true, false, 1),
+        (true, true, 1),
+    ] {
+        let quoted = format!("`{}`", line(file, tty));
+        assert_eq!(manual.matches(&quoted).count(), count, "{quoted}");
+    }
+}
