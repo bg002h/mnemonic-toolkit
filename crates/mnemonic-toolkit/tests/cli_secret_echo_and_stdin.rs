@@ -375,3 +375,39 @@ fn malformed_reference_fields_are_not_echoed() {
         );
     }
 }
+
+#[test]
+fn input_read_errors_name_flag_without_path() {
+    for args in [
+        &[
+            "verify-bundle",
+            "--network",
+            "mainnet",
+            "--bundle-json",
+            "PRIVATE_MARKER",
+        ][..],
+        &[
+            "electrum-decrypt",
+            "--ciphertext",
+            "-",
+            "--decrypt-password-file",
+            "PRIVATE_MARKER",
+        ],
+        &[
+            "import-wallet",
+            "--blob",
+            "-",
+            "--format",
+            "bsms",
+            "--bsms-round1",
+            "PRIVATE_MARKER",
+        ],
+    ] {
+        let (rc, _, err) = run(args, Some(""));
+        assert_ne!(rc, 0);
+        assert!(
+            err.contains(args[args.len() - 2]) && !err.contains("PRIVATE_MARKER"),
+            "{err}"
+        );
+    }
+}

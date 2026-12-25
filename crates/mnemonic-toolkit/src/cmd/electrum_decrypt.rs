@@ -143,12 +143,8 @@ pub fn run<R: Read, W: Write, E: Write>(
         .as_ref()
         .filter(|_| !password_file_dash)
     {
-        let raw = std::fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(
-                format!("--decrypt-password-file: cannot read {}", path.display()),
-                e,
-            )
-        })?;
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| crate::error::read_error("--decrypt-password-file: cannot read", e))?;
         // Strip a single trailing newline (mirrors token/file conventions).
         zeroize::Zeroizing::new(raw.strip_suffix('\n').unwrap_or(&raw).to_string())
     } else {
@@ -187,7 +183,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         })?;
         let existed = crate::stdio_alias::existing_regular(path);
         mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
-            ToolkitError::IoFailure(format!("electrum-decrypt: json-out write to {path:?}: {e}"))
+            ToolkitError::IoFailure(format!("electrum-decrypt: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
     } else {

@@ -101,7 +101,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         .as_ref()
         .filter(|p| p.as_path() != std::path::Path::new("-"))
     {
-        let raw = std::fs::read_to_string(path).map_err(ToolkitError::Io)?;
+        let raw = std::fs::read_to_string(path).map_err(|e| {
+            ToolkitError::Io(std::io::Error::new(
+                e.kind(),
+                format!("--message-file: {e}"),
+            ))
+        })?;
         strip_one_trailing_newline(&raw).to_string()
     } else if args.message_stdin || args.message_file.is_some() {
         // `--message-file -` is `--message-stdin` (FIX_in_dash_stdin D1).

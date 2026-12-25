@@ -2650,12 +2650,8 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
         .as_ref()
         .filter(|_| !password_file_dash)
     {
-        let raw = std::fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(
-                format!("--decrypt-password-file: cannot read {}", path.display()),
-                e,
-            )
-        })?;
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| crate::error::read_error("--decrypt-password-file: cannot read", e))?;
         Ok(Some(Zeroizing::new(
             raw.strip_suffix('\n').unwrap_or(&raw).to_string(),
         )))
@@ -2719,13 +2715,7 @@ fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, Too
         crate::passphrase_input::read_bsms_token_stdin(stdin)?
     } else {
         Zeroizing::new(fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(
-                format!(
-                    "--bsms-encryption-token: cannot read token file {}",
-                    path.display()
-                ),
-                e,
-            )
+            crate::error::read_error("--bsms-encryption-token: cannot read token file", e)
         })?)
     };
     Ok(raw.trim().to_lowercase())
@@ -2905,7 +2895,9 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
             let probe = if path.as_os_str() == "-" {
                 dash_text.clone().unwrap_or_default()
             } else {
-                std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+                std::fs::read_to_string(path).map_err(|e| {
+                    ToolkitError::Io(std::io::Error::new(e.kind(), format!("--bsms-round1: {e}")))
+                })?
             };
             if !is_encrypted_bsms_record(&probe) {
                 return Err(ToolkitError::BadInput(format!(
@@ -2920,7 +2912,9 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
         let raw_text = if path.as_os_str() == "-" {
             dash_text.clone().unwrap_or_default()
         } else {
-            std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+            std::fs::read_to_string(path).map_err(|e| {
+                ToolkitError::Io(std::io::Error::new(e.kind(), format!("--bsms-round1: {e}")))
+            })?
         };
         // v0.32.1 — encrypted Round-1 records (hex MAC||ciphertext) are
         // decrypted before parse + BIP-322 verify. Plaintext records
