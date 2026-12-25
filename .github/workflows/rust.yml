@@ -185,7 +185,7 @@ jobs:
           if [ "${{ runner.os }}" = "Linux" ]; then
             ulimit -l 65536 || true
           fi
-          cargo nextest run --locked -p mnemonic-toolkit --test cli_slip39_refusals -E 'test(=slip39_test_rng_env_refused_without_feature)'
+          cargo nextest run --locked -p mnemonic-toolkit --test cli_slip39_refusals -E 'test(=slip39_test_rng_env_refused_without_feature) | test(=slip39_test_rng_refusal_leaves_stdin_unread)'
 
       - name: cargo nextest run (default tests; G2.1 #[ignore]-gated)
         if: steps.docs.outputs.docs_only != 'true'
