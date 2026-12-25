@@ -815,6 +815,11 @@ pub fn run<W: Write, E: Write>(
             if is_multisig_template {
                 return verify_multisig_template(&d, args, stdin, stdout, stderr, json_context);
             }
+            if !d.is_wallet_policy() && args.expect_wallet_id.is_some() {
+                return Err(ToolkitError::Usage(
+                    "--expect-wallet-id is unsupported for this keyless template. Check the original wallet policy and key cards.".into(),
+                ));
+            }
         } else {
             md1_decode_error = classify.err();
         }

@@ -482,6 +482,30 @@ fn guard_restore_wallet_id_names_unsupported_keyless_template() {
     assert!(!stderr.contains("requires a keyless template"), "{stderr}");
 }
 
+#[test]
+fn verify_wallet_id_names_unsupported_keyless_template() {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "verify-bundle",
+            "--md1",
+            "md1pea8jsqqyq802gggqpsg5q4uj85r53yu404",
+            "--mk1",
+            PREFLIP_MK1[0],
+            "--network",
+            "mainnet",
+            "--expect-wallet-id",
+            "01020304",
+        ])
+        .assert()
+        .code(64);
+    let error = String::from_utf8_lossy(&out.get_output().stderr);
+    assert!(
+        error.contains("unsupported for this keyless template"),
+        "{error}"
+    );
+}
+
 /// VERIFY side: the same forged card is read as a BIP-49 template and does not
 /// match the one expected for the seed. (The test name is from when `sh(wpkh)`
 /// was no template shape.)
