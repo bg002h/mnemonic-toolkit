@@ -37,3 +37,5 @@
 - ^docs/manual/tests/cli-subcommands\.list$
 - ^docs/manual-gui/src/40-mnemonic/46-derive-child\.md$
 - ^docs/manual/src/60-appendices/67-troubleshooting\.md$
+# read by tests/cli_manual_printed_commands.rs
+- ^docs/manual/src/30-workflows/37-wallet-export\.md$
