@@ -502,6 +502,129 @@ fn ms_shares_split_rejects_shares_below_threshold() {
     assert_ne!(exit, 0, "shares < threshold must be rejected");
 }
 
+/// A 2-of-2 pair of the all-zero 12-word test phrase.
+const SHARE_1: &str = "ms127zjfqgdf25hm4uqs4uc7rdgmja69mtgctc0uf6h5sem3k7";
+const SHARE_2: &str = "ms127zjfpu9tml0agrq3grdys9uak52eavudva88s5lhq5uk72";
+
+/// ms parity (bug hunt 2026-11-25 ms#1): a set that does not combine names the
+/// share whose checksum fails, by its number, before the unchanged error.
+#[test]
+fn combine_names_the_share_that_does_not_pass() {
+    let cases = [
+        // One symbol wrong.
+        (
+            "ms127zjfpu9tml0agrq3grdys9uak52eavudva88s5lhq5uk7q",
+            "does not pass its checksum; `mnemonic repair --in FILE` (that share alone, in \
+             FILE) can propose a correction, as an unverified candidate",
+        ),
+        // Ten symbols wrong.
+        (
+            "ms127zjfpu9tml0agrq3qqqqqqqqqq2eavudva88s5lhq5uk72",
+            "does not pass its checksum, with more errors than `mnemonic repair` can correct",
+        ),
+        (
+            "ms127zjfpu9tml0agrq3grdys9uak52eavudva88s5lhq5uk7b",
+            "holds a character that is not in the codex32 alphabet (b, i, o or 1 among them), \
+             which `mnemonic repair` does not correct; check that character against the share",
+        ),
+        ("hello", "is not an ms1 share string"),
+    ];
+    for (bad, what) in cases {
+        let (stdout, stderr, exit) = combine(&["--share", SHARE_1, "--share", bad]);
+        assert_eq!(exit, 2, "{bad}: {stderr}");
+        assert_eq!(stdout, "", "{bad}");
+        let lines: Vec<&str> = stderr.lines().collect();
+        let note = format!("note: share 2 of 2 {what}");
+        let at = lines.iter().position(|l| *l == note);
+        let error = lines.iter().position(|l| l.starts_with("error: "));
+        assert!(at.is_some() && at < error, "{bad}: {stderr}");
+        assert_eq!(
+            lines
+                .iter()
+                .filter(|l| l.starts_with("note: share "))
+                .count(),
+            1,
+            "{bad}: the sound share gets no note: {stderr}"
+        );
+        // The argv warnings count characters; no line may quote a share.
+        assert!(!stderr.contains(bad), "{bad}: {stderr}");
+        assert!(!stderr.contains(SHARE_1), "{stderr}");
+    }
+}
+
+/// The number is the place among the `--share` values given: an empty one
+/// still counts, or the note names the neighbour of the damaged share.
+#[test]
+fn combine_share_note_counts_an_empty_value() {
+    let bad = format!("{}q", &SHARE_2[..SHARE_2.len() - 1]);
+    let (_, stderr, exit) = combine(&["--share", "", "--share", SHARE_1, "--share", &bad]);
+    assert_eq!(exit, 2, "{stderr}");
+    let notes: Vec<&str> = stderr
+        .lines()
+        .filter(|l| l.starts_with("note: share "))
+        .collect();
+    assert_eq!(notes.len(), 1, "{stderr}");
+    assert!(
+        notes[0].starts_with("note: share 3 of 3 does not pass"),
+        "{stderr}"
+    );
+}
+
+/// `--share -` reads ONE share. Two sound shares on stdin join into one string:
+/// the error stands, and no note calls a share damaged.
+#[test]
+fn combine_share_note_is_silent_on_two_shares_in_one_value() {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["ms-shares", "combine", "--share", "-"])
+        .write_stdin(format!("{SHARE_1}\n{SHARE_2}\n"))
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.lines().any(|l| l.starts_with("error: ")), "{stderr}");
+    assert!(!stderr.contains("note: share "), "{stderr}");
+}
+
+/// `mnemonic repair` does not fill a `?` (`ms repair` does), so the note must
+/// not send a `?` share to it.
+#[test]
+fn combine_share_note_does_not_offer_repair_for_a_question_mark() {
+    let bad = format!("{}?", &SHARE_2[..SHARE_2.len() - 1]);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("share.txt");
+    std::fs::write(&file, format!("{bad}\n")).unwrap();
+    let repair = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--in", file.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(repair.status.code(), Some(2), "repair refuses a `?`");
+
+    let (_, stderr, exit) = combine(&["--share", SHARE_1, "--share", &bad]);
+    assert_eq!(exit, 2, "{stderr}");
+    let note = "note: share 2 of 2 holds a character that is not in the codex32 alphabet (b, i, o \
+                or 1 among them), which `mnemonic repair` does not correct; check that character \
+                against the share";
+    assert!(stderr.lines().any(|l| l == note), "{stderr}");
+}
+
+/// The command the note prints proposes the right share.
+#[test]
+fn combine_share_note_command_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("share.txt");
+    std::fs::write(&file, format!("{}q\n", &SHARE_2[..SHARE_2.len() - 1])).unwrap();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--in", file.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(20));
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.lines().any(|l| l == SHARE_2), "{stdout}");
+}
+
 /// Daybreak G-2 (TK1DB-W2): byte-identical to ms-cli's passphrase note.
 const DAYBREAK_PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.";
 

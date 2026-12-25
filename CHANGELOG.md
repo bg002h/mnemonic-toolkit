@@ -29,22 +29,106 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `policy_id_stub_count`.
 - The id of a key card (`# mk1:` on the engraving card, the first letters of its strings) is made from the content of
   the card. Cards of one wallet no longer have like ids.
+- **`ms-shares combine` names the share that does not pass.** When a set fails and a share's checksum is wrong, stderr now gives a `note:` with the share's number (never its text) before the error, and says whether `mnemonic repair --in FILE` can propose a correction, as `ms combine` does. The error and the exit code are unchanged.
+- Manual: `ms combine` marks the language of an `entr` share set as a default.
 
-- `export-wallet` now refuses `--language` (exit 64). Remove the option
-  and its value. The command works with public keys and uses no wordlist.
+## mnemonic-toolkit [0.115.0] — 2026-12-25
 
-- Use `--allow-coin-type-mismatch` and `--allow-search-time`. The older
-  `--accept-coin-type-mismatch` and `--accept-search-time` spellings still
-  work as hidden aliases. The search-time option remains ignored.
+Some commands that ran with 0.114.0 are now refused, and some exit codes
+changed. The fixes that touch money come first.
 
-- The installer installs `me` from mnemonic-engrave `v0.17.0` (was `v0.16.0`). The CLI manual's `mr` and `me` chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
+### Fixes that touch money
+
+- **Fix (funds): `export-wallet --format coldcard` wrote the wrong account
+  number for a single-sig key.** A key at `m/84'/0'/5'` came out with
+  `"account": 0`. It now says 5. If you made a Coldcard file for an account
+  other than 0, make it again.
+- **Fix (funds): single-sig `restore` with `--account` given more than once
+  used one account and dropped the others without a word.** It is now refused
+  (exit 64). Run `restore` once for each account.
+- **Fix (funds): `bundle --descriptor` chose a path by itself for a key written
+  `[fingerprint]@N` with no path, where the script has no standard path** (such
+  as `sh(multi(...))`). It is now refused (exit 2). Write the key's real path,
+  as in `[73c5da0a/45']@0`.
+- **Fix (funds): `restore` refuses an `mk1` card whose master fingerprint or
+  path contradicts the `md1` card.** Check that the two cards belong to the
+  same wallet.
+- **Fix (funds): single-sig `restore --expect-wallet-id` refuses fewer than 4
+  bytes** (8 hex characters, exit 8). Give the wallet ID as `bundle` showed it.
+- **Fix (funds): `import-wallet` of a Coldcard multisig file with far more key
+  lines than its `Policy` line states could pass the count check** (259 lines
+  passed as 3). Such a file is now refused.
+- **Fix: `compare-cost` figures.** For `sh(wsh(...))` the figures and the
+  differences now include the 35 vB per input of the redeem script, which they
+  left out. A 32-byte hash in `sha256()` or `hash256()` in a Taproot script is
+  no longer changed before it is costed.
+- **A Taproot card with no script tree and an unspendable internal key is no
+  longer read as a BIP-86 wallet.**
+
+### Refused now, passed before
+
+- `export-wallet --format coldcard` for a single-sig key whose path is not
+  exactly `purpose'/coin type'/account'` for the script type (exit 8). Check
+  the key's origin, or use `--format descriptor`. A coin type of the other
+  network still takes `--allow-coin-type-mismatch`.
+- `export-wallet --format coldcard` or `jade` multisig files with a
+  `--wallet-name` that is not ASCII (exit 2). Give an ASCII name.
+- A two-step coin path such as `m/84'/1'` is now checked against the network
+  as a three-step path is (exit 8). Use the key's path for the network you
+  run on, or add `--allow-coin-type-mismatch`.
+- `export-wallet --language` (exit 64). Remove the option and its value: the
+  command works with public keys and uses no wordlist.
+- `verify-bundle --own-account-max` where the `md1` is not a multisig template
+  card (exit 64). Use `--account`.
+- `inspect` prints nothing when any one of its inputs is refused. Take out or
+  correct that input and run it again.
+
+### Exit codes
+
 - The unsupported `--format coldcard-edge` combinations with `restore` and
-  `export-wallet --from-import-json` now exit 64 (usage) instead of 2.
+  `export-wallet --from-import-json` exit 64 (was 2).
+- `restore` with an `--account` that names another account than `--origin`
+  exits 64 and says to drop one of the two.
+- `addresses --from seedqr=` with a `--language` other than English exits 64
+  (was 2) and says that SeedQR needs `--language english`.
+- `xpub-search` given a hashlock preimage `ms1` in place of a seed exits 2
+  (was 1).
+- Some internal faults, which should not happen, exit 101 (was 2). One `mk1`
+  decoding error that exited 101 now exits 2.
 
-- `bundle` refuses a nested `sortedmulti_a` in a Taproot script, such as
-  `and_v(v:sortedmulti_a(1,@1,@2),older(144))`, at the policy type check
-  (exit 2). Keep the original descriptor for an existing wallet. Changing
-  the order or type of the keys can change the addresses.
+### Renamed options
+
+- `--allow-coin-type-mismatch` and `--allow-search-time`. The old spellings
+  `--accept-coin-type-mismatch` and `--accept-search-time` still work and are
+  not shown by `--help`. The search-time option is still ignored.
+
+### Also changed
+
+- New warnings: a Coldcard file whose first address does not match, on
+  `import-wallet`; a master fingerprint that could not be checked, on `restore`
+  and `verify-bundle`; an `mk1` set that is not complete, and cards that
+  `repair` could not verify; `ms1` seeds in an import file that `export-wallet`
+  neither checks nor uses; the same public branch reached by two paths, on
+  `export-wallet`.
+- `import-wallet` takes a wallet file that begins with one UTF-8 byte-order
+  mark, keeps digits at the end of an Electrum wallet name, and reports the
+  right descriptor number in a Bitcoin Core file.
+- `verify-message` takes a signature followed by CRLF.
+- `addresses` prints each address as it is made. If the run is stopped, the
+  list you have can be short.
+- Error messages no longer repeat what you typed, and name the option where
+  they named a file path.
+- `install.sh`: `--exclude` given twice excludes both; `--root` puts the man
+  pages under the same root; it warns about another program named `mt` on your
+  `PATH` and about an old preview program left beside `me`. It installs `me`
+  from mnemonic-engrave `v0.17.0` (was `v0.16.0`).
+- The manuals are corrected in many places. The CLI manual's `mr` and `me`
+  chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
+- A nested `sortedmulti_a` in a Taproot script, such as
+  `and_v(v:sortedmulti_a(1,@1,@2),older(144))`, is refused as in 0.114.0
+  (exit 2); the manual now says so. Keep the original descriptor for an
+  existing wallet: changing the order or type of the keys can change the
+  addresses.
 
 ## mnemonic-toolkit [0.114.0] — 2026-12-24
 
