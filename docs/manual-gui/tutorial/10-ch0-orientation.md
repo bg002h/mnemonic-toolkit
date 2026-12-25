@@ -112,8 +112,7 @@ Journey 1 shots:
   private reference where the secret goes (for example
   `… --slot '@0.phrase=-'`), and under it one line per
   secret saying how it travels (`` --slot @N.phrase= ← stdin via `-` +
-  
- (typed) ``). Chapter 14 explains how stdin is assigned. A stdin-only
+  '\r\n' (typed) ``). Chapter 14 explains how stdin is assigned. A stdin-only
   secret takes priority, then the first input with its own `--…-stdin`
   switch, then the first that takes `-`. Other secrets use inherited pipes
   or child-only environment variables where supported.
