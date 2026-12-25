@@ -860,3 +860,26 @@ fn x4_wif_slot_is_refused_at_mint() {
         assert!(o.stdout.is_empty(), "nothing minted");
     }
 }
+
+#[test]
+fn scheme_seed_master_remedy_does_not_recommend_another_typed_path() {
+    let slot = format!("@0.phrase={A}");
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--scheme",
+        "bip84",
+        "--slot",
+        &slot,
+        "--slot",
+        "@0.path=m",
+    ]);
+    assert_eq!(o.code, 2);
+    assert!(o.stdout.is_empty());
+    assert!(
+        o.stderr.contains("remove") && o.stderr.contains("--account"),
+        "{}",
+        o.stderr
+    );
+}

@@ -670,6 +670,21 @@ fn bundle_run_unified<W: Write, E: Write>(
             .unwrap_or(false);
         if empty {
             let i = s.index;
+            if slots.iter().any(|other| {
+                other.index == i
+                    && matches!(
+                        other.subkey,
+                        SlotSubkey::Phrase
+                            | SlotSubkey::Seedqr
+                            | SlotSubkey::Ms1
+                            | SlotSubkey::Entropy
+                    )
+            }) {
+                return Err(ToolkitError::SlotInputViolation {
+                    kind: "conflict",
+                    message: format!("slot @{i}: remove `@{i}.path=m` beside a seed. In --scheme mode choose the account with --account and, for multisig, the path family with --multisig-path-family."),
+                });
+            }
             return Err(ToolkitError::SlotInputViolation {
                 kind: "conflict",
                 message: format!(
