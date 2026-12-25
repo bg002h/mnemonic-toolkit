@@ -266,7 +266,8 @@ Arms here are built by units in SPEC_network_rule.md (0, 1, 7) and SPEC_network_
 | bundle `--slot @N.wif=` | WIF, run | HARD | rc 0, a mk1 built with the run's version bytes whatever the WIF's (R8a.10) | refuse before any card | TX-H5 | 8 | no |
 | bundle and export-wallet `--template`/`--slot`, a slot's `@N.path=` coin type against its key or the run | coin, key, run | SOFT | rc 0, no line (R8a.11, R8a.12) | refuse; flag | TX-S (key form when the slot has an xpub, run form for a seed slot) | 8 / 0 | yes |
 | bundle `--descriptor` | keys, coins, run | HARD + SOFT | rc 0, JSON network from the flag (R8a.1, R8a.2) | as export-wallet `--descriptor` | TX-H1/H2/S | 8 / 0 | SOFT only |
-| bundle `--import-json` | envelope, run | HARD | rc 1 (recon) | stays | TX-H4 | 8 | no |
+| bundle `--import-json`, stated network against run or keys | envelope, run, key | HARD | rc 1 (recon) | refuse | TX-H4 / TX-H4C | 8 | no |
+| bundle `--import-json`, origin coin type against key or run | coin, key, run | SOFT | no line | refuse or override | TX-S | 8 / 0 | yes |
 | bundle / restore / convert from a seed, no source | none | - | output for the run | unchanged, no TX-N (N6); TX-R when N12 holds | TX-R | 0 | no |
 | restore `--from phrase= --origin <path>` | path coin, run | SOFT | rc 0 (R8a.6) | refuse; flag | TX-S | 8 / 0 | yes |
 | restore `--search-address` | HRP, run | HARD | rc 1 (recon) | stays | TX-H3 | 8 | no |
@@ -282,6 +283,7 @@ Arms here are built by units in SPEC_network_rule.md (0, 1, 7) and SPEC_network_
 | build-descriptor, keys against run (flag or no flag) | keys, run | HARD | rc 0 with a warning or an inferred preview (R7.1, R7.2, R7.5) | refuse | TX-H1 | 8 | no |
 | build-descriptor, key against key | keys | HARD | rc 0 (R7.3) | refuse | TX-H2, then TX-H1 without its rerun sentence (N8) | 8 | no |
 | build-descriptor, coin type | coin, key | SOFT | rc 0 (R7.4) | refuse; flag | TX-S | 8 / 0 | yes |
+| import-wallet BSMS, declared first address | post-check audit, not a source of network selection | informational | compare on the run network | warn on mismatch after rebinding | - | unchanged | no |
 | import-wallet, every parser: key version against the blob's coin type | key, coin | SOFT | rc 2, no override (R3.7) | refuse; flag | TX-S | 8 / 0 | yes |
 | import-wallet, blob class against run (flag or no flag) | keys, stated, run | HARD | flag: rc 1 (recon); no flag on a test blob: rc 0 (R3.9) | refuse | TX-H1 / TX-H4 | 8 | no |
 | import-wallet coldcard generic JSON, `chain` against key | stated, key | HARD | rc 0 (R3.1-R3.3); with a flag rc 1 naming the wrong coin type (R3.5) | refuse; the flag never repairs it | TX-H4C | 8 | no |
