@@ -222,7 +222,7 @@ fn verify_bundle_keyed_multichunk_unchanged() {
 }
 
 #[test]
-fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
+fn verify_bundle_nonchunked_dead_card_gets_decode_error() {
     // A NON-chunked KEYLESS DEAD card: take the frozen keyed wsh(pk) card
     // (`m/48'/0'/0'`, a NON-canonical wrapper), strip its keys → keyless template,
     // elide the origin → unresolvable. Keyless → re-encodes as a single non-chunked

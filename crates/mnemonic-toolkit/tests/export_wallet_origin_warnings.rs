@@ -171,12 +171,6 @@ fn r2_descriptor() -> String {
     )
 }
 
-fn tmpdir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("tk-origin-warn-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
-
 /// R3: `import-wallet --format descriptor --blob r3.desc --json` of R2's descriptor.
 fn r3_json(dir: &std::path::Path) -> String {
     let d = desc("descriptor", &r2_descriptor());
@@ -213,8 +207,9 @@ fn origin_warn_zero_fp_descriptor_bitcoin_core() {
 
 #[test]
 fn origin_warn_zero_fp_from_import_json() {
-    let dir = tmpdir("r3");
-    let json = r3_json(&dir);
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let json = r3_json(dir);
     let o = export("bitcoin-core", &["--from-import-json", &json]);
     assert_warns(&o, &[w_zero_import("[00000000/48'/0'/0'/2']")]);
 }
@@ -328,7 +323,8 @@ fn origin_warn_order_depth_zero_dup() {
 
 #[test]
 fn origin_warn_output_file() {
-    let dir = tmpdir("r12");
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
     let file = dir.join("r12.txt");
     let d = r2_descriptor();
     let o = export(
@@ -431,8 +427,9 @@ fn origin_warn_zero_fp_single_key_descriptor() {
 
 #[test]
 fn origin_warn_zero_fp_import_arm_remedy() {
-    let dir = tmpdir("r18");
-    let json = r3_json(&dir);
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let json = r3_json(dir);
     let o = export("bitcoin-core", &["--from-import-json", &json]);
     assert_eq!(o.code, 0, "{}", o.stderr);
     let l = o.lines();

@@ -151,3 +151,9 @@ pub fn final_word_candidates(
     candidates.sort_unstable();
     Ok(candidates)
 }
+
+#[test]
+fn display_counts_unknown_word_from_one() {
+    let error = FinalWordError::UnknownWord { position: 4 };
+    assert!(error.to_string().contains("word number 5 is not"));
+}

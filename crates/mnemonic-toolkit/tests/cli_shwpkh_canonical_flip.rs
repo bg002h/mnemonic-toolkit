@@ -430,7 +430,7 @@ const FORGED_KEYLESS_SHWPKH_TEMPLATE_MD1: &str = "md1p3mwlsqqyqqqcqwhrtxhr06ja7k
 /// A keyless sh(wpkh) card is a BIP-49 template now. This forged one has a
 /// use-site other than `/<0;1>/*`, so completion still refuses it.
 #[test]
-fn guard_restore_keyless_shwpkh_template_refuses_never_49prime() {
+fn guard_restore_keyless_shwpkh_rejects_noncanonical_use_site() {
     let assert = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -486,7 +486,7 @@ fn guard_restore_wallet_id_names_unsupported_keyless_template() {
 /// match the one expected for the seed. (The test name is from when `sh(wpkh)`
 /// was no template shape.)
 #[test]
-fn guard_verify_keyless_shwpkh_template_never_singlesig_template_path() {
+fn guard_verify_keyless_shwpkh_reports_template_mismatch() {
     // Any mk1 chunk-vector satisfies clap's `--mk1` requirement; routing is
     // decided from the md1 alone (before the cards are matched).
     let assert = Command::cargo_bin("mnemonic")
@@ -518,7 +518,7 @@ fn guard_verify_keyless_shwpkh_template_never_singlesig_template_path() {
 /// `sh(wpkh(@0/*))` is refused for its use-site (`/*`): a single-sig template
 /// completes only at `/<0;1>/*`. (`sh(wpkh)` itself is a template shape.)
 #[test]
-fn mirror_unchanged_shwpkh_template_emit_still_refused() {
+fn mirror_shwpkh_noncanonical_shape_requires_policy() {
     let assert = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")

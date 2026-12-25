@@ -315,28 +315,30 @@ fn tk1_explicit_master_path_in_template_mode_is_refused() {
         "@1.fingerprint=b8688df1",
     ]);
     for extra in cases {
-        let mut args = vec![
-            "bundle",
-            "--network",
-            "mainnet",
-            "--slot",
-            &s0x,
-            "--slot",
-            &s0f,
-            "--slot",
-            "@0.path=m",
-            "--json",
-        ];
-        args.extend(extra.iter().copied());
-        let o = run(&args);
-        assert_eq!(o.code, 2, "{extra:?}: {}", o.stderr);
-        assert!(o.stdout.is_empty(), "{extra:?}: no card: {}", o.stdout);
-        assert!(
-            o.stderr
-                .contains("slot @0: `--slot @0.path=m` (the master node) cannot be recorded"),
-            "{extra:?}: {}",
-            o.stderr
-        );
+        for spelling in ["m", "m/"] {
+            let mut args = vec![
+                "bundle",
+                "--network",
+                "mainnet",
+                "--slot",
+                &s0x,
+                "--slot",
+                &s0f,
+                "--slot",
+                "@0.path=m",
+                "--json",
+            ];
+            args.extend(extra.iter().copied());
+            for index in 0..=usize::from(extra.len() > 2) {
+                let slot = format!("@{index}.path={spelling}");
+                let mut args = args.clone();
+                args[8] = &slot;
+                let o = run(&args);
+                assert_eq!(o.code, 2, "{extra:?}: {}", o.stderr);
+                assert!(o.stdout.is_empty());
+                assert!(o.stderr.contains(&format!("slot @{index}: `--slot @{index}.path=m` (the master node) cannot be recorded")), "{}",o.stderr);
+            }
+        }
     }
 }
 

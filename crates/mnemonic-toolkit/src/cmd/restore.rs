@@ -7471,7 +7471,7 @@ mod restored_display_tests {
         // Omitting the checksum leaves a parseable but noncanonical display.
         assert!(matches!(
             checked_md1_descriptor(&body),
-            Err(ToolkitError::Internal(_))
+            Err(ToolkitError::Internal(message)) if message.contains("the reconstructed descriptor does not survive a parse→print round-trip")
         ));
     }
 }
