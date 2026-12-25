@@ -263,7 +263,7 @@ pub struct ImportWalletArgs {
     pub network: Option<CliNetwork>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 

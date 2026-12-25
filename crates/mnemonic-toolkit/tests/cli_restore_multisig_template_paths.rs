@@ -417,7 +417,7 @@ fn testnet_cosigner_in_a_mainnet_wallet_stays_refused() {
     let mut args = s(&["bundle"]);
     args.extend(slot_args("wsh-sortedmulti", &[A0, BT]));
     args.extend(s(&[
-        "--accept-coin-type-mismatch",
+        "--allow-coin-type-mismatch",
         "--md1-form",
         "template",
         "--group-size",

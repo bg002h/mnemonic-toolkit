@@ -143,7 +143,7 @@ pub struct RestoreArgs {
     /// per key; a bare `m/...` for a single-key card). Restore checks it
     /// against any `--cosigner @N=` xpub's depth and child number, renders it
     /// as asserted, and exits 4 (unverified). Its coin type (0h/1h) must agree
-    /// with `--network` unless `--accept-coin-type-mismatch` is given (exit 8).
+    /// with `--network` unless `--allow-coin-type-mismatch` is given (exit 8).
     #[arg(long = "origin", action = clap::ArgAction::Append)]
     pub origin: Vec<String>,
 
@@ -236,7 +236,7 @@ pub struct RestoreArgs {
     /// search-time ceiling to acknowledge: `restore` declares its estimate up
     /// front and reports progress while it scans, and you decide whether to wait
     /// (Ctrl-C stops it). Still parses a humantime duration (e.g. `2h`, `90min`).
-    #[arg(long = "accept-search-time")]
+    #[arg(long = "allow-search-time", alias = "accept-search-time")]
     pub accept_search_time: Option<String>,
 
     /// Restrict to a single named wallet scheme (single-sig derivation scheme).
@@ -296,7 +296,7 @@ pub struct RestoreArgs {
     pub output: String,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -1303,7 +1303,7 @@ fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
         ("--own-account-max", args.own_account_max.is_some()),
         ("--search-cosigner-subset", args.search_cosigner_subset),
         ("--recalibrate-threads", args.recalibrate_threads),
-        ("--accept-search-time", args.accept_search_time.is_some()),
+        ("--allow-search-time", args.accept_search_time.is_some()),
     ];
     let flag = given
         .iter()
@@ -1920,12 +1920,12 @@ pub(crate) struct MultisigCompletionCtx<'a> {
     pub search_addr_max: u32,
     /// Address-search chain scope.
     pub search_chain: CliSearchChain,
-    /// `--accept-search-time`: DEPRECATED and ignored (no time ceiling since
+    /// `--allow-search-time`: DEPRECATED and ignored (no time ceiling since
     /// v0.99.0). Retained so existing callers compile.
     pub accept_search_time: Option<String>,
     /// The network the recomposed wallet is on.
     pub network: CliNetwork,
-    /// Whether `--network` was given, and `--accept-coin-type-mismatch`: the
+    /// Whether `--network` was given, and `--allow-coin-type-mismatch`: the
     /// network rule over the template's declared paths reads both.
     pub network_given: bool,
     pub accept_coin_type: bool,
@@ -4314,7 +4314,7 @@ fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitErro
     })
 }
 
-/// Parse a `--accept-search-time` duration: a positive integer with a `s`/`m`/
+/// Parse a `--allow-search-time` duration: a positive integer with a `s`/`m`/
 /// `min`/`h` suffix (e.g. `90s`, `30m`, `2h`). No suffix → seconds. The forced
 /// acknowledgment for searches above the 1-hour ceiling (SPEC §6.4).
 fn parse_search_duration(s: &str) -> Result<std::time::Duration, ToolkitError> {
@@ -4332,7 +4332,7 @@ fn parse_search_duration(s: &str) -> Result<std::time::Duration, ToolkitError> {
     };
     let n: u64 = num_str.trim().parse().map_err(|_| {
         usage(format!(
-            "--accept-search-time `{s}`: expected e.g. 90s/30m/2h"
+            "--allow-search-time `{s}`: expected e.g. 90s/30m/2h"
         ))
     })?;
     Ok(std::time::Duration::from_secs(n.saturating_mul(mult)))

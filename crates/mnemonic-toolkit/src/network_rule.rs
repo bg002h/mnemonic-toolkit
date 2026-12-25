@@ -455,7 +455,7 @@ pub struct Input {
     pub seed_only: bool,
     /// N12: secret input and `PrivateKeyMaterial` on stdout.
     pub secret_out: bool,
-    /// N7: `--accept-coin-type-mismatch` given.
+    /// N7: `--allow-coin-type-mismatch` given.
     pub accept_coin_type: bool,
     pub thing: Thing,
 }
@@ -838,7 +838,7 @@ pub mod texts {
     /// The flag sentence of a SOFT line (N8 drops it behind a HARD line).
     pub fn s_flag(subject: &str, run: RunNet) -> String {
         format!(
-            " To use {subject} as it is, add --accept-coin-type-mismatch: the output is then for {} and this warning is printed every time.",
+            " To use {subject} as it is, add --allow-coin-type-mismatch: the output is then for {} and this warning is printed every time.",
             run.name()
         )
     }
@@ -902,7 +902,7 @@ pub mod texts {
     /// TX-S-OK; `path_phrase` as in TX-S.
     pub fn s_ok(path_phrase: &str, run: RunNet) -> String {
         format!(
-            "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: {path_phrase}; the output is for {0}. A signer or recovery tool that looks only at {0} paths will not find coins sent here.",
+            "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: {path_phrase}; the output is for {0}. A signer or recovery tool that looks only at {0} paths will not find coins sent here.",
             run.name()
         )
     }
@@ -1793,12 +1793,12 @@ mod tests {
     fn tx_s_key_form_and_ok_literal() {
         let src = vec![key(Who::key(0), "xpub", vec![own("m/84h/1h/0h", 1)])];
         let v = evaluate(&Input::new(MAINNET, src.clone(), Thing::Descriptor));
-        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
         let mut i = Input::new(MAINNET, src, Thing::Descriptor);
         i.accept_coin_type = true;
         let v = evaluate(&i);
         assert!(matches!(v, Verdict::Proceed(_)));
-        assert_eq!(texts_of(&v), ["warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."]);
+        assert_eq!(texts_of(&v), ["warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."]);
     }
 
     #[test]
@@ -1812,7 +1812,7 @@ mod tests {
             })],
             Thing::Key,
         ));
-        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --accept-coin-type-mismatch: the output is then for signet and this warning is printed every time."]);
+        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --allow-coin-type-mismatch: the output is then for signet and this warning is printed every time."]);
     }
 
     #[test]
@@ -1825,7 +1825,7 @@ mod tests {
             })
         };
         let v = evaluate(&Input::new(NOFLAG, vec![c(0), c(1)], Thing::Card));
-        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+        assert_eq!(texts_of(&v), ["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
         let m = machine_line(v.lines());
         assert!(
             m.contains(r#""a":{"what":"keys @0 and @1's paths","network":"test"}"#),

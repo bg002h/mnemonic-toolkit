@@ -663,7 +663,7 @@ fn versioning_tk_every_input_refuses() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         args.extend(flagged("--mk1", &mk_good));
         args.extend(md1.iter().copied());
@@ -734,7 +734,7 @@ fn versioning_tk_every_input_refuses() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--accept-coin-type-mismatch",
+        "--allow-coin-type-mismatch",
         "--scheme",
         "bip84",
         "--slot",
@@ -781,7 +781,7 @@ fn versioning_tk_every_input_refuses() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
             "--scheme",
             "bip84",
             "--slot",
@@ -1430,7 +1430,7 @@ fn versioning_verify_bundle_names_an_unread_single_md1() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         args.extend(wallet);
         args.extend(flagged("--mk1", &mk1));

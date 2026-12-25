@@ -114,11 +114,11 @@ impl std::fmt::Display for SearchError {
             SearchError::SearchTimeExceedsCeiling { estimate, ceiling } => write!(
                 f,
                 "estimated exhaustive search time {estimate:?} exceeds the {ceiling:?} ceiling; \
-                 re-run with --accept-search-time ≥{estimate:?} to acknowledge"
+                 re-run with --allow-search-time ≥{estimate:?} to acknowledge"
             ),
             SearchError::AcceptSearchTimeTooLow { estimate, supplied } => write!(
                 f,
-                "--accept-search-time {supplied:?} is below the estimated exhaustive time \
+                "--allow-search-time {supplied:?} is below the estimated exhaustive time \
                  {estimate:?}; restate a duration ≥ the estimate"
             ),
             SearchError::EmptySearchSpace => {
@@ -481,7 +481,7 @@ pub fn cap_decision(
     // make an informed decision — including Ctrl-C.
     //
     // `accept_search_time` is retained in the signature and IGNORED, so existing
-    // scripts passing `--accept-search-time` keep working rather than failing on
+    // scripts passing `--allow-search-time` keep working rather than failing on
     // an unknown flag. It is dead weight to be removed on the next breaking bump.
     let _ = accept_search_time;
     if estimate < SILENT_THRESHOLD {
@@ -2093,7 +2093,7 @@ mod tests {
     #[test]
     fn cap_decision_never_refuses_on_time() {
         // RE-POINTED 2026-09-17. This test used to assert that a 2h estimate
-        // REFUSED without `--accept-search-time`. The time ceiling was removed
+        // REFUSED without `--allow-search-time`. The time ceiling was removed
         // (operator ruling: "No search time max, just declare estimate and
         // periodical update progress"), so the assertion is inverted rather than
         // deleted -- a removed refusal must be pinned as such, or nothing stops
@@ -2131,7 +2131,7 @@ mod tests {
 
     #[test]
     fn cap_decision_ignores_accept_search_time_entirely() {
-        // RE-POINTED 2026-09-17. `--accept-search-time` used to be a forced
+        // RE-POINTED 2026-09-17. `--allow-search-time` used to be a forced
         // acknowledgment, and an insufficient one was an ERROR. With no ceiling
         // there is nothing to acknowledge, so the argument is accepted and
         // IGNORED -- retained only so existing scripts do not fail on an unknown

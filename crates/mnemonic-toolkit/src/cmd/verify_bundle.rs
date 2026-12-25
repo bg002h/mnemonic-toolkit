@@ -180,7 +180,7 @@ pub struct VerifyBundleArgs {
     /// There is no search-time ceiling any more: the completion declares its
     /// estimate and reports progress instead (Ctrl-C stops it). Still parses a
     /// humantime duration (e.g. `2h`, `90min`) when a search runs.
-    #[arg(long = "accept-search-time")]
+    #[arg(long = "allow-search-time", alias = "accept-search-time")]
     pub accept_search_time: Option<String>,
 
     /// Per-slot `ms1` card(s) to verify. Single-sig: supply once
@@ -261,7 +261,7 @@ pub struct VerifyBundleArgs {
     pub extra_strings: Vec<String>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -1055,7 +1055,7 @@ fn refuse_unread_template_flags(
             ("--threshold", args.threshold.is_some()),
             ("--own-account-max", args.own_account_max.is_some()),
             ("--search-cosigner-subset", args.search_cosigner_subset),
-            ("--accept-search-time", args.accept_search_time.is_some()),
+            ("--allow-search-time", args.accept_search_time.is_some()),
         ];
         refuse_unread_flags(&search, kind, "this wallet has one key and runs no search")?;
         if let Some(flag) = args.search_range_given.first() {

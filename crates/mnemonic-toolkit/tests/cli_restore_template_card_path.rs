@@ -427,7 +427,7 @@ fn card_coin_type_against_the_network_is_refused() {
     let from = format!("phrase={PHRASE}");
     let o = run(&["restore", "--md1", r.card, "--from", &from]);
     assert_refused(&o, 8, "no --network given");
-    let o = restore(r.card, "mainnet", &["--accept-coin-type-mismatch"]);
+    let o = restore(r.card, "mainnet", &["--allow-coin-type-mismatch"]);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(o.stdout.contains("[73c5da0a/49'/1'/0']"), "{}", o.stdout);
 }
@@ -556,7 +556,7 @@ fn flags_that_do_not_apply_are_refused() {
         ("--search-addr-min", Some("0")),
         ("--search-addr-max", Some("20")),
         ("--search-chain", Some("receive")),
-        ("--accept-search-time", Some("2h")),
+        ("--allow-search-time", Some("2h")),
     ] {
         let mut extra = vec![flag];
         extra.extend(value);

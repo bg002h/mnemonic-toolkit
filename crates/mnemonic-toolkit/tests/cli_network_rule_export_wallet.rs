@@ -54,8 +54,8 @@ fn nr1_export_wallet_test_key_no_flag_refused() {
     assert_refused(&o, &["error: network mismatch: key @0 is a test-network key (tpub), but this run is on mainnet (no --network given). Nothing was written. For a test wallet, rerun with --network signet, --network testnet or --network regtest. For a mainnet wallet, export the key again with the signer set to mainnet."]);
 }
 
-const S_R14: &str = "error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
-const S_OK_R14: &str = "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here.";
+const S_R14: &str = "error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
+const S_OK_R14: &str = "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here.";
 
 #[test]
 fn nr1_export_wallet_coin_type_soft_refused_and_overridden() {
@@ -67,7 +67,7 @@ fn nr1_export_wallet_coin_type_soft_refused_and_overridden() {
         &d14,
         Some("mainnet"),
         "bitcoin-core-addresses",
-        &["--accept-coin-type-mismatch"],
+        &["--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("bc1qcr8te4k"), "{}", out(&o));
@@ -100,16 +100,16 @@ fn nr1_export_wallet_coin_type_soft_refused_and_overridden() {
     // R1.5
     let d15 = format!("wpkh([73c5da0a/84h/0h/0h]{T}/<0;1>/*)");
     let o = ew_desc(&d15, Some("testnet"), "bitcoin-core-addresses", &[]);
-    assert_refused(&o, &["error: network mismatch (coin type): key @0's path m/84h/0h/0h is a mainnet path (coin type 0h), but key @0 is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time."]);
+    assert_refused(&o, &["error: network mismatch (coin type): key @0's path m/84h/0h/0h is a mainnet path (coin type 0h), but key @0 is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for testnet and this warning is printed every time."]);
     let o = ew_desc(
         &d15,
         Some("testnet"),
         "bitcoin-core-addresses",
-        &["--accept-coin-type-mismatch"],
+        &["--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("tb1q6rz28mc"), "{}", out(&o));
-    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/0h/0h is a mainnet path; the output is for testnet. A signer or recovery tool that looks only at testnet paths will not find coins sent here."), "{}", err(&o));
+    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/84h/0h/0h is a mainnet path; the output is for testnet. A signer or recovery tool that looks only at testnet paths will not find coins sent here."), "{}", err(&o));
 
     // R1.6: key and run agree on mainnet; the coin disagrees with its own key.
     let o = ew_desc(&d14, None, "bitcoin-core-addresses", &[]);
@@ -156,7 +156,7 @@ fn nr1_export_wallet_consistent_controls_unchanged() {
         &format!("wpkh([73c5da0a/84h/0h/0h]{X}/<0;1>/*)"),
         None,
         "bitcoin-core-addresses",
-        &["--accept-coin-type-mismatch"],
+        &["--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(!err(&o).contains("network mismatch"), "{}", err(&o));
@@ -271,7 +271,7 @@ fn nr1_export_wallet_raw_key_coin_type_soft() {
         "bitcoin-core-addresses",
         &[],
     );
-    assert_refused(&o, &["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+    assert_refused(&o, &["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn nr1_export_wallet_import_json_coin_type_soft() {
     ];
     assert_refused(&run(&a), &[S_R14]);
     let mut b = a.to_vec();
-    b.push("--accept-coin-type-mismatch");
+    b.push("--allow-coin-type-mismatch");
     let o = run(&b);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("bc1qcr8te4k"), "{}", out(&o));

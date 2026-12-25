@@ -429,8 +429,8 @@ fn verify_bundle_reads_or_refuses_every_flag_of_a_single_sig_template() {
             "--search-chain does not apply to a single-sig template md1",
         ),
         (
-            vec!["--accept-search-time", "2h"],
-            "--accept-search-time does not apply to a single-sig template md1",
+            vec!["--allow-search-time", "2h"],
+            "--allow-search-time does not apply to a single-sig template md1",
         ),
     ] {
         let o = run(&extra);

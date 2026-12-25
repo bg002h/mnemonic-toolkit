@@ -8,6 +8,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- Use `--allow-coin-type-mismatch` and `--allow-search-time`. The older
+  `--accept-coin-type-mismatch` and `--accept-search-time` spellings still
+  work as hidden aliases. The search-time option remains ignored.
+
 - The installer installs `me` from mnemonic-engrave `v0.17.0` (was `v0.16.0`). The CLI manual's `mr` and `me` chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
 - The unsupported `--format coldcard-edge` combinations with `restore` and
   `export-wallet --from-import-json` now exit 64 (usage) instead of 2.
