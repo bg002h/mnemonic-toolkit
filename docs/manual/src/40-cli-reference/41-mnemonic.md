@@ -942,8 +942,8 @@ Wherever a warning asks for two addresses, `restore` shows both: an address that
 `--count` leaves out of the output, or that goes to a file with `--out`, stands in
 a `note: address 0 …` or `note: address 1 …` line on
 stderr. This holds for a keyed `md1` with key cards beside it too. When all those
-cards name its wallet, one line says so: `note: the md1 card makes wallet
-7cb27ebf, and 2 of 2 key cards name it: 8a9e0, bddd0`.
+cards name its wallet, one line says so:
+`note: the md1 card makes wallet <tie>, and 2 of 2 key cards name it: <ids>`.
 
 More key cards than the wallet has places are refused, exit 2, sorted by the
 wallet they name: give the cards of one wallet. If none of them names a

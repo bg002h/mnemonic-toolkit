@@ -118,7 +118,9 @@ def restore(s):
     if no_key and not placed: return stranger
     if placed:
         at = {i: c for c, i in s.cards}; left = [i for i in range(n) if i not in at]
-        # 5.4: a place without a key is refused before a card is compared with its place.
+        # A card that states another path than its place is refused as it is read. After that a place without a key
+        # comes first (5.4), and only then is a card's fingerprint compared with its place.
+        if any(O.path_of(c.key) != s.places[i][1] for i, c in at.items()): return "a card that does not fit its place", None, ["error: ~"], None
         if len(left) > 1: return "places not filled", None, apart + ["error: ~"], None
         if any(not fits(s.places[i], c.key, c.fp or O.FP[c.key]) for i, c in at.items()): return "a card that does not fit its place", None, ["error: ~"], None
         if len(left) != 1 or len(at) != m: return "places not filled", None, ["error: ~"], None
