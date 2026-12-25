@@ -7,7 +7,7 @@
 use std::str::FromStr;
 
 use miniscript::descriptor::{DefiniteDescriptorKey, DescriptorPublicKey, ShInner};
-use miniscript::{Descriptor, Miniscript, Segwitv0, Tap};
+use miniscript::{Descriptor, ForEachKey, Miniscript, Segwitv0, Tap};
 
 use super::translate::Translated;
 use super::CompareCostError;
@@ -51,6 +51,22 @@ pub fn translate_descriptor(input: &str) -> Result<(Translated, Option<String>),
     } else {
         desc
     };
+
+    // BIP32 encodes depth in one byte. Include the wildcard child
+    // before miniscript materializes a definite key for the planner.
+    if !desc.for_each_key(|key| match key {
+        DescriptorPublicKey::XPub(k) => {
+            usize::from(k.xkey.depth)
+                + k.derivation_path.len()
+                + usize::from(k.wildcard != miniscript::descriptor::Wildcard::None)
+                <= 255
+        }
+        _ => true,
+    }) {
+        return Err(CompareCostError::Parse(
+            "BIP32 key depth exceeds 255".into(),
+        ));
+    }
 
     // Materialize wildcards to a concrete derivation index (cost is identical
     // across child indices for a given descriptor shape; index 0 is fine).
@@ -330,6 +346,17 @@ mod tests {
             assert_eq!(
                 tap_string_to_segv0_string(&t),
                 format!("and_v(v:{op}({h}),pk(02{h}))")
+            );
+        }
+    }
+
+    #[test]
+    fn cost_depth_rejected_before_planning() {
+        const XPUB_A: &str = "xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX";
+        for end in ["", "/*"] {
+            let d = format!("wsh(pk({XPUB_A}{}{end}))", "/0".repeat(256));
+            assert!(
+                matches!(translate_descriptor(&d), Err(CompareCostError::Parse(msg)) if msg.contains("255"))
             );
         }
     }
