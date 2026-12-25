@@ -86,7 +86,7 @@ from the card alone:
 mnemonic restore --md1 <card-chunk> [--md1 <card-chunk> …]
 ```
 
-Add `--from <your seed>` to prove which cosigner is yours, and/or
+Add `--from phrase=-` to prove which cosigner is yours, and/or
 `--cosigner @N=<mk1|xpub>` to cross-check another cosigner's key; only the
 positions you supply are marked verified (the verdict stays `PARTIAL`
 otherwise). `wsh` / `sh(wsh)` and taproot NUMS multisig (`tr-multi-a` /

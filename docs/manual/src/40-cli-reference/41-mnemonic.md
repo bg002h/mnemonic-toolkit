@@ -2435,7 +2435,7 @@ CONFIRM: verify each cosigner fingerprint against your records before importing.
   cosigner @2: 28645006 [87'/0'/0']  from md1 (not independently verified)
 ```
 
-**Cross-checking** is optional and *per-position*. Add `--from <your seed>`
+**Cross-checking** is optional and *per-position*. Add `--from phrase=-`
 to prove which cosigner is yours (the position is inferred by matching the
 derived key against the md1 slots), and/or `--cosigner @N=<mk1|xpub>` to
 assert another cosigner's key. Only the positions you actually supply are
