@@ -159,8 +159,10 @@ An existing path, the same file as stdin included, is refused with exit 32, and 
 (R59, R60, R62, R63). This is a third exception to §6j J8, after `ms hashlock --random` and `mt repair`. It is
 recorded in me's §6j by the §3.3 delta S5, which is a me change.
 
+An existing symbolic link is reported as `<flag> is a symbolic link; choose an unused regular file name instead`. Devices and other special files are left in place.
+
 The refusal names the flag and never the path (§6j J9: the path appears only in a success line; a dense value such as an
-ms1 typed as the file name was echoed whole). `write_new_file`'s "already exists" text becomes, for every flag it takes:
+ms1 typed as the file name was echoed whole). `write_new_file`'s "already exists" text becomes, for existing regular files:
 
 `error: the <flag> file already exists; refusing to overwrite it (name a new file, or remove the old one first)`
 
@@ -373,6 +375,8 @@ How the rows assert:
 - The RED column is the output pasted in the appendix, on a binary built from 883b4376.
 - An O row is the oracle its R row must equal after the fix, byte for byte, in stdout and stderr.
 
+R39c checks a named `/dev/stdin` for file aliasing. R40 consumes stdin through `-` without naming an input file and reports replacement.
+
 | Row | What | RED (883b4376) | GREEN |
 |---|---|---|---|
 | P0 | `inspect -` (dropped row 7) | exit 0, `kind: ms1` | unchanged |
@@ -421,7 +425,6 @@ How the rows assert:
 | R39c | `--decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt` | as R39b | as R39b |
 | R39d | `--decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt` | as R39b | as R39b |
 | R39e | `chmod 000 pw.txt`, then the R37 command, then `chmod 600` and `cat` | `rc=32`, `error: --decrypt-password-file: cannot read pw.txt: Permission denied (os error 13)`, `test-password` | `rc=8`, D5's text, `test-password` |
-| R39c vs R40 | A named /dev/stdin is checked as a file alias. The explicit stdin sentinel `-` consumes the stream without a named file input. | | R40 permits replacement and reports it. |
 | R40 | `--decrypt-password-file - --json-out pw.txt < pw.txt` | `rc=0`, `0` | `rc=0`, `1` |
 | P41 | `repair --ms1 --in ms1.txt --out ms1.txt` | 8, `error: repair: --out ms1.txt is the --in file, ...` | unchanged |
 | R42 | `restore ... --out r.txt` | `rc=64`, `0`, clap `unexpected argument '--out' found` | `rc=0`, `0`, `master fingerprint: 73c5da0a  (passphrase: none)` |

@@ -40,9 +40,14 @@ pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(),
                 "{flag} is a directory; name a new file"
             )))
         }
-        Ok(meta) if !meta.is_file() && !meta.is_symlink() => {
+        Ok(meta) if meta.is_symlink() => {
             return Err(ToolkitError::IoFailure(format!(
-                "{flag} already exists and is not a regular file; name a new file"
+                "{flag} is a symbolic link; choose an unused regular file name instead"
+            )))
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(ToolkitError::IoFailure(format!(
+                "{flag} already exists and is not a regular file; leave it in place and choose an unused regular file name"
             )))
         }
         Ok(_) => return Err(fail(std::io::ErrorKind::AlreadyExists.into())),

@@ -90,7 +90,11 @@ fn assert_refused_kept(which: &str, named: &std::path::Path, kept: &std::path::P
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "{which}: exit; stderr: {err}");
     // FIX_stdio_contract D4.2: the refusal names the flag, never the path.
-    let want = "error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n";
+    let want = if named.is_symlink() {
+        "error: --json-out is a symbolic link; choose an unused regular file name instead\n"
+    } else {
+        "error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n"
+    };
     assert!(err.ends_with(want), "{which}: refusal text; stderr: {err}");
     assert!(
         o.stdout.is_empty(),
@@ -170,10 +174,7 @@ fn dangling_symlink(which: &str) {
     let o = run_umask022(&split_args(which, &link));
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "{which}: exit; stderr: {err}");
-    assert!(
-        err.contains("already exists; refusing to overwrite it"),
-        "{which}: {err}"
-    );
+    assert!(err.contains("is a symbolic link"), "{which}: {err}");
     assert!(
         !target.exists(),
         "{which}: the dangling link's target was created"
@@ -221,7 +222,7 @@ fn tk_json_out_clobber_seed_xor_dev_stdout_refused() {
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "stderr: {err}");
     assert!(
-        err.contains("error: the --json-out file already exists; refusing to overwrite it"),
+        err.contains("error: --json-out is a symbolic link"),
         "stderr: {err}"
     );
 }
