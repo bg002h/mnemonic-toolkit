@@ -162,7 +162,7 @@ fn electrum_encrypted_singlesig_imports_watch_only_with_advisory() {
     assert!(
         stderr.contains("notice: import-wallet: electrum: wallet is encrypted")
             && stderr.contains("watch-only material only")
-            && stderr.contains("electrum --decrypt-wallet"),
+            && stderr.contains("electrum getseed --offline -w FILE"),
         "expected v0.30.1 watch-only-passthrough NOTICE advisory; got stderr: {stderr}"
     );
 }

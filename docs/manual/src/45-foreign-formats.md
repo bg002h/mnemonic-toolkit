@@ -940,8 +940,9 @@ seed-material fields (`keystore.seed` / `keystore.xprv` / `keystore.passphrase`
 plaintext under both encrypted and unencrypted wallets. The toolkit reads
 only the watch-only fields and emits a stderr NOTICE advisory describing
 the passthrough semantic; the encrypted seed/xprv/passphrase/keypairs
-fields are ignored. To extract the encrypted seed, use `electrum
---decrypt-wallet` out-of-band then re-import the plaintext wallet.
+fields are ignored. To see the seed, run
+`electrum getseed --offline -w FILE` on the wallet file; Electrum asks for its
+password.
 
 When the key and the path name different script types, a warning says so, and
 the key decides; compare the first address with the one Electrum shows. If you
@@ -964,8 +965,8 @@ error: import-wallet: electrum: imported-addresses wallets have no
 ```text
 notice: import-wallet: electrum: wallet is encrypted (use_encryption=true);
   importing watch-only material only (encrypted seed/xprv/passphrase/keypairs
-  fields ignored). To extract the encrypted seed, use 'electrum
-  --decrypt-wallet' out-of-band then re-import the plaintext wallet.
+  fields ignored). To see the seed, run 'electrum getseed
+  --offline -w FILE' on this wallet file.
 ```
 
 ### CLI invocation
@@ -1007,9 +1008,8 @@ mnemonic export-wallet --from-import-json envelope.json \
 - ~~**Encrypted wallet files** — refused at sniff/parse time~~ — imported
   as watch-only at v0.30.1+ with a stderr NOTICE advisory (the parser
   reads only plaintext xpub/derivation/fingerprint/label; encrypted
-  seed/xprv/passphrase/keypairs fields are ignored). To extract the
-  encrypted seed, decrypt out-of-band via `electrum --decrypt-wallet`,
-  then re-feed the plaintext blob. See the §"Wallet-type classification"
+  seed/xprv/passphrase/keypairs fields are ignored). To see the
+  seed, run `electrum getseed --offline -w FILE`. See the §"Wallet-type classification"
   block above for the advisory text.
 - **Whole-file storage encryption** (Format B; version-byte + AES-CBC + MAC)
   — out of scope (FOLLOWUP `wallet-import-electrum-encrypted-storage-format-b`).
