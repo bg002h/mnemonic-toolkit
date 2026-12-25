@@ -652,15 +652,7 @@ impl WalletFormatParser for SparrowParser {
             let sorted = unsorted_multi
                 .replace_all(&script_template, "${1}sortedmulti(")
                 .into_owned();
-            let (file_txt, sorted_txt) =
-                if crate::cmd::xpub_search::address_of_seed::private_key_re()
-                    .is_match(&script_template)
-                {
-                    let hidden = "<script contains a private key; not shown>".to_string();
-                    (hidden.clone(), hidden)
-                } else {
-                    (format!("{script_template:?}"), format!("{sorted:?}"))
-                };
+            let (file_txt, sorted_txt) = warning_scripts(&script_template, &sorted);
             writeln!(
                 stderr,
                 "warning: import-wallet: sparrow: the file's script is {file_txt}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted_txt}, the script Sparrow watched; coins may also be on the unsorted {file_txt} script. To check the original unsorted descriptor separately, use import-wallet --format descriptor --blob - with that descriptor, preserving key order."
@@ -963,6 +955,31 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     })?;
     let csum = eng.checksum();
     Ok(format!("{body_no_csum}#{csum}"))
+}
+
+fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
+    let secret = crate::cmd::xpub_search::address_of_seed::private_key_re();
+    if secret.is_match(script) || secret.is_match(sorted) {
+        let hidden = "<script contains a private key; not shown>".to_string();
+        (hidden.clone(), hidden)
+    } else {
+        (format!("{script:?}"), format!("{sorted:?}"))
+    }
+}
+
+#[test]
+fn warning_hides_both_renderings_or_escapes_both() {
+    let marker = "xprv1111111111111111111111111";
+    let hidden = "<script contains a private key; not shown>";
+    for (left, right) in [("public", marker), (marker, "public")] {
+        assert_eq!(
+            warning_scripts(left, right),
+            (hidden.to_owned(), hidden.to_owned())
+        );
+    }
+    let (first, second) = warning_scripts("multi\n", "sortedmulti\t");
+    assert_eq!(first, r#""multi\n""#);
+    assert_eq!(second, r#""sortedmulti\t""#);
 }
 
 #[cfg(test)]
