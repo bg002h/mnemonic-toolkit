@@ -43,3 +43,40 @@ fn seed_xor_combine_does_not_take_a_share_twice() {
         "{stderr}"
     );
 }
+
+#[test]
+fn slip39_split_of_a_phrase_says_other_wallets_restore_another_wallet() {
+    let from = format!("phrase={ABANDON}");
+    let split = [
+        "slip39",
+        "split",
+        "--from",
+        &from,
+        "--group-threshold",
+        "1",
+        "--group",
+        "2,2",
+    ];
+    let (shares, stderr, exit) = run(&split);
+    assert_eq!(exit, 0, "{stderr}");
+    assert!(
+        stderr.contains("warning: a Trezor opens ANOTHER wallet with these shares"),
+        "{stderr}"
+    );
+    let shares: Vec<&str> = shares.lines().collect();
+    let combine = |to: &str| {
+        run(&[
+            "slip39", "combine", "--share", shares[0], "--share", shares[1], "--to", to,
+        ])
+    };
+    let (phrase, stderr, exit) = combine("phrase");
+    assert_eq!((phrase.trim_end(), exit), (ABANDON, 0), "{stderr}");
+    assert!(
+        stderr.contains("warning: this phrase is right only if")
+            && stderr.contains("this phrase then opens ANOTHER wallet"),
+        "{stderr}"
+    );
+    let (_, stderr, exit) = combine("entropy");
+    assert_eq!(exit, 0);
+    assert!(!stderr.contains("this phrase is right only if"), "{stderr}");
+}

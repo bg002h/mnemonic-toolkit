@@ -627,6 +627,12 @@ fn run_split<R: Read, W: Write, E: Write>(
         "note: each share is secret material — distribute across separate locations; \
         SLIP-39 shares have no authentication tag",
     );
+    if args.from.node == NodeType::Phrase {
+        let _ = writeln!(
+            stderr,
+            "warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; it accepts them and shows an empty wallet. Only `mnemonic slip39 combine` with `--to phrase` gives this phrase back; keep that note with the shares.",
+        );
+    }
 
     // SPEC §2.6 row 5 — G9 iteration-exponent threshold advisory.
     if args.iteration_exponent >= 5 {
@@ -766,6 +772,12 @@ fn run_combine<R: Read, W: Write, E: Write>(
         stderr,
         "note: verify the recovered wallet's expected derived address before trusting",
     );
+    if matches!(args.to, Slip39ToShape::Phrase) {
+        let _ = writeln!(
+            stderr,
+            "warning: this phrase is right only if `mnemonic slip39 split` made the shares from a phrase or its entropy. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
+        );
+    }
 
     // --json-out side-effect (SPEC §2.3 combine schema).
     if let Some(path) = &args.json_out {
