@@ -381,6 +381,7 @@ A phrase typed under a **public** label is refused too. In a
 that public type is refused at Run and Copy with `invalid-public-input`
 (*"the input does not parse as the selected public node type"*, or
 *"… public slot type"*); the refusal names the field, never the text.
+An `@env:NAME` reference still passes.
 A label in another case or with spaces (`XPUB=`, `xpub =`) is refused the same way; the toolkit refuses those spellings too.
 Such a phrase is not saved to `state.json` either: a slot row or node
 composite keeps a typed value only while its label is a secret one,
@@ -388,7 +389,7 @@ the editor state of a removed slot row no longer shifts onto the next
 row, and drafts saved by an older GUI are scrubbed when loaded. A draft this GUI
 cannot read is not loaded, scrubbed or renamed: it stays where it is, and draft
 saving stays off until you delete or move it and restart mnemonic-gui; a line at
-the top of the window names the file. An `@env:NAME` reference still passes.
+the top of the window names the file.
 
 ### On macOS and Windows: secret fields are disabled {#secret-channels-other-os}
 
