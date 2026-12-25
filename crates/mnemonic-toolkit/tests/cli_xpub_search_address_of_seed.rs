@@ -2767,3 +2767,26 @@ fn bare_slot_template_requires_a_wrapper() {
         o.stderr
     );
 }
+
+#[test]
+fn default_language_is_not_presented_as_an_explicit_operator_choice() {
+    let card = ms_codec::encode(
+        ms_codec::Tag::ENTR,
+        &ms_codec::Payload::Mnem {
+            language: 1,
+            entropy: vec![0; 16],
+        },
+    )
+    .unwrap();
+    let o = run_with(
+        &["--from", "ms1=-", "--target-address", S1],
+        &[],
+        Some(&card),
+    );
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(
+        !o.stderr.contains("was supplied") && o.stderr.contains("--language japanese"),
+        "{}",
+        o.stderr
+    );
+}
