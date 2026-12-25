@@ -219,11 +219,7 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
             bitcoin::Address::from_str(t.trim())
                 .map(|a| a.assume_checked().to_string())
                 .map_err(|_| {
-                    ToolkitError::BadInput(format!(
-                        "{} is not an address. Give the whole address, and nothing beside it \
-                         (no \"bitcoin:\" either).",
-                        crate::argv_shape::shown_at("--target-address", t.trim(), None)
-                    ))
+                    ToolkitError::BadInput("The --target-address value is not an address. Give the whole address, and nothing beside it (no \"bitcoin:\" either).".into())
                 })
         })
         .collect::<Result<Vec<String>, _>>()?;

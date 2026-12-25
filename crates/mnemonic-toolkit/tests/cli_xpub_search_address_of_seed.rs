@@ -2682,3 +2682,11 @@ fn xpub_preimage_refused() {
     assert_eq!(o.code, 2, "{}", o.stderr);
     assert!(o.stdout.is_empty() && o.stderr.contains("preimage") && !o.stderr.contains(plate));
 }
+
+#[test]
+fn malformed_target_not_echoed() {
+    let bad = "mistaken-private-input";
+    let o = run_a(&["--target-address", bad]);
+    assert_eq!(o.code, 2);
+    assert!(o.stderr.contains("--target-address") && !o.stderr.contains(bad));
+}

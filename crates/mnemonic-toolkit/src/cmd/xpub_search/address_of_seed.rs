@@ -491,8 +491,11 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     // Targets (SPEC §2 "Network").
     let mut targets: Vec<(String, ScriptBuf, SpkKind)> = Vec::new();
     for t in &args.target_address {
-        let a = Address::from_str(t.trim())
-            .map_err(|e| ToolkitError::BadInput(format!("--target-address {t}: {e}")))?;
+        let a = Address::from_str(t.trim()).map_err(|_| {
+            ToolkitError::BadInput(
+                "--target-address is not an address. Give the whole address.".into(),
+            )
+        })?;
         let a = a.assume_checked();
         let spk = a.script_pubkey();
         let kind = SpkKind::of_script(&spk).ok_or_else(|| {
