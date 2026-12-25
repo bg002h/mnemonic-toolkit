@@ -173,3 +173,13 @@ jobs:
         # of manual-gui.yml; here because this workflow runs on EVERY push, so
         # an installer-only pin bump cannot skip it.
         run: python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh --workflow .github/workflows/manual-gui.yml
+
+      - name: Prove that a stale continued md install fails the pin check
+        run: |
+          bad="$RUNNER_TEMP/stale-manual-gui.yml"
+          sed -E 's/--tag descriptor-mnemonic-md-cli-v[^ ]+/--tag descriptor-mnemonic-md-cli-v0.0.0/' .github/workflows/manual-gui.yml > "$bad"
+          if python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh --workflow "$bad" > "$bad.log" 2>&1; then
+            echo "unexpected success for the stale md install" >&2
+            exit 1
+          fi
+          grep -F 'md needs one install pinned' "$bad.log"
