@@ -296,7 +296,7 @@ OPTIONS:
                       (e.g., --only mnemonic,mnemonic-gui)
     --exclude LIST    Skip the comma-separated components
                       (e.g., --exclude mnemonic-gui)
-    --no-gui          Alias for --exclude mnemonic-gui
+    --no-gui          Alias for --exclude mnemonic-gui; exclusions accumulate
     --cli-only        Alias for --exclude mnemonic-gui
     --from-source     Build ALL selected components from their pinned
                       git tags with 'cargo install --locked --git
@@ -473,9 +473,9 @@ while [ $# -gt 0 ]; do
             ONLY="${1#*=}"; shift ;;
         --exclude)
             shift; [ $# -gt 0 ] || { echo "--exclude requires an argument" >&2; exit 2; }
-            EXCLUDE="$1"; shift ;;
+            EXCLUDE="${EXCLUDE}${EXCLUDE:+,}$1"; shift ;;
         --exclude=*)
-            EXCLUDE="${1#*=}"; shift ;;
+            EXCLUDE="${EXCLUDE}${EXCLUDE:+,}${1#*=}"; shift ;;
         --no-gui|--cli-only)
             EXCLUDE="${EXCLUDE}${EXCLUDE:+,}mnemonic-gui"; shift ;;
         --no-man)
