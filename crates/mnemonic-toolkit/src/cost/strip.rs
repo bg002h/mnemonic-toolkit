@@ -217,7 +217,10 @@ fn inflate_xonly_to_compressed_even_y(input: &str) -> String {
                 i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
             let next_is_ident = i + 64 < bytes.len()
                 && (bytes[i + 64].is_ascii_alphanumeric() || bytes[i + 64] == b'_');
-            if all_hex && !prev_is_ident && !next_is_ident {
+            // A 32-byte digest is data, not a BIP340 key.
+            let prefix = &bytes[..i];
+            let digest = prefix.ends_with(b"sha256(") || prefix.ends_with(b"hash256(");
+            if all_hex && !prev_is_ident && !next_is_ident && !digest {
                 // SPEC §11 LOCK: lift-x with even-y → prepend `02`.
                 out.push('0');
                 out.push('2');
@@ -319,6 +322,18 @@ mod tests {
     // prepend exactly the byte 0x02 (BIP-340 lift-x even-y LOCK). This
     // cell pins the convention so future refactors of
     // `inflate_xonly_to_compressed_even_y` cannot silently swap to 0x03.
+    #[test]
+    fn lift_x_preserves_hash_arguments() {
+        let h = "ab".repeat(32);
+        for op in ["sha256", "hash256"] {
+            let t = format!("and_v(v:{op}({h}),pk({h}))");
+            assert_eq!(
+                tap_string_to_segv0_string(&t),
+                format!("and_v(v:{op}({h}),pk(02{h}))")
+            );
+        }
+    }
+
     #[test]
     fn lift_x_prefix_is_exactly_02() {
         let xonly = "ab".to_string().repeat(32); // 64 hex chars
