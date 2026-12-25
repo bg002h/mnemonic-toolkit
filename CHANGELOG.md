@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- The installer installs `me` from mnemonic-engrave `v0.17.0` (was `v0.16.0`). The CLI manual's `mr` and `me` chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
+
 ## mnemonic-toolkit [0.114.0] — 2026-12-24
 
 - **Fix (funds): `verify-bundle`, `bundle` and `export-wallet` refuse a `--slot` beside a descriptor that holds its own keys** (exit 2), typed or in a file. The slot was not used and nothing said so: `verify-bundle` printed `result: ok` beside the seed of another wallet. If you checked a seed that way, check it again with `--scheme` or an `@N` descriptor.

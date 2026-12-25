@@ -48,8 +48,9 @@ wallet.
 ## Verifying the pinned-upstream tags
 
 The GUI's `Pinned:` labels are the CLI releases it was built
-against; `docs/manual-gui/pinned-upstream.toml` records the same tags
-for this manual:
+against. `docs/manual-gui/pinned-upstream.toml` records the same tags
+for this manual, except for `mr` and `me`, where it records the newer
+`mr-cli-v0.1.0-alpha.7` and `v0.17.0`. The GUI was built against:
 
 - `mnemonic-toolkit-v0.113.0`
 - `descriptor-mnemonic-md-cli-v0.25.0`
@@ -60,7 +61,7 @@ for this manual:
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
 The toolkit installer installs these releases, except a newer
-`mnemonic`, `md`, `ms`, `mk` and `mt` (next section) and `mr`, which it does not install. Run each binary with
+`mnemonic`, `md`, `ms`, `mk`, `mt` and `me` (next section) and `mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -79,23 +80,35 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs five CLI releases newer than this
+The toolkit installer currently installs six CLI releases newer than this
 GUI was built against: `mnemonic-toolkit-v0.114.0` (the GUI's label reads
 `Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
 (`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
-`mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), and `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`).
-`me` is the pinned release. `mnemonic --version`
+`mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`)
+and mnemonic-engrave `v0.17.0` for `me` (`Pinned: me 0.16.0`). `mnemonic --version`
 printing 0.114.0, `md --version` printing 0.27.0, `ms --version` printing
-0.28.0, `mk --version` printing 0.23.0 and `mt --version` printing 0.6.0
-are expected. Measured with `gui-schema`: the newer releases add flags
+0.28.0, `mk --version` printing 0.23.0, `mt --version` printing 0.6.0 and
+`me --version` printing 0.17.0 are expected. Measured with `gui-schema`: the newer releases add flags
 which the forms do not show. `mnemonic` adds `--passphrase-exact`
 (addresses, bundle, convert, derive-child, silent-payment, slip39 split) and
 `--path-exact` (bundle, convert); `md` adds
 `--accept-coin-type-mismatch`, `mk` adds `--accept-coin-type-mismatch` and
 `--path-exact`, and `ms` adds `--passphrase-exact` (derive) and
 `--random-phrase` (hashlock); `mt` adds none, and no longer lists the
-flags a verb refuses. What reads differently in the output panel:
+flags a verb refuses; `me` adds `--accept-coin-type-mismatch` (bundle, sysw
+pack) and `--passphrase-exact` (sysw pack). What reads differently in the
+output panel:
 
+- **`me bundle` refuses cards that are no backup** (exit 8, nothing
+  written): two or more different md1 cards, md1 and mk1 cards that
+  conflict, mk1 cards of both networks, or an md1 card that `md` restores no
+  wallet from. Run it once for each md1 card, with that wallet's own mk1
+  cards. `me sysw pack` refuses these too when its `--expect` holds
+  `descriptor,cosigner`.
+- **`me` checks a key's coin type** (exit 8) and refuses a `pass:` record
+  with a space at an end. A wallet that really needs either has to run the
+  copied command in a terminal with `--accept-coin-type-mismatch` or
+  `--passphrase-exact`; the forms have no field for them.
 - **`md` and `mk` refuse a key whose origin path is of the other network**
   (exit 8), `md` on the address, descriptor, decompose and encode forms, `mk`
   on the encode and address forms: a mainnet key at a
