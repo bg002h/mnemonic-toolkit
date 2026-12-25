@@ -98,6 +98,11 @@ For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is:
 
 A brought seed may also be given as its CompactSeedQR: a scanner in hex mode sends its 32 or 64 hex digits; in the full-screen view, type `raw12` or `raw24`, then scan in binary mode.
 
+Set the scanner to append CR LF after the data. That ending is needed to
+distinguish a seed whose last byte is itself a line ending from a scan
+that lost a byte. If asked, scan again. Compare the resulting words with
+the original backup before using a brought seed.
+
 **ST-BR-08:**
 
 > this seed has 12 words. only for a seed whose word 1 came at random; a chosen word 1 leaves 117 random bits: make a 24-word seed instead Was word 1 of this seed random? (y/n)
@@ -626,6 +631,20 @@ mr-sitting restore-sheet [OPTIONS] --network <NETWORK>
 | `-h, --help` | Print help |
 
 Before it reads anything, `restore-sheet` takes the memory-lock rules of `sit`, with the texts given under `sit`: when its memory could not be locked in RAM and `--best-effort-memory` is absent, it asks ST-HARD-05 on a test network and ST-HARD-12 on `--network main`; `quit` at ST-HARD-05 prints ST-HARD-09 and exits 130 (2 at the end of input), and a refusal at ST-HARD-12 prints ST-HARD-14 and exits 130, as for `child`. When its input is not a terminal, it prints ST-HARD-09 and exits 32 instead, on every network, and reads nothing. Without `--best-effort-memory`, a run that needs more memory than can be locked, or a `--photo` picture that cannot be decoded in locked memory, prints no result, prints ST-HARD-11 and exits 32. Without `--best-effort-memory`, a photo added in `--scan` with Ctrl-O (the full-screen view's "Add another recovery photo") that cannot be decoded in locked memory is refused alone with ST-HARD-17, and the scan goes on.
+
+For an English seed, the reader accepts 12, 15, 18, 21 or 24 words.
+Type an ms1 plate in lowercase without spaces or hyphens. An intact plate
+in another word list needs the recovery route shown for `mr export`.
+For an unreadable plate, scan again or compare it with the original.
+The reader can fill in `?` marks only with the matching sheet metadata.
+Without it, follow the plate repair prompt and compare the result.
+
+When the independent seat check appears, use the value the holder or kit
+notes confirmed earlier. A kit for a card without fingerprints can lack
+that value for its own seat. In that case Enter twice stops recovery.
+The prompt gives a separate `mr export` route with the same card, seeds
+and plates and `--accept-unconfirmed-seeds`. That scan does not establish
+that the seed or its passphrase is correct.
 
 ## `mr-sitting practice`
 
