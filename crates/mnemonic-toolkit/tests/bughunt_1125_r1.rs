@@ -150,6 +150,13 @@ fn r1_i3_singlesig_exports_keep_the_typed_account_path() {
             "-",
         ]);
         assert_eq!(o.code, 0, "{format}: {}", o.stderr);
+        if format == "coldcard" {
+            let json: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+            assert_eq!(
+                json["account"], 7,
+                "account must match the explicit third step"
+            );
+        }
         assert!(
             o.stdout.contains("m/84'/0'/7'"),
             "{format}: the typed origin must be exported: {}",

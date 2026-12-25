@@ -158,6 +158,8 @@ Two artifact flavors selected by the resolved template's multisig predicate:
 
 ### §5.1 Generic JSON skeleton (singlesig templates: bip44/bip49/bip84)
 
+Derive `account` from the hardened third step in the resolved slot path. Refuse (exit 8) unless the path has exactly three hardened steps and the purpose and coin match the selected scheme and network.
+
 Format reference: <https://github.com/Coldcard/firmware/blob/master/docs/generic-wallet-export.md>.
 
 Upstream schema places three identity fields at the top level (`xfp` + `xpub` at depth 0, and `account`) alongside one or more per-derivation sub-objects (`bip44` / `bip49` / `bip84`, each carrying its own `xfp`/`xpub` at the BIP-32 account derivation depth). The toolkit always has the master fingerprint (it is the `@N.fingerprint=` slot input, which is the depth-0 root key's fingerprint per BIP-32 convention) but does NOT receive the depth-0 master xpub by default — `@N.xpub=` carries the **account-level** xpub (depth 3 for BIP-44/49/84). The toolkit emits the top-level `xpub` field **only** when the user explicitly supplies it via `--slot @0.master_xpub=<base58>`; otherwise the field is omitted from the JSON object.

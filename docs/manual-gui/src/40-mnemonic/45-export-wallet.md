@@ -291,7 +291,9 @@ It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key,
 
 ### `coldcard` {#mnemonic-export-wallet-format-coldcard}
 
-Coldcard generic JSON (single-sig) or text (multisig). Multisig
+Coldcard generic JSON (single-sig) or text (multisig). For single-sig, the
+account is the third step of the key origin. The three steps must be hardened
+and match the selected scheme and network (exit 8 otherwise). Multisig
 text caps `Name:` at 20 Unicode scalar values per the Coldcard
 reference format; longer `--wallet-name` values are truncated to
 the first 20 codepoints (not bytes — non-ASCII names handled at

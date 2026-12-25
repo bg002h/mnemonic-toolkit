@@ -193,6 +193,15 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
 
     // bipNN.deriv: the slot's own origin path (normally
     // m/<purpose>'/<coin>'/<account>'), never the template default (review r1 I3).
+    // Generic JSON has only one account number. It must describe this same path.
+    let expected = template.derivation_path(inputs.network, 0);
+    let account = match slot.path.as_ref() {
+        [purpose, coin, ChildNumber::Hardened { index }]
+            if [*purpose, *coin] == expected.as_ref()[..2] => *index,
+        _ => return Err(ToolkitError::Refused(
+            "--format coldcard needs a hardened purpose, network coin type and account matching the scheme. Check the key origin or use descriptor format.".into(),
+        )),
+    };
     let deriv = slot.origin_path_m();
 
     let sub = ColdcardSubDerivation {
@@ -213,7 +222,7 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         // now resolved): `inputs.master_xpub_at_0` is `Some(Xpub)` when the
         // user supplied `--slot @0.master_xpub=<base58>`, `None` otherwise.
         xpub: inputs.master_xpub_at_0.as_ref().map(|x| x.to_string()),
-        account: inputs.account,
+        account,
         bip44: matches!(sub_slot, ColdcardSubSlot::Bip44).then(|| sub_clone(&sub)),
         bip49: matches!(sub_slot, ColdcardSubSlot::Bip49).then(|| sub_clone(&sub)),
         bip84: matches!(sub_slot, ColdcardSubSlot::Bip84).then_some(sub),
