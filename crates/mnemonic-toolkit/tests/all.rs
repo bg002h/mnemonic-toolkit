@@ -355,6 +355,19 @@ fn every_test_file_is_listed() {
         if stem == "all" || SEPARATE.contains(&stem) {
             continue;
         }
+        // Shared-process runs cannot safely change the process environment.
+        // Check direct and imported names, including calls split across lines.
+        let source = std::fs::read_to_string(&path).expect("test source");
+        for word in source
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+        {
+            assert!(
+                !matches!(word, "set_var" | "remove_var" | "set_current_dir"),
+                "{stem} uses {word}: set child command state instead"
+            );
+        }
         if !all_rs.lines().any(|l| l == format!("mod {stem};")) {
             missing.push(stem.to_string());
         }
