@@ -106,15 +106,15 @@ BIP-32 derivation from a BIP-39 mnemonic to a template-relative account xpub + x
 
 ### V.4.3.6 `parse`\index{parse (module)} (`src/parse.rs`)
 
-Input helpers: `read_phrase_input` (stdin or argv), `parse_master_fingerprint`, `parse_cosigner_spec` (legacy `--cosigner=xpub:fp:path` form), `parse_cosigners_file` (legacy JSON form), `check_no_concurrent_stdin` (single-stdin invariant). Also exports `CosignerSpec` (struct) and `MultisigPathFamily` (enum, BIP-48 or BIP-87) for the legacy multisig path.
+Historical helpers at `4210b91c`, since retired: `read_phrase_input` (stdin or argv), `parse_master_fingerprint`, `parse_cosigner_spec` (legacy `--cosigner=xpub:fp:path` form), `parse_cosigners_file` (legacy JSON form), `check_no_concurrent_stdin` (single-stdin invariant). Also exports `CosignerSpec` (struct) and `MultisigPathFamily` (enum, BIP-48 or BIP-87) for the legacy multisig path.
 
 | Item | Visibility | Notes |
 |---|---|---|
-| `read_phrase_input`\index{read\_phrase\_input} | `pub fn` | argv-or-stdin read; `parse.rs::read_phrase_input` |
-| `parse_master_fingerprint`\index{parse\_master\_fingerprint} | `pub fn` | 4-byte hex parse to `Fingerprint`; `parse.rs::parse_master_fingerprint` |
-| `parse_cosigner_spec`\index{parse\_cosigner\_spec} | `pub fn` | legacy `xpub:fp:path` parse; `parse.rs::parse_cosigner_spec` |
-| `parse_cosigners_file`\index{parse\_cosigners\_file} | `pub fn` | legacy `--cosigners-file` JSON parse; `parse.rs::parse_cosigners_file` |
-| `check_no_concurrent_stdin`\index{check\_no\_concurrent\_stdin} | `pub fn` | reject simultaneous phrase + passphrase stdin reads; `parse.rs::check_no_concurrent_stdin` |
+| `read_phrase_input`\index{read\_phrase\_input} | `pub fn` | argv-or-stdin read; `parse.rs` at `4210b91c` |
+| `parse_master_fingerprint`\index{parse\_master\_fingerprint} | `pub fn` | 4-byte hex parse to `Fingerprint`; `parse.rs` at `4210b91c` |
+| `parse_cosigner_spec`\index{parse\_cosigner\_spec} | `pub fn` | legacy `xpub:fp:path` parse; `parse.rs` at `4210b91c` |
+| `parse_cosigners_file`\index{parse\_cosigners\_file} | `pub fn` | legacy `--cosigners-file` JSON parse; `parse.rs` at `4210b91c` |
+| `check_no_concurrent_stdin`\index{check\_no\_concurrent\_stdin} | `pub fn` | reject simultaneous phrase + passphrase stdin reads; `parse.rs` at `4210b91c` |
 | `CosignerSpec`\index{CosignerSpec} | `pub struct` | `xpub`, `master_fingerprint`, `path: Option<DerivationPath>`; `parse.rs::CosignerSpec` |
 | `MultisigPathFamily`\index{MultisigPathFamily} | `pub enum` | `Bip48` or `Bip87` (Default); `parse.rs::MultisigPathFamily` |
 
