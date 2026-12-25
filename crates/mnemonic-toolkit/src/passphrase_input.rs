@@ -681,6 +681,7 @@ impl TermGuard {
         }
         #[cfg(not(unix))]
         {
+            let _ = hide;
             (Self {}, false)
         }
     }

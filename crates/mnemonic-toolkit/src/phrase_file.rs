@@ -296,6 +296,7 @@ pub(crate) struct Faults {
     pub swap_temp: bool,
     /// Step 3's unlink of `T` fails (not NotFound); the link itself succeeds.
     pub unlink_temp: bool,
+    #[cfg(test)]
     /// Remove `T` and create another file at its name, after it is written and
     /// before the link: the remove-then-create order in which ext4 can give
     /// the new file T's old inode number (tk-swap-inode-reuse). Tests read
@@ -519,6 +520,7 @@ pub(crate) fn write_new(
         let _ = fs::rename(&t2, &t);
     }
 
+    #[cfg(test)]
     if faults.reuse_temp {
         #[cfg(all(test, target_os = "linux"))]
         {
