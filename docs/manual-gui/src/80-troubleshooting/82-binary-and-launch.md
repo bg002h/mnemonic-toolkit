@@ -81,16 +81,17 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 The toolkit installer currently installs four CLI releases newer than this
 GUI was built against: `mnemonic-toolkit-v0.113.1` (the GUI's label reads
-`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.26.0`
-(`Pinned: md 0.25.0`), `ms-cli-v0.26.1` (`Pinned: ms 0.26.0`) and
-`mk-cli-v0.22.0` (`Pinned: mk 0.21.0`).
+`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
+(`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
+`mk-cli-v0.23.0` (`Pinned: mk 0.21.0`).
 `mt` and `me` are the pinned releases. `mnemonic --version`
-printing 0.113.1, `md --version` printing 0.26.0, `ms --version` printing
-0.26.1 and `mk --version` printing 0.22.0 are expected. Measured: the
-`gui-schema` output of `mnemonic` and `ms`
-is the same as that of the pinned release, and `md` and `mk` add one flag,
-`--accept-coin-type-mismatch`, which the forms do not show. What reads
-differently in the output panel:
+printing 0.113.1, `md --version` printing 0.27.0, `ms --version` printing
+0.28.0 and `mk --version` printing 0.23.0 are expected. Measured: the
+`gui-schema` output of `mnemonic` is the same as that of the pinned
+release. The others add flags which the forms do not show: `md` adds
+`--accept-coin-type-mismatch`, `mk` adds `--accept-coin-type-mismatch` and
+`--path-exact`, and `ms` adds `--passphrase-exact` (derive) and
+`--random-phrase` (hashlock). What reads differently in the output panel:
 
 - **`md` and `mk` refuse a key whose origin path is of the other network**
   (exit 8), `md` on the address, descriptor, decompose and encode forms, `mk`
@@ -101,6 +102,18 @@ differently in the output panel:
   the copied command in a terminal with the flag added.
 - **`md` checks a `#checksum` typed after a template**; a wrong one is
   refused.
+- **`mk` refuses a path without its hardening marks** on the encode form
+  (exit 2): a path that begins with 44, 45, 48, 49, 84, 86 or 87 needs `h`
+  or `'` where that standard hardens it. Type the marks. A card that really
+  uses such a path needs `--path-exact` in a terminal.
+- **`ms derive` refuses a passphrase that begins or ends with a space, a
+  tab or a byte-order mark** (exit 8). If those characters are part of the
+  passphrase, run the copied command in a terminal with `--passphrase-exact`.
+- **`ms hashlock` warns about a typed phrase**: one that people make up can
+  be guessed. It names `--random-phrase`, which the form does not show.
+- **`md` names every path it fills in**: a `warning:` says which standard
+  path was written for a key given without one. Check it against the
+  signer.
 
 - **Verify bundle refuses an `md1` card of another version before its
   check rows**: `error: md1 version 9 is not one this release reads (it

@@ -8,6 +8,8 @@ numbers.
 
 ## [Unreleased]
 
+**The installer moves to `descriptor-mnemonic-md-cli-v0.27.0`, `ms-cli-v0.28.0` and `mk-cli-v0.23.0`.** `[installer-ahead]` declares them, and §82's *When the installer is ahead of the GUI* section names the flags the forms do not show and what now reads differently (the `gui-schema` outputs of the pinned and the newer releases compared).
+
 **The installer runs ahead of the GUI on `md` and `mk` too.** It pins `descriptor-mnemonic-md-cli-v0.26.0` and `mk-cli-v0.22.0`; `[installer-ahead]` declares both, and §82's *When the installer is ahead of the GUI* section says what a GUI user sees: the coin-type refusal (exit 8) and the checked template checksum. The `md` and `mk` schemas gain one flag, `--accept-coin-type-mismatch`, which the forms do not show (the `gui-schema` outputs of the pinned and the newer releases compared). The `tiered-recovery` scheme of Build descriptor is described as `multi`, as the toolkit now makes it.
 
 **The manual and the installer move to `mnemonic-gui-v0.73.1`** (the tag peels to `674a3571`). Its CLI pins are the same as 0.73.0's. The pages say that no form presets the network, that `bundle`, `verify-bundle` and the other scheme lists start empty, what each form waits for and says, that the threshold is kept as entered (with the amber lines), and that the exit line reads `exit: 0 — done`. §42 and §45 carry the advice about wallets of several keys made with an earlier version. Every walkthrough chooses the network. Transcripts, form renders and pictures are remade. The broken multi-output walkthrough of `mnemonic convert` is replaced (`--to path` from an xpub is refused).

@@ -208,6 +208,6 @@ me-tag-implied      = "v0.16.0"
 # (and that section) when the GUI re-pins.
 [installer-ahead]
 toolkit-tag-implied = "mnemonic-toolkit-v0.113.1"
-md-cli-tag-implied = "descriptor-mnemonic-md-cli-v0.26.0"
-ms-cli-tag-implied = "ms-cli-v0.26.1"
-mk-cli-tag-implied = "mk-cli-v0.22.0"
+md-cli-tag-implied = "descriptor-mnemonic-md-cli-v0.27.0"
+ms-cli-tag-implied = "ms-cli-v0.28.0"
+mk-cli-tag-implied = "mk-cli-v0.23.0"
