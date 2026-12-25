@@ -3015,7 +3015,7 @@ stdout-replacement).
 |---|---|
 | Partial word count not in `{11, 14, 17, 20, 23}` | `final-word: got K words; expected one of [11, 14, 17, 20, 23] ...` |
 | Empty partial (0 words after `split_whitespace`) | `final-word: empty partial phrase; need 11/14/17/20/23 words ...` |
-| Unknown word | `final-word: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; did you pick the right --language?)` |
+| Unknown word | `final-word: unknown BIP-39 word: word number N is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)` |
 | `--from` variant other than `phrase=` | `final-word --from only accepts phrase=<value> or phrase=-` |
 
 ### Advisories
