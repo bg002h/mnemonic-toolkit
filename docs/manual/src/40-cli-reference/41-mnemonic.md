@@ -5623,7 +5623,7 @@ The default candidate set is the cross-product of:
 - **Accounts:** half-open range `[min_account, max(min_account + number_of_accounts, max_account + 1))`
 - **Add-paths:** each `--add-path <PATH>` iterated over the same account range (or once if the pattern contains no `account` token)
 
-Iteration is deterministic: templates in fixed lexical order, accounts ascending, add-paths in user-supplied order. First match wins. The matching template name is one of `bip44` / `bip49` / `bip84` / `bip86` / `bip48-sh-wsh` / `bip48-wsh` / `bip48-tr-multi-a` / `bip87` / `bip45` for standard templates, or the literal user-supplied template string (e.g. `m/88'/0'/account'`) for `--add-path` entries. The `account` field is `null` for `bip45` and when the matched template carries no `account` token (e.g., a fully-literal `--add-path m/9999'/0'/0'`).
+Iteration is deterministic: m/45' first, then the account families in fixed order, accounts ascending, add-paths in user-supplied order. First match wins. If an added path duplicates BIP-87, the built-in name `bip87` wins. The matching template name is one of `bip44` / `bip49` / `bip84` / `bip86` / `bip48-sh-wsh` / `bip48-wsh` / `bip48-tr-multi-a` / `bip87` / `bip45` for standard templates, or the literal user-supplied template string (e.g. `m/88'/0'/account'`) for `--add-path` entries. The `account` field is `null` for `bip45` and when the matched template carries no `account` token (e.g., a fully-literal `--add-path m/9999'/0'/0'`).
 
 ### `mnemonic xpub-search account-of-descriptor`
 

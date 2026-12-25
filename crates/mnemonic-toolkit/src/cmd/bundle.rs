@@ -3715,7 +3715,8 @@ fn emit_chosen_origin_warning<E: Write>(
         &mut redacted,
     )?;
 
-    if bare_sh && chosen.iter().any(|c| c.seed) {
+    let show_alternative = bare_sh && chosen.iter().any(|c| c.seed);
+    if show_alternative {
         // A seed slot's key moves with its path; an xpub slot's does not, so
         // it keeps the path it was minted at.
         let m45: DerivationPath =
@@ -3732,6 +3733,11 @@ fn emit_chosen_origin_warning<E: Write>(
             &forms,
             &mut redacted,
         )?;
+    }
+    if redacted {
+        writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
+    }
+    if show_alternative {
         // Review r2 M3: m/45' has no coin or account level, and verify-bundle
         // rebuilds the card from the same slot set.
         writeln!(
@@ -3740,9 +3746,6 @@ fn emit_chosen_origin_warning<E: Write>(
              same keys); pass the same m/45' origins to verify-bundle."
         )
         .map_err(w)?;
-    }
-    if redacted {
-        writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
     }
     Ok(true)
 }

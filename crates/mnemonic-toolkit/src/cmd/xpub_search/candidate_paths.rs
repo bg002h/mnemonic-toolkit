@@ -186,8 +186,8 @@ const BIP87_NAME: &str = "bip87";
 const BIP45_NAME: &str = "bip45";
 
 impl CandidatePaths {
-    /// Yields 4 single-sig templates × accounts, then 3 BIP-48 script types ×
-    /// accounts, then BIP-87 × accounts, then BIP-45 `m/45'` once, then each
+    /// Yields BIP-45 once, then 4 single-sig templates × accounts, then 3 BIP-48 script types ×
+    /// accounts, then BIP-87 × accounts, then each
     /// `--add-path` in order (malformed substitutions skipped).
     pub fn iter(&self) -> impl Iterator<Item = CandidatePath> + '_ {
         let (lo, hi, network) = (self.lo, self.hi, self.network);
@@ -254,7 +254,7 @@ impl CandidatePaths {
             };
             it
         });
-        single.chain(multi).chain(bip87).chain(bip45).chain(added)
+        bip45.chain(single).chain(multi).chain(bip87).chain(added)
     }
 
     /// Number of candidates, equal to `self.iter().count()` without building
@@ -333,8 +333,8 @@ mod tests {
         // 8 families × 20 accounts + m/45' once = 161
         assert_eq!(candidates.len(), 161);
         let first = candidates.iter().next().unwrap();
-        assert_eq!(first.template_name, "bip44");
-        assert_eq!(first.path.to_string(), "44'/0'/0'");
+        assert_eq!(first.template_name, "bip45");
+        assert_eq!(first.path.to_string(), "45'");
     }
 
     #[test]
@@ -422,9 +422,9 @@ mod tests {
         assert_eq!(
             got,
             vec![
+                ("bip45".into(), "45'".into(), None),
                 ("bip87".into(), "87'/1'/0'".into(), Some(0)),
                 ("bip87".into(), "87'/1'/1'".into(), Some(1)),
-                ("bip45".into(), "45'".into(), None),
             ]
         );
     }
@@ -500,7 +500,8 @@ mod tests {
             CliNetwork::Mainnet,
         );
         assert_eq!(added.len(), 9 * 2147483648usize + 1);
-        let first: Vec<CandidatePath> = c.iter().take(3).collect();
+        assert_eq!(c.iter().next().unwrap().template_name, "bip45");
+        let first: Vec<CandidatePath> = c.iter().skip(1).take(3).collect();
         assert_eq!(first.len(), 3);
         for (i, cp) in first.iter().enumerate() {
             assert_eq!(cp.template_name, "bip44");
