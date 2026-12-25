@@ -1103,13 +1103,13 @@ for name in $ALL; do
             echo "  [dry-run] download $base/$asset"
             echo "  [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one"
             echo "  [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry"
+            for sc in $(sidecars_of "$name"); do
+                echo "  [dry-run] run '$sc$EXE --version'; refuse unless it prints '$sc $(version_of "$tag")'"
+            done
             case "$PLATFORM:$bin" in
                 windows-*:mnemonic-gui) ;;
                 *) echo "  [dry-run] run '$bin$EXE --version'; refuse unless it prints '$bin $(version_of "$tag")'" ;;
             esac
-            for sc in $(sidecars_of "$name"); do
-                echo "  [dry-run] run '$sc$EXE --version'; refuse unless it prints '$sc $(version_of "$tag")'"
-            done
             echo "  [dry-run] install $BIN_DIR/$bin$EXE"
             for sc in $(sidecars_of "$name"); do echo "  [dry-run] install $BIN_DIR/$sc$EXE"; done
             installed_count=$((installed_count + 1))
@@ -1232,9 +1232,8 @@ echo "    mt --version             me --version"
 echo "    mnemonic-gui --version"
 if [ -z "$NO_MAN" ] && [ "$man_count" -gt 0 ]; then
     echo
-    # Cross-platform man hint — printed only when at least one CLI was actually
-    # installed (a run where everything was --exclude'd installs no binaries and
-    # emits no man pages, so the hint would be misleading). man-db on many Linux
+    # Show the hint for a gen-man CLI, including dry runs and generation
+    # failures that warn and continue. man-db on many Linux systems
     # pre-seeds ~/.local/share/man so `man <cli>` resolves immediately; but
     # older man-db builds, distros that strip the XDG default, and macOS/BSD
     # man do NOT auto-read it. The `-M` fallback is always correct.
