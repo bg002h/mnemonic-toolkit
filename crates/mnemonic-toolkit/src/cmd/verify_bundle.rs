@@ -5247,12 +5247,11 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
             name: "md1_origin_match".into(),
             failure: FailClass::No,
             passed: true,
-            detail: format!(
-                "card omits the key origin for {} — same wallet and same addresses, \
-                 but a signer cannot be pointed at those keys from the card alone \
-                 (cards written before the --slot @N.path= emit fix look like this)",
-                which.join(", ")
-            ),
+            detail: if actual.is_wallet_policy() {
+                format!("card omits the key origin for {}. A signer cannot locate those keys from this card alone.", which.join(", "))
+            } else {
+                format!("keyless template omits the key origin for {}. Check the key cards and derivation paths separately.", which.join(", "))
+            },
             ..Default::default()
         };
     }
@@ -5282,11 +5281,13 @@ fn md1_origin_check_from_strings(expected_md1: &[String], supplied_md1: &[&str])
     if exp_refs.is_empty() || supplied_md1.is_empty() {
         return skipped("no md1 to compare");
     }
-    let (Ok(e), Ok(a)) = (
-        md_codec::chunk::reassemble(&exp_refs),
-        crate::cmd::restore::reassemble_any_form(supplied_md1),
-    ) else {
-        return skipped("md1 not decodable here; md1_decode carries that verdict");
+    let Ok(e) = md_codec::chunk::reassemble(&exp_refs) else {
+        return skipped("expected origin unavailable for comparison");
+    };
+    let Ok(a) = crate::cmd::restore::reassemble_any_form(supplied_md1) else {
+        return skipped(
+            "supplied origin unavailable for comparison; see md1_decode for card status",
+        );
     };
     md1_origin_check(&e, &a)
 }
@@ -5319,6 +5320,29 @@ pub(crate) fn verdict_exit_code(checks: &[VerifyCheck], partial: bool) -> u8 {
 
 #[cfg(test)]
 mod helper_tests {
+    #[test]
+    fn keyless_omission_does_not_claim_address_equivalence() {
+        use md_codec::origin_path::{OriginPath, PathComponent, PathDeclPaths};
+        let mut d =
+            crate::cmd::restore::reassemble_any_form(&["md1p3mwlsqqyqqqcqwhrtxhr06ja7k"]).unwrap();
+        d.path_decl.paths = PathDeclPaths::Shared(OriginPath { components: vec![] });
+        let mut e = d.clone();
+        e.path_decl.paths = PathDeclPaths::Shared(OriginPath {
+            components: vec![PathComponent {
+                hardened: true,
+                value: 84,
+            }],
+        });
+        let check = md1_origin_check(&e, &d);
+        assert!(
+            check.passed
+                && check.detail.contains("keyless")
+                && !check.detail.contains("same wallet"),
+            "{}",
+            check.detail
+        );
+    }
+
     /// Exit-code spec §7f: a mismatch row is 1, an undecodable card row 2,
     /// a partial result 4; the bits sum.
     #[test]
