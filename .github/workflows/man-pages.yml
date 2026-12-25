@@ -285,6 +285,7 @@ jobs:
             done
             echo 'source.vendored-sources.directory="vendor"'
           } > src-config.txt
+          python3 ci/repro/check-source-config.py src-config.txt
           { echo 'SRC_CONFIG_LINES<<__SRC__'; cat src-config.txt; echo '__SRC__'; } >> "$GITHUB_ENV"
           cat src-config.txt
 
