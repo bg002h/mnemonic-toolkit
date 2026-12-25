@@ -35,6 +35,8 @@ gate guards row 1 (mnemonic-toolkit). Rows 2-5 need manual discipline:
 
 ## Pre-release ritual (any repo)
 
+When releasing either book, update its versioned PDF link in `docs/ultraquickstart.md` once the asset is public.
+
 Before pushing a release tag from ANY of the 7 constellation repos,
 audit cross-repo pin lag:
 

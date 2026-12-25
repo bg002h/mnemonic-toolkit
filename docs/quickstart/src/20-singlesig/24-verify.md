@@ -67,8 +67,8 @@ exit status 16 is **not** a clean pass. Run `mnemonic repair` on the
 card: its report names each wrong character, for instance
 `1 correction at position 107: '5' -> '4'` (counted from the character
 after `mk1`, starting at 0; compare with the corrected string `repair`
-prints), so you re-stamp that character and re-run the check. With more than four wrong characters
-the card cannot be repaired and `*_decode` fails, for instance
+prints), so you re-stamp that character and re-run the check. With more
+than four wrong characters the card cannot be repaired and `*_decode` fails, for instance
 `mk1_decode: fail mk1 BCH uncorrectable: long code: more than 4
 substitutions or pathological pattern`. An ms1 or md1 card with even
 one wrong character is not repaired: its `*_decode` line says `fail`

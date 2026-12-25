@@ -44,7 +44,7 @@ m-format constellation bundle, ordered by frequency.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Bitcoin Core returns "non-canonical descriptor" | Old Bitcoin Core version | Pass `--bitcoin-core-version 24` for Bitcoin Core 24, or upgrade. |
-| Sparrow or Specter rejects the file | Wrong format or unsupported policy | Use `--format sparrow` for supported single-sig and sorted multisig, or `--format specter --wallet-name <NAME>` for Specter. For unsorted multisig, use `--format bitcoin-core` with Bitcoin Core. Sparrow sorts the keys even on a descriptor import. |
+| Sparrow or Specter rejects the file | Wrong format or unsupported policy | Use `--format sparrow` for supported single-sig and supported sorted multisig (excludes `tr-sortedmulti-a` and bare P2SH sorted multisig), or `--format specter --wallet-name <NAME>` for Specter. For unsorted multisig, use `--format bitcoin-core` with Bitcoin Core. Sparrow sorts the keys even on a descriptor import. |
 | Address scan misses recent receives | `--range` too small | Pass a larger `--range`, or re-scan the chain via `bitcoin-cli rescanblockchain`. |
 
 ## BIP-85 derive-child
