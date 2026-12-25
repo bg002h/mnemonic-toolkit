@@ -246,7 +246,7 @@ LOCKED="--locked"
 FROM_SOURCE=""
 ROOT_ARG=""
 REQUIRE_SIG=""
-# v0.73.0 man-page install: after a successful install, each CLI self-emits
+# v0.73.0 man-page install: after a successful install, mnemonic, md, ms and mk emit
 # its roff man pages (`<bin> gen-man --out`) into the XDG user manpath. No
 # sudo / no system files (preserves the install.sh invariant).
 NO_MAN=""
@@ -313,7 +313,7 @@ OPTIONS:
                       Binary installs always replace the file.
     --no-locked       Source builds: do NOT pass --locked to cargo
     --no-man          Do NOT emit/install man pages after install
-                      (default: each installed CLI self-emits its man
+                      (default: mnemonic, md, ms and mk emit their man
                       pages into the XDG user manpath, no sudo)
     --man-dir DIR     Directory to write man pages into
                       (default: \${XDG_DATA_HOME:-\$HOME/.local/share}/man/man1)
