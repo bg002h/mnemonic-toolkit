@@ -179,6 +179,8 @@ fn uncorrectable(line: &str) -> bool {
         || line.contains("BCH uncorrectable:")
         || line.contains("errors; uncorrectable")
         || line.contains("too many errors to correct uniquely")
+        // ms (ms-1 1.15).
+        || line.contains("uncorrectable: repair fixes up to 4 changed characters")
 }
 
 /// Why a set with a duplicated chunk does not reassemble, as each engine

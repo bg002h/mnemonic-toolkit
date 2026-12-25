@@ -8,6 +8,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`ms-shares combine` names the share that does not pass.** When a set fails and a share's checksum is wrong, stderr now gives a `note:` with the share's number (never its text) before the error, and says whether `mnemonic repair --in FILE` can propose a correction, as `ms combine` does. The error and the exit code are unchanged.
+- Manual: `ms combine` marks the language of an `entr` share set as a default.
+
 ## mnemonic-toolkit [0.115.0] — 2026-12-25
 
 Some commands that ran with 0.114.0 are now refused, and some exit codes
