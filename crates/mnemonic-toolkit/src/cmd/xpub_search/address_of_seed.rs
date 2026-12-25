@@ -1172,7 +1172,7 @@ fn print_plan<E: Write>(
         let mut last: Option<Xpub> = None;
         for p in s.paths.iter().take(n) {
             if let Ok(x) = m.derive_priv(&secp, &p.path) {
-                last = Some(Xpub::from_priv(&secp, &x));
+                last = Some(crate::derive_slot::ScrubbedXpriv::new(x).xpub(&secp));
             }
         }
         if n > 0 {
