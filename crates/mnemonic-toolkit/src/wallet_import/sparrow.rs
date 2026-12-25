@@ -663,7 +663,7 @@ impl WalletFormatParser for SparrowParser {
                 };
             writeln!(
                 stderr,
-                "warning: import-wallet: sparrow: the file's script is {file_txt}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted_txt}, the script Sparrow watched; coins may also be on the unsorted {file_txt} script."
+                "warning: import-wallet: sparrow: the file's script is {file_txt}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted_txt}, the script Sparrow watched; coins may also be on the unsorted {file_txt} script. To check the original unsorted descriptor separately, use import-wallet --format descriptor --blob - with that descriptor, preserving key order."
             )
             .map_err(ToolkitError::Io)?;
             sorted
@@ -1435,7 +1435,7 @@ mod tests {
         );
         assert_eq!(
             stderr,
-            "warning: import-wallet: sparrow: the file's script is \"wsh(multi(2,@0/**,@1/**,@2/**))\", but Sparrow sorts multisig keys (BIP-67), so it is read as \"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\", the script Sparrow watched; coins may also be on the unsorted \"wsh(multi(2,@0/**,@1/**,@2/**))\" script.\n"
+            "warning: import-wallet: sparrow: the file's script is \"wsh(multi(2,@0/**,@1/**,@2/**))\", but Sparrow sorts multisig keys (BIP-67), so it is read as \"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\", the script Sparrow watched; coins may also be on the unsorted \"wsh(multi(2,@0/**,@1/**,@2/**))\" script. To check the original unsorted descriptor separately, use import-wallet --format descriptor --blob - with that descriptor, preserving key order.\n"
         );
     }
 

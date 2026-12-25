@@ -399,6 +399,14 @@ These are refused (exit 2):
 
 A supported Sparrow multisig file whose script says `multi(...)` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as `sortedmulti(...)`, because Sparrow builds every multisig address from BIP-67 sorted keys whatever the file says. The import exits 0 and prints one warning naming both scripts: coins received in Sparrow are on the sorted script, but coins may also be on the unsorted one.
 
+To check the unsorted wallet separately, use the original full descriptor,
+including each key and its path in the original order. Run
+`mnemonic import-wallet --format descriptor --blob -` with the wallet's
+network selected and supply that descriptor on stdin. The placeholders
+in the warning are not keys. Compare the first receive address with your
+records before relying on either wallet. Importing the Sparrow file again
+will still select the sorted script.
+
 ### Provenance metadata
 
 The `--json` envelope's `bundle.import_provenance.sparrow` field

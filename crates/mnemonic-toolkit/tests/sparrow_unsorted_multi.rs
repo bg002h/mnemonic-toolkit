@@ -54,7 +54,7 @@ const GREEN_SORTED_TAIL: &str =
     "Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only.\n";
 
 fn w1(file: &str, sorted: &str) -> String {
-    format!("warning: import-wallet: sparrow: the file's script is {file}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted}, the script Sparrow watched; coins may also be on the unsorted {file} script.\n")
+    format!("warning: import-wallet: sparrow: the file's script is {file}, but Sparrow sorts multisig keys (BIP-67), so it is read as {sorted}, the script Sparrow watched; coins may also be on the unsorted {file} script. To check the original unsorted descriptor separately, use import-wallet --format descriptor --blob - with that descriptor, preserving key order.\n")
 }
 
 const BAD_MULTI: &str = "error: import-wallet: sparrow: parse error: expected a plain multisig matching scriptType and using every keystore exactly once. For a custom policy, use the original descriptor with --format descriptor.\n";
@@ -910,4 +910,35 @@ fn incompatible_card_formats_refuse_before_reading_the_seed() {
             assert!(!early.stderr.contains("--scheme"), "{}", early.stderr);
         }
     }
+}
+
+#[test]
+fn w1_points_to_literal_policy_import_without_logging_keys() {
+    let o = import_fixture("sparrow-signet-2of3-wsh-multi.json", true);
+    assert!(
+        o.stderr
+            .contains("import-wallet --format descriptor --blob -"),
+        "{}",
+        o.stderr
+    );
+    assert!(!o.stderr.contains("tpub"));
+    let literal = desc_multi();
+    let o = run(
+        &s(&[
+            "import-wallet",
+            "--format",
+            "descriptor",
+            "--blob",
+            "-",
+            "--network",
+            "signet",
+            "--json",
+        ]),
+        &literal,
+    );
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(bundle_of(&o)["descriptor"]
+        .as_str()
+        .unwrap()
+        .starts_with("wsh(multi(2,"));
 }

@@ -70,7 +70,7 @@ fn sparrow_multisig_2of3_multi_ordered_parses_clean() {
     assert!(stdout.contains("threshold=2"), "stdout: {stdout}");
     // FIX_tk_sparrow_unsorted_multi rule 8: W1 is on stderr as a whole line.
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    let w1 = "warning: import-wallet: sparrow: the file's script is \"wsh(multi(2,@0/**,@1/**,@2/**))\", but Sparrow sorts multisig keys (BIP-67), so it is read as \"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\", the script Sparrow watched; coins may also be on the unsorted \"wsh(multi(2,@0/**,@1/**,@2/**))\" script.";
+    let w1 = "warning: import-wallet: sparrow: the file's script is \"wsh(multi(2,@0/**,@1/**,@2/**))\", but Sparrow sorts multisig keys (BIP-67), so it is read as \"wsh(sortedmulti(2,@0/**,@1/**,@2/**))\", the script Sparrow watched; coins may also be on the unsorted \"wsh(multi(2,@0/**,@1/**,@2/**))\" script. To check the original unsorted descriptor separately, use import-wallet --format descriptor --blob - with that descriptor, preserving key order.";
     assert!(stderr.lines().any(|l| l == w1), "stderr: {stderr}");
 }
 
