@@ -718,6 +718,16 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
                 .into(),
         );
     }
+    #[cfg(unix)]
+    if readers == 1
+        && args.out.as_deref().is_some_and(|out| {
+            crate::stdio_alias::same_file(out, std::path::Path::new("/dev/stdin"))
+        })
+    {
+        return Err(ToolkitError::Refused(
+            "repair: --out names the file read on stdin. Choose a separate output file.".into(),
+        ));
+    }
     let mut inputs = Inputs {
         ms1: None,
         mk1: args.mk1.clone(),
