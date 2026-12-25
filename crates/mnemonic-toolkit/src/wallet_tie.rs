@@ -46,6 +46,7 @@ impl CardTie {
             CardTie::WalletIfAny => Ok(md_codec::compute_wallet_tie(d).into_iter().collect()),
             CardTie::Wallet => match md_codec::compute_wallet_tie(d) {
                 Ok(tie) => Ok(vec![tie]),
+                // Not for a hardened step after a key: `refuse_hardened_step` came first.
                 Err(md_codec::Error::WalletTieNoAddress) => Err(ToolkitError::BadInput(
                     "this wallet's first address cannot be worked out from public keys, so no \
                      card can name it; use --untied"

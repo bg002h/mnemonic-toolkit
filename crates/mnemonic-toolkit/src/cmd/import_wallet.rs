@@ -1593,6 +1593,24 @@ descriptor|electrum|jade|sparrow|specter>"
         p.threshold = crate::cmd::bundle::plain_multisig_threshold(&p.descriptor.tree);
     }
 
+    // The envelope holds a card set. Before the advisories, as in `bundle`.
+    if args.json {
+        let hard =
+            |p: &&ParsedImport| crate::synthesize::refuse_hardened_step(&p.descriptor).is_err();
+        match parsed.iter().filter(hard).count() {
+            0 => {}
+            n if n == parsed.len() => {
+                crate::synthesize::refuse_hardened_step(&parsed[0].descriptor)?
+            }
+            _ => {
+                return Err(ToolkitError::BadInput(format!(
+                    "{}. The file has other wallets: --select-descriptor takes one of them alone",
+                    crate::synthesize::NO_CARDS_HARDENED_STEP
+                )));
+            }
+        }
+    }
+
     // Non-blocking consensus-masked older() advisory (SPEC_older_timelock_advisory,
     // Task 4 / Adapter A). After the descriptor selection is finalized, before
     // stdout emit. `p.descriptor: md_codec::Descriptor`; tree-walk per parsed import.

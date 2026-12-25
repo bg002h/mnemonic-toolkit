@@ -180,8 +180,8 @@ pub struct BundleArgs {
     /// shape's standard path (mainnet, account 0); any other path is written on
     /// the card, and a BIP-49 card always carries its path. The specific wallet
     /// is identified out-of-band by the wallet-id printed on stderr. Refused
-    /// for other single-key scripts, hardened use-sites and shapes that do not
-    /// render (use `--md1-form=policy`).
+    /// for other single-key scripts and shapes that do not render (use
+    /// `--md1-form=policy`).
     #[arg(long = "md1-form", value_enum, default_value_t = crate::synthesize::Md1Form::Policy)]
     pub md1_form: crate::synthesize::Md1Form,
 
@@ -509,6 +509,7 @@ fn run_inner<W: Write, E: Write>(
         // (`export-wallet-bundle-descriptor-md1-clearer-error`). Covers both
         // --descriptor and --descriptor-file (body already merged above).
         crate::wallet_import::pipeline::reject_md1_card(&body, "bundle --descriptor")?;
+        crate::synthesize::refuse_hardened_step_text(&body)?;
         // BIP-388 wallet-policy JSON intake: expand to a concrete descriptor
         // BEFORE classify (a raw policy JSON trips classify's (true,true)
         // mixed-form error — its description_template matches the @N probe AND
@@ -2668,8 +2669,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
-    // reconstruct (sortedmulti_a beside other leaves / use-site overrides /
-    // hardened wildcard). The engraved card is still emitted (a faithful backup).
+    // reconstruct (sortedmulti_a beside other leaves / use-site overrides).
+    // The engraved card is still emitted (a faithful backup).
     emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 1) — LOUD funds-safety warning for a RESTORABLE-but-no-precedent
     // shape (a CUSTOM use-site on a tr(NUMS,multi_a) card). Distinct from the calm
@@ -2826,6 +2827,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         )
     })?;
     let descriptor_body = descriptor_body_no_csum(descriptor_with_csum, "--import-json")?;
+    crate::synthesize::refuse_hardened_step_text(descriptor_body)?;
 
     // The network rule (Spec B unit 8a, I-7; 8b: FIX #45's refusal moves to
     // TX-H4): the envelope's stated network against the run (TX-H4) and its

@@ -1,0 +1,59 @@
+[
+  {
+    "bundle": {
+      "account": 0,
+      "descriptor": "wsh(sortedmulti(2,[704c7836/48'/0'/0'/2']xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX/*h,[97139860/48'/0'/0'/2']xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6/*h))#ry7qflrd",
+      "master_fingerprint": null,
+      "md1": [
+        "md1phlrkqcqypfdsssjjzrss59uywpx8sdkt38xrqzhqj2wv58da6c23hjuw4ypg96ztz75gvcyu3c8ggvwd6",
+        "md1phlrkqcynhp37ggd6z5u4emag0zr8gh9upnjugr26jfvunvs35jvgdjkm3kghwnt0qqyc9ysf24fd308ux",
+        "md1phlrkqcf3v879jprztejzs7r7yfgtl737tj9hrdzaved93u3a2nawefnqlk8ycusz0qusn5gkc0j20ta6l",
+        "md1phlrkqc05uk87cmsx5tedmgpg3jz4xc5x2ue9a7z5h3rycu0nx9leekrarz2svuc4wj2qej7ee73rkvjk9"
+      ],
+      "mk1": [
+        [
+          "mk1ppreakpqp3cyc7pkq5zg3vs7llvu2xd8x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emag0zr8gh9upnjugr26jfv63m3uklh2sn4pus",
+          "mk1ppreakppwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ru08kejnrct3hpp92y9nh"
+        ],
+        [
+          "mk1ppeevspqpjt38xrqq5zg3vs7yxvkgrq39p0l68ewgkud5t4n95k8j84204m9xvr7cunrjqfurja893lkxup4z7tw6q2yvv5dpsa0sjvd7r4x",
+          "mk1ppeevsppg25mzsetnyhhc2j7yvnr37vchl8xc05vf2pnnz46ft89jqd4lh92wu5mzh6lr"
+        ]
+      ],
+      "mode": "watch-only",
+      "ms1": [
+        "",
+        ""
+      ],
+      "multisig": {
+        "cosigner_count": 2,
+        "cosigners": [
+          {
+            "index": 0,
+            "master_fingerprint": "704c7836",
+            "origin_path": "m/48'/0'/0'/2'",
+            "xpub": "xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX"
+          },
+          {
+            "index": 1,
+            "master_fingerprint": "97139860",
+            "origin_path": "m/48'/0'/0'/2'",
+            "xpub": "xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6"
+          }
+        ],
+        "path_family": "bip48",
+        "template": "descriptor",
+        "threshold": 2
+      },
+      "network": "mainnet",
+      "origin_path": "m/48'/0'/0'/2'",
+      "origin_paths": null,
+      "privacy_preserving": false,
+      "schema_version": "4",
+      "template": null
+    },
+    "roundtrip": {},
+    "schema_version": "1",
+    "source_format": "descriptor"
+  }
+]

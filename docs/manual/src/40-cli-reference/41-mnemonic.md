@@ -324,8 +324,6 @@ descriptor has one of these shapes, this command prints a non-blocking advisory
 to stderr at engrave time — the card is still emitted (a faithful backup); keep
 the full descriptor to restore. The shapes are:
 
-- a **hardened use-site** — a hardened wildcard (`/*h`) on the shared suffix or
-  inside a per-cosigner override (a hardened child cannot be derived from an xpub);
 - **per-cosigner use-site overrides on a `tr(sortedmulti_a)` card** — the
   `tr(sortedmulti_a)` reconstruction renderer is not yet enabled: the build's
   pinned rust-miniscript already provides `Terminal::SortedMultiA`, and the
@@ -407,8 +405,27 @@ multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`) is a
 different artifact: it carries no keys by design and **is restorable** —
 you complete it by re-supplying the keys (see [Multisig template
 completion](#multisig-template-completion)). `sortedmulti()` inside a
-combinator and hardened use-sites are refused as templates at *emit* time,
-so no such template card exists to restore.
+combinator and hardened use-sites are refused at *emit* time, so no such
+template card exists to restore.
+
+### A hardened step after a key {#hardened-use-site-no-cards}
+
+A wallet with a hardened step after a key, as in `/*h` or `/<0h;1h>/*`, gets
+no cards. Its addresses cannot be worked out from the public keys that cards
+hold, so nobody could compare one. `bundle` refuses it with exit 2, before
+anything is printed or written, with or without `--untied` and with either
+`--md1-form`; `import-wallet --json`, whose envelope holds a card set, does
+the same:
+
+```text
+error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
+```
+
+When a file holds other wallets too, `import-wallet --json` adds that
+`--select-descriptor` takes one of them alone. Without `--json`,
+`import-wallet` still shows a wallet whose keys end in `/*h`. Cards that an
+earlier version made are read as before; `restore` refuses them, because it
+cannot show an address.
 
 ### Non-representable use-site steps {#non-representable-use-site-steps}
 
@@ -515,8 +532,8 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N cosigner key cards (`mk1`), which name the wallet by its tie, with a loud key-ordering warning. Still refused: hardened use-sites and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
-| `--untied` | make shorter key cards that name no wallet. Nothing on such a card shows it if it is mixed up with a card of another wallet of the same kind; compare an address before you trust a set of them. Without the flag every key card names the wallet by its [tie](#wallet-tie-glossary). A wallet whose first address cannot be worked out from public keys (a hardened step after the key) can only have untied cards; without the flag it is refused, exit 2 |
+| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N cosigner key cards (`mk1`), which name the wallet by its tie, with a loud key-ordering warning. Still refused: other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--untied` | make shorter key cards that name no wallet. Nothing on such a card shows it if it is mixed up with a card of another wallet of the same kind; compare an address before you trust a set of them. Without the flag every key card names the wallet by its [tie](#wallet-tie-glossary). A wallet with [a hardened step after a key](#hardened-use-site-no-cards) gets no cards, with or without the flag |
 | `--json` | emit JSON output |
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
 | `--group-size <N>` | mstring display grouping: insert a separator every N characters in the emitted `ms1`/`mk1`/`md1` card strings; `0` = unbroken (**default 0** — pass `5` for the engraving-friendly five-character groups). Display only — `--json` and `verify-bundle` forensic strings always stay unbroken. The same flag (with `--separator`) is also accepted on `convert` (when emitting an `ms1`/`mk1` card) and on `ms-shares split` / `ms-shares combine --to ms1`. |
@@ -819,7 +836,7 @@ addresses from the cards, `md address <md1> --from-mk1 <mk1>`.
 The single-sig template form covers the shapes `bip44` / `bip49` /
 `bip84` / `bip86` at the standard `/<0;1>/*` use-site; other single-key
 scripts and any other use-site (`/*`,
-`/<2;3>/*`, a hardened `/*h`) are refused (exit 2) — use
+`/<2;3>/*`) are refused (exit 2) — use
 `--md1-form=policy` for those. `restore` also refuses (exit 2) a
 single-sig template card with another use-site, which earlier versions
 could emit. **Multisig and general
@@ -834,7 +851,8 @@ policies** have their own template form (phase 2, v0.60.0) — see
 (the shared policy, keys stripped) plus **N key cards** (`mk1`), one for each
 cosigner: the md1 is a reusable "engraving of the wallet *type*", and each key
 card names the wallet by its [tie](#wallet-tie-glossary). `tr(sortedmulti_a)`
-is admitted too. Hardened use-sites are refused (use `--md1-form=policy`).
+is admitted too. A wallet with [a hardened step after a
+key](#hardened-use-site-no-cards) gets no cards in either form.
 
 **Paths.** The template leaves the paths off only when every key sits at the
 shape's standard path (`m/48'/0'/0'/2'` for `wsh`, `…/1'` for `sh(wsh)`).
@@ -2718,7 +2736,7 @@ mnemonic import-wallet --blob <FILE|-> [OPTIONS]
 | `--select-descriptor <N\|active-receive\|active-change\|all\|bip44\|bip49\|bip84\|bip86>` | which wallet of a file with several. Bitcoin Core (SPEC §5.3): integer index, `active-receive`, `active-change`, or `all` (default). Coldcard: the address type; a file with more than one is refused without it ([Coldcard](#coldcard-singlesig)). An address type with another format is a usage error (exit 64). BSMS blobs coerce non-default values to `all` with stderr NOTICE |
 | `--ms1 <STRING>` | seed overlay (SPEC §8.3): supply the secret material that matches the blob's declared xpub at the cosigner's origin path; repeatable + positional cosigner-index — the i-th `--ms1` applies to cosigner i; cosigners not addressed by any `--ms1[N]` flag remain watch-only (no entropy attached); accepts the `@env:VAR` sentinel; empty-string `""` preserves the v0.25.1 watch-only sentinel An inline card on argv is used as given, with a warning (see [argv refusal](#argv-refusal)); pass it as `@env:VAR`. |
 | `--slot <@N.phrase=<phrase>>` | per-slot seed overlay; equivalent to `--ms1` but the phrase is converted to entropy and the derived xpub at the cosigner's origin path is compared against the blob's xpub; mutually exclusive with `--ms1[N]` for the same N; accepts `@env:VAR`; only the `phrase` subkey is accepted on `import-wallet` in v0.26.0 |
-| `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
+| `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; refused, exit 2, for a wallet with [a hardened step after a key](#hardened-use-site-no-cards), because the envelope holds a card set; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
 | `--bsms-encryption-token <FILE\|->` | (v0.31.0) BIP-129 §Encryption decrypt token; reads session TOKEN from PATH or `-` for stdin. At a terminal, wait for the prompt. If it warns that typing will be visible, cancel before entering the token. Retry on a private offline terminal with hidden input. Otherwise type the token, press Enter and signal EOF. The command applies PBKDF2-SHA512 + AES-256-CTR + HMAC-SHA256 per BIP-129 §Encryption. Combine with `--format bsms` to decrypt encrypted Round-2 wallet shares (`--blob`), **OR (v0.32.1)** with `--bsms-round1` to decrypt encrypted Round-1 key records. **(v0.32.2) repeatable** (BIP-129 line 74: one shared TOKEN or one per Signer): a SINGLE `--bsms-encryption-token` is SHARED — it decrypts every encrypted Round-1 record AND the Round-2 blob (backward-compatible). MULTIPLE tokens are paired POSITIONALLY with `--bsms-round1` records (the Nth token decrypts the Nth record); per-Signer mode requires every `--bsms-round1` record to be encrypted, the token count to equal the record count, and NO encrypted Round-2 `--blob` in the same invocation (a single Round-2 share carries a single token → supplying multiple tokens with an encrypted blob is refused). Token file contents: lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED); whitespace stripped; uppercase normalized. At most one token may read from stdin (`-`). Encrypted Round-2 blobs lack the `BSMS 1.0` header so `--format bsms` is REQUIRED for the encrypted Round-2 path. MAC verify failure → exit 1 (typed `BsmsMacMismatch`). |
 | `--bsms-round1 <FILE>` | (v0.27.0) BIP-129 Round-1 key record (Signer → Coordinator) for BIP-322 ECDSA signature verification; repeating flag — one per record; each record verified independently; verify state propagates to `--json` envelope's `bsms_round1_verifications` field; standalone mode (no `--blob` supplied) emits per-record verify envelope and exits 0 when every record verifies. `-` reads one record from stdin (one `-` per call; a second is refused, `64`). **(v0.32.1)** the record file may be EITHER plaintext (5-line `BSMS 1.0\n…`) OR an ENCRYPTED Round-1 wire (hex `MAC \|\| ciphertext`); encrypted records are auto-detected (raw hex, no `BSMS 1.0` header) and decrypted with `--bsms-encryption-token` (MAC-verified per BIP-129 §Encryption) before the BIP-322 verify. An encrypted record supplied without `--bsms-encryption-token` → `BadInput` (exit 2); MAC verify failure → exit 1 (`BsmsMacMismatch`). **(v0.85.0)** in the default lenient mode, if ANY record's `signature_verified` is `false`, the full per-record report/envelope is still printed but the invocation now exits **4** (VERIFY-ME — do not trust) instead of 0 — this applies in BOTH standalone mode (no `--blob`) AND combined mode (`--blob` + `--bsms-round1` together; the parsed bundle/card is still synthesized and emitted, only the exit code changes). `$?`-gated scripts that previously treated exit 0 as "all signatures verified" must check for exit 4. `--bsms-verify-strict` is unaffected — a failed signature under strict mode was already fatal (exit 1) before this point. `-` reads stdin; a file named `-` is `./-`. |
 | `--bsms-verify-strict` | (v0.27.0) make BIP-129 Round-1 SIG verification failures fatal; without this flag, verify mismatches emit a stderr NOTICE and proceed with `signature_verified: false` (exit 4 per the `--bsms-round1` row above, v0.85.0); requires `--bsms-round1` to be meaningful |

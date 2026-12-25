@@ -213,6 +213,10 @@ name = "partitions"
 path = "tests/partitions.rs"
 
 [[test]]
+name = "payload_limits"
+path = "tests/payload_limits.rs"
+
+[[test]]
 name = "per_key_use_site_override"
 path = "tests/per_key_use_site_override.rs"
 

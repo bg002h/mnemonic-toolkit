@@ -380,8 +380,8 @@ pub enum ToolkitError {
     /// #28 phase 1 — `bundle --md1-form=template` was requested for a
     /// descriptor shape the keyless template form does not support: a
     /// single-key script other than the four `cli_template_from_tree` names
-    /// (pkh, sh(wpkh), wpkh, tr key-path), a shape that does not render, or a
-    /// hardened use-site. Use `--md1-form=policy` for these. Exit 2.
+    /// (pkh, sh(wpkh), wpkh, tr key-path), or a shape that does not render. Use
+    /// `--md1-form=policy` for these. Exit 2.
     TemplateFormUnsupportedShape {
         message: String,
     },

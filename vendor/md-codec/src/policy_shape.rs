@@ -889,6 +889,14 @@ fn collect(n: &Node, br: &mut Branch, keys: &mut BTreeSet<u8>) -> bool {
             let Body::Children(children) = &n.body else {
                 return false;
             };
+            // A mandatory false arm makes the conjunction impossible,
+            // including the synthetic X-and-Y branch of andor(X,Y,Z).
+            // Leave the optional zero arms of or_i and and_n alone.
+            if matches!(n.tag, Tag::AndV | Tag::AndB)
+                && children.iter().any(|child| child.tag == Tag::False)
+            {
+                return false;
+            }
             children.iter().all(|c| collect(c, br, keys))
         }
         // tagTr and tagTapTree cannot appear inside a branch; anything else

@@ -9,7 +9,8 @@
 //!   1. (REFUSED since md-codec 0.52.0, no card: sortedmulti() inside a
 //!      combinator, not the sole wsh/sh child),
 //!   2. a HARDENED use-site path anywhere (`/*h` wildcard or a hardened alt,
-//!      baseline OR per-cosigner override),
+//!      baseline OR per-cosigner override): only `import-wallet` without `--json`
+//!      has a line for it, as no card is made of it (`cli_no_cards_hardened.rs`),
 //!   3. a TAPROOT (`tr`) root carrying per-cosigner use-site overrides (deferred).
 //!
 //! P2.4 UPDATE: non-taproot, non-hardened per-cosigner use-site overrides are now
@@ -60,9 +61,6 @@ fn bundle_two_cosigner(descriptor: &str) -> assert_cmd::assert::Assert {
             "--json",
             "--no-engraving-card",
         ])
-        // No address of a hardened wildcard can be worked out from public keys: no
-        // key card can name such a wallet.
-        .args(descriptor.contains("*h").then_some("--untied"))
         .assert()
 }
 
@@ -143,47 +141,6 @@ fn shape1_sortedmulti_in_combinator_is_refused_and_restore_refuses() {
     );
 }
 
-/// Shape 2 — a HARDENED use-site path (`/*h`). bundle exit 0 + advisory; restore
-/// refuses (shared `has_hardened_use_site` predicate).
-#[test]
-fn shape2_hardened_wildcard_fires_and_restore_refuses() {
-    let out = bundle_two_cosigner("wsh(multi(2,@0/*h,@1/*h))").code(4);
-    let o = out.get_output();
-    let stderr = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        stderr.contains(ADVISORY_PREFIX) && stderr.contains("hardened use-site path"),
-        "shape-2 advisory must fire on stderr; got: {stderr}"
-    );
-    let cards = md1_cards(&o.stdout);
-    let r = restore_md1(&cards).failure();
-    let rerr = String::from_utf8_lossy(&r.get_output().stderr);
-    assert!(
-        rerr.contains("hardened use-site path"),
-        "shape-2 restore must refuse loudly; got: {rerr}"
-    );
-}
-
-/// Shape 2b — an OVERRIDE-only hardened wildcard (`@0` clean, `@1/<2;3>/*h`):
-/// exercises the override-aware leg of `has_hardened_use_site` (not just the
-/// baseline scan). bundle exit 0 + advisory; restore refuses.
-#[test]
-fn shape2b_override_hardened_wildcard_fires_and_restore_refuses() {
-    let out = bundle_two_cosigner("wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*h))").code(4);
-    let o = out.get_output();
-    let stderr = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        stderr.contains(ADVISORY_PREFIX) && stderr.contains("hardened use-site path"),
-        "shape-2b advisory must fire on stderr; got: {stderr}"
-    );
-    let cards = md1_cards(&o.stdout);
-    let r = restore_md1(&cards).failure();
-    let rerr = String::from_utf8_lossy(&r.get_output().stderr);
-    assert!(
-        rerr.contains("hardened use-site path"),
-        "shape-2b restore must refuse loudly; got: {rerr}"
-    );
-}
-
 /// Shape 3 (#26 FLIP) — a RESTORABLE taproot override `tr(NUMS,multi_a(...))`
 /// with a DIVERGENT `@1` is now SILENT (no advisory) and restore SUCCEEDS
 /// faithfully. The `restorable_taproot_override_card` carve-out drops the
@@ -224,28 +181,6 @@ fn shape3b_taproot_sortedmulti_a_override_fires_and_restore_refuses() {
     assert!(
         rerr.contains("taproot") && rerr.contains("restore-md1-taproot-use-site-override-arm"),
         "shape-3b restore must refuse loudly; got: {rerr}"
-    );
-}
-
-/// Shape 3c — a HARDENED taproot override `tr(NUMS,multi_a(...,@1/<2;3>/*h))`
-/// STAYS unrestorable: restore refuses AND ≥1 advisory fires (SPEC Min-2 — both
-/// `HardenedWildcard` and `TaprootUseSiteOverride` legitimately co-fire on the
-/// hardened∩taproot intersection; the advisory Vec permits 0..=3). PARITY NEGATIVE.
-#[test]
-fn shape3c_hardened_taproot_override_fires_and_restore_refuses() {
-    let out = bundle_two_cosigner("tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))").code(4);
-    let o = out.get_output();
-    let stderr = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        stderr.contains(ADVISORY_PREFIX),
-        "shape-3c: ≥1 advisory must fire (hardened and/or taproot); got: {stderr}"
-    );
-    let cards = md1_cards(&o.stdout);
-    let r = restore_md1(&cards).failure();
-    let rerr = String::from_utf8_lossy(&r.get_output().stderr);
-    assert!(
-        rerr.contains("hardened use-site path") || rerr.contains("taproot"),
-        "shape-3c restore must refuse loudly; got: {rerr}"
     );
 }
 
@@ -297,7 +232,7 @@ fn nontaproot_nonhardened_override_no_advisory_and_restores() {
 // ── import-wallet parity (the second engrave surface) ────────────────────────
 
 /// import-wallet of a foreign (Bitcoin Core) wallet carrying a hardened wildcard
-/// emits an md1 the same way bundle does → the advisory must fire there too.
+/// shows the wallet and says that no cards can be made of it.
 #[test]
 fn import_wallet_hardened_wildcard_fires_advisory() {
     // Two account xpubs from cli_bip388_policy_intake.rs (origin-annotated).
@@ -429,7 +364,7 @@ fn shared_suffix_unhardened_no_advisory() {
 /// advisory text (mirror `cli_older_advisory.rs` invariant 4).
 #[test]
 fn json_stdout_clean_advisory_on_stderr() {
-    let out = bundle_two_cosigner("wsh(multi(2,@0/*h,@1/*h))").code(4);
+    let out = bundle_three_cosigner("tr(@0/*,multi_a(2,@1/<0;1>/*,@2/<2;3>/*))").code(4);
     let o = out.get_output();
     let stdout = String::from_utf8_lossy(&o.stdout);
     let stderr = String::from_utf8_lossy(&o.stderr);

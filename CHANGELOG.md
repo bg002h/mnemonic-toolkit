@@ -15,8 +15,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Key cards made by earlier versions (mk1 version 0) are refused by name**, by every command that reads a key card.
   Make them again: `mnemonic bundle` from the seeds, or `mk encode` from the key, its fingerprint and its path. The
   keys, the seeds and the `md1` cards stay as they are.
-- **New: `bundle --untied`** makes key cards that name no wallet, for keys that will serve several wallets. A wallet
-  with a hardened wildcard (`/*h`) has no tie, so `bundle` makes its cards only with `--untied`.
+- **New: `bundle --untied`** makes key cards that name no wallet, for keys that will serve several wallets.
+- **Changed (funds): a wallet with a hardened step after a key (as in `/*h`) gets no cards.** Its addresses cannot be
+  worked out from the public keys that cards hold, so nobody could compare one. `bundle` and `import-wallet --json`
+  refuse it (exit 2) before anything is printed or written, with or without `--untied` and with either `--md1-form`;
+  before, cards were made with an advisory. `import-wallet` without `--json` still shows one whose keys end in `/*h`,
+  and cards that exist are read as before. md-codec is pinned at `36e456fe`.
 - **Fix (funds): `restore` compares the wallet it completes with the wallets that the key cards name.** When no card
   names the completed wallet and nothing else decides (`--expect-wallet-id` or `--search-address`), it is refused
   (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the

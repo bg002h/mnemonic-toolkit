@@ -47,7 +47,9 @@ WITHOUT = {True: "warning: explicit --cosigner @N= mode builds the wallet from t
 
 # how: restore, restore of a policy card with its keys, verify-bundle, bundle
 # cards: (card, place or None); own: the seed's person; target: an address or None; want: one of `wallets`
-Set = collections.namedtuple("Set", "how shape places cards own accept target plan keys wallets")
+# hard (bundle only): the keys with a hardened step after them, and which step that is
+Set = collections.namedtuple("Set", "how shape places cards own accept target plan keys wallets hard", defaults=[{}])
+NO_CARDS = "error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*"
 
 
 # ---- 5.5: what restore must say
@@ -207,6 +209,7 @@ def verify(s):
 def bundle(s):
     """4.2: the key cards themselves, each with the tie, or with none (`accept` stands for --untied)"""
     p = s.wallets[0]
+    if s.hard: return f"bundle{' --untied' * s.accept}: a hardened step after {'every key' if len(s.hard) == len(s.keys) else 'some keys'}", 2, [NO_CARDS], None  # B4
     return ("bundle --untied" if s.accept else "bundle"), 0, [" ".join(O.Card(k, [] if s.accept else [O.tie(p)]).strings) for k in s.keys], None
 
 
@@ -242,9 +245,16 @@ def one_set(r):
             if None in at or len(set(at)) < len(at): at = [None] * len(cards)
             elif how == "restore" and r.random() < .15 and len(at) > 1: at[0], at[1] = at[1], at[0]
             if how == "keyed" and None in at: continue
-        s = Set(how, b.shape, b.places, list(zip(cards, at)), own, b.accept if how != "bundle" else r.random() < .3, target, b.plan, W, b.wallets)
+        s = Set(how, b.shape, b.places, list(zip(cards, at)), own, b.accept if how != "bundle" else r.random() < .3, target, b.plan, W, b.wallets, hardened(W) if how == "bundle" else {})
         if JUDGE[how](s) is None: continue                                     # a set that this program cannot judge
         return s
+
+
+def hardened(keys):
+    """for half of the bundles, some keys or all with a hardened step after them (`r` is not asked: the other sets stay)"""
+    r = random.Random(" ".join(keys))
+    if r.random() < .5: return {}
+    return {k: r.choice(["*h", "*'", "alt"]) for k in r.sample(keys, r.choice([1, len(keys)]))}
 
 
 def seats(wallet, shape):
@@ -271,7 +281,10 @@ def policy(s, md, keys):
 
 
 def descriptor(s):
-    at = lambda k: f"[{O.FP[k[0]].hex()}/{O.path_of(k[0])}]{O.tpub(k[0])}" + ("/<%s>" % ";".join(map(str, k[1])) if k[1] else "") + "/*"
+    def at(k):
+        hard = s.hard.get(k[0]); h = "h" if hard == "alt" and k[1] else ""       # a key without a multipath gets /*h instead
+        last = hard if hard and hard != "alt" else "*h" if hard and not h else "*"
+        return f"[{O.FP[k[0]].hex()}/{O.path_of(k[0])}]{O.tpub(k[0])}" + ("/<%s>" % ";".join(f"{x}{h}" for x in k[1]) if k[1] else "") + "/" + last
     return O.text(s.wallets[0], at)
 
 
@@ -292,7 +305,8 @@ SAID = re.compile(r"note: the (?:keys make|md1 card makes) wallet|note: key card
 
 def got(s, o):
     """what the run said, in the form of the judges above"""
-    if s.how == "bundle": return [" ".join(c) for c in json.loads(o.stdout)["mk1"]] if o.returncode == 0 else []
+    if s.how == "bundle" and o.returncode: return ["stdout"] * bool(o.stdout) + o.stderr.splitlines()
+    if s.how == "bundle": return [" ".join(c) for c in json.loads(o.stdout)["mk1"]]
     if s.how == "verify":
         rows = [re.sub(r"^mk1_wallet_tie(\[\d+\])?: ", "", x) for x in o.stdout.splitlines() if x.startswith("mk1_wallet_tie")]
         return sorted(rows) + [x for x in o.stdout.splitlines() if x.startswith("result: ")]
@@ -363,6 +377,12 @@ def run(mnemonic, md, seed, n, core):
         some = list(wallets)[:1000]
         with ThreadPoolExecutor(4) as x: right = sum(x.map(ask, some))
         assert right == len(some); print(f"Bitcoin Core: {rpc('--version').splitlines()[0]}, the first two addresses of {right} restored wallets equal")
+        hard = [s for s in all_sets if s.hard][:200]
+        for s in hard:                                                         # the reason of B4: from public keys there is no address
+            d = descriptor(s); sum_ = re.search(r'"checksum": "(\w+)"', rpc("getdescriptorinfo", d))[1]
+            o = subprocess.run([*core, "deriveaddresses", f"{d}#{sum_}", "[0,1]"], capture_output=True, text=True)
+            assert o.returncode and "without private keys" in o.stderr, (d, o)
+        print(f"Bitcoin Core derives no address of the {len(hard)} wallets with a hardened step after a key")
 
 
 if __name__ == "__main__":

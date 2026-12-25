@@ -187,6 +187,7 @@ mod cli_network_rule_import_wallet;
 mod cli_network_rule_rest;
 mod cli_network_rule_restore;
 mod cli_network_rule_vectors;
+mod cli_no_cards_hardened;
 mod cli_non_canonical_descriptor;
 mod cli_non_utf8_input;
 mod cli_nostr;

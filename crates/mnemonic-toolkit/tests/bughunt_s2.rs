@@ -333,13 +333,12 @@ fn bughunt_tk_11_singlesig_hardened_usesite_template_form_refused() {
     assert!(
         !o.status.success(),
         "bundle --md1-form=template accepted a hardened use-site (`/*h`) single-sig \
-         descriptor and emitted a template that restore cannot rebuild; it must fail with \
-         TemplateFormUnsupportedShape. stderr:\n{}",
+         descriptor and emitted a template that restore cannot rebuild. stderr:\n{}",
         err_s(&o)
     );
     assert!(
-        err_s(&o).contains("cannot template this descriptor shape"),
-        "refusal must be the TemplateFormUnsupportedShape message, got:\n{}",
+        err_s(&o).contains("no cards made: this wallet has a hardened step after a key"),
+        "refusal must say that such a wallet gets no cards, got:\n{}",
         err_s(&o)
     );
 }

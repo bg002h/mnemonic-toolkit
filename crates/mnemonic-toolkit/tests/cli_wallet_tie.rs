@@ -1018,6 +1018,12 @@ fn differs(set: &str) -> Option<String> {
     let args = of("arg ");
     let r = mnemonic(&args);
     let said: Vec<String> = match args[0] {
+        "bundle" if r.code != 0 => {
+            let out = (!r.out.is_empty()).then(|| "stdout".to_string());
+            out.into_iter()
+                .chain(r.err.lines().map(String::from))
+                .collect()
+        }
         "bundle" => {
             let cards = json(&r)["mk1"].as_array().unwrap().clone();
             let card = |c: &Value| {

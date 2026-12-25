@@ -542,6 +542,41 @@ pub fn synthesize_watch_only(
 // all @1+ slots (cosigner triples are watch-only by definition).
 pub type CosignerKeyInfo = ResolvedSlot;
 
+/// A wallet with a hardened step after a key gets no cards (SPEC_mk1_optional_wallet_tie B4): the
+/// addresses cannot be worked out from the public keys, so nobody could compare one. Reading a
+/// card that exists does not come here.
+pub(crate) fn refuse_hardened_step(d: &Descriptor) -> Result<(), ToolkitError> {
+    if md_codec::to_miniscript::has_hardened_use_site(d) {
+        return Err(ToolkitError::BadInput(NO_CARDS_HARDENED_STEP.into()));
+    }
+    Ok(())
+}
+
+/// The same for the text that `bundle` is given, before it is parsed: the parser refuses some of
+/// these wallets in words of its own (`/<0h;1h>/*`, `/0/*h`), as every command that reads does. A
+/// fixed hardened step after `@N` is left to it: `@0/48'/0'/0'/2'/<0;1>/*` is an origin in the
+/// wrong place, not such a wallet.
+pub(crate) fn refuse_hardened_step_text(descriptor: &str) -> Result<(), ToolkitError> {
+    static STEP: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let step = STEP.get_or_init(|| {
+        regex::Regex::new(
+            r"(?x)
+            @\d+ [^,(){}]* (?: <(?:\d+;)*\d+['h](?:;\d+['h]?)*> | \*['h] )
+            | [a-zA-Z](?:pub|prv)[1-9A-HJ-NP-Za-km-z]+ / [0-9/<>;*'h]* [0-9*]['h]",
+        )
+        .expect("static regex compiles")
+    });
+    if step.is_match(descriptor) {
+        return Err(ToolkitError::BadInput(NO_CARDS_HARDENED_STEP.into()));
+    }
+    Ok(())
+}
+
+pub(crate) const NO_CARDS_HARDENED_STEP: &str = "no cards made: this wallet has a hardened step \
+    after a key (as in /*h), so its addresses cannot be worked out from the public keys that \
+    cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use \
+    cards, make a wallet whose keys end in /<0;1>/*";
+
 /// md-codec's new-card checks (`md_codec::authoring::validate`: a key on the card with no
 /// origin path, a policy that fails the miniscript type check), run on a probe copy of `d`.
 /// `bundle` also backs up wallets that already hold funds, so a consensus-masked `older()`
@@ -762,6 +797,9 @@ fn synthesize_descriptor_for(
     card_tie: CardTie,
     card_use: CardUse,
 ) -> Result<Bundle, ToolkitError> {
+    if card_use != CardUse::Compare {
+        refuse_hardened_step(descriptor)?;
+    }
     let n = descriptor.n as usize;
     if cosigners.len() != n {
         return Err(ToolkitError::DescriptorParse(format!(
@@ -1204,16 +1242,14 @@ pub fn synthesize_unified(
 /// gate is split by arity so phase-2's broadening does NOT reverse phase-1's
 /// deliberate single-sig refusals (the R0 I1 nested-multi-1of1 / bip49 pins):
 ///
-///   - **n ≥ 2 (multisig / general policy — the phase-2 surface):** admit
-///     "exactly what `restore` can later reconstruct from xpubs":
-///       (a) the shape RENDERS via `to_miniscript_descriptor` (single-path,
-///           chain 0) — admitting non-taproot multisig/general (`multi`/
-///           `sortedmulti`/`thresh`/timelocks/hashlocks/`or_i` branches) AND the
-///           shipped `tr(NUMS, multi_a)`, while REFUSING `tr(sortedmulti_a)` (the
-///           `to_miniscript.rs` `SortedMultiA` render gap) and
-///           `sortedmulti`-in-a-combinator; AND
-///       (b) it has NO hardened use-site (`has_hardened_use_site` — #25; an xpub
-///           cannot derive a hardened public child → unrestorable).
+/// A hardened use-site does not come here: `refuse_hardened_step` refused it.
+///
+///   - **n >= 2 (multisig / general policy, the phase-2 surface):** admit
+///     "exactly what `restore` can later reconstruct from xpubs": the shape
+///     RENDERS via `to_miniscript_descriptor` (single-path, chain 0). That
+///     admits non-taproot multisig/general (`multi`/`sortedmulti`/`thresh`/
+///     timelocks/hashlocks/`or_i` branches) and `tr(NUMS, ...)` leaves, and
+///     refuses `sortedmulti`-in-a-combinator.
 ///   - **n == 1 (single-sig):** admit ONLY the four template types —
 ///     `cli_template_from_tree(tree).is_some()` (pkh/bip44, sh(wpkh)/bip49,
 ///     wpkh/bip84, tr-keypath/bip86). A degenerate nested-multi/sortedmulti
@@ -1227,7 +1263,7 @@ pub fn synthesize_unified(
 fn template_admissible(descriptor: &Descriptor) -> bool {
     if descriptor.n == 1 {
         // FIX #11 / 11b: a single-sig template completes only at `/<0;1>/*`
-        // (restore hard-codes it); any other use-site, `/*h` included, is refused.
+        // (restore hard-codes it); any other use-site is refused.
         if descriptor.use_site_path != md_codec::use_site_path::UseSitePath::standard_multipath()
             || descriptor.tlv.use_site_path_overrides.is_some()
         {
@@ -1236,9 +1272,6 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
         // Phase-1 single-sig gate, verbatim: only the canonical-elidable types.
         return cli_template_from_tree(&descriptor.tree).is_some();
     }
-    if md_codec::to_miniscript::has_hardened_use_site(descriptor) {
-        return false;
-    }
     md_codec::to_miniscript::to_miniscript_descriptor(descriptor, 0).is_ok()
 }
 
@@ -1246,8 +1279,7 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
 /// general policy).
 ///
 /// Gate (SPEC §3.1): `template_admissible(&descriptor)` — the shape must render
-/// (refusing `sortedmulti`-in-combinator) and carry no hardened use-site
-/// (refusing the unrestorable hardened class). Refusals →
+/// (refusing `sortedmulti`-in-combinator). Refusals →
 /// `TemplateFormUnsupportedShape`.
 ///
 /// `tr(sortedmulti_a)` used to be named here as refused. It renders since the
@@ -1287,9 +1319,8 @@ fn synthesize_template_descriptor(
     card_tie: CardTie,
 ) -> Result<Bundle, ToolkitError> {
     // --- Shape-admission gate (SPEC §3.1) -----------------------------------
-    // Admit single-sig, non-taproot multisig/general, and `tr(NUMS, multi_a)`;
-    // refuse `tr(sortedmulti_a)` / `sortedmulti`-in-combinator (render gap) and
-    // any hardened use-site (#25). `template_admissible` runs on the KEYED input
+    // Admit single-sig, non-taproot multisig/general, and `tr(NUMS, ...)`; refuse
+    // `sortedmulti`-in-combinator. `template_admissible` runs on the KEYED input
     // (it must render via `to_miniscript_descriptor`, which needs pubkeys) — so
     // it is called BEFORE the keyless mutations below.
     nested_sortedmulti_check(descriptor)?;
@@ -1308,9 +1339,7 @@ fn synthesize_template_descriptor(
         }
         return Err(ToolkitError::TemplateFormUnsupportedShape {
             message: "--md1-form=template cannot template this descriptor shape: it either \
-                 does not render, or it uses a \
-                 hardened use-site path (/*h or a hardened multipath alt) which an xpub \
-                 cannot derive, or it is single-sig with a use-site other than /<0;1>/* (a \
+                 does not render, or it is single-sig with a use-site other than /<0;1>/* (a \
                  single-sig template completes only at /<0;1>/*); use --md1-form=policy for \
                  a faithful keyed backup"
                 .into(),

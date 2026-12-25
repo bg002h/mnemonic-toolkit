@@ -463,18 +463,16 @@ line note: the keys make wallet 79b909ac, and 5 of 5 key cards name it: 3d4c1, 3
 address tb1pjqc2h7z7jmrfqhmef5g4v98263fxlgvmywxtfdeytvdwwnkw5t5q6x3td5
 address tb1p9q760v8h99gzye74rmdk2z6pp6g7at6fekw5f4jy856ul8pk874sqlvrn2
 
-set 13: bundle; swapped; bundle
+set 13: bundle; swapped; bundle: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[14d2284c/48'/1'/0'/2']tpubDDwFkoTBaPqRLBpA9AgNhXQwcChPtCcCF12gUQkCRH4frXMMzo3Pay2QzdKMKLT9ucwNKQH53XiThkhs6U24MgzMEEormCdmUWXzB5RvREw/<0;1>/*,[dc0ce98d/48'/1'/0'/2']tpubDEXVSC9h7awTU9zLi78Yr4V8yuTdj6BRd4aZauh7MUv83iiN5xvsFiMjU5cLHz8XjMz4mjWzsHh836rmfrCCHZZWriehUF7jVfP24rAAxXr/<0;1>/*,[f186af55/48'/1'/0'/2']tpubDED3gRkAprNcuYzgzXyQancseKd5utiQaihGH6hsgPi4c8sVUV5JQSwbTbSgM8smbPDMyJZ6HFv34TdQNsu6QPkWTBm2Nk987UaoWq499t5/<0;1>/*))
-exit 0
-line mk1ppt6kvpqpcq3l9u40u2dy2zvz5zrtp70qsye9djuc5d7x6e3kktcvpq8pee3mr7wakmasnuhtcjfc9n478567sttscppyvf0yjyd3cp44ra3 mk1ppt6kvppse70zkdsa2uw8h93dkz8glu0yhs3us6lvpzstrsh3v5e7h3xhd02e38pkh0wnfkrhjycz
-line mk1ppgseapqpcq3l9u40lwqe6vdz5zrtp7023vru0ar4clzu9nnnz4gjskdpfmmu8yfwc328dzp5xptfd92wew7nt5sqcp9cyyx7lx2jvtfda50 mk1ppgseapp92xjaxx7xz8zupwe3m42jn9n4rws6p2e4qgsu4psr4420wv76fzr8hh0l36gfm0fwxr85
-line mk1ppgg63pqpcq3l9u40lccdt64z5zrtp709y2fy2uwg9ndw8agh85fqgnnlpqwh0r8nr4lxcrmwxm506axyemuhxpa3cpq50snq538srrlkxuk mk1ppgg63ppzeyc9j9l60xy0sjgk7upwlu77jcdsxzl6gnxtzes6pl37ptcgapr29u674x3wtgfhhen7
+arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[14d2284c/48'/1'/0'/2']tpubDDwFkoTBaPqRLBpA9AgNhXQwcChPtCcCF12gUQkCRH4frXMMzo3Pay2QzdKMKLT9ucwNKQH53XiThkhs6U24MgzMEEormCdmUWXzB5RvREw/<0;1>/*',[dc0ce98d/48'/1'/0'/2']tpubDEXVSC9h7awTU9zLi78Yr4V8yuTdj6BRd4aZauh7MUv83iiN5xvsFiMjU5cLHz8XjMz4mjWzsHh836rmfrCCHZZWriehUF7jVfP24rAAxXr/<0;1>/*,[f186af55/48'/1'/0'/2']tpubDED3gRkAprNcuYzgzXyQancseKd5utiQaihGH6hsgPi4c8sVUV5JQSwbTbSgM8smbPDMyJZ6HFv34TdQNsu6QPkWTBm2Nk987UaoWq499t5/<0;1>/*))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 14: restore; one too many; too many keys for a target
 arg restore
@@ -1664,18 +1662,16 @@ arg tb1pappgcs48xjr9lj040metjqe4zchkevglrhfdd50smfdkkntns3yqm3zyyy
 exit 1
 line error: ~
 
-set 53: bundle; swapped; bundle
+set 53: bundle; swapped; bundle: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg tr([0cac563f/86'/1'/3']tpubDCkKrd6NumVip9kyDsqkPoNBtMLQPHdbyJ6XLZeC5CLMtwQwmJa2rMedm9iBYDWC9iG2ZA58GmYdHWxNncr71Y8nxK1Jdtyuj792Kkc3oLe/*,{pk([c7d637c9/86'/1'/3']tpubDD57EShPqMYiDi111MM9ZoL9ur7PSgJPB6hj6xs6cpEtwLzjB9GqHYt1cYeq4ZetHWvAaeFmkLxCdPrEH5bN6tfdHcWQXzq51SxPqRSckPm/*),and_v(v:pk([a93e875f/86'/1'/3']tpubDCL5UZPkt8ByWBQQxNU3BvVcbMQPK8vyuLfFtkNdB5xHZodXjFDoxrb2qpA6jGPahhfDNYuNkR5N6XeCXS1SBHzTh25F8iNpjC3E6913Xwz/*),older(144))})
-exit 0
-line mk1ppep5wpqpcqhm3a96cx2c43llcpadqyqsqygrqyqsqyg8qyqsqyqgdv8ea39jupke57e7q900e0jp4sgdhemuvg90vq9sm7ysjqrtw2rypxt mk1ppep5wpppy5qlgytjmecancu3n3wc3qr59nc8glvw87rskwzypgml9sc20u9u2xuv6cfu0w7hafe70adk03vs689hqhlt3sdj5fgh4knq
-line mk1ppw6c7pqpcqhm3a96mravd7flcpadqyqsqygrqyqsqyg8qyqsqyqgdv8e78xssec3c52vx9jx2emjjujjgsfymcs2ck82xtlv8n2z246tjup mk1ppw6c7pphxu7m6ppt05sgvs3d220lggzr46saajdzmkc23jdrhtjg2xr65ez0ynne9namkrr8hr74a4gttw8dv0xeyykzvae8xpgfpdpg
-line mk1ppdw07pqpcqhm3a9665nap6llcpadqyqsqygrqyqsqyg8qyqsqyqgdv8eu5h3p2g3sjdfzvk54j9aqjd46ag0rvtwg9m5ndnt49ttk6s5nez mk1ppdw07pp2z505fha50ylh8f6vkpcqkczsafc29fkuf9yq8t2nl9pn8s0pwc7azwmknn0kv9et87v77tk6rcxh8lduvwhufjgza8shhtw0
+arg tr([0cac563f/86'/1'/3']tpubDCkKrd6NumVip9kyDsqkPoNBtMLQPHdbyJ6XLZeC5CLMtwQwmJa2rMedm9iBYDWC9iG2ZA58GmYdHWxNncr71Y8nxK1Jdtyuj792Kkc3oLe/*',{pk([c7d637c9/86'/1'/3']tpubDD57EShPqMYiDi111MM9ZoL9ur7PSgJPB6hj6xs6cpEtwLzjB9GqHYt1cYeq4ZetHWvAaeFmkLxCdPrEH5bN6tfdHcWQXzq51SxPqRSckPm/*h),and_v(v:pk([a93e875f/86'/1'/3']tpubDCL5UZPkt8ByWBQQxNU3BvVcbMQPK8vyuLfFtkNdB5xHZodXjFDoxrb2qpA6jGPahhfDNYuNkR5N6XeCXS1SBHzTh25F8iNpjC3E6913Xwz/*h),older(144))})
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 54: restore; right; V1
 arg restore
@@ -2512,18 +2508,16 @@ arg 2N6XAL9kas9wTLjYzbnvEVQGichjQTUoGVN
 exit 1
 line error: ~
 
-set 86: bundle; two wallets poured out; bundle
+set 86: bundle; two wallets poured out; bundle: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(or_d(multi(1,[dc0ce98d/48'/1'/0'/2']tpubDEXVSC9h7awTU9zLi78Yr4V8yuTdj6BRd4aZauh7MUv83iiN5xvsFiMjU5cLHz8XjMz4mjWzsHh836rmfrCCHZZWriehUF7jVfP24rAAxXr/<2;3>/*,[4c2ec5f3/48'/1'/0'/3']tpubDDxfwWJKHufoyC91ZXdrBwTH8qL8bSnT4pNZsxC1sbHpsLe9VTxSAF8KwK2C5oTbFudGVSmDjQFhMXL3aEBSabt7Ab2nbPxoYjxdfUPfRMx/<2;3>/*),and_v(v:pk([519c6282/84'/1'/0']tpubDDFieL7ZPEzJt4V7CqLAAzAkKUDXVPPA41pijzRM6odE9L4X1Z1FcVf6nMWngqZbwafh51BJuSgu61YgpCT4ui2bMLe2gQrvct8L23rqsh1/<2;3>/*),older(65535))))
-exit 0
-line mk1ppztampqpcqhnvtrulwqe6vdz5zrtp7023vru0ar4clzu9nnnz4gjskdpfmmu8yfwc328dzp5xptfd92wew7nt5sqcp9cugmz6w2cckt6xus mk1ppztampp92xjaxx7xz8zupwe3m42jn9n4rws6p2e4qgsu4psr4420wv76gf0hwce4dh7axuyn4833
-line mk1ppa6fmzqpcqhnvtruaxza30nlcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8eur4calv9xdz2d3qkwny48pyek3dgrpv6v3juq9c82gd mk1ppa6fmzp9vzhkkw0nd4nt3dmgpgua4pchwwc3kgzj42tr8tyurkcrdxdpfecveh05quea7lgr6vmudcjmrwnyzy86vg7uk8qjqfh7mnjpsfc mk1ppa6fmzzjwchcvwj9xqhmgrs2f
-line mk1ppx86lpqpcqhnvtruagecc5zzvzrtp705a97jg6luxvsl3p0653umqdkc6nxkuseahtj0hjk8ld0rxjrhkh8ytueu5puutt63fvcd6t6aj5n mk1ppx86lpplu5ep4utqk09kj00v28uq9u45nnkegfk8kn9mz224pmrxaxhsccltazwkh9l2aehv838f
+arg wsh(or_d(multi(1,[dc0ce98d/48'/1'/0'/2']tpubDEXVSC9h7awTU9zLi78Yr4V8yuTdj6BRd4aZauh7MUv83iiN5xvsFiMjU5cLHz8XjMz4mjWzsHh836rmfrCCHZZWriehUF7jVfP24rAAxXr/<2h;3h>/*,[4c2ec5f3/48'/1'/0'/3']tpubDDxfwWJKHufoyC91ZXdrBwTH8qL8bSnT4pNZsxC1sbHpsLe9VTxSAF8KwK2C5oTbFudGVSmDjQFhMXL3aEBSabt7Ab2nbPxoYjxdfUPfRMx/<2h;3h>/*),and_v(v:pk([519c6282/84'/1'/0']tpubDDFieL7ZPEzJt4V7CqLAAzAkKUDXVPPA41pijzRM6odE9L4X1Z1FcVf6nMWngqZbwafh51BJuSgu61YgpCT4ui2bMLe2gQrvct8L23rqsh1/<2;3>/*h),older(65535))))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 87: restore; right; V1, a card of another wallet
 arg restore
@@ -3856,19 +3850,16 @@ arg mk1ppm6jhpppqxymy3g387dx6ysddxvtkqr2g9se8en44rtd2tq9hzkswmwvzvl8js7hcpn9h24s
 exit 2
 line error: 11 key cards for 5 places. By the wallet they name: e2288d6f: 7c8ff, c87f0, 376ec, 27010, 15f9c, 62f0a; f5a1465e: e550f, 517db, 4d5c0, be5ba, dea57. Give the cards of one wallet. A wallet made after its cards were cut can need cards from another group: if a group has fewer than 5 cards, try it with cards of the others.
 
-set 133: bundle; all of wallet two; bundle
+set 133: bundle; all of wallet two; bundle: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg tr([74772d7c/48'/1'/0'/2']tpubDFYzZ9ARNTeG6GumzDw6JDkTNAr6i6hTN4xL4YuGqmUuQWueme33QJxXuucHpLq9marLTG5arm78Bf3E13SsRnwtyRuooCHyHiDW6C4tH67/<0;1>/*,{pk([2edee42a/48'/1'/0'/2']tpubDDvhXT7Luwk8gHDvbaHGweyQ2cCeFqqeU4NACSn9GLhS5RRTFLyVWFZcWxA7ET3A1k7xZdU8rfbXemv2HtTMG11yYvcGdWhzfEbAoWqhn6i/<0;1>/*),multi_a(2,[f5695be7/48'/1'/0'/2']tpubDEftT7GJjc75v8QtjpfMDZWMMiXE9SKwQeK9MbP4wAK8aHWq4z1h3JvYVwZ2aCjy6jUsKSpDJqcccDVpBMnxRJtW7L4HBJ8ZSHh2MYUkGRR/<0;1>/*,[d7779fb8/48'/1'/0'/2']tpubDE4HieYKCTpFHHwzX42bDsUB6u9nBquCMCXReXpNNAJypEgCTKJpQmxUx81Z6RTPUap7gMDQeQXDrTKH8QRLUu4epj2RBRSai5iKfvaUfw5/<0;1>/*)})
-exit 0
-line mk1ppg8gcpqpcq4zfpfn968wttuz5zrtp70ml457236syral8qzvxwsfsyw3fr9u7qus47fsyek5zd29nx6n96lx0ptnvp8skm2hythddvws5p5 mk1ppg8gcppkrxmjezr0zw9njs934ttm3xcm55wgd8ht5zafygmxxqqedfkw9qarqgx4ddtw7aw3usdm
-line mk1ppdvqdpqpcq4zfpfnyhdaep2z5zrtp70q2a7p7uad9e4sm4wcajch4mxdmj2l73s2ce5amznp58ds4gvdj562y4hlcpex3nm35mjrzujxn8j mk1ppdvqdppgklpz890fze4wj994v5g2m0z5vwarxtydapzc628uy3zz4x8f94sphw3fpgl3e3ex2xup
-line mk1ppquyfpqpcq4zfpfn86kjkl8z5zrtp70dq9ghma2qg0y4rkjfculm9zguskhuxzhdcw03jed2t6lkmzcv9lqhhehzspxwgl4atthrppy9nvx mk1ppquyfppc4xzpqzc8kh5zlfdd0xfkn0utakywyc7wp3hfzes9qsz4pgdlvrs3xxreqs4a2fq9c9g9
-line mk1ppapdspqpcq4zfpfn8th08acz5zrtp70zjyk0rtu444thdtt85lewumlp99yvga7cyvssctm32mrfjtvv84rlcr87upc7detqp8ru6wfmgkp mk1ppapdsppqnpt8dpxdn5f02r8xdp8hlvk5yz67r42qa8vdj07ll7rkcwkzm59kqus3s89d2fmfv45a
+arg tr([74772d7c/48'/1'/0'/2']tpubDFYzZ9ARNTeG6GumzDw6JDkTNAr6i6hTN4xL4YuGqmUuQWueme33QJxXuucHpLq9marLTG5arm78Bf3E13SsRnwtyRuooCHyHiDW6C4tH67/<0h;1h>/*,{pk([2edee42a/48'/1'/0'/2']tpubDDvhXT7Luwk8gHDvbaHGweyQ2cCeFqqeU4NACSn9GLhS5RRTFLyVWFZcWxA7ET3A1k7xZdU8rfbXemv2HtTMG11yYvcGdWhzfEbAoWqhn6i/<0;1>/*h),multi_a(2,[f5695be7/48'/1'/0'/2']tpubDEftT7GJjc75v8QtjpfMDZWMMiXE9SKwQeK9MbP4wAK8aHWq4z1h3JvYVwZ2aCjy6jUsKSpDJqcccDVpBMnxRJtW7L4HBJ8ZSHh2MYUkGRR/<0;1>/*',[d7779fb8/48'/1'/0'/2']tpubDE4HieYKCTpFHHwzX42bDsUB6u9nBquCMCXReXpNNAJypEgCTKJpQmxUx81Z6RTPUap7gMDQeQXDrTKH8QRLUu4epj2RBRSai5iKfvaUfw5/<0h;1h>/*)})
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 134: restore; missing; V1
 arg restore
@@ -4132,17 +4123,16 @@ line note: key card ac5b4 names no wallet; its key is one of this wallet's
 address tb1qls6uhljjlvxwampxyc3j3qfe26fv42qc0actgeava85yzxhusupsrp79v2
 address tb1qy3r7werhs495jrglrru5fq608pvhmrk72qrx82anhhmcceqdw9ts4t3lfd
 
-set 144: bundle; right; bundle
+set 144: bundle; right; bundle: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(sortedmulti(2,[fd6a2699/48'/1'/0'/2']tpubDFQKXybQvp7qeGZdQVfGyNuLJUdccHUD9sGpEULMLkmcFinAmCHWioxzuGozWTBGZ1GYE5LKeqo7Qypq53CvinNj5Rjx95tKqcxbwV62kZv/<0;1>/*,[0cac563f/48'/1'/0'/2']tpubDEb18WyBb1tw3n4UvxwJPA5w3QZUPxqpZa7ToRiYVU7bb7kPG5KRiGUMrCMD6PC6cNTpeppNetnTHYFSsqKycsxkHK6Gao85onirhhXML4Z/<0;1>/*))
-exit 0
-line mk1ppcde9pqpcqadpgu307k5f5ez5zrtp70ewf5u3j0s9ny9uzpcxfrkefp8de9a4rdytm84zujdxn5trmkavyen262fvpe2ur5n7dkck2rh5kc mk1ppcde9ppafwcjmc09tzdny2df4e7ekp6dj8f9dhnlf7phax7p3ck3yehy8phy5dcl6x7s8qfxsnm2
-line mk1ppxm35pqpcqadpgu3vx2c43lz5zrtp70tj2nygm334ux9npdklwkm83e7pn62rwpu2th33nvu6rz44pd6dpzrwgezvppjl8yhsfqaqmcw3us mk1ppxm35ppvu4drg9v2wgc33zcn0d8j6g5nhnemfr7zw4gl9gdkhertyhw8umwxna52p8mxklhnp627
+arg wsh(sortedmulti(2,[fd6a2699/48'/1'/0'/2']tpubDFQKXybQvp7qeGZdQVfGyNuLJUdccHUD9sGpEULMLkmcFinAmCHWioxzuGozWTBGZ1GYE5LKeqo7Qypq53CvinNj5Rjx95tKqcxbwV62kZv/<0;1>/*h,[0cac563f/48'/1'/0'/2']tpubDEb18WyBb1tw3n4UvxwJPA5w3QZUPxqpZa7ToRiYVU7bb7kPG5KRiGUMrCMD6PC6cNTpeppNetnTHYFSsqKycsxkHK6Gao85onirhhXML4Z/<0;1>/*))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 145: restore; swapped; V3, no places given
 arg restore
@@ -4161,17 +4151,16 @@ exit 2
 line warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.
 line error: supply a recorded --expect-wallet-id, a --search-address, or explicit --cosigner @N= assignments~
 
-set 146: bundle; missing; bundle
+set 146: bundle; missing; bundle: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[c55459eb/86'/1'/3']tpubDC4iuLVEHFepkhfWx2sAwTDf8Wj8SV716UyeK5H1QpY5KYoCAHUEXXxeYTwDDmFpqCntELK1HvEx5uCGFPTKh68z6uB6FpkWd7LA4DuRZbv/<0;1>/*,[da04e61e/86'/1'/3']tpubDCRVFpvFjtk2T5u23HcEQdY11GVNTBaG2mcmrN1G8oUZ5569WDFJWdTEx89Ngemm8wKnh7XXXy57WVXvM9aC1sxMuwBcBzm5uXVD3gEi528/<0;1>/*))
-exit 0
-line mk1ppjje8pqpcqawnj40mz4gk0tlcpadqyqsqygrqyqsqyg8qyqsqyqgdv8euzhgqrv00hjahw2ls434vcuw6g600umr50jjkznyf9sm6p50yhf mk1ppjje8ppd3ulklwhr2vmusatm08zldszz8gqmjzepxuxx9lw0nvwx58symwatjqs40cccyxhn0aq8ueg447efvnkesw9hla588emvjtwj
-line mk1ppsmrhpqpcqawnj40mdqfes7lcpadqyqsqygrqyqsqyg8qyqsqyqgdv8eumzj0x26axwwq63m247kxky6ha8lr7su40r59wkmy5ycap03x0c mk1ppsmrhppm9dwwcr5ypxe0awdmpsuasgzs0va8utr9rpqggedjcjcah7ulpc4678xs939v2dwnuyrhv2nvr2gd3mhmgctxjm9dearwekla
+arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[c55459eb/86'/1'/3']tpubDC4iuLVEHFepkhfWx2sAwTDf8Wj8SV716UyeK5H1QpY5KYoCAHUEXXxeYTwDDmFpqCntELK1HvEx5uCGFPTKh68z6uB6FpkWd7LA4DuRZbv/<0;1>/*h,[da04e61e/86'/1'/3']tpubDCRVFpvFjtk2T5u23HcEQdY11GVNTBaG2mcmrN1G8oUZ5569WDFJWdTEx89Ngemm8wKnh7XXXy57WVXvM9aC1sxMuwBcBzm5uXVD3gEi528/<0;1>/*))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 147: restore; swapped; a card that does not fit its place
 arg restore
@@ -4474,18 +4463,16 @@ exit 0
 line mk1ppr92spqpcqjtncjsxt77gzyz5zrtp7069uyymy2932lwfs843jth94dkmrk5eddhr3mzthm2hn0mr5du0vrnlhd2vppg3mku7tmyw8zzh0r mk1ppr92sppscdjytl0eha8rzetmc2hyp9xute87p38pqdpjkr2dgj0xex3nvv42p7ckv83tf3mgamtk
 line mk1ppmv8dpqpcqjtncjs9pc9k08z5zrtp707fl4tceylxmu00lsctk4g3xlja7rhhpq38wf2pcg4dxmx36t5hhkgrtr95p7c8d3jsglz5j95q4k mk1ppmv8dppanvlfw75httna9ymgqywm3e7u7z69gnmkellzdc39gacuk94kmdsa52mevz99qz6mekvu
 
-set 158: bundle; swapped; bundle
+set 158: bundle; swapped; bundle: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(multi(1,[76dab800/48'/1'/0'/2']tpubDE7cJy1pidUNCqmrfLwSKHon6aUJCf3LT1w2dv7z6LWs6AzwEJ1RL19Fnw2TzNW9HAZA9Y39R4JQi8AVH1n3nixmf7qUJPK1dWg3CDZDb6b/<2;3>/*,[a7bd9b5b/48'/1'/0'/2']tpubDEicVdCUwUaUL5nf1YSjsc1TytMvDouq7gGTDhEX3EJMqkcGigtGLXHMHxWy9HJyhWZreEZ2qy2aN2FbodBp8NGHDy7LtPRs6RxnXJAy9pb/<2;3>/*,[33d42648/48'/1'/0'/2']tpubDEnkoxN1HFvpU4ReAeyjW5Nq5W9KFp48VoPiQi7TcrZquGfoAeSZfp23WAVaqDm1nAeFSKx3gb4kyBWuWrxs85TjsRH67h81xZJmh16c5Nx/<2;3>/*))
-exit 0
-line mk1ppevwppqpcq3dduuk3md4wqqz5zrtp70r3fkt8qpjdqtkgu09kn45gawwh9gnxeuvpkfj7g43qe32tv9557puq4jnupzweypgpqahr8suv0t mk1ppevwppp4qwkc0kf924fx9358w4gvad64vzg0qz2779qwgphhn93ndkjrh93cyvyy5autlaq9lr9t
-line mk1pp77eupqpcq3dduukjnmmx6mz5zrtp70dehds9zyvjqg28u5aaccztmrarwp7879fmk5f7rrk2xwklhm4slj6k9fxqpr5rh5jap303w7av47 mk1pp77eupprhnslvq0smdnrmcnsmeus6jyn502juczxtw4cy45elnv52r54tmm8jqexd8tm0xta9pcc
-line mk1ppw3qmpqpcq3dduukseagfjgz5zrtp700qn09axqljdlj6axj2tl7jh6e5jlr22x5fd54mygysv34ew5rrf2f49fnqpm5xrelljka6zt685q mk1ppw3qmppytawj9a55jzk48hwt4n8sy993f5wsnntvcnycjcflsp0zjs0qd6yr0dm638s55alrncpj
+arg wsh(multi(1,[76dab800/48'/1'/0'/2']tpubDE7cJy1pidUNCqmrfLwSKHon6aUJCf3LT1w2dv7z6LWs6AzwEJ1RL19Fnw2TzNW9HAZA9Y39R4JQi8AVH1n3nixmf7qUJPK1dWg3CDZDb6b/<2h;3h>/*,[a7bd9b5b/48'/1'/0'/2']tpubDEicVdCUwUaUL5nf1YSjsc1TytMvDouq7gGTDhEX3EJMqkcGigtGLXHMHxWy9HJyhWZreEZ2qy2aN2FbodBp8NGHDy7LtPRs6RxnXJAy9pb/<2;3>/*',[33d42648/48'/1'/0'/2']tpubDEnkoxN1HFvpU4ReAeyjW5Nq5W9KFp48VoPiQi7TcrZquGfoAeSZfp23WAVaqDm1nAeFSKx3gb4kyBWuWrxs85TjsRH67h81xZJmh16c5Nx/<2h;3h>/*))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 159: restore; missing; places not filled
 arg restore
@@ -5668,22 +5655,16 @@ line note: address 1 (chain 0, index 1) is tb1q4nfru66yhky4hz8xcs4gua8f5qj64c6f3
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qw7uw9kr62ur5f78r5x3g9s8pt4xdt78y53w7kz2475xf64zf8yhqeym7jn
 
-set 197: bundle; swapped; bundle
+set 197: bundle; swapped; bundle: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(sortedmulti(4,[be1b6b08/86'/1'/3']tpubDDGquT2vuVykdhzUUKggJ7Cghf2uAMLjG4nj3SFb4PkLQQcZ8J5ys5mkc5uzh52QtXDeVCwibUMXpyBkuviPJWxoGYtRG18upvhLys8v9Ew/<0;1>/*,[33d42648/48'/1'/0'/3']tpubDEnkoxN1HFvpW7ka2H2Spm88uB3fVpenu4sAEFUiuy5xa4KhTqC73HjAbLiKbGKLkVxhxwWKMN32xven37hJTdh5oVQAehgxPZFB97YkoA2/<0;1>/*,[fffb8d0e/87'/1'/0']tpubDDcaDyRDLStcj3ENvWVEWdmwMCCTkUt9X2cCqBJFidZAp2aXQu1Dw224EZN1jUHRVggyaXGtxMu74y8Ne6q95PqioXY88quWFWUA3mv83Mv/<0;1>/*,[4db07c0a/48'/1'/2'/2']tpubDFS3DU586ZKr5111REsRg7FJzdVsxNDufTzBKUUV7m1oGY9t41nqkFnZJiur9jjooJQ3KkRGLY45aPE91athK5Kjr2KBBA2vt25U5oCW1ER/<0;1>/*,[14d2284c/48'/1'/1'/2']tpubDELcHFpxWHD8SLKGY18A1bACX2wx6evfWriNU3FfZSe2yrcBiCrnDPn5zCZeBPXZy2ybe3bup1nFLy837q5ffW6PwZwueSVtwEARdBZbLJu/<0;1>/*,[cc2d845c/48'/1'/1'/2']tpubDFSk7fjX82rSDDqtdnmCDnGDRVksjG3fSLQHway1FGriCxdnj1pWH8riSZgzJzVYXGD5vcEaLYC7P5LmQEwbn56YBFTp7DWPdWTqiv67ri1/<0;1>/*,[1e9aeec2/84'/1'/0']tpubDCpMSGDsHF5GTbLuN8f71xhbMUwQgfwH61yiyQRAk78UY32LCrrb6jKLEDvn6SzbGnwrmg9E31596HaidLB9tvbXuTDpxuv64hHErxA2mv8/<0;1>/*))
-exit 0
-line mk1pp8agepqpcqe6tpuyzlpk6cglcpadqyqsqygrqyqsqyg8qyqsqyqgdv8e757l9wwpcxk5enpmp883fxg9e0dfuqnq2uf5xza2vjvsxrjejp9 mk1pp8ageppl28heu03vwn3yq68yclu4ggra4l0f6705z40wv0jcfaznl77v2hhegd9n62tz54spfmnsrual6rn75vshumvh3ake22ehvnax
-line mk1pp4tpnzqpcqe6tpuyqeagfjglcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8eauzduh537skg4z3p9vrd0fejvnav8lmah44z846zlnt mk1pp4tpnzp9rjurudjptgxvu9pjpj4pjc7nj3t0acztjt3lr75tpvdn5y7qumgzjnw9cfag8ca7qfgjk0qgfuunmf6f7t65kj7505runw02nmc mk1pp4tpnzzcvmkgxwmt4msfcurhd
-line mk1ppxgmvpqpcqe6tpuyrllhrgwzuzrtp70mqm5xqunklvflqp7z0vles5rwszw7fs3ryz5kfwdnazg0yumwc3z3xqa2up25a5j6kdnxaq2jvhm mk1ppxgmvppxda8qd7qaxzx2y3l58242qsaeenuc8y933jecmqetyrhn0aqxserdnqv7tjahl5wlm25z
-line mk1pptwmqzqpcqe6tpuypxmqlq2lcztpqyqsqygrqyqsqyg9qyqsqyg9qyqsqyqgdv8el8ekk2f08v5yetrn8ynl64t0d7rzamke37gt6c9zafp mk1pptwmqzpyegev0f2ptqvk6pvezl5l94dm0x5flsrgt7g554sew4sfq7trqstf9zajrdsmtqn93hygz38fgftrhmgplk4k2hspesnhc9z385v mk1pptwmqzzkcpgu3zffutjslm939
-line mk1ppurxazqpcqe6tpuyq2dy2zvlcztpqyqsqygrqyqsqygrqyqsqyg9qyqsqyqgdv8euadrxaj0nl0d3dhwn7t0ca2ta47x5azpwremy5uuah9 mk1ppurxazpvq06f4f2ugp3623sqnnuv0sgl2zfkrsz73y8eefap84fa927x3ehz7rru27wx3dvuqdn5r43u9rtztm500gwqv37kk6s37k5wp2f mk1ppurxazzehwguv3dt5j6yru5ck
-line mk1pphwu5zqpcqe6tpuyrxzmpzulcztpqyqsqygrqyqsqygrqyqsqyg9qyqsqyqgdv8elg59nj0v3dap05mna05xergt2x87yaq3vffwh5d583f mk1pphwu5zplqgfmcuapzmsllfav86zphlr6ywa9fqregxvguza3wt2exmrapcl7aqu8zyc3clztl4ktw78sgtwqpjgw29mkx2k9hy47avqq25e mk1pphwu5zzh9ywwaxd5dkw3k32r8
-line mk1pplcj0pqpcqe6tpuyq0f4mkzzvzrtp70d09u6j7ted6z64elsnddywt8ju93qpplwdvagjjg0vnud9gp2d9ytmyv0gpx25zfal2yaaz693rk mk1pplcj0pphdzmacfefywxe9n0mwucu8wvgynnf5lcacexdnt2r5metpvnhtlzf7z7uxgl9zzcmf7ep
+arg wsh(sortedmulti(4,[be1b6b08/86'/1'/3']tpubDDGquT2vuVykdhzUUKggJ7Cghf2uAMLjG4nj3SFb4PkLQQcZ8J5ys5mkc5uzh52QtXDeVCwibUMXpyBkuviPJWxoGYtRG18upvhLys8v9Ew/<0;1>/*,[33d42648/48'/1'/0'/3']tpubDEnkoxN1HFvpW7ka2H2Spm88uB3fVpenu4sAEFUiuy5xa4KhTqC73HjAbLiKbGKLkVxhxwWKMN32xven37hJTdh5oVQAehgxPZFB97YkoA2/<0h;1h>/*,[fffb8d0e/87'/1'/0']tpubDDcaDyRDLStcj3ENvWVEWdmwMCCTkUt9X2cCqBJFidZAp2aXQu1Dw224EZN1jUHRVggyaXGtxMu74y8Ne6q95PqioXY88quWFWUA3mv83Mv/<0;1>/*,[4db07c0a/48'/1'/2'/2']tpubDFS3DU586ZKr5111REsRg7FJzdVsxNDufTzBKUUV7m1oGY9t41nqkFnZJiur9jjooJQ3KkRGLY45aPE91athK5Kjr2KBBA2vt25U5oCW1ER/<0;1>/*,[14d2284c/48'/1'/1'/2']tpubDELcHFpxWHD8SLKGY18A1bACX2wx6evfWriNU3FfZSe2yrcBiCrnDPn5zCZeBPXZy2ybe3bup1nFLy837q5ffW6PwZwueSVtwEARdBZbLJu/<0;1>/*,[cc2d845c/48'/1'/1'/2']tpubDFSk7fjX82rSDDqtdnmCDnGDRVksjG3fSLQHway1FGriCxdnj1pWH8riSZgzJzVYXGD5vcEaLYC7P5LmQEwbn56YBFTp7DWPdWTqiv67ri1/<0;1>/*,[1e9aeec2/84'/1'/0']tpubDCpMSGDsHF5GTbLuN8f71xhbMUwQgfwH61yiyQRAk78UY32LCrrb6jKLEDvn6SzbGnwrmg9E31596HaidLB9tvbXuTDpxuv64hHErxA2mv8/<0;1>/*))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 198: restore; swapped; V3, no places given
 arg restore
@@ -6150,18 +6131,17 @@ arg @0=mk1pprxp5zzsdp6ucze9tg2v3wuqk
 exit refused
 line error: ~
 
-set 216: bundle; one doubled; bundle --untied
+set 216: bundle; one doubled; bundle --untied: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(sortedmulti(1,[18515649/48'/1'/0'/2']tpubDF4hSVGwacLt7Fd5vfcEDX3vHFS7BHSfmMwTnMjeX3iQj4AGaYcjyKt7iCYNEJJt7LPLzEHHR6UYLRdDcxM6Cgad9NDcBPbgMgvMrQmuGzM/<0;1>/*,[6e768473/48'/1'/0'/2']tpubDE67drsANtqpxi6PuxfeSdt25a1RUTYuxGPSyzYvzrwAxK8KN4M4xmY6H43fnByvdLfsaaQ7gCaa7yi7DssqHqK5meFXfYYUfS2bc3LGuS9/<0;1>/*))
+arg wsh(sortedmulti(1,[18515649/48'/1'/0'/2']tpubDF4hSVGwacLt7Fd5vfcEDX3vHFS7BHSfmMwTnMjeX3iQj4AGaYcjyKt7iCYNEJJt7LPLzEHHR6UYLRdDcxM6Cgad9NDcBPbgMgvMrQmuGzM/<0h;1h>/*,[6e768473/48'/1'/0'/2']tpubDE67drsANtqpxi6PuxfeSdt25a1RUTYuxGPSyzYvzrwAxK8KN4M4xmY6H43fnByvdLfsaaQ7gCaa7yi7DssqHqK5meFXfYYUfS2bc3LGuS9/<0;1>/*h))
 arg --untied
-exit 0
-line mk1pp43d5pqpsv9z4jfz5zrtp70nkxp8vccsrvgdzsxvfwke0yj797nap7nck7kcuehanr5sq7lprsn60q8mcpadtffvzwk2vsvcysakdl9f9fh mk1pp43d5ppj2kvh6vq6wfwq2xa959nydhycg2xx3k8km5v7mqya6k9knslsmjzy5hu07j7z
-line mk1pp48yjpqp3h8dprnz5zrtp70rrfqfzst2h46zq3zrz4nt80s3xqct32npve9r0nexjlzd0pe4w0a8mrqqcp77stsurgycfd9f6hkk8w933qv mk1pp48yjppgk6vr388ydj9n9txsapha3twkeahtnqxwyht4tj8u75ujgctfv5gdnm2k66fv
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 217: restore; swapped; no wallet has the address
 arg restore
@@ -6458,20 +6438,17 @@ line note: address 1 (chain 0, index 1) is tb1qc2zp5n4qeaqwlzmukvjdpd2h49esx8wan
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1q3ekuwj32sxje5haj54fvupvhny0hfh45gh5hty7apxhqdun7eplsrs6uhf
 
-set 229: bundle; two wallets poured out; bundle --untied
+set 229: bundle; two wallets poured out; bundle --untied: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[b66c658a/48'/1'/0'/2']tpubDFiFxByxXUYiaH2mg2RMZgtc8hb5poAABFWTmGUBczv9tNWdF8hNjjFrwUEaPC8Bb5HQGd2gGWJ14vWXipGbKrgJvizCorrz8VDRxWKW1Bq/<0;1>/*,[c7d637c9/48'/1'/0'/2']tpubDFZHacpMivNvW4LjvvSz1JGnuSN4uSxD8B6UsqqZHn6TNzWxyGd4HY8a1Dwvne34dPfa63Mi79nk1cnJS65dLnML8JKiyS61wfFQLL1caXU/<0;1>/*,[ae4f02ac/48'/1'/0'/2']tpubDEbwES9oxVDMQdHHarjnuKLbyyoRjjBFepFsiA8Bo3NT9S5SVtFFu6WxHGjVRn9FWx6ktzUBzo5v5b3onxGQfpMH6neYn5WGJ7PP5cWJJpD/<0;1>/*,[10cb6cef/48'/1'/0'/2']tpubDEiiqtqv6tZ7NP3MwC7d5acxbSQkWXYgh9ejxfHxkuHgVhMey4mkHPfw6M63knSx9LyJQWd4ZuA3i9vsFd445XH7mv1CEvrM4LFzN7eeQY4/<0;1>/*))
+arg tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(1,[b66c658a/48'/1'/0'/2']tpubDFiFxByxXUYiaH2mg2RMZgtc8hb5poAABFWTmGUBczv9tNWdF8hNjjFrwUEaPC8Bb5HQGd2gGWJ14vWXipGbKrgJvizCorrz8VDRxWKW1Bq/<0;1>/*h,[c7d637c9/48'/1'/0'/2']tpubDFZHacpMivNvW4LjvvSz1JGnuSN4uSxD8B6UsqqZHn6TNzWxyGd4HY8a1Dwvne34dPfa63Mi79nk1cnJS65dLnML8JKiyS61wfFQLL1caXU/<0;1>/*h,[ae4f02ac/48'/1'/0'/2']tpubDEbwES9oxVDMQdHHarjnuKLbyyoRjjBFepFsiA8Bo3NT9S5SVtFFu6WxHGjVRn9FWx6ktzUBzo5v5b3onxGQfpMH6neYn5WGJ7PP5cWJJpD/<0h;1h>/*,[10cb6cef/48'/1'/0'/2']tpubDEiiqtqv6tZ7NP3MwC7d5acxbSQkWXYgh9ejxfHxkuHgVhMey4mkHPfw6M63knSx9LyJQWd4ZuA3i9vsFd445XH7mv1CEvrM4LFzN7eeQY4/<0;1>/*'))
 arg --untied
-exit 0
-line mk1ppq7e0pqpjmxcev2z5zrtp707knnev7m5pqtyjjmxu8ya9jlpf3j4y9knxahq46hz9yq5pq9e0ltayz8mspasmtk3v6pujlgksqaf2st0jf2 mk1ppq7e0pp3czzhwmj0pjccqczzwzkwej8vqj7mrzrh6q4dza3vqrm9u3vcll69nytdxath
-line mk1ppkf8cpqpnravd7fz5zrtp70uzdefaqd9ueh6lexqc5zxsgcp2j37sjf45ncl4ewnxgdl58dtjzxwcvqnup5zm7r5mayw2vx8vxrl3ef5jhr mk1ppkf8cpp2hr4ctg8wd93lj2za4j9fydgwgvmuvmyqzmqy0gfwkeylqxtl6vjm7p0wra0s
-line mk1ppectzpqpjhy7q4vz5zrtp70tmz4deeue948wgv7egyrp3xc6reekmgkm242zp9nvf5xa76gq82w5fptpypg9jhua7kwj4x2rrak2xvtsn92 mk1ppectzppepdan0ulqzjz0u6c4ew44w7cfjelgpgahrnr7ql2sn8pvgdmfcyfz5y95ze4w
-line mk1pprzmupqpsgvkm80z5zrtp70d6cf2nytnycxqphstz2azsagznw2nsw024ut4yatfhlv82reemewr37hrvpeef6gdfn76msut4h2gymteg0c mk1pprzmuppsd7med3fg97m5vzyve4kds8xr3fdgtt8ut3n9cus8vvt03nhwp3djkdw028kq
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 230: restore; swapped; V1
 arg restore
@@ -6637,35 +6614,28 @@ line note: the keys make wallet 0c860e7f, and 1 of 1 key cards name it: c730e
 address 2N9jQePLsd14JWMR2M2fMTrvas6BDvhzked
 address 2NFf6mKZHEBPjDCQoiNPtWzdAUxYXqBK476
 
-set 236: bundle; one too many; bundle --untied
+set 236: bundle; one too many; bundle --untied: a hardened step after every key
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg sh(multi(5,[2a894fdc/48'/1'/0'/2']tpubDEwzyyZ11GJMkhoerCY5dTnhTEnHBozUTKwP1vVbRZFRnPNgBaueC9aWe28GVtkcXo7EcgTReWP5X6hi7aajbGXWZViQpjCjNbYWVhXmCbj/<0;1>/*,[c7d637c9/48'/1'/0'/2']tpubDFZHacpMivNvW4LjvvSz1JGnuSN4uSxD8B6UsqqZHn6TNzWxyGd4HY8a1Dwvne34dPfa63Mi79nk1cnJS65dLnML8JKiyS61wfFQLL1caXU/<0;1>/*,[8e997b62/48'/1'/0'/2']tpubDFVtwT4RvRaBp3FtGoUYbhFMQiuDNYTRowHDcoH3HqaYR3wM3iQiySq9QTiXrwXjvQdYxay5hYuHXudPy81fP1UALvmXxxem61Gsspf2tPw/<0;1>/*,[6df1761e/48'/1'/0'/2']tpubDEyCVLkEjfednpFW7VtashYC6RUuefLEBQbjThGVUFwS8uwPFXd2Erz5CxAojqryuvD73mGdGVANUJFQ9hnaM8M5jepXfhEzZgpsbxMXDNa/<0;1>/*,[da04e61e/48'/1'/0'/2']tpubDExKzeN82kjsGzfmpPyfpCqr4PnqgCi1FdWyyR95pBY7eowW3wAtLTzeWj8r8HWgAvYZ9SmfLDqaJgwJs3mrTzHduLZLSM37Pcd2WQm7mqW/<0;1>/*))
+arg sh(multi(5,[2a894fdc/48'/1'/0'/2']tpubDEwzyyZ11GJMkhoerCY5dTnhTEnHBozUTKwP1vVbRZFRnPNgBaueC9aWe28GVtkcXo7EcgTReWP5X6hi7aajbGXWZViQpjCjNbYWVhXmCbj/<0;1>/*h,[c7d637c9/48'/1'/0'/2']tpubDFZHacpMivNvW4LjvvSz1JGnuSN4uSxD8B6UsqqZHn6TNzWxyGd4HY8a1Dwvne34dPfa63Mi79nk1cnJS65dLnML8JKiyS61wfFQLL1caXU/<0;1>/*h,[8e997b62/48'/1'/0'/2']tpubDFVtwT4RvRaBp3FtGoUYbhFMQiuDNYTRowHDcoH3HqaYR3wM3iQiySq9QTiXrwXjvQdYxay5hYuHXudPy81fP1UALvmXxxem61Gsspf2tPw/<0h;1h>/*,[6df1761e/48'/1'/0'/2']tpubDEyCVLkEjfednpFW7VtashYC6RUuefLEBQbjThGVUFwS8uwPFXd2Erz5CxAojqryuvD73mGdGVANUJFQ9hnaM8M5jepXfhEzZgpsbxMXDNa/<0;1>/*h,[da04e61e/48'/1'/0'/2']tpubDExKzeN82kjsGzfmpPyfpCqr4PnqgCi1FdWyyR95pBY7eowW3wAtLTzeWj8r8HWgAvYZ9SmfLDqaJgwJs3mrTzHduLZLSM37Pcd2WQm7mqW/<0;1>/*'))
 arg --untied
-exit 0
-line mk1pps8q0pqps4gjn7uz5zrtp703htr9fzuxcljrfz4gjyd5pn0c70ewwts9g6p8dhhhnwuecfmqmqkt78pv5pdyjyxwmv9gu7kc30k2m9lnqch mk1pps8q0pp7c23kxhx8mcx6eg68v5mtu7x43uv42lz627d6lsq5xqup7yekwxhtnw6yhe6j
-line mk1ppkf8cpqpnravd7fz5zrtp70uzdefaqd9ueh6lexqc5zxsgcp2j37sjf45ncl4ewnxgdl58dtjzxwcvqnup5zm7r5mayw2vx8vxrl3ef5jhr mk1ppkf8cpp2hr4ctg8wd93lj2za4j9fydgwgvmuvmyqzmqy0gfwkeylqxtl6vjm7p0wra0s
-line mk1pp6gd0pqpj8fj7mzz5zrtp70mzn64dl26whs9h3uzc5ag0lqfsqkh38gv8ux82ntqk53fyp50z06aq9x2yp598rg8ddecrvggfax6gyrc8a8 mk1pp6gd0pptt2w8rt8w0979fd2yx8526jsw3cyyavnmz2npzzpymfp47gtmfuw6752gg69z
-line mk1pp7mkspqp3klzas7z5zrtp70jzjagj99854xmcyae7u4ngcl7rl4gyvfkzp0qf84zmfh3vtsxfdmrejq9yp0a6jvhsw4xuwg03tvx73wdtlv mk1pp7mksppp7c0qw5r3zvz6khrhwdptlmwgkmkzrvsa4kxsk5u7tmw6qrx7nr32v30h8rkj
-line mk1ppvsmwpqpndqfes7z5zrtp7036ds3qrdxfj7f2ccqtfj3ns9rckpsgxm9vq270h367cegv7wr0paxsq2fupv2f8zd2nsj993mharq3nznwdf mk1ppvsmwppzwdlt66kn0va7l5sjw30n4nhd9hhq3damz2j6r2y8djrdeu5cvpvnzjtpkrfy
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
-set 237: bundle; all of wallet two; bundle
+set 237: bundle; all of wallet two; bundle: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(thresh(1,pk([c7d637c9/48'/1'/2'/2']tpubDE8yNJcDtsoouzKTKaeFfFHHPN4vcKTh9YmrAQdhc8Na5z6NHnUzKhNXHhNTF24hB87oKgFRvbXu924dMAERzn851RQkB5HKrzesd9czUvG/<0;1>/*),s:pk([37c25777/48'/1'/2'/2']tpubDFjeCnKbaNjQYcvMoB3qU8QRRJ4wfuu2fsh8ccymDdyrRYXEDqqP7FAareCJo8GoQicyYMQpmF6WifWiAVWV5pDubS1BZX6ByAb2A4Kf5dH/<0;1>/*),s:pk([069e0f29/48'/1'/2'/2']tpubDEfpHEsB56mj2gcvueU3iefvZdRiqAFxnfpw9LprRtEvDpoL47aMoGqmck9DoGiMZbGogBnQ5xvs77KBPcgAwnCgHSoe7vS2epi9Ha9PsoV/<0;1>/*),s:pk([9834a861/48'/1'/2'/2']tpubDF1dsYRRzgkueG683ogccEzubMU1BY56zEdwfjj82WyvrmoVn2DsXiTLdHohmL5nApnBdwjyUJmD28NFBDtRLdJ44GdiEjMgvT5sKNgbECm/<0;1>/*)))
-exit 0
-line mk1pp2tdszqpcq52340x0ravd7flcztpqyqsqygrqyqsqyg9qyqsqyg9qyqsqyqgdv8eu0ct64eapguyxp3fx6mg0029qwwcn00uasvxsetrjym mk1pp2tdszpujvwxmr64t9ehhgry6rpgnqn3pxxh6sz2q9cmdfht8qdc47ym4q9sc56q02tsdc2eqdcl6aa34gy4g3z0u79yzy6spw4xfxs9nzp mk1pp2tdszzmv9av6xg54dlgx5hvz
-line mk1ppzszezqpcq52340xvmuy4mhlcztpqyqsqygrqyqsqyg9qyqsqyg9qyqsqyqgdv8eluwv85e0mh2m9fvcmyl29y860er2sxs7dc6vwtnyrex mk1ppzszezpkqutuk7r00j6q9gn82fx9ehw5y9kpycz8ymujh7vdzuc6ahepk8ma4znh7sp0dcfvl3d6j63mjr534fff2xpg0s9ynws3tzvmsmd mk1ppzszezzqktd7q55tx4yxxu0jw
-line mk1ppa7xwzqpcq52340xvrfureflcztpqyqsqygrqyqsqyg9qyqsqyg9qyqsqyqgdv8eana7hhaeykgeqv487x0rg3ckku0jaesqhhlkrjqrrqv mk1ppa7xwzpul96xxqgchx76s7yga2ktnfzjk26h7qzerjgy7lwjj5m5s7zsqum83r4tu3ut7t6w6zp6ywxvrn5xs65nnuw77v2q4kaesykeezs mk1ppa7xwzz3n5nq97dhda4jwgyv9
-line mk1ppfnw3zqpcq52340xwvrf2rplcztpqyqsqygrqyqsqyg9qyqsqyg9qyqsqyqgdv8e7t9mgdnm20j4ft87548jxkmf7v2y97mzt03pj6z6vpe mk1ppfnw3zpp9gthlyhnulqann67vgr39885uyks8qr24fj4ryxj3n9ljxrthzwfc7wwfj88lup2qyzhu7a7zwzqv8xeffycchcx5klk69mddra mk1ppfnw3zzm52cw95652xyprfape
+arg wsh(thresh(1,pk([c7d637c9/48'/1'/2'/2']tpubDE8yNJcDtsoouzKTKaeFfFHHPN4vcKTh9YmrAQdhc8Na5z6NHnUzKhNXHhNTF24hB87oKgFRvbXu924dMAERzn851RQkB5HKrzesd9czUvG/<0;1>/*'),s:pk([37c25777/48'/1'/2'/2']tpubDFjeCnKbaNjQYcvMoB3qU8QRRJ4wfuu2fsh8ccymDdyrRYXEDqqP7FAareCJo8GoQicyYMQpmF6WifWiAVWV5pDubS1BZX6ByAb2A4Kf5dH/<0;1>/*),s:pk([069e0f29/48'/1'/2'/2']tpubDEfpHEsB56mj2gcvueU3iefvZdRiqAFxnfpw9LprRtEvDpoL47aMoGqmck9DoGiMZbGogBnQ5xvs77KBPcgAwnCgHSoe7vS2epi9Ha9PsoV/<0;1>/*),s:pk([9834a861/48'/1'/2'/2']tpubDF1dsYRRzgkueG683ogccEzubMU1BY56zEdwfjj82WyvrmoVn2DsXiTLdHohmL5nApnBdwjyUJmD28NFBDtRLdJ44GdiEjMgvT5sKNgbECm/<0;1>/*)))
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 238: restore; swapped; V1
 arg restore
@@ -7851,22 +7821,17 @@ arg mk1pp4qmfppse5f0lmhwqqnx3c6ltjd9rsz2n2s87vfwf7h7cq8xpyfn8f2hakcv6pa2gxlg6akz
 exit 1
 line error: the keys make wallet fd23d10c, and no key card names it: 5faf4 names 46161683; 710e1 names c7d0aa8a; a8369 names c7d0aa8a. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
-set 278: bundle; swapped; bundle --untied
+set 278: bundle; swapped; bundle --untied: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg wsh(sortedmulti(1,[4c0d7c73/48'/1'/0'/3']tpubDEsccQhxrDrKYiiFzraLHVbk1JgLcUvB2HVp6hgKPYjYzXMrh2UmZUCo8ZB3qaqiWucMHB9MHNfHSsxapyu3ZJQEPdaWRLXg6fFXiNnnKA9/<0;1>/*,[2a894fdc/48'/1'/0'/3']tpubDEwzyyZ11GJMnMLcyRAyswchwuzuqoUgaUpwpXBaiDdhhPpMyYeqG9pBcCcKZZVS6ZYtRNqfEAJmCNM4bJnRGdadZU1bCNcWctGYLNxM2aX/<0;1>/*,[4765690f/48'/1'/0'/3']tpubDFbLxbmGZMbWCVQkDL1cYFwPuBtY1rDoxVmHWvaQJLJZQwsRmUAwDWPa3iPLGDTnBroM9t5HKy95EicXJxF5gQBErkCZKdmftiMzuxwCz9E/<0;1>/*,[ca146667/48'/1'/0'/3']tpubDExSBKBtSrmgPUqf6By3bD1zkBBLngymFYNWpScKD8MpjTySusuVS7sUA98vSJNwjR7ammz5UNcjDAtcQ6xXPhR1FouUiA5vnxFA5kgBf5V/<0;1>/*,[bb9c0680/48'/1'/0'/3']tpubDEuu6ibAdsyZm4rRkN7puHXV5j5uf2Euyy79Czc2BGEKdGXxgmVkohioadGc7eq5s3fAtMC9LAY1iCgSqeB6e7xajdCbMErNfYVRzabihet/<0;1>/*,[4382d9e7/48'/1'/0'/3']tpubDFguvLTUT1AeXVTi33Nykie4hrNqPYstEJ5LeiegH9fecAjD9JyUmJZG4zWcA8LwuWRLHfNXqdqFp3rR3yum1kH4WLzpt2oUCygbJ9Y76qZ/<0;1>/*))
+arg wsh(sortedmulti(1,[4c0d7c73/48'/1'/0'/3']tpubDEsccQhxrDrKYiiFzraLHVbk1JgLcUvB2HVp6hgKPYjYzXMrh2UmZUCo8ZB3qaqiWucMHB9MHNfHSsxapyu3ZJQEPdaWRLXg6fFXiNnnKA9/<0h;1h>/*,[2a894fdc/48'/1'/0'/3']tpubDEwzyyZ11GJMnMLcyRAyswchwuzuqoUgaUpwpXBaiDdhhPpMyYeqG9pBcCcKZZVS6ZYtRNqfEAJmCNM4bJnRGdadZU1bCNcWctGYLNxM2aX/<0;1>/*,[4765690f/48'/1'/0'/3']tpubDFbLxbmGZMbWCVQkDL1cYFwPuBtY1rDoxVmHWvaQJLJZQwsRmUAwDWPa3iPLGDTnBroM9t5HKy95EicXJxF5gQBErkCZKdmftiMzuxwCz9E/<0;1>/*,[ca146667/48'/1'/0'/3']tpubDExSBKBtSrmgPUqf6By3bD1zkBBLngymFYNWpScKD8MpjTySusuVS7sUA98vSJNwjR7ammz5UNcjDAtcQ6xXPhR1FouUiA5vnxFA5kgBf5V/<0;1>/*,[bb9c0680/48'/1'/0'/3']tpubDEuu6ibAdsyZm4rRkN7puHXV5j5uf2Euyy79Czc2BGEKdGXxgmVkohioadGc7eq5s3fAtMC9LAY1iCgSqeB6e7xajdCbMErNfYVRzabihet/<0;1>/*,[4382d9e7/48'/1'/0'/3']tpubDFguvLTUT1AeXVTi33Nykie4hrNqPYstEJ5LeiegH9fecAjD9JyUmJZG4zWcA8LwuWRLHfNXqdqFp3rR3yum1kH4WLzpt2oUCygbJ9Y76qZ/<0;1>/*))
 arg --untied
-exit 0
-line mk1pp9hzepqp3xq6lrnlcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8e7pceygwrlfaazwp7dd6p5xzyn34srck5zw8ckdd286fzzfppelc mk1pp9hzepp7004k7jkvjxhnsvkm34y6scz87q3afdy8pm3weljelmfv657x67plequgphzkhujd46ysj6fss8jm3v43qqucuwt5zpggzr99
-line mk1ppyc9dpqps4gjn7ulcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8e7xavv4yqxnj5ezah3tcx87kqweyp8uhs3mn2nklnp9el48rgdu4 mk1ppyc9dpphvkm2j2rllczyu367vpsylsrvp26a6r84gtr6n4p4wmyl8tfstt9yadg0v8ygfcnrczsk0htzm6zvzkcayzv2ejc6yg3a6z5k
-line mk1pp6n2lpqp3rk26g0lcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8eljklyveafmua5c06vujmkvyks7rgrvtl9zmctl878dk6n5gyu7g mk1pp6n2lppt2jutqsumgfuhl9jzzz593grvtkdkl8muzqa4dkfctxhtlq0yyzxhztxulckgh3rm0v7thfk4n4df40cvvwky3u0najlhvwz0
-line mk1ppjpmppqpn9pgen8lcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8e78dkrcqffy02yku0egjzd90fx9zuzpfygnpkftzhde6aqumstel mk1ppjpmppp3v23lugyh4plspa87y65ztqrkawfhfwmzd9x4yy4gsyv7j9d68ng0gszrazxa532669rnjxhs3kfqasj6ce4ag3xa2h7w90q4
-line mk1pp4k4qpqpjaecp5qlcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8e7yws3eg97wxza49d3mqc39hxvnt3wc5g9fnj8gg45r8tyf6lmvh mk1pp4k4qpp8qzwk2956hmgpjz0k4rmgfsz6m9jvst6jwmtqq34qr8h0clknz6jf4r9q354yx4ws4yt4hwuhh92m2sqrvk304uxtscr2j9sy
-line mk1pp532cpqp3pc9k08lcztpqyqsqygrqyqsqygpqyqsqyg8qyqsqyqgdv8ele8740r0ncs0grmlya033w659j8mtmmcjh37mhhjfzh6cajg0nj mk1pp532cpp8kfylxhgjvz4evzzr92s8wcr5g65q3dpd8376zkk46vcs5zxnt6g4uzcwjlj5wl8phn5xjthla82g4vrl5pdq7dszetpgg970
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 279: restore; one too many; X1
 arg restore
@@ -8316,19 +8281,17 @@ arg mk1pppqphppdlp6d7j82hr4ctg8wd93lj2za4j9fydgwgvmuvmyqzmqy0gfw5yqxu9h0uq3mapxh
 exit refused
 line not ok
 
-set 295: bundle; right; bundle --untied
+set 295: bundle; right; bundle --untied: a hardened step after some keys
 arg bundle
 arg --network
 arg signet
 arg --json
 arg --no-engraving-card
 arg --descriptor
-arg sh(multi(2,[ca146667/87'/1'/0']tpubDDb1SWqeJaesZGQRcHY6HcBuZmpePc84Yh8raPf1BL8c1sH9LxBKbWhNKnzQMXAcMeSjWTUt6ZJGm3cyDPWPj455N3qz2DTKVByN73eqasg/<0;1>/*,[4c0d7c73/87'/1'/0']tpubDCg7UfvzfbmdQxFjtJtErmBRnmLEAGNr5vWpwvzvUWWwe2Vd6GQ5sxr4Md57WW2FA1tguuJVk47i7Q7San2cnug4zGaRyuPiKb9PtPH7vqE/<0;1>/*,[cc2d845c/87'/1'/0']tpubDCHRYg75NkNCTLQv2xaPuV4oUodNBv8kbdRgbHVaeqNhdUQyS8jDSYWG4QgrQVd1KBztuXH7xXpUwMCpw2FW1LHX51e8c3jtrCuMVbS5zDg/<0;1>/*))
+arg sh(multi(2,[ca146667/87'/1'/0']tpubDDb1SWqeJaesZGQRcHY6HcBuZmpePc84Yh8raPf1BL8c1sH9LxBKbWhNKnzQMXAcMeSjWTUt6ZJGm3cyDPWPj455N3qz2DTKVByN73eqasg/<0h;1h>/*,[4c0d7c73/87'/1'/0']tpubDCg7UfvzfbmdQxFjtJtErmBRnmLEAGNr5vWpwvzvUWWwe2Vd6GQ5sxr4Md57WW2FA1tguuJVk47i7Q7San2cnug4zGaRyuPiKb9PtPH7vqE/<0;1>/*,[cc2d845c/87'/1'/0']tpubDCHRYg75NkNCTLQv2xaPuV4oUodNBv8kbdRgbHVaeqNhdUQyS8jDSYWG4QgrQVd1KBztuXH7xXpUwMCpw2FW1LHX51e8c3jtrCuMVbS5zDg/<0;1>/*))
 arg --untied
-exit 0
-line mk1pprtdfpqpn9pgen8zuzrtp706j94tdzmt07jpdxzzezdm95spsc2fmdgz2mkzgydnygjpkk2she5qkykkqpe7hlc7sc6kz5j0q0kttlaps0y mk1pprtdfpp9znjk9h3qf40k0rqa82zty2qs7uge6355rgnf9gjesdd4xwqy6fzw0p7g3s7p
-line mk1ppjuk0pqp3xq6lrnzuzrtp70tpm5tmf73axpnfgnkj92laqs2dmhjcjr6j2txzaqwrqxh0pz8gf9enpm3ypsqsgsu0d374ncsj4njplkz4rn mk1ppjuk0pp9pwll2nkf78mxlzgygcxgmvn3wjxjr08apqcdus0t6tjel2fmxkc2ufj67pux
-line mk1pp7yg5pqpnxzmpzuzuzrtp70yvldyf6hdmp0se6jpz5l3nqnldusprvthr60djh2g4mur5mq4y2ssy4lmcpsyhdglekfzwelu5tnju6uezey mk1pp7yg5pp0txq9k3tu2gf6tn3ec4cvjz7vqqsthum4mjmpvrp2mc3znwgn7gfh3dmxslvd
+exit 2
+line error: no cards made: this wallet has a hardened step after a key (as in /*h), so its addresses cannot be worked out from the public keys that cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use cards, make a wallet whose keys end in /<0;1>/*
 
 set 296: restore; all of wallet two; V1
 arg restore

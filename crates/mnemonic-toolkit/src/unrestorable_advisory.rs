@@ -3,7 +3,9 @@
 //!
 //! `bundle` and `import-wallet` engrave a wire-faithful md1 card for the
 //! descriptor shapes that `restore --md1` then REFUSES (loudly — the card stays a
-//! faithful backup, but mechanical watch-only reconstruction is unavailable):
+//! faithful backup, but mechanical watch-only reconstruction is unavailable).
+//! Shape 2 gets no card at all (`synthesize::refuse_hardened_step`); its line is
+//! for `import-wallet` without `--json`, which only shows the wallet:
 //!   1. (no advisory: REFUSED) `sortedmulti()` inside a combinator (not the sole
 //!      child of `wsh`/`sh`). No card is made of it since md-codec 0.52.0
 //!      (`synthesize::authoring_check`, on `tree_has_sortedmulti_in_combinator`);
@@ -75,9 +77,8 @@ impl UnrestorableAdvisory {
             UnrestorableShape::HardenedWildcard => "advisory: restore --md1 cannot reconstruct \
                 this descriptor — it uses a hardened use-site path (`/*h` wildcard or a hardened \
                 multipath alternative, baseline or per-cosigner), from which watch-only addresses \
-                cannot be derived and which would silently render an unhardened path. The engraved \
-                card is a faithful backup; keep the full descriptor to restore. Tracked: \
-                restore-md1-per-key-use-site-and-hardened-wildcard"
+                cannot be derived. No cards can be made of this wallet: keep its seeds and its \
+                descriptor text"
                 .to_string(),
             UnrestorableShape::TaprootUseSiteOverride => "advisory: restore --md1 cannot \
                 reconstruct this descriptor — it is a taproot policy carrying per-cosigner \
@@ -104,9 +105,10 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
     // refuses. (Non-taproot, non-hardened use-site overrides are now restorable
     // — no advisory for them.)
     if md_codec::to_miniscript::has_hardened_use_site(desc) {
-        out.push(UnrestorableAdvisory {
+        // Alone: the other shapes' texts call the engraved card a backup.
+        return vec![UnrestorableAdvisory {
             shape: UnrestorableShape::HardenedWildcard,
-        });
+        }];
     }
     // P2.4 (#26): fire IFF restore REFUSES — i.e. a taproot override card OUTSIDE
     // the restorable subset (`sortedmulti_a` leaf / non-NUMS trunk / hardened).

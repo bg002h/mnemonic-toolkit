@@ -72,7 +72,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b2
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# 2c9500c0 is a commit of the branch feat/wallet-tie, not released yet (`compute_wallet_tie`); the pin moves to the
+# 36e456fe is a commit of the branch feat/wallet-tie-read, not released yet (`compute_wallet_tie`); the pin moves to the
 # release commit when there is one.
 # 5be95b04 was the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
 # read (MultisigKeyCount, 0.53.0), and two wallet-tie error variants; the error matches classify all three.
@@ -88,7 +88,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b2
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "2c9500c0c32a56c7d48fc4ebce465757e761b672" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "36e456fe01b0585cebf41516bbc9140398be23cf" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC

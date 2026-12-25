@@ -33,7 +33,8 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn deprecated_render_doctests_share_the_checked_call() {
-    let source = include_str!("encode.rs");
+    // A Windows checkout can hold `encode.rs` with CRLF line ends.
+    let source = include_str!("encode.rs").replace("\r\n", "\n");
     let doc = source
         .split_once("/// Calling it is a `deprecated` warning:")
         .unwrap();
