@@ -465,6 +465,7 @@ fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_purge_block() {
         assert!(out.is_empty());
         assert!(!err.contains(e.as_str()), "{err}");
         assert!(err.contains("elided `mt1` chunk"), "{err}");
+        assert!(err.contains("whole set"), "{err}");
         assert!(err.contains("TO PURGE"), "{err}");
     }
 }

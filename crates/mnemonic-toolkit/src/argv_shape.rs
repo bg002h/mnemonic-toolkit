@@ -411,7 +411,7 @@ pub(crate) fn purge_block(surface: &str) -> String {
 /// §3.2 item 3's hint, for a value the toolkit will not print back.
 pub(crate) const ELIDED_HINT: &str = "if this is an elided `mt1` chunk, it is bearer and is now in your shell \
 history: purge it (recipe below) and use `mnemonic repair --mt1 < FILE`; if it is a damaged md1 or mk1 \
-string whose `1` was lost or read as `l`, pass it as `--md1 -` or `--mk1 -` with `--max-indel 1`";
+string whose `1` was lost or read as `l`, pass the whole set as `--md1 -` or `--mk1 -` with `--max-indel 1`";
 
 /// The hint line, and the purge block when `t` reads as an elided `mt1` chunk
 /// (or `force_purge`). Empty when neither applies.
