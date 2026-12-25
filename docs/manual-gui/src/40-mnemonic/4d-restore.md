@@ -473,9 +473,9 @@ value (FOLLOWUP `gui-restore-origin-repeating`).
 (#28) Expected `WalletPolicyId` hex prefix for template-completion
 (single-sig phase 1 **and** multisig phase 2 id-search). Restore
 recomputes the id from the completed, fully-keyed wallet and matches
-its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length
-prefix (an advisory warns when shorter than 4 bytes — a collision
-footgun). For multisig the prefix must be **strong** (sized to the
+its leading bytes; a **mismatch refuses loudly** (exit 1). Single-sig
+restore refuses prefixes shorter than 4 bytes (8 hex characters) before
+comparison (exit 8). For multisig the prefix must be **strong** (sized to the
 realized search space) or the search refuses an ambiguous match. Checked
 under `--origin` too (the id covers the origin used). On a restore with no
 keyless template `md1` the flag is refused (usage error, exit 64). The GUI renders this as a Text

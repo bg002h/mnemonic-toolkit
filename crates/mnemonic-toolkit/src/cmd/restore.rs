@@ -161,11 +161,9 @@ pub struct RestoreArgs {
     /// #28 phase 1 — expected `WalletPolicyId` (hex prefix) for single-sig
     /// template-completion. Restore recomputes the `WalletPolicyId` from the
     /// completed, fully-keyed, explicit-origin wallet and matches its leading
-    /// bytes against this prefix; a MISMATCH refuses loudly (exit 1). Any-length
-    /// prefix; an advisory warns when shorter than 4 bytes (8 hex chars) — a
-    /// collision footgun — but does NOT enforce it (the printed convenience
-    /// prefix is 4 bytes). The value the `bundle --md1-form=template` advisory
-    /// printed on stderr.
+    /// bytes against this prefix; a MISMATCH refuses loudly (exit 1).
+    /// Single-sig requires at least 4 bytes (8 hex characters), as printed by
+    /// bundle. A shorter prefix is refused (exit 8).
     #[arg(long = "expect-wallet-id")]
     pub expect_wallet_id: Option<String>,
 
@@ -1722,15 +1720,10 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     // (`slot.path`), so it is checked under `--origin` too (codex-tk-wallet-id).
     if let Some(prefix_hex) = args.expect_wallet_id.as_deref() {
         let prefix = decode_wallet_id_prefix(prefix_hex)?;
-        if prefix.len() < 4 {
-            writeln!(
-                stderr,
-                "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 bytes is \
-                 recommended (a short prefix is a collision footgun).",
-                prefix.len()
-            )
-            .map_err(ToolkitError::Io)?;
-        }
+        // One candidate. Apply the same 32-bit minimum as a one-candidate search
+        // without changing the shared decoder or multisig enumeration.
+        mnemonic_toolkit::permutation_search::validate_prefix_strength(prefix.len(), 1)
+            .map_err(|_| refused("restore: single-sig --expect-wallet-id needs at least 4 bytes (8 hex characters). Check the wallet ID recorded at bundle time."))?;
         let id = crate::synthesize::wallet_policy_id_for_singlesig(template, &slot)?;
         let id_bytes = id.as_bytes();
         if id_bytes.len() < prefix.len() || id_bytes[..prefix.len()] != prefix[..] {

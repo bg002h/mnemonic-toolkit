@@ -584,11 +584,8 @@ from "that mode proves nothing" to "that mode proves a match, not uniqueness".
   message must say that `restore` enumerates and that a *verifier* requires a
   decisive id, or it reads as a bug.
 - **Do NOT put the floor in `decode_wallet_id_prefix`** (R0 M5). The **single-sig**
-  template path (`restore.rs:1010-1053`) accepts any prefix length with only an
-  advisory below 4 bytes and never calls `validate_prefix_strength` (verified:
-  zero occurrences in `restore.rs:900-1100`). Implementing the new floor in the
-  shared decoder would silently change single-sig behaviour too. Keep it in
-  `validate_prefix_strength`, on the multisig path.
+  template path separately calls `validate_prefix_strength` with one candidate
+  (four bytes minimum, exit 8 below it). Multisig retains its own search and enumeration rules.
 - **`search_reference` — the determinism oracle — MUST be extended too
   (L15; graded Minor by the lens, raised to Important here).**
   `permutation_search.rs:1470` is the stated oracle the parallel `search` must
