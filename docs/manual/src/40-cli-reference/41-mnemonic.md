@@ -3060,6 +3060,8 @@ required to reconstruct (for K-of-N use SLIP-39, planned for v0.13.0).
 sizes are toolkit-only extensions; Coldcard hardware cannot round-trip
 those two sizes.
 
+**Keep the passphrase separately.** Seed XOR restores the seed words. If you used a BIP-39 passphrase, you also need that exact passphrase to recover the same wallet. Verify the recovered wallet before relying on the shares.
+
 **Security caveat:** Seed XOR has no authentication tag. Substitution of
 a wrong-but-valid-BIP-39 share is mathematically undetectable — the
 recovered phrase will validate but derive the wrong wallet. Verify the
