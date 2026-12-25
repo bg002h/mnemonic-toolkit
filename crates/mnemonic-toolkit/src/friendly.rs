@@ -49,7 +49,6 @@ pub(crate) fn bip39_why(e: &bip39::Error) -> String {
 pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     match e {
         BitcoinErrorKind::Bip32(b) => format!("BIP-32 error: {}", b),
-        BitcoinErrorKind::FingerprintParse(s) => format!("--master-fingerprint parse error: {}", s),
     }
 }
 
@@ -1425,22 +1424,12 @@ mod tests {
     #[test]
     fn bitcoin_all_arms_render_prose() {
         use crate::error::BitcoinErrorKind as B;
-        // friendly_bitcoin has no uniform codec tag across arms: only the Bip32
-        // arm carries "BIP-32"; FingerprintParse carries the flag name.
-        // The tag is folded into the per-row needle accordingly.
-        let rows: [(B, &str, &str); 2] = [
-            (
-                // A UNIT bip32 variant — avoids wrapper variants with payloads.
-                B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
-                "BIP-32",
-                "Bip32",
-            ),
-            (
-                B::FingerprintParse("bad hex".into()),
-                "--master-fingerprint",
-                "FingerprintParse",
-            ),
-        ];
+        let rows: [(B, &str, &str); 1] = [(
+            // A UNIT bip32 variant — avoids wrapper variants with payloads.
+            B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
+            "BIP-32",
+            "Bip32",
+        )];
         for (e, needle, variant) in rows {
             let m = friendly_bitcoin(&e);
             assert!(m.contains(needle), "expected {needle:?} for {variant}: {m}");

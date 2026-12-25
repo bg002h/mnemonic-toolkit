@@ -90,18 +90,6 @@ pub enum ToolkitError {
     /// a (from, to) pair as cryptographically unrecoverable, sibling-pivot,
     /// or otherwise invalid. Exit 2.
     ConvertRefusal(String),
-    /// SPEC §6.2 v0.2 cosigner-spec parse error
-    /// (`--cosigner=<xpub>:<fp>:<path>`). Exit 2.
-    #[allow(dead_code)]
-    CosignerSpec {
-        cosigner_idx: usize,
-        message: String,
-    },
-    /// SPEC §6.2 v0.2 cosigners-file (JSON) parse error. Exit 2.
-    #[allow(dead_code)]
-    CosignersFile {
-        message: String,
-    },
     /// v0.36.0 `mnemonic decode-address` — the supplied string is not a valid
     /// Bitcoin address (bad prefix/HRP/checksum). Exit 2. Public-data utility,
     /// no secrets.
@@ -500,7 +488,6 @@ impl From<crate::repair::RepairError> for ToolkitError {
 #[derive(Debug)]
 pub enum BitcoinErrorKind {
     Bip32(bitcoin::bip32::Error),
-    FingerprintParse(String),
 }
 
 /// ms-codec errors by the exit-code spec's §3 tests. `ReservedTagNotEmittedInV01`
@@ -684,8 +671,6 @@ impl ToolkitError {
             ToolkitError::BundleMismatch { .. } => INTERNAL,
             ToolkitError::CompareCost(e) => e.exit_code(),
             ToolkitError::ConvertRefusal(_) => INVALID,
-            ToolkitError::CosignerSpec { .. } => INVALID,
-            ToolkitError::CosignersFile { .. } => INVALID,
             ToolkitError::DecodeAddress(_) => INVALID,
             // `--length` is a SETTING (the output's size), judged from argv.
             ToolkitError::DeriveChildLengthNotApplicable => USAGE,
@@ -787,8 +772,6 @@ impl ToolkitError {
             ToolkitError::BundleMismatch { .. } => "BundleMismatch",
             ToolkitError::CompareCost(_) => "CompareCost",
             ToolkitError::ConvertRefusal(_) => "ConvertRefusal",
-            ToolkitError::CosignerSpec { .. } => "CosignerSpec",
-            ToolkitError::CosignersFile { .. } => "CosignersFile",
             ToolkitError::DecodeAddress(_) => "DecodeAddress",
             ToolkitError::DeriveChildLengthNotApplicable => "DeriveChildLengthNotApplicable",
             ToolkitError::DeriveChildLengthOutOfRange { .. } => "DeriveChildLengthOutOfRange",
@@ -906,13 +889,6 @@ impl ToolkitError {
             }
             ToolkitError::CompareCost(e) => format!("{e}"),
             ToolkitError::ConvertRefusal(m) => m.clone(),
-            ToolkitError::CosignerSpec {
-                cosigner_idx,
-                message,
-            } => format!("--cosigner[{}]: {}", cosigner_idx, message),
-            ToolkitError::CosignersFile { message } => {
-                format!("--cosigners-file: {}", message)
-            }
             ToolkitError::DecodeAddress(m) => format!("decode-address: {m}"),
             ToolkitError::DeriveChildLengthNotApplicable => {
                 "--length not applicable for --application <hd-seed|xprv> (output is fixed-size)"
@@ -1131,9 +1107,6 @@ impl ToolkitError {
         match self {
             ToolkitError::Bip388Distinctness { i, j } => Some(json!({ "i": i, "j": j })),
             ToolkitError::BundleMismatch { card, .. } => Some(json!({ "card": card })),
-            ToolkitError::CosignerSpec { cosigner_idx, .. } => Some(json!({
-                "cosigner_idx": cosigner_idx,
-            })),
             ToolkitError::FutureFormat { source, detail } => Some(json!({
                 "source": source,
                 "detail": detail,
@@ -1301,7 +1274,9 @@ mod tests {
             (ToolkitError::Bip388Distinctness { i: 0, j: 1 }, INVALID),
             (ToolkitError::Bip388VerifyDistinctness, INVALID),
             (
-                ToolkitError::Bitcoin(BitcoinErrorKind::FingerprintParse("zz".into())),
+                ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(
+                    bitcoin::bip32::Error::CannotDeriveFromHardenedKey,
+                )),
                 INVALID,
             ),
             (ToolkitError::BsmsMacMismatch { token_len_hex: 16 }, NO),
@@ -1344,19 +1319,6 @@ mod tests {
                 REFUSED,
             ),
             (ToolkitError::ConvertRefusal("x".into()), INVALID),
-            (
-                ToolkitError::CosignerSpec {
-                    cosigner_idx: 0,
-                    message: "x".into(),
-                },
-                INVALID,
-            ),
-            (
-                ToolkitError::CosignersFile {
-                    message: "x".into(),
-                },
-                INVALID,
-            ),
             (ToolkitError::DecodeAddress("x".into()), INVALID),
             (ToolkitError::DeriveChildLengthNotApplicable, USAGE),
             (
@@ -1640,62 +1602,60 @@ mod tests {
             ToolkitError::BundleMismatch { .. } => 11,
             ToolkitError::CompareCost(_) => 12,
             ToolkitError::ConvertRefusal(_) => 13,
-            ToolkitError::CosignerSpec { .. } => 14,
-            ToolkitError::CosignersFile { .. } => 15,
-            ToolkitError::DecodeAddress(_) => 16,
-            ToolkitError::DeriveChildLengthNotApplicable => 17,
-            ToolkitError::DeriveChildLengthOutOfRange { .. } => 18,
-            ToolkitError::DeriveChildUnsupportedApp => 19,
-            ToolkitError::DescriptorParse(_) => 20,
-            ToolkitError::DescriptorReparseFailed { .. } => 21,
-            ToolkitError::EnvVarMissing { .. } => 22,
-            ToolkitError::ExportWalletMissingFields { .. } => 23,
-            ToolkitError::ExportWalletSecretInput => 24,
-            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 25,
-            ToolkitError::FutureFormat { .. } => 26,
-            ToolkitError::HrpMismatch { .. } => 27,
-            ToolkitError::ImportWalletAmbiguousFormat(_) => 28,
-            ToolkitError::ImportWalletFormatMismatch { .. } => 29,
-            ToolkitError::ImportWalletParse(_) => 30,
-            ToolkitError::ImportWalletSeedMismatch { .. } => 31,
-            ToolkitError::ImportWalletWatchOnlyViolation(_) => 32,
-            ToolkitError::ImportWalletXprvForbidden => 33,
-            ToolkitError::Internal(_) => 34,
-            ToolkitError::Io(_) => 35,
-            ToolkitError::IoFailure(_) => 36,
-            ToolkitError::Md1CardNotADescriptor { .. } => 37,
-            ToolkitError::MdCodec(_) => 38,
-            ToolkitError::MkCodec(_) => 39,
+            ToolkitError::DecodeAddress(_) => 14,
+            ToolkitError::DeriveChildLengthNotApplicable => 15,
+            ToolkitError::DeriveChildLengthOutOfRange { .. } => 16,
+            ToolkitError::DeriveChildUnsupportedApp => 17,
+            ToolkitError::DescriptorParse(_) => 18,
+            ToolkitError::DescriptorReparseFailed { .. } => 19,
+            ToolkitError::EnvVarMissing { .. } => 20,
+            ToolkitError::ExportWalletMissingFields { .. } => 21,
+            ToolkitError::ExportWalletSecretInput => 22,
+            ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => 23,
+            ToolkitError::FutureFormat { .. } => 24,
+            ToolkitError::HrpMismatch { .. } => 25,
+            ToolkitError::ImportWalletAmbiguousFormat(_) => 26,
+            ToolkitError::ImportWalletFormatMismatch { .. } => 27,
+            ToolkitError::ImportWalletParse(_) => 28,
+            ToolkitError::ImportWalletSeedMismatch { .. } => 29,
+            ToolkitError::ImportWalletWatchOnlyViolation(_) => 30,
+            ToolkitError::ImportWalletXprvForbidden => 31,
+            ToolkitError::Internal(_) => 32,
+            ToolkitError::Io(_) => 33,
+            ToolkitError::IoFailure(_) => 34,
+            ToolkitError::Md1CardNotADescriptor { .. } => 35,
+            ToolkitError::MdCodec(_) => 36,
+            ToolkitError::MkCodec(_) => 37,
             // Same class as `MkCodec`; the table row is below.
-            ToolkitError::MkCodecMint { .. } => 65,
-            ToolkitError::ModeInputViolation { .. } => 40,
-            ToolkitError::ModeViolation { .. } => 41,
-            ToolkitError::MsCodec(_) => 42,
-            ToolkitError::MultisigConfig { .. } => 43,
-            ToolkitError::NetworkRule { .. } => 44,
-            ToolkitError::NostrKeyParse(_) => 45,
-            ToolkitError::PassphraseMismatch(_) => 46,
-            ToolkitError::PhraseFileExists { .. } => 47,
-            ToolkitError::Refused(_) => 48,
-            ToolkitError::Render(_) => 49,
-            ToolkitError::Repair(_) => 50,
-            ToolkitError::RepairShortCircuit { .. } => 51,
-            ToolkitError::RestoreMismatch { .. } => 52,
-            ToolkitError::SilentPayment(_) => 53,
-            ToolkitError::SlotInputViolation { .. } => 54,
-            ToolkitError::TemplateFormUnsupportedShape { .. } => 55,
-            ToolkitError::UnknownHrp { .. } => 56,
-            ToolkitError::Usage(_) => 57,
-            ToolkitError::VerifyMessage(_) => 58,
-            ToolkitError::VerifyNonce(_) => 59,
-            ToolkitError::WordCard(_) => 60,
-            ToolkitError::XpubSearchNoMatch { .. } => 61,
-            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 62,
-            ToolkitError::XpubSearchRefusal(_) => 63,
-            ToolkitError::XpubSearchUnverified { .. } => 64,
+            ToolkitError::MkCodecMint { .. } => 63,
+            ToolkitError::ModeInputViolation { .. } => 38,
+            ToolkitError::ModeViolation { .. } => 39,
+            ToolkitError::MsCodec(_) => 40,
+            ToolkitError::MultisigConfig { .. } => 41,
+            ToolkitError::NetworkRule { .. } => 42,
+            ToolkitError::NostrKeyParse(_) => 43,
+            ToolkitError::PassphraseMismatch(_) => 44,
+            ToolkitError::PhraseFileExists { .. } => 45,
+            ToolkitError::Refused(_) => 46,
+            ToolkitError::Render(_) => 47,
+            ToolkitError::Repair(_) => 48,
+            ToolkitError::RepairShortCircuit { .. } => 49,
+            ToolkitError::RestoreMismatch { .. } => 50,
+            ToolkitError::SilentPayment(_) => 51,
+            ToolkitError::SlotInputViolation { .. } => 52,
+            ToolkitError::TemplateFormUnsupportedShape { .. } => 53,
+            ToolkitError::UnknownHrp { .. } => 54,
+            ToolkitError::Usage(_) => 55,
+            ToolkitError::VerifyMessage(_) => 56,
+            ToolkitError::VerifyNonce(_) => 57,
+            ToolkitError::WordCard(_) => 58,
+            ToolkitError::XpubSearchNoMatch { .. } => 59,
+            ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 60,
+            ToolkitError::XpubSearchRefusal(_) => 61,
+            ToolkitError::XpubSearchUnverified { .. } => 62,
         }
     }
-    const VARIANT_COUNT: usize = 66;
+    const VARIANT_COUNT: usize = 64;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {
@@ -2109,21 +2069,6 @@ mod tests {
         };
         assert_eq!(e.exit_code(), 2);
         assert_eq!(e.kind(), "MultisigConfig");
-
-        let e = ToolkitError::CosignerSpec {
-            cosigner_idx: 2,
-            message: "fingerprint required".into(),
-        };
-        assert_eq!(e.exit_code(), 2);
-        assert_eq!(e.kind(), "CosignerSpec");
-        let det = e.details().unwrap();
-        assert_eq!(det["cosigner_idx"], 2);
-
-        let e = ToolkitError::CosignersFile {
-            message: "json parse error".into(),
-        };
-        assert_eq!(e.exit_code(), 2);
-        assert_eq!(e.kind(), "CosignersFile");
     }
 
     #[test]
