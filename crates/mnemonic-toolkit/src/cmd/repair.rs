@@ -1624,6 +1624,17 @@ fn emit_indel_json<W: Write>(
 mod tests {
     use super::*;
 
+    #[test]
+    fn two_whole_ms1_lengths_stay_separate() {
+        // A combined length of 125 is also valid. Length alone must not join them.
+        let cards = vec!["a".repeat(62), "b".repeat(63)];
+        assert_eq!(join_wrapped_ms1(cards.clone()), cards);
+        assert_eq!(
+            join_wrapped_ms1(vec!["a".repeat(31), "a".repeat(31)]),
+            ["a".repeat(62)]
+        );
+    }
+
     /// The Ambiguous CLI exit path is cryptographically unreachable with real
     /// vectors (~2⁻⁶⁵ checksum collision), so this unit test is the canonical
     /// coverage for the multi-candidate emit helpers. Hand-build a 2-candidate
