@@ -77,7 +77,7 @@ pass. An ms1 or md1 card is not repaired by `verify-bundle`: even one
 wrong character prints `ms1_decode: fail` (or `md1_decode: fail`),
 `result: mismatch` and exit status 2. In every case `verify-bundle` never
 prints the position of a wrong character; run `mnemonic repair --mk1`,
-`--ms1` or `--md1` on the card, whose report names each one (up to four),
+`--ms1 -` or `--md1` on the card, whose report names each one (up to four),
 for instance `1 correction at position 37: 'q' -> 't'` (positions count
 from 0, after the three-character `mk1`/`ms1`/`md1` prefix). With more
 than four wrong characters even `repair` cannot help: re-read the plate

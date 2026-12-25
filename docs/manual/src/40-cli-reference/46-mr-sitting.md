@@ -90,7 +90,7 @@ After the review of the approved wallet, whose public kit assignments are listed
 
 > this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
 
-For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (SI-STOP-A) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
+For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03, or ST-END-04 once the hand-back is written) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
 
 **ST-BR-01:**
 

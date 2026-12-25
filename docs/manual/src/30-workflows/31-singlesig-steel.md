@@ -134,7 +134,7 @@ does not say where they are. If a `*_decode` sub-check fails (for instance
 `ms1_decode: fail` or `mk1_decode: fail`), the plate has wrong characters
 that `verify-bundle` did not repair (any error in ms1 or md1; more than
 four in mk1). In both cases run `mnemonic repair --mk1`/`--ms1 -`/`--md1` on
-that card (for an ms1 card, paste it on stdin, so the seed stays off the
+that card (for an ms1 card, paste it on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the
 command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
 re-stamp. A card with more than four wrong characters is beyond `mnemonic

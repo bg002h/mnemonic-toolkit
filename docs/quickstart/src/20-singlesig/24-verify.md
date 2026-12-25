@@ -74,7 +74,7 @@ substitutions or pathological pattern`. An ms1 or md1 card with even
 one wrong character is not repaired: its `*_decode` line says `fail`
 and the run exits with status 2. Run `mnemonic repair` on that card
 too (it corrects up to four wrong characters) and re-stamp. For an ms1
-card run `mnemonic repair --ms1 -` and paste the card on stdin, so the
+card run `mnemonic repair --ms1 -` and paste the card on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the
 seed stays off the command line.
 :::
 

@@ -170,11 +170,10 @@ and `encode_shares` index claim by running the suite (they would fail if they ev
 
     ### An index-`s` ms1 string is no longer sent to `ms-shares combine`
 
-    - **`convert --from ms1=`, `inspect --ms1`, `bundle`/`verify-bundle --slot @N.ms1=`, `restore --from ms1=`,
-      `silent-payment --secret`, `xpub-search`, `repair --ms1`**: an ms1 string at share index `s` (the secret itself, not a
-      distributed share) is still refused (exit 2), but the message now says so and no longer tells you to run
-      `mnemonic ms-shares combine`, which refuses that string. Before: ``use `mnemonic ms-shares combine` to
-      recombine <T> shares``. Other share indices keep that advice. (bh-tk-ms-s-index)
+    A secret share at index `s` is never sent to ms-shares combine.
+    Repair reports the reason with exit 4. For a mixed set it keeps the
+    recombine advice for distributed shares and excludes the secret share.
+    Convert, inspect and other consuming paths refuse it with exit 2.
 
 ## 7. Out of scope (filed in the author's report, not here)
 

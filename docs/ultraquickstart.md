@@ -78,7 +78,7 @@ status 16 means a damaged card was repaired to reach `result: ok`: run
 A `*_decode: fail` line names a card that could not be read: run `mnemonic
 repair` on it (it corrects up to four wrong characters; an ms1 or md1 fails
 here even with one). For an ms1 card use `mnemonic repair --ms1 -` and paste
-the card on stdin, so the seed stays off the command line. With more than
+the card on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the command line. With more than
 four, re-read the plate against the
 original bundle.
 
