@@ -15,7 +15,7 @@ All five fire during `mnemonic verify-bundle`; only the BIP-388 rule additionall
 | names this wallet | ok |
 | names others, and another card names this wallet | ok; the detail says that it is right only if its key is also used in this wallet |
 | names others, and no card names this wallet | fail |
-| names none | `status: "skipped"`, `passed: true`; the last line says that the tie was not compared |
+| names none | `not checked`: `"status": "not checked"`, `"passed": null`; the last line says that the tie was not compared |
 
 One key can stand in two wallets, and the other wallet's key card then has the right xpub, fingerprint and path. Only this row tells the two apart. `restore` gives the same verdict on the wallet that it completes, and refuses it when no card names it (exit 1; `--accept-tie-mismatch` goes on).
 

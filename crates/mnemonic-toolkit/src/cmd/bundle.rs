@@ -213,8 +213,6 @@ pub struct BundleArgs {
     pub path_exact: bool,
 }
 
-/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
-/// struct as a plain `String`; scrub it when the struct drops.
 impl BundleArgs {
     /// What the key cards of this run name.
     fn card_tie(&self) -> crate::wallet_tie::CardTie {
@@ -226,6 +224,8 @@ impl BundleArgs {
     }
 }
 
+/// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
+/// struct as a plain `String`; scrub it when the struct drops.
 impl Drop for BundleArgs {
     fn drop(&mut self) {
         crate::passphrase_input::scrub_passphrase(&mut self.passphrase);

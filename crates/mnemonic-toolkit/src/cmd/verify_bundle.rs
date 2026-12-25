@@ -139,7 +139,7 @@ pub struct VerifyBundleArgs {
     /// placed; `@N=<mk1|xpub>` assigns it explicitly. The mk1 carries each
     /// cosigner's origin. Only meaningful with `--from` + a keyless multisig
     /// template; refused otherwise. (Distinct from `--mk1`, which supplies the
-    /// engraved template STUB cards the binding check validates.)
+    /// engraved key cards, each compared with the wallet.)
     #[arg(long = "cosigner")]
     pub cosigner: Vec<String>,
 
@@ -778,8 +778,8 @@ pub fn run<W: Write, E: Write>(
     // #28 phase 1 — keyless SINGLE-SIG TEMPLATE bundle short-circuit. A
     // template-form md1 (`bundle --md1-form=template`) is keyless + single-sig +
     // canonical-origin-elided; the policy-form expected-bundle reconstruction
-    // below would never match it (different stub, no md1 pubkeys to bind). The
-    // dedicated path binds the cards via the template-id stub, then completes +
+    // below would never match it (no md1 pubkeys to compare). The
+    // dedicated path compares the cards with the template and the tie, then completes +
     // recomposes the watch-only single-sig wallet from the supplied seed
     // (`--slot @0.<secret>=` + `--account`/`--origin`). Escapes before the
     // template/descriptor dispatch (a template bundle may omit `--scheme`).
@@ -1044,8 +1044,8 @@ pub fn run<W: Write, E: Write>(
 ///  1. derive the type from the md1 tree, resolve the seed slot
 ///     (`--slot @0.<secret>=`) to the keyed xpub (+ `--account`/`--origin`);
 ///  2. re-synthesize the EXPECTED bundle in TEMPLATE form and compare the
-///     supplied md1/mk1/ms1 against it — this binds the cards via the
-///     template-id stub (a card swap or policy/template cross-mix fails);
+///     supplied md1/mk1/ms1 against it — a card swap or a
+///     policy/template cross-mix fails;
 ///  3. recompose the concrete watch-only single-sig wallet (descriptor +
 ///     first-receive) and print it;
 ///  4. honor `--expect-wallet-id` (D7 recompute-and-match).

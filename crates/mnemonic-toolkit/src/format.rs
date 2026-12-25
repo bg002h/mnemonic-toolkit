@@ -244,22 +244,14 @@ impl VerifyCheck {
         self.passed && reason.starts_with("skipped: ")
     }
 
-    /// A row `mk1_wallet_tie` on a tie that was not compared.
-    /// SPEC_mk1_optional_wallet_tie 5.5 gives it its own form: `skipped` for `not
-    /// checked`, since no text of a card that names no wallet may hold the word
-    /// "checked", and `"passed": true` in the JSON. The last line of the run
-    /// counts such rows.
-    fn is_skipped_tie(&self) -> bool {
-        crate::wallet_tie::is_skipped_tie(self)
-    }
-
     /// What the check answered: nothing when it did not run.
     fn answer(&self) -> Option<bool> {
-        (!self.is_skipped() || self.is_skipped_tie()).then_some(self.passed)
+        (!self.is_skipped()).then_some(self.passed)
     }
 
     /// The row in the JSON of the template modes, which leaves the compared
-    /// strings out.
+    /// strings out. A wallet tie that was not compared gives its reason in
+    /// `decode_error`, as it does beside an `md1` with keys.
     pub fn short_json(&self) -> serde_json::Value {
         let mut row = serde_json::json!({
             "name": self.name,
@@ -267,17 +259,15 @@ impl VerifyCheck {
             "status": self.status(),
             "detail": self.detail,
         });
-        if self.is_skipped_tie() {
+        if crate::wallet_tie::is_skipped_tie(self) {
             row["decode_error"] = self.decode_error.as_deref().into();
         }
         row
     }
 
-    /// `ok`, `fail`, or `not checked` for a check that did not run (`skipped` in
-    /// the rows on wallet ties).
+    /// `ok`, `fail`, or `not checked` for a check that did not run.
     pub fn status(&self) -> &'static str {
         match (self.is_skipped(), self.passed) {
-            (true, _) if self.is_skipped_tie() => "skipped",
             (true, _) => "not checked",
             (false, true) => "ok",
             (false, false) => "fail",
@@ -288,7 +278,6 @@ impl VerifyCheck {
     pub fn line(&self) -> String {
         let detail = self.detail.strip_prefix("skipped: ");
         match (self.is_skipped(), detail.unwrap_or(&self.detail)) {
-            (true, why) if self.is_skipped_tie() => format!("{}: skipped {why}", self.name),
             (true, why) => format!("{}: not checked: {why}", self.name),
             (false, "") => format!("{}: {}", self.name, self.status()),
             (false, _) => format!("{}: {} {}", self.name, self.status(), self.detail),

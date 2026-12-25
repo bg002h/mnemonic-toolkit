@@ -37,9 +37,9 @@ for i in range(O.MASTERS): O.PHRASES[i] = phrase(i)
 master = lambda name: int(name.split(":")[0])
 
 V3 = "warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it."
-V2_END = "A card of another wallet may be among them. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first address before you trust it."
-V2_PLACED = "A card of another wallet may be among them, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first address before you trust it."
-V2_ORDERS = "A card of another wallet may be among them, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first address before you trust it."
+V2_END = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
+V2_PLACED = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
+V2_ORDERS = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it."
 NO_TARGET = "error: supply a recorded --expect-wallet-id, a --search-address, or explicit --cosigner @N= assignments~"
 WITHOUT = {True: "warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~", False: "warning: restore builds the wallet from the keys given WITHOUT verifying~"}
 
@@ -64,8 +64,8 @@ def judged(p, cards, placed, accept, target):
         doubt = any(c.ties and T not in c.ties for c in cards)
         return ("V1, a card of another wallet" if doubt else "V1"), 0, lines + [WITHOUT[placed]] * (doubt and not target), p
     facts = f"the keys make wallet {T}, and no key card names it: {'; '.join(c.names for c in cards)}. "
-    if target: return "V2, the target holds", 0, ["warning: " + facts + "Accepted, because this wallet has the address given with --search-address."], p
-    if accept: return "V2 accepted", 0, ["warning: " + facts + "Accepted by --accept-tie-mismatch. Compare the first address with one you know before you trust it.", WITHOUT[placed]], p
+    if target: return "V2, the target holds", 0, ["warning: " + facts + "Accepted, because this wallet has the address given with --search-address. Another wallet of these keys can share that address: compare a second one with one you know before you trust it."], p
+    if accept: return "V2 accepted", 0, ["warning: " + facts + "Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.", WITHOUT[placed]], p
     return "V2", 1, ["error: " + facts + (V2_PLACED if placed else V2_END)], None
 
 
@@ -172,7 +172,7 @@ def verify(s):
     rows, bad = [], False
     for c in cards:
         t = ", ".join(c.ties)
-        if not c.ties: rows.append("skipped the card names no wallet")
+        if not c.ties: rows.append("not checked: the card names no wallet")
         elif T in c.ties: rows.append(f"ok the card names this wallet ({T})")
         elif named: rows.append(f"ok the card names {t}; another card names this wallet ({T}). That is right only if its key is also used in {T}")
         else: rows.append(f"fail the card names {t}; this wallet is {T}"); bad = True

@@ -268,11 +268,14 @@ their own air-gapped device:
    Output is just their personal ms1 string. Each cosigner engraves
    their own red plate without the coordinator ever seeing the seed.
 
-The cross-binding still holds: each cosigner's mk1 names the wallet by its
-tie, which is made from all three keys and the script. A key that is swapped
-for an attacker's (e.g. for cosigner 2) makes another wallet with another
-tie, and `verify-bundle` says that the cards name a wallet that these keys do
-not make.
+Each cosigner's mk1 names the wallet by its tie, which is made from all three
+keys and the script, so `verify-bundle` shows a key card of another wallet
+that got among the cards. The tie is no guard against a coordinator who swaps
+a cosigner's key for another before the cards are made: those cards all name
+the wallet with the swapped key. Each cosigner therefore runs `verify-bundle`
+with the `--slot` values of step 2 made from the xpubs and fingerprints that
+the cosigners gave each other directly, not from the coordinator's list. With
+a swapped key the rows `mk1_xpub_match` and `md1_xpub_match` then fail.
 
 ## Variants
 

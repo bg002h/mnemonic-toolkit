@@ -192,21 +192,30 @@ fn facts(cards: &[&NamedCard]) -> String {
         .join("; ")
 }
 
-const V2_END: &str = "A card of another wallet may be among them. If you know that these keys \
-     belong together, add --accept-tie-mismatch, and compare the first address before you trust \
-     it.";
+/// One address does not do: `multi` and `sortedmulti` of the same keys can share
+/// it. The key of the seed is among the keys, and no card shows that it is wrong.
+const V2_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or \
+     --account is another wallet's. If you know that these keys belong together, add \
+     --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+
+/// V2's end for a wallet of one key: the card was found to hold the seed's key.
+const V2_END_ONE_KEY: &str = "A card of another wallet may be among them. If you know that these \
+     keys belong together, add --accept-tie-mismatch, and compare the first two addresses before \
+     you trust it.";
 
 /// V2's end when `--cosigner @N=` placed the cards: right cards in a wrong place
 /// make a wallet that no card names, and the flag would take it.
-const V2_END_PLACED: &str = "A card of another wallet may be among them, or --cosigner @N= puts a \
-     card in the wrong place: leave every @N= out, and restore takes the order that a key card \
-     names, if there is one. If you know that these keys belong together and that each card is in \
-     its place, add --accept-tie-mismatch, and compare the first address before you trust it.";
+const V2_END_PLACED: &str = "A card of another wallet may be among them, or the seed, its \
+     passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong \
+     place: leave every @N= out, and restore takes the order that a key card names, if there is \
+     one. If you know that these keys belong together and that each card is in its place, add \
+     --accept-tie-mismatch, and compare the first two addresses before you trust it.";
 
-const V2_ORDERS_END: &str = "A card of another wallet may be among them, or a card is in the \
-     wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet \
-     they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the \
-     first address before you trust it.";
+const V2_ORDERS_END: &str = "A card of another wallet may be among them, or the seed, its \
+     passphrase or --account is another wallet's, or a card is in the wrong place. If you know \
+     which place each card has, say it with --cosigner @N=; if the wallet they then make is still \
+     named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before \
+     you trust it.";
 
 /// V3's sentence.
 pub(crate) const NO_CARD_NAMES_ITS_WALLET: &str = "warning: no key card names its wallet, so \
@@ -240,12 +249,22 @@ pub(crate) enum Reference {
 pub(crate) enum Verdict {
     /// V1, and every card names the wallet or none: as good as a reference.
     Named,
-    /// V1 beside a card that names only other wallets, or V2 accepted.
+    /// V1 beside a card that names only other wallets.
     Doubtful,
+    /// V2 accepted. A second address is worth a look, unless the id decided.
+    Accepted { by_id: bool },
     /// V3.
     NotKnown,
     /// No key card, or a reference holds and the cards name no wallet.
     Nothing,
+}
+
+impl Verdict {
+    /// Whether the first two addresses are shown: one alone can be that of
+    /// another wallet of the same keys.
+    pub(crate) fn wants_a_second_address(&self) -> bool {
+        matches!(self, Self::NotKnown | Self::Accepted { by_id: false })
+    }
 }
 
 /// V1 to V3 on the wallet `d`, which holds every key, and the cards whose keys
@@ -285,22 +304,29 @@ pub(crate) fn verdict(
         );
         let accepted = match asked.reference {
             Some(Reference::Address) => {
-                "Accepted, because this wallet has the address given with --search-address."
+                "Accepted, because this wallet has the address given with --search-address. \
+                 Another wallet of these keys can share that address: compare a second one with \
+                 one you know before you trust it."
             }
             Some(Reference::WalletId) => {
                 "Accepted, because this wallet has the id given with --expect-wallet-id."
             }
             None if asked.accept => {
-                "Accepted by --accept-tie-mismatch. Compare the first address with one you know \
-                 before you trust it."
+                "Accepted by --accept-tie-mismatch. Compare the first two addresses with ones \
+                 you know before you trust it."
             }
             None => {
-                let end = if asked.placed { V2_END_PLACED } else { V2_END };
+                let end = match asked {
+                    Asked { one_key: true, .. } => V2_END_ONE_KEY,
+                    Asked { placed: true, .. } => V2_END_PLACED,
+                    _ => V2_END,
+                };
                 return Err(ToolkitError::WalletTieMismatch(format!("{said} {end}")));
             }
         };
+        let by_id = asked.reference == Some(Reference::WalletId);
         return Ok((
-            Verdict::Doubtful,
+            Verdict::Accepted { by_id },
             vec![format!("warning: {said} {accepted}")],
         ));
     }

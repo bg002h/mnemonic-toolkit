@@ -4,7 +4,7 @@
 //! the sibling-codec public APIs and emits a human-readable summary:
 //!   - `ms1`: tag, payload kind, byte length, bit_strength (= 8·bytes).
 //!            Entropy hex withheld by default; `--reveal-secret` opts in.
-//!   - `mk1`: policy-id-stub count, origin fingerprint (or `<absent>`),
+//!   - `mk1`: wallet ties, origin fingerprint (or `<absent>`),
 //!            origin path, xpub.
 //!   - `md1`: placeholder count (`n`), root-tree tag, wallet-policy mode,
 //!            path-decl shape (single/divergent).

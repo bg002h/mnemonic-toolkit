@@ -298,8 +298,8 @@ pub struct RestoreArgs {
 
     /// Go on, with a warning, when key cards given with `--cosigner` name a
     /// wallet and none of them names the one that these keys make. For a wallet
-    /// made after its key cards were cut; compare the first address before you
-    /// trust it.
+    /// made after its key cards were cut; compare the first two addresses
+    /// before you trust it.
     #[arg(long = "accept-tie-mismatch")]
     pub accept_tie_mismatch: bool,
 
@@ -1774,7 +1774,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         for line in lines {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
         }
-        if verdict == wallet_tie::Verdict::NotKnown {
+        if verdict.wants_a_second_address() {
             emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
         }
     }
@@ -4961,7 +4961,7 @@ fn tie_verdict<E: Write>(
     for line in lines {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
-    if verdict == wallet_tie::Verdict::NotKnown {
+    if verdict.wants_a_second_address() {
         let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
         emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
     }

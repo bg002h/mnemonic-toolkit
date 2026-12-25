@@ -779,8 +779,8 @@ fn synthesize_descriptor_for(
     }
 
     // #28 phase 1 — keyless single-sig template form. The four descriptor
-    // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1, and
-    // the binding stub re-roots on the key-stable `WalletDescriptorTemplateId`
+    // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1; the
+    // key cards name the wallet, not the template.
     if md1_form.is_template() {
         return synthesize_template_descriptor(
             descriptor,

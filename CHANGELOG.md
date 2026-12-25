@@ -23,8 +23,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   ties find it, up to 720 orders. More cards than places, and one key given twice, are refused with the ids of the
   cards. Before, a card of another wallet could complete a wallet with a warning only.
 - **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
-  `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared,
-  and the result line says so.
+  `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared:
+  its row says `not checked` (`"passed": null` in `--json`), and the result line says so.
 - `inspect` and `word-card --decode` print `wallet_tie_count` and `wallet_ties` in the place of
   `policy_id_stub_count`.
 - The id of a key card (`# mk1:` on the engraving card, the first letters of its strings) is made from the content of

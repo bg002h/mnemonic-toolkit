@@ -21,8 +21,11 @@ const FIRST_MIX: &str = "tb1q40az9rmmjkv5hx08f7eup75ujt5tumjqyx8u6f33nszv4ka5j3a
 const SECOND_MIX: &str = "tb1q6g86mt2c4zm4ufph3jpy4vgwzjzht8h0u0sqaa8yr66nu8xuc3rqnz04fd";
 
 const V3: &str = "warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.";
-const V2_END: &str = "A card of another wallet may be among them. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first address before you trust it.";
-const V2_END_PLACED: &str = "A card of another wallet may be among them, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first address before you trust it.";
+const V2_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+const V2_END_ONE_KEY: &str = "A card of another wallet may be among them. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+const V2_ORDERS_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.";
+const V2_END_PLACED: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+const BY_ADDRESS: &str = "Accepted, because this wallet has the address given with --search-address. Another wallet of these keys can share that address: compare a second one with one you know before you trust it.";
 const NO_TARGET: &str = "supply a recorded --expect-wallet-id, a --search-address, or explicit --cosigner @N= assignments";
 
 struct Ran {
@@ -268,7 +271,7 @@ fn verify_bundle_untied_is_skipped() {
             let r = verify_one(keyed, &cards, &[]);
             assert_eq!(r.code, 0, "{}{}", r.out, r.err);
             for i in untied {
-                let line = format!("mk1_wallet_tie[{i}]: skipped {why}");
+                let line = format!("mk1_wallet_tie[{i}]: not checked: {why}");
                 let line = if keyed { line } else { format!("- {line}") };
                 assert!(
                     rows(&r, keyed).contains(&line.as_str()),
@@ -298,7 +301,8 @@ fn verify_bundle_untied_is_skipped() {
                     .iter()
                     .find(|c| c["name"] == name.as_str())
                     .unwrap();
-                assert_eq!(row["passed"], true);
+                assert_eq!(row["passed"], serde_json::Value::Null);
+                assert_eq!(row["status"], "not checked");
                 assert_eq!(row["decode_error"], format!("skipped: {why}"));
             }
         }
@@ -380,7 +384,7 @@ fn verify_bundle_one_key_template() {
     let r = run("A84_0", &[]);
     assert_eq!(r.code, 0, "{}{}", r.out, r.err);
     assert!(
-        r.says("- mk1_wallet_tie: skipped the card names no wallet"),
+        r.says("- mk1_wallet_tie: not checked: the card names no wallet"),
         "{}",
         r.err
     );
@@ -538,7 +542,7 @@ fn restore_foreign_card_is_refused() {
 
 #[test]
 fn restore_accept_flag() {
-    let accepted = "warning: the keys make wallet 4ecb83de, and no key card names it: 1c2f4 names 4bb3aabd; bddd0 names 7cb27ebf. Accepted by --accept-tie-mismatch. Compare the first address with one you know before you trust it.";
+    let accepted = "warning: the keys make wallet 4ecb83de, and no key card names it: 1c2f4 names 4bb3aabd; bddd0 names 7cb27ebf. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.";
     for cards in [["@1=C", "@2=D"], ["C", "D"]] {
         let r = restore("template", &cards, &["--accept-tie-mismatch"]);
         assert_eq!(r.code, 0, "{}", r.err);
@@ -564,13 +568,7 @@ fn restore_target_decides_over_ties() {
     let facts = "warning: the keys make wallet 4ecb83de, and no key card names it: 1c2f4 names 4bb3aabd; bddd0 names 7cb27ebf.";
     let r = restore("template", &["C", "D"], &["--search-address", FIRST_MIX]);
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(
-        r.says(&format!(
-            "{facts} Accepted, because this wallet has the address given with --search-address."
-        )),
-        "{}",
-        r.err
-    );
+    assert!(r.says(&format!("{facts} {BY_ADDRESS}")), "{}", r.err);
     assert!(
         r.err.contains("✓ wallet-id (completed): ") && !r.unverified(),
         "{}",
@@ -597,6 +595,58 @@ fn restore_target_decides_over_ties() {
     // A target that does not match is refused as before, whatever the cards name.
     let r = restore("template", &["B", "C"], &["--search-address", FIRST_TWO]);
     assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
+}
+
+/// `multi` of A, C, B and the wallet that the cards name, `sortedmulti` of A, B,
+/// C, have one first address: a policy card of the wrong kind passes a look at
+/// one address, so every line that goes on beside a V2 asks for two.
+#[test]
+fn restore_one_address_is_not_enough_after_a_mismatch() {
+    let facts = "warning: the keys make wallet c1571a22, and no key card names it: 8a9e0 names 7cb27ebf; bddd0 names 7cb27ebf.";
+    let second = "note: address 1 (chain 0, index 1) is tb1qhleqfp0a4yspzedy69avpe5cfwdgjv33h64qw69940pjzuqvswcsfdz9qc";
+    let r = restore(
+        "template_multi",
+        &["B", "C"],
+        &["--search-address", FIRST_ONE],
+    );
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.says(&format!("{facts} {BY_ADDRESS}")), "{}", r.err);
+    assert!(r.err.contains(second), "{}", r.err);
+    let args = ["--accept-tie-mismatch"];
+    let r = restore("template_multi", &["@2=B", "@1=C"], &args);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.out.contains(FIRST_ONE), "{}", r.out);
+    assert!(
+        r.says(&format!("{facts} Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.")),
+        "{}",
+        r.err
+    );
+    assert!(r.err.contains(second), "{}", r.err);
+    // The wallet that the cards name has the same first address and another second one.
+    let right = restore("template", &["B", "C"], &["--count", "2"]);
+    assert!(
+        right.out.contains(FIRST_ONE)
+            && !right
+                .out
+                .contains("tb1qhleqfp0a4yspzedy69avpe5cfwdgjv33h64qw69940pjzuqvswcsfdz9qc"),
+        "{}",
+        right.out
+    );
+}
+
+/// Right cards beside a wrong passphrase: the refusal names it as a cause.
+#[test]
+fn restore_wrong_passphrase_is_a_cause() {
+    let cause = "or the seed, its passphrase or --account is another wallet's";
+    for (policy, cards) in [
+        ("template", ["B", "C"]),
+        ("template", ["@1=B", "@2=C"]),
+        ("template_multi", ["B", "C"]),
+    ] {
+        let r = restore(policy, &cards, &["--passphrase", "wrong"]);
+        assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
+        assert!(r.err.contains(cause), "{}", r.err);
+    }
 }
 
 #[test]
@@ -651,7 +701,7 @@ fn restore_order_found_by_tie() {
 fn restore_several_orders_and_none_is_named() {
     let r = restore("template_multi", &["B", "C0"], &[]);
     assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
-    assert!(r.says("error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 8a9e0 names 7cb27ebf; af232 names no wallet. A card of another wallet may be among them, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first address before you trust it."), "{}", r.err);
+    assert!(r.says(&format!("error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 8a9e0 names 7cb27ebf; af232 names no wallet. {V2_ORDERS_END}")), "{}", r.err);
     // The flag alone chooses no order; with the places it works.
     let r = restore("template_multi", &["B", "C0"], &["--accept-tie-mismatch"]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
@@ -740,7 +790,7 @@ fn restore_one_card_one_place() {
     );
     let r = restore("template_wpkh", &["A84_other"], &[]);
     assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
-    assert!(r.says(&format!("error: the keys make wallet cdd1a3e4, and no key card names it: 0e7e0 names 072d124e. {V2_END}")), "{}", r.err);
+    assert!(r.says(&format!("error: the keys make wallet cdd1a3e4, and no key card names it: 0e7e0 names 072d124e. {V2_END_ONE_KEY}")), "{}", r.err);
     let r = restore("template_wpkh", &["A84_other"], &["--accept-tie-mismatch"]);
     assert_eq!(r.code, 0, "{}", r.err);
 }
@@ -773,6 +823,8 @@ fn no_checked_word_for_untied() {
     for line in said {
         // T2's own text for one card: "nothing shows that it belongs to this policy".
         let line = line.replace("nothing shows that it belongs to this policy", "");
+        // The row of a check that did not run.
+        let line = line.replacen(": not checked: ", ": ", 1);
         for word in [
             "checked",
             "confirmed",
