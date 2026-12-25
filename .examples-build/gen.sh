@@ -405,6 +405,11 @@ deliberately mixing all four Bitcoin timelock kinds:
 | 3 | **both** K6 and K7 | relative blocks -- `older(65535)` |
 | 4 | **any 1 of** K8,K9,K10 | relative time -- `older(4255898)` |
 
+**The tier numbers are not a spending schedule.** At ten minutes per
+block, tier 4 lets one signer spend after about 365 days, roughly 90 days
+before tier 3 lets two signers spend together. Actual block intervals vary.
+Do not use this example if the two signers must have priority.
+
 That is **11 distinct keys** (3+3+2+3). Absolute locks (`after`) count from the
 chain's height/clock; relative locks (`older`) count from each coin's own
 confirmation. Encodings:
