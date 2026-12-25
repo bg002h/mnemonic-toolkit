@@ -106,7 +106,7 @@ carries no wordlist language, and the binary refuses a non-English
 BIP-39 wordlist used to interpret [`--phrase`](#ms-encode-phrase).
 Optional; defaults to `english`. Dropdown widget; 10 valid values.
 Conditionally `Hidden` when [`--hex`](#ms-encode-hex) is the
-chosen mode (the binary ignores it on the hex path; the engine
+chosen mode (a hex card carries no language. The binary refuses a non-English value with --hex (exit 64). The engine
 hides it rather than disabling to keep the form compact).
 
 The 10 values mirror the upstream `bip39::Language` enum but use
