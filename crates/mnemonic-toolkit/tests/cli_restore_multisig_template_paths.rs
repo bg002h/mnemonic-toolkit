@@ -533,3 +533,64 @@ fn restore_one_account_cannot_silently_use_both_declared_accounts() {
         assert!(!out.stdout.contains(CASE_A.addr));
     }
 }
+
+#[test]
+fn second_cosigners_seed_card_is_found_on_both_verification_routes() {
+    // BIP39 English vector 2 ("legal winner ... yellow"), holder B7.
+    let ms1 = ms_codec::encode(
+        ms_codec::Tag::ENTR,
+        &ms_codec::Payload::Entr(vec![0x7f; 16]),
+    )
+    .unwrap();
+    let case = &CASE_C;
+    for template in [true, false] {
+        let cards = if template {
+            bundle(case)
+        } else {
+            let mut argv = s(&["bundle"]);
+            argv.extend(slot_args(case.scheme, case.keys));
+            argv.extend(s(&["--group-size", "0", "--no-engraving-card", "--json"]));
+            let out = mn(&argv);
+            assert_eq!(out.code, 0, "{}", out.stderr);
+            let j: Value = serde_json::from_str(&out.stdout).unwrap();
+            Cards {
+                md1: strings(&j["md1"]),
+                mk1: j["mk1"].as_array().unwrap().iter().map(strings).collect(),
+                json: out.stdout,
+            }
+        };
+        let mut args = s(&["verify-bundle", "--ms1", &ms1]);
+        if template {
+            args.extend(s(&[
+                "--network",
+                "mainnet",
+                "--scheme",
+                case.scheme,
+                "--threshold",
+                "2",
+                "--search-address",
+                case.addr,
+            ]));
+            args.extend(["--from".into(), format!("phrase={ABANDON}")]);
+            for chunk in &cards.mk1[1] {
+                args.extend(s(&["--cosigner", chunk]));
+            }
+        } else {
+            args.extend(slot_args(case.scheme, case.keys));
+        }
+        for chunk in &cards.md1 {
+            args.extend(s(&["--md1", chunk]));
+        }
+        for chunk in cards.mk1.concat() {
+            args.extend(s(&["--mk1", &chunk]));
+        }
+        let out = mn(&args);
+        assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+        let message = if template {
+            "holds the key of cosigner slot @1"
+        } else {
+            "holds a key of this wallet"
+        };
+        assert!(out.stdout.contains(message), "{}", out.stdout);
+    }
+}
