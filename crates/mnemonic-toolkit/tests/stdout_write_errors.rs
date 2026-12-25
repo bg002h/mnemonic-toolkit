@@ -281,6 +281,17 @@ fn vb() -> Vec<&'static str> {
     ]
 }
 
+fn verify_write_failure() -> String {
+    let mut message = String::from(
+        "warning: argument 8 (50 characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.\n  Use a private channel next time:\n        --ms1 -   (stdin, one card; or --ms1 @env:VAR)\n\n",
+    );
+    for line in mnemonic_io_lib::remedy::history_purge_block("mnemonic verify-bundle").lines() {
+        message.push_str(&format!("  {line}\n"));
+    }
+    message.push_str(&format!("{W}\n"));
+    message
+}
+
 #[test]
 fn r13_verify_bundle_ok_dev_full_exits_1() {
     let r = run(P, Out::Full, &vb());
@@ -288,16 +299,14 @@ fn r13_verify_bundle_ok_dev_full_exits_1() {
     r.no_io_error_line();
     // The `--ms1 MS` literal is warned about first (§3.2 item 4); the write
     // error is the last line.
-    assert!(r.stderr.starts_with("warning: argument "), "{}", r.stderr);
-    assert!(r.stderr.trim_end().ends_with(W), "{}", r.stderr);
+    assert_eq!(r.stderr, verify_write_failure());
 }
 
 #[test]
 fn r14_verify_bundle_mismatch_dev_full() {
     let r = run(Z, Out::Full, &vb());
     assert_eq!(r.rc, 33, "{}", r.stderr);
-    assert!(r.stderr.starts_with("warning: argument "), "{}", r.stderr);
-    assert!(r.stderr.trim_end().ends_with(W), "{}", r.stderr);
+    assert_eq!(r.stderr, verify_write_failure());
 }
 
 #[test]
