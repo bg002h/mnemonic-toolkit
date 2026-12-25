@@ -743,9 +743,9 @@ mod tests {
         let body = "wsh(sortedmulti(2,[704c7836/48'/1'/3'/2']tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*,[97139860/48'/1'/2'/2']tpubDFiXyf7zmBhQrSHoAQB6SmMpF3rfSihAxQGMdQUtZfE8HWHkWLLNLTiYpMzvHnFiTmuUSYieHUYv4tFguzmiHeDrYV8TtWGCWt5qpqox4w3/<0;1>/*))";
         for origin in ["[97139860/48'/1'/2'/2']", "[704c7836/48'/1'/3'/2']"] {
             let partial = body.replace(origin, "");
-            let error = concrete_keys_to_placeholders(&partial)
-                .err()
-                .expect("partial origins refused");
+            let Err(error) = concrete_keys_to_placeholders(&partial) else {
+                panic!("partial origins must be refused");
+            };
             assert!(
                 error.message().contains("each extended key needs its own"),
                 "{}",
