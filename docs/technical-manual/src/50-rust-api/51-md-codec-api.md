@@ -221,7 +221,7 @@ Error taxonomy (43 variants; full table in §V.1.4). Two public types:
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
 | `Header`\index{Header (md-codec)} | `pub struct Header { pub version: u8, pub divergent_paths: bool }` | 4-bit version + 1 bit | `header.rs::Header` |
-| `Header::WF_REDESIGN_VERSION`\index{Header::WF\_REDESIGN\_VERSION} | `pub const WF_REDESIGN_VERSION: u8 = 4;` | v0.30 version literal | `header.rs::Header::WF_REDESIGN_VERSION` |
+| `Header::WF_REDESIGN_VERSION`\index{Header::WF\_REDESIGN\_VERSION} | `pub const WF_REDESIGN_VERSION: u8 = 4;` | v0.30 version literal | `header.rs::Header` at `md-codec-v0.32.0` (current equivalent: `header.rs::Header::VERSION`) |
 | `Header::write` | `fn write(&self, w: &mut BitWriter)` | emit 5 bits | `header.rs::Header::write` |
 | `Header::read` | `fn read(r: &mut BitReader) -> Result<Self, Error>` | parse 5 bits; rejects `version != 4` with `WireVersionMismatch` | `header.rs::Header::read` |
 

@@ -84,7 +84,7 @@ Error taxonomy (22 variants; full table in §V.2.4). Two public types:
 |---|---|---|---|
 | `KeyCard`\index{KeyCard} | `pub struct KeyCard { pub policy_id_stubs: Vec<[u8; 4]>, pub origin_fingerprint: Option<Fingerprint>, pub origin_path: DerivationPath, pub xpub: Xpub }` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`) | one decoded mk card | `key_card.rs::KeyCard` |
 | `KeyCard::new`\index{KeyCard::new} | `fn new(policy_id_stubs: Vec<[u8; 4]>, origin_fingerprint: Option<Fingerprint>, origin_path: DerivationPath, xpub: Xpub) -> Self` | construct from owned fields. **Intentionally permissive** — field-level invariants enforced at encode time | `key_card.rs::KeyCard::new` |
-| `encode`\index{encode (mk-codec)} | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | encode a `KeyCard` into one or more mk1-prefixed strings; multi-chunk path derives a 20-bit `chunk_set_id` from canonical bytecode. Delegates to `string_layer::encode` | `key_card.rs::encode` |
+| `encode`\index{encode (mk-codec)} | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | encode a `KeyCard` into one or more mk1-prefixed strings; multi-chunk path draws a fresh 20-bit `chunk_set_id` from the OS CSPRNG. Delegates to `string_layer::encode` | `key_card.rs::encode` |
 | `encode_with_chunk_set_id`\index{encode\_with\_chunk\_set\_id} | `fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec<String>>` | as `encode` with explicit `chunk_set_id ∈ 0..=0x000F_FFFF`; oversize returns `ChunkedHeaderMalformed`. Delegates to `string_layer::encode_with_chunk_set_id` | `key_card.rs::encode_with_chunk_set_id` |
 | `decode`\index{decode (mk-codec)} | `fn decode(strings: &[&str]) -> Result<KeyCard>` | decode one or more mk1-prefixed strings into a `KeyCard`. Delegates to `string_layer::decode` | `key_card.rs::decode` |
 
@@ -180,7 +180,7 @@ Pipeline-level entry points (re-exported here, at `key_card`, and at the crate r
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `string_layer::encode` | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | full encode pipeline; multi-chunk path uses the leading 20 bits of SHA-256 of canonical bytecode | `string_layer/pipeline.rs::encode` |
+| `string_layer::encode` | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | full encode pipeline; multi-chunk path draws `chunk_set_id` from `getrandom::getrandom`. **Panics** on CSPRNG failure — see §V.2.7 | `string_layer/pipeline.rs::encode` |
 | `string_layer::encode_with_chunk_set_id` | `fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec<String>>` | as above with explicit id; rejects oversize with `ChunkedHeaderMalformed` | `string_layer/pipeline.rs::encode_with_chunk_set_id` |
 | `string_layer::decode` | `fn decode(strings: &[&str]) -> Result<KeyCard>` | full decode pipeline; supports single + chunked; rejects mixing with `MixedHeaderTypes`; empty list returns `ChunkedHeaderMalformed` | `string_layer/pipeline.rs::decode` |
 
@@ -305,8 +305,8 @@ assert_eq!(bytes, restored);
 | `ReservedBitsSet`\index{Error::ReservedBitsSet} | `mk1: reserved bits are not 0` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
 | `InvalidPolicyIdStubCount`\index{Error::InvalidPolicyIdStubCount} | `policy_id_stub_count must be >= 1` | `bytecode::encode::encode_bytecode`, `bytecode::decode::decode_bytecode` | `bytecode/encode.rs::encode_bytecode`; `bytecode/decode.rs::decode_bytecode` |
 | `InvalidPathIndicator(u8)`\index{Error::InvalidPathIndicator} | `invalid path indicator byte: 0x{0:02x}` | `bytecode::path::decode_path` | `bytecode/path.rs::decode_path` |
-| `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | `encode_path` via `validate_path` or `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::decode_explicit_path` |
-| `InvalidPathComponent(String)`\index{Error::InvalidPathComponent} | `invalid path component: {0}` | `encode_path` via `validate_path` or `bytecode::path::decode_path` | `bytecode/path.rs::decode_explicit_path, ::leb128_decode_u32` |
+| `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::decode_explicit_path` |
+| `InvalidPathComponent(String)`\index{Error::InvalidPathComponent} | `invalid path component: {0}` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` | `bytecode/path.rs::decode_explicit_path, ::leb128_decode_u32` |
 | `InvalidXpubVersion(u32)`\index{Error::InvalidXpubVersion} | `invalid xpub version: 0x{0:08x}` | `bytecode::xpub_compact::version_to_network` | `bytecode/xpub_compact.rs::version_to_network` |
 | `InvalidXpubPublicKey(String)`\index{Error::InvalidXpubPublicKey} | `invalid xpub public key: {0}` | `bytecode::xpub_compact::reconstruct_xpub` | `bytecode/xpub_compact.rs::reconstruct_xpub` |
 | `UnexpectedEnd`\index{Error::UnexpectedEnd (mk-codec)} | `unexpected end of bytecode` | `bytecode::decode::decode_bytecode`, `bytecode::path::decode_path`, `bytecode::xpub_compact::decode_xpub_compact`, `string_layer::header::from_5bit_symbols` | `bytecode/decode.rs::read_u8, ::read_array`; `bytecode/path.rs::read_u8`; `bytecode/xpub_compact.rs::decode_xpub_compact`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
@@ -325,12 +325,12 @@ assert_eq!(bytes, restored);
 - Call `encode(&card)`. Internally:
   1. `bytecode::encode::encode_bytecode(&card)` bit-packs to canonical bytecode, rejecting invalid stub counts with `InvalidPolicyIdStubCount`.
   2. If bytecode fits in `SINGLE_STRING_LONG_BYTES = 56` bytes (after header), `string_layer::pipeline` emits one mk1 string via `string_layer::bch::encode_5bit_to_string`.
-  3. Otherwise it chunks: derives a 20-bit `chunk_set_id` from SHA-256 of canonical bytecode (or accepts an explicit one via `encode_with_chunk_set_id`), invokes `chunk::split_into_chunks` (appending a 4-byte `SHA-256(canonical_bytecode)[0..4]` cross-chunk hash), and emits one mk1 string per chunk.
-- To specify an id for a published test vector, call `encode_with_chunk_set_id(&card, fixed_id)`.
+  3. Otherwise it chunks: draws a 20-bit `chunk_set_id` from `getrandom::getrandom` (or accepts an explicit one via `encode_with_chunk_set_id`), invokes `chunk::split_into_chunks` (appending a 4-byte `SHA-256(canonical_bytecode)[0..4]` cross-chunk hash), and emits one mk1 string per chunk.
+- For maximum reproducibility (e.g. test vectors), call `encode_with_chunk_set_id(&card, fixed_id)` — same input + same id ⇒ byte-identical chunked output.
 
 ```rust
 use mk_codec::{encode, encode_with_chunk_set_id, KeyCard};
-let strings: Vec<String> = encode(&card)?;        // content-derived chunk_set_id
+let strings: Vec<String> = encode(&card)?;        // OS CSPRNG for chunk_set_id
 let deterministic = encode_with_chunk_set_id(&card, 0x000A_BCDE)?;
 ```
 
@@ -374,6 +374,7 @@ let card = decode(&[single])?;          // single-string
 - **Path dictionary is mk1-internal (standalone).** `STANDARD_PATHS` is the 14-entry mk1 path table; it is **not** a mirror of any md-codec table. The md1↔mk1 path-dictionary mirror invariant was retired post-md-codec v0.11 (which dropped path dictionaries entirely; paths in md1 are now encoded explicitly via `OriginPath`). The mk1 dictionary remains, but downstream tooling should treat it as mk1-only. The `bytecode::path` module's doc-comment (`bytecode/path.rs`) is the authoritative source.
 - **Inconsistent `#[non_exhaustive]` policy.** `KeyCard`, `Error`, `StringLayerHeader`, `CorrectionResult`, `DecodedString`, `ChunkFragment` ARE marked `#[non_exhaustive]`. `BchCode`, `CaseStatus`, `BytecodeHeader`, and `XpubCompact` are NOT. Exhaustive struct-literal construction (or `match`-without-`_`) on the unmarked four is brittle — a future field/variant addition would be a breaking change without the attribute as a warning aid. Not necessarily a defect (header / compact-xpub fields are wire-locked at v0.1; the two enums are stable-by-design) but worth surfacing.
 - **`reconstruct_xpub` panics on empty `origin_path`.** The implementation contains `.expect("origin_path must be non-empty per SPEC §3.5")` (`bytecode/xpub_compact.rs::reconstruct_xpub`). The pipeline guarantees non-emptiness because standard-table indicators resolve to paths with ≥3 components and explicit-path encoding requires `count ≥ 1`. **External callers using `XpubCompact` directly (outside `decode`) must pre-check** `!origin_path.as_ref().is_empty()`. Out-of-spec failure mode; not a `Result`.
+- **Chunk id by version.** In v0.2.2 default chunked encoding panics if the OS CSPRNG fails (`fresh_chunk_set_id` in `string_layer/pipeline.rs` at `e8782fd`). An explicit id avoids that draw. In v0.8.0 the default is the leading 20 bits of SHA-256 of the canonical bytecode (`string_layer/chunk.rs::derive_chunk_set_id`).
 - **`DecodedString::corrected_char_at` panics on out-of-range position** (`>= data_with_checksum.len()`). Documented as a `# Panics` clause in the doc-comment (`string_layer/bch.rs::DecodedString::corrected_char_at`).
 - **`KeyCard::new` is intentionally permissive.** Field-level invariants (non-empty `policy_id_stubs`, `origin_path` depth ≤ `MAX_PATH_COMPONENTS`, well-formed `xpub`) are enforced at encode time, not at construction. Round-trip safety holds only post-encode; `KeyCard::new` accepts invalid inputs that the encoder will subsequently reject.
 - **`Error` is `#[non_exhaustive]`.** External `match` arms must include a `_ =>` arm. Standard for the m-format family.
