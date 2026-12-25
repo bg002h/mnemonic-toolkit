@@ -66,8 +66,9 @@ const SWAP_TO_TPUB_TESTNET: [u8; 4] = [0x04, 0x35, 0x87, 0xCF];
 pub(crate) fn normalize_xpub_prefix(
     s: &str,
 ) -> Result<(String, Option<&'static str>), ToolkitError> {
-    let raw = base58::decode_check(s)
-        .map_err(|e| ToolkitError::BadInput(format!("base58check decode: {e}")))?;
+    let raw = base58::decode_check(s).map_err(|_| {
+        ToolkitError::BadInput("base58check decode: invalid extended public key".into())
+    })?;
     if raw.len() != 78 {
         return Err(ToolkitError::BadInput(format!(
             "extended-key serialization is 78 bytes; got {}",

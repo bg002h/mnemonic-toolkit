@@ -252,9 +252,8 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             "mk1 data-part length {} not valid (regular code: 14-93; long code: 95-108; the gap at 94 is reserved-invalid)",
             n,
         ),
-        E::InvalidChar { ch, position } => format!(
-            "mk1 invalid character '{}' at position {} (not in bech32 alphabet)",
-            ch, position,
+        E::InvalidChar { position,.. } => format!(
+            "mk1 invalid character at position {position} (not in bech32 alphabet)"
         ),
         E::BchUncorrectable(s) => format!(
             "mk1 BCH uncorrectable: {} (engraving error or transcription typo)",

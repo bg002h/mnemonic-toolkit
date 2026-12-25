@@ -94,10 +94,7 @@ impl WalletFormatParser for BsmsParser {
                     detail: format!("version {:?}; toolkit supports \"1.0\"", version),
                 });
             }
-            return Err(ToolkitError::ImportWalletParse(format!(
-                "import-wallet: bsms: parse error: expected header `BSMS 1.0` on line 1, got {:?}",
-                super::roundtrip::shown_text(header)
-            )));
+            return Err(ToolkitError::ImportWalletParse("import-wallet: bsms: parse error: expected header `BSMS 1.0` on line 1 (input withheld)".into()));
         }
 
         // SPEC §4.2 step 3 + SPEC §10.1: count non-empty lines (trailing

@@ -235,7 +235,7 @@ pub(crate) fn validate_flag_hrp(
     let hint = if got.is_none() {
         let elided = crate::argv_shape::elided_hint(value, false);
         if elided.is_empty() {
-            format!("\n  hint: {}", crate::argv_shape::ELIDED_HINT)
+            "\n  hint: Check the card prefix. For a damaged md1 or mk1 separator, pass the whole set as --md1 - or --mk1 - with --max-indel 1.".to_string()
         } else {
             elided
         }

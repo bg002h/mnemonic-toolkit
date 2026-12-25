@@ -169,8 +169,12 @@ pub(crate) fn descriptor_to_bip388_wallet_policy(
     // reached only AFTER the admission gate, so a keyless leaf must survive
     // this parse rather than be refused here without an affordance
     // (round-1 finding I4(b)).
-    let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor)
-        .map_err(|e| ToolkitError::DescriptorParse(format!("--descriptor parse: {e}")))?;
+    let parsed =
+        crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor).map_err(|_| {
+            ToolkitError::DescriptorParse(
+                "--descriptor parse: invalid descriptor (input withheld)".into(),
+            )
+        })?;
     if let MsDescriptor::Tr(tr) = &parsed {
         if let DescriptorPublicKey::Single(single) = tr.internal_key() {
             if single.origin.is_none() {

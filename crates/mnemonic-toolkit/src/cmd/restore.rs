@@ -513,9 +513,9 @@ fn check_expect_references(args: &RestoreArgs) -> Result<(), ToolkitError> {
     if let Some(fp) = args.expect_fingerprint.as_deref() {
         let fp = fp.trim();
         if fp.len() != 8 || !fp.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(bad(format!(
-                "--expect-fingerprint {fp:?} is not a master fingerprint (8 hex digits)"
-            )));
+            return Err(bad(
+                "--expect-fingerprint is not a master fingerprint (8 hex digits)",
+            ));
         }
     }
     if let Some(x) = args.expect_xpub.as_deref() {

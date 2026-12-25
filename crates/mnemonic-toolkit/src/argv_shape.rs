@@ -762,7 +762,7 @@ fn reads_ms1(verb: Option<&str>, role: &Role) -> bool {
         } => Some(id.as_str()),
         _ => None,
     };
-    if matches!(id, Some("input" | "out")) {
+    if matches!(id, Some("input" | "out" | "mk1" | "md1")) {
         return false;
     }
     // `ms-shares` reads an ms1 only as `combine --share`; `split --from ms1=`

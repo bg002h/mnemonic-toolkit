@@ -294,3 +294,84 @@ fn bundle_and_verify_bundle_count_every_stdin_reader() {
         "{err}"
     );
 }
+
+#[test]
+fn secret_value_shaped_like_an_option_is_withheld() {
+    let (rc, _, err) = run(&["convert", "--passphrase", "--correct-horse"], None);
+    assert_eq!(rc, 64);
+    assert!(!err.contains("correct-horse"), "{err}");
+}
+#[test]
+fn public_card_flags_do_not_claim_to_take_a_seed() {
+    for verb in ["repair", "inspect"] {
+        for flag in ["--md1", "--mk1"] {
+            let (_, _, err) = run(
+                &[
+                    verb,
+                    flag,
+                    "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f",
+                ],
+                None,
+            );
+            assert!(err.contains("not taken as ms1"), "{err}");
+        }
+    }
+}
+#[test]
+fn unknown_prefix_never_promises_a_missing_recipe() {
+    let (_, _, err) = run(&["repair", "--mk1", "unknown1xxxx"], None);
+    assert!(!err.contains("recipe below"), "{err}");
+}
+#[test]
+fn bare_ms1_source_names_its_own_channel() {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["convert", "--from", "ms1", "--to", "phrase", "-"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("--from ms1=-"), "{err}");
+}
+#[test]
+fn environment_only_remedy_leaves_stdin_free() {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "import-wallet",
+            "--slot",
+            "@0.phrase=X",
+            "--decrypt-password",
+            "Y",
+        ])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        !err.contains("stdin is needed elsewhere") && err.contains("--decrypt-password -"),
+        "{err}"
+    );
+}
+#[test]
+fn malformed_reference_fields_are_not_echoed() {
+    for flag in ["--expect-fingerprint", "--expect-xpub"] {
+        let (rc, _, err) = run(
+            &[
+                "restore",
+                "--scheme",
+                "bip84",
+                "--network",
+                "mainnet",
+                "--from",
+                "phrase=-",
+                flag,
+                "PRIVATE_MARKER",
+            ],
+            Some(PHRASE),
+        );
+        assert_ne!(rc, 0);
+        assert!(
+            !err.contains("PRIVATE_MARKER") && err.contains(flag),
+            "{err}"
+        );
+    }
+}

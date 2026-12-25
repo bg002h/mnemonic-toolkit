@@ -510,9 +510,7 @@ fn run_with_match_limit<R: Read, W: Write, E: Write>(
         let a = a.assume_checked();
         let spk = a.script_pubkey();
         let kind = SpkKind::of_script(&spk).ok_or_else(|| {
-            ToolkitError::BadInput(format!(
-                "--target-address {t}: not a searchable output type"
-            ))
+            ToolkitError::BadInput("--target-address: not a searchable output type".into())
         })?;
         // A repeated target (also in another case) is one target (final
         // review M1: a second copy would never match and read `unmatched`).

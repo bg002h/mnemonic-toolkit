@@ -601,7 +601,14 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
     };
     let (line, token) = match e.kind() {
         ErrorKind::UnknownArgument => match ctx(ContextKind::InvalidArg) {
-            Some(t) if word(t) => (format!("unexpected argument '{t}' found"), Some(t)),
+            Some(t)
+                if word(t)
+                    && !argv_guard::value_positions(argv)
+                        .iter()
+                        .any(|&i| argv[i] == t || argv[i].starts_with(&format!("{t}="))) =>
+            {
+                (format!("unexpected argument '{t}' found"), Some(t))
+            }
             Some(t) => (format!("unexpected {} found", named(t)), Some(t)),
             None => ("unexpected argument found".to_string(), None),
         },

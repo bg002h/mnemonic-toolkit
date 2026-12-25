@@ -299,9 +299,7 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
     //    if they try to combine them.)
     let descriptor_intake = if let Some(spec) = &args.descriptor_from {
         let (node, value) = spec.split_once('=').ok_or_else(|| {
-            ToolkitError::BadInput(format!(
-                "--descriptor-from expects <node>=<value> form; got `{spec}`"
-            ))
+            ToolkitError::BadInput("--descriptor-from expects <node>=<value> form".into())
         })?;
         intake_from_explicit_form(node, value, args.network, args.min_account, stdin, stderr)?
     } else {
