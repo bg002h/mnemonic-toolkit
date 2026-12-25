@@ -59,7 +59,7 @@ wallet` on the `--from-import-json` arm. The backticks below are literal (they m
 - **W-DEPTH, other arms:**
   `warning: key {label} has an origin path of {steps} {unit} but its xpub is at depth {depth}; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path ({depth} {dunit}) {where}.`
 - **W-DUP (two keys, neither the taproot internal key):**
-  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
+  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
 - **W-DUP (the first key of the pair is the taproot internal key):**
   `warning: the internal key {label_a} and the leaf key {label_b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.`
   (The threshold clause is omitted: the internal key is not in the leaf threshold.)
@@ -307,10 +307,10 @@ and R9 blocks); R14 is below the block; R20 is a command row.
   E: warning: key [5436d724/87'/0'/0'/0'] has an origin path of 4 steps but its xpub is at depth 3; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (3 steps) in its [fingerprint/path] in the descriptor.
 [R7] exit=0 stdout_bytes=1148
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys [28645006/48'/0'/0'/2'] and [11111111/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys [28645006/48'/0'/0'/2'] and [11111111/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R8] exit=0 stdout_bytes=446
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys [28645006/48'/0'/0'/2'] (@1) and [11111111/48'/0'/0'/2'] (@2) use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys [28645006/48'/0'/0'/2'] (@1) and [11111111/48'/0'/0'/2'] (@2) use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R9] exit=0 stdout_bytes=459
   E: note: stdout is watch-only — public keys only, cannot spend
   E: warning: the internal key [b8688df1/48'/0'/0'/2'] and the leaf key [b8688df1/48'/0'/0'/2'] use the same public key; a signer may refuse this wallet. Give each cosigner its own key.
@@ -321,7 +321,7 @@ and R9 blocks); R14 is below the block; R20 is a command row.
   E: note: stdout is watch-only — public keys only, cannot spend
   E: warning: key [b8688df1/87'/0'/0'] has an origin path of 3 steps but its xpub is at depth 4; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (4 steps) in its [fingerprint/path] in the descriptor.
   E: warning: key [00000000/48'/0'/0'/2'] has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint in its [fingerprint/path] in the descriptor (the signer holding the key shows it as its master fingerprint or XFP).
-  E: warning: the keys [00000000/48'/0'/0'/2'] and [11111111/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys [00000000/48'/0'/0'/2'] and [11111111/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R12] exit=0 stdout_bytes=0
   E: warning: key [00000000/48'/0'/0'/2'] has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint in its [fingerprint/path] in the descriptor (the signer holding the key shows it as its master fingerprint or XFP).
   r12.txt bytes=455
@@ -330,19 +330,19 @@ and R9 blocks); R14 is below the block; R20 is a command row.
   E: warning: key [28645006/48'] has an origin path of 1 step but its xpub is at depth 4; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path (4 steps) in its [fingerprint/path] in the descriptor.
 [R15] exit=0 stdout_bytes=335
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys [b8688df1/48'/0'/0'/2'] and [b8688df1/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys [b8688df1/48'/0'/0'/2'] and [b8688df1/48'/0'/0'/2'] use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R16] exit=0 stdout_bytes=306
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R17] exit=0 stdout_bytes=409
   E: note: stdout is watch-only — public keys only, cannot spend
   E: warning: key [00000000/48'/0'/0'/2'/0/0] has master fingerprint 00000000; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real master fingerprint in its [fingerprint/path] in the descriptor (the signer holding the key shows it as its master fingerprint or XFP).
 [R21] exit=0 stdout_bytes=351
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and xpub661MyMwAqRbcEcVW3ed6UZE1cmFoVFxq4jLanmwzXi4WwKjMzhUQ3LLPd6wdxM5sgXS2y7LwWfHxJgfxHgXcEtXpzdetkzZVzqLM6NR7L6K use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and xpub661MyMwAqRbcEcVW3ed6UZE1cmFoVFxq4jLanmwzXi4WwKjMzhUQ3LLPd6wdxM5sgXS2y7LwWfHxJgfxHgXcEtXpzdetkzZVzqLM6NR7L6K use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [R22] exit=0 stdout_bytes=364
   E: note: stdout is watch-only — public keys only, cannot spend
-  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and 79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.
+  E: warning: the keys 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 and 79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.
 [G6] exit=0 stdout_bytes=355
   E: note: stdout is watch-only — public keys only, cannot spend
 ```

@@ -114,7 +114,7 @@ fn w_depth_desc(label: &str, steps: usize, depth: usize) -> String {
     )
 }
 fn w_dup(a: &str, b: &str) -> String {
-    format!("warning: the keys {a} and {b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.")
+    format!("warning: the keys {a} and {b} use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.")
 }
 fn w_dup_internal(a: &str, b: &str) -> String {
     format!("warning: the internal key {a} and the leaf key {b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.")
@@ -571,4 +571,18 @@ fn origin_warn_dup_tr_odd_key_and_xonly() {
     let odd = format!("03{GX}");
     let d = format!("tr({NUMS},multi_a(2,{odd},{GX},{}))", kb());
     assert_warns(&desc("descriptor", &d), &[w_dup(&odd, GX)]);
+}
+
+#[test]
+fn origin_warn_dup_across_leaves_does_not_claim_one_threshold() {
+    let d = format!(
+        "tr({NUMS},{{multi_a(2,{},{}),pk([11111111/48'/0'/0'/2']{B}/<0;1>/*)}})",
+        ka(),
+        kb()
+    );
+    let o = desc("bitcoin-core", &d);
+    assert_warns(
+        &o,
+        &[w_dup("[28645006/48'/0'/0'/2']", "[11111111/48'/0'/0'/2']")],
+    );
 }

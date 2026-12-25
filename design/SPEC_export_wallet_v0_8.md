@@ -97,7 +97,7 @@ wallet` on the `--from-import-json` arm. The backticks below are literal (they m
 - **W-DEPTH, other arms:**
   `warning: key {label} has an origin path of {steps} {unit} but its xpub is at depth {depth}; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path ({depth} {dunit}) {where}.`
 - **W-DUP (two keys, neither the taproot internal key):**
-  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
+  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
 - **W-DUP (the first key of the pair is the taproot internal key):**
   `warning: the internal key {label_a} and the leaf key {label_b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.`
   (The threshold clause is omitted: the internal key is not in the leaf threshold.)
