@@ -8,6 +8,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about, with the history purge
+  block, wherever the secret sits in it**: two strings in one argument, a phrase or a label before a string, or a
+  quoted phrase. An argument with a line break also gets a sentence on the lines the `sed` recipes cannot reach. Exit
+  codes, stdout and refusals are unchanged.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
   written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a

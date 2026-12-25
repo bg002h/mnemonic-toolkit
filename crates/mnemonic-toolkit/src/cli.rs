@@ -239,8 +239,14 @@ pub fn run() -> ExitCode {
     // and transaction VALUES anywhere in argv are accepted with a warning,
     // held until the call's reader is known. It runs before the guard speaks,
     // so a guard refusal (8) follows the warnings' channel lines.
-    let intake = argv_shape::inspect(&argv, &Cli::command(), &argv_guard::value_positions(&argv));
-    if let argv_guard::Verdict::Refuse(findings) = argv_guard::inspect(&argv) {
+    let verdict = argv_guard::inspect(&argv);
+    let intake = argv_shape::inspect(
+        &argv,
+        &Cli::command(),
+        &argv_guard::value_positions(&argv),
+        matches!(verdict, argv_guard::Verdict::Admitted),
+    );
+    if let argv_guard::Verdict::Refuse(findings) = verdict {
         argv_shape::flush_warnings(false, false);
         let _ = writeln!(
             io::stderr(),

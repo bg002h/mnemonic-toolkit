@@ -103,8 +103,10 @@ refused, and `word-card --decode <WORD>...` is exempt (Word-Card words
 carry public material).
 
 **An `ms1` share, an `mt1` string and a raw transaction on argv are warned
-about, not refused** (the value-shape layer). Any argument that reads as an
-`ms1` card (`ms1` and bech32 characters, 48 or more in all), an `mt1`
+about, not refused** (the value-shape layer). Any argument that holds an
+`ms1` card (`ms1` and bech32 characters, 48 or more in all, with spaces, `-`
+and `,` dropped): alone, several in one argument, or among other text such as
+a label. A value that is such a card, an `mt1`
 string or prefix, or a raw transaction or PSBT (100 or more hex digits, `0x`
 or `0X` stripped, and PSBTs; only `verify-message --message` takes such hex)
 is used as given, exactly as if it had come from a private channel, and the
@@ -133,6 +135,21 @@ FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized
 PSBT``. On `restore` and `verify-nonce` an ms1 card is read only as the `--from ms1=` value: there the line ends `It was taken as ms1 input.`; in any other argument of those verbs it ends `It was not taken as ms1 input; ...`. Both name the channel `--from ms1=-   (stdin; or --from ms1=@env:VAR)`. If the flag-keyed guard then refuses the same call (`8`, for a
 phrase or passphrase on argv), its refusal follows the channel lines and
 carries the call's one purge block.
+
+An argument that holds an `ms1` card but is not one (two cards, `share: ms1...`)
+gets the same warning and purge block; the verb then accepts or refuses it
+exactly as it would have without the warning. An argument that holds a BIP-39
+phrase (twelve or more words of one wordlist in a row), where the flag-keyed
+guard did not already judge it, is warned about too: `looks like a secret (a
+BIP-39 phrase)`, `It was not taken as phrase input; ...`, with the verb's
+phrase channel. `word-card` is exempt.
+
+When an argument of the call holds a line break, this line precedes the purge
+block, in the warning and in the refusal:
+
+```text
+  A line break was typed inside that argument: bash and zsh keep such an entry on more than one history line, and the `sed` in the purge steps removes only the line that names the command. In those steps, in place of the `sed`, open the file "$HISTFILE" in an editor, delete every line of that entry, and save.
+```
 
 A value with **no `=`** on `--from`, `--slot` or `seed-xor combine --share`
 (for example a bare phrase) is refused the same way, reported as "secret key
