@@ -113,10 +113,24 @@ stderr stream; the stdout strings are grouped per card type.
 The three ms1 cards are secret too, so they also come from the
 environment (`--ms1 @env:VAR`, once per card):
 
+Use Bash or Zsh. Replace placeholders first. The shell parses the entire
+subshell before asking for input. Enter a value only at its named prompt.
+If you see an error or a shell prompt, stop.
+
 ```sh
-IFS= read -rs MS1_0; export MS1_0
-IFS= read -rs MS1_1; export MS1_1
-IFS= read -rs MS1_2; export MS1_2
+(
+printf 'Enter MS1_0: ' >&2
+IFS= read -rs MS1_0 || exit 1
+printf '\n' >&2
+export MS1_0
+printf 'Enter MS1_1: ' >&2
+IFS= read -rs MS1_1 || exit 1
+printf '\n' >&2
+export MS1_1
+printf 'Enter MS1_2: ' >&2
+IFS= read -rs MS1_2 || exit 1
+printf '\n' >&2
+export MS1_2
 
 mnemonic verify-bundle \
   --network mainnet \
@@ -133,9 +147,10 @@ mnemonic verify-bundle \
   --mk1 <mk1-cosigner-2-line-1> --mk1 <mk1-cosigner-2-line-2> \
   --md1 <md1-line-1> --md1 <md1-line-2> --md1 <md1-line-3> \
   --md1 <md1-line-4> --md1 <md1-line-5> --md1 <md1-line-6>
+)
 ```
 
-Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+The subshell discards the exported values when it exits.
 
 Pass one `--md1` per line of the md1 card; this policy's md1 has six.
 

@@ -33,18 +33,30 @@ ambiguous.
 
 v0.8 split the two:
 
+Use Bash or Zsh. Replace placeholders first. The shell parses the entire
+subshell before asking for input. Enter a value only at its named prompt.
+If you see an error or a shell prompt, stop.
+
 ```sh
-IFS= read -rs BIP39_PASS; export BIP39_PASS
-IFS= read -rs BIP38_PASS; export BIP38_PASS
+(
+printf 'Enter BIP39_PASS: ' >&2
+IFS= read -rs BIP39_PASS || exit 1
+printf '\n' >&2
+export BIP39_PASS
+printf 'Enter BIP38_PASS: ' >&2
+IFS= read -rs BIP38_PASS || exit 1
+printf '\n' >&2
+export BIP38_PASS
 mnemonic convert \
     --from phrase=- \
     --to bip38 \
     --path "m/84'/0'/0'/0/0" \
     --passphrase @env:BIP39_PASS \
     --bip38-passphrase @env:BIP38_PASS
+)
 ```
 
-Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+The subshell discards the exported values when it exits.
 
 The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
@@ -79,15 +91,24 @@ at NULL). So passing a NULL-byte passphrase via `--passphrase` or
 
 v0.8 added `--passphrase-stdin` to close this gap:
 
+Use Bash or Zsh. Replace placeholders first. The shell parses the entire
+subshell before asking for input. Enter a value only at its named prompt.
+If you see an error or a shell prompt, stop.
+
 ```sh
-IFS= read -rs WIF; export WIF
+(
+printf 'Enter WIF: ' >&2
+IFS= read -rs WIF || exit 1
+printf '\n' >&2
+export WIF
 printf '\x00secret' | mnemonic convert \
   --from wif=@env:WIF \
   --to bip38 \
   --passphrase-stdin
+)
 ```
 
-Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+The subshell discards the exported values when it exits.
 
 (stdin carries the passphrase here, so the WIF comes from the
 environment with `@env:`. `\x00secret` is a demonstration value. For your own passphrase leave out `printf '\x00secret' |`: the command asks `Enter passphrase:` and does not show what you type.)
