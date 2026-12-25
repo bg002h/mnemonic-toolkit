@@ -321,7 +321,14 @@ fn in_dash_r26_secret_file_dot_slash_dash() {
 
 #[test]
 fn in_dash_r27_inspect_dash_bad_line() {
-    let a = same("R27", "O27");
+    let a = run("R27");
+    let repair = run("O27");
+    assert_eq!(repair.code, a.code);
+    assert_eq!(repair.stdout, a.stdout);
+    assert_eq!(
+        repair.stderr,
+        a.stderr.replace("mk1, md1)", "mk1, md1, mt1)")
+    );
     assert_eq!(a.code, 2);
     assert!(
         a.stderr.contains(

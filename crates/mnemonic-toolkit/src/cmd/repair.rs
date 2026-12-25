@@ -329,7 +329,7 @@ fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), 
                     at: format!("line {} of {source}", n + 1),
                     len,
                     hint: String::new(),
-                    expected_one_of: vec!["ms1", "mk1", "md1"],
+                    expected_one_of: vec!["ms1", "mk1", "md1", "mt1"],
                 })
             }
         };
@@ -905,7 +905,17 @@ pub fn run<R: Read, W: Write, E: Write>(
     // a prefix-region indel (`--ms1 s10…` = `ms1…` minus 'm') reaches
     // `repair_card` and engages the indel trigger via `RepairError::HrpMismatch`
     // (§1.7). At `--max-indel 0` the gate stays strict — today's behavior.
-    let groups = repair::resolve_groups(&inputs, "repair", stdin, stderr, args.max_indel >= 1)?;
+    // Unlike inspect and verify-bundle, repair can route an mt1 positional.
+    let groups = repair::resolve_groups(&inputs, "repair", stdin, stderr, args.max_indel >= 1)
+        .map_err(|mut e| {
+            if let ToolkitError::UnknownHrp {
+                expected_one_of, ..
+            } = &mut e
+            {
+                expected_one_of.push("mt1");
+            }
+            e
+        })?;
     refuse_non_ascii(&groups)?;
 
     let mut total_repairs = 0usize;

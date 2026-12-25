@@ -161,10 +161,12 @@ fn unknown_hrp_never_echoes() {
     let junk = "zzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
     let (code, _, err) = run(&["repair", junk], "");
     assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains("expected one of: ms1, mk1, md1, mt1"), "{err}");
     assert!(!err.contains("zzqq"), "{err}");
     let (code, _, err) = run(&["repair", "-"], &format!("{junk}\n"));
     assert_eq!(code, Some(INVALID), "{err}");
     assert!(err.contains("line 1 of stdin"), "{err}");
+    assert!(err.contains("expected one of: ms1, mk1, md1, mt1"), "{err}");
     assert!(!err.contains("zzqq"), "{err}");
     let (code, _, err) = run(&["inspect", junk], "");
     assert_eq!(code, Some(INVALID), "{err}");

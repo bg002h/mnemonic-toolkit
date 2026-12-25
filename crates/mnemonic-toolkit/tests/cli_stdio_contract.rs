@@ -125,7 +125,7 @@ fn stdio_r39b() {
 mod linux_rows {
     use super::*;
 
-    const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n";
+    const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1, mt1); the value is not shown\n";
     const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
@@ -244,7 +244,7 @@ mod linux_rows {
             "P9",
             2,
             "",
-            "error: line 2 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n",
+            "error: line 2 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1, mt1); the value is not shown\n",
         );
     }
 
