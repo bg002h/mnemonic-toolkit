@@ -1879,8 +1879,8 @@ mnemonic export-wallet [OPTIONS]
 | `--allow-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network: the output is for the run's network, every path is kept as written, and a warning (`warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: ...`) is printed each time. Without it the run is refused (exit 8). It never passes a key, address or file of the other network |
 | `--help` | print help |
 
-`--language` is ignored and no longer listed: export-wallet reads only public
-keys, so no wordlist applies. A run that passes it prints a note; a later release refuses it, so drop it.
+`export-wallet` reads only public keys. Remove `--language` and its value
+from older commands. Supplying it now gives a usage error (exit 64).
 
 ### Reviewed sanity opt-out (`--allow`)
 

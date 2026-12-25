@@ -8,6 +8,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- `export-wallet` now refuses `--language` (exit 64). Remove the option
+  and its value. The command works with public keys and uses no wordlist.
+
 - Use `--allow-coin-type-mismatch` and `--allow-search-time`. The older
   `--accept-coin-type-mismatch` and `--accept-search-time` spellings still
   work as hidden aliases. The search-time option remains ignored.

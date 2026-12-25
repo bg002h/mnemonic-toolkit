@@ -322,11 +322,9 @@ pub struct ExportWalletArgs {
     #[arg(long, default_value = "mainnet")]
     pub network: CliNetwork,
 
-    /// Hidden and ignored with a note (dead-code sweep tk-6): export-wallet
-    /// reads only public keys, so no wordlist applies. Parsed only so `run`
-    /// can write the note; any value is accepted (a later release refuses it).
-    #[arg(long, hide = true, value_name = "LANGUAGE")]
-    pub language: Option<String>,
+    /// Parse old invocations only to give a consistent migration error.
+    #[arg(long, hide = true, value_name = "LANGUAGE", num_args=0..=1, default_missing_value="", action=clap::ArgAction::Append)]
+    pub language: Vec<String>,
 
     /// BIP-32 account index (default 0).
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
@@ -549,13 +547,8 @@ pub fn run<W: Write, E: Write>(
 ) -> Result<(), ToolkitError> {
     // All six formats are now real (Phase 3 promoted Specter); no stubs.
 
-    // `--language` is hidden and ignored (tk-6); say so once, then run as without it.
-    if args.language.is_some() {
-        writeln!(
-            stderr,
-            "note: export-wallet ignores --language: it reads only public keys, so no wordlist applies. Drop --language; a later release refuses it."
-        )
-        .map_err(ToolkitError::Io)?;
+    if !args.language.is_empty() {
+        return Err(ToolkitError::Usage("export-wallet does not take --language: it reads only public keys, so no wordlist applies. Remove --language and run again.".into()));
     }
 
     // v0.27.0 — `--from-import-json` dispatch short-circuits before slot /
