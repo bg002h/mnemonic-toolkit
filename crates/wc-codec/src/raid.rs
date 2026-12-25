@@ -147,13 +147,11 @@ fn pack_stripe(stripe: &[u16]) -> (Vec<u8>, usize) {
 
 /// Inverse of [`pack_stripe`]: recover the width-`W` stripe symbols from a plate's
 /// recovered payload (`payload_bits = 11·W`).
-fn unpack_stripe(payload: &[u8], payload_bits: usize) -> Vec<u16> {
-    debug_assert_eq!(
-        payload_bits % 11,
-        0,
-        "RAID stripe payload_bits is a multiple of 11"
-    );
-    regroup::bits_to_symbols(payload, payload_bits)
+fn unpack_stripe(payload: &[u8], payload_bits: usize) -> Result<Vec<u16>, WcError> {
+    if payload_bits % 11 != 0 {
+        return Err(WcError::RaidArrayMismatch);
+    }
+    Ok(regroup::bits_to_symbols(payload, payload_bits))
 }
 
 /// Recover the exact `(payload_bytes, payload_bits)` from a width-`W` stripe by
@@ -425,7 +423,7 @@ pub fn raid_reconstruct(plates: &[Vec<&str>]) -> Result<RaidRecovery, WcError> {
         } else {
             0
         };
-        let stripe = unpack_stripe(&d.payload, d.payload_bits);
+        let stripe = unpack_stripe(&d.payload, d.payload_bits)?;
         wrong_words.push(d.wrong_words);
         decoded.push(DecodedPlate {
             role,
@@ -654,4 +652,16 @@ fn solve_missing(
         _ => return Err(WcError::RaidUnrecoverable),
     }
     Ok(out)
+}
+
+#[test]
+fn stripe_width_must_be_symbol_aligned() {
+    let bytes = [0u8; 2];
+    for bits in [10, 12] {
+        assert!(matches!(
+            unpack_stripe(&bytes, bits),
+            Err(WcError::RaidArrayMismatch)
+        ));
+    }
+    assert_eq!(unpack_stripe(&bytes, 11).unwrap(), vec![0]);
 }
