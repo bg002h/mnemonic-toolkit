@@ -64,7 +64,7 @@ pub(crate) use specter::SpecterEmitter;
 
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
-use crate::slot_input::{SlotInput, SlotSubkey};
+use crate::slot_input::SlotInput;
 use crate::synthesize::ResolvedSlot;
 use crate::template::CliTemplate;
 use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
@@ -95,14 +95,7 @@ pub enum TaprootInternalKey {
 /// after `bundle::resolve_slots` returns.
 pub(crate) fn validate_watch_only(slots: &[SlotInput]) -> Result<(), ToolkitError> {
     for s in slots {
-        if matches!(
-            s.subkey,
-            SlotSubkey::Phrase
-                | SlotSubkey::Seedqr
-                | SlotSubkey::Entropy
-                | SlotSubkey::Xprv
-                | SlotSubkey::Wif
-        ) {
+        if s.subkey.is_secret_bearing() {
             return Err(ToolkitError::ExportWalletSecretInput);
         }
     }
@@ -726,4 +719,16 @@ mod template_from_descriptor_tests {
             "sh(wpkh([b8688df1/49'/0'/0']xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj/0/*))"
         ));
     }
+}
+
+#[test]
+fn watch_only_fast_path_rejects_ms1_before_decode() {
+    use crate::slot_input::parse_slot_input;
+    let slot = parse_slot_input("@0.ms1=-").unwrap();
+    assert!(matches!(
+        validate_watch_only(&[slot]),
+        Err(ToolkitError::ExportWalletSecretInput)
+    ));
+    let public = parse_slot_input("@0.xpub=placeholder").unwrap();
+    assert!(validate_watch_only(&[public]).is_ok());
 }
