@@ -2536,7 +2536,7 @@ fn one_key_origin(
 /// An `--origin` path: `m`, `m/<path>` or a bare `<path>`. Exactly one `m`
 /// prefix is taken (review rulings2 final N-2): `mm` or `m/m/84'/...` is a
 /// typo, refused rather than read as `m` or as the path after it.
-fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
+pub(super) fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
     if s == "m" || s == "m/" {
         return Ok(DerivationPath::master());
     }

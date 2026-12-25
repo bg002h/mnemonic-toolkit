@@ -1153,11 +1153,8 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // `resolve_slots` result is used when `--origin` is absent.
     let typed_origin = match args.origin.as_deref() {
         Some(origin_str) => Some(
-            bitcoin::bip32::DerivationPath::from_str(
-                origin_str.trim_start_matches("m/").trim_start_matches('m'),
-            )
-            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(origin_str))
-            .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?,
+            crate::cmd::restore::parse_origin_text(origin_str)
+                .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?,
         ),
         None => None,
     };
@@ -1551,11 +1548,8 @@ fn verify_multisig_template<W: Write, E: Write>(
     // The explicit own-origin override (#28 phase-1 `--origin`, reused).
     let explicit_own_origin = match args.origin.as_deref() {
         Some(s) => Some(
-            bitcoin::bip32::DerivationPath::from_str(
-                s.trim_start_matches("m/").trim_start_matches('m'),
-            )
-            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(s))
-            .map_err(|e| ToolkitError::BadInput(format!("--origin {s}: {e}")))?,
+            crate::cmd::restore::parse_origin_text(s)
+                .map_err(|e| ToolkitError::BadInput(format!("--origin {s}: {e}")))?,
         ),
         None => None,
     };

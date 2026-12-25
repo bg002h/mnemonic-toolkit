@@ -730,3 +730,42 @@ fn report_omitted_seed_card() {
     let o = mnemonic().args(a).assert().success();
     assert!(String::from_utf8_lossy(&o.get_output().stderr).contains("no seed card was checked"));
 }
+
+#[test]
+fn verify_rejects_extra_master_markers() {
+    for origin in ["mm", "m/m/84h/0h/0h"] {
+        let r = mnemonic()
+            .args(verify_args("bip84", PHRASE_A, "0", None))
+            .args(["--origin", origin])
+            .assert()
+            .code(2);
+        assert!(String::from_utf8_lossy(&r.get_output().stderr).contains("m may appear only once"));
+    }
+}
+
+#[test]
+fn verify_wallet_id_advisory_boundary_and_detail() {
+    for (prefix, warn) in [("deadbe", true), ("deadbeef", false)] {
+        let r = mnemonic()
+            .args(verify_args("bip84", PHRASE_A, "0", Some(prefix)))
+            .arg("--json")
+            .assert()
+            .code(1);
+        assert_eq!(
+            String::from_utf8_lossy(&r.get_output().stderr)
+                .contains("advisory: --expect-wallet-id prefix is only"),
+            warn
+        );
+        let v: serde_json::Value = serde_json::from_slice(&r.get_output().stdout).unwrap();
+        let check = v["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "wallet_id_match")
+            .unwrap();
+        assert_eq!(
+            check["detail"],
+            "completed wallet does NOT match --expect-wallet-id"
+        );
+    }
+}
