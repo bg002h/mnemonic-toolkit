@@ -1525,7 +1525,7 @@ fn save_phrase_file<E: Write>(
     let index = outputs
         .iter()
         .position(|(n, _)| *n == NodeType::Phrase)
-        .ok_or_else(|| ToolkitError::BadInput("--phrase-out-dir needs --to phrase".into()))?;
+        .ok_or_else(|| ToolkitError::Internal("--phrase-out-dir needs --to phrase".into()))?;
     let mut words: Option<zeroize::Zeroizing<String>> = None;
     let mut kept = Vec::with_capacity(outputs.len());
     for (n, v) in outputs.drain(..) {
@@ -1542,7 +1542,7 @@ fn save_phrase_file<E: Write>(
     let words = words.expect("index found a phrase output");
     let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(words.as_bytes());
     let language = language.ok_or_else(|| {
-        ToolkitError::BadInput("--phrase-out-dir: no wordlist for the phrase output".into())
+        ToolkitError::Internal("--phrase-out-dir: no wordlist for the phrase output".into())
     })?;
 
     // §3: the fingerprints are of the words actually written.

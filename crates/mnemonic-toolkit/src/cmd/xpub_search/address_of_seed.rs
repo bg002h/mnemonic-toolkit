@@ -2705,7 +2705,7 @@ impl Analysis<'_> {
                 }),
             };
             let body = serde_json::to_string(&env)
-                .map_err(|e| ToolkitError::BadInput(format!("address-of-seed JSON: {e}")))?;
+                .map_err(|e| ToolkitError::Internal(format!("address-of-seed JSON: {e}")))?;
             writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
         } else {
             self.text_report(

@@ -40,7 +40,7 @@ impl WalletFormatEmitter for ColdcardEdgeEmitter {
                 name: inputs.wallet_name,
                 desc: &inputs.canonical_descriptor,
             })
-            .map_err(|e| ToolkitError::BadInput(format!("--format coldcard-edge: serialize: {e}")))
+            .map_err(|e| ToolkitError::Internal(format!("--format coldcard-edge: serialize: {e}")))
         } else {
             // The same bytes `--format descriptor` emits.
             Ok(inputs.canonical_descriptor.to_string())
