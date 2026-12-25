@@ -2674,3 +2674,11 @@ fn fold_i2_missing_descriptor_file_exits_32() {
     assert_eq!(o.code, 32, "{}", o.stderr);
     assert!(o.stderr.contains("--descriptor-file:"), "{}", o.stderr);
 }
+
+#[test]
+fn xpub_preimage_refused() {
+    let plate = "ms10hashsqvg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyl0sajh7rfj2z";
+    let o = run_with(&["--ms1-stdin", "--target-address", S1], &[], Some(plate));
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(o.stdout.is_empty() && o.stderr.contains("preimage") && !o.stderr.contains(plate));
+}

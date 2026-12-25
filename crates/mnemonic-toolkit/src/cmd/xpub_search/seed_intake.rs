@@ -172,7 +172,17 @@ where
                         ms_codec::Payload::Mnem { entropy, .. } => {
                             Zeroizing::new(std::mem::take(entropy))
                         }
-                        other => Zeroizing::new(other.as_bytes().to_vec()),
+                        ms_codec::Payload::Preimage(_) => {
+                            return Err(ToolkitError::BadInput(
+                                "xpub-search: this ms1 holds a hashlock preimage, not a seed"
+                                    .into(),
+                            ))
+                        }
+                        _ => {
+                            return Err(ToolkitError::BadInput(
+                                "xpub-search: unsupported ms1 payload".into(),
+                            ))
+                        }
                     };
                     let _entropy_pin = mnemonic_toolkit::mlock::pin_pages_for(&entropy[..]);
                     Mnemonic::from_entropy_in(lang, &entropy[..]).map_err(ToolkitError::Bip39)
