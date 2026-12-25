@@ -141,7 +141,7 @@ model: toolkit at the centre, three card formats radiating out.
 ## me / me-cli
 
 The SeedHammer II host CLI of repo `bg002h/mnemonic-engrave`. It owns
-no card format: it converts one public md1, mk1 or mt1 string to an
+no card format: it converts a public md1 or mk1 string, or a bearer mt1 string, to an
 NFC payload, checks a wallet backup's plates (`me bundle`), and packs
 payloads for the machine (`me sysw pack`, `me seal`). It refuses every
 ms1 on its NFC and bundle paths. See the
