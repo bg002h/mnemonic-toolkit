@@ -23,6 +23,14 @@ use regex::Regex;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
+/// An extended public key as a descriptor writes it, whatever its prefix. The
+/// one pattern of every scan here and in `specter`.
+macro_rules! xpub_token {
+    () => {
+        "[xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+"
+    };
+}
+
 /// SPEC §4.2 step 5 regex: `[fp/path]xpub`. Accepts SLIP-132 prefix
 /// variants (`xpub|tpub|ypub|Ypub|zpub|Zpub|upub|Upub|vpub|Vpub`) — the xpub
 /// string is canonicalized via `slip0132::normalize_xpub_prefix` before
@@ -37,8 +45,12 @@ use std::sync::OnceLock;
 fn key_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
-        Regex::new(r"\[([0-9a-fA-F]{8})((?:/\d+(?:'|h)?)+)\]([xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+)")
-            .expect("key_regex is a fixed string literal")
+        Regex::new(concat!(
+            r"\[([0-9a-fA-F]{8})((?:/\d+(?:'|h)?)+)\](",
+            xpub_token!(),
+            ")"
+        ))
+        .expect("key_regex is a fixed string literal")
     })
 }
 
@@ -61,14 +73,36 @@ fn key_regex() -> &'static Regex {
 /// first 64 hex, the additive `pk(`-anchor too — harmless, it is a key either
 /// way).
 pub(crate) fn has_any_key_token(s: &str) -> bool {
+    any_key_regex().is_match(s)
+}
+
+/// The tokens of [`has_any_key_token`].
+fn any_key_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
-        Regex::new(
-            r"[xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+|\b0[23][0-9a-fA-F]{64}\b|(?:tr|pk|pk_k|pk_h)\([0-9a-fA-F]{64}",
-        )
-        .expect("has_any_key_token is a fixed string literal")
+        Regex::new(concat!(
+            xpub_token!(),
+            r"|\b0[23][0-9a-fA-F]{64}\b|(?:tr|pk|pk_k|pk_h)\([0-9a-fA-F]{64}"
+        ))
+        .expect("any_key_regex is a fixed string literal")
     })
-    .is_match(s)
+}
+
+/// `body` with `/<0;1>/*` for `/0/*`, when EVERY key of it is an extended key
+/// with `/0/*` directly behind it and the body holds no other chain; `None` for
+/// every other body, which is then taken as written. Never a part of the keys.
+pub(crate) fn with_change_chain(body: &str) -> Option<String> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let receive = R.get_or_init(|| {
+        Regex::new(concat!("(", xpub_token!(), r")/0/\*([,)}])"))
+            .expect("the receive pattern is a fixed string literal")
+    });
+    let at_receive = receive.find_iter(body).count();
+    let every_key = at_receive > 0
+        && at_receive == any_key_regex().find_iter(body).count()
+        && at_receive == body.matches("/*").count()
+        && !body.contains('<');
+    every_key.then(|| receive.replace_all(body, "$1/<0;1>/*$2").into_owned())
 }
 
 /// Lift every `[fp/path]xpub` origin tuple from a concrete descriptor body via

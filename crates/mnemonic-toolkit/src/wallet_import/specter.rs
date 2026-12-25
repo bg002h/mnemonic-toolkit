@@ -36,8 +36,8 @@
 //! from `unimplemented!()` to `SpecterParser::parse`.
 
 use super::{
-    pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
-    ParsedImport, WalletFormatParser,
+    pipeline::{concrete_keys_to_placeholders, with_change_chain},
+    validate_watch_only_resolved, ImportProvenance, ParsedImport, WalletFormatParser,
 };
 use crate::error::ToolkitError;
 use crate::parse_descriptor;
@@ -326,20 +326,6 @@ impl WalletFormatParser for SpecterParser {
             provenance: ImportProvenance::Specter(source_metadata),
         }])
     }
-}
-
-/// `body` with `/<0;1>/*` for `/0/*`, when `/0/*` directly after the key is the
-/// whole tail of every key; `None` for every other descriptor, which is taken as
-/// written.
-fn with_change_chain(body: &str) -> Option<String> {
-    static KEY: OnceLock<Regex> = OnceLock::new();
-    static RECEIVE: OnceLock<Regex> = OnceLock::new();
-    let key = KEY.get_or_init(|| Regex::new("[xt]pub[1-9A-HJ-NP-Za-km-z]+").expect("static"));
-    let receive = RECEIVE
-        .get_or_init(|| Regex::new(r"([xt]pub[1-9A-HJ-NP-Za-km-z]+)/0/\*([,)}])").expect("static"));
-    let keys = key.find_iter(body).count();
-    (keys > 0 && receive.find_iter(body).count() == keys)
-        .then(|| receive.replace_all(body, "$1/<0;1>/*$2").into_owned())
 }
 
 /// Parse one `devices[i]` element into a `SpecterDeviceMarker`. Tolerates

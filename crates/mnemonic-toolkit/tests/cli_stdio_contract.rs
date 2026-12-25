@@ -608,11 +608,11 @@ mod linux_rows {
     fn stdio_p58() {
         check(
             "P58",
-            0,
-            "rc=0\n2\n",
-            &format!(
-                "{BEARER}note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag\n"
-            ),
+            // `split` makes shares, so it holds the limit (ruled 2026-11-23).
+            // The 1 is `grep -c`, which found no share.
+            1,
+            "rc=8\n0\n",
+            "error: the passphrase from environment variable P2 holds a character that is not ASCII at character 3, so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. The commands that read what was made with another one still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.\n",
         );
     }
 

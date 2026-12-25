@@ -513,6 +513,50 @@ fn a_specter_multisig_export_is_read_back() {
     assert_eq!(err.matches(READ_AS).count(), 1, "{err}");
 }
 
+/// The fixture's 2-of-3 with a tail for each key; the second key is a `Zpub`,
+/// one of the ten prefixes the pipeline takes.
+fn mixed_prefixes(tails: [&str; 3]) -> String {
+    let file = fixture_path("specter-multisig-2of3-p2wsh-sortedmulti.json");
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let body = v["descriptor"].as_str().unwrap().split('#').next().unwrap();
+    let parts: Vec<&str> = body.split("/<0;1>/*").collect();
+    assert_eq!(parts.len(), 4, "{body}");
+    let at = parts[1].find("xpub").unwrap();
+    let mut raw = bitcoin::base58::decode_check(&parts[1][at..]).unwrap();
+    raw[..4].copy_from_slice(&[0x02, 0xaa, 0x7e, 0xd3]);
+    let zpub = bitcoin::base58::encode_check(&raw);
+    assert!(zpub.starts_with("Zpub"));
+    let [a, b, c] = tails;
+    let (origin, last, end) = (&parts[1][..at], parts[2], parts[3]);
+    format!("{}{a}{origin}{zpub}{b}{last}{c}{end}", parts[0])
+}
+
+/// Every key counts, whatever its prefix: a file is read with both chains when
+/// all its keys are at `/0/*`, and never in part.
+#[test]
+fn specter_keys_of_other_prefixes_count_too() {
+    let both = ["/<0;1>/*"; 3];
+    let (code, want, err) = import_json(&[], &blob_of(&mixed_prefixes(both)));
+    assert_eq!(code, 0, "{err}");
+    let (code, got, err) = import_json(&[], &blob_of(&mixed_prefixes(["/0/*"; 3])));
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(got["descriptor"], want["descriptor"]);
+    assert_eq!(got["md1"], want["md1"]);
+    assert_eq!(err.matches(READ_AS).count(), 1, "{err}");
+    for tails in [
+        ["/0/*", "/<0;1>/*", "/0/*"],
+        ["/0/*", "/1/*", "/0/*"],
+        ["/0/*", "/*", "/0/*"],
+        ["/0/*", "", "/0/*"],
+        ["/1/*", "/0/*", "/0/*"],
+    ] {
+        let (code, _, err) = import_json(&[], &blob_of(&mixed_prefixes(tails)));
+        assert_eq!(code, 2, "{tails:?}: {err}");
+        assert!(!err.contains(READ_AS), "{tails:?}: {err}");
+    }
+}
+
 /// Every other ending is taken as written, and so refused as before; so is
 /// `/0/*` in a file of another format.
 #[test]
