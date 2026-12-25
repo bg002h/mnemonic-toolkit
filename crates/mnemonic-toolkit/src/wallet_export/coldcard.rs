@@ -308,11 +308,13 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         )));
     }
 
-    // Wallet name: SPEC §5.2 truncates to ≤20 Unicode scalar values
-    // (chars). `.truncate(20)` would slice at byte 20 and panic when that
-    // byte lands inside a multi-byte UTF-8 sequence; `chars().take(20)`
-    // operates on scalar values and is safe for non-ASCII input. The result
-    // is the user-intuitive "first 20 characters".
+    // Both Coldcard and Jade use the same ASCII setup file.
+    if !inputs.wallet_name.is_ascii() {
+        return Err(ToolkitError::BadInput(
+            "--wallet-name must use ASCII characters for Coldcard and Jade multisig setup files"
+                .into(),
+        ));
+    }
     let name: String = inputs.wallet_name.chars().take(20).collect();
 
     // Per-slot bare origin (v0.37.9 — `ResolvedSlot::origin_path_bare()`)

@@ -230,7 +230,7 @@ Format: P2WSH | P2SH-P2WSH | P2SH
 ...
 ```
 
-- `Name`: from `--wallet-name`, truncated to 20 chars.
+- `Name`: from `--wallet-name`, ASCII only (non-ASCII exits 2 for Coldcard and Jade), truncated to 20 chars.
 - `Policy`: `<threshold> of <cosigner_count>`.
 - `Derivation`: shared origin path if all cosigners share; for divergent paths use `m/0'/0'` (zeros-template per Coldcard convention) and rely on the per-cosigner `[fp/path]` embedded in canonical descriptor (Coldcard ingests both shapes — see source reference).
 - `Format`: `P2WSH` (wsh / wsh-sortedmulti), `P2SH-P2WSH` (sh-wsh / sh-wsh-sortedmulti), `P2SH` (legacy multisig — not currently in toolkit templates; reserved).
