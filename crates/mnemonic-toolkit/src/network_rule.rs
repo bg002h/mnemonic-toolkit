@@ -522,20 +522,17 @@ impl Verdict {
 }
 
 /// The coin type of an origin path, read only from the N1 SOFT shape:
-/// `purpose'/coin'/account'...` with purpose in {44, 48, 49, 84, 86, 87, 352,
-/// 270028} and coin in {0, 1}, all three hardened. Returns the path text and
+/// `purpose'/coin'/...` with purpose in {44, 48, 49, 84, 86, 87, 352,
+/// 270028} and coin in {0, 1}, both hardened. Returns the path text and
 /// the coin.
 pub fn coin_of_path(p: &bitcoin::bip32::DerivationPath) -> Option<(String, u32)> {
     use bitcoin::bip32::ChildNumber;
-    let steps: Vec<ChildNumber> = p.into_iter().copied().collect();
-    let (purpose, coin) = match (steps.first(), steps.get(1), steps.get(2)) {
-        (
-            Some(ChildNumber::Hardened { index: purpose }),
-            Some(ChildNumber::Hardened { index: coin }),
-            Some(ChildNumber::Hardened { .. }),
-        ) => (*purpose, *coin),
-        _ => return None,
+    let [ChildNumber::Hardened { index: purpose }, ChildNumber::Hardened { index: coin }, ..] =
+        p.as_ref()
+    else {
+        return None;
     };
+    let (purpose, coin) = (*purpose, *coin);
     if !matches!(purpose, 44 | 48 | 49 | 84 | 86 | 87 | 352 | 270028) || coin > 1 {
         return None;
     }
@@ -1891,9 +1888,10 @@ mod tests {
         assert_eq!(coin_of_path(&p("m/84/1'/0'")), None);
         assert_eq!(coin_of_path(&p("m/0'")), None);
         assert_eq!(coin_of_path(&p("m")), None);
-        // Review M2: N1's shape needs a hardened account step too.
-        assert_eq!(coin_of_path(&p("m/84'/1'")), None);
-        assert_eq!(coin_of_path(&p("m/84'/1'/0")), None);
+        // The first two hardened steps carry the network even without an account.
+        assert_eq!(coin_of_path(&p("m/84'/1'")).map(|c| c.1), Some(1));
+        assert_eq!(coin_of_path(&p("m/84'/1'/0")).map(|c| c.1), Some(1));
+        assert_eq!(coin_of_path(&p("m/352'/1'")).map(|c| c.1), Some(1));
         assert_eq!(coin_of_path(&p("m/48'/1'/0'/2'")).map(|c| c.1), Some(1));
     }
 

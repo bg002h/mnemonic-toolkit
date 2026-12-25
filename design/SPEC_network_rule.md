@@ -64,7 +64,7 @@ N1 Sources.
   mr hand-back, plan or closing file; a Coldcard export's `chain`; a UR
   crypto-hdkey's use-info network; a GUI profile or saved draft).
 - SOFT: the coin type of an origin path, read only from a path of the shape
-  `purpose'/coin'/account'...` with purpose in {44, 48, 49, 84, 86, 87, 352,
+  `purpose'/coin'` with any or no following steps, with purpose in {44, 48, 49, 84, 86, 87, 352,
   270028} and coin in {0, 1}. Every other path (BIP-45 `m/45'/...`, BIP-85
   `m/83696968'/...`, Core's `m/0'/0'/k'`, a bare `m/0'`, `m`, any other
   purpose, any other coin number) is no source: no check, no warning.
