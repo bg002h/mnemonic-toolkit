@@ -15,13 +15,6 @@ name: cross-tool-differential
 # of untrusted user input (issue/PR titles, commit messages, etc.).
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'crates/mnemonic-toolkit/src/parse_descriptor.rs'
-      - 'crates/mnemonic-toolkit/tests/cli_cross_tool_differential.rs'
-      - '.github/workflows/cross-tool-differential.yml'
-      - 'ci/sibling-tags.sh'
   workflow_dispatch:
     inputs:
       full:
@@ -31,13 +24,6 @@ on:
         default: false
   schedule:
     - cron: "0 7 * * *"
-
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
 
 jobs:
   differential:
