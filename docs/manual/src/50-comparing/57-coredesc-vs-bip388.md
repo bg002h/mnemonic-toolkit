@@ -31,7 +31,8 @@ Both, via `mnemonic export-wallet --format <bitcoin-core | bip388>`:
   receive (`<0;1>/0/*`) and change (`<0;1>/1/*`) descriptors are
   emitted.
 - **`bip388`** — single JSON object with `description_template`
-  (the template string) and `keys_info` (the bound xpubs). Targets
+  (the template string; written a second time as `desc_template`, the name
+  Coldcard Edge reads) and `keys_info` (the bound xpubs). Targets
   hardware-wallet coordinators (Coldcard, Ledger, Foundation
   Passport) and third-party wallet imports that consume the
   BIP-388 shape directly. Bitcoin Core's `importdescriptors` RPC
@@ -78,6 +79,7 @@ wsh(sortedmulti(2,
 {
   "name": "wsh-sortedmulti-2-of-3",
   "description": "",
+  "desc_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "description_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "keys_info": [
     "[fp0/87h/0h/0h]xpub6Cosig0...",

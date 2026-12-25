@@ -1,3 +1,4 @@
+notice: import-wallet: the roundtrip diff leaves out fields and lines that are not read here, which may be private
 note: stdout is watch-only — public keys only, cannot spend
 # === Wallet bundle: descriptor, mainnet ===
 # ms1: (omitted; watch-only)

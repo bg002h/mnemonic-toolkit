@@ -72,6 +72,7 @@ Output is the canonical BIP-388 JSON shape:
 {
   "name": "wsh-sortedmulti-2-of-3",
   "description": "",
+  "desc_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "description_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "keys_info": [
     "[fp0/87h/0h/0h]xpub...",
@@ -155,7 +156,8 @@ mnemonic export-wallet \
   --format bip388
 ```
 
-The policy it prints has this `description_template`, and the two keys
+The policy it prints has this template under `description_template` (and, with
+the same text, under `desc_template`, the name Coldcard Edge reads), and the two keys
 under `keys_info`:
 
 ```text

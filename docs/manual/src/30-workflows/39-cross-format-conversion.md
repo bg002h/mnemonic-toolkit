@@ -132,7 +132,8 @@ mnemonic import-wallet --format bsms --blob multisig.bsms --json \
 ```
 
 The output carries the canonical `description_template` (e.g.,
-`sh(multi(2,@0/**,@1/**,@2/**))`) and `keys_info` array with the three
+`sh(multi(2,@0/**,@1/**,@2/**))`), the same text under `desc_template` (the
+name Coldcard Edge reads), and a `keys_info` array with the three
 cosigner xpubs prefixed by their `[fingerprint/path]` origin
 annotations.
 
@@ -213,7 +214,7 @@ mnemonic import-wallet --format coldcard \
 ```
 
 The resulting `policy.json` carries the canonical `description_template`
-(`wpkh(@0/**)`) plus a single-element `keys_info` array
+(`wpkh(@0/**)`), the same text under `desc_template`, plus a single-element `keys_info` array
 (`[b8688df1/84'/0'/0']xpub6FQya7zGhR9...`). Companion apps that
 understand BIP-388 (BitBox02 firmware, hardware-wallet vendors'
 companion software, etc.) load this format directly.
