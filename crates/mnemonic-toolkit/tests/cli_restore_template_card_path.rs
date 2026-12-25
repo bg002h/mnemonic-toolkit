@@ -763,3 +763,27 @@ fn unsupported_single_key_script_is_named() {
     );
     assert!(!o.stderr.contains("multisig"), "{}", o.stderr);
 }
+
+#[test]
+fn reject_dropped_verify_account() {
+    let r = row("bip84", "mainnet", 0);
+    let slot = format!("@0.phrase={PHRASE}");
+    let b = bundle("bip84", "mainnet", 0, "template");
+    let mut a = vec![
+        "verify-bundle",
+        "--network",
+        "mainnet",
+        "--md1",
+        r.plain,
+        "--slot",
+        &slot,
+        "--origin",
+        "m/84'/0'/0'",
+        "--account",
+        "1",
+    ];
+    for c in &b.mk1 {
+        a.extend(["--mk1", c]);
+    }
+    assert_refused(&run(&a), 64, "--account");
+}

@@ -1167,6 +1167,19 @@ fn verify_singlesig_template<W: Write, E: Write>(
             }
         }
     }
+    if card_path.is_none()
+        && args.account_given
+        && typed_origin
+            .as_ref()
+            .is_some_and(|path| *path != template.derivation_path(args.network, args.account))
+    {
+        return Err(ToolkitError::ModeViolation {
+            mode: "verify-bundle",
+            flag: "--account",
+            message:
+                "--origin gives the whole path, account included. Drop --account or drop --origin.",
+        });
+    }
     let origin_slot: Option<ResolvedSlot> = match typed_origin.or(card_path) {
         Some(path) => {
             let entropy = canonical_slot.entropy.as_ref().ok_or_else(|| {

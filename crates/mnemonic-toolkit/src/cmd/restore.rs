@@ -833,6 +833,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    if args.account.iter().any(|n| *n != args.account_primary()) {
+        return Err(usage(
+            "--account takes one account for single-sig restore. Run restore once per account.",
+        ));
+    }
+
     // Step 8a-0 (Brian's ruling 2026-11-28, "Honour --origin"): `--origin`
     // names one account of one type. Without `--scheme` the type is the
     // origin's purpose (44h/49h/84h/86h); another purpose needs `--scheme`.
@@ -3363,6 +3369,13 @@ pub(crate) fn complete_multisig_template<E: Write>(
     };
     if own_accounts.is_empty() {
         return Err(usage("--account list is empty"));
+    }
+    if declared.is_none() && ctx.accounts_typed {
+        if let Some(path) = explicit_own_origin {
+            if own_accounts.iter().any(|&n| account_of(path) != Some(n)) {
+                return Err(usage("--origin gives the whole path, account included. Drop --account or drop --origin."));
+            }
+        }
     }
     // A duplicate own account would derive the SAME own key twice → a guaranteed
     // duplicate-key collision (floor 2). Reject early with a clear message.
