@@ -461,6 +461,32 @@ mod tests {
 
     #[test]
     fn candidate_paths_full_hardened_window_is_lazy() {
+        // Limit this test alone. A materializing regression must not consume
+        // the host's memory or alter the limits of other tests in the suite.
+        #[cfg(target_os = "linux")]
+        {
+            const CHILD: &str = "MNEMONIC_TEST_LAZY_CHILD";
+            if std::env::var_os(CHILD).is_none() {
+                let output = std::process::Command::new(std::env::current_exe().unwrap())
+                    .env(CHILD, "1")
+                    .args(["candidate_paths_full_hardened_window_is_lazy", "--nocapture"])
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success()
+                        && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+                    "{output:?}"
+                );
+                return;
+            }
+            let limit = libc::rlimit {
+                rlim_cur: 1024 * 1024 * 1024,
+                rlim_max: 1024 * 1024 * 1024,
+            };
+            // SAFETY: setrlimit reads the initialized structure during this call.
+            let rc = unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
+            assert_eq!(rc, 0, "{}", std::io::Error::last_os_error());
+        }
         let c = build_candidate_paths(0, 20, Some(2147483647), &[], CliNetwork::Mainnet);
         assert_eq!(c.len(), 8 * 2147483648usize + 1);
         let added = build_candidate_paths(
