@@ -339,6 +339,9 @@ The GUI renders this as a Boolean toggle.
 
 ## `--search-address` {#mnemonic-verify-bundle-search-address}
 
+This reference requires a keyless multisig template. Remove the field
+for other wallets. An unused search address is refused (exit 64).
+
 (#28 phase 2) A known receive (or change) ADDRESS of the wallet;
 triggers **address-search** for a multisig-template completion (mirrors
 [`restore --search-address`](#mnemonic-restore-search-address)).

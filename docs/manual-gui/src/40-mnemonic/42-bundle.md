@@ -418,6 +418,10 @@ The GUI pins `--account` to `0` whenever `--descriptor` is set.
 
 ## `--json` {#mnemonic-bundle-json}
 
+A keyless template bundle can print a `restore with:` example on stderr.
+If cosigners use different paths, no single origin fits every holder and
+the example may be absent. Keep the individual origins.
+
 Boolean flag. When set, emits the bundle as a JSON envelope on
 stdout instead of the plain three-card text output. Envelope
 shape (per `mnemonic-toolkit/src/format.rs` `BundleJson` struct;

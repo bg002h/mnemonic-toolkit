@@ -67,6 +67,10 @@ for every secret-bearing invocation.
 
 ## `--from` {#mnemonic-restore-from}
 
+For an ms1 seed use the protected input field or an environment reference.
+Never paste the card into a shell command. If the CLI warns about command
+history, check the input channel before continuing.
+
 The seed source, in `<node>=<value>` form. One of `ms1=<v>` /
 `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; on the command
 line the value supports `@env:VAR` and `-` (stdin). In a GUI field,
@@ -536,6 +540,9 @@ The GUI renders this as a Path widget; `stdio_sentinel: true`.
 
 ## `--json` {#mnemonic-restore-json}
 
+For a seed restore, `verification.checks` records each supplied reference
+as true or false. A null entry means that reference was not checked.
+
 Boolean. Emit a single structured JSON object on stdout instead of the
 text document. Seed material is NEVER echoed (redacted by
 construction); no `xprv` / `tprv` token appears. `import_payload` is
@@ -599,6 +606,9 @@ with `--own-account-max` / `--account`. The GUI renders this as a
 Boolean toggle.
 
 ## `--search-address` {#mnemonic-restore-search-address}
+
+This reference requires a keyless multisig template. Remove the field
+for other wallets. An unused search address is refused (exit 64).
 
 (#28 phase 2) A known receive (or change) ADDRESS of the wallet;
 triggers **address-search** for a multisig-template completion — the

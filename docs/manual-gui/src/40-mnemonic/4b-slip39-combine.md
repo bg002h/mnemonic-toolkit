@@ -159,7 +159,7 @@ plain master output on stdout. Schema includes `schema_version`,
 `output_shape`, `master` (the reconstructed value), and metadata
 fields.
 
-World-readable-path advisory on Unix.
+Use a new path. The CLI refuses an existing file (exit 32) and leaves it unchanged.
 
 ## Worked example — combine 2 of 3 shares back to master
 

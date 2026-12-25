@@ -122,7 +122,7 @@ See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
 Optional. Writes a versioned JSON envelope with the reconstructed
 master to PATH (in addition to plain phrase on stdout). Same
 schema-shape conventions as the other `--json-out` flags in this
-chapter. World-readable-path advisory on Unix.
+chapter. Use a new path. The CLI refuses an existing file (exit 32) and leaves it unchanged.
 
 ## Worked example — combine 3 shares back to master
 
