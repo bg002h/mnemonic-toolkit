@@ -533,3 +533,21 @@ fn ms1_all_three_cross_region_plus_substitution_exit_4() {
         .stdout(predicate::str::contains(VALID_MS1))
         .stderr(predicate::str::contains("verify it controls your funds"));
 }
+
+#[test]
+fn two_short_chunks_explain_single_chunk_search_limit() {
+    cmd()
+        .args([
+            "repair",
+            "--mk1",
+            &drop_data(MK1_C0, 12),
+            "--mk1",
+            &drop_data(MK1_C1, 12),
+            "--max-indel",
+            "1",
+        ])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("only one damaged string"));
+}

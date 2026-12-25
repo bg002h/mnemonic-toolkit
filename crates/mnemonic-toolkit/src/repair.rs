@@ -611,6 +611,26 @@ pub struct RepairOutcome {
 }
 
 impl RepairOutcome {
+    /// Locate individual strings with a version refusal without printing
+    /// them. A set-level failure cannot be attributed to one string.
+    pub(crate) fn unread_positions(&self) -> Vec<usize> {
+        self.corrected_chunks
+            .iter()
+            .enumerate()
+            .filter_map(|(i, chunk)| {
+                let unread = match self.kind {
+                    CardKind::Ms1 => matches!(
+                        repair_via_ms_codec(chunk, i),
+                        Err(RepairError::NotRead { .. })
+                    ),
+                    CardKind::Mk1 => mk1_header_refusal(chunk).is_some(),
+                    CardKind::Md1 => false,
+                };
+                unread.then_some(i + 1)
+            })
+            .collect()
+    }
+
     /// The strings a report of this repair shows.
     pub fn shown(&self) -> Vec<&str> {
         self.corrected_chunks.iter().map(|c| &**c).collect()
@@ -834,9 +854,9 @@ impl std::fmt::Display for RepairError {
             ),
             RepairError::IndelUnrecoverable { hrp, max_indel } => write!(
                 f,
-                "repair: chunk could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
-                the string may have more than {max_indel} inserted/dropped characters, \
-                or a different error class"
+                "repair: input could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
+                check the transcription for other errors or more than {max_indel} inserted/dropped characters{}",
+                if matches!(*hrp, "md" | "mk") { ". This search handles only one damaged string in a set" } else { "" }
             ),
             RepairError::TooManyErrors { chunk_index, bound } => write!(
                 f,

@@ -1061,3 +1061,22 @@ fn ruling_3_mixed_set_ids_covering_every_index_is_2() {
         "the refusal names the split: {stderr}"
     );
 }
+
+#[test]
+fn clean_lone_chunk_needs_the_rest_of_the_card() {
+    for (args, short) in [
+        (vec!["repair", "--mk1", CHUNK0], true),
+        (vec!["repair", "--mk1", CHUNK0, "--mk1", CHUNK1], false),
+    ] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&out.stderr).contains("INCOMPLETE mk1"),
+            short
+        );
+    }
+}

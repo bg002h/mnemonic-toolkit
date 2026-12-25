@@ -1161,6 +1161,17 @@ pub fn run<R: Read, W: Write, E: Write>(
                     emit_repair_text(&outcome, stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {sentence}").ok();
+                let count = outcome.corrected_chunks.len();
+                if count > 1 && kind != CardKind::Md1 {
+                    let unread = outcome.unread_positions();
+                    let label = if kind == CardKind::Ms1 { "ms1" } else { "mk1" };
+                    for pos in &unread {
+                        writeln!(stderr, "repair: unread {label} string {pos} of {count}").ok();
+                    }
+                    if unread.len() < count {
+                        writeln!(stderr,"repair: UNVERIFIED mixed result. Check each corrected string against an independent backup before use.").ok();
+                    }
+                }
                 if let Some(note) = repair::md1_version_note(&sentence) {
                     writeln!(stderr, "note: {note}").ok();
                 }
@@ -1204,6 +1215,12 @@ pub fn run<R: Read, W: Write, E: Write>(
                         writeln!(stderr, "repair: {reason}").ok();
                     }
                     repair::SetVerify::Blessed | repair::SetVerify::UnreadableVersion => {}
+                }
+                if kind == CardKind::Mk1
+                    && outcome.incomplete
+                    && !matches!(outcome.set_verify, repair::SetVerify::IncompleteSet { .. })
+                {
+                    writeln!(stderr,"repair: INCOMPLETE mk1 chunk set. Supply the remaining strings to check the whole card.").ok();
                 }
                 // Final-review ruling (b): a distributed share is named.
                 if let Some((threshold, index)) = outcome.share {

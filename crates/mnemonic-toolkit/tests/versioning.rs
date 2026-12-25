@@ -1445,3 +1445,21 @@ fn versioning_verify_bundle_names_an_unread_single_md1() {
         );
     }
 }
+
+#[test]
+fn mixed_ms1_repair_warns_and_locates_the_unread_string() {
+    let bad = vector("ms1-version-1", 3);
+    let good = damage(&vector("ms1-ok-entropy", 3), 16);
+    for (a, b, n) in [(&bad, &good, 1), (&good, &bad, 2)] {
+        let result = run(&["repair", a, b]);
+        assert_eq!(result.code, 22, "{}", result.stderr);
+        assert!(result.stderr.contains("UNVERIFIED"), "{}", result.stderr);
+        assert!(
+            result
+                .stderr
+                .contains(&format!("unread ms1 string {n} of 2")),
+            "{}",
+            result.stderr
+        );
+    }
+}
