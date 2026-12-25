@@ -954,7 +954,7 @@ impl ToolkitError {
             }
             ToolkitError::ExportWalletSecretInput => crate::wallet_export::REFUSAL_SECRET_INPUT.to_string(),
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
-                "--format {format} cannot faithfully export an UNSORTED multisig (wsh-multi / sh-wsh-multi): the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Or use a sortedmulti scheme if BIP-67 ordering is intended."
+                "--format {format} cannot faithfully export an UNSORTED multisig: the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Do not change the script to sortedmulti when restoring an existing wallet."
             ),
             // SPEC_versioning R22: a codec's version refusal is its own
             // sentence, with nothing added.
