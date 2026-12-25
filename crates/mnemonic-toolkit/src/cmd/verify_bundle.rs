@@ -1812,6 +1812,9 @@ fn verify_multisig_template<W: Write, E: Write>(
             .filter(|f| *f != Default::default())
             .or(declared_fps[slot]);
         let stated = card.origin_fingerprint.filter(|f| *f != Default::default());
+        if known.is_none() && stated.is_some() {
+            writeln!(stderr, "warning: the mk1 master fingerprint for @{slot} was not checked. Neither the supplied key nor the md1 provides a reference.").map_err(ToolkitError::Io)?;
+        }
         if let (Some(known), Some(stated)) = (known, stated) {
             if known != stated {
                 fail(

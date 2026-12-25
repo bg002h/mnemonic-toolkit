@@ -539,3 +539,20 @@ fn verify_bundle_checks_every_ms1_card_of_a_single_sig_template() {
         assert!(o.stderr.contains("ms1_entropy_match"), "{}", o.stderr);
     }
 }
+
+#[test]
+fn verification_names_the_missing_master_reference() {
+    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)]);
+    let refs: Vec<&str> = cards.mk1[1].iter().map(String::as_str).collect();
+    let key = mk_codec::decode(&refs).unwrap().xpub;
+    let mut base = from_seed();
+    base.extend(s(&["--cosigner", &format!("@1={key}"), "--origin", P0]));
+    let o = verify(&cards.md1, "mainnet", &cards.mk1, &base);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("master fingerprint for @1 was not checked"),
+        "{}",
+        o.stderr
+    );
+}
