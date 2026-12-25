@@ -314,13 +314,17 @@ fn expect_wallet_id_short_prefix_refuses_before_comparison() {
 }
 
 #[test]
-fn restore_wallet_id_advisory_boundary() {
-    for (prefix, warn) in [("deadbe", true), ("deadbeef", false)] {
-        let r = restore_with_expect("bip84", PHRASE_A, "0", prefix).code(1);
-        assert_eq!(
-            String::from_utf8_lossy(&r.get_output().stderr)
-                .contains("advisory: --expect-wallet-id prefix is only"),
-            warn
-        );
+fn restore_wallet_id_refusal_boundary() {
+    // Three bytes cannot authenticate even a single candidate. Four can
+    // reach the comparison, but the deliberately unrelated value must fail.
+    for (prefix, code, text) in [
+        ("deadbe", 8, "at least 4 bytes"),
+        ("deadbeef", 1, "MISMATCH"),
+    ] {
+        let r = restore_with_expect("bip84", PHRASE_A, "0", prefix).code(code);
+        let err = String::from_utf8_lossy(&r.get_output().stderr);
+        assert!(err.contains(text), "{err}");
+        assert!(!err.contains("advisory: --expect-wallet-id prefix is only"));
+        assert!(r.get_output().stdout.is_empty());
     }
 }
