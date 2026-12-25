@@ -5562,7 +5562,7 @@ searched: 161 candidate paths
   "account": 0,
   "target_xpub_canonical": "xpub6...",
   "target_xpub_variant": "zpub",
-  "searched_count": 140
+  "searched_count": 161
 }
 ```
 
@@ -5575,7 +5575,7 @@ No-match shape:
   "result": "no_match",
   "target_xpub_canonical": "xpub6...",
   "target_xpub_variant": "zpub",
-  "searched_count": 140
+  "searched_count": 161
 }
 ```
 
@@ -5697,7 +5697,7 @@ searched: 161 candidates × 3 cosigners
     {"cosigner_index": 0, "path": "m/48'/0'/0'/2'", "template": "bip48-wsh", "account": 0}
   ],
   "cosigners_total": 3,
-  "searched_count_per_cosigner": 140,
+  "searched_count_per_cosigner": 161,
   "descriptor_shape": "literal_xpub",
   "unspendable_internal_keys": []
 }
@@ -5897,7 +5897,7 @@ Seed-intake mutex (identical to `path-of-xpub`): exactly one of `{--phrase, --ph
 Every invocation emits the following advisory on stderr BEFORE the search starts (it does not gate on match / no-match):
 
 ```text
-note: passphrase verification searches the standard BIP-44/49/84/86 + BIP-48 templates × account range; if the wallet uses a non-standard path, supply --add-path or use `xpub-search path-of-xpub` to find the path first.
+note: passphrase verification searches the standard BIP-44/49/84/86, BIP-48 and BIP-87 paths over the account range plus m/45' once; if the wallet uses a non-standard path, supply --add-path or use `xpub-search path-of-xpub` to find the path first.
 ```
 
 The advisory is load-bearing UX: a "no match" result does NOT prove the passphrase is wrong — only that no standard path under the (seed, passphrase) pair produces the target. Users with non-standard paths must extend the candidate set via `--add-path`, or solve the path-lookup separately via `path-of-xpub`.
@@ -5962,7 +5962,7 @@ searched: 161 candidate paths per passphrase
   "account": 0,
   "target_xpub_canonical": "xpub6...",
   "target_xpub_variant": "zpub",
-  "searched_count": 140
+  "searched_count": 161
 }
 ```
 
@@ -5978,7 +5978,7 @@ No-match shape:
   "account": null,
   "target_xpub_canonical": "xpub6...",
   "target_xpub_variant": "zpub",
-  "searched_count": 140
+  "searched_count": 161
 }
 ```
 
@@ -5995,7 +5995,7 @@ path, so that envelope is byte-unchanged:
 { "schema_version": "1", "mode": "passphrase-of-xpub", "result": "match",
   "path": "m/84'/0'/0'", "template": "bip84", "account": 0,
   "target_xpub_canonical": "xpub6...", "target_xpub_variant": "zpub",
-  "searched_count": 140, "matched_candidate_line": 2 }
+  "searched_count": 161, "matched_candidate_line": 2 }
 ```
 
 #### Exit codes
@@ -6028,7 +6028,7 @@ substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion).
 | Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
 | Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one purge block |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
-| Every invocation (before search starts) | `note: passphrase verification searches the standard BIP-44/49/84/86 + BIP-48 templates × account range; if the wallet uses a non-standard path, supply --add-path or use \`xpub-search path-of-xpub\` to find the path first.` |
+| Every invocation (before search starts) | `note: passphrase verification searches the standard BIP-44/49/84/86, BIP-48 and BIP-87 paths over the account range plus m/45' once; if the wallet uses a non-standard path, supply --add-path or use \`xpub-search path-of-xpub\` to find the path first.` |
 
 ### `mnemonic xpub-search address-of-seed`
 
