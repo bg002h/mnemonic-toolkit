@@ -721,7 +721,7 @@ impl Drop for TermGuard {
 /// handler, which restores the ORIGINAL mode. The prompt's mode is restored
 /// before returning; `TermGuard`'s drop then restores the original.
 #[cfg(unix)]
-fn drain_pending_input(noun: &str) {
+fn drain_pending_input(noun: &str, hides_typing: bool) {
     use std::io::Write as _;
     // SAFETY: tcgetattr/tcsetattr/read/tcflush on fd 0 with buffers we own.
     unsafe {
@@ -760,7 +760,7 @@ fn drain_pending_input(noun: &str) {
             return;
         }
         // F-687d: a MASKED preview per line, never the full text.
-        let _ = write!(std::io::stderr(), "{}", drain_note(noun, &got));
+        let _ = write!(std::io::stderr(), "{}", drain_note(noun, hides_typing, &got));
     }
 }
 
@@ -771,11 +771,11 @@ fn drain_pending_input(noun: &str) {
 /// `; not shown` only for a noun read hidden (every noun but `ms1`, whose read
 /// shows the typing). Pinned by `drain_preview.json` (the same golden
 /// `mnemonic-secret` carries).
-pub(crate) fn drain_note(noun: &str, got: &[u8]) -> String {
+pub(crate) fn drain_note(noun: &str, hides_typing: bool, got: &[u8]) -> String {
     let text = String::from_utf8_lossy(got);
     let body = text.strip_suffix('\n').unwrap_or(&text);
     let n = body.split('\n').count();
-    let shown = if noun == "ms1" { "" } else { "; not shown" };
+    let shown = if hides_typing { "; not shown" } else { "" };
     format!("note: discarded {n} line(s) typed after the {noun} (not run, not used{shown})\n")
 }
 
@@ -1039,7 +1039,7 @@ pub(crate) fn read_stdin_raw<R: Read + ?Sized>(
             let _ = writeln!(e);
         }
         #[cfg(unix)]
-        drain_pending_input(f.noun);
+        drain_pending_input(f.noun, f.hides_typing);
         *buf = String::from_utf8(bytes.to_vec())
             .map_err(|_| ToolkitError::BadInput(format!("{}: stdin is not valid UTF-8", f.flag)))?;
     } else {
@@ -1159,6 +1159,8 @@ mod tests {
     /// mnemonic-toolkit and mnemonic-secret carry byte-identically.
     #[test]
     fn drain_note_matches_the_shared_golden() {
+        assert!(super::drain_note("ms1", true, b"a").contains("not shown"));
+        assert!(!super::drain_note("other", false, b"a").contains("not shown"));
         let v: serde_json::Value =
             serde_json::from_str(include_str!("../tests/vectors/drain_preview.json")).unwrap();
         let cases = v["cases"].as_array().unwrap();
@@ -1166,6 +1168,7 @@ mod tests {
         for c in cases {
             let got = super::drain_note(
                 c["noun"].as_str().unwrap(),
+                c["noun"] != "ms1",
                 c["input"].as_str().unwrap().as_bytes(),
             );
             assert_eq!(got, c["note"].as_str().unwrap(), "{}", c["why"]);
