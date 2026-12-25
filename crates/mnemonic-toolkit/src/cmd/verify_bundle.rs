@@ -5110,7 +5110,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
             Ok(m) => m,
             Err(_) => continue,
         };
-        let seed = mnemonic.to_seed(passphrase.unwrap_or(""));
+        let seed = crate::derive_slot::derive_master_seed(&mnemonic, passphrase.unwrap_or(""));
         let master = match Xpriv::new_master(network.network_kind(), &seed[..]) {
             Ok(m) => m,
             Err(_) => continue,
