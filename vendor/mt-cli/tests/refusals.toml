@@ -47,6 +47,14 @@ test  = "refuses_an_unfinalized_psbt"
 check = "src/validate.rs::finalized_guard_psbt"
 class = "INVALID"
 
+# A multisig with too few signatures for its exact CHECKMULTISIG template can
+# never pass.
+[[refusal]]
+spec  = "§8.1"
+test  = "mt_half_signed_multisig_accepted"
+check = "src/validate.rs::multisig_complete_guard"
+class = "INVALID"
+
 [[refusal]]
 spec  = "§8.2b"
 test  = "refuses_an_absurd_fee_rate"
@@ -313,8 +321,9 @@ class = "REFUSED"
 # The SECOND §8.2h entry, same check, different destination -- R0 round 0 (I3).
 # The first guard keyed on `is_file()` and exempted every FIFO, on the stated
 # grounds that a FIFO "is not a file whose mode means anything". Measured false:
-# a NAMED fifo is 0666 and a third party reading it receives the bytes. Only the
-# ANONYMOUS pipe is 0600. Two destinations, one guard, two tests.
+# a NAMED fifo is 0666 and a third party reading it receives the bytes. An
+# anonymous pipe reports 0600 on Linux and 0660 with zero links on macOS.
+# Two destinations, one guard, two tests.
 [[refusal]]
 spec  = "§8.2h"
 test  = "refuses_a_world_readable_named_fifo"

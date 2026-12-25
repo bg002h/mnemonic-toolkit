@@ -324,6 +324,76 @@ fn the_qr_advice_checks_the_signatures_too() {
     }
 }
 
+/// The symbol holds the raw transaction bytes, which `mt` does not read. A reader
+/// that saves them is followed through the advice as printed: each command line,
+/// in order. Where the advice gives no conversion, the bytes are saved under the
+/// name its commands read.
+#[test]
+fn the_qr_advice_works_from_the_scanned_bytes() {
+    let v = even();
+    let raw_hex = v["raw_hex"].as_str().unwrap();
+    let ok = encode(&["--qr"], raw_hex).success();
+    let err = String::from_utf8_lossy(&ok.get_output().stderr).to_string();
+    let commands: Vec<&str> = err
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("xxd ") || l.starts_with("mt inspect") || l.contains("| mt "))
+        .collect();
+
+    let dir = tempfile::tempdir().unwrap();
+    let converts = commands.iter().any(|l| l.starts_with("xxd "));
+    let saved = if converts {
+        "scanned.bin"
+    } else {
+        "scanned.hex"
+    };
+    std::fs::write(dir.path().join(saved), hex(raw_hex)).unwrap();
+    std::fs::write(dir.path().join("tx.psbt"), raw_hex).unwrap();
+
+    let mut last = String::new();
+    for line in &commands {
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", &line.replace("mt ", "\"$MT\" ")])
+            .env("MT", assert_cmd::cargo::cargo_bin("mt"))
+            // `xxd` is found here; the `mt` lines name the binary under test.
+            .env(
+                "PATH",
+                if line.starts_with("xxd ") {
+                    "/usr/bin:/bin"
+                } else {
+                    "/nonexistent"
+                },
+            )
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        last = String::from_utf8_lossy(&out.stderr).to_string();
+        assert_eq!(out.status.code(), Some(0), "{line}: {last}");
+    }
+    let last = last.trim_end().lines().last().unwrap().trim();
+    assert!(last.starts_with("--transaction matches"), "{last}");
+}
+
+/// The advice says what `scanned.hex` is before the first command that reads it.
+#[test]
+fn the_qr_advice_names_the_conversion() {
+    let ok = encode(&["--qr"], even()["raw_hex"].as_str().unwrap()).success();
+    let err = String::from_utf8_lossy(&ok.get_output().stderr).to_string();
+    // The block is wrapped, so the sentences are compared word by word.
+    let words = err.split_whitespace().collect::<Vec<_>>().join(" ");
+    let note = "SCAN the cut symbol with an ordinary QR reader. \
+                The QR holds the raw transaction bytes. If your reader saves those \
+                bytes, write them as hex first: xxd -p scanned.bin > scanned.hex \
+                mt refuses the unconverted bytes; that refusal says nothing against \
+                the plate. Then run: mt inspect --in scanned.hex";
+    assert!(words.contains(note), "{err}");
+    assert!(
+        err.lines()
+            .any(|l| l.trim() == "xxd -p scanned.bin > scanned.hex"),
+        "the conversion is a command line of its own: {err}"
+    );
+}
+
 /// The bearer warning about a redirected stdout names the right NOUN. It is
 /// the same hazard either way — the artifact copies itself — but "the strings
 /// just left this terminal" after emitting one record is the wording that

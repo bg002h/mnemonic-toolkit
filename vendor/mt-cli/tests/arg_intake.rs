@@ -144,14 +144,26 @@ fn bh1119_mt_i9_non_whitespace_wins_over_newline() {
     );
 }
 
-/// Guard: every whitespace separator without a newline is still admitted, and
+#[test]
+fn grouping_arguments_apply_only_to_active_grouping() {
+    assert_eq!(encode_with(&["--group-size", "0"]).0, Some(USAGE));
+    assert_eq!(encode_with(&["--separator", "-"]).0, Some(0));
+}
+#[test]
+fn unsafe_grouping_controls_are_refused() {
+    for sep in ["\r", "\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}"] {
+        assert_eq!(
+            encode_with(&["--group-size", "5", "--separator", sep]).0,
+            Some(USAGE)
+        );
+    }
+}
+/// Guard: supported horizontal whitespace remains admitted, and
 /// `mt decode` reads the result back to the same transaction.
 #[test]
 fn bh1119_mt_i9_encode_admits_every_separator_decode_admits() {
     let raw = raw_hex();
-    for sep in [
-        "", " ", "\t", "  ", "\r", "\u{b}", "\u{c}", "\u{85}", "\u{2028}",
-    ] {
+    for sep in ["", " ", "\t", "  ", "\u{a0}"] {
         let (rc, out, err) = encode_with(&["--group-size", "5", "--separator", sep]);
         assert_eq!(rc, Some(0), "separator {sep:?} refused:\n{err}");
         let f = file_with(&out);
@@ -224,6 +236,7 @@ fn bh1119_mt_i11_inspect_raw_tx_refuses_existing_transaction() {
         &["--transaction".as_ref(), tx.path().as_os_str()],
     );
     assert_refusal(rc, &out, &err, USAGE, &t_verdict("inspect"), T_PHRASE);
+    assert!(err.contains("mt1 strings") && err.contains("--in <set>"));
 }
 
 /// Guard: verify still compares.
@@ -362,6 +375,7 @@ fn bh1119_mt_i24_non_utf8_argument_is_refused_exit_64() {
     let (rc, out, err) = run_os(&[b"verify", b"--in", b"plate-\xff.txt"]);
     assert_refusal(rc, &out, &err, USAGE, &u_verdict("verify", 3), U_PHRASE);
     assert!(!err.contains("panicked"), "stderr:\n{err}");
+    assert!(err.contains("retype") && err.contains("new file"));
     assert!(!err.contains("plate-"), "the argument was echoed:\n{err}");
 }
 
@@ -481,4 +495,40 @@ fn bh1119_mt_i24_non_utf8_program_path_is_not_refused() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[test]
+fn repeated_dash_remedy_removes_all_stdin_arguments() {
+    let set = strings_file();
+    let (rc, out, err) = run_read("decode", set.path(), &["-".as_ref(), "-".as_ref()]);
+    assert_refusal(rc, &out, &err, USAGE, &d_verdict("decode"), D_PHRASE);
+    assert!(err.contains("Drop every `-`"), "{err}");
+}
+
+#[test]
+fn verb_help_lists_only_supported_shared_options() {
+    for (verb, shown) in [
+        ("encode", "quiet bitcoin-cli offline"),
+        ("decode", "quiet json bitcoin-cli offline"),
+        ("inspect", "json bitcoin-cli offline"),
+        ("verify", "transaction"),
+        ("repair", ""),
+    ] {
+        let out = Command::cargo_bin("mt")
+            .unwrap()
+            .args([verb, "--help"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let text = String::from_utf8(out.stdout).unwrap();
+        for name in ["transaction", "quiet", "json", "bitcoin-cli", "offline"] {
+            let opt = format!("--{name}");
+            assert_eq!(
+                text.lines()
+                    .any(|l| l.split_whitespace().next() == Some(opt.as_str())),
+                shown.split_whitespace().any(|v| v == name),
+                "{verb} {opt}"
+            );
+        }
+    }
 }

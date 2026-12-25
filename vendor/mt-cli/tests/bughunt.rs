@@ -203,6 +203,23 @@ fn bughunt_mt_03_p2sh_multisig_op0_dummy_counts_signatures() {
         .push_opcode(OP_PUSHNUM_3)
         .push_opcode(OP_CHECKMULTISIG)
         .into_script();
+    for (slot, half) in [(vec![], true), (sig.clone(), false)] {
+        let w = bitcoin::Witness::from_slice(&[vec![], sig.clone(), slot, redeem.to_bytes()]);
+        let spk = bitcoin::ScriptBuf::new_p2wsh(&redeem.wscript_hash());
+        let output = encode_psbt(&finalized(spk, None, Some(w)));
+        assert_eq!(
+            output.status.code(),
+            Some(if half { INVALID } else { 0 }),
+            "{}",
+            s(&output.stderr)
+        );
+        assert_eq!(
+            s(&output.stderr).contains("1 of 2 required signatures"),
+            half,
+            "{}",
+            s(&output.stderr)
+        );
+    }
     let script_sig = bitcoin::script::Builder::new()
         .push_opcode(OP_PUSHBYTES_0)
         .push_slice(pb(&sig))
@@ -1256,7 +1273,8 @@ fn bughunt_mt_07c_non_ascii_in_the_prefix_line_with_elided_lines_refuses() {
 
 /// R7 (architect QC2, option c): with a second intact full line, the prefix is
 /// taken from it, the set reads through the main path, and the unreadable
-/// string 1 is refused with the same first line (richer mechanism follows).
+/// string 1 is refused there (richer mechanism follows). The main path says
+/// its `é` is not in the alphabet (mt-unreadable-beside-foreign-false-count).
 #[test]
 fn bughunt_mt_07d_second_full_line_supplies_the_prefix() {
     let st = even_strings();
@@ -1276,7 +1294,7 @@ fn bughunt_mt_07d_second_full_line_supplies_the_prefix() {
     assert!(out.stdout.is_empty(), "stdout not empty");
     assert_eq!(
         e.lines().next().unwrap_or(""),
-        "mt decode: REFUSED — §1.1, string 1 could not be read: more than 4 characters differ from what was engraved"
+        "mt decode: REFUSED — §1.1, string 1 could not be read: it holds characters that are not in the alphabet"
     );
     let flat = e.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
@@ -1545,4 +1563,199 @@ fn reader_unknown_signature_size_is_refused_as_unsigned() {
             assert!(out.stdout.is_empty(), "size {size}");
         }
     }
+}
+
+// ---- v0-one-element-witness-reads-as-taproot-keypath --------------------------
+
+/// `len` bytes of keyless witnessScript: OP_NOP padding, then a push of 0x01.
+fn keyless_script(len: usize) -> bitcoin::ScriptBuf {
+    let mut ws = vec![0x61u8; len - 2];
+    ws.extend([0x01, 0x01]);
+    bitcoin::ScriptBuf::from(ws)
+}
+
+/// Where the PSBT carries the spent output, the witness is classified by the
+/// spent script: a v0 witness of one element is the witnessScript alone, never
+/// a taproot key path, at 64 bytes and at 65.
+#[test]
+fn v0_one_element_witness_reads_as_taproot_keypath() {
+    for len in [64usize, 65] {
+        let ws = keyless_script(len);
+        let w = bitcoin::Witness::from_slice(&[ws.to_bytes()]);
+        let spk = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+        let out = encode_psbt(&finalized(spk, None, Some(w)));
+        assert_refused_with(&out, INVALID, NOSIG);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("finish signing"));
+        assert!(out.stdout.is_empty(), "len {len}");
+    }
+}
+
+/// The same inside P2SH: there is no P2SH-wrapped taproot.
+#[test]
+fn v0_one_element_witness_in_p2sh_wrapper_refused() {
+    for len in [64usize, 65] {
+        let ws = keyless_script(len);
+        let w = bitcoin::Witness::from_slice(&[ws.to_bytes()]);
+        let redeem = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+        let script_sig = bitcoin::script::Builder::new()
+            .push_slice(pb(redeem.as_bytes()))
+            .into_script();
+        let spk = bitcoin::ScriptBuf::new_p2sh(&redeem.script_hash());
+        let out = encode_psbt(&finalized(spk, Some(script_sig), Some(w)));
+        assert_refused_with(&out, INVALID, NOSIG);
+    }
+}
+
+/// The parent transaction (`non_witness_utxo`) is bound to the input's txid, so
+/// it decides the spent script: alone, and over a `witness_utxo` that claims a
+/// taproot output.
+#[test]
+fn v0_one_element_witness_spent_script_from_the_bound_parent() {
+    for len in [64usize, 65] {
+        for claimed_taproot in [false, true] {
+            let ws = keyless_script(len);
+            let spk = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+            let parent = bitcoin::Transaction {
+                version: bitcoin::transaction::Version::TWO,
+                lock_time: bitcoin::absolute::LockTime::ZERO,
+                input: vec![bitcoin::TxIn::default()],
+                output: vec![bitcoin::TxOut {
+                    value: bitcoin::Amount::from_sat(1_000_000),
+                    script_pubkey: spk.clone(),
+                }],
+            };
+            let unsigned = bitcoin::Transaction {
+                version: bitcoin::transaction::Version::TWO,
+                lock_time: bitcoin::absolute::LockTime::ZERO,
+                input: vec![bitcoin::TxIn {
+                    previous_output: bitcoin::OutPoint {
+                        txid: parent.compute_txid(),
+                        vout: 0,
+                    },
+                    script_sig: bitcoin::ScriptBuf::new(),
+                    sequence: bitcoin::Sequence(0xFFFF_FFFD),
+                    witness: bitcoin::Witness::new(),
+                }],
+                output: vec![bitcoin::TxOut {
+                    value: bitcoin::Amount::from_sat(999_000),
+                    script_pubkey: spk,
+                }],
+            };
+            let mut psbt = bitcoin::Psbt::from_unsigned_tx(unsigned).unwrap();
+            psbt.inputs[0].non_witness_utxo = Some(parent);
+            if claimed_taproot {
+                psbt.inputs[0].witness_utxo = Some(bitcoin::TxOut {
+                    value: bitcoin::Amount::from_sat(1_000_000),
+                    script_pubkey: p2tr_spk(),
+                });
+            }
+            psbt.inputs[0].final_script_witness =
+                Some(bitcoin::Witness::from_slice(&[ws.to_bytes()]));
+            let out = encode_psbt(&b64_encode(&psbt.serialize()));
+            assert_refused_with(&out, INVALID, NOSIG);
+        }
+    }
+}
+
+#[test]
+fn verify_psbt_uses_spent_script_for_signature_context() {
+    let ws = keyless_script(64);
+    let w = bitcoin::Witness::from_slice(&[ws.to_bytes()]);
+    let spk = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+    let f = tmp(&finalized(spk, None, Some(w)));
+    let out = mt()
+        .args(["verify", "--transaction"])
+        .arg(f.path())
+        .write_stdin(even_strings().join("\n"))
+        .output()
+        .unwrap();
+    let e = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        e.contains("the supplied transaction has no signature"),
+        "{e}"
+    );
+    assert_eq!(out.status.code(), Some(INVALID));
+}
+
+/// Byte-identical strings and PSBT still say so when the PSBT's spent script
+/// shows an input has no signature.
+#[test]
+fn verify_identical_unsigned_psbt_is_named() {
+    let ws = keyless_script(64);
+    let w = bitcoin::Witness::from_slice(&[ws.to_bytes()]);
+    let spk = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+    let raw = bitcoin::consensus::encode::serialize_hex(&bitcoin::Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vec![bitcoin::TxIn {
+            previous_output: bitcoin::OutPoint {
+                txid: "11".repeat(32).parse().unwrap(),
+                vout: 0,
+            },
+            script_sig: bitcoin::ScriptBuf::new(),
+            sequence: bitcoin::Sequence(0xFFFF_FFFD),
+            witness: w.clone(),
+        }],
+        output: vec![bitcoin::TxOut {
+            value: bitcoin::Amount::from_sat(999_000),
+            script_pubkey: spk.clone(),
+        }],
+    });
+    let psbt = finalized(spk, None, Some(w));
+    let f = tmp(&raw);
+    let enc = mt()
+        .args(["encode", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    assert!(enc.status.success(), "{}", s(&enc.stderr));
+    let f = tmp(&psbt);
+    let out = mt()
+        .args(["verify", "--transaction"])
+        .arg(f.path())
+        .write_stdin(enc.stdout)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let err = s(&out.stderr);
+    assert!(err.contains("no signature for input 0"), "{err}");
+}
+
+/// mt-one-element-script-undefined-opcode: an undefined opcode inside a branch
+/// does not stop a lone element from being a v0 script, so mt says it cannot
+/// see what the input spends. Outside a branch it fails every time, so the
+/// element is no script and there is nothing to say.
+#[test]
+fn mt_one_element_script_undefined_opcode() {
+    let element = |head: &[u8]| {
+        let mut e = head.to_vec();
+        e.resize(63, 0x61); // OP_NOP
+        e.push(0x51);
+        e
+    };
+    let run = |e: Vec<u8>| {
+        let raw = bitcoin::consensus::encode::serialize_hex(&bitcoin::Transaction {
+            version: bitcoin::transaction::Version::TWO,
+            lock_time: bitcoin::absolute::LockTime::ZERO,
+            input: vec![bitcoin::TxIn {
+                previous_output: bitcoin::OutPoint {
+                    txid: "11".repeat(32).parse().unwrap(),
+                    vout: 0,
+                },
+                script_sig: bitcoin::ScriptBuf::new(),
+                sequence: bitcoin::Sequence(0xFFFF_FFFD),
+                witness: bitcoin::Witness::from_slice(&[e]),
+            }],
+            output: vec![bitcoin::TxOut {
+                value: bitcoin::Amount::from_sat(999_000),
+                script_pubkey: bitcoin::ScriptBuf::from(vec![0x6a]),
+            }],
+        });
+        let out = run_in("encode", &[], &raw);
+        assert!(out.status.success(), "{}", s(&out.stderr));
+        s(&out.stderr).contains("input 0 may NOT be signed")
+    };
+    // OP_0 OP_IF <0xbb> OP_ENDIF
+    assert!(run(element(&[0x00, 0x63, 0xbb, 0x68])));
+    assert!(!run(element(&[0xbb])));
 }

@@ -924,6 +924,17 @@ fn bh1125_t2_ms1_anywhere_in_the_input_is_refused() {
         format!("# backup of my seed, written 2026-11-25, keep safe and never share!!\n{MS1}\n");
     let mid_line = format!("{EVEN_MT1}seed: {} plate 1\n", MS1.to_uppercase());
     for (label, body) in [
+        ("spaced", &format!("{EVEN_MT1}ms1 {}", &MS1[3..])),
+        (
+            "nbsp-after-prefix",
+            &format!("{EVEN_MT1}ms1\u{a0}{}", &MS1[3..]),
+        ),
+        ("json", &format!("{EVEN_MT1}{{\"seed\":\"{MS1}\"}}")),
+        ("colon", &format!("{EVEN_MT1}seed:{MS1}")),
+        ("bom", &format!("{EVEN_MT1}\u{feff}{MS1}")),
+        ("nbsp", &format!("{EVEN_MT1}\u{a0}{MS1}")),
+        ("group", &format!("{EVEN_MT1}{}-{}", &MS1[..6], &MS1[6..])),
+        ("typo", &format!("{EVEN_MT1}ms1b{}", &MS1[4..])),
         ("after-set", &after_set),
         ("after-comment", &after_comment),
         ("mid-line", &mid_line),
@@ -949,12 +960,192 @@ fn bh1125_t2_ms1_anywhere_in_the_input_is_refused() {
         }
     }
 
+    // Place a line that reads as an ms1 token inside a complete PSBT.
+    let mut psbt =
+        bitcoin::Psbt::deserialize(&b64_decode(&s(&base(), "finalized_psbt_b64"))).unwrap();
+    let marker = "ms1qqqqq";
+    let wrapped = (0..3)
+        .find_map(|pad| {
+            let mut value = vec![0; pad];
+            value.extend(b64_decode(marker));
+            psbt.unknown.insert(
+                bitcoin::psbt::raw::Key {
+                    type_value: 0xaa,
+                    key: vec![1],
+                },
+                value,
+            );
+            let text = b64_encode(&psbt.serialize());
+            text.contains(marker)
+                .then(|| text.replace(marker, &format!("\n{marker}\n")))
+        })
+        .unwrap();
+    let (_, err, rc) = encode(&wrapped, &[]);
+    assert_eq!(rc, Some(OK), "{err}");
+    let (_, err, _) = encode(&format!("{wrapped}!!!!"), &[]);
+    assert!(err.contains("§8.9"));
+    let (_, err, _) = encode(&format!("{}\n{}", "12".repeat(32), "34".repeat(32)), &[]);
+    assert!(!err.contains("§8.9"));
+
+    for note in [
+        "# the ms1 card is in the safe",
+        "# ms1 backup is elsewhere",
+        "my ms1 share: see other plate",
+        "# ms1",
+    ] {
+        let f = tmp(&format!("{note}\n{EVEN_MT1}"));
+        mt().args(["verify", "--in"])
+            .arg(f.path())
+            .assert()
+            .success();
+    }
+
     // The control: the same set with no ms1 still verifies.
     let f = tmp(EVEN_MT1);
     mt().args(["verify", "--in"])
         .arg(f.path())
         .assert()
         .success();
+}
+
+/// Fold of the A1-mt-1 review: written forms of a share that a good set
+/// could still carry past the §8.9 scan.
+#[test]
+fn a1mt1_ms1_written_forms_are_refused() {
+    let body = &MS1[3..];
+    let groups = |mark: &str, n: usize| {
+        MS1.as_bytes()
+            .chunks(n)
+            .map(|c| std::str::from_utf8(c).unwrap())
+            .collect::<Vec<_>>()
+            .join(mark)
+    };
+    let two_typos = format!("ms1 {}b{}i{}", &body[..4], &body[5..11], &body[12..]);
+    let mut forms = vec![
+        ("two-typos", two_typos),
+        ("slash", groups("/", 4)),
+        ("dot", groups(".", 4)),
+        ("comma", groups(",", 4)),
+        ("underscore", groups("_", 4)),
+        ("size-2", groups(" ", 2)),
+        (
+            "json-split",
+            format!("{{\"hrp\":\"ms1\",\"data\":\"{body}\"}}"),
+        ),
+        ("json-escape", format!("{{\"note\":\"seed\\n{MS1}\"}}")),
+        ("glued-label", format!("seed{MS1}")),
+        ("labelled-fragment", format!("seed: {}", &MS1[..9])),
+        ("long-fragment", "seed: ms1qpzryqpz".to_string()),
+    ];
+    forms.push((
+        "prefix-marks",
+        format!("m.s.1 {}", groups(" ", 4).split_off(4)),
+    ));
+    let mut passed = Vec::new();
+    for (label, form) in forms {
+        let f = tmp(&format!("{EVEN_MT1}{form}\n"));
+        let out = mt()
+            .args(["verify", "--in"])
+            .arg(f.path())
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        if out.status.code() != Some(INVALID) || !err.contains("REFUSED — §8.9,") {
+            passed.push(label);
+        }
+        assert!(!err.to_ascii_lowercase().contains(&body[..8]), "{label}");
+    }
+    assert!(passed.is_empty(), "not refused by §8.9: {passed:?}");
+    // With no good set in the input, any attached fragment is refused.
+    let f = tmp("seed: ms1qp\n");
+    let out = mt()
+        .args(["verify", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&out.stderr).contains("§8.9"));
+}
+
+/// The first rule: a good set with a note that names ms1 is never refused.
+#[test]
+fn a1mt1_a_good_set_with_a_note_naming_ms1_is_accepted() {
+    let lines: Vec<&str> = EVEN_MT1.lines().collect();
+    // The same set as `--elide-prefix` writes it.
+    let elided: Vec<&str> = std::iter::once(lines[0])
+        .chain(lines[1..].iter().map(|l| &l[11..]))
+        .collect();
+    for note in [
+        "# the ms1 card is in the safe",
+        "# ms1 backup is elsewhere",
+        "my ms1 share: see other plate",
+        "# ms1 and mk1 stored apart",
+        "# ms1-card: vault",
+        "# see MS1 plates",
+        "# ms1",
+        "# ms1 is safe",
+        "ms1 is kept in the other safe",
+        "ms1s are stored apart from these plates",
+        "# the MS1 cards are at a safe depth",
+        "# ms1 plates stamped 2026-12-24, see page 2",
+        "# keep ms1/md1/mk1 away from these plates",
+        "# la copia ms1 está en la caja fuerte",
+        "# las tarjetas ms1 se guardan aparte",
+        "ms1 guardado en otra casa desde 2025",
+        "# ms1: 2 de 3 partes, ver la nota",
+        "# ver ms1 (sobre azul) antes de gastar",
+        "ms1: 2 de 3 partes, copia 4 en casa de mi madre",
+        "# 3 ms1 plates, 2 at home and 1 at the bank since 2025",
+    ] {
+        for (label, set) in [("full", &lines), ("elided", &elided)] {
+            for at in [0, 1, set.len()] {
+                let mut all = set.clone();
+                all.insert(at, note);
+                let f = tmp(&format!("{}\n", all.join("\n")));
+                let out = mt()
+                    .args(["verify", "--in"])
+                    .arg(f.path())
+                    .output()
+                    .unwrap();
+                assert!(
+                    out.status.success(),
+                    "{label}/{at}/{note}: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+        }
+    }
+}
+
+/// A dense value typed as `--separator` still gets the purge recipe.
+#[test]
+fn a1mt1_new_separator_refusals_keep_the_purge_advice() {
+    let dense = MS1.to_string();
+    let cr = format!("{dense}\r");
+    for args in [
+        ["--group-size", "0", "--separator", dense.as_str()],
+        ["--group-size", "4", "--separator", cr.as_str()],
+    ] {
+        let out = mt().arg("repair").args(args).output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert_eq!(out.status.code(), Some(USAGE), "{err}");
+        assert!(err.contains("TO PURGE"), "{args:?}: {err}");
+        assert!(!err.contains(&MS1[3..11]), "{err}");
+    }
+}
+
+#[test]
+fn a1mt1_separator_help_names_control_characters() {
+    for verb in ["encode", "repair"] {
+        let out = mt().args([verb, "--help"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.contains("no control character or line break"),
+            "{verb}: {text}"
+        );
+    }
 }
 
 /// §8.9 covers the comparison channel too. Its format diagnostic must
@@ -1478,6 +1669,17 @@ fn the_legend_prints_the_amount_when_there_is_only_one_output() {
         "a single-output transaction must carry its amount:\n{err}"
     );
     assert!(!err.contains("NO AMOUNT on the TO line"), "{err}");
+}
+
+#[test]
+fn legend_empty_names_and_explicit_label() {
+    let raw = s(&base(), "raw_hex");
+    let (_, err, rc) = encode(&raw, &["--from", "", "--to", ""]);
+    assert_eq!(rc, Some(OK));
+    assert!(err.contains("FROM WALLET and TO are NOT SUPPLIED"));
+    let (_, err, rc) = encode(&raw, &["--to", "11223344", "--to-label", "alice"]);
+    assert_eq!(rc, Some(OK));
+    assert!(err.contains("TO 11223344") && err.contains("alice   <-- LABEL ONLY, unverified"));
 }
 
 /// **§8.2c's ACTUAL per-input requirement**, which has had no test since it was
@@ -2767,9 +2969,11 @@ fn unclassified_bearer_flag_values_are_never_echoed() {
             let n = 2 + pl.before.len() + usize::from(!pl.joined);
             // FIX_stdio_contract D16 (§6j J9): an unreadable `--in` or
             // `--transaction` file is named by its flag, never by position or
-            // path; the purge block above still says mt did not print it.
+            // path; the purge block above still says mt did not print it. The
+            // `--out` write failure names it by its flag too.
             let phrase = match pl.flag {
                 "--in" | "--transaction" => format!("cannot read the {} file", pl.flag),
+                "--out" if want == IO => "cannot write the output: the --out file".to_string(),
                 _ => format!(
                     "the {} value (argument {n}, {} characters)",
                     pl.flag,
@@ -2837,6 +3041,9 @@ fn clap_text_keeps_what_mt_defines_and_names_nothing_typed() {
         err.contains("unexpected argument '--nosuchflag' found"),
         "{err}"
     );
+    let (code, err) = run(&["repair", "--out"]);
+    assert_eq!(code, Some(USAGE));
+    assert!(!err.contains("[possible values: ]"));
     let (code, err) = run(&["verfy"]);
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(err.contains("unrecognized subcommand 'verfy'"), "{err}");
@@ -2916,4 +3123,164 @@ fn the_low_fee_warning_prints_fee_then_size_and_stops_at_ten() {
             None => assert!(!err.contains("WARNING: fee rate is"), "fee {fee}: {err}"),
         }
     }
+}
+
+#[test]
+fn sighash_explanation_distinguishes_input_and_output_scope() {
+    for (flag, phrase) in [
+        (0x81, "all outputs"),
+        (0x03, "corresponding output"),
+        (0x42, "This sighash flag is unsupported"),
+    ] {
+        let mut tx: bitcoin::Transaction =
+            deserialize(&hex_to_bytes(&s(&base(), "raw_hex"))).unwrap();
+        let mut sig = vec![1; 64];
+        sig.push(flag);
+        tx.input[0].witness = bitcoin::Witness::from_slice(&[sig]);
+        let (out, err, rc) = encode(&hex_of(&serialize(&tx)), &[]);
+        assert_refused(&out, &err, rc, INVALID, "§8.6");
+        assert!(err.contains(phrase) && !err.contains("UNBOUND"), "{err}");
+    }
+}
+
+/// mt-half-signed-multisig-accepted: a multisig with fewer signatures than its
+/// exact CHECKMULTISIG template needs is refused, in P2WSH and in P2SH, from a
+/// PSBT and from raw hex.
+#[test]
+fn mt_half_signed_multisig_accepted() {
+    let der = {
+        let mut s = vec![0x30, 68, 2, 32];
+        s.extend([0x11u8; 32]);
+        s.extend([2, 32]);
+        s.extend([0x22u8; 32]);
+        s.push(1);
+        s
+    };
+    let mut script = vec![0x52u8];
+    for i in 1..=3u8 {
+        script.extend([33, 2]);
+        script.extend([i; 32]);
+    }
+    script.extend([0x53, 0xae]);
+    let script_sig = |items: &[&[u8]]| {
+        let mut b = bitcoin::script::Builder::new();
+        for i in items {
+            b = b.push_slice(<&bitcoin::script::PushBytes>::try_from(*i).unwrap());
+        }
+        b.into_script()
+    };
+    let spend = |witness: bitcoin::Witness, script_sig: bitcoin::ScriptBuf| {
+        bitcoin::consensus::encode::serialize_hex(&bitcoin::Transaction {
+            version: bitcoin::transaction::Version::TWO,
+            lock_time: bitcoin::absolute::LockTime::ZERO,
+            input: vec![bitcoin::TxIn {
+                previous_output: bitcoin::OutPoint {
+                    txid: "11".repeat(32).parse().unwrap(),
+                    vout: 0,
+                },
+                script_sig,
+                sequence: bitcoin::Sequence(0xFFFF_FFFD),
+                witness,
+            }],
+            output: vec![bitcoin::TxOut {
+                value: bitcoin::Amount::from_sat(999_000),
+                script_pubkey: bitcoin::ScriptBuf::from(vec![0x6a]),
+            }],
+        })
+    };
+    for raw in [
+        spend(
+            bitcoin::Witness::from_slice(&[vec![], der.clone(), vec![], script.clone()]),
+            bitcoin::ScriptBuf::new(),
+        ),
+        spend(
+            bitcoin::Witness::new(),
+            script_sig(&[&[], &der, &[], &script]),
+        ),
+    ] {
+        let (out, err, rc) = encode(&raw, &[]);
+        assert_refused(&out, &err, rc, INVALID, "§8.1");
+        assert!(
+            err.contains(
+                "REFUSED — §8.1, input 0 is half-signed: 1 of 2 required signatures present"
+            ),
+            "{err}"
+        );
+        let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            flat.contains(
+                "Its multisig script needs every one of them, so no node will accept this \
+                 transaction. Finish signing in the wallet, then encode the finalized PSBT."
+            ),
+            "{err}"
+        );
+    }
+}
+
+/// mt-half-signed-multisig-accepted, review-astra-a1-mt-5 M2: the
+/// byte-identical fast path of `verify` does not say OK to a half-signed
+/// multisig.
+#[test]
+fn mt_half_signed_multisig_verify_fast_path() {
+    let der = {
+        let mut s = vec![0x30, 68, 2, 32];
+        s.extend([0x11u8; 32]);
+        s.extend([2, 32]);
+        s.extend([0x22u8; 32]);
+        s.push(1);
+        s
+    };
+    let mut script = vec![0x52u8];
+    for i in 1..=3u8 {
+        script.extend([33, 2]);
+        script.extend([i; 32]);
+    }
+    script.extend([0x53, 0xae]);
+    let spend = |witness: bitcoin::Witness, script_sig: bitcoin::ScriptBuf| {
+        bitcoin::consensus::encode::serialize_hex(&bitcoin::Transaction {
+            version: bitcoin::transaction::Version::TWO,
+            lock_time: bitcoin::absolute::LockTime::ZERO,
+            input: vec![bitcoin::TxIn {
+                previous_output: bitcoin::OutPoint {
+                    txid: "11".repeat(32).parse().unwrap(),
+                    vout: 0,
+                },
+                script_sig,
+                sequence: bitcoin::Sequence(0xFFFF_FFFD),
+                witness,
+            }],
+            output: vec![bitcoin::TxOut {
+                value: bitcoin::Amount::from_sat(999_000),
+                script_pubkey: bitcoin::ScriptBuf::from(vec![0x6a]),
+            }],
+        })
+    };
+    let raw = spend(
+        bitcoin::Witness::from_slice(&[vec![], der.clone(), vec![], script.clone()]),
+        bitcoin::ScriptBuf::new(),
+    );
+    let bytes = (0..raw.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&raw[i..i + 2], 16).unwrap())
+        .collect::<Vec<u8>>();
+    let tx: bitcoin::Transaction = bitcoin::consensus::deserialize(&bytes).unwrap();
+    let strings =
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), &raw).unwrap();
+    let o = mt()
+        .args(["verify", "--transaction"])
+        .arg(file.path())
+        .write_stdin(strings.join("\n"))
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "mt verify: REFUSED — §8.1, input 0 is half-signed: 1 of 2 required signatures present"
+        ),
+        "{err}"
+    );
+    assert!(!err.contains("mt verify: OK"), "{err}");
 }

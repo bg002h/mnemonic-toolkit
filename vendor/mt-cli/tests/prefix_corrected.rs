@@ -205,7 +205,7 @@ fn bh1119_mt_f_elided_restore_uses_corrected_prefix() {
         "only the full plate carries the damage:\n{err}"
     );
     assert_eq!(
-        err.matches("pos   8   read x, corrected to j").count(),
+        err.matches("pos   8   read X, corrected to J").count(),
         1,
         "the damage was reported on plates that do not carry it:\n{err}"
     );
@@ -416,7 +416,7 @@ fn bh1119_mt_f_elided_correction_prints_plate_position() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert!(
-        err.contains("              pos   6   read w, corrected to d\n"),
+        err.contains("              pos   6   read W, corrected to D\n"),
         "the plate position, not the restored-string position:\n{err}"
     );
     assert!(!err.contains("pos  17"), "{err}");
@@ -449,7 +449,7 @@ fn bh1119_mt_f_full_plate_correction_keeps_string_position() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert!(
-        err.contains("              pos  17   read w, corrected to d\n"),
+        err.contains("              pos  17   read W, corrected to D\n"),
         "{err}"
     );
 }
@@ -626,12 +626,17 @@ const Q3_BLOCK: &str = "\nCORRECTION APPLIED. 6 chunks needed repair:\n\
   \x20 chunk   5   1 of 4 symbols\n\
   \x20 chunk   6   1 of 4 symbols\n\
   \x20 string 1 of the input   its prefix was restored onto the elided strings\n\
-  \x20             pos   8   read n, corrected to j\n\n";
+  \x20             pos   8   read N, corrected to J\n\n";
 
 /// Shared by the decode, verify and inspect text rows.
 fn assert_q3_block(err: &str) {
+    assert!(!err.contains("complete WITHOUT it"), "{err}");
+    assert!(
+        err.contains("All chunks were recovered. A prefix may still have been used."),
+        "{err}"
+    );
     assert_eq!(
-        err.matches("pos   8   read n, corrected to j\n").count(),
+        err.matches("pos   8   read N, corrected to J\n").count(),
         1,
         "once, under the line naming the full plate:\n{err}"
     );
@@ -745,11 +750,11 @@ fn unreadable_full_prefix_leaves_four_repairs_for_a_peer_plate() {
     assert_eq!(o.stdout, clean.stdout);
     assert!(err.contains("chunk   2   4 of 4 symbols"), "{err}");
     assert_eq!(
-        err.matches("pos   8   read n, corrected to j").count(),
+        err.matches("pos   8   read N, corrected to J").count(),
         1,
         "{err}"
     );
-    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+    assert!(err.contains("pos   6   read W, corrected to D"), "{err}");
 }
 
 #[test]
@@ -766,7 +771,7 @@ fn inherited_prefix_does_not_justify_recutting_the_elided_plate() {
         "{err}"
     );
     assert!(!err.contains("Re-cut it."), "{err}");
-    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+    assert!(err.contains("pos   6   read W, corrected to D"), "{err}");
 }
 
 #[test]
@@ -796,7 +801,7 @@ fn duplicate_correction_position_belongs_to_the_kept_elided_copy() {
     let o = run("decode", &[], &join(&lines));
     let err = s(&o.stderr);
     assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
-    assert!(err.contains("pos   6   read w, corrected to d"), "{err}");
+    assert!(err.contains("pos   6   read W, corrected to D"), "{err}");
     assert!(!err.contains("pos  17"), "{err}");
 }
 
@@ -817,7 +822,7 @@ fn prefix_evidence_survives_a_recovered_duplicate_tie() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
     assert_eq!(o.stdout, run("decode", &[], &join(&even())).stdout);
     assert_eq!(
-        err.matches("pos   8   read n, corrected to j").count(),
+        err.matches("pos   8   read N, corrected to J").count(),
         1,
         "{err}"
     );
@@ -853,4 +858,16 @@ fn full_plate_at_the_limit_with_a_prefix_repair_still_says_recut() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
     assert!(err.contains("Re-cut it."), "{err}");
     assert!(!err.contains("restored prefix"), "{err}");
+}
+
+#[test]
+fn unreadable_elided_position_is_printed_position() {
+    let mut s = even();
+    s.push(put(&s[1][11..], 4, '!'));
+    for args in [&[][..], &["--json"][..]] {
+        let o = run("decode", args, &join(&s));
+        let err = String::from_utf8(o.stderr).unwrap();
+        assert!(err.contains("plate character 5"), "{err}");
+        assert!(!err.contains("data-part offset 12"), "{err}");
+    }
 }

@@ -130,7 +130,15 @@ fn a_flag_combination_mt_checks_itself_is_usage() {
 #[test]
 fn a_bad_separator_is_usage_before_any_input_is_read() {
     let (code, _, err) = run(
-        &["encode", "--separator", "x", "--in", "/nonexistent/tx.hex"],
+        &[
+            "encode",
+            "--group-size",
+            "4",
+            "--separator",
+            "x",
+            "--in",
+            "/nonexistent/tx.hex",
+        ],
         "",
     );
     assert_eq!(code, Some(USAGE), "{err}");
@@ -303,8 +311,9 @@ fn assert_named_helper_fails(cli: &str, reason: &str, why: &str) {
         if verb == "encode" {
             assert!(out.starts_with("mt1"), "{why}: encode lost its strings");
         }
-        // A long TMPDIR can make the helper's own path look like a bearer.
-        let prefix = if mt_cli::argv::dense_value(cli) {
+        // A long TMPDIR can make the helper's own path look like a bearer:
+        // 37 letters and digits, counted here and not by mt.
+        let prefix = if cli.chars().filter(char::is_ascii_alphanumeric).count() >= 37 {
             assert!(!err.contains(cli), "{why}, {verb}: echoed a dense path");
             format!(
                 "mt: --bitcoin-cli the --bitcoin-cli value (argument 3, {} characters): ",

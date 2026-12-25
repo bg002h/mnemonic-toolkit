@@ -962,3 +962,17 @@ fn conflict_purge_recipe_matches_the_typed_verb() {
     assert_eq!(r.err.matches(PURGE).count(), 1, "{}", r.err);
     assert!(r.err.contains(r"sed -i '/\bmt decode\b/d'"), "{}", r.err);
 }
+
+/// mt-argconflict-purge-after-footer: the purge paragraph stands before
+/// clap's closing line, which is printed once and last.
+#[test]
+fn mt_argconflict_purge_after_footer() {
+    const FOOTER: &str = "For more information, try '--help'.";
+    let fx = Fx::new();
+    let dotted = grouped(&fx.s[0], 4, ".");
+    let r = fx.run(&["decode", "--in", "first.txt", "--in", dotted.as_str()]);
+    assert_eq!(r.rc, USAGE);
+    assert_eq!(r.err.matches(FOOTER).count(), 1, "{}", r.err);
+    assert!(r.err.ends_with(&format!("\n\n{FOOTER}\n")), "{}", r.err);
+    assert!(r.err.contains(PURGE), "{}", r.err);
+}

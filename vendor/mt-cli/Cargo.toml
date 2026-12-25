@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mt-cli"
-version = "0.4.1"
+version = "0.6.0"
 build = false
 autolib = false
 autobins = false
@@ -102,6 +102,10 @@ name = "legacy"
 path = "tests/legacy.rs"
 
 [[test]]
+name = "legend_flags"
+path = "tests/legend_flags.rs"
+
+[[test]]
 name = "lib_repair"
 path = "tests/lib_repair.rs"
 
@@ -122,6 +126,10 @@ name = "printed_remedies"
 path = "tests/printed_remedies.rs"
 
 [[test]]
+name = "raw_one_element"
+path = "tests/raw_one_element.rs"
+
+[[test]]
 name = "reader_new_key_kinds"
 path = "tests/reader_new_key_kinds.rs"
 
@@ -136,6 +144,10 @@ path = "tests/repair.rs"
 [[test]]
 name = "stdio_contract"
 path = "tests/stdio_contract.rs"
+
+[[test]]
+name = "stdio_runner"
+path = "tests/stdio_runner.rs"
 
 [[test]]
 name = "tx_record"
@@ -155,7 +167,7 @@ path = "tests/versioning.rs"
 
 [dependencies]
 bitcoin = "0.32"
-mnemonic-io-lib = "0.1.5"
+mnemonic-io-lib = "0.1.7"
 serde_json = "1"
 
 [dependencies.clap]
@@ -163,7 +175,7 @@ version = "4"
 features = ["derive"]
 
 [dependencies.mt-codec]
-version = "0.4.1"
+version = "0.5.0"
 path = "../mt-codec"
 
 [dev-dependencies]

@@ -710,8 +710,8 @@ fn repair_r6_an_unreadable_spare_keeps_the_sets_code() {
         "{err}"
     );
     assert!(
-        err.lines().any(|l| l
-            == "  A string mt could not read was set aside (below); the set is complete without it."),
+        err.lines()
+            .any(|l| l == "  All chunks were recovered. See the unreadable string below."),
         "{err}"
     );
     // M6: repair's strings are not "verified".
@@ -1168,4 +1168,153 @@ fn repair_hidden_usage_error_prints_no_note() {
     let (code, _, err) = repair(&["--no-such-flag"], "");
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(!err.contains("deprecated"), "{err}");
+}
+
+#[test]
+fn differing_set_ids_do_not_suggest_skipped_plate() {
+    let s = strings("even");
+    let mut inputs = vec![s[0].clone(), s[0].clone()];
+    let h = ChunkHeader::new(0x12345, 2, 1).unwrap().to_symbols();
+    inputs.push(forge(&h, &bytes_to_5bit(&[7u8; 20])));
+    let (_, _, err) = repair(&[], &lines(&inputs));
+    assert!(err.contains("REFUSED"), "{err}");
+    assert!(!err.contains("arrived TWICE"), "{err}");
+}
+
+/// mt-set-mismatch-hides-unreadable-string: with a foreign plate and an
+/// unreadable one, the refusal names both. A string of the wrong length is
+/// named too.
+#[test]
+fn mt_set_mismatch_hides_unreadable_string() {
+    let mut mine = strings("even");
+    let foreign = strings("uneven")[0].clone();
+    let n = mine.len() + 1;
+    mine[1] = uncorrectable(&mine[1]);
+    mine.push(foreign);
+    let input = lines(&mine);
+    for verb in ["decode", "verify", "inspect", "repair"] {
+        let o = mt().arg(verb).write_stdin(input.clone()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(o.status.code(), Some(INVALID), "{verb}: {err}");
+        assert!(err.contains("set id"), "{verb} of {n}: {err}");
+        assert!(
+            err.contains(
+                "string 2 could not be read: more than 4 characters differ from what was engraved."
+            ),
+            "{verb}: {err}"
+        );
+    }
+    let mut short = strings("even");
+    short[1].remove(20);
+    short.push(strings("uneven")[0].clone());
+    let (code, _, err) = repair(&[], &lines(&short));
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains("wrong length for this set"), "{err}");
+    assert!(err.contains("string 2:"), "{err}");
+}
+
+/// mt-unreadable-beside-foreign-false-count: a string holding characters that
+/// are not in the alphabet is said to, not to differ in more than 4, with a
+/// foreign plate beside it and without.
+#[test]
+fn mt_unreadable_beside_foreign_false_count() {
+    fn outside(s: &str) -> String {
+        let mut c: Vec<char> = s.chars().collect();
+        c[20] = '!';
+        c[25] = '!';
+        c.into_iter().collect()
+    }
+    let foreign = strings("uneven")[0].clone();
+    let run = |verb: &str, input: &[String]| {
+        let o = mt().arg(verb).write_stdin(lines(input)).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(o.status.code(), Some(INVALID), "{verb}: {err}");
+        err
+    };
+    for verb in ["decode", "verify", "inspect", "repair"] {
+        let mut one = strings("even");
+        one[1] = outside(&one[1]);
+        let mut two = one.clone();
+        two[0] = outside(&two[0]);
+        let mut mixed = one.clone();
+        mixed[0] = uncorrectable(&mixed[0]);
+        // Without a foreign plate.
+        let err = run(verb, &two);
+        assert!(
+            err.contains(
+                "strings 1, 2 could not be read: they hold characters that are not in the alphabet"
+            ),
+            "{verb}: {err}"
+        );
+        assert!(
+            !err.contains("more than 4 characters differ"),
+            "{verb}: {err}"
+        );
+        assert!(err.contains("Re-read that plate"), "{verb}: {err}");
+        // Beside one.
+        one.push(foreign.clone());
+        let err = run(verb, &one);
+        assert!(err.contains("set id"), "{verb}: {err}");
+        assert!(
+            err.contains("string 2 could not be read: it holds characters that are not in the alphabet. Read that plate again."),
+            "{verb}: {err}"
+        );
+        assert!(
+            !err.contains("more than 4 characters differ"),
+            "{verb}: {err}"
+        );
+        two.push(foreign.clone());
+        let err = run(verb, &two);
+        assert!(
+            err.contains("strings 1, 2 could not be read: they hold characters that are not in the alphabet. Read those plates again."),
+            "{verb}: {err}"
+        );
+        // Each string is named under its own reason.
+        mixed.push(foreign.clone());
+        let err = run(verb, &mixed);
+        assert!(
+            err.contains(
+                "string 1 could not be read: more than 4 characters differ from what was engraved."
+            ),
+            "{verb}: {err}"
+        );
+        assert!(
+            err.contains(
+                "string 2 could not be read: it holds characters that are not in the alphabet."
+            ),
+            "{verb}: {err}"
+        );
+    }
+}
+
+/// mt-repair-j2-before-separator: the separator setting is judged before
+/// stdin is claimed twice, as on the other verbs.
+#[test]
+fn mt_repair_j2_before_separator() {
+    for (args, says) in [
+        (
+            ["--group-size", "4", "--separator", ".", "-", "-"],
+            "--separator",
+        ),
+        (
+            ["--group-size", "0", "--separator", " ", "-", "-"],
+            "--group-size must be positive",
+        ),
+    ] {
+        let (code, out, err) = repair(&args, "");
+        assert_eq!(code, Some(64), "{err}");
+        assert_eq!(out, "");
+        assert!(err.contains(says), "{err}");
+        assert!(!err.contains("stdin can be read once"), "{err}");
+    }
+    // Grouping off: the separator is not used, so J2 still answers.
+    let (code, _, err) = repair(&["--separator", ".", "-", "-"], "");
+    assert_eq!(code, Some(64), "{err}");
+    assert!(err.contains("stdin can be read once"), "{err}");
 }

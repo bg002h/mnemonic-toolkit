@@ -195,25 +195,36 @@ fn known_signature_with_a_path_in_its_control_block_is_accepted_on_any_witness_v
     }
 }
 
-/// BIP-360: a one-leaf tree's control block is the single byte `0xc1`. `mt`
-/// does not take that for a script path, reads the witness as segwit v0, and
-/// says there is no signature.
 #[test]
-fn known_signature_in_a_one_leaf_bip360_spend_is_refused_as_unsigned_today() {
-    assert_refused(&spks()[1], &[sig(64, 0x07), leaf(), control_block(0xc1, 0)]);
-    assert_refused(&spks()[1], &[sig(65, 0x01), leaf(), control_block(0xc1, 0)]);
-}
-
-/// Only leaf version `0xc0` is taken for a script path.
-#[test]
-fn known_signature_under_a_new_leaf_version_is_refused_as_unsigned_today() {
-    for spk in &spks()[..2] {
-        assert_refused(spk, &[sig(64, 0x07), leaf(), control_block(0xc3, 1)]);
+fn one_leaf_bip360_with_known_signature_is_warned() {
+    for signature in [sig(64, 0x07), sig(65, 0x01)] {
+        let w = [signature, leaf(), control_block(0xc1, 0)];
+        for (code, out, err) in [
+            encode(&spks()[1], &w),
+            run(
+                "encode",
+                consensus::encode::serialize_hex(&tx(&spks()[1], &w)).as_bytes(),
+            ),
+        ] {
+            assert_eq!(code, Some(OK), "{err}");
+            assert!(out.starts_with("mt1"));
+            assert!(err.contains("signature recognition is uncertain"), "{err}");
+        }
+        assert_refused(&spks()[0], &w);
     }
 }
 
-/// Transactions `mt encode` would refuse, and one it accepts, as the strings
-/// another program could cut.
+#[test]
+fn new_leaf_version_reports_uncertain_signature_context() {
+    for spk in &spks()[..2] {
+        let (code, _, err) = encode(spk, &[sig(64, 0x07), leaf(), control_block(0xc3, 1)]);
+        assert_eq!(code, Some(OK), "{err}");
+        assert!(err.contains("signature recognition is uncertain"), "{err}");
+    }
+}
+
+/// For each signature size, encode both the lone and mixed witnesses as
+/// strings another program could cut, independent of the writer verdict.
 fn foreign_sets() -> Vec<(String, String)> {
     let spk = &spks()[1];
     let mut sets = Vec::new();
@@ -253,4 +264,55 @@ fn decode_inspect_and_verify_say_nothing_about_signatures_today() {
             assert!(!all.contains("signature"), "{verb}: {all}");
         }
     }
+}
+
+/// A raw P2WSH spend whose witnessScript is 1 + 32m bytes long (2-of-15 is
+/// 513) is not a script path of an unknown leaf version: its DER signatures
+/// count, and a 64-byte preimage in an unsigned one does not.
+#[test]
+fn raw_wsh_script_of_control_block_length_is_read_as_v0() {
+    let mut multi = vec![0x52u8];
+    for i in 1..=15u8 {
+        multi.extend([33, 2]);
+        multi.extend([i; 32]);
+    }
+    multi.extend([0x5f, 0xae]);
+    assert_eq!(multi.len(), 513);
+    let mut der = vec![0x30u8, 68, 2, 32];
+    der.extend([7u8; 32]);
+    der.extend([2, 32]);
+    der.extend([8u8; 32]);
+    der.push(1);
+    // <pk> CHECKSIGVERIFY SHA256 <h> EQUAL, then NOPs to 97 bytes.
+    let mut hash = vec![33u8, 2];
+    hash.extend([1u8; 32]);
+    hash.extend([0xad, 0xa8, 32]);
+    hash.extend([3u8; 32]);
+    hash.push(0x87);
+    hash.resize(97, 0x61);
+    let raw = |w: &[Vec<u8>]| {
+        run(
+            "encode",
+            consensus::encode::serialize_hex(&tx(&spks()[0], w)).as_bytes(),
+        )
+    };
+    for w in [
+        vec![vec![], der.clone(), der.clone(), multi],
+        vec![vec![9u8; 32], der, hash.clone()],
+    ] {
+        let (code, _, err) = raw(&w);
+        assert_eq!(code, Some(OK), "{err}");
+        assert!(!err.contains("signature recognition is uncertain"), "{err}");
+    }
+    let (code, out, err) = raw(&[vec![9u8; 64], vec![], hash]);
+    assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains(NO_SIGNATURE), "{err}");
+    assert!(out.is_empty());
+}
+
+/// BIP-360 has no key path: one 64-byte element cannot spend a v2 output.
+#[test]
+fn one_element_bip360_witness_is_refused() {
+    assert_refused(&spks()[1], &[sig(64, 0x07)]);
+    assert_accepted(&spks()[0], &[sig(64, 0x07)]);
 }

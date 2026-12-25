@@ -796,8 +796,8 @@ dependencies = [
 
 [[package]]
 name = "mt-cli"
-version = "0.4.1"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=49686ff38818c4e93dae484d8ec3ac7d8dd71053#49686ff38818c4e93dae484d8ec3ac7d8dd71053"
+version = "0.6.0"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb#d8a55238b0d5756de56bf970798c4b94f2b3c7bb"
 dependencies = [
  "bitcoin",
  "clap",
@@ -809,8 +809,8 @@ dependencies = [
 
 [[package]]
 name = "mt-codec"
-version = "0.4.1"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=49686ff38818c4e93dae484d8ec3ac7d8dd71053#49686ff38818c4e93dae484d8ec3ac7d8dd71053"
+version = "0.5.0"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb#d8a55238b0d5756de56bf970798c4b94f2b3c7bb"
 dependencies = [
  "thiserror",
 ]

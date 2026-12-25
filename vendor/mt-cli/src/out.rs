@@ -33,6 +33,8 @@ pub(crate) fn stdout_write(text: &str) {
     if CLOSED.load(Ordering::Relaxed) || read_only() {
         return;
     }
+    // Flush also protects writes without a trailing newline. Current verbs end
+    // with a newline, so the line writer can report failure in write_all itself.
     let mut o = std::io::stdout().lock();
     if let Err(e) = o.write_all(text.as_bytes()).and_then(|()| o.flush()) {
         failed(&e);
