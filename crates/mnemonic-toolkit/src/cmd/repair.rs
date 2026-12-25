@@ -258,7 +258,7 @@ fn in_file(args: &RepairArgs) -> Option<&std::path::Path> {
 /// Read `--in FILE` as text. A path is named only when it is not dense
 /// (§2.1's `--in` row, §3.2 item 9); a dense one is named by position, with
 /// the hint and the purge block. Unreadable: 32.
-fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
+fn read_in(path: &std::path::Path) -> Result<zeroize::Zeroizing<String>, ToolkitError> {
     let shown_path = path.to_string_lossy();
     std::fs::read(path)
         .map_err(|e| {
@@ -279,9 +279,12 @@ fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
             }
         })
         .and_then(|b| {
-            String::from_utf8(b).map_err(|_| {
-                ToolkitError::BadInput("repair: the --in file is not UTF-8 text".to_string())
-            })
+            String::from_utf8(b)
+                .map(zeroize::Zeroizing::new)
+                .map_err(|err| {
+                    let _bytes = zeroize::Zeroizing::new(err.into_bytes());
+                    ToolkitError::BadInput("repair: the --in file is not UTF-8 text".to_string())
+                })
         })
         .map(|mut text| {
             drop_bom(&mut text);
