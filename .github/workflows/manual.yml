@@ -191,7 +191,7 @@ jobs:
         if: steps.guard.outputs.relevant == 'true'
         run: bash ci/sibling-tags.sh after "$RUNNER_TEMP/sibling-clis" mk md ms
 
-      # `mr` is private, and its chapter is linted by mnemonic-refugium's CI (job `manual-mr`).
+      # The mr chapter needs MR_BIN for binary-backed lint checks.
 
       - name: Build mnemonic binary (debug)
         if: steps.guard.outputs.relevant == 'true'
