@@ -836,9 +836,10 @@ fn build_multisig_descriptor(
         .label
         .as_deref()
         .map(|s| {
-            s.trim_end_matches(|c: char| c.is_ascii_digit())
-                .trim_end_matches('-')
-                .to_string()
+            s.rsplit_once('-')
+                .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                .map_or(s, |(name, _)| name)
+                .to_owned()
         })
         .filter(|s| !s.is_empty());
 
