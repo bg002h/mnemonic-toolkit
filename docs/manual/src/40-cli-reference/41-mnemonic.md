@@ -2303,6 +2303,10 @@ of that fingerprint:
   refusal; the same path twice is one path); an empty value
   is never read as `m`.
 
+  **Limit for Taproot.** A key-path-only `tr(@0)` card has no script leaf.
+  `restore --md1` refuses it (exit 2), even with an origin. The master-key
+  rule below does not enable restore for that shape.
+
   **A key the card proves to be the master key** (Brian's ruling of
   2026-11-26 17:33Z): when an empty-origin key's own fingerprint (the
   first 4 bytes of the hash160 of its public key) is the fingerprint the
