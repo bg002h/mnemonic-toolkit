@@ -867,7 +867,25 @@ pub(crate) fn read_secret_to_end<R: Read + ?Sized>(
 pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
     stdin: &mut R,
 ) -> Result<Zeroizing<String>, ToolkitError> {
-    read_secret_multiline_with(stdin, stdin_is_terminal(), &mut std::io::stderr())
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        SEED_PROMPT,
+    )
+}
+
+const CARD_PROMPT: &str = "Enter card strings, one per line; finish with EOF on a new line.";
+
+pub(crate) fn read_card_lines<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        CARD_PROMPT,
+    )
 }
 
 /// [`read_secret_multiline`] with its two environment inputs passed in, so a test can pin the
@@ -877,13 +895,14 @@ fn read_secret_multiline_with<R, W>(
     stdin: &mut R,
     is_terminal: bool,
     diag: &mut W,
+    prompt: &str,
 ) -> Result<Zeroizing<String>, ToolkitError>
 where
     R: Read + ?Sized,
     W: std::io::Write + ?Sized,
 {
     if is_terminal {
-        let _ = writeln!(diag, "{SEED_PROMPT}");
+        let _ = writeln!(diag, "{prompt}");
     }
     read_secret_to_end(stdin).map_err(|e| crate::error::read_error("stdin read", e))
 }
@@ -1394,11 +1413,23 @@ mod tests {
     fn seed_read_on_a_terminal_prompts_and_never_hides() {
         let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
         let mut shown: Vec<u8> = Vec::new();
-        let got = read_secret_multiline_with(&mut input, true, &mut shown).unwrap();
+        let got = read_secret_multiline_with(&mut input, true, &mut shown, SEED_PROMPT).unwrap();
         assert_eq!(&**got, "abandon about\n");
         assert_eq!(
             String::from_utf8(shown).unwrap(),
             "Enter seed input; finish with EOF on a new line.\n"
+        );
+    }
+
+    #[test]
+    fn public_card_prompt_preserves_lines() {
+        let mut diag = vec![];
+        let mut lines = &b"first\nsecond\n"[..];
+        let got = read_secret_multiline_with(&mut lines, true, &mut diag, CARD_PROMPT).unwrap();
+        assert_eq!(&**got, "first\nsecond\n");
+        assert_eq!(
+            diag,
+            b"Enter card strings, one per line; finish with EOF on a new line.\n"
         );
     }
 

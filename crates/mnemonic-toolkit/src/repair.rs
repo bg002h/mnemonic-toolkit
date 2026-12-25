@@ -471,7 +471,11 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
         )));
     }
     if total_dashes == 1 {
-        let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
+        let buf = if args.ms1().is_some_and(|value| value == "-") {
+            crate::passphrase_input::read_secret_multiline(stdin)?
+        } else {
+            crate::passphrase_input::read_card_lines(stdin)?
+        };
         let stdin_chunks: Vec<String> = buf
             .lines()
             .map(|s| s.trim())
