@@ -760,7 +760,11 @@ fn drain_pending_input(noun: &str, hides_typing: bool) {
             return;
         }
         // F-687d: a MASKED preview per line, never the full text.
-        let _ = write!(std::io::stderr(), "{}", drain_note(noun, hides_typing, &got));
+        let _ = write!(
+            std::io::stderr(),
+            "{}",
+            drain_note(noun, hides_typing, &got)
+        );
     }
 }
 
