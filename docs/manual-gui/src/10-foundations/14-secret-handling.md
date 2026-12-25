@@ -551,7 +551,8 @@ What the GUI accepts from the file:
   before it is opened, and again on the open handle.
 - At most 4096 bytes, strict UTF-8, with no byte-order mark and no NUL.
 - Exactly one trailing `\n` or `\r\n` is removed (the toolkit's own stdin
-  rule). Any other line break is refused ("one card or share per row"),
+  rule). An extra trailing line end asks you to remove the blank line.
+  A file with multiple lines is refused ("one card or share per row"),
   and so are an empty value, a value over 4094 bytes, and a value that
   reads as a channel (`-` or `@env:…`). Other whitespace is kept.
 
