@@ -251,9 +251,9 @@ pub struct ConvertArgs {
     pub path: Option<String>,
 
     /// Take --path as it stands, also when it begins with 44, 45, 48, 49, 84,
-    /// 86 or 87 without a hardening mark (`h` or `'`). Without this flag such a
-    /// path is refused (exit 2): a shell takes a `'` away when the path is not
-    /// in quotes.
+    /// 86 or 87 and the purpose, coin type, account or (for 48) script type has
+    /// no hardening mark (`h` or `'`). Without this flag such a path is refused
+    /// (exit 2): a shell takes a `'` away when the path is not in quotes.
     #[arg(long = "path-exact")]
     pub path_exact: bool,
 
@@ -1056,7 +1056,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         return Err(refusal_account_unused());
     }
 
-    // 5.0d) A known purpose without its hardening mark (the shell took the `'`).
+    // 5.0d) A known purpose with a hardening mark lost (the shell took the `'`).
     // A path that does not parse is refused where it is used.
     if let Some(Ok(path)) = args.path.as_deref().map(parse_literal_path) {
         crate::key_claims::check_purpose_mark(

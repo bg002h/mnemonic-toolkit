@@ -92,6 +92,63 @@ fn convert_takes_marked_and_custom_paths_as_before() {
     }
 }
 
+/// Under a known purpose the steps down to the account (for 48 the script type)
+/// are hardened by rule: a mark lost there is refused too, and the step named.
+#[test]
+fn convert_refuses_a_mark_lost_later_in_the_path() {
+    for (path, read, meant, what) in [
+        (
+            "m/84'/1'/0/0/0",
+            "m/84h/1h/0/0/0",
+            "m/84h/1h/0h/0/0",
+            "has 0 at step 3",
+        ),
+        ("m/84h/1/0h", "m/84h/1/0h", "m/84h/1h/0h", "has 1 at step 2"),
+        ("m/44'/1'/5", "m/44h/1h/5", "m/44h/1h/5h", "has 5 at step 3"),
+        ("m/49'/1/0'", "m/49h/1/0h", "m/49h/1h/0h", "has 1 at step 2"),
+        ("m/86'/1'/0", "m/86h/1h/0", "m/86h/1h/0h", "has 0 at step 3"),
+        ("m/87'/1/0", "m/87h/1/0", "m/87h/1h/0h", "has 1 at step 2"),
+        (
+            "m/48'/1'/0'/2",
+            "m/48h/1h/0h/2",
+            "m/48h/1h/0h/2h",
+            "has 2 at step 4",
+        ),
+    ] {
+        let args = convert("xpub", path);
+        refused(&args, read, meant);
+        let (_, _, err) = run(&args);
+        let want = format!("the path {read} {what} without its hardening mark");
+        assert!(err.contains(&want), "{path}: {err}");
+    }
+}
+
+/// The steps below the account are unhardened by rule, and purpose 45 has no
+/// hardened step but its own.
+#[test]
+fn convert_takes_the_unhardened_steps_below_the_account() {
+    for path in [
+        "m/84'/1'/0'/0/0",
+        "m/44h/1h/0h/1/7",
+        "m/48h/1h/0h/2h/0/0",
+        "m/45h/0/0",
+        "m/84h/1h",
+    ] {
+        let (code, _, err) = run(&convert("xpub", path));
+        assert_eq!(code, 0, "{path}: {err}");
+        assert!(!err.contains("--path-exact"), "{path}: {err}");
+    }
+}
+
+#[test]
+fn bundle_refuses_a_descriptor_account_without_its_mark() {
+    let key = xpub("m/84h/1h/0");
+    let d = format!("wpkh([73c5da0a/84h/1h/0]{key}/<0;1>/*)");
+    let mut args = vec!["bundle", "--network", "signet", "--no-engraving-card"];
+    args.extend(["--descriptor", &d]);
+    refused(&args, "m/84h/1h/0", "m/84h/1h/0h");
+}
+
 /// From an xpub the path meant cannot be derived, so the advice is another one.
 #[test]
 fn convert_from_an_xpub_says_where_to_start() {

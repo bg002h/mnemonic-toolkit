@@ -200,9 +200,10 @@ pub struct BundleArgs {
     pub accept_coin_type_mismatch: bool,
 
     /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
-    /// 84, 86 or 87 without a hardening mark (`h` or `'`). Without this flag
-    /// such a path is refused (exit 2): a shell takes a `'` away when the path
-    /// is not in quotes.
+    /// 84, 86 or 87 and the purpose, coin type, account or (for 48) script type
+    /// has no hardening mark (`h` or `'`). Without this flag such a path is
+    /// refused (exit 2): a shell takes a `'` away when the path is not in
+    /// quotes.
     #[arg(long = "path-exact")]
     pub path_exact: bool,
 }
