@@ -205,9 +205,9 @@ pub(crate) fn dir_writable_warning(dir: &Path) -> Option<String> {
         let md = fs::metadata(dir).ok()?;
         let m = md.permissions().mode();
         if m & 0o022 != 0 {
-            // Sticky (like /tmp): others cannot delete or rename our file.
+            // Sticky directories still allow the directory owner to remove entries.
             let what = if m & 0o1000 != 0 {
-                "they could plant names in it"
+                "they could plant names in it; the directory owner could also remove the saved file"
             } else {
                 "they could delete the saved file or plant names in it"
             };
@@ -689,7 +689,10 @@ mod tests {
             .contains("could delete"));
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o1777)).unwrap();
         let w = dir_writable_warning(d.path()).unwrap();
-        assert!(w.contains("plant names") && !w.contains("delete"), "{w}");
+        assert!(
+            w.contains("plant names") && w.contains("directory owner"),
+            "{w}"
+        );
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
     }
 
