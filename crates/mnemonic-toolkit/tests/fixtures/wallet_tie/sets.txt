@@ -111,8 +111,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=debate blanket level fault father grit ensure social street home liberty milk
 arg --md1
@@ -330,7 +328,7 @@ arg mk1pp66qlpqprlqfvyqszqq3qvqszqq3qyqszqq3quqszqqspp4sl87k49dmxvzl8e8ch8drjcnd
 arg --cosigner
 arg mk1pp66qlppq0pj3ysex2ne2kwmq0sl94dr024hqmrn03z5pzx98pc8vfelhnx5waeww7nkpdytp9nh445p7aks6vaj5hx4mxndedr
 exit 2
-line error: 4 key cards for 3 places. By the wallet they name: none: 82827, 5a9c7, a8c8a, d681f. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 3 cards at a time, each with its place (--cosigner @N=), and compare the first address with one you know.
+line error: 4 key cards for 3 places. By the wallet they name: none: 82827, 5a9c7, a8c8a, d681f. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 3 cards at a time, each with its place (--cosigner @N=), and compare the first two addresses with ones you know.
 
 set 9: verify; swapped; verify: not the wallet's keys
 arg verify-bundle
@@ -791,8 +789,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=faculty pigeon bacon winter sauce joke family ring process bar throw similar
 arg --accept-tie-mismatch
@@ -804,17 +800,15 @@ arg --cosigner
 arg @1=mk1pp6kwqpp0lj4z7u7e998f2y0durjhpakxa48aq004am2t46dxq4uuk59902ecz8wg99kt03zs2eef
 exit 0
 line warning: the keys make wallet 843225c6, and no key card names it: d59c0 names 64f1c136. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1q97cjkl7ct9hhk5cdykt2qml7kw238mc48z4qyp6nfqs4lqkszpushefye6 — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qgequnf6mp7zmywvypes8ewg3yn35336gzhfyl5rr2wz72m7clq7suwgu06
-address tb1q97cjkl7ct9hhk5cdykt2qml7kw238mc48z4qyp6nfqs4lqkszpushefye6
 
 set 24: restore; swapped; V1, a card of another wallet
 arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=cement will raw response swarm sad begin foot wreck apology click wide
 arg --accept-tie-mismatch
@@ -834,9 +828,9 @@ arg --search-address
 arg tb1ppkjatd3y320rp368vfle4j02u2wk9r6jpl3x3dkkvdmf208zvlusghpaqp
 exit 0
 line note: the keys make wallet 6d085995, and 1 of 2 key cards name it: 58a69
-line warning: key card 84b4b names another wallet (409f6859), not the one that these keys make. That is right only if its key is also used in wallet 6d085995. Compare the first address with one you know before you trust it.
+line warning: key card 84b4b names another wallet (409f6859), not the one that these keys make. That is right only if its key is also used in wallet 6d085995. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1p98dafpuflyqw0283x84u9a7v6pwjlwk46gp45fzp8slrqpznh43sv0vzfk — compare against your wallet software before trusting.
 address tb1ppkjatd3y320rp368vfle4j02u2wk9r6jpl3x3dkkvdmf208zvlusghpaqp
-address tb1p98dafpuflyqw0283x84u9a7v6pwjlwk46gp45fzp8slrqpznh43sv0vzfk
 
 set 25: restore; swapped; too many keys for a target
 arg restore
@@ -896,8 +890,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=air blood carbon escape grace enlist tomorrow easy volcano cross learn guide
 arg --md1
@@ -912,10 +904,10 @@ arg --cosigner
 arg mk1pp4w6npppun250h4m2977m07tqd4dqm63reum9nwley0dwsgjurucxal4k4m2vc55g3zwgj54eggp
 exit 0
 line note: the keys make wallet 7919e7d2, and 1 of 2 key cards name it: a01d1
-line warning: key card abb53 names another wallet (baeae67d), not the one that these keys make. That is right only if its key is also used in wallet 7919e7d2. Compare the first address with one you know before you trust it.
+line warning: key card abb53 names another wallet (baeae67d), not the one that these keys make. That is right only if its key is also used in wallet 7919e7d2. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1ppjvfcnfdc670lc0yzl4tywwguxplvsajvr2c78xrldzuhewg0uvszte96n — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1p6xjydsptj0vpgf2x0s3ufm2w2j29cggl6ytyn3qrqavuc3t2kznqujre70
-address tb1ppjvfcnfdc670lc0yzl4tywwguxplvsajvr2c78xrldzuhewg0uvszte96n
 
 set 27: restore; right; V2
 arg restore
@@ -1023,8 +1015,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=govern march bid boost where jealous ramp main noble future power helmet
 arg --md1
@@ -1039,10 +1029,10 @@ arg --cosigner
 arg @1=mk1ppkaxhpp06d3lm2wwq43p8rs6uydqjsrzrgm6lpsrw7s6nd2w4m7q8p42r7354667asc7fkwk7rs0fd652etwntmdcrujqljs2a6grczv
 exit 0
 line note: the keys make wallet 79a070a7, and 1 of 2 key cards name it: 07cd5
-line warning: key card b74d7 names another wallet (b685dc65), not the one that these keys make. That is right only if its key is also used in wallet 79a070a7. Compare the first address with one you know before you trust it.
+line warning: key card b74d7 names another wallet (b685dc65), not the one that these keys make. That is right only if its key is also used in wallet 79a070a7. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is 2N2etYHvY18dqLaHw9yo28bhuXEvJ5jWBjS — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address 2N2bykqTXvVocUXxnrjWxMh6tCYPA29LSaU
-address 2N2etYHvY18dqLaHw9yo28bhuXEvJ5jWBjS
 
 set 32: restore; right; V1
 arg restore
@@ -1150,8 +1140,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=know flee surge doll rich modify strong sugar episode polar auction limit
 arg --accept-tie-mismatch
@@ -1427,8 +1415,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=thank spend wine certain worth left regular acquire kingdom sunny ski oblige
 arg --accept-tie-mismatch
@@ -2029,8 +2015,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=bunker tone across reopen item favorite super tool cruel direct tide gate
 arg --md1
@@ -2225,8 +2209,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=alone pupil light behave cannon duty door protect hover educate fluid shiver
 arg --accept-tie-mismatch
@@ -2273,8 +2255,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=knock upset audit excite fiction glimpse bitter unlock super table scrub soft
 arg --md1
@@ -2293,10 +2273,10 @@ arg --cosigner
 arg mk1ppd80cpp52qy4nr9zw6j2naecng9325e5rc84wpr8rzv7w60dkdsl3k6795alp8pc2nuwvldj30yc
 exit 0
 line note: the keys make wallet 17a2ccab, and 2 of 3 key cards name it: 69df8, f69b4
-line warning: key card 85ade names another wallet (dfe5db88), not the one that these keys make. That is right only if its key is also used in wallet 17a2ccab. Compare the first address with one you know before you trust it.
+line warning: key card 85ade names another wallet (dfe5db88), not the one that these keys make. That is right only if its key is also used in wallet 17a2ccab. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qzky9y8cp2dqn94udd287q8nfl2vz5yhz5jaw7ctmys9k47le0xzqckkq65 — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1qr6xv49tenesj67u0gerknc4udcs03rtagn79n9ytu0n2en5v28tqhcgqnh
-address tb1qzky9y8cp2dqn94udd287q8nfl2vz5yhz5jaw7ctmys9k47le0xzqckkq65
 
 set 77: restore; swapped; too many keys for a target
 arg restore
@@ -2385,8 +2365,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=air blood carbon escape grace enlist tomorrow easy volcano cross learn guide
 arg --accept-tie-mismatch
@@ -2404,17 +2382,15 @@ arg --cosigner
 arg @0=mk1pp702hpp4da32amp0zkhmzk4phmw78mc2vrgq2rj2jzc6n5x2eq5jrg0snea27lxeljskns9yxzh9
 exit 0
 line warning: the keys make wallet 7e4b98db, and no key card names it: 3ecf8 names 36909b52; f3d57 names 36909b52. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qqz8g3epq03qj5m8uj9d0mv85kwshjfex6yrkf3klejhrpyg4q44seldev0 — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qkwakeew8akjdjjw4v0wljs6c0f5q8wrepf0jvcqt9v993x3wlkkq05206k
-address tb1qqz8g3epq03qj5m8uj9d0mv85kwshjfex6yrkf3klejhrpyg4q44seldev0
 
 set 81: restore; ties of another order; V3, no places given
 arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=crystal update paddle describe curtain list rocket sense elegant village divide lunch
 arg --md1
@@ -2554,8 +2530,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=actual orient treat predict eagle inquiry raw session hidden merge crumble cereal
 arg --md1
@@ -2590,10 +2564,10 @@ exit 0
 line note: the keys make wallet 8b3fa22e, and 2 of 5 key cards name it: 85439, fa91e
 line note: key card 01b96 names no wallet; its key is one of this wallet's
 line note: key card f387d names no wallet; its key is one of this wallet's
-line warning: key card cf012 names another wallet (cf2e89f8), not the one that these keys make. That is right only if its key is also used in wallet 8b3fa22e. Compare the first address with one you know before you trust it.
+line warning: key card cf012 names another wallet (cf2e89f8), not the one that these keys make. That is right only if its key is also used in wallet 8b3fa22e. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is 2N2qv9j8F7gsvhTu7A1mdAm2WqgP7ozDR7R — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address 2N8D38AsFYmxjky9GZKfFnqepd1gpUByK4j
-address 2N2qv9j8F7gsvhTu7A1mdAm2WqgP7ozDR7R
 
 set 88: restore; all of wallet two; V2
 arg restore
@@ -2618,8 +2592,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=crystal update paddle describe curtain list rocket sense elegant village divide lunch
 arg --md1
@@ -2672,8 +2644,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=luxury enemy garden dune type erode turkey hand champion emerge gate sudden
 arg --md1
@@ -2692,11 +2662,11 @@ arg --cosigner
 arg @3=mk1ppx2zrpp7csa2gng94tm6l3ty5mnrpx4w26lp202zw8s6hvd9vgq3g20cveggvmccxzuvk8cqfpxx
 exit 0
 line note: the keys make wallet 4d4366dd, and 1 of 3 key cards name it: 5c88c
-line warning: key card 32843 names another wallet (188f7210), not the one that these keys make. That is right only if its key is also used in wallet 4d4366dd. Compare the first address with one you know before you trust it.
-line warning: key card 80b7b names another wallet (6c9ab5fb), not the one that these keys make. That is right only if its key is also used in wallet 4d4366dd. Compare the first address with one you know before you trust it.
+line warning: key card 32843 names another wallet (188f7210), not the one that these keys make. That is right only if its key is also used in wallet 4d4366dd. Compare the first two addresses with ones you know before you trust it.
+line warning: key card 80b7b names another wallet (6c9ab5fb), not the one that these keys make. That is right only if its key is also used in wallet 4d4366dd. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qjvrxhw7n9r04elfqr45fy4ze26azw4c2kj8yylpmnytsvzc670ns9tn68y — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1q3zflese32wvhtyn3q8s88a5vzrawg06ktuzgv775wd5e69qgt09ssr2lfe
-address tb1qjvrxhw7n9r04elfqr45fy4ze26azw4c2kj8yylpmnytsvzc670ns9tn68y
 
 set 92: restore; all of wallet two; too many keys for a target
 arg restore
@@ -2938,8 +2908,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=game naive thrive curious enforce faculty media axis off divert wreck effort
 arg --md1
@@ -3458,8 +3426,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=card pony faculty hill shock carpet define wet seed sponsor mutual ocean
 arg --md1
@@ -3484,12 +3450,12 @@ arg --cosigner
 arg mk1ppuf75zz04rpz6vu3p0x6w85az
 exit 0
 line note: the keys make wallet ca17304b, and 1 of 4 key cards name it: 0eaed
-line warning: key card 2cfe0 names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first address with one you know before you trust it.
-line warning: key card b82ed names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first address with one you know before you trust it.
-line warning: key card e27d4 names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first address with one you know before you trust it.
+line warning: key card 2cfe0 names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first two addresses with ones you know before you trust it.
+line warning: key card b82ed names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first two addresses with ones you know before you trust it.
+line warning: key card e27d4 names another wallet (7b9f4cd5), not the one that these keys make. That is right only if its key is also used in wallet ca17304b. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1p87yknexe7l63aa4c3mcseutszuyl8zu248687293kkuyyd92clps0fqelx — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1pr9wzn69vh0cwfd5ya0asyvr86s7vyagscr6ktlz58ykg8qfa97hq2fll7e
-address tb1p87yknexe7l63aa4c3mcseutszuyl8zu248687293kkuyyd92clps0fqelx
 
 set 119: restore; swapped; no wallet has the address
 arg restore
@@ -3520,8 +3486,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=actual orient treat predict eagle inquiry raw session hidden merge crumble cereal
 arg --md1
@@ -3708,8 +3672,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=rude mad school lion mind deer oil afraid midnight drum paddle permit
 arg --accept-tie-mismatch
@@ -3725,9 +3687,9 @@ arg --cosigner
 arg mk1ppalnlppkjjg2657aewkv7qs5k9x36zwddnzvnztp87q9u22pup7lel3uy2e0q8w2l9zrna
 exit 0
 line warning: the keys make wallet dd11e77f, and no key card names it: 9826e names 1658666b; efe7f names 1658666b. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qadx44qv9q450l7nl8vnfkhj3m7xxjqmgzwnv3xltl9zxxv2zg9mq6cf778 — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1qjwpsjsdud79tqnttfeatvcfx9kf38cw28g0pavuug08y4xz5la0qrznajj
-address tb1qadx44qv9q450l7nl8vnfkhj3m7xxjqmgzwnv3xltl9zxxv2zg9mq6cf778
 
 set 128: restore; right; V1
 arg restore
@@ -4186,8 +4148,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=artefact birth survey stadium awesome volcano toy inside pause best asset bring
 arg --md1
@@ -4350,8 +4310,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --md1
 arg md1plywmpcq9rfds3cfgaafrs802gupm6j8pqqxq699qsqymp3zqsuzm8n52dy2zvngjf6qr52pveky0w4asq6
 arg --md1
@@ -4386,11 +4344,11 @@ arg --cosigner
 arg @2=mk1pptxtxpp3486r90nnu2vfanzay98y5du7s5qldy4tpptfpqspxx9upgyzevevm6958sap2g233qpv
 exit 0
 line note: key card b3da5 names no wallet; its key is one of this wallet's
-line warning: key card 019b3 names another wallet (00000000, 3731f3a8), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first address with one you know before you trust it.
-line warning: key card 1151c names another wallet (f6e159d0), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first address with one you know before you trust it.
-line warning: key card 59966 names another wallet (f6e159d0), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first address with one you know before you trust it.
+line warning: key card 019b3 names another wallet (00000000, 3731f3a8), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first two addresses with ones you know before you trust it.
+line warning: key card 1151c names another wallet (f6e159d0), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first two addresses with ones you know before you trust it.
+line warning: key card 59966 names another wallet (f6e159d0), not the one that these keys make. That is right only if its key is also used in wallet 8d616706. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1p8a2nd5k4vgghruuymyjmdz33yt9pyxd5rd6hte27lk7str2ake6q26wtv9 — compare against your wallet software before trusting.
 address tb1pyevrcr05yude8u5ladl598nx9fxg08jnmjxl7h5fekznufx95xvs5sq06k
-address tb1p8a2nd5k4vgghruuymyjmdz33yt9pyxd5rd6hte27lk7str2ake6q26wtv9
 
 set 153: restore; all of wallet two; V2 several orders
 arg restore
@@ -4421,8 +4379,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=decrease risk margin design design stomach obscure sweet brush voyage segment forum
 arg --md1
@@ -4439,9 +4395,9 @@ arg --search-address
 arg tb1puupgh2xan9vc70hmkdmeut653cenefyywy65d9u0f3c4fsrxsarqd4hzcu
 exit 0
 line note: the keys make wallet 3f26732d, and 1 of 2 key cards name it: 321a6
-line warning: key card 3b9f9 names another wallet (d08f2657), not the one that these keys make. That is right only if its key is also used in wallet 3f26732d. Compare the first address with one you know before you trust it.
+line warning: key card 3b9f9 names another wallet (d08f2657), not the one that these keys make. That is right only if its key is also used in wallet 3f26732d. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1pdtru90k547ur5awzkll7erv4g9gstacrntzgz8pq0nj870gfauuqvpkjv5 — compare against your wallet software before trusting.
 address tb1puupgh2xan9vc70hmkdmeut653cenefyywy65d9u0f3c4fsrxsarqd4hzcu
-address tb1pdtru90k547ur5awzkll7erv4g9gstacrntzgz8pq0nj870gfauuqvpkjv5
 
 set 155: restore; ties of another order; V1
 arg restore
@@ -4948,8 +4904,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=know flee surge doll rich modify strong sugar episode polar auction limit
 arg --md1
@@ -4984,10 +4938,10 @@ arg --cosigner
 arg mk1pp53pdzzgtwkcwnr2am8xfvlty
 exit 0
 line note: the keys make wallet 8d8c1ed3, and 4 of 5 key cards name it: 6f4c2, a442d, b0b6e, f8f13
-line warning: key card a0599 names another wallet (8907a8f2), not the one that these keys make. That is right only if its key is also used in wallet 8d8c1ed3. Compare the first address with one you know before you trust it.
+line warning: key card a0599 names another wallet (8907a8f2), not the one that these keys make. That is right only if its key is also used in wallet 8d8c1ed3. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qyyctsl8pfqp2ugtcaq8fq2wqcwwy9umgpjnez3un3r4wwud02xhs5u250c — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1qz7h2w5f9783wtwwg4ql5jm60xcuafwfr65unyh8yk2876mkr8x2sm94a9w
-address tb1qyyctsl8pfqp2ugtcaq8fq2wqcwwy9umgpjnez3un3r4wwud02xhs5u250c
 
 set 173: restore; ties of another order; by the tie of one order, V1
 arg restore
@@ -5054,8 +5008,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=corn aware utility impose cream school nasty tortoise empty science grab tackle
 arg --md1
@@ -5290,7 +5242,7 @@ arg mk1pp2mlppqprlqfvyqszqq3qvqszqq3q5qszqq3q5qszqqspp4sl85vd7uy58xmvs4e8ajap6em
 arg --cosigner
 arg mk1pp2mlppp9l36puxdnqmktgjyqvukjqjpy7fmhej9nqczsrgvxhfqfdza8ffm6fupk0wl556enaamv4h7rp4qkkg2ylrphsxgm2y
 exit 2
-line error: 4 key cards for 3 places. By the wallet they name: none: f1d83, 46ddb, 7e5db, 56fe1. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 3 cards at a time, each with its place (--cosigner @N=), and compare the first address with one you know.
+line error: 4 key cards for 3 places. By the wallet they name: none: f1d83, 46ddb, 7e5db, 56fe1. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 3 cards at a time, each with its place (--cosigner @N=), and compare the first two addresses with ones you know.
 
 set 183: restore; swapped; V2
 arg restore
@@ -5323,8 +5275,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=divide slice legal salt turn project clog miss leader slice point size
 arg --accept-tie-mismatch
@@ -5348,9 +5298,9 @@ arg --cosigner
 arg @4=mk1ppgu0hppgll7wxqx75mxh2gfrg259cfxznsm8tjlg6hxk4vrjuw508n3kdr37ukrff0hugmkaj0na
 exit 0
 line warning: the keys make wallet 3c4d4fc6, and no key card names it: 264ff names 00000000, 0e34a760, ccf05008; 471f7 names 0e34a760; b04d6 names 0e34a760; b2738 names 0e34a760. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qm5w733r742dt5x3kgtuwk876sckl50semtxpvravlwdejm0txz9qd872qz — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qewy79q2gdcn5p6nazs9pfte98zyvtfwenughh2cn94lxept6vgcqgw63zy
-address tb1qm5w733r742dt5x3kgtuwk876sckl50semtxpvravlwdejm0txz9qd872qz
 
 set 185: restore; swapped; no wallet has the address
 arg restore
@@ -5427,8 +5377,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=fetch report cluster shoe almost interest unlock cook reduce jar one recycle
 arg --accept-tie-mismatch
@@ -5458,9 +5406,9 @@ arg --cosigner
 arg mk1ppx76zpp34uswr8dtn3t7tnvr0qjc3k0l3gzvh04u8j7xnxdfhvzhxwmzvmmgtaz2laue7zwwdcpp
 exit 0
 line warning: the keys make wallet 093aed55, and no key card names it: 37b42 names d7428cb0; 43f5a names 4b8ff0e9; 5c634 names d7428cb0; 9338b names 4b8ff0e9; f0342 names 4b8ff0e9. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is 2N1XrGcSgQ8ULSevwnE7eEnCxVGyT9ZDf1R — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address 2NEgPpyKPMs2UihvpNtMLBZ3P7L9yhjTab4
-address 2N1XrGcSgQ8ULSevwnE7eEnCxVGyT9ZDf1R
 
 set 188: restore; one too many; X1
 arg restore
@@ -5640,8 +5588,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=coast piano joke hair oblige infant brass tattoo grass rich gun brick
 arg --accept-tie-mismatch
@@ -5657,9 +5603,9 @@ arg --cosigner
 arg @0=mk1ppj3grpp94tm6l3ty5mnrpx4w26lp202zw8s6hvd9vgq3g20cw29qv2ejxdtna3mtdqam
 exit 0
 line warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qzuee64xr363wgvu20f2jq7qd63f2p4zv2znwsn2nyzm8u4x0wdlqz2a667 — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qs5rm7x2w0gt7ea47akux3s0ygtkh6ad6z37p5g9euewkln4dhwfq946mer
-address tb1qzuee64xr363wgvu20f2jq7qd63f2p4zv2znwsn2nyzm8u4x0wdlqz2a667
 
 set 195: restore; swapped; a stated fingerprint that no key has
 arg restore
@@ -5692,8 +5638,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=decrease risk margin design design stomach obscure sweet brush voyage segment forum
 arg --accept-tie-mismatch
@@ -5719,9 +5663,9 @@ arg --cosigner
 arg @3=mk1ppq44kzzdd5dxn5437n3jkt3m2
 exit 0
 line warning: the keys make wallet 5392c926, and no key card names it: 056b6 names d25ff248; 63e9a names d25ff248; eac97 names d25ff248. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1q4nfru66yhky4hz8xcs4gua8f5qj64c6f3jmthr0jpge5wwd9z5ssgk9g9z — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qw7uw9kr62ur5f78r5x3g9s8pt4xdt78y53w7kz2475xf64zf8yhqeym7jn
-address tb1q4nfru66yhky4hz8xcs4gua8f5qj64c6f3jmthr0jpge5wwd9z5ssgk9g9z
 
 set 197: bundle; swapped; bundle
 arg bundle
@@ -5745,8 +5689,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=divide slice legal salt turn project clog miss leader slice point size
 arg --md1
@@ -5944,8 +5886,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=fetch report cluster shoe almost interest unlock cook reduce jar one recycle
 arg --md1
@@ -6003,8 +5943,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=remember chronic clown flame casino inch clarify praise initial violin finish list
 arg --md1
@@ -6026,8 +5964,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=flee essay arctic alert reward skirt cement sound marriage upon dentist quote
 arg --md1
@@ -6315,8 +6251,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=ensure dilemma hurt snap laundry search pencil stamp puzzle supreme car ugly
 arg --md1
@@ -6358,8 +6292,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=rude mad school lion mind deer oil afraid midnight drum paddle permit
 arg --accept-tie-mismatch
@@ -6378,8 +6310,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=when legend face sample bullet rack amazing enjoy pause actor shrimp have
 arg --md1
@@ -6485,8 +6415,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=actual orient treat predict eagle inquiry raw session hidden merge crumble cereal
 arg --accept-tie-mismatch
@@ -6502,17 +6430,15 @@ arg --cosigner
 arg mk1ppem86ppgjq9faghccdz8dwns6907dwz0xh26tpc0usyqcqg5jfgvn5rkn8vlgfl8f4eq7t3j3a2z
 exit 0
 line warning: the keys make wallet a2b1e8b4, and no key card names it: cecfa names d7f5c738; d51ab names 8f7e384a. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qx3ssls2tdupdc4nwgk3qcg7km4td7k4fr6er06asx227k8nxh77qrl95q6 — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1qcq4vk47263efu0kwjk288wzn4esaga3zvkuz6pgkduk6t6u0lujqv9mamm
-address tb1qx3ssls2tdupdc4nwgk3qcg7km4td7k4fr6er06asx227k8nxh77qrl95q6
 
 set 228: restore; right; V3
 arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=actual orient treat predict eagle inquiry raw session hidden merge crumble cereal
 arg --md1
@@ -6527,9 +6453,9 @@ arg --cosigner
 arg @0=mk1ppl7jhppukyk0kvkw8qusdqz4m5hzzevv9zz2hk7q37lcznx3h0g9jgm36qxynl5239mh0n8qje0lftndqr7gh27v6qsnvzgg
 exit 0
 line warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qc2zp5n4qeaqwlzmukvjdpd2h49esx8wan6uf42575du70dquvqssc2jtk7 — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1q3ekuwj32sxje5haj54fvupvhny0hfh45gh5hty7apxhqdun7eplsrs6uhf
-address tb1qc2zp5n4qeaqwlzmukvjdpd2h49esx8wan6uf42575du70dquvqssc2jtk7
 
 set 229: bundle; two wallets poured out; bundle --untied
 arg bundle
@@ -6575,8 +6501,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=govern march bid boost where jealous ramp main noble future power helmet
 arg --accept-tie-mismatch
@@ -6595,8 +6519,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=deer cotton space real enable lazy dynamic cluster timber world simple sand
 arg --accept-tie-mismatch
@@ -6620,9 +6542,9 @@ arg --cosigner
 arg @0=mk1ppsfm8ppk2c2y7cavuy3urszuytq4h4azxuw4gn8xfj3jc22vfky9wqqkk9mux9zyu9qsqlkwukgyaneygn2dq2a3pyqkmpmd
 exit 0
 line warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1q08dd0jys9sgxa34vrlvseklrznj3gkzfe5v3v76nudzz3e08gajs0wxpz3 — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address tb1qjyz40mh8zytrq95q3v6wfsdu5ee0wwg7ss224cr2wuy36vwn039szkx9wa
-address tb1q08dd0jys9sgxa34vrlvseklrznj3gkzfe5v3v76nudzz3e08gajs0wxpz3
 
 set 233: keyed; missing; V7
 arg restore
@@ -6842,8 +6764,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=know flee surge doll rich modify strong sugar episode polar auction limit
 arg --md1
@@ -6877,12 +6797,12 @@ arg @2=mk1ppcxaqppltdmc0k6pvpj6dqmha4wqt8zcd994yxkseggyjyemczaqysc2gmecae3hkayg7
 exit 0
 line note: the keys make wallet e2380e72, and 2 of 6 key cards name it: 5ecfa, c1ba0
 line note: key card a662a names no wallet; its key is one of this wallet's
-line warning: key card 2f995 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first address with one you know before you trust it.
-line warning: key card 689e0 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first address with one you know before you trust it.
-line warning: key card add08 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first address with one you know before you trust it.
+line warning: key card 2f995 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first two addresses with ones you know before you trust it.
+line warning: key card 689e0 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first two addresses with ones you know before you trust it.
+line warning: key card add08 names another wallet (012920e9), not the one that these keys make. That is right only if its key is also used in wallet e2380e72. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is 2N8LM2oHSNCUZ2UGywCxyBTHZyhJNDegNif — compare against your wallet software before trusting.
 line warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~
 address 2NGDLVuVbcerJFQQJwBNTVCo33H1g1Kqoyp
-address 2N8LM2oHSNCUZ2UGywCxyBTHZyhJNDegNif
 
 set 243: restore; all of wallet two; no wallet has the address
 arg restore
@@ -6917,8 +6837,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=divide slice legal salt turn project clog miss leader slice point size
 arg --md1
@@ -6933,10 +6851,10 @@ arg --cosigner
 arg mk1pp3jwtppvwdq9fknh7euat0a0naucmw9xnt9fn5v8jrvpeyw03525aemfu47g6p53jwt2yg7yr48h9pr79xf
 exit 0
 line note: the keys make wallet f922a532, and 1 of 2 key cards name it: d84c9
-line warning: key card 8c9cb names another wallet (21e50693, e482ad59), not the one that these keys make. That is right only if its key is also used in wallet f922a532. Compare the first address with one you know before you trust it.
+line warning: key card 8c9cb names another wallet (21e50693, e482ad59), not the one that these keys make. That is right only if its key is also used in wallet f922a532. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is 2MveGgH4oDjbCmZJ9mL5WDokQLzQaWF2Pad — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address 2Mur7WhVDMTKEaiZ9aGrWxhMsK5FYrU5in5
-address 2MveGgH4oDjbCmZJ9mL5WDokQLzQaWF2Pad
 
 set 245: keyed; swapped; V7, another key
 arg restore
@@ -6977,8 +6895,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=decrease risk margin design design stomach obscure sweet brush voyage segment forum
 arg --accept-tie-mismatch
@@ -8163,8 +8079,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=summer gesture depart shaft arrive morning early buyer now juice finger paper
 arg --md1
@@ -8498,8 +8412,6 @@ arg restore
 arg --network
 arg signet
 arg --json
-arg --count
-arg 2
 arg --from
 arg phrase=stuff renew barrel clinic screen timber company height stage auction consider parade
 arg --accept-tie-mismatch
@@ -8511,7 +8423,7 @@ arg --cosigner
 arg mk1ppzmsfppf87we98xxnu649xuanv92ecz73cq4dmp39cwfn6y478gfgffnls6mzjxeq4x7v92mqzdef4f9qnpdcyeg53nkyc7tajsu5jae
 exit 0
 line warning: the keys make wallet b184abd3, and no key card names it: 16e09 names 35a249f6. Accepted by --accept-tie-mismatch. Compare the first two addresses with ones you know before you trust it.
+line note: address 1 (chain 0, index 1) is tb1qrhx66kmx7cvd4jm296qv4vngalg6g57madw9p0hg52qa28hm7u3q0mxyv4 — compare against your wallet software before trusting.
 line warning: restore builds the wallet from the keys given WITHOUT verifying~
 address tb1qeqjcfzy6ze0wl5txd5sf6m7q9h6lul309fjvskm47va0hpwnnspsegvd46
-address tb1qrhx66kmx7cvd4jm296qv4vngalg6g57madw9p0hg52qa28hm7u3q0mxyv4
 

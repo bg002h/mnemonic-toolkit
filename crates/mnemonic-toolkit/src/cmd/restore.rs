@@ -7682,8 +7682,12 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         .filter_map(|(_, p)| p.card.clone())
         .collect();
     wallet_tie::number_shared_ids(&mut key_cards.iter_mut().collect::<Vec<_>>());
-    for line in wallet_tie::beside_keyed_policy(&d, &key_cards.iter().collect::<Vec<_>>())? {
+    let beside = wallet_tie::beside_keyed_policy(&d, &key_cards.iter().collect::<Vec<_>>())?;
+    for line in &beside {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
+    if beside.iter().any(|line| line.starts_with("warning: ")) {
+        emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
     }
     // Review r1 I2: no export format has a field that marks an origin as
     // asserted (renaming the wallet would break name limits and matching), so

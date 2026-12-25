@@ -18,6 +18,8 @@ const SEED_A: &str = "phrase=abandon abandon abandon abandon abandon abandon aba
 const FIRST_ONE: &str = "tb1qr3az57pxl8z7q6d9q7v0fmeaphuwe3z0ghvkjr457ch4vqwmtkasmn0gme";
 const FIRST_TWO: &str = "tb1qmv9kucx4tjtyfwddc3698p2flxqvts89n8kllr0hvdv7qs4z476s70nuf5";
 const FIRST_MIX: &str = "tb1q40az9rmmjkv5hx08f7eup75ujt5tumjqyx8u6f33nszv4ka5j3asqkez95";
+const SECOND_ONE: &str = "tb1qfd7fatk9l5q75yqft27jsn4uehtkl4eyhalgusnccwtcha362ywskv2che";
+const SECOND_TWO: &str = "tb1q80kfzwjz9cu95wgvpd9qr8pmkasr8en00ldsy4f9fqryhug4swns0eek2a";
 const SECOND_MIX: &str = "tb1q6g86mt2c4zm4ufph3jpy4vgwzjzht8h0u0sqaa8yr66nu8xuc3rqnz04fd";
 
 const V3: &str = "warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.";
@@ -467,15 +469,12 @@ fn restore_untied_is_not() {
 /// The two addresses that V3 speaks of are shown, whatever `--count` is.
 #[test]
 fn restore_untied_shows_two_addresses() {
-    let line = |i: u32, a: &str| {
-        format!("note: address {i} (chain 0, index {i}) is {a} — compare against your wallet software before trusting.")
-    };
     let cards = ["@1=C0", "@2=D0"];
     let r = restore("template", &cards, &[]);
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.out.contains(FIRST_MIX) && !r.out.contains(SECOND_MIX));
     assert!(
-        r.says(&line(1, SECOND_MIX)) && !r.says(&line(0, FIRST_MIX)),
+        r.says(&shown(1, SECOND_MIX)) && !r.says(&shown(0, FIRST_MIX)),
         "{}",
         r.err
     );
@@ -498,7 +497,12 @@ fn restore_finds_untied_set() {
 }
 
 fn names_another(id: &str, tie: &str, wallet: &str) -> String {
-    format!("warning: key card {id} names another wallet ({tie}), not the one that these keys make. That is right only if its key is also used in wallet {wallet}. Compare the first address with one you know before you trust it.")
+    format!("warning: key card {id} names another wallet ({tie}), not the one that these keys make. That is right only if its key is also used in wallet {wallet}. Compare the first two addresses with ones you know before you trust it.")
+}
+
+/// The line on an address that `--count` leaves out.
+fn shown(i: u32, address: &str) -> String {
+    format!("note: address {i} (chain 0, index {i}) is {address} — compare against your wallet software before trusting.")
 }
 
 #[test]
@@ -517,6 +521,10 @@ fn restore_card_of_another_wallet_is_no_reference() {
             "{}",
             r.err
         );
+        // The two addresses that the warning speaks of are shown.
+        assert!(r.says(&shown(1, SECOND_TWO)), "{}", r.err);
+        let two = restore("template", &cards, &["--count", "2"]);
+        assert!(two.out.contains(SECOND_TWO) && !two.err.contains("note: address "));
         assert!(r.unverified() && !r.err.contains('✓'), "{}", r.err);
         assert!(
             r.err.contains("wallet-id (completed, not compared): "),
@@ -668,8 +676,14 @@ fn keyed_policy_untied_card() {
             "{}",
             r.err
         );
+        assert!(
+            r.out.contains(FIRST_ONE) && r.says(&shown(1, SECOND_ONE)),
+            "{}",
+            r.err
+        );
         let r = restore_with(seed, "keyed", &["@2=C"], &[]);
         assert!(r.code == 0 && !r.err.contains("key card"), "{}", r.err);
+        assert!(!r.err.contains("note: address "), "{}", r.err);
     }
 }
 
@@ -724,7 +738,7 @@ fn restore_too_many_cards() {
     assert_eq!(restore("template", &["B", "C"], &[]).code, 0);
     let r = restore("template", &["C0", "D0", "B0"], &[]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
-    assert!(r.says("error: 3 key cards for 2 places. By the wallet they name: none: af232, bac70, 3538b. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 2 cards at a time, each with its place (--cosigner @N=), and compare the first address with one you know."), "{}", r.err);
+    assert!(r.says("error: 3 key cards for 2 places. By the wallet they name: none: af232, bac70, 3538b. None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try 2 cards at a time, each with its place (--cosigner @N=), and compare the first two addresses with ones you know."), "{}", r.err);
     // The whole set of the wallet, the seed's own card among it: that one is to be left out.
     let r = restore("template", &["A", "B", "C"], &[]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
@@ -953,9 +967,10 @@ fn differs(set: &str) -> Option<String> {
             [rows, end].concat()
         }
         _ => {
-            const SAID: [&str; 8] = [
+            const SAID: [&str; 9] = [
                 "note: the keys make wallet",
                 "note: key card",
+                "note: address ",
                 "warning: key card ",
                 "warning: no key card ",
                 "warning: the keys make ",

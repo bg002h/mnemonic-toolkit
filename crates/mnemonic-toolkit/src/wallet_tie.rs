@@ -148,7 +148,7 @@ impl NamedCard {
         format!(
             "warning: key card {} names another wallet ({}), not the one that these keys make. \
              That is right only if its key is also used in wallet {wallet}. Compare the first \
-             address with one you know before you trust it.",
+             two addresses with ones you know before you trust it.",
             self.name,
             hex_list(&self.ties)
         )
@@ -261,7 +261,8 @@ pub(crate) enum Reference {
 pub(crate) enum Verdict {
     /// V1, and every card names the wallet or none: as good as a reference.
     Named,
-    /// V1 beside a card that names only other wallets.
+    /// V1 beside a card that names only other wallets. A second address is worth
+    /// a look.
     Doubtful,
     /// V2 accepted. A second address is worth a look, unless the id decided.
     Accepted { by_id: bool },
@@ -275,7 +276,10 @@ impl Verdict {
     /// Whether the first two addresses are shown: one alone can be that of
     /// another wallet of the same keys.
     pub(crate) fn wants_a_second_address(&self) -> bool {
-        matches!(self, Self::NotKnown | Self::Accepted { by_id: false })
+        matches!(
+            self,
+            Self::NotKnown | Self::Doubtful | Self::Accepted { by_id: false }
+        )
     }
 }
 
@@ -495,7 +499,7 @@ pub(crate) fn more_cards_than_places(
             "None names its wallet, so restore cannot tell which belong together. If you know an \
              address of the wallet, give each key card once and add --search-cosigner-subset and \
              --search-address. Without one, try {places} card{s} at a time, each with its place \
-             (--cosigner @N=), and compare the first address with one you know."
+             (--cosigner @N=), and compare the first two addresses with ones you know."
         )
     } else {
         format!(

@@ -37,9 +37,11 @@ for i in range(O.MASTERS): O.PHRASES[i] = phrase(i)
 master = lambda name: int(name.split(":")[0])
 
 V3 = "warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it."
-V2_END = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
-V2_PLACED = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
-V2_ORDERS = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it."
+# No run here has a passphrase, and every policy card states its paths: no account is in doubt.
+V2_CAUSES = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet"
+V2_END = V2_CAUSES + ". Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
+V2_PLACED = V2_CAUSES + ", or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it."
+V2_ORDERS = V2_CAUSES + ", or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it."
 NO_TARGET = "error: supply a recorded --expect-wallet-id, a --search-address, or explicit --cosigner @N= assignments~"
 WITHOUT = {True: "warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED~", False: "warning: restore builds the wallet from the keys given WITHOUT verifying~"}
 
@@ -51,11 +53,27 @@ Set = collections.namedtuple("Set", "how shape places cards own accept target pl
 # ---- 5.5: what restore must say
 def beside(cards, T):
     return ([f"note: key card {c.name} names no wallet; its key is one of this wallet's" for c in cards if not c.ties] +
-            [f"warning: key card {c.name} names another wallet ({', '.join(c.ties)}), not the one that these keys make. That is right only if its key is also used in wallet {T}. Compare the first address with one you know before you trust it." for c in cards if c.ties and T not in c.ties])
+            [f"warning: key card {c.name} names another wallet ({', '.join(c.ties)}), not the one that these keys make. That is right only if its key is also used in wallet {T}. Compare the first two addresses with ones you know before you trust it." for c in cards if c.ties and T not in c.ties])
+
+
+def second(p):
+    """5.2 T1: a text that asks for the first two addresses comes with both; the first is on stdout"""
+    return f"note: address 1 (chain 0, index 1) is {O.first(p, 1)} — compare against your wallet software before trusting."
+
+
+def asks_for_two(lines): return any(x.startswith("warning: ") and ("first two addresses" in x or "compare a second one" in x) for x in lines or [])
 
 
 def judged(p, cards, placed, accept, target):
     """V1 to V3 on one wallet"""
+    kind, code, lines, wallet = verdict(p, cards, placed, accept, target)
+    if wallet and asks_for_two(lines):
+        after = lines[-1:] if lines[-1] == WITHOUT[placed] else []
+        lines = lines[:len(lines) - len(after)] + [second(p)] + after
+    return kind, code, lines, wallet
+
+
+def verdict(p, cards, placed, accept, target):
     T = O.tie(p); say = [c for c in cards if T in c.ties]
     if not any(c.ties for c in cards):
         return ("target, no card tied", 0, [], p) if target else ("V3", 0, [V3, WITHOUT[placed]], p)
@@ -115,7 +133,7 @@ def restore(s):
         given = [c for c, _ in s.cards]; by = [f"{t}: " + ", ".join(c.name for c in given if t in c.ties) for t in sorted({t for c in cards for t in c.ties})]
         free = [c.name for c in given if not c.ties]; p = n - 1; some = f"{p} card" + "s" * (p > 1)
         end = (f"Give the cards of one wallet. A wallet made after its cards were cut can need cards from another group: if a group has fewer than {some}, try it with cards of the others." if by else
-               f"None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try {some} at a time, each with its place (--cosigner @N=), and compare the first address with one you know.")
+               f"None names its wallet, so restore cannot tell which belong together. If you know an address of the wallet, give each key card once and add --search-cosigner-subset and --search-address. Without one, try {some} at a time, each with its place (--cosigner @N=), and compare the first two addresses with ones you know.")
         return refused("X1" if by else "X3", f"error: {m} key cards for {p} place{'s' * (p > 1)}. By the wallet they name: {'; '.join(by + (['none: ' + ', '.join(free)] if free else []))}. {end}")
     if m > n - 1: return "too many keys for a target", None, ["error: ~"], None
     if m + len(mine) < n:
@@ -162,7 +180,8 @@ def keyed(s):
     if any(c.key not in s.keys for c in cards): return "V7, another key", None, ["error: ~"], None
     if len({c.key for c in cards}) < len(cards): return "V7, one key twice", None, None, None
     if not any(c.ties for c in cards): return "V7, no card tied", 0, beside(cards, ""), s.wallets[0]
-    return "V7", 0, beside(cards, T), s.wallets[0]
+    lines = beside(cards, T)
+    return "V7", 0, lines + [second(s.wallets[0])] * asks_for_two(lines), s.wallets[0]
 
 
 def verify(s):
@@ -257,7 +276,7 @@ def descriptor(s):
 def arguments(s, md):
     if s.how == "bundle": return ["bundle", "--network", "signet", "--json", "--no-engraving-card", "--descriptor", descriptor(s)] + ["--untied"] * s.accept
     if s.how == "verify": a = ["verify-bundle", "--network", "signet", "--descriptor", descriptor(s)]
-    else: a = ["restore", "--network", "signet", "--json", "--count", "2"]
+    else: a = ["restore", "--network", "signet", "--json"] + ["--count", "2"] * (not asks_for_two(JUDGE[s.how](s)[2]))
     if s.how == "restore": a += ["--from", "phrase=" + O.PHRASES[s.own]] + ["--accept-tie-mismatch"] * s.accept
     for x in policy(s, md, None if s.how == "restore" else s.keys): a += ["--md1", x]
     flag = "--mk1" if s.how == "verify" else "--cosigner"
@@ -266,7 +285,7 @@ def arguments(s, md):
     return a + (["--search-address", s.target] if s.target else [])
 
 
-SAID = re.compile(r"note: the keys make wallet|note: key cards? |warning: key card |warning: no key card |warning: the keys make |warning: explicit |warning: restore builds |error: ")
+SAID = re.compile(r"note: the keys make wallet|note: key cards? |note: address |warning: key card |warning: no key card |warning: the keys make |warning: explicit |warning: restore builds |error: ")
 
 
 def got(s, o):
@@ -286,14 +305,15 @@ def same(have, want):
 
 def addresses(s, o):
     if s.how in ("bundle", "verify") or o.returncode: return None
-    return [a if isinstance(a, str) else a["address"] for a in json.loads(o.stdout)["wallets"][0]["first_addresses"]][:2]
+    noted = re.findall(r"^note: address \d+ \(chain 0, index \d+\) is (\w+) ", o.stderr, re.M)
+    return [a if isinstance(a, str) else a["address"] for a in json.loads(o.stdout)["wallets"][0]["first_addresses"]] + noted
 
 
 def show(s, name, md):
     kind, code, lines, p = JUDGE[s.how](s)
     out = [f"set {name}: {s.how}; {s.plan}; {kind}"] + ["arg " + a for a in arguments(s, md)]
     out += [f"exit {'refused' if code is None else code}"] + (["any"] if lines is None else ["line " + x for x in lines])
-    return "\n".join(out + (["address " + O.first(p, i) for i in (0, 1)] if p else [])) + "\n"
+    return "\n".join(out + (["address " + O.first(p, i) for i in ((0,) if asks_for_two(lines) else (0, 1))] if p else [])) + "\n"
 
 
 def run(mnemonic, md, seed, n, core):

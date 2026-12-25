@@ -22,6 +22,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the
   ties find it, up to 720 orders. More cards than places, and one key given twice, are refused with the ids of the
   cards. Before, a card of another wallet could complete a wallet with a warning only.
+- **`restore` shows the first two addresses wherever its warning asks for two**: when no key card names a wallet, after
+  `--accept-tie-mismatch`, and when a card names another wallet beside one that names this wallet, with a keyed `md1`
+  too. A `multi` and a `sortedmulti` wallet of the same keys can share an address, so one is not enough.
 - **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
   `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared:
   its row says `not checked` (`"passed": null` in `--json`), and the result line says so.

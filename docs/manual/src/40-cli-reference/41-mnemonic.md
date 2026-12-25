@@ -905,7 +905,8 @@ with the cards:
 - **A card names this wallet.** `note: the keys make wallet 7cb27ebf, and 2 of 2
   key cards name it: 3538b, 8a9e0`. If no card names another wallet, this
   counts as a reference, like a matching `--expect-wallet-id`. A card that
-  names only another wallet gets a warning, and the wallet stays unverified.
+  names only another wallet gets a warning, and the wallet stays unverified:
+  compare the first two addresses, which `restore` then shows.
 - **The cards name other wallets, none this one.** Refused, exit 1, and no
   address is shown. Either the passphrase is wrong or was left out, or
   `--account` (where the `md1` states no path) or the seed is another wallet's,
@@ -919,10 +920,14 @@ with the cards:
   reference, or a place for each card (`--cosigner @N=`), and compare the
   first two addresses with ones you know.
 
+Wherever a warning asks for two addresses, `restore` shows both: an address that
+`--count` leaves out of the output stands in a `note: address 1 …` line on
+stderr. This holds for a keyed `md1` with key cards beside it too.
+
 More key cards than the wallet has places are refused, exit 2, sorted by the
 wallet they name: give the cards of one wallet. If none of them names a
 wallet, `--search-cosigner-subset` with `--search-address` finds the right
-ones. A bare xpub is not a key card and says nothing of its wallet.
+ones; without an address, compare the first two addresses of each try. A bare xpub is not a key card and says nothing of its wallet.
 
 There is **no search-time ceiling** (since v0.99.0). The scan starts at
 once; if the throughput it measures after a short warm-up projects a long
