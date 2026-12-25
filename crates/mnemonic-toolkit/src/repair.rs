@@ -829,6 +829,9 @@ impl std::fmt::Display for RepairError {
                     "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', {shown} (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
                 )
             }
+            RepairError::IndelUnrecoverable { hrp:"md", max_indel } => write!(
+                f,"repair: chunk could not be recovered within --max-indel {max_indel} (HRP 'md'). This search cannot confirm a non-chunked md1 of a supported version. Check the original card."
+            ),
             RepairError::IndelUnrecoverable { hrp, max_indel } => write!(
                 f,
                 "repair: chunk could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
@@ -4589,4 +4592,14 @@ mod tests {
             "RepairDetail Debug leaked the corrected seed: {detail_dbg}"
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn explain_single_md1_limit() {
+    let err = RepairError::IndelUnrecoverable {
+        hrp: "md",
+        max_indel: 1,
+    };
+    assert!(err.to_string().contains("non-chunked md1"));
 }
