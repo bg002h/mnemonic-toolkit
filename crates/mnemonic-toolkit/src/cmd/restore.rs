@@ -2140,6 +2140,7 @@ pub(crate) struct TemplateSeed {
 /// naming `--from`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_template_completion_seed<E: Write>(
+    verb: &str,
     from_raw: Option<&str>,
     no_from: ToolkitError,
     passphrase: crate::passphrase_input::PassphraseArg<'_>,
@@ -2155,7 +2156,7 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
         NodeType::Ms1 | NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr
     ) {
         return Err(bad(format!(
-            "--from {} is not a seed source for restore (use ms1/phrase/entropy/seedqr)",
+            "--from {} is not a seed source for {verb} (use ms1/phrase/entropy/seedqr)",
             from.node.as_str()
         )));
     }
@@ -2291,6 +2292,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                   --from ms1=…/phrase=…/entropy=…/seedqr=…",
     };
     let seed = resolve_template_completion_seed(
+        "restore",
         args.from.as_deref(),
         no_from,
         crate::passphrase_input::PassphraseArg::AsWritten {

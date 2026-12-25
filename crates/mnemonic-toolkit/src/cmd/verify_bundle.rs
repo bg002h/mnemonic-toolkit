@@ -1532,6 +1532,7 @@ fn verify_multisig_template<W: Write, E: Write>(
     // as written made the helper re-read a drained stdin (the EMPTY
     // passphrase: a false NO MATCH, exit 4) and re-emit the argv note.
     let seed = resolve_template_completion_seed(
+        "verify-bundle",
         args.from.as_deref(),
         no_from,
         crate::passphrase_input::PassphraseArg::Resolved {
