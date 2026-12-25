@@ -113,6 +113,7 @@ const DERIVE: &[&str] = &[
 fn r1_derive_child_dev_full_exits_1() {
     let r = run(P, Out::Full, DERIVE);
     assert_eq!(r.rc, 32, "{}", r.stderr);
+    r.no_io_error_line();
     assert_eq!(r.last(), W);
 }
 
@@ -124,6 +125,7 @@ fn r2_convert_text_dev_full_exits_1() {
         &["convert", "--from", "phrase=-", "--to", "entropy"],
     );
     assert_eq!(r.rc, 32, "{}", r.stderr);
+    r.no_io_error_line();
     assert_eq!(r.last(), W);
 }
 
@@ -135,6 +137,7 @@ fn r3_convert_json_dev_full_exits_1() {
         &["convert", "--from", "phrase=-", "--to", "entropy", "--json"],
     );
     assert_eq!(r.rc, 32, "{}", r.stderr);
+    r.no_io_error_line();
     assert_eq!(r.last(), W);
 }
 
@@ -154,6 +157,7 @@ fn r4_bundle_dev_full_exits_1() {
         ],
     );
     assert_eq!(r.rc, 32, "{}", r.stderr);
+    r.no_io_error_line();
     // Network rule N12 (review M3): on a test network TX-R is the run's last
     // stderr line, so the write-error line is the one before it.
     let lines: Vec<&str> = r.stderr.lines().collect();
@@ -281,6 +285,7 @@ fn vb() -> Vec<&'static str> {
 fn r13_verify_bundle_ok_dev_full_exits_1() {
     let r = run(P, Out::Full, &vb());
     assert_eq!(r.rc, 32, "{}", r.stderr);
+    r.no_io_error_line();
     // The `--ms1 MS` literal is warned about first (§3.2 item 4); the write
     // error is the last line.
     assert!(r.stderr.starts_with("warning: argument "), "{}", r.stderr);
