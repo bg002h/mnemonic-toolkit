@@ -396,7 +396,7 @@ on the whole token and on each `=`-split part.
    deduplicated, then a blank line and the purge block; with no line to print the header is omitted. Test each flag fragment on the verb that printed it (`mnemonic <verb> <fragment>`):
    - an mt1 kind (Mt1, ElidedMt1 under `--mt1`, item 8): `mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)` (T1 argv_shape.rs:834 as built; `--mt1` keeps it right for an
      elided chunk and with `--out` or the layout flags). The item 3 hint names the same command, so an ElidedMt1 that gets the hint adds no line;
-   - Transaction (and an unknown Carrier variant): none on `<surface>`; `mt encode --in FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized PSBT
+   - Transaction (and an unknown Carrier variant): none on `<surface>` (substitute the purge surface, e.g. `mnemonic repair`, or just `mnemonic` when argv[1] is not a verb); `mt encode --in FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized PSBT
      (`<surface>` is the purge surface; mt-cli EncodeArgs `--in` and stdin, at the pin and on mt main). A verb that gains its own transaction or PSBT flag names it with `-` instead;
    - ms1 (item 4): the verb's line from `argv_shape::ms1_channel` as built (T1 1da04d2f, argv_shape.rs:590-605), verbatim.
    A test runs each printed line (§7 item 2); the `mt encode` line runs in the parity harness, which has the pinned mt (§7 item 1), on mt1_v1.json's first raw_hex in a 0600
