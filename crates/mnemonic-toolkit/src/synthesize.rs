@@ -1104,6 +1104,7 @@ impl ResolvedSlot {
 /// `mnem` ms1 card carry `slot.language = Some(wire_lang)` which wins over
 /// `run_language`. English `run_language` always emits `Entr` (byte-identical
 /// to v0.38.4).
+#[allow(clippy::too_many_arguments)]
 pub fn synthesize_unified(
     slots: &[ResolvedSlot],
     template: CliTemplate,

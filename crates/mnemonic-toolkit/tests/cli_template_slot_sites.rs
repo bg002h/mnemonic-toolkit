@@ -139,10 +139,17 @@ fn a_swapped_cosigner_is_another_wallet_and_bundle_does_not_deny_it() {
 
         let (code, right, stderr) = restore(&md1, &cosigner(&mk1[1], Some(1)));
         assert_eq!((code, right), (0, receive(&wallet)), "{head}: {stderr}");
-        let (code, wrong, stderr) = restore(&md1, &cosigner(&mk1[1], Some(0)));
+        // The key card names the wallet, so the swapped order is refused ...
+        let mut at0 = cosigner(&mk1[1], Some(0));
+        let (code, none, stderr) = restore(&md1, &at0);
+        assert_eq!((code, none), (1, vec![]), "{head}: {stderr}");
+        assert!(stderr.contains("no key card names it"), "{head}: {stderr}");
+        // ... unless the holder takes it all the same.
+        at0.push("--accept-tie-mismatch".into());
+        let (code, wrong, stderr) = restore(&md1, &at0);
         assert_eq!((code, &wrong), (0, &receive(&swapped)), "{head}: {stderr}");
         assert_ne!(wrong, receive(&wallet), "{head}");
-        assert!(stderr.contains("WITHOUT verifying"), "{head}: {stderr}");
+        assert!(stderr.contains("no key card names it"), "{head}: {stderr}");
 
         let same = format!("{head}{own}/<0;1>/*,{other}/<0;1>/*{tail}");
         let (_, _, stderr) = template(&same);

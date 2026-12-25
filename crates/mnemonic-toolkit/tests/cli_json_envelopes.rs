@@ -91,7 +91,7 @@ fn verify_bundle_json_emits_11_checks_in_spec_order() {
     assert_eq!(v["result"], "ok");
     let checks = v["checks"].as_array().expect("checks is an array");
     // 11: the SPEC §2.2 rows, `md1_origin_match` (the key ORIGIN) and
-    // `mk1_wallet_match` (the wallet that the key card names).
+    // `mk1_wallet_tie` (the wallet that the key card names).
     assert_eq!(checks.len(), 11, "11 checks emitted (SPEC §2.2)");
     let names: Vec<&str> = checks.iter().map(|c| c["name"].as_str().unwrap()).collect();
     assert_eq!(
@@ -103,7 +103,7 @@ fn verify_bundle_json_emits_11_checks_in_spec_order() {
             "mk1_xpub_match",
             "mk1_fingerprint_match",
             "mk1_path_match",
-            "mk1_wallet_match",
+            "mk1_wallet_tie",
             "md1_decode",
             "md1_wallet_policy",
             "md1_xpub_match",

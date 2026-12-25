@@ -1844,7 +1844,7 @@ fn carried_origin_never_loaded_into_completion() {
 
 // ===========================================================================
 // Explicit mode (Mode B): all cosigners assigned via @N= + own from --from;
-// builds WITHOUT a search and fires the unverified-assignment warning.
+// builds WITHOUT a search; the wallet that the key cards name checks the places.
 // ===========================================================================
 
 #[test]
@@ -1873,9 +1873,8 @@ fn explicit_assignment_mode_completes_and_warns() {
     let out = mnemonic().args(&args).assert().success();
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.to_lowercase().contains("without verifying")
-            || stderr.to_lowercase().contains("wrong assignment"),
-        "explicit mode must warn the assignment is unverified: {stderr}"
+        stderr.contains("and 1 of 1 key cards name it") && !stderr.contains("WITHOUT verifying"),
+        "the key card of B names the wallet that these places make: {stderr}"
     );
     let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
     let j: serde_json::Value = serde_json::from_str(&stdout).unwrap();

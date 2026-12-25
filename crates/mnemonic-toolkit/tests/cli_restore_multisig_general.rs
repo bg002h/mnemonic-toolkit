@@ -47,6 +47,9 @@ fn bundle_general_with(descriptor: &str, network: &str, extra: &[&str], code: i3
         args.push(format!("@{n}.phrase={}", phrases[n as usize]));
     }
     args.extend(extra.iter().map(|e| e.to_string()));
+    // No address of a hardened wildcard can be worked out from public keys: no
+    // key card can name such a wallet.
+    args.extend(descriptor.contains("*h").then(|| "--untied".to_string()));
     args.push("--json".into());
     args.push("--no-engraving-card".into());
     let out = Command::cargo_bin("mnemonic")

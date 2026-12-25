@@ -78,12 +78,12 @@ fn versioning_vector_file_is_the_pinned_one() {
     let text = vector_file();
     assert_eq!(
         hex::encode(Sha256::digest(text.as_bytes())),
-        "0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed"
+        "c57066b2784f7f5e2d212a0816de55df3f4da6f681c06b0cf67db6ca0f58e34f"
     );
     for (format, rows) in [
         ("md1", 122),
         ("mr1", 114),
-        ("mk1", 109),
+        ("mk1", 120),
         ("mt1", 65),
         ("ms1", 57),
     ] {
@@ -185,9 +185,9 @@ fn versioning_tk_repair_unread() {
         ),
         (
             "--mk1",
-            vector("mk1-repair-1", 3),
-            vector("mk1-repair-1", 5),
-            vector("mk1-repair-1", 4),
+            vector("mk1-repair-0", 3),
+            vector("mk1-repair-0", 5),
+            vector("mk1-repair-0", 4),
         ),
         (
             "--md1",
@@ -253,7 +253,7 @@ fn versioning_tk_repair_unread() {
     for id in [
         "ms1-version-1",
         "ms1-kind-1",
-        "mk1-version-1-set",
+        "mk1-version-0-set",
         "mk1-content-version-2",
         "md1-version-2-set",
         "md1-content-version-2",
@@ -281,9 +281,9 @@ fn versioning_tk_repair_unread() {
     for id in [
         "ms1-version-1",
         "ms1-kind-1",
-        "mk1-version-1-set",
+        "mk1-version-0-set",
         "mk1-content-version-2",
-        "mk1-content-reserved-1",
+        "mk1-content-reserved-09",
         "md1-version-2-set",
         "md1-content-version-2",
         "md1-field-4-set",
@@ -340,7 +340,7 @@ fn versioning_tk_repair_unread() {
     // A read string that lacks a character, beside a whole unread set of its
     // kind: the fault of the other set is never said of it.
     for (flag, read, other) in [
-        ("--mk1", "mk1-ok-set", "mk1-version-1-set"),
+        ("--mk1", "mk1-ok-set", "mk1-version-0-set"),
         ("--mk1", "mk1-ok-set", "mk1-content-version-2"),
         ("--md1", "md1-ok-pkh", "md1-version-2-set"),
     ] {
@@ -355,11 +355,11 @@ fn versioning_tk_repair_unread() {
     // The same with the two in cards of two kinds, either one first.
     let short_ms1 = lacks(&vector("ms1-ok-entropy", 3));
     let short_mk1 = lacks(&strings("mk1-ok-set")[0]);
-    let unread_mk1 = strings("mk1-version-1-set");
+    let unread_mk1 = strings("mk1-version-0-set");
     let unread_ms1 = vector("ms1-version-1", 3);
     let mut args = vec!["repair", "--ms1", &short_ms1, "--max-indel", "1"];
     args.extend(flagged("--mk1", &unread_mk1));
-    plain(&args, &vector("mk1-version-1-set", 4));
+    plain(&args, &vector("mk1-version-0-set", 4));
     plain(
         &[
             "repair",
@@ -377,9 +377,9 @@ fn versioning_tk_repair_unread() {
     let damaged_ms1 = damage(&unread_ms1, 16);
     let mut args = vec!["repair", "--ms1", &damaged_ms1];
     args.extend(flagged("--mk1", &unread_mk1));
-    plain(&args, &vector("mk1-version-1-set", 4));
+    plain(&args, &vector("mk1-version-0-set", 4));
     args.extend(["--max-indel", "1"]);
-    plain(&args, &vector("mk1-version-1-set", 4));
+    plain(&args, &vector("mk1-version-0-set", 4));
     // Guard: with no string that is not read, the search keeps its own text.
     let out = run(&[
         "repair",
@@ -403,7 +403,7 @@ fn versioning_tk_repair_unread() {
     );
     // A set names its first refused string; every string is printed.
     for (flag, id) in [
-        ("--mk1", "mk1-version-1-set"),
+        ("--mk1", "mk1-version-0-set"),
         ("--md1", "md1-version-2-set"),
     ] {
         let set = strings(id);
@@ -500,7 +500,7 @@ fn versioning_repair_complete_group_still_checked() {
     };
     let md: Vec<String> = KEYED.iter().map(|s| s.to_string()).collect();
     for (flag, good, wrong, unread_id) in [
-        ("--mk1", &mk, wrong_mk.as_str(), "mk1-repair-1"),
+        ("--mk1", &mk, wrong_mk.as_str(), "mk1-repair-0"),
         ("--md1", &md, KEYED_WRONG, "md1-repair-6"),
     ] {
         let (unread, fixed) = (vector(unread_id, 3), vector(unread_id, 5));
@@ -696,8 +696,8 @@ fn versioning_tk_every_input_refuses() {
         check(args, &t);
     }
     // mk1: an unread version.
-    let set = strings("mk1-version-1-set");
-    let t = vector("mk1-version-1-set", 4);
+    let set = strings("mk1-version-0-set");
+    let t = vector("mk1-version-0-set", 4);
     let joined = set.join(" ");
     let mut args = vec!["inspect"];
     args.extend(flagged("--mk1", &set));
@@ -884,7 +884,7 @@ fn versioning_tk_every_input_refuses() {
         piped.extend(assert_refused(
             &[command[0], "--network", "mainnet", command[1], &path],
             None,
-            &vector("mk1-version-1-set", 4),
+            &vector("mk1-version-0-set", 4),
         ));
     }
     // A keyless template's cosigner cards, completed from a seed.
@@ -918,11 +918,11 @@ fn versioning_tk_every_input_refuses() {
         args.extend(flagged("--md1", &md1));
         args.extend(["--from", &from]);
         args.extend(flagged("--cosigner", &set));
-        piped.extend(assert_refused(&args, None, &vector("mk1-version-1-set", 4)));
+        piped.extend(assert_refused(&args, None, &vector("mk1-version-0-set", 4)));
         for id in [
-            "mk1-version-1-set",
+            "mk1-version-0-set",
             "mk1-content-version-2",
-            "mk1-content-reserved-1",
+            "mk1-content-reserved-09",
         ] {
             let first = strings(id);
             let mut two = args[..args.len() - 2 * set.len()].to_vec();

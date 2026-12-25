@@ -192,8 +192,7 @@ pub fn canonical_to_recovered(
                 md_codec::Descriptor::from_canonical_payload_bytes(bytes, payload_bits)
                     .map_err(ToolkitError::from)?;
             // `split` handles single AND multi-chunk md1 deterministically (the
-            // `chunk_set_id` is a hash of the descriptor — NOT a CSPRNG, unlike
-            // mk1). `encode_md1_string` would refuse a descriptor whose payload
+            // `chunk_set_id` is a hash of the descriptor). `encode_md1_string` would refuse a descriptor whose payload
             // exceeds one codex32 string (the common multi-chunk md1 case).
             let md1 = md_codec::chunk::split_unadmitted(&descriptor).map_err(ToolkitError::from)?;
             Ok(RecoveredCard::Md1 { descriptor, md1 })
@@ -290,9 +289,9 @@ mod tests {
 
     #[test]
     fn mk1_canonical_round_trips_to_same_xpub_not_literal_string() {
-        // The load-bearing assertion (plan §7 P6): mk1 re-encode is NOT
-        // string-deterministic (fresh chunk_set_id), so we assert on the
-        // recovered KeyCard / xpub / canonical payload, NEVER the literal string.
+        // The load-bearing assertion (plan §7 P6): a card may carry a
+        // set id that its content does not make, so we assert on the recovered
+        // KeyCard / xpub / canonical payload, NEVER the literal string.
         let cp = mk1_to_canonical(&MK1).expect("mk1 → canonical");
         let recovered =
             canonical_to_recovered(cp.kind, &cp.bytes, cp.payload_bits).expect("inverse");

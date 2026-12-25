@@ -60,6 +60,9 @@ fn bundle_two_cosigner(descriptor: &str) -> assert_cmd::assert::Assert {
             "--json",
             "--no-engraving-card",
         ])
+        // No address of a hardened wildcard can be worked out from public keys: no
+        // key card can name such a wallet.
+        .args(descriptor.contains("*h").then_some("--untied"))
         .assert()
 }
 

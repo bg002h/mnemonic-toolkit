@@ -409,7 +409,12 @@ fn tx_v_applies(checks: &[VerifyCheck]) -> bool {
     {
         return false;
     }
-    let mut failed = checks.iter().filter(|c| !c.passed).peekable();
+    // A card made for the wallet of other options names that wallet: the row
+    // `mk1_wallet_tie` fails with the others then, and alone it decides nothing.
+    let mut failed = checks
+        .iter()
+        .filter(|c| !c.passed && c.name.split('[').next() != Some(crate::wallet_tie::ROW))
+        .peekable();
     failed.peek().is_some()
         && failed.all(|c| {
             let base = c.name.split('[').next().unwrap_or(&c.name);
@@ -3760,20 +3765,7 @@ fn emit_multisig_checks(
     // (Ok(card) or Err(message)) so the mapping diagnostic can distinguish
     // DecodeFailed from NotSupplied.
     // scratch fix #13: group in FIRST-SEEN order, not chunk_set_id order.
-    let mut groups: Vec<Vec<&str>> = Vec::new();
-    let mut index_of: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
-    for s in supplied.mk1 {
-        match chunk_set_id_extract(s) {
-            Some(csi) => {
-                let gi = *index_of.entry(csi).or_insert_with(|| {
-                    groups.push(Vec::new());
-                    groups.len() - 1
-                });
-                groups[gi].push(s.as_str());
-            }
-            None => groups.push(vec![s.as_str()]),
-        }
-    }
+    let groups = mk1_card_groups(supplied.mk1);
     // v0.22.1 Phase 4 site #5 — auto-fire on per-group supplied mk1 decode-fail.
     // The closure-return is `Result<Result<KeyCard, String>, ToolkitError>`:
     // outer Result threads RepairShortCircuit via `?` after collect; inner
@@ -4776,19 +4768,11 @@ fn emit_watch_only_xpub_path_cross_check<E: std::io::Write>(
         })
     };
 
-    // Decode supplied mk1 cards. For multisig, group by chunk_set_id (mirrors
-    // emit_multisig_checks's grouping logic at the top of that function).
+    // Decode supplied mk1 cards.
     let mk_cards: Vec<(usize, mk_codec::KeyCard)> = if is_multisig {
-        use std::collections::BTreeMap;
-        let mut chunked: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
-        let mut singles: Vec<Vec<&str>> = Vec::new();
-        for s in supplied_mk1 {
-            match chunk_set_id_extract(s) {
-                Some(csi) => chunked.entry(csi).or_default().push(s.as_str()),
-                None => singles.push(vec![s.as_str()]),
-            }
-        }
-        let groups: Vec<Vec<&str>> = chunked.into_values().chain(singles).collect();
+        // In the order given: a set id comes from the card's content and says
+        // nothing of its slot.
+        let groups = mk1_card_groups(supplied_mk1);
         let mut out: Vec<(usize, mk_codec::KeyCard)> = Vec::new();
         // Map each decoded card to its cosigner index via md1.tlv.pubkeys
         // when in wallet-policy mode, else positional.
@@ -4976,19 +4960,11 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         }
     };
 
-    // Decode supplied mk1 cards, grouping by chunk_set_id for multisig
-    // (mirror `emit_watch_only_xpub_path_cross_check`'s grouping logic).
+    // Decode supplied mk1 cards, as `emit_watch_only_xpub_path_cross_check` does.
     let mk_cards: Vec<(usize, mk_codec::KeyCard)> = if is_multisig {
-        use std::collections::BTreeMap;
-        let mut chunked: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
-        let mut singles: Vec<Vec<&str>> = Vec::new();
-        for s in supplied_mk1 {
-            match chunk_set_id_extract(s) {
-                Some(csi) => chunked.entry(csi).or_default().push(s.as_str()),
-                None => singles.push(vec![s.as_str()]),
-            }
-        }
-        let groups: Vec<Vec<&str>> = chunked.into_values().chain(singles).collect();
+        // In the order given: a set id comes from the card's content and says
+        // nothing of its slot.
+        let groups = mk1_card_groups(supplied_mk1);
         let mut out: Vec<(usize, mk_codec::KeyCard)> = Vec::new();
         let pubkeys = desc.tlv.pubkeys.as_ref();
         let mut assigned = vec![false; n];

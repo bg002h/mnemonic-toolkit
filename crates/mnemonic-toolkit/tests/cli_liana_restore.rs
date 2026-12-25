@@ -137,7 +137,10 @@ fn assert_liana_completed(out: &str, err: &str, code: i32) {
     assert!(!out.contains(NUMS_HEX), "never the NUMS point: {out}");
     assert!(!out.contains(ADDR_NUMS), "never the NUMS wallet: {out}");
     assert!(
-        err.contains(&format!("wallet-id (completed): {WPID_LIANA}")),
+        err.contains(&format!("wallet-id (completed): {WPID_LIANA}"))
+            || err.contains(&format!(
+                "wallet-id (completed, not compared): {WPID_LIANA}"
+            )),
         "{err}"
     );
 }
@@ -316,6 +319,11 @@ fn restore_liana_template_search_address_completes() {
 fn restore_liana_template_explicit_cosigners_completes() {
     let mut a = base("restore", TPL_LIANA);
     cosigners_assigned(&mut a);
+    // The key cards name the NUMS wallet of the same keys.
+    let (out, err, code) = run(&a);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(err.contains("no key card names it"), "{err}");
+    a.push("--accept-tie-mismatch".into());
     let (out, err, code) = run(&a);
     assert_liana_completed(&out, &err, code);
 }
@@ -381,8 +389,8 @@ fn restore_nums_control_expect_wallet_id_completes() {
 
 // ---- verify-bundle (the same engine) ----------------------------------------
 
-/// `STUBS` belong to the NUMS template, whose id differs from the Liana one,
-/// so the md1 and the wallet verify and the stubs are named as another card's.
+/// `STUBS` name the NUMS wallet, not the Liana one, so the md1 and the wallet
+/// verify and the key cards are named as another wallet's.
 #[test]
 fn verify_bundle_liana_template_recomposes() {
     let mut a = base("verify-bundle", TPL_LIANA);
@@ -390,10 +398,10 @@ fn verify_bundle_liana_template_recomposes() {
     a.push("--search-address".into());
     a.push(ADDR_LIANA.into());
     let (out, err, code) = run(&a);
-    assert_eq!(code, 1, "the NUMS stubs do not bind: {out}\n{err}");
+    assert_eq!(code, 1, "the cards name the NUMS wallet: {out}\n{err}");
     let out = out + &err;
     assert!(out.contains("✓ md1_template_match"), "{out}");
-    assert!(out.contains("✗ mk1_template_stub_bind"), "{out}");
+    assert!(out.contains("✗ mk1_wallet_tie[0]"), "{out}");
     assert!(out.contains(WPID_LIANA), "{out}");
     assert!(out.contains(ADDR_LIANA), "{out}");
     assert!(!out.contains("NO MATCH"), "{out}");

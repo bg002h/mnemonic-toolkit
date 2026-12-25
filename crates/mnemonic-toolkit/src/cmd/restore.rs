@@ -3732,9 +3732,8 @@ pub(crate) fn complete_multisig_template<E: Write>(
         }
     };
     // Which of the seed's keys sit, and how many, is open: at least one does.
-    let own_choice = own_account_max.is_some()
-        || declared.is_some()
-        || own_origins.len() > own_accounts.len();
+    let own_choice =
+        own_account_max.is_some() || declared.is_some() || own_origins.len() > own_accounts.len();
     // More own candidates than own slots: the existing own-account subset search
     // picks the ones the address or wallet id names.
     let over_supply = own_account_max.is_some()

@@ -82,14 +82,13 @@ fn mk1_e2e_round_trip_recovers_same_xpub_not_literal_string() {
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
 
     // The load-bearing assertion (plan §7 P6): assert on the recovered XPUB, not
-    // the literal mk1 string — re-encode draws a fresh CSPRNG chunk_set_id.
+    // the xpub, and the strings are the ones of the card.
     assert_eq!(v["source_kind"], "mk1");
     assert_eq!(v["recovered"]["kind"], "mk1");
     assert_eq!(v["recovered"]["xpub"], MK1_XPUB);
     assert_eq!(v["truncated"], false);
 
-    // The re-emitted mk1 string is NOT byte-identical to the original (fresh
-    // chunk_set_id), but it MUST decode back to the same xpub.
+    // The set id comes from the card's content: the same strings again.
     let mstring: Vec<String> = v["recovered"]["mstring"]
         .as_array()
         .unwrap()
@@ -97,8 +96,7 @@ fn mk1_e2e_round_trip_recovers_same_xpub_not_literal_string() {
         .map(|s| s.as_str().unwrap().to_string())
         .collect();
     assert!(!mstring.is_empty());
-    // Re-emitted chunk-set differs from the original chunk-set string.
-    assert_ne!(mstring.join(" "), MK1);
+    assert_eq!(mstring.join(" "), MK1);
 }
 
 #[test]
@@ -619,7 +617,7 @@ fn word_card_decode_stop_sign_misstamp_recovers_xpub() {
     assert_eq!(base.len(), 92);
     assert_eq!(
         [&base[86], &base[87], &base[90], &base[91]],
-        ["funny", "life", "vague", "shed"]
+        ["enhance", "utility", "vague", "shop"]
     );
     let with = |subs: &[(usize, &str)]| {
         let mut c = base.clone();
@@ -706,7 +704,7 @@ fn solo_decode_explains_array_plate() {
 
 #[test]
 fn space_grouped_key_explains_boundaries() {
-    let grouped = MK1.replacen("mk1qp", "mk1qp ", 1);
+    let grouped = MK1.replacen("mk1pp", "mk1pp ", 1);
     for args in [
         vec!["word-card", "--from", &grouped],
         vec![

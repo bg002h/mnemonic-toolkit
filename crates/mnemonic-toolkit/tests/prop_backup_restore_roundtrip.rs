@@ -674,6 +674,9 @@ fn negative_property_unreconstructable_shapes_refuse_loudly() {
             bundle_args.push("--slot".into());
             bundle_args.push(format!("@{n}.phrase={phrase}"));
         }
+        // No address of a hardened wildcard can be worked out from public keys: no
+        // key card can name such a wallet.
+        bundle_args.extend(desc.contains("*h").then(|| "--untied".to_string()));
         bundle_args.push("--json".into());
         bundle_args.push("--no-engraving-card".into());
         let out = bin().args(&bundle_args).assert().code(4);

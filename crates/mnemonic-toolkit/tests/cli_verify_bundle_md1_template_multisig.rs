@@ -13,7 +13,7 @@
 //!   - the recomposed first address == an INDEPENDENT rust-miniscript golden;
 //!   - PARITY: the completed id/address verify-bundle reports == what `restore`
 //!     reports for the SAME inputs (the two surfaces never diverge);
-//!   - the binding checks (md1_template_match + mk1_template_stub_bind) pass for
+//!   - the binding checks (md1_template_match + mk1_wallet_tie) pass for
 //!     the genuine cards and FAIL on a cross-mix;
 //!   - the floors: no `--from` refuses; a wrong/outsider cosigner NO-MATCHes
 //!     (exit 4), never a silent OK.
@@ -428,8 +428,8 @@ fn verify_bundle_canonical_multisig_template_id_search_ok() {
         "md1_template_match must pass: {j}"
     );
     assert!(
-        by("mk1_template_stub_bind"),
-        "mk1_template_stub_bind must pass: {j}"
+        by("mk1_wallet_tie[0]") && by("mk1_wallet_tie[1]"),
+        "mk1_wallet_tie must pass: {j}"
     );
 
     // PARITY: restore the SAME inputs and compare the first address.
@@ -509,8 +509,8 @@ fn verify_bundle_canonical_wsh_multi_template_id_search_ok() {
         "md1_template_match must pass: {j}"
     );
     assert!(
-        by("mk1_template_stub_bind"),
-        "mk1_template_stub_bind must pass: {j}"
+        by("mk1_wallet_tie[0]") && by("mk1_wallet_tie[1]"),
+        "mk1_wallet_tie must pass: {j}"
     );
 
     // PARITY: restore the SAME inputs and compare the first address.
