@@ -550,3 +550,18 @@ fn origin_warn_parent_child_same_wildcard() {
         )],
     );
 }
+
+#[test]
+fn origin_warn_zero_fp_policy_json() {
+    let policy = |second: &str| {
+        format!(
+            r#"{{"name":"test-vault","description_template":"wsh(sortedmulti(2,@0/**,@1/**))","keys_info":["[00000000/48'/0'/0'/2']{A}","[11111111/48'/0'/0'/2']{second}"]}}"#
+        )
+    };
+    let zero = "[00000000/48'/0'/0'/2']";
+    assert_warns(&desc("descriptor", &policy(B)), &[w_zero_desc(zero)]);
+    assert_warns(
+        &desc("descriptor", &policy(A)),
+        &[w_zero_desc(zero), w_dup(zero, "[11111111/48'/0'/0'/2']")],
+    );
+}
