@@ -334,7 +334,7 @@ fn j_i8_bundle_import_json_slot_phrase_counts_from_1() {
 
 fn unknown_word(n: usize) -> String {
     format!(
-        "unknown BIP-39 word: word number {n} is not in the selected wordlist (counted from 1; did you pick the right --language?)"
+        "unknown BIP-39 word: word number {n} is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)"
     )
 }
 

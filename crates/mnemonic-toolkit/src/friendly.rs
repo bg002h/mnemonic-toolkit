@@ -21,7 +21,7 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             n,
         ),
         bip39::Error::UnknownWord(idx) => format!(
-            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; did you pick the right --language?)",
+            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)",
             idx + 1,
         ),
         bip39::Error::InvalidChecksum => {
@@ -625,7 +625,7 @@ mod tests {
     #[test]
     fn bip39_unknown_word_mentions_language() {
         let m = friendly_bip39(&bip39::Error::UnknownWord(5));
-        assert!(m.contains("--language"));
+        assert!(m.contains("invisible characters") && m.contains("wordlist language"));
     }
 
     #[test]

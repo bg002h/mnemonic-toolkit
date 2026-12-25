@@ -88,7 +88,7 @@ impl std::fmt::Display for FinalWordError {
             FinalWordError::UnknownWord { position } => write!(
                 f,
                 "final-word: unknown BIP-39 word: word number {} is not in the selected wordlist \
-                 (counted from 1; did you pick the right --language?)",
+                 (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)",
                 position + 1,
             ),
         }
