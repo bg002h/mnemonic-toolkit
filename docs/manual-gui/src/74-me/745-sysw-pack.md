@@ -100,4 +100,4 @@ This verb reads its main input on stdin, and that input is secret or bearer text
 
 ## The generated passphrase
 
-This verb prints a generated passphrase on stderr, once. The form always shows stderr for this verb (it is never hidden) with a write-it-down note: write the passphrase down now and store it apart from the machine. Nothing in the pane is saved, and **Copy** asks first.
+If a record is secret and you leave `--no-passphrase` off, this verb generates a passphrase and prints it once on stderr. Otherwise it generates none. The form always shows stderr for this verb (it is never hidden) with a write-it-down note: if one was generated, write the passphrase down now and store it apart from the machine. Nothing in the pane is saved, and **Copy** asks first.
