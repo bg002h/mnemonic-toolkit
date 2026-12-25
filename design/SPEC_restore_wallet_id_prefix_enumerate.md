@@ -409,7 +409,7 @@ table is the only mapping; do not introduce a fourth:
    combination refuses with a message naming which to drop. Honouring both is the
    larger change and is NOT in this cycle's scope; refusing is.
    **On BOTH surfaces** (A4): `verify-bundle` copies both flags into the same ctx
-   (`verify_bundle.rs:1587-947`) and silently ignores the address identically.
+   (`verify_bundle.rs:1580-947`) and silently ignores the address identically.
    Verified: there is today no `conflicts_with` between these two flags on either
    surface. Adding it only to `restore` leaves `verify-bundle` accepting the same
    broken combination — and §5 already rules that the two surfaces must not drift
@@ -565,14 +565,14 @@ from "that mode proves nothing" to "that mode proves a match, not uniqueness".
   before address derivation; `conflicts_with` per §3.7.
 - **`crates/mnemonic-toolkit/src/cmd/verify_bundle.rs` — RULING: option (a),
   verify keeps refusing.** It calls the same engine
-  (`verify_bundle.rs:1587`) with the same `expect_wallet_id` (`:946`); its own doc
+  (`verify_bundle.rs:1580`) with the same `expect_wallet_id` (`:946`); its own doc
   says the wallet is recomposed "via the IDENTICAL engine restore emits with
   (funds-safety parity)". A verifier must not report PASS on a list — "these 6
   wallets are consistent with what you engraved" is not verification. R0 concurs
   and adds the decisive argument: verify refuses *before* calibration today, so
   enumerating would make it pay a full scan to answer "inconclusive".
   Implementation: `MultisigCompletionCtx` has **no `Default`** and exactly two
-  construction sites (`restore.rs:1435`, `verify_bundle.rs:1587`), both exhaustive
+  construction sites (`restore.rs:1435`, `verify_bundle.rs:1580`), both exhaustive
   struct literals — so adding an `allow_enumerate: bool` forces the compiler to
   make every caller choose. `restore` passes `true`; `verify-bundle` passes
   `false`. Inheritance-by-omission is impossible by construction, which is the
@@ -645,7 +645,7 @@ small space:
    that only checks the descriptor passes against an implementation that
    silently drops the entire C1 mitigation.
 3. **Below the floor still refuses.** A 1-byte (2 hex) prefix → `PrefixTooShort`,
-   **exit 8** (measured; `restore.rs:4376` → `Refused` → `error.rs:740`).
+   **exit 8** (measured; `restore.rs:4376` → `Refused` → `error.rs:726`).
    An earlier draft said exit 2; a test asserting 2 would fail as written.
 4. **Zero matches → exit 4** with `✗ NO MATCH`.
 5. **`supplied == required` reconstructs and never lists** (R0 I5). Nothing in
@@ -748,13 +748,13 @@ threat model, and §5's `verify-bundle` ruling — not to re-measuring these.
 | 1 | `permutation_search.rs`, `cmd/restore.rs` exist at the cited paths | ✓ (2429 / 3854 lines) |
 | 2 | `required_prefix_bytes(S) = ceil((log2 S + 32)/8)`, floor 4 at `S≤1`, `S=2 → 5` | ✓ pinned at `permutation_search.rs:1234-1237` |
 | 3 | `required` for the demo-shaped space (own + 2 cosigners) | **5 bytes**, measured end-to-end (§1) — the draft's "8 bytes" was wrong |
-| 4 | Exit code for `PrefixTooShort` | **4**, measured at 1/2/4-byte prefixes; chain `restore.rs:4376` → `error.rs:740` |
+| 4 | Exit code for `PrefixTooShort` | **4**, measured at 1/2/4-byte prefixes; chain `restore.rs:4376` → `error.rs:726` |
 | 5 | Exit code for `✗ NO MATCH` | **4**, measured (`RestoreMismatch`) — §3.4 correct as written |
 | 6 | Exit code for `✗ AMBIGUOUS` | **1**, `restore.rs:2751` → `bad()` → `BadInput` → `error.rs:1096` |
 | 7 | Engine classifies `None`/`Unique`/`Ambiguous`, short-circuits at the SECOND match | ✓ `permutation_search.rs:1163-1165`, doc lines 20-27 — §3.2's premise holds |
 | 8 | `SEARCH_CEILING` = 1h, `--accept-search-time`, `--search-address` all exist | ✓ `permutation_search.rs:59`, `:391`, `verify_bundle.rs:137` |
 | 9 | Which tests assert the refusal in the enumerate band | **4**, enumerated in §8 |
-| 10 | `verify-bundle` shares the completion engine | ✓ `verify_bundle.rs:1587` — §5 |
+| 10 | `verify-bundle` shares the completion engine | ✓ `verify_bundle.rs:1580` — §5 |
 | 11 | `bundle` advertises a 4-byte prefix `restore` refuses | ✓ measured, quoted verbatim in §1 |
 
 **NOT covered by this gate** (still a reviewer's job): whether the enumerate
