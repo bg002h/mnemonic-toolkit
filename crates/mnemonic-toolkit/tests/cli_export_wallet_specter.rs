@@ -295,7 +295,7 @@ fn trailing_slash_does_not_create_an_output_file() {
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
-        format!("error: --out {path}: Not a directory (os error 20)\n")
+        "error: cannot write the output (--out): not a directory\n"
     );
     assert_eq!(dir.path().read_dir().unwrap().count(), 0);
 }
