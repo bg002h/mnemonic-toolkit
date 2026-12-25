@@ -109,6 +109,8 @@ TRACE rows: `nr6_pack_coin_type_soft_refused_and_overridden` (R6.1, R6.2),
 
 The order of the sub-units is in SPEC_network_rule.md (Spec A), Unit 8.
 
+On a network refusal, `md address --json` exits 8, leaves stdout empty and writes plain text to stderr. This rule concerns md only.
+
 8d md and mk coin type (descriptor-mnemonic, mnemonic-key + manual):
 | row | dir | stdin | command | today rc | today stdout has | today stderr has | today stderr lacks | after rc | after |
 |---|---|---|---|---|---|---|---|---|---|
