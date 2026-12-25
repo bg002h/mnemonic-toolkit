@@ -126,7 +126,13 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         CliTemplate::Bip44 => ("p2pkh", ColdcardSubSlot::Bip44),
         CliTemplate::Bip49 => ("p2wpkh-p2sh", ColdcardSubSlot::Bip49),
         CliTemplate::Bip84 => ("p2wpkh", ColdcardSubSlot::Bip84),
-        _ => unreachable!(
+        CliTemplate::Bip86
+        | CliTemplate::WshMulti
+        | CliTemplate::WshSortedMulti
+        | CliTemplate::ShWshMulti
+        | CliTemplate::ShWshSortedMulti
+        | CliTemplate::TrMultiA
+        | CliTemplate::TrSortedMultiA => unreachable!(
             "multisig templates routed to multisig text via emit(); bip86 refused above"
         ),
     };
