@@ -264,3 +264,38 @@ fn cell_4_specter_descriptor_round_trips_with_canonical_pipeline() {
         "descriptor must include BIP-380 #checksum (unlike Sparrow's miniscript.script — Specter expects the checksum)"
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn trailing_slash_does_not_create_an_output_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = format!("{}/absent/", dir.path().display());
+    let output = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "export-wallet",
+            "--format",
+            "specter",
+            "--scheme",
+            "bip84",
+            "--network",
+            "mainnet",
+            "--wallet-name",
+            "Daily",
+            "--slot",
+            &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
+            "--slot",
+            &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
+            "--out",
+            &path,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(32));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        format!("error: --out {path}: Not a directory (os error 20)\n")
+    );
+    assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+}
