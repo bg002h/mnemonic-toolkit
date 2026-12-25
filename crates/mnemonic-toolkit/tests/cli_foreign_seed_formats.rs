@@ -207,3 +207,105 @@ fn an_electrum_seed_that_is_valid_in_both_kinds_is_refused_with_both_names() {
         assert_eq!(named, both, "{stderr}");
     }
 }
+
+#[test]
+fn a_seed_for_a_cosigner_that_the_wallet_does_not_have_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let blob = dir.path().join("wallet");
+    std::fs::write(&blob, format!("wpkh([73c5da0a/84'/0'/0']{XPUB}/<0;1>/*)")).unwrap();
+    let blob = blob.display().to_string();
+    let import = |index: usize| {
+        let slot = format!("@{index}.phrase={ABANDON}");
+        run(&[
+            "import-wallet",
+            "--format",
+            "descriptor",
+            "--blob",
+            &blob,
+            "--slot",
+            &slot,
+        ])
+    };
+    let (_, stderr, exit) = import(0);
+    assert_eq!(exit, 0, "{stderr}");
+    for index in [1, 3] {
+        let (stdout, stderr, exit) = import(index);
+        assert_eq!((stdout.as_str(), exit), ("", 2), "{stderr}");
+        assert!(
+            stderr.contains(&format!("a seed is given for cosigner {index}")),
+            "{stderr}"
+        );
+    }
+}
+
+/// BIP-84 "Test vectors": the account key of `ABANDON`, in both spellings, and
+/// its first receive address.
+const XPUB: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
+const ZPUB: &str = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
+const BIP84_FIRST: &str = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu";
+
+#[test]
+fn a_zpub_gives_the_addresses_of_its_own_script_and_no_other() {
+    let from = format!("xpub={ZPUB}");
+    let addresses = |kind: &str| {
+        let count = ["--address-type", kind, "--count", "1"];
+        run(&[&["addresses", "--from", &from][..], &count].concat())
+    };
+    let convert = |kind: &str| {
+        let how = ["--to", "address", "--path", "m/0/0", "--script-type", kind];
+        run(&[&["convert", "--from", &from][..], &how].concat())
+    };
+    for (stdout, stderr, exit) in [addresses("p2wpkh"), convert("p2wpkh")] {
+        assert_eq!(exit, 0, "{stderr}");
+        assert!(stdout.contains(BIP84_FIRST), "{stdout}");
+    }
+    for kind in ["p2pkh", "p2sh-p2wpkh", "p2tr"] {
+        for (stdout, stderr, exit) in [addresses(kind), convert(kind)] {
+            assert_eq!((stdout.as_str(), exit), ("", 2), "{kind}: {stderr}");
+            assert!(stderr.contains("the key is a zpub"), "{kind}: {stderr}");
+        }
+    }
+}
+
+/// Bitcoin Core refuses `active` and `range` for a descriptor without `*`
+/// (`importdescriptors`, "Active descriptors must be ranged").
+#[test]
+fn a_descriptor_without_a_wildcard_is_exported_for_core_as_one_address() {
+    let export = |descriptor: &str| {
+        let (stdout, stderr, exit) = run(&[
+            "export-wallet",
+            "--format",
+            "bitcoin-core",
+            "--descriptor",
+            descriptor,
+        ]);
+        assert_eq!(exit, 0, "{stderr}");
+        let entries: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+        entries[0].clone()
+    };
+    let one = export(&format!("wpkh([73c5da0a/84'/0'/0']{XPUB}/0/5)"));
+    assert_eq!(one["active"], false, "{one}");
+    assert!(one.get("range").is_none(), "{one}");
+    let ranged = export(&format!("wpkh([73c5da0a/84'/0'/0']{XPUB}/0/*)"));
+    assert_eq!(ranged["active"], true, "{ranged}");
+    assert!(ranged.get("range").is_some(), "{ranged}");
+}
+
+/// BIP-38 has no form for a test-network key, so no `--network` is advised.
+#[test]
+fn a_test_network_wif_is_refused_for_bip38_at_once() {
+    let secret = bitcoin::secp256k1::SecretKey::from_slice(&[1; 32]).unwrap();
+    let wif = bitcoin::PrivateKey::new(secret, bitcoin::NetworkKind::Test).to_wif();
+    let from = format!("wif={wif}");
+    for network in [&[][..], &["--network", "testnet"]] {
+        let base = ["convert", "--from", &from, "--to", "bip38"];
+        let args = [&base[..], &["--bip38-passphrase", "x"], network].concat();
+        let (stdout, stderr, exit) = run(&args);
+        assert_eq!((stdout.as_str(), exit), ("", 2), "{stderr}");
+        assert!(
+            stderr.contains("BIP-38 has no form for a test-network key"),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("rerun with --network"), "{stderr}");
+    }
+}

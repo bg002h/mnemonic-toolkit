@@ -1241,6 +1241,19 @@ pub fn run<R: Read, W: Write, E: Write>(
         );
     }
 
+    // Before the network rule, whose advice for this key ends in a refusal too.
+    if primary.node == NodeType::Wif
+        && targets.contains(&NodeType::Bip38)
+        && PrivateKey::from_wif(&primary_value)
+            .is_ok_and(|k| k.network == bitcoin::NetworkKind::Test)
+    {
+        return Err(ToolkitError::BadInput(
+            "--from wif: this is a test-network key, and BIP-38 has no form for a test-network \
+             key. Nothing was written."
+                .into(),
+        ));
+    }
+
     // 7.b) The network rule (Spec B unit 8a, R8a.3-R8a.5, R8a.13-R8a.17,
     // R8a.24): a key source's version against the run (every `--to`, N4), an
     // mk1's own origin coin type against its key, a seed's `--path` coin type
@@ -2008,6 +2021,7 @@ fn compute_outputs(
                         let path_str = args.path.as_deref().ok_or_else(refusal_address_no_path)?;
                         let path = parse_literal_path(path_str)?;
                         let script_type = resolve_script_type(args)?;
+                        crate::key_claims::check_address_type(input_variant, script_type.as_str())?;
                         let child = xpub
                             .derive_pub(&secp, &path)
                             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;

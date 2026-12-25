@@ -96,6 +96,20 @@ pub(crate) fn apply_seed_overlay(
         by_index[i] = Some(Source::Phrase(phrase.clone()));
     }
 
+    // A seed for a key that the wallet does not have would be checked against nothing.
+    let keys = parsed.iter().map(|b| b.cosigners.len()).max().unwrap_or(0);
+    let is_seed = |source: &Option<Source>| match source {
+        Some(Source::Ms1(s) | Source::Phrase(s)) => !s.is_empty(),
+        None => false,
+    };
+    let last = keys.saturating_sub(1);
+    if let Some(i) = (keys..by_index.len()).find(|i| is_seed(&by_index[*i])) {
+        return Err(ToolkitError::BadInput(format!(
+            "import-wallet: a seed is given for cosigner {i}, and the last key of this \
+             wallet is {last} (they are numbered from 0). Nothing was imported."
+        )));
+    }
+
     let secp = Secp256k1::new();
 
     // Apply to every bundle. Same overlay map; per-bundle cosigner count

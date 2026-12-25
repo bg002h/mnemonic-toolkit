@@ -29,6 +29,22 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   once, a path that mixes height and time timelocks. The cards are made and the exit code is unchanged.
 - **`verify-bundle --json` no longer shows `ms1` cards.** A failed `ms1_entropy_match` row had the expected and the given
   card in `expected` and `actual`; it now has neither, nor `diff_byte_offset`.
+- **Fix (funds): `seed-xor combine` refuses two equal shares** (exit 2). They cancel out, so a share typed twice gave
+  another wallet's phrase. Where the result is the all-zero test phrase, a warning says so instead.
+- **Fix (funds): an Electrum seed from before version 2.0 is refused by name** by `addresses` and `convert`. About one in
+  256 of them also passes as a seed of a later version, and `addresses` then showed the addresses of another wallet.
+  `convert --to electrum-phrase` no longer makes a phrase that Electrum opens as such an old seed: check one made by an
+  older version in Electrum.
+- **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
+  shares.** They hold the phrase's entropy, not the seed. The shares and the round trip are unchanged.
+- **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
+  (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
+- **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
+- **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
+  `"active": false` and no `range`.
+- **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there
+  is no `--decrypt-wallet`), the line for a `vpub`, `upub` and the like names a value that `--xpub-prefix` takes, and
+  `convert --from wif= --to bip38` refuses a test-network key at once.
 - `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
 - The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from

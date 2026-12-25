@@ -237,6 +237,39 @@ pub(crate) fn check_prefix(
     })
 }
 
+/// Refuse the addresses of another script than the key's SLIP-0132 prefix names.
+/// `address_type` is the spelling of the flag (`p2wpkh`).
+pub(crate) fn check_address_type(
+    variant: Option<&'static str>,
+    address_type: &str,
+) -> Result<(), ToolkitError> {
+    let Some(variant) = variant else {
+        return Ok(());
+    };
+    let says = match variant {
+        "ypub" | "upub" => "p2sh-p2wpkh",
+        "zpub" | "vpub" => "p2wpkh",
+        _ => "multisig",
+    };
+    if says == address_type {
+        return Ok(());
+    }
+    let network = if neutral_for(variant) == "tpub" {
+        " --network signet"
+    } else {
+        ""
+    };
+    Err(ToolkitError::SlotInputViolation {
+        kind: "conflict",
+        message: format!(
+            "the key is a {variant}: its prefix says that its addresses are {says}, and this run \
+             asks for {address_type}. Nothing was made. If you know that this key is the right \
+             one, give it with the plain prefix, which this prints: mnemonic convert --from \
+             xpub=<KEY> --to xpub{network}"
+        ),
+    })
+}
+
 /// One warning line for each key of another program's file whose own header
 /// contradicts the path the file states for it.
 pub(crate) fn path_warnings(slots: &[ResolvedSlot]) -> Vec<String> {
