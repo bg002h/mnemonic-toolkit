@@ -89,7 +89,8 @@ plan's removal question.)
 **In process** (decision, Brian 2026-11-29: the `mt_cli` library, not the
 installed `mt`). mt-cli gains a library target, `mt_cli`, and the toolkit calls
 `mt_cli::repair::run`, the code `mt repair` runs. `mnemonic` alone then
-repairs every format it takes, offline, and `mt repair` can be removed later.
+repairs the four formats covered by §§3–8 (`md1`, `mk1`, `ms1`, `mt1`) offline.
+The `mr1` extension is separate (§9). `mt repair` can be removed later.
 mt's output guards stay code that mt owns.
 
 **Fallback (A-exec), used only if L1 fails its review.** `mnemonic repair

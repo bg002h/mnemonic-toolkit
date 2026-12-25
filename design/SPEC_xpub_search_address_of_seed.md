@@ -445,7 +445,7 @@ targets are tested in one pass.
   seed that holds no target is listed ("seed 1: no target found") and does not
   by itself cause exit 4. Exit 0 when every target is matched, each by
   exactly one wallet; the other reasons above apply as written.
-- **No match:** exit 4 today (`XpubSearchNoMatch`, like the sibling modes). The
+- **No match:** exit 1 (`XpubSearchNoMatch`, like the sibling modes). The
   report prints exactly what was searched: path families (with the `m/45'`
   wording of §3), account window, each `--add-path`, whether Refugium seats
   were included, script types, alternatives, index window `[0, N)`, slot
@@ -473,7 +473,7 @@ stdin reader; a candidate count above 10¹⁵ or the `u64` range. A
 found-but-verify result uses a new `XpubSearchUnverified` (exit 4). Both go in
 alphabetical order after `XpubSearchPassphraseCandidatesExhausted`.
 
-| outcome | today | draft exit-code scheme |
+| outcome | before the exit-code scheme | current exit-code scheme |
 | --- | --- | --- |
 | one wallet, all targets, no twin, mintable as printed | 0 | 0 |
 | found, but `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown` or `cap` | 4 | 4 UNVERIFIED |
@@ -485,11 +485,8 @@ alphabetical order after `XpubSearchPassphraseCandidatesExhausted`.
 | unset `@env:VAR`, stdout failure | 1 | 32 IO |
 | clap usage | 64 | 64 |
 
-The right-hand column is the constellation's draft exit-code scheme. It is
-not yet a document in `design/` or the shared folder; the plan cites it once it
-lands, and until then only the "today" column is normative. The manual's exit
-table says that exit 4 has two meanings (found-but-verify, no match) until the
-scheme lands; text and JSON `result` tell them apart.
+The right-hand column is normative. No match exits 1, invalid input exits 2,
+and a match requiring verification exits 4.
 
 ## 6. Output
 

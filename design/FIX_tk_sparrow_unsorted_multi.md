@@ -535,6 +535,8 @@ descriptor --json --blob -` of a descriptor with the three R1 keys at m/48'/1'/0
 | R5 `sp_unsorted_restore_wsh_multi_card_refused` | `restore --network signet --md1 <bundle --scheme wsh-multi card> --format sparrow` | exit 0; stdout a Sparrow JSON with `"script": "wsh(multi(2,@0/**,@1/**,@2/**))"`; stderr `2-of-3 multisig restore` ... `note: stdout is watch-only — public keys only, cannot spend` | exit 2; stdout empty; stderr exactly U1(sparrow) |
 | R6 `sp_unsorted_restore_sh_wsh_multi_card_refused` | as R5 with a `sh-wsh-multi` card | exit 0; `"script": "sh(wsh(multi(2,@0/**,@1/**,@2/**)))"` | exit 2; exactly U1(sparrow) |
 | R7 `sp_unsorted_restore_refuses_before_reading_the_seed` | as R5 plus `--from phrase=-`, empty stdin | exit 2; `error: BIP-39 word count 0 invalid (must be 12, 15, 18, 21, or 24)` | exit 2; exactly U1(sparrow) |
+| R7b `sp_unsorted_restore_sh_wsh_refuses_before_reading_the_seed` | sh-wsh-multi card, Sparrow, empty stdin with `--from phrase=-` | seed input would mask refusal | exit 2, U1 |
+| R8b `sp_green_descriptor_unsorted_remedy_does_not_name_sparrow` | native and nested unsorted descriptors, also native via envelope | names Sparrow | exit 2, U2 |
 | R8 `sp_unsorted_green_remedy_does_not_name_sparrow` | as R1 with `--format green` | exit 2; `... Use --format bitcoin-core (descriptor) or --format sparrow for multisig watch-only.` | exit 2; U2 |
 | R9 `sp_unsorted_h10_remedy_does_not_name_sparrow` (electrum, coldcard-multisig, jade) | the R1 argv (3 slots) with each format (r1 M2) | exit 2 for all three; remedy `Use --format descriptor, --format bitcoin-core, or --format sparrow (which preserve literal multi(...) key order), or use a sortedmulti template if BIP-67 ordering is intended.` | exit 2 for all three; stderr exactly U1 with `{format}` = electrum, coldcard-multisig, jade (each equals U1(sparrow) with the format name swapped, checked by md5) |
 | R10 `sp_unsorted_export_without_threshold_gets_the_refusal` | as R1 without `--threshold` | exit 2; `error: mnemonic export-wallet --format sparrow requires the following missing fields:` / `  - threshold (multisig templates require --threshold <K>)` / `Re-invoke with all missing fields supplied.` | exit 2; U1(sparrow) |
@@ -639,8 +641,8 @@ No golden file changes. Six new fixture files (section 7).
 | 1 sorted, single-sig and P2shMulti unchanged | C1, C2, C5; existing `sorted_multi_*` tests |
 | 2, 3 exit 2, empty stdout, U1 | R1-R7, R10 |
 | 4 no threshold detour | R10 |
-| 5 restore before the seed; stdin conflict first; stderr only U1 | R5, R6, R7, R11 |
-| 7 remedies (U1 new text, U2) | R8, R9; C4 (sorted green unchanged) |
+| 5 restore before the seed; stdin conflict first; stderr only U1 | R5, R6, R7, R7b, R11 |
+| 7 remedies (U1 new text, U2) | R8, R8b, R9; C4 (sorted green unchanged) |
 | faithful formats still export | C3 |
 | 7 green: sorted template keeps sparrow, every other multisig gets U3 | R17, C4 |
 | 8 import reads unsorted as sorted, W1, exit 0, both modes | R18 (and without `--json`), R19, R20; section 8 tests 6, 7 |
