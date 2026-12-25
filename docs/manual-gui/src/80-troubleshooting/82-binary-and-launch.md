@@ -49,8 +49,9 @@ wallet.
 
 The GUI's `Pinned:` labels are the CLI releases it was built
 against. `docs/manual-gui/pinned-upstream.toml` records the same tags
-for this manual, except for `mr` and `me`, where it records the newer
-`mr-cli-v0.1.0-alpha.7` and `v0.17.0`. The GUI was built against:
+for this manual, except for `mr`, `mt` and `me`, where it records the newer
+`mr-cli-v0.1.0-alpha.7`, `mt-cli-v0.6.0` and `v0.17.0`. The GUI was built
+against:
 
 - `mnemonic-toolkit-v0.113.0`
 - `descriptor-mnemonic-md-cli-v0.25.0`
