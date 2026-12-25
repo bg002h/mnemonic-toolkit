@@ -948,6 +948,17 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
             );
             // An ms1 value on argv is warned about, not refused (Batch 5b).
             if t == "ms1" {
+                let arg = format!("ms1={}", val(t));
+                let mut r = v.clone();
+                r.extend_from_slice(&["--from", &arg]);
+                let (_, warning, rc) = run_with(&r, "", &envs);
+                assert!(
+                    warning.starts_with("warning: argument ")
+                        && warning.contains("looks like a secret (an ms1 share)"),
+                    "{v:?}: {warning}"
+                );
+                assert_eq!(rc, code, "{v:?}: argv and stdin disagree: {warning}");
+                cells += 1;
                 continue;
             }
             // The refusal for a value on argv; run what it prints.
@@ -987,6 +998,5 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
             cells += 1;
         }
     }
-    // ms1 is warned about, not refused (Batch 5b): its column is skipped.
-    assert_eq!(cells, 18 * 8);
+    assert_eq!(cells, 18 * 9);
 }
