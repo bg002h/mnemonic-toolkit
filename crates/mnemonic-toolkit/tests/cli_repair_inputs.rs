@@ -74,9 +74,14 @@ fn positional_ms1_is_warned_on_the_four_verbs() {
 fn ms1_led_file_names_are_not_refused() {
     let dir = tempfile::tempdir().unwrap();
     let p = private_file(dir.path(), "ms1-2026-08-23-backup.txt", &format!("{MS1}\n"));
-    let (code, out, err) = run(&["repair", "--ms1", "--in", p.to_str().unwrap()], "");
-    assert_eq!(code, Some(OK), "{err}");
-    assert_eq!(out.trim(), MS1);
+    let o = mnemonic()
+        .current_dir(dir.path())
+        .args(["repair", "--ms1", "--in"])
+        .arg(p.file_name().unwrap())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(OK), "{o:?}");
+    assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), MS1);
 }
 
 /// §2.1: `--ms1` reads `-`, `@env:VAR`, or `--in FILE` when given no value;
