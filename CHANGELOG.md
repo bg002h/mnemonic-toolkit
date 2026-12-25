@@ -8,6 +8,29 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
+  typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
+  wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
+  mark. **A wallet-id printed by an older version with `--md1-form template`, for a descriptor whose `@N` are not
+  numbered in order of first use, may be that of another wallet: make it again.** The recipe now says which number each
+  key card has in the `md1`. The cards themselves were right and stay as they are.
+- **Fix (funds): `restore --from entropy=` with `--language` is refused on every route (exit 64)**, with the way that
+  works: make the phrase with `mnemonic convert`, then restore from it. Before, one route ignored `--language` and
+  showed the English wordlist's wallet.
+- **Fix (funds): `bundle --descriptor` and `verify-bundle --descriptor` compare `--slot @N.fingerprint=` with the seed
+  given for `@N`** and refuse another one (exit 2). Before, it was ignored, so a mistyped passphrase made the cards of
+  another wallet without a word.
+- **Fix (funds): `verify-bundle` compares the master fingerprints that the `md1` states** (row `md1_origin_match`,
+  exit 1). Before, the row said that all key origins match and compared the paths only. The row now names a key by the
+  number that was typed.
+- **Fix: `restore --expect-xpub` takes a `zpub`, `ypub`, `vpub` and the like** for the key it encodes. Before, every one
+  was a mismatch.
+- **`bundle` warns of a wallet that is not safe to use**: a spend path that needs no signature, a key used more than
+  once, a path that mixes height and time timelocks. The cards are made and the exit code is unchanged.
+- **`verify-bundle --json` no longer shows `ms1` cards.** A failed `ms1_entropy_match` row had the expected and the given
+  card in `expected` and `actual`; it now has neither, nor `diff_byte_offset`.
+- `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
+- The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
   written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a

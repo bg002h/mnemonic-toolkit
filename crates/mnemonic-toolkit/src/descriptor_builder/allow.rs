@@ -342,6 +342,65 @@ pub(crate) fn emit_export_allow_notes<E: Write>(
     Ok(())
 }
 
+/// The rules that the wallet of a `bundle` breaks, among sigless-branch,
+/// repeated-keys and mixed-timelock.
+fn unsafe_rules(d: &MsDescriptor<DescriptorPublicKey>) -> Vec<CliAllow> {
+    use miniscript::descriptor::ShInner;
+    use miniscript::{Miniscript, ScriptContext};
+    fn of<Ctx: ScriptContext>(ms: &Miniscript<DescriptorPublicKey, Ctx>) -> (bool, bool) {
+        (ms.has_repeated_keys(), ms.has_mixed_timelocks())
+    }
+    let (repeated, mixed) = match d {
+        MsDescriptor::Pkh(_) | MsDescriptor::Wpkh(_) => (false, false),
+        MsDescriptor::Bare(bare) => of(bare.as_inner()),
+        MsDescriptor::Wsh(wsh) => of(wsh.as_inner()),
+        MsDescriptor::Sh(sh) => match sh.as_inner() {
+            ShInner::Wsh(wsh) => of(wsh.as_inner()),
+            ShInner::Wpkh(_) => (false, false),
+            ShInner::Ms(ms) => of(ms),
+        },
+        MsDescriptor::Tr(tr) => tr
+            .leaves()
+            .map(|leaf| of(leaf.miniscript()))
+            .fold((false, false), |a, b| (a.0 | b.0, a.1 | b.1)),
+    };
+    [
+        (CliAllow::SiglessBranch, descriptor_has_sigless_branch(d)),
+        (CliAllow::RepeatedKeys, repeated),
+        (CliAllow::MixedTimelock, mixed),
+    ]
+    .into_iter()
+    .filter_map(|(rule, broken)| broken.then_some(rule))
+    .collect()
+}
+
+/// `bundle` makes the cards of a wallet that `export-wallet` and
+/// `build-descriptor` ask a review for, because a backup must stay possible, and
+/// says on stderr what is wrong with the wallet. A descriptor that does not
+/// render gets no line here: the road that owns the reason speaks of it.
+pub(crate) fn emit_bundle_warnings<E: Write>(
+    d: &md_codec::Descriptor,
+    network: bitcoin::Network,
+    stderr: &mut E,
+) {
+    let Ok(parsed) =
+        md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(d, network)
+    else {
+        return;
+    };
+    for rule in unsafe_rules(&parsed) {
+        let what = match rule {
+            CliAllow::SiglessBranch => {
+                "this wallet has a spend path that needs no signature — anyone who learns the \
+                 descriptor can move the funds."
+            }
+            CliAllow::RepeatedKeys => "this wallet uses a key more than once.",
+            _ => "this wallet has an unspendable path that mixes height and time timelocks.",
+        };
+        let _ = writeln!(stderr, "WARNING: {}: {what}", rule.kebab());
+    }
+}
+
 #[cfg(test)]
 mod export_allow_tests {
     use super::*;

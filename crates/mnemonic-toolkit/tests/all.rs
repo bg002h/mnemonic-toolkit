@@ -261,6 +261,7 @@ mod cli_template_card_fingerprint;
 mod cli_template_key_cards;
 mod cli_template_slot_sites;
 mod cli_template_states_no_path;
+mod cli_template_typed_order_random;
 mod cli_template_typed_order_wallet_id;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;

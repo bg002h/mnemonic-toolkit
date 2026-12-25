@@ -2727,6 +2727,11 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // advisory above; the card still restores (proceed-and-warn).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
     let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
     emit_unified(
@@ -2781,6 +2786,11 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     // tr(NUMS,multi_a) card (concrete-key path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
     // BIP-388 distinctness check — a pasted descriptor is untrusted, unlike
     // the mk1-sourced path in bundle_run_from_import_json.
@@ -3131,6 +3141,11 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // tr(NUMS,multi_a) card (import-json path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
     // Determine BundleMode from resolved_slots state.
     let any_secret = resolved_slots.iter().any(|s| s.entropy.is_some());

@@ -318,16 +318,17 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 
 ```json
 {
-  "name": "ms1_decode",
+  "name": "mk1_fingerprint_match",
   "passed": false,
   "status": "fail",
-  "detail": "ms1[0] decoded as 20-byte entropy; expected 16",
-  "expected": "ms10entrsqqq...cj9s",
-  "actual": "ms10entrsqyq...rxz4",
-  "diff_byte_offset": 11,
-  "decode_error": null
+  "detail": "fingerprint does not match",
+  "expected": "73c5da0a",
+  "actual": "b8688df1",
+  "diff_byte_offset": 0
 }
 ```
+
+An `ms1` row never fills `expected`, `actual` or `diff_byte_offset`: an `ms1` card is a seed.
 
 | Field | Type | Semantics |
 |---|---|---|

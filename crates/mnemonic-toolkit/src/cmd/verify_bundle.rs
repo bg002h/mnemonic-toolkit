@@ -3269,16 +3269,12 @@ fn ms1_card_checks(
                     ..Default::default()
                 });
             } else {
-                let diff = VerifyCheck::diff_offset(expected_ms1, supplied_ms1);
                 checks.push(VerifyCheck {
                     name: "ms1_entropy_match".into(),
                     failure: FailClass::No,
                     passed: false,
                     detail: "expected ms1 bytes differ from supplied".into(),
-                    expected: Some(expected_ms1.to_string()),
-                    actual: Some(supplied_ms1.to_string()),
-                    diff_byte_offset: Some(diff),
-                    decode_error: None,
+                    ..Default::default()
                 });
             }
         }
@@ -4126,16 +4122,12 @@ fn emit_multisig_checks(
                             ..Default::default()
                         });
                     } else {
-                        let diff = VerifyCheck::diff_offset(exp_ms1, s);
                         checks.push(VerifyCheck {
                             name: format!("ms1_entropy_match[{}]", i),
                             failure: FailClass::No,
                             passed: false,
                             detail: format!("cosigner[{}] ms1 differs", i),
-                            expected: Some(exp_ms1.to_string()),
-                            actual: Some(s.to_string()),
-                            diff_byte_offset: Some(diff),
-                            decode_error: None,
+                            ..Default::default()
                         });
                     }
                 }
@@ -4595,7 +4587,7 @@ fn emit_multisig_checks(
             // `--json` consumers read a FIXED list, and a row that sometimes
             // vanishes is worse than no row, because its absence reads as
             // "nothing to say" rather than "not evaluated".
-            checks.push(md1_origin_check(&expected_md_decoded, desc));
+            checks.push(md1_origin_check(&expected_md_decoded, desc, typed_to_wire));
         }
         Err(e) => {
             let err_msg = crate::friendly::friendly_md_codec(e);
@@ -5279,7 +5271,17 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
 ///    contradiction with consequences: it points a signer at a key that is not
 ///    there, and no address check can see it, because addresses derive from
 ///    the xpubs a card CARRIES rather than the origin it DECLARES.
-fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descriptor) -> VerifyCheck {
+fn md1_origin_check(
+    expected: &md_codec::Descriptor,
+    actual: &md_codec::Descriptor,
+    typed_to_wire: Option<&[usize]>,
+) -> VerifyCheck {
+    // The holder knows a key by the number of its slot, not by the md1's own.
+    let typed = |wire: usize| {
+        typed_to_wire
+            .and_then(|m| m.iter().position(|w| *w == wire))
+            .unwrap_or(wire)
+    };
     let render = |d: &md_codec::Descriptor| -> Option<Vec<String>> {
         let ex = md_codec::canonicalize::expand_per_at_n(d).ok()?;
         Some(
@@ -5318,49 +5320,59 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
             ..Default::default()
         };
     }
-    let mut contradictions: Vec<String> = Vec::new();
+    let mut contradictions: Vec<(usize, String)> = Vec::new();
     let mut omissions: Vec<usize> = Vec::new();
-    let mut no_fingerprint: Vec<String> = Vec::new();
+    let numbers = |mut slots: Vec<usize>| {
+        slots.sort_unstable();
+        let slots: Vec<String> = slots.iter().map(|i| format!("@{i}")).collect();
+        slots.join(", ")
+    };
+    let mut no_fingerprint: Vec<usize> = Vec::new();
     for (i, stated) in md1_fingerprint_differences(expected, actual) {
+        let i = typed(i);
         match stated {
-            Some((e, a)) => contradictions.push(format!(
-                "@{i}: expected master fingerprint {e}, card declares {a}"
+            Some((e, a)) => contradictions.push((
+                i,
+                format!("@{i}: expected master fingerprint {e}, card declares {a}"),
             )),
-            None => no_fingerprint.push(format!("@{i}")),
+            None => no_fingerprint.push(i),
         }
     }
     for (i, (e, a)) in exp.iter().zip(act.iter()).enumerate() {
         if e == a {
             continue;
         }
+        let i = typed(i);
         if a.is_empty() {
             omissions.push(i);
         } else {
-            contradictions.push(format!("@{i}: expected {e:?}, card declares {a:?}"));
+            contradictions.push((i, format!("@{i}: expected {e:?}, card declares {a:?}")));
         }
     }
+    contradictions.sort();
     if !contradictions.is_empty() {
+        let texts: Vec<String> = contradictions.into_iter().map(|(_, t)| t).collect();
         return VerifyCheck {
             name: "md1_origin_match".into(),
             failure: FailClass::No,
             passed: false,
             detail: format!(
                 "the card's key origin is not the one this run's options give ({})",
-                contradictions.join("; ")
+                texts.join("; ")
             ),
             ..Default::default()
         };
     }
     if !omissions.is_empty() {
-        let which: Vec<String> = omissions.iter().map(|i| format!("@{i}")).collect();
+        let which = numbers(omissions);
         return VerifyCheck {
             name: "md1_origin_match".into(),
             failure: FailClass::No,
             passed: true,
             detail: if actual.is_wallet_policy() {
-                format!("card omits the key origin for {}. A signer cannot locate those keys from this card alone.", which.join(", "))
+                format!("card omits the key origin for {}. A signer cannot locate those keys from this card alone.", which)
             } else {
-                format!("keyless template omits the key origin for {}. Check the key cards and derivation paths separately.", which.join(", "))
+                format!("keyless template omits the key origin for {}. Check the key cards and derivation paths separately.", which)
             },
             ..Default::default()
         };
@@ -5375,7 +5387,7 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
             format!(
                 "all {} derivation paths match expected. The card states no master fingerprint for {}.",
                 exp.len(),
-                no_fingerprint.join(", ")
+                numbers(no_fingerprint)
             )
         },
         ..Default::default()
@@ -5404,7 +5416,12 @@ fn md1_fingerprint_differences(
         let same_key = |a: &&md_codec::canonicalize::ExpandedKey| {
             a.xpub.is_some() && a.xpub == e.xpub && a.origin_path == e.origin_path
         };
-        let a = actual.iter().find(same_key).or_else(|| actual.get(i));
+        let by_xpub = |a: &&md_codec::canonicalize::ExpandedKey| a.xpub == e.xpub;
+        // A card without keys states its origins by slot.
+        let a = actual.iter().find(same_key).or_else(|| match e.xpub {
+            Some(_) if actual.iter().any(|a| a.xpub.is_some()) => actual.iter().find(by_xpub),
+            _ => actual.get(i),
+        });
         let (Some(want), Some(a)) = (stated(e.fingerprint), a) else {
             continue;
         };
@@ -5441,7 +5458,7 @@ fn md1_origin_check_from_strings(expected_md1: &[String], supplied_md1: &[&str])
             "supplied origin unavailable for comparison; see md1_decode for card status",
         );
     };
-    md1_origin_check(&e, &a)
+    md1_origin_check(&e, &a, None)
 }
 
 /// The exit status of a verify-bundle verdict (`SPEC_constellation_exit_codes.md`
@@ -5485,7 +5502,7 @@ mod helper_tests {
                 value: 84,
             }],
         });
-        let check = md1_origin_check(&e, &d);
+        let check = md1_origin_check(&e, &d, None);
         assert!(
             check.passed
                 && check.detail.contains("keyless")

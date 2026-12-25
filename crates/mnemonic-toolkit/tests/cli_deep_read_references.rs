@@ -222,3 +222,221 @@ fn verify_bundle_compares_the_master_fingerprints_of_the_md1() {
         "{out}"
     );
 }
+
+/// The strings of one kind of card in `bundle`'s text output.
+fn strings(out: &str, hrp: &str) -> Vec<String> {
+    let of_kind = |l: &&str| l.starts_with(hrp);
+    out.lines().filter(of_kind).map(String::from).collect()
+}
+
+const SIGLESS: &str = "WARNING: sigless-branch: this wallet has a spend path that needs no \
+                       signature — anyone who learns the descriptor can move the funds.";
+const REPEATED: &str = "WARNING: repeated-keys: this wallet uses a key more than once.";
+const MIXED: &str = "WARNING: mixed-timelock: this wallet has an unspendable path that mixes \
+                     height and time timelocks.";
+
+/// The cards are made, and stderr says what is wrong with the wallet, on each of
+/// the three ways to give `bundle` a descriptor. A descriptor with its keys written
+/// out is refused where a key is written twice.
+#[test]
+fn bundle_warns_of_a_wallet_that_is_not_safe_to_use() {
+    for (shape, warnings) in [
+        ("wsh(or_d(pk(KEY),older(10)))", vec![SIGLESS]),
+        ("sh(wsh(or_d(pk(KEY),older(10))))", vec![SIGLESS]),
+        (
+            "wsh(or_d(pk(KEY),and_v(v:pkh(KEY),older(10))))",
+            vec![REPEATED],
+        ),
+        (
+            "wsh(and_v(v:pk(KEY),and_v(v:after(1000),after(1700000000))))",
+            vec![MIXED],
+        ),
+        (
+            "wsh(or_i(older(10),or_i(pk(KEY),pkh(KEY))))",
+            vec![SIGLESS, REPEATED],
+        ),
+        ("wsh(and_v(v:pk(KEY),older(10)))", vec![]),
+        ("tr(KEY,and_v(v:pk(KEY),older(10)))", vec![]),
+    ] {
+        let typed = shape.replace("KEY", "@0/<0;1>/*");
+        let key = format!("[73c5da0a/48'/1'/0'/2']{X0}/<0;1>/*");
+        let concrete = shape.replace("KEY", &key);
+        let x0 = format!("@0.xpub={X0}");
+        let with_slots = [
+            "--descriptor",
+            &typed,
+            "--slot",
+            &x0,
+            "--slot",
+            "@0.fingerprint=73c5da0a",
+            "--slot",
+            "@0.path=m/48'/1'/0'/2'",
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let blob = dir.path().join("blob");
+        std::fs::write(&blob, &concrete).unwrap();
+        let blob = blob.display().to_string();
+        let import = ["import-wallet", "--network", "signet", "--json"];
+        let (code, envelope, err) =
+            run(&[&import[..], &["--format", "descriptor", "--blob", &blob]].concat());
+        let once = shape.matches("KEY").count() == 1;
+        assert_eq!(code == Some(0), once, "{shape}: {err}");
+        let file = dir.path().join("envelope");
+        std::fs::write(&file, envelope).unwrap();
+        let file = file.display().to_string();
+
+        let given = [
+            &with_slots[..],
+            &["--descriptor", &concrete],
+            &["--import-json", &file],
+        ];
+        let ways = if once { given.len() } else { 1 };
+        for given in &given[..ways] {
+            for json in [&[][..], &["--json"]] {
+                let args = [&["bundle", "--network", "signet"], *given, json].concat();
+                let (code, out, err) = run(&args);
+                assert_eq!(code, Some(0), "{shape}: {err}");
+                assert!(out.contains("md1"), "{shape}: {out}");
+                let said: Vec<&str> = err.lines().filter(|l| l.starts_with("WARNING")).collect();
+                assert_eq!(said, warnings, "{shape}, {given:?}");
+            }
+        }
+    }
+}
+
+/// The command that the refusal of a descriptor without keys prints is one that
+/// works as printed, in both of its forms.
+#[test]
+fn the_command_for_a_keyless_descriptor_runs_as_printed() {
+    let descriptor = "wsh(older(10))";
+    let (code, out, err) = run(&["bundle", "--network", "signet", "--descriptor", descriptor]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(out.is_empty(), "{out}");
+    let quoted: Vec<&str> = err.split('`').skip(1).step_by(2).collect();
+    let [command, other] = quoted[..] else {
+        panic!("{err}")
+    };
+    for command in [
+        command.to_string(),
+        command.replace("--format descriptor", other),
+    ] {
+        let command = command.replace("'<descriptor>'", descriptor);
+        let args: Vec<&str> = command.split_whitespace().collect();
+        let (code, out, err) = run(&args);
+        assert_eq!(code, Some(0), "{command}: {err}");
+        assert!(out.contains(descriptor), "{command}: {out}");
+    }
+}
+
+/// `--json` says of an ms1 card that does not match what the text form says, and
+/// shows neither the card nor the one that was expected.
+#[test]
+fn a_failed_ms1_row_in_json_shows_no_card() {
+    const OTHER: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
+    let phrase = |i: usize, phrase: &str| format!("@{i}.phrase={phrase}");
+    let one = ["--network", "signet", "--scheme", "bip84"];
+    let two = [
+        "--network",
+        "signet",
+        "--scheme",
+        "wsh-sortedmulti",
+        "--threshold",
+        "2",
+        "--multisig-path-family",
+        "bip87",
+    ];
+    let legal = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+    for (wallet, seeds, row) in [
+        (&one[..], vec![SEED], "ms1_entropy_match"),
+        (&two[..], vec![SEED, legal], "ms1_entropy_match[1]"),
+    ] {
+        let bundle = |seeds: &[&str]| {
+            let slots: Vec<String> = (0..).zip(seeds).map(|(i, s)| phrase(i, s)).collect();
+            let mut args = [&["bundle", "--allow-argv-secret"], wallet].concat();
+            slots.iter().for_each(|s| args.extend(["--slot", s]));
+            let (code, out, err) = run(&args);
+            assert_eq!(code, Some(0), "{err}");
+            out
+        };
+        let right = bundle(&seeds);
+        let mut wrong_seeds = seeds.clone();
+        *wrong_seeds.last_mut().unwrap() = OTHER;
+        let mut given = strings(&right, "ms1");
+        let expected = given.pop().unwrap();
+        given.push(strings(&bundle(&wrong_seeds), "ms1").pop().unwrap());
+
+        let slots: Vec<String> = (0..).zip(&seeds).map(|(i, s)| phrase(i, s)).collect();
+        let (mk1, md1) = (strings(&right, "mk1"), strings(&right, "md1"));
+        let mut args = [&["verify-bundle", "--allow-argv-secret"], wallet].concat();
+        slots.iter().for_each(|s| args.extend(["--slot", s]));
+        given.iter().for_each(|s| args.extend(["--ms1", s]));
+        mk1.iter().for_each(|s| args.extend(["--mk1", s]));
+        md1.iter().for_each(|s| args.extend(["--md1", s]));
+        let (code, text, _) = run(&args);
+        assert_eq!(code, Some(1), "{text}");
+        args.push("--json");
+        let (code, json, err) = run(&args);
+        assert_eq!(code, Some(1), "{err}");
+        for card in [&expected, given.last().unwrap()] {
+            for said in [&text, &json, &err] {
+                assert!(!said.contains(card.as_str()), "{row}: a card is shown");
+            }
+        }
+        let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let rows = json["checks"].as_array().unwrap();
+        let failed = rows.iter().find(|c| c["name"] == row).unwrap();
+        assert_eq!(failed["passed"], false);
+        let mut fields: Vec<&str> = failed.as_object().unwrap().keys().map(|k| &**k).collect();
+        fields.sort_unstable();
+        assert_eq!(fields, ["detail", "name", "passed", "status"]);
+        let detail = failed["detail"].as_str().unwrap();
+        assert!(text.contains(&format!("{row}: fail {detail}")), "{text}");
+    }
+}
+
+/// The md1 numbers its keys by first use; the row speaks of the key by the number
+/// that its slot has on the command line.
+#[test]
+fn the_origin_row_names_a_key_by_its_typed_number() {
+    let (x0, x1) = (format!("@0.xpub={X0}"), format!("@1.xpub={X1}"));
+    let args = |verb: &'static str, fingerprint: &'static str, path: &'static str| {
+        let mut args = vec![verb, "--network", "signet", "--descriptor"];
+        args.push("wsh(or_d(pk(@1/<0;1>/*),and_v(v:pkh(@0/<0;1>/*),older(100))))");
+        for slot in [&x0, "@0.fingerprint=73c5da0a", "@0.path=m/48'/1'/0'/2'"] {
+            args.extend(["--slot", slot]);
+        }
+        for slot in [&x1, fingerprint, path] {
+            args.extend(["--slot", slot]);
+        }
+        args.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    let good = ("@1.fingerprint=b8688df1", "@1.path=m/48'/1'/0'/2'");
+    for (fingerprint, path, said) in [
+        (
+            good.0,
+            "@1.path=m/48'/1'/7'/2'",
+            "@1: expected \"48'/1'/0'/2'\", card declares \"48'/1'/7'/2'\"",
+        ),
+        (
+            "@1.fingerprint=deadbeef",
+            good.1,
+            "@1: expected master fingerprint b8688df1, card declares deadbeef",
+        ),
+    ] {
+        let call = |args: &[String]| run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+        let (code, made, err) = call(&args("bundle", fingerprint, path));
+        assert_eq!(code, Some(0), "{err}");
+        let mut verify = args("verify-bundle", good.0, good.1);
+        for hrp in ["mk1", "md1"] {
+            for s in strings(&made, hrp) {
+                verify.extend([format!("--{hrp}"), s]);
+            }
+        }
+        let (code, out, err) = call(&verify);
+        assert_eq!(code, Some(1), "{out}{err}");
+        let row = out
+            .lines()
+            .find(|l| l.starts_with("md1_origin_match: fail"));
+        assert!(row.is_some_and(|r| r.contains(said)), "{said}\n{out}");
+    }
+}
