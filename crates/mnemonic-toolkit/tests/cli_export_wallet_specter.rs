@@ -161,10 +161,10 @@ fn cell_6_specter_refuses_other_chains() {
     }
 }
 
-/// `import-wallet` takes no fixed step for a change chain it cannot see (the
-/// no-weakening rule), so it refuses this file and says what to write.
+/// `import-wallet` reads this file back with the change chain that Specter adds,
+/// and says so (ruled 2026-12-24; it refused the file before).
 #[test]
-fn cell_7_import_wallet_refuses_a_specter_file_and_says_what_to_write() {
+fn cell_7_import_wallet_reads_a_specter_file_with_its_change_chain() {
     let out = specter_descriptor_export(&format!(
         "wpkh([{COSIGNER_C_FP}/48'/0'/0'/2']{COSIGNER_C_XPUB}/<0;1>/*)"
     ));
@@ -179,12 +179,12 @@ fn cell_7_import_wallet_refuses_a_specter_file_and_says_what_to_write() {
         .output()
         .unwrap();
     let stderr = String::from_utf8(back.stderr).unwrap();
-    assert_eq!(back.status.code(), Some(2), "{stderr}");
-    assert!(back.stdout.is_empty());
-    assert!(
-        stderr.contains("must be a multipath `/<a;b>/*`"),
-        "{stderr}"
-    );
+    assert_eq!(back.status.code(), Some(0), "{stderr}");
+    let v: serde_json::Value = serde_json::from_slice(&back.stdout).unwrap();
+    let descriptor = v[0]["bundle"]["descriptor"].as_str().unwrap();
+    let (body, _) = descriptor.split_once('#').expect("a checksum");
+    assert!(body.ends_with(&format!("{COSIGNER_C_XPUB}/<0;1>/*)")));
+    assert!(stderr.contains("is read as /<0;1>/*"), "{stderr}");
 }
 
 /// SPEC §8 + §13 R1-L1 cell 3 — Specter without `--wallet-name` refuses via

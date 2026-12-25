@@ -221,9 +221,22 @@ impl WalletFormatParser for SpecterParser {
                 ))
             })?;
 
+        // Specter's file states the receive chain alone and Specter adds the
+        // change chain itself; what follows works on both.
+        let both_chains = with_change_chain(descriptor_body_no_csum);
+        if both_chains.is_some() {
+            writeln!(
+                stderr,
+                "note: import-wallet: specter: the descriptor ends in /0/*, the receive chain, \
+                 and is read as /<0;1>/*: Specter adds the change chain /1/* itself"
+            )
+            .map_err(ToolkitError::Io)?;
+        }
+        let descriptor_str = both_chains.unwrap_or_else(|| descriptor_body_no_csum.to_string());
+
         // Step 3b: feed descriptor through the concrete-keys pipeline.
         let (placeholder_form, parsed_keys, parsed_fingerprints) =
-            concrete_keys_to_placeholders(descriptor_body_no_csum).map_err(|e| {
+            concrete_keys_to_placeholders(&descriptor_str).map_err(|e| {
                 ToolkitError::ImportWalletParse(e.message().replacen(
                     "import-wallet: bsms:",
                     "import-wallet: specter:",
@@ -313,6 +326,20 @@ impl WalletFormatParser for SpecterParser {
             provenance: ImportProvenance::Specter(source_metadata),
         }])
     }
+}
+
+/// `body` with `/<0;1>/*` for `/0/*`, when `/0/*` directly after the key is the
+/// whole tail of every key; `None` for every other descriptor, which is taken as
+/// written.
+fn with_change_chain(body: &str) -> Option<String> {
+    static KEY: OnceLock<Regex> = OnceLock::new();
+    static RECEIVE: OnceLock<Regex> = OnceLock::new();
+    let key = KEY.get_or_init(|| Regex::new("[xt]pub[1-9A-HJ-NP-Za-km-z]+").expect("static"));
+    let receive = RECEIVE
+        .get_or_init(|| Regex::new(r"([xt]pub[1-9A-HJ-NP-Za-km-z]+)/0/\*([,)}])").expect("static"));
+    let keys = key.find_iter(body).count();
+    (keys > 0 && receive.find_iter(body).count() == keys)
+        .then(|| receive.replace_all(body, "$1/<0;1>/*$2").into_owned())
 }
 
 /// Parse one `devices[i]` element into a `SpecterDeviceMarker`. Tolerates

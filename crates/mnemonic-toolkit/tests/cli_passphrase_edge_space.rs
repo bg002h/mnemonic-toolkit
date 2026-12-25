@@ -115,9 +115,18 @@ fn making_verbs_refuse_what_is_not_printable_ascii() {
             ("\tTREZOR", "holds a tab at character 1"),
             ("TREZOR\n", "holds a line break at character 7"),
             ("TREZOR \r\n", "holds a line break at character 8"),
-            ("TREZ\u{7}OR", "holds a control character (U+0007) at character 5"),
-            ("TR\u{c9}SOR", "holds a character that is not ASCII at character 3"),
-            ("\u{b4}TREZOR", "holds a character that is not ASCII at character 1"),
+            (
+                "TREZ\u{7}OR",
+                "holds a control character (U+0007) at character 5",
+            ),
+            (
+                "TR\u{c9}SOR",
+                "holds a character that is not ASCII at character 3",
+            ),
+            (
+                "\u{b4}TREZOR",
+                "holds a character that is not ASCII at character 1",
+            ),
             (&long, "is longer than 100 characters"),
         ] {
             let row = format!("{} {pw:?}", verb[0]);
@@ -168,7 +177,10 @@ fn reading_verbs_take_it_and_name_what_cannot_be_seen() {
         let o = run(restore, &["--passphrase-stdin"], "", &format!("{pw}\n"));
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(0), "{pw:?}: {err}");
-        assert!(err.contains(&format!("--passphrase from stdin {want}")), "{err}");
+        assert!(
+            err.contains(&format!("--passphrase from stdin {want}")),
+            "{err}"
+        );
         assert_eq!(err.matches("used exactly as it is").count(), 1, "{err}");
         let extra = ["--allow-argv-secret", "--passphrase", pw];
         let o = run(restore, &extra, "", "");
@@ -187,7 +199,10 @@ fn reading_verbs_take_it_and_name_what_cannot_be_seen() {
 /// cannot be seen are named by number, and tried as they are.
 #[test]
 fn a_candidate_list_names_the_lines_that_hold_what_cannot_be_seen() {
-    let (dir, list) = (tempfile::tempdir().unwrap(), "one\ntwo \n\nTREZOR\u{200b}\nfour\n");
+    let (dir, list) = (
+        tempfile::tempdir().unwrap(),
+        "one\ntwo \n\nTREZOR\u{200b}\nfour\n",
+    );
     let file = dir.path().join("list");
     std::fs::write(&file, list).unwrap();
     let verb = [

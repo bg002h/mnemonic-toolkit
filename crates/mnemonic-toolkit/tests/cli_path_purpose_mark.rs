@@ -31,7 +31,7 @@ fn refused(args: &[&str], read: &str, meant: &str) {
     assert_eq!((code, out.as_str()), (2, ""), "{args:?}: {err}");
     for want in [
         format!("the path {read} "),
-        format!("{meant}"),
+        meant.to_string(),
         "--path-exact".to_string(),
     ] {
         assert!(err.contains(&want), "{args:?}: no {want:?} in {err}");

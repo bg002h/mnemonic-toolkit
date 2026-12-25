@@ -148,7 +148,9 @@ complex, use the original descriptor in the descriptor format.
 
 ### `specter` {#mnemonic-import-wallet-format-specter}
 
-Specter Desktop export. Watch-only.
+Specter Desktop export. Watch-only. The file states the receive chain
+`/0/*` alone; it is read as `/<0;1>/*`, with the change chain that Specter
+adds itself, and a `note:` says so.
 
 ## `--select-descriptor` {#mnemonic-import-wallet-select-descriptor}
 

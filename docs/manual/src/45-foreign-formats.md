@@ -498,24 +498,25 @@ mnemonic export-wallet --from-import-json envelope.json \
 
 `specter_re.json` is for Specter Desktop, which reads only a receive
 descriptor at `/0/*` and adds the change chain `/1/*` itself. `import-wallet`
-refuses it for that `/0/*` (see below), so keep `envelope.json` for the toolkit.
+reads the file back (see below).
 
 `blockheight` is preserved in the provenance metadata but DROPPED on
 the canonicalize-side comparison (it's wallet-state, not key-state —
 analogous to Bitcoin Core's `timestamp` field).
 
-Specter's common "Export Wallet" share is **receive-only** — it carries
-no separate change-branch field, so it never had a pairable second entry
-to begin with. A receive-only descriptor is a lone fixed single step
-(`/0/*`, not multipath) with no change partner, so the
-[receive/change auto-recombination](#bitcoin-core-receive-change-hard-fail)
-cannot apply (there is no second chain in the blob to merge with) and it
-hits the
+Specter's "Export Wallet" file states the **receive chain only**: every key ends
+in `/0/*`, and Specter adds the change chain `/1/*` itself. `import-wallet` reads
+such a descriptor as `/<0;1>/*`, so the wallet has both chains, and says so:
+
+```text
+note: import-wallet: specter: the descriptor ends in /0/*, the receive chain, and is read as /<0;1>/*: Specter adds the change chain /1/* itself
+```
+
+This holds for this format only, and only when every key ends in `/0/*`. Any
+other ending is taken as written: `/<0;1>/*` is read as it is, and a fixed step
+such as `/1/*` hits the
 [use-site residue reject](40-cli-reference/41-mnemonic.md#non-representable-use-site-steps)
-(exit 2). A Specter export whose `descriptor` field is already the
-multipath `/<0;1>/*` form is unaffected. For a file that Specter Desktop or
-`export-wallet --format specter` wrote, the change chain is `/1/*`: replace
-`/0/*` by `/<0;1>/*` for every key and leave the `#<checksum>` out.
+(exit 2).
 
 ## Coldcard single-sig wallet.json (`--format coldcard`) {#coldcard-singlesig}
 

@@ -191,10 +191,9 @@ bitcoin-cli -rpcwallet=from-specter importdescriptors \
   "$(cat core-import.json)"
 ```
 
-This works for a file whose descriptor has the `/<0;1>/*` multipath shape
-(BIP-389). A file with the receive chain `/0/*` alone, which is what Specter
-Desktop itself reads, is refused (exit 2): replace `/0/*` by `/<0;1>/*` for
-every key and leave the `#<checksum>` out, then run the recipe. Specter's `blockheight` field is preserved in
+A Specter file states the receive chain `/0/*` alone; `import-wallet` reads it as
+`/<0;1>/*`, with the change chain that Specter adds, and says so on stderr.
+Specter's `blockheight` field is preserved in
 the envelope's `bundle.import_provenance.specter` but is NOT lifted
 into the Bitcoin Core JSON (Bitcoin Core uses its own `timestamp` field
 which is wallet-state, dropped on import-wallet round-trip per the

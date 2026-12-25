@@ -436,7 +436,9 @@ collapsed: `mnemonic bundle --descriptor`, `mnemonic import-wallet`
 (every source format whose descriptor carries an `@N`/bracketed key —
 Sparrow is unaffected, see below), and `mnemonic verify-bundle` all
 **reject** (exit 2, `DescriptorParse`) a use-site path ending in a fixed
-step. (A fixed step *combined* with the shorthand, e.g. `/0/**`, still
+step. One file format is the exception: a Specter file states the receive chain
+alone, and `import-wallet` reads its `/0/*` as `/<0;1>/*`, with a `note:` that
+says so (see [Specter-DIY](#specter-diy)). (A fixed step *combined* with the shorthand, e.g. `/0/**`, still
 rejects: the `/**` expands to `/0/<0;1>/*`, whose leading `/0` fixed
 step is un-representable.)
 
@@ -2026,7 +2028,7 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 - **`--format sparrow` refuses a taproot script path** (`tr-multi-a`, `tr-sortedmulti-a`, or a `--descriptor` `tr(...)` with a script tree; exit 2): Sparrow imports P2TR only as single-signature. Use `--format bitcoin-core` or `--format descriptor`.
 - **`--format sparrow` refuses an unsorted multisig** (`wsh-multi`, `sh-wsh-multi`, or a `--descriptor` / `--from-import-json` `wsh(multi(...))` / `sh(wsh(multi(...)))`; exit 2): Sparrow builds every multisig address from BIP-67 sorted keys, whatever the key order in the file, so it would watch other addresses. Use `--format descriptor` or `--format bitcoin-core`. Sparrow cannot watch an unsorted multisig in any form: it sorts the keys of an imported descriptor or BIP-388 policy too. `--format electrum`, `coldcard`, `coldcard-multisig` and `jade` refuse it the same way.
 - **`--wallet-name` is REQUIRED for `--format specter`.** Specter Desktop's UX requires an explicit wallet label; emitting a Specter wallet without one produces a wallet that displays as an empty string in the Specter UI (a UX regression vs. the user's likely intent). Other formats fall back to `<template-human-name>-<account>` when `--wallet-name` is omitted; Specter refuses via the SPEC §4 missing-info channel.
-- **`--format specter` writes the receive chain only.** Specter Desktop reads a wallet file only when every key is at `/0/*`, and adds the change chain `/1/*` itself. So a wallet at `/<0;1>/*` is written at `/0/*` (with its own checksum), and a wallet at any other path is refused (exit 2). `devices` holds one object per key, `{"type": "other", "label": "<wallet name> key N"}`; choose the real devices in Specter. `import-wallet` does not read this file back: it refuses a lone `/0/*` because the file does not state the change chain. Keep the descriptor (`--format descriptor`) for that.
+- **`--format specter` writes the receive chain only.** Specter Desktop reads a wallet file only when every key is at `/0/*`, and adds the change chain `/1/*` itself. So a wallet at `/<0;1>/*` is written at `/0/*` (with its own checksum), and a wallet at any other path is refused (exit 2). `devices` holds one object per key, `{"type": "other", "label": "<wallet name> key N"}`; choose the real devices in Specter. `import-wallet` reads this file back with the change chain, and says so in a `note:`.
 
 ### Worked example
 
