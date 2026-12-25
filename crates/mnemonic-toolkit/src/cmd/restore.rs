@@ -274,7 +274,7 @@ pub struct RestoreArgs {
 
     /// Emit an importable wallet-software payload (an `export-wallet` emitter:
     /// `descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, …).
-    /// REQUIRES a single `--scheme` (emitters are one-descriptor-in/one-out);
+    /// For a seed restore, choose one type with `--scheme` or `--origin`;
     /// `--format` without one type from `--scheme` or `--origin` (the all-4 default) → exit 64. When set,
     /// the importable PAYLOAD goes to stdout and the verification block
     /// (fingerprint / CONFIRM / descriptor / first recv) goes to stderr, so the
