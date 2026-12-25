@@ -158,7 +158,7 @@ Two artifact flavors selected by the resolved template's multisig predicate:
 
 ### §5.1 Generic JSON skeleton (singlesig templates: bip44/bip49/bip84)
 
-Derive `account` from the hardened third step in the resolved slot path. Refuse (exit 8) unless the path has exactly three hardened steps and the purpose and coin match the selected scheme and network.
+Derive `account` from the hardened third step in the resolved slot path. Refuse (exit 8) unless the path has exactly three hardened steps and the purpose matches the selected scheme. The network rule has already judged the coin type; a coin type kept with `--allow-coin-type-mismatch` passes.
 
 Format reference: <https://github.com/Coldcard/firmware/blob/master/docs/generic-wallet-export.md>.
 

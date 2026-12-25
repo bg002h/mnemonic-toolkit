@@ -200,12 +200,14 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
     // bipNN.deriv: the slot's own origin path (normally
     // m/<purpose>'/<coin>'/<account>'), never the template default (review r1 I3).
     // Generic JSON has only one account number. It must describe this same path.
+    // The network rule has already decided the coin type (a mismatch gets here
+    // only with --allow-coin-type-mismatch), so both Bitcoin coin types pass.
     let expected = template.derivation_path(inputs.network, 0);
     let account = match slot.path.as_ref() {
-        [purpose, coin, ChildNumber::Hardened { index }]
-            if [*purpose, *coin] == expected.as_ref()[..2] => *index,
+        [purpose, ChildNumber::Hardened { index: 0 | 1 }, ChildNumber::Hardened { index }]
+            if *purpose == expected.as_ref()[0] => *index,
         _ => return Err(ToolkitError::Refused(
-            "--format coldcard needs a hardened purpose, network coin type and account matching the scheme. Check the key origin or use descriptor format.".into(),
+            "--format coldcard needs a key at purpose'/coin type'/account' with the scheme's purpose. Check the key origin or use descriptor format.".into(),
         )),
     };
     let deriv = slot.origin_path_m();
