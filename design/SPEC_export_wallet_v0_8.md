@@ -307,7 +307,7 @@ Format reference: <https://github.com/cryptoadvance/specter-desktop/blob/master/
 - `descriptor`: canonical BIP-380 descriptor with `#checksum` suffix, produced via the existing miniscript Display pipeline (`SPEC_export_wallet_v0_7.md §4`).
 - `devices`: array of vendor strings; length matches cosigner count for multisig. Toolkit emits `"unknown"` placeholders since cosigner-vendor metadata is not threaded through the codecs.
 
-Taproot multisig: supported as descriptor-passthrough (same as Sparrow).
+Taproot multisig: Specter export passes the descriptor through. Import in Specter Desktop is unverified. Sparrow cannot import this policy.
 
 ## §9 Electrum format (`--format electrum`)
 
