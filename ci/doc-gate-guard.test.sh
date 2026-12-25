@@ -504,6 +504,10 @@ expect "G2 manual, master push, the previous tip IS the last green and README-on
 expect "G3 manual, master push, no green run found" true "$(FAKE_GREEN='' relevant manual push refs/heads/master "$S13R")"
 expect "G4 manual, master push, gh fails" true "$(FAKE_GREEN=$S13R FAKE_GREEN_RC=1 relevant manual push refs/heads/master "$S13R")"
 expect "G5 manual, master push, last green is not a commit" true "$(FAKE_GREEN=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef relevant manual push refs/heads/master "$S13R")"
+# A resolvable name of SHA length would pass both the length and object probes.
+nonhex=$(printf '%040d' 0 | tr 0 g)
+g branch "$nonhex" "$S13R" || exit 1
+expect "G6a manual, 40-character branch name instead of a SHA" true "$(FAKE_GREEN=$nonhex relevant manual push refs/heads/master "$S13R")"
 expect "G6 manual, master push, last green answer is not a SHA" true "$(FAKE_GREEN='not a sha' relevant manual push refs/heads/master "$S13R")"
 : > "$TMP/gh2args"; relevant manual push refs/heads/master "$S13R" >/dev/null
 if grep -qx 'repos/o/r/actions/workflows/manual.yml/runs' "$TMP/gh2args" && grep -qx 'branch=master' "$TMP/gh2args" \
