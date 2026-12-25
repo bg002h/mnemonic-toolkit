@@ -11,7 +11,6 @@ const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const FOREIGN: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
 const XPUB: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
-const MESSAGE: &str = "--from xpub is not a seed source for restore";
 
 fn mnemonic() -> Command {
     let mut c = Command::cargo_bin("mnemonic").expect("binary built");
@@ -56,7 +55,8 @@ fn assert_invalid(name: &str, args: &[String]) {
     let out = mnemonic().args(args).output().expect("spawn");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{name}: {stderr}");
-    assert!(stderr.contains(MESSAGE), "{name}: {stderr}");
+    let expected = format!("--from xpub is not a seed source for {}", args[0]);
+    assert!(stderr.contains(&expected), "{name}: {stderr}");
     assert!(out.stdout.is_empty(), "{name}: nothing on stdout");
 }
 
