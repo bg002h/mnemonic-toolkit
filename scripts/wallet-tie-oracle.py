@@ -282,12 +282,13 @@ def policy(s, md, keys):
     return o.stdout.split()
 
 
-def descriptor(s):
-    def at(k):
-        hard = s.hard.get(k[0]); h = "h" if hard == "alt" and k[1] else ""       # a key without a multipath gets /*h instead
-        last = hard if hard and hard != "alt" else "*h" if hard and not h else "*"
-        return f"[{O.FP[k[0]].hex()}/{O.path_of(k[0])}]{O.tpub(k[0])}" + ("/<%s>" % ";".join(f"{x}{h}" for x in k[1]) if k[1] else "") + "/" + last
-    return O.text(s.wallets[0], at)
+def key_text(s, k):
+    hard = s.hard.get(k[0]); h = "h" if hard == "alt" and k[1] else ""           # a key without a multipath gets /*h instead
+    last = hard if hard and hard != "alt" else "*h" if hard and not h else "*"
+    return f"[{O.FP[k[0]].hex()}/{O.path_of(k[0])}]{O.tpub(k[0])}" + ("/<%s>" % ";".join(f"{x}{h}" for x in k[1]) if k[1] else "") + "/" + last
+
+
+def descriptor(s): return O.text(s.wallets[0], lambda k: key_text(s, k))
 
 
 def arguments(s, md):
@@ -381,10 +382,12 @@ def run(mnemonic, md, seed, n, core):
         assert right == len(some); print(f"Bitcoin Core: {rpc('--version').splitlines()[0]}, the first two addresses of {right} restored wallets equal")
         hard = [s for s in all_sets if s.hard][:200]
         for s in hard:                                                         # the reason of B4: from public keys there is no address
-            d = descriptor(s); sum_ = re.search(r'"checksum": "(\w+)"', rpc("getdescriptorinfo", d))[1]
-            o = subprocess.run([*core, "deriveaddresses", f"{d}#{sum_}", "[0,1]"], capture_output=True, text=True)
-            assert o.returncode and "without private keys" in o.stderr, (d, o)
-        print(f"Bitcoin Core derives no address of the {len(hard)} wallets with a hardened step after a key")
+            keys = []; O.text(s.wallets[0], lambda k: keys.append(k) or "")    # one key at a time: Core takes two such keys in one wsh for one key twice
+            for k in [k for k in keys if k[0] in s.hard]:
+                d = f"wpkh({key_text(s, k)})"; sum_ = re.search(r'"checksum": "(\w+)"', rpc("getdescriptorinfo", d))[1]
+                o = subprocess.run([*core, "deriveaddresses", f"{d}#{sum_}", "[0,1]"], capture_output=True, text=True)
+                assert o.returncode and "without private keys" in o.stderr, (d, o)
+        print(f"Bitcoin Core derives no key of the {len(hard)} wallets with a hardened step after a key, where that step is")
 
 
 if __name__ == "__main__":
