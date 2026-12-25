@@ -581,4 +581,23 @@ fn s4_manual_seedqr_qr_pipe_strips_newline() {
         !t.contains("qrencode -o out.png -"),
         "bare ` -` after qrencode"
     );
+    let workflows = std::fs::read_dir(root().join("docs/manual/src/30-workflows"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|ext| ext == "md"));
+    for path in std::iter::once(root().join("README.md")).chain(workflows) {
+        let text = std::fs::read_to_string(&path).unwrap();
+        for line in text.lines() {
+            if let Some((left, right)) = line.split_once("| qrencode") {
+                if left.contains("mnemonic seedqr encode") {
+                    assert!(
+                        left.contains("tr -d '\\n'")
+                            && !right.split_whitespace().any(|arg| arg == "-"),
+                        "{}: {line}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
 }
