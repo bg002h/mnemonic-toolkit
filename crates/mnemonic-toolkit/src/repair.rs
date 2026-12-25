@@ -2065,32 +2065,25 @@ fn check_is_share(s: &str, chunk_index: usize) -> Result<(), RepairError> {
 /// True when a (valid) ms1 string's threshold character (the first data-part
 /// character, BIP-93) is not `0`, i.e. it is one share of a K-of-N set.
 fn ms1_is_share(s: &str) -> bool {
-    let lower = s.to_lowercase();
-    match lower.rfind('1') {
-        Some(sep) => lower[sep + 1..].chars().next().is_some_and(|c| c != '0'),
-        None => false,
-    }
+    s.rsplit_once('1')
+        .and_then(|(_, data)| data.chars().next())
+        .is_some_and(|c| c != '0')
 }
 
 /// A share's threshold and index characters (BIP-93: threshold at +1,
 /// index +6 after the separator), lower case.
 fn ms1_share_fields(s: &str) -> Option<(char, char)> {
-    let lower = s.to_lowercase();
-    let data = &lower[lower.rfind('1')? + 1..];
-    Some((data.chars().next()?, data.chars().nth(5)?))
+    let data = s.rsplit_once('1')?.1;
+    Some((
+        data.chars().next()?.to_ascii_lowercase(),
+        data.chars().nth(5)?.to_ascii_lowercase(),
+    ))
 }
 
 /// A K-of-N share whose share index (BIP-93: threshold at +1, identifier
 /// +2..+5, index +6 after the separator) is `s`: the secret itself.
 fn ms1_is_secret_share(s: &str) -> bool {
-    if !ms1_is_share(s) {
-        return false;
-    }
-    let lower = s.to_lowercase();
-    match lower.rfind('1') {
-        Some(sep) => lower[sep + 1..].chars().nth(5) == Some('s'),
-        None => false,
-    }
+    ms1_share_fields(s).is_some_and(|(threshold, index)| threshold != '0' && index == 's')
 }
 
 fn repair_via_ms_codec(
@@ -2543,7 +2536,8 @@ pub(crate) fn recover_indel_card(
             }));
         }
     }
-    let lowered = zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect::<Vec<_>>());
+    let lowered =
+        zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect::<Vec<_>>());
     let chunks = &lowered[..];
     match kind {
         CardKind::Ms1 => {
