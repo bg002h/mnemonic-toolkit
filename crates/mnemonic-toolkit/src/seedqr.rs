@@ -219,7 +219,8 @@ pub fn encode_compact(phrase: &str) -> Result<String, SeedqrError> {
 
     // The raw BIP-39 entropy is the highest-value secret here; wrap before
     // hex-encoding so the byte buffer scrubs on drop.
-    let entropy: Zeroizing<Vec<u8>> = Zeroizing::new(m.to_entropy());
+    let entropy: Zeroizing<Vec<u8>> =
+        crate::derive_slot::entropy_in_language(&m, Language::English);
     Ok(hex::encode(&*entropy))
 }
 

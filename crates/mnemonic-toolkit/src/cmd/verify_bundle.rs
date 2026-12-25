@@ -2463,7 +2463,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                 zeroize::Zeroizing::new(args.passphrase.clone().unwrap_or_default());
             let mnemonic =
                 bip39::Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-            let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
+            let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
             let seed = crate::derive_slot::derive_master_seed(&mnemonic, &passphrase);
             let master = BipXpriv::new_master(args.network.network_kind(), &seed[..])
                 .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;

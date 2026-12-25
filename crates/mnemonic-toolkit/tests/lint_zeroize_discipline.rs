@@ -73,7 +73,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "derive_full() entropy local wraps before move into DerivedAccount",
         source_file: "src/derive.rs",
-        evidence: &["Zeroizing::new(mnemonic.to_entropy())"],
+        evidence: &["crate::derive_slot::entropy_in_language(&mnemonic, language.into())"],
     },
     // ---- derive_slot.rs (consolidated seed-helper + spine) ----
     ZeroizeRow {
@@ -165,9 +165,9 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["Zeroizing::new(args.passphrase.clone().unwrap_or_default())"],
     },
     ZeroizeRow {
-        label: "bundle Phrase descriptor arm wraps mnemonic.to_entropy()",
+        label: "bundle Phrase descriptor arm uses zeroizing entropy_in_language",
         source_file: "src/cmd/bundle.rs",
-        evidence: &["Zeroizing::new(mnemonic.to_entropy())"],
+        evidence: &["crate::derive_slot::entropy_in_language(&mnemonic, language.into())"],
     },
     ZeroizeRow {
         label: "bundle Entropy descriptor arm wraps hex-decoded entropy_bytes",
@@ -453,7 +453,7 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "verify-bundle Phrase arm wraps passphrase + entropy in Zeroizing",
         source_file: "src/cmd/verify_bundle.rs",
-        evidence: &["zeroize::Zeroizing::new(mnemonic.to_entropy())"],
+        evidence: &["crate::derive_slot::entropy_in_language(&mnemonic, language.into())"],
     },
     ZeroizeRow {
         label: "verify-bundle Entropy arm wraps hex-decoded entropy in Zeroizing",

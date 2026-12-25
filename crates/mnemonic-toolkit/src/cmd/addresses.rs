@@ -248,21 +248,27 @@ pub fn run<R: Read, W: Write, E: Write>(
             let network = args.network.unwrap_or(CliNetwork::Mainnet);
             // I1: scrub the intermediate entropy (master secret) on drop, matching
             // convert's `Zeroizing<Vec<u8>>` convention (convert.rs:1147).
-            let entropy: zeroize::Zeroizing<Vec<u8>> = zeroize::Zeroizing::new(match from.node {
-                NodeType::Phrase => Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
-                NodeType::Entropy => hex::decode(from_value.trim())
-                    .map_err(|e| bad(format!("--from entropy= hex-decode: {e}")))?,
+            let entropy: zeroize::Zeroizing<Vec<u8>> = match from.node {
+                NodeType::Phrase => crate::derive_slot::entropy_in_language(
+                    &Mnemonic::parse_in(language.into(), &*from_value)
+                        .map_err(ToolkitError::Bip39)?,
+                    language.into(),
+                ),
+                NodeType::Entropy => zeroize::Zeroizing::new(
+                    hex::decode(from_value.trim())
+                        .map_err(|e| bad(format!("--from entropy= hex-decode: {e}")))?,
+                ),
                 NodeType::Seedqr => {
                     let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                         .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "addresses"))?;
-                    Mnemonic::parse_in(language.into(), &phrase)
-                        .map_err(ToolkitError::Bip39)?
-                        .to_entropy()
+                    crate::derive_slot::entropy_in_language(
+                        &Mnemonic::parse_in(language.into(), &phrase)
+                            .map_err(ToolkitError::Bip39)?,
+                        language.into(),
+                    )
                 }
                 _ => unreachable!(),
-            });
+            };
             let acct = derive_bip32_from_entropy(
                 &entropy,
                 &passphrase,

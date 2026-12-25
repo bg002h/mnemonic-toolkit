@@ -173,7 +173,10 @@ pub(crate) fn apply_seed_overlay(
                                 crate::friendly::bip39_why(&e)
                             ))
                         })?;
-                    (Zeroizing::new(mnemonic.to_entropy()), language.into())
+                    (
+                        crate::derive_slot::entropy_in_language(&mnemonic, language.into()),
+                        language.into(),
+                    )
                 }
             };
             let (entropy, card_lang) = entropy_and_lang;

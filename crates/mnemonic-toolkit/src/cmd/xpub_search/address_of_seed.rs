@@ -575,7 +575,9 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     let seeds = intake_seeds(args, stdin, stdout, stderr, no_auto_repair)?;
     for i in 0..seeds.len() {
         for j in (i + 1)..seeds.len() {
-            if seeds[i].mnemonic.to_entropy() == seeds[j].mnemonic.to_entropy() {
+            if crate::derive_slot::entropy_in_language(&seeds[i].mnemonic, args.language.into())
+                == crate::derive_slot::entropy_in_language(&seeds[j].mnemonic, args.language.into())
+            {
                 return Err(refuse(format!(
                     "seed {i} and seed {j} are the same seed; one seed in two slots is not \
                      searched in v1"

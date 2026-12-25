@@ -245,19 +245,23 @@ pub fn run<R: Read, W: Write, E: Write>(
             }
             NodeType::Phrase => {
                 let l = args.language.unwrap_or_default();
-                let e = Mnemonic::parse_in(l.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy();
-                (zeroize::Zeroizing::new(e), l.into())
+                let phrase_mnemonic =
+                    Mnemonic::parse_in(l.into(), &*from_value).map_err(ToolkitError::Bip39)?;
+                (
+                    crate::derive_slot::entropy_in_language(&phrase_mnemonic, l.into()),
+                    l.into(),
+                )
             }
             NodeType::Seedqr => {
                 let l = args.language.unwrap_or_default();
                 let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                     .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "verify-nonce"))?;
-                let e = Mnemonic::parse_in(l.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy();
-                (zeroize::Zeroizing::new(e), l.into())
+                let phrase_mnemonic =
+                    Mnemonic::parse_in(l.into(), &phrase).map_err(ToolkitError::Bip39)?;
+                (
+                    crate::derive_slot::entropy_in_language(&phrase_mnemonic, l.into()),
+                    l.into(),
+                )
             }
             NodeType::Entropy => (
                 zeroize::Zeroizing::new(hex::decode(from_value.trim()).map_err(|e| {

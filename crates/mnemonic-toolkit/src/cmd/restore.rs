@@ -949,10 +949,9 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
         NodeType::Phrase => {
             let language = args.language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &*from_value).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -960,10 +959,9 @@ pub fn run<R: Read, W: Write, E: Write>(
             let language = args.language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -1519,10 +1517,9 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         }
         NodeType::Phrase => {
             let language = args.language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &*from_value).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -1530,10 +1527,9 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             let language = args.language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -7407,10 +7403,9 @@ pub(crate) fn resolve_seed_entropy(
         }
         NodeType::Phrase => {
             let lang = language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(lang.into(), from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(lang.into(), from_value).map_err(ToolkitError::Bip39)?,
+                lang.into(),
             );
             (entropy, lang.into())
         }
@@ -7418,10 +7413,9 @@ pub(crate) fn resolve_seed_entropy(
             let lang = language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(lang.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(lang.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                lang.into(),
             );
             (entropy, lang.into())
         }

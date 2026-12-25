@@ -101,7 +101,7 @@ pub fn derive_full(
     // tracked by FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`. Lifetime
     // here is minimal: parse → to_entropy → drop on function return.
     let mnemonic = Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-    let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
+    let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
     crate::derive_slot::derive_bip32_from_entropy(
         &entropy,
         passphrase,
@@ -127,7 +127,7 @@ pub(crate) fn derive_full_at_path(
     // tracked by FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`. Lifetime
     // here is minimal: parse → to_entropy → drop on function return.
     let mnemonic = Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-    let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
+    let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
     crate::derive_slot::derive_bip32_from_entropy_at_path(
         &entropy,
         passphrase,
