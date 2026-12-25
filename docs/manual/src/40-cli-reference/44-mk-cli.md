@@ -20,7 +20,7 @@ Every subcommand below accepts `--help` (`-h`) for inline help.
 ## `mk encode`
 
 Encode an xpub plus origin metadata (master fingerprint + derivation
-path) and one or more `policy_id_stub` values into one or more mk1
+path) and the wallets that the card names, or none, into one or more mk1
 backup strings.
 
 ### Synopsis
@@ -36,9 +36,10 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--xpub <XPUB>` | BIP-32 extended public key (xpub-prefixed string) |
 | `--origin-fingerprint <HEX>` | 8-hex-char master fingerprint; mutually exclusive with `--privacy-preserving`; a single-card encode needs one of the two (exit 64 otherwise); refused with `--keys`/`--in`, whose records carry their own |
 | `--origin-path <PATH>` | derivation path (e.g., `m/84'/0'/0'`) |
-| `--policy-id-stub <HEX>` | 8 hex chars (4 bytes) for one stub; repeatable |
-| `--from-md1 <MD1-STRING>` | derive a stub from an md1 wallet-policy string; repeatable |
-| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and bind their stubs exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line; stubs bind in flag order `--policy-id-stub`, `--from-md1`, `--from-md1-set`. `-` reads stdin; a file named `-` is `./-`. |
+| `--tie <TIE>` | a wallet that the card names, by its [tie](#wallet-tie-glossary): 8 hex characters, as `md inspect` and `mr create` print it; repeatable. It is not checked against the key |
+| `--untied` | make a shorter card that names no wallet; not together with `--tie`, `--from-md1` or `--from-md1-set` |
+| `--from-md1 <MD1-STRING>` | an md1 string of a policy card that holds every key; the card names its wallet. Repeatable. A policy card without keys is refused (exit 2): its wallet has no name yet |
+| `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and name their wallets exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line. `-` reads stdin; a file named `-` is `./-`. |
 | `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
 | `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it. From mk-cli v0.22.0, a FIFO another user owns, a FIFO of your own that gives group or other any access (make one with `mkfifo -m 600`), and a character device that neither you nor root owns are refused (exit `32`) |
@@ -50,8 +51,30 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--separator <space>` | the separator for `--group-size`: `space` (keyword, the default) or the literal `" "`. Whitespace only: `hyphen` and `comma` (and the literals `-` and `,`) are refused (exit 64); a card already grouped with them still decodes |
 | `--json` | emit a single JSON object on stdout |
 
-At least one of `--policy-id-stub` or `--from-md1` is required (the
-underlying `KeyCard.policy_id_stubs` slot must be non-empty).
+One of `--tie`, `--from-md1`, `--from-md1-set` or `--untied` is required
+(exit 64 without). stderr says which wallet the card names, for example
+`note: the card names wallet 24ce9718`.
+
+### Tie at least one key card of each wallet {#mk-tie-one-card}
+
+A key card can name its wallet by a tie, or name none (`--untied`). Tie at
+least one key card of every wallet: `md address` and `md descriptor` then
+refuse a set in which a card of another wallet took the place of the right
+one, unless you tell them to go on.
+
+Untied cards of two wallets of the same kind can be mixed up without a sign:
+they make a wallet that looks right and may be wrong. Only an address that
+you know shows it.
+
+If you have more untied cards than the wallet has places, and do not know
+which belong together:
+
+- With a seed of the wallet and one of its addresses, `mnemonic restore`
+  searches: give it the seed with `--from`, each other key card once with
+  `--cosigner`, and `--search-cosigner-subset` and `--search-address`.
+- With key cards alone, try the sets by hand. Give `md address` the policy
+  card and as many key cards as there are places, and compare the first
+  address with one you know. Go on until they are equal.
 
 `--force-chunked` and `--force-long-code` are refused (exit 64) and no longer
 listed in `mk encode --help`: mk always picks single-string or chunked output,
@@ -70,18 +93,18 @@ mk encode \
   --xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V \
   --origin-fingerprint 73c5da0a \
   --origin-path "m/84'/0'/0'" \
-  --policy-id-stub deadbeef
+  --tie 24ce9718
 ```
 
-(`--from-md1 <MD1-STRING>` is the alternative to `--policy-id-stub`: it
-derives the stub from a wallet-policy md1 string instead of taking the
-4-byte stub literally.)
+(`24ce9718` is the tie of the BIP-84 wallet of this key. `--from-md1
+<MD1-STRING>` is the alternative to `--tie`: it works the tie out from the
+wallet's policy card instead of taking it from you.)
 
 ### Output
 
 Text mode prints each mk1 string once, on stdout: one per line, one per
 chunk, unbroken by default and grouped under `--group-size`. stderr
-carries only the watch-only note; with `--keys` and two or more cards
+carries the note on the wallet that the card names and the watch-only note; with `--keys` and two or more cards
 it is preceded by one `card <i> of <n>: lines <a>-<b>` line per card. JSON
 mode emits a `{ "schema_version", "mk1_strings", "chunk_count",
 "code_variant", "origin_fingerprint", "origin_path" }` object (the
@@ -171,7 +194,7 @@ mk encode \
   --xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V \
   --origin-fingerprint 73c5da0a \
   --origin-path "m/84'/1'/0'" \
-  --policy-id-stub deadbeef
+  --untied
 ```
 
 prints, on stderr:
@@ -192,7 +215,7 @@ warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch:
 ## `mk decode`
 
 Reassemble + decode one or more mk1 strings into the underlying
-xpub + origin + policy-id-stub fields.
+xpub + origin + the wallets that the card names (`wallet_ties`).
 
 ### Synopsis
 
@@ -519,8 +542,10 @@ mk verify [OPTIONS] <MK1-STRING>...
 | `--xpub <EXPECTED-XPUB>` | assert decoded xpub equals this |
 | `--origin-fingerprint <EXPECTED-HEX>` | assert decoded fingerprint equals this |
 | `--origin-path <EXPECTED-PATH>` | assert decoded path equals this |
-| `--policy-id-stub <HEX>` | assert decoded stubs match this set; repeatable, in any order (a stderr note says when the card carries them in another order) |
-| `--from-md1 <MD1-STRING>` | derive expected stub from md1 string; repeatable, in any order (a stderr note says when the card carries them in another order). A keyed slot that matches this card also has its origin and any shared fingerprint checked; a key missing from a complete list fails (exit 1); when membership cannot be decided only the stub is compared. From mk-cli v0.20.0, `--json` reports each policy under `membership` (see below) |
+| `--tie <TIE>` | a wallet that the card must name, by its tie; repeatable, in any order. A further tie on the card is named in a note |
+| `--untied` | the card must name no wallet; not together with `--tie` (exit 64) |
+| `--from-md1 <MD1-STRING>` | an md1 string of a policy card that holds every key; repeatable, in any order. The card's key, its path and any shared fingerprint are compared with the policy, and a card that names a wallet must name this one. A policy card without keys is refused (exit 2). `--json` reports each policy under `membership` (see below) |
+| `--from-md1-set <FILE>` | the same, with the md1 strings read from FILE, as `mk encode --from-md1-set` does |
 | `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit a JSON envelope on stdout |
 
@@ -539,23 +564,25 @@ prefix↔origin-path script-type mismatch is refused.
 
 Give each chunk of every policy. A key missing from a complete list, the same
 key in two slots, or a conflicting path or shared master fingerprint is a
-mismatch (exit 1). A keyless or partial list that does not hold this key
-permits only a stub comparison.
+mismatch (exit 1), and so is a card that names another wallet and not this
+one. A policy card without keys, or with some missing, is refused (exit 2): one
+key card cannot be compared with it. Give all key cards to [`md
+descriptor`](#md-wallet-tie) instead.
 
-If the md1 omits the expected origin, the policy id uses the standard
-origin for that slot. If `mk` reports a path mismatch, keep the original
+If the md1 omits the expected origin, the standard origin for that slot is
+compared. If `mk` reports a path mismatch, keep the original
 backup. Check the actual origins against the wallet before re-encoding
 the md1 or minting any replacement. Verify replacements before retiring
 any backup.
 
 Successful `--json` output carries `membership`, one object per policy in the
 order the policies were given:
-`{"policy_id_stub": "559e64b2", "result": "stub_only"}`. `checked` means this
-key matched one listed slot and passed the applicable origin checks; it does not
-prove the wallet is complete or that the holder can sign. `stub_only` means
-membership is unknown even when `ok` is true. A bare `--policy-id-stub` adds no
-entry, and the field is absent without `--from-md1`. Treat a missing result as
-unknown.
+`{"wallet_tie": "24ce9718", "result": "checked"}`. `checked` means that this
+key matched one listed slot, passed the applicable origin checks, and that the
+card names this wallet; it does not prove that the holder can sign. `key_only`
+means that the key and path match and the card names no wallet. A bare `--tie`
+adds no entry, and the field is absent without `--from-md1`. Treat a missing
+result as unknown.
 
 ### Worked example
 
@@ -568,14 +595,14 @@ mk verify \
   mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx
 ```
 
-Exits 0 with `OK: mk1 string(s) decode cleanly ...` on success. Exits 2 when the card breaks one of the key-origin rules in `mk encode` (kind
+Exits 0 with `OK: mk1 string(s) decode cleanly ...` on success; for a card that names no wallet the line goes on `The card names no wallet; only the values you gave were compared with it`. Exits 2 when the card breaks one of the key-origin rules in `mk encode` (kind
 `MasterParentFingerprintNonzero`, `MasterFingerprintMismatch` or `OriginParentFingerprintMismatch`), before any expected-\* comparison. Exits 1 with a
 `ContentMismatch` error envelope when an expected-* flag disagrees with the decoded value. A card that
 decoded only after BCH correction adds 16 (17 for a mismatch on a corrected card), and the OK line reads
 `decode after BCH correction` instead of `decode cleanly`, and
 the `--json` report carries an additive `"corrected": true|false` field.
-For a chunked card the `--json` envelope also carries `chunk_set_id`: `declared`, `derived`,
-`matches`, and `bundle_stamped` (true when the stamped id is the bundle id `mnemonic bundle` stamps).
+For a chunked card the `--json` envelope also carries `chunk_set_id`: `declared`, `derived` and
+`matches`.
 
 ---
 
@@ -769,7 +796,7 @@ codes 1 to 63 are sums of the bits below.
 |---|---|
 | 0 | Success. |
 | 1 | A check said no: `mk verify` content mismatch with an expected-* flag, a key that is not a cosigner of the policy, an origin that contradicts its policy, a `--keys` batch membership failure. |
-| 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode, a bad stub, fingerprint, origin path or SLIP-132 xpub (from mk-cli v0.20.0, an unparsable `--xpub` or key-record xpub is refused with the fixed text `invalid xpub (not echoed). Supply an extended public key exported by the wallet.`, and none of its text, first characters or length is printed), a bad key record (a record without the `[fingerprint/path]xpub` shape is refused with its length in characters, but not its text), an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A private extended key gets its own refusal that says so; from mk-cli v0.20.0, no other bad `--xpub` text is echoed. |
+| 2 | An input is invalid: an mk1 format violation (every `Error::*` kind, including `UnsupportedVersion` for a newer format) in any verb, an md1 that does not decode or lacks a key, a bad tie, fingerprint, origin path or SLIP-132 xpub (from mk-cli v0.20.0, an unparsable `--xpub` or key-record xpub is refused with the fixed text `invalid xpub (not echoed). Supply an extended public key exported by the wallet.`, and none of its text, first characters or length is printed), a bad key record (a record without the `[fingerprint/path]xpub` shape is refused with its length in characters, but not its text), an empty named input (an empty `--in` file or empty stdin), input that is not UTF-8, a fixed-key card given to `derive` or `address`, a multisig card given to `address`, a card that fails validation (`decode`, `inspect`, `address` and `derive` still print it, with a warning), or a repair that fails reassembly or whose chunks are not one card's set. A private extended key gets its own refusal that says so; from mk-cli v0.20.0, no other bad `--xpub` text is echoed. |
 | 8 | Refused: an output file that is also an input, a card of the other network given to `address` (`--network` disagrees with its xpub), or, in `encode` and `address`, a path whose coin type disagrees with its key (`--accept-coin-type-mismatch` goes on). |
 | 16 | A BCH correction was applied and the corrected value used: `mk repair`, and also `decode`, `verify`, `inspect`, `address` and `derive` on a damaged card (re-engrave it). |
 | 18 | `16 + 2`: a corrected card that is still invalid for the verb, for example one that fails validation (`mk repair` prints it with an error line). |

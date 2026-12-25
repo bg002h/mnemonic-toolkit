@@ -4,11 +4,13 @@ warning: to state this path explicitly, run:
 note: the example above uses POSIX shell quoting.
 # === Wallet bundle: descriptor, mainnet ===
 # Cosigners:
-#   @0: ms1:abd03,mk1:abd03 (73c5da0a @ m/48'/0'/0'/2')
-#   @1: ms1:abd02,mk1:abd02 (b8688df1 @ m/48'/0'/0'/2')
-#   @2: ms1:abd01,mk1:abd01 (28645006 @ m/48'/0'/0'/2')
+#   @0: ms1:04cea,mk1:04cea (73c5da0a @ m/48'/0'/0'/2')
+#   @1: ms1:811c2,mk1:811c2 (b8688df1 @ m/48'/0'/0'/2')
+#   @2: ms1:9b90d,mk1:9b90d (28645006 @ m/48'/0'/0'/2')
 # Template: descriptor
 # md1: abd0
+# wallet tie: 3fa30f8d
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 3 signing keys, any hash preimages it names, and md1 (template card).
 # Language: english
+note: the 3 key cards name wallet 3fa30f8d
 warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

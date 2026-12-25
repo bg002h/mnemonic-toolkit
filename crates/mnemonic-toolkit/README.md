@@ -15,7 +15,7 @@ The `mnemonic` subcommands span 3-card bundle synthesis + verification, seed/key
 | **mk1** | [`mk-codec`](https://github.com/bg002h/mnemonic-key) | xpub + origin (master fingerprint + BIP path) |
 | **md1** | [`md-codec`](https://github.com/bg002h/descriptor-mnemonic) | wallet policy (template + bound xpub) |
 
-The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit cross-binds them via the 4-byte `policy_id_stub` (`SHA-256(canonical wallet-policy preimage)[0..4]`) carried on each mk1 card and computable from each md1 card.
+The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit binds them together by the wallet's **tie**, four bytes made from the wallet's first scripts and all its keys: each mk1 card carries it, and it can be worked out from an md1 card that holds the keys. A card made with `--untied` names no wallet.
 
 ## Installation
 
@@ -224,7 +224,7 @@ printf '%s' "$XPRV" | mnemonic derive-child --from xprv=- \
 
 - **BIP-388 distinct-key conformance** (v0.4): the toolkit hard-rejects any bundle whose slots resolve to identical `(xpub, derivation_path)` tuples. This catches the v0.2 self-multisig pattern (single seed used as N cosigners) at both `bundle` (exit 2) and `verify-bundle` (exit 4). Use `--slot @N.xpub=` / `@N.fingerprint=` / `@N.path=` per cosigner for watch-only multisig, or `--slot @N.phrase=@env:VAR` per cosigner for multi-source full multisig.
 - `ms1` v0.1 does NOT carry the BIP-39 wordlist language on the wire. Users with non-English wallets MUST record the wordlist language alongside the engraved card. The toolkit's `bundle` subcommand prints a default-card with that metadata to stderr (suppress with `--no-engraving-card`).
-- `mk1` is single-string; the 20-bit `chunk_set_id` is derived deterministically from the policy_id_stub for byte-reproducible output. K-of-N share encoding is planned for the mk-codec v0.2 cycle.
+- `mk1` is one card of several strings; the 20-bit `chunk_set_id` is made from the card's content, so the output is byte-reproducible. K-of-N share encoding is planned for the mk-codec v0.2 cycle.
 - `md1` emits wallet-policy mode descriptors only.
 
 ## Documentation

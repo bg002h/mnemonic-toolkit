@@ -101,7 +101,7 @@ Which verbs belong to `mnemonic` and which stay with the per-format CLIs (`ms`, 
 - **Descriptor construction** — `build-descriptor` (versioned JSON policy-tree or named wallet scheme → funds-safety-gated wsh descriptor + BIP-388 + cost preview; `--allow` reviewed sanity opt-out — cost preview unavailable on an overridden emit).
 - **Introspection** — `gui-schema` (emit the GUI-overlay flag-surface schema; no user-facing semantics).
 
-The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit cross-binds them via the 4-byte `policy_id_stub` (`SHA-256(canonical wallet-policy preimage)[0..4]`) carried on each mk1 card and computable from each md1 card.
+The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit binds them together by the wallet's **tie**, four bytes made from the wallet's first scripts and all its keys: each mk1 card carries it, and it can be worked out from an md1 card that holds the keys. A card made with `--untied` names no wallet.
 
 ## Documentation
 

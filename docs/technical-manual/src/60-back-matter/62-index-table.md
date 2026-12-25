@@ -84,7 +84,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `CHUNKED_HEADER_SYMBOLS` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `ChunkFragment` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `ChunkHeader` | [md-codec Rust API](#md-codec-rust-api) |
-| `chunk_set_id binding` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `chunk_set_id` | [Bundle Anatomy](#bundle-anatomy) |
 | `chunk_set_id (md1)` | [md1 Wire Format](#md1-wire-format) |
 | `chunk_set_id (mk1)` | [mk1 Wire Format](#mk1-wire-format) |
@@ -232,6 +231,8 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::UnsupportedCardType` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::WalletTieCountZero` | [mk1 Wire Format](#mk1-wire-format) |
+| `Error::WalletTiesNotAscending` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::VarintOverflow` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::WireVersionMismatch` | [md1 Wire Format](#md1-wire-format) |
 | `Error::WrongHrp` | [ms-codec Rust API](#ms-codec-rust-api) |
@@ -403,7 +404,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `placeholder (@N)` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `PlaceholderOccurrence` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `POLICY_ID_STUB_BYTES` | [mk-codec Rust API](#mk-codec-rust-api) |
-| `policy_id_stub` | [mk1 Wire Format](#mk1-wire-format) |
 | `polymod` | [codex32 and BCH](#codex32-and-bch) |
 | `POLYMOD_INIT` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `pre_check_template_n` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
@@ -500,6 +500,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `testnet` | [mk1 Wire Format](#mk1-wire-format) |
 | `Threshold (ms-codec v0.2)` | [Future Shares](#future-shares) |
 | `THRESHOLD_V01` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `tie_flag` | [mk1 Wire Format](#mk1-wire-format) |
 | `TLV_FINGERPRINTS` | [md-codec Rust API](#md-codec-rust-api) |
 | `TLV_ORIGIN_PATH_OVERRIDES` | [md-codec Rust API](#md-codec-rust-api) |
 | `TLV_PUBKEYS` | [md-codec Rust API](#md-codec-rust-api) |
@@ -536,6 +537,8 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `VERSION_V0_1` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `walker normalisation` | [md1 Wire Format](#md1-wire-format) |
 | `walk_root` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
+| `wallet tie` | [mk1 Wire Format](#mk1-wire-format) |
+| `wallet tie (bundle)` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `WalletDescriptorTemplateId` | [md-codec Rust API](#md-codec-rust-api) |
 | `WalletFormatEmitter` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `Wallet Instance ID` | [mk1 Wire Format](#mk1-wire-format) |

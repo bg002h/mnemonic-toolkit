@@ -167,8 +167,9 @@ arrangement:
 - **Green (md1)** — trusted family member, attorney, or off-site
   vault.
 
-The cross-binding\index{cross-binding} via `policy_id_stub` means an
-attacker who steals only one plate cannot derive the wallet alone:
+The three cards are separate\index{cross-binding}; the mk1 card only names its
+wallet by its tie. An attacker who steals only one plate cannot derive the
+wallet alone:
 
 - ms1 alone reconstitutes the seed but not the wallet's spending rule
   (which derivation? which template?). Software that imports

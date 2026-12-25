@@ -60,7 +60,7 @@ The order is the specification's; it numbers the same questions 0 to 7.
 4. Is it a network mismatch? Then `8`.
 5. Is the input well-formed but does it fail to match something it
    should match (a reference you gave, a phrase, a template, a
-   policy-id stub, a plan it should belong to, the chain, an `--expect`
+   wallet that a key card names, a plan it should belong to, the chain, an `--expect`
    claim)? Then `1`, even when an override flag exists. A limit, cap,
    deadline or delta is not something to match: exceeding one is `8`
    when a flag would waive it, otherwise `2`.

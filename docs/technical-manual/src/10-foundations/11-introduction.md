@@ -11,7 +11,7 @@ The m-format constellation splits the backup across three independently-checksum
 - **md1**\index{md1} carries a BIP-388\index{BIP-388} wallet-policy template (and, for self-custody, one bound xpub per cosigner slot). HRP `md`. Crate `md-codec`.
 - The **`mnemonic-toolkit`**\index{mnemonic-toolkit} CLI synthesises the three cards from end-user inputs and verifies cross-card bindings on recovery. It does not engrave its own card.
 
-Each card is independently BCH-checksummed: a damaged ms1 card decodes without needing the mk1 or md1 cards; the toolkit's cross-card invariants (the `policy_id_stub` carried on mk1 and computable from md1) verify *coherence* across the three cards once they are decoded.
+Each card is independently BCH-checksummed: a damaged ms1 card decodes without needing the mk1 or md1 cards; the toolkit's cross-card invariants (the wallet tie carried on mk1 and computable from an md1 with keys) verify *coherence* across the three cards once they are decoded.
 
 ## Who this manual is for
 

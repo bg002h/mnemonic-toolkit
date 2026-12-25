@@ -57,7 +57,7 @@ Each line is a discrete check:
 | `mk1_xpub_match` | The xpub on the mk1 card equals the xpub re-derived from the seed at the same origin. |
 | `mk1_fingerprint_match` | The mk1 card's master fingerprint matches the seed's. |
 | `mk1_path_match` | The mk1 card's origin path matches the template's expected derivation path. |
-| `mk1_wallet_match` | The mk1 card names this wallet (its policy id stub), not another wallet that holds the same key. |
+| `mk1_wallet_tie` | The mk1 card names this wallet by its tie, not another wallet that holds the same key. For a card that names no wallet the row says `skipped`: nothing was compared. |
 | `md1_wallet_policy` | The md1 card was emitted in wallet-policy mode (vs. legacy descriptor mode). |
 | `md1_xpub_match` | The xpub bound in md1 matches the xpub re-derived from the seed. |
 
@@ -97,8 +97,8 @@ Verification protects against three failure modes:
    typed `--scheme bip49` here, every `*_match` for the expected-
    xpub-side fails.
 3. **Mixed-bundle confusion.** If you passed an mk1 card from a
-   different wallet, `policy_id_stub` mismatches via the
-   md1↔mk1 cross-binding (covered in the
+   different wallet, the row `mk1_wallet_tie` fails: the card names
+   another wallet (covered in the
    [recovery-paths workflow](#recovery-paths-by-damaged-card-scenario)).
 
 Run `verify-bundle` once after every bundle synthesis. If it returns

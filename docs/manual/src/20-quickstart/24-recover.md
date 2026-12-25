@@ -100,7 +100,7 @@ external-and-change descriptor pairs (BIP-388 multipath).
 Before importing the seed into a hot wallet, run
 [the verify-bundle walkthrough](#verifying-a-bundle) once more —
 this time using the values you just decoded — to confirm the cards
-agree with each other across the cross-binding (`policy_id_stub`).
+belong to one wallet (the row `mk1_wallet_tie`).
 
 If `result: ok` and the exit status is 0, the bundle is intact. Import the seed into your
 signing wallet of choice; import the descriptor into your watch-only

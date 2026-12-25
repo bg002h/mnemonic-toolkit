@@ -8,6 +8,28 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
+  the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
+  written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a
+  `note:` line. A card made from a template no longer carries a value of the template.
+- **Key cards made by earlier versions (mk1 version 0) are refused by name**, by every command that reads a key card.
+  Make them again: `mnemonic bundle` from the seeds, or `mk encode` from the key, its fingerprint and its path. The
+  keys, the seeds and the `md1` cards stay as they are.
+- **New: `bundle --untied`** makes key cards that name no wallet, for keys that will serve several wallets. A wallet
+  with a hardened wildcard (`/*h`) has no tie, so `bundle` makes its cards only with `--untied`.
+- **Fix (funds): `restore` compares the wallet it completes with the wallets that the key cards name.** When no card
+  names the completed wallet and nothing else decides (`--expect-wallet-id` or `--search-address`), it is refused
+  (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the
+  ties find it, up to 720 orders. More cards than places, and one key given twice, are refused with the ids of the
+  cards. Before, a card of another wallet could complete a wallet with a warning only.
+- **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
+  `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared,
+  and the result line says so.
+- `inspect` and `word-card --decode` print `wallet_tie_count` and `wallet_ties` in the place of
+  `policy_id_stub_count`.
+- The id of a key card (`# mk1:` on the engraving card, the first letters of its strings) is made from the content of
+  the card. Cards of one wallet no longer have like ids.
+
 - `export-wallet` now refuses `--language` (exit 64). Remove the option
   and its value. The command works with public keys and uses no wordlist.
 

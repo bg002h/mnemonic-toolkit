@@ -182,10 +182,10 @@ mnemonic bundle \
   --slot @2.xpub=<xpub-2> --slot @2.fingerprint=<fingerprint-2>
 ```
 
-The cross-binding `policy_id_stub` re-derives identically as long as
-the cosigner xpubs, their master fingerprints (each mk1 card carries
-its cosigner's) and the template are unchanged. A slot given without
-`@N.fingerprint` records `00000000` and the cards no longer match.
+The wallet's tie comes out the same as long as the cosigner xpubs and the
+template are unchanged; the paths and master fingerprints are not part of it.
+The cards themselves carry both: a slot given without `@N.fingerprint` records
+`00000000`, and the new cards are then not those that were engraved.
 
 ## Multisig wallet — partial card damage
 

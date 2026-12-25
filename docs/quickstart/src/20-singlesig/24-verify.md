@@ -92,9 +92,9 @@ want to discover after stamping steel:
    but mistakenly invoke `verify-bundle` with `--scheme bip49`,
    every `*_xpub_match` fails because the verifier re-derives at
    the wrong path.
-3. **Mixed cards from different wallets.** The cross-binding via
-   `policy_id_stub` means an mk1 from one bundle can't be combined
-   with an md1 from another. Mixed cards fail the cross-check.
+3. **Mixed cards from different wallets.** An mk1 card names its
+   wallet by its tie, so an mk1 from one bundle does not pass beside
+   an md1 from another: the row `mk1_wallet_tie` fails.
 
 Run `verify-bundle` once after every bundle synthesis. If
 `result: ok` and the exit status is 0, you are safe to stamp.

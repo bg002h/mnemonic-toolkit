@@ -82,7 +82,7 @@ BIP-32's "public parent key → public child key" function: given an xpub (chain
 
 ## chunk_set_id (mk1)
 
-20-bit per-encoding identifier carried in every mk1 chunked-card header. Opaque (CSPRNG by default; deterministic-from-stub also permitted). Cross-chunk integrity is enforced separately by the 4-byte `cross_chunk_hash`. Defined §II.2.
+20-bit per-encoding identifier carried in every mk1 chunked-card header. Made from the card's content by default (the first 20 bits of its SHA-256); a caller may choose another. Cross-chunk integrity is enforced separately by the 4-byte `cross_chunk_hash`. Defined §II.2.
 
 ## chunk_set_id binding (bundle)
 
@@ -190,7 +190,7 @@ The serde-serialised top-level stdout output of `mnemonic bundle` (`BundleJson`,
 
 ## KeyCard
 
-`mk-codec`'s top-level decoded-card struct at `key_card.rs::KeyCard` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`). Carries `policy_id_stubs: Vec<[u8; 4]>`, `origin_fingerprint: Option<Fingerprint>`, `origin_path: DerivationPath`, `xpub: Xpub`. `KeyCard::new` is intentionally permissive — field-level invariants are enforced at encode time, not construction. Defined §V.2.3.3.
+`mk-codec`'s top-level decoded-card struct at `key_card.rs::KeyCard` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`). Carries `wallet_ties: Vec<[u8; 4]>` (`policy_id_stubs` up to mk-codec 0.8.0), `origin_fingerprint: Option<Fingerprint>`, `origin_path: DerivationPath`, `xpub: Xpub`. `KeyCard::new` is intentionally permissive — field-level invariants are enforced at encode time, not construction. Defined §V.2.3.3.
 
 ## kiw
 
@@ -294,7 +294,7 @@ The `@N` token in a BIP-388 wallet-policy template that stands in for a concrete
 
 ## policy_id_stub
 
-The top 4 bytes of `SHA-256(canonical md1 bytecode)`. Indexing aid (not a cryptographic primitive): birthday-bound collision probability among 50 stubs at 32 bits is `~2.85×10⁻⁷`. Each mk1 card carries `policy_id_stub` per linked md1 policy. Defined §II.2.
+The 4-byte value of an mk1 card of version 0, the top of an md1's id. Replaced by the wallet tie in version 1. See wallet tie.
 
 ## polymod
 
@@ -426,7 +426,7 @@ The `pub(crate) trait` at `crates/mnemonic-toolkit/src/wallet_export/mod.rs::Wal
 
 ## Wallet Instance ID
 
-`SHA-256(canonical_bytecode || canonical_xpub_serialization)[0..16]`. The cryptographic identity bound at recovery time when a complete assembly's bytecode + xpubs are recomputed and compared against an externally-anchored expected value. Distinct from `policy_id_stub` (which is the 4-byte indexing aid). Defined §II.2.
+`SHA-256(canonical_bytecode || canonical_xpub_serialization)[0..16]`. The cryptographic identity bound at recovery time when a complete assembly's bytecode + xpubs are recomputed and compared against an externally-anchored expected value. Distinct from the wallet tie (4 bytes that name a wallet on a key card). Defined §II.2.
 
 ## WalletScriptType
 

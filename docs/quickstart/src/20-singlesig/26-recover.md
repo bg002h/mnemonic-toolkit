@@ -87,8 +87,9 @@ You now have everything a watch-only wallet needs (xpub, path,
 fingerprint, template) and everything a signer needs (the
 phrase). Re-running [`mnemonic verify-bundle`](24-verify.md)
 with the recovered values is a useful final sanity check — it
-exercises the same `policy_id_stub` cross-binding as the original
-verification and confirms the three plates still belong together.
+makes the same checks as the original verification, the wallet that
+the key card names included, and confirms that the three plates still
+belong together.
 
 If verification passes, import the phrase into your signing wallet
 and the xpub-plus-policy into your watch-only wallet of choice.

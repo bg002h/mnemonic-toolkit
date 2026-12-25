@@ -39,10 +39,10 @@
       "detail": "path matches"
     },
     {
-      "name": "mk1_wallet_match",
+      "name": "mk1_wallet_tie",
       "passed": true,
       "status": "ok",
-      "detail": "the key card (mk1) names this wallet"
+      "detail": "the card names this wallet (24ce9718)"
     },
     {
       "name": "md1_decode",

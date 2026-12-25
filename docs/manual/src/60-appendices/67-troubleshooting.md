@@ -21,7 +21,9 @@ m-format constellation bundle, ordered by frequency.
 | `error: md1 version N is not one this release reads (it reads 1)` and no check rows (exit 2) | The card is from an earlier release, not a bad card | **Keep it**, and read it with the programs that made it. `verify-bundle` stops there, before any check row, and a `note:` line under the error says what to do. |
 | `mk1_xpub_match: mismatch` | Wrong cosigner xpub bound to the slot, or wrong template/account/network | Re-derive the expected xpub from the slot's seed; if it differs from the mk1's xpub, the mk1 was bound for a different cosigner. |
 | `md1_xpub_match: mismatch` | md1 carries a different cosigner's xpub for the slot than the multisig set expects | Verify each cosigner's slot index; the md1 binds slot `@N` to a specific xpub and the verifier compares to the slot input. |
-| `policy_id_stub: mismatch` | Cards from different bundles mixed | Confirm all cards came from a single `mnemonic bundle` invocation. |
+| `mk1_wallet_tie: fail the card names 072d124e; this wallet is cdd1a3e4` | A key card of another wallet that holds the same key, or key cards made for another wallet of these keys | Look for this wallet's own key card. If there is none, compare a receive address with one you know before you trust the cards. |
+| `error: the keys make wallet …, and no key card names it` (`restore`, `md address`, `md descriptor`) | A key card of another wallet is among the cards, or a card was put in the wrong place | Leave `@N=` (or `--seat`) out, and check that all cards are of one wallet. If you know that they belong together, `--accept-tie-mismatch` goes on; compare the first address before you trust it. |
+| `mk1 version 0 is not one this release reads (it reads 1)` | A key card made by an earlier release | Make the key card again from its xpub, fingerprint and path with `mk encode`, or all cards with `mnemonic bundle`. |
 
 ## convert / recovery
 

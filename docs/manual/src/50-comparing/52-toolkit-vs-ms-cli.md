@@ -18,8 +18,8 @@ the job. When does each fit?
 ## Use `mnemonic` (the toolkit) when
 
 - You need ms1 alongside mk1 and md1 in a coherent bundle.
-- You want the cross-binding `policy_id_stub` verification across
-  the three cards.
+- You want the three cards verified against each other, the wallet that
+  the mk1 card names included.
 - You want `mnemonic verify-bundle` to assert the ms1 entropy
   round-trips against the rest of the bundle.
 - You want Bitcoin Core / BIP-388 / Sparrow / Specter wallet-export

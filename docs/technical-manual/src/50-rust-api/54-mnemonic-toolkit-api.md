@@ -283,9 +283,9 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
       "detail": "path matches"
     },
     {
-      "name": "mk1_wallet_match",
+      "name": "mk1_wallet_tie",
       "passed": true,
-      "detail": "the key card (mk1) names this wallet"
+      "detail": "the card names this wallet (24ce9718)"
     },
     {
       "name": "md1_decode",
@@ -331,7 +331,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 
 | Field | Type | Semantics |
 |---|---|---|
-| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `mk1_wallet_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
+| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `mk1_wallet_tie`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
 | `passed` | `bool` or `null` | check outcome; `null` when the check did not run |
 | `status` | `String` | `ok`, `fail`, or `not checked` (then `detail` or `decode_error` says why) |
 | `detail` | `String` | one-line human summary |
@@ -789,7 +789,7 @@ Cross-reference: §IV.1 (bundle anatomy), §IV.2 (anti-collision invariants), §
 # Language: english
 ```
 
-Both examples are illustrative output shapes drawn from the renderer at `format.rs::engraving_card_unified`; the `ms1:`, `mk1:`, `md1:` four-hex IDs are `chunk_set_id` short-forms (top 20 bits of the relevant codec's identity hash, hex-encoded). The ms1 short-form derives from `policy_id_stub`; the mk1 short-form derives from each cosigner's mk1 chunk header; the md1 short-form derives from `md_codec::derive_chunk_set_id` (§V.1.5.3).
+Both examples are illustrative output shapes drawn from the renderer at `format.rs::engraving_card_unified`; the `ms1:`, `mk1:`, `md1:` four-hex IDs are `chunk_set_id` short-forms (top 20 bits of the relevant codec's identity hash, hex-encoded). The mk1 short-form is the `chunk_set_id` of the slot's key card, and the ms1 of the slot is printed with the same one; the md1 short-form derives from `md_codec::derive_chunk_set_id` (§V.1.5.3).
 
 The card is stderr-only and is **not** part of the JSON envelope — `BundleJson.engraving_card` was removed in v0.5.0 Phase A.3. Programs that need a machine-readable bundle should parse stdout (`BundleJson`); programs that need the human-readable engraving block should capture stderr separately. The `--quiet` flag suppresses the card; `--json` does not affect it (the card always emits on stderr unless `--quiet` is set). This mirrors the SPEC §5.5 invariant that stdout carries the JSON envelope alone and is therefore pipe-safe to `jq` or `serde_json::from_reader`.
 

@@ -79,7 +79,7 @@ locations. A common arrangement:
 - **Green (md1)** — trusted family member, attorney, or off-site
   vault.
 
-The cross-binding via `policy_id_stub` means an attacker who finds
+An attacker who finds
 only one plate cannot derive the wallet alone — the mk1 and md1
 together are watch-only, and the ms1 alone leaves recovery
 software to *guess* the spending rule. Distribute the three plates

@@ -59,8 +59,8 @@ exchanging multisig descriptors between wallets. Exposed via
 
 The 3-card aggregate (ms1 + mk1 + md1) emitted by `mnemonic bundle`.
 Each card is independently BCH-checksummed by its sibling codec; the
-toolkit cross-binds them via the `policy_id_stub`, which is carried
-on each mk1 card and is computable from each md1 card. (The `mnemonic`
+each mk1 card names the wallet by its [tie](#wallet-tie-glossary), which can
+be worked out from an md1 card that holds the keys. (The `mnemonic`
 toolkit is the integration *layer* over the three card formats; it
 emits no separate "toolkit card" of its own.)
 
@@ -215,12 +215,6 @@ A Nothing Up My Sleeve elliptic-curve point used as the taproot
 internal key when a multisig is engraved with no cooperative-spend
 path. Selected via `mnemonic export-wallet --taproot-internal-key nums`.
 
-## policy_id_stub
-
-A 4-byte stub of `SHA-256(canonical wallet-policy preimage)`, carried
-on each `mk1` card and computable from each `md1` card. Cross-binds
-the cards in a bundle so cards from different wallets cannot be mixed.
-
 ## SLIP-0132
 
 The convention for prefixing extended-key serialisations with format-
@@ -294,6 +288,15 @@ cards.
 
 A wallet holding only public keys (`xpub`, descriptor) and no signing
 material. Created via `mnemonic export-wallet`.
+
+## wallet tie {#wallet-tie-glossary}
+
+Four bytes that name a wallet, written as 8 hex characters: a hash of its
+first scripts and of all its keys. A key card (`mk1`) carries the ties of
+the wallets it is for, or none. The tie is the same for every order of the
+keys of a `sortedmulti`, and does not depend on paths, fingerprints or the
+network. `md inspect` prints it for an `md1` card that holds every key. It
+shows that cards belong together; it is no secret and no proof of ownership.
 
 ## wallet_policy
 

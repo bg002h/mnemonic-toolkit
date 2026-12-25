@@ -18,7 +18,7 @@ and consumes some of the same codecs. SeedHammer firmware internals have a separ
 | Repository | Packages (binary) | Owns |
 | --- | --- | --- |
 | [mnemonic-secret](https://github.com/bg002h/mnemonic-secret/tree/master/crates) | `ms-codec`; `ms-cli` (`ms`) | The `ms1` secret format: entropy, mnemonic and hashlock-preimage payloads, shares. CLI: secret and passphrase handling |
-| [mnemonic-key](https://github.com/bg002h/mnemonic-key/tree/main/crates) | `mk-codec`; `mk-cli` (`mk`) | The `mk1` public-key card: origin, policy-ID stubs, chunk reconstruction. CLI: intake and derivation |
+| [mnemonic-key](https://github.com/bg002h/mnemonic-key/tree/main/crates) | `mk-codec`; `mk-cli` (`mk`) | The `mk1` public-key card: origin, wallet ties, chunk reconstruction. CLI: intake and derivation |
 | [descriptor-mnemonic](https://github.com/bg002h/descriptor-mnemonic/tree/main/crates) | `md-codec`; `md-cli` (`md`); `xtask` | The `md1` descriptor card: serialization, identities, canonical origins, rendering. CLI: parsing and seating. `xtask` generates the verdict table from recorded evidence |
 | [mnemonic-toolkit](../../crates) | `mnemonic-toolkit` (`mnemonic`); `wc-codec` | Multi-format bundle, restore, verify and repair workflows; wallet import and export; the public word-card engine; the manuals |
 | [mnemonic-transaction](https://github.com/bg002h/mnemonic-transaction/tree/main/crates) | `mt-codec`; `mt-cli` (`mt`) | The `mt1` signed-transaction backup implementation. CLI: input validation, refusals, optional read-only node observations |
@@ -76,7 +76,7 @@ a watch-only slot; preserve slot order and that sentinel. Entry points: the tool
 
 **What a card holds.** An `ms1` card holds a secret payload, not a wallet; a
 passphrase stays a separate input. An `mk1` card holds an extended public key, its
-origin and policy-ID stubs. An `md1` card holds a policy template, optionally with
+origin and the ties of its wallets, if it names any. An `md1` card holds a policy template, optionally with
 sparse keys and origins; its payload is bytes plus an exact bit count. `Md1EncodingId`,
 `WalletDescriptorTemplateId`, `WalletPolicyId` and `SkeletonKey` deliberately include
 different information; none is a display string, and comparing them is not comparing
@@ -132,7 +132,7 @@ exports only selected utilities; its workflows stay binary-private.
 | Change | Primary owner | Coupled work |
 | --- | --- | --- |
 | Payload, chunking, correction or wire rule | The owning codec crate (`ms`, `mk`, `md`, `mt`, `wc`) | Specs, independent vectors, CLI admission and recovery, consumer pins, downstream Go ports |
-| Descriptor identity, origins or rendering | `md-codec` identity, origin and render modules; `md-cli` | `mk` stubs, toolkit recovery, `me` admission, the shared Refugium pin |
+| Descriptor identity, origins or rendering | `md-codec` identity, origin and render modules; `md-cli` | `mk` ties, toolkit recovery, `me` admission, the shared Refugium pin |
 | Bundle composition or JSON | Toolkit `cmd/bundle`, `synthesize`, `format` | Restore and verify contracts, GUI consumers, manuals |
 | Public word-card transport | `wc-codec` and the toolkit `word_card_adapter` | Source-kind and bit-length contract, RAID and CLI tests |
 | Transaction refusal or `mt1` format | `mt-cli` refusal and validation modules, `mt-codec`; `me` owns the spec | Independent `me` generator, copied provenance, systemwide transport |

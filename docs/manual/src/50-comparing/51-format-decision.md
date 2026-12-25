@@ -43,8 +43,9 @@ Some workflows are simpler with the standalone CLIs:
 - **Multi-card bundles.** The toolkit synthesises and verifies
   ms1+mk1+md1 together; the standalone CLIs each see only their own
   format.
-- **Cross-binding verification.** `policy_id_stub` cross-binding is
-  computed by the toolkit, not by the standalone CLIs.
+- **Cross-binding verification.** The toolkit checks all cards of a bundle
+  against each other, the wallet that each key card names included. `md
+  address` and `md descriptor` compare the key cards' ties, and no seed.
 - **Multi-source multisig.** Each cosigner's seed → bundle synthesis
   is a toolkit feature; the standalone CLIs handle one card at a
   time.

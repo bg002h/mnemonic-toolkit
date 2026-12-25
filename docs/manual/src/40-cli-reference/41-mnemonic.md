@@ -516,6 +516,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: hardened use-sites and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--untied` | make shorter key cards that name no wallet. Nothing on such a card shows it if it is mixed up with a card of another wallet of the same kind; compare an address before you trust a set of them. Without the flag every key card names the wallet by its [tie](#wallet-tie-glossary). A wallet whose first address cannot be worked out from public keys (a hardened step after the key) can only have untied cards; without the flag it is refused, exit 2 |
 | `--json` | emit JSON output |
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
 | `--group-size <N>` | mstring display grouping: insert a separator every N characters in the emitted `ms1`/`mk1`/`md1` card strings; `0` = unbroken (**default 0** — pass `5` for the engraving-friendly five-character groups). Display only — `--json` and `verify-bundle` forensic strings always stay unbroken. The same flag (with `--separator`) is also accepted on `convert` (when emitting an `ms1`/`mk1` card) and on `ms-shares split` / `ms-shares combine --to ms1`. |
@@ -817,8 +818,9 @@ policies** have their own template form (phase 2, v0.60.0) — see
 **(#28 phase 2, v0.60.0.)** `--md1-form=template` also admits **multisig**
 (`wsh(multi/sortedmulti)`, `sh(wsh)`), **general / thresh** policies, and
 **`tr(NUMS, multi_a)`**. Such a bundle emits ONE keyless template `md1`
-(the shared policy, keys stripped) plus **N keyless cosigner `mk1` stub
-cards** — a reusable "engraving of the wallet *type*". `tr(sortedmulti_a)`
+(the shared policy, keys stripped) plus **N key cards** (`mk1`), one for each
+cosigner: the md1 is a reusable "engraving of the wallet *type*", and each key
+card names the wallet by its [tie](#wallet-tie-glossary). `tr(sortedmulti_a)`
 is admitted too. Hardened use-sites are refused (use `--md1-form=policy`).
 
 **Paths.** The template leaves the paths off only when every key sits at the
@@ -847,8 +849,9 @@ is softened — slot order does not change the wallet. It is not softened for
 `tr(<cosigner key>,sortedmulti_a(…))`: another key as the internal key is
 another wallet; nor when the slots use different paths after the key, such as
 `/<0;1>/*` and `/<2;3>/*`.) Record the
-`WalletPolicyId` out-of-band; it (or a known address) is what lets restore
-pick the correct assignment.
+`WalletPolicyId` out-of-band. Restore picks the assignment that the key cards
+name by their tie; without one that does (cards made with `--untied`), the id
+or a known address is what lets it pick.
 
 Both card forms refuse (exit 2) one key in two slots, unless the slots' paths
 after the key share no step (`/<0;1>/*` and `/<2;3>/*`), and two keys at one
@@ -863,7 +866,9 @@ engine place them. Provide:
 - each **cosigner key** via a `--cosigner <mk1>` card — unassigned
   (search-placed) or explicit (`--cosigner @N=<mk1|xpub>`).
 
-The engine then resolves the unique key→slot assignment via one of three
+The engine then resolves the unique key→slot assignment. With no other
+reference given, it takes the one whose wallet the key cards name (see
+[What the key cards say](#restore-wallet-tie)). Otherwise it uses one of three
 **completion modes**:
 
 1. **id-search** — `--expect-wallet-id <prefix>` (a **strong** prefix
@@ -877,6 +882,30 @@ The engine then resolves the unique key→slot assignment via one of three
    search). It checks `--expect-wallet-id` if given (a mismatch refuses,
    exit 1) and refuses `--search-address` (exit 64): drop the `@N=` prefixes
    to let the address place the cosigners.
+
+#### What the key cards say {#restore-wallet-tie}
+
+A key card names its wallet by a tie, or names none. When every slot has its
+key, `restore` works out the tie of the wallet that was made and compares it
+with the cards:
+
+- **A card names this wallet.** `note: the keys make wallet 7cb27ebf, and 2 of 2
+  key cards name it: 3538b, 8a9e0`. If no card names another wallet, this
+  counts as a reference, like a matching `--expect-wallet-id`. A card that
+  names only another wallet gets a warning, and the wallet stays unverified.
+- **The cards name other wallets, none this one.** Refused, exit 1, and no
+  address is shown: a card of another wallet may be among them, or an `@N=`
+  puts a card in the wrong place. If you know that the keys belong together,
+  `--accept-tie-mismatch` goes on with a warning. A match with
+  `--expect-wallet-id` or `--search-address` outweighs the cards.
+- **No card names a wallet.** A warning, and nothing is known: give a
+  reference, or a place for each card (`--cosigner @N=`), and compare the
+  first two addresses with ones you know.
+
+More key cards than the wallet has places are refused, exit 2, sorted by the
+wallet they name: give the cards of one wallet. If none of them names a
+wallet, `--search-cosigner-subset` with `--search-address` finds the right
+ones. A bare xpub is not a key card and says nothing of its wallet.
 
 There is **no search-time ceiling** (since v0.99.0). The scan starts at
 once; if the throughput it measures after a short warm-up projects a long
@@ -918,7 +947,8 @@ The same completion intake is available on
 [`verify-bundle`](#mnemonic-verify-bundle) (`--from` / `--cosigner` /
 `--search-address` + range + `--search-chain` / `--allow-search-time`,
 plus `--own-account-max` / `--search-cosigner-subset`), which verifies the
-card↔template-id binding and recomposes the wallet via the same engine.
+md1 against the wallet's template and each `--mk1` card against the wallet it
+names, and recomposes the wallet via the same engine.
 
 #### Subset-search / over-supply completion {#subset-search-over-supply-completion}
 
@@ -967,7 +997,7 @@ mnemonic restore --md1 <template-md1> \
 ```
 
 ```sh
-# 2-of-3 wsh(multi) template: own key at account 0, two cosigner stubs,
+# 2-of-3 wsh(multi) template: own key at account 0, two cosigner key cards,
 # id-search against the WalletPolicyId printed by `bundle --md1-form=template`:
 mnemonic restore --md1 <template-md1> \
     --from phrase=- --account 0 \
@@ -1310,12 +1340,10 @@ Things to notice in the envelope:
 
 - **`mk1`** is a `Vec<Vec<String>>` — outer per cosigner, inner per
   bech32-chunk. The two-chunk shape per cosigner is the canonical
-  mk1 chunking for the wrapped key card. Each cosigner's chunk-set gets
-  its own `chunk_set_id` — the policy stub XORed with the cosigner slot
-  index — so the verify-bundle intake can correctly group chunks back
-  per cosigner before mk-codec decode. (This superseded v0.20.0's
-  xpub-fingerprint-derived scheme, which collided for two cosigners
-  reusing one xpub at different paths.)
+  mk1 chunking for the wrapped key card. Each key card has its own
+  `chunk_set_id`, made from the card's content, so the verify-bundle
+  intake can group chunks back per cosigner before mk-codec decode. The
+  same card made by `mk encode` has the same strings.
 - **`md1`** is a 7-chunk wallet-policy descriptor card, shared across
   all three cosigners (the descriptor body is the same — only the
   cosigner xpubs and origins differ).
@@ -1491,11 +1519,18 @@ code) or with spaces is the same card. An `ms1` whose letters differ and that
 holds the same seed says `ms1_entropy_match: ok ms1 holds the same seed
 (written differently)`.
 
-The row `mk1_wallet_match` (`mk1_wallet_match[i]` for each cosigner) compares
-the wallet a key card names, the policy id stub in the `mk1`, with this wallet.
+The row `mk1_wallet_tie` (`mk1_wallet_tie[i]` for each cosigner) compares the
+wallet a key card names, by its [tie](#wallet-tie-glossary), with this wallet.
 One key can stand in two wallets, and the other wallet's key card then has the
-right key, fingerprint and path. It fails this row (exit 1) with both stubs:
-look for this wallet's own key card, or make the cards again.
+right key, fingerprint and path. If no key card names this wallet, such a card
+fails the row (exit 1) with both ties: look for this wallet's own key card. If
+another card of the bundle names this wallet, the row passes and says so.
+
+A card made with `--untied` names no wallet. Its row reads `mk1_wallet_tie:
+skipped the card names no wallet`, and the last line `result: ok (wallet tie not
+compared for 1 key card: it names no wallet)`. Its key, fingerprint and path were
+compared. In `--json` the row has `"status": "skipped"`, `"passed": true` and
+the reason in `decode_error`.
 
 ### A check that did not run {#verify-bundle-not-checked}
 
@@ -1511,7 +1546,7 @@ The exit code does not change for a row that did not run.
 
 A mismatch says that the cards and this run's options disagree. Check the
 scheme, the account and the network before you doubt a card. When only the
-key and path rows fail, a last `note:` line on stderr names the options the
+key, path and `mk1_wallet_tie` rows fail, a last `note:` line on stderr names the options the
 cards were compared with:
 
 ```text
@@ -2118,6 +2153,7 @@ channels that keep the seed off the argv.
 | `--from <FROM>` | seed source `ms1=<v>` / `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; value supports `@env:VAR` and `-` (stdin). Non-seed nodes (`xpub` / `xprv` / `wif` / …) are refused as an invalid input, exit 2 (`--from xpub is not a seed source for restore`; restore needs a master secret). `verify-bundle --from` on a keyless multisig template refuses them the same way. REQUIRED for single-sig restore **and for multisig-template completion** (the OWN seed); OPTIONAL in keyed-multisig (`--md1`) mode, where it cross-checks the own cosigner position (inferred by matching the derived key against the md1's slots) and that slot's engraved master fingerprint (a different engraved fingerprint refuses, exit 1, unless `--allow-mismatch`). See [Multisig template completion](#multisig-template-completion) |
 | `--md1 <MD1>` | (v0.44.0; multisig mode) the shared wallet-policy `md1` card chunk(s) — reconstructs the concrete watch-only multisig descriptor from the card alone. **(#28 phase 2) also accepts a keyless multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`), completed via `--from` + `--account` + `--cosigner` (see [Multisig template completion](#multisig-template-completion)). Repeat for chunked cards. A single `--md1` can be the non-chunked form that `md encode` prints for a short template (for example `md1pqqgqpsqw3qj3kpgceney`); it restores exactly as the chunked card. `wsh` / `sh(wsh)`, taproot NUMS multisig (`tr-multi-a` / `tr-sortedmulti-a`), (v0.55.1) general NUMS-taproot policies in a tap tree of any depth, and (v0.55.3) non-NUMS key-path taproot (a real cosigner trunk key) for general policies + distinct-trunk multisig; the `@-in-both` shape (trunk key also a leaf key) or a `sortedmulti_a` leaf inside a multi-leaf tree is refused (exit 2). Watch-only (non-secret) |
 | `--cosigner <@N=KEY>` | (v0.44.0; multisig mode; needs `--md1`, else refused with exit 64) cross-check assertion `@N=<mk1-chunk\|xpub>` — cosigner at position `N` is this public key. Repeat the same `@N=` for each chunk of a multi-chunk `mk1`. A mismatch against the md1's slot is a hard error (exit 1) unless `--allow-mismatch`. **(#28 phase 2) for multisig-template completion** the bare form (`--cosigner <mk1>`, no `@N=`) supplies an UNASSIGNED cosigner the search places; the `@N=` form assigns it explicitly. Watch-only (non-secret) |
+| `--accept-tie-mismatch` | (multisig-template completion) go on, with a warning, when key cards name a wallet and none of them names the one that these keys make. For a wallet made after its key cards were cut; compare the first address before you trust it. See [What the key cards say](#restore-wallet-tie) |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase; `-` reads stdin, `@env:VAR` the environment. Empty (default) = no passphrase |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`; mutually exclusive with `--from <node>=-`) |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`); one of `english` / `simplifiedchinese` / `traditionalchinese` / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish`. A `mnem`-kind ms1 carries its own wire language; a conflicting `--language` is refused |
@@ -2452,7 +2488,7 @@ origin:
 
 ```sh
 mnemonic restore --md1 md1f5przzs... \
-    --from phrase=- --cosigner @1=mk1qp... --cosigner @2=xpub6...
+    --from phrase=- --cosigner @1=mk1pp... --cosigner @2=xpub6...
 ```
 
 A supplied key (own seed or `--cosigner`) that does **not** match the md1's
@@ -5338,7 +5374,7 @@ conversion. Per kind:
   Entropy hex is suppressed by default (sensitive material); pass
   `--reveal-secret` to print it. `mnem`-kind cards also report the
   stored wordlist language (e.g. `language: japanese`).
-- `mk1` — policy-id-stub count, origin fingerprint (or `<absent>`
+- `mk1` — the wallets the card names (their ties, or none), origin fingerprint (or `<absent>`
   for the privacy-preserving emission mode), origin path, xpub.
 - `md1` — the keyless BIP-388 `@N` wallet-policy template (the full
   miniscript expression with `@N` key placeholders, e.g.
@@ -6817,9 +6853,10 @@ check, instead of silently returning a wrong xpub (constellation-eval F2).
   `2`. A RAID decode warns per plate and also exits `2`. Making a new `mk1` card
   with such an origin stays refused (see `bundle`).
 - The Word Card is a re-rendering of **public** card material; it does not change
-  the underlying xpub / descriptor identity. The re-emitted `mk1` chunks on
-  decode may differ byte-for-byte from the input chunks (the `policy_id_stub` is
-  re-derived) while preserving the same xpub.
+  the underlying xpub / descriptor identity. A Word Card holds the content of
+  the key card, the wallets that it names included. The `mk1` strings that
+  decode prints differ from the input strings only when those were made with
+  another set id (`mk encode --chunk-set-id`).
 - The `--json` wire-shape (`schema_version: "3"`) is **not** covered by the GUI
   `schema_mirror` gate (which enforces clap flag-name parity only); GUI consumers
   self-update via the paired-PR rule.

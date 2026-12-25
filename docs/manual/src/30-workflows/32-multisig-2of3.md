@@ -268,11 +268,11 @@ their own air-gapped device:
    Output is just their personal ms1 string. Each cosigner engraves
    their own red plate without the coordinator ever seeing the seed.
 
-The `policy_id_stub` cross-binding still holds: each cosigner's mk1
-carries the stub computed from the shared wallet policy; the md1
-re-computes the same stub. Tampering at the coordinator (e.g.
-swapping in an attacker's xpub for cosigner 2) makes the stubs
-disagree on cosigner 2's mk1 vs. md1, and `verify-bundle` flags it.
+The cross-binding still holds: each cosigner's mk1 names the wallet by its
+tie, which is made from all three keys and the script. A key that is swapped
+for an attacker's (e.g. for cosigner 2) makes another wallet with another
+tie, and `verify-bundle` says that the cards name a wallet that these keys do
+not make.
 
 ## Variants
 
