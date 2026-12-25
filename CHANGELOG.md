@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.114.0] — 2026-12-24
+
 - **Fix (funds): `verify-bundle`, `bundle` and `export-wallet` refuse a `--slot` beside a descriptor that holds its own keys** (exit 2), typed or in a file. The slot was not used and nothing said so: `verify-bundle` printed `result: ok` beside the seed of another wallet. If you checked a seed that way, check it again with `--scheme` or an `@N` descriptor.
 - **`bundle` and `export-wallet` refuse an `--account` other than 0 beside such a descriptor** (exit 2), and `bundle --import-json` refuses an `--account` other than 0 (exit 2) and `--threshold` (exit 64). They were ignored without a word. `--account 0` and a seed slot beside an envelope are taken as before.
 - **Fix (funds): `verify-bundle` refuses `--from`, `--cosigner` and `--origin` where nothing is a template card** (exit 2), and beside a descriptor `--account` other than 0 (exit 2), `--threshold` and `--multisig-path-family` (exit 64). It printed `result: ok` without reading them, also beside the seed or key of another wallet. `export-wallet` refuses `--threshold` and `--multisig-path-family` beside a descriptor or an envelope (exit 64), and `--slot` beside an envelope (exit 2).
