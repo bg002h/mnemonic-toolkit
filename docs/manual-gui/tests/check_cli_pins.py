@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import sys
 import tomllib
 from pathlib import Path
@@ -81,6 +82,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--manual-dir", required=True, help="docs/manual-gui")
     ap.add_argument("--install-sh", required=True, help="scripts/install.sh")
+    ap.add_argument("--workflow", type=Path, help="Check GUI manual cargo install tags")
     a = ap.parse_args()
     man = Path(a.manual_dir)
     errs: list[str] = []
@@ -93,6 +95,26 @@ def main() -> int:
 
     # (a) pinned-upstream.toml == installer, or a declared [installer-ahead]
     toml = tomllib.loads((man / "pinned-upstream.toml").read_text())
+    if a.workflow:
+        # These pins track the GUI, even when the installer is explicitly ahead.
+        repos = {"mnemonic": "mnemonic-toolkit", "md": "descriptor-mnemonic",
+                 "ms": "mnemonic-secret", "mk": "mnemonic-key"}
+        found = {name: [] for name in repos}
+        for line in a.workflow.read_text().replace("\\\n", " ").splitlines():
+            if not line.lstrip().startswith("cargo install "):
+                continue
+            argv = shlex.split(line, comments=True)
+            if "--git" not in argv:
+                continue
+            for cli, repo in repos.items():
+                if argv[argv.index("--git") + 1:][:1] != [f"https://github.com/bg002h/{repo}"]:
+                    continue
+                tag = argv[argv.index("--tag") + 1:][:1] if "--tag" in argv else []
+                found[cli].append(tag[0] if tag else "<missing>")
+        for cli, tags in found.items():
+            expected = toml["manual-gui"][IMPLIED_KEY[cli]]
+            if tags != [expected]:
+                errs.append(f"{a.workflow}: {cli} needs one install pinned to {expected}, found {tags}")
     ahead = toml.get("installer-ahead", {})
     for key in ahead:
         if key not in IMPLIED_KEY.values():

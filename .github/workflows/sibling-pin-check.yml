@@ -172,4 +172,4 @@ jobs:
         # docs/manual-gui/tests/cli-version-history.txt). Also lint phase 13
         # of manual-gui.yml; here because this workflow runs on EVERY push, so
         # an installer-only pin bump cannot skip it.
-        run: python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh
+        run: python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh --workflow .github/workflows/manual-gui.yml
