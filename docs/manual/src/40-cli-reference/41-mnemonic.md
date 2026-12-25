@@ -258,6 +258,10 @@ exits, and if the echo cannot be switched off the prompt reads
 `Enter passphrase candidates (input will be visible); finish with EOF on a new line.`
 and the run goes on.
 
+If you already saved a secret with plain `>`, restrict that file now
+with `chmod 600 file.txt` (substitute its actual name). This cannot undo
+past reads or copies. Treat the secret as exposed if others could read it.
+
 ### `--allow-argv-secret`
 
 A global flag; it makes `mnemonic` proceed anyway. Use it when argv is
