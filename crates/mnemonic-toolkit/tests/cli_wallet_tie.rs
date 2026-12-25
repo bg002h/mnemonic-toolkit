@@ -162,7 +162,7 @@ fn verify_one(keyed: bool, cards: &[&str], more: &[&str]) -> Ran {
     mnemonic(&args)
 }
 
-fn rows<'a>(r: &'a Ran, keyed: bool) -> Vec<&'a str> {
+fn rows(r: &Ran, keyed: bool) -> Vec<&str> {
     // The keyed form prints its rows on stdout, a template's on stderr.
     let text = if keyed { &r.out } else { &r.err };
     text.lines()
@@ -844,4 +844,111 @@ fn convert_to_mk1_names_the_commands_that_make_cards() {
     ]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
     assert!(r.err.contains("--to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with mnemonic bundle"), "{}", r.err);
+}
+
+/// Random sets of key cards (missing, swapped, doubled, one too many, untied, tied
+/// to other wallets, of a second wallet of the same shape): the exit code, every
+/// line on ties and the first two addresses, against a second program, which wrote
+/// `sets.txt` (`scripts/wallet-tie-oracle.py`; its `run` compares any number).
+#[test]
+fn wallet_tie_random_sets() {
+    let file = include_str!("fixtures/wallet_tie/sets.txt");
+    let sets: Vec<&str> = file.split("\n\n").filter(|s| s.contains("set ")).collect();
+    assert_eq!(sets.len(), 300);
+    let bad: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> = sets
+            .chunks(sets.len().div_ceil(8))
+            .map(|some| scope.spawn(move || some.iter().filter_map(|s| differs(s)).collect()))
+            .collect();
+        let found = runs.into_iter().map(|t| t.join().unwrap());
+        found.collect::<Vec<Vec<String>>>().concat()
+    });
+    assert!(bad.is_empty(), "{} differ\n{}", bad.len(), bad.join("\n"));
+}
+
+/// The run of one set of `sets.txt`, if it differs from what the set says.
+fn differs(set: &str) -> Option<String> {
+    let of = |tag: &str| -> Vec<&str> {
+        let lines = set.lines();
+        lines.filter_map(|l| l.strip_prefix(tag)).collect()
+    };
+    let args = of("arg ");
+    let r = mnemonic(&args);
+    let said: Vec<String> = match args[0] {
+        "bundle" => {
+            let cards = json(&r)["mk1"].as_array().unwrap().clone();
+            let card = |c: &Value| {
+                let strings: Vec<&str> = c
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .flat_map(Value::as_str)
+                    .collect();
+                strings.join(" ")
+            };
+            cards.iter().map(card).collect()
+        }
+        "verify-bundle" => {
+            let (mut rows, mut end) = (Vec::new(), Vec::new());
+            for l in r.out.lines() {
+                if l.starts_with("mk1_wallet_tie") {
+                    rows.push(l.split_once(": ").unwrap().1.to_string());
+                } else if l.starts_with("result: ") {
+                    end.push(l.to_string());
+                }
+            }
+            rows.sort();
+            [rows, end].concat()
+        }
+        _ => {
+            const SAID: [&str; 8] = [
+                "note: the keys make wallet",
+                "note: key card",
+                "warning: key card ",
+                "warning: no key card ",
+                "warning: the keys make ",
+                "warning: explicit ",
+                "warning: restore builds ",
+                "error: ",
+            ];
+            let lines = r.err.lines();
+            let on_ties = lines.filter(|l| SAID.iter().any(|s| l.starts_with(s)));
+            on_ties.map(String::from).collect()
+        }
+    };
+    let want = of("line ");
+    let lines_agree = if set.contains("\nany") {
+        !said.is_empty()
+    } else if want == ["not ok"] {
+        !said.iter().any(|l| l.starts_with("result: ok"))
+    } else {
+        // `~` stands for text that is as before.
+        let like = |have: &String, want: &str| match want.split_once('~') {
+            Some((a, b)) => {
+                have.len() >= a.len() + b.len() && have.starts_with(a) && have.ends_with(b)
+            }
+            None => have == want,
+        };
+        said.len() == want.len() && said.iter().zip(&want).all(|(h, w)| like(h, w))
+    };
+    let code_agrees = match of("exit ")[0] {
+        "refused" => (1..=4).contains(&r.code),
+        code => r.code.to_string() == code,
+    };
+    let addresses: Vec<String> = match args[0] {
+        "restore" if r.code == 0 => {
+            let first = json(&r)["wallets"][0]["first_addresses"].clone();
+            let text = |a: &Value| a.as_str().unwrap().to_string();
+            first.as_array().unwrap().iter().map(text).collect()
+        }
+        _ => vec![],
+    };
+    let agrees = lines_agree && code_agrees && addresses == of("address ");
+    (!agrees).then(|| {
+        let said = said.join("\n");
+        format!(
+            "{set}\nGOT exit {} {addresses:?}\n{said}\n{}",
+            r.code, r.err
+        )
+    })
 }
