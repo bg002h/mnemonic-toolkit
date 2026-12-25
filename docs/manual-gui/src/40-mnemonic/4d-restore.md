@@ -594,8 +594,7 @@ the correct cosigner subset too. The space grows
 (`S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`), so a LONGER
 `--expect-wallet-id` prefix is needed (a too-short prefix refuses;
 `--search-address` is the recommended collision-free mode for large
-opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`) + the
-adaptive time-cap. Mutually exclusive with `--cosigner @N=`. Composes
+opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`). Mutually exclusive with `--cosigner @N=`. Composes
 with `--own-account-max` / `--account`. The GUI renders this as a
 Boolean toggle.
 
@@ -647,10 +646,9 @@ Scan both chains (doubles the per-index search cost).
 
 ## `--accept-search-time` {#mnemonic-restore-accept-search-time}
 
-(#28 phase 2) Override the adaptive ~1-hour search-time ceiling for a
-multisig-template completion. Must be ≥ the tool's printed estimated
-exhaustive time (a forced acknowledgment). Accepts a humantime duration
-(e.g. `2h`, `90min`). The GUI renders this as a Text widget.
+Deprecated since v0.99.0. This field does not change the search limits.
+Leave it blank. The search-space ceiling still applies.
+
 
 ## `--recalibrate-threads` {#mnemonic-restore-recalibrate-threads}
 

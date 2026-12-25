@@ -185,7 +185,7 @@ pub struct RestoreArgs {
     /// `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id`
     /// prefix is needed (a too-short prefix refuses; `--search-address` is the
     /// recommended collision-free mode for large opt-in pools). Bounded by the §6
-    /// hard ceiling + the adaptive time-cap. Mutually exclusive with `--cosigner
+    /// hard ceiling. Mutually exclusive with `--cosigner
     /// @N=` (explicit placement). Composes with `--own-account-max` / `--account`.
     #[arg(long = "search-cosigner-subset")]
     pub search_cosigner_subset: bool,

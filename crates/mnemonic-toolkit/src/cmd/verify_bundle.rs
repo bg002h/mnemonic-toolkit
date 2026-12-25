@@ -81,7 +81,7 @@ pub struct VerifyBundleArgs {
     pub account_given: bool,
 
     /// #28 phase 1 — explicit origin derivation path for verifying + recomposing
-    /// a keyless single-sig TEMPLATE bundle (`bundle --md1-form=template`).
+    /// the own key of a keyless single-sig or multisig TEMPLATE bundle (`bundle --md1-form=template`).
     /// Overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
     /// default with an arbitrary BIP-32 path (e.g. `m/84'/0'/7'`), mirroring
     /// `restore --origin`. Only for a keyless template bundle, refused
@@ -90,7 +90,7 @@ pub struct VerifyBundleArgs {
     pub origin: Option<String>,
 
     /// #28 phase 1 — expected `WalletPolicyId` (hex prefix) for a keyless
-    /// single-sig TEMPLATE bundle. When set, verify-bundle recomputes the
+    /// single-sig or multisig TEMPLATE bundle. When set, verify-bundle recomputes the
     /// `WalletPolicyId` from the completed (fully-keyed, explicit-origin)
     /// wallet and matches its leading bytes; a mismatch is reported as a failed
     /// check (overall `mismatch`, exit 1). Only meaningful for a template
@@ -117,7 +117,7 @@ pub struct VerifyBundleArgs {
     /// belong); the search resolves the correct cosigner subset too. NEW on
     /// verify-bundle (mirrors `restore --search-cosigner-subset`). The space
     /// grows, so a LONGER `--expect-wallet-id` prefix may be needed; bounded by
-    /// the §6 hard ceiling + the adaptive time-cap. Mutually exclusive with
+    /// the §6 hard ceiling. Mutually exclusive with
     /// `--cosigner @N=`. Threaded into the SAME shared completion engine restore
     /// uses (verify == restore).
     #[arg(long = "search-cosigner-subset")]
