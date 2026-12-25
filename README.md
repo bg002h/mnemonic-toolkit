@@ -17,8 +17,8 @@ For the authoritative, always-current CLI reference see the **[end-user manual](
 
 ## Install
 
-Install all 7 m-format constellation components (6 CLIs, `mnemonic`, `md`,
-`ms`, `mk`, `mt` and `me`, + the `mnemonic-gui` overlay) with the in-repo installer:
+Install the six CLIs (`mnemonic`, `md`, `ms`, `mk`, `mt` and `me`) and
+the `mnemonic-gui` overlay with the in-repo installer:
 
 ```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/bg002h/mnemonic-toolkit/master/scripts/install.sh)"

@@ -43,7 +43,7 @@ tk-export-wallet-language-refusal, section 9).** The rule (brief): a holder-visi
 something; prefer hide-and-accept-with-a-stderr-note if scripts may pass it, else hide-and-refuse. Searched at
 `70d5e587` for `export-wallet` invocations carrying `--language` in the toolkit manual (`docs/manual/`, `docs/manual-gui/`
 transcripts and tutorial), the test suite (`crates/mnemonic-toolkit/tests/`), `scripts/` and the installers
-(`scripts/install.sh` and friends): none. `grep -rn -E "export-wallet[^|]*--language" .` over the whole tree
+(`scripts/install.sh` and friends): none in searchable text. The tutorial PNG below shows the flag. `grep -rn -E "export-wallet[^|]*--language" .` over the whole tree
 (agent reports excluded) hits one line, `design/IMPLEMENTATION_PLAN_tutorial_surfaced_fixes_batch.md:106`, a GUI
 snapshot command that does not pass the flag to export-wallet; the multi-line test-argv search
 (`grep -rn -A25 '"export-wallet"' crates/` piped to `grep -- --language`) hits nothing. The repo has no

@@ -35,7 +35,7 @@ gate guards row 1 (mnemonic-toolkit). Rows 2-5 need manual discipline:
 
 ## Pre-release ritual (any repo)
 
-Before pushing a release tag from ANY of the 5 constellation repos,
+Before pushing a release tag from ANY of the 7 constellation repos,
 audit cross-repo pin lag:
 
 ```sh
@@ -45,9 +45,11 @@ gh release list -R bg002h/descriptor-mnemonic --limit 1
 gh release list -R bg002h/mnemonic-secret   --limit 1
 gh release list -R bg002h/mnemonic-key      --limit 1
 gh release list -R bg002h/mnemonic-gui      --limit 1
+gh release list -R bg002h/mnemonic-transaction --limit 1
+gh release list -R bg002h/mnemonic-engrave --limit 1
 
 # Current install.sh pins:
-grep -oE '(mnemonic-toolkit|descriptor-mnemonic-md-cli|ms-cli|mk-cli|mnemonic-gui)-v[0-9.]+' \
+grep -oE '((mnemonic-toolkit|descriptor-mnemonic-md-cli|ms-cli|mk-cli|mt-cli|mnemonic-gui)-v[0-9.]+|v[0-9.]+[|]me[|])' \
   /scratch/code/shibboleth/mnemonic-toolkit/scripts/install.sh
 ```
 
