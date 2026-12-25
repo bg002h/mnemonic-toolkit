@@ -312,3 +312,15 @@ fn expect_wallet_id_short_prefix_refuses_before_comparison() {
         assert!(!stderr.contains("verified"));
     }
 }
+
+#[test]
+fn restore_wallet_id_advisory_boundary() {
+    for (prefix, warn) in [("deadbe", true), ("deadbeef", false)] {
+        let r = restore_with_expect("bip84", PHRASE_A, "0", prefix).code(1);
+        assert_eq!(
+            String::from_utf8_lossy(&r.get_output().stderr)
+                .contains("advisory: --expect-wallet-id prefix is only"),
+            warn
+        );
+    }
+}

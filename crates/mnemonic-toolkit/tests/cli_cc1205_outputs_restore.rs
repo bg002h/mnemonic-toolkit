@@ -1100,3 +1100,24 @@ fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
         assert!(out.lines().any(|l| l == *s), "{out}");
     }
 }
+
+#[test]
+fn bare_output_uses_working_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    mnemonic()
+        .current_dir(dir.path())
+        .args([
+            "restore",
+            "--from",
+            &format!("phrase={PHRASE_A}"),
+            "--scheme",
+            "bip84",
+            "--network",
+            "mainnet",
+            "--out",
+            "out.txt",
+        ])
+        .assert()
+        .success();
+    assert!(std::fs::metadata(dir.path().join("out.txt")).unwrap().len() > 0);
+}

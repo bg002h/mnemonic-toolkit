@@ -413,3 +413,15 @@ fn terminal_advisory_names_the_screen() {
         );
     }
 }
+
+#[test]
+fn uppercase_index_s_repair_is_lowercase() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("upper.ms1");
+    let r = repair(
+        &["--ms1", "-", "--out", f.to_str().unwrap()],
+        &BAD.to_ascii_uppercase(),
+    );
+    assert_eq!(r.code, Some(20), "{}", r.err);
+    assert_eq!(std::fs::read_to_string(f).unwrap().trim(), GOOD);
+}
