@@ -106,3 +106,15 @@ jobs:
           MNEMONIC_BIN: ${{ github.workspace }}/target/debug/mnemonic
           MD_BIN: md
         run: cargo test -p mnemonic-toolkit --test cli_cross_tool_differential -- --ignored --nocapture
+
+      - name: Restore template cards with the same pinned md
+        env:
+          MD_BIN: md
+        run: |
+          command -v "$MD_BIN"
+          cargo test -p mnemonic-toolkit --test all -- --exact \
+            cli_restore_multisig_template_paths::md_reads_the_toolkit_template_with_its_key_cards \
+            cli_restore_template_card_path::key_card_without_a_seed_names_md_address \
+            | tee "$RUNNER_TEMP/template-md.log"
+          grep -F 'test result: ok. 2 passed' "$RUNNER_TEMP/template-md.log"
+        shell: bash
