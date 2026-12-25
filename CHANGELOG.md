@@ -306,6 +306,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## mnemonic-toolkit [0.108.0] — 2026-11-30
 
+### Key origins and search output
+
+- The toolkit refuses slot origins it would otherwise drop or contradict (toolkit #4 and #5). `derive-child` refuses a non-master key where it requires a master.
+- When bundle chooses an unstated origin, check that path against the original wallet.
+- Default path search covers 161 candidates instead of 140 (eight account families over 20 accounts plus BIP-45 once). In `passphrase-of-xpub --json`, use `matched_candidate_line` to locate a match in the list. The JSON no longer returns `matched_passphrase`.
+
 ### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0
 
 - **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.22.1`, `ms-cli-v0.22.0` and `mk-cli-v0.18.0`** (were
