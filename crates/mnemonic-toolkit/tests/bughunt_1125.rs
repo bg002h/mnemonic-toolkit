@@ -376,8 +376,7 @@ fn tk2_restore_without_seed_never_guesses_a_path() {
         r.stderr
     );
     assert!(
-        r.stderr
-            .contains("@0, @1 carries NO origin path on the card"),
+        r.stderr.contains("@0, @1 carry NO origin path on the card"),
         "{}",
         r.stderr
     );
@@ -432,7 +431,7 @@ fn tk2_restore_with_unrelated_seed_refuses() {
     assert_eq!(r.code, 2, "{}", r.stdout);
     assert!(
         r.stderr
-            .contains("carries NO origin path on the card, and no common path"),
+            .contains("carry NO origin path on the card, and no common path"),
         "{}",
         r.stderr
     );

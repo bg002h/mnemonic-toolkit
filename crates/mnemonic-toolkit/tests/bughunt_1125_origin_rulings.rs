@@ -458,8 +458,8 @@ fn ruling_restore_without_seed_refuses_an_empty_origin_key() {
     assert!(r.stdout.is_empty(), "nothing rendered: {}", r.stdout);
     for want in [
         "@0, @1",
-        "carries NO origin path on the card",
-        "without its seed",
+        "carry NO origin path on the card",
+        "without the corresponding seed",
         "--origin '@0=m/<path>'",
         "--origin '@1=m/<path>'",
     ] {

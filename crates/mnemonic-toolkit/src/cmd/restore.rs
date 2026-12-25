@@ -5914,6 +5914,11 @@ fn asserted_origins(
 /// (Brian's ruling of 2026-11-26 17:33Z: it resolves to `m`).
 fn missing_origin_refusal(missing: &[u8], single_key: bool, seed_given: bool) -> ToolkitError {
     let origin_flag = restore_flag("origin");
+    let (subject, verb) = if missing.len() == 1 {
+        ("cosigner", "carries")
+    } else {
+        ("cosigners", "carry")
+    };
     let idx_list = missing
         .iter()
         .map(|i| format!("@{i}"))
@@ -5939,7 +5944,7 @@ fn missing_origin_refusal(missing: &[u8], single_key: bool, seed_given: bool) ->
         .collect();
     let (cmd, redacted) = crate::cmd::bundle::rerun_command_with(&extra, None);
     let mut message = format!(
-        "--md1 cosigner {idx_list} carries NO origin path on the card, and without its seed \
+        "--md1 {subject} {idx_list} {verb} NO origin path on the card, and without the corresponding seed \
          nothing can be derived{seed_note}. Refusing rather than show the key with no path (a \
          bare [fp]xpub claims to be the master key of fp, and this key is not). If you know \
          where the key lives, state it with {origin_flag} @N=m/<path>{scheme_note}: restore \
@@ -6650,14 +6655,19 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     }
                 }
                 [] => {
+                    let (subject, verb) = if empty_origin.len() == 1 {
+                        ("cosigner", "carries")
+                    } else {
+                        ("cosigners", "carry")
+                    };
                     let idx_list = empty_origin
                         .iter()
                         .map(|&i| format!("@{}", cosigners[i].idx))
                         .collect::<Vec<_>>()
                         .join(", ");
                     return Err(bad(format!(
-                        "--md1 cosigner {idx_list} carries NO origin path on the card, and no \
-                         common path of this seed produces its key (searched: the master key m, \
+                        "--md1 {subject} {idx_list} {verb} NO origin path on the card, and no \
+                         common path of this seed produces a matching key (searched: the master key m, \
                          this shape's canonical origin, BIP-44/49/84/86 and BIP-87 \
                          m/<purpose>'/<coin>'/<0..9>', BIP-48 m/48'/<coin>'/<0..9>'/1' and /2', \
                          BIP-45 m/45', and Refugium m/270028'/<coin>'/<0..255>'), and the seed \
