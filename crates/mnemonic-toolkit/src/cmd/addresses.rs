@@ -72,7 +72,7 @@ pub struct AddressesArgs {
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
-    /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
+    /// BIP-39 wordlist for `phrase=` (default English). `seedqr=` requires English.
     #[arg(long, value_enum)]
     pub language: Option<CliLanguage>,
 
@@ -162,6 +162,9 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Final review M2 (spec R2): the settings are judged before any input is
     // read, so a bad one is 64 whatever the input is.
     let indices = resolve_indices(args.count, args.range.as_deref())?;
+    if from.node == NodeType::Seedqr && args.language.unwrap_or_default() != CliLanguage::English {
+        return Err(usage("seedqr= requires --language english"));
+    }
     if from.node == NodeType::Xpub {
         if args.account != 0 {
             return Err(usage(

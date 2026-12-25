@@ -440,3 +440,32 @@ fn env_and_stdin_channels() {
         .unwrap();
     assert_eq!(dual.status.code().unwrap(), 64);
 }
+
+#[test]
+fn seedqr_language_is_english_only() {
+    for lang in ["english", "spanish"] {
+        let o = mn(&[
+            "addresses",
+            "--from",
+            "seedqr=000000000000000000000000000000000000000000000003",
+            "--address-type",
+            "p2wpkh",
+            "--count",
+            "1",
+            "--language",
+            lang,
+        ]);
+        if lang == "english" {
+            assert!(o.status.success());
+            assert!(stdout(&o).contains(ABANDON_ACCT0_M0_0));
+        } else {
+            assert_eq!(o.status.code(), Some(64));
+            assert!(o.stdout.is_empty());
+            assert!(
+                stderr(&o).contains("seedqr= requires --language english"),
+                "{}",
+                stderr(&o)
+            );
+        }
+    }
+}
