@@ -575,7 +575,7 @@ mr-sitting root --network <net> --letters <L,…|none> --from coins|dice|pills|d
 
 ### What it asks
 
-**ST-R-01:** (`--from dice-hand` only; its other prompts are `mr root`'s)
+**ST-R-01:** (`--from dice-hand` only; apart from the memory questions below, its other prompts are `mr root`'s)
 
 > type your dice rolls (1 to 6) as they land, on as many lines as you like, then an empty line to end: 1 gives 00, 2 gives 01, 3 gives 10, 4 gives 11, 5 gives 0, 6 gives 1; 237 bits are needed, about 142 rolls
 
@@ -600,7 +600,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
-`child` asks nothing of its own: its prompts are `mr child`'s. As in `mr`, a prompt of `root` or `child` (ST-R-01 included) prints its text only when stdin is a terminal.
+Apart from the memory questions below (including ST-HARD-12 and ST-HARD-13), the prompts of `child` are `mr child`'s. As in `mr`, a prompt of `root` or `child` (ST-R-01 included) prints its text only when stdin is a terminal.
 
 Before their own prompts, `root` and `child` ask ST-HARD-05 (as under `sit`) on a test network when their memory could not be locked in RAM, and ST-HARD-12 (as under `sit`) on `--network main` when a memory protection could not be applied; `quit` at ST-HARD-05 prints ST-HARD-09 and exits 130 (2 at the end of input), and a refusal at ST-HARD-12 prints ST-HARD-14 and exits 130 (2 at the end of input). If the memory valve fires during a `root` or `child` run on `--network main`, they ask ST-HARD-13 (as under `sit`) once, before the next secret is read (the draws, the rolls, the root, a passphrase); a refusal or the end of input prints ST-HARD-15 and exits 130 (2 at the end of input), and nothing more is read.
 
@@ -864,7 +864,7 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 | `--network <NETWORK>` | The network of the decoded wallet description: `main`, `signet`, `testnet` or `regtest`; default `signet` |
 | `-h, --help` | Print help |
 
-`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02 and ST-KIT-03, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
+`kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02, ST-KIT-03 and the ST-KIT-04 digest check, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records; with no flag the description is for signet.
 
 The viewer's four views are listed on the left and chosen by key:
 
@@ -989,7 +989,7 @@ mr-sitting kit-seed --request <FILE> --check <NEW_FILE> [--best-effort-memory]
 |---|---|
 | `--request <FILE>` | The kit request file Refugium Wallet saved |
 | `--check <NEW_FILE>` | The check file to write; it must not exist |
-| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
+| `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12). Non-terminal input is refused first (KS-46) |
 | `-h, --help` | Print help |
 
 `kit-seed` makes a second plate of one person's seed for a kit, checks it, and writes a small public check file. It runs offline, on any day, and takes one seed per run: for the next person, run it again. It draws no seed, makes no wallet, and reads and writes no approval, plan, hand-back or receipt. Your wallets, the card and every earlier plate are not changed.
