@@ -2341,6 +2341,11 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
     };
     match complete_multisig_template(d, &ctx, stderr)? {
         MultisigCompletion::Completed(outcome) => {
+            for (slot, fp) in card_fingerprints(d).iter().enumerate() {
+                if fp.is_some() && outcome.pool[outcome.assignment[slot]].header.is_some() {
+                    writeln!(stderr, "warning: the md1 master fingerprint for @{slot} was not checked. A bare xpub does not supply it.").map_err(ToolkitError::Io)?;
+                }
+            }
             let code = emit_completed_multisig(&outcome, args, network, stdout, stderr)?;
             let used = card_fingerprints(&outcome.completed);
             let other = card_fingerprints(d)
@@ -3222,11 +3227,16 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 continue;
             }
             // mk1: try to decode the running set; on success it's one card.
-            if let Ok(ck) = try_decode_cosigner_card(&buf) {
-                unassigned_cosigners.push(ck);
-                buf.clear();
+            match crate::repair::decode_mk1(&buf) {
+                Ok(card) => {
+                    unassigned_cosigners.push(candidate_from_card(card));
+                    buf.clear();
+                }
+                // A version-rule refusal is final. Appending the next
+                // cosigner would hide it behind a chunk-count error.
+                Err(e) if crate::repair::mk_not_read(&e) => return Err(cosigner_decode_error(e)),
+                Err(_) => continue,
             }
-            // else: incomplete chunk set — keep accumulating.
         }
         if !buf.is_empty() {
             // Leftover chunks that never completed a card → surface the codec error.
@@ -4310,19 +4320,26 @@ fn decode_cosigner_card(
 /// set, and the leftover-chunks path can surface the real "received K chunks,
 /// header declares total = M" message).
 fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitError> {
-    let kc = crate::repair::decode_mk1(chunks).map_err(|e| {
-        bad(format!(
-            "--cosigner mk1 decode: {}",
-            crate::friendly::friendly_mk_codec(&e)
-        ))
-    })?;
-    Ok(CandidateKey {
+    crate::repair::decode_mk1(chunks)
+        .map(candidate_from_card)
+        .map_err(cosigner_decode_error)
+}
+
+fn cosigner_decode_error(e: mk_codec::Error) -> ToolkitError {
+    bad(format!(
+        "--cosigner mk1 decode: {}",
+        crate::friendly::friendly_mk_codec(&e)
+    ))
+}
+
+fn candidate_from_card(kc: mk_codec::KeyCard) -> CandidateKey {
+    CandidateKey {
         key65: crate::synthesize::xpub_to_65(&kc.xpub),
         fingerprint: kc.origin_fingerprint.unwrap_or_default(),
         origin: kc.origin_path,
         header: None,
         is_own: false,
-    })
+    }
 }
 
 /// Parse a `--allow-search-time` duration: a positive integer with a `s`/`m`/

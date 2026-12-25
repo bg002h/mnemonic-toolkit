@@ -911,6 +911,17 @@ fn versioning_tk_every_input_refuses() {
         args.extend(["--from", &from]);
         args.extend(flagged("--cosigner", &set));
         piped.extend(assert_refused(&args, None, &vector("mk1-version-1-set", 4)));
+        for id in [
+            "mk1-version-1-set",
+            "mk1-content-version-2",
+            "mk1-content-reserved-1",
+        ] {
+            let first = strings(id);
+            let mut two = args[..args.len() - 2 * set.len()].to_vec();
+            two.extend(flagged("--cosigner", &first));
+            two.extend(flagged("--cosigner", &mk_good));
+            piped.extend(assert_refused(&two, None, &vector(id, 4)));
+        }
     }
     failures.extend(piped);
     assert!(failures.is_empty(), "{}", failures.join("\n"));

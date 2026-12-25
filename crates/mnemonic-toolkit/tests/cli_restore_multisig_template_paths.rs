@@ -594,3 +594,25 @@ fn second_cosigners_seed_card_is_found_on_both_verification_routes() {
         assert!(out.stdout.contains(message), "{}", out.stdout);
     }
 }
+
+#[test]
+fn declared_master_is_not_evidence_from_a_bare_key() {
+    let mut args = s(&["restore", "--network", "mainnet", "--from"]);
+    args.push(format!("phrase={ABANDON}"));
+    args.extend(s(&[
+        "--md1",
+        "md1pq2tvyyy4qqxppsg2z7z883w6ptwrg3hcscnvmdt405dnw5",
+        "--origin",
+        "m/48'/0'/0'/2'",
+        "--cosigner",
+    ]));
+    args.push(format!("@1={}", B0.3));
+    let out = mn(&args);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(
+        out.stderr
+            .contains("master fingerprint for @1 was not checked"),
+        "{}",
+        out.stderr
+    );
+}
