@@ -75,6 +75,9 @@ export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon a
 export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'
 export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter advice cage above'
 
+(
+umask 077
+set -C
 mnemonic bundle \
   --network mainnet \
   --scheme wsh-sortedmulti \
@@ -85,6 +88,7 @@ mnemonic bundle \
   --slot @2.phrase=@env:SEED_2 \
   --self-check \
   > bundle.txt
+)
 ```
 
 The interesting flags vs. single-sig:

@@ -50,6 +50,9 @@ in your head; the scratch paper is destroyed at the end.
 ## Step 2 — synthesise the bundle
 
 ```sh
+(
+umask 077
+set -C
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic bundle \
       --network mainnet \
@@ -57,6 +60,7 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
       --slot @0.phrase=- \
       --self-check \
       > bundle.txt
+)
 ```
 
 The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
@@ -70,7 +74,7 @@ Three additions vs. [Your first bundle](#your-first-bundle):
   surfaces here, not later when you have stamped two plates and
   discover the third disagrees.
 - **redirect to `bundle.txt`** — keeps secret material off the
-  scrollback buffer.
+  scrollback buffer. The subshell sets owner-only permissions and refuses to overwrite an existing regular file.
 - **omit `--no-engraving-card`** (the default behaviour) — the
   engraving-card layout is emitted on stderr, separate from the
   copy-pasteable card strings on stdout. The layout is the
