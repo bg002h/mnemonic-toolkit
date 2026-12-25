@@ -484,8 +484,8 @@ mod tests {
     /// derived entropy buffer. After GREEN, the function body adds a
     /// `let _pin = pin_pages_for(&entropy[..])` immediately after the
     /// `derive_entropy(...)?` binding. R1 reviewer decides whether to
-    /// expand coverage to the other 6 `format_*` functions; the slice-fn
-    /// pin pattern is uniform across all 7.
+    /// expand coverage to the other 5 `format_*` functions; the slice-fn
+    /// pin pattern is uniform across all 6.
     #[test]
     fn site_4_format_bip39_phrase_invokes_pin() {
         let baseline = mnemonic_toolkit::mlock::attempts_for_test();

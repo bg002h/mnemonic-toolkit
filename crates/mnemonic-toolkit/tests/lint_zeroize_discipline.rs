@@ -119,8 +119,8 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/bip85.rs",
         evidence: &["let mut out = Zeroizing::new(vec![0u8; 64])"],
     },
-    // cycle-15t: the 7 `format_*` rendered child-secret returns
-    // (phrase/WIF/xprv/hex/password/dice) are `Result<SecretString, _>` —
+    // cycle-15t: the 6 `format_*` rendered child-secret returns
+    // (phrase/WIF/xprv/hex/passwords in base64 and base85) are `Result<SecretString, _>` —
     // length-only redacting Debug; Display/Deref render verbatim so the
     // derive-child text path is byte-identical.
     ZeroizeRow {
