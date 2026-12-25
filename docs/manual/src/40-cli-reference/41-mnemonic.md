@@ -6727,7 +6727,7 @@ mnemonic word-card --decode --decode-plate "<WORDS>" --decode-plate "<WORDS>"...
 Encode a 2-chunk `mk1` xpub card as a solo Word Card (detection-only, no parity):
 
 ```sh
-mnemonic word-card --from "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh"
+mnemonic word-card --from "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn"
 # →
 # # solo plate [0] (mk1, 88 words)
 # abandon actor airport gas forest thing license abandon abandon abandon … logic
@@ -6748,8 +6748,9 @@ echo "$WORDS" | mnemonic word-card --decode -
 # erasures_filled: 0
 # wrong_words: 0
 # xpub: xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V
-# policy_id_stub_count: 1
-# mk1: mk1qp02pcpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdz9lrx0gj4nwfhg
+# wallet_tie_count: 1
+# wallet_ties: 24ce9718
+# mk1: mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
 # mk1: …
 ```
 

@@ -12,8 +12,8 @@ const P: &str =
 /// `mnemonic bundle` of 0.112.0, `--network testnet --scheme bip84`, from [`P`].
 const OLD_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const OLD_MK1: [&str; 2] = [
-    "mk1qpg397pqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms6mzamgctgratycf",
-    "mk1qpg397pp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysk3l6fyxg6m66tmvhzh70a",
+    "mk1pp5nhspqpcqum5dru3eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms3re96gd0lngh4st",
+    "mk1pp5nhspp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02yskjjw7rhm3g2wavsl90q7d",
 ];
 const OLD_MD1: [&str; 3] = [
     "md1fkwsupqpqpm6j8pqqxqqks883w6pg25zpu3ssr0mjvzcsa5rf5sfn48qvmn2cutt",
@@ -21,7 +21,7 @@ const OLD_MD1: [&str; 3] = [
     "md1fkwsupq3rrxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95qcngq49s9nrnck",
 ];
 /// The same bundle as 0.112.0's `--json` envelope.
-const OLD_JSON: &str = r#"{"schema_version":"4","mode":"full","network":"testnet","template":"bip84","descriptor":null,"account":0,"origin_path":"m/84'/1'/0'","origin_paths":null,"master_fingerprint":"73c5da0a","ms1":["ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f"],"mk1":["mk1qpg397pqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms6mzamgctgratycf","mk1qpg397pp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysk3l6fyxg6m66tmvhzh70a"],"md1":["md1fkwsupqpqpm6j8pqqxqqks883w6pg25zpu3ssr0mjvzcsa5rf5sfn48qvmn2cutt","md1fkwsupqtd4z93hpxnz95xjswxaumvyr8z37ccpccsrhz8ql03lv04y7x3v7nh0ze","md1fkwsupq3rrxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95qcngq49s9nrnck"],"multisig":null,"privacy_preserving":false}"#;
+const OLD_JSON: &str = r#"{"schema_version":"4","mode":"full","network":"testnet","template":"bip84","descriptor":null,"account":0,"origin_path":"m/84'/1'/0'","origin_paths":null,"master_fingerprint":"73c5da0a","ms1":["ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f"],"mk1":["mk1pp5nhspqpcqum5dru3eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms3re96gd0lngh4st","mk1pp5nhspp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02yskjjw7rhm3g2wavsl90q7d"],"md1":["md1fkwsupqpqpm6j8pqqxqqks883w6pg25zpu3ssr0mjvzcsa5rf5sfn48qvmn2cutt","md1fkwsupqtd4z93hpxnz95xjswxaumvyr8z37ccpccsrhz8ql03lv04y7x3v7nh0ze","md1fkwsupq3rrxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95qcngq49s9nrnck"],"multisig":null,"privacy_preserving":false}"#;
 
 const V9_ERR: &str = "error: md1 version 9 is not one this release reads (it reads 1)";
 const KEEP_NOTE: &str = "note: md1 cards made by earlier releases show this version. That does not make the card bad: mnemonic 0.112.0 and md 0.24.0 read them. Keep the card, and one of those programs, until you have made a new card and checked it.";

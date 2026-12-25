@@ -1283,8 +1283,8 @@ fn versioning_ms1_preimage_length() {
 fn versioning_verify_bundle_reads_a_single_md1() {
     const MD1: &str = "md1pqztvyyy4qqxpzsdllwl0fk9k6rx";
     const MK1: [&str; 2] = [
-        "mk1qpg4m4pqqsq52a6af4eutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qjuq3c9tru385fac",
-        "mk1qpg4m4pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nvzwz8qpm4xs9a0men698",
+        "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l",
+        "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn",
     ];
     let a = format!("@0.xpub={XPUB}");
     let b = "@1.xpub=xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";

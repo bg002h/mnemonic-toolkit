@@ -191,7 +191,7 @@ fn wif_to_xpub_sentinel() {
 fn mk1_to_xpub_decode() {
     // Two-string mk1 fixture from bip84-mainnet vector. Whitespace-separated
     // tokens per SPEC §5.a (mk1 reads multi-string codec output).
-    let mk1 = "mk1qpnd2wpqqsqek48ppe2rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpec7pzw3wvgsn9mwmd mk1qpnd2wppha4qc2sv8g58zqcpswt0zfsza3lk237tx7xeg8evycaywffzk5r3hcma55t0u0d83tguz";
+    let mk1 = "mk1ppjmegpqpcqk5vhpj92rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpecqtgn5ywxxsf862v mk1ppjmegppha4qc2sv8g58zqcpswt0zfsza3lk237tx7xeg8evycaywffzkkt09re9qcgqu40x3ss4j";
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")

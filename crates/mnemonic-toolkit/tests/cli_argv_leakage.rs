@@ -130,8 +130,8 @@ fn bundle_slot_wif_stdin_refused_at_mint() {
 // that change (`bundle --slot @0.wif=- --scheme bip84 --network mainnet` with
 // MAINNET_WIF on stdin): an EXISTING WIF card must keep decoding.
 const PRE_X4_WIF_MK1: &[&str] = &[
-    "mk1qpskrypqqsqctpj8kgqqqqqqlcqqfz9jrcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqxa5945vdr3qrvzs5",
-    "mk1qpskryppvwmqpg9mdghjhmmmh9jgygkrtyaxaa0hctvpgv79ryalsjulsc4akdv9ys65a2p9cuhphmu",
+    "mk1ppdxxapqpcqctpj8kgqqqqqqlcqqfz9jrcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqx6rrlrwypvus5s4j",
+    "mk1ppdxxappvwmqpg9mdghjhmmmh9jgygkrtyaxaa0hctvpgv79ryalsjulsc4knrwc0q40qxsdp6r6y26",
 ];
 
 #[test]

@@ -334,11 +334,11 @@ Encoder string-layer steps (`crates/mk-codec/src/string_layer/pipeline.rs`):
 4. **Resulting strings** (matching corpus vector `V1_bip48_mainnet_1_tie_with_fp`):
 
 ```text
-mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf
-mk1qpzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dpug2mmjtfel6x
+mk1ppzg69pqpcq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k5dvuamw3zatjhuw
+mk1ppzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83uwje5l4wv2xvcs55r3l5
 ```
 
-The 8-symbol chunked header decodes to `version=0`, `type=0x01` (Chunked), `chunk_set_id=0x12345`, `total_chunks-wire=1` → semantic 2, `chunk_index=0` (chunk 0) or `1` (chunk 1). For the bit-by-bit polymod walk of the 13-symbol regular-code BCH checksum on chunk 1, see §I.3.
+The 8-symbol chunked header decodes to `version=1`, `type=0x01` (Chunked), `chunk_set_id=0x12345`, `total_chunks-wire=1` → semantic 2, `chunk_index=0` (chunk 0) or `1` (chunk 1). For the bit-by-bit polymod walk of the 13-symbol regular-code BCH checksum on chunk 1, see §I.3.
 
 ## Worked decode: `xpub6BmeGmSNQzwjs...` at `m/84'/0'/0'`, privacy-preserving (vector `V4_bip84_mainnet_1_tie_no_fp`)
 

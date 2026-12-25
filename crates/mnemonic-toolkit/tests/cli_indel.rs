@@ -21,9 +21,9 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 
 const VALID_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
-const MK1_C0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+const MK1_C0: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
 const MK1_C1: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
 /// Remove the data-part char at data-index `i` (full-string index `3 + i`,
 /// after the 3-char `xx1` prefix), simulating a dropped (too-short) char.
@@ -455,7 +455,7 @@ fn ms1_indel_plus_subst_json_confident_false() {
 /// indel) and the original HrpMismatch message is surfaced instead of the
 /// generic "could not be recovered within --max-indel" message.
 ///
-/// `mk1qprsqhpqqsq3cq...` is a valid mk1 chunk passed to `--ms1`. With
+/// `mk1pppv6epqpcqjfn...` is a valid mk1 chunk passed to `--ms1`. With
 /// --max-indel 1 the strict HRP pre-gate is relaxed, `repair_card` surfaces
 /// `RepairError::HrpMismatch { found: "mk" }`, `is_indel_trigger` fires, but
 /// `recover_indel_card` returns `Unrecoverable` (genuine HRP typo, not an

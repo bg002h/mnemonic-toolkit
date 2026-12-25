@@ -239,8 +239,8 @@ be read back.
 
 ```sh
 mk decode \
-  mk1qpu9e2pqqsqaatd7aaeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv \
-  mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx
+  mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l \
+  mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 ```
 
 ### Output
@@ -452,7 +452,7 @@ valid one.
 # recovery workflow (only this plate is legible; the sibling chunk is
 # not being supplied) — so the group is INCOMPLETE and the correction
 # below is verifiable only by reassembly, per Set-level re-verify above.
-mk repair mk1qpu9e2pqqsqaatd7aqeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv
+mk repair mk1pppv6epqpcqjfn5hrqeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
 ```
 
 Stdout (the corrected string is on the LAST line; comment lines
@@ -591,8 +591,8 @@ mk verify \
   --xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V \
   --origin-fingerprint 73c5da0a \
   --origin-path "m/84'/0'/0'" \
-  mk1qpu9e2pqqsqaatd7aaeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv \
-  mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx
+  mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l \
+  mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 ```
 
 Exits 0 with `OK: mk1 string(s) decode cleanly ...` on success; for a card that names no wallet the line goes on `The card names no wallet; only the values you gave were compared with it`. Exits 2 when the card breaks one of the key-origin rules in `mk encode` (kind
@@ -674,8 +674,8 @@ Use `-` as a positional argument to read one mk1 string per line from stdin.
 
 ```sh
 mk address \
-  mk1qpu9e2pqqsqaatd7aaeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv \
-  mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx \
+  mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l \
+  mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn \
   --count 3
 ```
 
@@ -700,8 +700,8 @@ exits 8. For the card that the `--accept-coin-type-mismatch` example
 
 ```sh
 mk address \
-  mk1qpuwknpqqsqaatd7aaeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdqrx0dk97e2up3x \
-  mk1qpuwknpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n03660cpqdlg4k0ayk55r
+  mk1ppuz7hpqpcqaatd7aaeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qd0svj490c8fc8gy \
+  mk1ppuz7hpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0st6760l6geeyfhrpqgp
 ```
 
 ```text
@@ -744,8 +744,8 @@ its key.
 
 ```sh
 mk derive \
-  mk1qpu9e2pqqsqaatd7aaeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qyle5zxl62t28hpv \
-  mk1qpu9e2pp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0sh92dm9ygtac94unyvx \
+  mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l \
+  mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn \
   --path m/0/5
 ```
 

@@ -96,8 +96,8 @@ const TESTNET_RECEIVE_0: &str = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
 /// `mnemonic bundle --slot @0.xpub=<TESTNET_TPUB> --slot @0.fingerprint=00000000
 /// --scheme bip84 --network testnet --json` (verified byte-identical across
 /// repeated runs — no randomness in the watch-only single-mk1 encode path).
-const TESTNET_MK1: &str = "mk1qpgrpdpqqsq5psk6z5qqqqqqzvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpmsqu0z442zjf250ld \
-mk1qpgrpdpp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02yskj2hqkegezdnk6eyarut3";
+const TESTNET_MK1: &str = "mk1ppmy04pqpcqum5drusqqqqqqzvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpmspwz2agykge7h7ns \
+mk1ppmy04pp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysknv37h45v8jgv3g7hvy3r";
 
 /// Concrete single-sig descriptor over `TESTNET_TPUB`, single receive branch.
 fn e5_single_branch_desc() -> String {

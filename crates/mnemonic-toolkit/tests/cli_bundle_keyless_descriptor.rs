@@ -87,7 +87,7 @@ fn bundle_md1_card_on_descriptor_clear_refusal() {
 #[test]
 fn verify_bundle_md1_card_on_descriptor_clear_refusal() {
     let md1 = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
-    let mk1 = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+    let mk1 = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
     let out = bin()
         .args([
             "verify-bundle",

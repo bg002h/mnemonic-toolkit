@@ -3418,7 +3418,7 @@ mod tests {
     /// (xpub-bearing chunk) and verify repair_card restores it.
     #[test]
     fn happy_path_mk1_long_1_substitution() {
-        const VALID_MK1_LONG: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+        const VALID_MK1_LONG: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
         let bad = flip_at(VALID_MK1_LONG, 50);
         let result = repair_card(CardKind::Mk1, &[bad.clone()]).expect("repair Ok");
         assert_eq!(result.corrected_chunks[0], VALID_MK1_LONG);
@@ -3430,7 +3430,7 @@ mod tests {
     /// Long-code mk1 already-valid passthrough.
     #[test]
     fn happy_path_mk1_long_already_valid_passthrough() {
-        const VALID_MK1_LONG: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+        const VALID_MK1_LONG: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
         let result = repair_card(CardKind::Mk1, &[VALID_MK1_LONG.to_string()]).expect("repair Ok");
         assert_eq!(result.corrected_chunks[0], VALID_MK1_LONG);
         assert!(result.repairs.is_empty());
@@ -3441,7 +3441,7 @@ mod tests {
     #[test]
     fn happy_path_mk1_regular_1_substitution() {
         const VALID_MK1_REG: &str =
-            "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+            "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
         let bad = flip_at(VALID_MK1_REG, 25);
         let result = repair_card(CardKind::Mk1, &[bad.clone()]).expect("repair Ok");
         assert_eq!(result.corrected_chunks[0], VALID_MK1_REG);
@@ -3642,9 +3642,9 @@ mod tests {
         // --network mainnet --slot @0.phrase=... --json --no-engraving-card`
         // for 3 distinct BIP-39 test phrases. Each is chunk 0 (108-char
         // data-part → long code).
-        const VALID_MK1_LONG_A: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
-        const VALID_MK1_LONG_B: &str = "mk1qp075gpqqsqhl2y9jkux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz735pjry2ursns6sk";
-        const VALID_MK1_LONG_C: &str = "mk1qp8laepqqsqnl7usj55xg5qxqvzg3vs76psuyrqg8vt6w7wmgj73n889zv2eymp4zxqs9x6du0nfrz8e7qgymg03kcptxlndsx9jxaajlmtj";
+        const VALID_MK1_LONG_A: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
+        const VALID_MK1_LONG_B: &str = "mk1ppk3jvpqpcq5jxya3kux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz7jnhar28lzzhj9sy";
+        const VALID_MK1_LONG_C: &str = "mk1pp2e8xpqpcq7srdquv5xg5qxqvzg3vs76psuyrqg8vt6w7wmgj73n889zv2eymp4zxqs9x6du0nfrz8e7qgymg03kcptxg9ppyp4nug3l8m0";
 
         let pa = raw_polymod(VALID_MK1_LONG_A);
         let pb = raw_polymod(VALID_MK1_LONG_B);
@@ -3677,7 +3677,7 @@ mod tests {
         // canonical test-vector phrase ("abandon × 11 about"). 77-char
         // data-part → regular code.
         const VALID_MK1_REG: &str =
-            "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+            "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
         let p = raw_polymod(VALID_MK1_REG);
         assert_eq!(
@@ -4041,9 +4041,9 @@ mod tests {
     // through the reassembly oracle) is the real, supported case — and is what
     // these `recover_indel`-driven tests exercise via a hand-built
     // `Mk1IndelOracle` whose `all_chunks` carries BOTH real chunks.
-    const MK1_CARD_C0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+    const MK1_CARD_C0: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
     const MK1_CARD_C1: &str =
-        "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+        "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
     /// One chunk (chunk 1) of a 2-chunk card, too long by one inserted data
     /// char → the delete producer recovers it through the per-chunk ⊆-gated
@@ -4458,7 +4458,7 @@ mod tests {
         // behavior"): an Unverified mk1 (partial-plate) outcome falls
         // through WITHOUT the ms1-specific advisory text.
         const MK1_CHUNK1: &str =
-            "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+            "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
         let bad_chunk1 = flip_at(MK1_CHUNK1, 25);
         let mut stdout: Vec<u8> = Vec::new();
         let mut stderr: Vec<u8> = Vec::new();
