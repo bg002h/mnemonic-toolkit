@@ -1643,3 +1643,28 @@ fn template_chosen_origin_names_the_key_card() {
     assert_eq!(o.code, 4);
     assert!(o.stderr.contains("mk1 records it"), "{}", o.stderr);
 }
+
+#[test]
+fn row_four_conflict_precedes_unsupported_xprv() {
+    let r = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
+        "--slot",
+        &format!("@0.xprv={}", xprv_a()),
+        "--slot",
+        &format!("@1.phrase={A}"),
+        "--slot",
+        "@1.path=m/48'/0'/0'/2'",
+    ]);
+    assert!(
+        r.stderr
+            .contains("slot @1 has both secret-bearing input and watch-only input"),
+        "{}",
+        r.stderr
+    );
+    assert!(r.stdout.is_empty());
+    assert_ne!(r.code, 0);
+}
