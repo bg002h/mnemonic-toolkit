@@ -749,7 +749,7 @@ ST-SH-30 and ST-SH-02 can offer `none` to skip the remaining steel plates. This 
 
 For ST-SH-33 and ST-SH-15, `<escape>` initially says the practice or sitting cannot end until erasure. After a failed attempt it explains how to proceed by typing `leave the payload on the SeedHammer`. That leaves the payload in place.
 
-`practice` also shows the two steel prompts ST-SH-01 and ST-SH-03, printed below. There, "the SeedHammer" means the emulator: keep a real SeedHammer unplugged.
+`practice` also shows steel prompts printed below, ST-SH-01 and ST-SH-08 among them. There, "the SeedHammer" means the emulator: keep a real SeedHammer unplugged.
 
 **ST-SH-30:**
 
