@@ -429,7 +429,7 @@ fn tk2_restore_with_unrelated_seed_refuses() {
     let md1 = empty_origin_multisig();
     let other = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
     let r = restore(&md1, &["--from", &format!("phrase={other}")]);
-    assert_ne!(r.code, 0, "{}", r.stdout);
+    assert_eq!(r.code, 2, "{}", r.stdout);
     assert!(
         r.stderr
             .contains("carries NO origin path on the card, and no common path"),
