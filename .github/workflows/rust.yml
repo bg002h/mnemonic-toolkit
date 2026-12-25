@@ -144,6 +144,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash ci/docs-only.sh
 
+      - name: Check manual card versions without compiling the workspace
+        if: steps.docs.outputs.docs_only == 'true'
+        run: |
+          CARGO_MANIFEST_DIR="$PWD/crates/mnemonic-toolkit" rustc --edition=2021 --test ci/manual_versions.rs -o "$RUNNER_TEMP/manual_versions"
+          "$RUNNER_TEMP/manual_versions"
+
       # FOLLOWUP cargo-lock-version-bump-lockstep: fail CI when Cargo.lock is
       # stale relative to Cargo.toml (e.g. a version bump that forgot to
       # regenerate/commit the lockfile). `--locked` errors if resolution would
