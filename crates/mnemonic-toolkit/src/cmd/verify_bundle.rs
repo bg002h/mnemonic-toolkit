@@ -439,7 +439,8 @@ fn run_options(args: &VerifyBundleArgs) -> String {
         // `--own-account-max` is read only for an md1 with no keys, whose runs
         // never reach this note: the account compared here is `--account`'s.
         options.push(format!("--account {}", args.account));
-        if let Some(family) = args.multisig_path_family {
+        if scheme.is_multisig() {
+            let family = args.multisig_path_family.unwrap_or_default();
             options.push(format!("--multisig-path-family {}", family.human_name()));
         }
         if let Some(k) = args.threshold {

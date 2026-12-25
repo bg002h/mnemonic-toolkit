@@ -191,6 +191,24 @@ fn j_c1_options_name_the_family_and_threshold() {
             "--network testnet, --scheme wsh-sortedmulti, --account 0, --multisig-path-family bip48, --threshold 2"
         )
     );
+    let mut explicit = shape.to_vec();
+    explicit.extend(["--multisig-path-family", "bip48"]);
+    let file = bundle_file(&dir, &explicit);
+    let mut args = vec![
+        "verify-bundle",
+        "--network",
+        "testnet",
+        "--bundle-json",
+        &file,
+    ];
+    args.extend(shape);
+    let o = run(&args);
+    assert_eq!(o.rc, 1, "{}", o.stderr);
+    assert!(
+        last(&o.stderr).contains("--multisig-path-family bip87"),
+        "{}",
+        o.stderr
+    );
 }
 
 /// A scheme run must refuse a search range it cannot use. An explicit
