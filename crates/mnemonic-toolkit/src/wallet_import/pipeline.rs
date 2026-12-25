@@ -474,6 +474,16 @@ pub(crate) fn concrete_keys_to_placeholders(
                 .to_string(),
         ));
     }
+    // Only unmapped literal keys remain after the origin-bearing substitutions.
+    static LEFTOVER: OnceLock<Regex> = OnceLock::new();
+    if LEFTOVER
+        .get_or_init(|| Regex::new(xpub_token!()).expect("fixed key token"))
+        .is_match(&placeholder_form)
+    {
+        return Err(ToolkitError::ImportWalletParse(
+            "import-wallet: bsms: parse error: each extended key needs its own [fingerprint/path] origin. Check the missing or incomplete origin against the original wallet.".into(),
+        ));
+    }
     Ok((placeholder_form, keys, fingerprints))
 }
 
@@ -731,6 +741,18 @@ mod tests {
     #[test]
     fn concrete_to_resolved_slots_recovers_typed_fields() {
         let body = "wsh(sortedmulti(2,[704c7836/48'/1'/3'/2']tpubDEgS9fUEpucKatmvKAv21v8nViHxR6rsV7ohMWK4YjsWd4EWT3w8YzMgMEvNrDfsUANbid74WRFpr3Gym8UHBSLnqg6b1Lzvibw87cLSctC/<0;1>/*,[97139860/48'/1'/2'/2']tpubDFiXyf7zmBhQrSHoAQB6SmMpF3rfSihAxQGMdQUtZfE8HWHkWLLNLTiYpMzvHnFiTmuUSYieHUYv4tFguzmiHeDrYV8TtWGCWt5qpqox4w3/<0;1>/*))";
+        for origin in ["[97139860/48'/1'/2'/2']", "[704c7836/48'/1'/3'/2']"] {
+            let partial = body.replace(origin, "");
+            let error = concrete_keys_to_placeholders(&partial)
+                .err()
+                .expect("partial origins refused");
+            assert!(
+                error.message().contains("each extended key needs its own"),
+                "{}",
+                error.message()
+            );
+            assert!(!error.message().contains("tpub"));
+        }
         let (_descriptor, slots) = descriptor_concrete_to_resolved_slots(body).unwrap();
         assert_eq!(slots.len(), 2);
         assert_eq!(
