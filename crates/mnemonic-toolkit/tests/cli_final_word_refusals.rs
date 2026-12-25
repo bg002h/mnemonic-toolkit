@@ -163,3 +163,14 @@ fn final_word_nfc_french_argv_matches_nfd() {
     assert_eq!(cn, 0, "NFC must be accepted; stderr: {en}");
     assert_eq!(sn, so);
 }
+
+#[test]
+fn final_word_compatibility_decomposition() {
+    let plain = ["abandon"; 11].join(" ");
+    let wide = ["ａｂａｎｄｏｎ"; 11].join(" ");
+    let (baseline, err, status) = run_stdin("english", &plain);
+    assert_eq!(status, 0, "{err}");
+    let (actual, err, status) = run_stdin("english", &wide);
+    assert_eq!(status, 0, "{err}");
+    assert_eq!(actual, baseline);
+}
