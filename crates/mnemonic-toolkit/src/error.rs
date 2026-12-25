@@ -413,6 +413,10 @@ pub enum ToolkitError {
     /// ntxid or unsigned transaction, `--input` out of range. The error only,
     /// no report. Exit 2. A finished check returns its bit sum instead.
     VerifyNonce(String),
+    /// No key card names the wallet that the keys make, and at least one names
+    /// another (SPEC_mk1_optional_wallet_tie 5.1, V2): `restore` shows nothing.
+    /// The whole text. Exit 1: the wallet was worked out, and the answer is no.
+    WalletTieMismatch(String),
     /// P6 `mnemonic word-card` — the Word-Card value engine (`wc-codec`)
     /// refused to encode or decode. Wraps every [`wc_codec::WcError`] variant
     /// (header-CRC / integrity-tag / RS-budget / sync / RAID refusals, unknown
@@ -546,7 +550,9 @@ fn mk_codec_exit_code(e: &mk_codec::Error) -> u8 {
         | mk_codec::Error::UnsupportedVersion(_)
         | mk_codec::Error::ReservedBitsSet
         | mk_codec::Error::VersionDisagrees { .. }
-        | mk_codec::Error::InvalidPolicyIdStubCount
+        | mk_codec::Error::WalletTieCountZero
+        | mk_codec::Error::WalletTiesNotAscending
+        | mk_codec::Error::TooManyWalletTies(_)
         | mk_codec::Error::InvalidPathIndicator(_)
         | mk_codec::Error::PathTooDeep(_)
         | mk_codec::Error::InvalidPathComponent(_)
@@ -743,6 +749,7 @@ impl ToolkitError {
             ToolkitError::Usage(_) => USAGE,
             ToolkitError::VerifyMessage(_) => INVALID,
             ToolkitError::VerifyNonce(_) => INVALID,
+            ToolkitError::WalletTieMismatch(_) => NO,
             ToolkitError::WordCard(_) => INVALID,
             ToolkitError::XpubSearchNoMatch { .. } => NO,
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => NO,
@@ -819,6 +826,7 @@ impl ToolkitError {
             ToolkitError::Usage(_) => "Usage",
             ToolkitError::VerifyMessage(_) => "VerifyMessage",
             ToolkitError::VerifyNonce(_) => "VerifyNonce",
+            ToolkitError::WalletTieMismatch(_) => "WalletTieMismatch",
             ToolkitError::WordCard(_) => "WordCard",
             ToolkitError::XpubSearchNoMatch { .. } => "XpubSearchNoMatch",
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => {
@@ -1061,6 +1069,7 @@ impl ToolkitError {
             ToolkitError::Usage(m) => m.clone(),
             ToolkitError::VerifyMessage(m) => format!("verify-message: {m}"),
             ToolkitError::VerifyNonce(m) => format!("verify-nonce: {m}"),
+            ToolkitError::WalletTieMismatch(m) => m.clone(),
             // `WcError`'s own Display already carries the `word-card: …` prefix
             // and a refuse/repair-aware message; surface it verbatim.
             ToolkitError::WordCard(e) => format!("{e}"),
@@ -1540,6 +1549,7 @@ mod tests {
             (ToolkitError::Usage("x".into()), USAGE),
             (ToolkitError::VerifyMessage("x".into()), INVALID),
             (ToolkitError::VerifyNonce("x".into()), INVALID),
+            (ToolkitError::WalletTieMismatch("x".into()), NO),
             (
                 ToolkitError::WordCard(wc_codec::WcError::HeaderCrcMismatch),
                 INVALID,
@@ -1648,6 +1658,7 @@ mod tests {
             ToolkitError::Usage(_) => 55,
             ToolkitError::VerifyMessage(_) => 56,
             ToolkitError::VerifyNonce(_) => 57,
+            ToolkitError::WalletTieMismatch(_) => 64,
             ToolkitError::WordCard(_) => 58,
             ToolkitError::XpubSearchNoMatch { .. } => 59,
             ToolkitError::XpubSearchPassphraseCandidatesExhausted { .. } => 60,
@@ -1655,7 +1666,7 @@ mod tests {
             ToolkitError::XpubSearchUnverified { .. } => 62,
         }
     }
-    const VARIANT_COUNT: usize = 64;
+    const VARIANT_COUNT: usize = 65;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {
@@ -1780,7 +1791,9 @@ mod tests {
             (mk_codec::Error::CrossChunkHashMismatch, INVALID),
             (mk_codec::Error::UnsupportedVersion(1), INVALID),
             (mk_codec::Error::ReservedBitsSet, INVALID),
-            (mk_codec::Error::InvalidPolicyIdStubCount, INVALID),
+            (mk_codec::Error::WalletTieCountZero, INVALID),
+            (mk_codec::Error::WalletTiesNotAscending, INVALID),
+            (mk_codec::Error::TooManyWalletTies(256), INVALID),
             (mk_codec::Error::InvalidPathIndicator(0), INVALID),
             (mk_codec::Error::PathTooDeep(11), INVALID),
             (mk_codec::Error::InvalidPathComponent("x".into()), INVALID),

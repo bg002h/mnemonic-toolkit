@@ -180,13 +180,21 @@ fn bundle_default_is_tied() {
         let made: Vec<&str> = r.out.lines().filter(|l| l.starts_with("mk1")).collect();
         let want: Vec<&str> = ["A", "B", "C"].iter().flat_map(|c| strings(c)).collect();
         assert_eq!(made, want, "{form}");
-        assert!(r.says("note: the 3 key cards name wallet 7cb27ebf"), "{}", r.err);
+        assert!(
+            r.says("note: the 3 key cards name wallet 7cb27ebf"),
+            "{}",
+            r.err
+        );
         let card: Vec<&str> = r.err.lines().filter(|l| l.starts_with('#')).collect();
         let md1 = card.iter().position(|l| l.starts_with("# md1: ")).unwrap();
         assert_eq!(card[md1 + 1], "# wallet tie: 7cb27ebf", "{form}");
         for (i, id) in ["75d4f", "8a9e0", "bddd0"].iter().enumerate() {
             let place = format!("#   @{i}: (no ms1; watch-only),mk1:{id} (");
-            assert!(card.iter().any(|l| l.starts_with(&place)), "{place}\n{}", r.err);
+            assert!(
+                card.iter().any(|l| l.starts_with(&place)),
+                "{place}\n{}",
+                r.err
+            );
         }
     }
 }
@@ -202,7 +210,9 @@ fn bundle_untied() {
         assert!(r.says("note: the 3 key cards name no wallet. Nothing on them will show if one is mixed up with a card of another wallet of the same kind."), "{}", r.err);
         assert!(r.says("# wallet tie: none"), "{}", r.err);
         for (i, id) in ["e336c", "3538b", "af232"].iter().enumerate() {
-            assert!(r.err.contains(&format!("@{i}: (no ms1; watch-only),mk1:{id} (")));
+            assert!(r
+                .err
+                .contains(&format!("@{i}: (no ms1; watch-only),mk1:{id} (")));
         }
         assert!(!r.err.contains("7cb27ebf"), "{}", r.err);
     }
@@ -212,7 +222,15 @@ fn bundle_untied() {
 #[test]
 fn bundle_of_one_key() {
     let slot = format!("@0.{SEED_A}");
-    let args = ["bundle", "--network", "signet", "--scheme", "bip84", "--slot", &slot];
+    let args = [
+        "bundle",
+        "--network",
+        "signet",
+        "--scheme",
+        "bip84",
+        "--slot",
+        &slot,
+    ];
     let r = mnemonic(&args);
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.says("note: the card names wallet cdd1a3e4"), "{}", r.err);
@@ -236,27 +254,50 @@ fn verify_bundle_untied_is_skipped() {
     let why = "the card names no wallet";
     for keyed in [true, false] {
         for (cards, untied, last) in [
-            (["A0", "B0", "C0"], &[0, 1, 2][..], "(wallet tie not compared for 3 key cards: they name no wallet)"),
-            (["A", "B0", "C"], &[1], "(wallet tie not compared for 1 key card: it names no wallet)"),
+            (
+                ["A0", "B0", "C0"],
+                &[0, 1, 2][..],
+                "(wallet tie not compared for 3 key cards: they name no wallet)",
+            ),
+            (
+                ["A", "B0", "C"],
+                &[1],
+                "(wallet tie not compared for 1 key card: it names no wallet)",
+            ),
         ] {
             let r = verify_one(keyed, &cards, &[]);
             assert_eq!(r.code, 0, "{}{}", r.out, r.err);
             for i in untied {
                 let line = format!("mk1_wallet_tie[{i}]: skipped {why}");
                 let line = if keyed { line } else { format!("- {line}") };
-                assert!(rows(&r, keyed).contains(&line.as_str()), "{:?}", rows(&r, keyed));
+                assert!(
+                    rows(&r, keyed).contains(&line.as_str()),
+                    "{:?}",
+                    rows(&r, keyed)
+                );
             }
             if keyed {
-                assert_eq!(r.out.lines().last(), Some(format!("result: ok {last}").as_str()));
+                assert_eq!(
+                    r.out.lines().last(),
+                    Some(format!("result: ok {last}").as_str())
+                );
             } else {
-                assert_eq!(r.out.lines().next(), Some(format!("OK (multisig template recomposed) {last}").as_str()));
+                assert_eq!(
+                    r.out.lines().next(),
+                    Some(format!("OK (multisig template recomposed) {last}").as_str())
+                );
             }
             let r = verify_one(keyed, &cards, &["--json"]);
             assert_eq!(r.code, 0);
             let v = json(&r);
             for i in untied {
                 let name = format!("mk1_wallet_tie[{i}]");
-                let row = v["checks"].as_array().unwrap().iter().find(|c| c["name"] == name.as_str()).unwrap();
+                let row = v["checks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|c| c["name"] == name.as_str())
+                    .unwrap();
                 assert_eq!(row["passed"], true);
                 assert_eq!(row["decode_error"], format!("skipped: {why}"));
             }
@@ -275,13 +316,19 @@ fn verify_bundle_foreign_card() {
         };
         let right = verify_one(keyed, &["A", "B", "C"], &[]);
         assert_eq!(right.code, 0, "{}{}", right.out, right.err);
-        assert_eq!(rows(&right, keyed), [0, 1, 2].map(|i| mark(true, i, "the card names this wallet (7cb27ebf)")));
+        assert_eq!(
+            rows(&right, keyed),
+            [0, 1, 2].map(|i| mark(true, i, "the card names this wallet (7cb27ebf)"))
+        );
         assert!(!right.out.contains("not compared"));
 
         // All three cards name wallet two.
         let r = verify_one(keyed, &["A_two", "B_two", "C_two"], &[]);
         assert_eq!(r.code, 1, "{}{}", r.out, r.err);
-        assert_eq!(rows(&r, keyed), [0, 1, 2].map(|i| mark(false, i, "the card names 4bb3aabd; this wallet is 7cb27ebf")));
+        assert_eq!(
+            rows(&r, keyed),
+            [0, 1, 2].map(|i| mark(false, i, "the card names 4bb3aabd; this wallet is 7cb27ebf"))
+        );
 
         // Only C's does.
         let r = verify_one(keyed, &["A", "B", "C_two"], &[]);
@@ -291,7 +338,10 @@ fn verify_bundle_foreign_card() {
         // One names wallet two and the others none: no card names this one.
         let r = verify_one(keyed, &["A0", "B0", "C_two"], &[]);
         assert_eq!(r.code, 1);
-        assert_eq!(rows(&r, keyed)[2], mark(false, 2, "the card names 4bb3aabd; this wallet is 7cb27ebf"));
+        assert_eq!(
+            rows(&r, keyed)[2],
+            mark(false, 2, "the card names 4bb3aabd; this wallet is 7cb27ebf")
+        );
 
         // The card of another key fails whatever it names, or does not name.
         for foreign in ["D", "D0"] {
@@ -318,21 +368,41 @@ fn verify_bundle_one_key_template() {
     };
     let r = run("A84", &[]);
     assert_eq!(r.code, 0, "{}{}", r.out, r.err);
-    assert!(r.says("✓ mk1_wallet_tie: the card names this wallet (cdd1a3e4)"), "{}", r.err);
-    assert_eq!(r.out.lines().next(), Some("OK (single-sig template recomposed)"));
+    assert!(
+        r.says("✓ mk1_wallet_tie: the card names this wallet (cdd1a3e4)"),
+        "{}",
+        r.err
+    );
+    assert_eq!(
+        r.out.lines().next(),
+        Some("OK (single-sig template recomposed)")
+    );
     let r = run("A84_0", &[]);
     assert_eq!(r.code, 0, "{}{}", r.out, r.err);
-    assert!(r.says("- mk1_wallet_tie: skipped the card names no wallet"), "{}", r.err);
+    assert!(
+        r.says("- mk1_wallet_tie: skipped the card names no wallet"),
+        "{}",
+        r.err
+    );
     assert_eq!(
         r.out.lines().next(),
         Some("OK (single-sig template recomposed) (wallet tie not compared for 1 key card: it names no wallet)")
     );
     let r = run("A84_other", &[]);
     assert_eq!((r.code, r.out.trim()), (1, "mismatch"));
-    assert!(r.says("✗ mk1_wallet_tie: the card names 072d124e; this wallet is cdd1a3e4"), "{}", r.err);
+    assert!(
+        r.says("✗ mk1_wallet_tie: the card names 072d124e; this wallet is cdd1a3e4"),
+        "{}",
+        r.err
+    );
     for foreign in ["B84_0", "A0", "A"] {
         let r = run(foreign, &[]);
-        assert_eq!((r.code, r.out.trim()), (1, "mismatch"), "{foreign}: {}", r.err);
+        assert_eq!(
+            (r.code, r.out.trim()),
+            (1, "mismatch"),
+            "{foreign}: {}",
+            r.err
+        );
     }
 }
 
@@ -343,10 +413,24 @@ fn restore_tied_is_a_reference() {
     for cards in [["B", "C"], ["C", "B"], ["@1=B", "@2=C"], ["@2=B", "@1=C"]] {
         let r = restore("template", &cards, &[]);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(r.out.contains(&format!("first recv: {FIRST_ONE}")), "{}", r.out);
-        assert!(r.says("note: the keys make wallet 7cb27ebf, and 2 of 2 key cards name it: 8a9e0, bddd0"), "{}", r.err);
+        assert!(
+            r.out.contains(&format!("first recv: {FIRST_ONE}")),
+            "{}",
+            r.out
+        );
+        assert!(
+            r.says(
+                "note: the keys make wallet 7cb27ebf, and 2 of 2 key cards name it: 8a9e0, bddd0"
+            ),
+            "{}",
+            r.err
+        );
         assert!(r.err.contains("✓ wallet-id (completed): "), "{}", r.err);
-        assert!(!r.err.contains("UNVERIFIED") && !r.unverified(), "{}", r.err);
+        assert!(
+            !r.err.contains("UNVERIFIED") && !r.unverified(),
+            "{}",
+            r.err
+        );
     }
     // One tied card vouches for the other.
     let r = restore("template", &["B", "C0"], &[]);
@@ -367,7 +451,11 @@ fn restore_untied_is_not() {
     assert_eq!(r.code, 0, "{}", r.err);
     let sentence = r.err.find(V3).expect("V3's sentence");
     assert!(r.err.find("WITHOUT verifying").expect("today's warning") > sentence);
-    assert!(r.err.contains("wallet-id (completed, not compared): "), "{}", r.err);
+    assert!(
+        r.err.contains("wallet-id (completed, not compared): "),
+        "{}",
+        r.err
+    );
     assert!(!r.err.contains('✓'), "{}", r.err);
     assert!(r.out.contains(FIRST_ONE));
 }
@@ -382,7 +470,11 @@ fn restore_untied_shows_two_addresses() {
     let r = restore("template", &cards, &[]);
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.out.contains(FIRST_MIX) && !r.out.contains(SECOND_MIX));
-    assert!(r.says(&line(1, SECOND_MIX)) && !r.says(&line(0, FIRST_MIX)), "{}", r.err);
+    assert!(
+        r.says(&line(1, SECOND_MIX)) && !r.says(&line(0, FIRST_MIX)),
+        "{}",
+        r.err
+    );
     let r = restore("template", &cards, &["--count", "2"]);
     assert!(r.out.contains(FIRST_MIX) && r.out.contains(SECOND_MIX));
     assert!(!r.err.contains("note: address "), "{}", r.err);
@@ -411,10 +503,22 @@ fn restore_card_of_another_wallet_is_no_reference() {
         let r = restore("template", &cards, &[]);
         assert_eq!(r.code, 0, "{}", r.err);
         assert!(r.out.contains(FIRST_TWO), "{}", r.out);
-        assert!(r.says("note: the keys make wallet 4bb3aabd, and 1 of 2 key cards name it: 1c2f4"), "{}", r.err);
-        assert!(r.says(&names_another("8a9e0", "7cb27ebf", "4bb3aabd")), "{}", r.err);
+        assert!(
+            r.says("note: the keys make wallet 4bb3aabd, and 1 of 2 key cards name it: 1c2f4"),
+            "{}",
+            r.err
+        );
+        assert!(
+            r.says(&names_another("8a9e0", "7cb27ebf", "4bb3aabd")),
+            "{}",
+            r.err
+        );
         assert!(r.unverified() && !r.err.contains('✓'), "{}", r.err);
-        assert!(r.err.contains("wallet-id (completed, not compared): "), "{}", r.err);
+        assert!(
+            r.err.contains("wallet-id (completed, not compared): "),
+            "{}",
+            r.err
+        );
     }
 }
 
@@ -447,7 +551,10 @@ fn restore_accept_flag() {
             restore("template", &cards, &["--accept-tie-mismatch"]),
             restore("template", &cards, &[]),
         );
-        assert_eq!((with.code, with.out, with.err), (without.code, without.out, without.err));
+        assert_eq!(
+            (with.code, with.out, with.err),
+            (without.code, without.out, without.err)
+        );
     }
 }
 
@@ -457,18 +564,39 @@ fn restore_target_decides_over_ties() {
     let facts = "warning: the keys make wallet 4ecb83de, and no key card names it: 1c2f4 names 4bb3aabd; bddd0 names 7cb27ebf.";
     let r = restore("template", &["C", "D"], &["--search-address", FIRST_MIX]);
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.says(&format!("{facts} Accepted, because this wallet has the address given with --search-address.")), "{}", r.err);
-    assert!(r.err.contains("✓ wallet-id (completed): ") && !r.unverified(), "{}", r.err);
-    let id = r.err.lines().find_map(|l| l.strip_prefix("✓ wallet-id (completed): ")).unwrap().to_string();
+    assert!(
+        r.says(&format!(
+            "{facts} Accepted, because this wallet has the address given with --search-address."
+        )),
+        "{}",
+        r.err
+    );
+    assert!(
+        r.err.contains("✓ wallet-id (completed): ") && !r.unverified(),
+        "{}",
+        r.err
+    );
+    let id = r
+        .err
+        .lines()
+        .find_map(|l| l.strip_prefix("✓ wallet-id (completed): "))
+        .unwrap()
+        .to_string();
     for cards in [["C", "D"], ["@1=C", "@2=D"]] {
         let r = restore("template", &cards, &["--expect-wallet-id", &id]);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(r.says(&format!("{facts} Accepted, because this wallet has the id given with --expect-wallet-id.")), "{}", r.err);
+        assert!(
+            r.says(&format!(
+                "{facts} Accepted, because this wallet has the id given with --expect-wallet-id."
+            )),
+            "{}",
+            r.err
+        );
         assert!(r.err.contains("✓ wallet-id (completed): "), "{}", r.err);
     }
     // A target that does not match is refused as before, whatever the cards name.
     let r = restore("template", &["B", "C"], &["--search-address", FIRST_TWO]);
-    assert_eq!((r.code, r.out.as_str()), (4, ""), "{}", r.err);
+    assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
 }
 
 #[test]
@@ -485,7 +613,11 @@ fn keyed_policy_untied_card() {
         // V7: a card that names others is said, one that names this wallet is not, none is refused.
         let r = restore_with(seed, "keyed", &["@2=C_two"], &[]);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(r.says(&names_another("a4b5d", "4bb3aabd", "7cb27ebf")), "{}", r.err);
+        assert!(
+            r.says(&names_another("a4b5d", "4bb3aabd", "7cb27ebf")),
+            "{}",
+            r.err
+        );
         let r = restore_with(seed, "keyed", &["@2=C"], &[]);
         assert!(r.code == 0 && !r.err.contains("key card"), "{}", r.err);
     }
@@ -496,9 +628,17 @@ fn restore_order_found_by_tie() {
     // A `multi` wallet with the keys in the order A, C, B; the template says nothing of the order.
     let r = restore("template_multi", &["B_acb", "C_acb"], &[]);
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.says("note: the keys make wallet c1571a22, and 2 of 2 key cards name it: 135e1, 8e52b"), "{}", r.err);
+    assert!(
+        r.says("note: the keys make wallet c1571a22, and 2 of 2 key cards name it: 135e1, 8e52b"),
+        "{}",
+        r.err
+    );
     let at = |fp: &str| r.out.find(fp).unwrap();
-    assert!(at("73c5da0a") < at("28645006") && at("28645006") < at("b8688df1"), "{}", r.out);
+    assert!(
+        at("73c5da0a") < at("28645006") && at("28645006") < at("b8688df1"),
+        "{}",
+        r.out
+    );
     // Placed by hand in the other order: refused, and the advice of the refusal works.
     let wrong = restore("template_multi", &["@1=B_acb", "@2=C_acb"], &[]);
     assert_eq!((wrong.code, wrong.out.as_str()), (1, ""), "{}", wrong.err);
@@ -516,7 +656,11 @@ fn restore_several_orders_and_none_is_named() {
     let r = restore("template_multi", &["B", "C0"], &["--accept-tie-mismatch"]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
     assert!(r.err.contains(NO_TARGET), "{}", r.err);
-    let r = restore("template_multi", &["@1=B", "@2=C0"], &["--accept-tie-mismatch"]);
+    let r = restore(
+        "template_multi",
+        &["@1=B", "@2=C0"],
+        &["--accept-tie-mismatch"],
+    );
     assert_eq!(r.code, 0, "{}", r.err);
 }
 
@@ -539,7 +683,19 @@ fn restore_too_many_cards() {
     let r = restore("template", &["B", "B0", "C"], &[]);
     assert!(r.err.contains("3 key cards for 2 places"), "{}", r.err);
     let r = restore("template", &["B", "B", "C"], &[]);
-    assert!(r.err.contains("duplicate cosigner keys"), "{}", r.err);
+    assert!(
+        r.says("error: key card 8a9e0 (names 7cb27ebf) was given twice: give each key card once."),
+        "{}",
+        r.err
+    );
+    let r = restore("template", &["B", "B_two", "A_both", "C"], &[]);
+    assert!(
+        r.err.contains("holds the key that your seed gives"),
+        "{}",
+        r.err
+    );
+    let r = restore("template", &["A_other_key", "D", "A"], &[]);
+    assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
     let r = restore("template", &["D", "C", "B", "A_other_key"], &[]);
     assert!(r.err.contains("4 key cards for 2 places"), "{}", r.err);
 }
@@ -548,11 +704,18 @@ fn restore_too_many_cards() {
 fn restore_missing_card_two_wallets() {
     let r = restore("template_4", &["C", "D"], &[]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
-    let note = r.err.find("note: key cards 1c2f4 and bddd0 name different wallets").expect("N1");
+    let note = r
+        .err
+        .find("note: key cards 1c2f4 and bddd0 name different wallets")
+        .expect("N1");
     assert!(r.err.find("not enough keys").expect("today's refusal") > note);
     for cards in [["B", "C"], ["B", "D0"], ["A_both", "D"]] {
         let r = restore("template_4", &cards, &[]);
-        assert!(r.code != 0 && !r.err.contains("name different wallets"), "{}", r.err);
+        assert!(
+            r.code != 0 && !r.err.contains("name different wallets"),
+            "{}",
+            r.err
+        );
     }
 }
 
@@ -560,14 +723,24 @@ fn restore_missing_card_two_wallets() {
 fn restore_one_card_one_place() {
     let r = restore("template_wpkh", &["A84"], &[]);
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.says("note: the key makes wallet cdd1a3e4, and the key card names it: a4ef0"), "{}", r.err);
+    assert!(
+        r.says("note: the key makes wallet cdd1a3e4, and the key card names it: a4ef0"),
+        "{}",
+        r.err
+    );
     let r = restore("template_wpkh", &["A84_0"], &[]);
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(r.says("warning: the key card names no wallet, so nothing shows that it belongs to this policy. Compare the first two addresses with ones you know before you trust it."), "{}", r.err);
-    assert!(r.err.contains("note: address 1 (chain 0, index 1) is tb1qd7spv5q28348xl4myc8zmh983w5jx32cjhkn97"), "{}", r.err);
+    assert!(
+        r.err.contains(
+            "note: address 1 (chain 0, index 1) is tb1qd7spv5q28348xl4myc8zmh983w5jx32cjhkn97"
+        ),
+        "{}",
+        r.err
+    );
     let r = restore("template_wpkh", &["A84_other"], &[]);
     assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
-    assert!(r.says(&format!("error: the key makes wallet cdd1a3e4, and the key card does not name it: 0e7e0 names 072d124e. {V2_END}")), "{}", r.err);
+    assert!(r.says(&format!("error: the keys make wallet cdd1a3e4, and no key card names it: 0e7e0 names 072d124e. {V2_END}")), "{}", r.err);
     let r = restore("template_wpkh", &["A84_other"], &["--accept-tie-mismatch"]);
     assert_eq!(r.code, 0, "{}", r.err);
 }
@@ -588,7 +761,9 @@ fn no_checked_word_for_untied() {
         let lines: Vec<String> = format!("{}{}", r.out, r.err)
             .lines()
             .filter(|l| {
-                ["key card", "wallet_tie", "wallet tie", "not compared"].iter().any(|w| l.contains(w))
+                ["key card", "wallet_tie", "wallet tie", "not compared"]
+                    .iter()
+                    .any(|w| l.contains(w))
             })
             .map(str::to_string)
             .collect();
@@ -598,7 +773,14 @@ fn no_checked_word_for_untied() {
     for line in said {
         // T2's own text for one card: "nothing shows that it belongs to this policy".
         let line = line.replace("nothing shows that it belongs to this policy", "");
-        for word in ["checked", "confirmed", "matches", "verified", "belongs to this", "✓"] {
+        for word in [
+            "checked",
+            "confirmed",
+            "matches",
+            "verified",
+            "belongs to this",
+            "✓",
+        ] {
             assert!(!line.contains(word), "{word}: {line}");
         }
     }
@@ -616,7 +798,11 @@ fn inspect_and_word_card_count_the_ties() {
         }
         let r = mnemonic(&args);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(r.out.lines().any(|l| l == format!("wallet_tie_count: {n}")), "{}", r.out);
+        assert!(
+            r.out.lines().any(|l| l == format!("wallet_tie_count: {n}")),
+            "{}",
+            r.out
+        );
         args.push("--json");
         assert_eq!(json(&mnemonic(&args))["wallet_tie_count"], n);
     }
@@ -636,13 +822,26 @@ fn restore_refuses_a_card_of_version_0() {
     }
     let r = mnemonic(&args);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
-    assert!(r.err.contains("mk1 version 0 is not one this release reads (it reads 1)"), "{}", r.err);
+    assert!(
+        r.err
+            .contains("mk1 version 0 is not one this release reads (it reads 1)"),
+        "{}",
+        r.err
+    );
 }
 
 #[test]
 fn convert_to_mk1_names_the_commands_that_make_cards() {
     let from = format!("xpub={}", strings("tpub_A")[0]);
-    let r = mnemonic(&["convert", "--from", &from, "--to", "mk1", "--network", "signet"]);
+    let r = mnemonic(&[
+        "convert",
+        "--from",
+        &from,
+        "--to",
+        "mk1",
+        "--network",
+        "signet",
+    ]);
     assert_eq!((r.code, r.out.as_str()), (2, ""), "{}", r.err);
     assert!(r.err.contains("--to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with mnemonic bundle"), "{}", r.err);
 }

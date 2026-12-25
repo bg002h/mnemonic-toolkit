@@ -129,7 +129,7 @@ fn template_md1_keeps_the_path_of_another_account() {
 // ============================================================================
 
 #[test]
-fn template_md1_is_keyless_and_binds_on_template_id() {
+fn template_md1_is_keyless_and_its_key_card_names_the_wallet() {
     let (out, _) = template_bundle("bip84", PHRASE_A, "0");
     let md1 = md1_lines(&out);
     let md1_refs: Vec<&str> = md1.iter().map(|s| s.as_str()).collect();
@@ -150,17 +150,18 @@ fn template_md1_is_keyless_and_binds_on_template_id() {
         "template md1 tree is canonical-origin elidable"
     );
 
-    let tmpl_id = md_codec::compute_wallet_descriptor_template_id(&desc).unwrap();
-    let expected_stub = &tmpl_id.as_bytes()[..4];
-
-    // The mk1 card carries the template-id stub (decode the mk1 independently).
+    // The key card names the wallet that the template makes with its key, worked
+    // out here from the two cards alone.
     let mk1 = mk1_lines(&out);
     let mk1_refs: Vec<&str> = mk1.iter().map(|s| s.as_str()).collect();
     let card = mk_codec::decode(&mk1_refs).expect("mk1 decodes");
-    assert!(
-        card.policy_id_stubs.iter().any(|s| s == expected_stub),
-        "mk1 stub must root on the WalletDescriptorTemplateId, not WalletPolicyId"
-    );
+    let mut key = [0u8; 65];
+    key[..32].copy_from_slice(card.xpub.chain_code.as_ref());
+    key[32..].copy_from_slice(&card.xpub.public_key.serialize());
+    let mut keyed = desc.clone();
+    keyed.tlv.pubkeys = Some(vec![(0, key)]);
+    let tie = md_codec::compute_wallet_tie(&keyed).unwrap();
+    assert_eq!(card.wallet_ties, [tie]);
 }
 
 #[test]

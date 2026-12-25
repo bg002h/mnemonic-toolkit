@@ -292,9 +292,9 @@ fn passphrase_of_xpub_mk1_target_intake() {
     // BIP-84 mainnet account-0 origin path.
     let origin_path = DerivationPath::from_str("m/84'/0'/0'").unwrap();
     // Origin fingerprint: None is fine — toolkit's mk1 intake walks the
-    // decoded xpub bytes directly, not the fingerprint. mk-codec encoder
-    // requires non-empty `policy_id_stubs`; supply a single dummy stub.
-    let card = mk_codec::KeyCard::new(vec![[0u8; 4]], None, origin_path, xpub);
+    // decoded xpub bytes directly, not the fingerprint, and
+    // the wallet that the card names does not matter: this one names none.
+    let card = mk_codec::KeyCard::new(vec![], None, origin_path, xpub);
     let chunks = mk_codec::encode(&card).expect("mk_codec::encode");
     let mk1 = chunks.join(" ");
 

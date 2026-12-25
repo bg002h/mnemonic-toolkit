@@ -76,7 +76,7 @@ fn cell_16_mk1_and_md1_text_form_structures() {
         .assert()
         .code(0)
         .stdout(predicate::str::contains("kind: mk1"))
-        .stdout(predicate::str::contains("policy_id_stub_count:"))
+        .stdout(predicate::str::contains("wallet_tie_count:"))
         .stdout(predicate::str::contains("origin_fingerprint:"))
         .stdout(predicate::str::contains("origin_path: m/84'/0'/0'"))
         .stdout(predicate::str::contains("xpub: xpub"));

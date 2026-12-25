@@ -244,25 +244,40 @@ impl VerifyCheck {
         self.passed && reason.starts_with("skipped: ")
     }
 
+    /// A row `mk1_wallet_tie` on a tie that was not compared.
+    /// SPEC_mk1_optional_wallet_tie 5.5 gives it its own form: `skipped` for `not
+    /// checked`, since no text of a card that names no wallet may hold the word
+    /// "checked", and `"passed": true` in the JSON. The last line of the run
+    /// counts such rows.
+    fn is_skipped_tie(&self) -> bool {
+        crate::wallet_tie::is_skipped_tie(self)
+    }
+
     /// What the check answered: nothing when it did not run.
     fn answer(&self) -> Option<bool> {
-        (!self.is_skipped()).then_some(self.passed)
+        (!self.is_skipped() || self.is_skipped_tie()).then_some(self.passed)
     }
 
     /// The row in the JSON of the template modes, which leaves the compared
     /// strings out.
     pub fn short_json(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut row = serde_json::json!({
             "name": self.name,
             "passed": self.answer(),
             "status": self.status(),
             "detail": self.detail,
-        })
+        });
+        if self.is_skipped_tie() {
+            row["decode_error"] = self.decode_error.as_deref().into();
+        }
+        row
     }
 
-    /// `ok`, `fail`, or `not checked` for a check that did not run.
+    /// `ok`, `fail`, or `not checked` for a check that did not run (`skipped` in
+    /// the rows on wallet ties).
     pub fn status(&self) -> &'static str {
         match (self.is_skipped(), self.passed) {
+            (true, _) if self.is_skipped_tie() => "skipped",
             (true, _) => "not checked",
             (false, true) => "ok",
             (false, false) => "fail",
@@ -273,6 +288,7 @@ impl VerifyCheck {
     pub fn line(&self) -> String {
         let detail = self.detail.strip_prefix("skipped: ");
         match (self.is_skipped(), detail.unwrap_or(&self.detail)) {
+            (true, why) if self.is_skipped_tie() => format!("{}: skipped {why}", self.name),
             (true, why) => format!("{}: not checked: {why}", self.name),
             (false, "") => format!("{}: {}", self.name, self.status()),
             (false, _) => format!("{}: {} {}", self.name, self.status(), self.detail),
@@ -322,6 +338,8 @@ pub struct BundleInputForCard {
     pub privacy_preserving: bool,
     pub per_slot: Vec<SlotCardBlock>,
     pub md1_chunk_set_id: String,
+    /// The ties on the key cards, as text; `none` for cards that name no wallet.
+    pub wallet_tie: String,
 }
 
 #[derive(Debug, Clone)]
@@ -334,9 +352,9 @@ pub enum TemplateOrDescriptor {
 #[derive(Debug, Clone)]
 pub struct SlotCardBlock {
     pub index: u8,
-    /// 4-hex chunk_set_id derived from policy_id_stub (None for watch-only).
+    /// The set id of this slot's key card, 5 hex characters (None for watch-only).
     pub ms1_card_id: Option<String>,
-    /// 4-hex chunk_set_id for mk1.
+    /// The set id of this slot's key card, 5 hex characters.
     pub mk1_card_id: String,
     /// Master fingerprint (None under privacy_preserving).
     pub fingerprint: Option<String>,
@@ -440,6 +458,7 @@ pub fn engraving_card_unified(input: &BundleInputForCard) -> String {
 
     // 5. md1 reference line.
     s.push_str(&format!("# md1: {}\n", input.md1_chunk_set_id));
+    s.push_str(&format!("# wallet tie: {}\n", input.wallet_tie));
 
     // 6. Recovery hint line (multisig only; FIX-V7 ruling 1).
     if input.n > 1 {
@@ -520,6 +539,7 @@ mod tests {
             privacy_preserving: false,
             per_slot: vec![slot_block(0, true, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# === Wallet bundle: bip84, mainnet ===\n"));
@@ -546,6 +566,7 @@ mod tests {
             privacy_preserving: false,
             per_slot: vec![slot_block(0, false, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# ms1: (omitted; watch-only)\n"));
@@ -569,6 +590,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "9999".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# Threshold: 2 of 3\n"));
@@ -604,6 +626,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "9999".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(!card.contains("# Threshold:"), "{card}");
@@ -630,6 +653,7 @@ mod tests {
                 slot_block(1, false, None, Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "abcd".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("anon @ m/48'/0'/0'/2'"));
@@ -653,6 +677,7 @@ mod tests {
                 .map(|i| slot_block(i, false, Some("ffffffff"), Some("m/48'/0'/0'/2'")))
                 .collect(),
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         // Long descriptor renders truncated with chars-total annotation.
@@ -730,6 +755,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/86'/0'/0'")),
             ],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("HARDWARE WALLET CAVEAT"));

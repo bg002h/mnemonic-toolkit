@@ -2,9 +2,8 @@
 //!
 //! Compares stdout byte-exactly against pinned fixtures in
 //! `tests/vectors/v0_1/{template}-{network}.txt`. Byte-determinism is
-//! guaranteed by `synthesize::derive_mk1_chunk_set_id` deriving the mk1
-//! `chunk_set_id` from the policy_id_stub (mirrors md-codec's deterministic
-//! CSI derivation).
+//! guaranteed by `mk_codec::encode`, which derives the set id of a card from its
+//! content.
 
 use assert_cmd::Command;
 

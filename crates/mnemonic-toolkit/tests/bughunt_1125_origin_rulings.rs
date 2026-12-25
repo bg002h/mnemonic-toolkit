@@ -1559,7 +1559,7 @@ fn rulings2_fable_n3_no_found_path_warning_before_a_refusal_about_another_key() 
 /// The mk1 strings of a card exactly as `mk_codec::encode` frames them, without
 /// mk-codec 0.6.0's key-origin checks: a holder's card minted before 0.6.0.
 fn legacy_mk1_strings(card: &mk_codec::KeyCard) -> Vec<String> {
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::header::StringLayerHeader;
     use mk_codec::string_layer::{
         bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
     };
@@ -1571,7 +1571,7 @@ fn legacy_mk1_strings(card: &mk_codec::KeyCard) -> Vec<String> {
     };
     if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: mk_codec::WIRE_VERSION,
         };
         return vec![frame(header, &bytes)];
     }

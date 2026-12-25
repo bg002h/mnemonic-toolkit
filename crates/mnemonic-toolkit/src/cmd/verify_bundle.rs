@@ -1016,7 +1016,13 @@ pub fn run<W: Write, E: Write>(
         for c in &checks {
             writeln!(stdout, "{}", c.line()).map_err(ToolkitError::Io)?;
         }
-        writeln!(stdout, "result: {}", result).map_err(ToolkitError::Io)?;
+        writeln!(
+            stdout,
+            "result: {}{}",
+            result,
+            not_compared(result, &checks)
+        )
+        .map_err(ToolkitError::Io)?;
     }
     emit_tx_v(tx_v, args, stderr);
     if partial {
@@ -1247,6 +1253,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
         args.privacy_preserving,
         args.language.unwrap_or_default().into(),
         crate::synthesize::Md1Form::Template,
+        crate::wallet_tie::CardTie::None,
     )?;
     // Compare by CONTENT-ID, not raw strings: a non-chunked supplied md1 can never
     // string-equal the chunk-form synthesized expected, yet decodes to the SAME
@@ -1279,20 +1286,8 @@ fn verify_singlesig_template<W: Write, E: Write>(
         md_codec::compute_md1_encoding_id(d)? == md_codec::compute_md1_encoding_id(&d_expected)?;
     // The key card by what it decodes to, too: capitals and the order of the
     // strings do not make another card.
-    let mk1_match = match &expected.mk1 {
-        crate::format::MkField::Single(chunks) => {
-            let supplied: Vec<&str> = args.mk1.iter().map(String::as_str).collect();
-            let want: Vec<&str> = chunks.iter().map(String::as_str).collect();
-            match (
-                crate::repair::decode_mk1(&supplied),
-                mk_codec::decode(&want),
-            ) {
-                (Ok(card), Ok(want)) => card == want,
-                _ => false,
-            }
-        }
-        crate::format::MkField::Multi(_) => false,
-    };
+    let supplied_mk1: Vec<&str> = args.mk1.iter().map(String::as_str).collect();
+    let key_card = crate::repair::decode_mk1(&supplied_mk1);
     let mut checks: Vec<VerifyCheck> = Vec::new();
     // FIX #37: a supplied --ms1 is checked against the canonical seed slot's
     // card (`resolved`, which carries the entropy even under --origin).
@@ -1306,6 +1301,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
             args.privacy_preserving,
             args.language.unwrap_or_default().into(),
             crate::synthesize::Md1Form::Template,
+            crate::wallet_tie::CardTie::None,
         )?;
         let expected_ms1 = expected_seed.ms1.first().map(String::as_str).unwrap_or("");
         for (k, card) in args.ms1.iter().enumerate() {
@@ -1362,17 +1358,35 @@ fn verify_singlesig_template<W: Write, E: Write>(
             ..Default::default()
         });
     }
-    checks.push(VerifyCheck {
-        name: "mk1_template_stub_bind".into(),
-        failure: FailClass::No,
-        passed: mk1_match,
-        detail: if mk1_match {
-            "supplied mk1 binds via the template-id stub".into()
-        } else {
-            "supplied mk1 does NOT bind via the template-id stub (card mismatch or policy/template cross-mix)".into()
-        },
-        ..Default::default()
-    });
+    match &key_card {
+        Ok(card) => {
+            // The key, its fingerprint and its path: the tie of the card says
+            // nothing of them, and an untied card has none.
+            let crate::format::MkField::Single(chunks) = &expected.mk1 else {
+                return Err(ToolkitError::Internal(
+                    "verify-bundle: a wallet of one key has several key cards".into(),
+                ));
+            };
+            let chunks: Vec<&str> = chunks.iter().map(String::as_str).collect();
+            checks.extend(key_card_rows(&mk_codec::decode(&chunks)?, card));
+            let wallet = crate::synthesize::keyed_singlesig_descriptor(template, slot);
+            checks.extend(crate::wallet_tie::bundle_rows(
+                md_codec::compute_wallet_tie(&wallet),
+                &[(None, Ok(card))],
+            ));
+        }
+        Err(e) => {
+            let e = crate::friendly::friendly_mk_codec(e);
+            checks.push(VerifyCheck {
+                name: "mk1_decode".into(),
+                failure: FailClass::No,
+                passed: false,
+                detail: e.clone(),
+                decode_error: Some(e),
+                ..Default::default()
+            });
+        }
+    }
 
     // (3) Recompose the concrete watch-only wallet.
     let descriptor = crate::wallet_export::build_descriptor_string(
@@ -1446,7 +1460,12 @@ fn verify_singlesig_template<W: Write, E: Write>(
         if any_fail {
             writeln!(stdout, "mismatch").map_err(ToolkitError::Io)?;
         } else {
-            writeln!(stdout, "OK (single-sig template recomposed)").map_err(ToolkitError::Io)?;
+            writeln!(
+                stdout,
+                "OK (single-sig template recomposed){}",
+                crate::wallet_tie::not_compared(&checks)
+            )
+            .map_err(ToolkitError::Io)?;
             writeln!(stdout, "wallet type: {}", template.human_name()).map_err(ToolkitError::Io)?;
             writeln!(stdout, "descriptor:  {descriptor}").map_err(ToolkitError::Io)?;
             writeln!(stdout, "first recv:  {first_recv}").map_err(ToolkitError::Io)?;
@@ -1455,6 +1474,57 @@ fn verify_singlesig_template<W: Write, E: Write>(
 
     emit_tx_v(tx_v, args, stderr);
     Ok(verdict_exit_code(&checks, false))
+}
+
+/// What a last line `result: ok` adds when a key card's tie was not compared.
+fn not_compared(result: &str, checks: &[VerifyCheck]) -> String {
+    match result {
+        "ok" => crate::wallet_tie::not_compared(checks),
+        _ => String::new(),
+    }
+}
+
+/// The key, fingerprint and path of a key card against the expected ones.
+fn key_card_rows(want: &mk_codec::KeyCard, card: &mk_codec::KeyCard) -> [VerifyCheck; 3] {
+    let row = |name: &str, what: &str, want: String, got: String| {
+        let passed = want == got;
+        let fits = if passed { "matches" } else { "does not match" };
+        VerifyCheck {
+            name: name.into(),
+            failure: FailClass::No,
+            passed,
+            detail: format!("{what} {fits}"),
+            diff_byte_offset: (!passed).then(|| VerifyCheck::diff_offset(&want, &got)),
+            expected: (!passed).then_some(want),
+            actual: (!passed).then_some(got),
+            ..Default::default()
+        }
+    };
+    let fingerprint = |c: &mk_codec::KeyCard| {
+        c.origin_fingerprint
+            .map(|f| f.to_string())
+            .unwrap_or_default()
+    };
+    [
+        row(
+            "mk1_xpub_match",
+            "xpub",
+            want.xpub.to_string(),
+            card.xpub.to_string(),
+        ),
+        row(
+            "mk1_fingerprint_match",
+            "fingerprint",
+            fingerprint(want),
+            fingerprint(card),
+        ),
+        row(
+            "mk1_path_match",
+            "path",
+            want.origin_path.to_string(),
+            card.origin_path.to_string(),
+        ),
+    ]
 }
 
 /// `--from`, `--cosigner` and `--origin` complete a card without keys. Beside a
@@ -1497,13 +1567,12 @@ fn refuse_completion_flags(args: &VerifyBundleArgs) -> Result<(), ToolkitError> 
 ///     per-slot origin BUILD → the floors → the search → the unique key→slot
 ///     assignment + a fresh, fully-keyed descriptor (NEVER the carried
 ///     `path_decl` — the C1 invariant);
-///  3. assert the card↔template-id BINDING:
+///  3. compare the cards with the recomposed wallet:
 ///     - `md1_template_match`: the supplied keyless `--md1`'s
 ///       `WalletDescriptorTemplateId` (key-invariant) equals the completed
 ///       wallet's — i.e. the engraved md1 IS this wallet's template;
-///     - `mk1_template_stub_bind`: each supplied `--mk1[slot]` template STUB
-///       card's `chunk_set_id` equals
-///       `derive_mk1_chunk_set_id_for_slot(template_id_stub, slot)`;
+///     - `mk1_wallet_tie[slot]`: what each supplied `--mk1` card names, the
+///       wallet's own tie, another, or none;
 ///  4. recompose the watch-only wallet (descriptor + first receive) via the
 ///     IDENTICAL engine restore emits with (funds-safety parity);
 ///  5. surface the completed `WalletPolicyId` + first address as a `VerifyCheck`.
@@ -1604,6 +1673,9 @@ fn verify_multisig_template<W: Write, E: Write>(
         // verify-bundle has no --recalibrate-threads flag: it reuses whatever
         // `restore` measured, and never re-measures on a verification path.
         recalibrate_threads: false,
+        // The row `mk1_wallet_tie` compares the cards of the bundle (--mk1).
+        use_wallet_ties: false,
+        accept_tie_mismatch: false,
     };
     // SPEC §5: verify-bundle sets `allow_enumerate: false`, so the engine cannot
     // return a candidate LIST here. The match is defensive rather than
@@ -1623,8 +1695,7 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     };
 
-    // (3) Binding: the supplied md1 + mk1 STUB cards bind to the recomposed
-    // wallet's key-invariant `WalletDescriptorTemplateId`.
+    // (3) The supplied md1 is the recomposed wallet's key-invariant template.
     let completed_template_id = md_codec::compute_wallet_descriptor_template_id(&outcome.completed)
         .map_err(ToolkitError::from)?;
     let supplied_template_id =
@@ -1644,27 +1715,8 @@ fn verify_multisig_template<W: Write, E: Write>(
         ..Default::default()
     });
 
-    // `mk1_template_stub_bind`: the supplied --mk1 template stubs' chunk_set_ids
-    // must equal `derive_mk1_chunk_set_id_for_slot(template_stub, slot)` for the
-    // recomposed wallet's template-id. The stubs are slot-indexed; group them by
-    // their declared csi (each cosigner's chunks share one csi), then check the
-    // SET of csis equals the expected per-slot set. Empty --mk1 → not checked.
-    let mk1_bind =
-        check_mk1_template_stubs(&args.mk1, completed_template_id.as_bytes(), d.n as usize);
-    if let Some(bind) = mk1_bind {
-        let (passed, detail) = match bind {
-            StubBind::Bound => (true, "supplied mk1 template stub(s) bind via the template-id stub"),
-            StubBind::NotBound => (false, "supplied mk1 stub(s) do NOT bind via the template-id stub (card mismatch or policy/template cross-mix)"),
-            StubBind::Unreadable => (false, "supplied mk1 stub(s) do NOT bind via the template-id stub: an --mk1 value has no readable chunk_set_id (damaged card or not a template stub)"),
-        };
-        checks.push(VerifyCheck {
-            name: "mk1_template_stub_bind".into(),
-            failure: FailClass::No,
-            passed,
-            detail: detail.into(),
-            ..Default::default()
-        });
-    }
+    // The rows on the key cards' ties go here, once the cards have their slots.
+    let tie_rows_at = checks.len();
 
     // (4) Recompose the watch-only wallet via the IDENTICAL restore engine.
     let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
@@ -1732,9 +1784,7 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
-    // The stubs above name the template only, which another account or another
-    // wallet of the same shape shares: each --mk1 card must also hold one of the
-    // completed wallet's keys.
+    // Each --mk1 card must hold one of the completed wallet's keys.
     // The path and fingerprint are the placed key's, or, for a key given as a
     // bare xpub, the ones --md1 declares for the slot (a slot with no path lies
     // at the script's standard path).
@@ -1743,6 +1793,7 @@ fn verify_multisig_template<W: Write, E: Write>(
     let declared_fps = crate::cmd::restore::card_fingerprints(d);
     let mut card_of_slot: Vec<Option<usize>> = vec![None; outcome.assignment.len()];
     let groups = mk1_card_groups(&args.mk1);
+    let mut placed: Vec<(usize, mk_codec::KeyCard)> = Vec::new();
     for (k, group) in groups.iter().enumerate() {
         let mut fail = |name: &str, detail: String| {
             checks.push(VerifyCheck {
@@ -1836,7 +1887,17 @@ fn verify_multisig_template<W: Write, E: Write>(
                 );
             }
         }
+        placed.push((slot, card));
     }
+    placed.sort_by_key(|(slot, _)| *slot);
+    let tie_rows = crate::wallet_tie::bundle_rows(
+        md_codec::compute_wallet_tie(&outcome.completed),
+        &placed
+            .iter()
+            .map(|(slot, card)| (Some(*slot), Ok(card)))
+            .collect::<Vec<_>>(),
+    );
+    checks.splice(tie_rows_at..tie_rows_at, tie_rows);
     if !groups.is_empty() {
         for (slot, _) in card_of_slot.iter().enumerate().filter(|(_, c)| c.is_none()) {
             checks.push(VerifyCheck {
@@ -1873,7 +1934,12 @@ fn verify_multisig_template<W: Write, E: Write>(
         if any_fail {
             writeln!(stdout, "mismatch").map_err(ToolkitError::Io)?;
         } else {
-            writeln!(stdout, "OK (multisig template recomposed)").map_err(ToolkitError::Io)?;
+            writeln!(
+                stdout,
+                "OK (multisig template recomposed){}",
+                crate::wallet_tie::not_compared(&checks)
+            )
+            .map_err(ToolkitError::Io)?;
             writeln!(stdout, "wallet-policy-id: {completed_id_hex}").map_err(ToolkitError::Io)?;
             writeln!(stdout, "descriptor:  {descriptor}").map_err(ToolkitError::Io)?;
             writeln!(stdout, "first recv:  {first_recv}").map_err(ToolkitError::Io)?;
@@ -1886,51 +1952,6 @@ fn verify_multisig_template<W: Write, E: Write>(
 
     emit_tx_v(tx_v, args, stderr);
     Ok(verdict_exit_code(&checks, false))
-}
-
-/// `mk1_template_stub_bind`: validate the supplied `--mk1` TEMPLATE stub cards
-/// bind to `template_id` (the recomposed wallet's `WalletDescriptorTemplateId`).
-/// Each cosigner's mk1 chunks declare a `chunk_set_id`; for slot `i` the expected
-/// csi is `derive_mk1_chunk_set_id_for_slot(template_id[0..4], i)`. The supplied
-/// stubs are slot-ordered, so the SET of supplied csis must equal the expected
-/// per-slot set `{ csi(i) : i in 0..n }`. Returns `None` when no `--mk1` is
-/// supplied (the check is skipped — completion still gates funds-safety).
-enum StubBind {
-    Bound,
-    NotBound,
-    Unreadable,
-}
-
-fn check_mk1_template_stubs(mk1: &[String], template_id: &[u8], n: usize) -> Option<StubBind> {
-    if mk1.is_empty() {
-        return None;
-    }
-    let stub: [u8; 4] = [
-        template_id[0],
-        template_id[1],
-        template_id[2],
-        template_id[3],
-    ];
-    let expected: std::collections::BTreeSet<u32> = (0..n as u32)
-        .map(|i| crate::synthesize::derive_mk1_chunk_set_id_for_slot(&stub, i))
-        .collect();
-    // FIX #52: a card whose chunk_set_id cannot be read fails the check.
-    let mut supplied: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-    for s in mk1 {
-        match chunk_set_id_extract(s) {
-            Some(c) => {
-                supplied.insert(c);
-            }
-            None => return Some(StubBind::Unreadable),
-        }
-    }
-    // Every supplied stub csi must be one of the expected per-slot csis, and the
-    // supplied set must cover all n slots (one stub per cosigner).
-    Some(if supplied == expected {
-        StubBind::Bound
-    } else {
-        StubBind::NotBound
-    })
 }
 
 fn run_full<W: Write, E: Write>(
@@ -1965,6 +1986,7 @@ fn run_full<W: Write, E: Write>(
         args.privacy_preserving,
         args.language.unwrap_or_default().into(),
         crate::synthesize::Md1Form::Policy,
+        crate::wallet_tie::CardTie::None,
     )?;
     let supplied = SuppliedCards {
         ms1: &args.ms1,
@@ -2065,6 +2087,7 @@ fn run_watch_only<W: Write, E: Write>(
         args.privacy_preserving,
         args.language.unwrap_or_default().into(),
         crate::synthesize::Md1Form::Policy,
+        crate::wallet_tie::CardTie::None,
     )?;
     let supplied = SuppliedCards {
         ms1: &args.ms1,
@@ -2086,12 +2109,12 @@ fn run_watch_only<W: Write, E: Write>(
 
 /// Multisig verify-bundle entry. Synthesizes the expected Bundle (full or
 /// watch-only) and dispatches to `emit_verify_checks(... is_multisig: true)`,
-/// which emits `4 + 7N` rows (SPEC §5.7 and `mk1_wallet_match`) in this order:
+/// which emits `4 + 7N` rows (SPEC §5.7 and `mk1_wallet_tie`) in this order:
 ///
 ///   For each cosigner i ∈ 0..N (interleaved by slot):
 ///     ms1_decode[i], ms1_entropy_match[i],
 ///     mk1_decode[i], mk1_xpub_match[i],
-///     mk1_fingerprint_match[i], mk1_path_match[i], mk1_wallet_match[i].
+///     mk1_fingerprint_match[i], mk1_path_match[i], mk1_wallet_tie[i].
 ///   Then 4 shared md1 checks:
 ///     md1_decode, md1_wallet_policy, md1_xpub_match, md1_origin_match.
 ///
@@ -2172,6 +2195,7 @@ fn run_multisig<W: Write, E: Write>(
         args.privacy_preserving,
         args.language.unwrap_or_default().into(),
         crate::synthesize::Md1Form::Policy,
+        crate::wallet_tie::CardTie::None,
     )?;
     let _ = n;
 
@@ -2787,7 +2811,13 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         for c in &checks {
             writeln!(stdout, "{}", c.line()).map_err(ToolkitError::Io)?;
         }
-        writeln!(stdout, "result: {}", result_str).map_err(ToolkitError::Io)?;
+        writeln!(
+            stdout,
+            "result: {}{}",
+            result_str,
+            not_compared(result_str, &checks)
+        )
+        .map_err(ToolkitError::Io)?;
     }
     emit_tx_v(tx_v, args, stderr);
     if partial {
@@ -3261,68 +3291,15 @@ fn ms1_match_words(supplied: &str, expected: &str) -> &'static str {
     }
 }
 
-/// The rows that compare a decoded key card, in their order.
-const MK1_COMPARISONS: [&str; 4] = [
-    "mk1_xpub_match",
-    "mk1_fingerprint_match",
-    "mk1_path_match",
-    "mk1_wallet_match",
-];
+/// The rows that compare a decoded key card, in their order. The row
+/// `mk1_wallet_tie` follows them.
+const MK1_COMPARISONS: [&str; 3] = ["mk1_xpub_match", "mk1_fingerprint_match", "mk1_path_match"];
 
-/// `mk1_wallet_match`: the wallet a key card names (its policy id stubs)
-/// against this run's. The same key can stand in two wallets, and only this
-/// tells their cards apart. The supplied `md1` counts beside the expected card:
-/// a wallet card may leave a path or fingerprint out, which changes its id, and
-/// its key cards name that id, or its template's.
-fn key_card_wallet_row(
-    name: String,
-    card: &mk_codec::KeyCard,
-    expected: &mk_codec::KeyCard,
-    md1: Option<&md_codec::Descriptor>,
-) -> VerifyCheck {
-    let mut known = expected.policy_id_stubs.clone();
-    if let Some(d) = md1 {
-        known.extend(crate::cmd::bundle::bundle_binding_stub(d));
-        if let Ok(id) = md_codec::compute_wallet_descriptor_template_id(d) {
-            let b = id.as_bytes();
-            known.push([b[0], b[1], b[2], b[3]]);
-        }
-    }
-    let row = VerifyCheck {
-        name,
-        failure: FailClass::No,
-        ..Default::default()
-    };
-    if card.policy_id_stubs.iter().any(|s| known.contains(s)) {
-        return VerifyCheck {
-            passed: true,
-            detail: "the key card (mk1) names this wallet".into(),
-            ..row
-        };
-    }
-    if md1.is_none() {
-        let why = "skipped: the md1 that this key card names could not be read";
-        return VerifyCheck {
-            passed: true,
-            detail: why.into(),
-            decode_error: Some(why.into()),
-            ..row
-        };
-    }
-    let ids = |stubs: &[[u8; 4]]| {
-        let ids: Vec<String> = stubs.iter().map(hex::encode).collect();
-        ids.join(", ")
-    };
-    VerifyCheck {
-        passed: false,
-        detail: "the key card (mk1) names another wallet, so it is not a card of this backup, \
-                 even if its key is right. Look for this wallet's own key card, or make the cards \
-                 again"
-            .into(),
-        expected: Some(ids(&expected.policy_id_stubs)),
-        actual: Some(ids(&card.policy_id_stubs)),
-        ..row
-    }
+/// The tie of the wallet that a keyed bundle holds, from its expected md1.
+fn expected_wallet_tie(expected: &Bundle) -> Result<crate::wallet_tie::Tie, md_codec::Error> {
+    let md1: Vec<&str> = expected.md1.iter().map(String::as_str).collect();
+    let wallet = md_codec::chunk::reassemble_with_opts(&md1, md_codec::DecodeOpts::partial())?;
+    md_codec::compute_wallet_tie(&wallet)
 }
 
 /// The supplied key card's path against the path the supplied `md1` states for
@@ -3580,6 +3557,10 @@ pub fn emit_verify_checks_mapped(
                     ..Default::default()
                 });
             }
+            checks.extend(crate::wallet_tie::bundle_rows(
+                expected_wallet_tie(expected),
+                &[(None, Err("skipped: mk1 decode failed".into()))],
+            ));
             // Try md1 anyway for diagnostic completeness.
             emit_md1_checks(
                 expected,
@@ -3704,11 +3685,9 @@ pub fn emit_verify_checks_mapped(
         });
     }
 
-    checks.push(key_card_wallet_row(
-        "mk1_wallet_match".into(),
-        &mk_card,
-        &exp_card,
-        supplied_wallet.as_ref(),
+    checks.extend(crate::wallet_tie::bundle_rows(
+        expected_wallet_tie(expected),
+        &[(None, Ok(&mk_card))],
     ));
 
     // 7+8+9: md1.
@@ -3731,7 +3710,7 @@ pub fn emit_verify_checks_mapped(
 /// md1 checks. For each cosigner i in 0..N:
 ///   ms1_decode[i], ms1_entropy_match[i],
 ///   mk1_decode[i], mk1_xpub_match[i], mk1_fingerprint_match[i], mk1_path_match[i],
-///   mk1_wallet_match[i].
+///   mk1_wallet_tie[i].
 /// Then shared: md1_decode, md1_wallet_policy, md1_xpub_match, md1_origin_match.
 ///
 /// Watch-only / wif slots (where `expected.ms1[i].is_empty()`): the two ms1
@@ -3973,6 +3952,21 @@ fn emit_multisig_checks(
         .map(|(gi, _)| gi)
         .skip(reported)
         .collect();
+
+    let cards: Vec<_> = card_for_cosigner
+        .iter()
+        .enumerate()
+        .map(|(i, card)| {
+            let card = card.as_ref().map(|card| *card);
+            let why = |failure: &MappingFailure| match failure {
+                MappingFailure::NotSupplied => format!("skipped: mk1[{i}] not supplied"),
+                _ => format!("skipped: mk1[{i}] decode failed"),
+            };
+            (Some(i), card.map_err(why))
+        })
+        .collect();
+    let mut tie_rows =
+        crate::wallet_tie::bundle_rows(expected_wallet_tie(expected), &cards).into_iter();
 
     // 7N per-cosigner emission.
     #[allow(clippy::needless_range_loop)]
@@ -4250,14 +4244,6 @@ fn emit_multisig_checks(
                         decode_error: None,
                     });
                 }
-                let mut row = key_card_wallet_row(
-                    format!("mk1_wallet_match[{i}]"),
-                    sup,
-                    exp,
-                    supplied_md_decoded.as_ref().ok(),
-                );
-                row.detail = format!("cosigner[{i}] {}", row.detail);
-                checks.push(row);
             }
             (Err(failure), _) => {
                 // SPEC §5.7 mk1-mapping diagnostic: distinguish three failure modes.
@@ -4319,6 +4305,7 @@ fn emit_multisig_checks(
                 }
             }
         }
+        checks.extend(tie_rows.next());
     }
 
     // 3 shared md1 checks.
@@ -5452,7 +5439,7 @@ mod helper_tests {
         assert_eq!(
             checks.len(),
             11,
-            "single-sig must emit 11 checks: SPEC §5.7 and `mk1_wallet_match`"
+            "single-sig must emit 11 checks: SPEC §5.7 and `mk1_wallet_tie`"
         );
         let names: Vec<&str> = checks.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(
@@ -5464,7 +5451,7 @@ mod helper_tests {
                 "mk1_xpub_match",
                 "mk1_fingerprint_match",
                 "mk1_path_match",
-                "mk1_wallet_match",
+                "mk1_wallet_tie",
                 "md1_decode",
                 "md1_wallet_policy",
                 "md1_xpub_match",
@@ -5656,7 +5643,7 @@ mod helper_tests {
         assert_eq!(
             checks.len(),
             7 * n + 4,
-            "multisig must emit 4+7N checks (N={n}): SPEC §5.7 and `mk1_wallet_match`"
+            "multisig must emit 4+7N checks (N={n}): SPEC §5.7 and `mk1_wallet_tie`"
         );
         let names: Vec<&str> = checks.iter().map(|c| c.name.as_str()).collect();
         // First 7N: per-cosigner [i]-indexed.
@@ -5668,7 +5655,7 @@ mod helper_tests {
             expected_names.push(format!("mk1_xpub_match[{i}]"));
             expected_names.push(format!("mk1_fingerprint_match[{i}]"));
             expected_names.push(format!("mk1_path_match[{i}]"));
-            expected_names.push(format!("mk1_wallet_match[{i}]"));
+            expected_names.push(format!("mk1_wallet_tie[{i}]"));
         }
         // Last 4: shared md1. (Was 3; `md1_origin_match` joined them -- see the
         // sibling test above for why.)
@@ -5793,7 +5780,7 @@ mod helper_tests {
         assert_eq!(
             checks.len(),
             7 * n + 4,
-            "multisig must emit 4+7N checks (N={n}): SPEC §5.7 and `mk1_wallet_match`"
+            "multisig must emit 4+7N checks (N={n}): SPEC §5.7 and `mk1_wallet_tie`"
         );
         // Substantive ms1 happy-path: case 2 (decodes Ok + byte-equal) for both slots.
         for i in 0..n {

@@ -37,6 +37,7 @@ use crate::wallet_export::{
     self, build_descriptor_string, BsmsForm, CheckedDescriptor, EmitInputs, TaprootInternalKey,
     TimestampArg,
 };
+use crate::wallet_tie::{self, NamedCard};
 use miniscript::{translate_hash_clone, Descriptor as MsDescriptor, DescriptorPublicKey};
 
 /// The four single-sig templates restore emits when no `--scheme` is given.
@@ -295,6 +296,13 @@ pub struct RestoreArgs {
     #[arg(long = "out", value_name = "FILE", default_value = "-")]
     pub output: String,
 
+    /// Go on, with a warning, when key cards given with `--cosigner` name a
+    /// wallet and none of them names the one that these keys make. For a wallet
+    /// made after its key cards were cut; compare the first address before you
+    /// trust it.
+    #[arg(long = "accept-tie-mismatch")]
+    pub accept_tie_mismatch: bool,
+
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
     #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
@@ -346,6 +354,8 @@ struct ParsedCosigner {
     header: SuppliedHeader,
     /// The origin an mk1 card records (a non-empty path, and its fingerprint).
     mk1_origin: Option<(DerivationPath, Option<Fingerprint>)>,
+    /// The key card, when the value is one.
+    card: Option<NamedCard>,
 }
 
 /// Group and decode every `--cosigner @N=<mk1|xpub>` (keyed md1). Each key's
@@ -408,6 +418,7 @@ fn parse_positioned_cosigners(
                 source,
                 header,
                 mk1_origin,
+                card: Some(NamedCard::new(&refs, &kc)),
             }
         } else if values.len() == 1 {
             let xpub = Xpub::from_str(&values[0])
@@ -427,6 +438,7 @@ fn parse_positioned_cosigners(
                     parent: xpub.parent_fingerprint,
                 },
                 mk1_origin: None,
+                card: None,
             }
         } else {
             return Err(bad(format!(
@@ -1744,6 +1756,29 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         .map_err(ToolkitError::Io)?;
     }
 
+    // --- The wallet that a key card names (SPEC_mk1_optional_wallet_tie 5.5) -
+    // Beside a key that is not the seed's (`--allow-mismatch`) it says nothing.
+    let card = cosigner.as_ref().and_then(|c| c.card.as_ref());
+    if let Some(card) = card.filter(|_| ref_mismatch.is_none()) {
+        let keyed = crate::synthesize::keyed_singlesig_descriptor(template, &slot);
+        let asked = wallet_tie::Asked {
+            one_key: true,
+            placed: false,
+            accept: args.accept_tie_mismatch,
+            reference: args
+                .expect_wallet_id
+                .is_some()
+                .then_some(wallet_tie::Reference::WalletId),
+        };
+        let (verdict, lines) = wallet_tie::verdict(&keyed, &[card], &asked)?;
+        for line in lines {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+        if verdict == wallet_tie::Verdict::NotKnown {
+            emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
+        }
+    }
+
     // ---- Compose output (text or JSON) -------------------------------------
     let stdout_content: String = if args.json {
         let envelope = json!({
@@ -1820,6 +1855,32 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     Ok(0)
 }
 
+/// The first two addresses, for a warning that asks to compare them: a line for
+/// each that `--count` leaves out of the document.
+fn emit_addresses_not_shown<E: Write>(
+    descriptor: &str,
+    count: u32,
+    network: CliNetwork,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    if count >= 2 {
+        return Ok(());
+    }
+    let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
+        .map_err(|e| bad(format!("completed descriptor parse: {e}")))?;
+    let first =
+        crate::derive_address::derive_receive_addresses(&parsed, 2, network.to_bitcoin_network())?;
+    for (i, address) in first.iter().enumerate().skip(count as usize) {
+        writeln!(
+            stderr,
+            "note: address {i} (chain 0, index {i}) is {address} — compare against your wallet \
+             software before trusting."
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+    Ok(())
+}
+
 // ===========================================================================
 // #28 phase 2 (P3a) — keyless CANONICAL MULTISIG template completion.
 //
@@ -1859,6 +1920,8 @@ pub(crate) struct CandidateKey {
     /// True for an own-seed-derived key (for the "your seed" annotation + the
     /// own-position gate); false for a cosigner mk1/xpub.
     is_own: bool,
+    /// The key card that this key came from (`None`: your seed, a bare xpub).
+    card: Option<NamedCard>,
 }
 
 /// #28 phase 2 — the ARG-STRUCT-NEUTRAL input to the shared multisig-template
@@ -1930,6 +1993,13 @@ pub(crate) struct MultisigCompletionCtx<'a> {
     /// `--recalibrate-threads`: ignore the recorded thread count, measure this
     /// machine, and overwrite `[search]` in `~/.mnemonic/mt.conf`.
     pub recalibrate_threads: bool,
+    /// Whether the wallet that the key cards name counts. `restore` passes
+    /// `true` and says the verdict itself (`tie_verdict`); it is also the search
+    /// target of a run without another. `verify-bundle` passes `false`: its row
+    /// `mk1_wallet_tie` compares the cards of the bundle.
+    pub use_wallet_ties: bool,
+    /// `--accept-tie-mismatch`.
+    pub accept_tie_mismatch: bool,
 }
 
 /// #28 phase 2 — the resolved output of [`complete_multisig_template`]: the
@@ -2040,6 +2110,9 @@ pub(crate) enum CompletionMode {
     /// supplied (it is verified since v0.98.1) but never uniqueness over a
     /// space, because no space was searched.
     Explicit,
+    /// Neither a target nor places: the orders in which the keys fit were tried,
+    /// and the wallet is the one that a key card names, or the only one.
+    WalletTie,
 }
 
 impl CompletionMode {
@@ -2051,7 +2124,9 @@ impl CompletionMode {
                 prefix_bytes,
                 required_bytes,
             } => Some(prefix_bytes >= required_bytes),
-            CompletionMode::AddressSearch | CompletionMode::Explicit => None,
+            CompletionMode::AddressSearch
+            | CompletionMode::Explicit
+            | CompletionMode::WalletTie => None,
         }
     }
 }
@@ -2327,6 +2402,8 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
         // restore MAY enumerate (SPEC §2) — this is the feature.
         allow_enumerate: true,
         recalibrate_threads: args.recalibrate_threads,
+        use_wallet_ties: true,
+        accept_tie_mismatch: args.accept_tie_mismatch,
     };
     match complete_multisig_template(d, &ctx, stderr)? {
         MultisigCompletion::Completed(outcome) => {
@@ -2335,7 +2412,8 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                     writeln!(stderr, "warning: the md1 master fingerprint for @{slot} was not checked. A bare xpub does not supply it.").map_err(ToolkitError::Io)?;
                 }
             }
-            let code = emit_completed_multisig(&outcome, args, network, stdout, stderr)?;
+            let compared = tie_verdict(&outcome, args, network, stderr)?;
+            let code = emit_completed_multisig(&outcome, compared, args, network, stdout, stderr)?;
             let used = card_fingerprints(&outcome.completed);
             let other = card_fingerprints(d)
                 .iter()
@@ -2654,6 +2732,20 @@ pub(crate) fn refuse_unread_flags(
         Some((flag, _)) => Err(usage(format!(
             "{flag} does not apply to a {kind} template md1: {why}; drop {flag}."
         ))),
+        None => Ok(()),
+    }
+}
+
+/// Before the refusal of a slot without a key: two tied cards that have no wallet
+/// in common (SPEC_mk1_optional_wallet_tie 5.4, N1).
+fn note_different_wallets<'a, E: Write>(
+    ctx: &MultisigCompletionCtx,
+    keys: impl Iterator<Item = &'a CandidateKey>,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let cards: Vec<&NamedCard> = keys.filter_map(|k| k.card.as_ref()).collect();
+    match wallet_tie::different_wallets_note(&cards).filter(|_| ctx.use_wallet_ties) {
+        Some(note) => writeln!(stderr, "{note}").map_err(ToolkitError::Io),
         None => Ok(()),
     }
 }
@@ -3065,6 +3157,53 @@ fn seat_around_trunk(
     Some(seated)
 }
 
+/// The seating of keys without places and without an id or address to search
+/// for: the one whose wallet a key card names (V5), or the only wallet that the
+/// keys can make. `None`: the ties decide nothing, and the run needs a target.
+/// `orders` gives every seating that uses each key card, and one more than
+/// `MAX_ORDERS` at most.
+fn by_wallet_tie<E: Write>(
+    pool: &[CandidateKey],
+    orders: &dyn Fn() -> Vec<Vec<usize>>,
+    build: &dyn Fn(&[usize]) -> Result<md_codec::Descriptor, ToolkitError>,
+    accept: bool,
+    stderr: &mut E,
+) -> Result<Option<Vec<usize>>, ToolkitError> {
+    let cards: Vec<&NamedCard> = pool.iter().filter_map(|k| k.card.as_ref()).collect();
+    if cards.is_empty() {
+        return Ok(None);
+    }
+    if wallet_tie::none_is_tied(&cards) {
+        writeln!(stderr, "{}", wallet_tie::NO_CARD_NAMES_ITS_WALLET).map_err(ToolkitError::Io)?;
+        return Ok(None);
+    }
+    let orders = orders();
+    if orders.len() > wallet_tie::MAX_ORDERS {
+        return Ok(None);
+    }
+    let mut wallets: Vec<(wallet_tie::Tie, &Vec<usize>)> = Vec::new();
+    for seating in &orders {
+        let tie = build(seating).map(|d| md_codec::compute_wallet_tie(&d));
+        if let Ok(Ok(tie)) = tie {
+            if wallets.iter().all(|(t, _)| *t != tie) {
+                wallets.push((tie, seating));
+            }
+        }
+    }
+    let named: Vec<&Vec<usize>> = wallets
+        .iter()
+        .filter(|(t, _)| wallet_tie::is_named(*t, &cards))
+        .map(|(_, seating)| *seating)
+        .collect();
+    match (named.as_slice(), wallets.as_slice()) {
+        ([one], _) => Ok(Some(one.to_vec())),
+        // V2 is judged on the one wallet, by the caller.
+        ([], [(_, one)]) => Ok(Some(one.to_vec())),
+        ([], [_, _, ..]) if !accept => Err(wallet_tie::no_order_named(orders.len(), &cards)),
+        _ => Ok(None),
+    }
+}
+
 /// #28 phase 2 — the SHARED, arg-struct-NEUTRAL multisig-template completion
 /// engine. Given a keyless MULTISIG/general template `d` + the resolved
 /// [`MultisigCompletionCtx`], runs the IDENTICAL funds-safety completion both
@@ -3214,7 +3353,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             // mk1: try to decode the running set; on success it's one card.
             match crate::repair::decode_mk1(&buf) {
                 Ok(card) => {
-                    unassigned_cosigners.push(candidate_from_card(card));
+                    unassigned_cosigners.push(candidate_from_card(&buf, card));
                     buf.clear();
                 }
                 // A version-rule refusal is final. Appending the next
@@ -3228,6 +3367,14 @@ pub(crate) fn complete_multisig_template<E: Write>(
             return Err(decode_cosigner_card(&buf, network).unwrap_err());
         }
     }
+
+    wallet_tie::number_shared_ids(
+        &mut unassigned_cosigners
+            .iter_mut()
+            .chain(assigned_cosigners.values_mut())
+            .filter_map(|c| c.card.as_mut())
+            .collect::<Vec<_>>(),
+    );
 
     // Mixing assigned + unassigned cosigners is ambiguous (which mode?). Refuse.
     if any_assigned && !unassigned_cosigners.is_empty() {
@@ -3436,7 +3583,13 @@ pub(crate) fn complete_multisig_template<E: Write>(
         .collect();
     let own_slot = match uncovered.as_slice() {
         [i] if any_assigned => Some(*i),
-        _ if any_assigned => return Err(assign_all_but_own()),
+        _ if any_assigned => {
+            let cards = assigned_cosigners.values();
+            if uncovered.len() > 1 {
+                note_different_wallets(ctx, cards, stderr)?;
+            }
+            return Err(assign_all_but_own());
+        }
         _ => None,
     };
     // The paths a flag named: the only ones your key may take to a slot that
@@ -3578,6 +3731,10 @@ pub(crate) fn complete_multisig_template<E: Write>(
             }
         }
     };
+    // Which of the seed's keys sit, and how many, is open: at least one does.
+    let own_choice = own_account_max.is_some()
+        || declared.is_some()
+        || own_origins.len() > own_accounts.len();
     // More own candidates than own slots: the existing own-account subset search
     // picks the ones the address or wallet id names.
     let over_supply = own_account_max.is_some()
@@ -3612,6 +3769,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 origin,
                 is_own: true,
                 header: None,
+                card: None,
             });
         }
     } else {
@@ -3629,6 +3787,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 origin,
                 is_own: true,
                 header: None,
+                card: None,
             });
         }
     }
@@ -3669,6 +3828,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &assigned_cosigners,
             (declared.as_deref(), &card_fps),
             ctx.expect_wallet_id.as_deref(),
+            !ctx.use_wallet_ties || ctx.expect_wallet_id.is_some(),
             stderr,
         )
         .map(MultisigCompletion::Completed);
@@ -3692,6 +3852,21 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // fix introduced.
     let id_search = ctx.expect_wallet_id.is_some();
     let addr_search = ctx.search_address.is_some();
+    // Without either, the wallet that the key cards name is the target. It is the
+    // same for every placement of a sorted wallet, as an address is.
+    let tie_search = ctx.use_wallet_ties && !id_search && !addr_search && !opt_in;
+    if tie_search {
+        let places = if own_choice {
+            n - 1
+        } else {
+            n.saturating_sub(k_own)
+        };
+        let cards: Vec<&NamedCard> = pool.iter().filter_map(|k| k.card.as_ref()).collect();
+        if places > 0 && cards.len() == m_cosigners && m_cosigners > places {
+            let own: Vec<[u8; 65]> = pool[..k_own].iter().map(|k| k.key65).collect();
+            return Err(wallet_tie::more_cards_than_places(places, &cards, &own));
+        }
+    }
     let sorted_shape = crate::synthesize::is_order_independent(d);
     // The collapse is sound only when the SEARCH TARGET is order-independent.
     // An ADDRESS is: every placement of a sorted wallet has the same
@@ -3710,7 +3885,8 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // each key at `@t`. The enumeration still gives a set once; the address
     // evaluator tries every key of it at the trunk (`trunk_choices` in all).
     let trunk = crate::synthesize::sorted_leaf_trunk(&d.tree);
-    let collapse_orderings = (sorted_shape || trunk.is_some()) && addr_search && !id_search;
+    let collapse_orderings =
+        (sorted_shape || trunk.is_some()) && (addr_search || tie_search) && !id_search;
     let trunk = trunk.filter(|_| collapse_orderings);
     let trunk_choices: u128 = if trunk.is_some() { n as u128 } else { 1 };
 
@@ -3794,6 +3970,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
         }
         let j = n - m_cosigners; // own slots (1..=n-? ; ≥1 since m_cosigners < n)
         if k_own < j {
+            note_different_wallets(ctx, pool.iter(), stderr)?;
             // Fewer own candidates than own slots → cannot fill → NO-MATCH.
             return Err(ToolkitError::ModeInputViolation {
                 mode: "restore",
@@ -3819,6 +3996,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     } else {
         // EXACT pool (v0.60.0): the supplied keys must EXACTLY fill the N slots.
         if pool.len() < n {
+            note_different_wallets(ctx, pool.iter(), stderr)?;
             return Err(ToolkitError::ModeInputViolation {
                 mode: "restore",
                 flag: "--cosigner",
@@ -3975,6 +4153,36 @@ pub(crate) fn complete_multisig_template<E: Write>(
         let assignment = seated(assignment)
             .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?;
         build_seated(&assignment)
+    };
+
+    let by_tie = if tie_search {
+        let fits = |key: usize, slot: usize| {
+            let path = declared.as_deref().map(|d| &d[slot..=slot]);
+            let fingerprint = card_fps.get(slot..=slot).unwrap_or_default();
+            seat(path, &named_paths, &pool, &[key], false, fingerprint).is_some()
+        };
+        let orders = || -> Vec<Vec<usize>> {
+            if !collapse_orderings {
+                return wallet_tie::orders(n, pool.len(), k_own..pool.len(), &fits);
+            }
+            // The order does not matter: a seating for each set of keys, and
+            // under a trunk key for each key that may sit there.
+            wallet_tie::subsets(k_own, n - m_cosigners)
+                .into_iter()
+                .flat_map(|own| {
+                    seatings(&own.into_iter().chain(k_own..pool.len()).collect::<Vec<_>>())
+                })
+                .collect()
+        };
+        by_wallet_tie(
+            &pool,
+            &orders,
+            &build_seated,
+            ctx.accept_tie_mismatch,
+            stderr,
+        )?
+    } else {
+        None
     };
 
     // Supplied prefix length, recorded for the §3.4a(a) mode. Zero on the
@@ -4147,6 +4355,11 @@ pub(crate) fn complete_multisig_template<E: Write>(
             }
             other => other,
         }
+    } else if let Some(assignment) = by_tie {
+        ps::SearchOutcome::Unique {
+            assignment,
+            address_index: 0,
+        }
     } else {
         // ---- no mode given → refuse (SPEC §2 precedence (d)) ---------------
         return Err(ToolkitError::ModeInputViolation {
@@ -4261,6 +4474,8 @@ pub(crate) fn complete_multisig_template<E: Write>(
             prefix_bytes: id_prefix_len,
             required_bytes: ps::required_prefix_bytes(realized_s),
         }
+    } else if tie_search {
+        CompletionMode::WalletTie
     } else {
         CompletionMode::AddressSearch
     };
@@ -4296,6 +4511,7 @@ fn decode_cosigner_card(
             origin: DerivationPath::master(),
             header: Some((xpub.depth, xpub.child_number)),
             is_own: false,
+            card: None,
         })
     }
 }
@@ -4306,7 +4522,7 @@ fn decode_cosigner_card(
 /// header declares total = M" message).
 fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitError> {
     crate::repair::decode_mk1(chunks)
-        .map(candidate_from_card)
+        .map(|card| candidate_from_card(chunks, card))
         .map_err(|e| crate::repair::grouped_key_error(chunks, cosigner_decode_error(e)))
 }
 
@@ -4317,8 +4533,9 @@ fn cosigner_decode_error(e: mk_codec::Error) -> ToolkitError {
     ))
 }
 
-fn candidate_from_card(kc: mk_codec::KeyCard) -> CandidateKey {
+fn candidate_from_card(chunks: &[&str], kc: mk_codec::KeyCard) -> CandidateKey {
     CandidateKey {
+        card: Some(NamedCard::new(chunks, &kc)),
         key65: crate::synthesize::xpub_to_65(&kc.xpub),
         fingerprint: kc.origin_fingerprint.unwrap_or_default(),
         origin: kc.origin_path,
@@ -4688,6 +4905,78 @@ pub(crate) fn candidate_descriptor_string(
     faithful_multisig_descriptor(cand, network)
 }
 
+const EXPLICIT_WITHOUT_VERIFYING: &str = "warning: explicit --cosigner @N= mode builds the \
+     wallet from the ASSERTED key→slot assignment WITHOUT verifying it against a recorded \
+     id/address. A wrong assignment produces a wrong wallet silently. Record + check \
+     --expect-wallet-id or a receive address.";
+
+/// The same for keys without places: one order, or the one that a tie names.
+const UNPLACED_WITHOUT_VERIFYING: &str = "warning: restore builds the wallet from the keys given \
+     WITHOUT verifying it against a recorded id/address. A wrong key produces a wrong wallet \
+     silently. Record + check --expect-wallet-id or a receive address.";
+
+/// What the key cards say of the wallet that `restore` completed, before
+/// anything of it is shown: V1 to V3 of SPEC_mk1_optional_wallet_tie 5.5, and
+/// the "WITHOUT verifying" warning where nothing vouches for the wallet. V2 is
+/// the refusal. `true`: a reference or a key card holds, so the id gets its tick.
+fn tie_verdict<E: Write>(
+    outcome: &MultisigCompletionOutcome,
+    args: &RestoreArgs,
+    network: CliNetwork,
+    stderr: &mut E,
+) -> Result<bool, ToolkitError> {
+    use mnemonic_toolkit::permutation_search as ps;
+    let explicit = outcome.mode == CompletionMode::Explicit;
+    let compared = !matches!(outcome.mode, CompletionMode::WalletTie)
+        && (!explicit || args.expect_wallet_id.is_some());
+    // A short id prefix also fits other wallets: it does not outweigh the cards.
+    let reference = match &outcome.mode {
+        CompletionMode::AddressSearch => Some(wallet_tie::Reference::Address),
+        CompletionMode::IdSearch {
+            prefix_bytes,
+            required_bytes,
+        } => (prefix_bytes >= required_bytes).then_some(wallet_tie::Reference::WalletId),
+        CompletionMode::Explicit => match args.expect_wallet_id.as_deref() {
+            Some(prefix) => {
+                let len = decode_wallet_id_prefix(prefix)?.len();
+                ps::validate_prefix_strength(len, 1)
+                    .is_ok()
+                    .then_some(wallet_tie::Reference::WalletId)
+            }
+            None => None,
+        },
+        CompletionMode::WalletTie => None,
+    };
+    let asked = wallet_tie::Asked {
+        one_key: false,
+        placed: explicit,
+        accept: args.accept_tie_mismatch,
+        reference,
+    };
+    let cards: Vec<&NamedCard> = outcome
+        .assignment
+        .iter()
+        .filter_map(|&key| outcome.pool[key].card.as_ref())
+        .collect();
+    let (verdict, lines) = wallet_tie::verdict(&outcome.completed, &cards, &asked)?;
+    for line in lines {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
+    if verdict == wallet_tie::Verdict::NotKnown {
+        let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
+        emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
+    }
+    let vouched = verdict == wallet_tie::Verdict::Named;
+    if !compared && !vouched {
+        let warning = match explicit {
+            true => EXPLICIT_WITHOUT_VERIFYING,
+            false => UNPLACED_WITHOUT_VERIFYING,
+        };
+        writeln!(stderr, "{warning}").map_err(ToolkitError::Io)?;
+    }
+    Ok(compared || vouched)
+}
+
 /// EXPLICIT mode (Mode B, SPEC §4.3): all `--cosigner @N=` assigned, no search.
 /// Build directly from the asserted assignment + fire the §3.4 warning. No
 /// verification (operator's risk) — but the every-slot gate + distinct-keys gate
@@ -4699,6 +4988,7 @@ fn complete_explicit_assignment<E: Write>(
     assigned: &std::collections::BTreeMap<u8, CandidateKey>,
     (declared, card_fps): (Option<&[DerivationPath]>, &[Option<Fingerprint>]),
     expect_wallet_id: Option<&str>,
+    warn: bool,
     stderr: &mut E,
 ) -> Result<MultisigCompletionOutcome, ToolkitError> {
     use mnemonic_toolkit::permutation_search as ps;
@@ -4729,13 +5019,11 @@ fn complete_explicit_assignment<E: Write>(
     let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key65).collect();
     ps::reject_duplicate_keys(&blobs).map_err(map_search_error)?;
 
-    // §3.4 warning: a wrong explicit assignment is UNVERIFIED.
-    let _ = writeln!(
-        stderr,
-        "warning: explicit --cosigner @N= mode builds the wallet from the ASSERTED key→slot \
-         assignment WITHOUT verifying it against a recorded id/address. A wrong assignment \
-         produces a wrong wallet silently. Record + check --expect-wallet-id or a receive address."
-    );
+    // §3.4 warning: a wrong explicit assignment is UNVERIFIED. `restore` without
+    // a wallet id says it later: the key cards may vouch for the wallet.
+    if warn {
+        let _ = writeln!(stderr, "{EXPLICIT_WITHOUT_VERIFYING}");
+    }
 
     let seating: Vec<usize> = (0..n).collect();
     let triples: Vec<crate::synthesize::TemplateSlotKey> = placed
@@ -4800,9 +5088,11 @@ fn complete_explicit_assignment<E: Write>(
 /// Build + emit the completed watch-only multisig wallet (text or JSON). The
 /// `assignment` maps slot → `pool` index; `pool[assignment[i]]` is the key at
 /// `@i`. Prints the descriptor + first receive addresses + the completed
-/// `WalletPolicyId`.
+/// `WalletPolicyId`, with a tick only when the wallet was `compared` with
+/// something: a wallet id, an address, or the wallet that a key card names.
 fn emit_completed_multisig<W: Write, E: Write>(
     outcome: &MultisigCompletionOutcome,
+    compared: bool,
     args: &RestoreArgs,
     network: CliNetwork,
     stdout: &mut W,
@@ -4908,7 +5198,10 @@ fn emit_completed_multisig<W: Write, E: Write>(
     };
     write_document(&args.output, &stdout_content, stdout)?;
 
-    let _ = writeln!(stderr, "✓ wallet-id (completed): {id_hex}");
+    let _ = match compared {
+        true => writeln!(stderr, "✓ wallet-id (completed): {id_hex}"),
+        false => writeln!(stderr, "wallet-id (completed, not compared): {id_hex}"),
+    };
     if let Some(p) = own_pos {
         let _ = writeln!(stderr, "  your seed completes cosigner slot @{p}");
     }
@@ -7275,6 +7568,17 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     }
 
     // --- 9. Verification banners (stderr) ---
+    // The wallet that a key card given with --cosigner names, once its key is the
+    // md1's: the md1 holds every key, so the tie decides nothing (V7).
+    let mut key_cards: Vec<NamedCard> = parsed_cosigners
+        .iter()
+        .filter(|(n, p)| cosigners.iter().any(|c| c.idx == **n && c.key65 == p.key65))
+        .filter_map(|(_, p)| p.card.clone())
+        .collect();
+    wallet_tie::number_shared_ids(&mut key_cards.iter_mut().collect::<Vec<_>>());
+    for line in wallet_tie::beside_keyed_policy(&d, &key_cards.iter().collect::<Vec<_>>())? {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
     // Review r1 I2: no export format has a field that marks an origin as
     // asserted (renaming the wallet would break name limits and matching), so
     // say it here.
@@ -7790,6 +8094,7 @@ fn unassigned_cosigner_cannot_stand_in_for_the_owners_fingerprint() {
         origin: DerivationPath::default(),
         header: None,
         is_own,
+        card: None,
     };
     let a = Fingerprint::from([1; 4]);
     let b = Fingerprint::from([2; 4]);

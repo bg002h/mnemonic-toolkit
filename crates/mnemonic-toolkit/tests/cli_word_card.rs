@@ -456,7 +456,7 @@ fn decode_json_envelope_shape_is_stable() {
     assert!(v["truncated"].is_boolean());
     assert!(v["recovered"]["mstring"].is_array());
     // mk1 recovered surfaces the policy-stub count.
-    assert!(v["recovered"]["policy_id_stub_count"].is_u64());
+    assert!(v["recovered"]["wallet_tie_count"].is_u64());
     // (c, F2 / G4) a SOLO (all-present) decode is never MDS-solved, so no advisory.
     assert!(v["recovered"]["verify_advisory"].is_null());
 }

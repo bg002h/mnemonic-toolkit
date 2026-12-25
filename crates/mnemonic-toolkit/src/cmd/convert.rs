@@ -558,7 +558,9 @@ fn refusal_sibling_pivot(from: NodeType, to: NodeType) -> ToolkitError {
 
 fn refusal_xpub_to_mk1() -> ToolkitError {
     ToolkitError::ConvertRefusal(
-        "--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.".into(),
+        "--to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with \
+         mnemonic bundle"
+            .into(),
     )
 }
 

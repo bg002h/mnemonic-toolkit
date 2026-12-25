@@ -205,7 +205,7 @@ pub fn canonical_to_recovered(
 /// `mk_codec::encode` chunks a valid card (derived `chunk_set_id`), without
 /// its key-origin checks: only for a legacy card that already decoded.
 fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::header::StringLayerHeader;
     use mk_codec::string_layer::{
         bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
     };
@@ -216,7 +216,7 @@ fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
     };
     if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: mk_codec::WIRE_VERSION,
         };
         return Ok(vec![frame(header, bytes)?]);
     }

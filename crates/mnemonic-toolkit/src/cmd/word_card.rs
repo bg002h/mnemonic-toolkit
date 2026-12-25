@@ -677,9 +677,12 @@ struct RecoveredJson {
     /// The xpub identity (mk1 only).
     #[serde(skip_serializing_if = "Option::is_none")]
     xpub: Option<String>,
-    /// The count of bound-policy stubs on the rebuilt mk1 card (mk1 only).
+    /// How many wallets the rebuilt mk1 card names (mk1 only).
     #[serde(skip_serializing_if = "Option::is_none")]
-    policy_id_stub_count: Option<usize>,
+    wallet_tie_count: Option<usize>,
+    /// The wallets that the card names, 8 hex each; empty: none (mk1 only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wallet_ties: Option<Vec<String>>,
     /// The descriptor text (md1 only).
     #[serde(skip_serializing_if = "Option::is_none")]
     descriptor: Option<String>,
@@ -702,10 +705,9 @@ fn recovered_json(rc: &RecoveredCard) -> RecoveredJson {
             kind: "mk1",
             mstring: mk1.clone(),
             xpub: Some(xpub.clone()),
-            // Surface the rebuilt card's bound-policy stub count (mirrors
-            // `inspect`'s mk1 summary) so the human report shows how many
-            // policies this xpub serves.
-            policy_id_stub_count: Some(card.policy_id_stubs.len()),
+            // How many wallets the card names, as in `inspect`'s mk1 summary.
+            wallet_tie_count: Some(card.wallet_ties.len()),
+            wallet_ties: Some(card.wallet_ties.iter().map(hex::encode).collect()),
             descriptor: None,
             array_index: None,
             reconstructed: None,
@@ -715,7 +717,8 @@ fn recovered_json(rc: &RecoveredCard) -> RecoveredJson {
             kind: "md1",
             mstring: md1.clone(),
             xpub: None,
-            policy_id_stub_count: None,
+            wallet_tie_count: None,
+            wallet_ties: None,
             // The decoded canonical descriptor as a debug-rendered identity (the
             // human-readable descriptor text). md_codec exposes the structured
             // `Descriptor`; we surface the re-emitted md1 string as the identity
@@ -839,8 +842,11 @@ fn emit_decode_text<W: Write>(
     if let Some(xpub) = &report.recovered.xpub {
         writeln!(stdout, "xpub: {xpub}").map_err(ToolkitError::Io)?;
     }
-    if let Some(c) = report.recovered.policy_id_stub_count {
-        writeln!(stdout, "policy_id_stub_count: {c}").map_err(ToolkitError::Io)?;
+    if let Some(c) = report.recovered.wallet_tie_count {
+        writeln!(stdout, "wallet_tie_count: {c}").map_err(ToolkitError::Io)?;
+    }
+    if let Some(ties) = &report.recovered.wallet_ties {
+        writeln!(stdout, "{}", crate::wallet_tie::ties_line(ties)).map_err(ToolkitError::Io)?;
     }
     if let Some(desc) = &report.recovered.descriptor {
         writeln!(stdout, "descriptor_tag: {desc}").map_err(ToolkitError::Io)?;
