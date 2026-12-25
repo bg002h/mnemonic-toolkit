@@ -126,10 +126,14 @@ mod linux_rows {
     use super::*;
 
     const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n";
-    const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')\n";
+    const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
     const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.\n";
+    /// The line of every passphrase with a control character (a tab, DEL).
+    fn control_warn(from: &str) -> String {
+        format!("warning: --passphrase from {from} contains a line break or another control character (after removing one trailing line end); it is used exactly as it is, and it opens another wallet than without it. Most wallets cannot type it: check for an extra blank line or a second line\n")
+    }
     const CLAP_OUTPUT: &str = "error: unexpected argument '--output' found\n\n  tip: a similar argument exists: '--out'\n\nFor more information, try '--help'.\n";
     const UNVERIFIED: &str = "UNVERIFIED: no --expect-fingerprint/--expect-xpub supplied; verify the master fingerprint above (73c5da0a) against your records before importing\nnote: stdout is watch-only — public keys only, cannot spend\n";
     const D42_OUT: &str = "error: the --out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n";
@@ -373,16 +377,14 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r27() {
-        check("R27", 0, &format!("{MS1}\nrc=0\n1\n{MS1}\n"), "");
+        check("R27", 0, &format!("rc=0\n1\n{MS1}\n"), "");
     }
     #[test]
     fn stdio_r27d() {
         check(
             "R27d",
             0,
-            &format!(
-                "{MS1}\nrc=0\n0\nmnemonic: replaced the --out value (argument 5, 50 characters)\n"
-            ),
+            "rc=0\n0\nmnemonic: replaced the --out value (argument 5, 50 characters)\n",
             "",
         );
     }
@@ -537,7 +539,7 @@ mod linux_rows {
             "R52",
             0,
             "02cfcbdf9db13ea611610e2e73fe8472\n",
-            &format!("{D7_WARN}{BEARER}{VERIFY}"),
+            &format!("{}{D7_WARN}{BEARER}{VERIFY}", control_warn("stdin")),
         );
     }
     #[test]
@@ -564,7 +566,10 @@ mod linux_rows {
             "R55",
             0,
             "299702ee1b7552ceb2d94f4acfbaa2fd\n",
-            &format!("{D7_WARN}{BEARER}{VERIFY}"),
+            &format!(
+                "{}{D7_WARN}{BEARER}{VERIFY}",
+                control_warn("environment variable P5")
+            ),
         );
     }
     #[test]
@@ -603,11 +608,11 @@ mod linux_rows {
     fn stdio_p58() {
         check(
             "P58",
-            0,
-            "rc=0\n2\n",
-            &format!(
-                "{BEARER}note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag\n"
-            ),
+            // `split` makes shares, so it holds the limit (ruled 2026-11-23).
+            // The 1 is `grep -c`, which found no share.
+            1,
+            "rc=8\n0\n",
+            "error: the passphrase from environment variable P2 holds a character that is not ASCII at character 3, so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. The commands that read what was made with another one still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`. None of them gives a private key, a BIP-85 child or a silent-payment address: if you made one of those with this passphrase, the release 0.113.1 of mnemonic makes it again.\n",
         );
     }
 

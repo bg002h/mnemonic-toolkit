@@ -114,8 +114,8 @@ after `N` blocks. Parameters: `--key` ×1, `--recovery-key` ×1,
 
 ### `tiered-recovery` {#mnemonic-build-descriptor-scheme-tiered-recovery}
 
-`or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
-a primary sorted multisig OR a timelocked recovery threshold of
+`or_i(multi(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
+a primary multisig OR a timelocked recovery threshold of
 distinct keys. Parameters: `--key` ×n (≥2), `--threshold`, `--older`,
 `--recovery-key` ×n (≥2), `--recovery-threshold`.
 
@@ -166,7 +166,8 @@ as a Number widget.
 ## `--after` {#mnemonic-build-descriptor-after}
 
 `decaying-multisig` tier-3 absolute locktime (block height, or unix
-time past the BIP-65 threshold). Range `1 ≤ N ≤ 0x7fffffff`. The GUI
+time past the BIP-65 threshold). Range `1 ≤ N ≤ 0x7fffffff`. A locktime
+that is already past by this computer's clock is refused (exit 2). The GUI
 renders this as a Number widget.
 
 ## `--hash` {#mnemonic-build-descriptor-hash}

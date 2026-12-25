@@ -56,8 +56,8 @@ fn cell_1_specter_single_wpkh_byte_exact() {
     );
 }
 
-/// SPEC §8 cell 2 — 2-of-3 wsh-sortedmulti emits N=3 devices (all
-/// "unknown") and the canonical BIP-380 descriptor with `#checksum`.
+/// SPEC §8 cell 2 — 2-of-3 wsh-sortedmulti emits one device
+/// object per key and the receive descriptor with its own `#checksum`.
 #[test]
 fn cell_2_specter_multi_2of3_byte_exact() {
     let out = Command::cargo_bin("mnemonic")
@@ -105,6 +105,86 @@ fn cell_2_specter_multi_2of3_byte_exact() {
         stdout, expected,
         "Specter 2-of-3 wsh-sortedmulti must match fixture byte-exact.\n--- got ---\n{stdout}\n--- expected ---\n{expected}"
     );
+}
+
+/// `specter-export-descriptor-mode-device-count` with
+/// `specter-export-devices-strings-vs-objects`: what Specter Desktop v2.5.0 and
+/// master read (`util/wallet_importer.py`): one `{type, label}` object per key,
+/// and every key at `/0/*`. Specter adds the change chain `/1/*` itself.
+fn specter_descriptor_export(descriptor: &str) -> std::process::Output {
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["export-wallet", "--format", "specter"])
+        .args(["--network", "mainnet", "--wallet-name", "Vault"])
+        .args(["--descriptor", descriptor, "--out", "-"])
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn cell_5_specter_descriptor_export_is_what_specter_reads() {
+    let multi = |tail: &str| {
+        format!(
+            "wsh(sortedmulti(2,[{COSIGNER_A_FP}/48'/0'/0'/2']{COSIGNER_A_XPUB}/{tail},\
+             [{COSIGNER_B_FP}/48'/0'/0'/2']{COSIGNER_B_XPUB}/{tail},\
+             [{COSIGNER_C_FP}/48'/0'/0'/2']{COSIGNER_C_XPUB}/{tail}))"
+        )
+    };
+    let out = specter_descriptor_export(&multi("<0;1>/*"));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let devices = v["devices"].as_array().unwrap();
+    assert_eq!(devices.len(), 3, "{v}");
+    for (i, d) in devices.iter().enumerate() {
+        assert_eq!(d["type"], "other", "{v}");
+        assert_eq!(d["label"], format!("Vault key {}", i + 1), "{v}");
+    }
+    let descriptor = v["descriptor"].as_str().unwrap();
+    let (body, _) = descriptor.split_once('#').expect("a checksum");
+    assert_eq!(body, multi("0/*"));
+    miniscript::descriptor::checksum::verify_checksum(descriptor).expect("its own checksum");
+}
+
+/// A wallet that does not keep receive at `/0/*` and change at `/1/*` cannot be
+/// a Specter wallet: Specter would show other addresses.
+#[test]
+fn cell_6_specter_refuses_other_chains() {
+    for tail in ["<2;3>/*", "*", "1/*"] {
+        let out = specter_descriptor_export(&format!(
+            "wpkh([{COSIGNER_C_FP}/48'/0'/0'/2']{COSIGNER_C_XPUB}/{tail})"
+        ));
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(2), "{tail}: {stderr}");
+        assert!(out.stdout.is_empty(), "{tail}");
+        assert!(stderr.contains("Specter"), "{tail}: {stderr}");
+    }
+}
+
+/// `import-wallet` reads this file back with the change chain that Specter adds,
+/// and says so (ruled 2026-12-24; it refused the file before).
+#[test]
+fn cell_7_import_wallet_reads_a_specter_file_with_its_change_chain() {
+    let out = specter_descriptor_export(&format!(
+        "wpkh([{COSIGNER_C_FP}/48'/0'/0'/2']{COSIGNER_C_XPUB}/<0;1>/*)"
+    ));
+    assert_eq!(out.status.code(), Some(0));
+    let dir = tempfile::tempdir().unwrap();
+    let blob = dir.path().join("specter.json");
+    std::fs::write(&blob, &out.stdout).unwrap();
+    let back = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--network", "mainnet", "--json", "--blob"])
+        .arg(&blob)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(back.stderr).unwrap();
+    assert_eq!(back.status.code(), Some(0), "{stderr}");
+    let v: serde_json::Value = serde_json::from_slice(&back.stdout).unwrap();
+    let descriptor = v[0]["bundle"]["descriptor"].as_str().unwrap();
+    let (body, _) = descriptor.split_once('#').expect("a checksum");
+    assert!(body.ends_with(&format!("{COSIGNER_C_XPUB}/<0;1>/*)")));
+    assert!(stderr.contains("is read as /<0;1>/*"), "{stderr}");
 }
 
 /// SPEC §8 + §13 R1-L1 cell 3 — Specter without `--wallet-name` refuses via

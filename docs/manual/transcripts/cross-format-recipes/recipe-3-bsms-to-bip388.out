@@ -1,4 +1,5 @@
 {
+  "desc_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "description_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "keys_info": [
     "[b8688df1/48'/0'/0'/2']xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX",

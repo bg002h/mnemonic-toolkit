@@ -23,9 +23,9 @@
 //! (`VENDOR_MARKER_KEYS` in `bitcoin_core.rs:81` excludes any blob carrying
 //! `blockheight` from Bitcoin Core's positive sniff per SPEC §6.1.1).
 //!
-//! Legacy-shape note: the `wallet_export/specter.rs` emitter in this crate
-//! produces `devices: Vec<&'static str>` (string array — `["unknown"]`).
-//! Newer Specter exports use the object-form `[{"type":..., "label":...}]`.
+//! Legacy-shape note: up to v0.113.1 the `wallet_export/specter.rs` emitter in
+//! this crate produced a string array (`["unknown"]`); it and Specter itself
+//! write the object-form `[{"type":..., "label":...}]`.
 //! The sniff predicate is shape-tolerant on the `devices` element type (any
 //! JSON array satisfies sniff); the parse impl (P2B) handles both shapes.
 //!
@@ -36,8 +36,8 @@
 //! from `unimplemented!()` to `SpecterParser::parse`.
 
 use super::{
-    pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
-    ParsedImport, WalletFormatParser,
+    pipeline::{concrete_keys_to_placeholders, with_change_chain},
+    validate_watch_only_resolved, ImportProvenance, ParsedImport, WalletFormatParser,
 };
 use crate::error::ToolkitError;
 use crate::parse_descriptor;
@@ -221,9 +221,22 @@ impl WalletFormatParser for SpecterParser {
                 ))
             })?;
 
+        // Specter's file states the receive chain alone and Specter adds the
+        // change chain itself; what follows works on both.
+        let both_chains = with_change_chain(descriptor_body_no_csum);
+        if both_chains.is_some() {
+            writeln!(
+                stderr,
+                "note: import-wallet: specter: the descriptor ends in /0/*, the receive chain, \
+                 and is read as /<0;1>/*: Specter adds the change chain /1/* itself"
+            )
+            .map_err(ToolkitError::Io)?;
+        }
+        let descriptor_str = both_chains.unwrap_or_else(|| descriptor_body_no_csum.to_string());
+
         // Step 3b: feed descriptor through the concrete-keys pipeline.
         let (placeholder_form, parsed_keys, parsed_fingerprints) =
-            concrete_keys_to_placeholders(descriptor_body_no_csum).map_err(|e| {
+            concrete_keys_to_placeholders(&descriptor_str).map_err(|e| {
                 ToolkitError::ImportWalletParse(e.message().replacen(
                     "import-wallet: bsms:",
                     "import-wallet: specter:",
@@ -281,7 +294,7 @@ impl WalletFormatParser for SpecterParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: specter: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }
@@ -347,7 +360,7 @@ fn parse_device(i: usize, d: &Value) -> Result<SpecterDeviceMarker, ToolkitError
         });
     }
     Err(ToolkitError::ImportWalletParse(format!(
-        "import-wallet: specter: parse error: devices[{i}] must be an object or string, got {d:?}"
+        "import-wallet: specter: parse error: devices[{i}] must be an object or string"
     )))
 }
 

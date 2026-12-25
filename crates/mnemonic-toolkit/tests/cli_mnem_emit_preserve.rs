@@ -235,10 +235,6 @@ fn ja_mnem_source_import_json_re_emits_ja_mnem() {
         .arg("--allow-argv-secret")
         .args([
             "bundle",
-            "--slot",
-            &format!("@0.xpub={ja_xpub}"),
-            "--slot",
-            &format!("@0.fingerprint={ja_fp}"),
             "--descriptor",
             &descriptor,
             "--network",
@@ -329,14 +325,6 @@ fn mixed_language_import_json_re_emits_mnem_ja_and_entr() {
         .arg("--allow-argv-secret")
         .args([
             "bundle",
-            "--slot",
-            &format!("@0.xpub={ja_xpub}"),
-            "--slot",
-            &format!("@0.fingerprint={ja_fp}"),
-            "--slot",
-            &format!("@1.xpub={en_xpub}"),
-            "--slot",
-            &format!("@1.fingerprint={en_fp}"),
             "--descriptor",
             &descriptor,
             "--network",
@@ -746,10 +734,6 @@ fn import_json_entr_card_stays_entr_under_language_japanese() {
         .arg("--allow-argv-secret")
         .args([
             "bundle",
-            "--slot",
-            &format!("@0.xpub={xpub}"),
-            "--slot",
-            &format!("@0.fingerprint={fp}"),
             "--descriptor",
             &descriptor,
             "--network",

@@ -4,7 +4,7 @@
 //! - Pass: all forensic fields None.
 //! - String mismatch: expected/actual/diff_byte_offset populated.
 //! - Decode failure: decode_error populated.
-//! - Watch-only short-circuit: passed=true, decode_error="skipped: watch-only slot".
+//! - Watch-only short-circuit: passed=null, decode_error="skipped: watch-only slot".
 
 use assert_cmd::Command;
 use serde_json::Value;
@@ -180,8 +180,8 @@ fn watch_only_short_circuit_emits_decode_error() {
         .find(|c| c["name"] == "ms1_decode")
         .expect("ms1_decode emitted");
     assert!(
-        ms1_decode["passed"].as_bool().unwrap(),
-        "ms1_decode passes vacuously in watch-only"
+        ms1_decode["passed"].is_null(),
+        "ms1_decode does not run in watch-only"
     );
     assert_eq!(
         ms1_decode["decode_error"].as_str().unwrap(),
@@ -192,7 +192,7 @@ fn watch_only_short_circuit_emits_decode_error() {
         .iter()
         .find(|c| c["name"] == "ms1_entropy_match")
         .expect("ms1_entropy_match emitted");
-    assert!(ms1_match["passed"].as_bool().unwrap());
+    assert!(ms1_match["passed"].is_null());
     assert_eq!(
         ms1_match["decode_error"].as_str().unwrap(),
         "skipped: watch-only slot"

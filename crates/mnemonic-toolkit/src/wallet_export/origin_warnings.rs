@@ -1,8 +1,9 @@
 //! Origin warnings for `export-wallet` (every format but `coldcard-edge`):
 //! `design/FIX_tk_export_1130.md` sections 2 and 3. After the wallet is
 //! written, one stderr `warning:` line per key with master fingerprint
-//! `00000000`, per key whose origin path length differs from its xpub depth,
-//! and per pair of keys that share a public key and at least one derived path.
+//! `00000000`, per key whose origin path length or last step differs from its
+//! xpub's depth or child number (Brian 2026-11-29: warn only), and per pair of
+//! keys that share a public key and at least one derived path.
 //! The exit code and the wallet bytes are unchanged.
 
 use super::{EmitInputs, TaprootInternalKey};
@@ -190,16 +191,25 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
             continue;
         };
         let (steps, depth) = (path.len(), xpub.depth as usize);
+        let remedy = match (arm, slot_of[i]) {
+            (OriginArm::Scheme, Some(n)) => format!("with `--slot @{n}.path=m/...`"),
+            (OriginArm::ImportJson, _) => {
+                "in its [fingerprint/path] in the imported wallet".to_string()
+            }
+            _ => "in its [fingerprint/path] in the descriptor".to_string(),
+        };
+        if steps == depth && !crate::key_claims::header_fits_path(xpub, path) {
+            out.push(format!(
+                "warning: key {} has an origin path whose last step is not its xpub's own ({}); a \
+                 signer that checks key origins may refuse this wallet or fail to sign. Supply \
+                 the key's real path {remedy}.",
+                label(i),
+                xpub.child_number
+            ));
+        }
         if steps != depth {
             let unit = if steps == 1 { "step" } else { "steps" };
             let dunit = if depth == 1 { "step" } else { "steps" };
-            let remedy = match (arm, slot_of[i]) {
-                (OriginArm::Scheme, Some(n)) => format!("with `--slot @{n}.path=m/...`"),
-                (OriginArm::ImportJson, _) => {
-                    "in its [fingerprint/path] in the imported wallet".to_string()
-                }
-                _ => "in its [fingerprint/path] in the descriptor".to_string(),
-            };
             out.push(format!(
                 "warning: key {} has an origin path of {steps} {unit} but its xpub is at depth \
                  {depth}; a signer that checks key origins may refuse this wallet or fail to \

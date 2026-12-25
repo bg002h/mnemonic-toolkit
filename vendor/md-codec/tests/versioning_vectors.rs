@@ -173,14 +173,16 @@ fn versioning_md_old_cards_refused() {
     let lines: Vec<Vec<&str>> = text.lines().map(|l| l.split(' ').collect()).collect();
     assert_eq!(lines.len(), 64);
     assert_eq!(lines.iter().map(Vec::len).sum::<usize>(), 328);
-    let read_anyway: Vec<&str> = lines
-        .iter()
-        .filter(|set| read_card(set).is_ok())
-        .map(|set| set[0])
-        .collect();
-    assert!(
-        read_anyway.is_empty(),
-        "{} lines accepted: {read_anyway:?}",
-        read_anyway.len()
-    );
+    for (i, set) in lines.iter().enumerate() {
+        let symbol = set[0].as_bytes()[3];
+        let expected = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+            .iter()
+            .position(|&s| s == symbol)
+            .unwrap() as u8;
+        assert!(
+            matches!(read_card(set), Err(md_codec::Error::WireVersionMismatch { got }) if got == expected),
+            "fixture line {} must be refused for its version {expected}",
+            i + 1
+        );
+    }
 }

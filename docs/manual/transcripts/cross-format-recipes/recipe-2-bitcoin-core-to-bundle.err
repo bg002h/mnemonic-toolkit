@@ -1,10 +1,11 @@
+notice: import-wallet: the roundtrip diff leaves out fields and lines that are not read here, which may be private
 note: stdout is watch-only — public keys only, cannot spend
 # === Wallet bundle: descriptor, mainnet ===
 # ms1: (omitted; watch-only)
-# mk1: 6b31a
+# mk1: 7fa88
 # fingerprint: b8688df1
 # origin path: m/84'/0'/0'
 # Template: descriptor
-# md1: 6b31
+# md1: 7fa8
 note: stdout is watch-only — public keys only, cannot spend
-error: import-wallet: cosigner 0: supplied seed produces xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V at path m/84'/0'/0'; blob declares xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX
+error: import-wallet: cosigner 0: supplied seed produces xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V at path m/84'/0'/0'; blob declares xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV

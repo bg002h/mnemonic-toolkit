@@ -354,7 +354,8 @@ impl WalletFormatParser for ElectrumParser {
         }
         let wallet_type = classify_wallet_type(wallet_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {wallet_type_str:?} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")"
+                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {:?} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")",
+                super::roundtrip::shown_text(wallet_type_str)
             ))
         })?;
 
@@ -420,7 +421,7 @@ impl WalletFormatParser for ElectrumParser {
             writeln!(
                 stderr,
                 "notice: import-wallet: electrum: dropped envelope fields {}: not preserved in bundle output (key-state only)",
-                dropped_fields.join(", ")
+                super::roundtrip::shown_names(&dropped_fields)
             )
             .map_err(ToolkitError::Io)?;
         }
@@ -459,15 +460,15 @@ fn trim_leading_ws(b: &[u8]) -> &[u8] {
     &b[start..]
 }
 
-/// `true` iff `k` matches `xN/` for some `1 <= N <= n`. Used by dropped-field
-/// detection at the multisig parse path; per-cosigner `xN/` keys are
+/// `true` iff `k` matches `xN/` or `xN` for some `1 <= N <= n`. Used by
+/// dropped-field detection and by the round-trip form; per-cosigner keys are
 /// preserved (consumed by the multisig parser), not dropped.
-fn is_multisig_cosigner_key(k: &str, n: usize) -> bool {
+pub(crate) fn is_multisig_cosigner_key(k: &str, n: usize) -> bool {
     if n == 0 {
         return false;
     }
-    let stripped = match k.strip_prefix('x').and_then(|s| s.strip_suffix('/')) {
-        Some(s) => s,
+    let stripped = match k.strip_prefix('x') {
+        Some(s) => s.strip_suffix('/').unwrap_or(s),
         None => return false,
     };
     let parsed: usize = match stripped.parse() {
@@ -520,7 +521,7 @@ fn build_standard_descriptor(
     // `electrum_field_str` returns Some only for a present non-null string;
     // null/missing → None (we no longer hard-error on either).
     let derivation = electrum_field_str(keystore.get("derivation"));
-    let root_fingerprint_opt = electrum_field_str(keystore.get("root_fingerprint"));
+    let root_fingerprint_opt = keystore_fingerprint(keystore);
     let label_opt = keystore
         .get("label")
         .and_then(|v| v.as_str())
@@ -540,12 +541,16 @@ fn build_standard_descriptor(
     // Derive network from xpub neutral form (xpub → Mainnet, tpub → Testnet).
     let network = network_from_xpub_neutral(&neutral_xpub_str)?;
 
-    // Wrapper inference: SLIP-132 prefix is the primary signal; fall back to
-    // derivation purpose for neutral xpub (which is BIP-44 by convention but
-    // BIP-86 if the path purpose is 86'). With null derivation the SLIP-132
-    // prefix is the only signal — `standard_wrapper_for` already returns the
-    // conservative default (`pkh`) for a neutral xpub with no/unknown purpose.
-    let wrapper = standard_wrapper_for(slip132_variant, derivation.as_deref().unwrap_or(""))?;
+    // The key's prefix alone gives the script type, as in Electrum.
+    let wrapper = standard_wrapper_for(slip132_variant)?;
+    if let Some(path) = derivation.as_deref() {
+        let is = match wrapper {
+            StandardWrapper::Pkh => "P2PKH",
+            StandardWrapper::ShWpkh => "P2SH-P2WPKH",
+            StandardWrapper::Wpkh => "P2WPKH",
+        };
+        warn_unusual_path(is, path, "", stderr)?;
+    }
 
     // L18: when `derivation` is null/absent, synthesize the canonical
     // BIP-43 account-0 path for the inferred wrapper so the descriptor still
@@ -572,7 +577,8 @@ fn build_standard_descriptor(
             // 8-hex validation (lowercase by Electrum emit convention; accept either).
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {fp:?}"
+                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {:?}",
+                    super::roundtrip::shown_text(&fp)
                 )));
             }
             fp
@@ -597,7 +603,6 @@ fn build_standard_descriptor(
         StandardWrapper::Pkh => format!("pkh({bracketed})"),
         StandardWrapper::ShWpkh => format!("sh(wpkh({bracketed}))"),
         StandardWrapper::Wpkh => format!("wpkh({bracketed})"),
-        StandardWrapper::Tr => format!("tr({bracketed})"),
     };
 
     Ok((wrapped, network, None, label_opt, 1))
@@ -628,7 +633,6 @@ fn canonical_singlesig_derivation(wrapper: StandardWrapper, network: bitcoin::Ne
         StandardWrapper::Pkh => 44,
         StandardWrapper::ShWpkh => 49,
         StandardWrapper::Wpkh => 84,
-        StandardWrapper::Tr => 86,
     };
     format!("m/{purpose}'/{coin}'/0'")
 }
@@ -650,28 +654,25 @@ fn canonical_multisig_derivation(variant: MultisigVariantClass, coin: u32) -> St
 }
 
 /// Inner enumeration: which wrapper to use for an Electrum singlesig descriptor.
-/// Mirrors `wallet_export/electrum.rs::WalletScriptType` (P2pkh / P2shP2wpkh /
-/// P2wpkh / P2tr) but restricted to the singlesig variants.
+/// Electrum has no taproot wallet (its `XPUB_HEADERS` hold no such type).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StandardWrapper {
     Pkh,
     ShWpkh,
     Wpkh,
-    Tr,
 }
 
 /// SPEC §11.6 — wrapper inference for singlesig descriptors.
 ///
-/// Primary signal: SLIP-132 variant from the xpub prefix:
-/// - `zpub` / `vpub` → BIP-84 (`wpkh`)
-/// - `ypub` / `upub` → BIP-49 (`sh(wpkh)`)
-/// - neutral `xpub` / `tpub` → fall back to derivation purpose:
-///   - `m/44'/...` → BIP-44 (`pkh`)
-///   - `m/86'/...` → BIP-86 (`tr`)
-///   - other → default `pkh` (conservative)
+/// The prefix of the key decides, and nothing else, as in Electrum
+/// (`electrum/wallet.py:4473` at 397b390d, release 4.9.0:
+/// `self.txin_type = 'p2pkh' if xtype == 'standard' else xtype`, where `xtype`
+/// is the type of the key's version bytes). The path is never consulted:
+/// - `zpub` / `vpub` → `wpkh`
+/// - `ypub` / `upub` → `sh(wpkh)`
+/// - neutral `xpub` / `tpub` → `pkh`
 fn standard_wrapper_for(
     slip132_variant: Option<&'static str>,
-    derivation: &str,
 ) -> Result<StandardWrapper, ToolkitError> {
     match slip132_variant {
         Some("zpub") | Some("vpub") => Ok(StandardWrapper::Wpkh),
@@ -684,43 +685,58 @@ fn standard_wrapper_for(
                 slip132_variant.unwrap()
             )))
         }
-        None => {
-            // Neutral xpub/tpub. Disambiguate via derivation purpose component.
-            let purpose = derivation_purpose(derivation);
-            match purpose.as_deref() {
-                Some("44'") | Some("44h") => Ok(StandardWrapper::Pkh),
-                Some("86'") | Some("86h") => Ok(StandardWrapper::Tr),
-                Some("84'") | Some("84h") => {
-                    // Neutral xpub + BIP-84 derivation: technically valid
-                    // but unusual (Electrum's emit pairs zpub with BIP-84).
-                    // Default to wpkh — the wallet content is BIP-84 by
-                    // path semantics; the SLIP-132 prefix is a hint only.
-                    Ok(StandardWrapper::Wpkh)
-                }
-                Some("49'") | Some("49h") => Ok(StandardWrapper::ShWpkh),
-                Some(_) | None => {
-                    // Default: bare xpub with unrecognized / missing purpose
-                    // → BIP-44 (`pkh`) as the conservative legacy default.
-                    Ok(StandardWrapper::Pkh)
-                }
-            }
-        }
+        None => Ok(StandardWrapper::Pkh),
         Some(other) => Err(ToolkitError::ImportWalletParse(format!(
             "import-wallet: electrum: parse error: unrecognized SLIP-132 xpub variant {other:?}"
         ))),
     }
 }
 
-/// Extract the BIP-43 purpose component (e.g., `"84'"`) from a derivation path
-/// like `"m/84'/0'/0'"`. Returns `None` for empty/malformed paths.
-fn derivation_purpose(s: &str) -> Option<String> {
-    let trimmed = s.trim_start_matches("m/").trim_start_matches('m');
-    let first = trimmed.trim_start_matches('/').split('/').next()?;
-    if first.is_empty() {
-        None
-    } else {
-        Some(first.to_string())
+/// The script type for which a path is the usual one (BIP-44, 49, 84, 86 and
+/// BIP-48's script types), `None` for any other path.
+fn usual_script_of(path: &str) -> Option<&'static str> {
+    use bitcoin::bip32::ChildNumber::Hardened;
+    let path = DerivationPath::from_str(path).ok()?;
+    match path.as_ref() {
+        [Hardened { index: 48 }, _, _, Hardened { index: 1 }, ..] => Some("P2SH-P2WSH"),
+        [Hardened { index: 48 }, _, _, Hardened { index: 2 }, ..] => Some("P2WSH"),
+        [Hardened { index: 44 }, ..] => Some("P2PKH"),
+        [Hardened { index: 49 }, ..] => Some("P2SH-P2WPKH"),
+        [Hardened { index: 84 }, ..] => Some("P2WPKH"),
+        [Hardened { index: 86 }, ..] => Some("P2TR"),
+        _ => None,
     }
+}
+
+/// Say so when the key's prefix and its path name different script types. The
+/// prefix wins, as in Electrum. `key` names a cosigner key, empty for one key.
+fn warn_unusual_path(
+    script: &str,
+    path: &str,
+    key: &str,
+    stderr: &mut dyn Write,
+) -> Result<(), ToolkitError> {
+    let Some(usual) = usual_script_of(path).filter(|usual| *usual != script) else {
+        return Ok(());
+    };
+    writeln!(
+        stderr,
+        "warning: import-wallet: electrum: the key{key} makes this a {script} wallet, as Electrum \
+         reads it, but its path {path} is the usual one for {usual} wallets. The import follows \
+         the key; compare the first address with the one Electrum shows."
+    )
+    .map_err(ToolkitError::Io)
+}
+
+/// The root fingerprint of a keystore: `root_fingerprint`, or `ckcc_xfp`, the
+/// little-endian number that Coldcard's own Electrum files carry and that
+/// Electrum turns into it (`electrum/wallet_db.py:530`, `_convert_version_20`).
+fn keystore_fingerprint(keystore: &serde_json::Map<String, Value>) -> Option<String> {
+    electrum_field_str(keystore.get("root_fingerprint")).or_else(|| {
+        let xfp = keystore.get("ckcc_xfp")?.as_u64()?;
+        let bytes = u32::try_from(xfp).ok()?.to_le_bytes();
+        Some(Fingerprint::from(bytes).to_string())
+    })
 }
 
 /// SPEC §11.6 — multisig parse path.
@@ -744,7 +760,18 @@ fn build_multisig_descriptor(
     }
     let mut cosigners: Vec<MultisigCosigner> = Vec::with_capacity(n as usize);
     for i in 1..=n {
-        let key = format!("x{i}/");
+        // `x1/` up to file version 54, `x1` since (`_convert_version_55` in
+        // `electrum/wallet_db.py`).
+        let (old, new) = (format!("x{i}/"), format!("x{i}"));
+        let key = match (obj.contains_key(&old), obj.contains_key(&new)) {
+            (true, true) => {
+                return Err(ToolkitError::ImportWalletParse(format!(
+                    "import-wallet: electrum: parse error: the file has both `{new}` and `{old}`; Electrum writes one of them"
+                )));
+            }
+            (false, true) => new,
+            _ => old,
+        };
         let sub = obj.get(&key).and_then(|v| v.as_object()).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
                 "import-wallet: electrum: parse error: multisig wallet_type \"{k}of{n}\" missing or non-object cosigner key `{key}`"
@@ -854,7 +881,7 @@ fn parse_multisig_cosigner(
     // verification in `build_standard_descriptor`). Treat null as unknown-origin
     // and synthesize the canonical BIP-48 path rather than hard-refuse.
     let derivation_opt = electrum_field_str(sub.get("derivation"));
-    let root_fingerprint_opt = electrum_field_str(sub.get("root_fingerprint"));
+    let root_fingerprint_opt = keystore_fingerprint(sub);
     let label = sub
         .get("label")
         .and_then(|v| v.as_str())
@@ -898,6 +925,12 @@ fn parse_multisig_cosigner(
                     "import-wallet: electrum: parse error: cosigner `{key}` derivation-path parse: {e}"
                 ))
             })?;
+            let is = match variant_class {
+                MultisigVariantClass::P2wsh => "P2WSH",
+                MultisigVariantClass::P2shP2wsh => "P2SH-P2WSH",
+                MultisigVariantClass::P2sh => "P2SH",
+            };
+            warn_unusual_path(is, &d, &format!(" `{key}`"), stderr)?;
             d
         }
         None => {
@@ -918,7 +951,8 @@ fn parse_multisig_cosigner(
         Some(fp) => {
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {fp:?}"
+                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {:?}",
+                    super::roundtrip::shown_text(&fp)
                 )));
             }
             fp
@@ -1542,7 +1576,13 @@ mod tests {
         assert!(!is_multisig_cosigner_key("keystore", 4));
         assert!(!is_multisig_cosigner_key("seed_version", 4));
         assert!(!is_multisig_cosigner_key("xyz/", 4));
-        assert!(!is_multisig_cosigner_key("x1", 4)); // missing trailing slash
+    }
+
+    #[test]
+    fn multisig_cosigner_key_without_a_slash_accepted() {
+        assert!(is_multisig_cosigner_key("x1", 4));
+        assert!(!is_multisig_cosigner_key("x5", 4));
+        assert!(!is_multisig_cosigner_key("x", 4));
     }
 
     #[test]
@@ -1551,27 +1591,17 @@ mod tests {
     }
 
     // ========================================================================
-    // derivation_purpose unit tests
+    // usual_script_of unit tests
     // ========================================================================
 
     #[test]
-    fn derivation_purpose_bip84() {
-        assert_eq!(derivation_purpose("m/84'/0'/0'"), Some("84'".to_string()));
-    }
-
-    #[test]
-    fn derivation_purpose_bip44() {
-        assert_eq!(derivation_purpose("m/44'/0'/0'"), Some("44'".to_string()));
-    }
-
-    #[test]
-    fn derivation_purpose_h_form() {
-        assert_eq!(derivation_purpose("m/84h/0h/0h"), Some("84h".to_string()));
-    }
-
-    #[test]
-    fn derivation_purpose_empty_returns_none() {
-        assert_eq!(derivation_purpose("m"), None);
-        assert_eq!(derivation_purpose("m/"), None);
+    fn usual_script_of_known_and_other_paths() {
+        assert_eq!(usual_script_of("m/44'/0'/0'"), Some("P2PKH"));
+        assert_eq!(usual_script_of("m/84h/0h/0h"), Some("P2WPKH"));
+        assert_eq!(usual_script_of("m/48'/0'/0'/1'"), Some("P2SH-P2WSH"));
+        assert_eq!(usual_script_of("m/48'/0'/0'/2'"), Some("P2WSH"));
+        assert_eq!(usual_script_of("m/84/0/0"), None);
+        assert_eq!(usual_script_of("m/0'"), None);
+        assert_eq!(usual_script_of("m"), None);
     }
 }

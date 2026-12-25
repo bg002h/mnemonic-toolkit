@@ -179,8 +179,9 @@
 #
 # v0.73.0 -> v0.73.1: the GUI tag bumps to mnemonic-gui-v0.73.1, whose CLI
 # pins are unchanged (verified against the tag's own pinned-upstream.toml).
-# The installer runs ahead on mnemonic (mnemonic-toolkit-v0.113.1) and ms
-# (ms-cli-v0.26.1), declared below.
+# The installer runs ahead on mnemonic (mnemonic-toolkit-v0.113.1), ms
+# (ms-cli-v0.26.1), md (descriptor-mnemonic-md-cli-v0.26.0) and mk
+# (mk-cli-v0.22.0), declared below.
 #
 # Source-path resolution for the lint:
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
@@ -195,10 +196,10 @@ md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.25.0"
 ms-cli-tag-implied  = "ms-cli-v0.26.0"
 mk-cli-tag-implied  = "mk-cli-v0.21.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.4"
-mt-cli-tag-implied  = "mt-cli-v0.5.0"
+mt-cli-tag-implied  = "mt-cli-v0.6.0"
 me-tag-implied      = "v0.16.0"
 
-# Patch releases of `mnemonic` and `ms` shipped after the GUI release. This
+# Releases of `mnemonic`, `ms`, `md` and `mk` shipped after the GUI release. This
 # manual keeps documenting the GUI's tier above; the installer installs the
 # tags below, and src/80-troubleshooting/82-binary-and-launch.md's
 # {#installer-ahead} section tells the reader what differs. Read by
@@ -207,4 +208,6 @@ me-tag-implied      = "v0.16.0"
 # (and that section) when the GUI re-pins.
 [installer-ahead]
 toolkit-tag-implied = "mnemonic-toolkit-v0.113.1"
-ms-cli-tag-implied = "ms-cli-v0.26.1"
+md-cli-tag-implied = "descriptor-mnemonic-md-cli-v0.27.0"
+ms-cli-tag-implied = "ms-cli-v0.28.0"
+mk-cli-tag-implied = "mk-cli-v0.23.0"

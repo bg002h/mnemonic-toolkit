@@ -646,7 +646,11 @@ fn md_codec_exit_code(e: &md_codec::Error) -> u8 {
         | md_codec::Error::UnspendableNotRootTr
         | md_codec::Error::UnspendableUseSiteNotCanonical { .. }
         | md_codec::Error::UnspendableWithSortedMultiA
-        | md_codec::Error::WireVersionMismatch { .. } => INVALID,
+        | md_codec::Error::NotMiniscript { .. }
+        | md_codec::Error::WireVersionMismatch { .. }
+        | md_codec::Error::MultisigKeyCount { .. }
+        | md_codec::Error::WalletTieKeysMissing { .. }
+        | md_codec::Error::WalletTieNoAddress => INVALID,
     }
 }
 
@@ -1083,6 +1087,15 @@ impl ToolkitError {
             // `WcError`'s own Display already carries the `word-card: …` prefix
             // and a refuse/repair-aware message; surface it verbatim.
             ToolkitError::WordCard(e) => format!("{e}"),
+            // This verb starts at one xpub: it has no account and no path flags.
+            ToolkitError::XpubSearchNoMatch {
+                mode: mode @ "address-of-xpub",
+                searched,
+            } => format!(
+                "no match in searched set: mode={mode}, addresses searched={searched}; \
+                 raise --gap-limit, leave out --external-only if you gave it, and check that \
+                 the xpub and --address-type are the wallet's"
+            ),
             ToolkitError::XpubSearchNoMatch { mode, searched } => format!(
                 "no match in searched set: mode={mode}, paths searched={searched}; \
                  widen the range with --max-account / --number-of-accounts, or supply \

@@ -19,7 +19,7 @@
 //!  * `bounded_two_error_sweep` — all 4 278 position-pairs × a bounded seeded
 //!    magnitude subset (8 per pair ≈ 34 k decodes ≈ 9 s debug).
 //!  * `full_two_error_sweep` — the FULL all-pairs × all 31×31 magnitude
-//!    matrix (≈ 4.1 M decodes ≈ 18 min debug); `#[ignore]`-gated; no CI workflow runs it, run it by hand with
+//!    matrix (≈ 4.1 M decodes ≈ 18 min debug). This test is ignored. Run it manually with
 //!    `cargo nextest run -p md-codec --run-ignored only full_two_error_sweep`.
 //!  * `beyond_t_acceptance_rate_tripwire` — ≥ 1e5 seeded e≥5 injections;
 //!    counts *any* `Some` return (miscorrection acceptance) and asserts it

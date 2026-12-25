@@ -253,6 +253,7 @@ fn l1_self_name_retitles_the_notice_and_refusals_only() {
 fn l1_usage_and_refusals_judged_before_reading() {
     let f = tmp(&corrected_set());
     let mut req = request("mt repair", f.path());
+    req.group_size = Some(4);
     req.separator = "x".into();
     let r = ran(req, b"");
     assert_eq!(i32::from(r.outcome.code), USAGE, "{}", r.stderr);
@@ -269,6 +270,16 @@ fn l1_usage_and_refusals_judged_before_reading() {
     let r = ran(req, b"");
     assert_eq!(i32::from(r.outcome.code), REFUSED, "{}", r.stderr);
     assert!(r.stdout.is_empty());
+}
+
+#[test]
+fn l1_group_size_zero_is_ungrouped_in_the_library() {
+    let f = tmp(&corrected_set());
+    let mut req = request("mnemonic repair", f.path());
+    req.group_size = Some(0);
+    let r = ran(req, b"");
+    assert_ne!(i32::from(r.outcome.code), USAGE, "{}", r.stderr);
+    assert!(!r.stdout.is_empty());
 }
 
 #[test]

@@ -42,6 +42,7 @@
 #![cfg(unix)]
 
 use mnemonic_io_lib::remedy;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// 120 hex characters, carrying a marker that can be grepped for in a history
@@ -312,6 +313,12 @@ fn history_d_is_named_as_a_warning_and_offered_as_no_recipe() {
 /// cost is fish's ~10s wait for a device-attribute reply `script`'s pty never
 /// sends.
 fn fish_history_after(planted: &str, recipe: Option<&str>) -> (String, bool) {
+    fish_history_with(planted, recipe, "/usr/local/share:/usr/share")
+}
+
+/// As [`fish_history_after`], with fish's `XDG_DATA_DIRS`, where packages drop
+/// the hooks an interactive fish runs at startup.
+fn fish_history_with(planted: &str, recipe: Option<&str>, data_dirs: &str) -> (String, bool) {
     let fish = require(
         "/usr/bin/fish",
         "row 8's gate covers the fish recipe too, and there is no way to run it \
@@ -333,6 +340,21 @@ fn fish_history_after(planted: &str, recipe: Option<&str>) -> (String, bool) {
     let config = d.join("config");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::create_dir_all(&config).unwrap();
+    // No hook of this machine's: one (mise's) stalls fish into the timeout.
+    // `--no-config` would stop fish writing history too, so each hook is masked
+    // by an empty file of its name in the user's own `conf.d`, which wins.
+    let mask = config.join("fish").join("conf.d");
+    std::fs::create_dir_all(&mask).unwrap();
+    let hook_dirs = data_dirs
+        .split(':')
+        .chain(["/usr/local/share", "/usr/share"])
+        .map(|p| Path::new(p).join("fish").join("vendor_conf.d"))
+        .chain([std::path::PathBuf::from("/etc/fish/conf.d")]);
+    for hooks in hook_dirs {
+        for hook in std::fs::read_dir(hooks).into_iter().flatten().flatten() {
+            std::fs::write(mask.join(hook.file_name()), "").unwrap();
+        }
+    }
 
     let mut cmds = format!("{NEIGHBOUR}\n{planted}\nhistory save\n");
     if let Some(r) = recipe {
@@ -355,6 +377,7 @@ fn fish_history_after(planted: &str, recipe: Option<&str>) -> (String, bool) {
         .env("HOME", d)
         .env("XDG_DATA_HOME", &data)
         .env("XDG_CONFIG_HOME", &config)
+        .env("XDG_DATA_DIRS", data_dirs)
         .env("PATH", "/usr/bin:/bin")
         .env("TERM", "xterm")
         .status()
@@ -364,6 +387,29 @@ fn fish_history_after(planted: &str, recipe: Option<&str>) -> (String, bool) {
         std::fs::read_to_string(data.join("fish").join("fish_history")).unwrap_or_default();
     // `timeout` reports a killed child as 124.
     (history, st.code() == Some(124))
+}
+
+/// mt-fish-harness-vendor-hooks: a hook a package installed does not run in
+/// the harness's fish, and history is still written.
+#[test]
+fn mt_fish_harness_vendor_hooks() {
+    let dirs = tempfile::tempdir().unwrap();
+    let hooks = dirs.path().join("fish").join("vendor_conf.d");
+    std::fs::create_dir_all(&hooks).unwrap();
+    let mark = dirs.path().join("hook-ran");
+    std::fs::write(
+        hooks.join("mt-test-hook.fish"),
+        format!("touch '{}'\n", mark.display()),
+    )
+    .unwrap();
+    let (h, timed_out) = fish_history_with(
+        &format!("mt encode {MATERIAL}"),
+        None,
+        dirs.path().to_str().unwrap(),
+    );
+    assert!(!timed_out);
+    assert!(!mark.exists(), "a vendor hook ran");
+    assert!(h.contains(MARKER), "no history: {h}");
 }
 
 /// **THE fish CONTROL.** Nothing below it means anything until it passes.

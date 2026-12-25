@@ -1,8 +1,8 @@
 # ms-codec Rust API
 
 > **Version note.** This chapter documents `ms-codec` **v0.1.1**. The current
-> release is newer: the toolkit resolves ms-codec 0.12.0 (its `Cargo.lock`),
-> the `mnemonic-secret` release `ms-codec-v0.12.0`. Among other changes, an
+> release is newer: the toolkit resolves ms-codec 0.12.1 (its `Cargo.lock`),
+> the `mnemonic-secret` release `ms-codec-v0.12.1`. Among other changes, an
 > ms1 card is no longer BIP-39 entropy only: since 0.2 a `Mnem` card carries
 > its wordlist language, and a later release adds a hashlock `Preimage`
 > kind. Check the

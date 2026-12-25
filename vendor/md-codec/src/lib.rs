@@ -16,8 +16,10 @@
 //!
 //! For **new wallet backups** enable `derive` and use
 //! `md_codec::authoring::{pack_account_key, encode_md1_string, split}`.
-//! The original low-level writers apply wire admission only and remain
-//! available without miniscript for compatibility with existing callers.
+//! The low-level writers ([`encode_payload`], [`encode_md1_string`],
+//! [`split`]) apply wire admission and the miniscript type check. Without
+//! `derive` that check cannot run, so no writer makes a new card. The
+//! `*_unadmitted` writers re-emit a card that already exists, unchecked.
 
 #[cfg(feature = "derive")]
 pub mod authoring;
@@ -50,6 +52,8 @@ pub mod render;
 pub mod skeleton;
 pub mod tag;
 pub mod test_vectors;
+#[cfg(feature = "derive")]
+pub mod tie;
 pub mod tlv;
 #[cfg(feature = "derive")]
 pub mod to_miniscript;
@@ -78,6 +82,8 @@ pub use origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 pub use phrase::Phrase;
 pub use render::{RenderError, descriptor_to_template};
 pub use tag::Tag;
+#[cfg(feature = "derive")]
+pub use tie::compute_wallet_tie;
 pub use tlv::TlvSection;
 #[cfg(feature = "derive")]
 pub use to_miniscript::{

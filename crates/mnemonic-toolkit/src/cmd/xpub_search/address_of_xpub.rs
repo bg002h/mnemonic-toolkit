@@ -24,6 +24,7 @@ use bitcoin::secp256k1::Secp256k1;
 use clap::Args;
 use serde::Serialize;
 use std::io::{Read, Write};
+use std::str::FromStr;
 
 #[derive(Args, Debug)]
 pub struct AddressOfXpubArgs {
@@ -208,6 +209,25 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
         },
     };
 
+    // 4b) Every target is an address, or the run ends: a value that is none
+    //     would never match, and "no match" reads as "not of this wallet". The
+    //     scan compares the canonical spelling (capitals, edge spaces).
+    let targets = args
+        .target_address
+        .iter()
+        .map(|t| {
+            bitcoin::Address::from_str(t.trim())
+                .map(|a| a.assume_checked().to_string())
+                .map_err(|_| {
+                    ToolkitError::BadInput(format!(
+                        "{} is not an address. Give the whole address, and nothing beside it \
+                         (no \"bitcoin:\" either).",
+                        crate::argv_shape::shown_at("--target-address", t.trim(), None)
+                    ))
+                })
+        })
+        .collect::<Result<Vec<String>, _>>()?;
+
     // 5) The network rule (Spec B R8a.8): the xpub and each
     //    `--target-address` against the run (`--network`, default mainnet;
     //    no inference from the xpub), one TX-H3 per address (B6), before any
@@ -239,15 +259,19 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
     // 6) Scan.
     let secp = Secp256k1::verification_only();
     let scan_internal = !args.external_only;
-    let matches = scan_xpub_for_addresses(
+    let mut matches = scan_xpub_for_addresses(
         &xpub,
-        &args.target_address,
+        &targets,
         args.gap_limit,
         scan_internal,
         script_type,
         network,
         &secp,
     );
+    // The report names each target as typed.
+    for (m, typed) in matches.iter_mut().zip(&args.target_address) {
+        m.target = typed.trim().to_string();
+    }
 
     // 7) Build per-target JSON results.
     let mut all_matched = true;

@@ -342,7 +342,7 @@ The v0.2-shares ms1 read-side invariant: ms1 readers reassembling K-of-N shares 
 
 ## SLIP-0132
 
-Alternative BIP-32 extended-key version bytes (`zpub`/`zprv`, `ypub`/`yprv`, `Zpub`/`Yprv`, etc.) that hint at the intended descriptor shape. **Purely cosmetic** — the chain code and pubkey bytes are unchanged; only the leading 4 version bytes differ. md1's `--key @N=...` accepts only the canonical `xpub`/`tpub` family; SLIP-0132 prefixes are normalized via `mnemonic convert`. Discussed §III.3.
+Alternative BIP-32 extended-key version bytes (`zpub`/`zprv`, `ypub`/`yprv`, `Zpub`/`Yprv`, etc.) that hint at the intended descriptor shape. **Purely cosmetic** — the chain code and pubkey bytes are unchanged; only the leading 4 version bytes differ. md1's `--key @N=...` accepts only the canonical `xpub`/`tpub` family; SLIP-0132 prefixes are normalized via `mnemonic convert`. `mnemonic bundle`, `export-wallet` and `verify-bundle` refuse a prefix that names another script than the wallet's. Discussed §III.3.
 
 ## Sparrow (wallet-export format)
 
@@ -350,7 +350,7 @@ The `--format sparrow` selector for `mnemonic export-wallet`, emitting a Sparrow
 
 ## Specter (wallet-export format)
 
-The `--format specter` selector for `mnemonic export-wallet`, emitting a Specter Desktop wallet-import JSON (`label`, `blockheight`, `descriptor`, `devices`). `descriptor` is the canonical BIP-380 form WITH `#checksum` suffix. Requires `--wallet-name <STRING>` (refusal: `ExportWalletMissingFields { format: "specter", missing: [WalletName] }`). Emitter: `wallet_export/specter.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.6 (output shape) and §V.4.5.10 (compatibility matrix).
+The `--format specter` selector for `mnemonic export-wallet`, emitting a Specter Desktop wallet-import JSON (`label`, `blockheight`, `descriptor`, `devices`). `descriptor` is the receive descriptor (every key at `/0/*`) WITH `#checksum` suffix. Requires `--wallet-name <STRING>` (refusal: `ExportWalletMissingFields { format: "specter", missing: [WalletName] }`). Emitter: `wallet_export/specter.rs` (`pub(crate)`); promoted from a stub to a real emitter in v0.8.1. Defined §V.4.5.9.6 (output shape) and §V.4.5.10 (compatibility matrix).
 
 ## Tag::ENTR
 

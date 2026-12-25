@@ -982,7 +982,7 @@ fn the_margin_report_gives_before_and_after_values() {
     assert_eq!(reads, 2, "expected one before-value per correction: {err}");
     assert_eq!(err.matches("corrected to ").count(), 2, "{err}");
     // The characters actually on the plate. `damage` wrote 'q' or 'p'.
-    for (pos, was) in [(41usize, 'q'), (56, 'q')] {
+    for (pos, was) in [(41usize, 'Q'), (56, 'Q')] {
         assert!(
             err.contains(&format!("pos {pos:>3}   read {was}, corrected to ")),
             "position {pos} is missing its before-value: {err}"
@@ -1965,7 +1965,8 @@ fn decode_warns_about_a_world_readable_stdout_and_still_exits_0() {
 /// it the gate above is satisfied by printing the sentence unconditionally.
 ///
 /// A pipe is the same case and matters more, because it is what the documented
-/// pipeline does: an anonymous pipe is mode 0600, so nothing fires there either.
+/// pipeline does. Anonymous pipes report 0600 on Linux and 0660 with zero links
+/// on macOS. Neither should trigger a mode warning.
 #[test]
 #[cfg(unix)]
 fn decode_says_nothing_about_an_owner_only_stdout() {
@@ -1992,7 +1993,7 @@ fn decode_says_nothing_about_an_owner_only_stdout() {
     assert!(
         !perr.contains("stdout is a file of mode")
             && perr.starts_with("\nWARNING: no bitcoind reachable."),
-        "an anonymous pipe is mode 0600; the documented pipeline gets no mode warning: {perr}"
+        "the documented anonymous pipeline gets no mode warning: {perr}"
     );
 }
 

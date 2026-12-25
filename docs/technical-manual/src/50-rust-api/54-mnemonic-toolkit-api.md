@@ -283,6 +283,11 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
       "detail": "path matches"
     },
     {
+      "name": "mk1_wallet_match",
+      "passed": true,
+      "detail": "the key card (mk1) names this wallet"
+    },
+    {
       "name": "md1_decode",
       "passed": true,
       "detail": "decoded successfully"
@@ -315,6 +320,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 {
   "name": "ms1_decode",
   "passed": false,
+  "status": "fail",
   "detail": "ms1[0] decoded as 20-byte entropy; expected 16",
   "expected": "ms10entrsqqq...cj9s",
   "actual": "ms10entrsqyq...rxz4",
@@ -325,15 +331,16 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 
 | Field | Type | Semantics |
 |---|---|---|
-| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
-| `passed` | `bool` | check outcome |
+| `name` | `String` | check identifier; e.g. `ms1_decode`, `ms1_entropy_match`, `mk1_decode`, `mk1_xpub_match`, `mk1_fingerprint_match`, `mk1_path_match`, `mk1_wallet_match`, `md1_decode`, `md1_wallet_policy`, `md1_xpub_match` |
+| `passed` | `bool` or `null` | check outcome; `null` when the check did not run |
+| `status` | `String` | `ok`, `fail`, or `not checked` (then `detail` or `decode_error` says why) |
 | `detail` | `String` | one-line human summary |
 | `expected` | `Option<String>` | string-mismatch expected (omitted if `None`) |
 | `actual` | `Option<String>` | string-mismatch actual (omitted if `None`) |
 | `diff_byte_offset` | `Option<usize>` | first differing UTF-8 byte (omitted if `None`) |
 | `decode_error` | `Option<String>` | decode-failure text or `"skipped: <reason>"` (omitted if `None`) |
 
-(Source: `format.rs::VerifyCheck`. All four forensic fields use `#[serde(skip_serializing_if = "Option::is_none")]`.)
+(Source: `format.rs::VerifyCheck`, whose own `Serialize` adds `status` and writes `passed: null`; in Rust `passed` stays a `bool` that is `true` for a skipped row. All four forensic fields use `#[serde(skip_serializing_if = "Option::is_none")]`.)
 
 ### V.4.5.4 `MultisigInfo`\index{MultisigInfo}
 
@@ -613,8 +620,8 @@ Representative singlesig output (`emit_sparrow_wallet_json` at `wallet_export/sp
 | Emitter | `SpecterEmitter` (`wallet_export/specter.rs::SpecterEmitter`) |
 | Output | JSON object (`label`, `blockheight`, `descriptor`, `devices`) |
 | `extension()` | `"json"` |
-| Accepted shapes | every template + every BIP-388-parseable `--descriptor` |
-| Refused shapes | missing `--wallet-name` → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) |
+| Accepted shapes | every template + every `--descriptor` whose keys are all at `/<0;1>/*` or all at `/0/*` |
+| Refused shapes | missing `--wallet-name` → `ExportWalletMissingFields { format: "specter", missing: [WalletName] }` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`); a key at any other path → `BadInput` (`wallet_export/specter.rs::receive_descriptor`) |
 | `collect_missing` | returns `[WalletName]` when `!inputs.wallet_name_was_user_supplied` (`wallet_export/specter.rs::SpecterEmitter::collect_missing`) |
 | Vendor-specific flags | `--wallet-name <STRING>` (REQUIRED; Specter's UX requires a wallet label) |
 
@@ -624,12 +631,16 @@ Representative 2-of-3 `wsh-sortedmulti` output (`emit_specter_wallet_json` at `w
 {
   "label": "VaultColdStorage",
   "blockheight": 0,
-  "descriptor": "wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../<0;1>/*,[28645006/48'/0'/0'/2']xpub6DnEB.../<0;1>/*,[5436d724/48'/0'/0'/2']xpub6Buxw.../<0;1>/*))#he0ej3xr",
-  "devices": ["unknown", "unknown", "unknown"]
+  "descriptor": "wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya.../0/*,[28645006/48'/0'/0'/2']xpub6DnEB.../0/*,[5436d724/48'/0'/0'/2']xpub6Buxw.../0/*))#...",
+  "devices": [
+    {"type": "other", "label": "VaultColdStorage key 1"},
+    {"type": "other", "label": "VaultColdStorage key 2"},
+    {"type": "other", "label": "VaultColdStorage key 3"}
+  ]
 }
 ```
 
-`label` is the user-supplied `--wallet-name` (required). `blockheight` is `0` by default (`--blockheight <N>` is deferred to FOLLOWUPS). `descriptor` is the canonical BIP-380 form **with** `#<checksum>` suffix — distinct from Sparrow, which strips it for taproot multisig. `devices` is a vendor-string array of length equal to the cosigner count (1 for singlesig); every entry is the placeholder `"unknown"` because cosigner-vendor metadata is not threaded through the codecs at HEAD.
+`label` is the user-supplied `--wallet-name` (required). `blockheight` is `0` by default (`--blockheight <N>` is deferred to FOLLOWUPS). `descriptor` is the receive descriptor, every key at `/0/*`, with its own `#<checksum>`: Specter Desktop reads no other form and adds the change chain `/1/*` itself. `devices` holds one object per key of the descriptor, in its order; `type` is Specter's `other`, because the codecs carry no vendor.
 
 #### V.4.5.9.7 `--format electrum`
 

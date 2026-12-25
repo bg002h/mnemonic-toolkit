@@ -4,9 +4,10 @@
 //! `bundle` and `import-wallet` engrave a wire-faithful md1 card for the
 //! descriptor shapes that `restore --md1` then REFUSES (loudly — the card stays a
 //! faithful backup, but mechanical watch-only reconstruction is unavailable):
-//!   1. `sortedmulti()` inside a combinator (not the sole child of `wsh`/`sh`) —
-//!      md-codec's pinned miniscript 13.0.0 has no `Terminal::SortedMulti` leaf
-//!      (`to_miniscript.rs`), so restore refuses ("sole child of wsh/sh").
+//!   1. (no advisory: REFUSED) `sortedmulti()` inside a combinator (not the sole
+//!      child of `wsh`/`sh`). No card is made of it since md-codec 0.52.0
+//!      (`synthesize::authoring_check`, on `tree_has_sortedmulti_in_combinator`);
+//!      `restore` still refuses a card made before.
 //!   2. a HARDENED use-site path anywhere — baseline OR a per-cosigner override,
 //!      `/*h` wildcard OR a hardened multipath alt — from which watch-only
 //!      addresses cannot be derived (`md_codec::has_hardened_use_site`; restore
@@ -19,6 +20,8 @@
 //!      `restore-md1-taproot-use-site-override-arm`). NON-hardened
 //!      `tr(NUMS, multi_a(...))` override cards are NOW restorable (#26) — no
 //!      advisory for them.
+//!   4. `sortedmulti_a` in a tap tree with other leaves, on a KEYED card
+//!      (`sortedmulti_a_beside_other_leaves`, the restore refusal's predicate).
 //!
 //! NOTE (P2.4, #26): non-taproot non-hardened overrides AND non-hardened
 //! `tr(NUMS, multi_a)` taproot overrides are now RESTORABLE (faithful per-`@N`
@@ -47,12 +50,14 @@ pub enum UnrestorableShape {
     /// A hardened use-site path anywhere (baseline or override; `/*h` wildcard
     /// or a hardened multipath alt). Watch-only cannot derive hardened.
     HardenedWildcard,
-    /// `sortedmulti()` nested inside a combinator (shape 1).
-    SortedMultiInCombinator,
     /// A taproot (`tr`) override card OUTSIDE the restorable subset — a
     /// `sortedmulti_a` tap leaf or a non-NUMS internal/trunk key (non-hardened
     /// `tr(NUMS, multi_a)` overrides are restorable and fire NO advisory).
     TaprootUseSiteOverride,
+    /// `sortedmulti_a` in a tap tree with other leaves. Only a KEYED card: the
+    /// template card of this shape completes, so `bundle --md1-form template`
+    /// says `emit_template_search_advisory` in its place.
+    SortedMultiAInTapTree,
 }
 
 /// A collected unrestorable-shape advisory.
@@ -74,18 +79,17 @@ impl UnrestorableAdvisory {
                 card is a faithful backup; keep the full descriptor to restore. Tracked: \
                 restore-md1-per-key-use-site-and-hardened-wildcard"
                 .to_string(),
-            UnrestorableShape::SortedMultiInCombinator => "advisory: restore --md1 cannot \
-                reconstruct this descriptor — it places sortedmulti() inside a combinator \
-                (sortedmulti must be the sole child of wsh/sh). The engraved card is a faithful \
-                backup; keep the full descriptor to restore. Tracked: \
-                bundle-accepts-sortedmulti-in-combinator-restore-cannot"
-                .to_string(),
             UnrestorableShape::TaprootUseSiteOverride => "advisory: restore --md1 cannot \
                 reconstruct this descriptor — it is a taproot policy carrying per-cosigner \
                 use-site path overrides in a shape not yet restorable (a sortedmulti_a tap leaf, \
                 or a non-NUMS internal/trunk key; non-hardened tr(NUMS, multi_a(...)) override \
                 cards ARE restorable). The engraved card is a faithful backup; keep the full \
                 descriptor to restore. Tracked: restore-md1-taproot-use-site-override-arm"
+                .to_string(),
+            UnrestorableShape::SortedMultiAInTapTree => "advisory: restore --md1 cannot \
+                reconstruct this descriptor — its taproot tree has a sortedmulti_a leaf beside \
+                other leaves. The engraved card is a faithful backup; keep the full descriptor \
+                to restore. Tracked: md-codec-sortedmulti-a-to-miniscript-rendering-gap"
                 .to_string(),
         }
     }
@@ -104,11 +108,6 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
             shape: UnrestorableShape::HardenedWildcard,
         });
     }
-    if tree_has_sortedmulti_in_combinator(&desc.tree) {
-        out.push(UnrestorableAdvisory {
-            shape: UnrestorableShape::SortedMultiInCombinator,
-        });
-    }
     // P2.4 (#26): fire IFF restore REFUSES — i.e. a taproot override card OUTSIDE
     // the restorable subset (`sortedmulti_a` leaf / non-NUMS trunk / hardened).
     // SAME expression as the narrowed restore guard (`restore.rs`) → exact
@@ -120,6 +119,14 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
             shape: UnrestorableShape::TaprootUseSiteOverride,
         });
     }
+    // The predicate of the keyed restore's refusal (`classify_taproot_restore`).
+    if let Body::Tr { tree: Some(t), .. } = &desc.tree.body {
+        if crate::taproot_override_classify::sortedmulti_a_beside_other_leaves(t) {
+            out.push(UnrestorableAdvisory {
+                shape: UnrestorableShape::SortedMultiAInTapTree,
+            });
+        }
+    }
     out
 }
 
@@ -128,6 +135,21 @@ pub fn unrestorable_advisories(desc: &md_codec::Descriptor) -> Vec<UnrestorableA
 pub fn emit_advisories<E: Write>(advisories: &[UnrestorableAdvisory], stderr: &mut E) {
     for a in advisories {
         let _ = writeln!(stderr, "{}", a.message());
+    }
+}
+
+/// For a TEMPLATE card: name the restore road that works when a sorted leaf
+/// beside other leaves makes every address search ambiguous.
+pub fn emit_template_search_advisory<E: Write>(desc: &md_codec::Descriptor, stderr: &mut E) {
+    if let Body::Tr { tree: Some(t), .. } = &desc.tree.body {
+        if crate::taproot_override_classify::sorted_leaf_of_many_beside_other_leaves(t) {
+            let _ = writeln!(
+                stderr,
+                "advisory: this template has a sortedmulti_a leaf beside other leaves: restore \
+                 --search-address cannot complete it. Record the wallet-id and restore with \
+                 --expect-wallet-id."
+            );
+        }
     }
 }
 
@@ -334,13 +356,6 @@ mod tests {
 
     #[test]
     fn message_forms_carry_prefix_and_shape() {
-        let m1 = UnrestorableAdvisory {
-            shape: UnrestorableShape::SortedMultiInCombinator,
-        }
-        .message();
-        assert!(
-            m1.contains("advisory: restore --md1 cannot reconstruct") && m1.contains("sortedmulti")
-        );
         let m2 = UnrestorableAdvisory {
             shape: UnrestorableShape::TaprootUseSiteOverride,
         }

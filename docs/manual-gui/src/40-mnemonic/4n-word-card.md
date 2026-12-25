@@ -61,6 +61,11 @@ solo card, or from repeated
 RAID array. The positional single-card form and `--decode-plate` are
 mutually exclusive.
 
+Every word given is compared with the whole card built again from what
+was recovered. `wrong_words: 0` means that each word is right; otherwise
+a line for each names its place, the word given and the right one, and
+the exit code is 16: stamp the card again.
+
 ## `--decode-plate` {#mnemonic-word-card-decode-plate}
 
 Text field, **repeating**. One RAID plate's whitespace-separated word

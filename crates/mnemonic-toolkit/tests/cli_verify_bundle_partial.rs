@@ -31,10 +31,10 @@ const MULTI_MD1_ORIGIN: &[&str] = &[
     "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 const MULTI_MK1: &[&str] = &[
-    "mk1qpfw9tpqqspyhz46hd9c4w4mhp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6ekwcd6phwst0a5u",
-    "mk1qpfw9tpp9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cye0xytwug8tuvx29stjumlc4fwgpyujvu593",
-    "mk1qpfw92pqqspyhz46hd9c4w4m9pj9qps8qjyty8k08pch6zv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdpw2er454nss4mwzzcr",
-    "mk1qpfw92pp8mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu36g9z6qcur7zmg7rpd6h6",
+    "mk1qpvtp2pqqspx9s4wte3v9tj7hp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6dzlls4df6anssgf",
+    "mk1qpvtp2pp9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cye0xytwug8tuvx29f2u5dzg7d8dqttrs2esf",
+    "mk1qpvtptpqqspx9s4wte3v9tj79pj9qps8qjyty8k08pch6zv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdpw2dhynguuwpkka0yk",
+    "mk1qpvtptpp8mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu3l0zldysl9xhvv8820dqu",
 ];
 const MULTI_MS1: &[&str] = &[
     "ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6",
@@ -42,7 +42,6 @@ const MULTI_MS1: &[&str] = &[
 ];
 
 // ── FROZEN: `mnemonic bundle --descriptor wsh(pk([b8688df1/48'/0'/0']XPUB/<0;1>/*))` ──
-const SS_XPUB: &str = "xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9iyXaVCJXcZWcVbzttVPdoJpJvYNfBnQeFcunvuxcsKKAwxMw6S5S7s";
 const SS_DESCRIPTOR: &str =
     "wsh(pk([b8688df1/48'/0'/0']xpub6CETL9tkmWBQkYmxxxGAEzVZNHCZLx24pj58FYqe41qhXgyAcabP9iyXaVCJXcZWcVbzttVPdoJpJvYNfBnQeFcunvuxcsKKAwxMw6S5S7s/<0;1>/*))";
 const SS_MD1_ORIGIN: &[&str] = &[
@@ -323,8 +322,6 @@ fn verify_bundle_descriptor_singlesig_elided_md1_is_partial_exit_4() {
         "mainnet".into(),
         "--descriptor".into(),
         SS_DESCRIPTOR.into(),
-        "--slot".into(),
-        format!("@0.xpub={SS_XPUB}"),
         "--no-auto-repair".into(),
     ];
     push_flag(&mut args, "--mk1", SS_MK1);
@@ -353,8 +350,6 @@ fn verify_bundle_descriptor_singlesig_original_md1_stays_ok() {
         "mainnet".into(),
         "--descriptor".into(),
         SS_DESCRIPTOR.into(),
-        "--slot".into(),
-        format!("@0.xpub={SS_XPUB}"),
         "--no-auto-repair".into(),
     ];
     push_flag(&mut args, "--mk1", SS_MK1);

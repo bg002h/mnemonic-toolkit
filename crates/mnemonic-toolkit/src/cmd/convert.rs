@@ -178,7 +178,9 @@ pub struct ConvertArgs {
     ///   xpub             BIP-32 extended public key
     ///   xprv             BIP-32 extended private key (secret)
     ///   wif              Wallet Import Format private key (secret)
-    ///   fingerprint      4-byte master fingerprint (hex)
+    ///   fingerprint      4-byte master fingerprint (hex); from an xpub or xprv
+    ///                    only if it is the master key (from a wif, the
+    ///                    fingerprint of that one key)
     ///   path             BIP-32 derivation path
     ///   ms1              m-format constellation ms1 seed-card string (secret)
     ///   mk1              m-format constellation mk1 xpub-card string
@@ -248,6 +250,14 @@ pub struct ConvertArgs {
     #[arg(long, verbatim_doc_comment)]
     pub path: Option<String>,
 
+    /// Take --path as it stands, also when it begins with 44, 45, 48, 49, 84,
+    /// 86 or 87 and the purpose, coin type, account or (for 48) script type has
+    /// no hardening mark (`h` or `'`); under 45 only the purpose counts. Without
+    /// this flag such a path is refused (exit 2): a shell takes a `'` away when
+    /// the path is not in quotes.
+    #[arg(long = "path-exact")]
+    pub path_exact: bool,
+
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
@@ -279,6 +289,13 @@ pub struct ConvertArgs {
     /// U+0000). Mutually exclusive with any `--from <node>=-` (single stdin).
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
+
+    /// Use the BIP-39 passphrase exactly as given, also when it begins or ends
+    /// with a space. Without this flag such a passphrase is refused (exit 8)
+    /// when an output is derived from it. One outside 1 to 100 printable ASCII
+    /// characters is then refused with or without this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
 
     /// SPEC v0.9.0 §1 item 1 — read `--bip38-passphrase` from stdin (raw,
     /// preserving NULL bytes; strips a single trailing `\r?\n`). Closes
@@ -893,6 +910,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure (advisories first).
     // v0.26.0 §I1 fold: emit BEFORE `@env:` sentinel resolution so
     // sentinel-bearing flag values are skipped.
+    crate::passphrase_input::making_verb();
     emit_secret_in_argv_advisories(args, stderr);
     // F-687: the `--passphrase` value as written, before `@env:` resolution —
     // a variable whose VALUE is `-` is that literal passphrase, not stdin.
@@ -1039,6 +1057,17 @@ pub fn run<R: Read, W: Write, E: Write>(
         return Err(refusal_account_unused());
     }
 
+    // 5.0d) A known purpose with a hardening mark lost (the shell took the `'`).
+    // A path that does not parse is refused where it is used.
+    if let Some(Ok(path)) = args.path.as_deref().map(parse_literal_path) {
+        crate::key_claims::check_purpose_mark(
+            &path,
+            args.path_exact,
+            "",
+            primary.node == NodeType::Xpub,
+        )?;
+    }
+
     // 5.a) SPEC §11.a — `--xpub-prefix` (non-default) requires explicit `--network`.
     if let Some(prefix) = args.xpub_prefix {
         if !prefix.is_default() && args.network.is_none() {
@@ -1104,6 +1133,32 @@ pub fn run<R: Read, W: Write, E: Write>(
         return Err(ToolkitError::BadInput(
             NAME_WITH_PP_FP_NEEDS_PASSPHRASE.into(),
         ));
+    }
+
+    // What convert derives from a BIP-39 passphrase is paid to or built on: an
+    // unfit passphrase is refused (spec 6j J4) when an output, or the
+    // `--name-with-passphrase-fp` file name, is derived from it.
+    let uses_bip39_passphrase = matches!(
+        primary.node,
+        NodeType::Seedqr | NodeType::Phrase | NodeType::Entropy
+    ) && (args.name_with_passphrase_fp
+        || targets.iter().any(|t| {
+            matches!(
+                t,
+                NodeType::Xpub
+                    | NodeType::Xprv
+                    | NodeType::Fingerprint
+                    | NodeType::Wif
+                    | NodeType::Address
+                    | NodeType::Bip38
+            )
+        }));
+    let pp_origin = crate::passphrase_input::origin(pp_argv, args.passphrase_stdin);
+    let pp_text = effective_passphrase.as_deref().map_or("", String::as_str);
+    if uses_bip39_passphrase {
+        crate::passphrase_input::refuse_unfit(pp_origin.as_ref(), args.passphrase_exact, pp_text)?;
+    } else if bip38_edge {
+        crate::passphrase_input::warn_unseen(pp_origin.as_ref(), pp_text, stderr);
     }
 
     // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the
@@ -1917,7 +1972,7 @@ fn compute_outputs(
             for &t in targets {
                 let v = match t {
                     Xpub => xpub.to_string(),
-                    Fingerprint => xpub.fingerprint().to_string().to_lowercase(),
+                    Fingerprint => crate::master_fingerprint::of_master_key(&xpub)?.to_string(),
                     _ => {
                         return Err(ToolkitError::BadInput(format!(
                             "--from xprv --to {} is not a defined edge",
@@ -1937,7 +1992,7 @@ fn compute_outputs(
             let mut out = Vec::with_capacity(targets.len());
             for &t in targets {
                 let v = match t {
-                    Fingerprint => xpub.fingerprint().to_string().to_lowercase(),
+                    Fingerprint => crate::master_fingerprint::of_master_key(&xpub)?.to_string(),
                     // SPEC v0.6.1 §2 — encoding-only normalization. Default
                     // emit is the neutral xpub/tpub; any --xpub-prefix swap
                     // happens in run() after compute_outputs.

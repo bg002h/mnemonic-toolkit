@@ -37,6 +37,9 @@
 //!    `--bip38-passphrase` and `--decrypt-password` ([`SecretFlag`]).
 //! 2. A private channel (`-`, the `*-stdin` flag, `@env:VAR`) that yields an
 //!    EMPTY value prints one stderr warning ([`empty_warning`]) and proceeds.
+//!    A PASSPHRASE that still holds a line break or another control character
+//!    prints one stderr warning ([`control_warning`]), on argv too, and proceeds
+//!    (hunt p1, `tk-bh1125-ms-parity-companion`; as `ms derive`).
 //! 3. When a stdin secret is read and stdin is a terminal, a prompt goes to
 //!    stderr first, echo is switched off where the terminal allows it, and one
 //!    line is read (a terminal user presses Enter, not Ctrl-D).
@@ -241,6 +244,11 @@ pub(crate) fn emit_argv_note_for<E: Write>(
 ) {
     if source(value, stdin_flag) == PassphraseSource::Argv {
         let _ = writeln!(stderr, "{}", argv_note(f));
+        let judged = *f == PASSPHRASE && MAKING.with(|m| m.get());
+        let warning = value.and_then(|v| unseen_warning(f, "the command line", "", v));
+        if let Some(w) = warning.filter(|_| !judged) {
+            let _ = writeln!(stderr, "{w}");
+        }
     }
 }
 
@@ -268,6 +276,73 @@ fn warn_if_empty(f: &SecretFlag, origin: &str, value: &str) {
     }
 }
 
+/// The line for a passphrase that still holds a line break (or another control
+/// character) after the one trailing line end is gone: a file with an extra empty
+/// line, or with two lines. It is the passphrase (uniformity spec §6j J4, step
+/// 1), and it opens another wallet than the text without it. As `ms derive` says
+/// it; the value is not shown.
+fn control_warning(f: &SecretFlag, origin: &str, after: &str) -> String {
+    format!(
+        "warning: {} from {origin} contains a line break or another control character{after}; it is \
+         used exactly as it is, and it opens another wallet than without it. Most wallets cannot \
+         type it: check for an extra blank line or a second line",
+        f.flag
+    )
+}
+
+thread_local! {
+    /// Set by a verb that makes something: [`refuse_unfit`] speaks for its
+    /// `--passphrase`, so no line says before it that the value is used as it is.
+    static MAKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Say that the running verb makes something with its `--passphrase` ([`MAKING`]).
+pub(crate) fn making_verb() {
+    MAKING.with(|m| m.set(true));
+}
+
+/// The warning for a value that holds what cannot be seen: [`control_warning`]
+/// for a control character, else the character by name and place. Passphrases
+/// only: a wrong decryption password opens nothing.
+fn unseen_warning(f: &SecretFlag, origin: &str, after: &str, value: &str) -> Option<String> {
+    if *f == DECRYPT_PASSWORD {
+        return None;
+    }
+    if value.chars().any(char::is_control) {
+        return Some(control_warning(f, origin, after));
+    }
+    let what = first_unseen(value)?;
+    Some(format!(
+        "warning: {} from {origin} contains {what}; it is used exactly as it is, and it opens \
+         another wallet than without that character",
+        f.flag
+    ))
+}
+
+/// Print [`unseen_warning`] if it applies. To the PROCESS stderr, like
+/// [`warn_if_empty`].
+fn warn_if_unseen(f: &SecretFlag, origin: &str, value: &str) {
+    if *f == PASSPHRASE && MAKING.with(|m| m.get()) {
+        return;
+    }
+    let after = " (after removing one trailing line end)";
+    if let Some(w) = unseen_warning(f, origin, after, value) {
+        let _ = writeln!(std::io::stderr(), "{w}");
+    }
+}
+
+/// The same line for a `--passphrase` that a making verb takes as a BIP-38
+/// password, which [`refuse_unfit`] does not judge.
+pub(crate) fn warn_unseen<E: Write>(
+    origin: Option<&PassphraseOrigin>,
+    value: &str,
+    stderr: &mut E,
+) {
+    if let Some(w) = origin.and_then(|o| unseen_warning(&PASSPHRASE, &o.from, "", value)) {
+        let _ = writeln!(stderr, "{w}");
+    }
+}
+
 /// Remove exactly ONE trailing `\n` (and a `\r` before it), nothing else.
 /// The one byte rule for every private passphrase channel — stdin
 /// (`--passphrase-stdin`, `--passphrase -`) and `@env:VAR` — because shells,
@@ -281,6 +356,181 @@ pub(crate) fn strip_one_newline(s: &mut String) {
             s.pop();
         }
     }
+}
+
+/// Where a `--passphrase` came from and how to give none there, for
+/// [`refuse_unfit`]. Taken from the flags AS WRITTEN, before `@env:` or
+/// stdin is resolved.
+pub(crate) struct PassphraseOrigin {
+    from: String,
+    none: &'static str,
+}
+
+/// [`PassphraseOrigin`] of the flags as written; `None` when no passphrase is given.
+pub(crate) fn origin(value: Option<&str>, stdin_flag: bool) -> Option<PassphraseOrigin> {
+    let flag = if stdin_flag {
+        "leave out --passphrase-stdin"
+    } else {
+        "leave out --passphrase"
+    };
+    let (from, none) = match source(value, stdin_flag) {
+        PassphraseSource::Absent => return None,
+        PassphraseSource::Stdin if stdin_is_terminal() => {
+            ("the prompt".to_owned(), "answer with an empty line")
+        }
+        PassphraseSource::Stdin => ("stdin".to_owned(), flag),
+        PassphraseSource::Env => {
+            let var = value.unwrap_or("").trim_start_matches("@env:");
+            (format!("environment variable {var}"), flag)
+        }
+        PassphraseSource::Argv => ("the command line".to_owned(), flag),
+    };
+    Some(PassphraseOrigin { from, none })
+}
+
+/// The name of a character that a reader of the paper or the screen cannot see,
+/// or cannot tell from a plain space; `None` for every other one. By hand: the
+/// control characters, the format characters and the other characters without a
+/// shape of their own (Unicode's Default_Ignorable_Code_Point), and the spaces.
+fn unseen(c: char) -> Option<String> {
+    let name = match c {
+        '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}' => return Some("a line break".into()),
+        '\t' => return Some("a tab".into()),
+        c if c.is_control() => "a control character",
+        '\u{a0}' => "a no-break space",
+        '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' => {
+            "a space that is not the plain one"
+        }
+        '\u{ad}' => "a soft hyphen",
+        '\u{200b}' => "a zero-width space",
+        '\u{2060}' => "a word joiner",
+        '\u{feff}' => "a byte-order mark",
+        '\u{34f}'
+        | '\u{61c}'
+        | '\u{115f}'
+        | '\u{1160}'
+        | '\u{17b4}'
+        | '\u{17b5}'
+        | '\u{180b}'..='\u{180f}'
+        | '\u{200c}'..='\u{200f}'
+        | '\u{202a}'..='\u{202e}'
+        | '\u{2061}'..='\u{206f}'
+        | '\u{3164}'
+        | '\u{fe00}'..='\u{fe0f}'
+        | '\u{ffa0}'
+        | '\u{fff9}'..='\u{fffb}'
+        | '\u{e0000}'..='\u{e0fff}' => "an invisible character",
+        _ => return None,
+    };
+    Some(format!("{name} (U+{:04X})", u32::from(c)))
+}
+
+/// The first character of `value` that [`unseen`] names: "NAME at character N".
+fn first_unseen(value: &str) -> Option<String> {
+    (1..)
+        .zip(value.chars())
+        .find_map(|(n, c)| Some(format!("{} at character {n}", unseen(c)?)))
+}
+
+/// Whether a line of a candidate list holds what its reader cannot see: a space
+/// at an end, or a character that [`unseen`] names.
+pub(crate) fn line_holds_unseen(line: &str) -> bool {
+    line.starts_with(' ') || line.ends_with(' ') || first_unseen(line).is_some()
+}
+
+/// The most characters a passphrase has that something is made with.
+const MOST: usize = 100;
+
+/// What takes `pass` out of the 1 to [`MOST`] printable ASCII characters. The
+/// character is not shown (it is part of the secret), only its place.
+pub(crate) fn over_limit(pass: &str) -> Option<String> {
+    let bad = (1..)
+        .zip(pass.chars())
+        .find(|(_, c)| !matches!(c, ' '..='~'));
+    match bad {
+        Some((n, c)) => Some(format!(
+            "holds {} at character {n}",
+            unseen(c).unwrap_or_else(|| "a character that is not ASCII".into())
+        )),
+        None if pass.len() > MOST => Some(format!("is longer than {MOST} characters")),
+        None => None,
+    }
+}
+
+/// A verb that MAKES something with a passphrase refuses (exit 8, constellation
+/// uniformity spec §6j J4):
+/// - one outside 1 to 100 printable ASCII characters (ruling of 2026-11-23): it
+///   cannot be stamped or typed everywhere, and a character that nobody sees
+///   opens another wallet. No flag lifts this. An empty one is no passphrase;
+/// - one that begins or ends with a space, or holds nothing else, unless `exact`
+///   (`--passphrase-exact`): nobody can see that space.
+///
+/// The verbs that READ a passphrase use it as given and do not call this. No
+/// text shows the passphrase.
+pub(crate) fn refuse_unfit(
+    origin: Option<&PassphraseOrigin>,
+    exact: bool,
+    pass: &str,
+) -> Result<(), ToolkitError> {
+    let Some(o) = origin else {
+        return Ok(());
+    };
+    if let Some(fault) = over_limit(pass) {
+        return Err(ToolkitError::Refused(format!(
+            "the passphrase from {} {fault}, so it was not used. A command that makes something \
+             takes a passphrase of 1 to {MOST} printable ASCII characters: letters, digits, \
+             punctuation and spaces. The commands that read what was made with another one still \
+             take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`. None of \
+             them gives a private key, a BIP-85 child or a silent-payment address: if you made one \
+             of those with this passphrase, the release 0.113.1 of mnemonic makes it again.",
+            o.from
+        )));
+    }
+    refuse_edge_space(Some(o), exact, pass)
+}
+
+/// The second half of [`refuse_unfit`], alone for the one source whose wallet no
+/// reading verb opens (an Electrum seed, `addresses`): only edge spaces, tabs and
+/// byte-order marks are refused there. A space is U+0009 or a character whose
+/// NFKD form is exactly U+0020, judged before NFKD, so a leading U+00B4 is not one.
+pub(crate) fn refuse_edge_space(
+    origin: Option<&PassphraseOrigin>,
+    exact: bool,
+    pass: &str,
+) -> Result<(), ToolkitError> {
+    let Some(o) = origin.filter(|_| !exact) else {
+        return Ok(());
+    };
+    // Judged without any line end at the end: the channel took one off, and a
+    // second one (or one in an argument) must not hide the space before it.
+    let mut line = pass;
+    while let Some(s) = line.strip_suffix('\n') {
+        line = s.strip_suffix('\r').unwrap_or(s);
+    }
+    let kept = line.trim_matches(|c| {
+        matches!(
+            c,
+            '\t' | ' ' | '\u{a0}' | '\u{2000}'
+                ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        )
+    });
+    if kept.len() == line.len() {
+        return Ok(());
+    }
+    Err(ToolkitError::Refused(if kept.is_empty() {
+        format!(
+            "the passphrase from {} held only spaces, tabs or a byte-order mark. To use them as \
+             the passphrase, give --passphrase-exact; for no passphrase, {}.",
+            o.from, o.none
+        )
+    } else {
+        format!(
+            "the passphrase from {} begins or ends with spaces, tabs or a byte-order mark, so it \
+             was not used. Remove them; or, if they are part of the passphrase, give \
+             --passphrase-exact.",
+            o.from
+        )
+    }))
 }
 
 /// Resolve `--passphrase @env:VAR`: the variable's value under the stdin
@@ -297,7 +547,9 @@ pub(crate) fn resolve_env_for(f: &SecretFlag, value: &str) -> Result<String, Too
     let mut v = crate::env_sentinel::resolve_env_var_sentinel(value, f.flag)?;
     strip_one_newline(&mut v);
     let var = value.strip_prefix("@env:").unwrap_or(value);
-    warn_if_empty(f, &format!("environment variable {var}"), &v);
+    let origin = format!("environment variable {var}");
+    warn_if_empty(f, &origin, &v);
+    warn_if_unseen(f, &origin, &v);
     Ok(v)
 }
 
@@ -727,6 +979,7 @@ pub(crate) fn read_stdin_secret<R: Read + ?Sized>(
 ) -> Result<String, ToolkitError> {
     let buf = read_stdin_raw(f, stdin)?;
     warn_if_empty(f, "stdin", &buf);
+    warn_if_unseen(f, "stdin", &buf);
     Ok(buf.to_string())
 }
 

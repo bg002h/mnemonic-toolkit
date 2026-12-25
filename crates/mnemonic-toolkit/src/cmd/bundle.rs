@@ -6,6 +6,7 @@
 use crate::display_grouping::render_grouped;
 use crate::error::ToolkitError;
 use crate::format::{BundleJson, CosignerEntry, MkField, MultisigInfo};
+use crate::key_claims::{check_prefix, check_stated_key_paths, descriptor_script, template_script};
 use crate::language::CliLanguage;
 use crate::network::CliNetwork;
 use crate::parse::MultisigPathFamily;
@@ -65,6 +66,13 @@ pub struct BundleArgs {
     /// Mirrors `convert.rs:181` precedent.
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
+
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag such a passphrase is refused (exit 8).
+    /// `restore` then needs the same characters. A passphrase outside 1 to 100
+    /// printable ASCII characters is refused with or without this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
 
     /// BIP-32 account index (default 0). Non-zero values produce md1 with
     /// PathDeclPaths::Divergent per SPEC §4.2.
@@ -190,6 +198,14 @@ pub struct BundleArgs {
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
     #[arg(long = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
+
+    /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
+    /// 84, 86 or 87 and the purpose, coin type, account or (for 48) script type
+    /// has no hardening mark (`h` or `'`); under 45 only the purpose counts.
+    /// Without this flag such a path is refused (exit 2): a shell takes a `'`
+    /// away when the path is not in quotes.
+    #[arg(long = "path-exact")]
+    pub path_exact: bool,
 }
 
 /// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
@@ -212,6 +228,8 @@ pub mod mode_text {
     pub const DESCRIPTOR_WITH_THRESHOLD: &str = "--threshold is meaningful only with a multisig --scheme; descriptor mode encodes K directly.";
     pub const DESCRIPTOR_WITH_PATH_FAMILY: &str = "--multisig-path-family is meaningful only with --scheme; descriptor mode encodes paths directly via @i/path syntax.";
     pub const DESCRIPTOR_WITH_NONZERO_ACCOUNT: &str = "--account != 0 is meaningful only with --scheme; descriptor mode encodes account index in the @i origin path.";
+    pub const IMPORT_JSON_WITH_NONZERO_ACCOUNT: &str = "--account != 0 is meaningful only with --scheme; the --import-json envelope states its keys and paths. Remove --account.";
+    pub const IMPORT_JSON_WITH_THRESHOLD: &str = "--threshold is meaningful only with a multisig --scheme; the --import-json envelope's descriptor states K. Remove --threshold.";
 }
 
 /// The network rule for a bundle run (Spec B unit 8a): refuse (exit 8) or
@@ -273,6 +291,7 @@ fn run_inner<W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::making_verb();
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure. Run BEFORE any
     // dispatch logic so the advisory fires uniformly regardless of
     // downstream success/error. v0.26.0 §I1 fold: emit BEFORE
@@ -335,6 +354,8 @@ fn run_inner<W: Write, E: Write>(
     // written, before `@env:` resolution (a variable whose value is `-` is that
     // literal value, not stdin).
     let slot_stdin_idxs = crate::slot_input::stdin_slot_positions(&args.slot);
+    let pp_origin =
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin);
     let env_resolved_owned;
     let args: &BundleArgs = if needs_env_sentinel_resolution(args) {
         env_resolved_owned = resolve_env_sentinels(args)?;
@@ -362,6 +383,11 @@ fn run_inner<W: Write, E: Write>(
         .iter()
         .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.value.as_bytes()))
         .collect();
+    crate::passphrase_input::refuse_unfit(
+        pp_origin.as_ref(),
+        args.passphrase_exact,
+        args.passphrase.as_deref().unwrap_or(""),
+    )?;
 
     // v0.27.0 — `--import-json` dispatch short-circuits before template /
     // descriptor mode pre-checks. The envelope carries everything needed
@@ -371,6 +397,20 @@ fn run_inner<W: Write, E: Write>(
     // Mutex with --scheme / --descriptor / --descriptor-file is enforced
     // by clap (`conflicts_with_all` on the `--import-json` arg).
     if args.import_json.is_some() {
+        if args.account != 0 {
+            return Err(ToolkitError::ModeInputViolation {
+                mode: "import-json",
+                flag: "--account",
+                message: mode_text::IMPORT_JSON_WITH_NONZERO_ACCOUNT,
+            });
+        }
+        if args.threshold.is_some() {
+            return Err(ToolkitError::ModeViolation {
+                mode: "import-json",
+                flag: "--threshold",
+                message: mode_text::IMPORT_JSON_WITH_THRESHOLD,
+            });
+        }
         return bundle_run_from_import_json(args, stdin, stdout, stderr).map(|()| 0);
     }
 
@@ -466,6 +506,8 @@ fn run_inner<W: Write, E: Write>(
         };
         use crate::wallet_import::pipeline::{classify_descriptor_form, DescriptorForm};
         if classify_descriptor_form(&body)? == DescriptorForm::Concrete {
+            crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
+            crate::wallet_import::pipeline::refuse_account_beside_keys(args.account)?;
             // The network rule (Spec B R8a.1, R8a.2): every key and origin
             // coin type of the descriptor against the run, before any card.
             let bare = body.split('#').next().unwrap_or(&body);
@@ -659,6 +701,7 @@ fn bundle_run_unified<W: Write, E: Write>(
         args.multisig_path_family.unwrap_or_default(),
     )?;
 
+    check_stated_key_paths(&resolved, args.path_exact, |_| "given with --slot @N.path=")?;
     // SPEC §4.11.b BIP-388 distinct-key check on resolved slots.
     check_resolved_slots_distinctness(&resolved)?;
 
@@ -747,19 +790,16 @@ fn check_resolved_slots_distinctness(slots: &[ResolvedSlot]) -> Result<(), Toolk
 /// Bug hunt 2026-11-25 toolkit#5: refuse a DEFAULTED origin path that the
 /// xpub's own BIP-32 header contradicts (depth differs from the path length, or
 /// the child number differs from the path's last component). Only called when
-/// no `@N.path=` was given; a typed path is not checked here. The refusal
-/// suggests no example path (FOLLOWUPS `tk-bh1125-r3-m1-refusal-example-path`):
-/// a typed path is not checked against the header, so a copied example would
-/// mint a card with a wrong origin.
+/// no `@N.path=` was given; a stated path is `check_stated_key_paths`' part. The
+/// refusal suggests no example path (FOLLOWUPS
+/// `tk-bh1125-r3-m1-refusal-example-path`): a header cannot tell two purposes
+/// apart, so a copied example could still state a wrong origin.
 pub(crate) fn check_defaulted_xpub_origin(
     idx: u8,
     xpub: &bitcoin::bip32::Xpub,
     default_path: &DerivationPath,
 ) -> Result<(), ToolkitError> {
-    let comps: Vec<bitcoin::bip32::ChildNumber> = default_path.into_iter().copied().collect();
-    let depth_ok = xpub.depth as usize == comps.len();
-    let child_ok = comps.last() == Some(&xpub.child_number);
-    if depth_ok && child_ok {
+    if crate::key_claims::header_fits_path(xpub, default_path) {
         return Ok(());
     }
     Err(ToolkitError::SlotInputViolation {
@@ -944,13 +984,13 @@ pub(crate) fn resolve_slots(
                     // BIP-48 `m/48'/0'/0'/2'` hardware-wallet xpub under the
                     // BIP-87 `m/87'/0'/0'` multisig default. Recording the guess
                     // would put an origin on the cards and exports at which no
-                    // signer finds this key. A path the operator TYPES keeps the
-                    // v0.37.10 tolerance (no depth check), so the refusal only
-                    // asks for that path to be stated.
+                    // signer finds this key. The refusal asks for the path to
+                    // be stated; the callers then check a stated one.
                     check_defaulted_xpub_origin(idx, &xpub, &default_path)?;
                     default_path
                 }
             };
+            check_prefix(idx, input_variant, template_script(template), &path)?;
             // v0.8.2 SPEC §5.1 — parse the optional `@N.master_xpub=` subkey
             // into a depth-0 Xpub. Only emitted by `--format coldcard`
             // singlesig (other formats silently ignore the slot per the
@@ -1400,6 +1440,9 @@ fn emit_unified<W: Write, E: Write>(
     // unchanged. Computed from the FULLY-KEYED, EXPLICIT-origin, presence-`0b11`
     // descriptor (NOT the elided template — origin-significant).
     if args.md1_form.is_template() {
+        if let Some(note) = unstated_path_note(bundle) {
+            let _ = writeln!(stderr, "{note}");
+        }
         emit_template_wallet_id_advisory(args, bundle, resolved, stderr);
     }
     // SPEC §5.5.a: output-class advisory — PrivateKeyMaterial when any ms1
@@ -1418,6 +1461,54 @@ fn emit_unified<W: Write, E: Write>(
     };
     crate::secret_advisory::emit_output_class_advisory(cls, stderr);
     Ok(())
+}
+
+/// Print the advisories for a shape `restore --md1` cannot rebuild from the
+/// card this run writes. A template card with `sortedmulti_a` in a tap tree
+/// completes, but not by address: it gets the line that names the road.
+fn emit_unrestorable_shapes<E: Write>(
+    args: &BundleArgs,
+    descriptor: &md_codec::Descriptor,
+    stderr: &mut E,
+) {
+    use crate::unrestorable_advisory::{
+        emit_advisories, emit_template_search_advisory, unrestorable_advisories, UnrestorableShape,
+    };
+    let mut found = unrestorable_advisories(descriptor);
+    if args.md1_form.is_template() {
+        found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+        emit_template_search_advisory(descriptor, stderr);
+    }
+    emit_advisories(&found, stderr);
+}
+
+/// The note for a keyless wallet card that states no key path (Brian
+/// 2026-12-24): its slots, and the standard path of its script type. The first
+/// two sentences are `md encode`'s. The card states no path only when every key
+/// of the run is at the standard one (`synthesize_template_descriptor`).
+fn unstated_path_note(bundle: &Bundle) -> Option<String> {
+    let strs: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let card = md_codec::chunk::reassemble(&strs).ok()?;
+    let slots: Vec<String> = md_codec::canonicalize::expand_per_at_n(&card)
+        .ok()?
+        .iter()
+        .filter(|s| s.origin_path.components.is_empty())
+        .map(|s| format!("@{}", s.idx))
+        .collect();
+    if slots.is_empty() {
+        return None;
+    }
+    let standard = md_codec::canonical_origin::canonical_origin(&card.tree)?;
+    let mut test = standard.clone();
+    test.components.get_mut(1)?.value = 1;
+    Some(format!(
+        "note: this card has no keys and states no path for {}. The standard path of this script \
+         type is m/{} (on a test network m/{}). The keys of this run are at the standard path, and \
+         each key card (mk1) records it.",
+        slots.join(", "),
+        origin_to_derivation_path(&standard).ok()?,
+        origin_to_derivation_path(&test).ok()?,
+    ))
 }
 
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
@@ -1599,7 +1690,7 @@ fn single_sig_origin_flag(
 /// multisig/general template emit. `template_desc` is the keyless template.
 fn emit_template_order_warning<E: Write>(template_desc: &md_codec::Descriptor, stderr: &mut E) {
     let n = template_desc.n as u64;
-    if crate::synthesize::is_order_independent_shape(&template_desc.tree) {
+    if crate::synthesize::is_order_independent(template_desc) {
         // sortedmulti* — order-independent: any assignment yields the same
         // wallet, so the warning is softened.
         let _ = writeln!(
@@ -1838,11 +1929,9 @@ fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSl
         threshold: card_threshold,
         n,
         language: args.language.map(|l| l.human_name()),
-        passphrase_used: args
-            .passphrase
-            .as_ref()
-            .map(|p| !p.is_empty())
-            .unwrap_or(false),
+        // Only a seed takes a passphrase: beside keys alone it was not used.
+        passphrase_used: args.passphrase.as_ref().is_some_and(|p| !p.is_empty())
+            && resolved.iter().any(|s| s.entropy.is_some()),
         privacy_preserving: args.privacy_preserving,
         per_slot,
         md1_chunk_set_id,
@@ -2246,6 +2335,12 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                     anno_path.clone()
                 }
             };
+            check_prefix(
+                idx,
+                input_variant,
+                descriptor_script(&descriptor_str),
+                &path,
+            )?;
             (xpub, fp, path, None, None)
         } else if subkeys.contains(&crate::slot_input::SlotSubkey::Entropy) {
             let entropy_hex = slot_inputs
@@ -2359,6 +2454,17 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             fp: fingerprint.to_bytes(),
         });
     }
+
+    check_stated_key_paths(&cosigners, args.path_exact, |i| {
+        let typed = slots
+            .iter()
+            .any(|s| usize::from(s.index) == i && s.subkey == SlotSubkey::Path);
+        if typed {
+            "given with --slot @N.path="
+        } else {
+            "given in the descriptor"
+        }
+    })?;
 
     // SPEC §4.11.b BIP-388 distinct-key check (use bridging path: cosigners
     // already carry the typed path + entropy per slot post-v0.4.3 N alias merge).
@@ -2513,10 +2619,9 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
-    // reconstruct (sortedmulti-in-combinator / use-site overrides / hardened
-    // wildcard). The engraved card is still emitted (a faithful backup).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    // reconstruct (sortedmulti_a beside other leaves / use-site overrides /
+    // hardened wildcard). The engraved card is still emitted (a faithful backup).
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 1) — LOUD funds-safety warning for a RESTORABLE-but-no-precedent
     // shape (a CUSTOM use-site on a tr(NUMS,multi_a) card). Distinct from the calm
     // advisory above; the card still restores (proceed-and-warn).
@@ -2558,6 +2663,9 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     let body_no_csum =
         crate::wallet_import::json_envelope::descriptor_body_no_csum(&body, "--descriptor")?;
     let (descriptor, resolved_slots) = descriptor_concrete_to_resolved_slots(body_no_csum)?;
+    check_stated_key_paths(&resolved_slots, args.path_exact, |_| {
+        "given in the descriptor"
+    })?;
 
     // SPEC_older_timelock_advisory Task 5 (Adapter-A, Site 3) — surface
     // BIP-68 consensus-masked older() operands on the finalized concrete-key
@@ -2567,8 +2675,7 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 3) — non-blocking unrestorable-shape advisory (concrete-key path).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 3) — LOUD funds-safety warning for a CUSTOM use-site on a
     // tr(NUMS,multi_a) card (concrete-key path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
@@ -2879,6 +2986,13 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         true,
         "--import-json",
     )?;
+    // The keys as the descriptor writes them: an envelope's key cards follow
+    // their own paths, so their headers cannot show the contradiction.
+    let (_, stated) =
+        crate::wallet_import::pipeline::descriptor_concrete_to_resolved_slots(descriptor_body)?;
+    check_stated_key_paths(&stated, args.path_exact, |_| {
+        "in the --import-json envelope's descriptor"
+    })?;
 
     // Synthesize. run_language defaults to English; import-json slots that
     // carry Some(wire_lang) override via unwrap_or in synthesize_descriptor,
@@ -2899,8 +3013,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 2) — non-blocking unrestorable-shape advisory (import-json path).
-    let unrest = crate::unrestorable_advisory::unrestorable_advisories(&descriptor);
-    crate::unrestorable_advisory::emit_advisories(&unrest, stderr);
+    emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 2) — LOUD funds-safety warning for a CUSTOM use-site on a
     // tr(NUMS,multi_a) card (import-json path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
@@ -4185,6 +4298,7 @@ mod self_check_ms1_tests {
             language: None,
             passphrase: None,
             passphrase_stdin: false,
+            passphrase_exact: false,
             account: 0,
             json: false,
             no_engraving_card: true,
@@ -4199,6 +4313,7 @@ mod self_check_ms1_tests {
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
+            path_exact: false,
         }
     }
 
@@ -4379,6 +4494,7 @@ mod self_check_mk1_xpub_binding_tests {
             language: None,
             passphrase: None,
             passphrase_stdin: false,
+            passphrase_exact: false,
             account: 0,
             json: false,
             no_engraving_card: true,
@@ -4393,6 +4509,7 @@ mod self_check_mk1_xpub_binding_tests {
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
+            path_exact: false,
         }
     }
 

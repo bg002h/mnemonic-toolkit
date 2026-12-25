@@ -107,10 +107,15 @@ const SEQUENCE_LOCKTIME_TYPE_FLAG: u32 = 1 << 22;
 const SEQUENCE_LOCKTIME_MASK: u32 = 0x0000_ffff;
 
 impl Relative {
+    /// A time lock's span: BIP-68 counts it in units of 512 seconds.
+    pub(crate) fn seconds(&self) -> u32 {
+        u32::from(self.value) * 512
+    }
+
     /// The lock's size, with its unit: `32768 BLOCKS` or `51200 SECONDS`.
     fn amount(&self) -> String {
         if self.time {
-            format!("{} SECONDS", u32::from(self.value) * 512)
+            format!("{} SECONDS", self.seconds())
         } else {
             format!("{} BLOCKS", self.value)
         }
@@ -128,17 +133,16 @@ impl Relative {
 /// `static_cast<uint32_t>(tx.version) >= 2`; an input with the disable flag set
 /// carries none; the value is `nSequence & 0xffff`. A value of 0 "indicates an
 /// input which can be included in any block" (BIP-68), so it is not a lock and
-/// is not reported. A coinbase input is exempt (BIP-68), and is skipped.
+/// is not reported. A coinbase transaction is exempt (BIP-68).
 pub fn read_relative(tx: &Transaction) -> Vec<Relative> {
     // The SIGNED field read unsigned, as Core compares it: a version with the
     // high bit set is >= 2 there.
-    if (tx.version.0 as u32) < 2 {
+    if (tx.version.0 as u32) < 2 || tx.is_coinbase() {
         return Vec::new();
     }
     tx.input
         .iter()
         .enumerate()
-        .filter(|(_, i)| !i.previous_output.is_null())
         .filter_map(|(n, i)| {
             let seq = i.sequence.0;
             if seq & SEQUENCE_LOCKTIME_DISABLE_FLAG != 0 {
@@ -165,6 +169,7 @@ pub struct Locks {
     pub relative: Vec<Relative>,
 }
 
+#[cfg(test)]
 impl From<Lock> for Locks {
     fn from(absolute: Lock) -> Self {
         Self {
@@ -220,7 +225,7 @@ impl Lock {
     /// The **`stderr` report** row, in §8.4's own spellings.
     ///
     /// Five of them, and no sixth: `mt` may not invent one.
-    pub fn report_row(&self, chain: Chain) -> String {
+    fn report_row(&self, chain: Chain) -> String {
         match *self {
             Lock::None => match chain.height {
                 Some(h) => format!("NO TIMELOCK                      current height {h}"),
@@ -264,7 +269,7 @@ impl Lock {
     /// decides that, so this is never engraved alone beside a relative lock.
     /// Engraving `IMMEDIATELY SPENDABLE` instead would be a positive claim about
     /// spendability that `mt` cannot substantiate: it does not evaluate scripts.
-    pub fn legend(&self) -> String {
+    fn legend(&self) -> String {
         match *self {
             // Both states, one spelling, 11 characters, normative everywhere.
             Lock::None | Lock::NotEnforced(_) => "NO TIMELOCK".to_string(),
@@ -281,7 +286,7 @@ impl Lock {
 
     /// §8.4's negative-subtraction warning: the lock height passed before this
     /// build's reference, so there is no future date to estimate.
-    pub fn below_reference_warning(&self) -> Option<crate::refusal::Warning> {
+    fn below_reference_warning(&self) -> Option<crate::refusal::Warning> {
         let Lock::Height(n) = *self else { return None };
         if n >= MT_REF_HEIGHT {
             return None;
@@ -308,17 +313,30 @@ impl Locks {
     /// `nLockTime = 0` the relative rows are the whole answer. A relative row
     /// carries no `current height` clause, because the chain height alone says
     /// nothing about a lock counted from the confirmation of the coin an input
-    /// spends.
+    /// spends. With `nLockTime = 0` the height a node gave is its own last row,
+    /// since no `nLockTime` row is there to carry it.
     pub fn report_rows(&self, chain: Chain) -> Vec<String> {
         let mut rows = Vec::new();
         if self.absolute != Lock::None || self.relative.is_empty() {
             rows.push(self.absolute.report_row(chain));
         }
         for r in &self.relative {
-            rows.push(format!(
-                "{}   counted from the block that confirms the coin it spends",
-                r.legend()
-            ));
+            rows.push(format!("{}  after its coin confirms", r.legend()));
+        }
+        // BIP-68 counts a 512-second lock in median-time-past (BIP-113's),
+        // not from the time stamp of the block that confirmed the coin.
+        if self.relative.iter().any(|r| r.time) {
+            rows.push("SECONDS are measured by the median time of past blocks".to_string());
+        }
+        if self.absolute == Lock::None && !self.relative.is_empty() {
+            if let Some(h) = chain.height {
+                rows.push(format!("current height {h}"));
+            }
+        }
+        // A node gave the chain's figures, and mt compared none of them with
+        // a relative lock: say so beside `STATUS LIVE`.
+        if !self.relative.is_empty() && (chain.height.is_some() || chain.mtp.is_some()) {
+            rows.push("mt did not check the relative lock".to_string());
         }
         rows
     }
@@ -526,6 +544,24 @@ mod tests {
                 .collect(),
             output: vec![],
         }
+    }
+
+    /// mt-t1-t2-unpinned-conditions: the one input of a coinbase transaction
+    /// spends nothing, and its `nSequence` is no relative lock.
+    #[test]
+    fn mt_t1_t2_unpinned_conditions_coinbase() {
+        let mut tx = tx_with(2, &[0x0000_0090], 0);
+        tx.input[0].previous_output = bitcoin::OutPoint::null();
+        assert!(read(&tx).relative.is_empty());
+    }
+
+    /// mt-t1-coinbase-per-input: the exemption is the coinbase TRANSACTION's.
+    /// A null outpoint beside another input does not make one.
+    #[test]
+    fn mt_t1_coinbase_per_input() {
+        let mut tx = tx_with(2, &[0x0000_0090, 0x0000_0090], 0);
+        tx.input[0].previous_output = bitcoin::OutPoint::null();
+        assert_eq!(read(&tx).relative.len(), 2);
     }
 
     /// Bug hunt 2026-11-25 T1 (engrave E2): BIP-68 is a rule on the

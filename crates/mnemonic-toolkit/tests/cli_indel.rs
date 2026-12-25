@@ -221,7 +221,8 @@ fn repair_wrong_length_with_a_good_checksum_prints_the_length_sentence() {
         .code(2)
         .stdout("")
         .stderr(predicate::str::contains(
-            "repair: chunk 0: string length 53 outside v0.1 set [50, 56, 62, 69, 75]",
+            "repair: chunk 0: string length 53 outside allowed lengths \
+             [50, 51, 56, 58, 62, 64, 69, 70, 75, 77]",
         ))
         .stderr(predicate::str::contains("post-correction decode failed").not());
 }

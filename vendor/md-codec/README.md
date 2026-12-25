@@ -49,7 +49,7 @@ default `derive` feature does not compile against crates.io miniscript
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.51.0" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0" }
 
 [patch.crates-io]
 miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
@@ -132,7 +132,7 @@ Without `derive`, md-codec does not depend on `miniscript`, so the
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.51.0", default-features = false }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0", default-features = false }
 ```
 
 Without `derive`, `policy_shape` never reports `complete = true` and
@@ -140,7 +140,10 @@ Without `derive`, `policy_shape` never reports `complete = true` and
 for a card whose keys do not expand (that check runs first), and
 `SkeletonError::NotMiniscript` otherwise. The miniscript type rule a
 summary depends on needs `miniscript`, so no policy gets a spend-path
-summary or a coordinator key in that build.
+summary or a coordinator key in that build. For the same reason that build
+writes no new card: `encode_payload`, `encode_md1_string`, `split` and
+`canonical_payload_bytes` return `Error::NotMiniscript`. Reading, the ids and
+the `*_unadmitted` writers, which print a card that already exists, work.
 
 ## License
 

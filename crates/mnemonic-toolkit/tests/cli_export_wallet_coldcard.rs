@@ -176,10 +176,10 @@ fn cell_4_coldcard_bip86_refuses_byte_exact() {
             "bip86",
             "--network",
             "mainnet",
-            // Use the BIP-84 xpub as a placeholder — refusal fires before
-            // slot resolution, so the value is irrelevant.
+            // The BIP-84 key as a placeholder, with the plain prefix: a zpub
+            // is refused before the format is looked at.
             "--slot",
-            &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
+            "@0.xpub=xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9",
             "--slot",
             &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
         ])

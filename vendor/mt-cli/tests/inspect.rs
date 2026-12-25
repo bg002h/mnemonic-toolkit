@@ -87,10 +87,9 @@ fn every_row_is_present_offline() {
     );
 }
 
-/// The report NEVER renders a verdict about spendability. §8.4 spends its length
-/// establishing that `mt` cannot make that claim — a BIP-68 relative timelock
-/// lives in `OP_CSV` inside the witness script, and reading it means evaluating
-/// the sending wallet's script.
+/// The report reads BIP-68 relative locks from transaction sequences.
+/// It does not evaluate script conditions such as OP_CHECKSEQUENCEVERIFY
+/// or decide whether the transaction can be spent.
 #[test]
 fn the_report_never_claims_spendability() {
     let (out, err) = inspect_offline("even");

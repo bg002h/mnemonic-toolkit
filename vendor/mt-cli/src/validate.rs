@@ -11,6 +11,7 @@
 //! warning printed in the shape of a refusal teaches operators to skim both.
 
 use crate::exit::Exit;
+use crate::read_strings;
 use crate::refusal::{Refusal, Warning};
 use bitcoin::{Transaction, TxOut, Txid};
 
@@ -191,7 +192,11 @@ pub fn output_range_warning(tx: &Transaction) -> Option<Warning> {
 /// Also refuses an out-of-range output set (no outputs, one above
 /// [`MAX_MONEY`], or a running total above it) before the duplicate check and
 /// before the "values unknown" skip, so it holds on every input form.
-pub fn value_guard(tx: &Transaction, input_values: &[Option<u64>]) -> Result<(), Refusal> {
+pub fn value_guard(
+    tx: &Transaction,
+    input_values: &[Option<u64>],
+    node_answered: bool,
+) -> Result<(), Refusal> {
     // `vin` non-empty.
     if tx.input.is_empty() {
         return Err(Refusal::new(
@@ -298,10 +303,14 @@ pub fn value_guard(tx: &Transaction, input_values: &[Option<u64>]) -> Result<(),
                 thousands(MAX_FEE_RATE_SAT_VB)
             ),
         )
-        .with_remedy(
+        .with_remedy(if node_answered {
+            "Before retrying, check the parent transactions and each input value. If \
+             they are right, mt will not encode this transaction: build one with a \
+             lower fee."
+        } else {
             "Check the values with --input-value <index>:<amount>, or re-run with a \
-             node reachable so mt can fetch them.",
-        ));
+             node reachable so mt can fetch them."
+        }));
     }
     Ok(())
 }
@@ -1129,7 +1138,7 @@ pub fn utf8_argv_guard(args: Vec<std::ffi::OsString>) -> Result<Vec<String>, Ref
                 )
                 .with_remedy(
                     "If the argument is a file name, rename the file or make a link to it \
-                     under a UTF-8 name, and pass that name instead.",
+                     under a UTF-8 name, and pass that name instead. For a new file or other argument, retype the value in UTF-8.",
                 ));
             }
         }
@@ -1628,7 +1637,7 @@ pub fn grants_write(mode: u32) -> bool {
 #[cfg(not(unix))]
 pub fn file_mode_warning(path: Option<&std::path::Path>) -> Option<Warning> {
     let what = match path {
-        Some(p) => shown_path("--in", p),
+        Some(_) => "the --in file".to_string(),
         None => "the redirected input".to_string(),
     };
     Some(Warning::new(
@@ -1650,7 +1659,8 @@ pub fn file_mode_warning(path: Option<&std::path::Path>) -> Option<Warning> {
     use std::os::unix::io::AsRawFd;
 
     let (md, label) = match path {
-        Some(p) => (std::fs::metadata(p).ok()?, shown_path("--in", p)),
+        // §6j J9: a file is named by its flag, never by its path.
+        Some(p) => (std::fs::metadata(p).ok()?, "the --in file".to_string()),
         None => {
             let f = std::io::stdin();
             let md = std::fs::File::from(
@@ -2065,7 +2075,21 @@ pub fn sig_shape(e: &[u8], ctx: SigCtx) -> Option<SigShape> {
 /// — and a length-based recognizer counts the control block as the signature it
 /// is looking for. So: last element is the control block, second-last the leaf
 /// script, and signatures are counted only among the rest.
-pub fn satisfaction_elements(input: &bitcoin::TxIn) -> Vec<(Vec<u8>, SigCtx)> {
+///
+/// `spent` is the spent output's script where the input came with one (a PSBT).
+/// Only a witness program of version 1 or higher can be spent the taproot way.
+/// A segwit v0 (bare or in P2SH) or legacy script rules it out: a one-element v0
+/// witness is then the witnessScript alone, not a 64- or 65-byte key-path
+/// signature. Without the script (raw hex) the witness's shape is all there is.
+pub fn satisfaction_elements(
+    input: &bitcoin::TxIn,
+    spent: Option<&bitcoin::Script>,
+) -> Vec<(Vec<u8>, SigCtx)> {
+    // A version-0 witness program begins with OP_0.
+    // BIP-141: a native witness program's scriptSig is exactly empty, and BIP-341
+    // has no P2SH-wrapped taproot, so a scriptSig rules taproot out without `spent`.
+    let may_be_taproot = input.script_sig.is_empty()
+        && spent.is_none_or(|s| s.is_witness_program() && s.as_bytes().first() != Some(&0x00));
     let mut v: Vec<(Vec<u8>, SigCtx)> = Vec::new();
 
     if !input.witness.is_empty() {
@@ -2076,12 +2100,15 @@ pub fn satisfaction_elements(input: &bitcoin::TxIn) -> Vec<(Vec<u8>, SigCtx)> {
             w.pop();
         }
         // The context is fixed before the script-path pops.
-        let ctx = if w.len() == 1 || is_taproot_script_path(&w) {
+        let script_path = may_be_taproot && script_path(input, spent).is_some();
+        // BIP-360: "Fail if the witness stack does not have two or more elements."
+        let key_path = w.len() == 1 && !spent.is_some_and(is_p2mr);
+        let ctx = if may_be_taproot && (key_path || script_path) {
             SigCtx::Taproot
         } else {
             SigCtx::Ecdsa
         };
-        if is_taproot_script_path(&w) {
+        if script_path {
             w.pop(); // control block
             w.pop(); // leaf script
         } else if ctx == SigCtx::Ecdsa {
@@ -2100,11 +2127,140 @@ pub fn satisfaction_elements(input: &bitcoin::TxIn) -> Vec<(Vec<u8>, SigCtx)> {
     v
 }
 
-/// A taproot script-path spend, by shape: at least two elements (BIP-341), the last a
-/// control block of `33 + 32m` bytes with a valid leaf version in its first byte.
-fn is_taproot_script_path(w: &[Vec<u8>]) -> bool {
-    let Some(last) = w.last() else { return false };
-    w.len() >= 2 && last.len() >= 33 && (last.len() - 33) % 32 == 0 && (last[0] & 0xfe) == 0xc0
+/// A BIP-360 output: `OP_2` and a 32-byte program.
+fn is_p2mr(s: &bitcoin::Script) -> bool {
+    s.len() == 34 && s.as_bytes().starts_with(&[0x52, 0x20])
+}
+
+/// Some(true) means there is a plausible path, but signature recognition
+/// relies on a new control form or a leaf version mt cannot interpret.
+fn script_path(input: &bitcoin::TxIn, spent: Option<&bitcoin::Script>) -> Option<bool> {
+    let w = &input.witness;
+    if !input.script_sig.is_empty() || w.len() < 2 {
+        return None;
+    }
+    let annex = w.last()?.first() == Some(&0x50);
+    let count = w.len() - usize::from(annex);
+    if count < 2 {
+        return None;
+    }
+    let control = if annex {
+        w.second_to_last()?
+    } else {
+        w.last()?
+    };
+    let tag = *control.first()?;
+    let leaf = tag & 0xfe;
+    if leaf == 0x50 || (control.len() - 1) % 32 != 0 {
+        return None;
+    }
+    let hashes = (control.len() - 1) / 32;
+    let v2 = spent.is_some_and(is_p2mr);
+    let v1 = spent.is_some_and(bitcoin::Script::is_p2tr);
+    let classic = leaf == 0xc0 && (1..=129).contains(&hashes);
+    if v2 {
+        if tag & 1 == 0 || hashes > 128 {
+            return None;
+        }
+    } else if v1 {
+        if !(1..=129).contains(&hashes) {
+            return None;
+        }
+    } else if !classic {
+        // The spent script is unknown, so this may be a segwit v0 witness whose
+        // last element is a witnessScript of 1 + 32m bytes (m-of-15 is 513).
+        // Only the leaf versions BIP-341 lists as compliant can never begin a
+        // P2WPKH public key or a P2WSH script.
+        let never_v0 = matches!(leaf, 0x66 | 0x7e | 0x80 | 0x84 | 0x96 | 0x98 | 0xba..=0xfe);
+        if spent.is_some() || !never_v0 || count < 3 || hashes > 129 || (hashes == 0 && tag != 0xc1)
+        {
+            return None;
+        }
+    }
+    Some(!classic)
+}
+
+pub fn uncertain_script_path(input: &bitcoin::TxIn, spent: Option<&bitcoin::Script>) -> bool {
+    script_path(input, spent) == Some(true)
+}
+
+/// §8.1: a multisig with fewer signatures than its template needs can never
+/// pass, so it is not a backup. An input with none at all is §8.6(b)'s.
+pub fn multisig_complete_guard(
+    tx: &Transaction,
+    spent: &[Option<bitcoin::ScriptBuf>],
+) -> Result<(), Refusal> {
+    for (n, input) in tx.input.iter().enumerate() {
+        let Some((filled, required)) = multisig_shortfall(input, spent_at(spent, n)) else {
+            continue;
+        };
+        return Err(Refusal::new(
+            Exit::INVALID,
+            "encode",
+            "§8.1",
+            format!("input {n} is half-signed: {filled} of {required} required signatures present"),
+            "Its multisig script needs every one of them, so no node will accept this \
+             transaction.",
+        )
+        .with_remedy("Finish signing in the wallet, then encode the finalized PSBT."));
+    }
+    Ok(())
+}
+
+/// Count signature slots only for the exact CHECKMULTISIG template.
+/// This counts signature shapes; it never verifies a signature.
+fn multisig_shortfall(
+    input: &bitcoin::TxIn,
+    spent: Option<&bitcoin::Script>,
+) -> Option<(usize, usize)> {
+    let mut items = if input.witness.is_empty() {
+        script_sig_pushes(input.script_sig.as_bytes())
+    } else {
+        if spent.is_some_and(|s| !s.is_p2wsh() && !s.is_p2sh()) {
+            return None;
+        }
+        input.witness.to_vec()
+    };
+    // A bare multisig's script is the spent output's own, not a push.
+    let bare = spent
+        .filter(|s| input.witness.is_empty() && multisig_template_required(s.as_bytes()).is_some());
+    let script = match bare {
+        Some(s) => s.to_bytes(),
+        None => items.pop()?,
+    };
+    if !items.first()?.is_empty() {
+        return None;
+    }
+    let required = multisig_template_required(&script)?;
+    let filled = items
+        .iter()
+        .skip(1)
+        .filter(|e| sig_shape(e, SigCtx::Ecdsa).is_some())
+        .count();
+    (1..required)
+        .contains(&filled)
+        .then_some((filled, required))
+}
+
+/// The signatures `<m> <key>... <n> OP_CHECKMULTISIG` needs, for that exact
+/// template and nothing else. A P2WSH script holds up to 20 keys
+/// (`MAX_PUBKEYS_PER_MULTISIG`), and a count above 16 is a one-byte push.
+fn multisig_template_required(script: &[u8]) -> Option<usize> {
+    fn count(b: &[u8]) -> Option<(usize, &[u8])> {
+        match b {
+            [op @ 0x51..=0x60, rest @ ..] => Some((usize::from(op - 0x50), rest)),
+            [0x01, n @ 17..=20, rest @ ..] => Some((usize::from(*n), rest)),
+            _ => None,
+        }
+    }
+    let (required, mut rest) = count(script)?;
+    let mut keys = 0usize;
+    while let [len @ (33 | 65), tail @ ..] = rest {
+        rest = tail.get(usize::from(*len)..)?;
+        keys += 1;
+    }
+    let (n, end) = count(rest)?;
+    (n == keys && end == [0xae] && required <= keys).then_some(required)
 }
 
 /// Pull the pushed data out of a `scriptSig`. Every push opcode counts: `OP_0`,
@@ -2155,10 +2311,80 @@ fn script_sig_pushes(mut b: &[u8]) -> Vec<Vec<u8>> {
 ///    rust-miniscript accepted it. An input satisfied by preimage alone commits
 ///    to **nothing**: any holder can rewrite every output and re-satisfy it.
 ///    That is strictly worse than (a), which at least binds the inputs.
-pub fn satisfaction_guard(tx: &Transaction) -> Result<(), Refusal> {
-    has_signature_guard(tx)?;
-    sighash_all_guard(tx)?;
+pub fn satisfaction_guard(
+    tx: &Transaction,
+    spent: &[Option<bitcoin::ScriptBuf>],
+) -> Result<(), Refusal> {
+    has_signature_guard(tx, spent)?;
+    sighash_all_guard(tx, spent)?;
     Ok(())
+}
+
+/// The script of the output input `n` of a PSBT spends, when the PSBT says:
+/// from `non_witness_utxo` if it hashes to the input's txid, else from
+/// `witness_utxo`.
+pub fn psbt_spent_script(psbt: &bitcoin::Psbt, n: usize) -> Option<bitcoin::ScriptBuf> {
+    let inp = psbt.inputs.get(n)?;
+    let prevout = psbt.unsigned_tx.input.get(n)?.previous_output;
+    let bound = inp
+        .non_witness_utxo
+        .as_ref()
+        .filter(|p| p.compute_txid() == prevout.txid)
+        .and_then(|p| p.output.get(prevout.vout as usize));
+    bound
+        .or(inp.witness_utxo.as_ref())
+        .map(|o| o.script_pubkey.clone())
+}
+
+/// Does this input's signature rest on its length alone? True where the whole
+/// witness is one 64- or 65-byte element, no spent script is known, and the
+/// element also reads as a script: a segwit v0 witness of that shape is the
+/// witnessScript and nothing else. A script whose pushes do not parse can never
+/// succeed, so an element that does not read as one is no witnessScript.
+pub fn signature_by_length_alone(input: &bitcoin::TxIn, spent: Option<&bitcoin::Script>) -> bool {
+    if spent.is_some() || !input.script_sig.is_empty() || input.witness.len() != 1 {
+        return false;
+    }
+    let e = input.witness.nth(0).unwrap_or_default();
+    matches!(e.len(), 64 | 65) && may_succeed_as_v0(bitcoin::Script::from_bytes(e))
+}
+
+/// Could this element be a segwit v0 script that succeeds? Its pushes must
+/// parse, and an opcode past `OP_NOP10` (the last v0 opcode) fails a script
+/// only where it is executed: inside `OP_IF`/`OP_NOTIF` it may never be.
+fn may_succeed_as_v0(script: &bitcoin::Script) -> bool {
+    use bitcoin::script::Instruction;
+    let mut depth = 0usize;
+    for i in script.instructions() {
+        match i {
+            Ok(Instruction::PushBytes(_)) => {}
+            Ok(Instruction::Op(o)) => match o.to_u8() {
+                0x63 | 0x64 => depth += 1,
+                0x68 => depth = depth.saturating_sub(1),
+                0xba.. if depth == 0 => return false,
+                _ => {}
+            },
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// Said for each input [`signature_by_length_alone`] names.
+pub fn length_alone_warning(n: usize) -> Warning {
+    Warning::new(
+        format!("input {n} may NOT be signed: mt cannot see what it spends."),
+        "Its whole witness is one element of a taproot signature's length, but the \
+         element also reads as a script. If this input spends a segwit v0 output, that \
+         is the script alone, with no signature, and the transaction can never be \
+         broadcast. Check that the signing wallet said `\"complete\": true`, or encode \
+         the finalized PSBT instead.",
+    )
+}
+
+/// Entry `n` of a per-input list of spent scripts; a short list knows nothing.
+pub fn spent_at(spent: &[Option<bitcoin::ScriptBuf>], n: usize) -> Option<&bitcoin::Script> {
+    spent.get(n)?.as_deref()
 }
 
 /// §8.6 **(b)**: every input must carry at least one signature.
@@ -2168,9 +2394,12 @@ pub fn satisfaction_guard(tx: &Transaction) -> Result<(), Refusal> {
 /// check — two refusals sharing one function would make one of the two
 /// mutations untargeted, and an untargeted control is the vacuous kind this
 /// project has already paid for twice.
-pub fn has_signature_guard(tx: &Transaction) -> Result<(), Refusal> {
+pub fn has_signature_guard(
+    tx: &Transaction,
+    spent: &[Option<bitcoin::ScriptBuf>],
+) -> Result<(), Refusal> {
     for (n, inp) in tx.input.iter().enumerate() {
-        let elements = satisfaction_elements(inp);
+        let elements = satisfaction_elements(inp, spent_at(spent, n));
         if elements.iter().any(|(e, c)| sig_shape(e, *c).is_some()) {
             continue;
         }
@@ -2179,12 +2408,7 @@ pub fn has_signature_guard(tx: &Transaction) -> Result<(), Refusal> {
             "encode",
             "§8.6",
             format!("input {n}'s satisfaction carries no signature"),
-            "Nothing in this input's witness or scriptSig is shaped like a \
-             signature, so its satisfaction commits to NOTHING — any holder \
-             can rewrite every output and satisfy it again. A miniscript \
-             branch of a timelock and a hash preimage does exactly this, and \
-             it is strictly worse than a SIGHASH_NONE input, which at least \
-             binds the inputs.",
+            "Nothing in this input's witness or scriptSig is shaped like a signature. If this path requires a key, finish signing in the wallet. If it requires only a timelock and a hash preimage, no signature binds the outputs and another holder can rewrite them.",
         ));
     }
     Ok(())
@@ -2194,15 +2418,16 @@ pub fn has_signature_guard(tx: &Transaction) -> Result<(), Refusal> {
 /// a signature, in order: §8.6 (b)'s test, for `mt verify --transaction`. An
 /// unsigned input is one, and so is a nested segwit input that has its redeem
 /// script and no witness.
-pub fn inputs_without_signature(tx: &Transaction) -> Vec<usize> {
-    let signed = |i: &bitcoin::TxIn| {
-        satisfaction_elements(i)
+pub fn inputs_without_signature(
+    tx: &Transaction,
+    spent: &[Option<bitcoin::ScriptBuf>],
+) -> Vec<usize> {
+    let signed = |n: usize| {
+        satisfaction_elements(&tx.input[n], spent_at(spent, n))
             .iter()
             .any(|(e, c)| sig_shape(e, *c).is_some())
     };
-    (0..tx.input.len())
-        .filter(|&n| !signed(&tx.input[n]))
-        .collect()
+    (0..tx.input.len()).filter(|&n| !signed(n)).collect()
 }
 
 /// §8.6 **(a)**: every signature must be `SIGHASH_ALL`, or taproot's
@@ -2211,9 +2436,12 @@ pub fn inputs_without_signature(tx: &Transaction) -> Vec<usize> {
 /// A `SIGHASH_NONE` input leaves the outputs unbound, so a holder — or anyone
 /// who photographs the plate — can redirect the funds while the signature stays
 /// valid, and the legend's `TO` line becomes false.
-pub fn sighash_all_guard(tx: &Transaction) -> Result<(), Refusal> {
+pub fn sighash_all_guard(
+    tx: &Transaction,
+    spent: &[Option<bitcoin::ScriptBuf>],
+) -> Result<(), Refusal> {
     for (n, inp) in tx.input.iter().enumerate() {
-        for s in satisfaction_elements(inp)
+        for s in satisfaction_elements(inp, spent_at(spent, n))
             .iter()
             .filter_map(|(e, c)| sig_shape(e, *c))
         {
@@ -2225,12 +2453,16 @@ pub fn sighash_all_guard(tx: &Transaction) -> Result<(), Refusal> {
                     "§8.6",
                     format!("input {n} is signed with sighash 0x{byte:02x}, not SIGHASH_ALL"),
                     format!(
-                        "{} leaves this transaction's outputs UNBOUND. A holder — \
-                         or anyone who photographs the plate — can redirect the \
-                         funds while the signature stays valid, and the legend's TO \
-                         line becomes false. Accepted: SIGHASH_ALL, and taproot's \
-                         SIGHASH_DEFAULT.",
-                        sighash_name(byte)
+                        "{} {} Accepted: SIGHASH_ALL, and taproot's SIGHASH_DEFAULT.",
+                        sighash_name(byte),
+                        match byte {
+                            0x81 => "binds all outputs but does not commit to the other inputs.",
+                            0x02 | 0x82 =>
+                                "leaves all outputs UNBOUND. The payment can be redirected.",
+                            0x03 | 0x83 =>
+                                "can bind only the corresponding output, leaving the others unprotected.",
+                            _ => "is unsupported. mt cannot establish which outputs are bound.",
+                        }
                     ),
                 ));
             }
@@ -2248,7 +2480,7 @@ fn sighash_name(b: u8) -> &'static str {
         0x81 => "SIGHASH_ALL|ANYONECANPAY",
         0x82 => "SIGHASH_NONE|ANYONECANPAY",
         0x83 => "SIGHASH_SINGLE|ANYONECANPAY",
-        _ => "this sighash flag",
+        _ => "This sighash flag",
     }
 }
 
@@ -2283,24 +2515,146 @@ pub fn chunk_ceiling_guard(chunks: usize) -> Result<(), Refusal> {
 
 // ── §8.9 — secrets ───────────────────────────────────────────────────────────
 
-/// Bug hunt 2026-11-25 T2: the 64-byte head above missed an ms1 string later
-/// in the input (after a set of mt1 strings, or after a long comment line).
-/// This scans EVERY whitespace-separated token of a text input for an `ms1`
-/// codex32 string: the token, lowercased, starts `ms1` and the rest is
-/// non-empty and all bech32 characters. The charset test keeps a line of
-/// wrapped base64 (whose start is random) from tripping it.
-///
-/// The scan only reads the bytes; nothing is stripped from what `sniff`
-/// receives. A binary PSBT never reaches it: see [`is_binary_psbt`].
-fn ms1_token_anywhere(raw: &[u8]) -> bool {
-    const BECH32: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
-    raw.split(|b| b.is_ascii_whitespace()).any(|t| {
-        t.len() > 3
-            && t[..3].eq_ignore_ascii_case(b"ms1")
-            && t[3..]
-                .iter()
-                .all(|b| BECH32.contains(&b.to_ascii_lowercase()))
+const BECH32: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+/// Is `s` (lowercase, no whitespace) a string of an mt1 set, as written or
+/// after the reader's positional autocorrect?
+fn reads_as_mt1(s: &str) -> bool {
+    mt_codec::string_layer::pipeline::check_string(s).is_ok()
+        || read_strings::positional_autocorrect(s)
+            .iter()
+            .any(|c| read_strings::checksum_holds(c))
+}
+
+/// Cut the input at the lines that are strings of an mt1 set, full or elided,
+/// so that a note's words are never read on into the set. The flag says
+/// whether any such line was there.
+fn outside_the_set(text: &str) -> (Vec<String>, bool) {
+    // Longer than any mt1 string; a longer line is never one.
+    const LONGEST: usize = 200;
+    let joined: Vec<Option<String>> = text
+        .lines()
+        .map(|l| {
+            let j: String = l
+                .split(read_strings::is_grouping_whitespace)
+                .take(LONGEST)
+                .collect();
+            (j.len() < LONGEST).then_some(j)
+        })
+        .collect();
+    let full: Vec<bool> = joined
+        .iter()
+        .map(|j| {
+            j.as_deref()
+                .is_some_and(|j| j.starts_with("mt1") && reads_as_mt1(j))
+        })
+        .collect();
+    // `mt1` and the set's 8 invariant characters, which an elided line lacks.
+    let prefixes: std::collections::BTreeSet<&str> = joined
+        .iter()
+        .zip(&full)
+        .filter(|(_, f)| **f)
+        .filter_map(|(j, _)| j.as_deref()?.get(..11))
+        .take(4)
+        .collect();
+    let mut segments = vec![String::new()];
+    for ((line, j), &f) in text.lines().zip(&joined).zip(&full) {
+        let elided = j.as_deref().is_some_and(|j| {
+            // More than a checksum's 13 symbols, and no punctuation.
+            j.len() > 13
+                && j.chars().all(|c| c.is_ascii_alphanumeric())
+                && !j.starts_with("mt1")
+                && prefixes.iter().any(|p| reads_as_mt1(&format!("{p}{j}")))
+        });
+        if f || elided {
+            segments.push(String::new());
+        } else if let Some(last) = segments.last_mut() {
+            last.push_str(line);
+            last.push('\n');
+        }
+    }
+    (segments, !prefixes.is_empty())
+}
+
+/// A written share can be grouped by any mark, quoted, or attached to a
+/// label. `text` is lowercase. `beside_a_set`: the input also holds strings
+/// of an mt1 set, so what could be prose is left alone. No body bytes are
+/// included in a diagnostic.
+fn ms1_written_in(text: &str, beside_a_set: bool) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    // Only letters and digits count; every mark between them is a grouping.
+    let at: Vec<usize> = (0..chars.len())
+        .filter(|&i| chars[i].is_alphanumeric())
+        .collect();
+    let symbols: Vec<char> = at.iter().map(|&i| chars[i]).collect();
+    let bech32 = |c: &char| BECH32.contains(*c);
+    let line_edge = |c: Option<&char>| c.is_none_or(|&c| c == '\n');
+    let blank = |c: &char| *c != '\n' && c.is_whitespace();
+    (0..symbols.len().saturating_sub(2)).any(|k| {
+        if symbols[k..k + 3] != ['m', 's', '1'] {
+            return false;
+        }
+        let m = at[k];
+        let glued = m > 0 && chars[m - 1].is_ascii_alphanumeric();
+
+        // The characters attached to the prefix, when they are all bech32.
+        if at[k + 2] == m + 2 {
+            let run = chars[m + 3..].iter().take_while(|c| bech32(c)).count();
+            let end = m + 3 + run;
+            if run > 0 && !chars.get(end).is_some_and(|c| c.is_alphanumeric()) {
+                // 45: the body of the shortest share, whatever it is glued to.
+                if run >= 45 {
+                    return true;
+                }
+                let alone = line_edge(chars[..m].iter().rev().find(|c| !blank(c)))
+                    && line_edge(chars[end..].iter().find(|c| !blank(c)));
+                let share_like = run >= 8 || (run >= 4 && (chars[m + 3].is_ascii_digit() || alone));
+                if !glued && (!beside_a_set || share_like) {
+                    return true;
+                }
+            }
+        }
+        if glued {
+            return false;
+        }
+
+        // A written share: up to the 45 symbols the shortest one has, ending
+        // where an `mt1` string begins.
+        let mut body = &symbols[k + 3..symbols.len().min(k + 3 + 45)];
+        if let Some(n) = body.windows(3).position(|w| w == ['m', 't', '1']) {
+            body = &body[..n];
+        }
+        if body.len() < 20 {
+            return false;
+        }
+        let wrong = |b: &[char]| b.iter().filter(|c| !bech32(c)).count();
+        let typos = wrong(&body[..20]);
+        if typos > 2 || (typos == 2 && wrong(body) > 4) {
+            return false;
+        }
+        // A share has digits all through it, and starts with one.
+        let digit = |c: &char| c.is_ascii_digit() && *c != '1';
+        let runs = usize::from(digit(&body[0]))
+            + body
+                .windows(2)
+                .filter(|w| !digit(&w[0]) && digit(&w[1]))
+                .count();
+        if runs < if digit(&body[0]) { 2 } else { 3 } {
+            return false;
+        }
+        !beside_a_set || written_as_a_share(&chars[at[k + 3]..=at[k + 2 + body.len()]])
     })
+}
+
+/// A long unbroken piece, or five groups in a row of one length. Words of a
+/// note are neither.
+fn written_as_a_share(span: &[char]) -> bool {
+    let lengths: Vec<usize> = span
+        .split(|c| !c.is_alphanumeric())
+        .map(<[char]>::len)
+        .filter(|&n| n > 0)
+        .collect();
+    lengths.iter().any(|&n| n >= 16) || lengths.windows(5).any(|w| w.iter().all(|&n| n == w[0]))
 }
 
 /// **A binary PSBT is not scanned for ms1 text.** It is recognised first,
@@ -2326,18 +2680,42 @@ fn is_binary_psbt(raw: &[u8]) -> bool {
 /// would print its intact secret body to stderr."* Same defect, same fix, and
 /// ordering is the whole of it.
 pub fn secret_guard(raw: &[u8], verb: &str) -> Result<(), Refusal> {
+    refuse_ms1(raw, verb, false)
+}
+
+/// [`secret_guard`] for the verbs that read mt1 strings, where a note may
+/// stand beside the set.
+pub fn strings_secret_guard(raw: &[u8], verb: &str) -> Result<(), Refusal> {
+    refuse_ms1(raw, verb, true)
+}
+
+fn refuse_ms1(raw: &[u8], verb: &str, reads_strings: bool) -> Result<(), Refusal> {
     if is_binary_psbt(raw) {
         return Ok(());
     }
+    let text = String::from_utf8_lossy(raw).to_ascii_lowercase();
+    let (segments, has_set) = outside_the_set(&text);
+    // The first 64 bytes are also judged by their start alone, so that nothing
+    // beginning `ms1`, however mangled, reaches a refusal that quotes its first
+    // bytes (§8.2e). Beside a set a reading verb quotes none, and `ms1 is in
+    // the safe` is a note.
     let head: String = raw
         .iter()
         .take(64)
         .map(|&b| (b as char).to_ascii_lowercase())
         .collect();
-    let looks_secret =
-        head.trim_start().starts_with("ms1") || head.contains("\nms1") || ms1_token_anywhere(raw);
-    if !looks_secret {
+    let by_head = !(reads_strings && has_set)
+        && (head.trim_start().starts_with("ms1") || head.contains("\nms1"));
+    if !by_head && !segments.iter().any(|s| ms1_written_in(s, has_set)) {
         return Ok(());
+    }
+    // A line break may put an incidental ms1 at a base64 boundary.
+    // Only a complete parsed object establishes that every byte belongs to it.
+    if let Ok(crate::input::Input::Psbt(bytes)) = crate::input::sniff(raw) {
+        let mut rest = bytes.as_slice();
+        if bitcoin::Psbt::deserialize_from_reader(&mut rest).is_ok() && rest.is_empty() {
+            return Ok(());
+        }
     }
     // The refusal NEVER interpolates the input. Not a prefix, not a length in
     // characters, not "what was seen" -- an ms1 body is secret seed entropy and
@@ -2460,20 +2838,18 @@ pub fn same_file_guard(
     if !same {
         return Ok(());
     }
+    // §6j J9: a file is named by its flag, never by its path.
     let name = |e: &Endpoint<'_>, flag: &str, std_name: &str| match e {
-        Endpoint::Path(p) => match dense_name(flag, &p.to_string_lossy()) {
-            Some(named) => named,
-            None => format!("{flag} {}", p.display()),
-        },
+        Endpoint::Path(_) => format!("the {flag} file"),
         _ => std_name.to_string(),
     };
     let out = name(&output, "--out", "standard output");
     let inp = name(&input, "--in", "standard input");
     let mechanism = if matches!(output, Endpoint::Path(_)) {
-        "They are one file (the same path, a symlink or a hard link), so \
+        "They are one file (the same path, a symlink, a hard link or a redirected stream), so \
          writing the output would replace the input mt is reading."
     } else {
-        "They are one file (the same path, a symlink or a hard link), so the \
+        "They are one file (the same path, a symlink, a hard link or a redirected stream), so the \
          output would go into the file mt reads its input from. A > redirect \
          empties that file before mt starts, so check that it still holds \
          what you expect."
@@ -2791,5 +3167,98 @@ mod argv_carrier_tests {
             admitted_form(Carrier::Transaction, "\"02 00-ab\";"),
             "0200ab"
         );
+    }
+}
+
+#[cfg(test)]
+mod ms1_charset_tests {
+    use super::ms1_written_in;
+
+    /// mt-t1-t2-unpinned-conditions: what follows `ms1` is a share only when
+    /// it is mostly bech32. The first row is the control of the second.
+    #[test]
+    fn mt_t1_t2_unpinned_conditions_bech32_charset() {
+        assert!(ms1_written_in("x ms1 a2a3a4a5a6a7a8a9a0a2a3x", false));
+        assert!(!ms1_written_in("x ms1 b2b3b4b5b6b7b8b9b0b2b3x", false));
+    }
+}
+
+#[cfg(test)]
+mod half_signed_multisig_tests {
+    /// A P2WSH multisig may hold 20 keys (`MAX_PUBKEYS_PER_MULTISIG`), and a count
+    /// above 16 is a one-byte push, not `OP_1`..`OP_16`. A bare multisig's script is
+    /// the spent output's. No signature at all is not "half-signed".
+    #[test]
+    fn mt_half_signed_multisig_large_and_bare() {
+        let mut der = vec![0x30, 68, 2, 32];
+        der.extend([0x11u8; 32]);
+        der.extend([2, 32]);
+        der.extend([0x22u8; 32]);
+        der.push(1);
+        let count = |n: u8| {
+            if n > 16 { vec![1, n] } else { vec![0x50 + n] }
+        };
+        let script = |m: u8, n: u8| {
+            let mut s = count(m);
+            for i in 1..=n {
+                s.extend([33, 2]);
+                s.extend([i; 32]);
+            }
+            s.extend(count(n));
+            s.push(0xae);
+            s
+        };
+        let judge = |witness: bitcoin::Witness, script_sig: Vec<u8>, spent: Option<Vec<u8>>| {
+            let tx = bitcoin::Transaction {
+                version: bitcoin::transaction::Version::TWO,
+                lock_time: bitcoin::absolute::LockTime::ZERO,
+                input: vec![bitcoin::TxIn {
+                    script_sig: script_sig.into(),
+                    witness,
+                    ..Default::default()
+                }],
+                output: vec![],
+            };
+            super::multisig_complete_guard(&tx, &[spent.map(Into::into)])
+                .err()
+                .map(|r| r.verdict)
+        };
+        let short = |filled: u8, m: u8| {
+            Some(format!(
+                "input 0 is half-signed: {filled} of {m} required signatures present"
+            ))
+        };
+        for (m, n) in [(2, 3), (16, 16), (2, 17), (11, 20), (17, 18), (20, 20)] {
+            let wsh = |filled: u8| {
+                let mut w = vec![vec![]];
+                w.extend((0..m).map(|i| if i < filled { der.clone() } else { vec![] }));
+                w.push(script(m, n));
+                judge(bitcoin::Witness::from_slice(&w), vec![], None)
+            };
+            assert_eq!(wsh(m - 1), short(m - 1, m), "{m} of {n}");
+            assert_eq!(wsh(m), None, "{m} of {n} finished");
+            assert_eq!(
+                wsh(0),
+                None,
+                "{m} of {n} unsigned: the no-signature check's"
+            );
+        }
+        let sig_script = |filled: usize| {
+            let mut s = vec![0u8];
+            for _ in 0..filled {
+                s.push(der.len() as u8);
+                s.extend(&der);
+            }
+            s
+        };
+        let bare = |filled| {
+            judge(
+                bitcoin::Witness::new(),
+                sig_script(filled),
+                Some(script(2, 3)),
+            )
+        };
+        assert_eq!(bare(1), short(1, 2));
+        assert_eq!(bare(2), None);
     }
 }

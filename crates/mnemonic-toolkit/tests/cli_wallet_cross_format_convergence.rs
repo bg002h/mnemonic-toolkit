@@ -87,13 +87,15 @@ fn export_multisig(format: &str, template: &str, cosigners: &[(String, String)])
     .map(|s| s.to_string())
     .collect();
     a.extend(format_extras(format));
+    // The path that the callers derived the keys at.
+    let script = if template.starts_with("sh-") { 1 } else { 2 };
     for (i, (xpub, fp)) in cosigners.iter().enumerate() {
         a.push("--slot".into());
         a.push(format!("@{i}.xpub={xpub}"));
         a.push("--slot".into());
         a.push(format!("@{i}.fingerprint={fp}"));
         a.push("--slot".into());
-        a.push(format!("@{i}.path=m/48'/0'/0'/2'"));
+        a.push(format!("@{i}.path=m/48'/0'/0'/{script}'"));
     }
     let (ok, stdout, stderr) = run(&a, None);
     assert!(
@@ -291,7 +293,11 @@ fn key_material(bundle: &Value) -> KeyMaterial {
 }
 
 // ===========================================================================
-// C2 (Phase-1 probe) — wsh-sortedmulti 2-of-3 converges across 6 formats.
+// C2 (Phase-1 probe) — wsh-sortedmulti 2-of-3 converges across 5 formats.
+//
+// `specter` is in none of these sets either: the only file Specter Desktop
+// reads states `/0/*` alone, and `import-wallet` refuses a fixed step
+// (`cli_export_wallet_specter.rs` cell 7).
 //
 // Cycle A interim bitcoin-core limitation (SPEC_cycleA_descriptor_use_site_
 // collapse.md §6): `bitcoin-core` REMOVED from this convergence set. The
@@ -310,14 +316,7 @@ fn c2_multisig_sortedmulti_converges_across_formats() {
         .iter()
         .map(|p| derive(p, "m/48'/0'/0'/2'"))
         .collect();
-    let formats = [
-        "bsms",
-        "coldcard-multisig",
-        "electrum",
-        "jade",
-        "sparrow",
-        "specter",
-    ];
+    let formats = ["bsms", "coldcard-multisig", "electrum", "jade", "sparrow"];
 
     let anchor = key_material(&export_then_import_bundle(
         formats[0],
@@ -342,7 +341,7 @@ fn c2_multisig_sortedmulti_converges_across_formats() {
 }
 
 // ===========================================================================
-// C1 — single-sig bip84 wpkh converges across 4 formats.
+// C1 — single-sig bip84 wpkh converges across 3 formats.
 //
 // Cycle A interim bitcoin-core limitation — see C2's header comment above;
 // `bitcoin-core` REMOVED from this convergence set for the same reason.
@@ -350,7 +349,7 @@ fn c2_multisig_sortedmulti_converges_across_formats() {
 #[test]
 fn c1_singlesig_wpkh_converges_across_formats() {
     let (xpub, fp) = derive(TREZOR_24, "m/84'/0'/0'");
-    let formats = ["coldcard", "electrum", "sparrow", "specter"];
+    let formats = ["coldcard", "electrum", "sparrow"];
     let anchor = key_material(&export_then_import_bundle(
         formats[0],
         &export_singlesig(formats[0], &xpub, &fp),
@@ -394,7 +393,7 @@ fn c_neg_different_wallet_does_not_converge() {
 }
 
 // ===========================================================================
-// C3 — sh-wsh-sortedmulti 2-of-3 converges across 6 formats (P2SH-P2WSH path).
+// C3 — sh-wsh-sortedmulti 2-of-3 converges across 5 formats (P2SH-P2WSH path).
 //
 // Cycle A interim bitcoin-core limitation — see C2's header comment above;
 // `bitcoin-core` REMOVED from this convergence set for the same reason.
@@ -405,14 +404,7 @@ fn c3_multisig_sh_wsh_sortedmulti_converges_across_formats() {
         .iter()
         .map(|p| derive(p, "m/48'/0'/0'/1'"))
         .collect();
-    let formats = [
-        "bsms",
-        "coldcard-multisig",
-        "electrum",
-        "jade",
-        "sparrow",
-        "specter",
-    ];
+    let formats = ["bsms", "coldcard-multisig", "electrum", "jade", "sparrow"];
     let anchor = key_material(&export_then_import_bundle(
         formats[0],
         &export_multisig(formats[0], "sh-wsh-sortedmulti", &cosigners),
@@ -443,7 +435,7 @@ fn c4_unsorted_multi_order_preservation() {
         .collect();
     // sparrow is NOT order-preserving: the toolkit round trip kept its order,
     // but Sparrow itself sorts every multisig (FIX_tk_sparrow_unsorted_multi).
-    let order_preserving = ["bsms", "specter"];
+    let order_preserving = ["bsms", "descriptor"];
 
     let anchor_b = export_then_import_bundle(
         order_preserving[0],
@@ -606,7 +598,7 @@ fn h_hop_idempotence_multisig_pairs() {
                                                                   // <0;1> multipath into 2 descriptors (F1) → a 2-entry envelope that
                                                                   // --from-import-json correctly requires an index to disambiguate.
     assert_hop("sparrow", "electrum", &file("sparrow")); // H3 SLIP-132 seam
-    assert_hop("specter", "jade", &file("specter")); // H4 descriptor-JSON → jade text
+    assert_hop("sparrow", "jade", &file("sparrow")); // H4 descriptor-JSON → jade text
     assert_hop("coldcard-multisig", "bsms", &file("coldcard-multisig")); // H6 text → bsms
 }
 

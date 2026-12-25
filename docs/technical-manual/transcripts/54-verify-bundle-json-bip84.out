@@ -5,51 +5,67 @@
     {
       "name": "ms1_decode",
       "passed": true,
+      "status": "ok",
       "detail": "decoded successfully"
     },
     {
       "name": "ms1_entropy_match",
       "passed": true,
+      "status": "ok",
       "detail": "ms1 byte-identical"
     },
     {
       "name": "mk1_decode",
       "passed": true,
+      "status": "ok",
       "detail": "decoded successfully"
     },
     {
       "name": "mk1_xpub_match",
       "passed": true,
+      "status": "ok",
       "detail": "xpub matches"
     },
     {
       "name": "mk1_fingerprint_match",
       "passed": true,
+      "status": "ok",
       "detail": "fingerprint matches"
     },
     {
       "name": "mk1_path_match",
       "passed": true,
+      "status": "ok",
       "detail": "path matches"
+    },
+    {
+      "name": "mk1_wallet_match",
+      "passed": true,
+      "status": "ok",
+      "detail": "the key card (mk1) names this wallet"
     },
     {
       "name": "md1_decode",
       "passed": true,
+      "status": "ok",
       "detail": "decoded successfully"
     },
     {
       "name": "md1_wallet_policy",
       "passed": true,
+      "status": "ok",
       "detail": "wallet-policy mode confirmed"
     },
     {
       "name": "md1_xpub_match",
       "passed": true,
+      "status": "ok",
       "detail": "65-byte xpub matches expected"
     },
     {
       "name": "md1_origin_match",
       "passed": true,
+      "status": "ok",
       "detail": "all 1 key origins match expected"
     }
   ]

@@ -65,6 +65,13 @@ pub struct AddressesArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag such a passphrase is refused (exit 8). One
+    /// outside 1 to 100 printable ASCII characters is refused with or without
+    /// this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
     #[arg(long, value_enum)]
     pub language: Option<CliLanguage>,
@@ -123,6 +130,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::making_verb();
     let from = parse_from_input(&args.from).map_err(bad)?;
     let from_uses_stdin = from.value == "-";
 
@@ -172,6 +180,29 @@ pub fn run<R: Read, W: Write, E: Write>(
     // handler-scope local scrubs on drop (mlock-pinned below; mlock != scrub).
     let passphrase: zeroize::Zeroizing<String> =
         crate::passphrase_input::resolve_or_empty(pp_value, args.passphrase_stdin, stdin)?;
+    // The addresses printed here are paid to: an unfit passphrase is refused (spec
+    // 6j J4) on every source that uses it. An Electrum seed is always one that
+    // Electrum made, perhaps with a passphrase outside the limit, and no other
+    // verb reads it: only the edges are judged there.
+    let pp_origin = crate::passphrase_input::origin(pp_value, args.passphrase_stdin);
+    match from.node {
+        NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr => {
+            crate::passphrase_input::refuse_unfit(
+                pp_origin.as_ref(),
+                args.passphrase_exact,
+                &passphrase,
+            )?;
+        }
+        NodeType::ElectrumPhrase => {
+            crate::passphrase_input::refuse_edge_space(
+                pp_origin.as_ref(),
+                args.passphrase_exact,
+                &passphrase,
+            )?;
+            crate::passphrase_input::warn_unseen(pp_origin.as_ref(), &passphrase, stderr);
+        }
+        _ => {}
+    }
 
     // Resolved `--from` value (stdin / @env: / literal).
     let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {

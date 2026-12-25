@@ -9,7 +9,7 @@
 //! Two sub-subcommands:
 //!   - `split`: master secret (BIP-39 phrase or hex entropy) → N SLIP-39
 //!     shares organized in 1..=16 groups.
-//!   - `combine`: ≥K SLIP-39 shares → master secret (hex entropy or
+//!   - `combine`: exactly K SLIP-39 shares → master secret (hex entropy or
 //!     BIP-39 phrase), per the share-set's recorded group/member thresholds.
 //!
 //! Cycle A/B discipline rails:
@@ -70,7 +70,7 @@ pub struct Slip39Args {
 pub enum Slip39Command {
     /// Split a master secret into SLIP-39 shares (1..=16 groups × 1..=16 members).
     Split(Slip39SplitArgs),
-    /// Combine ≥K SLIP-39 shares back into the master secret.
+    /// Combine SLIP-39 shares back into the master secret: exactly as many as are needed.
     Combine(Slip39CombineArgs),
 }
 
@@ -101,6 +101,13 @@ pub struct Slip39SplitArgs {
     /// `conflicts_with = "passphrase"` enforced via clap).
     #[arg(long = "passphrase-stdin", default_value_t = false)]
     pub passphrase_stdin: bool,
+
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag such a passphrase is refused (exit 8).
+    /// `combine` then needs the same characters. A passphrase outside 1 to 100
+    /// printable ASCII characters is refused with or without this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
 
     /// Groups required to reconstruct (1 <= group-threshold <= group_count).
     #[arg(long = "group-threshold", required = true)]
@@ -212,6 +219,7 @@ pub fn run<R: Read, W: Write, E: Write>(
 ) -> Result<u8, ToolkitError> {
     match &args.command {
         Slip39Command::Split(a) => {
+            crate::passphrase_input::making_verb();
             #[cfg(not(feature = "slip39-test-rng"))]
             refuse_test_rng_env()?;
             // v0.26.0 §3 — resolve `@env:<VAR>` sentinels on `--from` +
@@ -482,6 +490,11 @@ fn run_split<R: Read, W: Write, E: Write>(
     // Resolve --passphrase (Zeroizing + mlock pin).
     let passphrase = resolve_passphrase(args.passphrase.as_ref(), args.passphrase_stdin, stdin)?;
     let _pin_pp = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
+    crate::passphrase_input::refuse_unfit(
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin).as_ref(),
+        args.passphrase_exact,
+        &passphrase,
+    )?;
 
     // Parse master secret to entropy bytes (rows 1, 2).
     let master_entropy = parse_master_to_entropy(&args.from, args.language, from_value.as_str())?;
@@ -845,6 +858,17 @@ fn map_slip39_error(e: Slip39Error) -> ToolkitError {
             } else {
                 format!("slip39 combine: insufficient shares for group {group_idx}: need {needed}, got {got}")
             }
+        }
+        TooManyShares { keep } => {
+            let numbers: Vec<String> = keep.iter().map(|i| (i + 1).to_string()).collect();
+            let list = match numbers.split_last() {
+                Some((last, [])) => format!("share {last}"),
+                Some((last, rest)) => format!("shares {} and {last}", rest.join(", ")),
+                None => String::new(),
+            };
+            format!(
+                "slip39 combine: too many shares: combine takes exactly as many as are needed. Leave the others out and give only {list}, counted in the order you gave them"
+            )
         }
         GroupThresholdMismatch => "slip39 combine: shares disagree on group_threshold".to_string(),
         GroupCountMismatch => "slip39 combine: shares disagree on group_count".to_string(),

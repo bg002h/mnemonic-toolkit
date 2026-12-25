@@ -126,25 +126,6 @@ fn xprv_to_xpub_neuter() {
 }
 
 #[test]
-fn xpub_to_fingerprint() {
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .args([
-            "convert",
-            "--from",
-            &format!("xpub={TREZOR_BIP84_MAINNET_XPUB}"),
-            "--to",
-            "fingerprint",
-        ])
-        .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    assert!(stdout.starts_with("fingerprint: "));
-    assert_eq!(stdout.trim().len(), "fingerprint: ".len() + 8);
-}
-
-#[test]
 fn entropy_to_ms1_16byte() {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
@@ -412,52 +393,6 @@ fn entropy_to_fingerprint_bip84_mainnet() {
     assert_eq!(
         stdout,
         format!("fingerprint: {TREZOR_24_MASTER_FINGERPRINT}\n")
-    );
-}
-
-#[test]
-fn xprv_to_fingerprint_account_xpriv() {
-    // Fingerprint of the account-level xprv's xpub (NOT the master fingerprint).
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .args([
-            "convert",
-            "--from",
-            &format!("xprv={TREZOR_24_BIP84_MAINNET_XPRV}"),
-            "--to",
-            "fingerprint",
-        ])
-        .assert()
-        .success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    // Account-xpub fingerprint, computed by hashing the account-xpub's pubkey.
-    // Same value emitted by `--from xpub --to fingerprint` against the
-    // matching xpub fixture.
-    assert!(stdout.starts_with("fingerprint: "));
-    assert_eq!(stdout.trim().len(), "fingerprint: ".len() + 8);
-    let fp = stdout.trim().trim_start_matches("fingerprint: ");
-    // Cross-check against the xpub-source emission for byte-for-byte equality.
-    let xpub_out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .arg("--allow-argv-secret")
-        .args([
-            "convert",
-            "--from",
-            &format!("xpub={TREZOR_BIP84_MAINNET_XPUB}"),
-            "--to",
-            "fingerprint",
-        ])
-        .assert()
-        .success();
-    let xpub_fp = String::from_utf8(xpub_out.get_output().stdout.clone())
-        .unwrap()
-        .trim()
-        .trim_start_matches("fingerprint: ")
-        .to_string();
-    assert_eq!(
-        fp, xpub_fp,
-        "xprv→fingerprint must equal xpub→fingerprint for the same account-level key"
     );
 }
 

@@ -79,13 +79,15 @@ fn with(base: &[String], extra: &[&str]) -> Vec<String> {
 fn every_vector_case_holds() {
     let v: Value = serde_json::from_str(VECTORS).unwrap();
     assert_eq!(v["seed_phrase"], SEED);
+    // A verb that reads: these cases pin what each channel hands on, byte by
+    // byte, and a verb that makes something refuses many of these values.
     let base = s(&[
-        "convert",
+        "restore",
+        "--network",
+        "mainnet",
         "--from",
         "phrase=@env:F687_SEED",
-        "--to",
-        "fingerprint",
-        "--scheme",
+        "--template",
         "bip84",
     ]);
     let cases = v["cases"].as_array().unwrap();
@@ -163,7 +165,8 @@ fn every_vector_case_holds() {
         let fp = r
             .stdout
             .lines()
-            .find_map(|l| l.strip_prefix("fingerprint: "))
+            .find_map(|l| l.strip_prefix("master fingerprint: "))
+            .and_then(|l| l.split_whitespace().next())
             .map(str::to_string);
         if let Some(want) = case["expect"]["fingerprint"].as_str() {
             if r.code != 0 || fp.as_deref() != Some(want) {
@@ -1504,6 +1507,56 @@ fn a_terminal_gets_a_prompt_and_no_echo() {
     assert!(r.echo_after);
 }
 
+/// `addresses` and `convert` refuse an edge space typed at the prompt too
+/// (spec 6j J4).
+#[cfg(target_os = "linux")]
+#[test]
+fn addresses_and_convert_refuse_an_edge_space_typed_at_the_prompt() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    for argv in [
+        [
+            "addresses",
+            "--from",
+            "phrase=@env:F687_SEED",
+            "--address-type",
+            "p2wpkh",
+            "--passphrase-stdin",
+        ]
+        .to_vec(),
+        [
+            "convert",
+            "--from",
+            "phrase=@env:F687_SEED",
+            "--to",
+            "fingerprint",
+            "--scheme",
+            "bip84",
+            "--passphrase-stdin",
+        ]
+        .to_vec(),
+    ] {
+        let r = run_on_a_terminal(
+            &bin,
+            &argv,
+            &[("F687_SEED", SEED)],
+            "Enter passphrase: ",
+            b"TREZOR \n",
+        );
+        assert_eq!(r.code, Some(8), "{}: {}", argv[0], r.stderr);
+        assert!(
+            r.stderr.contains(
+                "the passphrase from the prompt begins or ends with spaces, tabs or a \
+                 byte-order mark, so it was not used."
+            ),
+            "{}: {}",
+            argv[0],
+            r.stderr
+        );
+        assert!(r.stdout.is_empty(), "{}: {}", argv[0], r.stdout);
+        assert!(r.echo_after);
+    }
+}
+
 /// Ctrl-C at the prompt: the process dies of SIGINT (the conventional
 /// status) AND the terminal has echo back on. Ctrl-D at an empty prompt: the
 /// empty warning starts on its own line (review N1), echo restored.
@@ -1787,10 +1840,15 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
     assert!(r.left_for_shell.is_empty());
     // A pipe is unchanged: read to EOF under the byte rule, no drain, no note.
     let r = run(&s(&argv), b"TREZOR\nline2\n", &[]);
-    assert_eq!(r.code, 0, "{}", r.stderr);
     assert!(!r.stderr.contains(label), "{}", r.stderr);
-    // ...the passphrase is the whole stream "TREZOR\nline2", not "TREZOR".
-    assert!(!r.stdout.contains("b4e3f5ed"), "{}", r.stdout);
+    // ...the passphrase is the whole stream "TREZOR\nline2", not "TREZOR", and
+    // no wallet is made with a line break in it.
+    assert_eq!((r.code, r.stdout.as_str()), (8, ""), "{}", r.stderr);
+    assert!(
+        r.stderr.contains("holds a line break at character 7"),
+        "{}",
+        r.stderr
+    );
 }
 
 /// `verify-bundle --ms1 -` on a terminal drains too, naming the ms1.

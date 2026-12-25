@@ -235,7 +235,8 @@ fn prefix_damaged_typed_values_recover_under_max_indel() {
 
 /// M11, §4.2 ms-1: `--out` does not write an indel candidate that needed a
 /// substitution (a VERIFY-ME candidate a file would hold without its
-/// warning); stderr says so. The candidate is still on stdout.
+/// warning); stderr says so. Under `--out` stdout does not carry it either
+/// (DP3); running again without `--out` shows it.
 #[test]
 fn out_does_not_write_a_substitution_candidate() {
     const BECH32: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -269,6 +270,19 @@ fn out_does_not_write_a_substitution_candidate() {
     );
     assert!(err.contains("was not written"), "{err}");
     assert!(err.contains("substitution"), "{err}");
+    assert_eq!(stdout, "", "nothing on stdout under --out");
+    let (_, stdout, _) = run(
+        &[
+            "repair",
+            "--ms1",
+            "-",
+            "--max-indel",
+            "1",
+            "--max-subst",
+            "1",
+        ],
+        &format!("{bad}\n"),
+    );
     assert!(stdout.contains(MS1), "the candidate is on stdout: {stdout}");
 }
 

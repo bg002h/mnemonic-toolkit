@@ -558,7 +558,8 @@ renders this as a Text widget with `repeating: true`.
 
 ## `--cosigner` {#mnemonic-restore-cosigner}
 
-(v0.44.0; multisig mode) A cross-check assertion `@N=<mk1-chunk|xpub>`
+(v0.44.0; multisig mode; needs `--md1`, else refused with exit 64) A
+cross-check assertion `@N=<mk1-chunk|xpub>`
 — cosigner at position `N` is this public key. Repeat the same `@N=`
 for each chunk of a multi-chunk `mk1`. A mismatch against the md1's
 slot is a hard error (exit 1) unless `--allow-mismatch`. For

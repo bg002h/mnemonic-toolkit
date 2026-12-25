@@ -144,6 +144,20 @@ impl WalletFormatParser for BitcoinCoreParser {
     }
 
     fn parse(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
+        parse_entries(blob, false, stderr)
+    }
+}
+
+/// `active_only`: read the active entries alone (`--select-descriptor
+/// active-receive|active-change`), so that an inactive entry that cannot be
+/// read does not stop them. With no active entry every entry is read, and the
+/// selector then says that it found none.
+pub(crate) fn parse_entries(
+    blob: &[u8],
+    active_only: bool,
+    stderr: &mut dyn Write,
+) -> Result<Vec<ParsedImport>, ToolkitError> {
+    {
         // SPEC §5.2 step 1: JSON-parse.
         let value: Value = serde_json::from_slice(blob).map_err(|e| {
             ToolkitError::ImportWalletParse(format!(
@@ -179,6 +193,13 @@ impl WalletFormatParser for BitcoinCoreParser {
                     .to_string(),
             ));
         }
+        let is_active = |e: &&Value| e.get("active").and_then(|a| a.as_bool()) == Some(true);
+        let chosen: Vec<Value> = if active_only && descriptors.iter().any(|e| is_active(&e)) {
+            descriptors.iter().filter(is_active).cloned().collect()
+        } else {
+            descriptors.clone()
+        };
+        let descriptors = &chosen;
 
         // SPEC §5.2 step 2.d: aggregate dropped-field names across all entries
         // and emit ONE stderr NOTICE if any are present (avoids N notices for
@@ -263,6 +284,8 @@ struct MergeCandidate {
     body_no_csum: String,
     active: bool,
     internal: bool,
+    /// `internal` was read from the step; the file does not state it.
+    guessed: bool,
     range: Option<(u64, u64)>,
 }
 
@@ -445,6 +468,11 @@ fn merge_receive_change_pairs(
         let Ok(internal) = parse_bool_field(eobj, "internal") else {
             continue;
         };
+        // Core states `internal` for active descriptors only
+        // (`wallet/rpc/backup.cpp`, listdescriptors). For an inactive one the
+        // step says it: Core makes `/0/*` for receive and `/1/*` for change.
+        let guessed = !active && !eobj.contains_key("internal") && step <= 1;
+        let internal = internal || (guessed && step == 1);
         let Ok(range) = parse_range_field(eobj.get("range")) else {
             continue;
         };
@@ -455,6 +483,7 @@ fn merge_receive_change_pairs(
             body_no_csum: body_no_csum.to_string(),
             active,
             internal,
+            guessed,
             range,
         });
     }
@@ -484,6 +513,7 @@ fn merge_receive_change_pairs(
     }
     let mut merges: Vec<Merge> = Vec::new();
     let mut merged_candidate_idx: HashSet<usize> = HashSet::new();
+    let mut guessed_pairs = 0usize;
 
     for (_group, member_cis) in &buckets {
         if member_cis.len() >= 3 {
@@ -532,8 +562,28 @@ fn merge_receive_change_pairs(
             active: recv.active || chg.active,
             range: union_range(recv.range, chg.range),
         });
+        if recv.guessed && chg.guessed {
+            guessed_pairs += 1;
+        }
         merged_candidate_idx.insert(member_cis[0]);
         merged_candidate_idx.insert(member_cis[1]);
+    }
+
+    if guessed_pairs > 0 {
+        // `active-receive` finds nothing in a file without an active descriptor.
+        let way_to_active = if descriptors
+            .iter()
+            .any(|e| e.get("active").and_then(Value::as_bool) == Some(true))
+        {
+            " For the active descriptors alone, use --select-descriptor active-receive"
+        } else {
+            ""
+        };
+        writeln!(
+            stderr,
+            "notice: import-wallet: bitcoin-core: the file holds {guessed_pairs} inactive receive/change pair(s), such as Bitcoin Core keeps when a wallet is encrypted after it was made; /0/* was read as receive and /1/* as change. Coins can still be on them.{way_to_active}"
+        )
+        .map_err(ToolkitError::Io)?;
     }
 
     // §7 differentiated near-miss: among candidates NOT consumed by a

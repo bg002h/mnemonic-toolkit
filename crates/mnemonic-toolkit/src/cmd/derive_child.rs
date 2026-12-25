@@ -101,6 +101,13 @@ pub struct DeriveChildArgs {
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag such a passphrase is refused (exit 8). One
+    /// outside 1 to 100 printable ASCII characters is refused with or without
+    /// this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// SPEC v0.8 §4 — number of sides for `--application dice`. Required
     /// when `--application dice`; ignored otherwise. Range: 2..=2^31-1.
     #[arg(long = "dice-sides")]
@@ -121,6 +128,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
+    crate::passphrase_input::making_verb();
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure (advisories first).
     // v0.26.0 §I1 fold: emit BEFORE `@env:` sentinel resolution so
     // sentinel-bearing flag values are skipped.
@@ -130,6 +138,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     let pp_reads_stdin =
         crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin);
     let pp_spelling = crate::passphrase_input::stdin_spelling(args.passphrase_stdin);
+    let pp_origin =
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin);
     // bh-tk-I5 (R-1): `--from <node>=-` is judged on the value as written; an
     // `@env:` variable whose value is `-` is that literal value, not stdin.
     let from_reads_stdin = args.from.value == "-";
@@ -215,6 +225,11 @@ pub fn run<R: Read, W: Write, E: Write>(
                 .map(|z| z.as_str())
                 .or(args.passphrase.as_deref())
                 .unwrap_or("");
+            crate::passphrase_input::refuse_unfit(
+                pp_origin.as_ref(),
+                args.passphrase_exact,
+                passphrase,
+            )?;
             let seed = crate::derive_slot::derive_master_seed(&mnemonic, passphrase);
             // BIP-85 spec test vectors are network-agnostic at the entropy
             // level; the master xprv's network field doesn't affect any
@@ -522,6 +537,7 @@ mod tests {
             language: None,
             passphrase: None,
             passphrase_stdin: false,
+            passphrase_exact: false,
             dice_sides: None,
         };
         let mut stdin = Cursor::new(Vec::<u8>::new());

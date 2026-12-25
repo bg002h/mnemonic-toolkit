@@ -31,7 +31,7 @@ Output:
 
 ```text
 phrase: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 ```
 
 The phrase is the canonical BIP-39 12-word mnemonic. Your wallet of

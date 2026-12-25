@@ -334,3 +334,22 @@ fn mt_repair_checks_a_read_set_as_it_does_alone() {
         assert_eq!((code, out.as_str()), (Some(INVALID), ""), "{err}");
     }
 }
+
+#[test]
+fn unread_version_reports_elision_skipped() {
+    let r = row("mt1-version-2-set");
+    let mut damaged = r.strings.clone();
+    damaged[0] = damage(&damaged[0], &[40]);
+    let o = Command::cargo_bin("mt")
+        .unwrap()
+        .args(["repair", "--elide-prefix"])
+        .write_stdin(damaged.join("\n") + "\n")
+        .output()
+        .unwrap();
+    assert_eq!(o.stdout, (r.strings.join("\n") + "\n").as_bytes());
+    let err = String::from_utf8(o.stderr).unwrap();
+    assert!(
+        err.contains("mt: repair: --elide-prefix was not applied; every string is printed in full"),
+        "{err}"
+    );
+}

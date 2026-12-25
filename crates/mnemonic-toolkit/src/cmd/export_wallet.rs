@@ -665,6 +665,9 @@ pub fn run<W: Write, E: Write>(
                     .into(),
             ));
         }
+        crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
+        crate::wallet_import::pipeline::refuse_account_beside_keys(args.account)?;
+        refuse_scheme_flags(args, "the descriptor")?;
         // Descriptor passthrough: parse + canonicalize via miniscript.
         // SPEC bip388-double-star-shorthand-support §0 item 5 — a literal
         // `/**` concrete descriptor genuinely ACCEPTS here (closing the
@@ -860,6 +863,7 @@ pub fn run<W: Write, E: Write>(
     // `--slot` arm runs the same rule and cannot trip it (a builder-produced
     // descriptor never carries a sigless branch) — a CONSEQUENCE of the uniform
     // gate, not an exemption from it. That is why the note printer runs on both.
+    crate::master_fingerprint::check_descriptor(&canonical)?;
     let allowed = allow_set(&args.allow);
     let fired = export_admission_gate(&canonical, &allowed, emission_kind(args.format))?;
     emit_export_allow_notes(&args.allow, &fired, stderr)?;
@@ -935,6 +939,25 @@ pub fn run<W: Write, E: Write>(
     Ok(())
 }
 
+/// Refuse the flags that only `--scheme` reads beside a wallet that states its own
+/// threshold and paths.
+fn refuse_scheme_flags(args: &ExportWalletArgs, holder: &str) -> Result<(), ToolkitError> {
+    let given = [
+        ("--threshold", args.threshold.is_some()),
+        (
+            "--multisig-path-family",
+            args.multisig_path_family.is_some(),
+        ),
+    ];
+    match given.iter().find(|(_, set)| *set) {
+        Some((flag, _)) => Err(ToolkitError::Usage(format!(
+            "{flag} is meaningful only with --scheme; {holder} states its own threshold and \
+             paths. Remove {flag}."
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// v0.27.0 Phase 5 entry — `export-wallet --from-import-json <FILE|->`.
 /// Consumes an `import-wallet --json` envelope (SPEC §3.2 wire shape;
 /// Phase 4 ship) and emits a per-format wallet config. Per plan §3.7 +
@@ -971,6 +994,19 @@ fn run_from_import_json<W: Write, E: Write>(
              --from-import-json reads the account from the envelope (bundle.account)"
                 .to_string(),
         ));
+    }
+
+    refuse_scheme_flags(args, "the envelope")?;
+    if let Some(slot) = args.slot.first() {
+        return Err(ToolkitError::SlotInputViolation {
+            kind: "conflict",
+            message: format!(
+                "the envelope holds its own keys, so --slot @{}.{}= was not used and not checked. \
+                 Remove the slot.",
+                slot.index,
+                slot.subkey.as_str()
+            ),
+        });
     }
 
     let value = args
@@ -1205,6 +1241,7 @@ fn run_from_import_json<W: Write, E: Write>(
     // descriptor CAN be sigless (this was the R3-1 hole — a sigless `wsh`
     // envelope exited 0 flagless), so it is waivable in exactly the same way
     // and with exactly the same wordings.
+    crate::master_fingerprint::warn_descriptor(&canonical_descriptor, stderr)?;
     let allowed = allow_set(&args.allow);
     let fired = export_admission_gate(&canonical_descriptor, &allowed, emission_kind(args.format))?;
     emit_export_allow_notes(&args.allow, &fired, stderr)?;

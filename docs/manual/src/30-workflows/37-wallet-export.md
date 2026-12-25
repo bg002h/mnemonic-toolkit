@@ -72,6 +72,7 @@ Output is the canonical BIP-388 JSON shape:
 {
   "name": "wsh-sortedmulti-2-of-3",
   "description": "",
+  "desc_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "description_template": "wsh(sortedmulti(2,@0/**,@1/**,@2/**))",
   "keys_info": [
     "[fp0/87h/0h/0h]xpub...",
@@ -105,13 +106,13 @@ mnemonic export-wallet \
   --wallet-name "VaultColdStorage" \
   --slot @0.xpub=<xpub-0> \
   --slot @0.fingerprint=<fp-0> \
-  --slot @0.path=m/48'/0'/0'/2' \
+  --slot @0.path=m/48h/0h/0h/2h \
   --slot @1.xpub=<xpub-1> \
   --slot @1.fingerprint=<fp-1> \
-  --slot @1.path=m/48'/0'/0'/2' \
+  --slot @1.path=m/48h/0h/0h/2h \
   --slot @2.xpub=<xpub-2> \
   --slot @2.fingerprint=<fp-2> \
-  --slot @2.path=m/48'/0'/0'/2' \
+  --slot @2.path=m/48h/0h/0h/2h \
   --out sparrow-wallet.json
 ```
 
@@ -136,8 +137,10 @@ than 16 characters.
 
 Import into Sparrow via *File → Import Wallet → Sparrow → Import
 File* (or paste the JSON). `--format specter` likewise emits
-Specter's native single-object shape (`label`, `descriptor`,
-`devices`), imported via *Add Wallet → Import → Multisig*. The
+Specter's native single-object shape (`label`, `blockheight`, `descriptor`,
+`devices`), imported via *Add Wallet → Import → Multisig*. Its descriptor
+states the receive chain `/0/*` only, the one form Specter reads; Specter adds
+the change chain `/1/*` itself. The
 BIP-388 wallet-policy export (`--format bip388`, above) remains
 available for any wallet that prefers the portable wallet-policy
 shape.
@@ -145,19 +148,24 @@ shape.
 ## From a user-supplied descriptor
 
 If you have a descriptor string that doesn't match a built-in
-template:
+template, give it whole, each key with its origin (test keys here):
 
 ```sh
 mnemonic export-wallet \
-  --descriptor 'tr(NUMS,sortedmulti_a(2,@0/*,@1/*,@2/*))' \
-  --slot @0.xpub=<xpub-0> \
-  --slot @1.xpub=<xpub-1> \
-  --slot @2.xpub=<xpub-2> \
+  --descriptor 'wsh(or_d(pk([b8688df1/48h/0h/0h/2h]xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX/<0;1>/*),and_v(v:pkh([28645006/48h/0h/0h/2h]xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6/<0;1>/*),older(26280))))' \
   --format bip388
 ```
 
-The toolkit accepts any BIP-388-conformant descriptor and binds the
-slotted xpubs into it.
+The policy it prints has this template under `description_template` (and, with
+the same text, under `desc_template`, the name Coldcard Edge reads), and the two keys
+under `keys_info`:
+
+```text
+wsh(or_d(pk(@0/**),and_v(v:pkh(@1/**),older(26280))))
+```
+
+`export-wallet --descriptor` does not take `@N` placeholders with
+`--slot`. `--slot` goes with `--scheme`, or with `bundle --descriptor`.
 
 ## Taproot multisig export
 
@@ -190,7 +198,10 @@ type's *public* account xpub with `convert`, then bind it with
 key and never reaches `export-wallet`, so the watch-only boundary holds.
 
 The master fingerprint identifies the master key independent of the
-derivation path, so it is the same for all four types — derive it once:
+derivation path, so it is the same for all four types — derive it once.
+If the wallet has a BIP-39 passphrase, put it in an environment variable and
+add `--passphrase @env:VAR` to every `convert` line: without it, the keys and
+the fingerprint are another wallet's.
 
 ```sh
 read -rs PHRASE
@@ -290,7 +301,8 @@ The most direct form binds an account xpub straight to a template. Add
 `--slot @N.fingerprint=<mfp>` for a real key origin — without it the
 origin defaults to the all-zeros `[00000000/…]` placeholder and `export-wallet` prints a warning naming that key (derive the
 master fingerprint once with `convert`, exactly as in the four-types
-recipe above):
+recipe above, and with `--passphrase @env:VAR` if the wallet has a BIP-39
+passphrase):
 
 ```sh
 read -rs PHRASE

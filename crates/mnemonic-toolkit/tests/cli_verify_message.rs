@@ -219,3 +219,182 @@ fn p2sh_foreign_key_forgery_rejected_by_cli_json() {
         .code(1)
         .stdout(predicate::str::contains("\"valid\": false"));
 }
+
+// ── The BIP's own vector files (bitcoin/bips, `bip-0322/`), byte for byte. ──
+
+fn vectors(file: &str) -> serde_json::Value {
+    let path = std::path::Path::new("tests/fixtures/bip322").join(file);
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// `verify-message`: (exit code, stdout, stderr).
+fn check(address: &str, message: &str, signature: &str) -> (i32, String, String) {
+    let a = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["verify-message", "--address", address, "--message", message])
+        .arg(format!("--signature={signature}"))
+        .assert();
+    let o = a.get_output();
+    (
+        o.status.code().unwrap(),
+        String::from_utf8(o.stdout.clone()).unwrap(),
+        String::from_utf8(o.stderr.clone()).unwrap(),
+    )
+}
+
+/// The genuine signatures of the vector files: (what, address, message, signature).
+fn genuine() -> Vec<(String, String, String, String)> {
+    let mut out = Vec::new();
+    for file in ["basic-test-vectors.json", "generated-test-vectors.json"] {
+        let v = vectors(file);
+        for group in ["simple", "full", "proof_of_funds", "valid"] {
+            for row in v[group].as_array().into_iter().flatten() {
+                let s = |k: &str| row[k].as_str().unwrap_or_default().to_string();
+                let mut sigs: Vec<String> = Vec::new();
+                sigs.extend(row["signature"].as_str().map(String::from));
+                for x in row["bip322_signatures"].as_array().into_iter().flatten() {
+                    sigs.push(x.as_str().unwrap().to_string());
+                }
+                assert!(!sigs.is_empty(), "{row}");
+                for sig in sigs {
+                    let what = format!("{file} {group} {}{}", s("type"), s("description"));
+                    out.push((what, s("address"), s("message"), sig));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A genuine signature is VALID, or "not checked" where the tool does not cover
+/// its form. It is never INVALID.
+#[test]
+fn bip322_vectors_genuine_are_valid_or_not_checked() {
+    let (mut valid, mut not_checked) = (0, 0);
+    for (what, address, message, sig) in genuine() {
+        let (code, out, err) = check(&address, &message, &sig);
+        match code {
+            0 => {
+                assert_eq!(out, "VALID  (format: bip322)\n", "{what}");
+                assert!(!sig.starts_with("ful") && !sig.starts_with("pof"), "{what}");
+                valid += 1;
+            }
+            _ => {
+                assert_eq!((code, out.as_str()), (2, ""), "{what}: {err}");
+                assert!(err.contains("not checked: "), "{what}: {err}");
+                not_checked += 1;
+            }
+        }
+    }
+    // All the key-path and plain multisig ones of the "simple" groups, and the
+    // rest: scripts, uncompressed keys, `ful` and `pof`.
+    assert_eq!((valid, not_checked), (10, 17));
+}
+
+/// The prefix `smp` changes nothing: the finished BIP requires it, and the
+/// signatures made before that rule do not have it.
+#[test]
+fn bip322_simple_prefix_is_read() {
+    let v = vectors("basic-test-vectors.json");
+    for row in v["simple"].as_array().unwrap() {
+        for sig in row["bip322_signatures"].as_array().unwrap() {
+            let bare = sig.as_str().unwrap().trim_start_matches("smp");
+            for sig in [bare.to_string(), format!("smp{bare}")] {
+                let (address, message) = (&row["address"], &row["message"]);
+                let (code, out, err) =
+                    check(address.as_str().unwrap(), message.as_str().unwrap(), &sig);
+                assert_eq!(
+                    (code, out.as_str()),
+                    (0, "VALID  (format: bip322)\n"),
+                    "{err}"
+                );
+                let (code, out, _) = check(address.as_str().unwrap(), "another message", &sig);
+                assert_eq!((code, out.as_str()), (1, "INVALID  (format: bip322)\n"));
+            }
+        }
+    }
+}
+
+/// None of the BIP's bad signatures is VALID.
+#[test]
+fn bip322_vectors_bad_are_never_valid() {
+    let mut seen = 0;
+    for (file, groups) in [
+        ("basic-test-vectors.json", &["error"][..]),
+        ("generated-negative-test-vectors.json", &[][..]),
+    ] {
+        let v = vectors(file);
+        let rows = v.as_object().unwrap().iter();
+        for (_, rows) in rows.filter(|(k, _)| groups.is_empty() || groups.contains(&k.as_str())) {
+            for row in rows.as_array().unwrap() {
+                let s = |k: &str| row[k].as_str().unwrap_or_default();
+                let mut sigs: Vec<&str> = row["signature"].as_str().into_iter().collect();
+                for x in row["bip322_signatures"].as_array().into_iter().flatten() {
+                    sigs.push(x.as_str().unwrap());
+                }
+                assert!(!sigs.is_empty(), "{row}");
+                for sig in sigs {
+                    let (code, out, err) = check(s("address"), s("message"), sig);
+                    assert!(code == 1 || code == 2, "{row}\n{code} {out}{err}");
+                    assert!(!out.starts_with("VALID"), "{row}");
+                    seen += 1;
+                }
+            }
+        }
+    }
+    assert!(seen > 23, "{seen}");
+}
+
+/// What cannot be read is not an answer about the signer (the manual: exit 2).
+#[test]
+fn unreadable_signature_is_an_error_not_invalid() {
+    // Cut off; not base64; bytes after the witness stack.
+    let cut = &SIG_HELLO[..SIG_HELLO.len() - 8];
+    let longer = "AQEAAA==";
+    for sig in ["%%%", cut, longer, "smp%%%"] {
+        let (code, out, err) = check(SEGWIT_ADDR, "Hello World", sig);
+        assert_eq!((code, out.as_str()), (2, ""), "{sig}: {err}");
+        assert!(err.contains("the signature cannot be read"), "{sig}: {err}");
+    }
+    // An old-style signature for a segwit address (many wallets make these).
+    let old =
+        "HyiLDcQQ1p2bKmyqM0e5oIBQtKSZds4kJQ+VbZWpr0kYA6Qkam2MlUeTr+lm1teUGHuLapfa43JjyrRqdSA0pxs=";
+    let (code, out, err) = check(SEGWIT_ADDR, "Hello World", old);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("not checked: "), "{err}");
+}
+
+/// The same for a signature pasted badly, whatever the address type (hunt
+/// w-paste, find F3: every one of these was INVALID but for a P2PKH address).
+#[test]
+fn a_badly_pasted_signature_is_an_error_for_every_address_type() {
+    let quoted = format!("\"{SIG_HELLO}\"");
+    let cut = &SIG_HELLO[..SIG_HELLO.len() - 10];
+    for address in [
+        SEGWIT_ADDR,
+        P2SH_ADDR,
+        "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+        "bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297",
+    ] {
+        for sig in [&quoted, cut, "", "hello"] {
+            let (code, out, err) = check(address, "Hello World", sig);
+            assert_eq!((code, out.as_str()), (2, ""), "{address} {sig:?}: {err}");
+        }
+    }
+}
+
+/// The spender of a P2SH-P2WPKH address with an UNCOMPRESSED key signed this
+/// (test key 0x1111). BIP-322 has no rule against such a key and the tool does
+/// not check it: that is "not checked", as for P2WPKH, and never INVALID.
+#[test]
+fn an_uncompressed_key_behind_p2sh_is_not_checked() {
+    let address = "2MtGWxysodhvKveutQkVKWH4HjMxFTt7vTe";
+    let sig = "smpAkgwRQIhAJ6y36po4AK/eR5woHc+nKdphkeuNP0zkdwo4NLZZl4XAiBMuUkSg8x2j7TEfc8NUNMCwic5DqoZHnzBp6JyeeOJ5wFBBHWSqrXUNhjdoT+6ceOZPNdRenEtPaSWZMBu4b09H3CvVU7od690KE1awK7xzPqKsnqSIq6XehtFfXnThhbqpBA=";
+    let (code, out, err) = check(address, "Hello World", sig);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("its key is uncompressed"), "{err}");
+    // Another address: the key is not the one it commits to.
+    let (code, out, _) = check(P2SH_ADDR, "Hello World", sig);
+    assert_eq!(code, 1, "{out}");
+}

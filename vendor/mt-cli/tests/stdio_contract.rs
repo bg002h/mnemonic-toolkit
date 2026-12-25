@@ -99,6 +99,45 @@ fn j2t(a: &str) -> String {
 const BEARER: &str =
     "WARNING: the strings went into r.txt — and they are BEARER, exactly like the plate.";
 
+/// stdio-pins-no-self-test: a row runs the build whatever the caller's shell
+/// carries. The test runs itself again with a fish `SHELL`, a `BASH_ENV`, an
+/// exported function and both displays set, and reads a row's environment.
+#[test]
+fn stdio_pins_no_self_test() {
+    const CHILD: &str = "MT_STDIO_PINS_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let r = run_cmd(
+            "echo \"$SHELL ${DISPLAY-unset} ${WAYLAND_DISPLAY-unset}\"; type -t mt; command -v mt",
+        );
+        assert_eq!(
+            r.out,
+            format!(
+                "/bin/bash unset unset\nfile\n{}\n",
+                env!("CARGO_BIN_EXE_mt")
+            )
+        );
+        assert_eq!(r.err, "");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let bash_env = dir.path().join("bash-env");
+    std::fs::write(&bash_env, "echo BASH_ENV-ran >&2\n").unwrap();
+    let o = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "stdio_pins_no_self_test", "--nocapture"])
+        .env(CHILD, "1")
+        .env("SHELL", "/usr/bin/fish")
+        .env("BASH_ENV", &bash_env)
+        .env("BASH_FUNC_mt%%", "() {  echo shadow\n}")
+        .env("DISPLAY", ":9")
+        .env("WAYLAND_DISPLAY", "wayland-9")
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success(), "{out}{err}");
+    assert!(out.contains("1 passed"), "{out}");
+}
+
 // ---- J2: stdin is read once ----
 
 #[test]
@@ -525,7 +564,7 @@ fn stdio_r48_repair_replaced_line() {
 fn stdio_r49_no_replaced_line_on_a_failed_write() {
     let r = row("R49");
     assert_eq!(
-        r.out, "mt: cannot write the output: d: Is a directory (os error 21)\n",
+        r.out, "mt: cannot write the output: the --out file: Is a directory (os error 21)\n",
         "{}",
         r.err
     );
@@ -542,7 +581,7 @@ fn stdio_r51_replaced_line_for_a_regular_file_under_dev_shm() {
 fn stdio_r52_in_equals_out_still_refused() {
     let r = row("R52");
     assert_eq!(
-        r.out, "mt encode: REFUSED — §8.2i, --out t.hex is the same file as --in t.hex\n1\n",
+        r.out, "mt encode: REFUSED — §8.2i, the --out file is the same file as the --in file\n1\n",
         "{}",
         r.err
     );
@@ -553,7 +592,7 @@ fn stdio_r52_in_equals_out_still_refused() {
 fn stdio_r53_out_dev_stdin_still_refused() {
     let r = row("R53");
     assert_eq!(
-        r.out, "mt encode: REFUSED — §8.2i, --out /dev/stdin is the same file as standard input\n",
+        r.out, "mt encode: REFUSED — §8.2i, the --out file is the same file as standard input\n",
         "{}",
         r.err
     );
@@ -589,7 +628,7 @@ fn stdio_q57_repair_out_equals_stdin_still_refused() {
     assert_eq!(r.code, Some(REFUSED), "{}", r.err);
     assert_eq!(
         r.out,
-        "mt repair: REFUSED — §8.2i, --out ty.txt is the same file as standard input\nunchanged\n"
+        "mt repair: REFUSED — §8.2i, the --out file is the same file as standard input\nunchanged\n"
     );
 }
 
@@ -599,7 +638,7 @@ fn stdio_q58_repair_dash_out_equals_stdin_still_refused() {
     assert_eq!(r.code, Some(REFUSED), "{}", r.err);
     assert_eq!(
         r.out,
-        "mt repair: REFUSED — §8.2i, --out ty.txt is the same file as standard input\nunchanged\n"
+        "mt repair: REFUSED — §8.2i, the --out file is the same file as standard input\nunchanged\n"
     );
 }
 
@@ -609,7 +648,7 @@ fn stdio_q59_repair_in_dash_out_equals_stdin_still_refused() {
     assert_eq!(r.code, Some(REFUSED), "{}", r.err);
     assert_eq!(
         r.out,
-        "mt repair: REFUSED — §8.2i, --out ty.txt is the same file as standard input\nunchanged\n"
+        "mt repair: REFUSED — §8.2i, the --out file is the same file as standard input\nunchanged\n"
     );
 }
 

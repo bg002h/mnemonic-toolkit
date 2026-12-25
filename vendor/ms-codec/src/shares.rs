@@ -85,10 +85,9 @@ impl Threshold {
 
 /// Split a secret (`entr` or `mnem`) into `n` codex32 K-of-N shares.
 ///
-/// - `threshold == ZERO`: `n` MUST be 1; returns exactly what `encode(tag, secret)`
-///   returns, its refusal included (a reserved tag, or a tag that names another
-///   kind, is refused, never minted) — the v0.1 single-string construction
-///   (`from_seed(HRP, 0, tag, Fe::S, [prefix]||payload)`, deterministic). The
+/// - The payload is validated first, even for `Threshold::ZERO`. At zero,
+///   `n` must then be 1. Only then does this return the result of
+///   `encode(tag, secret)`, including any tag refusal.
 ///   `id` stays the type `tag` (NOT random) — load-bearing for byte-identity.
 /// - `threshold == k ∈ 2..=9`: validate `k <= n <= 31` (else `InvalidShareCount`).
 ///   A random 4-char `id` (not in `RESERVED_ID_BLOCKLIST`) keys the share-set.
@@ -99,6 +98,13 @@ impl Threshold {
 ///
 /// Works identically for `entr` and `mnem` (byte-agnostic); language survives a
 /// `mnem` split (it rides the secret-at-S wire bytes).
+///
+/// An invalid payload takes precedence over an invalid share count:
+/// ```
+/// use ms_codec::{encode_shares, Error, Payload, Tag, Threshold};
+/// let result = encode_shares(Tag::ENTR, Threshold::ZERO, 2, &Payload::Entr(vec![]));
+/// assert!(matches!(result, Err(Error::PayloadLengthMismatch { .. })));
+/// ```
 pub fn encode_shares(
     tag: Tag,
     threshold: Threshold,
@@ -106,8 +112,13 @@ pub fn encode_shares(
     secret: &Payload,
 ) -> Result<Vec<String>> {
     encode_shares_with(tag, threshold, n, secret, |dest| {
-        getrandom::fill(dest).map_err(|_| Error::RandomnessUnavailable)
+        randomness(getrandom::fill(dest))
     })
+}
+
+/// A failure of the OS random source, whatever it is, is [`Error::RandomnessUnavailable`].
+fn randomness<E>(filled: std::result::Result<(), E>) -> Result<()> {
+    filled.map_err(|_| Error::RandomnessUnavailable)
 }
 
 /// [`encode_shares`] with the random fill injected, so a test can make the OS
@@ -933,6 +944,16 @@ mod tests {
 #[cfg(test)]
 mod random_failure_tests {
     use super::*;
+
+    /// Row ms78-s2-m3-getrandom-wrapper-map.
+    #[test]
+    fn ms78_s2_m3_getrandom_failure_maps_to_randomness_unavailable() {
+        assert!(matches!(randomness(Ok::<(), ()>(())), Ok(())));
+        assert!(matches!(
+            randomness(Err(())),
+            Err(Error::RandomnessUnavailable)
+        ));
+    }
 
     /// T47 (spec 1.18), plan row P2-10. Mutants: only the identifier draw is mapped (the
     /// defining-share draws still panic); any failure is mapped to another variant. k = 3 draws the

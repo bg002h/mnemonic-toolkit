@@ -21,6 +21,25 @@ use crate::derive_slot::derive_master_seed;
 use crate::error::{BitcoinErrorKind, ToolkitError};
 use crate::synthesize::xpub_to_65;
 
+/// Name the lines, by number, that were tried with a space at an end or with a
+/// character that cannot be seen; the first ten of them.
+fn warn_unseen_lines<E: Write>(lines: &[usize], stderr: &mut E) {
+    if lines.is_empty() {
+        return;
+    }
+    let first: Vec<String> = lines.iter().take(10).map(usize::to_string).collect();
+    let more = match lines.len().saturating_sub(first.len()) {
+        0 => String::new(),
+        n => format!(" and {n} more"),
+    };
+    let _ = writeln!(
+        stderr,
+        "warning: --passphrase-candidates-file: line(s) {}{more} begin or end with a space or \
+         hold a character that cannot be seen; each was tried exactly as it is",
+        first.join(", ")
+    );
+}
+
 /// Run the candidate-file scan. The `mnemonic` is already resolved once by the
 /// caller; only the per-candidate `derive_master_seed` + match re-runs.
 pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
@@ -77,6 +96,9 @@ pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
     };
 
     let mut candidates_tried: usize = 0usize;
+    // The lines tried whose reader cannot see all of them: a wrong one looks
+    // right in the file.
+    let mut unseen: Vec<usize> = Vec::new();
     for (idx, line) in reader.lines().enumerate() {
         // `BufRead::lines` drops `\n`; strip a trailing `\r` for CRLF. NO other
         // trim — a passphrase is an exact byte string.
@@ -91,11 +113,15 @@ pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
         let line_no = idx + 1; // 1-indexed FILE line
         let candidate: Zeroizing<String> = Zeroizing::new(raw); // (I-r3) owned secret
         candidates_tried += 1;
+        if crate::passphrase_input::line_holds_unseen(&candidate) {
+            unseen.push(line_no);
+        }
 
         let seed = derive_master_seed(mnemonic, candidate.as_str()); // Zeroizing<[u8;64]>
         let master_xprv = Xpriv::new_master(args.network.network_kind(), &seed[..])
             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
         if let Some(m) = match_xpub_against_paths(&master_xprv, &candidates, &target_xpub_65) {
+            warn_unseen_lines(&unseen, stderr);
             return emit_match(
                 args,
                 stdout,
@@ -109,6 +135,7 @@ pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
     }
 
     // Exhausted: no candidate matched.
+    warn_unseen_lines(&unseen, stderr);
     if args.json {
         let envelope = XpubSearchEnvelope {
             schema_version: "1",

@@ -69,7 +69,7 @@ fn last_line(s: &str) -> &str {
 }
 
 /// The stdout advisory every ms1 output carries on stderr.
-const PK_ADVISORY: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')";
+const PK_ADVISORY: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or rerun with --out FILE, which writes it owner-only";
 
 // ── #50 ─────────────────────────────────────────────────────────────────────
 

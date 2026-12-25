@@ -206,7 +206,7 @@ pub const ARCHETYPE_REGISTRY: &[ArchetypeDef] = &[
     },
     ArchetypeDef {
         id: "tiered-recovery",
-        summary: "primary sorted multisig OR a timelocked recovery threshold \
+        summary: "primary multisig OR a timelocked recovery threshold \
                   of distinct keys",
         params: &[
             p(KEY, true, true, 2, ParamKind::Key),
@@ -349,25 +349,18 @@ pub fn validate_params(
         // `after` is absolute (a wall-clock/height moment) and the `older` tiers
         // are relative (a delay per UTXO), so they live in different reference
         // frames and cannot be totally ordered offline — the decidable invariant
-        // is future-ness. Classify via the BIP-65 500_000_000 height/time split,
-        // refuse fail-closed below the conservative static past-floors. STRICT `<`
-        // (monotone-safe: only false-NEGATIVE on a borderline-recent locktime,
-        // never false-POSITIVE on a legit future one). Future values are silent.
+        // is future-ness, by this computer's clock. Future values are silent.
         if let Some(after) = params.after {
             let is_height = after < 500_000_000;
-            let past = if is_height {
-                after < crate::timelock_advisory::ABS_HEIGHT_PAST_FLOOR
-            } else {
-                after < crate::timelock_advisory::ABS_TIME_PAST_FLOOR
-            };
-            if past {
+            let now = crate::timelock_advisory::clock_now();
+            if crate::timelock_advisory::absolute_locktime_is_past(after, now) {
                 diags.push(param_diag(
                     AFTER,
                     format!(
                         "decaying-multisig --after ({after}) encodes an absolute locktime \
-                         that is already in the past ({}), so the final-key tier would be \
-                         spendable immediately and the decay ladder collapses; use a future \
-                         {} value, or author the policy with --spec",
+                         that is already in the past ({}, by this computer's clock), so the \
+                         final-key tier would be spendable immediately and the decay ladder \
+                         collapses; use a future {} value, or author the policy with --spec",
                         if is_height {
                             "block height"
                         } else {
@@ -555,7 +548,7 @@ fn lower_simple_timelocked_inheritance(params: &ArchetypeParams) -> PolicyNode {
     ]))
 }
 
-/// `or_i(sortedmulti(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
+/// `or_i(multi(k1,P…), and_v(v:older(N), thresh(k2, pk, s:pk…)))` —
 /// presets SPEC §6 (`s:` wraps on thresh subs 2..n — the fixture canon).
 fn lower_tiered_recovery(params: &ArchetypeParams) -> PolicyNode {
     let id = "tiered-recovery";
@@ -573,7 +566,7 @@ fn lower_tiered_recovery(params: &ArchetypeParams) -> PolicyNode {
         })
         .collect();
     PolicyNode::OrI(Box::new([
-        PolicyNode::Sortedmulti(MultiSpec {
+        PolicyNode::Multi(MultiSpec {
             k: req(params.threshold, "--threshold", id),
             keys: params.keys.clone(),
         }),

@@ -795,6 +795,13 @@ pub fn run<R: Read, W: Write, E: Write>(
         return run_multisig(args, stdin, stdout, stderr);
     }
 
+    if !args.cosigner.is_empty() {
+        return Err(usage(
+            "--cosigner requires --md1: without the wallet card, restore shows the single-signature \
+             wallets of the --from seed, not the wallet it shares with that key. Give the \
+             wallet's md1 card with --md1, or drop --cosigner for the single-signature wallets",
+        ));
+    }
     reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     reject_unused_search_address(args.search_address.as_deref())?;
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present
@@ -2845,6 +2852,18 @@ fn seat(
             }
         }
     }
+    // Then a bare xpub whose depth and last step are those of the path.
+    for (place, slot) in seated.iter_mut().zip(declared) {
+        let told = |pi: usize| {
+            let known = pool[pi].header.is_some_and(|(depth, _)| depth > 0);
+            known && pool[pi].origin.is_empty() && header_fits(&pool[pi], slot)
+        };
+        if place.is_none() && !slot.is_empty() {
+            if let Some(i) = left.iter().position(|&pi| told(pi)) {
+                *place = Some(left.remove(i));
+            }
+        }
+    }
     for with_path in [true, false] {
         for (place, slot) in seated.iter_mut().zip(declared) {
             if place.is_none() && slot.is_empty() != with_path {
@@ -2877,6 +2896,8 @@ fn seat_by_fingerprint(
         });
         path && fingerprint_fits(card[i], key.fingerprint)
     };
+    let fits_header =
+        |pi: usize, i: usize| fits(pi, i) && declared.is_none_or(|p| header_fits(&pool[pi], &p[i]));
     if !reorder {
         return assignment
             .iter()
@@ -2905,14 +2926,148 @@ fn seat_by_fingerprint(
     }
     let mut keys = assignment.to_vec();
     keys.sort_by_key(|&pi| !pool[pi].is_own);
-    let mut seated: Vec<Option<usize>> = vec![None; assignment.len()];
-    for pi in keys {
-        let mut tried = vec![false; seated.len()];
-        if !place(pi, &fits, &mut seated, &mut tried) {
-            return None;
+    let seat_all = |fits: &dyn Fn(usize, usize) -> bool| -> Option<Vec<usize>> {
+        let mut seated: Vec<Option<usize>> = vec![None; keys.len()];
+        for &pi in &keys {
+            let mut tried = vec![false; seated.len()];
+            if !place(pi, fits, &mut seated, &mut tried) {
+                return None;
+            }
         }
+        seated.into_iter().collect()
+    };
+    seat_all(&fits_header).or_else(|| seat_all(&fits))
+}
+
+/// Can `key` be the key at `path`, as far as its xpub shows? A bare xpub states
+/// its depth and its last step. A key with another source states its path, and
+/// one of depth 0 (as `restore` prints the keys of an md1 card) states nothing.
+fn header_fits(key: &CandidateKey, path: &DerivationPath) -> bool {
+    key.header.is_none_or(|(depth, child)| {
+        depth == 0
+            || path.is_empty()
+            || (depth as usize == path.len() && path.into_iter().last() == Some(&child))
+    })
+}
+
+/// The path and the master fingerprint of the key at `slot` of `seating`. A bare
+/// xpub states neither: it takes what the card states for its slot. In a sorted
+/// wallet (`unordered`) an address does not tell which key sits where, so the
+/// key takes them only if no other bare xpub could sit there instead.
+fn stated_origin(
+    pool: &[CandidateKey],
+    seating: &[usize],
+    slot: usize,
+    declared: Option<&[DerivationPath]>,
+    card: &[Option<Fingerprint>],
+    unordered: &dyn Fn(usize) -> bool,
+) -> (DerivationPath, Fingerprint) {
+    let key = &pool[seating[slot]];
+    let bare = |k: &CandidateKey| k.header.is_some() && k.origin.is_empty();
+    let as_given = (key.origin.clone(), key.fingerprint);
+    let path_of = |i: usize| declared.map(|d| &d[i]).filter(|p| !p.is_empty());
+    let fp_of = |i: usize| card.get(i).copied().flatten();
+    let fits = |k: &CandidateKey, i: usize| path_of(i).is_none_or(|p| header_fits(k, p));
+    if !bare(key) || !fits(key, slot) {
+        return as_given;
     }
-    seated.into_iter().collect()
+    let or_another = unordered(slot)
+        && (0..seating.len()).any(|i| {
+            let other = &pool[seating[i]];
+            i != slot
+                && unordered(i)
+                && bare(other)
+                && (path_of(i), fp_of(i)) != (path_of(slot), fp_of(slot))
+                && fits(key, i)
+                && fits(other, slot)
+        });
+    if or_another {
+        return as_given;
+    }
+    (
+        path_of(slot).cloned().unwrap_or(as_given.0),
+        fp_of(slot).unwrap_or(as_given.1),
+    )
+}
+
+/// A search that built no candidate has compared nothing: that is not "no
+/// match". `target` is what was asked for, `cause` why no wallet was built.
+fn not_checked(
+    target: &str,
+    cause: &str,
+    pool: &[CandidateKey],
+    declared: Option<&[DerivationPath]>,
+) -> ToolkitError {
+    let paths = declared.unwrap_or_default();
+    let stray = pool.iter().find_map(|k| {
+        let none = !paths.is_empty() && !paths.iter().any(|p| header_fits(k, p));
+        k.header.filter(|_| none)
+    });
+    let cause = match stray {
+        Some((depth, child)) => format!(
+            "a --cosigner xpub states depth {depth}, child number {child}, and --md1 has no key at \
+             such a path; it states {}",
+            distinct_paths(paths)
+                .iter()
+                .map(origin_text)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        None => cause.to_string(),
+    };
+    bad(format!(
+        "{target} was not checked: no wallet can be built from these keys ({cause}). Give the mk1 \
+         key card of each cosigner, or the xpub of the path that --md1 states."
+    ))
+}
+
+/// The wallet id covers the master fingerprint of every key. Without one, an id
+/// that does not match says nothing about the keys.
+fn wallet_id_not_checked() -> ToolkitError {
+    bad(
+        "--expect-wallet-id was not checked: the wallet id also covers the master fingerprint of \
+         each key, and a bare xpub does not carry it. Give the mk1 key card of each cosigner, or \
+         check with an address: --search-address.",
+    )
+}
+
+/// [`seat`] for a sorted leaf under a trunk key: `key` sits at slot `t` if it
+/// fits there, and the other keys of `assignment` in any order that fits.
+fn seat_around_trunk(
+    declared: Option<&[DerivationPath]>,
+    named: &[DerivationPath],
+    pool: &[CandidateKey],
+    assignment: &[usize],
+    (t, key): (usize, usize),
+    card: &[Option<Fingerprint>],
+) -> Option<Vec<usize>> {
+    // `card` is empty when `--allow-mismatch` set the fingerprints aside.
+    fn without<T: Clone>(all: &[T], t: usize) -> Vec<T> {
+        let mut rest = all.to_vec();
+        if t < rest.len() {
+            rest.remove(t);
+        }
+        rest
+    }
+    seat(
+        declared.map(|d| &d[t..=t]),
+        named,
+        pool,
+        &[key],
+        false,
+        card.get(t..=t).unwrap_or_default(),
+    )?;
+    let others: Vec<usize> = assignment.iter().copied().filter(|&k| k != key).collect();
+    let mut seated = seat(
+        declared.map(|d| without(d, t)).as_deref(),
+        named,
+        pool,
+        &others,
+        true,
+        &without(card, t),
+    )?;
+    seated.insert(t, key);
+    Some(seated)
 }
 
 /// #28 phase 2 — the SHARED, arg-struct-NEUTRAL multisig-template completion
@@ -2936,12 +3091,9 @@ pub(crate) fn complete_multisig_template<E: Write>(
 ) -> Result<MultisigCompletion, ToolkitError> {
     use mnemonic_toolkit::permutation_search as ps;
 
-    // F-642 (review I-1): the one Liana (wire-kind-1) rule, FIRST, so every
-    // mode of this shared engine (search-address, explicit `@N=`,
-    // expect-wallet-id; restore AND verify-bundle) refuses with the same exit
-    // 2 and wording as the keyed route, before any candidate render can turn
-    // md-codec's `NetworkRequiredForUnspendable` into a false NO MATCH.
-    refuse_liana_unspendable(d)?;
+    // FIRST, so every mode of this shared engine (restore AND verify-bundle)
+    // refuses as the keyed route does.
+    refuse_malformed_liana(d)?;
 
     let network = ctx.network;
     let n = d.n as usize;
@@ -3501,6 +3653,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             d,
             &own_keys,
             &assigned_cosigners,
+            (declared.as_deref(), &card_fps),
             ctx.expect_wallet_id.as_deref(),
             stderr,
         )
@@ -3525,7 +3678,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // fix introduced.
     let id_search = ctx.expect_wallet_id.is_some();
     let addr_search = ctx.search_address.is_some();
-    let sorted_shape = crate::synthesize::is_order_independent_shape(&d.tree);
+    let sorted_shape = crate::synthesize::is_order_independent(d);
     // The collapse is sound only when the SEARCH TARGET is order-independent.
     // An ADDRESS is: every placement of a sorted wallet has the same
     // scriptPubKey. A WALLET-ID is NOT: `compute_wallet_policy_id` never sorts,
@@ -3537,7 +3690,15 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // supplied the ID evaluator runs. Keying only on `addr_search` would collapse
     // orderings underneath it and leave the original defect fully live for that
     // combination.
-    let collapse_orderings = sorted_shape && addr_search && !id_search;
+    //
+    // With a cosigner key at the trunk (`tr(@t, sortedmulti_a(…))`) only the
+    // leaf's order drops out, so each set of keys stands for `n` wallets, one for
+    // each key at `@t`. The enumeration still gives a set once; the address
+    // evaluator tries every key of it at the trunk (`trunk_choices` in all).
+    let trunk = crate::synthesize::sorted_leaf_trunk(&d.tree);
+    let collapse_orderings = (sorted_shape || trunk.is_some()) && addr_search && !id_search;
+    let trunk = trunk.filter(|_| collapse_orderings);
+    let trunk_choices: u128 = if trunk.is_some() { n as u128 } else { 1 };
 
     // --- §5a premise gates (own-only) / Floor 1(ii) every slot supplied ------
     let realized_s: u128 = if opt_in {
@@ -3588,9 +3749,11 @@ pub(crate) fn complete_multisig_template<E: Write>(
                           --cosigner cards, or raise --own-account-max.",
             });
         }
-        if s > REALIZED_S_MAX {
+        // The ceiling is on the wallets tried, the trunk's choices included.
+        let tried = s.saturating_mul(trunk_choices);
+        if tried > REALIZED_S_MAX {
             return Err(refused(format!(
-                "opt-in cosigner-subset search space ({s} candidates) exceeds the hard ceiling \
+                "opt-in cosigner-subset search space ({tried} candidates) exceeds the hard ceiling \
                  of {REALIZED_S_MAX}: narrow --own-account-max or supply fewer --cosigner cards."
             )));
         }
@@ -3631,9 +3794,10 @@ pub(crate) fn complete_multisig_template<E: Write>(
         // W1: the SAME predicate the enumeration uses, not the shape alone.
         let s = ps::s_own(k_own, j, m_cosigners, collapse_orderings)
             .ok_or_else(|| refused("multisig template: subset-search candidate space overflow"))?;
-        if s > REALIZED_S_MAX {
+        let tried = s.saturating_mul(trunk_choices);
+        if tried > REALIZED_S_MAX {
             return Err(refused(format!(
-                "own-account subset-search space ({s} candidates) exceeds the hard ceiling of \
+                "own-account subset-search space ({tried} candidates) exceeds the hard ceiling of \
                  {REALIZED_S_MAX}: narrow --own-account-max or supply more --cosigner cards."
             )));
         }
@@ -3720,7 +3884,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     };
     // The sorted-collapse evaluator-filter applies ONLY on the EXACT path (both
     // subset paths already collapsed orderings enumeration-side).
-    let apply_identity_filter = sorted_shape && !over_supply && !opt_in;
+    let apply_identity_filter = collapse_orderings && !over_supply && !opt_in;
 
     // The fresh-descriptor builder shared by both evaluators: under an
     // assignment (slot → pool index) BUILD the keyed descriptor from the
@@ -3736,21 +3900,67 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &card_fps,
         )
     };
-    let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
-        let assignment = seated(assignment)
-            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?;
+    // Every wallet the keys of an enumerated assignment stand for: one, or with a
+    // sorted leaf under a trunk key one for each key that may sit at the trunk.
+    let seatings = |assignment: &[usize]| -> Vec<Vec<usize>> {
+        let Some(t) = trunk else {
+            return seated(assignment).into_iter().collect();
+        };
+        assignment
+            .iter()
+            .filter_map(|&key| {
+                seat_around_trunk(
+                    declared.as_deref(),
+                    &named_paths,
+                    &pool,
+                    assignment,
+                    (t, key),
+                    &card_fps,
+                )
+            })
+            .collect()
+    };
+    let unordered = |slot: usize| collapse_orderings && trunk != Some(slot);
+    let build_seated = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
         let triples: Vec<crate::synthesize::TemplateSlotKey> = assignment
             .iter()
-            .map(|&pi| {
-                let c = &pool[pi];
+            .enumerate()
+            .map(|(slot, &pi)| {
+                let (origin, fingerprint) = stated_origin(
+                    &pool,
+                    assignment,
+                    slot,
+                    declared.as_deref(),
+                    &card_fps,
+                    &unordered,
+                );
                 crate::synthesize::TemplateSlotKey {
-                    key65: c.key65,
-                    fingerprint: c.fingerprint.to_bytes(),
-                    origin: crate::synthesize::derivation_path_to_origin_path(&c.origin),
+                    key65: pool[pi].key65,
+                    fingerprint: fingerprint.to_bytes(),
+                    origin: crate::synthesize::derivation_path_to_origin_path(&origin),
                 }
             })
             .collect();
         crate::synthesize::build_keyed_template_descriptor(d, &triples)
+    };
+    // The first cause why a candidate could not be built. An order that puts a
+    // bare xpub at a path that is not its own is ruled out by the card; it says
+    // nothing if that key has another place.
+    let unbuilt: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let note_unbuilt = |seating: &[usize], cause: &ToolkitError| {
+        let ruled_out = declared.as_deref().is_some_and(|paths| {
+            seating.iter().zip(paths).any(|(&pi, at)| {
+                !header_fits(&pool[pi], at) && paths.iter().any(|p| header_fits(&pool[pi], p))
+            })
+        });
+        if !ruled_out {
+            let _ = unbuilt.set(cause.message());
+        }
+    };
+    let build_candidate = |assignment: &[usize]| -> Result<md_codec::Descriptor, ToolkitError> {
+        let assignment = seated(assignment)
+            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?;
+        build_seated(&assignment)
     };
 
     // Supplied prefix length, recorded for the §3.4a(a) mode. Zero on the
@@ -3777,15 +3987,20 @@ pub(crate) fn complete_multisig_template<E: Write>(
             ps::validate_prefix_strength(prefix.len(), realized_s).map_err(map_search_error)?;
         }
         let evaluator = |assignment: &[usize], _addr_idx: u64| -> bool {
-            match build_candidate(assignment) {
-                Ok(cand) => match md_codec::compute_wallet_policy_id(&cand) {
-                    Ok(id) => {
-                        let b = id.as_bytes();
-                        b.len() >= prefix.len() && b[..prefix.len()] == prefix[..]
-                    }
-                    Err(_) => false,
-                },
-                Err(_) => false,
+            let Some(seating) = seated(assignment) else {
+                return false; // the card rules this order out
+            };
+            let id = build_seated(&seating)
+                .and_then(|c| md_codec::compute_wallet_policy_id(&c).map_err(ToolkitError::from));
+            match id {
+                Ok(id) => {
+                    let b = id.as_bytes();
+                    b.len() >= prefix.len() && b[..prefix.len()] == prefix[..]
+                }
+                Err(e) => {
+                    note_unbuilt(&seating, &e);
+                    false
+                }
             }
         };
         // id-search / prefix-id NEVER gets early-exit (full-scan ambiguity
@@ -3816,15 +4031,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             chains: ctx.search_chain.to_scope(),
         };
         let scope = ctx.search_chain;
-        let evaluator = |assignment: &[usize], addr_idx: u64| -> bool {
-            // SORTED collapse (EXACT path only): only the identity placement is
-            // evaluated (all placements are the same wallet). On the over-supply
-            // path the generator already collapsed orderings enumeration-side, so
-            // this filter is OFF there (else it would discard every non-first
-            // subset — SPEC §3 R0-r1 I-1).
-            if apply_identity_filter && !assignment.iter().enumerate().all(|(i, &v)| i == v) {
-                return false;
-            }
+        let at_target = |seating: &[usize], addr_idx: u64| -> bool {
             // The engine's address_index encodes (idx << 1) | chain_bit (M2).
             let idx = (addr_idx >> 1) as u32;
             let chain_bit = (addr_idx & 1) as u32;
@@ -3835,19 +4042,56 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 CliSearchChain::Change => 1,
                 CliSearchChain::Both => chain_bit,
             };
-            let Ok(cand) = build_candidate(assignment) else {
-                return false;
-            };
-            let Ok(desc_str) = candidate_descriptor_string(&cand, network) else {
-                return false;
-            };
-            let Ok(parsed) = MsDescriptor::<DescriptorPublicKey>::from_str(&desc_str) else {
-                return false;
-            };
-            match script_pubkey_at(&parsed, chain, idx) {
+            let spk = build_seated(seating)
+                .and_then(|cand| candidate_descriptor_string(&cand, network))
+                .and_then(|text| {
+                    MsDescriptor::<DescriptorPublicKey>::from_str(&text)
+                        .map_err(|e| bad(format!("candidate descriptor parse: {e}")))
+                })
+                .and_then(|parsed| script_pubkey_at(&parsed, chain, idx));
+            match spk {
                 Ok(spk) => spk == target_spk,
-                Err(_) => false,
+                Err(e) => {
+                    note_unbuilt(seating, &e);
+                    false
+                }
             }
+        };
+        // Slots of a sorted leaf that differ in use-site are not interchangeable, so
+        // every order is tried; two slots alike in use-site, path and fingerprint
+        // are, and only their pool order is evaluated.
+        let site = |i: usize| {
+            let own = d.tlv.use_site_path_overrides.iter().flatten();
+            own.clone()
+                .find(|(s, _)| usize::from(*s) == i)
+                .map_or(&d.use_site_path, |(_, p)| p)
+        };
+        let alike: Vec<(usize, usize)> =
+            if !sorted_shape && crate::synthesize::is_order_independent_shape(&d.tree) {
+                (0..n)
+                    .flat_map(|j| (0..j).map(move |i| (i, j)))
+                    .filter(|&(i, j)| {
+                        site(i) == site(j)
+                            && declared.as_ref().is_none_or(|p| p[i] == p[j])
+                            && card_fps.get(i) == card_fps.get(j)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+        let evaluator = |assignment: &[usize], addr_idx: u64| -> bool {
+            if alike.iter().any(|&(i, j)| assignment[i] > assignment[j]) {
+                return false;
+            }
+            // SORTED collapse (EXACT path only): only the identity placement is
+            // evaluated (all placements are the same wallet, or with a trunk key
+            // the same `seatings`). On the over-supply path the generator already
+            // collapsed orderings enumeration-side, so this filter is OFF there
+            // (else it would discard every non-first subset — SPEC §3 R0-r1 I-1).
+            if apply_identity_filter && !assignment.iter().enumerate().all(|(i, &v)| i == v) {
+                return false;
+            }
+            seatings(assignment).iter().any(|s| at_target(s, addr_idx))
         };
         // address-search is collision-free (full scriptPubKey) ⇒ a match is
         // provably unique ⇒ first-match early-exit is SAFE on EITHER subset path
@@ -3859,7 +4103,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
         // collapses to a single identity candidate, so full-scan is cheap and
         // unchanged).
         let early_exit = over_supply || opt_in;
-        run_capped_search(
+        let found = run_capped_search(
             &evaluator,
             &enumeration,
             ps::SearchMode::Address(range),
@@ -3869,7 +4113,26 @@ pub(crate) fn complete_multisig_template<E: Write>(
             ctx.accept_search_time.as_deref(),
             ctx.recalibrate_threads,
             stderr,
-        )?
+        )?;
+        // The engine names the keys; with a trunk key, name the seating too. Two
+        // seatings at one address would be two wallets: ambiguous.
+        match found {
+            ps::SearchOutcome::Unique {
+                assignment,
+                address_index,
+            } if trunk.is_some() => {
+                let mut hits = seatings(&assignment);
+                hits.retain(|s| at_target(s, address_index));
+                match <[Vec<usize>; 1]>::try_from(hits) {
+                    Ok([assignment]) => ps::SearchOutcome::Unique {
+                        assignment,
+                        address_index,
+                    },
+                    Err(_) => ps::SearchOutcome::Ambiguous,
+                }
+            }
+            other => other,
+        }
     } else {
         // ---- no mode given → refuse (SPEC §2 precedence (d)) ---------------
         return Err(ToolkitError::ModeInputViolation {
@@ -3885,6 +4148,18 @@ pub(crate) fn complete_multisig_template<E: Write>(
     let assignment = match outcome {
         ps::SearchOutcome::Unique { assignment, .. } => assignment,
         ps::SearchOutcome::None => {
+            let target = match id_search {
+                true => "--expect-wallet-id",
+                false => "--search-address: the address",
+            };
+            if let Some(cause) = unbuilt.get() {
+                return Err(not_checked(target, cause, &pool, declared.as_deref()));
+            }
+            let no_fingerprint = pool.iter().any(|k| k.fingerprint == Fingerprint::default())
+                && card_fps.iter().filter(|f| f.is_some()).count() < n;
+            if id_search && no_fingerprint {
+                return Err(wallet_id_not_checked());
+            }
             writeln!(stderr, "✗ NO MATCH").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-search",
@@ -3957,8 +4232,14 @@ pub(crate) fn complete_multisig_template<E: Write>(
     };
 
     // --- Build the completed watch-only wallet (the caller emits/binds) ------
-    let completed = build_candidate(&assignment)?;
-    let assignment = seated(&assignment).unwrap_or(assignment);
+    // With a trunk key the assignment is seated already; to seat it again could
+    // move the trunk's key.
+    let assignment = match trunk {
+        Some(_) => assignment,
+        None => seated(&assignment)
+            .ok_or_else(|| bad("a key does not lie at its slot's declared path"))?,
+    };
+    let completed = build_seated(&assignment)?;
     // SPEC §3.4a(a): record WHICH mode resolved this, so the shared emitter
     // claims only what the mode supports.
     let mode = if id_search {
@@ -3979,8 +4260,9 @@ pub(crate) fn complete_multisig_template<E: Write>(
 
 /// Decode a `--cosigner` card — one or more `mk1` chunks, or a single bare xpub
 /// — into a `CandidateKey`. mk1 carries the origin (fingerprint + path); a bare
-/// xpub has no origin so it gets an EMPTY origin (the search still verifies via
-/// id/addr; the mk1 is the norm). The fallible inner is `try_decode_cosigner_card`.
+/// xpub has no origin so it gets an EMPTY origin, and takes the one the template
+/// states for its slot ([`stated_origin`]; the search still verifies via id/addr;
+/// the mk1 is the norm). The fallible inner is `try_decode_cosigner_card`.
 fn decode_cosigner_card(
     chunks: &[&str],
     network: CliNetwork,
@@ -4394,6 +4676,7 @@ fn complete_explicit_assignment<E: Write>(
     d: &md_codec::Descriptor,
     own_keys: &[CandidateKey],
     assigned: &std::collections::BTreeMap<u8, CandidateKey>,
+    (declared, card_fps): (Option<&[DerivationPath]>, &[Option<Fingerprint>]),
     expect_wallet_id: Option<&str>,
     stderr: &mut E,
 ) -> Result<MultisigCompletionOutcome, ToolkitError> {
@@ -4433,14 +4716,21 @@ fn complete_explicit_assignment<E: Write>(
          produces a wrong wallet silently. Record + check --expect-wallet-id or a receive address."
     );
 
+    let seating: Vec<usize> = (0..n).collect();
     let triples: Vec<crate::synthesize::TemplateSlotKey> = placed
         .iter()
-        .map(|c| crate::synthesize::TemplateSlotKey {
-            key65: c.key65,
-            fingerprint: c.fingerprint.to_bytes(),
-            origin: crate::synthesize::derivation_path_to_origin_path(&c.origin),
+        .enumerate()
+        .map(|(slot, c)| {
+            let (origin, fingerprint) =
+                stated_origin(&placed, &seating, slot, declared, card_fps, &|_| false);
+            crate::synthesize::TemplateSlotKey {
+                key65: c.key65,
+                fingerprint: fingerprint.to_bytes(),
+                origin: crate::synthesize::derivation_path_to_origin_path(&origin),
+            }
         })
         .collect();
+    let no_fingerprint = triples.iter().any(|t| t.fingerprint == [0u8; 4]);
     let completed = crate::synthesize::build_keyed_template_descriptor(d, &triples)?;
 
     // A2 (2026-09-17): HONOUR `--expect-wallet-id` HERE. This path used to
@@ -4460,6 +4750,9 @@ fn complete_explicit_assignment<E: Write>(
         let id = md_codec::compute_wallet_policy_id(&completed).map_err(ToolkitError::from)?;
         let got = id.as_bytes();
         if got.len() < prefix.len() || got[..prefix.len()] != prefix[..] {
+            if no_fingerprint {
+                return Err(wallet_id_not_checked());
+            }
             let _ = writeln!(stderr, "✗ NO MATCH");
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-explicit",
@@ -4703,8 +4996,9 @@ enum TaprootRestore {
     /// depth (depth-≥2 since the 2026-08-20 miniscript pin) — the
     /// faithful arm (`faithful_multisig_descriptor`), v0.55.1 (T3-partial of
     /// FOLLOWUP `restore-general-and-multi-leaf-taproot-roundtrip`); v0.55.3
-    /// extends it to a non-NUMS (real cosigner) trunk key.
-    GeneralFaithful(TaprootInternalKey),
+    /// extends it to a non-NUMS (real cosigner) trunk key. `None`: Liana's
+    /// unspendable key, which no `TaprootInternalKey` names (F-649).
+    GeneralFaithful(Option<TaprootInternalKey>),
 }
 
 /// Classify a taproot wallet-policy md1 tree for restore. The single-leaf
@@ -4742,20 +5036,17 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
             (inner, TaprootInternalKey::Cosigner(*key_index))
         }
         // md-codec 0.46.0 wire kind 1: Liana's unspendable internal key, an
-        // xpub DERIVED from the leaf keys (descriptor-mnemonic SPEC §2). This
-        // restore has no arm that renders it: the Template arm would emit the
-        // BIP-341 NUMS point in its place -- a DIFFERENT wallet at DIFFERENT
-        // addresses -- and the faithful arm's network-less renderer refuses it
-        // (`NetworkRequiredForUnspendable`). Refused before either can run,
-        // never mapped to `TaprootInternalKey::Nums`. `md descriptor
-        // --network` renders it (md-cli 0.19.0).
-        // Unreachable: `run_multisig` calls `refuse_liana_unspendable` before
-        // classifying. Kept as defense in depth, returning the SAME refusal
-        // (one wording), never folded into `TaprootInternalKey::Nums`.
+        // xpub DERIVED from the leaf keys (descriptor-mnemonic SPEC §2). ALWAYS
+        // the faithful arm, whose renderer derives it, a single `multi_a` leaf
+        // included: the Template arm can only write NUMS or a cosigner there,
+        // and NUMS is a DIFFERENT wallet at DIFFERENT addresses.
         Body::Tr {
             internal_key: InternalKey::LianaUnspendable,
-            ..
-        } => return Err(liana_unspendable_refusal()),
+            tree: Some(inner),
+        } => {
+            ensure_taptree_wellformed(inner)?;
+            return Ok(TaprootRestore::GeneralFaithful(None));
+        }
         Body::Tr { tree: None, .. } => {
             return Err(bad(
                 "--md1 taproot tree has no script leaf (keypath-only tr is single-sig, not multisig)",
@@ -4795,7 +5086,7 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
             ))
         }
         _ => {
-            if subtree_contains_sortedmulti_a(inner) {
+            if sortedmulti_a_beside_other_leaves(inner) {
                 return Err(ToolkitError::ModeInputViolation {
                     mode: "restore",
                     flag: "--md1",
@@ -4803,7 +5094,7 @@ fn classify_taproot_restore(tree: &md_codec::tree::Node) -> Result<TaprootRestor
                 });
             }
             ensure_taptree_wellformed(inner)?;
-            Ok(TaprootRestore::GeneralFaithful(internal_key))
+            Ok(TaprootRestore::GeneralFaithful(Some(internal_key)))
         }
     }
 }
@@ -4849,23 +5140,6 @@ fn refuse_at_in_both(
         }
     }
     Ok(())
-}
-
-/// `true` iff `Tag::SortedMultiA` occurs anywhere in the subtree (the §3
-/// pre-gate for the GeneralFaithful arm — a clear refusal instead of
-/// md-codec's converter-internal "must be a tap-leaf root child" error).
-/// A single-leaf root `SortedMultiA` never reaches this (Template arm first).
-fn subtree_contains_sortedmulti_a(n: &md_codec::tree::Node) -> bool {
-    use md_codec::tree::Body;
-    if n.tag == md_codec::Tag::SortedMultiA {
-        return true;
-    }
-    match &n.body {
-        Body::Children(c) => c.iter().any(subtree_contains_sortedmulti_a),
-        Body::Variable { children, .. } => children.iter().any(subtree_contains_sortedmulti_a),
-        Body::Tr { tree, .. } => tree.as_deref().is_some_and(subtree_contains_sortedmulti_a),
-        _ => false,
-    }
 }
 
 /// Refuse a MALFORMED tap-script tree.
@@ -4922,7 +5196,8 @@ fn ensure_taptree_wellformed(inner: &md_codec::tree::Node) -> Result<(), Toolkit
 /// refuses a multisig template (`MissingField::Threshold`) when it is false.
 ///
 /// `taproot_internal_key` is `Some(Nums)` or `Some(Cosigner(idx))` for a
-/// taproot md1 (threaded from the §3 classification), `None` for wsh/sh-wsh —
+/// taproot md1 (threaded from the §3 classification), `None` for wsh/sh-wsh and
+/// for Liana's unspendable key (general arm only: the payload is `descriptor`) —
 /// so the `--format` payload's emitted descriptor carries the correct internal
 /// key. (Non-NUMS real-trunk support: v0.55.3.)
 #[allow(clippy::too_many_arguments)]
@@ -5197,39 +5472,19 @@ impl miniscript::Translator<DescriptorPublicKey> for ReconstructTranslator {
 // (`use super::*`) resolve the bare names unchanged. Logic is byte-identical —
 // a pure relocation, no behavior change.
 pub(crate) use crate::taproot_override_classify::{
-    liana_unspendable_card, restorable_taproot_override_card, taproot_override_card,
-    LIANA_UNSPENDABLE_REFUSAL,
+    restorable_taproot_override_card, sortedmulti_a_beside_other_leaves, taproot_override_card,
 };
 
-/// F-642: THE refusal for a wire-kind-1 (Liana unspendable) internal key, as
-/// the ONE rule every restore route applies. It is called at the entry of both
-/// routes that can receive such a card:
-/// - the keyed wallet-policy route (`run_multisig`, straight after decode);
-/// - the keyless template-completion engine (`complete_multisig_template`),
-///   which `restore` and `verify-bundle` share.
-///
-/// Before this existed, only the keyed route's classifier refused. The engine
-/// let the card through to md-codec's network-less renderer, whose
-/// `NetworkRequiredForUnspendable` `--search-address` swallowed as "not this
-/// assignment": a false "✗ NO MATCH" on correct cards (review I-1).
-///
-/// The predicate is md-codec's own (`liana_unspendable_card`), and this
-/// function holds the only copy of the wording. `classify_taproot_restore`'s
-/// Liana arm, now unreachable behind the keyed call, returns the same error
-/// rather than a second copy of it.
-pub(crate) fn refuse_liana_unspendable(d: &md_codec::Descriptor) -> Result<(), ToolkitError> {
-    if liana_unspendable_card(d) {
-        return Err(liana_unspendable_refusal());
-    }
-    Ok(())
-}
-
-fn liana_unspendable_refusal() -> ToolkitError {
-    ToolkitError::ModeInputViolation {
-        mode: "restore",
-        flag: "--md1",
-        message: LIANA_UNSPENDABLE_REFUSAL,
-    }
+/// Refuse a card with Liana's unspendable internal key in a form md1 cards do
+/// not hold: a `sortedmulti_a` leaf or a nested `tr()`, which Liana never makes,
+/// or a key at a use-site other than `/<0;1>/*`, which Liana does make for a
+/// signer in two spending paths. The rule and its texts
+/// are md-codec's, which applies it when it WRITES a card and not when it reads
+/// one; so restore asks. Called at the entry of both routes that can receive
+/// such a card: the keyed one (`run_multisig`) and the template engine
+/// (`complete_multisig_template`). Every other card passes.
+fn refuse_malformed_liana(d: &md_codec::Descriptor) -> Result<(), ToolkitError> {
+    md_codec::validate::validate_unspendable_shape(d).map_err(ToolkitError::from)
 }
 
 /// Reconstruct the faithful concrete watch-only descriptor STRING from a general
@@ -5248,7 +5503,13 @@ fn faithful_multisig_descriptor(
     // divergent `@1/<2;3>/*` reconstructs to ITS group, not the baseline
     // `<0;1>` collapse the old single-path `to_miniscript_descriptor(d, 0)`
     // produced. The `ReconstructTranslator` below is now network-correction ONLY.
-    let ms0 = md_codec::to_miniscript::to_miniscript_descriptor_multipath(d).map_err(|e| {
+    // `_with_network`: the entry point that also renders Liana's derived
+    // internal key (F-649).
+    let ms0 = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
+        d,
+        network.to_bitcoin_network(),
+    )
+    .map_err(|e| {
         // A `cannot wrap a fragment of type B` error is the known `pk(@N)`/
         // `pkh(@N)` double-Check shape (PART 2); other errors are unrelated, so
         // attribute the slug conditionally rather than blaming it for everything.
@@ -5852,8 +6113,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
     let mut d = reassemble_any_form(&md1_refs).map_err(|e| bad(format!("--md1 decode: {e}")))?;
 
-    // F-642: the one Liana (wire-kind-1) rule, applied before anything else.
-    refuse_liana_unspendable(&d)?;
+    refuse_malformed_liana(&d)?;
 
     // --- 2. Gate: wallet-policy requirement (taproot multisig handled in §3) ---
     if !d.is_wallet_policy() {
@@ -5941,7 +6201,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     (None, Some(ik))
                 }
                 TaprootRestore::Template(t, ik) => (Some(t), Some(ik)),
-                TaprootRestore::GeneralFaithful(ik) => (None, Some(ik)),
+                TaprootRestore::GeneralFaithful(ik) => (None, ik),
             }
         } else if d.tlv.use_site_path_overrides.is_some() {
             // C1 (P2.1): an override card carries per-`@N` divergent suffixes the
@@ -6363,6 +6623,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // origin asserted for it.
     let mut supplied_headers: std::collections::BTreeMap<u8, SuppliedHeader> =
         std::collections::BTreeMap::new();
+    // Seats whose key was checked and whose md1 path nothing checked.
+    let mut path_unchecked: std::collections::BTreeSet<u8> = std::collections::BTreeSet::new();
     // The origin each mk1 card given with --cosigner @N records (a non-empty
     // path, and the fingerprint when the card carries one). Review r1 I1: for
     // a key whose md1 carries no origin this is a card-recorded origin.
@@ -6398,6 +6660,86 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     Some(*n),
                 ));
                 break;
+            }
+            // The same key under another path: the key is right, the md1's path
+            // or the supplied one is not, so the seat is not cross-checked.
+            // (A path the md1 does not state is settled further down.)
+            // `mr` writes a key that no seed or plate gave without its place
+            // (depth 0, no parent): such a header states no path.
+            let states_nothing = mk1_origin.is_none()
+                && matches!(header, SuppliedHeader::Xpub { depth, child, parent }
+                    if crate::key_claims::header_states_nothing(depth, child, parent));
+            if !c.origin.is_empty() && !found_by_seed.contains(n) {
+                let own_fingerprint = {
+                    use bitcoin::hashes::{hash160, Hash};
+                    let id = hash160::Hash::hash(&c.key65[32..]).to_byte_array();
+                    Fingerprint::from([id[0], id[1], id[2], id[3]])
+                };
+                let said = match (&mk1_origin, header) {
+                    (Some((path, _)), _) if *path != c.origin => {
+                        Some((format!("the mk1 card given for @{n} says m/{path}"), ""))
+                    }
+                    // The key's own fingerprint is the one the card gives as
+                    // its master's: it is a master key, and its path is m.
+                    _ if states_nothing && own_fingerprint == c.fingerprint => Some((
+                        format!(
+                            "the xpub given for @{n} is a master key ({own_fingerprint} is its own \
+                             fingerprint), whose path is m"
+                        ),
+                        "",
+                    )),
+                    (None, SuppliedHeader::Xpub { depth, child, .. })
+                        if !states_nothing
+                            && (usize::from(depth) != c.origin.len()
+                                || c.origin.as_ref().last() != Some(&child)) =>
+                    {
+                        Some((
+                            format!(
+                                "the xpub given for @{n} says depth {depth}, child number {child}"
+                            ),
+                            " (a path of that many steps, ending in that number)",
+                        ))
+                    }
+                    _ => None,
+                };
+                if let Some((said, note)) = said {
+                    if !args.allow_mismatch {
+                        writeln!(stderr, "✗ MISMATCH").map_err(ToolkitError::Io)?;
+                        return Err(ToolkitError::SlotInputViolation {
+                            kind: "path-mismatch",
+                            message: format!(
+                                "the md1 puts the key of cosigner @{n} at m/{}, but {said}{note}. \
+                                 It is the same key, so one of the two paths is wrong, and a \
+                                 signer given the wrong one does not find the key. Look up the \
+                                 path where the key was exported. --allow-mismatch shows the \
+                                 md1's wallet as it stands.",
+                                c.origin
+                            ),
+                        });
+                    }
+                    mismatch = Some((
+                        "cosigner-path",
+                        said,
+                        format!("md1 cosigner @{n} at m/{}", c.origin),
+                        Some(*n),
+                    ));
+                    break;
+                }
+            }
+            // The seed proved its own seat's path (`own_pos`, `found_by_seed`).
+            if states_nothing
+                && !c.origin.is_empty()
+                && !found_by_seed.contains(n)
+                && own_pos != Some(*n)
+            {
+                writeln!(
+                    stderr,
+                    "note: the xpub given for @{n} is the md1's key and states no path, so the \
+                     md1's path m/{} was not checked against it",
+                    c.origin
+                )
+                .map_err(ToolkitError::Io)?;
+                path_unchecked.insert(*n);
             }
             verified_positions.insert(*n);
             supplied_headers.insert(*n, header);
@@ -6653,6 +6995,10 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                          card's fingerprint is genuine; key not independently verified"
                 .to_string(),
             _ if Some(c.idx) == own_pos => "← your seed (verified)".to_string(),
+            _ if path_unchecked.contains(&c.idx) => {
+                "key matches the card; its header states no path, so the path is the card's word"
+                    .to_string()
+            }
             _ if key_checked => "cross-checked".to_string(),
             _ => "from md1 (not independently verified)".to_string(),
         };
@@ -6855,7 +7201,14 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         )
         .map_err(ToolkitError::Io)?;
     }
-    if mismatch.is_some() {
+    if let Some(("cosigner-path", said, expected, _)) = &mismatch {
+        writeln!(
+            stderr,
+            "✗ MISMATCH (overridden): {said}, but the descriptor above has {expected}. The key is \
+             the same; one of the two paths is wrong. Correct it before a signer uses this file"
+        )
+        .map_err(ToolkitError::Io)?;
+    } else if mismatch.is_some() {
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): a supplied cross-check key does NOT match the md1 wallet; \

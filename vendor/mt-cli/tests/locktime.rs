@@ -160,6 +160,13 @@ fn the_row_uses_only_the_ruled_spellings() {
             );
         }
     }
+    // mt-t1-nondiscriminating-row: the relative row takes the sixth spelling;
+    // `NO TIMELOCK` would pass the list above.
+    assert!(
+        rows[4].contains("RELATIVE LOCK 32768 BLOCKS ON INPUT 0"),
+        "{}",
+        rows[4]
+    );
     // `NO TIMELOCK`, that exact spelling, 11 characters, normative everywhere.
     assert_eq!("NO TIMELOCK".len(), 11);
 }
@@ -306,5 +313,149 @@ fn bh1125_t1_absolute_and_relative_rows_both_print() {
             .iter()
             .any(|l| l == "RELATIVE LOCK 51200 SECONDS ON INPUT 0"),
         "{legend:?}"
+    );
+}
+
+/// `text` with every run of white space as one space.
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// mt-t1-node-relative-answer: with no node, neither `encode`'s warning nor the
+/// recovery-time one promises that a node answers for a relative lock. A
+/// transaction without one reads as before.
+#[test]
+fn mt_t1_node_relative_answer_no_node_texts_do_not_promise() {
+    let encode = flat(&encode_stderr(&with_relative(0x0000_0090, 0)));
+    assert!(
+        encode.contains(
+            "how far away is the locktime, in real blocks? (nLockTime only: \
+             mt does not check a relative lock, with a node or without)"
+        ),
+        "{encode}"
+    );
+
+    let inspect = |tx: &bitcoin::Transaction| {
+        let f = hex_file(tx);
+        let out = mt()
+            .args(["inspect", "--in"])
+            .arg(f.path())
+            .output()
+            .unwrap();
+        flat(&String::from_utf8(out.stderr).unwrap())
+    };
+    let locked = inspect(&with_relative(0x0000_0090, 0));
+    assert!(
+        locked.contains(
+            "(mt does not answer a relative lock, with a node or without: it does \
+             not compare it with when the coin each input spends confirmed)"
+        ),
+        "{locked}"
+    );
+    assert!(
+        locked.contains("TO RESOLVE ALL BUT THE RELATIVE LOCK, either:"),
+        "{locked}"
+    );
+    assert!(!locked.contains("ALL FOUR"), "{locked}");
+
+    let plain = inspect(&with_locktime(96));
+    assert!(
+        plain.contains("TO RESOLVE ALL FOUR AT ONCE, either:"),
+        "{plain}"
+    );
+    assert!(!plain.contains("relative lock"), "{plain}");
+    let plain = flat(&encode_stderr(&with_locktime(96)));
+    assert!(!plain.contains("relative lock"), "{plain}");
+}
+
+/// `tx` as raw hex in a private file.
+fn hex_file(tx: &bitcoin::Transaction) -> tempfile::NamedTempFile {
+    use core::fmt::Write as _;
+    let mut hex = String::new();
+    for b in serialize(tx) {
+        let _ = write!(hex, "{b:02x}");
+    }
+    let mut f = tempfile::NamedTempFile::new().unwrap();
+    f.write_all(hex.as_bytes()).unwrap();
+    f.flush().unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(f.path(), std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    f
+}
+
+/// mt-t1-report-row-width: the report row still says which confirmation the
+/// lock counts from, and is no wider than the rows around it.
+#[test]
+fn mt_t1_report_row_width_the_relative_row_is_short() {
+    let row = locktime_row(&with_relative(0x0000_FFFF, 0));
+    assert_eq!(
+        row,
+        "LOCKTIME  RELATIVE LOCK 65535 BLOCKS ON INPUT 0  after its coin confirms"
+    );
+    assert!(row.chars().count() <= 76, "{}: {row}", row.chars().count());
+}
+
+/// mt-t1-time-lock-wording: a 512-second lock is measured by the median time of
+/// past blocks (BIP-68), and the report says so once, after the relative rows.
+/// Block locks alone do not carry the line, and the legend never does.
+#[test]
+fn mt_t1_time_lock_wording_seconds_are_median_time() {
+    const NOTE: &str = "SECONDS are measured by the median time of past blocks";
+    let mut tx = with_relative(0x0040_0064, 0);
+    assert!(tx.input.len() >= 2);
+    tx.input[0].sequence = bitcoin::Sequence(0x0000_0090);
+    let err = encode_stderr(&tx);
+    let lines: Vec<&str> = err.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| l.starts_with("LOCKTIME"))
+        .unwrap();
+    assert!(
+        lines[at + tx.input.len() - 1].contains("SECONDS ON INPUT"),
+        "{err}"
+    );
+    assert_eq!(lines[at + tx.input.len()].trim(), NOTE, "{err}");
+    // One line however many inputs are locked.
+    assert_eq!(err.matches(NOTE).count(), 1, "{err}");
+    assert!(
+        !legend_lines(&err).iter().any(|l| l.contains("median")),
+        "{err}"
+    );
+
+    let blocks_only = encode_stderr(&with_relative(0x0000_0090, 0));
+    assert!(!blocks_only.contains("median"), "{blocks_only}");
+}
+
+/// mt-t1-json-relative-untested mt-t1-json-legend-shape: `--json` keeps the
+/// legend as one string of newline-joined lines, and names each relative
+/// lock's size by its unit, `blocks` or `seconds`.
+#[test]
+fn mt_t1_json_relative_untested_mixed_units_and_several_legend_lines() {
+    let mut tx = with_relative(0x0040_0064, 1_383_520);
+    assert_eq!(tx.input.len(), 2);
+    tx.input[0].sequence = bitcoin::Sequence(0x0000_0090);
+    let f = hex_file(&tx);
+    let out = mt()
+        .args(["inspect", "--json", "--in"])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        doc["locktime"],
+        serde_json::json!({
+            "legend": "LOCKED TO BLOCK 1383520 ~SUMMER 2034\n\
+                       RELATIVE LOCK 144 BLOCKS ON INPUT 0\n\
+                       RELATIVE LOCK 51200 SECONDS ON INPUT 1",
+            "relative": [
+                { "input": 0, "blocks": 144 },
+                { "input": 1, "seconds": 51200 },
+            ],
+            "height": null,
+            "mtp": null,
+        })
     );
 }

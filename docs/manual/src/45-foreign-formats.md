@@ -1,5 +1,7 @@
 # Foreign wallet formats {#foreign-wallet-formats}
 
+<!-- cspell:ignore ckcc -->
+
 A reference for the third-party wallet-export formats the toolkit
 imports via `mnemonic import-wallet`. Each format described here
 is a *foreign blob* — a wire-shape emitted by a wallet other than
@@ -104,6 +106,12 @@ branch descriptors, or `No path restrictions` otherwise (per SPEC
 parser falls through the 4-line arm to the legacy 6-line arm, a
 stderr DEPRECATION notice fires.
 
+Line 3 is BIP-129's path restriction. The cards watch the chains that the
+descriptor writes (`/**` is `/0/*` and `/1/*`), so a line that limits the
+wallet to other paths, such as `/2/*,/3/*`, is refused (exit 2). Ask the
+coordinator for a record without that limit, or for a descriptor that writes
+the paths out.
+
 **6-line shape** (legacy toolkit consolidation; deprecated):
 
 ```text
@@ -186,8 +194,8 @@ deferred to FOLLOWUP `bsms-first-address-verify` (v0.27+).
 
 Bitcoin Core's `listdescriptors` RPC emits a JSON envelope
 describing the descriptors registered in the active wallet. The
-toolkit ingests both the canonical wrapper shape and a bare-array
-shape some older Core clients emit.
+toolkit reads that envelope, a JSON object; a bare array of entries is
+refused (exit 2).
 
 ### Accepted shape
 
@@ -264,6 +272,9 @@ the full enumeration. Under `--format bsms`, any non-default value
 emits stderr NOTICE (BSMS Round-2 carries a single descriptor) and
 is treated as `all`.
 
+`active-receive` and `active-change` read the active entries alone, so an
+inactive entry that cannot be read does not stop them.
+
 ### Receive/change split exports — auto-recombined {#bitcoin-core-receive-change-hard-fail}
 
 `bitcoin-cli listdescriptors` exports the receive branch (`.../0/*`,
@@ -312,6 +323,13 @@ A Core export where every entry is **already** BIP-389 multipath (some
 wallets combine legacy + segwit accounts this way) is unaffected — each
 multipath entry has no fixed step to recombine and imports normally.
 
+A wallet that was encrypted after it was made keeps its old descriptors,
+inactive and without `internal`. An inactive `/0/*` and `/1/*` pair of one
+key is read as receive and change, and a notice says how many pairs were read
+so. Coins can still be on them. When the file also holds an active descriptor,
+the notice adds: "For the active descriptors alone, use --select-descriptor
+active-receive".
+
 > **Manual `<0;1>/*` combine (aside).** If you prefer to combine the
 > split pair yourself, you can still rewrite the differing final step to
 > `/<0;1>/*` by hand and import the result through the
@@ -323,12 +341,13 @@ multipath entry has no fixed step to recombine and imports normally.
 
 Sparrow Desktop emits a wallet-export JSON whose distinctive shape
 carries `policyType` (`"SINGLE"` or `"MULTI"`), `scriptType`
-(`"P2WPKH"` / `"P2WSH"` / `"P2SH-P2WPKH"` / …),
+(`"P2WPKH"` / `"P2WSH"` / `"P2SH_P2WPKH"` / …),
 `defaultPolicy.miniscript.script`, and a `keystores[]` array (per
-SPEC §11.1). Sparrow stores the wallet script as a miniscript
-fragment with `@N/**` placeholders inside `defaultPolicy.miniscript.script`;
-the parser re-wraps it as `wsh(...)` / `sh(wsh(...))` per the script
-type and ties cosigner xpubs from `keystores[i]`.
+SPEC §11.1). `defaultPolicy.miniscript.script` holds the whole wallet
+script. Sparrow writes the names of the keystores into it (the letters and
+digits of each keystore's label); the toolkit also reads the `@N/**`
+placeholders that `export-wallet --format sparrow` writes. The cosigner xpubs
+come from `keystores[i]`.
 
 ### Sniff signature
 
@@ -353,11 +372,30 @@ the single cosigner xpub and whose `md1` slot carries the descriptor
 fixture `sparrow-multisig-2of3-p2wsh-sortedmulti.json`, three
 cosigners populate `mk1` and the descriptor wraps `sortedmulti(2,...)`.
 
-For a non-Taproot `MULTI` wallet, the file must contain a plain `multi` or
-`sortedmulti` policy. Its wrapper must match `scriptType` and its `@N/**`
-placeholders must reference every keystore exactly once. A mismatch or a
-custom policy stops the import with exit 2. For a custom policy, obtain
-the original descriptor and use `import-wallet --format descriptor`.
+The script must be exactly the wallet of the keystores. For a non-Taproot
+`MULTI` wallet, the file must contain a plain `multi` or `sortedmulti`
+policy. Its wrapper must match `scriptType` and its names or `@N/**`
+placeholders must reference every keystore exactly once. A mismatch, another
+key, an extra leaf or a custom policy stops the import with exit 2. For a
+custom policy, obtain the original descriptor and use
+`import-wallet --format descriptor`. In a single-signature file of an old
+Sparrow, a script that names another script type than `scriptType` gives a
+notice, and the wallet is made from `scriptType`, as Sparrow makes it.
+
+A keystore's path is read from `derivationPath`, the name that Sparrow writes,
+or from `derivation`, which earlier releases of the toolkit wrote. A file that
+holds two different paths under the two names is refused. Sparrow refuses a
+file with `derivation`: export again if you kept one.
+
+These are refused (exit 2):
+
+- a file whose stated network or script type contradicts its keys or paths;
+- a silent payment wallet (`policyType` `SINGLE_SP`): the cards cannot hold
+  one;
+- Sparrow's database (`.mv.db`), an encrypted file, and a wallet whose seed
+  Sparrow holds. For these, in Sparrow choose File > Export Wallet > Output
+  Descriptor and import that file with
+  [`--format descriptor`](#commented-descriptor).
 
 A supported Sparrow multisig file whose script says `multi(...)` (mnemonic-toolkit 0.108.0 and earlier wrote these) is read as `sortedmulti(...)`, because Sparrow builds every multisig address from BIP-67 sorted keys whatever the file says. The import exits 0 and prints one warning naming both scripts: coins received in Sparrow are on the sorted script, but coins may also be on the unsorted one.
 
@@ -391,8 +429,9 @@ diff <(jq -S . sparrow-singlesig-p2wpkh.json) \
      <(jq -S . sparrow_re.json)
 ```
 
-> **Note on the diff.** As written above, the `diff` shows only the
-> keystore `label` lines: `export-wallet --format sparrow` labels
+> **Note on the diff.** As written above, the `diff` shows the keystore
+> `label` lines and, since this fixture names the path `derivation`, those
+> lines too (`derivationPath` in the re-export). `export-wallet --format sparrow` labels
 > every keystore with Sparrow's own default, `Keystore <n>` (`n`
 > counting from 1 in cosigner order), because Sparrow refuses
 > duplicate keystore labels and labels longer than 16 characters
@@ -422,7 +461,8 @@ via a path-split at `wallet_import/sparrow.rs::parse` Step 6:
 descriptor-passthrough shape (`tr(` AND no `@0/**` placeholder)
 bypasses Step 5 substitution and feeds `script_template` directly
 through the existing `concrete_keys_to_placeholders` →
-`parse_descriptor` pipeline. Closes FOLLOWUP
+`parse_descriptor` pipeline. A script written with keystore names is first
+rewritten to the `@N/**` form. Closes FOLLOWUP
 `sparrow-taproot-descriptor-passthrough-import-support`.
 
 **v0.31.2+ Cycle 9** collapsed the narrow refusal for taproot
@@ -487,7 +527,7 @@ preserves Specter-specific metadata:
 | `devices` | top-level `devices[]` | `Vec<{device_type, label}>` |
 | `dropped_fields` | runtime | any Specter fields not lifted into the bundle |
 
-### Round-trip example
+### Re-export example
 
 ```sh
 mnemonic import-wallet --format specter \
@@ -496,20 +536,27 @@ mnemonic export-wallet --from-import-json envelope.json \
   --format specter --wallet-name "Specter re-export" > specter_re.json
 ```
 
+`specter_re.json` is for Specter Desktop, which reads only a receive
+descriptor at `/0/*` and adds the change chain `/1/*` itself. `import-wallet`
+reads the file back (see below).
+
 `blockheight` is preserved in the provenance metadata but DROPPED on
 the canonicalize-side comparison (it's wallet-state, not key-state —
 analogous to Bitcoin Core's `timestamp` field).
 
-Specter's common "Export Wallet" share is **receive-only** — it carries
-no separate change-branch field, so it never had a pairable second entry
-to begin with. A receive-only descriptor is a lone fixed single step
-(`/0/*`, not multipath) with no change partner, so the
-[receive/change auto-recombination](#bitcoin-core-receive-change-hard-fail)
-cannot apply (there is no second chain in the blob to merge with) and it
-hits the
+Specter's "Export Wallet" file states the **receive chain only**: every key ends
+in `/0/*`, and Specter adds the change chain `/1/*` itself. `import-wallet` reads
+such a descriptor as `/<0;1>/*`, so the wallet has both chains, and says so:
+
+```text
+note: import-wallet: specter: the descriptor ends in /0/*, the receive chain, and is read as /<0;1>/*: Specter adds the change chain /1/* itself
+```
+
+This holds for this format only, and only when every key ends in `/0/*`. Any
+other ending is taken as written: `/<0;1>/*` is read as it is, and a fixed step
+such as `/1/*` hits the
 [use-site residue reject](40-cli-reference/41-mnemonic.md#non-representable-use-site-steps)
-(exit 2). A Specter export whose `descriptor` field is already the
-multipath `/<0;1>/*` form is unaffected.
+(exit 2).
 
 ## Coldcard single-sig wallet.json (`--format coldcard`) {#coldcard-singlesig}
 
@@ -540,15 +587,28 @@ per-BIP derivation blocks:
 | Mk4 (2023+) | + `bip86` block (taproot) | adds `bip86` |
 | Q (2024+) | + `bip48_1` / `bip48_2` (multisig hints) | adds `bip48_*` |
 
-### Dominant-BIP selection
+### Several wallets in one file
 
-Coldcard typically exports several per-BIP blocks side-by-side. The
-parser picks ONE dominant block per the heuristic at SPEC §11.3.1:
-`bip86` (taproot) > `bip84` (P2WPKH) > `bip49` (P2SH-P2WPKH) > `bip44`
-(P2PKH); fall back to legacy top-level `xpub` with SLIP-132-prefix
-inference (`zpub` → BIP-84, `ypub` → BIP-49, `xpub` → BIP-44). A
-top-level `xpub` at depth 0 is the master xpub that current firmware
-writes beside its per-BIP blocks, not an account xpub: with no
+A Coldcard file usually holds several wallets, one for each address type:
+`bip44` (P2PKH), `bip49` (P2SH-P2WPKH), `bip84` (P2WPKH) and `bip86`
+(taproot). With more than one, `import-wallet` takes none by itself (exit
+2). It lists each with its path and its first address, computed from the
+key, and the option that chooses it:
+
+```text
+error: import-wallet: coldcard: this Coldcard file holds 3 wallets, one for each address type. Choose the one to import (compare the first address with your wallet; coins may lie in more than one):
+  --select-descriptor bip44   m/44'/1'/0'   first address mkpZhYtJu2r87Js3pDiWJDmPte2NRZ8bJV
+  --select-descriptor bip49   m/49'/1'/0'   first address 2Mww8dCYPUpKHofjgcXcBCEGmniw9CoaiD2
+  --select-descriptor bip84   m/84'/1'/0'   first address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl
+```
+
+With the option it imports that wallet and names the ones left out; import
+each of them in its own run. A file with one wallet needs no option.
+
+A file with no such block falls back to the legacy top-level `xpub` with
+SLIP-132-prefix inference (`zpub` → BIP-84, `ypub` → BIP-49, `xpub` →
+BIP-44). A top-level `xpub` at depth 0 is the master xpub that current
+firmware writes beside its per-BIP blocks, not an account xpub: with no
 `bip44`/`bip49`/`bip84`/`bip86` block it is refused (exit 2). The
 `bip48_*` multisig-hint blocks are IGNORED by the single-sig parser
 (use [Coldcard multisig text](#coldcard-multisig) instead).
@@ -573,9 +633,9 @@ preserves Coldcard-specific metadata:
 |---|---|---|
 | `chain` | top-level `chain` | `Btc` (mainnet) / `Xtn` (testnet) |
 | `xfp` | top-level `xfp` | 4-byte master fingerprint |
-| `bip_derivation` | dominant block | `Bip44` / `Bip49` / `Bip84` / `Bip86` |
-| `raw_account` | dominant block | `account` integer (typically 0); a present `account` that is not a non-negative JSON integer (`"5"`, `-1`, `1.5`, `null`) is refused (exit 2) |
-| `dropped_fields` | runtime | per-BIP blocks not selected as dominant |
+| `bip_derivation` | the imported block | `Bip44` / `Bip49` / `Bip84` / `Bip86` |
+| `raw_account` | top-level `account` | `account` integer (typically 0); a present `account` that is not a non-negative JSON integer (`"5"`, `-1`, `1.5`, `null`) is refused (exit 2) |
+| `dropped_fields` | runtime | the wallets left out, and top-level fields that are not kept |
 
 ### Round-trip example
 
@@ -605,7 +665,7 @@ line-oriented (per SPEC §11.4):
 ```text
 Name: <wallet-name>
 Policy: <K>-of-<N>
-Format: <script-type>          # P2WSH, P2SH-P2WSH, or P2SH
+Format: <script-type>          # P2WSH, P2SH-P2WSH, or P2SH; no line: P2SH
 Derivation: m/...
 [XFP: <hex>]                   # optional header (firmware-variant)
 
@@ -616,9 +676,9 @@ Derivation: m/...
 
 ### Sniff signature
 
-A blob is recognized as Coldcard-multisig iff its first three non-
-blank lines (in order) match `Name: <...>`, `Policy: <K>-of-<N>`,
-`Format: <...>`. The `XFP: <hex>` header line is optional —
+A blob is recognized as Coldcard-multisig iff its first 20 lines hold a
+`Name:` line, a `Policy:` line, and a `Format:` line or a cosigner line
+`<8 hex>: <xpub>`. The `XFP: <hex>` header line is optional —
 firmware variants disagree on its presence.
 
 ### CLI invocation
@@ -639,7 +699,29 @@ the network comes from the xpubs' version bytes (`xpub` → mainnet,
 `sh(sortedmulti(K, [xfp/45']xpub…/<0;1>/*, …))`. A file that mixes
 `m/45'` with other derivation paths is refused (exit 2).
 
-Each of `Name:`, `Policy:`, `Format:` and `XFP:` appears once. A file that repeats one of them (in any letter case, even with the same value), or that has two `Derivation:` lines with no cosigner line between them, is refused (exit 2) with both line numbers; a `Derivation:` key spelled in another letter case is refused (exit 2) with its line number. Re-export the file from the device.
+Coldcard writes no `Format:` line for a P2SH wallet. A file without one is
+read as P2SH, with a notice; if its BIP-48 path is for a segwit wallet, it is
+refused (exit 2). Keys with a SLIP-132 multisig prefix, such as BlueWallet's
+`Zpub`, are read; a prefix that names another script than the file, or a
+single-signature prefix, is refused.
+
+BlueWallet writes a cosigner's own path in a comment line,
+`# derivation: m/...`, above that cosigner. It counts for the next cosigner
+only; the others keep the path of the `Derivation:` line.
+
+`Sorted: False` (Jade) keeps the key order of the file: the wallet is
+`multi(...)`, not `sortedmulti(...)`. If you made cards from such a file with
+an earlier release, import it again and compare the first address with your
+Jade. `BlindingKey:` (the same wallet on Liquid) gives a warning: the cards do
+not hold it.
+
+A line that the reader does not know stops the import and is named
+(exit 2), as does a `Derivation:` line with no cosigner line after it. A file
+that holds a private key is refused without repeating it. A BlueWallet backup
+of a wallet with a seed (a `seed:` line) is refused: in BlueWallet, use Export
+Coordination Setup and import that file.
+
+Each of `Name:`, `Policy:`, `Format:`, `XFP:` and `Sorted:` appears once. A file that repeats one of them (in any letter case, even with the same value), or that has two `Derivation:` lines with no cosigner line between them, is refused (exit 2) with both line numbers; a `Derivation:` key spelled in another letter case is refused (exit 2) with its line number. Re-export the file from the device.
 
 ### XFP-header policy (depth-gated truth table)
 
@@ -691,7 +773,7 @@ field preserves the multisig metadata:
 | `script_format` | `Format:` line | `P2wsh` / `P2shP2wsh` / `P2sh` |
 | `xfp_was_blob_supplied` | header present | `true` if `XFP:` line in blob |
 | `xfp_header_disagreed` | computed compare | `true` if WARNING fired |
-| `dropped_fields` | runtime | non-load-bearing lines |
+| `dropped_fields` | runtime | empty: an unknown line stops the import |
 
 ### Round-trip example
 
@@ -767,17 +849,23 @@ The parser extracts `multisig_file`, delegates parse to
 `coldcard_multisig::parse_text()`, and tags the resulting bundle's
 provenance as Jade with the inner Coldcard-multisig metadata embedded.
 
+A field beside `multisig_file` that could state another wallet (`descriptor`,
+`variant`, `sorted`, `threshold`, `num_signers`, `signers` or
+`master_blinding_key`) stops the import (exit 2): import the file's text alone
+with `--format coldcard-multisig`. Other fields, apart from `id` and
+`multisig_name`, are passed over and named in a notice.
+
 ### Provenance metadata
 
 ```rust
 pub(crate) struct JadeSourceMetadata {
     pub coldcard_compat: ColdcardMultisigSourceMetadata,
-    pub jade_specific_fields: Vec<String>,  // empty in v0.28.0
+    pub jade_specific_fields: Vec<String>,  // fields beside the file, passed over
 }
 ```
 
-The `jade_specific_fields` field is reserved for future Jade-only
-metadata once the SeedQR variant ships (see deferral below).
+The `jade_specific_fields` field names the fields beside `multisig_file`
+that the import passed over.
 
 ### Round-trip example
 
@@ -830,8 +918,8 @@ matched, NOT the literal string `"multisig"`.
 
 | `wallet_type` | Action |
 |---|---|
-| `"standard"` | Singlesig parse: extract `keystore.xpub` + `keystore.derivation`. Compute descriptor via standard BIP-84/49/44 wrapping based on the xpub's SLIP-132 prefix. |
-| `<k>of<n>` (regex `(\d+)of(\d+)`) | Multisig parse: iterate `x1/`, `x2/`, … sub-objects; extract per-cosigner xpub + derivation. Synthesize `wsh(sortedmulti(K, ...))`. |
+| `"standard"` | Singlesig parse: extract `keystore.xpub` + `keystore.derivation`. The script type is that of the key's prefix, as Electrum reads it: `zpub` P2WPKH, `ypub` P2SH-P2WPKH, `xpub` (or `tpub`) P2PKH on every path. |
+| `<k>of<n>` (regex `(\d+)of(\d+)`) | Multisig parse: iterate the `x1`, `x2`, … sub-objects (`x1/`, `x2/` in older files); extract per-cosigner xpub + derivation. The keys' prefix gives the script: `Zpub` `wsh(sortedmulti(...))`, `Ypub` `sh(wsh(sortedmulti(...)))`, `xpub` `sh(sortedmulti(...))`. |
 | `"2fa"` | **REFUSE** — TrustedCoin two-factor wallet; not reconstructible from xpubs alone. |
 | `"imported"` | **REFUSE** — "imported addresses" wallet has no derivation chain. |
 
@@ -846,6 +934,12 @@ only the watch-only fields and emits a stderr NOTICE advisory describing
 the passthrough semantic; the encrypted seed/xprv/passphrase/keypairs
 fields are ignored. To extract the encrypted seed, use `electrum
 --decrypt-wallet` out-of-band then re-import the plaintext wallet.
+
+When the key and the path name different script types, a warning says so, and
+the key decides; compare the first address with the one Electrum shows. If you
+made cards from a file with a plain `xpub` with an earlier release, import it
+again. The fingerprint in Coldcard's Electrum files (`ckcc_xfp`) is read where
+`root_fingerprint` is absent.
 
 ### Refusal stderr templates
 
@@ -950,6 +1044,12 @@ wpkh([5436d724/84'/0'/0']xpub6Bner.../<0;1>/*)#00lx6ere
   material); the network is inferred from the BIP-48 coin-type in the key
   origins.
 
+Sparrow's Output Descriptor file writes one wallet three times: with
+`/<0;1>/*`, then its receive (`/0/*`) and its change (`/1/*`) descriptor. It is
+read as the first line when all three checksums hold, the first has
+`/<0;1>/*`, and the other two are exactly its `/0/*` and `/1/*` forms; any
+other three lines are refused.
+
 ### Explicit-only (no auto-sniff)
 
 A bare descriptor is too generic to auto-detect safely, so `--format
@@ -961,7 +1061,8 @@ detect format", exactly as before). This mirrors the encrypted-BSMS
 ### Refusals
 
 - A file with **no** descriptor line (only comments/blanks) → refused.
-- A file with **two or more** descriptor lines → refused (supply one).
+- A file with **two or more** descriptor lines → refused (supply one), except
+  Sparrow's three lines (above).
 - A **wrong** BIP-380 checksum → refused.
 - A key placeholder's use-site path ending in a fixed step (`/0/*`,
   `/0h/*`) rather than the multipath `/<a;b>/*` form → refused (exit 2);
@@ -1000,6 +1101,14 @@ The `roundtrip.status` discriminator (`"ok"` /
 `"blocked_no_emitter"` / `"canonicalize_failed"`) tells
 downstream consumers whether the round-trip is *evaluable* at
 all (SPEC §7.4).
+
+The diff leaves out the contents of every field of the file that the import
+does not read, because such a field can hold a seed, a private key or a
+passphrase. It shows `(left out)` in their place, and a notice on stderr says
+so when a diff is shown. A name, a label or another text of the file that reads
+as a private key or a seed phrase is not shown either. If you kept or sent the
+output of `import-wallet --json` of an earlier release for a wallet file that
+holds a seed or a private key, look for it there; anyone who saw it can spend.
 
 ### Why we drop audit fields
 

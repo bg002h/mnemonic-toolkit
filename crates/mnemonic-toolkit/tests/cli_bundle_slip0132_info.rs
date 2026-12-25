@@ -225,7 +225,7 @@ fn bundle_watch_only_no_origin_xpub_now_records_canonical_origin() {
 // ============================================================================
 #[test]
 fn bundle_multisig_full_zpub_cosigner_emits_info_then_card_then_warning() {
-    let path = "m/48'/0'/0'/2'";
+    let path = "m/48'/0'/0'/1'";
     let (xpub_b, fp_b) = derive_mainnet(
         "legal winner thank year wave sausage worth useful legal winner thank yellow",
         path,
@@ -242,7 +242,7 @@ fn bundle_multisig_full_zpub_cosigner_emits_info_then_card_then_warning() {
             "--network",
             "mainnet",
             "--scheme",
-            "wsh-sortedmulti",
+            "sh-wsh-sortedmulti",
             "--threshold",
             "2",
             "--slot",
@@ -306,25 +306,20 @@ fn bundle_full_phrase_only_no_info_line_card_then_warning() {
 }
 
 // ============================================================================
-// Matrix cell #9: multi-slot ordering — @0.xpub=zpub, @1.xpub=Ypub →
-// stderr emits info-line for zpub then info-line for Ypub then card.
+// Matrix cell #9: multi-slot ordering — @0.xpub=Ypub, @1.xpub=Ypub →
+// stderr emits one info-line per slot, then the card. (One wallet has one
+// prefix: a zpub here is refused.)
 // ============================================================================
 #[test]
 fn bundle_multisig_two_normalized_slots_emit_info_lines_in_slot_order() {
-    let path_a = "m/48'/0'/0'/2'";
-    let path_b = "m/48'/0'/0'/2'";
+    let path_a = "m/48'/0'/0'/1'";
+    let path_b = "m/48'/0'/0'/1'";
     let (xpub_a, fp_a) = derive_mainnet(TREZOR_24, path_a);
     let (xpub_b, fp_b) = derive_mainnet(
         "legal winner thank year wave sausage worth useful legal winner thank yellow",
         path_b,
     );
-    let zpub_a = {
-        let mut raw = xpub_a.encode();
-        // zpub mainnet single-sig prefix; encoding-only — content asserted
-        // independently of BIP-84 path conventions.
-        raw[0..4].copy_from_slice(&[0x04, 0xB2, 0x47, 0x46]);
-        base58::encode_check(&raw)
-    };
+    let big_y_a = to_big_y_mainnet(&xpub_a);
     let big_y_b = to_big_y_mainnet(&xpub_b);
 
     let out = Command::cargo_bin("mnemonic")
@@ -335,11 +330,11 @@ fn bundle_multisig_two_normalized_slots_emit_info_lines_in_slot_order() {
             "--network",
             "mainnet",
             "--scheme",
-            "wsh-sortedmulti",
+            "sh-wsh-sortedmulti",
             "--threshold",
             "2",
             "--slot",
-            &format!("@0.xpub={zpub_a}"),
+            &format!("@0.xpub={big_y_a}"),
             "--slot",
             &format!("@0.fingerprint={fp_a}"),
             "--slot",
@@ -354,17 +349,16 @@ fn bundle_multisig_two_normalized_slots_emit_info_lines_in_slot_order() {
         .assert()
         .success();
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    let zpub_idx = stderr
-        .find(&info_line("zpub"))
-        .unwrap_or_else(|| panic!("expected zpub info-line; stderr: {stderr:?}"));
+    let info = info_line("Ypub");
+    assert_eq!(stderr.matches(&info).count(), 2, "one per slot: {stderr}");
     let ypub_idx = stderr
-        .find(&info_line("Ypub"))
+        .rfind(&info_line("Ypub"))
         .unwrap_or_else(|| panic!("expected Ypub info-line; stderr: {stderr:?}"));
     let card_idx = engraving_card_offset(&stderr)
         .unwrap_or_else(|| panic!("expected engraving card; stderr: {stderr:?}"));
     assert!(
-        zpub_idx < ypub_idx && ypub_idx < card_idx,
-        "info-lines must appear in slot order then card; zpub_idx={zpub_idx} ypub_idx={ypub_idx} card_idx={card_idx}"
+        ypub_idx < card_idx,
+        "both info-lines come before the card; ypub_idx={ypub_idx} card_idx={card_idx}"
     );
     assert!(
         secret_warning_offset(&stderr).is_none(),

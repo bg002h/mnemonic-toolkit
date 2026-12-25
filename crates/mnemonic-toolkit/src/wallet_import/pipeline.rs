@@ -23,6 +23,14 @@ use regex::Regex;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
+/// An extended public key as a descriptor writes it, whatever its prefix. The
+/// one pattern of every scan here and in `specter`.
+macro_rules! xpub_token {
+    () => {
+        "[xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+"
+    };
+}
+
 /// SPEC §4.2 step 5 regex: `[fp/path]xpub`. Accepts SLIP-132 prefix
 /// variants (`xpub|tpub|ypub|Ypub|zpub|Zpub|upub|Upub|vpub|Vpub`) — the xpub
 /// string is canonicalized via `slip0132::normalize_xpub_prefix` before
@@ -37,8 +45,12 @@ use std::sync::OnceLock;
 fn key_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
-        Regex::new(r"\[([0-9a-fA-F]{8})((?:/\d+(?:'|h)?)+)\]([xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+)")
-            .expect("key_regex is a fixed string literal")
+        Regex::new(concat!(
+            r"\[([0-9a-fA-F]{8})((?:/\d+(?:'|h)?)+)\](",
+            xpub_token!(),
+            ")"
+        ))
+        .expect("key_regex is a fixed string literal")
     })
 }
 
@@ -61,14 +73,36 @@ fn key_regex() -> &'static Regex {
 /// first 64 hex, the additive `pk(`-anchor too — harmless, it is a key either
 /// way).
 pub(crate) fn has_any_key_token(s: &str) -> bool {
+    any_key_regex().is_match(s)
+}
+
+/// The tokens of [`has_any_key_token`].
+fn any_key_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
-        Regex::new(
-            r"[xtyzuvYZUV]pub[A-HJ-NP-Za-km-z1-9]+|\b0[23][0-9a-fA-F]{64}\b|(?:tr|pk|pk_k|pk_h)\([0-9a-fA-F]{64}",
-        )
-        .expect("has_any_key_token is a fixed string literal")
+        Regex::new(concat!(
+            xpub_token!(),
+            r"|\b0[23][0-9a-fA-F]{64}\b|(?:tr|pk|pk_k|pk_h)\([0-9a-fA-F]{64}"
+        ))
+        .expect("any_key_regex is a fixed string literal")
     })
-    .is_match(s)
+}
+
+/// `body` with `/<0;1>/*` for `/0/*`, when EVERY key of it is an extended key
+/// with `/0/*` directly behind it and the body holds no other chain; `None` for
+/// every other body, which is then taken as written. Never a part of the keys.
+pub(crate) fn with_change_chain(body: &str) -> Option<String> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let receive = R.get_or_init(|| {
+        Regex::new(concat!("(", xpub_token!(), r")/0/\*([,)}])"))
+            .expect("the receive pattern is a fixed string literal")
+    });
+    let at_receive = receive.find_iter(body).count();
+    let every_key = at_receive > 0
+        && at_receive == any_key_regex().find_iter(body).count()
+        && at_receive == body.matches("/*").count()
+        && !body.contains('<');
+    every_key.then(|| receive.replace_all(body, "$1/<0;1>/*$2").into_owned())
 }
 
 /// Lift every `[fp/path]xpub` origin tuple from a concrete descriptor body via
@@ -145,6 +179,39 @@ pub(crate) fn is_at_n_form(s: &str) -> bool {
     at_n_probe().is_match(s)
 }
 
+/// Refuse a `--slot` beside a descriptor that holds its own keys. It has no
+/// place for one, and a seed passed over there reads as a seed that fits.
+pub(crate) fn refuse_slot_beside_keys(
+    slots: &[crate::slot_input::SlotInput],
+) -> Result<(), ToolkitError> {
+    let Some(s) = slots.first() else {
+        return Ok(());
+    };
+    Err(ToolkitError::SlotInputViolation {
+        kind: "conflict",
+        message: format!(
+            "the descriptor holds its own keys, so --slot @{}.{}= was not used and not checked. \
+             Remove the slot.",
+            s.index,
+            s.subkey.as_str()
+        ),
+    })
+}
+
+/// Refuse an `--account` other than 0 beside a descriptor that holds its own
+/// keys: their paths are the ones it states.
+pub(crate) fn refuse_account_beside_keys(account: u32) -> Result<(), ToolkitError> {
+    if account == 0 {
+        return Ok(());
+    }
+    Err(ToolkitError::ModeInputViolation {
+        mode: "descriptor",
+        flag: "--account",
+        message: "--account != 0 is meaningful only with --scheme; the descriptor holds its own \
+                  keys and paths. Remove --account.",
+    })
+}
+
 /// Which descriptor form a user string is. Discriminant only — no payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DescriptorForm {
@@ -207,7 +274,9 @@ struct BipPolicyJson {
     // every real policy.
     #[serde(rename = "name")]
     _name: String,
-    description_template: String,
+    description_template: Option<String>,
+    /// Coldcard Edge's name for the same field.
+    desc_template: Option<String>,
     keys_info: Vec<String>,
 }
 
@@ -260,7 +329,22 @@ pub(crate) fn expand_bip388_policy(json: &str) -> Result<String, ToolkitError> {
             "--descriptor BIP-388 JSON parse failed: {e}; expected fields {{name, description_template, keys_info}}"
         ))
     })?;
-    let mut template = parsed.description_template.clone();
+    let mut template = match (parsed.description_template, parsed.desc_template) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(ToolkitError::BadInput(
+                "--descriptor BIP-388 JSON: `description_template` and `desc_template` differ; \
+                 they are two names of one field"
+                    .into(),
+            ));
+        }
+        (Some(t), _) | (None, Some(t)) => t,
+        (None, None) => {
+            return Err(ToolkitError::BadInput(
+                "--descriptor BIP-388 JSON parse failed: missing field `description_template`; expected fields {name, description_template, keys_info}"
+                    .into(),
+            ));
+        }
+    };
     let mut indices: Vec<usize> = (0..parsed.keys_info.len()).collect();
     indices.sort_by_key(|n| std::cmp::Reverse(n.to_string().len()));
     for n in indices {
@@ -421,7 +505,9 @@ pub(crate) fn descriptor_concrete_to_resolved_slots(
         })?;
         let path = DerivationPath::from_str(&format!("m{path_inner}"))
             .map_err(|e| ToolkitError::DescriptorParse(format!("derivation path: {e}")))?;
-        let (neutral, _variant) = normalize_xpub_prefix(xpub_str)?;
+        let (neutral, variant) = normalize_xpub_prefix(xpub_str)?;
+        let script = crate::key_claims::descriptor_script(body);
+        crate::key_claims::check_prefix(idx as u8, variant, script, &path)?;
         let xpub = Xpub::from_str(&neutral)
             .map_err(|e| ToolkitError::DescriptorParse(format!("xpub decode: {e}")))?;
         debug_assert_eq!(xpub_to_65(&xpub), keys[idx].payload);

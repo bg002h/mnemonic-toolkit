@@ -26,7 +26,7 @@ echo "[install-mtme.test] $REAL_SH"
 # ── version_of, signing_keys, trusted_keys: the real functions ───────────
 eval "$(sed -n '/^version_of() {/,/^}/p; /^version_ge() {/,/^}/p; /^signing_keys() {/,/^}/p; /^trusted_keys() {/,/^}/p' "$REAL_SH")"
 for row in mnemonic-toolkit-v0.111.0=0.111.0 descriptor-mnemonic-md-cli-v0.24.0=0.24.0 \
-           mnemonic-gui-v0.73.1=0.73.1 mt-cli-v0.5.0=0.5.0 v0.16.0=0.16.0 \
+           mnemonic-gui-v0.73.1=0.73.1 mt-cli-v0.6.0=0.6.0 v0.16.0=0.16.0 \
            mr-cli-v0.1.0-alpha.2=0.1.0-alpha.2; do
     got=$(version_of "${row%%=*}")
     if [ "$got" = "${row#*=}" ]; then ok "version_of ${row%%=*} = $got"
@@ -78,14 +78,14 @@ chmod +x "$T/stub/curl" "$T/stub/cargo"
 
 ME_REL="$T/fixture/mnemonic-engrave/v0.16.0"
 ME_ASSET=mnemonic-engrave-v0.16.0-linux-musl-amd64.tar.gz
-MT_REL="$T/fixture/mnemonic-transaction/mt-cli-v0.5.0"
-MT_ASSET=mt-0.5.0-x86_64-linux-musl.tar.gz
+MT_REL="$T/fixture/mnemonic-transaction/mt-cli-v0.6.0"
+MT_ASSET=mt-0.6.0-x86_64-linux-musl.tar.gz
 # me_release <me-preview version line, or "absent">
 me_release() {
     wipe "$T/fixture" "$T/pkg"; mkdir -p "$ME_REL" "$MT_REL" "$T/pkg"
     printf '#!/bin/sh\necho "me 0.16.0"\n' > "$T/pkg/me"
     printf '#!/bin/sh\necho "%s"\n' "$1" > "$T/pkg/me-preview"
-    printf '#!/bin/sh\necho "mt 0.5.0"\n' > "$T/pkg/mt"
+    printf '#!/bin/sh\necho "mt 0.6.0"\n' > "$T/pkg/mt"
     chmod +x "$T/pkg/me" "$T/pkg/me-preview" "$T/pkg/mt"
     if [ "$1" = absent ]; then tar -czf "$ME_REL/$ME_ASSET" -C "$T/pkg" me
     else tar -czf "$ME_REL/$ME_ASSET" -C "$T/pkg" me me-preview; fi
@@ -124,7 +124,7 @@ if [ "$rc" -eq 0 ] && grep -q -- '--tag v0.16.0 *mnemonic-engrave$' "$T/cargo.lo
     ok "source build: cargo builds mnemonic-engrave at v0.16.0, note printed"
 else bad "source build (rc=$rc): $out / $(cat "$T/cargo.log" 2>/dev/null)"; fi
 run --dry-run
-if has "install  mt (release mt-cli-v0.5.0" && has "install  me (release v0.16.0" \
+if has "install  mt (release mt-cli-v0.6.0" && has "install  me (release v0.16.0" \
    && has "[dry-run] install $T/root/bin/me-preview"; then ok "default set plans mt, me and me-preview"
 else bad "default set (rc=$rc): $out"; fi
 out=$(PATH="$T/stub:$PATH" MNEMONIC_INSTALL_PLATFORM=linux-x86_64-gnu sh "$INSTALL_SH" --dry-run --only mt,me --root "$T/root" 2>&1)

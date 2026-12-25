@@ -18,7 +18,7 @@
 //!   argument count (SPEC §7 / R1-I1: do NOT emit a `numSignaturesRequired`
 //!   field — it's a derived getter, not JSON-serialized).
 //! - `keystores`: 1 element for SINGLE, N elements for MULTI, slot-index order.
-//! - `masterFingerprint`: lowercase 8-hex.
+//! - `keyDerivation`: `masterFingerprint` (lowercase 8-hex), `derivationPath`.
 //! - `extendedPublicKey`: BIP-32 form (NEVER SLIP-132 — Sparrow rejects).
 
 use super::{EmitInputs, MissingField, WalletFormatEmitter, WalletScriptType};
@@ -109,7 +109,11 @@ struct SparrowKeystore {
 struct SparrowKeyDerivation {
     #[serde(rename = "masterFingerprint")]
     master_fingerprint: String,
-    derivation: String,
+    /// Sparrow's own field name. Up to toolkit 0.113.1 this was `derivation`,
+    /// which Sparrow does not read: it refused every file ("NULL not allowed
+    /// for column derivationPath").
+    #[serde(rename = "derivationPath")]
+    derivation_path: String,
 }
 
 /// The refusal for a taproot script path. Sparrow 2.5.7 (drongo aa75a9b8) allows
@@ -176,7 +180,7 @@ pub(crate) fn emit_sparrow_wallet_json(inputs: &EmitInputs) -> Result<String, To
             wallet_model: "SPARROW",
             key_derivation: SparrowKeyDerivation {
                 master_fingerprint: s.fingerprint.to_string().to_lowercase(),
-                derivation: normalize_derivation(s),
+                derivation_path: normalize_derivation(s),
             },
             extended_public_key: s.xpub.to_string(),
         })

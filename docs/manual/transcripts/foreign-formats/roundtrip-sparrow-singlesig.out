@@ -1,3 +1,7 @@
+12c12
+<         "derivation": "m/84'/0'/0'",
+---
+>         "derivationPath": "m/84'/0'/0'",
 15c15
 <       "label": "bip84-0",
 ---

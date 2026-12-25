@@ -299,7 +299,8 @@ material. Created via `mnemonic export-wallet`.
 
 The BIP-388 JSON shape: `{ name, description, description_template,
 keys_info }`. Emitted via
-`mnemonic export-wallet --format bip388`.
+`mnemonic export-wallet --format bip388`, which also writes the template as
+`desc_template`, the name Coldcard Edge reads.
 
 ## wsh
 

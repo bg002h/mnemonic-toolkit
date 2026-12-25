@@ -326,6 +326,14 @@ impl Node {
         }
     }
 
+    /// The script of an unspent output, from the same reply as [`Node::txout`].
+    pub fn txout_script(&self, txid: &str, vout: u32) -> Option<bitcoin::ScriptBuf> {
+        let v: serde_json::Value =
+            serde_json::from_str(&self.answer(&["gettxout", txid, &vout.to_string(), "false"])?)
+                .ok()?;
+        bitcoin::ScriptBuf::from_hex(v.get("scriptPubKey")?.get("hex")?.as_str()?).ok()
+    }
+
     /// The chain's current **median-time-past**.
     ///
     /// §8.4's *"compare like with like"*: a timestamp `nLockTime` is compared

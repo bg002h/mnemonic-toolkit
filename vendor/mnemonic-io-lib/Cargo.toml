@@ -12,7 +12,7 @@
 [package]
 edition = "2021"
 name = "mnemonic-io-lib"
-version = "0.1.5"
+version = "0.1.7"
 build = false
 autolib = false
 autobins = false

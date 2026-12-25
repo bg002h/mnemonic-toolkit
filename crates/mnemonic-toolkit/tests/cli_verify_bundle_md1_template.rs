@@ -687,9 +687,9 @@ fn verify_bundle_nonchunked_doctored_origin_stricter_than_wdt() {
 }
 
 #[test]
-fn verify_bundle_mk1_tolerance_not_extended() {
-    // SPEC §6.4 #10: md1 form-tolerance is md1-ONLY. A matching non-chunked md1 with
-    // a case-variant mk1 still mismatches (mk1_template_stub_bind byte-compare :697-700).
+fn verify_bundle_mk1_in_capitals_is_the_same_card() {
+    // SPEC §6.4 #10 failed this as a mismatch: the mk1 was compared letter by
+    // letter. A card in capitals is the same card, so its content is compared.
     let (ms1, mk1, md1) = template_cards("bip84", PHRASE_A, "0");
     let single = to_nonchunked(&md1);
     let mk1_variant: Vec<String> = mk1.iter().map(|m| m.to_uppercase()).collect();
@@ -712,5 +712,5 @@ fn verify_bundle_mk1_tolerance_not_extended() {
     }
     args.push("--md1".into());
     args.push(single);
-    mnemonic().args(&args).assert().code(1); // mk1 stub-bind fails → mismatch
+    mnemonic().args(&args).assert().code(0);
 }

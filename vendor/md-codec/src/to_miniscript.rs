@@ -127,7 +127,10 @@ pub fn to_miniscript_descriptor_with_network(
 ///   the standard witness-item and scriptSig limits, each over the WORST
 ///   satisfaction; r3 m-3), and each script, every tap leaf included, has
 ///   some satisfaction (r4 I-1: `Tap`'s limits check does not ask).
-pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
+///
+/// `Err` holds the rule the tree breaks, in words, with each synthetic key
+/// written `@N`: the made-up xpubs must never reach a holder.
+pub(crate) fn tree_type_check(d: &Descriptor) -> Result<(), String> {
     use bitcoin::bip32::{Xpriv, Xpub};
     use bitcoin::secp256k1::Secp256k1;
     let secp = Secp256k1::signing_only();
@@ -135,9 +138,8 @@ pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
     for i in 0..d.n {
         // A distinct master xpub per slot: the Liana unspendable recipe
         // needs xpub leaf keys, and an xpub works in every context.
-        let Ok(master) = Xpriv::new_master(Network::Bitcoin, &[i; 32]) else {
-            return false;
-        };
+        let master =
+            Xpriv::new_master(Network::Bitcoin, &[i; 32]).map_err(|e| format!("@{i}: {e}"))?;
         keys.push(DescriptorPublicKey::XPub(DescriptorXKey {
             origin: None,
             xkey: Xpub::from_priv(&secp, &master),
@@ -145,30 +147,54 @@ pub(crate) fn tree_type_checks(d: &Descriptor) -> bool {
             wildcard: Wildcard::None,
         }));
     }
-    let Ok(desc) = node_to_descriptor(&d.tree, &keys, Network::Bitcoin, Some(0)) else {
-        return false;
-    };
-    fn script_ok<Ctx: ScriptContext>(ms: &Miniscript<DescriptorPublicKey, Ctx>) -> bool {
-        Ctx::top_level_type_check(ms).is_ok() && ms.within_resource_limits()
+    synthetic_tree_check(&d.tree, &keys).map_err(|reason| {
+        keys.iter().enumerate().fold(reason, |r, (i, k)| {
+            r.replace(&k.to_string(), &format!("@{i}"))
+        })
+    })
+}
+
+/// The checks of [`tree_type_check`], over keys already built.
+fn synthetic_tree_check(tree: &Node, keys: &[DescriptorPublicKey]) -> Result<(), String> {
+    fn script_ok<Ctx: ScriptContext>(
+        ms: &Miniscript<DescriptorPublicKey, Ctx>,
+    ) -> Result<(), String> {
+        // Upstream's own text for this prints the script's debug form.
+        Ctx::top_level_type_check(ms)
+            .map_err(|_| "the whole script, or a whole tap leaf, must be of type B".to_string())?;
+        // What `within_resource_limits` asks, keeping the reason.
+        Ctx::check_local_validity(ms).map_err(|e| e.to_string())
     }
     use miniscript::descriptor::ShInner;
+    let desc = node_to_descriptor(tree, keys, Network::Bitcoin, Some(0)).map_err(|e| match e {
+        // Upstream's text for a non-B top prints the script's debug form,
+        // made-up keys included (and not in a form the `@N` pass can match).
+        Error::AddressDerivationFailed { detail } if detail.starts_with("non-T miniscript:") => {
+            "the whole script, or a whole tap leaf, must be of type B".to_string()
+        }
+        Error::AddressDerivationFailed { detail } => detail,
+        other => other.to_string(),
+    })?;
     match &desc {
         miniscript::Descriptor::Wsh(w) => script_ok(w.as_inner()),
         miniscript::Descriptor::Sh(sh) => match sh.as_inner() {
             ShInner::Wsh(w) => script_ok(w.as_inner()),
             ShInner::Ms(ms) => script_ok(ms),
-            ShInner::Wpkh(_) => true,
+            ShInner::Wpkh(_) => Ok(()),
         },
-        // md review r4 I-1: `Tap`'s `within_resource_limits` passes a leaf
+        // md review r4 I-1: `Tap`'s `check_local_validity` passes a leaf
         // with no satisfaction at all (its consensus check reads `sat_data`
         // only when present), so ask for one, per leaf: a leaf that can never
         // be satisfied is a spend path that does not exist.
-        miniscript::Descriptor::Tr(tr) => tr.leaves().all(|leaf| {
+        miniscript::Descriptor::Tr(tr) => tr.leaves().try_for_each(|leaf| {
             let ms = leaf.miniscript();
-            script_ok(ms) && Tap::max_satisfaction_size(ms).is_some()
+            script_ok(ms)?;
+            Tap::max_satisfaction_size(ms)
+                .map(|_| ())
+                .ok_or_else(|| "a tap leaf can never be satisfied".to_string())
         }),
         miniscript::Descriptor::Bare(b) => script_ok(b.as_inner()),
-        miniscript::Descriptor::Pkh(_) | miniscript::Descriptor::Wpkh(_) => true,
+        miniscript::Descriptor::Pkh(_) | miniscript::Descriptor::Wpkh(_) => Ok(()),
     }
 }
 
@@ -500,7 +526,7 @@ fn use_site_to_derivation_path(u: &UseSitePath, chain: u32) -> Result<Derivation
 /// [`to_miniscript_descriptor_multipath_with_network`] caller). Both callers
 /// have already refused (or resolved) a network before this is reached, so
 /// `network` is a concrete value here, never itself a source of error.
-fn node_to_descriptor(
+pub(crate) fn node_to_descriptor(
     node: &Node,
     keys: &[DescriptorPublicKey],
     network: Network,
@@ -734,7 +760,17 @@ fn sh_inner_to_descriptor(
                 keys,
                 "sh-sortedmulti",
             )?;
-            miniscript::Descriptor::new_sh_sortedmulti(thresh).map_err(|e| failed(e.to_string()))
+            let desc = miniscript::Descriptor::new_sh_sortedmulti(thresh)
+                .map_err(|e| failed(e.to_string()))?;
+            // Upstream does not check the 520-byte redeem script here (16 to
+            // 20 keys pass) and panics when a key is derived.
+            if let miniscript::Descriptor::Sh(sh) = &desc {
+                if let miniscript::descriptor::ShInner::Ms(ms) = sh.as_inner() {
+                    Legacy::check_global_consensus_validity(ms)
+                        .map_err(|e| failed(e.to_string()))?;
+                }
+            }
+            Ok(desc)
         }
         _ => {
             let ms = node_to_miniscript::<Legacy>(inner, keys)?;
@@ -960,29 +996,9 @@ where
             ));
         }
         (Tag::SortedMultiA, Body::MultiKeys { .. }) => {
-            // TWO DIFFERENT REFUSALS SHARE THIS ARM, and conflating them is a
-            // regression this comment exists to prevent (2026-08-20).
-            //
-            // Reaching here NESTED inside a fragment is a standards refusal:
-            // BIP-386 puts sortedmulti_a in BIP-387's category, a sibling of the
-            // Miniscript fragments, so it cannot be a sub-expression.
-            //
-            // Reaching here at a TAP-LEAF ROOT is NOT — that position is exactly
-            // where BIP-386/387 admit it. It arrives here only because
-            // `tree_to_taptree` delegates its leaf to this generic converter and
-            // no SortedMultiA conversion has been written yet (R5).
-            //
-            // The message must not claim a standards violation for the legal
-            // position. It briefly did: the older wording said "rust-miniscript
-            // v13 has no Terminal::SortedMultiA fragment", which was true and
-            // became false at the ff4732e pin (#910 added one); rewording it to
-            // cite the BIP then mislabelled the legal case. It says what is
-            // actually true instead — unimplemented, not forbidden.
+            // tree_to_taptree handles the permitted root form separately.
             return Err(failed(
-                "Tag::SortedMultiA is not yet converted: legal only as a tap-leaf root child \
-                 (BIP-386/387), and that conversion is unimplemented (R5); nested inside a \
-                 miniscript fragment it is forbidden outright"
-                    .to_string(),
+                "sortedmulti_a is supported only at a tap-leaf root (BIP-386/387). It cannot be nested inside a miniscript fragment.".to_string(),
             ));
         }
         (Tag::After, Body::Timelock(v)) => {

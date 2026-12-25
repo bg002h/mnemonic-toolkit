@@ -5,7 +5,8 @@ never signs). Two formats are supported and partition cleanly by
 address type: **legacy** "Bitcoin Signed Message" (the
 `signmessage`/`verifymessage` format, P2PKH only) and
 [BIP-322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki)
-**simple** (P2WPKH / P2SH-P2WPKH / P2TR). The GUI exposes this as one
+**simple** (P2WPKH / P2SH-P2WPKH / P2TR by its key, and P2WSH with a
+plain multisig). The GUI exposes this as one
 form under the **mnemonic** tab's subcommand selector.
 \index{mnemonic verify-message}
 
@@ -59,9 +60,11 @@ is refused. The signature is a 65-byte recoverable signature (base64).
 
 ### `bip322` {#mnemonic-verify-message-format-bip322}
 
-BIP-322 *simple* — P2WPKH / P2SH-P2WPKH / P2TR. The signature is a
-BIP-322 witness encoding (base64). Taproot script-path and
-arbitrary-script (BIP-322 *full*) signatures are not yet covered.
+BIP-322 *simple* — P2WPKH / P2SH-P2WPKH / P2TR by its key, and P2WSH
+with a plain multisig. The signature is read with or without its prefix
+`smp`. The *full* form (`ful`), a proof of funds (`pof`), a taproot
+script path and other scripts are not checked: the answer is the error
+`not checked` (exit 2), never `INVALID`.
 
 ## `--json` {#mnemonic-verify-message-json}
 
@@ -88,8 +91,8 @@ renders this as a checkbox.
 
 ## `--signature` {#mnemonic-verify-message-signature}
 
-The signature (base64): a 65-byte recoverable signature (legacy) or a
-BIP-322 witness encoding. The GUI renders this as a Text widget.
+The signature: a 65-byte recoverable signature in base64 (legacy), or a
+BIP-322 simple signature, with or without its prefix `smp`. The GUI renders this as a Text widget.
 
 ## Worked example — verify a legacy P2PKH signature
 

@@ -67,42 +67,54 @@ pub(crate) fn restorable_taproot_override_card(d: &md_codec::Descriptor) -> bool
             tree: Some(inner),
         } => inner.tag == md_codec::Tag::MultiA,
         // Non-NUMS trunk (D7 out of scope), a wire-kind-1 Liana unspendable
-        // key (md-codec 0.46.0; `classify_taproot_restore` refuses it, so it is
-        // unrestorable here too -- parity), keypath-only tr (`tree: None`), or
-        // a non-`Tr` body all fall through to unrestorable.
+        // key (Liana gives a signer in two spending paths `<2;3>/*` in the
+        // second, but md-codec does not write such a card), keypath-only tr
+        // (`tree: None`), or a non-`Tr` body all fall through to unrestorable.
         _ => false,
     }
 }
 
-/// F-642: `true` iff the card carries a wire-kind-1 (Liana unspendable)
-/// taproot internal key ANYWHERE in its tree. That key is an xpub DERIVED from
-/// the leaf keys (descriptor-mnemonic SPEC §2); no toolkit restore route can
-/// render it, and folding it into the BIP-341 NUMS point would describe a
-/// different wallet.
-///
-/// The walk matches md-codec's own (crate-private) predicate: some node is
-/// `InternalKey::LianaUnspendable`. It is exactly the condition under which
-/// md-codec's network-less renderers return `NetworkRequiredForUnspendable`, so
-/// a card this admits can never reach that error through a toolkit render.
-pub(crate) fn liana_unspendable_card(d: &md_codec::Descriptor) -> bool {
+/// `true` iff `Tag::SortedMultiA` occurs anywhere in the subtree.
+fn subtree_contains_sortedmulti_a(n: &md_codec::tree::Node) -> bool {
+    use md_codec::tree::Body;
+    if n.tag == md_codec::Tag::SortedMultiA {
+        return true;
+    }
+    match &n.body {
+        Body::Children(c) => c.iter().any(subtree_contains_sortedmulti_a),
+        Body::Variable { children, .. } => children.iter().any(subtree_contains_sortedmulti_a),
+        Body::Tr { tree, .. } => tree.as_deref().is_some_and(subtree_contains_sortedmulti_a),
+        _ => false,
+    }
+}
+
+/// `inner` is the script tree of a `tr()` card. `true` iff it holds a
+/// `sortedmulti_a` that is not the tree's single leaf: the shape the restore of
+/// a KEYED card refuses (`cmd::restore::classify_taproot_restore`) and `bundle`
+/// warns about (`unrestorable_advisory`), from this one expression. A template
+/// card of the same shape completes with `--expect-wallet-id` or with each
+/// cosigner at its slot, not with `--search-address`
+/// (`sorted_leaf_of_many_beside_other_leaves`).
+pub(crate) fn sortedmulti_a_beside_other_leaves(inner: &md_codec::tree::Node) -> bool {
+    inner.tag != md_codec::Tag::SortedMultiA && subtree_contains_sortedmulti_a(inner)
+}
+
+/// `sortedmulti_a_beside_other_leaves` with two or more keys in such a leaf.
+/// Those keys give the same address in any order, so an address names two or
+/// more assignments of a template card: `--search-address` says AMBIGUOUS.
+pub(crate) fn sorted_leaf_of_many_beside_other_leaves(inner: &md_codec::tree::Node) -> bool {
+    use md_codec::tree::Body;
     fn has(n: &md_codec::tree::Node) -> bool {
-        use md_codec::tree::{Body, InternalKey};
         match &n.body {
-            Body::Tr { internal_key, tree } => {
-                *internal_key == InternalKey::LianaUnspendable || tree.as_deref().is_some_and(has)
+            Body::MultiKeys { indices, .. } => {
+                n.tag == md_codec::Tag::SortedMultiA && indices.len() > 1
             }
-            Body::Children(cs) | Body::Variable { children: cs, .. } => cs.iter().any(has),
+            Body::Children(c) | Body::Variable { children: c, .. } => c.iter().any(has),
             _ => false,
         }
     }
-    has(&d.tree)
+    sortedmulti_a_beside_other_leaves(inner) && has(inner)
 }
-
-/// F-642: the ONE operator wording for a wire-kind-1 (Liana unspendable)
-/// internal key. Used by `cmd::restore`'s refusal and by `friendly.rs`'s
-/// `NetworkRequiredForUnspendable` arm, so the refusal and any propagated
-/// md-codec error cannot say two different things.
-pub(crate) const LIANA_UNSPENDABLE_REFUSAL: &str = "this md1 carries a Liana unspendable internal key — the toolkit cannot render it yet, and substituting the BIP-341 NUMS point would describe a different wallet; use `md descriptor --network <net> <md1…>` to recover the descriptor from a keyed card, or for a keyless template card `md descriptor --network <net> --template <what `md decode <md1…>` prints> --key @i=<xpub> --fingerprint @i=<fp>`. The engraved card remains a faithful backup";
 
 /// The CUSTOM (divergent per-cosigner) use-site on a NUMS-taproot card — the
 /// RESTORABLE `tr(NUMS, multi_a)` override subset that #26/v0.59.1 reconstructs

@@ -198,7 +198,8 @@ fn an_unknown_key_fingerprint_is_never_called_a_match() {
         !text.contains("the key has the master fingerprint"),
         "{text}"
     );
-    let row = "card_fingerprint_match: skipped: --md1 declares master fingerprint deadbeef for \
+    let row =
+        "card_fingerprint_match: not checked: --md1 declares master fingerprint deadbeef for \
                @0, and the --slot key states none, so it could not be checked";
     assert!(text.contains(row), "{text}");
 }

@@ -60,7 +60,7 @@ for this manual:
 - `v0.16.0` (mnemonic-engrave, for `me`)
 
 The toolkit installer installs these releases, except a newer
-`mnemonic` and `ms` (next section) and `mr`, which it does not install. Run each binary with
+`mnemonic`, `md`, `ms`, `mk` and `mt` (next section) and `mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -79,13 +79,48 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The toolkit installer currently installs two CLI releases newer than this
+The toolkit installer currently installs five CLI releases newer than this
 GUI was built against: `mnemonic-toolkit-v0.113.1` (the GUI's label reads
-`Pinned: mnemonic 0.113.0`) and `ms-cli-v0.26.1` (`Pinned: ms 0.26.0`).
-`md`, `mk`, `mt` and `me` are the pinned releases. `mnemonic --version`
-printing 0.113.1 and `ms --version` printing 0.26.1 are expected. Measured:
-the `gui-schema` output of each is the same as that of the pinned release,
-so the forms do not change. What reads differently in the output panel:
+`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
+(`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
+`mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), and `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`).
+`me` is the pinned release. `mnemonic --version`
+printing 0.113.1, `md --version` printing 0.27.0, `ms --version` printing
+0.28.0, `mk --version` printing 0.23.0 and `mt --version` printing 0.6.0
+are expected. Measured: the
+`gui-schema` output of `mnemonic` is the same as that of the pinned
+release. The others add flags which the forms do not show: `md` adds
+`--accept-coin-type-mismatch`, `mk` adds `--accept-coin-type-mismatch` and
+`--path-exact`, and `ms` adds `--passphrase-exact` (derive) and
+`--random-phrase` (hashlock); `mt` adds none, and no longer lists the
+flags a verb refuses. What reads differently in the output panel:
+
+- **`md` and `mk` refuse a key whose origin path is of the other network**
+  (exit 8), `md` on the address, descriptor, decompose and encode forms, `mk`
+  on the encode and address forms: a mainnet key at a
+  path with coin type `1h`, or a test-network key at coin type `0h`. The
+  refusal says what to look up first. A wallet that really uses such a path
+  needs `--accept-coin-type-mismatch`; the forms have no field for it, so run
+  the copied command in a terminal with the flag added.
+- **`md` checks a `#checksum` typed after a template**; a wrong one is
+  refused.
+- **`mk` refuses a path without its hardening marks** on the encode form
+  (exit 2): a path that begins with 44, 45, 48, 49, 84, 86 or 87 needs `h`
+  or `'` where that standard hardens it. Type the marks. A card that really
+  uses such a path needs `--path-exact` in a terminal.
+- **`ms derive` refuses a passphrase that begins or ends with a space, a
+  tab or a byte-order mark** (exit 8). If those characters are part of the
+  passphrase, run the copied command in a terminal with `--passphrase-exact`.
+- **`ms hashlock` warns about a typed phrase**: one that people make up can
+  be guessed. It names `--random-phrase`, which the form does not show.
+- **`md` names every path it fills in**: a `warning:` says which standard
+  path was written for a key given without one. Check it against the
+  signer.
+- **`mt` refuses a multisig with too few signatures** (exit 2), on Encode
+  and on Verify against a transaction; 0.5.0 took it.
+  Finish signing in the wallet first. A line break in the `--from`, `--to`
+  or `--to-label` field is refused (exit 64), and `--group-size 0` too:
+  leave the field empty.
 
 - **Verify bundle refuses an `md1` card of another version before its
   check rows**: `error: md1 version 9 is not one this release reads (it

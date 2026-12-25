@@ -57,6 +57,8 @@ Single-sig (N=1) uses a separate path: `emit_md1_checks` (`verify_bundle.rs::emi
 
 †Rows marked `<e>` or `<mk_codec error message>` carry the `format!("{:?}", e)` Debug representation of the underlying codec error (`verify_bundle.rs::emit_multisig_checks`, `verify_bundle.rs::emit_multisig_checks`), not the `Display` form.
 
+The table and the text below give the values in the program. On output a row whose `decode_error` starts `skipped:` and that did not fail reads `not checked: <why>`, in `--json` `"status": "not checked"` with `"passed": null`: a check that did not run is not shown as a pass.
+
 \index{cascade-skip}Three principles to internalize:
 
 - **Case 1 is silent absorption.** Supplying `--ms1 ms1...` to a slot whose expected ms1 is empty is *not* an error — the table treats it as a noop. This is essential for hybrid multisig: a user re-running `verify-bundle` after stamping with the original CLI invocation may pass all ms1 strings for all slots; only the secret-bearing slots are checked.
@@ -91,7 +93,7 @@ Each surfaces as a distinct `mk1_decode[i]` `detail` and `decode_error` (`verify
 
 **Precedence: `XpubNotInPolicy > DecodeFailed > NotSupplied`** (`verify_bundle.rs::emit_multisig_checks`, enforced by the two-pass algorithm at `verify_bundle.rs::emit_multisig_checks`). The first pass attempts xpub-based mapping; surplus successfully-decoded cards with no matching slot promote a `NotSupplied` slot to `XpubNotInPolicy`. The second pass assigns `DecodeFailed` to remaining unfilled slots. The ordering matters because a single forensic message should describe the most-actionable failure: an `XpubNotInPolicy` finding tells the user "this card is from a different wallet" — strictly more diagnostic than "you forgot a card."
 
-The three dependent checks (`mk1_xpub_match[i]` / `mk1_fingerprint_match[i]` / `mk1_path_match[i]`) cascade-skip with `passed: true, decode_error: "skipped: mk1[{i}] decode failed"` (`verify_bundle.rs::emit_multisig_checks`) — vacuous-skip because no oracle is available.
+The four dependent checks (`mk1_xpub_match[i]` / `mk1_fingerprint_match[i]` / `mk1_path_match[i]` / `mk1_wallet_match[i]`, which compares the card's policy id stub) cascade-skip with `passed: true, decode_error: "skipped: mk1[{i}] decode failed"` (`verify_bundle.rs::emit_multisig_checks`) — vacuous-skip because no oracle is available.
 
 ## Invariant 5 — BIP-388 distinct-key enforcement
 

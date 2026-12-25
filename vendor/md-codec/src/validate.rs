@@ -780,6 +780,54 @@ impl Descriptor {
     }
 }
 
+/// Refuse a card nobody can spend because of a `multi` / `sortedmulti` with
+/// too many keys.
+///
+/// Bare `sh`: more than 15 keys. The redeem script is one push of at most 520
+/// bytes, so one such multisig anywhere in it stops every spend.
+///
+/// `wsh`: more than 20 keys (`MAX_PUBKEYS_PER_MULTISIG`). `OP_CHECKMULTISIG`
+/// fails only when it runs, so a card with a branch around it can be spent and
+/// is read. Tapscript `multi_a` is bounded by the stack (999 keys), more than
+/// a card can name.
+pub fn validate_multisig_key_count(root: &Node) -> Result<(), Error> {
+    let bare_sh = root.tag == Tag::Sh
+        && !matches!(&root.body, Body::Children(c) if c.iter().any(|n| n.tag == Tag::Wsh));
+    let max = if bare_sh { 15 } else { 20 };
+    match stopped_by_multisig(root, max, bare_sh) {
+        Some(keys) => Err(Error::MultisigKeyCount { keys, max }),
+        None => Ok(()),
+    }
+}
+
+/// The key count of a multisig over `max` that every run of `node` meets, or,
+/// with `anywhere`, that `node` holds at all.
+fn stopped_by_multisig(node: &Node, max: usize, anywhere: bool) -> Option<usize> {
+    let stop = |n: &Node| stopped_by_multisig(n, max, anywhere);
+    match (&node.tag, &node.body) {
+        (Tag::Multi | Tag::SortedMulti, Body::MultiKeys { indices, .. }) => {
+            (indices.len() > max).then_some(indices.len())
+        }
+        // Either side alone.
+        (Tag::OrI, Body::Children(c)) if !anywhere => match c.as_slice() {
+            [x, z] => stop(x).and(stop(z)),
+            _ => None,
+        },
+        // The second runs only when the first is not satisfied.
+        (Tag::OrC | Tag::OrD, Body::Children(c)) if !anywhere => stop(c.first()?),
+        // The first, then one of the other two.
+        (Tag::AndOr, Body::Children(c)) if !anywhere => match c.as_slice() {
+            [x, y, z] => stop(x).or_else(|| stop(y).and(stop(z))),
+            _ => None,
+        },
+        // Skipped on a zero input.
+        (Tag::DupIf | Tag::NonZero, _) if !anywhere => None,
+        (_, Body::Children(c) | Body::Variable { children: c, .. }) => c.iter().find_map(stop),
+        (_, Body::Tr { tree, .. }) => tree.as_deref().and_then(stop),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
 

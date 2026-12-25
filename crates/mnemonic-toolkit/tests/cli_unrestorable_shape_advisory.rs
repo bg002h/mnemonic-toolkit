@@ -5,8 +5,9 @@
 //! refusals are LOUD (not silent funds-loss — `restore` exits non-zero and the
 //! card is a faithful backup), but the user got no warning at engrave time. This
 //! advisory closes that gap with a NON-BLOCKING stderr note that fires IFF
-//! restore would refuse, across three shapes:
-//!   1. sortedmulti() inside a combinator (not the sole wsh/sh child),
+//! restore would refuse, across the shapes:
+//!   1. (REFUSED since md-codec 0.52.0, no card: sortedmulti() inside a
+//!      combinator, not the sole wsh/sh child),
 //!   2. a HARDENED use-site path anywhere (`/*h` wildcard or a hardened alt,
 //!      baseline OR per-cosigner override),
 //!   3. a TAPROOT (`tr`) root carrying per-cosigner use-site overrides (deferred).
@@ -107,21 +108,31 @@ fn restore_md1(cards: &[String]) -> assert_cmd::assert::Assert {
 
 // ── Positive cells: advisory fires + non-blocking + restore-refuse parity ─────
 
-/// Shape 1 — sortedmulti() inside a combinator. The GAP-3 descriptor
-/// (`prop_backup_restore_roundtrip.rs:684`). bundle exit 0 + advisory; restore
-/// refuses ("sole child" … "faithful backup").
+/// Shape 1 — sortedmulti() inside a combinator. No card is made of it any more
+/// (exit 2, md-codec 0.52.0), on either surface, and nothing calls a card a
+/// backup above the refusal. `restore` of a card made before still refuses.
 #[test]
-fn shape1_sortedmulti_in_combinator_fires_and_restore_refuses() {
-    let out = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(4);
-    let o = out.get_output();
-    let stderr = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        stderr.contains(ADVISORY_PREFIX) && stderr.contains("sortedmulti"),
-        "shape-1 advisory must fire on stderr; got: {stderr}"
-    );
-    // Parity: restore of the emitted card refuses loudly.
-    let cards = md1_cards(&o.stdout);
-    let r = restore_md1(&cards).failure();
+fn shape1_sortedmulti_in_combinator_is_refused_and_restore_refuses() {
+    const REFUSED: &str = "sortedmulti() is valid only as the sole child of sh() or wsh()";
+    const OLD: &str = include_str!("fixtures/old_cards/tiered-recovery-0.113.1.json");
+    let v: Value = serde_json::from_str(OLD).unwrap();
+    let bundled = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(2);
+    let imported = bin()
+        .args(["import-wallet", "--format", "descriptor", "--blob", "-"])
+        .args(["--network", "mainnet", "--json"])
+        .write_stdin(v["descriptor"].as_str().unwrap())
+        .assert()
+        .code(2);
+    for out in [&bundled, &imported] {
+        let o = out.get_output();
+        let stderr = String::from_utf8_lossy(&o.stderr);
+        assert!(stderr.contains(REFUSED), "{stderr}");
+        assert!(stderr.contains("so no card was made"), "{stderr}");
+        assert!(stderr.contains("write multi() with the keys"), "{stderr}");
+        assert!(!stderr.contains("faithful backup"), "{stderr}");
+        assert!(o.stdout.is_empty(), "no card: {:?}", o.stdout);
+    }
+    let r = restore_md1(&md1_cards(OLD.as_bytes())).failure();
     let rerr = String::from_utf8_lossy(&r.get_output().stderr);
     assert!(
         rerr.contains("sole child") && rerr.contains("faithful backup"),
@@ -316,6 +327,49 @@ fn import_wallet_hardened_wildcard_fires_advisory() {
     );
 }
 
+/// A `sortedmulti_a` leaf beside another leaf is named on every surface that
+/// writes a keyed card: `bundle` with `@N` and `--slot`, `import-wallet`, and
+/// `bundle --import-json` of what `import-wallet` printed. (`bundle` with a
+/// whole descriptor: `cli_restore_taproot.rs`.)
+#[test]
+fn sortedmulti_a_in_a_tap_tree_fires_on_every_surface() {
+    let fires = |surface: &str, stderr: &[u8]| {
+        let stderr = String::from_utf8_lossy(stderr);
+        assert!(
+            stderr
+                .lines()
+                .any(|l| l.starts_with(ADVISORY_PREFIX) && l.contains("sortedmulti_a leaf beside")),
+            "{surface}: {stderr}"
+        );
+    };
+    let slots =
+        bundle_three_cosigner("tr(NUMS,{sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*),pk(@2/<0;1>/*)})")
+            .code(4);
+    fires("bundle @N --slot", &slots.get_output().stderr);
+
+    // The account keys of C0, C1 and C2 at m/87'/0'/0'.
+    let descriptor = "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,\
+        {sortedmulti_a(2,\
+        [73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,\
+        [b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*),\
+        pk([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*)})";
+    let imported = bin()
+        .args(["import-wallet", "--format", "descriptor", "--blob", "-"])
+        .args(["--network", "mainnet", "--json"])
+        .write_stdin(descriptor)
+        .assert()
+        .success();
+    fires("import-wallet", &imported.get_output().stderr);
+
+    let bundled = bin()
+        .args(["bundle", "--network", "mainnet", "--import-json", "-"])
+        .args(["--json", "--no-engraving-card"])
+        .write_stdin(imported.get_output().stdout.clone())
+        .assert()
+        .success();
+    fires("bundle --import-json", &bundled.get_output().stderr);
+}
+
 // ── Clean negatives: NO false positives (the predicate-parity guard) ──────────
 
 /// All THREE restorable sole-child sortedmulti positions must NOT fire (R0-r1 I1):
@@ -372,7 +426,7 @@ fn shared_suffix_unhardened_no_advisory() {
 /// advisory text (mirror `cli_older_advisory.rs` invariant 4).
 #[test]
 fn json_stdout_clean_advisory_on_stderr() {
-    let out = bundle_two_cosigner("wsh(or_d(pk(@1/*),sortedmulti(2,@0/*,@1/*)))").code(4);
+    let out = bundle_two_cosigner("wsh(multi(2,@0/*h,@1/*h))").code(4);
     let o = out.get_output();
     let stdout = String::from_utf8_lossy(&o.stdout);
     let stderr = String::from_utf8_lossy(&o.stderr);

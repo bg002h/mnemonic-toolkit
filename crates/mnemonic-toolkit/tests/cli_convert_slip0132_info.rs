@@ -123,7 +123,7 @@ fn convert_zpub_to_xpub_with_output_prefix_still_emits_info_line() {
 // Matrix cell #4: zpub → --to fingerprint emits info-line.
 // ============================================================================
 #[test]
-fn convert_zpub_to_fingerprint_emits_info_line() {
+fn convert_zpub_to_fingerprint_is_refused_without_info_line() {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -135,14 +135,13 @@ fn convert_zpub_to_fingerprint_emits_info_line() {
             "fingerprint",
         ])
         .assert()
-        .success();
+        .code(2)
+        .stdout("");
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert_eq!(stderr, info_line("zpub"));
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
-    assert_eq!(
-        stdout,
-        format!("fingerprint: {TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT}\n")
-    );
+    // An account key is not the master; the info line goes with an output.
+    let own = format!("{TREZOR_24_BIP84_ACCT_XPUB_FINGERPRINT} is this key's own fingerprint");
+    assert!(stderr.contains(&own), "{stderr}");
+    assert!(!stderr.contains(&info_line("zpub")), "{stderr}");
 }
 
 // ============================================================================

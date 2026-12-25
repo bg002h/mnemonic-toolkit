@@ -29,10 +29,10 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [dependencies]
-# ms-codec 0.12.0 by git REV (the release commit of tag ms-codec-v0.12.0, f422eb85); not on crates.io.
+# ms-codec 0.12.1 by git REV (the release commit of tag ms-codec-v0.12.1, 59a84ccf); not on crates.io.
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
-ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "f422eb85c774e952c52e176570d46bd025eb7fd8" }
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "59a84ccf63331c391e2ef6c0e61ccd5037c26066" }
 # mk-codec 0.8.0 by git REV (the release commit of tag mk-codec-v0.8.0, ff3bebe6); not on crates.io.
 mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10b084a176a34b38dd38ca680aac9d" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
@@ -70,7 +70,12 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# e85c5dc9 is the release commit of tag md-codec-v0.51.0.
+# 5be95b04 is the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
+# read (MultisigKeyCount, 0.53.0), and two wallet-tie error variants; the error matches classify all three.
+# 7a8fb7fe is the release commit of tag md-codec-v0.52.0: its writers refuse a
+# tree that is not valid miniscript, so a check or a word card of an EXISTING
+# card uses the `_unadmitted` writers.
+# e85c5dc9 was the release commit of tag md-codec-v0.51.0.
 # e78bfdbb was the merge commit of the stress-test fixes on descriptor-mnemonic;
 # dca903fc was the merge commit of the one version rule (md1 version 1);
 # 309a6f0b was tag md-codec-v0.50.0; before it, e4b37cb1 was tag
@@ -79,20 +84,20 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "e85c5dc979c96076757e2393770a8de96adc6ea4" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "5be95b0443071c3e93a172de0874a53d12d98ec2" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
 # bg002h/mnemonic-transaction repository, by COMMIT for the reason md-codec is
 # (the offline repro build's `[source]` stanza is keyed on `git+URL?rev=`).
 # Neither is on crates.io. They add no crate the tree did not already hold
-# (mnemonic-io-lib 0.1.3, bitcoin 0.32, clap 4, serde_json; mt-codec needs
+# (mnemonic-io-lib 0.1.7, bitcoin 0.32, clap 4, serde_json; mt-codec needs
 # bitcoin and thiserror).
 #
-# PINNED to mnemonic-transaction commit 49686ff3 (the merge commit of the
-# stress-test fixes; before it 34bdab16, the one version rule, and before that
-# tag `mt-cli-v0.3.0`, 480bf3a3).
-mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "49686ff38818c4e93dae484d8ec3ac7d8dd71053" }
+# PINNED to mnemonic-transaction commit d8a55238 (tag `mt-cli-v0.6.0`; before
+# it 49686ff3, 34bdab16, the one version rule, and tag `mt-cli-v0.3.0`,
+# 480bf3a3).
+mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "d8a55238b0d5756de56bf970798c4b94f2b3c7bb" }
 # Word-Card value engine (P6) — the in-workspace RS/RAID/sync/word codec. The
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
@@ -109,7 +114,7 @@ wc-codec = { path = "../wc-codec" }
 # every build, so this crate needs no grounding at all and the gate's unanchored
 # set stays exactly one (miniscript). NOTE the module path — `remedy` has no
 # root re-export in `lib.rs`, so `mnemonic_io_lib::history_purge_block` is E0425.
-mnemonic-io-lib = "0.1.5"
+mnemonic-io-lib = "0.1.7"
 aes = "0.8"
 base64 = "0.22"
 cbc = "0.1"
@@ -171,7 +176,7 @@ rand = "0.8"
 # `tests/cli_repair_mt1.rs` (design/SPEC_repair_move.md §7 item 2): the public
 # mt1 corpus (`mt_codec::VECTORS_V1_JSON`) and its alphabet, from the SAME git
 # rev as `mt-cli` above (one Cargo.lock entry; test-only).
-mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "49686ff38818c4e93dae484d8ec3ac7d8dd71053" }
+mt-codec = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "d8a55238b0d5756de56bf970798c4b94f2b3c7bb" }
 
 [[test]]
 name = "cli_slip39_refusals"

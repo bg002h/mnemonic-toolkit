@@ -52,7 +52,9 @@ const RECOVERED_XPUB_ADVISORY: &str =
 /// - `"2"` (F2): a `verify_advisory` string is added to each RAID-decode plate
 ///   that was reconstructed via the MDS solve (`reconstructed: true`) — a loud
 ///   "independently verify this reconstructed xpub" mitigation.
-pub const WORD_CARD_SCHEMA_VERSION: &str = "2";
+/// - `"3"`: `wrong_words` is added to both decode envelopes (always present,
+///   empty for a clean card).
+pub const WORD_CARD_SCHEMA_VERSION: &str = "3";
 
 #[derive(Args, Debug)]
 pub struct WordCardArgs {
@@ -422,12 +424,15 @@ fn run_decode_solo<R: Read, W: Write, E: Write>(
     let word_refs: Vec<&str> = words.iter().map(String::as_str).collect();
     let decoded = wc_codec::decode(&word_refs).map_err(ToolkitError::from)?;
     let recovered = canonical_to_recovered(decoded.kind, &decoded.payload, decoded.payload_bits)?;
-    let code = warn_invalid_recovered(&recovered, "", stderr)?;
+    let mut code = warn_invalid_recovered(&recovered, "", stderr)?;
+    let wrong_words = wrong_words_json(None, &decoded.wrong_words);
+    code |= warn_wrong_words(&wrong_words, "this card", "the card", stderr)?;
 
     let report = DecodeReportJson {
         source_kind: source_kind_str(decoded.kind),
         truncated: decoded.truncated,
         erasures_filled: decoded.repair.erasures_filled,
+        wrong_words,
         recovered: recovered_json(&recovered),
     };
 
@@ -477,9 +482,18 @@ fn run_decode_raid<R: Read, W: Write, E: Write>(
         recovered_cards.push(j);
     }
 
+    let wrong_words: Vec<WrongWordJson> = recovery
+        .wrong_words
+        .iter()
+        .enumerate()
+        .flat_map(|(i, w)| wrong_words_json(Some(i + 1), w))
+        .collect();
+    code |= warn_wrong_words(&wrong_words, "these plates", "each such plate", stderr)?;
+
     let report = RaidDecodeReportJson {
         n: recovery.payloads.len(),
         reconstructed: recovery.reconstructed.clone(),
+        wrong_words,
         plates: recovered_cards,
     };
 
@@ -499,6 +513,7 @@ fn run_decode_raid<R: Read, W: Write, E: Write>(
             report.n, report.reconstructed
         )
         .map_err(ToolkitError::Io)?;
+        emit_wrong_words(&report.wrong_words, stdout)?;
         for p in &report.plates {
             let recovered = p.reconstructed == Some(true);
             writeln!(
@@ -705,7 +720,76 @@ struct DecodeReportJson {
     source_kind: &'static str,
     truncated: bool,
     erasures_filled: usize,
+    wrong_words: Vec<WrongWordJson>,
     recovered: RecoveredJson,
+}
+
+/// A word that is not the one the card should have (schema `"3"`).
+#[derive(serde::Serialize)]
+struct WrongWordJson {
+    /// RAID: which `--decode-plate`, from 1, in the order given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plate_given: Option<usize>,
+    /// From 1, in the words given; for a missing word, in the whole card.
+    position: usize,
+    /// `null`: the word is missing.
+    given: Option<String>,
+    /// `null`: the word is one too many.
+    correct: Option<String>,
+}
+
+fn wrong_words_json(
+    plate_given: Option<usize>,
+    words: &[wc_codec::WrongWord],
+) -> Vec<WrongWordJson> {
+    let row = |w: &wc_codec::WrongWord| WrongWordJson {
+        plate_given,
+        position: w.position,
+        given: w.given.clone(),
+        correct: w.correct.clone(),
+    };
+    words.iter().map(row).collect()
+}
+
+fn emit_wrong_words<W: Write>(words: &[WrongWordJson], stdout: &mut W) -> Result<(), ToolkitError> {
+    writeln!(stdout, "wrong_words: {}", words.len()).map_err(ToolkitError::Io)?;
+    for w in words {
+        let plate = w
+            .plate_given
+            .map_or(String::new(), |p| format!("plate given {p}, "));
+        let what = match (&w.given, &w.correct) {
+            (Some(g), Some(c)) => format!(": `{g}` should be `{c}`"),
+            (None, Some(c)) => format!(" is missing: `{c}`"),
+            (Some(g), None) => format!(" is one too many: `{g}`"),
+            (None, None) => String::new(),
+        };
+        writeln!(stdout, "  {plate}word {}{what}", w.position).map_err(ToolkitError::Io)?;
+    }
+    Ok(())
+}
+
+/// The payload was recovered, but the card is not whole: say it on stderr and
+/// in the exit code (REPAIRED).
+fn warn_wrong_words<E: Write>(
+    words: &[WrongWordJson],
+    of: &str,
+    again: &str,
+    stderr: &mut E,
+) -> Result<u8, ToolkitError> {
+    if words.is_empty() {
+        return Ok(0);
+    }
+    let (count, are) = match words.len() {
+        1 => ("1 word".to_string(), "is"),
+        n => (format!("{n} words"), "are"),
+    };
+    writeln!(
+        stderr,
+        "word-card: warning: {count} of {of} {are} wrong; what it holds was recovered. The list on \
+         stdout gives the right words: stamp {again} again with them"
+    )
+    .map_err(ToolkitError::Io)?;
+    Ok(crate::exit_code::REPAIRED)
 }
 
 #[derive(serde::Serialize)]
@@ -738,6 +822,7 @@ fn emit_decode_text<W: Write>(
     writeln!(stdout, "source_kind: {}", report.source_kind).map_err(ToolkitError::Io)?;
     writeln!(stdout, "truncated: {}", report.truncated).map_err(ToolkitError::Io)?;
     writeln!(stdout, "erasures_filled: {}", report.erasures_filled).map_err(ToolkitError::Io)?;
+    emit_wrong_words(&report.wrong_words, stdout)?;
     if let Some(xpub) = &report.recovered.xpub {
         writeln!(stdout, "xpub: {xpub}").map_err(ToolkitError::Io)?;
     }
@@ -757,6 +842,7 @@ fn emit_decode_text<W: Write>(
 struct RaidDecodeReportJson {
     n: usize,
     reconstructed: Vec<usize>,
+    wrong_words: Vec<WrongWordJson>,
     plates: Vec<RecoveredJson>,
 }
 

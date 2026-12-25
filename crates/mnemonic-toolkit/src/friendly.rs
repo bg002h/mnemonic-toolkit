@@ -349,6 +349,10 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         E::WireVersionMismatch { .. } | E::VersionDisagrees { .. } | E::UnknownTlv { .. } => {
             e.to_string()
         }
+        // md-codec 0.53/0.54: the codec's own sentence.
+        E::MultisigKeyCount { .. } | E::WalletTieKeysMissing { .. } | E::WalletTieNoAddress => {
+            e.to_string()
+        }
         // md-codec 0.43/0.44 funds-safety refusals.
         E::DuplicateKeySlots { a, b, n } => format!(
             "md1 slots @{a} and @{b} carry the SAME key at the SAME use-site, so this \
@@ -585,25 +589,26 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         ),
         // md-codec 0.46.0/0.47.0 (F-449): wire kind 1, Liana's unspendable
         // internal key.
-        // F-642: no toolkit route renders a Liana tree any more -- both restore
-        // routes refuse it first (`cmd::restore::refuse_liana_unspendable`).
-        // Should a future call propagate this error, it says exactly what that
-        // refusal says (one wording), not a second, divergent text.
-        E::NetworkRequiredForUnspendable => {
-            crate::taproot_override_classify::LIANA_UNSPENDABLE_REFUSAL.to_string()
-        }
+        // `restore` and `verify-bundle` render it with the network (F-649); a
+        // command that asks md-codec without one gets this text.
+        E::NetworkRequiredForUnspendable => "this md1 carries a Liana unspendable internal \
+             key, which this command cannot render. `mnemonic restore --md1 <md1…>` and \
+             `md descriptor --network <net> <md1…>` show its descriptor"
+            .to_string(),
+        E::NotMiniscript { .. } => e.to_string(),
         E::UnspendableNotRootTr => "md1 Liana unspendable internal key found on a nested \
              tr(), not the descriptor's root tr(), where it has no meaning"
             .to_string(),
         E::UnspendableUseSiteNotCanonical { idx } => match idx {
             None => "md1 Liana unspendable internal key requires the canonical <0;1>/* \
-                     use-site path; this card's shared use-site differs, which derives a \
-                     different wallet than Liana would"
+                     use-site path; this card's shared use-site differs; this version does not \
+                     rebuild a Liana wallet with another path; use the descriptor Liana shows"
                 .to_string(),
             Some(i) => format!(
                 "md1 Liana unspendable internal key requires the canonical <0;1>/* \
                  use-site path at every key; @{i} carries its own different use-site \
-                 path, which derives a different wallet than Liana would"
+                 path; this version does not rebuild a Liana wallet with another path; use the \
+                 descriptor Liana shows"
             ),
         },
         E::UnspendableWithSortedMultiA => "md1 Liana unspendable internal key with a \

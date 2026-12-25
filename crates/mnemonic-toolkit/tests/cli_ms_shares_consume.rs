@@ -109,7 +109,8 @@ const S_INDEX_TEXT: &str = "ms1 this is the secret share of a K-of-N set (thresh
 const S_INDEX_NOT_A_CARD: &str = "chunk 0 is the secret share of a K-of-N set (threshold '2', index 's'): it is the secret itself, not a distributed share, and `mnemonic ms-shares combine` does not take it. Do not trust it as a card.";
 const S_INDEX_REPAIR_B: &str = "correction UNVERIFIED — a corrected codex32 secret (share index 's' of a K-of-N set) cannot be self-verified; it is the secret itself, not a distributed share, and `mnemonic ms-shares combine` does not take it; BIP-93 recommends confirming a corrected codex32 string";
 const S_INDEX_REPAIR_C: &str = "correction UNVERIFIED — a corrected K-of-N share cannot be self-verified; recombine it with the other shares (mnemonic ms-shares combine --share - --share @env:VAR …, one share on stdin and each further share in an exported variable) and confirm the recovered seed's address/xpub against a known-good copy before use; leave out the corrected string at share index 's': it is the secret itself, not a distributed share, and `mnemonic ms-shares combine` does not take it; BIP-93 recommends confirming a corrected codex32 string";
-const PK_ADVISORY: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')";
+const PK_ADVISORY: &str =
+    "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')";
 
 fn run_stdin(args: &[&str], stdin: &str) -> (i32, String, String) {
     let out = Command::cargo_bin("mnemonic")

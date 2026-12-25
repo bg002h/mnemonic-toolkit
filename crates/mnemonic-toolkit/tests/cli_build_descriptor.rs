@@ -695,7 +695,7 @@ fn preset_decay_both_512s_refused_exit_2() {
 }
 
 /// cycle-6 D-decay-abs (funds-loss): an absolute `--after 500000` is a long-past
-/// mainnet block height (< ABS_HEIGHT_PAST_FLOOR = 900_000) → the final-key tier
+/// mainnet block height (`absolute_locktime_is_past`) → the final-key tier
 /// is spendable immediately and the decay ladder collapses to its weakest leaf →
 /// REFUSE fail-closed. Accepted (exit 0) before the fix. Canon args otherwise.
 #[test]
@@ -733,9 +733,8 @@ fn preset_decay_past_after_height_refused_exit_2() {
 }
 
 /// cycle-6 D-decay-abs positive control: `--after 4000000` is a FUTURE block
-/// height (4_000_000 > ABS_HEIGHT_PAST_FLOOR = 900_000, and < 500_000_000 ⇒
-/// height-classified) → builds. The static floor is monotone-safe: it never
-/// refuses a legitimately-future locktime.
+/// height (< 500_000_000 ⇒ height-classified) → builds. The floor counts blocks
+/// more slowly than they come, so it never refuses a locktime still ahead.
 #[test]
 fn preset_decay_future_after_height_builds() {
     bin()
@@ -766,6 +765,34 @@ fn preset_decay_future_after_height_builds() {
         ])
         .assert()
         .success();
+}
+
+/// abs-timelock-past-floor-static: a height and a time that were still ahead
+/// when the fixed floors were written, and are past now, are refused; the
+/// floor follows this computer's clock. Later values build.
+#[test]
+fn preset_decay_after_the_fixed_floors_but_past_is_refused() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let run = |after: String| {
+        bin()
+            .args(["build-descriptor", "--scheme", "decaying-multisig"])
+            .args(["--key", K1, "--key", K2, "--threshold", "2"])
+            .args(["--older", "1000"])
+            .args(["--recovery-key", K3, "--recovery-key", K4])
+            .args(["--recovery-threshold", "2", "--recovery-older", "2000"])
+            .args(["--final-key", K5, "--after", &after])
+            .assert()
+    };
+    for past in [905_000, 1_750_100_000, now - 86_400] {
+        run(past.to_string())
+            .code(2)
+            .stderr(predicates::str::contains("already in the past"))
+            .stderr(predicates::str::contains("this computer's clock"));
+    }
+    run((now + 86_400).to_string()).success();
 }
 
 /// cycle-6 D-decay-rel regression guard: the same-unit mis-order

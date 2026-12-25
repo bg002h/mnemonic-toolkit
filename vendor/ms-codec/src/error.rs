@@ -253,7 +253,7 @@ impl fmt::Display for Error {
                 "ms1 kind {got} is not one this release reads (it reads 0, 2, 3)"
             ),
             Error::UnexpectedStringLength { got, allowed } => {
-                write!(f, "string length {} outside v0.1 set {:?}", got, allowed)
+                write!(f, "string length {} outside allowed lengths {:?}", got, allowed)
             }
             Error::PayloadLengthMismatch { tag, expected, got } => write!(
                 f,

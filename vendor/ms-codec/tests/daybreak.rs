@@ -208,3 +208,34 @@ fn erasures_are_explicit_even_when_the_missing_symbol_was_zero() {
         }
     }
 }
+
+/// Row ms-bh1125-correct-checksum-length: `Ok` from `correct_checksum` means a string of a card
+/// length. `decode_with_correction` keeps its own refusals.
+#[test]
+fn ms_bh1125_correct_checksum_length() {
+    use ms_codec::codex32::{Codex32String, Fe};
+    // A valid codeword of 53 characters: no ms1 secret has that length.
+    let s = Codex32String::from_seed("ms", 0, "entr", Fe::S, &[0u8; 19])
+        .unwrap()
+        .to_string();
+    assert!(
+        ![50, 51, 56, 58, 62, 64, 69, 70, 75, 77].contains(&s.len()),
+        "{}",
+        s.len()
+    );
+    let mut damaged = s.clone();
+    damaged.replace_range(20..21, "p");
+    for input in [&s, &damaged] {
+        match correct_checksum(input) {
+            Err(Error::NoCardLength { got, allowed }) => {
+                assert_eq!(got, s.len());
+                assert_eq!(allowed, ms_codec::decode::ALL_CARD_LENGTHS);
+            }
+            other => panic!("expected NoCardLength, got {other:?}"),
+        }
+        assert!(
+            !matches!(decode_with_correction(input), Err(Error::NoCardLength { allowed, .. }) if allowed == ms_codec::decode::ALL_CARD_LENGTHS),
+            "decode_with_correction keeps decode's own refusal"
+        );
+    }
+}

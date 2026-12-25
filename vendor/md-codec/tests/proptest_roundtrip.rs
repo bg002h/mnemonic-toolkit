@@ -1,9 +1,13 @@
 //! Theme 1 — md-codec property harness.
+//!
+//! These rows are about the wire, over trees that mostly are not valid
+//! miniscript, so they use the unadmitted writers (same bytes, no rule for new
+//! cards). `encode_typecheck.rs` covers the writers of new cards.
 mod common;
-use common::{canon, descriptor_strategy, wire_descriptor_strategy};
-use md_codec::chunk::{reassemble, split};
+use common::{canon, descriptor_strategy, md1_string_unadmitted, wire_descriptor_strategy};
+use md_codec::chunk::{reassemble, split_unadmitted as split};
 use md_codec::decode::{decode_md1_string, decode_payload};
-use md_codec::encode::{encode_md1_string, encode_payload};
+use md_codec::encode::encode_payload_unadmitted as encode_payload;
 use proptest::prelude::*;
 
 proptest! {
@@ -48,7 +52,7 @@ proptest! {
     #[test]
     fn p4_string_round_trip(d in descriptor_strategy()) {
         let c = canon(&d);
-        match encode_md1_string(&c) {
+        match md1_string_unadmitted(&c) {
             Ok(s) => {
                 let back = decode_md1_string(&s).expect("string decodes");
                 prop_assert_eq!(back, c);
@@ -101,7 +105,7 @@ proptest! {
     #[test]
     fn p4_w_string_round_trip(d in wire_descriptor_strategy()) {
         let c = canon(&d);
-        match encode_md1_string(&c) {
+        match md1_string_unadmitted(&c) {
             Ok(s) => {
                 let back = decode_md1_string(&s).expect("string decodes");
                 prop_assert_eq!(back, c);

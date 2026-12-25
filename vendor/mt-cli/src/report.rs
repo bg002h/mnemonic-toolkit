@@ -612,7 +612,7 @@ pub fn render_json(r: &Report, warnings: &[String]) -> String {
                 r.input,
                 if r.time { "seconds" } else { "blocks" },
                 if r.time {
-                    u32::from(r.value) * 512
+                    r.seconds()
                 } else {
                     u32::from(r.value)
                 }
@@ -723,8 +723,9 @@ pub fn no_node_warning(
     // `NO TIMELOCK` was told, a few lines later in the SAME run, that it was
     // "locked to block 0" — mt contradicting itself about the one fact §8.4
     // calls the most actionable on the plate.
-    // A relative lock makes the question answerable only with a node too: it
-    // counts from the block that confirmed each input's coin.
+    // A relative lock leaves the question open too: it counts from the block
+    // that confirmed each input's coin, and mt does not compare them.
+    let relative = !lock.relative.is_empty();
     let _ = writeln!(
         s,
         "           - has the locktime passed?                          {}",
@@ -732,6 +733,13 @@ pub fn no_node_warning(
     );
     for row in lock.report_rows(Chain::default()) {
         let _ = writeln!(s, "             {row}");
+    }
+    if relative {
+        let _ = writeln!(
+            s,
+            "             (mt does not answer a relative lock, with a node or without:\n\
+             \x20             it does not compare it with when the coin each input spends confirmed)"
+        );
     }
     if fee_known {
         let _ = writeln!(
@@ -763,7 +771,12 @@ pub fn no_node_warning(
         "         and is what the transaction SAYS. None of it is confirmed."
     );
     let _ = writeln!(s);
-    let _ = writeln!(s, "         TO RESOLVE ALL FOUR AT ONCE, either:");
+    let resolves = if relative {
+        "ALL BUT THE RELATIVE LOCK"
+    } else {
+        "ALL FOUR AT ONCE"
+    };
+    let _ = writeln!(s, "         TO RESOLVE {resolves}, either:");
     if crate::node::is_offline() {
         let _ = writeln!(
             s,

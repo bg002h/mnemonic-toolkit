@@ -84,7 +84,8 @@ impl Descriptor {
     /// placeholder ordering internally (SPEC §6.1) before emitting bits — so
     /// the output is **canonical for any valid input** descriptor (two inputs
     /// that differ only in non-canonical placeholder numbering produce
-    /// byte-identical payloads).
+    /// byte-identical payloads). It refuses what [`encode_payload`] refuses;
+    /// for a card that already exists use [`encode_payload_unadmitted`].
     ///
     /// The payload is **bit-aligned**: the returned `bytes` are zero-padded to
     /// a byte boundary, and `total_bits` is the exact unpadded bit count. The
@@ -110,8 +111,8 @@ impl Descriptor {
     }
 }
 
-/// Low-level compatibility writer. Use `crate::authoring::encode_payload`
-/// for new backups to check the policy, effective paths and relative waits.
+/// Low-level writer of a new card. Use `crate::authoring::encode_payload`
+/// for new backups to check effective paths and relative waits as well.
 ///
 /// Encode a [`Descriptor`] into the canonical payload bit stream and return
 /// `(bytes, total_bit_count)`. The bytes are zero-padded; `total_bit_count`
@@ -130,9 +131,14 @@ impl Descriptor {
 /// (FIX_bh1119_md_encoder_admission): a card this function mints always
 /// decodes under `DecodeOpts::partial()`; strict `decode_payload` and
 /// `Descriptor::from_canonical_payload_bytes` still refuse an `@N` with no
-/// resolvable origin. The bytes of an accepted payload are unchanged. The
-/// check is the decoder's: it does not type-check the miniscript.
-/// [`encode_payload_unadmitted`] does not run this check.
+/// resolvable origin. The bytes of an accepted payload are unchanged.
+///
+/// The tree must also pass [`crate::policy_shape::policy_type_checks`], the
+/// check that decides whether the card can be turned back into a descriptor;
+/// otherwise [`Error::NotMiniscript`] names the rule it breaks. That check
+/// needs the `derive` feature: without it this function refuses every tree.
+/// [`encode_payload_unadmitted`] runs neither check, and is only for cards
+/// that already exist.
 pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
     refuse_unknown_field(d)?;
     encode_payload_inner(d, Admission::Enforce)
@@ -192,8 +198,8 @@ pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, us
 ///
 /// Same bytes as [`encode_payload`] for every descriptor that function
 /// accepts; the only difference is that the mint-time rules (F-217 origin/key
-/// consistency, F-218 duplicate key slots, SPEC §6's kind-1 shape rules and
-/// the minimum-version rule) are not consulted. Structural errors still
+/// consistency, F-218 duplicate key slots, SPEC §6's kind-1 shape rules, the
+/// self-decode and the miniscript type check) are not consulted. Structural errors still
 /// surface, because those come from the writers themselves.
 ///
 /// Why it is public (F-639, F-449 stage 2): `md verify` compares a decoded
@@ -274,6 +280,9 @@ fn encode_payload_inner(d: &Descriptor, admission: Admission) -> Result<(Vec<u8>
             total_bits,
             crate::decode::DecodeOpts::partial(),
         )?;
+        // Last, so every older refusal keeps its own error.
+        crate::policy_shape::policy_type_check(d)
+            .map_err(|reason| Error::NotMiniscript { reason })?;
     }
     Ok((bytes, total_bits))
 }
@@ -327,7 +336,7 @@ pub fn strip_display_separators(s: &str) -> String {
 ///
 /// ```compile_fail
 /// #![deny(deprecated)]
-/// let _ = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
+/// let g = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
 /// ```
 #[deprecated(
     note = "display grouping is whitespace-only across the constellation; use render_grouped(s, group_size, ' ')"

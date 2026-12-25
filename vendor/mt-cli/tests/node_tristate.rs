@@ -720,6 +720,36 @@ fn timelocked_hex() -> String {
     bitcoin::consensus::encode::serialize_hex(&tx)
 }
 
+/// mt-t1-node-relative-answer: a transaction whose only lock is relative still
+/// shows the chain height a node gave.
+#[test]
+fn mt_t1_node_relative_answer_keeps_the_current_height() {
+    let mut tx: bitcoin::Transaction =
+        bitcoin::consensus::deserialize(&common::hex_to_bytes(base()["raw_hex"].as_str().unwrap()))
+            .unwrap();
+    tx.lock_time = bitcoin::absolute::LockTime::ZERO;
+    for i in &mut tx.input {
+        i.sequence = bitcoin::Sequence(0x0000_0090);
+    }
+    let s = stub("  gettxout) exit 0 ;;");
+    let f = file_with(&bitcoin::consensus::encode::serialize_hex(&tx));
+    let out = mt()
+        .args(["inspect", "--bitcoin-cli"])
+        .arg(&s.path)
+        .arg("--in")
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let o = String::from_utf8_lossy(&out.stdout).into_owned();
+    let lines: Vec<&str> = o.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| l.starts_with("LOCKTIME"))
+        .unwrap_or_else(|| panic!("no LOCKTIME row:\n{o}"));
+    assert_eq!(lines[at + 2].trim(), "current height 963832", "{o}");
+    assert!(!o.contains("NO TIMELOCK"), "{o}");
+}
+
 /// `code`: IO when the reply's `mediantime` is unusable (R9), else 0.
 fn locktime_row_with(blockchaininfo: &str, code: i32) -> String {
     let s = stub(&format!(
@@ -834,4 +864,125 @@ fn an_unanswered_own_recheck_is_not_dead() {
             assert_unanswered_inspect(&o, "an unanswered own recheck");
         }
     }
+}
+
+#[test]
+fn high_fee_after_node_answer_points_to_parent_values() {
+    let s = stub("  getindexinfo) echo '{}' ;;\n  gettxout) exit 0 ;;");
+    let (_, out, err) = run(
+        "encode",
+        &s,
+        &["--input-value", "0:100", "--input-value", "1:5"],
+    );
+    assert!(out.is_empty() && err.contains("§8.2b"), "{err}");
+    let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains("check the parent transactions"), "{err}");
+    assert!(
+        flat.contains(
+            "If they are right, mt will not encode this transaction: build one with a lower fee."
+        ),
+        "{err}"
+    );
+    assert!(!flat.contains("re-run with a node reachable"), "{err}");
+}
+
+/// mt-t1-relative-node-unchecked: with a node, a report that shows a relative
+/// lock says mt did not check it. Without a node, and without a relative lock,
+/// the row is absent.
+#[test]
+fn mt_t1_relative_node_unchecked() {
+    const ROW: &str = "mt did not check the relative lock";
+    let report = |lock_time: u32, sequence: u32, node: bool| {
+        let mut tx: bitcoin::Transaction = bitcoin::consensus::deserialize(&common::hex_to_bytes(
+            base()["raw_hex"].as_str().unwrap(),
+        ))
+        .unwrap();
+        tx.lock_time = bitcoin::absolute::LockTime::from_consensus(lock_time);
+        for i in &mut tx.input {
+            i.sequence = bitcoin::Sequence(sequence);
+        }
+        let s = stub("  gettxout) exit 0 ;;");
+        let f = file_with(&bitcoin::consensus::encode::serialize_hex(&tx));
+        let mut c = mt();
+        c.args(["inspect", "--in"]).arg(f.path());
+        if node {
+            c.arg("--bitcoin-cli").arg(&s.path);
+        } else {
+            c.arg("--offline");
+        }
+        String::from_utf8_lossy(&c.output().unwrap().stdout).into_owned()
+    };
+    for lock_time in [0, 96] {
+        let o = report(lock_time, 0x0000_0090, true);
+        assert!(o.lines().any(|l| l.trim() == ROW), "{lock_time}:\n{o}");
+        let o = report(lock_time, 0x0000_0090, false);
+        assert!(!o.contains(ROW), "{lock_time}:\n{o}");
+    }
+    let o = report(96, 0xFFFF_FFFE, true);
+    assert!(!o.contains(ROW), "{o}");
+}
+
+/// mt-witness-utxo-script-not-checked-with-node: with a node, the signature
+/// check reads the script of the coin, not the one the PSBT's `witness_utxo`
+/// claims. Here the claim is taproot and the coin is P2WSH: the one element is
+/// a witnessScript with no signature.
+#[test]
+fn mt_witness_utxo_script_not_checked_with_node() {
+    let mut ws = vec![0x61u8; 62]; // OP_NOP
+    ws.extend([0x01, 0x01]);
+    let ws = bitcoin::ScriptBuf::from(ws);
+    let real = bitcoin::ScriptBuf::new_p2wsh(&ws.wscript_hash());
+    let mut claim = vec![0x51, 0x20];
+    claim.extend([0x44u8; 32]);
+    let claim = bitcoin::ScriptBuf::from(claim);
+    let mut psbt = bitcoin::Psbt::from_unsigned_tx(bitcoin::Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vec![bitcoin::TxIn {
+            previous_output: bitcoin::OutPoint {
+                txid: "11".repeat(32).parse().unwrap(),
+                vout: 0,
+            },
+            script_sig: bitcoin::ScriptBuf::new(),
+            sequence: bitcoin::Sequence(0xFFFF_FFFD),
+            witness: bitcoin::Witness::new(),
+        }],
+        output: vec![bitcoin::TxOut {
+            value: bitcoin::Amount::from_sat(999_000),
+            script_pubkey: real.clone(),
+        }],
+    })
+    .unwrap();
+    psbt.inputs[0].witness_utxo = Some(bitcoin::TxOut {
+        value: bitcoin::Amount::from_sat(1_000_000),
+        script_pubkey: claim.clone(),
+    });
+    psbt.inputs[0].final_script_witness = Some(bitcoin::Witness::from_slice(&[ws.to_bytes()]));
+    let mut f = tempfile::NamedTempFile::new().unwrap();
+    f.write_all(&psbt.serialize()).unwrap();
+    f.flush().unwrap();
+    let encode = |script: &bitcoin::Script| {
+        let s = stub(&format!(
+            "  gettxout) echo '{{\"value\": 0.01000000, \"scriptPubKey\": {{\"hex\": \"{script:x}\"}}}}' ;;"
+        ));
+        let out = mt()
+            .args(["encode", "--bitcoin-cli"])
+            .arg(&s.path)
+            .arg("--in")
+            .arg(f.path())
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let (code, err) = encode(&claim);
+    assert_eq!(code, Some(0), "{err}");
+    let (code, err) = encode(&real);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(
+        err.contains("input 0's satisfaction carries no signature"),
+        "{err}"
+    );
 }

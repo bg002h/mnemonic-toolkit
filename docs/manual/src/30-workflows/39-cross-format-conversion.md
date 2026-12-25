@@ -132,7 +132,8 @@ mnemonic import-wallet --format bsms --blob multisig.bsms --json \
 ```
 
 The output carries the canonical `description_template` (e.g.,
-`sh(multi(2,@0/**,@1/**,@2/**))`) and `keys_info` array with the three
+`sh(multi(2,@0/**,@1/**,@2/**))`), the same text under `desc_template` (the
+name Coldcard Edge reads), and a `keys_info` array with the three
 cosigner xpubs prefixed by their `[fingerprint/path]` origin
 annotations.
 
@@ -191,9 +192,9 @@ bitcoin-cli -rpcwallet=from-specter importdescriptors \
   "$(cat core-import.json)"
 ```
 
-Specter stores its descriptor with a `<0;1>/*` multipath shape already
-(BIP-389) so the envelope-to-Core conversion is descriptor-passthrough
-— no rewriting required. Specter's `blockheight` field is preserved in
+A Specter file states the receive chain `/0/*` alone; `import-wallet` reads it as
+`/<0;1>/*`, with the change chain that Specter adds, and says so on stderr.
+Specter's `blockheight` field is preserved in
 the envelope's `bundle.import_provenance.specter` but is NOT lifted
 into the Bitcoin Core JSON (Bitcoin Core uses its own `timestamp` field
 which is wallet-state, dropped on import-wallet round-trip per the
@@ -213,7 +214,7 @@ mnemonic import-wallet --format coldcard \
 ```
 
 The resulting `policy.json` carries the canonical `description_template`
-(`wpkh(@0/**)`) plus a single-element `keys_info` array
+(`wpkh(@0/**)`), the same text under `desc_template`, plus a single-element `keys_info` array
 (`[b8688df1/84'/0'/0']xpub6FQya7zGhR9...`). Companion apps that
 understand BIP-388 (BitBox02 firmware, hardware-wallet vendors'
 companion software, etc.) load this format directly.

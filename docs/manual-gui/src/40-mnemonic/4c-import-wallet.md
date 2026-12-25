@@ -25,7 +25,7 @@ pointer.
 
 - [`--blob`](#mnemonic-import-wallet-blob) — path to the third-party wallet blob (required; `-` reads stdin)
 - [`--format`](#mnemonic-import-wallet-format) — format override (9 values); auto-detected via sniff if absent
-- [`--select-descriptor`](#mnemonic-import-wallet-select-descriptor) — multi-descriptor selector for Bitcoin Core blobs
+- [`--select-descriptor`](#mnemonic-import-wallet-select-descriptor) — which wallet of a file with several
 - [`--ms1`](#mnemonic-import-wallet-ms1) — repeating seed-overlay flag (positional cosigner-index)
 - [`--slot`](#mnemonic-import-wallet-slot) — per-slot seed-overlay flag (`@N.phrase=<value>` form only)
 - [`--json`](#mnemonic-import-wallet-json) — emit JSON envelope on stdout instead of engraving cards
@@ -148,15 +148,18 @@ complex, use the original descriptor in the descriptor format.
 
 ### `specter` {#mnemonic-import-wallet-format-specter}
 
-Specter Desktop export. Watch-only.
+Specter Desktop export. Watch-only. The file states the receive chain
+`/0/*` alone; it is read as `/<0;1>/*`, with the change chain that Specter
+adds itself, and a `note:` says so.
 
 ## `--select-descriptor` {#mnemonic-import-wallet-select-descriptor}
 
-Multi-descriptor selector. Applies to Bitcoin Core blobs only;
-BSMS blobs coerce non-default values to `all` with a stderr NOTICE.
+Which wallet of a file with several. Applies to Bitcoin Core blobs and
+to Coldcard files; BSMS blobs coerce non-default values to `all` with a
+stderr NOTICE.
 At v0.49.0 the schema kind is free-form `Text` (default `all`), not
 an enumerated dropdown — the toolkit accepts the union of an integer
-index and three named tags, which does not fit a fixed dropdown, so
+index and the named tags, which does not fit a fixed dropdown, so
 the GUI renders a single text field and CLI-side validation rejects
 out-of-union values:
 
@@ -170,12 +173,15 @@ out-of-union values:
 - `active-change` — filter to entries with
   `active: true, internal: true` (Core's internal / change chain).
   Same multi/zero handling.
+- `bip44`, `bip49`, `bip84`, `bip86` — the wallet of that address type
+  in a Coldcard file. A Coldcard file with more than one is refused
+  (exit 2) until one is named; the refusal lists each with its path and
+  first address.
 
 The GUI renders this flag as a free-form text input, empty on
 load, with `all` shown as dimmed placeholder (hint) text — leave
 it empty to accept the default; typing replaces the hint. The
-user types one of the named tags (`all`, `active-receive`,
-`active-change`) or an integer N. CLI-side validation rejects
+user types one of the named tags or an integer N. CLI-side validation rejects
 invalid values with a clear error in the output pane.
 
 ## `--ms1` {#mnemonic-import-wallet-ms1}

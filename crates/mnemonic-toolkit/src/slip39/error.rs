@@ -86,6 +86,11 @@ pub enum Slip39Error {
     /// `needed` (= member_threshold), got `got`.
     InsufficientShares { group_idx: u8, needed: u8, got: u8 },
 
+    /// More shares than SLIP-0039 allows ("their count MUST be equal" to the
+    /// threshold), with a complete set among them: `keep` (0-based positions
+    /// within the combine input) is such a set.
+    TooManyShares { keep: Vec<usize> },
+
     /// Two shares in the same group share the same member_index
     /// (which would either be a duplicate or a Shamir-incompatible
     /// collision on the x-coordinate).
@@ -190,6 +195,9 @@ impl std::fmt::Display for Slip39Error {
                 f,
                 "slip39: insufficient shares for group {group_idx}: need {needed}, got {got}"
             ),
+            Self::TooManyShares { keep } => {
+                write!(f, "slip39: too many shares: {} are needed", keep.len())
+            }
             Self::DuplicateMemberIndex {
                 group_idx,
                 member_idx,

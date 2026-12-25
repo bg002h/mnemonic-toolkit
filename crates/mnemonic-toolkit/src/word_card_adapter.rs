@@ -98,12 +98,14 @@ pub fn mk1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitErro
 /// Lift an `md1` card (one string of either form, or a chunk set) to its canonical
 /// Word-Card payload.
 ///
-/// Reuses `cmd::restore::reassemble_any_form` → `Descriptor::canonical_payload_bytes`, which returns the bit-precise
+/// Reuses `cmd::restore::reassemble_any_form` → `md_codec::encode_payload_unadmitted` (the
+/// card exists; none of md-codec's rules for new cards runs), which returns the bit-precise
 /// `(bytes, total_bits)`. `payload_bits` carries the EXACT `total_bits`
 /// (load-bearing — see module doc) and `kind = SourceKind::Md1Descriptor`.
 pub fn md1_to_canonical(chunks: &[&str]) -> Result<CanonicalPayload, ToolkitError> {
     let desc = crate::cmd::restore::reassemble_any_form(chunks).map_err(ToolkitError::from)?;
-    let (bytes, total_bits) = desc.canonical_payload_bytes().map_err(ToolkitError::from)?;
+    let (bytes, total_bits) =
+        md_codec::encode_payload_unadmitted(&desc).map_err(ToolkitError::from)?;
     Ok(CanonicalPayload {
         kind: SourceKind::Md1Descriptor,
         bytes,
@@ -192,7 +194,7 @@ pub fn canonical_to_recovered(
             // `chunk_set_id` is a hash of the descriptor — NOT a CSPRNG, unlike
             // mk1). `encode_md1_string` would refuse a descriptor whose payload
             // exceeds one codex32 string (the common multi-chunk md1 case).
-            let md1 = md_codec::split(&descriptor).map_err(ToolkitError::from)?;
+            let md1 = md_codec::chunk::split_unadmitted(&descriptor).map_err(ToolkitError::from)?;
             Ok(RecoveredCard::Md1 { descriptor, md1 })
         }
     }

@@ -68,6 +68,7 @@ fn mk1_flags(v: &Value) -> Vec<String> {
 /// against the SAME produced cards — the standard positive round-trip
 /// oracle (mirrors `cli_descriptor_concrete.rs`).
 fn bundle_then_verify_round_trip(desc: &str) {
+    let desc = &crate::key_at_path::keys_at_their_paths(desc, "");
     let produced = bin()
         .args([
             "bundle",
@@ -154,7 +155,8 @@ fn verify_bundle_concrete_no_derivation_false_pass_closed() {
     // build the SAME wallet's card via the ranged `/*` spelling — this is
     // the IDENTICAL card the pre-fix silent-ranging bug would have produced
     // from the non-ranged spelling (md1 always wildcards the use-site).
-    let ranged_desc = format!("wpkh([{FP_A}/84'/0'/0']{XPUB_A}/*)");
+    let a = crate::key_at_path::key_at(XPUB_A, "84'/0'/0'");
+    let ranged_desc = format!("wpkh([{FP_A}/84'/0'/0']{a}/*)");
     let produced = bin()
         .args([
             "bundle",
@@ -168,7 +170,7 @@ fn verify_bundle_concrete_no_derivation_false_pass_closed() {
         .success();
     let v: Value = serde_json::from_slice(&produced.get_output().stdout).unwrap();
 
-    let non_ranged_desc = format!("wpkh([{FP_A}/84'/0'/0']{XPUB_A})");
+    let non_ranged_desc = format!("wpkh([{FP_A}/84'/0'/0']{a})");
     let mut args: Vec<String> = vec![
         "verify-bundle".into(),
         "--descriptor".into(),

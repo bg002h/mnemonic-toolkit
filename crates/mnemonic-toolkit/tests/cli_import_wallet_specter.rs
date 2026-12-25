@@ -32,21 +32,12 @@ fn run_import(args: &[&str]) -> assert_cmd::assert::Assert {
 
 /// Compute BIP-380 checksum for a descriptor body (no trailing `#xxx`) — the
 /// Specter parser validates the checksum BEFORE the `@N`-substitution pipeline,
-/// so an inline `/0/*` reject blob must carry a valid checksum to reach the
-/// residue floor rather than tripping the checksum validator first.
+/// so an inline blob must carry a valid checksum to get past the checksum
+/// validator.
 fn checksum(desc_without_hash: &str) -> String {
     let mut eng = ChecksumEngine::new();
     eng.input(desc_without_hash).expect("ascii-only");
     eng.checksum()
-}
-
-/// Run `import-wallet --format specter --blob -` with a stdin-piped blob.
-fn run_specter_stdin(blob: &str) -> assert_cmd::assert::Assert {
-    Command::cargo_bin("mnemonic")
-        .unwrap()
-        .args(["import-wallet", "--blob", "-", "--format", "specter"])
-        .write_stdin(blob.to_string())
-        .assert()
 }
 
 // ============================================================================
@@ -446,43 +437,144 @@ fn specter_select_descriptor_non_all_emits_notice_and_coerces() {
 }
 
 // ============================================================================
-// Cycle A residue-reject floor — Specter receive-only `/0/*` (M-1 item 3)
+// Specter's receive-only descriptor
 // ============================================================================
 
-/// Specter's common shared "Export Wallet" `account_map` QR/JSON carries a
-/// RECEIVE-ONLY `/0/*` descriptor (no change branch — verified vs
-/// specter-desktop v2.1.10; SPEC_cycleA_descriptor_use_site_collapse.md §6).
-/// That fixed use-site step is un-representable in md1, so the Specter surface
-/// now hard-rejects it at the shared residue-reject floor
-/// (`concrete_keys_to_placeholders` → `parse_descriptor`, specter.rs step 3b)
-/// — exit 2, scoped `import-wallet: specter:` message with the multipath
-/// remedy. Born-green (the lexer already rejects). The blob carries a valid
-/// BIP-380 checksum so the reject fires at the residue floor, not the
-/// checksum validator.
-#[test]
-fn specter_receive_only_fixed_step_rejected_with_multipath_remedy() {
-    let body = "wpkh([5436d724/84'/0'/0']xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9/0/*)";
+const SINGLE: &str = "[5436d724/84'/0'/0']xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9";
+const READ_AS: &str = "is read as /<0;1>/*";
+
+/// A Specter wallet file with the descriptor `body` and its checksum.
+fn blob_of(body: &str) -> String {
     let cs = checksum(body);
-    let blob = format!(
+    format!(
         "{{\n  \"label\": \"Daily\",\n  \"blockheight\": 800000,\n  \"descriptor\": \"{body}#{cs}\",\n  \"devices\": [{{\"type\": \"coldcard\", \"label\": \"primary\"}}]\n}}\n"
-    );
-    let assertion = run_specter_stdin(&blob).failure();
-    let stderr = String::from_utf8(assertion.get_output().stderr.clone()).unwrap();
-    let code = assertion.get_output().status.code().unwrap_or(-1);
-    assert_eq!(
-        code, 2,
-        "Specter receive-only `/0/*` must reject exit 2; stderr: {stderr}"
-    );
-    assert!(
-        stderr.contains("specter"),
-        "reject must be scoped to the specter surface; stderr: {stderr}"
-    );
-    assert!(
-        stderr.contains("multipath") && stderr.contains("<a;b>"),
-        "expected the multipath `/<a;b>/*` remedy pointer; stderr: {stderr}"
-    );
-    assert!(
-        stderr.contains("/0/*"),
-        "reject must name the offending fixed-step residue; stderr: {stderr}"
-    );
+    )
+}
+
+/// `import-wallet --json` on `blob`: exit code, the bundle, stderr.
+fn import_json(format: &[&str], blob: &str) -> (i32, serde_json::Value, String) {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--blob", "-", "--json"])
+        .args(format)
+        .write_stdin(blob.to_string())
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap_or_default();
+    (
+        o.status.code().unwrap(),
+        v[0]["bundle"].clone(),
+        String::from_utf8(o.stderr).unwrap(),
+    )
+}
+
+/// Specter writes and reads the receive chain alone, `/0/*`, and adds the change
+/// chain `/1/*` itself. It was refused for the step that md1 cannot hold; ruled
+/// 2026-12-24: read as `/<0;1>/*`, for this format only, and one line says so.
+#[test]
+fn specter_receive_only_descriptor_is_read_with_its_change_chain() {
+    let (code, want, err) = import_json(&[], &blob_of(&format!("wpkh({SINGLE}/<0;1>/*)")));
+    assert_eq!(code, 0, "{err}");
+    assert!(!err.contains(READ_AS), "{err}");
+    for format in [&[][..], &["--format", "specter"][..]] {
+        let (code, got, err) = import_json(format, &blob_of(&format!("wpkh({SINGLE}/0/*)")));
+        assert_eq!(code, 0, "{err}");
+        for field in ["descriptor", "md1", "mk1"] {
+            assert!(!got[field].is_null(), "{field}");
+            assert_eq!(got[field], want[field], "{field}");
+        }
+        assert_eq!(err.matches(READ_AS).count(), 1, "{err}");
+    }
+}
+
+/// What `export-wallet --format specter` writes for a multisig comes back as the
+/// wallet it was written from.
+#[test]
+fn a_specter_multisig_export_is_read_back() {
+    let file = fixture_path("specter-multisig-2of3-p2wsh-sortedmulti.json");
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let typed = v["descriptor"].as_str().unwrap().split('#').next().unwrap();
+    assert_eq!(typed.matches("/<0;1>/*").count(), 3, "{typed}");
+    let (code, want, err) = import_json(&[], &blob_of(typed));
+    assert_eq!(code, 0, "{err}");
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["export-wallet", "--format", "specter"])
+        .args(["--network", "mainnet", "--wallet-name", "Vault"])
+        .args(["--descriptor", typed, "--out", "-"])
+        .output()
+        .unwrap();
+    let export = String::from_utf8(o.stdout).unwrap();
+    assert_eq!(export.matches("/0/*").count(), 3, "{export}");
+    let (code, got, err) = import_json(&[], &export);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(got["descriptor"], want["descriptor"]);
+    assert_eq!(err.matches(READ_AS).count(), 1, "{err}");
+}
+
+/// The fixture's 2-of-3 with a tail for each key; the second key is a `Zpub`,
+/// one of the ten prefixes the pipeline takes.
+fn mixed_prefixes(tails: [&str; 3]) -> String {
+    let file = fixture_path("specter-multisig-2of3-p2wsh-sortedmulti.json");
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let body = v["descriptor"].as_str().unwrap().split('#').next().unwrap();
+    let parts: Vec<&str> = body.split("/<0;1>/*").collect();
+    assert_eq!(parts.len(), 4, "{body}");
+    let at = parts[1].find("xpub").unwrap();
+    let mut raw = bitcoin::base58::decode_check(&parts[1][at..]).unwrap();
+    raw[..4].copy_from_slice(&[0x02, 0xaa, 0x7e, 0xd3]);
+    let zpub = bitcoin::base58::encode_check(&raw);
+    assert!(zpub.starts_with("Zpub"));
+    let [a, b, c] = tails;
+    let (origin, last, end) = (&parts[1][..at], parts[2], parts[3]);
+    format!("{}{a}{origin}{zpub}{b}{last}{c}{end}", parts[0])
+}
+
+/// Every key counts, whatever its prefix: a file is read with both chains when
+/// all its keys are at `/0/*`, and never in part.
+#[test]
+fn specter_keys_of_other_prefixes_count_too() {
+    let both = ["/<0;1>/*"; 3];
+    let (code, want, err) = import_json(&[], &blob_of(&mixed_prefixes(both)));
+    assert_eq!(code, 0, "{err}");
+    let (code, got, err) = import_json(&[], &blob_of(&mixed_prefixes(["/0/*"; 3])));
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(got["descriptor"], want["descriptor"]);
+    assert_eq!(got["md1"], want["md1"]);
+    assert_eq!(err.matches(READ_AS).count(), 1, "{err}");
+    for tails in [
+        ["/0/*", "/<0;1>/*", "/0/*"],
+        ["/0/*", "/1/*", "/0/*"],
+        ["/0/*", "/*", "/0/*"],
+        ["/0/*", "", "/0/*"],
+        ["/1/*", "/0/*", "/0/*"],
+    ] {
+        let (code, _, err) = import_json(&[], &blob_of(&mixed_prefixes(tails)));
+        assert_eq!(code, 2, "{tails:?}: {err}");
+        assert!(!err.contains(READ_AS), "{tails:?}: {err}");
+    }
+}
+
+/// Every other ending is taken as written, and so refused as before; so is
+/// `/0/*` in a file of another format.
+#[test]
+fn only_a_specter_receive_chain_is_read_that_way() {
+    let mixed = format!("wsh(multi(2,{SINGLE}/0/*,{SINGLE}/<0;1>/*))");
+    let bodies = [
+        format!("wpkh({SINGLE}/1/*)"),
+        format!("wpkh({SINGLE}/5/0/*)"),
+        format!("wpkh({SINGLE}/0/*h)"),
+        mixed,
+    ];
+    for body in &bodies {
+        let (code, _, err) = import_json(&[], &blob_of(body));
+        assert_eq!(code, 2, "{body}: {err}");
+        assert!(!err.contains(READ_AS), "{body}: {err}");
+    }
+    let plain = format!("wpkh({SINGLE}/0/*)");
+    let (code, _, err) = import_json(&["--format", "descriptor"], &plain);
+    assert_eq!(code, 2, "{err}");
+    assert!(!err.contains(READ_AS), "{err}");
 }

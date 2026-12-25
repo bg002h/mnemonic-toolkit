@@ -149,37 +149,62 @@ pub struct VerifyBundleJson {
 
 /// SPEC §5.7 verify-bundle check entry. v0.4.3 Phase P.0: shape corrected
 /// from `result: &'static str` (v0.4.1 J.1 long-standing drift) to
-/// `passed: bool` per SPEC §5.7. Skipped checks use
-/// `passed: true + decode_error: Some("skipped: <reason>")` per SPEC's
-/// hybrid-mode treatment.
+/// `passed: bool` per SPEC §5.7. A check that did not run has
+/// `passed: true + decode_error: Some("skipped: <reason>")` here, so that it
+/// leaves the verdict alone; what a reader sees of it, `"passed": null` and
+/// `not checked`, is never a pass ([`VerifyCheck::status`]).
 ///
 /// Forensic fields (gained at v0.4.1 Phase J.1) are populated on
-/// `passed: false` checks. `#[serde(skip_serializing_if = "Option::is_none")]`
-/// keeps the JSON envelope clean — forensic fields are omitted entirely
-/// for passing checks.
-#[derive(Debug, Clone, Serialize)]
+/// `passed: false` checks and omitted from the JSON otherwise.
+#[derive(Debug, Clone)]
 pub struct VerifyCheck {
     pub name: String,
     pub passed: bool,
     pub detail: String,
     /// Expected encoded string (for string-mismatch checks); omitted otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub expected: Option<String>,
     /// Actual encoded string (for string-mismatch checks); omitted otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub actual: Option<String>,
     /// First UTF-8 byte position where expected and actual differ.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub diff_byte_offset: Option<usize>,
     /// Decode-error message text for decode-failure checks.
     /// Also used for skipped checks: `Some("skipped: <reason>")`.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub decode_error: Option<String>,
     /// What a FAILED row says, for the exit status (exit-code spec §3, §7f;
     /// review M4): set at every row, never read from the row's name. Not
     /// serialized.
-    #[serde(skip)]
     pub failure: FailClass,
+}
+
+impl Serialize for VerifyCheck {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Row<'a> {
+            name: &'a str,
+            passed: Option<bool>,
+            status: &'static str,
+            detail: &'a str,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            expected: Option<&'a str>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            actual: Option<&'a str>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            diff_byte_offset: Option<usize>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            decode_error: Option<&'a str>,
+        }
+        Row {
+            name: &self.name,
+            passed: self.answer(),
+            status: self.status(),
+            detail: &self.detail,
+            expected: self.expected.as_deref(),
+            actual: self.actual.as_deref(),
+            diff_byte_offset: self.diff_byte_offset,
+            decode_error: self.decode_error.as_deref(),
+        }
+        .serialize(serializer)
+    }
 }
 
 /// The class a failed [`VerifyCheck`] row contributes to `verify-bundle`'s
@@ -213,6 +238,56 @@ impl Default for VerifyCheck {
 }
 
 impl VerifyCheck {
+    /// Whether the check did not run: nothing was compared.
+    fn is_skipped(&self) -> bool {
+        let reason = self.decode_error.as_deref().unwrap_or_default();
+        self.passed && reason.starts_with("skipped: ")
+    }
+
+    /// What the check answered: nothing when it did not run.
+    fn answer(&self) -> Option<bool> {
+        (!self.is_skipped()).then_some(self.passed)
+    }
+
+    /// The row in the JSON of the template modes, which leaves the compared
+    /// strings out.
+    pub fn short_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "name": self.name,
+            "passed": self.answer(),
+            "status": self.status(),
+            "detail": self.detail,
+        })
+    }
+
+    /// `ok`, `fail`, or `not checked` for a check that did not run.
+    pub fn status(&self) -> &'static str {
+        match (self.is_skipped(), self.passed) {
+            (true, _) => "not checked",
+            (false, true) => "ok",
+            (false, false) => "fail",
+        }
+    }
+
+    /// The row as one line of text.
+    pub fn line(&self) -> String {
+        let detail = self.detail.strip_prefix("skipped: ");
+        match (self.is_skipped(), detail.unwrap_or(&self.detail)) {
+            (true, why) => format!("{}: not checked: {why}", self.name),
+            (false, "") => format!("{}: {}", self.name, self.status()),
+            (false, _) => format!("{}: {} {}", self.name, self.status(), self.detail),
+        }
+    }
+
+    /// The row as one line of the template modes, with a mark.
+    pub fn marked_line(&self) -> String {
+        match self.status() {
+            "ok" => format!("✓ {}: {}", self.name, self.detail),
+            "fail" => format!("✗ {}: {}", self.name, self.detail),
+            _ => format!("- {}", self.line()),
+        }
+    }
+
     /// First UTF-8 byte position where `a` and `b` differ; `min(len_a, len_b)`
     /// for length-mismatch (one is a prefix of the other).
     pub fn diff_offset(a: &str, b: &str) -> usize {

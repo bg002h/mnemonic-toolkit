@@ -1062,7 +1062,8 @@ fn core_fixture_file_explicit_active_false_parses() {
 /// the parse-time pre-pass, restoring standard Bitcoin Core `listdescriptors`
 /// import. Was (Cycle A v0.76.0, pre-merge): exit-2 reject at entry 0 with
 /// the hand-combine-then-`--format descriptor` workaround message. The
-/// fixture file itself is KEPT UNCHANGED — it is both the canonical
+/// fixture file itself is KEPT (its key lies at the path it states since
+/// 2026-12-24) — it is both the canonical
 /// legacy-split shape this cell now proves auto-recombines AND the fixture
 /// the pair-merge FOLLOWUP always intended to consume.
 #[test]
@@ -1399,8 +1400,9 @@ fn core_receive_change_distinct_keys_must_not_merge() {
 /// `verify-bundle` PASSES on the merged output.
 #[test]
 fn core_merged_pair_addresses_match_original_split() {
-    let orig_recv = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{MAINNET_XPUB_A}/0/*)");
-    let orig_chg = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{MAINNET_XPUB_A}/1/*)");
+    let a = crate::key_at_path::key_at(MAINNET_XPUB_A, "84'/0'/0'");
+    let orig_recv = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{a}/0/*)");
+    let orig_chg = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{a}/1/*)");
     let expected_recv = derive_addresses(&orig_recv, 3, bitcoin::Network::Bitcoin);
     let expected_chg = derive_addresses(&orig_chg, 3, bitcoin::Network::Bitcoin);
 
@@ -1609,6 +1611,8 @@ fn core_multisig_receive_change_pair_merges() {
     let orig_chg = format!(
         "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/1/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/1/*,[{MAINNET_FP_C}/48'/0'/0'/2']{MAINNET_XPUB_C}/1/*))"
     );
+    let orig_recv = crate::key_at_path::keys_at_their_paths(&orig_recv, "");
+    let orig_chg = crate::key_at_path::keys_at_their_paths(&orig_chg, "");
     let expected_recv = derive_addresses(&orig_recv, 3, bitcoin::Network::Bitcoin);
     let expected_chg = derive_addresses(&orig_chg, 3, bitcoin::Network::Bitcoin);
 

@@ -2,6 +2,7 @@
 //! so it FAILS on unmodified code when the reported bug is real.
 //! Hunt report: design/agent-reports/bughunt-2026-10-31-md.md.
 
+#[cfg(feature = "derive")]
 use bitcoin::Network;
 use md_codec::bitstream::{BitReader, BitWriter};
 use md_codec::encode::Descriptor;
@@ -10,7 +11,9 @@ use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::tag::Tag;
 use md_codec::tlv::TlvSection;
 use md_codec::tree::{Body, Node};
-use md_codec::use_site_path::{Alternative, UseSitePath};
+#[cfg(feature = "derive")]
+use md_codec::use_site_path::Alternative;
+use md_codec::use_site_path::UseSitePath;
 
 fn shared_path() -> PathDeclPaths {
     PathDeclPaths::Shared(OriginPath {
@@ -94,6 +97,7 @@ fn bughunt_md_02_thresh_older_truncation_checked() {
 
 /// A valid 65-byte Pubkeys TLV payload: a chain code of 0x01 bytes followed by
 /// the secp256k1 generator G in compressed form.
+#[cfg(feature = "derive")]
 fn pubkey_bytes() -> [u8; 65] {
     let mut out = [1u8; 65];
     let g =
@@ -104,6 +108,7 @@ fn pubkey_bytes() -> [u8; 65] {
 
 /// wpkh(@0) carrying a pubkey for @0, with the given origin path and
 /// use-site multipath.
+#[cfg(feature = "derive")]
 fn wpkh_with_key(origin: OriginPath, alts: Vec<Alternative>) -> Descriptor {
     let mut tlv = TlvSection::new_empty();
     tlv.pubkeys = Some(vec![(0, pubkey_bytes())]);
@@ -124,6 +129,7 @@ fn wpkh_with_key(origin: OriginPath, alts: Vec<Alternative>) -> Descriptor {
 
 /// Every public entry that builds a miniscript descriptor or an address
 /// returns `want` for `d`.
+#[cfg(feature = "derive")]
 fn assert_all_entries_refuse(d: &Descriptor, want: impl Fn() -> Error) {
     assert_eq!(
         md_codec::to_miniscript::to_miniscript_descriptor(d, 0).map(|x| x.to_string()),
@@ -148,6 +154,7 @@ fn assert_all_entries_refuse(d: &Descriptor, want: impl Fn() -> Error) {
 /// as an md1 varint, BIP mediawiki:459) must be refused with VarintOverflow,
 /// not silently turned into another child number. Chain 0 selects the 2^31
 /// alternative.
+#[cfg(feature = "derive")]
 #[test]
 fn bughunt_md_04b_codec_to_miniscript_alt_2_31_varint_overflow() {
     let d = wpkh_with_key(
@@ -186,6 +193,7 @@ fn bughunt_md_04b_codec_to_miniscript_alt_2_31_varint_overflow() {
 /// #4 codec half, origin side (ruling R-4: "any origin ... value"). An
 /// origin component of 2^31 (hardened flag set) must be refused with
 /// VarintOverflow, not silently turned into another child number.
+#[cfg(feature = "derive")]
 #[test]
 fn bughunt_md_04c_codec_to_miniscript_origin_2_31_varint_overflow() {
     let d = wpkh_with_key(
@@ -221,6 +229,7 @@ fn bughunt_md_04c_codec_to_miniscript_origin_2_31_varint_overflow() {
 /// selects alt 0, so the alt of 2^29 that overflows is not the selected one:
 /// every entry still refuses it with VarintOverflow. Control: 2^29 - 1 in the
 /// same place derives on every entry.
+#[cfg(feature = "derive")]
 #[test]
 fn bughunt_md_04f_codec_unselected_alt_above_2_29_varint_overflow() {
     let origin = || OriginPath {

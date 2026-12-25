@@ -12,7 +12,8 @@
 //! Top-of-blob lines (UTF-8; CRLF normalized to LF) contain ALL of:
 //! - `Name:` line-prefix
 //! - `Policy:` line-prefix
-//! - `Format:` line-prefix
+//! - `Format:` line-prefix, or a cosigner line `<8 hex>: <key>` (Coldcard
+//!   writes no `Format:` line for a P2SH wallet)
 //!
 //! Any leading `# …` comment lines and blank lines are tolerated. The
 //! `XFP:` header line is OPTIONAL (firmware-variance). Sniff scans the
@@ -63,6 +64,7 @@
 //! the SPEC §11.4.1 truth table; the WARNING stderr message is emitted
 //! during `parse` (not `sniff`).
 
+use super::roundtrip::shown_text;
 use super::{
     pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
     ParsedImport, WalletFormatParser,
@@ -72,8 +74,10 @@ use crate::parse_descriptor;
 use crate::synthesize::{xpub_to_65, ResolvedSlot};
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 use miniscript::descriptor::checksum::Engine as ChecksumEngine;
+use regex::Regex;
 use std::io::Write;
 use std::str::FromStr;
+use std::sync::OnceLock;
 
 pub(crate) struct ColdcardMultisigParser;
 
@@ -108,10 +112,12 @@ pub(crate) struct ColdcardMultisigSourceMetadata {
     /// the two disagreed (WARNING surfaced via stderr). `false` for the
     /// silent-match row and for rows where `xfp_was_blob_supplied=false`.
     pub(crate) xfp_header_disagreed: bool,
-    /// Future-proof: parser-encountered field names that were NOT consumed
-    /// into typed metadata fields. Currently empty (header schema is
-    /// closed); reserved for forward-compat with firmware extensions.
+    /// Always empty: a line the parser does not know stops the import. Kept
+    /// for the `--json` envelope's shape.
     pub(crate) dropped_fields: Vec<String>,
+    /// `false` when the file says `Sorted: False` (Jade): the script is
+    /// `multi(...)` in the file's key order.
+    pub(crate) sorted: bool,
 }
 
 /// SPEC §11.4 — K-of-N policy as parsed from the `Policy:` header line.
@@ -148,8 +154,12 @@ impl WalletFormatParser for ColdcardMultisigParser {
         let header_lines: Vec<&str> = normalized.lines().take(20).collect();
         let has_name = header_lines.iter().any(|l| line_key(l) == Some("Name"));
         let has_policy = header_lines.iter().any(|l| line_key(l) == Some("Policy"));
-        let has_format = header_lines.iter().any(|l| line_key(l) == Some("Format"));
-        has_name && has_policy && has_format
+        // Coldcard writes no `Format:` line for a P2SH wallet; its cosigner
+        // lines (`<8 hex>: <key>`) tell the file apart then.
+        let has_format_or_key = header_lines.iter().any(|l| {
+            line_key(l).is_some_and(|k| k == "Format" || (is_xfp_hex(k) && l.contains("pub")))
+        });
+        has_name && has_policy && has_format_or_key
     }
 
     fn parse(blob: &[u8], stderr: &mut dyn Write) -> Result<Vec<ParsedImport>, ToolkitError> {
@@ -183,7 +193,8 @@ pub(super) fn parse_text(
 
     // Single-pass header + body walk. Classify each line into one of:
     //   - blank line (skip)
-    //   - comment line `# ...` (skip)
+    //   - `# derivation: m/...` (BlueWallet: the next cosigner's own path)
+    //   - any other comment line `# ...` (skip)
     //   - `XFP: <hex>` (optional master fingerprint header)
     //   - `Name: <value>` (wallet name)
     //   - `Policy: <K> of <N>` or `<K>-of-<N>` (multisig policy)
@@ -191,7 +202,8 @@ pub(super) fn parse_text(
     //   - `Format: <P2WSH | P2SH-P2WSH | P2SH>` (script-type)
     //   - `<XFP_hex>: <xpub>` (cosigner entry — shared-derivation shape)
     //   - bare `<xpub>` (cosigner entry — per-cosigner shape)
-    //   - anything else (unrecognized → preserve in dropped_fields for diagnostics)
+    //   - `Sorted: True | False` (Jade: the key order)
+    //   - anything else → refused by name (it could state another wallet)
     let mut name: Option<String> = None;
     let mut policy: Option<PolicyKOfN> = None;
     let mut script_format: Option<ColdcardMsFormat> = None;
@@ -200,7 +212,6 @@ pub(super) fn parse_text(
     // block. For per-cosigner shape: the path immediately precedes each xpub.
     let mut shared_derivation: Option<String> = None;
     let mut cosigners_raw: Vec<RawCosigner> = Vec::new();
-    let mut dropped_fields: Vec<String> = Vec::new();
 
     // Per-cosigner-shape staging: when we see a `Derivation:` AFTER a
     // cosigner has been recorded (or AFTER `Format:` when no cosigner yet),
@@ -217,12 +228,29 @@ pub(super) fn parse_text(
     let mut first_policy_line: Option<usize> = None;
     let mut first_format_line: Option<usize> = None;
     let mut first_xfp_line: Option<usize> = None;
+    let mut first_sorted_line: Option<usize> = None;
+    // Jade's `Sorted:` line; a file without one is sorted (BIP-67).
+    let mut sorted = true;
 
     for (line_idx, raw_line) in normalized.lines().enumerate() {
         let line_no = line_idx + 1; // 1-based for user-facing errors.
         let trimmed = raw_line.trim();
+        // BlueWallet states a cosigner's own path in a comment; it counts for
+        // the next cosigner alone, the others keep the `Derivation:` line's.
+        if let Some(path) = bluewallet_derivation(trimmed) {
+            pending_derivation_line = line_no;
+            pending_per_cosigner_path = Some(path.to_string());
+            continue;
+        }
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
+        }
+        // Before any refusal below can repeat the line.
+        if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(trimmed) {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: coldcard-multisig: parse error: line {line_no} holds a private key \
+                 (it is not repeated here); a setup file holds public keys only"
+            )));
         }
 
         if let Some(key) = line_key(raw_line) {
@@ -239,6 +267,7 @@ pub(super) fn parse_text(
                 ("Policy", &mut first_policy_line),
                 ("Format", &mut first_format_line),
                 ("XFP", &mut first_xfp_line),
+                ("Sorted", &mut first_sorted_line),
             ]
             .into_iter()
             .find(|(canon, _)| key.eq_ignore_ascii_case(canon));
@@ -252,17 +281,23 @@ pub(super) fn parse_text(
                 }
                 *first = Some(line_no);
             }
-            // Rule C: a case-variant `Derivation` key is refused (Coldcard
-            // lowercases labels and would read it as a path line).
-            if key != "Derivation" && key.eq_ignore_ascii_case("Derivation") {
+            // Rule C: a case-variant header is refused (Coldcard and Jade read
+            // labels in any case, so passing it over would drop what it says).
+            // `Sorted` and `BlindingKey` are read in any case, as Jade does.
+            if let Some(canon) = ["Derivation", "Name", "Policy", "Format", "XFP"]
+                .into_iter()
+                .find(|canon| key != *canon && key.eq_ignore_ascii_case(canon))
+            {
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-                     `{key}:` must be spelled `Derivation:`"
+                     `{key}:` must be spelled `{canon}:`"
                 )));
             }
             match key {
                 "Name" => {
-                    name = Some(value);
+                    // Free text: read whatever it says, but never shown when
+                    // it is a seed phrase or a private key.
+                    name = Some(shown_text(&value).to_string());
                 }
                 "Policy" => {
                     policy = Some(parse_policy(&value, line_no)?);
@@ -317,8 +352,53 @@ pub(super) fn parse_text(
                             .or_else(|| current_derivation.clone()),
                     });
                 }
+                // Jade writes `Sorted: False` for a wallet that keeps its key
+                // order (Jade 1.0.38 main/multisig.c:643), and reads true or
+                // false in any case (main/process/register_multisig.c:388).
+                k if k.eq_ignore_ascii_case("Sorted") => {
+                    sorted = if value.eq_ignore_ascii_case("true") {
+                        true
+                    } else if value.eq_ignore_ascii_case("false") {
+                        false
+                    } else {
+                        return Err(ToolkitError::ImportWalletParse(format!(
+                            "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                             `Sorted:` must be `True` or `False`"
+                        )));
+                    };
+                }
+                // Jade writes it when a blinding key was registered with the
+                // wallet; the Bitcoin wallet is the same with and without it.
+                k if k.eq_ignore_ascii_case("BlindingKey") => {
+                    writeln!(
+                        stderr,
+                        "warning: import-wallet: coldcard-multisig: line {line_no}: `BlindingKey:` is for this wallet on the Liquid network. The cards are for the Bitcoin wallet of the same keys and do not hold it; if you use the wallet on Liquid, back the blinding key up yourself"
+                    )
+                    .map_err(ToolkitError::Io)?;
+                }
+                // BlueWallet's backup of a wallet with a seed: BlueWallet has no
+                // output descriptor to offer, and the words are not repeated.
+                "seed" => {
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                         this is a BlueWallet backup with a seed. In BlueWallet, use Export \
+                         Coordination Setup and import that file"
+                    )));
+                }
+                // A line that is passed over could state another wallet. Its
+                // name is shown when it is one word, as a header's is.
                 unknown => {
-                    dropped_fields.push(unknown.to_string());
+                    let unknown = if is_one_word(unknown) {
+                        format!("`{unknown}:`")
+                    } else {
+                        "this line".to_string()
+                    };
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                         {unknown} is not known here and could change the wallet, so \
+                         nothing was made. Import the wallet's output descriptor instead \
+                         (--format descriptor)"
+                    )));
                 }
             }
         } else {
@@ -348,12 +428,24 @@ pub(super) fn parse_text(
             } else {
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-                     bare xpub `{xpub_str}` has no associated derivation path \
+                     {} has no associated derivation path \
                      (expected either a preceding `Derivation: m/...` line or a \
-                     `<XFP>: <xpub>` form per SPEC §11.4 shape variants)"
+                     `<XFP>: <xpub>` form per SPEC §11.4 shape variants)",
+                    match public_key_shown(&xpub_str) {
+                        Some(key) => format!("bare xpub `{key}`"),
+                        None => "a line that is neither a header nor a public key".into(),
+                    }
                 )));
             }
         }
+    }
+
+    // A path that no cosigner line took would be passed over.
+    if pending_per_cosigner_path.is_some() {
+        return Err(ToolkitError::ImportWalletParse(format!(
+            "import-wallet: coldcard-multisig: parse error: line {pending_derivation_line}: \
+             `Derivation:` line with no cosigner line after it"
+        )));
     }
 
     // Header completeness checks.
@@ -367,11 +459,32 @@ pub(super) fn parse_text(
             "import-wallet: coldcard-multisig: parse error: missing `Policy:` header".to_string(),
         )
     })?;
-    let script_format = script_format.ok_or_else(|| {
-        ToolkitError::ImportWalletParse(
-            "import-wallet: coldcard-multisig: parse error: missing `Format:` header".to_string(),
-        )
-    })?;
+    // Coldcard writes no `Format:` line for a P2SH wallet and reads a file
+    // without one as P2SH (firmware shared/multisig.py `render_export`,
+    // `from_simple_text`). A BIP-48 path that names a segwit script says
+    // otherwise, so that file is refused.
+    let script_format = match script_format {
+        Some(f) => f,
+        None if cosigners_raw
+            .iter()
+            .filter_map(|c| c.per_line_path.as_deref().or(shared_derivation.as_deref()))
+            .any(is_bip48_segwit_path) =>
+        {
+            return Err(ToolkitError::ImportWalletParse(
+                "import-wallet: coldcard-multisig: parse error: missing `Format:` header; \
+                 without it the wallet is P2SH, but its BIP-48 path is for a segwit wallet"
+                    .to_string(),
+            ));
+        }
+        None => {
+            writeln!(
+                stderr,
+                "notice: import-wallet: coldcard-multisig: the file has no `Format:` line; read as P2SH, as Coldcard writes and reads it"
+            )
+            .map_err(ToolkitError::Io)?;
+            ColdcardMsFormat::P2sh
+        }
+    };
 
     if cosigners_raw.len() as u8 != policy.n {
         return Err(ToolkitError::ImportWalletParse(format!(
@@ -408,10 +521,10 @@ pub(super) fn parse_text(
                      per-cosigner `Derivation:`)"
                 ))
             })?;
-        let path = DerivationPath::from_str(path_str).map_err(|e| {
+        let path = DerivationPath::from_str(path_str).map_err(|_| {
             ToolkitError::ImportWalletParse(format!(
                 "import-wallet: coldcard-multisig: parse error: cosigner {i}: \
-                 derivation path `{path_str}` parse failed: {e}"
+                 its `Derivation:` line is not a derivation path such as `m/48'/0'/0'/2'`"
             ))
         })?;
         let path_components_str = derivation_path_components(path_str);
@@ -425,7 +538,9 @@ pub(super) fn parse_text(
         // unrecoverable from a child xpub (child→parent is one-way). So the
         // depth byte of the decoded xpub is the authoritative discriminator
         // (independent of the declared `Derivation:` path).
-        let xpub_parse_result = Xpub::from_str(&raw.xpub_str);
+        // BlueWallet writes the keys with their SLIP-132 prefix.
+        let neutral = neutral_cosigner_key(i, &raw.xpub_str, script_format)?;
+        let xpub_parse_result = Xpub::from_str(&neutral);
         let computed_fp: Option<Fingerprint> =
             xpub_parse_result.as_ref().ok().map(|x| x.fingerprint());
         let computed_depth: Option<u8> = xpub_parse_result.as_ref().ok().map(|x| x.depth);
@@ -483,14 +598,9 @@ pub(super) fn parse_text(
             }
             // Row 5: no supplied XFP + no computed (xpub malformed) → hard error.
             (None, None) => {
-                let xpub_err = xpub_parse_result
-                    .as_ref()
-                    .err()
-                    .map(|e| e.to_string())
-                    .unwrap_or_else(|| "unknown".to_string());
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "coldcard-multisig: cannot compute xfp: no XFP header and xpub parse \
-                     failed: {xpub_err}"
+                     failed: cosigner {i}"
                 )));
             }
         };
@@ -502,10 +612,12 @@ pub(super) fn parse_text(
         }
 
         let xpub = xpub_parse_result.map_err(|e| {
+            let why = match public_key_shown(&raw.xpub_str) {
+                Some(key) => format!("xpub `{key}` parse failed: {e}"),
+                None => "this is not an extended public key".to_string(),
+            };
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: coldcard-multisig: parse error: cosigner {i}: \
-                 xpub `{}` parse failed: {e}",
-                raw.xpub_str,
+                "import-wallet: coldcard-multisig: parse error: cosigner {i}: {why}"
             ))
         })?;
 
@@ -521,7 +633,7 @@ pub(super) fn parse_text(
     // Synthesize the descriptor body using the `[fp/path]xpub` bracket form
     // + `/<0;1>/*` multipath suffix (SPEC §11.4 — the multipath suffix is
     // implied by the multisig context). Wrap per script_format.
-    let descriptor_body_raw = build_descriptor_body(policy.k, &resolved, script_format)?;
+    let descriptor_body_raw = build_descriptor_body(policy.k, &resolved, script_format, sorted)?;
 
     // Re-checksum via miniscript engine for canonical BIP-380 form.
     let csum = compute_bip380_checksum(&descriptor_body_raw)?;
@@ -580,7 +692,8 @@ pub(super) fn parse_text(
         script_format,
         xfp_was_blob_supplied,
         xfp_header_disagreed,
-        dropped_fields,
+        dropped_fields: Vec::new(),
+        sorted,
     };
 
     Ok(ParsedImport {
@@ -633,23 +746,19 @@ fn parse_policy(value: &str, line_no: usize) -> Result<PolicyKOfN, ToolkitError>
     if nums.len() != 2 {
         return Err(ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-             Policy `{value}` does not match `K of N` or `K-of-N` shape \
-             (got {n} numeric token(s))",
-            n = nums.len(),
+             `Policy:` does not match the `K of N` or `K-of-N` shape"
         )));
     }
-    let k: u8 = nums[0].parse().map_err(|e| {
+    let k: u8 = nums[0].parse().map_err(|_| {
         ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-             Policy K `{}` is not a u8 integer: {e}",
-            nums[0]
+             the K of `Policy:` is not a number from 0 to 255"
         ))
     })?;
-    let n: u8 = nums[1].parse().map_err(|e| {
+    let n: u8 = nums[1].parse().map_err(|_| {
         ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-             Policy N `{}` is not a u8 integer: {e}",
-            nums[1]
+             the N of `Policy:` is not a number from 0 to 255"
         ))
     })?;
     Ok(PolicyKOfN { k, n })
@@ -663,11 +772,56 @@ fn parse_script_format(value: &str, line_no: usize) -> Result<ColdcardMsFormat, 
         "P2WSH" => Ok(ColdcardMsFormat::P2wsh),
         "P2SH-P2WSH" | "P2SH_P2WSH" | "P2WSH-P2SH" => Ok(ColdcardMsFormat::P2shP2wsh),
         "P2SH" => Ok(ColdcardMsFormat::P2sh),
-        other => Err(ToolkitError::ImportWalletParse(format!(
+        _ => Err(ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-             Format `{other}` is not one of `P2WSH`, `P2SH-P2WSH`, `P2SH`"
+             `Format:` is not one of `P2WSH`, `P2SH-P2WSH`, `P2SH`"
         ))),
     }
+}
+
+/// A cosigner key in its neutral `xpub`/`tpub` form. A SLIP-132 multisig prefix
+/// (`Zpub`, `Ypub`, ...) must name the script that the file states; a
+/// single-signature prefix names none and is refused. A key that cannot be
+/// read is returned as written; the caller reports it.
+fn neutral_cosigner_key(
+    i: usize,
+    key: &str,
+    script_format: ColdcardMsFormat,
+) -> Result<String, ToolkitError> {
+    let Ok((neutral, variant)) = crate::slip0132::normalize_xpub_prefix(key) else {
+        return Ok(key.to_string());
+    };
+    let stated = match script_format {
+        ColdcardMsFormat::P2wsh => "P2WSH",
+        ColdcardMsFormat::P2shP2wsh => "P2SH-P2WSH",
+        ColdcardMsFormat::P2sh => "P2SH",
+    };
+    let meant = match variant {
+        None => return Ok(neutral),
+        Some("Zpub" | "Vpub") => "P2WSH",
+        Some("Ypub" | "Upub") => "P2SH-P2WSH",
+        Some(_) => "a single-signature wallet",
+    };
+    if meant == stated {
+        return Ok(neutral);
+    }
+    Err(ToolkitError::ImportWalletParse(format!(
+        "import-wallet: coldcard-multisig: parse error: cosigner {i}: a key with the prefix \
+         `{}` is for {meant}, but the file states a {stated} wallet",
+        variant.unwrap_or_default()
+    )))
+}
+
+/// `true` for a BIP-48 path whose script type is wrapped or native segwit
+/// (`48h/<coin>/<account>/1h` or `/2h`).
+fn is_bip48_segwit_path(path: &str) -> bool {
+    use bitcoin::bip32::ChildNumber::Hardened;
+    DerivationPath::from_str(path).is_ok_and(|p| {
+        matches!(
+            p.as_ref(),
+            [Hardened { index: 48 }, _, _, Hardened { index: 1 | 2 }, ..]
+        )
+    })
 }
 
 /// Parse an 8-hex-char fingerprint (case-insensitive). Used for both the
@@ -681,7 +835,7 @@ fn parse_fingerprint_hex(
     if trimmed.len() != 8 || !trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: line {line_no}: \
-             {context} `{trimmed}` is not 8 hex characters"
+             {context} is not 8 hex characters"
         )));
     }
     let mut bytes = [0u8; 4];
@@ -694,6 +848,57 @@ fn parse_fingerprint_hex(
         })?;
     }
     Ok(Fingerprint::from(bytes))
+}
+
+/// A value that is plainly an extended public key (`xpub`, `Zpub`, ... and
+/// base58 only) and may be shown in a refusal. Any other value may be a seed or
+/// a private key in the wrong place, and is never repeated.
+fn public_key_shown(value: &str) -> Option<&str> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"^[A-Za-z]pub[1-9A-HJ-NP-Za-km-z]+$").expect("fixed regex"))
+        .is_match(value)
+        .then_some(value)
+}
+
+fn is_one_word(key: &str) -> bool {
+    key.len() <= 20 && key.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+/// The path of a `# derivation: m/...` line, which BlueWallet writes above a
+/// cosigner whose path is not the wallet's (`class/wallets/multisig-hd-wallet.ts`,
+/// `getXpub`), and which Sparrow reads as well. Any other comment is `None`.
+fn bluewallet_derivation(line: &str) -> Option<&str> {
+    let (key, value) = line.strip_prefix('#')?.split_once(':')?;
+    let value = value.trim();
+    (key.trim().eq_ignore_ascii_case("derivation")
+        && value.starts_with('m')
+        && DerivationPath::from_str(value).is_ok())
+    .then_some(value)
+}
+
+/// A line that this reader knows and that may be shown: a header whose value
+/// has the form that the header takes, a cosigner line, or a bare key. Deny by
+/// default: what may be shown of a setup file goes by this.
+pub(super) fn is_known_setup_line(line: &str) -> bool {
+    let line = line.trim();
+    if bluewallet_derivation(line).is_some() {
+        return true;
+    }
+    let Some((key, value)) = line.split_once(':') else {
+        return public_key_shown(line).is_some();
+    };
+    let value = value.trim();
+    match key.trim() {
+        "Name" => shown_text(value) == value,
+        "Policy" => parse_policy(value, 0).is_ok(),
+        "Format" => parse_script_format(value, 0).is_ok(),
+        "Derivation" => DerivationPath::from_str(value).is_ok(),
+        "XFP" => is_xfp_hex(value),
+        key if key.eq_ignore_ascii_case("Sorted") => {
+            value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("false")
+        }
+        key => is_xfp_hex(key) && public_key_shown(value).is_some(),
+    }
 }
 
 /// Predicate: is the given line-key purely 8 hex characters (cosigner XFP
@@ -720,13 +925,13 @@ fn derivation_path_components(s: &str) -> String {
 }
 
 /// Build the descriptor body string (sans `#<csum>`) given the script
-/// format + cosigners. Uses `sortedmulti` per Coldcard convention (every
-/// Coldcard multisig export emits sortedmulti — the lexicographic key sort
-/// is part of the script-image canonical form).
+/// format + cosigners. `sortedmulti`, as every Coldcard setup file means, or
+/// `multi` in the file's key order when the file says `Sorted: False` (Jade).
 fn build_descriptor_body(
     k: u8,
     cosigners: &[ResolvedCosigner],
     script_format: ColdcardMsFormat,
+    sorted: bool,
 ) -> Result<String, ToolkitError> {
     if cosigners.is_empty() {
         return Err(ToolkitError::ImportWalletParse(
@@ -737,7 +942,8 @@ fn build_descriptor_body(
         .iter()
         .map(|c| format!("{}{}/<0;1>/*", c.path_raw, c.xpub))
         .collect();
-    let inner = format!("sortedmulti({k},{})", key_parts.join(","));
+    let multi = if sorted { "sortedmulti" } else { "multi" };
+    let inner = format!("{multi}({k},{})", key_parts.join(","));
     let wrapped = match script_format {
         ColdcardMsFormat::P2wsh => format!("wsh({inner})"),
         ColdcardMsFormat::P2shP2wsh => format!("sh(wsh({inner}))"),

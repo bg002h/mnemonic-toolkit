@@ -1,7 +1,7 @@
 # md-codec Rust API
 
 > **Version note.** This chapter documents `md-codec` **v0.32.0**. The current
-> release is newer: the toolkit builds against md-codec 0.51.0 (its
+> release is newer: the toolkit builds against md-codec 0.54.0 (its
 > `Cargo.lock`), whose wire format differs from the one tabled here: the version is
 > the first 5 bits, `Header::VERSION` is 1 and the chunk header is 38 bits (§II.1).
 > The API has changed since v0.32.0 too; check the crate's own

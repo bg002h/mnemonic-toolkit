@@ -281,7 +281,8 @@ fn flip3_shwpkh_watch_only_xpub_path_override_still_succeeds() {
     // An arbitrary valid mainnet xpub (fixture corpus); content is irrelevant —
     // only the routing/honouring is under test.
     const XPUB: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9";
-    let s0 = format!("@0.xpub={XPUB}");
+    let xpub = crate::key_at_path::key_at(XPUB, "48'/0'/0'/1'");
+    let s0 = format!("@0.xpub={xpub}");
     let (v, _stderr) = bundle(
         "sh(wpkh(@0/*))",
         &[

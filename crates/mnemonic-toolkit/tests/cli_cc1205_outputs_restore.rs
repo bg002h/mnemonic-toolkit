@@ -798,21 +798,25 @@ fn bundle_descriptor(desc: &str) -> (Option<i32>, String) {
     (o.status.code(), String::from_utf8(o.stderr).unwrap())
 }
 
-#[test]
-fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refused() {
-    let (code, err) =
-        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
+/// `bundle` refuses a master key at a path before mk-codec sees its
+/// fingerprint: no stated path is a master key's.
+fn assert_master_key_refused(fp: &str, xpub: &str) {
+    let (code, err) = bundle_descriptor(&format!("wpkh([{fp}/84h/0h/0h]{xpub}/<0;1>/*)"));
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
-        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50"),
+        err.contains("key @0") && err.contains("it is a master key, whose path is m"),
         "stderr: {err}"
     );
 }
 
 #[test]
+fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refused() {
+    assert_master_key_refused("deadbeef", MASTER_XPUB);
+}
+
+#[test]
 fn cc1205_tk_mk_codec_060_origin_parent_fingerprint_mismatch_refused() {
-    let (code, err) =
-        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    let (code, err) = bundle_descriptor(&format!("wpkh([deadbeef/0h]{DEPTH1_XPUB}/<0;1>/*)"));
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
         err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master"),
@@ -826,12 +830,7 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refused() {
     let mut raw = base58::decode_check(MASTER_XPUB).unwrap();
     raw[5..9].copy_from_slice(&[1, 1, 1, 1]);
     let bad = base58::encode_check(&raw);
-    let (code, err) = bundle_descriptor(&format!("wpkh([41d63b50/84h/0h/0h]{bad}/<0;1>/*)"));
-    assert_eq!(code, Some(2), "stderr: {err}");
-    assert!(
-        err.contains("depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key"),
-        "stderr: {err}"
-    );
+    assert_master_key_refused("41d63b50", &bad);
 }
 
 // ---------------- review tk-b-s1 C1: a Word Card of a legacy mk1 card still decodes ----------------
@@ -969,41 +968,11 @@ fn cc1205_tk_word_card_raid_from_a_legacy_invalid_mk1_warns() {
 
 // ---------------- fold of review tk-b-s1 C1 (Brian 12-06): the minting refusal says the remedy ----------------
 #[test]
-fn cc1205_tk_mk_codec_060_master_fingerprint_mismatch_refusal_names_the_remedy() {
-    let (code, err) =
-        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{MASTER_XPUB}/<0;1>/*)"));
-    assert_eq!(code, Some(2), "stderr: {err}");
-    assert!(
-        err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-0 key's own fingerprint 41d63b50. Leave the origin fingerprint out with --privacy-preserving, or give the key's own: 41d63b50\n"),
-        "stderr: {err}"
-    );
-}
-
-#[test]
 fn cc1205_tk_mk_codec_060_origin_parent_fingerprint_mismatch_refusal_names_the_remedy() {
-    let (code, err) =
-        bundle_descriptor(&format!("wpkh([deadbeef/84h/0h/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    let (code, err) = bundle_descriptor(&format!("wpkh([deadbeef/0h]{DEPTH1_XPUB}/<0;1>/*)"));
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
         err.contains("error: mk1 invalid card: origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 3442193e; at depth 1 the parent is the master. Leave the origin fingerprint out with --privacy-preserving, or give the key's parent's: 3442193e\n"),
-        "stderr: {err}"
-    );
-}
-
-#[test]
-fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refusal_has_no_remedy_line() {
-    use bitcoin::base58;
-    let mut raw = base58::decode_check(MASTER_XPUB).unwrap();
-    raw[5..9].copy_from_slice(&[1, 1, 1, 1]);
-    let bad = base58::encode_check(&raw);
-    let (code, err) = bundle_descriptor(&format!("wpkh([41d63b50/84h/0h/0h]{bad}/<0;1>/*)"));
-    assert_eq!(code, Some(2), "stderr: {err}");
-    assert!(
-        err.contains("error: mk1 invalid card: depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key\n"),
-        "stderr: {err}"
-    );
-    assert!(
-        !err.contains("Leave the origin fingerprint out"),
         "stderr: {err}"
     );
 }
@@ -1085,27 +1054,25 @@ fn cc1205_tk_mk_codec_060_verify_bundle_reader_refusal_has_no_remedy() {
 
 #[test]
 fn cc1205_tk_mk_codec_060_printed_remedy_runs() {
-    for (xpub, fp) in [(MASTER_XPUB, "41d63b50"), (DEPTH1_XPUB, "3442193e")] {
-        let o = mnemonic()
-            .args([
-                "bundle",
-                "--network",
-                "mainnet",
-                "--privacy-preserving",
-                "--descriptor",
-                &format!("wpkh([deadbeef/84h/0h/0h]{xpub}/<0;1>/*)"),
-            ])
-            .output()
-            .unwrap();
-        assert_eq!(
-            o.status.code(),
-            Some(0),
-            "privacy-preserving: {}",
-            String::from_utf8_lossy(&o.stderr)
-        );
-        let (code, err) = bundle_descriptor(&format!("wpkh([{fp}/84h/0h/0h]{xpub}/<0;1>/*)"));
-        assert_eq!(code, Some(0), "named fingerprint: {err}");
-    }
+    let o = mnemonic()
+        .args([
+            "bundle",
+            "--network",
+            "mainnet",
+            "--privacy-preserving",
+            "--descriptor",
+            &format!("wpkh([deadbeef/0h]{DEPTH1_XPUB}/<0;1>/*)"),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "privacy-preserving: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let (code, err) = bundle_descriptor(&format!("wpkh([3442193e/0h]{DEPTH1_XPUB}/<0;1>/*)"));
+    assert_eq!(code, Some(0), "named fingerprint: {err}");
 }
 
 // ---------------- fold of review tk-b-s1 I1: the manual's "a failing call prints nothing" exception ----------------

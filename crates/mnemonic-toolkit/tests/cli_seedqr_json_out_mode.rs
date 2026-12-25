@@ -222,22 +222,14 @@ fn symlink_target_0600(verb: &str) {
     assert_eq!(mode_of(&real), 0o600, "target mode {:o}", mode_of(&real));
 }
 
-fn dev_null_refused(verb: &str) {
-    if is_root() {
-        eprintln!("skip: running as root, /dev/null fchmod is allowed");
-        return;
-    }
-    let out = run_verb(verb, "022", std::path::Path::new("/dev/null"));
-    assert_eq!(out.code, 32, "stderr: {}", out.stderr);
-    let want = format!(
-        "error: seedqr: {verb}: json-out write to \"/dev/null\": Operation not permitted (os error 1)"
-    );
-    assert_eq!(
-        out.stderr.trim_end().lines().last(),
-        Some(want.as_str()),
-        "{}",
-        out.stderr
-    );
+/// `/dev/null` is a stream: written as it is, its mode kept (mnemonic-io-lib
+/// 0.1.6; the older library tried to change its mode and failed).
+fn dev_null_written(verb: &str) {
+    let null = std::path::Path::new("/dev/null");
+    let before = mode_of(null);
+    let out = run_verb(verb, "022", null);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    assert_eq!(mode_of(null), before);
 }
 
 fn missing_parent_refused(verb: &str) {
@@ -318,8 +310,8 @@ rows! {
     json_out_longer_file_truncated_encode => longer_file_truncated("encode");
     json_out_symlink_target_0600_decode => symlink_target_0600("decode");
     json_out_symlink_target_0600_encode => symlink_target_0600("encode");
-    json_out_dev_null_refused_decode => dev_null_refused("decode");
-    json_out_dev_null_refused_encode => dev_null_refused("encode");
+    json_out_dev_null_written_decode => dev_null_written("decode");
+    json_out_dev_null_written_encode => dev_null_written("encode");
     json_out_missing_parent_refused_decode => missing_parent_refused("decode");
     json_out_missing_parent_refused_encode => missing_parent_refused("encode");
     json_out_readonly_parent_refused_decode => readonly_parent_refused("decode");

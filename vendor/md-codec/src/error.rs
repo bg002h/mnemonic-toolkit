@@ -493,6 +493,21 @@ pub enum Error {
     )]
     HardenedPublicDerivation,
 
+    /// [`crate::compute_wallet_tie`]: an `@N` place holds no key, so the
+    /// wallet has no tie yet. Names the first such place.
+    #[error("no key for @{idx}, so the wallet has no name yet: it needs every key")]
+    WalletTieKeysMissing {
+        /// The first placeholder index without a key.
+        idx: u8,
+    },
+
+    /// [`crate::compute_wallet_tie`]: no address of this wallet can be worked
+    /// out from public keys, so it has no tie.
+    #[error(
+        "this wallet's first address cannot be worked out from public keys, so no card can name it"
+    )]
+    WalletTieNoAddress,
+
     /// Address derivation failed at the miniscript layer (or in the
     /// AST → miniscript converter). Carries a free-form `detail` string
     /// describing the underlying error — typically a `miniscript::Error`,
@@ -708,6 +723,30 @@ pub enum Error {
          root tr(); found nested under an outer wrapper, where it has no meaning"
     )]
     UnspendableNotRootTr,
+
+    /// A card holds a multisig with more keys than consensus lets anyone
+    /// spend: `OP_CHECKMULTISIG` takes 20, and a bare `sh` redeem script has
+    /// room for 15. Raised by every reader of a card.
+    #[error(
+        "a multisig of {keys} keys is too many for this script (at most {max}): money sent to it \
+         can never be spent"
+    )]
+    MultisigKeyCount {
+        /// Keys the multisig names.
+        keys: usize,
+        /// The most its script can hold.
+        max: usize,
+    },
+
+    /// A new card was refused: its tree fails
+    /// [`crate::policy_shape::policy_type_checks`], the check that decides
+    /// whether a card can be turned back into a descriptor. Raised only by
+    /// the writers of new cards; no reader returns it.
+    #[error("the policy fails the miniscript type check: {reason}")]
+    NotMiniscript {
+        /// The rule the tree breaks. Keys appear as `@N`, never as an xpub.
+        reason: String,
+    },
 }
 
 /// `Error::UnspendableUseSiteNotCanonical`'s locator (F-638): empty for the

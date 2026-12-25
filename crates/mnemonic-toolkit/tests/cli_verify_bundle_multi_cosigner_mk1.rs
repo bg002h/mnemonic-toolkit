@@ -116,6 +116,10 @@ fn audit_i10_same_xpub_two_paths_2of2_round_trips() {
     // csi still collides here; the slot-XOR is still what separates them.
     const X: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9";
     const X2: &str = "xpub6Buxw9MmbkJr8dFGbbbjY46MzzbM8MCosN5AxgxVEstcQMYcAn7oV8DvwYouSbixK4zhej2oTUoMkFD6FaHu7tuZPLiGQ7VKcBcj8fmj4g9";
+    let (x, x2) = (
+        crate::key_at_path::key_at(X, "48'/0'/0'/2'"),
+        crate::key_at_path::key_at(X2, "48'/0'/1'/2'"),
+    );
     let common = |cmd: &str| -> Vec<String> {
         vec![
             cmd.into(),
@@ -124,13 +128,13 @@ fn audit_i10_same_xpub_two_paths_2of2_round_trips() {
             "--descriptor".into(),
             "wsh(sortedmulti(2,@0/*,@1/*))".into(),
             "--slot".into(),
-            format!("@0.xpub={X}"),
+            format!("@0.xpub={x}"),
             "--slot".into(),
             "@0.fingerprint=5436d724".into(),
             "--slot".into(),
             "@0.path=m/48'/0'/0'/2'".into(),
             "--slot".into(),
-            format!("@1.xpub={X2}"),
+            format!("@1.xpub={x2}"),
             "--slot".into(),
             "@1.fingerprint=5436d724".into(),
             "--slot".into(),

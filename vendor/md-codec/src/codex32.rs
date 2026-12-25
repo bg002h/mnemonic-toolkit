@@ -230,19 +230,19 @@ mod tests {
     /// reference).
     #[test]
     fn wrap_unwrap_n3_chunk_byte_count_recovers_correctly() {
-        // Chunk-format wire: 37-bit header + 8*3 = 24-bit payload = 61 bits.
-        let bit_count = 37 + 24;
+        // Chunk-format wire: 38-bit header + 8*3 = 24-bit payload = 62 bits.
+        let bit_count = 38 + 24;
         let mut w = BitWriter::new();
-        w.write_bits(0x1FFF_FFFF_FFFF_u64, 37); // arbitrary header bits
+        w.write_bits(0x1FFF_FFFF_FFFF_u64, 38); // arbitrary header bits
         w.write_bits(0x00AA_BBCC_u64, 24);
         let bytes = w.into_bytes();
-        assert_eq!(bytes.len(), 8); // ceil(61/8)
+        assert_eq!(bytes.len(), 8); // ceil(62/8)
         let s = wrap_payload(&bytes, bit_count).unwrap();
         let (_out_bytes, out_bits) = unwrap_string(&s).unwrap();
-        // Symbol-aligned bit count = 5 * ceil(61/5) = 5 * 13 = 65.
+        // Symbol-aligned bit count = 5 * ceil(62/5) = 5 * 13 = 65.
         assert_eq!(out_bits, 65);
-        // (out_bits - 37) / 8 = (65 - 37) / 8 = 3 → 3 chunk-payload bytes recovered.
-        let recovered_payload_byte_count = (out_bits - 37) / 8;
+        // (out_bits - 38) / 8 = (65 - 38) / 8 = 3 → 3 chunk-payload bytes recovered.
+        let recovered_payload_byte_count = (out_bits - 38) / 8;
         assert_eq!(recovered_payload_byte_count, 3);
     }
 

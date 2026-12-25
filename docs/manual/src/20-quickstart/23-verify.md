@@ -44,11 +44,11 @@ original `bundle` invocation are required so the verifier knows what
 
 ## Output
 
-```{.text include="23-verify.out" lines="1-10"}
-PLACEHOLDER — generated from transcripts/23-verify.out lines 1-10 at build
+```{.text include="23-verify.out" lines="1-12"}
+PLACEHOLDER — generated from transcripts/23-verify.out lines 1-12 at build
 ```
 
-Each line is a discrete check. The four checks per card type are:
+Each line is a discrete check:
 
 | Check | What it confirms |
 |---|---|
@@ -57,6 +57,7 @@ Each line is a discrete check. The four checks per card type are:
 | `mk1_xpub_match` | The xpub on the mk1 card equals the xpub re-derived from the seed at the same origin. |
 | `mk1_fingerprint_match` | The mk1 card's master fingerprint matches the seed's. |
 | `mk1_path_match` | The mk1 card's origin path matches the template's expected derivation path. |
+| `mk1_wallet_match` | The mk1 card names this wallet (its policy id stub), not another wallet that holds the same key. |
 | `md1_wallet_policy` | The md1 card was emitted in wallet-policy mode (vs. legacy descriptor mode). |
 | `md1_xpub_match` | The xpub bound in md1 matches the xpub re-derived from the seed. |
 

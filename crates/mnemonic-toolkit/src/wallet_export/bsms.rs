@@ -201,7 +201,7 @@ fn path_restrictions_line(parsed: &MsDescriptor<DescriptorPublicKey>) -> &'stati
 /// path) — distinguishing "no suffix" from "empty suffix" lets the caller's
 /// `==` predicates short-circuit cleanly instead of comparing against
 /// sentinel empty strings.
-fn extract_key_suffix(key_str: &str) -> Option<String> {
+pub(super) fn extract_key_suffix(key_str: &str) -> Option<String> {
     let after_origin = match key_str.rfind(']') {
         Some(i) => &key_str[i + 1..],
         None => key_str,

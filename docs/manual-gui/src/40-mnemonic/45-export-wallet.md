@@ -220,7 +220,8 @@ See [`mnemonic bundle --network regtest`](#mnemonic-bundle-network-regtest).
 ## `--account` {#mnemonic-export-wallet-account}
 
 BIP-32 account index. Default 0; range 0..2_147_483_647. Number
-widget; no `?` help-icon.
+widget; no `?` help-icon. Beside `--descriptor`, which holds its own keys
+and paths, an account other than 0 is refused, as is every `--slot`.
 
 ## `--slot` {#mnemonic-export-wallet-slot}
 
@@ -342,6 +343,10 @@ Specter Desktop format. **`--wallet-name` is required** —
 Specter refuses an empty wallet label via the SPEC §4
 missing-info channel (other formats fall back to
 `<template-human-name>-<account>` when the name is omitted).
+The file states the receive chain `/0/*` only, the one form Specter
+Desktop reads (it adds the change chain `/1/*` itself), so a wallet at
+another path is refused (exit 2). `import-wallet` reads the file back
+with the change chain.
 
 ### `electrum` {#mnemonic-export-wallet-format-electrum}
 

@@ -161,6 +161,8 @@ pub(crate) fn derivation_path_to_origin_path(p: &DerivationPath) -> OriginPath {
 /// re-annotated with an account origin), or absent. We build a path of length
 /// `xpub.depth` whose terminal equals `xpub.child_number`, reusing the descriptor
 /// path's leading components for the (non-load-bearing, informational) intermediates.
+/// `bundle` refuses a deeper or shallower path before it comes here
+/// (`key_claims::check_stated_key_paths`); an absent one still does.
 /// See `design/SPEC_toolkit_mk1_origin_path.md` §3.2.
 pub(crate) fn mk1_origin_path(xpub: &Xpub, descriptor_path: &DerivationPath) -> DerivationPath {
     let depth = xpub.depth as usize;
@@ -369,19 +371,47 @@ pub fn build_keyed_template_descriptor(
 /// True iff `tree` is a `sortedmulti`/`sortedmulti_a` (order-INDEPENDENT) wallet
 /// — any `@N`→key assignment yields the same wallet, so the loud order-dependent
 /// warning is softened. Walks `wsh(...)`/`sh(...)`/`tr(IK, ...)` wrappers to the
-/// inner leaf. A `SortedMulti` in a COMBINATOR (not a sole multisig leaf) is NOT
-/// order-independent overall — but such a shape does not render (refused at
-/// admission), so it never reaches the warning.
+/// inner leaf. A cosigner key as the INTERNAL key of `tr` has a place of its own:
+/// another key there is another wallet (`sorted_leaf_trunk`). A `SortedMulti` in
+/// a COMBINATOR (not a sole multisig leaf) is NOT order-independent overall —
+/// but such a shape does not render (refused at admission), so it never reaches
+/// the warning.
 pub(crate) fn is_order_independent_shape(tree: &md_codec::tree::Node) -> bool {
     use md_codec::tag::Tag;
-    use md_codec::tree::Body;
+    use md_codec::tree::{Body, InternalKey};
     match (&tree.tag, &tree.body) {
         (Tag::SortedMulti, _) | (Tag::SortedMultiA, _) => true,
         (_, Body::Children(children)) if children.len() == 1 => {
             is_order_independent_shape(&children[0])
         }
-        (Tag::Tr, Body::Tr { tree: Some(t), .. }) => is_order_independent_shape(t),
+        (
+            Tag::Tr,
+            Body::Tr {
+                internal_key: InternalKey::NumsPoint | InternalKey::LianaUnspendable,
+                tree: Some(t),
+            },
+        ) => is_order_independent_shape(t),
         _ => false,
+    }
+}
+
+/// `is_order_independent_shape`, and every key at the same use-site: with
+/// `sortedmulti(2,@0/<0;1>/*,@1/<2;3>/*)` another placement is another wallet.
+pub(crate) fn is_order_independent(d: &Descriptor) -> bool {
+    d.tlv.use_site_path_overrides.is_none() && is_order_independent_shape(&d.tree)
+}
+
+/// The slot of the internal key of `tr(@t, sortedmulti_a(…))`: the wallet is
+/// fixed by WHICH key sits at `@t`, and the order of the others does not matter.
+/// `None` for every other tree.
+pub(crate) fn sorted_leaf_trunk(tree: &md_codec::tree::Node) -> Option<usize> {
+    use md_codec::tree::{Body, InternalKey};
+    match &tree.body {
+        Body::Tr {
+            internal_key: InternalKey::Slot(t),
+            tree: Some(leaf),
+        } if is_order_independent_shape(leaf) => Some(usize::from(*t)),
+        _ => None,
     }
 }
 
@@ -514,44 +544,139 @@ pub type CosignerKeyInfo = ResolvedSlot;
 
 /// md-codec's new-card checks (`md_codec::authoring::validate`: a key on the card with no
 /// origin path, a policy that fails the miniscript type check), run on a probe copy of `d`.
-/// `bundle` also backs up wallets that already hold funds, so two shapes it mints with an
-/// advisory stay advisory-only (architect-md-authoring-adopt-1215): a consensus-masked
-/// `older()` (SPEC_older_timelock_advisory §2) and `sortedmulti()` inside a combinator
-/// (`unrestorable_advisory`). The probe rewrites only those (a masked `older` to a 1-unit
-/// lock of the same unit, a combinator `sortedmulti` to `multi`, which type the same), so
-/// every other check still runs on them. The card is written from `d`, never the probe.
+/// `bundle` also backs up wallets that already hold funds, so a consensus-masked `older()`
+/// (SPEC_older_timelock_advisory §2) stays advisory-only (architect-md-authoring-adopt-1215):
+/// the probe rewrites it to a 1-unit lock of the same unit, which types the same, so every
+/// other check still runs. The card is written from `d`, never the probe. `sortedmulti()`
+/// inside a combinator was minted with an advisory too; it restores in no tool, so it is
+/// refused here first, with its own text (review-md-116-s1, ruling 3).
 /// md-codec's own refusals are bad input, exit 2, with md-codec's text; a wire or
 /// descriptor error keeps its ordinary md-codec routing.
 fn authoring_check(d: &Descriptor) -> Result<(), ToolkitError> {
     use md_codec::tag::Tag;
     use md_codec::tree::{Body, Node};
-    fn probe_node(n: &mut Node, combinator_sortedmulti: bool) {
+    fn probe_node(n: &mut Node) {
         if let (Tag::Older, Body::Timelock(v)) = (n.tag, &mut n.body) {
             if crate::timelock_advisory::older_consensus_masked(*v).is_some() {
                 *v = (*v & 0x0040_0000) | 1;
             }
         }
-        if combinator_sortedmulti && n.tag == Tag::SortedMulti {
-            n.tag = Tag::Multi;
-        }
         match &mut n.body {
             Body::Children(c) | Body::Variable { children: c, .. } => {
                 for child in c.iter_mut() {
-                    probe_node(child, combinator_sortedmulti);
+                    probe_node(child);
                 }
             }
-            Body::Tr { tree: Some(t), .. } => probe_node(t, combinator_sortedmulti),
+            Body::Tr { tree: Some(t), .. } => probe_node(t),
             _ => {}
         }
     }
+    nested_sortedmulti_check(d)?;
     let mut probe = d.clone();
-    let combinator_sortedmulti =
-        crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&probe.tree);
-    probe_node(&mut probe.tree, combinator_sortedmulti);
+    probe_node(&mut probe.tree);
     md_codec::authoring::validate(&probe).map_err(|e| match e {
         md_codec::authoring::AuthoringError::Codec(e) => ToolkitError::from(e),
         other => ToolkitError::BadInput(other.to_string()),
     })
+}
+
+/// `sortedmulti()` inside another fragment, refused for a new card of either form.
+fn nested_sortedmulti_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    if crate::unrestorable_advisory::tree_has_sortedmulti_in_combinator(&d.tree) {
+        return Err(ToolkitError::BadInput(
+            "sortedmulti() is valid only as the sole child of sh() or wsh() (BIP-383, BIP-388); \
+             here it is inside another fragment. Bitcoin Core refuses such a descriptor, and no \
+             restore command here can rebuild a wallet from a card of it, so no card was made. \
+             For a new wallet, write multi() with the keys in a fixed order: that is a different \
+             wallet with different addresses. If this wallet already holds coins, keep the full \
+             descriptor text and every seed."
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// BIP-388: where one key is used at `<M;N>` and at `<P;Q>`, the two sets must be disjoint;
+/// its invalid example is `<0;1>` with `<1;2>`. A step in both gives one public key twice, in
+/// one script or in two. md-codec refuses one key in two slots only when the whole use-site is
+/// the same (`validate_no_duplicate_key_slots`), and that case is left to it.
+///
+/// Only paths with the same wildcard are held against each other: `/0/*` and `/0/*h` give
+/// different keys. A path with no multipath has no set, and the rule says nothing of it.
+fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    // A descriptor that does not expand is refused by the check that owns the reason.
+    let Ok(slots) = md_codec::canonicalize::expand_per_at_n(d) else {
+        return Ok(());
+    };
+    for (i, a) in slots.iter().enumerate() {
+        for b in &slots[i + 1..] {
+            let (pa, pb) = (&a.use_site_path, &b.use_site_path);
+            let (Some(ma), Some(mb)) = (&pa.multipath, &pb.multipath) else {
+                continue;
+            };
+            if a.xpub.is_none()
+                || a.xpub != b.xpub
+                || pa == pb
+                || pa.wildcard_hardened != pb.wildcard_hardened
+            {
+                continue;
+            }
+            let shared: Vec<String> = ma
+                .iter()
+                .filter(|s| mb.contains(s))
+                .map(|s| format!("{}{}", s.value, if s.hardened { "'" } else { "" }))
+                .collect();
+            if shared.is_empty() {
+                continue;
+            }
+            return Err(ToolkitError::BadInput(format!(
+                "slots @{} and @{} hold the same key and share {} {} of their multipaths, so one \
+                 public key would be used twice in this wallet. BIP-388 allows a repeated key only \
+                 with multipaths that have no step in common, such as <0;1> and <2;3>. Give each \
+                 slot its own key.",
+                a.idx,
+                b.idx,
+                if shared.len() == 1 { "step" } else { "steps" },
+                shared.join(" and "),
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The rules between the keys of a wallet's slots, for every card form and use: md-codec's
+/// refusals of two keys at one origin and of one key in two slots at one use-site, and
+/// `overlapping_multipath_check`. A template card (`--md1-form template`) shows no key, so it
+/// cannot show a broken rule either: run this on the keyed descriptor, before its keys go.
+fn key_slot_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::validate;
+    validate::validate_origin_key_consistency(d)?;
+    validate::validate_no_duplicate_key_slots(d)?;
+    overlapping_multipath_check(d)
+}
+
+/// What a wallet must keep, beside `key_slot_check`, before `verify-bundle` compares cards with
+/// it: md-codec's refusals of a wrong Liana unspendable shape and of a key with no origin path.
+/// Cards that match a wallet that breaks one match a wallet that is not what it says, so the
+/// answer is never ok.
+///
+/// Two rules of `authoring_check` are left out, because neither changes what the comparison
+/// says: the miniscript type check and `sortedmulti()` inside a combinator. A card with such a
+/// tree can be in hand, and whether it is a card of this descriptor has an answer. (Its
+/// timelock rules refuse nothing: it rewrites every `older()` they would refuse.)
+///
+/// Run on `d` itself, so a refusal names the slots as the descriptor numbers them.
+fn compare_check(d: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::validate;
+    validate::validate_unspendable_shape(d)?;
+    for (idx, _) in d.tlv.pubkeys.as_deref().unwrap_or_default() {
+        if validate::recorded_origin(d, *idx).is_none() {
+            return Err(ToolkitError::BadInput(
+                md_codec::authoring::AuthoringError::MissingOrigin(*idx).to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Produce a `Bundle` from a pre-parsed `md_codec::Descriptor` + per-`@N`
@@ -569,12 +694,82 @@ pub fn synthesize_descriptor(
     run_language: bip39::Language,
     md1_form: Md1Form,
 ) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        privacy_preserving,
+        run_language,
+        md1_form,
+        CardUse::Mint,
+    )
+}
+
+/// [`synthesize_descriptor`] for the envelope of `import-wallet`, which states the wallet as its
+/// file has it.
+pub(crate) fn synthesize_descriptor_as_read(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        false,
+        bip39::Language::English,
+        Md1Form::Policy,
+        CardUse::Read,
+    )
+}
+
+/// What the cards are for: new ones to engrave, the wallet of a file as it reads, or the expected
+/// copy of a backup that exists.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CardUse {
+    Mint,
+    Read,
+    Compare,
+}
+
+/// The cards a policy-form backup of this wallet should hold, for `verify-bundle`. Refuses a
+/// wallet that breaks a funds rule (`compare_check`). Never engrave these: the miniscript type
+/// check does not run.
+pub fn expected_descriptor_bundle(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+    privacy_preserving: bool,
+    run_language: bip39::Language,
+) -> Result<Bundle, ToolkitError> {
+    synthesize_descriptor_for(
+        descriptor,
+        cosigners,
+        privacy_preserving,
+        run_language,
+        Md1Form::Policy,
+        CardUse::Compare,
+    )
+}
+
+fn synthesize_descriptor_for(
+    descriptor: &Descriptor,
+    cosigners: &[CosignerKeyInfo],
+    privacy_preserving: bool,
+    run_language: bip39::Language,
+    md1_form: Md1Form,
+    card_use: CardUse,
+) -> Result<Bundle, ToolkitError> {
     let n = descriptor.n as usize;
     if cosigners.len() != n {
         return Err(ToolkitError::DescriptorParse(format!(
             "synthesize_descriptor: descriptor n={n} but {} cosigner key triples provided",
             cosigners.len()
         )));
+    }
+    key_slot_check(descriptor)?;
+    // Every road to a card, and to the copy that `verify-bundle` compares with, passes here.
+    // `import-wallet` shows what the file says and warns (`master_fingerprint::slot_fault`).
+    if card_use != CardUse::Read {
+        for (i, c) in cosigners.iter().enumerate() {
+            crate::master_fingerprint::check_slot(i, &c.xpub, c.fingerprint, &c.path)?;
+        }
     }
 
     // #28 phase 1 — keyless single-sig template form. The four descriptor
@@ -594,8 +789,17 @@ pub fn synthesize_descriptor(
     let mut stub = [0u8; 4];
     stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
-    authoring_check(descriptor)?;
-    let md1 = md_codec::chunk::split(descriptor).map_err(ToolkitError::from)?;
+    let md1 = match card_use {
+        CardUse::Mint | CardUse::Read => {
+            authoring_check(descriptor)?;
+            md_codec::chunk::split(descriptor)
+        }
+        CardUse::Compare => {
+            compare_check(descriptor)?;
+            md_codec::chunk::split_unadmitted(descriptor)
+        }
+    }
+    .map_err(ToolkitError::from)?;
 
     let mk1 = if n == 1 {
         let c = &cosigners[0];
@@ -1129,6 +1333,7 @@ fn synthesize_template_descriptor(
     // any hardened use-site (#25). `template_admissible` runs on the KEYED input
     // (it must render via `to_miniscript_descriptor`, which needs pubkeys) — so
     // it is called BEFORE the keyless mutations below.
+    nested_sortedmulti_check(descriptor)?;
     if !template_admissible(descriptor) {
         // A single-key script with no template type is named: the general text
         // below is about shapes it is not.
@@ -1144,8 +1349,7 @@ fn synthesize_template_descriptor(
         }
         return Err(ToolkitError::TemplateFormUnsupportedShape {
             message: "--md1-form=template cannot template this descriptor shape: it either \
-                 does not render (e.g. tr(sortedmulti_a) — the rust-miniscript v13 \
-                 SortedMultiA gap — or sortedmulti inside a combinator), or it uses a \
+                 does not render, or it uses a \
                  hardened use-site path (/*h or a hardened multipath alt) which an xpub \
                  cannot derive, or it is single-sig with a use-site other than /<0;1>/* (a \
                  single-sig template completes only at /<0;1>/*); use --md1-form=policy for \
@@ -1875,8 +2079,9 @@ mod tests {
         assert_eq!(err.exit_code(), 2);
     }
 
-    /// tk-A ruling: the two advisory-only shapes still mint (a deployed wallet keeps its
-    /// backup), so the md-codec writer check must not refuse them here.
+    /// tk-A ruling: a consensus-masked `older()` still mints (a deployed wallet keeps its
+    /// backup), so the md-codec writer check must not refuse it here. `sortedmulti()` in a
+    /// combinator minted too until md-codec 0.52.0: it restores in no tool.
     #[test]
     fn md_authoring_advisory_shapes_still_mint() {
         for (text, n) in [
@@ -1887,10 +2092,6 @@ mod tests {
             (
                 "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(4194304)))",
                 2,
-            ),
-            (
-                "wsh(or_d(pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
-                3,
             ),
         ] {
             let (descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
@@ -1910,18 +2111,21 @@ mod tests {
     }
 
     /// tk-A ruling: the advisory carve-out does not switch the other writer checks off. A
-    /// masked `older()` or a combinator `sortedmulti()` in a policy that fails the
-    /// miniscript type check is still refused for the type check (MD-01).
+    /// masked `older()` in a policy that fails the miniscript type check is still refused
+    /// for the type check (MD-01). A combinator `sortedmulti()` is refused first, with
+    /// the text that says what to do.
     #[test]
     fn md_authoring_advisory_shapes_keep_the_type_check() {
-        for (text, n) in [
+        for (text, n, says) in [
             (
                 "wsh(and_v(v:multi(2,@0/<0;1>/*,@1/<0;1>/*),older(65536)))",
                 2,
+                "miniscript type check",
             ),
             (
                 "wsh(and_v(v:pk(@0/<0;1>/*),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))",
                 3,
+                "sortedmulti() is valid only as the sole child of sh() or wsh()",
             ),
         ] {
             let (mut descriptor, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
@@ -1938,12 +2142,48 @@ mod tests {
                 Md1Form::Policy,
             )
             .unwrap_err();
-            assert!(
-                err.message().contains("miniscript type check"),
-                "{text}: {}",
-                err.message()
-            );
+            assert!(err.message().contains(says), "{text}: {}", err.message());
             assert_eq!(err.exit_code(), 2);
+        }
+    }
+
+    /// `verify-bundle` compares with no card of a wrong Liana unspendable shape. No text
+    /// `--descriptor` takes names Liana's key, so the tree is changed here.
+    #[test]
+    fn expected_bundle_refuses_a_wrong_unspendable_shape() {
+        use md_codec::tree::{Body, InternalKey};
+        const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+        let expected = |leaf: &str, liana: bool| {
+            let (mut d, cosigners, _entropy) = descriptor_fixture_with_bound_origins(
+                &format!("tr({NUMS},{leaf})"),
+                crate::parse_descriptor::ScriptCtx::MultiSig,
+                2,
+            );
+            if liana {
+                let Body::Tr { internal_key, .. } = &mut d.tree.body else {
+                    panic!("not a tr()");
+                };
+                *internal_key = InternalKey::LianaUnspendable;
+            }
+            expected_descriptor_bundle(&d, &cosigners, false, bip39::Language::English)
+        };
+        let good = "multi_a(2,@0/<0;1>/*,@1/<0;1>/*)";
+        let sorted = "sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*)";
+        let other_path = "multi_a(2,@0/<0;1>/*,@1/<2;3>/*)";
+        // Controls: the same leaves under the NUMS point, and Liana's own shape.
+        for (leaf, liana) in [
+            (good, false),
+            (sorted, false),
+            (other_path, false),
+            (good, true),
+        ] {
+            let got = expected(leaf, liana);
+            assert!(got.is_ok(), "{leaf}: {}", got.err().unwrap().message());
+        }
+        for (leaf, says) in [(sorted, "sortedmulti_a"), (other_path, "@1")] {
+            let err = expected(leaf, true).expect_err(leaf);
+            assert_eq!(err.exit_code(), 2, "{leaf}");
+            assert!(err.message().contains(says), "{leaf}: {}", err.message());
         }
     }
 
@@ -2759,6 +2999,18 @@ mod tests {
             },
         };
         assert!(is_order_independent_shape(&tr_sma));
+        assert_eq!(sorted_leaf_trunk(&tr_sma), None);
+        // tr(@2, sortedmulti_a) → only the leaf is; tr(@2, multi_a) → nothing is.
+        let under_slot = |tag: Tag| Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: md_codec::tree::InternalKey::Slot(2),
+                tree: Some(Box::new(leaf(tag))),
+            },
+        };
+        assert!(!is_order_independent_shape(&under_slot(Tag::SortedMultiA)));
+        assert_eq!(sorted_leaf_trunk(&under_slot(Tag::SortedMultiA)), Some(2));
+        assert_eq!(sorted_leaf_trunk(&under_slot(Tag::MultiA)), None);
         let tr_ma = Node {
             tag: Tag::Tr,
             body: Body::Tr {

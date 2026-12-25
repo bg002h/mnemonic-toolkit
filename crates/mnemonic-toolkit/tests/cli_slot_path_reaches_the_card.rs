@@ -27,6 +27,8 @@ const X0: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GF
 const X1: &str = "xpub6Buxw9MmbkJr8dFGbbbjY46MzzbM8MCosN5AxgxVEstcQMYcAn7oV8DvwYouSbixK4zhej2oTUoMkFD6FaHu7tuZPLiGQ7VKcBcj8fmj4g9";
 
 fn emit_md1(p0: &str, p1: &str) -> Vec<String> {
+    let x0 = crate::key_at_path::key_at(X0, p0);
+    let x1 = crate::key_at_path::key_at(X1, p1);
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -39,13 +41,13 @@ fn emit_md1(p0: &str, p1: &str) -> Vec<String> {
             "--descriptor",
             "wsh(sortedmulti(2,@0/*,@1/*))",
             "--slot",
-            &format!("@0.xpub={X0}"),
+            &format!("@0.xpub={x0}"),
             "--slot",
             &format!("@0.fingerprint={FP}"),
             "--slot",
             &format!("@0.path={p0}"),
             "--slot",
-            &format!("@1.xpub={X1}"),
+            &format!("@1.xpub={x1}"),
             "--slot",
             &format!("@1.fingerprint={FP}"),
             "--slot",

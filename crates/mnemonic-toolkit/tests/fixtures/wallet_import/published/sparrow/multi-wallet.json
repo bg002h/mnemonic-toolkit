@@ -1,0 +1,61 @@
+{
+  "name": "wsh-2of3",
+  "network": "MAINNET",
+  "policyType": "MULTI",
+  "scriptType": "P2WSH",
+  "defaultPolicy": {
+    "name": "Default",
+    "miniscript": {
+      "script": "wsh(sortedmulti(2,Keystore1,Keystore2,Keystore3))"
+    }
+  },
+  "keystores": [
+    {
+      "label": "Keystore 1",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "b8688df1",
+        "derivationPath": "m/48'/0'/0'/2'"
+      },
+      "extendedPublicKey": "xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX"
+    },
+    {
+      "label": "Keystore 2",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "28645006",
+        "derivationPath": "m/48'/0'/0'/2'"
+      },
+      "extendedPublicKey": "xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6"
+    },
+    {
+      "label": "Keystore 3",
+      "source": "SW_WATCH",
+      "walletModel": "SPARROW",
+      "keyDerivation": {
+        "masterFingerprint": "5436d724",
+        "derivationPath": "m/48'/0'/0'/2'"
+      },
+      "extendedPublicKey": "xpub6Buxw9MmbkJr4iAw8SACNci2hQNuPCMwt9P7HkK62ZQAW9UcJaQ2bc6ARD892TToQQ9Rp6AHujHxBLXqAsvn5fRnLfnhKSRfz8qtaoyKUYx"
+    }
+  ],
+  "purposeNodes": [
+    {
+      "derivationPath": "m/0",
+      "children": [],
+      "transactionOutputs": []
+    },
+    {
+      "derivationPath": "m/1",
+      "children": [],
+      "transactionOutputs": []
+    }
+  ],
+  "transactions": {},
+  "detachedLabels": {},
+  "walletTables": {},
+  "silentPaymentAddresses": {},
+  "utxoMixes": {}
+}
