@@ -1027,3 +1027,29 @@ fn typed_elided_remedy_keeps_route() {
     );
     assert!(!err.contains(e));
 }
+
+#[test]
+fn typed_mt1_refuses_two_inputs_and_a_lone_descriptor() {
+    let line = "md1pea8jsqqyq802gggqpsg5q4uj85r53yu404\n";
+    let f = tmp(line);
+    let path = f.path().to_str().unwrap();
+    for (args, input, rc, message) in [
+        (
+            vec!["repair", "--mt1", "-", "--in", path],
+            "",
+            64,
+            "two different inputs",
+        ),
+        (
+            vec!["repair", "--mt1", "--in", path],
+            "",
+            2,
+            "not an mt1 set",
+        ),
+        (vec!["repair", "--mt1"], line, 2, "not an mt1 set"),
+    ] {
+        let (code, out, err) = binary(&args, input);
+        assert_eq!(code, Some(rc), "{err}");
+        assert!(out.is_empty() && err.contains(message), "{err}");
+    }
+}
