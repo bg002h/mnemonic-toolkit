@@ -350,9 +350,9 @@ ones included, because those names belong to the GUI's own channels.
   *"Copy command (POSIX) — reveals secret"* and *"Copy command
   (Windows) — reveals secret"*.
 
-  The Windows copy tries an environment variable before a pipe, because
-  cmd.exe has no pipe fd; the POSIX copy and Run try stdin, then a pipe,
-  then the environment.
+  A dedicated stdin toggle gets first choice. For remaining fields the
+  Windows copy tries an environment variable before stdin or a pipe.
+  The POSIX copy and Run try stdin, then a pipe, then the environment.
 
 ### Private keys in public fields {#secret-private-key-public}
 
