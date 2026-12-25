@@ -1099,7 +1099,6 @@ fn verify_singlesig_template<W: Write, E: Write>(
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
     use crate::synthesize::ResolvedSlot;
-    use std::str::FromStr;
 
     let template = crate::synthesize::cli_template_from_tree(&d.tree)
         .ok_or_else(|| ToolkitError::BadInput("template md1 tree is not single-sig".into()))?;

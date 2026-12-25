@@ -7459,6 +7459,13 @@ mod restored_display_tests {
     }
 
     use super::*;
+    #[test]
+    fn reject_empty_origin_steps() {
+        for path in ["m//", "m/84h/0h/0h/"] {
+            let msg = parse_origin_text(path).unwrap_err();
+            assert!(msg.contains("give each step as a number"), "{msg}");
+        }
+    }
 
     #[test]
     fn md1_rebuilt_descriptor_requires_a_stable_display() {

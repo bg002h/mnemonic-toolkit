@@ -749,6 +749,14 @@ fn versioning_tk_every_input_refuses() {
         let t = vector(id, 4);
         let from = format!("ms1={s}");
         let slot = format!("@0.ms1={s}");
+        check(vec!["verify-nonce", "--from", &from, "--psbt", "-"], &t);
+        // These vectors are index s. Combine must reject the secret before decoding its payload.
+        let secret = run(&["ms-shares", "combine", "--share", &s]);
+        assert_eq!(secret.code, 2);
+        assert!(secret.stdout.is_empty());
+        assert!(secret
+            .stderr
+            .contains("the secret share (index 's') must not be combined"));
         check(vec!["inspect", "--ms1", &s], &t);
         check(vec!["convert", "--from", &from, "--to", "phrase"], &t);
         check(vec!["restore", "--from", &from], &t);
