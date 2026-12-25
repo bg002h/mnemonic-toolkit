@@ -17,6 +17,7 @@
 //! than that a card names the wallet, and none of a card that names no wallet
 //! says that anything was checked.
 
+use crate::cause::KEEP;
 use crate::error::ToolkitError;
 use crate::format::{FailClass, VerifyCheck};
 use bitcoin::bip32::{DerivationPath, Fingerprint};
@@ -192,11 +193,15 @@ fn facts(cards: &[&NamedCard]) -> String {
         .join("; ")
 }
 
-/// One address does not do: `multi` and `sortedmulti` of the same keys can share
-/// it. The key of the seed is among the keys, and no card shows that it is wrong.
-const V2_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or \
-     --account is another wallet's. If you know that these keys belong together, add \
-     --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+/// V2's end. The key of the seed is among the keys, and no card shows that it is
+/// wrong: `causes` (a sentence of [`crate::cause`]) says so before a card is blamed.
+/// One address does not do: `multi` and `sortedmulti` of the same keys can share it.
+fn v2_end(causes: &str) -> String {
+    format!(
+        "{causes}. {KEEP} If you know that these keys belong together, add --accept-tie-mismatch, \
+         and compare the first two addresses before you trust it."
+    )
+}
 
 /// V2's end for a wallet of one key: the card was found to hold the seed's key.
 const V2_END_ONE_KEY: &str = "A card of another wallet may be among them. If you know that these \
@@ -205,17 +210,22 @@ const V2_END_ONE_KEY: &str = "A card of another wallet may be among them. If you
 
 /// V2's end when `--cosigner @N=` placed the cards: right cards in a wrong place
 /// make a wallet that no card names, and the flag would take it.
-const V2_END_PLACED: &str = "A card of another wallet may be among them, or the seed, its \
-     passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong \
-     place: leave every @N= out, and restore takes the order that a key card names, if there is \
-     one. If you know that these keys belong together and that each card is in its place, add \
-     --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+fn v2_end_placed(causes: &str) -> String {
+    format!(
+        "{causes}, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and \
+         restore takes the order that a key card names, if there is one. {KEEP} If you know that \
+         these keys belong together and that each card is in its place, add \
+         --accept-tie-mismatch, and compare the first two addresses before you trust it."
+    )
+}
 
-const V2_ORDERS_END: &str = "A card of another wallet may be among them, or the seed, its \
-     passphrase or --account is another wallet's, or a card is in the wrong place. If you know \
-     which place each card has, say it with --cosigner @N=; if the wallet they then make is still \
-     named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before \
-     you trust it.";
+fn v2_orders_end(causes: &str) -> String {
+    format!(
+        "{causes}, or a card is in the wrong place. {KEEP} If you know which place each card has, \
+         say it with --cosigner @N=; if the wallet they then make is still named by no card, \
+         --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it."
+    )
+}
 
 /// V3's sentence.
 pub(crate) const NO_CARD_NAMES_ITS_WALLET: &str = "warning: no key card names its wallet, so \
@@ -230,6 +240,8 @@ const THE_CARD_NAMES_NO_WALLET: &str = "warning: the key card names no wallet, s
 pub(crate) struct Asked {
     /// The wallet has one key.
     pub one_key: bool,
+    /// What a V2 can come from, a sentence without its point (not for one key).
+    pub causes: String,
     /// The places were given with `--cosigner @N=`.
     pub placed: bool,
     /// `--accept-tie-mismatch`.
@@ -317,9 +329,9 @@ pub(crate) fn verdict(
             }
             None => {
                 let end = match asked {
-                    Asked { one_key: true, .. } => V2_END_ONE_KEY,
-                    Asked { placed: true, .. } => V2_END_PLACED,
-                    _ => V2_END,
+                    Asked { one_key: true, .. } => V2_END_ONE_KEY.to_string(),
+                    Asked { placed: true, .. } => v2_end_placed(&asked.causes),
+                    _ => v2_end(&asked.causes),
                 };
                 return Err(ToolkitError::WalletTieMismatch(format!("{said} {end}")));
             }
@@ -381,11 +393,12 @@ pub(crate) fn beside_keyed_policy(
 
 /// V2's second text: the keys fit in several orders, and no card names a wallet
 /// that one of them makes.
-pub(crate) fn no_order_named(orders: usize, cards: &[&NamedCard]) -> ToolkitError {
+pub(crate) fn no_order_named(orders: usize, cards: &[&NamedCard], causes: &str) -> ToolkitError {
     ToolkitError::WalletTieMismatch(format!(
         "in none of the {orders} orders in which they fit do the keys make a wallet that a key \
-         card names: {}. {V2_ORDERS_END}",
-        facts(&by_id(cards))
+         card names: {}. {}",
+        facts(&by_id(cards)),
+        v2_orders_end(causes)
     ))
 }
 

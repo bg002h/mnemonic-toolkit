@@ -179,6 +179,7 @@ mod argv_guard;
 mod argv_shape;
 mod bip85;
 mod bundle_unified;
+mod cause;
 mod cmd;
 #[cfg(fuzzing)]
 pub mod cost;

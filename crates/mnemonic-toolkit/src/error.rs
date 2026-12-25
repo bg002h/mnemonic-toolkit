@@ -981,7 +981,10 @@ impl ToolkitError {
                 path,
             } => format!(
                 "import-wallet: cosigner {cosigner_index}: supplied seed produces \
-                 xpub {derived_xpub} at path {path}; blob declares {blob_xpub}"
+                 xpub {derived_xpub} at path {path}; blob declares {blob_xpub}. Either the \
+                 wallet was made with another BIP-39 passphrase than this run used \
+                 (import-wallet uses none), or the seed is not this cosigner's. Keep the \
+                 cards."
             ),
             ToolkitError::ImportWalletWatchOnlyViolation(i) => format!(
                 "import-wallet: cosigner {i} has entropy populated post-parse; \

@@ -350,7 +350,7 @@ fn bughunt_tk_02_singlesig_template_md1_honours_reference_flags() {
     assert!(stdout.is_empty(), "(a) stdout must be empty:\n{stdout}");
     assert!(
         stderr.contains(
-            "✗ MISMATCH\nmaster fingerprint: 73c5da0a  (passphrase: none)\nerror: restore: fingerprint mismatch — derived 73c5da0a, expected deadbeef"
+            "✗ MISMATCH\nmaster fingerprint: 73c5da0a  (passphrase: none)\nnote: either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or --expect-fingerprint is another wallet's. Keep the cards.\nerror: restore: fingerprint mismatch — derived 73c5da0a, expected deadbeef"
         ),
         "(a) stderr:\n{stderr}"
     );

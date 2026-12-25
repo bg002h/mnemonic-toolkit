@@ -164,6 +164,7 @@ mod cli_invalidchecksum_redaction;
 mod cli_journey_b;
 mod cli_json_envelopes;
 mod cli_json_out_mode_siblings;
+mod cli_keep_the_cards;
 mod cli_key_path_header;
 mod cli_liana_restore;
 mod cli_manual_printed_commands;

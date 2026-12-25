@@ -259,7 +259,7 @@ arg @0=mk1ppv9r3pqpcquah3gsagecc5zlcpue0vssqygrqyqsqygpqyqsqyqgdv8eljufm3x8f6rl2
 arg --cosigner
 arg @0=mk1ppv9r3pp8q2uagq8k96kvpvdpdem9rcr0r9q2a6t45s4hxze8w53da2mc22wzwz4cy6anvnmc3sr5dhwxlvkz3csus6g9mf8jn85tdkft
 exit 1
-line error: the keys make wallet 4bf30046, and no key card names it: 61471 names cede2887; fdc37 names bf8c6283. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 4bf30046, and no key card names it: 61471 names cede2887; fdc37 names bf8c6283. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 7: verify; one too many; verify: not the wallet's keys
 arg verify-bundle
@@ -427,7 +427,7 @@ arg mk1pp7ex7pqpgqkchk2mv2sgdv8ea9hvpue0qehqzcvw9fk9d6u8vynyjsp8r2tk09ttqawcprzd
 arg --cosigner
 arg mk1pp7ex7ppa300fwku3xuxgyqacgkglmx4279m00vxt7y0rl9h8fg0vn0fqywe9uj38w976la
 exit 1
-line error: in none of the 720 orders in which they fit do the keys make a wallet that a key card names: 6e82a names 6c5ecadb; 73be6 names 4da5fa4e; ba21f names 6c5ecadb; d3de2 names 6c5ecadb; f64de names 6c5ecadb. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 720 orders in which they fit do the keys make a wallet that a key card names: 6e82a names 6c5ecadb; 73be6 names 4da5fa4e; ba21f names 6c5ecadb; d3de2 names 6c5ecadb; f64de names 6c5ecadb. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 12: restore; right; V1
 arg restore
@@ -526,7 +526,7 @@ arg mk1ppddugpqpcqk2cja6k6qtdx9z5zrtp70vdhjh98w2gtntj8jd2c4wmyk8q0ytqcktrdk0xyhm
 arg --cosigner
 arg mk1ppddugppjwswp8v64paw264vrmcy04pumq358ek9u6qvx4ek83qmueun734h3rdgt5hsevarnsyv0
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 6b788 names 65625dd5; 95f65 names 7adeec7f. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 6b788 names 65625dd5; 95f65 names 7adeec7f. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 16: restore; ties of another order; X1, a card of the seed's key
 arg restore
@@ -707,7 +707,7 @@ arg @3=mk1ppf6tnpqpcqkpxk79ldqfes7z5zrtp7036ds3qrdxfj7f2ccqtfj3ns9rckpsgxm9vq270
 arg --cosigner
 arg @3=mk1ppf6tnppyn3x4fcfzwdlt66kn0va7l5sjw30n4nhd9hhq3damz2j6r2y8d8fwdmxewpe5d56e2y6r
 exit 1
-line error: the keys make wallet 8a942c90, and no key card names it: 03ec2 names 609ade2f; 4e973 names 609ade2f; 7e780 names 00000000, add24c3d. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 8a942c90, and no key card names it: 03ec2 names 609ade2f; 4e973 names 609ade2f; 7e780 names 00000000, add24c3d. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 21: restore; one too many; by the tie of one order, V1
 arg restore
@@ -945,7 +945,7 @@ arg @1=mk1ppjey8pqpcqce0nz5u4gjn7ulcpue0vssqygrqyqsqygpqyqsqyqgdv8eufzjqulw7nfm8
 arg --cosigner
 arg @1=mk1ppjey8ppsc02vm03cqr02h8fne0ahvsza0cv5u87kaqsv76n383tw6kfk80mruyhxycw8rkj9lt7rwyw8akevjr3mg45chav5umcv67gc
 exit 1
-line error: the keys make wallet bfef4b4c, and no key card names it: 96487 names 8cbe62a7; b273b names 8cbe62a7; d9c6b names no wallet; e171b names c2091418. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet bfef4b4c, and no key card names it: 96487 names 8cbe62a7; b273b names 8cbe62a7; d9c6b names no wallet; e171b names c2091418. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 28: verify; missing; verify: not the wallet's keys
 arg verify-bundle
@@ -1566,7 +1566,7 @@ arg @3=mk1pp73xmpqpcq5cc87lmwp7lt3zuzrtp70rrkee0s9crm57t6q6dmwhke64gfvlrykznsd36
 arg --cosigner
 arg @3=mk1pp73xmpp0q56hukpdgc4vpzeyylk3zw8ezl0egkvq2q988tde72jnjy2606ym069kv8p2rsax4v93
 exit 1
-line error: the keys make wallet 88914ddd, and no key card names it: 1a05d names 00000000, 4c60fefe, ce980a95, f00e074e; 2a62b names ce980a95; f44db names 4c60fefe. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 88914ddd, and no key card names it: 1a05d names 00000000, 4c60fefe, ce980a95, f00e074e; 2a62b names ce980a95; f44db names 4c60fefe. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 49: restore; swapped; by the tie of one order, V1
 arg restore
@@ -2218,7 +2218,7 @@ arg mk1ppp8xrpqpgq5sy0s6q2sgdv8e7yws3egsvzrx76tnjunff327vetegsyjrz2tn2vskxwzgp24
 arg --cosigner
 arg mk1ppp8xrpp7cmuxs8fh2k9whv6k8yxqtgmwcc3svnu667mem8ejhdqnnphcqxyalk6sp563gf
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 09cc3 names 4811f0d0; 66041 names no wallet. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 09cc3 names 4811f0d0; 66041 names no wallet. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 74: restore; swapped; V3, no places given
 arg restore
@@ -2358,7 +2358,7 @@ arg mk1ppgpdazp9ykv3c4lvu8jp9my9frzpk9c3gyy2uqzqs2cs703lmty2289u4d0dmm3ng4w20xqe
 arg --cosigner
 arg mk1ppgpdazzt0ttw8yrwzxp3h3gzt
 exit 1
-line error: the keys make wallet 347aaa47, and no key card names it: 405bd names 4220699d. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 347aaa47, and no key card names it: 405bd names 4220699d. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 79: restore; right; no wallet has the address
 arg restore
@@ -2611,7 +2611,7 @@ arg mk1pp5g5tpqpcqjxwhmqugvkm80z5zrtp70d6cf2nytnycxqphstz2azsagznw2nsw024ut4yatf
 arg --cosigner
 arg mk1pp5g5tpp5ayx5eldsd7med3fg97m5vzyve4kds8xr3fdgtt8ut3n9cus8w3z3wdf3hqvdp4hhhtf3
 exit 1
-line error: the keys make wallet 9b8f89b6, and no key card names it: a228b names 233afb07. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 9b8f89b6, and no key card names it: a228b names 233afb07. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 89: restore; swapped; V3, no places given
 arg restore
@@ -2772,7 +2772,7 @@ arg mk1ppmxz4pqpn3386snz5zrtp70u0tddkse4m0n4tuw8fm3mwpq3rx5z47r5alj9yz7x36mqc0qa
 arg --cosigner
 arg mk1ppmxz4pp75mxh2gfrg259cfxznsm8tjlg6hxk4vrjuw508n3k0vc2hgww3vfhj4gshr6a
 exit 1
-line error: in none of the 2 orders in which they fit do the keys make a wallet that a key card names: 1c933 names 00000000, 2ddb24a8, e78202ca; d9855 names no wallet; e1e97 names 2ddb24a8, e78202ca. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 2 orders in which they fit do the keys make a wallet that a key card names: 1c933 names 00000000, 2ddb24a8, e78202ca; d9855 names no wallet; e1e97 names 2ddb24a8, e78202ca. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 95: restore; swapped; V2 several orders
 arg restore
@@ -2794,7 +2794,7 @@ arg mk1pp0fyjpqpj4na5njz5zrtp70gstz2m83vdqshkj8x45gjstwcxnqun2743m6gfscywu02k2z5
 arg --cosigner
 arg mk1pp0fyjppyeu7etd2cyfm8f8szl9r5ltq75d82ywuh2r2ceehl4ayj2g4mz7q5rzdk2dl7
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 7a492 names no wallet; 7ba2a names 8415df0a. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 7a492 names no wallet; 7ba2a names 8415df0a. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 96: restore; swapped; no wallet has the address
 arg restore
@@ -3131,7 +3131,7 @@ arg @2=mk1ppzgg4pqpcq757whkwt77gzylcpue0vssqygrqyqsqygpqyqsqyqgdv8ely0awe0pqrfwn
 arg --cosigner
 arg @2=mk1ppzgg4pphqdt0j4ac776cjmsmk453ysz9vmyfhsa9ll3snvknps4rgyun4qt69f0peap730cseew708de2z3yy2h5uxrl5f8jmkvs9y4p
 exit 1
-line error: the keys make wallet 4e5d44db, and no key card names it: 12115 names ea79d7b3; 4d659 names ea79d7b3; f0128 names c24b070f. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 4e5d44db, and no key card names it: 12115 names ea79d7b3; 4d659 names ea79d7b3; f0128 names c24b070f. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 106: restore; all of wallet two; no wallet has the address
 arg restore
@@ -3265,7 +3265,7 @@ arg mk1ppwqqvpqpcqukm6zk8xzmpzuzvzrtp70xn66w337pxdd0ft6fgtst6t3jvahsku2gxpywhl4v
 arg --cosigner
 arg mk1ppwqqvppglhe7muztrtc4xrvs7rvfx7rjxjc4u3vyekncw0yjs6t6zshh3cqpnla7hufaw4dw4juf
 exit 1
-line error: in none of the 24 orders in which they fit do the keys make a wallet that a key card names: 5f1c7 names cb6f42b1; 66419 names cb6f42b1; 7000c names cb6f42b1. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 24 orders in which they fit do the keys make a wallet that a key card names: 5f1c7 names cb6f42b1; 66419 names cb6f42b1; 7000c names cb6f42b1. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 111: restore; ties of another order; by the tie of one order, V1
 arg restore
@@ -3378,7 +3378,7 @@ arg mk1pp380npqpcq3ce34q0wp7lt3z5zrtp70k3zdk6s94l0xgvm2fnv38p8s8xwhvggggy2p6rtyk
 arg --cosigner
 arg mk1pp380npp7kykdc420algslyv2jp6996ljnvj06a50ut78sks8ws2nr6dczya7vmeg0puq3qvnls7n
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 89df3 names 1c663503; e3db9 names 00000000, 1c663503. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 89df3 names 1c663503; e3db9 names 00000000, 1c663503. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 116: keyed; swapped; V7, another key
 arg restore
@@ -3701,7 +3701,7 @@ arg mk1pp2zkwpqpcqcna38azlpk6cgz5zrtp70urmqq8hh87qs76aftne0chvp9ga2zqce6tl0vzznx
 arg --cosigner
 arg mk1pp2zkwpp65t7pfaawa5f36j56rklu2mr7qzcgj4u96ghtxpdkpttttcsmfg2ee54k0eq5s74k03z8
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 50ace names 89f627e8; d4e1c names 21b7e1c0. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 50ace names 89f627e8; d4e1c names 21b7e1c0. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 127: restore; swapped; V2 accepted
 arg restore
@@ -4107,7 +4107,7 @@ arg @2=mk1pp8t68pqpcq5apnvjccngxtdz5zrtp70ky3kprgr4znl9ndlj74jeyveuf75jk76nhj897
 arg --cosigner
 arg @2=mk1pp8t68ppxqt0j8t5d0s87gevmwqxndtz3sgr0w6n8rsqu57znph2qyplaya0g7hmdfmed9dgmf7yq
 exit 1
-line error: the keys make wallet 9122bb40, and no key card names it: 3af47 names 4e866c96; 675de names b78c4b0d. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 9122bb40, and no key card names it: 3af47 names 4e866c96; 675de names b78c4b0d. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 142: restore; ties of another order; V1
 arg restore
@@ -4414,7 +4414,7 @@ arg mk1ppqkadzpjcl3ld7ajqzh0w6u3094hj2lgm500jsz57sxzvq6s37s02mqx6y454q37yvquw3sd
 arg --cosigner
 arg mk1ppqkadzzhttakatmsclahq9dt4
 exit 1
-line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 05bad names 8bc754b6; d2247 names 8bc754b6. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 6 orders in which they fit do the keys make a wallet that a key card names: 05bad names 8bc754b6; d2247 names 8bc754b6. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 154: restore; right; V1, a card of another wallet
 arg restore
@@ -4687,7 +4687,7 @@ arg @3=mk1ppzjv7pqpcqcxm9guapc9k08zvzrtp702hrvfjup25zkdjdh4zrww357y9z5jnftwjpjy7
 arg --cosigner
 arg @3=mk1ppzjv7pp2df2l8hejh4sel3g4v0kpm7z0xal7emlqgad6yfv2zt9d7uy852fncurq9r4ryfywcqd6
 exit 1
-line error: the keys make wallet ed56a147, and no key card names it: 1499e names 836ca8e7; 212f3 names 72379ade; 304b8 names no wallet; b1b36 names 836ca8e7. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet ed56a147, and no key card names it: 1499e names 836ca8e7; 212f3 names 72379ade; 304b8 names no wallet; b1b36 names 836ca8e7. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 164: restore; ties of another order; V1
 arg restore
@@ -5316,7 +5316,7 @@ arg @0=mk1ppu25xpqpcqhgjdgfrz4gk0tlcpue0vssqygrqyqsqygpqyqsqyqgdv8elngykh7qr7xjt
 arg --cosigner
 arg @0=mk1ppu25xppx2ews9m9ryxta3clgyp3msqrvdmcn76dhl5ud2atd3yl2pfjtlla0hd5267m2xeuhhdr9jdzrf6w92rtjulxa55vxww9fjh5l
 exit 1
-line error: the keys make wallet b1b38311, and no key card names it: 58f04 names 7449a848; 8b82c names e3e9bcd2; e2a86 names 7449a848. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet b1b38311, and no key card names it: 58f04 names 7449a848; 8b82c names e3e9bcd2; e2a86 names 7449a848. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 184: restore; all of wallet two; V2 accepted
 arg restore
@@ -5420,7 +5420,7 @@ arg mk1pp3uthzppk9lj3dut2jutqsumgfuhl9jzzz593grvtkdkl8muzqa4dkfctxhtlq0yyzxhztxu
 arg --cosigner
 arg mk1pp3uthzzzaeh6s9pvtufysmds2
 exit 1
-line error: the keys make wallet 6dae46fb, and no key card names it: 099a9 names c264a5af; 13391 names c264a5af; 8f177 names 0c43f7c4; 9ed33 names c264a5af; f97da names c264a5af. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 6dae46fb, and no key card names it: 099a9 names c264a5af; 13391 names c264a5af; 8f177 names 0c43f7c4; 9ed33 names c264a5af; f97da names c264a5af. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 187: restore; swapped; V2 accepted
 arg restore
@@ -5545,7 +5545,7 @@ arg @3=mk1ppz6evpqpcp5urt50avj67gzmwqkghqc29tyj9gyxkrul8vvzwe33qxcs69qvcjadj7f9u
 arg --cosigner
 arg @3=mk1ppz6evppprsn60q8mcpadtffvzwkty4ve05cp5ujuq5d6tgtxgmwfss5vdrv0dhgeakqfmskktxkgv3d5mwsrgzs60
 exit 1
-line error: the keys make wallet 0affb66b, and no key card names it: 16b2c names 4e0d747f, 592d7902, db81645c; 18b7c names no wallet; 81cad names db81645c. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 0affb66b, and no key card names it: 16b2c names 4e0d747f, 592d7902, db81645c; 18b7c names no wallet; 81cad names db81645c. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 191: verify; swapped; verify: not the wallet's keys
 arg verify-bundle
@@ -5996,7 +5996,7 @@ arg @1=mk1pp6vg5zpzlll79j36s99nx3wav4w40qhmnynqyqztx5pdy05jvc4647vp7nfjqvpnsw5qw
 arg --cosigner
 arg @1=mk1pp6vg5zzz982cn23n0f8ccru40
 exit 1
-line error: the keys make wallet 203d17f8, and no key card names it: d3114 names 23d2c5fa. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 203d17f8, and no key card names it: d3114 names 23d2c5fa. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 208: restore; all of wallet two; V3, no places given
 arg restore
@@ -6308,7 +6308,7 @@ arg @2=mk1ppfxl9pqpgqkgg73ftlq8n9ajzqq3qvqszqq3qyqszqqspp4sl8jz8ym8fgfe3z7tynyl7
 arg --cosigner
 arg @2=mk1ppfxl9ppjr5v7xzpewhuqw8xqw8eyctky6ztfund79j6nr9zzmw2twpl5emqpf42d82v6eyjwe3fcjd72hcsrc9qnkqzgt74xs7
 exit 1
-line error: the keys make wallet 5f1651fb, and no key card names it: 49be5 names 6423d14a; f04c5 names d2971b20. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 5f1651fb, and no key card names it: 49be5 names 6423d14a; f04c5 names d2971b20. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 220: restore; right; V3, no places given
 arg restore
@@ -6414,7 +6414,7 @@ arg mk1pp5w8rzp067u6zngf530ekzl3ljzanc7jfk42agzfyh2q92q8d39v2hr5ys939m26vdwyf7ld
 arg --cosigner
 arg mk1pp5w8rzz3cupspkrtj767g5mtc
 exit 1
-line error: the keys make wallet 280a5c43, and no key card names it: 60c10 names 5980a778; a38e3 names d0f9127b. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 280a5c43, and no key card names it: 60c10 names 5980a778; a38e3 names d0f9127b. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 225: restore; missing; a key is missing
 arg restore
@@ -6789,7 +6789,7 @@ arg mk1pphetzzp3veldwayxkwg389tsyufv3t7tn268cqzf2ny6uc67vf0l778pl5t9eymwdxpuuhtw
 arg --cosigner
 arg mk1pphetzzz2c3r6vn2a07uexj52j
 exit 1
-line error: in none of the 2 orders in which they fit do the keys make a wallet that a key card names: 85c1b names e361d04f; be562 names e361d04f. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 2 orders in which they fit do the keys make a wallet that a key card names: 85c1b names e361d04f; be562 names e361d04f. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 240: restore; swapped; V1
 arg restore
@@ -7056,7 +7056,7 @@ arg @1=mk1pp3g0ppqpgq3ytxrlv2sgdv8e750c2lr2cq0vknljuwgvsrtkgz03cu9w4a3dvmrf6mdmy
 arg --cosigner
 arg @1=mk1pp3g0ppplqw8z7lwajn2c2t0556rxjmyf3ysmrmhv6mkktszgddc58su7sv583qwpdu75ee
 exit 1
-line error: the keys make wallet 5c453d65, and no key card names it: 8a1e1 names 122cc3fb; 9e1c7 names 122cc3fb; aac39 names b3a5912f; e12a8 names 94ea8c72. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 5c453d65, and no key card names it: 8a1e1 names 122cc3fb; 9e1c7 names 122cc3fb; aac39 names b3a5912f; e12a8 names 94ea8c72. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 249: keyed; right; V7, no card tied
 arg restore
@@ -7372,7 +7372,7 @@ arg mk1ppskgnpqpcquyjlgrxply0zpz5zrtp70f4tts6vw9r2j7fyk2xxraxggxlwccmcspkgzvptlv
 arg --cosigner
 arg mk1ppskgnpphjmu7m24nk2ku8fde2d85s23hjagcreyullcmj4x0uaccnnpfwzezw5t3gzsl45kwaus7
 exit 1
-line error: the keys make wallet 23b0c774, and no key card names it: 24f88 names c24be819; 85913 names c24be819. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet 23b0c774, and no key card names it: 24f88 names c24be819; 85913 names c24be819. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 261: restore; right; V1
 arg restore
@@ -7636,7 +7636,7 @@ arg mk1pp3f3epqpcqc09qav06kjkl8zvzrtp70fs2g8kt8pp38wjzk0q0g6qazcpcvg8zp3cuh00py5
 arg --cosigner
 arg mk1pp3f3eppnmp9cznexjj9wd6cauzvczkq8j8lygwh0ap23jk8tauj5gw2ez9x88ktkd5haems7nzjx
 exit 1
-line error: in none of the 720 orders in which they fit do the keys make a wallet that a key card names: 19d00 names 87941d63; 2cd9a names 2a9fe770; 3b125 names 87941d63; 8a639 names 87941d63; a0f49 names 2a9fe770. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
+line error: in none of the 720 orders in which they fit do the keys make a wallet that a key card names: 19d00 names 87941d63; 2cd9a names 2a9fe770; 3b125 names 87941d63; 8a639 names 87941d63; a0f49 names 2a9fe770. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.
 
 set 269: verify; one too many; verify: not the wallet's keys
 arg verify-bundle
@@ -7931,7 +7931,7 @@ arg mk1pp4qmfpqpcqu05923t9pgen8lcpue0vssqygrqyqsqygpqyqsqyqgdv8e7em7unuw48un5pew
 arg --cosigner
 arg mk1pp4qmfppse5f0lmhwqqnx3c6ltjd9rsz2n2s87vfwf7h7cq8xpyfn8f2hakcv6pa2gxlg6akz58y2zh3ute2sd5lj5tan5j8flaehucs6
 exit 1
-line error: the keys make wallet fd23d10c, and no key card names it: 5faf4 names 46161683; 710e1 names c7d0aa8a; a8369 names c7d0aa8a. A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
+line error: the keys make wallet fd23d10c, and no key card names it: 5faf4 names 46161683; 710e1 names c7d0aa8a; a8369 names c7d0aa8a. Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.
 
 set 278: bundle; swapped; bundle --untied
 arg bundle

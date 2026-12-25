@@ -21,10 +21,10 @@ const FIRST_MIX: &str = "tb1q40az9rmmjkv5hx08f7eup75ujt5tumjqyx8u6f33nszv4ka5j3a
 const SECOND_MIX: &str = "tb1q6g86mt2c4zm4ufph3jpy4vgwzjzht8h0u0sqaa8yr66nu8xuc3rqnz04fd";
 
 const V3: &str = "warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses with ones you know before you trust it.";
-const V2_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+const V2_END: &str = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
 const V2_END_ONE_KEY: &str = "A card of another wallet may be among them. If you know that these keys belong together, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
-const V2_ORDERS_END: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or a card is in the wrong place. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.";
-const V2_END_PLACED: &str = "A card of another wallet may be among them, or the seed, its passphrase or --account is another wallet's, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
+const V2_ORDERS_END: &str = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or a card is in the wrong place. Keep the cards. If you know which place each card has, say it with --cosigner @N=; if the wallet they then make is still named by no card, --accept-tie-mismatch goes with it. Compare the first two addresses before you trust it.";
+const V2_END_PLACED: &str = "Either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet, or --cosigner @N= puts a card in the wrong place: leave every @N= out, and restore takes the order that a key card names, if there is one. Keep the cards. If you know that these keys belong together and that each card is in its place, add --accept-tie-mismatch, and compare the first two addresses before you trust it.";
 const BY_ADDRESS: &str = "Accepted, because this wallet has the address given with --search-address. Another wallet of these keys can share that address: compare a second one with one you know before you trust it.";
 const NO_TARGET: &str = "supply a recorded --expect-wallet-id, a --search-address, or explicit --cosigner @N= assignments";
 
@@ -637,7 +637,7 @@ fn restore_one_address_is_not_enough_after_a_mismatch() {
 /// Right cards beside a wrong passphrase: the refusal names it as a cause.
 #[test]
 fn restore_wrong_passphrase_is_a_cause() {
-    let cause = "or the seed, its passphrase or --account is another wallet's";
+    let cause = "Either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet";
     for (policy, cards) in [
         ("template", ["B", "C"]),
         ("template", ["@1=B", "@2=C"]),

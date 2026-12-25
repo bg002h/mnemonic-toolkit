@@ -25,6 +25,7 @@ use clap::Args;
 use serde_json::json;
 
 use crate::address_render::render_address_from_xpub;
+use crate::cause::{self, Passphrase};
 use crate::cmd::convert::{parse_from_input, script_type_from_template, NodeType};
 use crate::cmd::export_wallet::CliExportFormat;
 use crate::derive_slot::derive_bip32_from_entropy;
@@ -1116,6 +1117,16 @@ pub fn run<R: Read, W: Write, E: Write>(
                 }
             )
             .map_err(ToolkitError::Io)?;
+            let path = explicit_origin.as_ref().map_or("--account", |_| "--origin");
+            let (options, last): (&[&str], &str) = match *reference {
+                "xpub" => (
+                    &[path, "--scheme", "the seed"],
+                    "--expect-xpub is another wallet's",
+                ),
+                _ => (&["the seed"], "--expect-fingerprint is another wallet's"),
+            };
+            let note = cause::note(Passphrase::of(&passphrase), options, last);
+            writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference,
                 derived: derived.clone(),
@@ -1296,7 +1307,7 @@ pub(crate) fn card_path_conflict(
 ) -> ToolkitError {
     bad(format!(
         "--md1 carries the path {}, and {flag} names {}. Restore does not mix them: drop {flag} \
-         to restore the card's path, or check that this is the right card.",
+         to restore the card's path, or check that this is the right card. Keep the cards.",
         origin_text(card),
         origin_text(typed)
     ))
@@ -1445,7 +1456,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     if let Some(named) = args.template.filter(|t| *t != template) {
         return Err(bad(format!(
             "--md1 is a {card} template, and --scheme names {named}. Restore does not mix them: \
-             drop --scheme to restore the card's type, or check that this is the right card.",
+             drop --scheme to restore the card's type, or check that this is the right card. Keep the cards.",
             card = template.human_name(),
             named = named.human_name()
         )));
@@ -1713,6 +1724,23 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
                 }
             )
             .map_err(ToolkitError::Io)?;
+            // The key alone hangs on the path; the card's own path is not in doubt.
+            let (path, last) = match *reference {
+                "fingerprint" => (None, "--expect-fingerprint is another wallet's"),
+                "card fingerprint" => (None, cause::CARD),
+                "xpub" => (
+                    Some(origin_source),
+                    "--expect-xpub or a card is from another wallet",
+                ),
+                _ => (Some(origin_source), cause::CARD_OR_KEY),
+            };
+            let path = path.filter(|p| *p != "card").map(|p| match p {
+                "--origin" => p,
+                _ => "--account",
+            });
+            let options: Vec<&str> = path.into_iter().chain(["the seed"]).collect();
+            let note = cause::note(Passphrase::of(&passphrase), &options, last);
+            writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference,
                 derived: derived.clone(),
@@ -1739,7 +1767,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             writeln!(stderr, "✗ WALLET-ID MISMATCH").map_err(ToolkitError::Io)?;
             writeln!(
                 stderr,
-                "Check the recorded wallet-id and template, then the network, account or origin, seed and passphrase."
+                "Check the recorded wallet-id and template, then the network, account or origin, seed and passphrase. Keep the cards."
             )
             .map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
@@ -1763,6 +1791,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         let keyed = crate::synthesize::keyed_singlesig_descriptor(template, &slot);
         let asked = wallet_tie::Asked {
             one_key: true,
+            causes: String::new(),
             placed: false,
             accept: args.accept_tie_mismatch,
             reference: args
@@ -2000,6 +2029,41 @@ pub(crate) struct MultisigCompletionCtx<'a> {
     pub use_wallet_ties: bool,
     /// `--accept-tie-mismatch`.
     pub accept_tie_mismatch: bool,
+}
+
+impl MultisigCompletionCtx<'_> {
+    /// The options beside the passphrase that give the own key: the account or
+    /// path, where the card (`declared`) leaves it open or the flag chose one of
+    /// the card's paths, and the seed.
+    pub(crate) fn own_key_options(&self, declared: Option<&[DerivationPath]>) -> Vec<&'static str> {
+        let (flag, typed) = if self.explicit_own_origin.is_some() {
+            ("--origin", true)
+        } else if self.own_account_max.is_some() {
+            ("--own-account-max", true)
+        } else {
+            ("--account", self.accounts_typed)
+        };
+        let in_doubt = declared.is_none_or(|paths| {
+            paths.iter().any(|p| p.is_empty()) || typed && distinct_paths(paths).len() > 1
+        });
+        in_doubt
+            .then_some(flag)
+            .into_iter()
+            .chain(["the seed"])
+            .collect()
+    }
+
+    /// What else than a card of another wallet a mismatch can come from.
+    fn causes(&self, declared: Option<&[DerivationPath]>, last: &str) -> String {
+        let options = self.own_key_options(declared);
+        cause::sentence(Passphrase::of(self.passphrase), &options, last)
+    }
+
+    /// The same as a line of its own.
+    fn cause_note(&self, declared: Option<&[DerivationPath]>, last: &str) -> String {
+        let options = self.own_key_options(declared);
+        cause::note(Passphrase::of(self.passphrase), &options, last)
+    }
 }
 
 /// #28 phase 2 — the resolved output of [`complete_multisig_template`]: the
@@ -2412,7 +2476,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                     writeln!(stderr, "warning: the md1 master fingerprint for @{slot} was not checked. A bare xpub does not supply it.").map_err(ToolkitError::Io)?;
                 }
             }
-            let compared = tie_verdict(&outcome, args, network, stderr)?;
+            let compared = tie_verdict(d, &ctx, &outcome, args, network, stderr)?;
             let code = emit_completed_multisig(&outcome, compared, args, network, stdout, stderr)?;
             let used = card_fingerprints(&outcome.completed);
             let other = card_fingerprints(d)
@@ -2631,7 +2695,9 @@ pub(super) fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
 
 /// The paths a keyless multisig/general template declares, slot by slot
 /// (`None` when the card carries none). A slot with no path is an empty entry.
-fn declared_paths(d: &md_codec::Descriptor) -> Result<Option<Vec<DerivationPath>>, ToolkitError> {
+pub(crate) fn declared_paths(
+    d: &md_codec::Descriptor,
+) -> Result<Option<Vec<DerivationPath>>, ToolkitError> {
     let paths = md_codec::canonicalize::expand_per_at_n(d)
         .map_err(ToolkitError::from)?
         .iter()
@@ -2714,7 +2780,7 @@ pub(crate) fn check_template_scheme(
         Some(card) if card == named => Ok(()),
         card => Err(bad(format!(
             "--md1 is a {card} template, and --scheme names {named}. Restore does not mix them: \
-             drop --scheme to restore the card's type, or check that this is the right card.",
+             drop --scheme to restore the card's type, or check that this is the right card. Keep the cards.",
             card = card.map_or("general policy", |c| c.human_name()),
             named = named.human_name()
         ))),
@@ -2783,7 +2849,7 @@ pub(crate) fn check_template_threshold(
         Some(k) if k == named => Ok(()),
         Some(k) => Err(bad(format!(
             "--md1 is a {k}-of-{n} template, and --threshold names {named}. Restore does not mix \
-             them: drop --threshold to restore the card's, or check that this is the right card.",
+             them: drop --threshold to restore the card's, or check that this is the right card. Keep the cards.",
             n = d.n
         ))),
         None => Err(usage(
@@ -2800,7 +2866,7 @@ fn declared_conflict(declared: &[DerivationPath], what: &str) -> ToolkitError {
     let noun = if paths.len() == 1 { "path" } else { "paths" };
     bad(format!(
         "--md1 carries the {noun} {list}, and {what}. Restore does not mix them: give an input \
-         that matches the card, or check that this is the right card."
+         that matches the card, or check that this is the right card. Keep the cards."
     ))
 }
 
@@ -3167,6 +3233,7 @@ fn by_wallet_tie<E: Write>(
     orders: &dyn Fn() -> Vec<Vec<usize>>,
     build: &dyn Fn(&[usize]) -> Result<md_codec::Descriptor, ToolkitError>,
     accept: bool,
+    causes: &str,
     stderr: &mut E,
 ) -> Result<Option<Vec<usize>>, ToolkitError> {
     let cards: Vec<&NamedCard> = pool.iter().filter_map(|k| k.card.as_ref()).collect();
@@ -3199,7 +3266,9 @@ fn by_wallet_tie<E: Write>(
         ([one], _) => Ok(Some(one.to_vec())),
         // V2 is judged on the one wallet, by the caller.
         ([], [(_, one)]) => Ok(Some(one.to_vec())),
-        ([], [_, _, ..]) if !accept => Err(wallet_tie::no_order_named(orders.len(), &cards)),
+        ([], [_, _, ..]) if !accept => {
+            Err(wallet_tie::no_order_named(orders.len(), &cards, causes))
+        }
         _ => Ok(None),
     }
 }
@@ -3415,7 +3484,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 return Err(bad(format!(
                     "--md1 carries the path {} for @{nn}, and the --cosigner @{nn} key card \
                      names {}. Restore does not mix them: give an input that matches the card, \
-                     or check that this is the right card.",
+                     or check that this is the right card. Keep the cards.",
                     origin_text(slot),
                     origin_text(&c.origin)
                 )));
@@ -3426,7 +3495,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                     return Err(bad(format!(
                         "--md1 carries the path {} for @{nn}, and the --cosigner @{nn} xpub \
                          states depth {depth}, child number {child}: it is not the key at that \
-                         path. Give the xpub of that path, or check that this is the right card.",
+                         path. Give the xpub of that path, or check that this is the right card. Keep the cards.",
                         origin_text(slot)
                     )));
                 }
@@ -3651,7 +3720,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                         .unwrap_or_default();
                     return Err(bad(format!(
                         "--md1 carries no path for @{i}, while other slots carry one. Restore \
-                         does not take another slot's path for your key: give --origin.{example} Check that this is the right card."
+                         does not take another slot's path for your key: give --origin.{example} Check that this is the right card. Keep the cards."
                     )));
                 }
                 for &acct in own_accounts {
@@ -3804,6 +3873,18 @@ pub(crate) fn complete_multisig_template<E: Write>(
         if !ctx.allow_mismatch {
             let _ = writeln!(stderr, "\u{2717} MISMATCH");
             let _ = writeln!(stderr, "{sentence}");
+            let note = match assigned_cosigners.contains_key(&(slot as u8)) {
+                true => format!(
+                    "note: either --cosigner @N= puts a key in the wrong place, or {}. {}",
+                    cause::CARD_OR_KEY,
+                    cause::KEEP
+                ),
+                false => {
+                    let passphrase = Passphrase::of(ctx.passphrase);
+                    cause::note(passphrase, &["the seed"], cause::CARD_OR_KEY)
+                }
+            };
+            let _ = writeln!(stderr, "{note}");
             return Err(ToolkitError::RestoreMismatch {
                 reference: "card fingerprint",
                 derived: got_fp.to_string(),
@@ -3826,7 +3907,14 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &own_keys,
             &assigned_cosigners,
             (declared.as_deref(), &card_fps),
-            ctx.expect_wallet_id.as_deref(),
+            ctx.expect_wallet_id.as_deref().map(|id| {
+                let last = format!(
+                    "--expect-wallet-id is another wallet's, or --cosigner @N= puts a key in the \
+                     wrong place, or {}",
+                    cause::CARD_OR_KEY
+                );
+                (id, ctx.cause_note(declared.as_deref(), &last))
+            }),
             !ctx.use_wallet_ties || ctx.expect_wallet_id.is_some(),
             stderr,
         )
@@ -4178,6 +4266,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
             &orders,
             &build_seated,
             ctx.accept_tie_mismatch,
+            &ctx.causes(declared.as_deref(), cause::CARD_OR_KEY),
             stderr,
         )?
     } else {
@@ -4387,6 +4476,13 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 return Err(wallet_id_not_checked());
             }
             writeln!(stderr, "✗ NO MATCH").map_err(ToolkitError::Io)?;
+            let target = match id_search {
+                true => "--expect-wallet-id is another wallet's",
+                false => "--search-address is not one of its addresses in the range searched",
+            };
+            let last = format!("{target}, or {}", cause::CARD_OR_KEY);
+            let note = ctx.cause_note(declared.as_deref(), &last);
+            writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-search",
                 derived: "no key→slot assignment of the supplied keys".to_string(),
@@ -4919,6 +5015,8 @@ const UNPLACED_WITHOUT_VERIFYING: &str = "warning: restore builds the wallet fro
 /// the "WITHOUT verifying" warning where nothing vouches for the wallet. V2 is
 /// the refusal. `true`: a reference or a key card holds, so the id gets its tick.
 fn tie_verdict<E: Write>(
+    d: &md_codec::Descriptor,
+    ctx: &MultisigCompletionCtx,
     outcome: &MultisigCompletionOutcome,
     args: &RestoreArgs,
     network: CliNetwork,
@@ -4948,6 +5046,7 @@ fn tie_verdict<E: Write>(
     };
     let asked = wallet_tie::Asked {
         one_key: false,
+        causes: ctx.causes(declared_paths(d)?.as_deref(), cause::CARD_OR_KEY),
         placed: explicit,
         accept: args.accept_tie_mismatch,
         reference,
@@ -4986,7 +5085,7 @@ fn complete_explicit_assignment<E: Write>(
     own_keys: &[CandidateKey],
     assigned: &std::collections::BTreeMap<u8, CandidateKey>,
     (declared, card_fps): (Option<&[DerivationPath]>, &[Option<Fingerprint>]),
-    expect_wallet_id: Option<&str>,
+    expect_wallet_id: Option<(&str, String)>,
     warn: bool,
     stderr: &mut E,
 ) -> Result<MultisigCompletionOutcome, ToolkitError> {
@@ -5053,7 +5152,7 @@ fn complete_explicit_assignment<E: Write>(
     // operator's stated risk, and the warning covers it). But when an id IS
     // supplied it is an assertion about the RESULT, and a result that
     // contradicts it must refuse rather than print a success tick.
-    if let Some(prefix_hex) = expect_wallet_id {
+    if let Some((prefix_hex, note)) = expect_wallet_id {
         let prefix = decode_wallet_id_prefix(prefix_hex)?;
         let id = md_codec::compute_wallet_policy_id(&completed).map_err(ToolkitError::from)?;
         let got = id.as_bytes();
@@ -5062,6 +5161,7 @@ fn complete_explicit_assignment<E: Write>(
                 return Err(wallet_id_not_checked());
             }
             let _ = writeln!(stderr, "✗ NO MATCH");
+            let _ = writeln!(stderr, "{note}");
             return Err(ToolkitError::RestoreMismatch {
                 reference: "multisig-template-explicit",
                 derived: format!("wallet-id {}", hex::encode(got)),
@@ -6751,6 +6851,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
 
     // --- 6. Cross-check (own seed via --from; cosigners via --cosigner @N=) ---
     let mut mismatch: Option<(&'static str, String, String, Option<u8>)> = None;
+    let mut seed_passphrase: Option<Passphrase> = None;
     let has_reference = args.from.is_some() || !args.cosigner.is_empty();
     // Positions whose key was INDEPENDENTLY validated (own seed + each passing
     // `--cosigner @N`). C1: ONLY these may be labeled verified — never blanket-
@@ -6818,6 +6919,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         // M1: pin the passphrase too (parity with the single-sig `run` path).
         let _pin_pp = (!passphrase.is_empty())
             .then(|| mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes()));
+        seed_passphrase = Some(Passphrase::of(&passphrase));
 
         // Derive the own key at each cosigner's origin; the 65-byte match is the
         // own position (stronger than a master-fp match, R0-r1 M3).
@@ -6953,7 +7055,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                          BIP-45 m/45', and Refugium m/270028'/<coin>'/<0..255>'), and the seed \
                          matches no other \
                          cosigner. Refusing rather than guess a path: check the seed, passphrase \
-                         and --network."
+                         and --network. Keep the cards."
                     )));
                 }
                 _ => {
@@ -7128,6 +7230,11 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     if let Some((reference, derived, expected, slot)) = &mismatch {
         if !args.allow_mismatch {
             writeln!(stderr, "✗ MISMATCH").map_err(ToolkitError::Io)?;
+            // The paths are the card's; a key given with --cosigner has no seed.
+            if let Some(passphrase) = seed_passphrase.filter(|_| *reference == "cosigner-seed") {
+                let note = cause::note(passphrase, &["the seed"], cause::CARD);
+                writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+            }
             return Err(ToolkitError::RestoreMismatch {
                 reference,
                 derived: derived.clone(),

@@ -699,7 +699,7 @@ and `--json` gives `origin` and `origin_source`. An `--origin` or
 `--account` that names another path is refused (exit 2):
 `--md1 carries the path m/<card>, and <--origin|--account> names m/<typed>.
 Restore does not mix them: drop <flag> to restore the card's path, or check
-that this is the right card.` The card's coin type must agree with
+that this is the right card. Keep the cards.` The card's coin type must agree with
 `--network`. For a card with no path, `--account` or `--origin` chooses it:
 
 ```sh
@@ -753,6 +753,19 @@ do not tell it either, the wallet is shown with no path for them. The wallet id
 covers the master fingerprints, so `--expect-wallet-id` needs the mk1 key cards;
 with a bare xpub that does not match, the answer is that the id was not checked
 (exit 2). `NO MATCH` means that every wallet these keys can make was compared.
+
+**A mismatch names what you typed before it doubts a card.** A wrong or left out
+passphrase makes other keys without a word, and every good card then looks like
+a card of another wallet. A `note:` line before the error therefore names the
+passphrase first, then `--account` or the path where the card leaves it open,
+then the seed, and a card last:
+
+```text
+note: either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards.
+```
+
+Without a passphrase in the run it begins `either this wallet was made with a
+--passphrase and none was given`. Try those first, and do not throw a card away.
 
 **A declared master fingerprint is compared.** A template `md1` may declare a
 master fingerprint for a slot (`md encode --fingerprint`; the cards
@@ -894,9 +907,10 @@ with the cards:
   counts as a reference, like a matching `--expect-wallet-id`. A card that
   names only another wallet gets a warning, and the wallet stays unverified.
 - **The cards name other wallets, none this one.** Refused, exit 1, and no
-  address is shown: a card of another wallet may be among them, or the seed, its
-  passphrase or `--account` is another wallet's, or an `@N=` puts a card in the
-  wrong place. If you know that the keys belong together,
+  address is shown. Either the passphrase is wrong or was left out, or
+  `--account` (where the `md1` states no path) or the seed is another wallet's,
+  or a card is, or an `@N=` puts a card in the wrong place. Keep the cards. If
+  you know that the keys belong together,
   `--accept-tie-mismatch` goes on with a warning. A match with
   `--expect-wallet-id` or `--search-address` outweighs the cards. Then compare
   the first two addresses, not one: a `multi` and a `sortedmulti` wallet of the
@@ -1555,6 +1569,18 @@ cards were compared with:
 ```text
 note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (--network testnet, --scheme bip44, --account 0). If the bundle was made with other options, rerun with those. Keep the cards.
 ```
+
+A wrong or left out passphrase changes the master fingerprint too, and so do
+another seed and the key card of another wallet: from the cards alone they look
+the same. The last line then names them all, what you typed first:
+
+```text
+note: either --passphrase, --account, --scheme or the seed is not the one this wallet was made with, or a card is from another wallet. Keep the cards.
+```
+
+Without a passphrase in the run it begins `either this wallet was made with a
+--passphrase and none was given`. No such line stands under a card that is only
+damaged, missing or given twice: the row itself says what is wrong.
 
 An `md1` card of another version (for example one made by an earlier
 release) is not compared at all: `verify-bundle` stops before the first row,
@@ -2259,7 +2285,8 @@ printf '%s' "$seed" |
 ```
 
 prints `✗ MISMATCH` + `error: restore: fingerprint mismatch — derived
-73c5da0a, expected deadbeef` on stderr, **emits no descriptor**, and
+73c5da0a, expected deadbeef` on stderr, with the `note:` line of causes between
+them, **emits no descriptor**, and
 `exit=1`. Add `--allow-mismatch` to override (descriptors emitted under
 `✗ MISMATCH (overridden)`, exit 0) — only when you know the reference
 itself is wrong.
@@ -2723,7 +2750,9 @@ positional cosigner-index. The toolkit derives the xpub from the
 supplied entropy at the cosigner's declared origin path and asserts
 equality against the blob's declared xpub. Mismatch returns exit 1
 with stderr `error: import-wallet: cosigner <N>: supplied seed
-produces xpub <X> at path <P>; blob declares <Y>`.
+produces xpub <X> at path <P>; blob declares <Y>. Either the wallet was
+made with another BIP-39 passphrase than this run used (import-wallet uses
+none), or the seed is not this cosigner's. Keep the cards.`
 
 The `@env:<VAR>` sentinel (SPEC §3) resolves at clap-parse time via
 `std::env::var(VAR)`. Whole-value only — `--ms1 prefix@env:VAR` is
@@ -2777,7 +2806,7 @@ With the environment variable `MNEMONIC_NETWORK_JSON=1`, every `mnemonic` run th
 | Error (exit 2) | `error: import-wallet: <format>: parse error: <detail>` |
 | Error (exit 2) | `error: import-wallet: bitcoin-core: xprv-bearing descriptor refused; re-run \`bitcoin-cli listdescriptors\` without \`true\` to get xpub-only output` |
 | Error (exit 2) | `error: future format: bsms: version "<V>"; toolkit supports "1.0"` |
-| Error (exit 1) | `error: import-wallet: cosigner <N>: supplied seed produces xpub <X> at path <P>; blob declares <Y>` |
+| Error (exit 1) | `error: import-wallet: cosigner <N>: supplied seed produces xpub <X> at path <P>; blob declares <Y>. Either the wallet was made with another BIP-39 passphrase than this run used (import-wallet uses none), or the seed is not this cosigner's. Keep the cards.` |
 
 The first-address-mismatch WARNING is deferred to v0.27+ (FOLLOWUP
 `bsms-first-address-verify`): the audit field is preserved verbatim

@@ -25,6 +25,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
   `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared:
   its row says `not checked` (`"passed": null` in `--json`), and the result line says so.
+- **Fix (funds): a wrong or left out `--passphrase` no longer looks like a bad card.** `verify-bundle` and `restore`
+  now say, on a mismatch that another passphrase can cause, that the passphrase, the account or scheme where it is in
+  doubt, or the seed may be the wrong one, and only then that a card may be from another wallet, and to keep the
+  cards. `verify-bundle` no longer calls such cards "internally inconsistent". The seed check of `import-wallet` and
+  `bundle --import-json` names the passphrase too. The exit codes are unchanged.
 - `inspect` and `word-card --decode` print `wallet_tie_count` and `wallet_ties` in the place of
   `policy_id_stub_count`.
 - The id of a key card (`# mk1:` on the engraving card, the first letters of its strings) is made from the content of

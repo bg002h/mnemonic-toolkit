@@ -7,6 +7,7 @@
 //! routing rule (only pre-decode failures escape to the §5.5 error
 //! envelope).
 
+use crate::cause::{self, Passphrase};
 use crate::error::ToolkitError;
 use crate::format::{chunk_set_id_extract, FailClass, VerifyBundleJson, VerifyCheck};
 use crate::language::CliLanguage;
@@ -432,6 +433,99 @@ fn emit_tx_v<E: Write>(applies: bool, args: &VerifyBundleArgs, stderr: &mut E) {
             crate::network_rule::texts::v(&run_options(args))
         );
     }
+}
+
+/// A last line on failed rows that [`emit_tx_v`]'s does not cover: a wrong or left
+/// out passphrase changes the fingerprint too, and so do another seed and the key
+/// card of another wallet, which look alike from here. `last`: what else than the
+/// run's own words it can be.
+fn causes_note(
+    checks: &[VerifyCheck],
+    args: &VerifyBundleArgs,
+    options: &[&str],
+    last: &str,
+) -> Option<String> {
+    if tx_v_applies(checks) || !keys_differ(checks) {
+        return None;
+    }
+    let passphrase = match args.from.is_some() || args.slot.iter().any(holds_a_seed) {
+        true => Passphrase::of(args.passphrase.as_deref().unwrap_or_default()),
+        false => Passphrase::NoSeed,
+    };
+    let id_fails = checks
+        .iter()
+        .any(|c| c.name == "wallet_id_match" && !c.passed);
+    let last = match id_fails {
+        true => format!("--expect-wallet-id is another wallet's, or {last}"),
+        false => last.to_string(),
+    };
+    Some(cause::note(passphrase, options, &last))
+}
+
+/// A slot value that a passphrase goes with: words or their entropy, not a key.
+fn holds_a_seed(slot: &SlotInput) -> bool {
+    use crate::slot_input::SlotSubkey::{Entropy, Ms1, Phrase, Seedqr};
+    matches!(slot.subkey, Phrase | Seedqr | Entropy | Ms1)
+}
+
+/// Whether a row failed that another passphrase, account, scheme or seed can make
+/// fail. Not one on a card that is damaged, missing or given twice. A wallet tie
+/// or id alone is no such row beside keys that are all right.
+fn keys_differ(checks: &[VerifyCheck]) -> bool {
+    // A path or a fingerprint alone is wrong on the card: the key is right.
+    const KEY_ROWS: [&str; 4] = [
+        "ms1_entropy_match",
+        "mk1_xpub_match",
+        "md1_xpub_match",
+        "card_fingerprint_match",
+    ];
+    const ONE_CARD: [&str; 4] = [
+        "not supplied",
+        "does not decode",
+        "given more than once",
+        "holds the key of cosigner slot",
+    ];
+    let base = |c: &VerifyCheck| c.name.split('[').next().unwrap_or_default().to_string();
+    let failed = |name: &str| checks.iter().any(|c| !c.passed && base(c) == name);
+    let unread = checks
+        .iter()
+        .any(|c| !c.passed && (c.detail.contains("decode failed") || c.name == "mk1_decode"));
+    let of_one_card = |c: &VerifyCheck| {
+        ONE_CARD.iter().any(|said| c.detail.contains(said))
+            || unread && c.detail.contains("matches no cosigner")
+    };
+    let key_row = checks
+        .iter()
+        .any(|c| !c.passed && KEY_ROWS.contains(&base(c).as_str()) && !of_one_card(c));
+    let own_card_not_there = checks
+        .iter()
+        .any(|c| c.detail.contains("no readable --mk1 card"));
+    key_row
+        || own_card_not_there && failed(crate::wallet_tie::ROW)
+        || failed("wallet_id_match")
+            && !checks
+                .iter()
+                .any(|c| c.passed && base(c) == "mk1_xpub_match")
+}
+
+/// The options of a run that has a scheme or a descriptor: what [`causes_note`]
+/// names beside the passphrase.
+fn wallet_options(args: &VerifyBundleArgs) -> Vec<&'static str> {
+    use crate::slot_input::SlotSubkey;
+    let mut options = match args.descriptor.is_some() || args.descriptor_file.is_some() {
+        true => vec!["the descriptor"],
+        false => vec!["--account", "--scheme"],
+    };
+    let seeds = args.slot.iter().filter(|s| holds_a_seed(s)).count();
+    let beside = |s: &&SlotInput| matches!(s.subkey, SlotSubkey::Path | SlotSubkey::Fingerprint);
+    let keys = args.slot.iter().filter(|s| !beside(s)).count();
+    match (seeds, keys) {
+        (_, 0) => {}
+        (1, 1) => options.push("the seed"),
+        (n, all) if n == all => options.push("a seed"),
+        _ => options.push("a --slot value"),
+    }
+    options
 }
 
 /// The options that describe the wallet this run compared the cards with.
@@ -982,6 +1076,7 @@ pub fn run<W: Write, E: Write>(
 
     let any_fail = checks.iter().any(|c| !c.passed);
     let tx_v = tx_v_applies(&checks);
+    let causes = causes_note(&checks, args, &wallet_options(args), cause::CARD);
     // P2.2 (pathless partial-decode) — funds-critical verdict gate. Precedence:
     // mismatch > partial > ok (M-1). A FAILED structural check ⇒ `mismatch`
     // WINS (a structurally-wrong dead card must never read as merely partial).
@@ -1030,6 +1125,9 @@ pub fn run<W: Write, E: Write>(
         .map_err(ToolkitError::Io)?;
     }
     emit_tx_v(tx_v, args, stderr);
+    if let Some(note) = causes {
+        writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+    }
     if partial {
         crate::cmd::md1_partial::emit_partial_stderr_note(&partial_indices, stderr);
     }
@@ -1135,6 +1233,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // The card's path is the one checked, as restore uses it: `--origin` or a
     // typed `--account` that names another is refused.
     let card_path = crate::cmd::restore::card_path_of(d)?;
+    let card_states_path = card_path.is_some();
 
     // Require a secret-bearing @0 slot (the seed).
     let secret_bearing_at_0 = args
@@ -1478,6 +1577,13 @@ fn verify_singlesig_template<W: Write, E: Write>(
     }
 
     emit_tx_v(tx_v, args, stderr);
+    // The path of the card is not in doubt.
+    let path = args.origin.as_ref().map_or("--account", |_| "--origin");
+    let path = (!card_states_path).then_some(path);
+    let options: Vec<&str> = path.into_iter().chain(["the seed"]).collect();
+    if let Some(note) = causes_note(&checks, args, &options, cause::CARD) {
+        writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+    }
     Ok(verdict_exit_code(&checks, false))
 }
 
@@ -1956,6 +2062,10 @@ fn verify_multisig_template<W: Write, E: Write>(
     }
 
     emit_tx_v(tx_v, args, stderr);
+    let options = ctx.own_key_options(crate::cmd::restore::declared_paths(d)?.as_deref());
+    if let Some(note) = causes_note(&checks, args, &options, cause::CARD_OR_KEY) {
+        writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+    }
     Ok(verdict_exit_code(&checks, false))
 }
 
@@ -2783,6 +2893,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
 
     let any_fail = checks.iter().any(|c| !c.passed);
     let tx_v = tx_v_applies(&checks);
+    let causes = causes_note(&checks, args, &wallet_options(args), cause::CARD);
     // P2.2 (pathless partial-decode) — the descriptor-mode verdict gate; SAME
     // funds-critical precedence as the template-mode `run` site: mismatch >
     // partial > ok. (Both descriptor forks — @N and bare-concrete — funnel here.)
@@ -2825,6 +2936,9 @@ fn verify_emit_from_expected<W: Write, E: Write>(
         .map_err(ToolkitError::Io)?;
     }
     emit_tx_v(tx_v, args, stderr);
+    if let Some(note) = causes {
+        writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+    }
     if partial {
         crate::cmd::md1_partial::emit_partial_stderr_note(&partial_indices, stderr);
     }
@@ -5032,8 +5146,13 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         // ms mnem Phase 3 (R2-I7): widen match to bind BOTH Entr and Mnem payloads;
         // a mnem cosigner card previously silently `continue`d, skipping the cross-check.
         let mut decoded = ms_codec::decode(ms1_str);
+        let mut words: &[&str] = &[];
         let (entropy, card_lang) = match &mut decoded {
-            Ok((_tag, ms_codec::Payload::Entr(bytes))) => (bytes, language.into()),
+            Ok((_tag, ms_codec::Payload::Entr(bytes))) => {
+                // Such a card does not say its word list.
+                words = &["--language"];
+                (bytes, language.into())
+            }
             Ok((
                 _tag,
                 ms_codec::Payload::Mnem {
@@ -5113,11 +5232,17 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         if derived_fp != claimed_fp {
             writeln!(
                 stderr,
-                "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match derived parent fingerprint ({}) from ms1 at depth {}; cards are internally inconsistent",
+                "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match derived parent fingerprint ({}) from ms1 at depth {}; {}. {}",
                 i,
                 hex::encode(claimed_fp),
                 hex::encode(derived_fp),
-                d
+                d,
+                cause::either(
+                    Passphrase::of(passphrase.unwrap_or_default()),
+                    words,
+                    cause::CARD
+                ),
+                cause::KEEP
             )
             .ok();
         }
