@@ -2279,8 +2279,13 @@ fn map_bip38_error(e: bip38::Error) -> ToolkitError {
 /// `Empty`, `UnknownWord`, and `InvalidVersion` all surface as a single
 /// invalid-format refusal — the user-facing distinction is "this isn't an
 /// Electrum native seed."
-fn map_electrum_error(_e: electrum::ElectrumError) -> ToolkitError {
-    refusal_electrum_invalid_format()
+fn map_electrum_error(e: electrum::ElectrumError) -> ToolkitError {
+    match e {
+        electrum::ElectrumError::OldSeed(also) => {
+            ToolkitError::ConvertRefusal(electrum::old_seed_refusal(also))
+        }
+        _ => refusal_electrum_invalid_format(),
+    }
 }
 
 /// R2 (review I6): the setting checks `compute_outputs` makes per target,

@@ -7,6 +7,11 @@ const ZOO: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
 const LEGAL: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const ABANDON: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+/// Twelve words of Electrum's pre-2.0 list whose hash also starts with `01`.
+/// Electrum 4.9.0 opens it as an old seed, first address 15GTQ2A9nWmCDyDNrLw92qJN6xJWaLLRiA.
+const OLD_LOOKS_STANDARD: &str =
+    "torment crime further whole pop sheet rather game drove someone gas simple";
+
 fn run(args: &[&str]) -> (String, String, i32) {
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
@@ -79,4 +84,67 @@ fn slip39_split_of_a_phrase_says_other_wallets_restore_another_wallet() {
     let (_, stderr, exit) = combine("entropy");
     assert_eq!(exit, 0);
     assert!(!stderr.contains("this phrase is right only if"), "{stderr}");
+}
+
+#[test]
+fn an_electrum_seed_from_before_2_0_is_refused_by_name() {
+    let from = format!("electrum-phrase={OLD_LOOKS_STANDARD}");
+    for args in [
+        &[
+            "addresses",
+            "--from",
+            &from,
+            "--address-type",
+            "p2pkh",
+            "--count",
+            "1",
+        ][..],
+        &["convert", "--from", &from, "--to", "entropy"][..],
+    ] {
+        let (stdout, stderr, exit) = run(args);
+        assert_eq!(stdout, "", "{stderr}");
+        assert_ne!(exit, 0);
+        assert!(
+            stderr.contains("an Electrum seed from before version 2.0"),
+            "{stderr}"
+        );
+    }
+}
+
+#[test]
+fn an_entropy_whose_first_candidate_reads_as_an_old_seed_gives_the_next_one() {
+    let (stdout, stderr, exit) = run(&[
+        "convert",
+        "--from",
+        "entropy=8f1b5762cc75a8a56f236199f9e2aca3",
+        "--to",
+        "electrum-phrase",
+        "--electrum-version",
+        "segwit",
+    ]);
+    assert_eq!(exit, 0, "{stderr}");
+    assert!(
+        !stdout
+            .contains("nerve melt woman book egg forward early interest flower frown misery angry"),
+        "Electrum opens this one as a pre-2.0 seed: {stdout}"
+    );
+}
+
+/// Such a seed is valid in both of Electrum's kinds: no address of either is
+/// shown, and the refusal names both. One that only the old kind takes is named
+/// as that.
+#[test]
+fn an_electrum_seed_that_is_valid_in_both_kinds_is_refused_with_both_names() {
+    // Electrum's own test seed of the old kind.
+    let only_old = "powerful random nobody notice nothing important anyway look away hidden \
+                    message over";
+    for (seed, both) in [(OLD_LOOKS_STANDARD, true), (only_old, false)] {
+        let from = format!("electrum-phrase={seed}");
+        let (stdout, stderr, exit) =
+            run(&["addresses", "--from", &from, "--address-type", "p2pkh"]);
+        assert_eq!((stdout.as_str(), exit), ("", 2), "{stderr}");
+        assert!(stderr.contains("open it in Electrum"), "{stderr}");
+        let named = stderr.contains("It is also valid as a standard seed");
+        assert_eq!(named, both, "{stderr}");
+    }
 }

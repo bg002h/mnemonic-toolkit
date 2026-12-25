@@ -58,6 +58,9 @@ pub(crate) enum ElectrumError {
     /// diagnostic surfacing (currently collapsed to a single refusal text).
     UnknownWord(#[allow(dead_code)] String),
     InvalidVersion,
+    /// A seed from before Electrum 2.0 (`mnemonic.py::is_old_seed`): other words, other keys.
+    /// The version is there when the hash also makes it a seed of the new kind.
+    OldSeed(Option<SeedVersion>),
     /// SPEC v0.8 §14 — encode iteration bound exceeded.
     EncodeIterationBoundExceeded,
 }
@@ -113,6 +116,41 @@ pub(crate) fn electrum_seed_to_bip32_seed(phrase: &str, passphrase: &str) -> Zer
     out
 }
 
+/// Said for a seed that Electrum opens as one from before version 2.0. No address
+/// or key is shown, least of all of a seed that is valid in both kinds.
+pub(crate) fn old_seed_refusal(also: Option<SeedVersion>) -> String {
+    let also = also.map_or(String::new(), |version| {
+        let kind = match version {
+            SeedVersion::Standard => "standard",
+            SeedVersion::Segwit => "segwit",
+            SeedVersion::Standard2FA => "standard-2fa",
+            SeedVersion::Segwit2FA => "segwit-2fa",
+        };
+        format!(
+            " It is also valid as a {kind} seed of a later version: the two are different \
+             wallets, and the words do not say which one is yours, so nothing of either is shown."
+        )
+    });
+    format!(
+        "--from electrum-phrase value is an Electrum seed from before version 2.0 (12 or 24 words \
+         of its old list, or its hex form), which mnemonic does not read.{also} The seed is not \
+         wrong: open it in Electrum"
+    )
+}
+
+/// Electrum `mnemonic.py::is_old_seed`, which `calc_seed_type` asks BEFORE the
+/// version hash: 12 or 24 words of the 1626-word list, or 16 or 32 hex bytes.
+pub(crate) fn is_old_seed(phrase: &str) -> bool {
+    let normalized = normalize_text_electrum(phrase);
+    let list = crate::wordlists::electrum_old_words();
+    let count = normalized.split_whitespace().count();
+    if matches!(count, 12 | 24) && normalized.split_whitespace().all(|w| list.contains(w)) {
+        return true;
+    }
+    let digits = || normalized.chars().filter(|c| !c.is_whitespace());
+    matches!(digits().count(), 32 | 64) && digits().all(|c| c.is_ascii_hexdigit())
+}
+
 /// HMAC-SHA512(key=`"Seed version"`, msg=phrase) hex-prefix dispatch
 /// (Electrum `mnemonic.py::is_new_seed`). Wordlist-agnostic: the HMAC
 /// is over the normalized phrase bytes, not over wordlist indices. Uses
@@ -126,7 +164,7 @@ pub(crate) fn validate_seed_version(phrase: &str) -> Result<SeedVersion, Electru
     let hex = hmac_sha512_hex(b"Seed version", normalized.as_bytes());
     // Order matters: `101`/`102` start with `10`, so `100` must be checked
     // after them. `01` is unambiguous.
-    if hex.starts_with("101") {
+    let version = if hex.starts_with("101") {
         Ok(SeedVersion::Standard2FA)
     } else if hex.starts_with("102") {
         Ok(SeedVersion::Segwit2FA)
@@ -136,7 +174,12 @@ pub(crate) fn validate_seed_version(phrase: &str) -> Result<SeedVersion, Electru
         Ok(SeedVersion::Standard)
     } else {
         Err(ElectrumError::InvalidVersion)
+    };
+    // Electrum asks for the old kind first, whatever the hash says.
+    if is_old_seed(phrase) {
+        return Err(ElectrumError::OldSeed(version.ok()));
     }
+    version
 }
 
 /// Decode words → entropy bytes (Electrum `mnemonic.py::mnemonic_decode`).

@@ -290,8 +290,9 @@ pub fn run<R: Read, W: Write, E: Write>(
                 ));
             }
             let network = args.network.unwrap_or(CliNetwork::Mainnet);
-            let version = crate::electrum::validate_seed_version(&from_value).map_err(|_| {
-                bad("--from electrum-phrase= is not a valid Electrum native seed (unknown word or unrecognized seed version)")
+            let version = crate::electrum::validate_seed_version(&from_value).map_err(|e| match e {
+                crate::electrum::ElectrumError::OldSeed(also) => bad(crate::electrum::old_seed_refusal(also)),
+                _ => bad("--from electrum-phrase= is not a valid Electrum native seed (unknown word or unrecognized seed version)"),
             })?;
             if version.is_2fa() {
                 return Err(bad(format!(

@@ -376,6 +376,7 @@ fn reads_as_secret(text: &str) -> bool {
             let phrase = text.trim_end();
             bip39::Mnemonic::parse_in(lang, phrase).is_ok()
                 || crate::electrum::validate_seed_version(phrase).is_ok()
+                || crate::electrum::is_old_seed(phrase)
         }
     };
     words.len() >= 20

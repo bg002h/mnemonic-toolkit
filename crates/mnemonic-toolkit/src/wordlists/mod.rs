@@ -115,6 +115,13 @@ fn chinese_simplified_words() -> &'static [String] {
         .as_slice()
 }
 
+static ELECTRUM_OLD: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
+
+/// The 1626 words of Electrum before 2.0 (`electrum/old_mnemonic.py`).
+pub(crate) fn electrum_old_words() -> &'static std::collections::HashSet<&'static str> {
+    ELECTRUM_OLD.get_or_init(|| include_str!("electrum_old_english.txt").lines().collect())
+}
+
 fn parse_wordlist(raw: &str) -> Vec<String> {
     raw.lines()
         .map(str::trim)
