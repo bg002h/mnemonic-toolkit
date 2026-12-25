@@ -870,3 +870,44 @@ fn sp_unsorted_restore_sh_wsh_refuses_before_reading_the_seed() {
     let o = restore("sh-wsh-multi", "sparrow", &["--from", "phrase=-"], "");
     assert_refused("R7b", &o, 2, &u1("sparrow"));
 }
+
+#[test]
+fn incompatible_card_formats_refuse_before_reading_the_seed() {
+    for (shape, formats) in [
+        (
+            "tr-multi-a",
+            &[
+                "coldcard",
+                "coldcard-multisig",
+                "jade",
+                "electrum",
+                "green",
+                "specter",
+            ][..],
+        ),
+        (
+            "wsh-multi",
+            &[
+                "coldcard",
+                "coldcard-multisig",
+                "jade",
+                "electrum",
+                "green",
+                "specter",
+            ][..],
+        ),
+    ] {
+        let card = md1_args(shape);
+        for fmt in formats {
+            let mut a = card.clone();
+            a.extend(s(&["--format", fmt]));
+            let plain = run(&a, "");
+            assert_ne!(plain.code, 0, "{shape} {fmt}");
+            a.extend(s(&["--from", "phrase=-"]));
+            let early = run(&a, "");
+            assert_eq!(early.code, plain.code, "{shape} {fmt}: {}", early.stderr);
+            assert_eq!(early.stderr, plain.stderr, "{shape} {fmt}");
+            assert!(!early.stderr.contains("--scheme"), "{}", early.stderr);
+        }
+    }
+}

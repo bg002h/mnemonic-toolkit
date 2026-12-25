@@ -6268,7 +6268,31 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     let sparrow_unsorted = !is_taproot
         && args.format == Some(CliExportFormat::Sparrow)
         && unsorted_multi_tree(&d.tree);
-    if (is_taproot && args.format == Some(CliExportFormat::Sparrow)) || sparrow_unsorted {
+    // Only reject shapes the destination already cannot emit. Do not
+    // prompt for a seed when public card information decides this.
+    let incompatible = match args.format {
+        Some(CliExportFormat::Specter) => Some(bad("--format specter requires an explicit wallet name that restore cannot supply. Use --format descriptor.")),
+        Some(CliExportFormat::Green) if is_taproot || template_opt.is_some() || d.tree.tag == md_codec::Tag::Wsh => Some(bad("--format green does not support multisig or taproot script policies. Its file import is singlesig-only. Use --format descriptor.")),
+        Some(fmt @ (CliExportFormat::Coldcard | CliExportFormat::ColdcardMultisig | CliExportFormat::Jade | CliExportFormat::Electrum)) => {
+            let name = match fmt {
+                CliExportFormat::Coldcard => "coldcard",
+                CliExportFormat::ColdcardMultisig => "coldcard-multisig",
+                CliExportFormat::Jade => "jade",
+                _ => "electrum",
+            };
+            match template_opt {
+                Some(CliTemplate::WshMulti | CliTemplate::ShWshMulti) => Some(ToolkitError::ExportWalletUnsortedMultisigUnsupported { format: name }),
+                Some(t) if is_taproot => Some(bad(format!("--format {name} cannot represent this md1 taproot policy ({}). Use --format descriptor.", t.human_name()))),
+                None => Some(usage(format!("--format {name} cannot represent the general policy on this md1. Use --format descriptor."))),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    if incompatible.is_some()
+        || (is_taproot && args.format == Some(CliExportFormat::Sparrow))
+        || sparrow_unsorted
+    {
         if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
             && args
                 .from
@@ -6281,6 +6305,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
                 crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
             )));
+        }
+        if let Some(error) = incompatible {
+            return Err(error);
         }
         if sparrow_unsorted {
             return Err(ToolkitError::ExportWalletUnsortedMultisigUnsupported {
