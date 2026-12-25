@@ -336,7 +336,7 @@ pub fn strip_display_separators(s: &str) -> String {
 ///
 /// ```compile_fail
 /// #![deny(deprecated)]
-/// let _ = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
+/// let g = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
 /// ```
 #[deprecated(
     note = "display grouping is whitespace-only across the constellation; use render_grouped(s, group_size, ' ')"

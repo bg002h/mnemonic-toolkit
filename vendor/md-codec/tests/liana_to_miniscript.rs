@@ -220,7 +220,13 @@ fn a_kind_1_descriptor_is_refused_by_the_single_path_network_less_entry_point() 
 fn a_kind_0_descriptor_still_works_on_the_network_less_entry_point() {
     let name = "keyed_compose_tr_nums_three_leaves";
     let d = decode_vendored(&load_vendored_phrase(name)).unwrap();
-    assert_eq!(d.wire_version(), 1, "{name} is not at version 1");
+    assert!(matches!(
+        d.tree.body,
+        Body::Tr {
+            internal_key: InternalKey::NumsPoint,
+            ..
+        }
+    ));
     assert!(md_codec::to_miniscript_descriptor_multipath(&d).is_ok());
     assert!(md_codec::to_miniscript_descriptor(&d, 0).is_ok());
 }

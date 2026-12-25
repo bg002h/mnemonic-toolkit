@@ -29,10 +29,10 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 [dependencies]
-# ms-codec 0.12.0 by git REV (the release commit of tag ms-codec-v0.12.0, f422eb85); not on crates.io.
+# ms-codec 0.12.1 by git REV (the release commit of tag ms-codec-v0.12.1, 59a84ccf); not on crates.io.
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
-ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "f422eb85c774e952c52e176570d46bd025eb7fd8" }
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "59a84ccf63331c391e2ef6c0e61ccd5037c26066" }
 # mk-codec 0.8.0 by git REV (the release commit of tag mk-codec-v0.8.0, ff3bebe6); not on crates.io.
 mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10b084a176a34b38dd38ca680aac9d" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
@@ -70,6 +70,8 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
+# 5be95b04 is the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
+# read (MultisigKeyCount, 0.53.0), and two wallet-tie error variants; the error matches classify all three.
 # 7a8fb7fe is the release commit of tag md-codec-v0.52.0: its writers refuse a
 # tree that is not valid miniscript, so a check or a word card of an EXISTING
 # card uses the `_unadmitted` writers.
@@ -82,7 +84,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "7a8fb7fe85c190d5b95e201a186c7cb8f8182f42" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "5be95b0443071c3e93a172de0874a53d12d98ec2" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC

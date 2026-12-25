@@ -4,14 +4,21 @@
 //! Every test names the mutation that reds it.
 
 mod common;
+use md_codec::coordinator::REGISTRY;
 
+#[cfg(feature = "derive")]
 use md_codec::chunk::{reassemble, split};
+#[cfg(feature = "derive")]
 use md_codec::coordinator::build::{Disagreement, EvidenceRow, MeasuredOutcome, build};
+#[cfg(feature = "derive")]
 use md_codec::coordinator::{
-    CoordinatorVerdict, Form, REGISTRY, UnprovenReason, Verdict, none_imports, verdicts,
+    CoordinatorVerdict, Form, UnprovenReason, Verdict, none_imports, verdicts,
 };
+#[cfg(feature = "derive")]
 use md_codec::descriptor_route::descriptor_from_text;
+#[cfg(feature = "derive")]
 use md_codec::encode::Descriptor;
+#[cfg(feature = "derive")]
 use md_codec::skeleton::{Skeleton, skeleton, skeleton_key};
 
 fn evidence() -> Vec<serde_json::Value> {
@@ -27,6 +34,7 @@ fn evidence() -> Vec<serde_json::Value> {
 }
 
 /// The descriptor of the first evidence row named `name` from `coordinator`.
+#[cfg(feature = "derive")]
 fn descriptor_named(coordinator: &str, name: &str) -> String {
     evidence()
         .into_iter()
@@ -37,6 +45,7 @@ fn descriptor_named(coordinator: &str, name: &str) -> String {
         .to_string()
 }
 
+#[cfg(feature = "derive")]
 fn keyed(text: &str) -> (Descriptor, Skeleton) {
     let d = descriptor_from_text(text).unwrap_or_else(|e| panic!("{e}: {text}"));
     let s = skeleton(&d).unwrap_or_else(|e| panic!("{e}"));
@@ -44,6 +53,7 @@ fn keyed(text: &str) -> (Descriptor, Skeleton) {
 }
 
 /// The same policy with its key material removed: a template-only card.
+#[cfg(feature = "derive")]
 fn template_of(d: &Descriptor) -> Skeleton {
     let mut t = d.clone();
     t.tlv.pubkeys = None;
@@ -51,6 +61,7 @@ fn template_of(d: &Descriptor) -> Skeleton {
     skeleton(&t).unwrap_or_else(|e| panic!("template: {e}"))
 }
 
+#[cfg(feature = "derive")]
 fn of<'a>(vs: &'a [CoordinatorVerdict], id: &str) -> Vec<&'a Verdict> {
     vs.iter()
         .filter(|v| v.coordinator.id.0 == id)
@@ -58,6 +69,7 @@ fn of<'a>(vs: &'a [CoordinatorVerdict], id: &str) -> Vec<&'a Verdict> {
         .collect()
 }
 
+#[cfg(feature = "derive")]
 fn span_of(v: &Verdict) -> String {
     match v {
         Verdict::Refuses { span, .. }
@@ -72,6 +84,7 @@ fn span_of(v: &Verdict) -> String {
 /// that corpus): every keyable row keys the same through md1 chunks as
 /// through its descriptor text. Mutation: make `is_liana_unspendable_key`
 /// return false -> every kind-1 row fails to key and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn every_evidence_row_keys_identically_through_chunks_and_text() {
     let mut checked = 0;
@@ -121,6 +134,7 @@ fn every_verified_version_has_exactly_one_rule_set() {
 /// Mutation: flip the Nunchuk R-1 clause to `== Some(true)` -> the sorted
 /// card is refused and the unsorted one is silent; this reds (and so does
 /// the xtask's `table_is_fresh`, on a D1).
+#[cfg(feature = "derive")]
 #[test]
 fn r1_leaf_order_splits_one_key_into_two_nunchuk_verdicts() {
     let (_, unsorted) = keyed(&descriptor_named("nunchuk", "k1-liana-unsorted"));
@@ -170,6 +184,7 @@ fn r1_leaf_order_splits_one_key_into_two_nunchuk_verdicts() {
 /// the multipath form -- so those two read `Imports` and 30.3, never
 /// measured, stays silent. Mutation: drop `CORE_MULTIPATH` from the 26.0-28.4
 /// rule set -> the multipath runs change and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn core_verdicts_follow_the_measured_boundary() {
     let (_, s) = keyed(&descriptor_named(
@@ -211,6 +226,7 @@ fn core_verdicts_follow_the_measured_boundary() {
 /// was not measured. The template of each is still `KeysAbsent` (a2).
 /// Mutation: drop the vendoring script's `coord-compat-e2e` block and
 /// re-vendor -> the 29.4 and 31.1 cells vanish and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn core_imports_the_composer_tr_wallets_only_where_measured() {
     for name in [
@@ -271,6 +287,7 @@ fn core_imports_the_composer_tr_wallets_only_where_measured() {
 /// seated key and so would find the measured cells if the guard were gone.
 /// Mutation: delete `at_version`'s `if !s.keys_present` return -> the second
 /// template reads `Imports` and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn a_template_is_never_claimed_to_import() {
     let (d, keyed_s) = keyed(&descriptor_named(
@@ -319,6 +336,7 @@ fn a_template_is_never_claimed_to_import() {
 /// `liana_reads_as_built` (return true) reds the xtask's `table_is_fresh`
 /// first; after `cargo xtask verdicts` regenerates, X24 is a plain `Imports`
 /// and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn imports_altered_is_derived_from_the_coordinators_own_reading() {
     let (_, x24) = keyed(&descriptor_named(
@@ -359,6 +377,7 @@ fn imports_altered_is_derived_from_the_coordinators_own_reading() {
 /// `md compose` reaches it keylessly. Mutations (both measured): `b.k >= 1`
 /// -> the 1-of-2 row is refused and this reds (the table build reds too, on a
 /// D1); `b.k >= 3` -> the 2-of-2 row is not refused and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn liana_class_9_refuses_a_second_threshold_only_from_k_2() {
     const CLASS: &str = "a second unlocked k-of-n path with k >= 2";
@@ -392,6 +411,7 @@ fn liana_class_9_refuses_a_second_threshold_only_from_k_2() {
 /// template that some coordinators refuse and others are merely silent on is
 /// not "none". Mutation: `none_imports` using `any` -> the kofn `tr` template
 /// reads as none and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn none_imports_only_when_every_run_refuses() {
     let (d, _) = keyed(&descriptor_named("liana", "keyless-hash-path-wsh"));
@@ -410,6 +430,7 @@ fn none_imports_only_when_every_run_refuses() {
     assert!(!none_imports(&t), "{t:?}");
 }
 
+#[cfg(feature = "derive")]
 fn row(name: &str, coordinator: &str, version: &str, outcome: MeasuredOutcome) -> EvidenceRow {
     EvidenceRow {
         id: format!("synthetic:{name}"),
@@ -429,6 +450,7 @@ fn row(name: &str, coordinator: &str, version: &str, outcome: MeasuredOutcome) -
 /// The build fails on every disagreement class, each for its own reason.
 /// Mutation: delete the D5 comparison in `build` -> the conflicting pair is
 /// silently deduplicated and this reds.
+#[cfg(feature = "derive")]
 #[test]
 fn the_build_names_every_disagreement_class() {
     use MeasuredOutcome::{Imported, Refused};

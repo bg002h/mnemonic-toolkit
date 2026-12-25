@@ -124,10 +124,9 @@ pub enum KeyPathKind {
     NotTaproot,
     /// Provably unspendable internal key: script paths only (BIP-341 NUMS
     /// H-point), wire kind 0 (`crate::tree::InternalKey::NumsPoint`). The
-    /// wire's `is_nums` flag says "not a real key slot"; at wire version 8 a
-    /// second kind bit distinguishes this (kind 0) from
-    /// [`KeyPathKind::LianaUnspendable`] (kind 1) — at version 4 (no kind
-    /// bit on the wire) `is_nums = true` can only mean this.
+    /// wire's `is_nums` flag says "not a real key slot". When set, the
+    /// following kind bit distinguishes this (kind 0) from
+    /// [`KeyPathKind::LianaUnspendable`] (kind 1).
     Nums,
     /// A real extended key sits in the internal-key slot — `is_nums = false`
     /// on the wire (`crate::tree::InternalKey::Slot`). Named `Xpub`, NOT the
@@ -311,6 +310,21 @@ pub struct PolicyShape {
 /// (`lib.rs` has no `extern crate self as md_codec`). Integration tests
 /// under `tests/` are a separate crate and correctly say `md_codec::`.
 pub fn policy_shape(d: &crate::encode::Descriptor) -> PolicyShape {
+    let mut shape = shape_with_visible_conditions(d);
+    // Keep the structural walk available even when typing fails.
+    if !policy_type_checks(d) {
+        shape.complete = false;
+    }
+    shape
+}
+
+/// Skeleton construction distinguishes an invalid policy from a partial walk.
+/// Refuse before walking, without running the type checker again.
+pub(crate) fn typed_shape(d: &crate::encode::Descriptor) -> Option<PolicyShape> {
+    policy_type_checks(d).then(|| shape_with_visible_conditions(d))
+}
+
+fn shape_with_visible_conditions(d: &crate::encode::Descriptor) -> PolicyShape {
     let mut s = walk_shape(d);
     // md review r2 I-1: an untyped tree has no summary. Only `complete`
     // moves, so a port computes its walk as before and ANDs the type rule in.
@@ -318,10 +332,9 @@ pub fn policy_shape(d: &crate::encode::Descriptor) -> PolicyShape {
     // collapse to an entry with no conditions. Never present either as
     // a normal spending path. Internal l:/u: wrappers in a recognized
     // threshold contribute to a real condition and stay displayable.
-    if !policy_type_checks(d)
-        || s.branches
-            .iter()
-            .any(|b| b.slots.is_empty() && b.locks.is_empty() && b.hashlocks.is_empty())
+    if s.branches
+        .iter()
+        .any(|b| b.slots.is_empty() && b.locks.is_empty() && b.hashlocks.is_empty())
     {
         s.complete = false;
     }
@@ -478,8 +491,9 @@ fn walk_shape(d: &crate::encode::Descriptor) -> PolicyShape {
 /// `tests/fixtures/policy_shape/cases.json` records each case's answer
 /// (`typed`, which means "valid miniscript" in this sense), with an
 /// `untyped_*` vector for each rule. The writers of new cards refuse a tree
-/// that fails it; decode, ids, addresses and re-emitting a card that already
-/// exists never consult it.
+/// that fails it. Codec decoding, IDs, address derivation and re-emission of
+/// existing cards do not consult it. The CLI commands `md address` and
+/// `md descriptor` refuse a failing card unless given `--allow-invalid-miniscript`.
 ///
 /// Without the `derive` feature md-codec has no miniscript library, so the
 /// rules above cannot run and this returns `false` for every tree (Fable

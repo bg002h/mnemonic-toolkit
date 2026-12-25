@@ -112,6 +112,24 @@ fn p6_chain(d: &Descriptor) -> String {
     got
 }
 
+/// P7 oracle for a multisig over the key limit: no new card, and a card an
+/// older writer made is not read by any reader.
+fn assert_p7_oversize_multi(d: &Descriptor, max: usize) {
+    let c = canon(d);
+    assert!(to_miniscript_descriptor(&c, 0).is_err(), "P7: no restore");
+    let refused = |e: &Error| matches!(e, Error::MultisigKeyCount { max: m, .. } if *m == max);
+    let new_card = encode_payload(&c);
+    assert!(new_card.is_err_and(|e| refused(&e)), "P7: no new card");
+    let over = |e: Result<Descriptor, Error>| {
+        assert!(e.as_ref().is_err_and(refused), "P7: {e:?}");
+    };
+    let (bytes, bits) = encode_payload_unadmitted(&c).expect("P7: wire-valid input encodes");
+    over(decode_payload(&bytes, bits));
+    let chunks = split_unadmitted(&c).expect("P7: splits");
+    let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
+    over(reassemble(&refs));
+}
+
 /// P7 oracle: `to_miniscript_descriptor` returns a clean `Err` (never a
 /// panic, never a wrong descriptor), the writers of new cards refuse it, AND
 /// the wire round-trip of a card that already exists stays exact.
@@ -671,6 +689,13 @@ fn self_test_bad_sortedmultia_wsh_leaf() {
     // capability. Its tap-leaf sibling below now converts; this one must not,
     // or the fix widened admission into segwit v0.
     let d = descriptor_with_pubkeys(wrap(Tag::Wsh, multikeys(Tag::SortedMultiA, 1, vec![0, 1])));
+    let err = to_miniscript_descriptor(&canon(&d), 0)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("tap-leaf root") && !err.contains("unimplemented"),
+        "{err}"
+    );
     assert_p7_clean_refusal(&d);
 }
 
@@ -802,13 +827,13 @@ fn self_test_bad_older_bit31() {
 #[test]
 fn self_test_bad_wsh_multi_21_keys() {
     let d = descriptor_with_pubkeys(wrap(Tag::Wsh, multikeys(Tag::Multi, 2, (0..21).collect())));
-    assert_p7_clean_refusal(&d);
+    assert_p7_oversize_multi(&d, 20);
 }
 
 #[test]
 fn self_test_bad_sh_multi_21_keys() {
     let d = descriptor_with_pubkeys(wrap(Tag::Sh, multikeys(Tag::Multi, 2, (0..21).collect())));
-    assert_p7_clean_refusal(&d);
+    assert_p7_oversize_multi(&d, 15);
 }
 
 // ─── P6 / P7 properties ─────────────────────────────────────────────────
@@ -863,7 +888,7 @@ proptest! {
     ) {
         let root = if legacy { Tag::Sh } else { Tag::Wsh };
         let d = descriptor_with_pubkeys(wrap(root, multikeys(Tag::Multi, k, (0..n).collect())));
-        assert_p7_clean_refusal(&d);
+        assert_p7_oversize_multi(&d, if legacy { 15 } else { 20 });
     }
 }
 

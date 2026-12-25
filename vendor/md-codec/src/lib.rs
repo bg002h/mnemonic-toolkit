@@ -52,6 +52,8 @@ pub mod render;
 pub mod skeleton;
 pub mod tag;
 pub mod test_vectors;
+#[cfg(feature = "derive")]
+pub mod tie;
 pub mod tlv;
 #[cfg(feature = "derive")]
 pub mod to_miniscript;
@@ -80,6 +82,8 @@ pub use origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 pub use phrase::Phrase;
 pub use render::{RenderError, descriptor_to_template};
 pub use tag::Tag;
+#[cfg(feature = "derive")]
+pub use tie::compute_wallet_tie;
 pub use tlv::TlvSection;
 #[cfg(feature = "derive")]
 pub use to_miniscript::{

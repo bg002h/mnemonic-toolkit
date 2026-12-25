@@ -647,7 +647,10 @@ fn md_codec_exit_code(e: &md_codec::Error) -> u8 {
         | md_codec::Error::UnspendableUseSiteNotCanonical { .. }
         | md_codec::Error::UnspendableWithSortedMultiA
         | md_codec::Error::NotMiniscript { .. }
-        | md_codec::Error::WireVersionMismatch { .. } => INVALID,
+        | md_codec::Error::WireVersionMismatch { .. }
+        | md_codec::Error::MultisigKeyCount { .. }
+        | md_codec::Error::WalletTieKeysMissing { .. }
+        | md_codec::Error::WalletTieNoAddress => INVALID,
     }
 }
 

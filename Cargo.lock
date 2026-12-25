@@ -685,8 +685,8 @@ checksum = "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897"
 
 [[package]]
 name = "md-codec"
-version = "0.52.0"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=7a8fb7fe85c190d5b95e201a186c7cb8f8182f42#7a8fb7fe85c190d5b95e201a186c7cb8f8182f42"
+version = "0.54.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2#5be95b0443071c3e93a172de0874a53d12d98ec2"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -784,8 +784,8 @@ dependencies = [
 
 [[package]]
 name = "ms-codec"
-version = "0.12.0"
-source = "git+https://github.com/bg002h/mnemonic-secret?rev=f422eb85c774e952c52e176570d46bd025eb7fd8#f422eb85c774e952c52e176570d46bd025eb7fd8"
+version = "0.12.1"
+source = "git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066#59a84ccf63331c391e2ef6c0e61ccd5037c26066"
 dependencies = [
  "getrandom 0.3.4",
  "pbkdf2",

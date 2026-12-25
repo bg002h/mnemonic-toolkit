@@ -349,6 +349,10 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         E::WireVersionMismatch { .. } | E::VersionDisagrees { .. } | E::UnknownTlv { .. } => {
             e.to_string()
         }
+        // md-codec 0.53/0.54: the codec's own sentence.
+        E::MultisigKeyCount { .. } | E::WalletTieKeysMissing { .. } | E::WalletTieNoAddress => {
+            e.to_string()
+        }
         // md-codec 0.43/0.44 funds-safety refusals.
         E::DuplicateKeySlots { a, b, n } => format!(
             "md1 slots @{a} and @{b} carry the SAME key at the SAME use-site, so this \

@@ -237,5 +237,7 @@ fn bh_md_row10_depth_126_encodes_and_decodes() {
 
 #[test]
 fn bh_md_row10_depth_127_unadmitted_still_serialises() {
+    md_codec::identity::compute_md1_encoding_id(&depth_descriptor(127))
+        .expect("existing depth-127 cards retain their identity");
     encode_payload_unadmitted(&depth_descriptor(127)).expect("unadmitted encode is not gated");
 }

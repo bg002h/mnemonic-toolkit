@@ -760,9 +760,10 @@ pub fn descriptor_strategy() -> BoxedStrategy<Descriptor> {
     let sh_wpkh =
         Just(wrap(Tag::Sh, keyarg(Tag::Wpkh, 0))).prop_map(|t| descriptor_from_tree(t, false));
 
+    // A multisig over 20 keys (15 under a bare `sh`) is not read.
     let multisig = (
-        n_strategy(),
-        1u8..=32u8,
+        n_strategy().prop_map(|n| n.min(20)),
+        1u8..=20u8,
         prop::sample::select(vec![Tag::Multi, Tag::SortedMulti]),
     )
         .prop_filter("k<=n", |(n, k, _)| k <= n)
@@ -771,14 +772,14 @@ pub fn descriptor_strategy() -> BoxedStrategy<Descriptor> {
             descriptor_from_tree(wrap(Tag::Wsh, inner), true)
         });
 
-    let sh_wsh = (n_strategy(), 1u8..=32u8)
+    let sh_wsh = (n_strategy().prop_map(|n| n.min(20)), 1u8..=20u8)
         .prop_filter("k<=n", |(n, k)| k <= n)
         .prop_map(|(n, k)| {
             let inner = wrap(Tag::Wsh, multikeys(Tag::SortedMulti, k, (0..n).collect()));
             descriptor_from_tree(wrap(Tag::Sh, inner), true)
         });
 
-    let sh_sortedmulti = (n_strategy(), 1u8..=32u8)
+    let sh_sortedmulti = (n_strategy().prop_map(|n| n.min(15)), 1u8..=15u8)
         .prop_filter("k<=n", |(n, k)| k <= n)
         .prop_map(|(n, k)| {
             let inner = multikeys(Tag::SortedMulti, k, (0..n).collect());
@@ -1190,9 +1191,11 @@ pub fn wire_descriptor_strategy() -> BoxedStrategy<Descriptor> {
                 (31, 16)
             };
             let inner = w_inner(max_idx, max_len);
+            // A bare `sh` multisig of more than 15 keys is not read.
+            let bare = w_inner(max_idx, max_len.min(15));
             let tree = prop_oneof![
                 3 => inner.clone().prop_map(|i| wrap(Tag::Wsh, i)),
-                2 => inner.clone().prop_map(|i| wrap(Tag::Sh, i)),
+                2 => bare.prop_map(|i| wrap(Tag::Sh, i)),
                 2 => inner.prop_map(|i| wrap(Tag::Sh, wrap(Tag::Wsh, i))),
                 3 => w_tr(max_idx, max_len),
             ];
@@ -1646,7 +1649,7 @@ pub fn corrupt_chunk_at(chunk: &str, pos: usize, xor_mask: u8) -> String {
 // md review r2 I-1: trees that are not typed miniscript (no summary, no key).
 // ─────────────────────────────────────────────────────────────────────────
 
-/// The review's two cards, hand-built (the encoder does not type-check):
+/// The review's two cards, hand-built before mint-time type checks:
 /// `wsh(or_b(pk(@0),thresh(2,pk(@1),s:pk(@2),s:pk(@3))))` and
 /// `wsh(or_b(pk(@0),pk(@1)))`. Both spend with no signature. And the r3
 /// review's `tr(NUMS,v:pk(@0))`, which can never be spent (its only leaf

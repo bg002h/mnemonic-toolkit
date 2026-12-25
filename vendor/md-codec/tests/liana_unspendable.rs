@@ -19,6 +19,7 @@ use md_codec::decode_with_correction;
 use md_codec::encode_payload;
 use md_codec::identity::{compute_wallet_descriptor_template_id, compute_wallet_policy_id};
 use md_codec::nums::liana_unspendable_xpub;
+#[cfg(feature = "derive")]
 use md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network;
 use md_codec::tree::Node;
 use md_codec::use_site_path::{Alternative, UseSitePath};
@@ -442,6 +443,7 @@ fn every_nums_rooted_tr_vector_round_trips_through_the_dispatch_at_kind_1() {
 /// pool `descriptor_with_pubkeys` uses) fill every slot; the KEYS are
 /// synthetic, but the property under test is renderer stability, not what
 /// address the keys resolve to.
+#[cfg(feature = "derive")]
 #[test]
 fn item_2_descriptor_equality_at_the_corpus_level() {
     let vectors = nums_rooted_tr_vectors();

@@ -248,14 +248,17 @@ fn large_descriptor(depth: u32) -> Descriptor {
         },
         use_site_path: UseSitePath::standard_multipath(),
         tree: Node {
-            tag: Tag::Wsh,
-            body: Body::Children(vec![Node {
-                tag: Tag::SortedMulti,
-                body: Body::MultiKeys {
-                    k: 2,
-                    indices: (0..32).collect(),
-                },
-            }]),
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: md_codec::tree::InternalKey::NumsPoint,
+                tree: Some(Box::new(Node {
+                    tag: Tag::SortedMultiA,
+                    body: Body::MultiKeys {
+                        k: 2,
+                        indices: (0..32).collect(),
+                    },
+                })),
+            },
         },
         tlv,
     }
@@ -288,7 +291,7 @@ fn split_refuses_a_card_with_unknown_tlv_16() {
 #[test]
 fn near_cap_descriptor_splits_to_at_most_64_chunks_and_round_trips() {
     use md_codec::chunk::reassemble;
-    // 32 keys in one sortedmulti is over miniscript's 20: a wire-size row only.
+    // `sortedmulti_a`: 32 keys are over the limit of `sortedmulti`.
     let d = near_cap_descriptor();
     let chunks = split_unadmitted(&d).unwrap();
     assert!(
