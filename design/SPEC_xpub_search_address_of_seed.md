@@ -570,7 +570,7 @@ shape and no gate checks it (§8), so it is normative:
    "merged_forms":0,
    "slots":[{"slot":0,"source":"seed|cosigner","seed_index":0,"master_fingerprint":"73c5da0a",
              "stated_fingerprint":null,"origin_path":"m/84'/0'/0'","origin_known":true,
-             "template":"bip84|…|bip87|bundle-sh-default|add-path|refugium-seat|keyed",
+             "template":"bip44|bip48|bip49|bip84|bip86|bip87|bundle-sh-default|add-path|refugium-seat|keyed|cosigner|stated|md1",
              "account":0,"refugium_seat":null,"refugium_round":null}],
    "targets":[{"address":"bc1q…","alternative":0,"step":0,"index":0,
                "paths":[{"slot":0,"path":"m/84'/0'/0'/0/0"}]}],
@@ -596,7 +596,7 @@ shape and no gate checks it (§8), so it is normative:
 - `merged_forms` counts the other candidates merged into this wallet by a
   symmetry (§5).
 - `template`, `account`: `account` is null for `bundle-sh-default`,
-  `add-path`, `refugium-seat` and `keyed`; `refugium_seat` and
+  `add-path`, `refugium-seat`, `cosigner`, `stated`, `md1` and `keyed`. A keyed search can still report a standard family when the seed was placed from the standard list. `refugium_seat` and
   `refugium_round` are set for the seat paths.
 - `bundle_command` is null when no command can be printed;
   `bundle_command_unavailable` then says why (`path_unrecordable` or

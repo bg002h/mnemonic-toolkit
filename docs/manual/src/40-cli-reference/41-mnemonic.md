@@ -6066,6 +6066,12 @@ memory (the path lists plus the child-key cache) above 6144 MB, which a very
 wide account window reaches first (for example `--number-of-accounts
 3000000`).
 
+In JSON, `slots[].template` describes how that key was placed. A standard
+search reports `bip44`, `bip48`, `bip49`, `bip84`, `bip86` or `bip87`, even
+in keyed mode. Other values are `bundle-sh-default` (bare sh), `add-path`,
+`refugium-seat`, `keyed`, `cosigner` (supplied public key), `stated`
+(descriptor path) and `md1` (card path).
+
 #### Worked example
 
 ```sh
