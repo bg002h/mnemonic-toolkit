@@ -92,7 +92,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     args: &VerifyMessageArgs,
     stdin: &mut R,
     stdout: &mut W,
-    _stderr: &mut E,
+    stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
     let message: String = if let Some(m) = &args.message {
         m.clone()
@@ -135,6 +135,10 @@ pub fn run<R: Read, W: Write, E: Write>(
             outcome.format_matched,
         )
         .map_err(ToolkitError::Io)?;
+    }
+
+    if !outcome.valid && message.trim() != message {
+        let _ = writeln!(stderr, "note: the message includes leading or trailing whitespace. Check spaces and line endings against the original signed text.");
     }
 
     // Disposition (d): malformed input already returned Err (exit 2, stderr).
