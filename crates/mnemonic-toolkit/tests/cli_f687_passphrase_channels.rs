@@ -2273,11 +2273,11 @@ fn passphrase_candidates_on_a_terminal_stay_hidden() {
             "-",
         ],
         &[("F687_SEED", SEED)],
-        "Enter seed input (hidden)",
+        "Enter passphrase candidates (hidden)",
         b"TREZORMARK\n\x04",
     );
     assert!(
-        r.stderr.contains("Enter seed input (hidden)"),
+        r.stderr.contains("Enter passphrase candidates (hidden)"),
         "{}",
         r.stderr
     );

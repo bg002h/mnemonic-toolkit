@@ -813,9 +813,9 @@ fn read_line<R: Read + ?Sized>(stdin: &mut R, buf: &mut Vec<u8>) -> std::io::Res
 /// never refuses.
 fn passphrase_list_prompt(hidden: bool) -> &'static str {
     if hidden {
-        "Enter seed input (hidden); finish with EOF on a new line."
+        "Enter passphrase candidates (hidden); finish with EOF on a new line."
     } else {
-        "Enter seed input (input will be visible); finish with EOF on a new line."
+        "Enter passphrase candidates (input will be visible); finish with EOF on a new line."
     }
 }
 
@@ -1361,11 +1361,11 @@ mod tests {
     fn passphrase_list_prompt_names_hidden_or_visible_input() {
         assert_eq!(
             passphrase_list_prompt(true),
-            "Enter seed input (hidden); finish with EOF on a new line."
+            "Enter passphrase candidates (hidden); finish with EOF on a new line."
         );
         assert_eq!(
             passphrase_list_prompt(false),
-            "Enter seed input (input will be visible); finish with EOF on a new line."
+            "Enter passphrase candidates (input will be visible); finish with EOF on a new line."
         );
     }
 

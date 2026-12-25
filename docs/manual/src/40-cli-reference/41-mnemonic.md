@@ -249,13 +249,13 @@ takes a seed or other secret as `--from <node>=-` (or `--slot @N.<key>=-`,
 the terminal's echo on, so you can check what you type. The input may span
 several lines and ends at EOF (Ctrl-D on an empty line). With stdin a pipe or
 file nothing is printed and the input is read to EOF as before. On `inspect`
-and `repair`, `--mk1 -` and `--md1 -` are read with the same prompt. The one
+and `repair`, `--mk1 -` and `--md1 -` show `Enter card strings, one per line; finish with EOF on a new line.`. The one
 exception is `xpub-search passphrase-of-xpub --passphrase-candidates-file -`:
 its candidates are passphrases, so it prints
-`Enter seed input (hidden); finish with EOF on a new line.` and switches echo
+`Enter passphrase candidates (hidden); finish with EOF on a new line.` and switches echo
 off before it reads; Ctrl-C restores the terminal's echo before the command
 exits, and if the echo cannot be switched off the prompt reads
-`Enter seed input (input will be visible); finish with EOF on a new line.`
+`Enter passphrase candidates (input will be visible); finish with EOF on a new line.`
 and the run goes on.
 
 ### `--allow-argv-secret`
