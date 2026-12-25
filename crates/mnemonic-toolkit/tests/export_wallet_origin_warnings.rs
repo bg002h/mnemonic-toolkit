@@ -528,3 +528,25 @@ fn origin_warn_guard_hex_and_derived_xpub() {
     let d = format!("wsh(sortedmulti(2,{G},{XG}/0/*,{}))", kb());
     assert_clean(&desc("descriptor", &d));
 }
+
+#[test]
+fn origin_warn_parent_child_same_wildcard() {
+    use bitcoin::bip32::{ChildNumber, Xpub};
+    let parent = A.parse::<Xpub>().unwrap();
+    let child = parent
+        .derive_pub(
+            &bitcoin::secp256k1::Secp256k1::verification_only(),
+            &[ChildNumber::from_normal_idx(0).unwrap()],
+        )
+        .unwrap();
+    let d = format!(
+        "wsh(sortedmulti(2,[11111111/48'/0'/0'/2']{A}/0/*,[22222222/48'/0'/0'/2'/0]{child}/*))"
+    );
+    assert_warns(
+        &desc("descriptor", &d),
+        &[w_dup(
+            "[11111111/48'/0'/0'/2']",
+            "[22222222/48'/0'/0'/2'/0]",
+        )],
+    );
+}

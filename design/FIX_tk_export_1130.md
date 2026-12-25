@@ -90,6 +90,7 @@ the way to learn the fingerprint is the signer's own display, as the text says.
    - W-DEPTH: the number of steps in the origin path differs from the xpub's depth byte (an empty path counts as 0
      steps). A depth-0 master key written `[fp]xpub` is 0 = 0 and gives no warning. The child-number,
      depth-0 own-fingerprint and depth-1 parent-fingerprint checks of `coldcard-edge` are not part of this rule.
+   - W-DUP also compares public branches after deriving each fixed suffix. Matching public points with the same wildcard and chain code warn even if one descriptor starts at the other key’s child. With no wildcard the derived point suffices.
    - W-DUP (S4, I-1): two keys (i < j) are a duplicate when they have the same public key (the key's
      own public key before any derivation: the single key itself, or the xpub's public key; inside `tr()` keys are
      compared by their x-only form, so the 66-hex and the 64-hex spelling of one key are the same key; elsewhere as
