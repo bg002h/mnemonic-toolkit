@@ -1144,7 +1144,7 @@ fn restore_json_overridden_mismatch_shows_the_failed_check() {
 // ---------------------------------------------------------------------------
 
 /// Guard: the verbs that read a seed or secret from stdin use `read_seed_input` /
-/// `read_secret_multiline` (the shown seed reader on a terminal), not a bare `read_to_string`. A
+/// `read_secret_multiline` or the Nostr-specific `read_nostr_key` (visible terminal input), not a bare `read_to_string`. A
 /// new reader that bypasses it fails here. (The pty rows in `cli_f687_passphrase_channels.rs` run
 /// four verbs.)
 #[test]
@@ -1169,7 +1169,9 @@ fn secret_stdin_readers_use_the_seed_reader() {
     ] {
         let src = std::fs::read_to_string(root.join(f)).unwrap();
         assert!(
-            src.contains("read_seed_input") || src.contains("read_secret_multiline"),
+            src.contains("read_seed_input")
+                || src.contains("read_secret_multiline")
+                || (f == "src/cmd/nostr.rs" && src.contains("read_nostr_key(stdin)")),
             "{f} does not use the seed reader"
         );
     }
@@ -1377,7 +1379,13 @@ fn seed_reader_site_counts_are_pinned() {
             .lines()
             .filter(|l| !l.trim_start().starts_with("//"))
             .map(|l| {
-                l.matches("read_seed_input(").count() + l.matches("read_secret_multiline(").count()
+                l.matches("read_seed_input(").count()
+                    + l.matches("read_secret_multiline(").count()
+                    + if *f == "src/cmd/nostr.rs" {
+                        l.matches("read_nostr_key(").count()
+                    } else {
+                        0
+                    }
             })
             .sum::<usize>();
         if got != *want {
