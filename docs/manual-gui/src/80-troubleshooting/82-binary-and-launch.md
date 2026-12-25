@@ -86,12 +86,12 @@ refuse the channel spellings the GUI writes (for example `ms derive
 ## When the installer is ahead of the GUI {#installer-ahead}
 
 The toolkit installer currently installs six CLI releases newer than this
-GUI was built against: `mnemonic-toolkit-v0.114.0` (the GUI's label reads
+GUI was built against: `mnemonic-toolkit-v0.115.0` (the GUI's label reads
 `Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
 (`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
 `mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`)
 and mnemonic-engrave `v0.17.0` for `me` (`Pinned: me 0.16.0`). `mnemonic --version`
-printing 0.114.0, `md --version` printing 0.27.0, `ms --version` printing
+printing 0.115.0, `md --version` printing 0.27.0, `ms --version` printing
 0.28.0, `mk --version` printing 0.23.0, `mt --version` printing 0.6.0 and
 `me --version` printing 0.17.0 are expected. Measured with `gui-schema`: the newer releases add flags
 which the forms do not show. `mnemonic` adds `--passphrase-exact`
@@ -195,6 +195,23 @@ output panel:
   addresses**: the primary keys are now in `multi`, in the order given.
 - **Convert refuses `xpub` or `xprv` to `fingerprint` for a key below the
   master** (exit 2).
+- **`mnemonic` has renamed two options**, to `--allow-coin-type-mismatch` and
+  `--allow-search-time`. The forms keep the `--accept-…` spellings, which
+  still work; a refusal now names the `--allow-…` one. `md`, `mk` and `me`
+  keep `--accept-coin-type-mismatch`.
+- **Export wallet in the Coldcard format writes the account number of the
+  key.** 0.114.0 wrote `"account": 0` for a single-sig key of another
+  account; if you made such a file, make it again.
+- **Export wallet refuses what it took before**: a Coldcard single-sig key
+  whose path is not exactly `purpose'/coin type'/account'` for the script
+  type (exit 8), a Coldcard or Jade multisig file with a wallet name that is
+  not ASCII (exit 2), and a two-step coin path of the other network such as
+  `m/84'/1'` on mainnet (exit 8).
+- **Restore refuses `--account` given more than once for a single-sig
+  wallet** (exit 64; run it once for each account) and an
+  `--expect-wallet-id` of fewer than 4 bytes (exit 8).
+- **Verify bundle refuses an own-account maximum where the `md1` is not a
+  multisig template card** (exit 64). Use the account field.
 - The full list is in the toolkit's `CHANGELOG.md`.
 
 ## When the GUI is older than the CLI
