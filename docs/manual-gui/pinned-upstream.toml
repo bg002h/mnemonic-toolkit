@@ -196,7 +196,7 @@ md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.25.0"
 ms-cli-tag-implied  = "ms-cli-v0.26.0"
 mk-cli-tag-implied  = "mk-cli-v0.21.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.4"
-mt-cli-tag-implied  = "mt-cli-v0.5.0"
+mt-cli-tag-implied  = "mt-cli-v0.6.0"
 me-tag-implied      = "v0.16.0"
 
 # Releases of `mnemonic`, `ms`, `md` and `mk` shipped after the GUI release. This

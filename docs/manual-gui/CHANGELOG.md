@@ -8,7 +8,7 @@ numbers.
 
 ## [Unreleased]
 
-**The installer moves to `descriptor-mnemonic-md-cli-v0.27.0`, `ms-cli-v0.28.0` and `mk-cli-v0.23.0`.** `[installer-ahead]` declares them, and §82's *When the installer is ahead of the GUI* section names the flags the forms do not show and what now reads differently (the `gui-schema` outputs of the pinned and the newer releases compared).
+**The installer moves to `descriptor-mnemonic-md-cli-v0.27.0`, `ms-cli-v0.28.0` `mk-cli-v0.23.0` and `mt-cli-v0.6.0`.** `[installer-ahead]` declares the first three, `mt-cli-tag-implied` records the last, and §82's *When the installer is ahead of the GUI* section names the flags the forms do not show and what now reads differently (the `gui-schema` outputs of the pinned and the newer releases compared).
 
 **The installer runs ahead of the GUI on `md` and `mk` too.** It pins `descriptor-mnemonic-md-cli-v0.26.0` and `mk-cli-v0.22.0`; `[installer-ahead]` declares both, and §82's *When the installer is ahead of the GUI* section says what a GUI user sees: the coin-type refusal (exit 8) and the checked template checksum. The `md` and `mk` schemas gain one flag, `--accept-coin-type-mismatch`, which the forms do not show (the `gui-schema` outputs of the pinned and the newer releases compared). The `tiered-recovery` scheme of Build descriptor is described as `multi`, as the toolkit now makes it.
 
