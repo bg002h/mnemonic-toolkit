@@ -5,7 +5,7 @@
 //! replacement):
 //!
 //!   --blob <FILE|->                                             required UNLESS --bsms-round1 supplied
-//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter>
+//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|descriptor|electrum|jade|sparrow|specter>
 //!                                                               optional (sniff default;
 //!                                                               `descriptor` is explicit-only).
 //!   --select-descriptor <N|active-receive|active-change|all>    default `all`
@@ -1281,7 +1281,7 @@ fn run_inner<R: Read, W: Write, E: Write>(
                 return Err(ToolkitError::ImportWalletAmbiguousFormat(
                     "import-wallet: blob matches multiple format heuristics; \
                      supply --format <bitcoin-core|bsms|coldcard|coldcard-multisig|\
-electrum|jade|sparrow|specter>"
+descriptor|electrum|jade|sparrow|specter>"
                         .to_string(),
                 ));
             }
@@ -1289,7 +1289,7 @@ electrum|jade|sparrow|specter>"
                 return Err(ToolkitError::ImportWalletAmbiguousFormat(
                     "import-wallet: could not detect format; \
                      supply --format <bitcoin-core|bsms|coldcard|coldcard-multisig|\
-electrum|jade|sparrow|specter>"
+descriptor|electrum|jade|sparrow|specter>"
                         .to_string(),
                 ));
             } // v0.28.0 Phase P5A close: all 8 `SniffOutcome` parser variants

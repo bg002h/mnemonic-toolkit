@@ -1210,7 +1210,7 @@ fn core_fixture_file_empty_descriptors_array_sniff_no_match() {
     // (distinct from the parse-time exit-2 path the previous cell pins).
     assert_eq!(code, 2, "expected exit 2 (sniff NoMatch); stderr: {stderr}");
     assert!(
-        stderr.contains("could not detect format"),
+        stderr.contains("could not detect format") && stderr.contains("descriptor"),
         "expected sniff-NoMatch template; stderr: {stderr}"
     );
 }
