@@ -374,6 +374,64 @@ fn run_split<R: Read, W: Write, E: Write>(
     Ok(0)
 }
 
+/// Mirror of ms-cli `combine.rs` `note_failing_checksums` (bug hunt 2026-11-25
+/// ms#1): name each share whose checksum fails, by its place in the input and
+/// never by its text, and the verb that can propose a correction. The error that
+/// follows, its kind and its exit code are unchanged.
+///
+/// `given` is every `--share` value as given, empty ones included, so that a
+/// number is the holder's own count.
+fn note_failing_checksums<E: Write>(given: &[zeroize::Zeroizing<String>], stderr: &mut E) {
+    const NOT_IN_ALPHABET: &str =
+        "holds a character that is not in the codex32 alphabet (b, i, o or 1 among them), which \
+         `mnemonic repair` does not correct; check that character against the share";
+    let n = given.len();
+    for (i, value) in given.iter().enumerate() {
+        let share =
+            zeroize::Zeroizing::new(crate::display_grouping::strip_display_separators(value));
+        // Nothing was given; or more than one string (`1` is in no data part, so
+        // a second `ms1` starts another): nothing true to say about "the share".
+        let strings = share
+            .as_bytes()
+            .windows(3)
+            .filter(|w| w.eq_ignore_ascii_case(b"ms1"))
+            .count();
+        if share.is_empty() || strings > 1 {
+            continue;
+        }
+        // `ms repair` fills a `?`; `mnemonic repair` refuses it.
+        let what = if share.contains('?') {
+            NOT_IN_ALPHABET
+        } else {
+            match ms_codec::correct_codeword(&share) {
+                Ok((corrected, fixes)) => {
+                    drop(zeroize::Zeroizing::new(corrected));
+                    if fixes.is_empty() {
+                        continue;
+                    }
+                    "does not pass its checksum; `mnemonic repair --in FILE` (that share alone, \
+                     in FILE) can propose a correction, as an unverified candidate"
+                }
+                // A sound checksum on a string no card has the length of: the
+                // error that follows names the length.
+                Err(ms_codec::Error::NoCardLength { .. })
+                    if ms_codec::codex32::Codex32String::from_string((*share).clone()).is_ok() =>
+                {
+                    continue;
+                }
+                Err(
+                    ms_codec::Error::TooManyErrors { .. } | ms_codec::Error::NoCardLength { .. },
+                ) => "does not pass its checksum, with more errors than `mnemonic repair` can correct",
+                Err(ms_codec::Error::Codex32(ms_codec::codex32::Error::InvalidChar(_))) => {
+                    NOT_IN_ALPHABET
+                }
+                Err(_) => "is not an ms1 share string",
+            }
+        };
+        let _ = writeln!(stderr, "note: share {} of {n} {what}", i + 1);
+    }
+}
+
 fn run_combine<R: Read, W: Write, E: Write>(
     args: &MsSharesCombineArgs,
     share_dash: &[bool],
@@ -435,7 +493,10 @@ fn run_combine<R: Read, W: Write, E: Write>(
     // no longer-lived plaintext copy escapes).
     let shares_view: zeroize::Zeroizing<Vec<String>> =
         zeroize::Zeroizing::new(shares.iter().map(|s| (**s).clone()).collect());
-    let (tag, payload) = ms_codec::combine_shares(&shares_view).map_err(ToolkitError::from)?;
+    let (tag, payload) = ms_codec::combine_shares(&shares_view).map_err(|e| {
+        note_failing_checksums(&share_strings, stderr);
+        ToolkitError::from(e)
+    })?;
 
     // Project the recovered secret per --to. `recovered_lang` is `Some` ONLY for
     // a `mnem` payload — the wordlist language that rides the secret-at-S wire

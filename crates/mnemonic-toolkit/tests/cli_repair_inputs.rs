@@ -313,3 +313,22 @@ fn padded_ms1_argument() {
     let (code, _, _) = run(&["repair", "--ms1", &format!("  {MS1} ")], "");
     assert_eq!(code, Some(OK));
 }
+
+#[cfg(unix)]
+#[test]
+fn ms1_out_preserves_stdin_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = private_file(dir.path(), "source", MS1);
+    let alias = dir.path().join("alias");
+    std::fs::hard_link(&source, &alias).unwrap();
+    for path in [&source, &alias] {
+        let result = std::process::Command::new(assert_cmd::cargo::cargo_bin("mnemonic"))
+            .args(["repair", "--ms1", "-", "--out"])
+            .arg(path)
+            .stdin(std::fs::File::open(&source).unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(REFUSED), "stdin alias accepted");
+        assert_eq!(std::fs::read_to_string(path).unwrap(), MS1);
+    }
+}

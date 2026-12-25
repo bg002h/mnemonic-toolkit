@@ -3787,6 +3787,21 @@ re-creates a single-point-of-failure.
 - a repeated share index, a mixed identifier/threshold/length, or the
   secret share at index `s` → a friendly codex32 / share refusal.
 
+When a set does not combine and a share's checksum is wrong, a `note:` before
+the error names that share by its number among those given, never by its text:
+
+| the share | the note ends |
+|---|---|
+| can be corrected | ``does not pass its checksum; `mnemonic repair --in FILE` (that share alone, in FILE) can propose a correction, as an unverified candidate`` |
+| has too many errors, or is not the length of a card | ``does not pass its checksum, with more errors than `mnemonic repair` can correct`` |
+| holds a character outside the codex32 alphabet | ``holds a character that is not in the codex32 alphabet (b, i, o or 1 among them), which `mnemonic repair` does not correct; check that character against the share`` |
+| is something else | `is not an ms1 share string` |
+
+A `?` counts as a character outside the alphabet: unlike `ms repair`,
+`mnemonic repair` does not fill it. A share whose only fault is its length, with
+a sound checksum, gets no note, and neither does a value that holds more than one
+share string (`--share -` reads one share).
+
 ---
 
 ## `mnemonic seedqr`
