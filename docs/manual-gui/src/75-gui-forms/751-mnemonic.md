@@ -292,51 +292,51 @@ Structural render of the `mnemonic word-card` form — every flag and positional
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic xpub-search-account-of-descriptor` {#gui-form-mnemonic-xpub-search-account-of-descriptor}
+## xpub-search: Account of descriptor (locate descriptor's account) {#gui-form-mnemonic-xpub-search-account-of-descriptor}
 
-![mnemonic xpub-search-account-of-descriptor — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-account-of-descriptor.png)
+![xpub-search: Account of descriptor (locate descriptor's account) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-account-of-descriptor.png)
 
-Structural render of the `mnemonic xpub-search-account-of-descriptor` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of the xpub-search: Account of descriptor (locate descriptor's account) form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-account-of-descriptor.gui"}
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic xpub-search-address-of-seed` {#gui-form-mnemonic-xpub-search-address-of-seed}
+## xpub-search: Address of seed (find a seed's wallet from its addresses) {#gui-form-mnemonic-xpub-search-address-of-seed}
 
-![mnemonic xpub-search-address-of-seed — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-address-of-seed.png)
+![xpub-search: Address of seed (find a seed's wallet from its addresses) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-address-of-seed.png)
 
-Structural render of the `mnemonic xpub-search-address-of-seed` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of the xpub-search: Address of seed (find a seed's wallet from its addresses) form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-address-of-seed.gui"}
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic xpub-search-address-of-xpub` {#gui-form-mnemonic-xpub-search-address-of-xpub}
+## xpub-search: Address of xpub (locate addresses under xpub) {#gui-form-mnemonic-xpub-search-address-of-xpub}
 
-![mnemonic xpub-search-address-of-xpub — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-address-of-xpub.png)
+![xpub-search: Address of xpub (locate addresses under xpub) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-address-of-xpub.png)
 
-Structural render of the `mnemonic xpub-search-address-of-xpub` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of the xpub-search: Address of xpub (locate addresses under xpub) form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-address-of-xpub.gui"}
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic xpub-search-passphrase-of-xpub` {#gui-form-mnemonic-xpub-search-passphrase-of-xpub}
+## xpub-search: Passphrase of xpub (locate passphrase from candidates) {#gui-form-mnemonic-xpub-search-passphrase-of-xpub}
 
-![mnemonic xpub-search-passphrase-of-xpub — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-passphrase-of-xpub.png)
+![xpub-search: Passphrase of xpub (locate passphrase from candidates) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-passphrase-of-xpub.png)
 
-Structural render of the `mnemonic xpub-search-passphrase-of-xpub` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of the xpub-search: Passphrase of xpub (locate passphrase from candidates) form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-passphrase-of-xpub.gui"}
 (structural form render — generated from the pinned renderer at build time)
 ```
 
-## `mnemonic xpub-search-path-of-xpub` {#gui-form-mnemonic-xpub-search-path-of-xpub}
+## xpub-search: Path of xpub (locate target xpub's path) {#gui-form-mnemonic-xpub-search-path-of-xpub}
 
-![mnemonic xpub-search-path-of-xpub — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-path-of-xpub.png)
+![xpub-search: Path of xpub (locate target xpub's path) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-xpub-search-path-of-xpub.png)
 
-Structural render of the `mnemonic xpub-search-path-of-xpub` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of the xpub-search: Path of xpub (locate target xpub's path) form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-xpub-search-path-of-xpub.gui"}
 (structural form render — generated from the pinned renderer at build time)
