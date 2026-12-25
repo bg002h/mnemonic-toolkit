@@ -547,3 +547,25 @@ fn inspect_refuses_non_ascii_char_that_aliased_a_codex32_symbol() {
         .code(2)
         .stderr(predicate::str::contains("not in codex32 alphabet"));
 }
+
+#[test]
+fn inspect_no_early_report_on_later_decode_failure() {
+    for mode in ["--json", "--reveal-secret"] {
+        let cmd = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args([
+                "--allow-argv-secret",
+                "--no-auto-repair",
+                "inspect",
+                mode,
+                "--ms1",
+                VALID_MS1,
+                "--mk1",
+                VALID_MK1_CHUNK0,
+            ])
+            .assert()
+            .failure();
+        assert_eq!(cmd.get_output().status.code(), Some(2));
+        assert!(cmd.get_output().stdout.is_empty());
+    }
+}
