@@ -598,9 +598,9 @@ fn lookup_key(key_str: &str, km: &BTreeMap<String, u8>) -> Result<u8, ToolkitErr
     let after_bracket = key_str.find(']').map_or(key_str, |pos| &key_str[pos + 1..]);
     let base = after_bracket.split('/').next().unwrap_or(after_bracket);
     km.get(base).copied().ok_or_else(|| {
-        ToolkitError::DescriptorParse(format!(
-            "internal: synthetic key {base} not found in key map (rendered: {key_str})"
-        ))
+        ToolkitError::DescriptorParse(
+            "cannot match this descriptor key to a slot. Check each origin path. A fingerprint alone identifies a master key, not a derived account key.".into(),
+        )
     })
 }
 
@@ -1144,6 +1144,12 @@ pub fn check_key_vector_distinctness(binding: &DescriptorBinding) -> Result<(), 
 mod tests {
     use super::*;
     use bitcoin::bip32::Xpub;
+    #[test]
+    fn unmapped_descriptor_key_has_a_user_diagnostic() {
+        let key = synthetic_xpub_for(0, ScriptCtx::MultiSig);
+        let err = lookup_key(&key, &BTreeMap::new()).unwrap_err().to_string();
+        assert!(err.contains("origin path") && !err.contains(&key), "{err}");
+    }
 
     #[test]
     fn synthetic_xpub_0_singlesig_pinned() {
