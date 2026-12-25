@@ -28,6 +28,8 @@ Every line below was read at `842e7fb3`. Two architect line cites are off by a f
 The hunks are `fix-only.patch`. The builder transcribes them; the texts below are normative.
 
 ### 3.1 U1 (580): `inspect --ms1 -` reads hidden
+Current behavior: non-UTF-8 input on inspect or repair with `--ms1 -`, `--mk1 -` or `--md1 -` reports `error: stdin read: the input is not UTF-8 text`.
+
 
 - `repair.rs:424-425`: the two lines become one read through `crate::passphrase_input::read_secret_multiline(stdin)?`. The result is a `Zeroizing<String>`, and the `.lines()` chain after it is unchanged.
 - Holder-visible on a terminal: `inspect --ms1 -` prints `Enter seed input (hidden); finish with EOF on a new line.` on stderr, turns echo off, reads to EOF and turns echo back on (also on Ctrl-C, by `read_secret_multiline`'s guard). Exit codes are unchanged. With a pipe or file as stdin nothing is printed and the bytes read are unchanged.
@@ -47,7 +49,7 @@ The hunks are `fix-only.patch`. The builder transcribes them; the texts below ar
 
 - `phrase_file.rs:489`: `drop(tf);` gets `#[cfg(not(unix))]` and, above it, the comment from the patch (cites tk-swap-inode-reuse). On unix `tf` drops when `write_new` returns, so T's inode stays allocated and its number cannot be reused before the comparison at `:543`.
 - Test seam (test-only behaviour, in `tests-only.patch`): `Faults.reuse_temp: bool`, the `#[cfg(test)] thread_local! TEMP_HELD_AT_SWAP`, and the `if faults.reuse_temp { … }` block before step 2.
-- **DECIDED D6 (build hygiene):** gate the `thread_local!` with `#[cfg(all(test, target_os = "linux"))]` instead of the patch's `#[cfg(test)]`. Its only readers (the fault block's measuring part and the test) are linux-only, so a macOS or Windows test build would otherwise compile an unused static. The fault's remove-and-recreate part stays on every platform. Measured on linux: `cargo clippy --locked -p mnemonic-toolkit --all-targets -- -D warnings` gives rc 0 both with the architect's patch as is (`/scratch/cache/fix-tk-secrest-1208/clippy.log`) and with this change (`clippy-d6.log`). With this change, `reused_temp_inode_cannot_pass_as_ours` and `swapped_temp_is_refused_and_name_removed` pass (`green-d6.log`). Off linux it is not measured: a `--target x86_64-pc-windows-gnu` check stops at `secp256k1-sys` (no mingw C compiler here, `clippy-win.log`). The macOS and Windows CI jobs are the check.
+- **DECIDED D6 (build hygiene):** gate the `thread_local!` with `#[cfg(all(test, target_os = "linux"))]` instead of the patch's `#[cfg(test)]`. Its only readers (the fault block's measuring part and the test) are linux-only, so a macOS or Windows test build would otherwise compile an unused static. The reuse_temp field and its remove-and-recreate block are test-only on every platform. Measured on linux: `cargo clippy --locked -p mnemonic-toolkit --all-targets -- -D warnings` gives rc 0 both with the architect's patch as is (`/scratch/cache/fix-tk-secrest-1208/clippy.log`) and with this change (`clippy-d6.log`). With this change, `reused_temp_inode_cannot_pass_as_ours` and `swapped_temp_is_refused_and_name_removed` pass (`green-d6.log`). Off linux it is not measured: a `--target x86_64-pc-windows-gnu` check stops at `secp256k1-sys` (no mingw C compiler here, `clippy-win.log`). The macOS and Windows CI jobs are the check.
 - Holder-visible: nothing. The refusal text (`:548`) and its exit path are unchanged. Off unix the behaviour is unchanged.
 
 ### 3.4 U4 (tk231): docs only
