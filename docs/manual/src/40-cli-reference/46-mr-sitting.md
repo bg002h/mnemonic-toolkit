@@ -161,6 +161,8 @@ passphrase here, or press Enter alone for none." (where none is allowed)
 or "Type your passphrase here." (where it is not). `mr-sitting root` and
 `child` refuse such a passphrase instead.
 
+**Full-screen input at every prompt**
+
 In the full-screen terminal, an answer whose bytes are not UTF-8 text is never turned into a replacement character (a passphrase would derive another wallet): the answer is refused, the line is cleared and the question is asked again, with this line shown (secmn pp-s1-1):
 
 > this answer holds a character that is not UTF-8 text (set the terminal to UTF-8): type it again
@@ -955,6 +957,10 @@ mr-sitting kit-wipe
 | `-h, --help` | Print help |
 
 `kit-wipe` overwrites the SeedHammer's kit payload region with 65,536 random bytes (not secret, not kept) with `picotool load --verify`, the SeedHammer in BOOTSEL. Its prerequisites are `kit-write`'s.
+
+If the system cannot supply random bytes, the wipe stops before writing to the device (exit 32). The kit remains on the device.
+
+> mr-sitting: the random bytes for the wipe could not be drawn
 
 ### What it prints
 
