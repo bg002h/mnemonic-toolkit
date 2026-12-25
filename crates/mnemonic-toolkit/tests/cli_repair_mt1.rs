@@ -985,3 +985,17 @@ fn bare_dash_twice_prints_the_spec_text_without_mt1() {
         "{err}"
     );
 }
+
+#[test]
+fn implicit_mt1_refuses_unknown_line() {
+    let e = strings("even");
+    let f = tmp("junk\n");
+    let (code, out, err) = binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
+    assert_eq!(code, Some(INVALID));
+    assert!(
+        out.is_empty()
+            && err.contains("line 1 of --in")
+            && err.contains("4 characters")
+            && !err.contains("junk")
+    );
+}
