@@ -1431,6 +1431,9 @@ fn single_sig_job(ctx: &Ctx) -> Result<Job, ToolkitError> {
 }
 
 fn template_job(ctx: &Ctx, text: &str, md1: Option<&Md1Template>) -> Result<Job, ToolkitError> {
+    if text.trim_start().starts_with('@') && !text.contains('(') {
+        return Err(refuse("a bare key is not a descriptor. Use a script wrapper: wrap it in wpkh(…), wsh(…) or tr(…) as appropriate for the original wallet."));
+    }
     // A literal key beside `@N` placeholders becomes a placed cosigner slot
     // after the last placeholder (review r1 I2): the evaluator translates
     // slots only, so a literal key left in place would match nothing.
@@ -2410,10 +2413,19 @@ impl Analysis<'_> {
         let mut out = Vec::new();
         let alts = self.alts(&ta);
         let gap = self.ctx.args.gap_limit.min(1000);
+        let known: BTreeSet<_> = a
+            .hits
+            .iter()
+            .chain(&b.hits)
+            .map(|&(_, alt, i)| (alt, i))
+            .collect();
         let probe = |alt: usize, range: std::ops::Range<u32>, out: &mut Vec<_>| {
             for i in range {
                 if out.len() >= 3 {
                     return;
+                }
+                if known.contains(&(alt as u32, i)) {
+                    continue;
                 }
                 let (Some(x), Some(y)) = (
                     self.spk(&ta, &a.assign, alt, i),
@@ -2421,7 +2433,13 @@ impl Analysis<'_> {
                 ) else {
                     continue;
                 };
-                if x != y {
+                if x != y
+                    && !self
+                        .ctx
+                        .targets
+                        .iter()
+                        .any(|(_, spk, _)| spk == &x || spk == &y)
+                {
                     out.push((alt as u32, i, render(&x), render(&y)));
                 }
             }
@@ -2493,15 +2511,19 @@ impl Analysis<'_> {
         // Twins.
         let mut twin_notes: Vec<String> = vec![String::new(); found.len()];
         let mut twins: Vec<(usize, Twin)> = Vec::new();
+        let mut twin_sources: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         if !job.single_sig {
-            let mut seen: BTreeSet<String> = BTreeSet::new();
+            let mut seen = BTreeMap::new();
             for (i, w) in found.iter().enumerate() {
                 let (t, note) = self.twin(w);
                 twin_notes[i] = note;
                 if let Some(t) = t {
                     reasons.insert(0);
                     let key = canonical_label(&t.wallet.tpl_text, &t.wallet.assign);
-                    if seen.insert(key) {
+                    // Keep every comparison even when several wallets share one printed twin.
+                    let representative = *seen.entry(key).or_insert(i);
+                    twin_sources.entry(representative).or_default().push(i);
+                    if representative == i {
                         twins.push((i, t));
                     }
                 }
@@ -2571,8 +2593,12 @@ impl Analysis<'_> {
         let mut pairs: Vec<(usize, usize)> = Vec::new();
         for (p, (role, _, fi)) in order.iter().enumerate() {
             if *role == "twin" {
-                if let Some(fp) = fi.and_then(|f| pos_of_found.get(&f).copied()) {
-                    pairs.push((fp, p));
+                if let Some(indices) = fi.and_then(|f| twin_sources.get(&f)) {
+                    for i in indices {
+                        if let Some(&fp) = pos_of_found.get(i) {
+                            pairs.push((fp, p));
+                        }
+                    }
                 }
             }
         }
@@ -3220,6 +3246,14 @@ impl Analysis<'_> {
                 wb.descriptor
             )
             .map_err(io)?;
+            if d.is_empty() {
+                writeln!(
+                    out,
+                    "  no further distinguishing address found in the checked range."
+                )
+                .map_err(io)?;
+                continue;
+            }
             writeln!(out, "  they differ at:").map_err(io)?;
             let tpl = Template::parse(&order[*a].1.tpl_text).map_err(refuse)?;
             for (alt, idx, x, y) in d {
@@ -3235,7 +3269,7 @@ impl Analysis<'_> {
             writeln!(
                 out,
                 "  whichever of these your wallet shows decides it; or rerun with that address as a \
-                 second --target-address."
+                 further --target-address."
             )
             .map_err(io)?;
         }

@@ -537,6 +537,13 @@ fn m6_sorted_twin_matches_all_targets() {
         "the covering twin is listed first"
     );
     assert_eq!(v["wallets"][0]["targets"].as_array().unwrap().len(), 2);
+    for w in v["wallets"].as_array().unwrap() {
+        let differences = w["distinguishing"].as_array().unwrap();
+        assert!(!differences.is_empty());
+        assert!(differences
+            .iter()
+            .all(|d| d["alternative"] != 0 || d["index"].as_u64().unwrap() > 1));
+    }
 }
 
 #[test]
@@ -2733,4 +2740,15 @@ fn malformed_target_not_echoed() {
     let o = run_a(&["--target-address", bad]);
     assert_eq!(o.code, 2);
     assert!(o.stderr.contains("--target-address") && !o.stderr.contains(bad));
+}
+
+#[test]
+fn bare_slot_template_requires_a_wrapper() {
+    let o = run_az(&["--descriptor", "@0/<0;1>/*", "--target-address", M1]);
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(
+        !o.stderr.contains("xpub6") && o.stderr.contains("wrap it in wpkh"),
+        "{}",
+        o.stderr
+    );
 }

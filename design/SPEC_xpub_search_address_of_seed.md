@@ -544,7 +544,7 @@ unverified: two wallets give bc1qkpcfs6…92dens at receive index 0
                wallet 2 bc1qt99jw7rz5ey5ke3gzngyp4kqa3cehqq5c2z7s46eq6f4q49df8ks8zj3um
     receive 5: wallet 1 bc1qq4wwd93p02d84j9nywleeza6cuj3whehmfgj0wse5h2pm9du9j7qsudgz5
                wallet 2 bc1qp02n8d2ctm99vm7mj2hxdqqjt5y7nyzmfycm8dhn0pnnpz6cjjds8axnts
-  whichever of these your wallet shows decides it; or rerun with that address as a second --target-address.
+  whichever of these your wallet shows decides it; or rerun with that address as a further --target-address.
 ```
 
 (Addresses minted by 0.107.1 `bundle` and read back with `restore --md1`.)
