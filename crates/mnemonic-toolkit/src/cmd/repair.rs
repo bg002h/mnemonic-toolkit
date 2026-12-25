@@ -601,14 +601,6 @@ pub fn run_mt1(
                                 &other_kind_text(&b, kind_str(kind), &reason),
                                 crate::exit_code::INVALID,
                             );
-                        } else {
-                            let error=ToolkitError::UnknownHrp {
-                                expected_one_of: vec!["ms1","mk1","md1","mt1"],
-                                at: format!("line {} of {source}",n+1),
-                                len:line.chars().count(),
-                                hint:" If the prefix is damaged on a transaction plate, give --mt1 explicitly.".into()
-                            };
-                            return mt1_refusal(&error.to_string(), crate::exit_code::INVALID);
                         }
                     }
                 }

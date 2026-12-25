@@ -987,15 +987,25 @@ fn bare_dash_twice_prints_the_spec_text_without_mt1() {
 }
 
 #[test]
-fn implicit_mt1_refuses_unknown_line() {
+fn implicit_mt1_keeps_comments() {
     let e = strings("even");
-    let f = tmp("junk\n");
-    let (code, out, err) = binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
-    assert_eq!(code, Some(INVALID));
-    assert!(
-        out.is_empty()
-            && err.contains("line 1 of --in")
-            && err.contains("4 characters")
-            && !err.contains("junk")
-    );
+    for note in ["# ms1 backup is elsewhere", "my ms1 share: see other plate"] {
+        for elided in [false, true] {
+            let tail: Vec<_> = e[1..]
+                .iter()
+                .map(|v| {
+                    if elided {
+                        v[11..].to_owned()
+                    } else {
+                        v.clone()
+                    }
+                })
+                .collect();
+            let f = tmp(&format!("{note}\n{}", lines(&tail)));
+            let (code, out, err) =
+                binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
+            assert_eq!(code, Some(0), "{err}");
+            assert!(!out.is_empty());
+        }
+    }
 }
