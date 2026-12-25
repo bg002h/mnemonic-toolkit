@@ -37,7 +37,7 @@ Text field. Records to carry in the CLEAR. Authenticated via the AAD when someth
 
 ## `--seal-secret` {#me-seal-seal-secret}
 
-Checkbox. Required to encrypt seed material — an ms1 record or a BIP-39 mnemonic. A best-effort guard so it never happens by accident, not a security boundary (§9, §12 item 6).
+Checkbox. Required to encrypt seed material — an ms1 record or a BIP-39 mnemonic. A best-effort guard so it never happens by accident, not a security boundary.
 
 ## The stdin field
 

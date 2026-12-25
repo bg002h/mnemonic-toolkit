@@ -60,4 +60,4 @@ These rows are on `mr verify`, `member`, `address` and `export`. The GUI passes 
 
 ## Pinned versions
 
-The GUI's floor for `mr` is `0.1.0-alpha.4`. The version check runs before a **Run** that carries a secret, and the `mr` forms never carry one, so an older `mr` is not refused here: check it with `mr --version`.
+These forms carry no secret, so the GUI skips its version check. Run `mr --version` to check the installed version.
