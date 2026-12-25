@@ -1463,3 +1463,19 @@ fn mixed_ms1_repair_warns_and_locates_the_unread_string() {
         );
     }
 }
+
+#[test]
+fn descriptor_version_stops_remaining_checks() {
+    let keys = strings("mk1-ok-set");
+    let md = strings("md1-version-2-set");
+    let mut args = vec!["verify-bundle", "--network", "mainnet"];
+    args.extend(flagged("--mk1", &keys));
+    args.extend(flagged("--md1", &md));
+    let out = run(&args);
+    assert_eq!(out.code, 2);
+    assert!(
+        out.stderr.contains("other cards were not verified"),
+        "{}",
+        out.stderr
+    );
+}

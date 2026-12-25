@@ -269,7 +269,10 @@ pub struct VerifyBundleArgs {
 /// `md1` card of another wire version, ends the run here, before any check row.
 /// A card that fails for another reason is left to the mode, which repairs and
 /// reports it.
-fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
+fn refuse_unread_cards(
+    args: &VerifyBundleArgs,
+    stderr: &mut impl Write,
+) -> Result<(), ToolkitError> {
     for s in args.ms1.iter().filter(|s| !s.is_empty()) {
         if let Err(
             e @ (ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. }),
@@ -298,6 +301,7 @@ fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
                 md_codec::DecodeOpts::partial(),
             )
         {
+            let _ = writeln!(stderr, "warning: verification stopped at the md1 version. The other cards were not verified.");
             return Err(e.into());
         }
     }
@@ -723,7 +727,7 @@ pub fn run<W: Write, E: Write>(
         args
     };
 
-    refuse_unread_cards(args)?;
+    refuse_unread_cards(args, stderr)?;
 
     // Cycle B Phase 3a Site 1 — pin argv-string secret heap pages for the
     // remainder of the handler scope. Lands AFTER both apply_stdin_substitutions
@@ -4501,6 +4505,14 @@ fn emit_multisig_checks(
             });
             checks.push(VerifyCheck {
                 name: "md1_xpub_match".into(),
+                failure: FailClass::No,
+                passed: true,
+                detail: "skipped: md1 decode failed".into(),
+                decode_error: Some("skipped: md1 decode failed".into()),
+                ..Default::default()
+            });
+            checks.push(VerifyCheck {
+                name: "md1_origin_match".into(),
                 failure: FailClass::No,
                 passed: true,
                 detail: "skipped: md1 decode failed".into(),
