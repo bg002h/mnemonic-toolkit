@@ -2274,7 +2274,7 @@ impl Analysis<'_> {
         let mut fitting: Vec<(Vec<usize>, Expr)> = Vec::new();
         let mut why: Vec<String> = Vec::new();
         for f in &frags {
-            let Some(rep) = self.fragment_twin(&expr, f, &base, w) else {
+            let Some(rep) = self.fragment_twin(&expr, f, &base, w, w.hits.first().copied()) else {
                 // Visible skip (final review N7): a sorted fragment with an
                 // argument that is not a slot gets no twin check.
                 why.push("a fragment with an argument that is not a slot was not checked".into());
@@ -2289,7 +2289,39 @@ impl Analysis<'_> {
                 fitting.push((f.clone(), rep));
             } else if let Expr::Node { name, .. } = expr.at(f) {
                 why.push(if matches!(multi_family(name), Some((true, _))) {
-                    "no multi order fits every target".to_string()
+                    // Show the same slot ordering used by the coverage check, per target.
+                    let orders: Vec<_> = w
+                        .hits
+                        .iter()
+                        .filter_map(|&hit| {
+                            let Expr::Node { args, .. } =
+                                self.fragment_twin(&expr, f, &base, w, Some(hit))?
+                            else {
+                                return None;
+                            };
+                            let slots = args
+                                .iter()
+                                .skip(1)
+                                .map(|arg| {
+                                    let Expr::Leaf(text) = arg else {
+                                        return None;
+                                    };
+                                    Some(format!("@{}", leaf_slot(text)?))
+                                })
+                                .collect::<Option<Vec<_>>>()?;
+                            Some(format!(
+                                "{} at index {} (alternative {})",
+                                slots.join(","),
+                                hit.2,
+                                hit.1
+                            ))
+                        })
+                        .collect();
+                    if orders.len() > 1 {
+                        format!("multi orders differ: {}", orders.join("; "))
+                    } else {
+                        "no multi order fits every target".to_string()
+                    }
                 } else {
                     "the sorted form does not fit every target".to_string()
                 });
@@ -2352,7 +2384,14 @@ impl Analysis<'_> {
         )
     }
 
-    fn fragment_twin(&self, expr: &Expr, f: &[usize], base: &Template, w: &Wallet) -> Option<Expr> {
+    fn fragment_twin(
+        &self,
+        expr: &Expr,
+        f: &[usize],
+        base: &Template,
+        w: &Wallet,
+        hit: Option<(usize, u32, u32)>,
+    ) -> Option<Expr> {
         let Expr::Node { name, args } = expr.at(f) else {
             return None;
         };
@@ -2371,7 +2410,7 @@ impl Analysis<'_> {
         // Sorted: the order that sorts the arguments' child keys at the first
         // matched target; the coverage check then decides whether it fits
         // every matched target (one order for all, else no `multi` twin).
-        let (_, alt, idx) = *w.hits.first()?;
+        let (_, alt, idx) = hit?;
         let secp = Secp256k1::verification_only();
         let mut keyed: Vec<(Vec<u8>, Expr)> = Vec::new();
         for a in args.iter().skip(1) {

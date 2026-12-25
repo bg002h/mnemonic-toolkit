@@ -501,6 +501,21 @@ fn m5_two_targets_sorted_exit_0() {
     let v = o.json();
     assert_eq!(v["result"], "match");
     assert_eq!(found(&v)["targets"].as_array().unwrap().len(), 2);
+    let text = run_az(&[
+        "--descriptor",
+        SORTED,
+        "--target-address",
+        M1,
+        "--target-address",
+        M1_IDX1,
+    ]);
+    assert!(
+        text.stdout.contains("multi orders differ")
+            && text.stdout.contains("index 0")
+            && text.stdout.contains("index 1"),
+        "{}",
+        text.stdout
+    );
     assert_eq!(check_printed(&v, &envs(), None), 1);
 }
 
