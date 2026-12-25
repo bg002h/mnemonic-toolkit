@@ -870,6 +870,9 @@ pub fn run<W: Write, E: Write>(
                       --descriptor",
         });
     }
+    if args.own_account_max.is_some() {
+        return Err(ToolkitError::ModeViolation{ mode:"verify-bundle", flag:"--own-account-max", message:"--own-account-max requires a keyless multisig template card. Use --account for this scheme." });
+    }
     let multisig = args.template_unchecked().is_multisig();
 
     if args.threshold.is_some() && !multisig {

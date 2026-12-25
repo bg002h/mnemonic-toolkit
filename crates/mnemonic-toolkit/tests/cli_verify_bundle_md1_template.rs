@@ -208,6 +208,13 @@ fn verify_bundle_keyed_multichunk_unchanged() {
         args.push("--md1".into());
         args.push(m.clone());
     }
+    let mut search = args.clone();
+    search.drain(5..7);
+    mnemonic()
+        .args(search)
+        .args(["--own-account-max", "7"])
+        .assert()
+        .code(64);
     let out = mnemonic().args(&args).assert().success();
     assert!(String::from_utf8(out.get_output().stdout.clone())
         .unwrap()
