@@ -923,6 +923,7 @@ install_binary() {
         if ! { cp "$_scf" "$PART" && chmod 755 "$PART" && mv -f "$PART" "$BIN_DIR/$_sc$EXE"; }; then
             rm -f "$PART"; PART=""
             echo "  error: cannot write $BIN_DIR/$_sc$EXE" >&2
+            echo "  error: $BIN_DIR/$_bin$EXE was updated, but $_sc may be missing or stale. Reinstall the matching release before previewing." >&2
             return 1
         fi
         PART=""
@@ -1175,6 +1176,9 @@ for name in $ALL; do
     printf 'install  %s (source: %s)\n' "$name" "$tag"
     for sc in $(sidecars_of "$name"); do
         echo "note: a source build installs $bin alone; $sc comes only in the release archive." >&2
+        if [ -f "$BIN_DIR/$sc$EXE" ]; then
+            echo "warning: existing $BIN_DIR/$sc$EXE will be left unchanged and may be stale. Use the matching release before previewing." >&2
+        fi
     done
     # shellcheck disable=SC2086
     # $LOCKED / $src_force / $feat_args intentionally unquoted: each is empty
