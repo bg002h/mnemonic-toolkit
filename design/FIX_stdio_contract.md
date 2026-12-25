@@ -321,7 +321,7 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 
 - S6, the same me file and §6j J8 (matched once at me master 086411c2; the two old texts do not overlap):
   - old: "quoted as §6h quotes a path), and exits 0. A failure leaves the old file untouched."
-  - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it after the verb's own success lines,
+  - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it at write time,
     which can precede later advisories (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
 
   S5 and S6 land as one me spec-copy PR after tk merges, as mt#50's did (me#99).
@@ -421,7 +421,7 @@ How the rows assert:
 | R39c | `--decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt` | as R39b | as R39b |
 | R39d | `--decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt` | as R39b | as R39b |
 | R39e | `chmod 000 pw.txt`, then the R37 command, then `chmod 600` and `cat` | `rc=32`, `error: --decrypt-password-file: cannot read pw.txt: Permission denied (os error 13)`, `test-password` | `rc=8`, D5's text, `test-password` |
-| R39c vs R40 | A named /dev/stdin is checked as a file alias. The explicit stdin sentinel  consumes the stream without a named file input. | | R40 permits replacement and reports it. |
+| R39c vs R40 | A named /dev/stdin is checked as a file alias. The explicit stdin sentinel `-` consumes the stream without a named file input. | | R40 permits replacement and reports it. |
 | R40 | `--decrypt-password-file - --json-out pw.txt < pw.txt` | `rc=0`, `0` | `rc=0`, `1` |
 | P41 | `repair --ms1 --in ms1.txt --out ms1.txt` | 8, `error: repair: --out ms1.txt is the --in file, ...` | unchanged |
 | R42 | `restore ... --out r.txt` | `rc=64`, `0`, clap `unexpected argument '--out' found` | `rc=0`, `0`, `master fingerprint: 73c5da0a  (passphrase: none)` |
