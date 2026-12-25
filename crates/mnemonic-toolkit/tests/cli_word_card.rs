@@ -690,3 +690,16 @@ fn raid_two_needs_three_data_cards() {
         .assert()
         .success();
 }
+
+#[test]
+fn solo_decode_explains_array_plate() {
+    for plate in raid_encode(1) {
+        mnemonic()
+            .args(["word-card", "--decode", "-"])
+            .write_stdin(plate_words(&plate))
+            .assert()
+            .code(2)
+            .stdout(predicates::str::is_empty())
+            .stderr(predicates::str::contains("--decode-plate"));
+    }
+}

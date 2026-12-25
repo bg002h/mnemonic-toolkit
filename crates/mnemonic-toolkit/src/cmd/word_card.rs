@@ -431,6 +431,11 @@ fn run_decode_solo<R: Read, W: Write, E: Write>(
     }
     let word_refs: Vec<&str> = words.iter().map(String::as_str).collect();
     let decoded = wc_codec::decode(&word_refs).map_err(ToolkitError::from)?;
+    if decoded.raid.is_some() {
+        return Err(ToolkitError::BadInput(
+            "word-card: this is a RAID plate. Use --decode with a separate --decode-plate for each plate in the array.".into(),
+        ));
+    }
     let recovered = canonical_to_recovered(decoded.kind, &decoded.payload, decoded.payload_bits)?;
     let mut code = warn_invalid_recovered(&recovered, "", stderr)?;
     let wrong_words = wrong_words_json(None, &decoded.wrong_words);
