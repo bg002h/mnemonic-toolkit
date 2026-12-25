@@ -1421,6 +1421,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             &mut outputs,
             phrase_language,
             args.name_with_passphrase_fp.then_some(pbkdf2_passphrase),
+            crate::phrase_file::Faults::default(),
             stderr,
         )?),
         None => None,
@@ -1517,6 +1518,7 @@ fn save_phrase_file<E: Write>(
     outputs: &mut Vec<Output>,
     language: Option<bip39::Language>,
     passphrase: Option<&str>,
+    faults: crate::phrase_file::Faults,
     stderr: &mut E,
 ) -> Result<SavedPhrase, ToolkitError> {
     use crate::phrase_file;
@@ -1572,7 +1574,7 @@ fn save_phrase_file<E: Write>(
     bytes.push(b'\n');
     let _pin_bytes = mnemonic_toolkit::mlock::pin_pages_for(&bytes);
 
-    let outcome = phrase_file::write_new(dir, &name, &bytes, phrase_file::Faults::default())?;
+    let outcome = phrase_file::write_new(dir, &name, &bytes, faults)?;
     let path = dir.join(&name);
     let (already_saved, mode) = match outcome {
         phrase_file::Outcome::Written { mode, leftover } => {
@@ -2630,4 +2632,39 @@ mod read_stdin_to_string_tests {
         let err = read_stdin_to_string(&mut &invalid[..]).unwrap_err();
         assert!(matches!(err, ToolkitError::BadInput(_)), "{err:?}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn leftover_temp_warning_names_the_extra_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let mut output = vec![(NodeType::Phrase, words.to_owned())];
+    let mut warnings = Vec::new();
+    let saved = save_phrase_file(
+        dir.path(),
+        &mut output,
+        None,
+        None,
+        crate::phrase_file::Faults {
+            unlink_temp: true,
+            ..Default::default()
+        },
+        &mut warnings,
+    )
+    .unwrap();
+    let temp = dir
+        .path()
+        .read_dir()
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p != std::path::Path::new(&saved.path))
+        .expect("extra link");
+    let warnings = String::from_utf8(warnings).unwrap();
+    assert!(!warnings.contains("abandon"));
+    assert!(warnings.lines().any(|line| line
+        == format!(
+            "warning: could not remove the temporary copy {}; delete it (it holds the words)",
+            temp.display()
+        )));
 }
