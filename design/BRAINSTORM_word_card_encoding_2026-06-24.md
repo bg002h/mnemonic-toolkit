@@ -319,6 +319,9 @@ OPTIONAL ── stop at any ⟐ checkpoint:
 
 ## 7. Layer D — cross-plate RAID (`mk1` arrays only)
 
+**Version rule (2026-12-22).** The encoder writes zero for right-hand stripe padding and for the index field of a recovery plate. It writes `Mk1Xpub` as the source kind on RAID plates. The decoder does not enforce these fixed values. They have no alternate meaning in this version. Assigning one requires a new word card version so older decoders can refuse it.
+
+
 A **second, orthogonal** redundancy axis: Layer C repairs a plate you still *have*; Layer D
 reconstructs a plate you've *lost entirely*.
 
