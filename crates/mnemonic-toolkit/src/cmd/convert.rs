@@ -290,8 +290,9 @@ pub struct ConvertArgs {
     pub passphrase_stdin: bool,
 
     /// Use the BIP-39 passphrase exactly as given, also when it begins or ends
-    /// with a space, a tab or a byte-order mark. Without this flag such a
-    /// passphrase is refused (exit 8) when an output is derived from it.
+    /// with a space. Without this flag such a passphrase is refused (exit 8)
+    /// when an output is derived from it. One outside 1 to 100 printable ASCII
+    /// characters is then refused with or without this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
@@ -908,6 +909,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure (advisories first).
     // v0.26.0 §I1 fold: emit BEFORE `@env:` sentinel resolution so
     // sentinel-bearing flag values are skipped.
+    crate::passphrase_input::making_verb();
     emit_secret_in_argv_advisories(args, stderr);
     // F-687: the `--passphrase` value as written, before `@env:` resolution —
     // a variable whose VALUE is `-` is that literal passphrase, not stdin.
@@ -1133,7 +1135,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     // What convert derives from a BIP-39 passphrase is paid to or built on: an
-    // edge space is refused (spec 6j J4) when an output, or the
+    // unfit passphrase is refused (spec 6j J4) when an output, or the
     // `--name-with-passphrase-fp` file name, is derived from it.
     let uses_bip39_passphrase = matches!(
         primary.node,
@@ -1150,12 +1152,12 @@ pub fn run<R: Read, W: Write, E: Write>(
                     | NodeType::Bip38
             )
         }));
+    let pp_origin = crate::passphrase_input::origin(pp_argv, args.passphrase_stdin);
+    let pp_text = effective_passphrase.as_deref().map_or("", String::as_str);
     if uses_bip39_passphrase {
-        crate::passphrase_input::refuse_edge_space(
-            crate::passphrase_input::origin(pp_argv, args.passphrase_stdin).as_ref(),
-            args.passphrase_exact,
-            effective_passphrase.as_deref().map_or("", String::as_str),
-        )?;
+        crate::passphrase_input::refuse_unfit(pp_origin.as_ref(), args.passphrase_exact, pp_text)?;
+    } else if bip38_edge {
+        crate::passphrase_input::warn_unseen(pp_origin.as_ref(), pp_text, stderr);
     }
 
     // SPEC v0.9.0 §1 item 1 — `--bip38-passphrase-stdin` populates the

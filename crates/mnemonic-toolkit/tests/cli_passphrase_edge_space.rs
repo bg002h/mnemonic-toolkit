@@ -1,8 +1,9 @@
 //! arch6j-r1-s1-created-edge-space (constellation uniformity spec §6j J4,
 //! ruled 2026-12-08): a verb that makes something with a passphrase refuses one
-//! that begins or ends with a space, a tab or a byte-order mark, exit 8, and
-//! makes nothing; `--passphrase-exact` uses it as given. All fixtures are
-//! public test vectors, on signet.
+//! that begins or ends with a space, exit 8, and makes nothing;
+//! `--passphrase-exact` uses it as given. One outside 1 to 100 printable ASCII
+//! characters is refused with or without the flag (ruled 2026-11-23). All
+//! fixtures are public test vectors, on signet.
 
 use assert_cmd::Command;
 use std::process::Output;
@@ -53,19 +54,171 @@ fn refused(row: &str, o: &Output, source: &str, tail: &str) {
     assert!(o.stdout.is_empty(), "{row}: something was made");
 }
 
+/// A verb that makes something takes 1 to 100 printable ASCII characters (ruling
+/// of 2026-11-23, spec §6j J4). What else a passphrase holds is named with its
+/// place, a visible character by its place alone.
+const LIMIT: &str = ", so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. ";
+const STILL: &str =
+    "still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.";
+
+fn over_limit(row: &str, o: &Output, source: &str, what: &str) {
+    refused(row, o, source, &format!("{what}{LIMIT}"));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains(STILL), "{row}: {err}");
+    // It was not used, so no line says that it is used as it is.
+    assert!(!err.contains("used exactly as it is"), "{row}: {err}");
+    // The flag does not lift the limit, so it is not offered.
+    assert!(!err.contains("--passphrase-exact"), "{row}: {err}");
+}
+
+#[test]
+fn making_verbs_refuse_what_is_not_printable_ascii() {
+    let file = secret_file();
+    let silent: &[&str] = &[
+        "silent-payment",
+        "--network",
+        "signet",
+        "--secret-file",
+        file.path().to_str().unwrap(),
+    ];
+    let long = "x".repeat(101);
+    for verb in [BUNDLE, SPLIT, DERIVE, silent, ADDRESSES, CONVERT_FP] {
+        for (pw, what) in [
+            (
+                "TREZOR\u{200b}",
+                "holds a zero-width space (U+200B) at character 7",
+            ),
+            (
+                "TRE\u{ad}ZOR",
+                "holds a soft hyphen (U+00AD) at character 4",
+            ),
+            (
+                "\u{2060}TREZOR",
+                "holds a word joiner (U+2060) at character 1",
+            ),
+            (
+                "\u{200e}TREZOR",
+                "holds an invisible character (U+200E) at character 1",
+            ),
+            (
+                "\u{feff}TREZOR",
+                "holds a byte-order mark (U+FEFF) at character 1",
+            ),
+            (
+                "TREZOR\u{a0}",
+                "holds a no-break space (U+00A0) at character 7",
+            ),
+            (
+                "TREZOR\u{3000}",
+                "holds a space that is not the plain one (U+3000) at character 7",
+            ),
+            ("\tTREZOR", "holds a tab at character 1"),
+            ("TREZOR\n", "holds a line break at character 7"),
+            ("TREZOR \r\n", "holds a line break at character 8"),
+            ("TREZ\u{7}OR", "holds a control character (U+0007) at character 5"),
+            ("TR\u{c9}SOR", "holds a character that is not ASCII at character 3"),
+            ("\u{b4}TREZOR", "holds a character that is not ASCII at character 1"),
+            (&long, "is longer than 100 characters"),
+        ] {
+            let row = format!("{} {pw:?}", verb[0]);
+            for extra in [
+                &["--passphrase-stdin"][..],
+                &["--passphrase-stdin", "--passphrase-exact"][..],
+            ] {
+                let o = run(verb, extra, "", &format!("{pw}\n"));
+                over_limit(&row, &o, "stdin", what);
+                let err = String::from_utf8_lossy(&o.stderr);
+                assert!(!err.contains('\u{c9}') && !err.contains(&long), "{err}");
+            }
+            let o = run(verb, &["--passphrase", "@env:PW"], &format!("{pw}\n"), "");
+            over_limit(&row, &o, "environment variable PW", what);
+            let o = run(verb, &["--allow-argv-secret", "--passphrase", pw], "", "");
+            over_limit(&row, &o, "the command line", what);
+        }
+        let most = format!("{}\n", "~".repeat(100));
+        let o = run(verb, &["--passphrase-stdin"], "", &most);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{}: {err}", verb[0]);
+    }
+}
+
+/// The verbs that read take every passphrase, as the refusal says. What cannot
+/// be seen is named once, with its place.
+#[test]
+fn reading_verbs_take_it_and_name_what_cannot_be_seen() {
+    let restore = &[
+        "restore",
+        "--network",
+        "signet",
+        "--from",
+        "phrase=@env:PH",
+        "--template",
+        "bip84",
+    ];
+    for (pw, want) in [
+        (
+            "TREZOR\u{200b}",
+            "contains a zero-width space (U+200B) at character 7",
+        ),
+        (
+            "TRE\u{ad}ZOR",
+            "contains a soft hyphen (U+00AD) at character 4",
+        ),
+    ] {
+        let o = run(restore, &["--passphrase-stdin"], "", &format!("{pw}\n"));
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{pw:?}: {err}");
+        assert!(err.contains(&format!("--passphrase from stdin {want}")), "{err}");
+        assert_eq!(err.matches("used exactly as it is").count(), 1, "{err}");
+        let extra = ["--allow-argv-secret", "--passphrase", pw];
+        let o = run(restore, &extra, "", "");
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(err.contains(want), "{err}");
+    }
+    for pw in ["TR\u{c9}SOR\n", "TREZOR\n", "TREZOR \n"] {
+        let o = run(restore, &["--passphrase-stdin"], "", pw);
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{pw:?}: {err}");
+        assert!(!err.contains("used exactly as it is"), "{pw:?}: {err}");
+    }
+}
+
+/// A list of candidates is a passphrase channel too: the lines that hold what
+/// cannot be seen are named by number, and tried as they are.
+#[test]
+fn a_candidate_list_names_the_lines_that_hold_what_cannot_be_seen() {
+    let (dir, list) = (tempfile::tempdir().unwrap(), "one\ntwo \n\nTREZOR\u{200b}\nfour\n");
+    let file = dir.path().join("list");
+    std::fs::write(&file, list).unwrap();
+    let verb = [
+        "--allow-argv-secret",
+        "xpub-search",
+        "passphrase-of-xpub",
+        "--network",
+        "signet",
+        "--phrase",
+        PHRASE,
+        "--target-xpub",
+        "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M",
+        "--passphrase-candidates-file",
+        file.to_str().unwrap(),
+    ];
+    let o = run(&verb, &[], "", "");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(1), "{err}");
+    let want = "warning: --passphrase-candidates-file: line(s) 2, 4 begin or end with a space or hold a character that cannot be seen; each was tried exactly as it is";
+    assert!(err.contains(want), "{err}");
+    std::fs::write(&file, "one\ntwo\n").unwrap();
+    let o = run(&verb, &[], "", "");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!err.contains("cannot be seen"), "{err}");
+}
+
 /// Every channel, and every character the rule names.
 #[test]
 fn making_verbs_refuse_an_edge_space() {
     for verb in [BUNDLE, SPLIT] {
-        for pw in [
-            "TREZOR ",
-            " TREZOR",
-            "\tTREZOR",
-            "TREZOR\u{a0}",
-            "TREZOR\u{2003}",
-            "TREZOR\u{3000}",
-            "\u{feff}TREZOR",
-        ] {
+        for pw in ["TREZOR ", " TREZOR", "   TREZOR  "] {
             let row = format!("{} {pw:?}", verb[0]);
             let o = run(verb, &["--passphrase-stdin"], "", &format!("{pw}\n"));
             refused(&row, &o, "stdin", EDGE);
@@ -84,50 +237,11 @@ fn making_verbs_refuse_an_edge_space() {
     }
 }
 
-/// A second line end, or one in an argument, does not hide the space before
-/// it. Line ends with no space before them are taken as before.
-#[test]
-fn making_verbs_refuse_an_edge_space_before_a_line_end() {
-    for stdin in ["TREZOR \n\n", "TREZOR \r\n\r\n", "TREZOR\t\n\n\n"] {
-        let o = run(BUNDLE, &["--passphrase-stdin"], "", stdin);
-        refused(stdin, &o, "stdin", EDGE);
-    }
-    let o = run(
-        BUNDLE,
-        &["--allow-argv-secret", "--passphrase", "TREZOR \n"],
-        "",
-        "",
-    );
-    refused("argv", &o, "the command line", EDGE);
-    let o = run(BUNDLE, &["--passphrase", "@env:PW"], "TREZOR \n\n", "");
-    refused("env", &o, "environment variable PW", EDGE);
-    let o = run(BUNDLE, &["--passphrase-stdin"], "", "TREZOR\n\n");
-    assert_eq!(o.status.code(), Some(0), "{:?}", o.stderr);
-}
-
-/// "Begins or ends with ... a byte-order mark": the end counts as the start does.
-#[test]
-fn making_verbs_refuse_a_byte_order_mark_at_the_end() {
-    for stdin in ["TREZOR\u{feff}\n", "TREZOR \u{feff}\n", "TREZOR\u{feff} \n"] {
-        let o = run(BUNDLE, &["--passphrase-stdin"], "", stdin);
-        refused(stdin, &o, "stdin", EDGE);
-    }
-    let o = run(BUNDLE, &["--passphrase-stdin"], "", "\u{feff}\u{feff}\n");
-    refused(
-        "only marks",
-        &o,
-        "stdin",
-        &format!("{ONLY}--passphrase-stdin."),
-    );
-}
-
 #[test]
 fn making_verbs_refuse_a_passphrase_of_spaces_only() {
     for verb in [BUNDLE, SPLIT] {
-        for pw in ["   \n", "\u{feff}\n"] {
-            let o = run(verb, &["--passphrase-stdin"], "", pw);
-            refused(verb[0], &o, "stdin", &format!("{ONLY}--passphrase-stdin."));
-        }
+        let o = run(verb, &["--passphrase-stdin"], "", "   \n");
+        refused(verb[0], &o, "stdin", &format!("{ONLY}--passphrase-stdin."));
         let o = run(verb, &["--passphrase", "@env:PW"], "  ", "");
         refused(
             verb[0],
@@ -138,11 +252,10 @@ fn making_verbs_refuse_a_passphrase_of_spaces_only() {
     }
 }
 
-/// Inner spaces, an empty passphrase and a leading U+00B4 (whose NFKD begins
-/// with a space) are not edges.
+/// Inner spaces and an empty passphrase are not edges.
 #[test]
 fn making_verbs_take_every_other_passphrase() {
-    for pw in ["TREZOR\n", "a b\n", "\n", "\u{b4}TREZOR\n"] {
+    for pw in ["TREZOR\n", "a b\n", "\n"] {
         let o = run(BUNDLE, &["--passphrase-stdin"], "", pw);
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(0), "{pw:?}: {err}");
@@ -291,11 +404,11 @@ const CONVERT_FP: &[&str] = &[
 #[test]
 fn addresses_and_convert_refuse_an_edge_space() {
     for verb in [ADDRESSES, CONVERT_FP] {
-        for pw in [" TREZOR\n", "TREZOR \n", "TREZOR\t\n", "\u{feff}TREZOR\n"] {
+        for pw in [" TREZOR\n", "TREZOR \n"] {
             let o = run(verb, &["--passphrase-stdin"], "", pw);
             refused(verb[0], &o, "stdin", EDGE);
         }
-        let o = run(verb, &["--passphrase", "-"], "", "TREZOR\u{feff}\n");
+        let o = run(verb, &["--passphrase", "-"], "", "TREZOR  \n");
         refused(verb[0], &o, "stdin", EDGE);
         let o = run(verb, &["--passphrase", "@env:PW"], "TREZOR ", "");
         refused(verb[0], &o, "environment variable PW", EDGE);

@@ -79,13 +79,15 @@ fn with(base: &[String], extra: &[&str]) -> Vec<String> {
 fn every_vector_case_holds() {
     let v: Value = serde_json::from_str(VECTORS).unwrap();
     assert_eq!(v["seed_phrase"], SEED);
+    // A verb that reads: these cases pin what each channel hands on, byte by
+    // byte, and a verb that makes something refuses many of these values.
     let base = s(&[
-        "convert",
+        "restore",
+        "--network",
+        "mainnet",
         "--from",
         "phrase=@env:F687_SEED",
-        "--to",
-        "fingerprint",
-        "--scheme",
+        "--template",
         "bip84",
     ]);
     let cases = v["cases"].as_array().unwrap();
@@ -108,19 +110,6 @@ fn every_vector_case_holds() {
                 .iter()
                 .map(|a| a.as_str().unwrap().to_string()),
         );
-        // These cases pin that the channel keeps an edge space. `convert`
-        // refuses one without `--passphrase-exact` (spec 6j J4); the vector
-        // file is shared with mnemonic-secret, so the flag is added here.
-        if [
-            "dash keeps leading and trailing spaces",
-            "env keeps leading and trailing spaces",
-            "a space-padded dash admitted by the override is the literal",
-            "an equals-joined dash with trailing space is the literal",
-        ]
-        .contains(&name)
-        {
-            argv.push("--passphrase-exact".into());
-        }
         let env: Vec<(String, String)> = case["env"]
             .as_object()
             .map(|m| {
@@ -176,7 +165,8 @@ fn every_vector_case_holds() {
         let fp = r
             .stdout
             .lines()
-            .find_map(|l| l.strip_prefix("fingerprint: "))
+            .find_map(|l| l.strip_prefix("master fingerprint: "))
+            .and_then(|l| l.split_whitespace().next())
             .map(str::to_string);
         if let Some(want) = case["expect"]["fingerprint"].as_str() {
             if r.code != 0 || fp.as_deref() != Some(want) {
@@ -1850,10 +1840,15 @@ fn pasted_and_typed_ahead_lines_are_drained_and_shown() {
     assert!(r.left_for_shell.is_empty());
     // A pipe is unchanged: read to EOF under the byte rule, no drain, no note.
     let r = run(&s(&argv), b"TREZOR\nline2\n", &[]);
-    assert_eq!(r.code, 0, "{}", r.stderr);
     assert!(!r.stderr.contains(label), "{}", r.stderr);
-    // ...the passphrase is the whole stream "TREZOR\nline2", not "TREZOR".
-    assert!(!r.stdout.contains("b4e3f5ed"), "{}", r.stdout);
+    // ...the passphrase is the whole stream "TREZOR\nline2", not "TREZOR", and
+    // no wallet is made with a line break in it.
+    assert_eq!((r.code, r.stdout.as_str()), (8, ""), "{}", r.stderr);
+    assert!(
+        r.stderr.contains("holds a line break at character 7"),
+        "{}",
+        r.stderr
+    );
 }
 
 /// `verify-bundle --ms1 -` on a terminal drains too, naming the ms1.

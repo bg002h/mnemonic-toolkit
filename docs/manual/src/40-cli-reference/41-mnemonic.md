@@ -161,9 +161,11 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 
 A passphrase that differs by one byte is a different wallet, so leading and
 trailing spaces, a second trailing newline and interior newlines are all
-kept. A passphrase that holds a line break or another control character gets a
-stderr `warning:` (check the file for an extra empty line): it is used as it is,
-and it opens another wallet than the text without it. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
+kept. A command that reads (`restore`, `verify-bundle`, `slip39 combine`,
+`xpub-search`) and gets a passphrase with a line break, another control
+character or a character that cannot be seen (a zero-width space, a soft hyphen)
+prints a stderr `warning:` that names it: it is used as it is, and it opens
+another wallet than the text without it. Only the exact value `-` is stdin: a dash padded with a space or tab is a literal.
 `--passphrase -` beside another input read from stdin is refused (one
 stdin per invocation) — including a file path that is stdin, such as
 `--secret-file -`, `--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`
@@ -173,13 +175,25 @@ stdin instead. As a separate argument, a value that begins with `-` (other
 than `-` itself) is a usage error (exit 64); write `--passphrase=<value>`.
 
 **`bundle`, `slip39 split`, `derive-child`, `silent-payment`, `addresses` and
-`convert` refuse a space at an end.** What they give is kept, paid to or built
-on (a backup, child words, addresses, keys), and nobody can see on paper or on a
-screen that the passphrase begins or ends with a space, a tab or a byte-order
-mark. They stop with exit 8 and print nothing. Where the passphrase plays no
-part, nothing is refused: `derive-child` and `silent-payment` ignore it for an
-xprv or tprv, and `convert` refuses only when an output is derived from it (not
-for `--to entropy` or `--to ms1`, and not for `--bip38-passphrase`).
+`convert` take a passphrase of 1 to 100 printable ASCII characters**: letters,
+digits, punctuation and spaces. What they give is kept, paid to or built on (a
+backup, child words, addresses, keys), so the passphrase must be one that you can
+write down, and type again on another device. They stop with exit 8 and print
+nothing. The message names the place, and the character if it cannot be seen:
+
+```text
+error: the passphrase from stdin holds a zero-width space (U+200B) at character 7, so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. The commands that read what was made with another one still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.
+```
+
+No flag lifts this limit. If you have a wallet with another passphrase, the
+commands that read still take it. `addresses` takes it for an `electrum-phrase=`
+source, which no other command reads. Where the passphrase plays no part, nothing
+is refused: `derive-child` and `silent-payment` ignore it for an xprv or tprv, and
+`convert` refuses only when an output is derived from it (not for `--to entropy`
+or `--to ms1`, and not for `--bip38-passphrase`).
+
+**The same commands refuse a space at an end.** Nobody can see it on paper or on a
+screen:
 
 ```text
 error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.
@@ -491,7 +505,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--language <LANGUAGE>` | BIP-39 wordlist for the input phrase |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
-| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N keyless cosigner `mk1` stubs with a loud key-ordering warning. Still refused: hardened use-sites and other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--json` | emit JSON output |
@@ -1701,7 +1715,7 @@ mnemonic convert --from <NODE>=<value> --to <NODE> [--to <NODE>]... [OPTIONS]
 | `--language <LANGUAGE>` | BIP-39 wordlist |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); BIP-38 V3 use case |
-| `--passphrase-exact` | use the BIP-39 passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) when an output is derived from it (`--to xpub`, `xprv`, `fingerprint`, `wif`, `address`, `bip38` from a `phrase=`, `seedqr=` or `entropy=` source, or `--name-with-passphrase-fp`) |
+| `--passphrase-exact` | use the BIP-39 passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8), and one outside 1 to 100 printable ASCII characters is refused with or without it, when an output is derived from the passphrase (`--to xpub`, `xprv`, `fingerprint`, `wif`, `address`, `bip38` from a `phrase=`, `seedqr=` or `entropy=` source, or `--name-with-passphrase-fp`) |
 | `--bip38-passphrase <BIP38_PASSPHRASE>` | distinct BIP-38 Scrypt passphrase channel (v0.8 BREAKING — separate from `--passphrase`). On a composite `(seedqr\|phrase\|entropy)→bip38` edge, `--bip38-passphrase` is **required**; an unset value is refused (it would otherwise encrypt the BIP-38 layer with the empty passphrase, since `--passphrase` feeds only BIP-39 PBKDF2). Pass `--bip38-passphrase ""` to deliberately use an empty BIP-38 passphrase. `-` reads it from stdin and `@env:VAR` from the environment (the `--passphrase` rule); a literal emits the argv-leakage advisory. |
 | `--bip38-passphrase-stdin` | read `--bip38-passphrase` from stdin (raw, NULL-byte preserving); closes the BIP-38 V3 spec NULL-byte passphrase argv gap |
 | `--electrum-version <ELECTRUM_VERSION>` | Electrum seed-version selector for `(Entropy, ElectrumPhrase)` |
@@ -2853,7 +2867,7 @@ mnemonic derive-child --from <FROM> --application <APP> --length <LEN> --index <
 | `--language <LANGUAGE>` | BIP-39 wordlist + BIP-85 language code for `--application bip39` |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase, only for `--from phrase=…` |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
-| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--dice-sides <DICE_SIDES>` | required for `--application dice`; range `2..=2^31-1` |
 | `--help` | print help |
 
@@ -3184,7 +3198,7 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | `--from <phrase=…\|entropy=…>` | master secret as `phrase=<value-or->` or `entropy=<hex-or->`; `=-` reads from stdin |
 | `--passphrase <P>` | SLIP-39 passphrase (NOT the BIP-39 mnemonic-extension passphrase); `-` reads stdin, `@env:VAR` the environment |
 | `--passphrase-stdin` | read `--passphrase` from stdin (single stdin per invocation) |
-| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--group-threshold <G>` | groups required to reconstruct (1 ≤ G ≤ group count) |
 | `--group <N,T>` | repeating group spec (`<member_count>,<member_threshold>`); position in argv = SLIP-39 `group_idx` |
 | `--iteration-exponent <E>` | PBKDF2 cost; iterations = 10000 · 2^E (range 0..=15, default 0); E ≥ 5 emits a perf advisory |
@@ -4137,7 +4151,7 @@ The scan key is derived at `m/352'/<coin>'/<account>'/1'/0` and the spend key at
 | `--secret-stdin` | read the seed-bearing secret from stdin |
 | `--passphrase <P>` | BIP-39 mnemonic-extension passphrase ("25th word"). Applies to phrase / ms1 / entropy-hex inputs; **ignored (with a warning) for an xprv input** (the xprv is already the master). SECRET: leaks via argv; prefer `--passphrase -` / `--passphrase-stdin` (stdin) or `--passphrase @env:VAR` |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (whitespace-preserving — significant PBKDF2 salt). Mutually exclusive with `--passphrase`, and with `--secret-stdin` (one stdin per invocation) |
-| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8) |
+| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--network <mainnet\|testnet\|signet\|regtest>` | mainnet → `sp` address + coin-type 0; testnet/signet/regtest → `tsp` address + coin-type 1 (default mainnet). An xprv/tprv `--secret` of the other network (including against the default) is refused (exit 8, nothing written); phrase/ms1/entropy-hex secrets mint the master at `--network` |
 | `--account <N>` | BIP-32 account index `m/352'/coin'/<account>'/…` (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--label <m>` | emit a labeled address for label m (repeatable); **m≥1**. `--label 0` is refused — m=0 is the reserved BIP-352 change label and must never be published |
@@ -4185,7 +4199,7 @@ mnemonic addresses --from <SOURCE> --address-type <T> [--account <N>] \
 | `--network <NET>` | `mainnet` \| `testnet` \| `signet` \| `regtest`. Defaults to mainnet; an xpub of another class is refused (exit 8) |
 | `--passphrase <V>` | BIP-39 passphrase (seed sources); `-` reads stdin, `@env:VAR` the environment |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`) |
-| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8), for an `electrum-phrase=` source too, although Electrum itself drops a space or tab at an end |
+| `--passphrase-exact` | use the passphrase exactly as given, a space, tab or byte-order mark at an end included; without it such a passphrase is refused (exit 8), for an `electrum-phrase=` source too, although Electrum itself drops a space or tab at an end. One outside 1 to 100 printable ASCII characters is refused with or without it, but taken for an `electrum-phrase=` source |
 | `--language <L>` | BIP-39 wordlist language for `phrase=`/`seedqr=` (default `english`); ignored for `electrum-phrase=` (the Electrum seed is stretched from the raw phrase string, not decoded via a wordlist) |
 | `--json` | emit a JSON envelope instead of the text rows |
 | `--help` | print help |
@@ -5821,7 +5835,7 @@ mnemonic xpub-search passphrase-of-xpub \
 | `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is used as given, with a warning (see [argv refusal](#argv-refusal)). Use `--ms1-stdin`. An `mt1` string or prefix positional is warned about the same way and read by no mode here. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
-| `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line (passphrase only in `--json`); exit 1 if none match. One of the mandatory passphrase-source group. `-` reads stdin; a file named `-` is `./-`. |
+| `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line (passphrase only in `--json`); exit 1 if none match. Each line is tried exactly as it is; a `warning:` names, by number, the lines that begin or end with a space or hold a character that cannot be seen. One of the mandatory passphrase-source group. `-` reads stdin; a file named `-` is `./-`. |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
 | `--language <LANGUAGE>` | BIP-39 wordlist (default `english`) |
 | `--network <NETWORK>` | network selector: `mainnet` (default) / `testnet` / `signet` / `regtest` |

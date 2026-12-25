@@ -103,8 +103,9 @@ pub struct Slip39SplitArgs {
     pub passphrase_stdin: bool,
 
     /// Use the passphrase exactly as given, also when it begins or ends with a
-    /// space, a tab or a byte-order mark. Without this flag such a passphrase
-    /// is refused (exit 8). `combine` then needs the same characters.
+    /// space. Without this flag such a passphrase is refused (exit 8).
+    /// `combine` then needs the same characters. A passphrase outside 1 to 100
+    /// printable ASCII characters is refused with or without this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
@@ -218,6 +219,7 @@ pub fn run<R: Read, W: Write, E: Write>(
 ) -> Result<u8, ToolkitError> {
     match &args.command {
         Slip39Command::Split(a) => {
+            crate::passphrase_input::making_verb();
             #[cfg(not(feature = "slip39-test-rng"))]
             refuse_test_rng_env()?;
             // v0.26.0 §3 — resolve `@env:<VAR>` sentinels on `--from` +
@@ -488,7 +490,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     // Resolve --passphrase (Zeroizing + mlock pin).
     let passphrase = resolve_passphrase(args.passphrase.as_ref(), args.passphrase_stdin, stdin)?;
     let _pin_pp = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
-    crate::passphrase_input::refuse_edge_space(
+    crate::passphrase_input::refuse_unfit(
         crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin).as_ref(),
         args.passphrase_exact,
         &passphrase,

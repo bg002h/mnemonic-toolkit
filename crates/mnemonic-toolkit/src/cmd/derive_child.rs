@@ -102,8 +102,9 @@ pub struct DeriveChildArgs {
     pub passphrase_stdin: bool,
 
     /// Use the passphrase exactly as given, also when it begins or ends with a
-    /// space, a tab or a byte-order mark. Without this flag such a passphrase
-    /// is refused (exit 8).
+    /// space. Without this flag such a passphrase is refused (exit 8). One
+    /// outside 1 to 100 printable ASCII characters is refused with or without
+    /// this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
@@ -127,6 +128,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
+    crate::passphrase_input::making_verb();
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure (advisories first).
     // v0.26.0 §I1 fold: emit BEFORE `@env:` sentinel resolution so
     // sentinel-bearing flag values are skipped.
@@ -223,7 +225,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 .map(|z| z.as_str())
                 .or(args.passphrase.as_deref())
                 .unwrap_or("");
-            crate::passphrase_input::refuse_edge_space(
+            crate::passphrase_input::refuse_unfit(
                 pp_origin.as_ref(),
                 args.passphrase_exact,
                 passphrase,

@@ -363,7 +363,12 @@ The optional BIP-39 mnemonic-extension passphrase (sometimes
 called "the 25th word"). Concatenated with the phrase via PBKDF2
 to produce the BIP-32 seed. Empty passphrase (default) is the
 common case; non-empty passphrases produce a wholly distinct
-wallet from the same phrase.
+wallet from the same phrase. It must be 1 to 100 printable ASCII
+characters, without a space at an end; every other one is refused
+(exit 8). The forms that make something (`slip39 split`,
+`derive-child`, `silent-payment`, `addresses`, `convert`) have the
+same limit; those that read (`restore`, `verify-bundle`,
+`slip39 combine`, `xpub-search`) take every passphrase.
 
 The GUI renders this as a `SecretLineEdit` widget (masked text
 field). Schema-`secret: true`. Conditional: disabled by the

@@ -68,8 +68,9 @@ pub struct BundleArgs {
     pub passphrase_stdin: bool,
 
     /// Use the passphrase exactly as given, also when it begins or ends with a
-    /// space, a tab or a byte-order mark. Without this flag such a passphrase
-    /// is refused (exit 8). `restore` then needs the same characters.
+    /// space. Without this flag such a passphrase is refused (exit 8).
+    /// `restore` then needs the same characters. A passphrase outside 1 to 100
+    /// printable ASCII characters is refused with or without this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
@@ -289,6 +290,7 @@ fn run_inner<W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::making_verb();
     // SPEC v0.9.0 §1 item 1 — argv-leakage closure. Run BEFORE any
     // dispatch logic so the advisory fires uniformly regardless of
     // downstream success/error. v0.26.0 §I1 fold: emit BEFORE
@@ -380,7 +382,7 @@ fn run_inner<W: Write, E: Write>(
         .iter()
         .map(|s| mnemonic_toolkit::mlock::pin_pages_for(s.value.as_bytes()))
         .collect();
-    crate::passphrase_input::refuse_edge_space(
+    crate::passphrase_input::refuse_unfit(
         pp_origin.as_ref(),
         args.passphrase_exact,
         args.passphrase.as_deref().unwrap_or(""),

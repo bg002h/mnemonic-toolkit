@@ -1,4 +1,5 @@
-//! A line break inside a passphrase is used, and said.
+//! A line break inside a passphrase is used, and said, by a verb that reads; a
+//! verb that makes something refuses it (`cli_passphrase_edge_space`).
 //!
 //! One trailing line end is taken off every private channel (uniformity spec
 //! 6j J4); what is left is the passphrase. A file with an extra empty line
@@ -35,17 +36,21 @@ fn run(args: &[&str], stdin: &str, pp: &str) -> (String, String, i32) {
     )
 }
 
-const CONVERT: [&str; 9] = [
-    "convert",
+const RESTORE: [&str; 7] = [
+    "restore",
     "--from",
     "phrase=@env:PH",
-    "--to",
-    "fingerprint",
     "--scheme",
     "bip84",
     "--network",
     "signet",
 ];
+
+/// The fingerprint `restore` prints on its first line.
+fn fingerprint(out: &str) -> &str {
+    let rest = out.strip_prefix("master fingerprint: ").unwrap();
+    rest.split_whitespace().next().unwrap()
+}
 
 #[test]
 fn an_extra_line_end_is_said_on_every_channel() {
@@ -60,9 +65,9 @@ fn an_extra_line_end_is_said_on_every_channel() {
             (&["--passphrase", "-"][..], "stdin"),
             (&["--passphrase", "@env:PP"][..], "environment variable PP"),
         ] {
-            let (out, err, code) = run(&[&CONVERT[..], channel].concat(), text, text);
+            let (out, err, code) = run(&[&RESTORE[..], channel].concat(), text, text);
             assert_eq!(code, 0, "{err}");
-            assert_eq!(out, format!("fingerprint: {fp}\n"), "{text:?} {channel:?}");
+            assert_eq!(fingerprint(&out), fp, "{text:?} {channel:?}");
             assert_eq!(err.contains(WARNING), warned, "{text:?} {channel:?}: {err}");
             assert_eq!(
                 err.contains(&format!("warning: --passphrase from {from} contains")),
@@ -75,7 +80,7 @@ fn an_extra_line_end_is_said_on_every_channel() {
     // On the command line nothing is taken off.
     let (out, err, code) = run(
         &[
-            &CONVERT[..],
+            &RESTORE[..],
             &["--allow-argv-secret", "--passphrase", "TREZOR\n"],
         ]
         .concat(),
@@ -83,7 +88,7 @@ fn an_extra_line_end_is_said_on_every_channel() {
         "",
     );
     assert_eq!(code, 0, "{err}");
-    assert_eq!(out, format!("fingerprint: {WITH_LINE_END}\n"));
+    assert_eq!(fingerprint(&out), WITH_LINE_END);
     assert!(err.contains(WARNING), "{err}");
 }
 
@@ -145,8 +150,13 @@ fn every_verb_with_a_passphrase_says_it() {
         for (text, warned) in [("TREZOR\n", false), ("TREZOR\n\n", true)] {
             let (_, err, code) = run(&[&args[..], &["--passphrase-stdin"]].concat(), text, "");
             assert_ne!(code, 64, "{verb}: {err}");
+            let text = if ["restore", "xpub-search"].contains(&verb) {
+                WARNING
+            } else {
+                "holds a line break at character 7, so it was not used"
+            };
             assert_eq!(
-                err.matches(WARNING).count(),
+                err.matches(text).count(),
                 usize::from(warned),
                 "{verb}: {err}"
             );

@@ -364,6 +364,26 @@ fn unreadable_signature_is_an_error_not_invalid() {
     assert!(err.contains("not checked: "), "{err}");
 }
 
+/// The same for a signature pasted badly, whatever the address type (hunt
+/// w-paste, find F3: every one of these was INVALID but for a P2PKH address).
+#[test]
+fn a_badly_pasted_signature_is_an_error_for_every_address_type() {
+    let quoted = format!("\"{SIG_HELLO}\"");
+    let cut = &SIG_HELLO[..SIG_HELLO.len() - 10];
+    for address in [
+        SEGWIT_ADDR,
+        P2SH_ADDR,
+        "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+        "bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297",
+    ] {
+        for sig in [&quoted, cut, "", "hello"] {
+            let (code, out, err) = check(address, "Hello World", sig);
+            assert_eq!((code, out.as_str()), (2, ""), "{address} {sig:?}: {err}");
+        }
+    }
+}
+
 /// The spender of a P2SH-P2WPKH address with an UNCOMPRESSED key signed this
 /// (test key 0x1111). BIP-322 has no rule against such a key and the tool does
 /// not check it: that is "not checked", as for P2WPKH, and never INVALID.

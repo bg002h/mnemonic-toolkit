@@ -49,8 +49,9 @@ pub struct SilentPaymentArgs {
     pub passphrase_stdin: bool,
 
     /// Use the passphrase exactly as given, also when it begins or ends with a
-    /// space, a tab or a byte-order mark. Without this flag such a passphrase
-    /// is refused (exit 8).
+    /// space. Without this flag such a passphrase is refused (exit 8). One
+    /// outside 1 to 100 printable ASCII characters is refused with or without
+    /// this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
@@ -233,6 +234,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::making_verb();
     // m=0 is the reserved change label — refuse before any derivation.
     if args.label.contains(&0) {
         return Err(ToolkitError::SilentPayment(
@@ -299,7 +301,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // An address to be paid is made here. An xprv/tprv ignores the passphrase
     // (warned below), so there is nothing to refuse for one.
     if Xpriv::from_str(secret.trim()).is_err() {
-        crate::passphrase_input::refuse_edge_space(
+        crate::passphrase_input::refuse_unfit(
             crate::passphrase_input::origin(pp_value, args.passphrase_stdin).as_ref(),
             args.passphrase_exact,
             &passphrase,
