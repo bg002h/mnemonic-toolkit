@@ -587,7 +587,7 @@ mod linux_rows {
             "R57",
             2,
             "",
-            "error: slip39 combine: share at position 0: word at index 19 not in SLIP-39 wordlist\n",
+            "error: slip39 combine: share at position 1: word at position 20 not in SLIP-39 wordlist\n",
         );
     }
     #[test]

@@ -301,7 +301,7 @@ fn refusal_row_09_invalid_checksum() {
     assert_eq!(exit, 2, "exit; stderr={stderr:?}");
     assert!(
         stderr
-            .contains("slip39 combine: share at position 0 has invalid SLIP-39 checksum (RS1024)"),
+            .contains("slip39 combine: share at position 1 has invalid SLIP-39 checksum (RS1024)"),
         "expected row 9 stem; got: {stderr}"
     );
 }
@@ -319,7 +319,7 @@ fn refusal_row_10_unknown_word() {
     assert_eq!(exit, 2, "exit; stderr={stderr:?}");
     assert!(
         stderr.contains(
-            "slip39 combine: share at position 0: word at index 5 not in SLIP-39 wordlist"
+            "slip39 combine: share at position 1: word at position 6 not in SLIP-39 wordlist"
         ),
         "expected row 10 stem; got: {stderr}"
     );
@@ -427,7 +427,7 @@ fn refusal_row_16_invalid_padding() {
     assert_eq!(exit, 2, "exit; stderr={stderr:?}");
     assert!(
         stderr.contains(
-            "slip39 combine: share at position 0 has non-zero padding bits (encoding violation)"
+            "slip39 combine: share at position 1 has non-zero padding bits (encoding violation)"
         ),
         "expected row 16 stem; got: {stderr}"
     );
@@ -541,10 +541,10 @@ fn refusal_row_20_invalid_share_value_length() {
     // a proper row-20 vector once one is hand-crafted.
     let (_, stderr, exit) = combine(&["--share", V40_INVALID_VALUE_LEN]);
     assert_eq!(exit, 2, "exit; stderr={stderr:?}");
-    let fires_row_20 = stderr.contains("slip39 combine: share at position 0 has value length ")
+    let fires_row_20 = stderr.contains("slip39 combine: share at position 1 has value length ")
         && stderr.contains(" (must be 16/20/24/28/32 bytes)");
     let fires_row_16 = stderr.contains(
-        "slip39 combine: share at position 0 has non-zero padding bits (encoding violation)",
+        "slip39 combine: share at position 1 has non-zero padding bits (encoding violation)",
     );
     assert!(
         fires_row_20 || fires_row_16,
@@ -615,12 +615,12 @@ fn refusal_row_22_extendable_mismatch() {
 #[test]
 fn refusal_row_23_group_threshold_exceeds_count() {
     // V10: single share encoding group_threshold > group_count.
-    // Stem template: `share at position 0: group_threshold <T> exceeds group_count <N>`.
+    // Stem template: `share at position 1: group_threshold <T> exceeds group_count <N>`.
     // Exact T/N values come from the encoded share.
     let (_, stderr, exit) = combine(&["--share", V10_GT_EXCEEDS_GC]);
     assert_eq!(exit, 2, "exit; stderr={stderr:?}");
     assert!(
-        stderr.contains("slip39 combine: share at position 0: group_threshold ")
+        stderr.contains("slip39 combine: share at position 1: group_threshold ")
             && stderr.contains(" exceeds group_count "),
         "expected row 23 stem template; got: {stderr}"
     );

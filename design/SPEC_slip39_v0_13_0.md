@@ -218,7 +218,7 @@ Field order is part of the schema (SHA-pinned in `tests/cli_slip39_json.rs`).
 | 7 | `combine` shares: identifier mismatch across shares (vectors.json #6, #25) | 1 | `slip39 combine: shares disagree on identifier; shares must come from the same secret` |
 | 8 | `combine` shares: iteration-exponent mismatch (vectors.json #7, #26) | 1 | `slip39 combine: shares disagree on iteration-exponent` |
 | 9 | `combine` shares: RS1024 checksum failure on share I (vectors.json #2, #21) | 1 | `slip39 combine: share at position I has invalid SLIP-39 checksum (RS1024)` |
-| 10 | `combine` shares: unknown SLIP-39 word at position I in share J | 1 | `slip39 combine: share at position J: word at index I not in SLIP-39 wordlist` |
+| 10 | `combine` shares: unknown SLIP-39 word at position I in share J (both counted from 1) | 1 | `slip39 combine: share at position J: word at position I not in SLIP-39 wordlist` |
 | 11 | `combine` shares: digest verification failure (4-byte HMAC-SHA256(key=R, msg=decrypted-S) mismatch) (vectors.json #13, #32) | 1 | `slip39 combine: reconstructed master digest mismatch — wrong --passphrase OR a share was substituted` |
 | 12 | `combine` shares: insufficient share count for one or more required groups (vectors.json #5, #14, #15, #16, #24, #33, #34, #35) | 1 | `slip39 combine: insufficient shares for group <idx>: need <member_threshold>, got <K>` |
 | 13 | `combine` shares: mismatching group thresholds across shares (vectors.json #8, #27) | 1 | `slip39 combine: shares disagree on group_threshold` |
