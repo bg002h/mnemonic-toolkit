@@ -140,10 +140,11 @@ TX-H4 prints. A coin type that agrees with the version of its own key (the key w
 N9 Exit code 8 in every CLI for every network refusal, HARD or SOFT,
 including the existing refusals listed in §4 (they keep their meaning and
 move to 8). An overridden SOFT run exits 0. `ms` and `mt` never refuse on
-the network; 8 is reserved for them and unreachable.
+the network. Other refusals may also exit 8, including in ms and mt.
+Exit 8 alone does not identify a network refusal.
 
 N10 Machine line. When the environment variable `MNEMONIC_NETWORK_JSON` is
-`1`, a CLI that exits 8 prints one extra line, the last on stderr, a JSON
+`1`, a CLI refusing a network mismatch prints one extra line, the last on stderr, a JSON
 object with no spaces outside strings:
 `{"kind":"network_mismatch","class":"<hard or soft>","contradictions":[<c>,...]}`
 where each `<c>` is
@@ -397,8 +398,8 @@ Arms here are built by units in SPEC_network_rule_mr.md (8g) and SPEC_network_ru
 | mr-gui, a card that names no network | - | verified on signet silently | one line under the card on Restore and Balance | GUI-N |
 | mr-gui, explicit-path card with coin-0 paths | SOFT | mr's warning lines | refused, no override while signet-only | GUI-S0 |
 | mr-gui Create finished from a sitting's hand-back | - | nothing | GUI-R on the finish page | GUI-R |
-| mnemonic-gui, any form, CLI exit 8 | - | `exit: 8` label, stderr pane | red banner (§6.1, Spec D) | MG-BANNER |
-| mnemonic-gui, CLI exit 8 with the machine line's class `soft` | SOFT | nothing | Override button, typed dialog, one re-run | MG-OVERRIDE, MG-DIALOG, MG-AMBER |
+| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line | - | `exit: 8` label, stderr pane | red banner (§6.1, Spec D) | MG-BANNER |
+| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line of class `soft` | SOFT | nothing | Override button, typed dialog, one re-run | MG-OVERRIDE, MG-DIALOG, MG-AMBER |
 
 ## 5. Machine line examples (N10)
 
@@ -436,7 +437,7 @@ file).
 
 Exit-code grep revs: mnemonic-toolkit@4553d2da mnemonic-refugium@34300ff27 descriptor-mnemonic@60956b858 mnemonic-key@af12fea85 mnemonic-secret@601d56850 mnemonic-transaction@88ac6d9e0 mnemonic-engrave@0bd8dfbab
 
-Result of the grep (code exit sites, and the toolkit manual's CLI pages,
+Historical result before the shared refusal code (code exit sites, and the toolkit manual's CLI pages,
 which hold the exit tables of mnemonic, md, ms, mk, mr and mr-sitting): 8
 is used as an exit code by none of them.
 
@@ -445,11 +446,11 @@ is used as an exit code by none of them.
 | mnemonic | 0, 1, 2, 3, 4, 5, 64 | + 8 network mismatch; the network refusals that exit 1 or 2 today ({{mnemonic-toolkit@4553d2da:crates/mnemonic-toolkit/src/error.rs:684}} "ToolkitError::NetworkMismatch { .. } => 2,"; {{mnemonic-toolkit@4553d2da:crates/mnemonic-toolkit/src/error.rs:672}} "ToolkitError::ImportWalletNetworkClassMismatch { .. } => 1,"; the `addresses` and bundle-slot refusals) exit 8 |
 | md | 0, 1, 2, 5 (repair) | + 8; md's version refusals (exit 1) exit 8 |
 | mk | 0, 1, 2, 3, 4, 5, 64 | + 8; `mk address`'s refusal (64, {{mnemonic-key@af12fea85:crates/mk-cli/src/main.rs:87}} "_ => ExitCode::from(64),") exits 8 |
-| ms | 0, 1, 2, 4, 64 | 8 reserved, unreachable (no contradiction possible) |
+| ms | 0, 1, 2, 4, 64 | 8 for other refusals only |
 | mr | 0, 1, 2, 5, 101 ({{mnemonic-refugium@34300ff27:crates/mr-codec/src/app/exit_codes.rs:5}} "pub const FAILURE: u8 = 1;") | + 8; every network refusal (exit 1 today) exits 8; `TlvHandoutNetworkNotGiven` is retired (erratum E5) |
 | mr-sitting | 0, 1, 2, 101 | + 8; its hand-back and plan network refusals (exit 2) exit 8 |
 | me | 0, 2, 3, 4 ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/src/main.rs:484}} "const EXIT_REFUSED: i32 = 3;") | + 8; `MixedNetwork` (3) exits 8; `PromotionTestnetKey` stays 3 ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/src/descriptor/refusal.rs:65}} "PromotionTestnetKey,"); the vocabulary test ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/tests/cli.rs:1111}} "fn the_exit_code_vocabulary_is_one_vocabulary()") gains 8 |
-| mt | 0, 1, 2 | 8 reserved, unreachable |
+| mt | 0, 1, 2 | 8 for other refusals only |
 
 Each tool's manual exit table gains the row: `8` = "network mismatch: a
 source of one network contradicts the run's network or another source

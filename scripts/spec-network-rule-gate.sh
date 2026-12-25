@@ -32,12 +32,8 @@
 #     override never helps; soft -> 8 without override, 0 with; none/no-source
 #     -> 0); a tool with no --network never gets a text that names a
 #     --network remedy (TX-H1, TX-H3, TX-H4, TX-H5, TX-N, TX-T).
-#  5. Exit code 8: re-greps every CLI's exit-code definitions and the toolkit
-#     manual's exit tables at the revs the spec's "Exit-code grep" line names,
-#     and fails if any of them already uses 8 as an exit code. Patterns:
-#     ExitCode::from(8), process::exit(8), exit_code(8), EXIT_* / *EXIT* consts
-#     = 8 anywhere; in error.rs, exit_codes.rs and main.rs also a match arm
-#     `=> 8,` and any `[pub] const NAME: u8|i32 = 8;`; manual table rows `| 8 |`.
+#  5. Shared refusal code 8: check N9, N10 and both GUI actions require
+#     network evidence rather than treating every refusal as a mismatch.
 #
 # What it does NOT cover (a reviewer's job):
 #  * the "after" legs of the RED rows (they describe code not yet written);
@@ -173,23 +169,12 @@ if [ ! -f "$VEC" ]; then fail "no $VEC"; else
   echo "vectors: $nvec rows"
 fi
 
-# ---------- 5. exit code 8 is free ----------
-G8=$(grep -o -E '^Exit-code grep revs: .*' "$SPEC" | head -1)
-[ -n "$G8" ] || fail "spec has no 'Exit-code grep revs:' line"
-n8=0
-for pair in ${G8#Exit-code grep revs: }; do
-  repo=${pair%%@*}; rev=${pair#*@}; d="$SHIB/$repo"
-  [ -d "$d" ] || { fail "exit-8 grep: no checkout $d"; continue; }
-  hits=$(git -C "$d" grep -n -E 'ExitCode::from\(8\)|process::exit\(8\)|exit_code\(8\)|EXIT_[A-Z_]+: *(u8|i32) *= *8;|const [A-Z_]*EXIT[A-Z_]*: *(u8|i32) *= *8;|^\| *`8` *\|' "$rev" -- ':!vendor' ':!**/vendor/**' ':!fuzz' 2>/dev/null)
-  hits="$hits$(git -C "$d" grep -n -E '=> *8,|^ *(pub )?const [A-Z_]+: *(u8|i32) *= *8;' "$rev" -- '**/error.rs' '**/exit_codes.rs' '**/main.rs' ':!vendor' ':!**/vendor/**' ':!fuzz' 2>/dev/null)"
-  if [ "$repo" = mnemonic-toolkit ]; then
-    # The manual's CLI pages hold every tool's exit table (mnemonic, md, ms, mk, mr, mr-sitting).
-    hits="$hits$(git -C "$d" grep -n -E '^\| *`?8`? *\|' "$rev" -- 'docs/manual/src/40-cli-reference/*.md' 2>/dev/null)"
-  fi
-  if [ -n "$hits" ]; then fail "exit-8 grep: $repo@$rev already uses 8: $(printf '%s' "$hits" | head -3)"; fi
-  n8=$((n8 + 1))
-done
-echo "exit-8 grep: $n8 repos, 8 free in all"
+# ---------- 5. shared refusal code ----------
+grep -Fq 'Exit 8 alone does not identify a network refusal.' "$SPEC" || fail 'N9: shared refusal status'
+grep -Fq '`1`, a CLI refusing a network mismatch prints one extra line' "$SPEC" || fail 'N10: network refusals only'
+grep -Fq '| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line |' "$SPEC" || fail 'MG-BANNER requires network evidence'
+grep -Fq "| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line of class \`soft\` |" "$SPEC" || fail 'MG-OVERRIDE requires a soft network mismatch'
+grep -Fq 'Exit 8 without that machine line shows no network banner or override.' "$SPEC" || fail 'GUI fallback for other refusals'
 
 if [ "$FAILS" -gt 0 ]; then echo "GATE RED: $FAILS failure(s)"; exit 1; fi
 echo "GATE GREEN"
