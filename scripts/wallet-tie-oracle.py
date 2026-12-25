@@ -116,8 +116,10 @@ def restore(s):
     if no_key and not placed: return stranger
     if placed:
         at = {i: c for c, i in s.cards}; left = [i for i in range(n) if i not in at]
+        # 5.4: a place without a key is refused before a card is compared with its place.
+        if len(left) > 1: return "places not filled", None, apart + ["error: ~"], None
         if any(not fits(s.places[i], c.key, c.fp or O.FP[c.key]) for i, c in at.items()): return "a card that does not fit its place", None, ["error: ~"], None
-        if len(left) != 1 or len(at) != m: return "places not filled", None, apart * (len(left) > 1) + ["error: ~"], None
+        if len(left) != 1 or len(at) != m: return "places not filled", None, ["error: ~"], None
         if no_key: return stranger
         own = mine[s.places[left[0]][1]]
         if not fits(s.places[left[0]], own, O.FP[own]): return "a card that does not fit its place", None, ["error: ~"], None

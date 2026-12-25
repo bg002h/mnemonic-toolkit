@@ -306,7 +306,12 @@ fn r13_verify_bundle_ok_dev_full_exits_1() {
 fn r14_verify_bundle_mismatch_dev_full() {
     let r = run(Z, Out::Full, &vb());
     assert_eq!(r.rc, 33, "{}", r.stderr);
-    assert_eq!(r.stderr, verify_write_failure());
+    // The rows are lost, so the note on their causes stands before the write error.
+    let note = "note: either this wallet was made with a --passphrase and none was given, or \
+                --account, --scheme or the seed is not the one it was made with, or a card is \
+                from another wallet. Keep the cards.\n";
+    let want = verify_write_failure().replace(W, &format!("{note}{W}"));
+    assert_eq!(r.stderr, want);
 }
 
 #[test]

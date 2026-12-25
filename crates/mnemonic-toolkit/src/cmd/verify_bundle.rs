@@ -1580,7 +1580,11 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // The path of the card is not in doubt.
     let path = args.origin.as_ref().map_or("--account", |_| "--origin");
     let path = (!card_states_path).then_some(path);
-    let options: Vec<&str> = path.into_iter().chain(["the seed"]).collect();
+    // A key given with --slot is as it is, whatever the path.
+    let options: Vec<&str> = match args.slot.iter().any(holds_a_seed) {
+        true => path.into_iter().chain(["the seed"]).collect(),
+        false => vec!["a --slot value"],
+    };
     if let Some(note) = causes_note(&checks, args, &options, cause::CARD) {
         writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
     }

@@ -312,6 +312,45 @@ fn verify_bundle_template_names_the_passphrase_before_a_card() {
     }
 }
 
+/// A run that gives a key and no seed: no text speaks of a passphrase or a seed.
+#[test]
+fn verify_bundle_of_a_key_names_no_seed() {
+    let ends = |r: &Ran, options: &str| {
+        let note = format!(
+            "either {options} is not the one this wallet was made with, or {CARD}. Keep the cards."
+        );
+        ends_with_note(r, 1, &note);
+    };
+    let from = format!("phrase={B}");
+    let convert = ["convert", "--network", "signet", "--scheme", "bip84"];
+    let r = mnemonic(&[&convert[..], &["--from", from.as_str(), "--to", "xpub"]].concat());
+    let key = r.out.split_whitespace().find(|w| w.starts_with("tpub"));
+    let slot = format!("@0.xpub={}", key.expect("a tpub"));
+    let made = bundle("bip84", "policy", &[A]);
+    let cards = made.all().split_off(2 * made.ms1.len());
+    let words = ["--scheme", "bip84", "--slot", slot.as_str()];
+    let r = run("verify-bundle", &words, &cards);
+    ends(&r, "--account, --scheme or a --slot value");
+    // A template without a path (mainnet) takes a private key: the key 1, published.
+    let slot = format!("@0.phrase={A}");
+    let make = [
+        "bundle",
+        "--network",
+        "mainnet",
+        "--json",
+        "--scheme",
+        "bip84",
+    ];
+    let made = mnemonic(&[&make[..], &["--md1-form", "template", "--slot", &slot]].concat());
+    let j: Value = serde_json::from_str(&made.out).unwrap();
+    let (mk1, md1) = (texts(&j["mk1"]), texts(&j["md1"]));
+    let wif = "@0.wif=KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn";
+    let mut args = vec!["verify-bundle", "--network", "mainnet", "--slot", wif];
+    args.extend(md1.iter().flat_map(|s| ["--md1", s.as_str()]));
+    args.extend(mk1.iter().flat_map(|s| ["--mk1", s.as_str()]));
+    ends(&mnemonic(&args), "a --slot value");
+}
+
 /// A descriptor is what the run gives in the place of a scheme and an account.
 #[test]
 fn verify_bundle_descriptor_names_the_passphrase_before_a_card() {
