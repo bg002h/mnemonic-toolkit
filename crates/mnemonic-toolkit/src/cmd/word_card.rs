@@ -279,6 +279,14 @@ fn run_encode_raid<W: Write, E: Write>(
         )));
     }
 
+    // The codec requires fewer parity plates than data plates.
+    if args.raid == 2 && sources.len() == 2 {
+        return Err(ToolkitError::BadInput(
+            "word-card: --raid 2 needs at least 3 mk1 data cards via repeated --from (got 2)"
+                .into(),
+        ));
+    }
+
     // All RAID data cards must be mk1 (xpub arrays only — plan §4.6); collect the
     // canonical payloads + the array-id seed (concatenated ordered cosigner
     // master fingerprints).

@@ -661,3 +661,32 @@ fn word_card_decode_stop_sign_misstamp_recovers_xpub() {
         );
     }
 }
+
+#[test]
+fn raid_two_needs_three_data_cards() {
+    mnemonic()
+        .args([
+            "word-card",
+            "--from",
+            RAID_MK1,
+            "--from",
+            RAID_MK2,
+            "--raid",
+            "2",
+        ])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("at least 3 mk1 data cards"));
+    mnemonic()
+        .args([
+            "word-card",
+            "--from",
+            RAID_MK1,
+            "--from",
+            RAID_MK2,
+            "--raid",
+            "1",
+        ])
+        .assert()
+        .success();
+}
