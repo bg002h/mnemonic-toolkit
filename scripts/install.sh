@@ -251,6 +251,7 @@ REQUIRE_SIG=""
 # sudo / no system files (preserves the install.sh invariant).
 NO_MAN=""
 MAN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1"
+MAN_DIR_EXPLICIT=""
 
 # ── Help ────────────────────────────────────────────────────────────────
 usage() {
@@ -306,7 +307,7 @@ OPTIONS:
     --root DIR        Install into DIR/bin (default:
                       \$CARGO_INSTALL_ROOT/bin, else ~/.cargo/bin).
                       cargo's install.root config is not read.
-                      Binaries only: man pages go to --man-dir
+                      Man pages default to DIR/share/man/man1
                       (turn them off with --no-man).
     --force           Source builds: re-install even if the same version
                       is already installed (cargo install --force).
@@ -314,9 +315,9 @@ OPTIONS:
     --no-locked       Source builds: do NOT pass --locked to cargo
     --no-man          Do NOT emit/install man pages after install
                       (default: mnemonic, md, ms and mk emit their man
-                      pages into the XDG user manpath, no sudo)
+                      pages without --root into the XDG user manpath, no sudo)
     --man-dir DIR     Directory to write man pages into
-                      (default: \${XDG_DATA_HOME:-\$HOME/.local/share}/man/man1)
+                      (default without --root: \${XDG_DATA_HOME:-\$HOME/.local/share}/man/man1)
     --require-signature
                       Refuse to install a release binary unless its
                       SHA256SUMS file's minisign signature is present and
@@ -482,9 +483,9 @@ while [ $# -gt 0 ]; do
             NO_MAN="1"; shift ;;
         --man-dir)
             shift; [ $# -gt 0 ] || { echo "--man-dir requires an argument" >&2; exit 2; }
-            MAN_DIR="$1"; shift ;;
+            MAN_DIR="$1"; MAN_DIR_EXPLICIT=1; shift ;;
         --man-dir=*)
-            MAN_DIR="${1#*=}"; shift ;;
+            MAN_DIR="${1#*=}"; MAN_DIR_EXPLICIT=1; shift ;;
         --root)
             shift; [ -n "${1:-}" ] || { echo "--root requires a non-empty argument" >&2; exit 2; }
             ROOT_ARG="$1"; shift ;;
@@ -529,6 +530,7 @@ fi
 
 if [ -n "$ROOT_ARG" ]; then
     ROOT="$ROOT_ARG"
+    if [ -z "$MAN_DIR_EXPLICIT" ]; then MAN_DIR="$ROOT/share/man/man1"; fi
 else
     ROOT="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}"
 fi
