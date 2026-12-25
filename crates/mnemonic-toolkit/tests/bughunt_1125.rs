@@ -883,3 +883,15 @@ fn scheme_seed_master_remedy_does_not_recommend_another_typed_path() {
         o.stderr
     );
 }
+
+#[test]
+fn malformed_origin_has_a_concrete_syntax_hint() {
+    let md1 = empty_origin_multisig();
+    let r = restore(&md1, &["--origin", "@0=m/wrong"]);
+    assert_ne!(r.code, 0);
+    assert!(
+        r.stderr.contains("give each step as a number"),
+        "{}",
+        r.stderr
+    );
+}

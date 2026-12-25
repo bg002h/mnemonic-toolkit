@@ -2550,7 +2550,11 @@ fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
     if rest.split('/').any(|c| c.starts_with('m')) {
         return Err("m may appear only once, at the start (m or m/<path>)".to_string());
     }
-    DerivationPath::from_str(rest).map_err(|e| e.to_string())
+    DerivationPath::from_str(rest).map_err(|e| {
+        format!(
+            "{e}; give each step as a number, hardened with ' or h when needed (e.g. m/84'/0'/0')"
+        )
+    })
 }
 
 /// The paths a keyless multisig/general template declares, slot by slot
