@@ -29,8 +29,16 @@ fn info_line(variant: &str) -> String {
             "info_line: unknown variant {variant:?} (must be one of: ypub, Ypub, zpub, Zpub, upub, Upub, vpub, Vpub)"
         ),
     };
+    // The flag takes the mainnet spelling only.
+    let flag = match variant {
+        "upub" => "ypub",
+        "Upub" => "Ypub",
+        "vpub" => "zpub",
+        "Vpub" => "Zpub",
+        mainnet => mainnet,
+    };
     format!(
-        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {variant} if you need the SLIP-0132 form.\n"
+        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {flag} if you need the SLIP-0132 form.\n"
     )
 }
 

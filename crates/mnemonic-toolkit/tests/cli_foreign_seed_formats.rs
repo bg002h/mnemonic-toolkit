@@ -130,6 +130,65 @@ fn an_entropy_whose_first_candidate_reads_as_an_old_seed_gives_the_next_one() {
     );
 }
 
+#[test]
+fn the_slip132_info_line_names_a_value_the_flag_takes() {
+    let phrase = format!("phrase={ABANDON}");
+    let base = [
+        "convert",
+        "--from",
+        &phrase,
+        "--to",
+        "xpub",
+        "--network",
+        "testnet",
+    ];
+    for (template, prefix, given) in [
+        ("bip84", "zpub", "vpub"),
+        ("bip49", "ypub", "upub"),
+        ("bip84", "Zpub", "Vpub"),
+        ("bip49", "Ypub", "Upub"),
+    ] {
+        let mut args = base.to_vec();
+        args.extend(["--template", template, "--xpub-prefix", prefix]);
+        let (stdout, stderr, exit) = run(&args);
+        assert_eq!(exit, 0, "{stderr}");
+        let key = stdout
+            .split_whitespace()
+            .find(|w| w.starts_with(given))
+            .unwrap_or_else(|| panic!("no {given} in {stdout}"));
+        let from = format!("xpub={key}");
+        let (_, stderr, exit) = run(&[
+            "convert",
+            "--from",
+            &from,
+            "--to",
+            "xpub",
+            "--network",
+            "testnet",
+        ]);
+        assert_eq!(exit, 0, "{stderr}");
+        let named = stderr
+            .split("Re-emit with --xpub-prefix ")
+            .nth(1)
+            .and_then(|rest| rest.split_whitespace().next())
+            .unwrap_or_else(|| panic!("no advice in {stderr}"));
+        // The advice, run as printed, gives the same key back.
+        let (stdout, stderr, exit) = run(&[
+            "convert",
+            "--from",
+            &from,
+            "--to",
+            "xpub",
+            "--network",
+            "testnet",
+            "--xpub-prefix",
+            named,
+        ]);
+        assert_eq!(exit, 0, "--xpub-prefix {named}: {stderr}");
+        assert!(stdout.contains(key), "{stdout}");
+    }
+}
+
 /// Such a seed is valid in both of Electrum's kinds: no address of either is
 /// shown, and the refusal names both. One that only the old kind takes is named
 /// as that.
