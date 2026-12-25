@@ -302,6 +302,7 @@ fn ruling_bare_sh_keeps_one_warning_an_explicit_command_and_the_m45_alternative(
         "redacted: {cmd}"
     );
     assert!(!cmd.contains("legal"), "{cmd}");
+    assert!(o.stderr.contains("POSIX shell"), "{}", o.stderr);
     let alt = line_after(&o.stderr, "to mint this bundle at m/45' instead, run:");
     assert!(alt.contains("@0.path=m/45'"), "{alt}");
     assert_eq!(

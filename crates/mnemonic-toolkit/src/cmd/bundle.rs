@@ -3734,6 +3734,7 @@ fn emit_chosen_origin_warning<E: Write>(
             &mut redacted,
         )?;
     }
+    writeln!(stderr, "note: the example above uses POSIX shell quoting.").map_err(w)?;
     if redacted {
         writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
     }
@@ -3793,6 +3794,7 @@ fn emit_template_family_warning<E: Write>(
     );
     writeln!(stderr, "warning: to state this choice explicitly, run:").map_err(w)?;
     writeln!(stderr, "  {cmd}").map_err(w)?;
+    writeln!(stderr, "note: the example above uses POSIX shell quoting.").map_err(w)?;
     if redacted {
         writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
     }
