@@ -538,8 +538,7 @@ fn sp_import_unsorted_wsh_multi_reads_as_sorted_with_warning() {
         "sparrow-signet-2of3-wsh-sortedmulti.json",
         true,
     ));
-    assert_eq!(b["descriptor"], c["descriptor"]);
-    assert_eq!(b["md1"], c["md1"]);
+    assert_eq!(b, c, "the complete recovered bundles must agree");
     let h = import_fixture(name, false);
     assert_eq!(h.code, 0, "{}", h.stderr);
     assert_eq!(h.stderr, want);
