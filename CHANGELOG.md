@@ -24,14 +24,17 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   cards. Before, a card of another wallet could complete a wallet with a warning only.
 - **`restore` shows the first two addresses wherever its warning asks for two**: when no key card names a wallet, after
   `--accept-tie-mismatch`, and when a card names another wallet beside one that names this wallet, with a keyed `md1`
-  too. A `multi` and a `sortedmulti` wallet of the same keys can share an address, so one is not enough.
+  too. With `--out FILE` both are on stderr. A `multi` and a `sortedmulti` wallet of the same keys can share an address,
+  so one is not enough.
+- `restore` of a keyed `md1` says with one `note:` line that the key cards given with it all name its wallet.
 - **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
   `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared:
   its row says `not checked` (`"passed": null` in `--json`), and the result line says so.
 - **Fix (funds): a wrong or left out `--passphrase` no longer looks like a bad card.** `verify-bundle` and `restore`
   now say, on a mismatch that another passphrase can cause, that the passphrase, the account or scheme where it is in
   doubt, or the seed may be the wrong one, and only then that a card may be from another wallet, and to keep the
-  cards. `verify-bundle` no longer calls such cards "internally inconsistent". The seed check of `import-wallet` and
+  cards. They also say how to tell the two apart: what still differs after a rerun with the right options is from
+  another wallet. `verify-bundle` no longer calls such cards "internally inconsistent". The seed check of `import-wallet` and
   `bundle --import-json` names the passphrase too. The exit codes are unchanged.
 - `inspect` and `word-card --decode` print `wallet_tie_count` and `wallet_ties` in the place of
   `policy_id_stub_count`.

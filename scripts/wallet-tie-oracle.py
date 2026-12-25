@@ -182,7 +182,7 @@ def keyed(s):
     if any(c.key not in s.keys for c in cards): return "V7, another key", None, ["error: ~"], None
     if len({c.key for c in cards}) < len(cards): return "V7, one key twice", None, None, None
     if not any(c.ties for c in cards): return "V7, no card tied", 0, beside(cards, ""), s.wallets[0]
-    lines = beside(cards, T)
+    lines = beside(cards, T) or [f"note: the md1 card makes wallet {T}, and {len(cards)} of {len(cards)} key cards name it: {', '.join(c.name for c in cards)}"]
     return "V7", 0, lines + [second(s.wallets[0])] * asks_for_two(lines), s.wallets[0]
 
 
@@ -287,7 +287,7 @@ def arguments(s, md):
     return a + (["--search-address", s.target] if s.target else [])
 
 
-SAID = re.compile(r"note: the keys make wallet|note: key cards? |note: address |warning: key card |warning: no key card |warning: the keys make |warning: explicit |warning: restore builds |error: ")
+SAID = re.compile(r"note: the (?:keys make|md1 card makes) wallet|note: key cards? |note: address |warning: key card |warning: no key card |warning: the keys make |warning: explicit |warning: restore builds |error: ")
 
 
 def got(s, o):

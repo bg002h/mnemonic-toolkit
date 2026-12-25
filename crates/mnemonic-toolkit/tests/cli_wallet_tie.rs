@@ -668,7 +668,7 @@ fn keyed_policy_untied_card() {
         let r = restore_with(seed, "keyed", &["@2=D0"], &[]);
         assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
         assert!(r.err.contains("cosigner-key"), "{}", r.err);
-        // V7: a card that names others is said, one that names this wallet is not, none is refused.
+        // V7: a card that names others is said, none is refused; if all name it, one line says so.
         let r = restore_with(seed, "keyed", &["@2=C_two"], &[]);
         assert_eq!(r.code, 0, "{}", r.err);
         assert!(
@@ -682,8 +682,85 @@ fn keyed_policy_untied_card() {
             r.err
         );
         let r = restore_with(seed, "keyed", &["@2=C"], &[]);
-        assert!(r.code == 0 && !r.err.contains("key card"), "{}", r.err);
+        assert!(
+            r.code == 0 && !r.err.contains("warning: key card"),
+            "{}",
+            r.err
+        );
         assert!(!r.err.contains("note: address "), "{}", r.err);
+    }
+}
+
+/// A document that goes to a file shows no address on the screen: both stand on
+/// stderr, whatever `--count` and `--json` are, and each once.
+#[test]
+fn restore_to_a_file_shows_both_addresses() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut n = 0;
+    let mut to_file = |policy: &str, cards: &[&str], more: &[&str]| {
+        n += 1;
+        let file = dir.path().join(format!("doc{n}"));
+        let out = ["--out", file.to_str().unwrap()];
+        let r = restore(policy, cards, &[more, &out].concat());
+        assert_eq!((r.code, r.out.as_str()), (0, ""), "{}", r.err);
+        assert!(std::fs::metadata(&file).unwrap().len() > 0);
+        r
+    };
+    let counts: [&[&str]; 3] = [&[], &["--count", "0"], &["--count", "2"]];
+    for count in counts {
+        for json in [&[][..], &["--json"]] {
+            let more = [count, json].concat();
+            for (policy, cards, first, second) in [
+                ("template", &["@1=C0", "@2=D0"][..], FIRST_MIX, SECOND_MIX),
+                ("keyed", &["@2=C_two"], FIRST_ONE, SECOND_ONE),
+            ] {
+                let r = to_file(policy, cards, &more);
+                assert!(r.says(&shown(0, first)), "{more:?}: {}", r.err);
+                assert!(r.says(&shown(1, second)), "{more:?}: {}", r.err);
+                assert_eq!(r.err.matches("note: address ").count(), 2, "{}", r.err);
+            }
+            let r = to_file("template_wpkh", &["A84_0"], &more);
+            assert_eq!(r.err.matches("note: address ").count(), 2, "{}", r.err);
+        }
+    }
+    // `--format` puts the document on stderr beside the file; with `--json` it does not.
+    let format = ["--format", "bitcoin-core"];
+    let r = to_file("keyed", &["@2=C_two"], &format);
+    assert!(
+        r.err.contains(&format!("first recv: {FIRST_ONE}")) && !r.says(&shown(0, FIRST_ONE)),
+        "{}",
+        r.err
+    );
+    assert!(r.says(&shown(1, SECOND_ONE)), "{}", r.err);
+    let r = to_file("keyed", &["@2=C_two"], &[&format[..], &["--json"]].concat());
+    assert!(
+        r.says(&shown(0, FIRST_ONE)) && r.says(&shown(1, SECOND_ONE)),
+        "{}",
+        r.err
+    );
+    // No warning, no address: the file holds what was asked for.
+    let r = to_file("template", &["B", "C"], &[]);
+    assert!(!r.err.contains("note: address "), "{}", r.err);
+}
+
+/// A policy card with every key: a line says that the key cards were compared.
+#[test]
+fn keyed_policy_says_that_the_cards_name_it() {
+    let line = |n: usize, ids: &str| {
+        format!("note: the md1 card makes wallet 7cb27ebf, and {n} of {n} key cards name it: {ids}")
+    };
+    for seed in [None, Some(SEED_A)] {
+        let r = restore_with(seed, "keyed", &["@2=C"], &[]);
+        assert!(r.code == 0 && r.says(&line(1, "bddd0")), "{}", r.err);
+        let r = restore_with(seed, "keyed", &["@1=B", "@2=C"], &["--json"]);
+        assert!(r.code == 0 && r.says(&line(2, "8a9e0, bddd0")), "{}", r.err);
+        // Only when all do, and when nothing else differs.
+        for cards in [&["@1=B", "@2=C0"][..], &["@1=B", "@2=C_two"], &[]] {
+            let r = restore_with(seed, "keyed", cards, &[]);
+            assert!(r.code == 0 && !r.err.contains("name it"), "{}", r.err);
+        }
+        let r = restore_with(seed, "keyed", &["@1=B", "@2=D"], &["--allow-mismatch"]);
+        assert!(r.code == 0 && !r.err.contains("name it"), "{}", r.err);
     }
 }
 
@@ -967,8 +1044,9 @@ fn differs(set: &str) -> Option<String> {
             [rows, end].concat()
         }
         _ => {
-            const SAID: [&str; 9] = [
+            const SAID: [&str; 10] = [
                 "note: the keys make wallet",
+                "note: the md1 card makes wallet",
                 "note: key card",
                 "note: address ",
                 "warning: key card ",

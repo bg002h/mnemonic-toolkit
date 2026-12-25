@@ -383,16 +383,29 @@ fn cards_beside(cards: &[&NamedCard], tie: Tie) -> Vec<String> {
 }
 
 /// V7: `d` itself holds every key, and the keys of `cards` were compared with
-/// it. V1's lines for the cards that do not name it are the only ones.
+/// it. V1's lines for the cards that do not name it, or one line that all do. A
+/// key given that is not `d`'s (`all_match` false) has no card here: no such line.
 pub(crate) fn beside_keyed_policy(
     d: &Descriptor,
     cards: &[&NamedCard],
+    all_match: bool,
 ) -> Result<Vec<String>, ToolkitError> {
     let cards = by_id(cards);
     if none_is_tied(&cards) {
         return Ok(cards.iter().map(|c| c.names_no_wallet_note()).collect());
     }
-    Ok(cards_beside(&cards, md_codec::compute_wallet_tie(d)?))
+    let tie = md_codec::compute_wallet_tie(d)?;
+    let beside = cards_beside(&cards, tie);
+    if !all_match || !beside.is_empty() {
+        return Ok(beside);
+    }
+    let ids: Vec<&str> = cards.iter().map(|c| c.name.as_str()).collect();
+    Ok(vec![format!(
+        "note: the md1 card makes wallet {}, and {n} of {n} key cards name it: {}",
+        hex::encode(tie),
+        ids.join(", "),
+        n = cards.len()
+    )])
 }
 
 /// V2's second text: the keys fit in several orders, and no card names a wallet

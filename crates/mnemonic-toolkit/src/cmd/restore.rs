@@ -1804,7 +1804,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
         }
         if verdict.wants_a_second_address() {
-            emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
+            emit_addresses_not_shown(&descriptor, addresses_on_stdout(args), network, stderr)?;
         }
     }
 
@@ -1884,22 +1884,31 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     Ok(0)
 }
 
+/// How many first addresses the document puts on the screen: none when it goes to a
+/// file.
+fn addresses_on_stdout(args: &RestoreArgs) -> u32 {
+    match args.output == "-" {
+        true => args.count,
+        false => 0,
+    }
+}
+
 /// The first two addresses, for a warning that asks to compare them: a line for
-/// each that `--count` leaves out of the document.
+/// each after the `shown` first ones, which the holder sees already.
 fn emit_addresses_not_shown<E: Write>(
     descriptor: &str,
-    count: u32,
+    shown: u32,
     network: CliNetwork,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    if count >= 2 {
+    if shown >= 2 {
         return Ok(());
     }
     let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
         .map_err(|e| bad(format!("completed descriptor parse: {e}")))?;
     let first =
         crate::derive_address::derive_receive_addresses(&parsed, 2, network.to_bitcoin_network())?;
-    for (i, address) in first.iter().enumerate().skip(count as usize) {
+    for (i, address) in first.iter().enumerate().skip(shown as usize) {
         writeln!(
             stderr,
             "note: address {i} (chain 0, index {i}) is {address} — compare against your wallet \
@@ -5063,7 +5072,7 @@ fn tie_verdict<E: Write>(
     }
     if verdict.wants_a_second_address() {
         let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
-        emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
+        emit_addresses_not_shown(&descriptor, addresses_on_stdout(args), network, stderr)?;
     }
     let vouched = verdict == wallet_tie::Verdict::Named;
     if !compared && !vouched {
@@ -7683,12 +7692,21 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         .filter_map(|(_, p)| p.card.clone())
         .collect();
     wallet_tie::number_shared_ids(&mut key_cards.iter_mut().collect::<Vec<_>>());
-    let beside = wallet_tie::beside_keyed_policy(&d, &key_cards.iter().collect::<Vec<_>>())?;
+    let beside = wallet_tie::beside_keyed_policy(
+        &d,
+        &key_cards.iter().collect::<Vec<_>>(),
+        mismatch.is_none(),
+    )?;
     for line in &beside {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
     if beside.iter().any(|line| line.starts_with("warning: ")) {
-        emit_addresses_not_shown(&descriptor, args.count, network, stderr)?;
+        // `--format` without `--json` has the addresses on stderr, wherever the payload goes.
+        let shown = match import_payload.is_some() && !args.json {
+            true => args.count,
+            false => addresses_on_stdout(args),
+        };
+        emit_addresses_not_shown(&descriptor, shown, network, stderr)?;
     }
     // Review r1 I2: no export format has a field that marks an origin as
     // asserted (renaming the wallet would break name limits and matching), so

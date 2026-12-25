@@ -3613,6 +3613,7 @@ arg @1=mk1ppc2qcpqpcq4fkuvu0z4gk0tz5zrtp70fhwrakqg0gra630gjthpycklv25jstawe9q2x3
 arg --cosigner
 arg @1=mk1ppc2qcppqxmgg8xz8hv98qcmurdnurxjqrhtdxk9d9tclp3fmu3dfn3j3npgrqvqlesas6lu0w9wp
 exit 0
+line note: the md1 card makes wallet 54db8ce3, and 3 of 3 key cards name it: ac285, c2818, cbdd0
 address 2MtuzqvbixZytT6Shf1BCacVvYTmFbS41bD
 address 2NCyzH5RhPsQwB75WNedzdDqTuF2e9PtH5h
 
@@ -6590,6 +6591,7 @@ arg @0=mk1ppxp3wpqpcqnwe9wq07k5f5ez5zrtp70ewf5u3j0s9ny9uzpcxfrkefp8de9a4rdytm84z
 arg --cosigner
 arg @0=mk1ppxp3wppafwcjmc09tzdny2df4e7ekp6dj8f9dhnlf7phax7p3ck3yehyycx9ca8wlr4urpf9phqw
 exit 0
+line note: the md1 card makes wallet 3764ae03, and 4 of 4 key cards name it: 257be, 3062e, d51f2, e3d63
 address 2N38t6RggG6xzwyY84qsAsu1fsmA1uCA92t
 address 2MuDgUZmGuiAbo9jrKgu2y6yt6Q6VbNpixn
 
