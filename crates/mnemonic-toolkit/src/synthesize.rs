@@ -537,7 +537,7 @@ pub fn synthesize_watch_only(
 // (defined below). Type alias retained for source-compat across the binding
 // layer; new code should construct ResolvedSlot directly.
 //
-// Legacy descriptor-mode bindings (bind_descriptor_keys) populate
+// Legacy descriptor-mode bindings populated
 // `entropy: Some(...)` for slot @0 if --phrase supplied; `entropy: None` for
 // all @1+ slots (cosigner triples are watch-only by definition).
 pub type CosignerKeyInfo = ResolvedSlot;
