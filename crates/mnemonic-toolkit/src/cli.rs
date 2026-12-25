@@ -451,8 +451,7 @@ pub fn run() -> ExitCode {
     } else {
         code
     };
-    let _ = sink.flush();
-    let exit = finish_exit(&sink, code);
+    let exit = finish_output(&mut sink, code);
     for line in trailer {
         let _ = writeln!(io::stderr(), "{line}");
     }
@@ -685,10 +684,16 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
     Some(text)
 }
 
+// Ordinary command output can still have a buffered partial line.
+fn finish_output<W: Write>(sink: &mut out_sink::OutSink<W>, code: u8) -> ExitCode {
+    let _ = sink.flush();
+    finish_exit(sink, code)
+}
+
 /// Map the exit code once (T6): a recorded stdout write error prints
 /// `mnemonic: cannot write the output: <error>` on stderr and ADDS 32 to the
 /// code (exit-code spec R8); 64 and 101 are kept.
-fn finish_exit(sink: &out_sink::OutSink<io::Stdout>, code: u8) -> ExitCode {
+fn finish_exit<W: Write>(sink: &out_sink::OutSink<W>, code: u8) -> ExitCode {
     if let Some(err) = sink.error() {
         let _ = writeln!(io::stderr(), "mnemonic: cannot write the output: {err}");
     }
@@ -704,6 +709,25 @@ fn finish_exit(sink: &out_sink::OutSink<io::Stdout>, code: u8) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn final_partial_line_flush_failure_adds_io_exit_bit() {
+        use super::*;
+        struct Partial;
+        impl Write for Partial {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::Error::other("final flush probe"))
+            }
+        }
+        let mut sink = out_sink::OutSink::new(Partial);
+        sink.write_all(b"no newline").unwrap();
+        assert!(sink.error().is_none());
+        assert_eq!(finish_output(&mut sink, 1), ExitCode::from(33));
+        assert!(sink.error().is_some());
+    }
+
     /// R11: the root `--help` ends with the spec's legend, word for word.
     #[test]
     fn root_help_ends_with_the_exit_code_legend() {
