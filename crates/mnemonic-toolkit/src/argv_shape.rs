@@ -958,7 +958,14 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         }
         warnings.push(Warning {
             position: h.position,
-            length: t.chars().count(),
+            length: if matches!(role, Role::Flag { id: Some(id), inline: true } if id == "input") {
+                t.split_once('=')
+                    .map_or(t.as_str(), |(_, value)| value)
+                    .chars()
+                    .count()
+            } else {
+                t.chars().count()
+            },
             kind,
             taken,
         });

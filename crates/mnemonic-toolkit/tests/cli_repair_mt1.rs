@@ -739,6 +739,11 @@ fn in_with_a_dense_path_value_is_not_echoed() {
     assert_eq!(code, Some(IO), "{err}");
     assert!(!err.contains(e.as_str()), "{err}");
     assert!(err.contains("could not be opened"), "{err}");
+    let card = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    let (code, _, err) = binary(&["repair", &format!("--in={card}")], "");
+    assert_eq!(code, Some(IO));
+    assert_eq!(err.matches("50 characters").count(), 2, "{err}");
+    assert!(!err.contains(card));
 }
 
 #[test]
