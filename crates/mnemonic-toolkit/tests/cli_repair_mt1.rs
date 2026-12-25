@@ -720,10 +720,10 @@ fn in_file_lines_are_routed_and_never_echoed() {
     assert_ne!(code, Some(REFUSED), "{err}");
     assert!(!err.contains(&s[12..40]), "{err}");
     // An unroutable line: UnknownHrp, by line number.
-    let f = tmp("zzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n");
+    let f = tmp("\n  \nzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n");
     let (code, _, err) = binary(&["repair", "--in", f.path().to_str().unwrap()], "");
     assert_eq!(code, Some(INVALID), "{err}");
-    assert!(err.contains("line 1 of"), "{err}");
+    assert!(err.contains("line 3 of"), "{err}");
     assert!(!err.contains("zzqqq"), "{err}");
     // A path that cannot be opened: 32.
     let (code, _, err) = binary(&["repair", "--in", "/nonexistent/x.txt"], "");
@@ -866,14 +866,14 @@ fn mt1_other_kind_in_an_in_file_is_refused_alone() {
     let e = strings("even");
     let md1 = format!("md1{}", "q".repeat(64));
     let mut body = lines(&e[1..]);
-    body.push_str(&format!("{md1}\n"));
+    body.push_str(&format!("\n{md1}\n"));
     let f = tmp(&body);
     let (code, out, err) = binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
     assert_eq!(code, Some(INVALID), "{err}");
     assert!(out.is_empty());
     assert!(
         err.contains(
-            "repair: an mt1 set is repaired alone, and line 6 of --in (67 characters) is md1 \
+            "repair: an mt1 set is repaired alone, and line 7 of --in (67 characters) is md1 \
              input (argument 2 is an mt1 string); nothing was repaired. Run `mnemonic repair` \
              once for the mt1 strings and once for the others."
         ),

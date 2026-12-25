@@ -301,14 +301,19 @@ fn drop_bom(text: &mut String) {
 /// `mt1` (any length, §3.2 item 8) makes the call an mt1 call: it is kept for
 /// the set, with no warning (it is not in shell history). A line that cannot
 /// be routed is refused by line number and length, never by its text (2).
-fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
-    for (n, line) in lines.iter().enumerate() {
+fn route_lines(text: &str, source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
+    for (n, line) in text
+        .lines()
+        .map(str::trim)
+        .enumerate()
+        .filter(|(_, line)| !line.is_empty())
+    {
         let len = line.chars().count();
         if crate::argv_shape::mt1_prefixed(line) {
             if into.mt1_first.is_none() {
                 into.mt1_first = Some((n + 1, source.to_string()));
             }
-            into.mt1_lines.push(line.clone());
+            into.mt1_lines.push(line.to_owned());
             continue;
         }
         let kind = match repair::classify_hrp_prefix(line) {
@@ -317,11 +322,11 @@ fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), 
                 "ms1"
             }
             Ok(CardKind::Mk1) => {
-                into.mk1.push(line.clone());
+                into.mk1.push(line.to_owned());
                 "mk1"
             }
             Ok(CardKind::Md1) => {
-                into.md1.push(line.clone());
+                into.md1.push(line.to_owned());
                 "md1"
             }
             Err(_) => {
@@ -587,7 +592,12 @@ pub fn run_mt1(
             if !typed {
                 for (source, start, end) in spans {
                     let text = String::from_utf8_lossy(&body[start..end]);
-                    for (n, line) in text_lines(&text).iter().enumerate() {
+                    for (n, line) in text
+                        .lines()
+                        .map(str::trim)
+                        .enumerate()
+                        .filter(|(_, line)| !line.is_empty())
+                    {
                         if crate::argv_shape::mt1_prefixed(line) {
                             continue;
                         }
@@ -726,7 +736,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
     for s in &args.extra_strings {
         if s == "-" {
             let text = read_stdin(stdin)?;
-            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+            route_lines(&text, "stdin", &mut inputs)?;
         } else {
             inputs
                 .extra
@@ -759,14 +769,14 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         if ms1_from_in {
             ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
         } else {
-            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+            route_lines(&text, "stdin", &mut inputs)?;
         }
     } else if let Some(path) = &args.input {
         let text = read_in(path)?;
         if ms1_from_in {
             ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
         } else {
-            route_lines(&text_lines(&text), "--in", &mut inputs)?;
+            route_lines(&text, "--in", &mut inputs)?;
         }
     }
     inputs.private_ms1.extend(ms1_strings);
