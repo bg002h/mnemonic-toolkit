@@ -639,17 +639,9 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r64() {
-        // The GREEN column prints the first stderr line only (re-review N2: the test uses
-        // `contains` on that line).
         let o = run_row("R64");
         assert_eq!(o.stdout, "rc=64\n");
-        assert!(
-            o.stderr.starts_with(
-                "error: a value is required for '--out <FILE>' but none was supplied\n"
-            ),
-            "{}",
-            o.stderr
-        );
+        assert_eq!(o.stderr,"error: a value is required for '--out <FILE>' but none was supplied\n  [possible values: ]\n\nFor more information, try '--help'.\n");
         assert_eq!(o.exit, 0);
     }
 }
