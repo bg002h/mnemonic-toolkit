@@ -546,6 +546,7 @@ fn mk_codec_exit_code(e: &mk_codec::Error) -> u8 {
     match e {
         mk_codec::Error::InvalidStringLength(_)
         | mk_codec::Error::InvalidChar { .. }
+        | mk_codec::Error::InvalidSymbol { .. }
         | mk_codec::Error::BchUncorrectable(_)
         | mk_codec::Error::InvalidHrp(_)
         | mk_codec::Error::MixedCase
@@ -1943,6 +1944,10 @@ mod tests {
     #[test]
     fn mk_codec_inner_variant_routing() {
         // Exit-2 (format-violation) variants per SPEC §6.4.4.
+        assert_eq!(
+            ToolkitError::MkCodec(mk_codec::Error::InvalidSymbol { position: 0 }).exit_code(),
+            2
+        );
         assert_eq!(
             ToolkitError::MkCodec(mk_codec::Error::InvalidHrp("foo".into())).exit_code(),
             2,
