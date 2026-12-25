@@ -59,6 +59,14 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
+      - name: Fetch the locked fuzz dependency graph
+        working-directory: fuzz
+        run: cargo +nightly-2026-04-27 fetch --locked
+      - name: Check every fuzz binary without changing the lockfile
+        working-directory: fuzz
+        env:
+          RUSTFLAGS: "--cfg fuzzing"
+        run: cargo +nightly-2026-04-27 check --locked --offline --bins
       - name: Build the fuzz target
         working-directory: fuzz
         # Pin the gnu target: on the runner cargo-fuzz otherwise defaults to the
