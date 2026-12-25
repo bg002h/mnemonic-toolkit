@@ -1490,6 +1490,7 @@ electrum|jade|sparrow|specter>"
     }
     for p in &parsed {
         crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
+        crate::wallet_import::coldcard::first_address_audit(p, &blob, stderr)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
