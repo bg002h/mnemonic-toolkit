@@ -323,3 +323,64 @@ fn xpub_search_bip388_policy_at_n_beyond_keys_info_refused() {
         .failure()
         .stderr(predicates::str::contains("@N beyond keys_info"));
 }
+
+/// Coldcard Edge names the template `desc_template`: it reads that name
+/// (`shared/wallet.py` `from_file`, `shared/auth.py` `maybe_enroll_xpub`,
+/// Coldcard/firmware `new_edge` 825ab7d) and writes it. The export carries both
+/// names, and the intake reads either, but not two that differ.
+#[test]
+fn bip388_policy_has_the_field_name_that_coldcard_edge_reads() {
+    let policy = policy_2of2();
+    let out = run_ok(&[
+        "export-wallet",
+        "--descriptor",
+        &policy,
+        "--format",
+        "bip388",
+    ]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["desc_template"], "wsh(sortedmulti(2,@0/**,@1/**))");
+    assert_eq!(v["desc_template"], v["description_template"]);
+
+    let descriptor = |policy: &str| {
+        run_ok(&[
+            "export-wallet",
+            "--descriptor",
+            policy,
+            "--format",
+            "descriptor",
+        ])
+    };
+    // The file as Edge writes it (`wallet.py`, "BIP-388 Wallet Policy"), and ours.
+    let edge = policy.replace("description_template", "desc_template");
+    assert_eq!(descriptor(&edge), descriptor(&policy));
+    assert_eq!(descriptor(&out), descriptor(&policy));
+
+    for (text, says) in [
+        (
+            out.replacen("sortedmulti(2,", "sortedmulti(1,", 1),
+            "`description_template` and `desc_template` differ",
+        ),
+        (
+            edge.replace("desc_template", "template"),
+            "unknown field `template`",
+        ),
+        (
+            edge.replace("\"desc_template\":\"wsh(sortedmulti(2,@0/**,@1/**))\",", ""),
+            "missing field `description_template`",
+        ),
+    ] {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args([
+                "--allow-argv-secret",
+                "export-wallet",
+                "--descriptor",
+                &text,
+            ])
+            .args(["--format", "descriptor"])
+            .assert()
+            .code(2)
+            .stderr(predicates::str::contains(says));
+    }
+}

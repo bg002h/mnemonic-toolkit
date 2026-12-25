@@ -53,7 +53,6 @@ use crate::slot_input::{SlotInput, SlotSubkey};
 use crate::synthesize::synthesize_descriptor_as_read;
 use crate::wallet_import::{
     apply_select_descriptor,
-    bitcoin_core::BitcoinCoreParser,
     bsms::BsmsParser,
     coldcard::ColdcardParser,
     coldcard_multisig::ColdcardMultisigParser,
@@ -68,7 +67,7 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -372,6 +371,40 @@ fn import_network_sources(
             device: Device::Coldcard,
             keys,
         }];
+    }
+    // Sparrow states its network too. A file whose keys all agree with their
+    // own paths but not with that statement contradicts itself; any other fault
+    // is the keys' own and is named by the rule for keys below.
+    if let Some((stated, class)) = p
+        .provenance
+        .sparrow_source_metadata()
+        .and_then(|m| m.stated_network.as_ref())
+    {
+        let keys: Vec<(usize, KeySource)> = p
+            .cosigners
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let source = xpub_key_source(Who::key(i), &c.xpub, blob_text, Some(&c.path));
+                (i, source)
+            })
+            .collect();
+        let sound = |k: &KeySource| k.coins.iter().all(|c| Class::of_coin(c.coin) == k.class);
+        if keys.iter().all(|(_, k)| sound(k)) && keys.iter().any(|(_, k)| k.class != *class) {
+            return vec![Source::Stated {
+                file: file.to_string(),
+                text: format!("network {stated}"),
+                net: StatedNet::Class(*class),
+                device: Device::Signer,
+                keys: keys
+                    .into_iter()
+                    .map(|(i, key)| SectionKey {
+                        section: format!("keystores[{i}]"),
+                        key,
+                    })
+                    .collect(),
+            }];
+        }
     }
     let who = |i: usize| match format {
         "jade" => Who::stem("jade key", first + i),
@@ -1374,7 +1407,13 @@ electrum|jade|sparrow|specter>"
         .flatten();
     let mut parsed: Vec<ParsedImport> = match format_str {
         "bsms" => BsmsParser::parse(&blob, stderr)?,
-        "bitcoin-core" => BitcoinCoreParser::parse(&blob, stderr)?,
+        "bitcoin-core" => {
+            let active_only = matches!(
+                select,
+                SelectDescriptor::ActiveReceive | SelectDescriptor::ActiveChange
+            );
+            crate::wallet_import::bitcoin_core::parse_entries(&blob, active_only, stderr)?
+        }
         "coldcard" if choice_refusal.is_some() => ColdcardParser::parse_any(&blob)?,
         "coldcard" => ColdcardParser::parse_choice(&blob, coldcard_choice, stderr)?,
         "coldcard-multisig" => ColdcardMultisigParser::parse(&blob, stderr)?,
@@ -1729,6 +1768,10 @@ fn emit_json_envelope<W: Write, E: Write>(
         "specter" => Some(canonicalize_specter(blob).map_err(|e| e.to_string())),
         _ => None,
     };
+
+    if matches!(canon_orig, Some(Ok(_))) {
+        emit_left_out_notice(stderr, &String::from_utf8_lossy(blob))?;
+    }
 
     for p in parsed {
         // v0.27.0 SPEC §3.2.1 — synthesize the full BundleJson via
@@ -2301,6 +2344,13 @@ fn emit_json_envelope<W: Write, E: Write>(
             );
         }
 
+        // Names, labels and other free text of the file, for every format.
+        for (name, value) in env.iter_mut() {
+            if name.ends_with("source_metadata") || name == "bsms_audit" {
+                show_strings(value);
+            }
+        }
+
         envelopes.push(serde_json::Value::Object(env));
     }
 
@@ -2453,27 +2503,41 @@ fn emit_roundtrip_stderr_warning<E: Write>(
             if lossy == canon {
                 return Ok(());
             }
-            let diff = unified_diff(&lossy, &canon);
-            writeln!(
-                stderr,
-                "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; diff below"
-            )
-            .map_err(ToolkitError::Io)?;
-            write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
-            return Ok(());
+            return emit_diff(stderr, &lossy, &canon);
         }
     };
     if original_text == canon {
         return Ok(());
     }
-    let diff = unified_diff(original_text, &canon);
+    emit_diff(stderr, original_text, &canon)
+}
+
+fn emit_diff<E: Write>(stderr: &mut E, original: &str, canon: &str) -> Result<(), ToolkitError> {
+    let diff = unified_diff(original, canon);
+    let what = if diff.is_empty() {
+        "only layout or field order differs"
+    } else {
+        "diff below"
+    };
     writeln!(
         stderr,
-        "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; diff below"
+        "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; {what}"
     )
     .map_err(ToolkitError::Io)?;
     write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
-    Ok(())
+    emit_left_out_notice(stderr, original)
+}
+
+/// Say once that the diff does not show everything.
+fn emit_left_out_notice<E: Write>(stderr: &mut E, original: &str) -> Result<(), ToolkitError> {
+    if !public_copy(original).1 {
+        return Ok(());
+    }
+    writeln!(
+        stderr,
+        "notice: import-wallet: the roundtrip diff leaves out fields and lines that are not read here, which may be private"
+    )
+    .map_err(ToolkitError::Io)
 }
 
 pub(crate) fn network_human_name(n: bitcoin::Network) -> &'static str {

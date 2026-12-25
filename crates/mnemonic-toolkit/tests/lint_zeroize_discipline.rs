@@ -505,6 +505,14 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         source_file: "src/wallet_import/overlay.rs",
         evidence: &["Zeroizing<Vec<u8>>", "Zeroizing::new"],
     },
+    ZeroizeRow {
+        label: "import-wallet reads_as_secret wipes its working copies of a wallet file's text",
+        source_file: "src/wallet_import/roundtrip.rs",
+        evidence: &[
+            "Zeroizing::new(String::with_capacity(2 * text.len()))",
+            "let words: Vec<Zeroizing<String>>",
+        ],
+    },
     // wave2 T2 (v0.71.0): the `inspect` decode reshapes InspectPayload::Ms1 to
     // carry the decoded entropy as a `Zeroizing<Vec<u8>>` (was a bare
     // `ms_codec::Payload` held for the whole handler scope, dropped un-scrubbed).

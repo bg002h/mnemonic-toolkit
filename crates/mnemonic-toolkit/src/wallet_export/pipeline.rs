@@ -240,6 +240,8 @@ pub(crate) fn descriptor_to_bip388_wallet_policy(
     Ok(json!({
         "name": name,
         "description_template": template,
+        // Coldcard Edge's name for it, see `format_bip388_wallet_policy`.
+        "desc_template": template,
         "keys_info": keys_info,
     }))
 }

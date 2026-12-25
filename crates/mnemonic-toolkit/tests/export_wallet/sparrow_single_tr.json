@@ -16,7 +16,7 @@
       "walletModel": "SPARROW",
       "keyDerivation": {
         "masterFingerprint": "5436d724",
-        "derivation": "m/86'/0'/0'"
+        "derivationPath": "m/86'/0'/0'"
       },
       "extendedPublicKey": "xpub6CAYwo2AfKJy1cdFGBAgLvCrZULhEkZ9C9s4GGXwXzHvNPguMWBcVrGEDjP2ZJdX92gVWLeLrNVVmipTrKqrwMy2eT282xKEyHMbPDrcD9e"
     }

@@ -211,11 +211,198 @@ pub(crate) fn canonicalize_bitcoin_core(blob: &[u8]) -> Result<String, ToolkitEr
 ///
 /// Returns the empty string for byte-identical inputs (no diff to render).
 /// Header is fixed to `--- input` / `+++ output`.
+///
+/// Both sides go through [`public_copy`] here, so that no caller can print a
+/// line of a wallet file that may hold a private field.
 pub(crate) fn unified_diff(old: &str, new: &str) -> String {
-    similar::TextDiff::from_lines(old, new)
+    similar::TextDiff::from_lines(&public_copy(old).0, &public_copy(new).0)
         .unified_diff()
         .header("input", "output")
         .to_string()
+}
+
+/// Stands for a value that is not shown.
+pub(crate) const LEFT_OUT: &str = "(left out)";
+
+/// The fields of the JSON wallet files whose contents may be shown: those the
+/// readers use, all of them public. The contents of any other field are left
+/// out, since a wallet file can hold a seed or a private key under any name.
+#[rustfmt::skip]
+const PUBLIC_FIELDS: &[&str] = &[
+    // Bitcoin Core
+    "wallet_name", "descriptors", "desc", "timestamp", "active", "internal", "range", "next",
+    "next_index",
+    // Coldcard
+    "chain", "xpub", "_pub", "xfp", "account", "name", "first", "deriv", "p2pkh_deriv",
+    "p2wpkh_deriv", "p2sh_p2wpkh_deriv", "p2pkh", "p2wpkh", "p2sh_p2wpkh",
+    "bip44", "bip45", "bip49", "bip84", "bip86", "bip48_1", "bip48_2",
+    // Electrum
+    "seed_version", "wallet_type", "use_encryption", "keystore", "type", "derivation",
+    "root_fingerprint", "ckcc_xfp", "label", "hw_type",
+    // Jade
+    "id", "multisig_name", "multisig_file",
+    // Sparrow
+    "network", "policyType", "scriptType", "defaultPolicy", "miniscript", "script", "keystores",
+    "source", "walletModel", "keyDerivation", "masterFingerprint", "derivationPath",
+    "extendedPublicKey",
+    // Specter
+    "blockheight", "descriptor", "devices",
+];
+
+/// A copy of a wallet file that may be shown, and whether anything was left out
+/// of it. JSON is written again from its parsed form, so that not even a field
+/// that is written twice comes through as it stood; a string in it that holds a
+/// private key is left out. Any other text, and Jade's `multisig_file`, is a
+/// multisig setup file, of which only the lines of a known form are kept.
+pub(crate) fn public_copy(text: &str) -> (String, bool) {
+    let mut left_out = false;
+    let copy = match serde_json::from_str::<Value>(text) {
+        Ok(mut value) => {
+            hide_private(&mut value, &mut left_out);
+            serde_json::to_string_pretty(&value).map_or_else(|_| LEFT_OUT.into(), |s| s + "\n")
+        }
+        Err(_) => known_setup_lines(text, &mut left_out),
+    };
+    (copy, left_out)
+}
+
+fn hide_private(value: &mut Value, left_out: &mut bool) {
+    match value {
+        Value::Object(fields) => {
+            // A field's own name can be anything too.
+            for name in fields.keys().cloned().collect::<Vec<_>>() {
+                if reads_as_secret(&name) {
+                    fields.remove(&name);
+                    fields.insert(LEFT_OUT.into(), Value::String(LEFT_OUT.into()));
+                    *left_out = true;
+                }
+            }
+            for (name, v) in fields.iter_mut() {
+                if let ("multisig_file", Value::String(s)) = (name.as_str(), &mut *v) {
+                    *s = known_setup_lines(s, left_out);
+                } else if PUBLIC_FIELDS.contains(&name.as_str()) || is_cosigner_name(name) {
+                    hide_private(v, left_out);
+                } else if !matches!(v, Value::Null | Value::Bool(_)) {
+                    *v = Value::String(LEFT_OUT.into());
+                    *left_out = true;
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| hide_private(v, left_out)),
+        Value::String(s) if reads_as_secret(s) => {
+            *s = LEFT_OUT.into();
+            *left_out = true;
+        }
+        _ => {}
+    }
+}
+
+/// Electrum's cosigner fields, `x1/` or `x1`.
+fn is_cosigner_name(name: &str) -> bool {
+    crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
+}
+
+/// A name, a label or another free text of a wallet file as it may be shown, on
+/// stdout, on stderr or in the `--json` envelope: itself, or [`LEFT_OUT`] when
+/// it reads as a private key or a seed phrase. Every reader uses this.
+pub(crate) fn shown_text(text: &str) -> &str {
+    if reads_as_secret(text) {
+        LEFT_OUT
+    } else {
+        text
+    }
+}
+
+/// [`shown_text`] for a list of field names in a notice, with control
+/// characters escaped.
+pub(crate) fn shown_names(names: &[String]) -> String {
+    let shown: Vec<String> = names
+        .iter()
+        .map(|n| shown_text(n).escape_debug().to_string())
+        .collect();
+    shown.join(", ")
+}
+
+/// [`shown_text`] for every string of a JSON value.
+pub(crate) fn show_strings(value: &mut Value) {
+    match value {
+        Value::String(s) => *s = shown_text(s).to_string(),
+        Value::Array(items) => items.iter_mut().for_each(show_strings),
+        Value::Object(fields) => fields.values_mut().for_each(show_strings),
+        _ => {}
+    }
+}
+
+/// An extended private or WIF key; 64 hex digits or an ms1 string, also in
+/// groups or quotes; a BIP-39 or Electrum phrase whose checksum holds, among
+/// any other text; or 20 words and more (a SLIP-39 share). A sentence of
+/// dictionary words has no valid checksum and is no secret.
+fn reads_as_secret(text: &str) -> bool {
+    use unicode_normalization::UnicodeNormalization;
+    use zeroize::Zeroizing;
+    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
+        return true;
+    }
+    // The text may be a secret: every working copy of it is wiped.
+    let mut joined = Zeroizing::new(String::with_capacity(2 * text.len()));
+    joined.extend(
+        text.chars()
+            .filter(|c| !c.is_whitespace() && !"-,\"'`".contains(*c))
+            .flat_map(char::to_lowercase),
+    );
+    let run_of = |s: &str, set: &str| s.chars().take_while(|c| set.contains(*c)).count();
+    let hex_run = joined
+        .split(|c: char| !c.is_ascii_hexdigit())
+        .any(|run| run.len() >= 64);
+    // BIP-93: a 128-bit seed makes 48 characters, 45 of them after `ms1`.
+    let ms1 = joined
+        .match_indices("ms1")
+        .any(|(i, m)| run_of(&joined[i + m.len()..], "qpzry9x8gf2tvdw0s3jn54khce6mua7l") >= 45);
+    if hex_run || ms1 {
+        return true;
+    }
+    let words: Vec<Zeroizing<String>> = text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(|w| Zeroizing::new(w.nfkd().flat_map(char::to_lowercase).collect()))
+        .collect();
+    let valid = |lang: bip39::Language, phrase: &[Zeroizing<String>]| {
+        phrase.iter().all(|w| lang.find_word(w).is_some()) && {
+            let mut text = Zeroizing::new(String::with_capacity(512));
+            for word in phrase {
+                text.push_str(word);
+                text.push(' ');
+            }
+            let phrase = text.trim_end();
+            bip39::Mnemonic::parse_in(lang, phrase).is_ok()
+                || crate::electrum::validate_seed_version(phrase).is_ok()
+        }
+    };
+    words.len() >= 20
+        || [12, 15, 18, 21, 24].iter().any(|&n| {
+            words
+                .windows(n)
+                .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
+        })
+}
+
+/// The lines of a setup file that the reader knows, and blank ones; a comment or
+/// any other line is left out, since a person can have written anything there.
+fn known_setup_lines(text: &str, left_out: &mut bool) -> String {
+    use crate::wallet_import::coldcard_multisig::is_known_setup_line;
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if line.trim().is_empty() || is_known_setup_line(line) {
+            out.push_str(line);
+            continue;
+        }
+        *left_out = true;
+        out.push_str(LEFT_OUT);
+        if line.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// Strip an optional trailing `#<checksum>` from a descriptor, parse via
@@ -411,7 +598,10 @@ pub(crate) fn canonicalize_coldcard_multisig(blob: &[u8]) -> Result<String, Tool
             (cosigner_line, path)
         })
         .collect();
-    paired.sort_by(|a, b| a.0.cmp(&b.0));
+    // An unsorted wallet's key order is part of the wallet: kept as written.
+    if meta.sorted {
+        paired.sort_by(|a, b| a.0.cmp(&b.0));
+    }
 
     // Homogeneous derivation → single shared `Derivation:` line (the common
     // case, byte-identical to the pre-cycle-13a canonical form). Heterogeneous
@@ -443,6 +633,9 @@ pub(crate) fn canonicalize_coldcard_multisig(blob: &[u8]) -> Result<String, Tool
         out.push_str(&format!("Derivation: {shared}\n"));
     }
     out.push_str(&format!("Format: {}\n", format_str));
+    if !meta.sorted {
+        out.push_str("Sorted: False\n");
+    }
     out.push('\n');
     for (cosigner_line, path) in &paired {
         if !homogeneous {
@@ -485,13 +678,12 @@ fn path_components_for_canonical(path: &bitcoin::bip32::DerivationPath) -> Strin
 ///
 /// The canonicalization is **semantic, not byte-exact**: two blobs that
 /// differ only in top-level key order / dropped extra fields canonicalize
-/// to the same string. The `keystore` / `xN/` sub-objects are preserved
-/// verbatim (their internal key order is wire-determined by Electrum's
-/// Python dict serialization; we do NOT reorder them at this layer because
-/// nested sub-object key order is not load-bearing for Electrum's loader).
+/// to the same string. Of the `keystore` / `xN/` sub-objects only the public
+/// fields are kept ([`public_keystore`]): Electrum stores the seed beside them.
 pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError> {
     use crate::wallet_import::electrum::{
-        classify_wallet_type, ElectrumWalletType, ELECTRUM_PRESERVED_TOP_LEVEL_KEYS,
+        classify_wallet_type, is_multisig_cosigner_key, ElectrumWalletType,
+        ELECTRUM_PRESERVED_TOP_LEVEL_KEYS,
     };
 
     let value: Value = serde_json::from_slice(blob).map_err(|e| {
@@ -529,12 +721,12 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
     let mut canonical: BTreeMap<String, Value> = BTreeMap::new();
     for (k, v) in obj.iter() {
         if ELECTRUM_PRESERVED_TOP_LEVEL_KEYS.contains(&k.as_str()) {
-            canonical.insert(k.clone(), v.clone());
+            canonical.insert(k.clone(), public_keystore(v));
             continue;
         }
         // Preserve `xN/` cosigner sub-objects for the matched n.
-        if is_canonical_cosigner_key(k, n) {
-            canonical.insert(k.clone(), v.clone());
+        if is_multisig_cosigner_key(k, n) {
+            canonical.insert(k.clone(), public_keystore(v));
         }
     }
 
@@ -545,23 +737,28 @@ pub(crate) fn canonicalize_electrum(blob: &[u8]) -> Result<String, ToolkitError>
     Ok(text)
 }
 
-/// Local predicate: `k` matches `xN/` for `1 <= N <= n`. Mirrors
-/// `wallet_import::electrum::is_multisig_cosigner_key` (private to that
-/// module; re-implemented here to keep roundtrip.rs from depending on
-/// internal helpers).
-fn is_canonical_cosigner_key(k: &str, n: usize) -> bool {
-    if n == 0 {
-        return false;
+/// The public fields of an Electrum keystore; `seed`, `xprv`, `passphrase`,
+/// `keypairs` and any other field are dropped. Any other value is kept as it is.
+fn public_keystore(value: &Value) -> Value {
+    const PUBLIC: &[&str] = &[
+        "type",
+        "xpub",
+        "derivation",
+        "root_fingerprint",
+        "ckcc_xfp",
+        "label",
+        "hw_type",
+    ];
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .filter(|(k, _)| PUBLIC.contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        ),
+        other => other.clone(),
     }
-    let stripped = match k.strip_prefix('x').and_then(|s| s.strip_suffix('/')) {
-        Some(s) => s,
-        None => return false,
-    };
-    let parsed: usize = match stripped.parse() {
-        Ok(v) => v,
-        Err(_) => return false,
-    };
-    parsed >= 1 && parsed <= n
 }
 
 /// SPEC §11.5 — canonicalize a Blockstream Jade `get_registered_multisig`
@@ -767,8 +964,12 @@ pub(crate) fn canonicalize_sparrow(blob: &[u8]) -> Result<String, ToolkitError> 
         if let Some(fp) = key_derivation.get("masterFingerprint") {
             ckd.insert("masterFingerprint".to_string(), fp.clone());
         }
-        if let Some(d) = key_derivation.get("derivation") {
-            ckd.insert("derivation".to_string(), d.clone());
+        // `derivation` is what the toolkit wrote up to 0.113.1.
+        if let Some(d) = key_derivation
+            .get("derivationPath")
+            .or_else(|| key_derivation.get("derivation"))
+        {
+            ckd.insert("derivationPath".to_string(), d.clone());
         }
         ck.insert(
             "keyDerivation".to_string(),
@@ -1034,11 +1235,16 @@ mod tests {
 
     #[test]
     fn unified_diff_nonempty_on_difference() {
-        let d = unified_diff("foo\nbar\n", "foo\nbaz\n");
+        // Lines of a known form; any other line is left out.
+        let d = unified_diff(
+            "Name: a\nPolicy: 1 of 2\nfoo\n",
+            "Name: a\nPolicy: 2 of 2\n",
+        );
         assert!(d.contains("--- input"));
         assert!(d.contains("+++ output"));
-        assert!(d.contains("-bar"));
-        assert!(d.contains("+baz"));
+        assert!(d.contains("-Policy: 1 of 2"));
+        assert!(d.contains("+Policy: 2 of 2"));
+        assert!(d.contains("-(left out)") && !d.contains("foo"));
     }
 
     // ========================================================================
@@ -2089,17 +2295,17 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
 
     #[test]
     fn unified_diff_renders_descriptor_diff() {
-        // Two semantically-different BSMS blobs (different threshold);
+        // Two semantically-different Bitcoin Core files (BSMS prints no diff);
         // diff must contain both `-` and `+` markers.
-        let blob_2of2 = read_fixture("bsms-2line-sortedmulti-2of2.txt");
-        let blob_2of3 = read_fixture("bsms-2line-sortedmulti-2of3.txt");
+        let blob_2of2 = read_fixture("core-bip84-mainnet.json");
+        let blob_2of3 = read_fixture("core-bip86-mainnet.json");
         let a = std::str::from_utf8(&blob_2of2).unwrap();
         let b = std::str::from_utf8(&blob_2of3).unwrap();
         let d = unified_diff(a, b);
         assert!(d.contains("--- input"));
         assert!(d.contains("+++ output"));
-        // The two fixtures differ in cosigner count → diff must contain
-        // descriptor-body change markers.
+        // The two fixtures differ in their descriptors → diff must contain
+        // change markers.
         assert!(d
             .lines()
             .any(|l| l.starts_with('-') && !l.starts_with("---")));

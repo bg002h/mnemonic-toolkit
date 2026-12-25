@@ -274,7 +274,9 @@ struct BipPolicyJson {
     // every real policy.
     #[serde(rename = "name")]
     _name: String,
-    description_template: String,
+    description_template: Option<String>,
+    /// Coldcard Edge's name for the same field.
+    desc_template: Option<String>,
     keys_info: Vec<String>,
 }
 
@@ -327,7 +329,22 @@ pub(crate) fn expand_bip388_policy(json: &str) -> Result<String, ToolkitError> {
             "--descriptor BIP-388 JSON parse failed: {e}; expected fields {{name, description_template, keys_info}}"
         ))
     })?;
-    let mut template = parsed.description_template.clone();
+    let mut template = match (parsed.description_template, parsed.desc_template) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(ToolkitError::BadInput(
+                "--descriptor BIP-388 JSON: `description_template` and `desc_template` differ; \
+                 they are two names of one field"
+                    .into(),
+            ));
+        }
+        (Some(t), _) | (None, Some(t)) => t,
+        (None, None) => {
+            return Err(ToolkitError::BadInput(
+                "--descriptor BIP-388 JSON parse failed: missing field `description_template`; expected fields {name, description_template, keys_info}"
+                    .into(),
+            ));
+        }
+    };
     let mut indices: Vec<usize> = (0..parsed.keys_info.len()).collect();
     indices.sort_by_key(|n| std::cmp::Reverse(n.to_string().len()));
     for n in indices {
