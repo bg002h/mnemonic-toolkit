@@ -207,7 +207,7 @@ enum Command {
 /// The `mnemonic` binary's `main`, called by the one-line `src/main.rs`.
 #[doc(hidden)]
 pub fn run() -> ExitCode {
-    // v0.34.7 argv-hardening: deny other-UID /proc/$PID/cmdline reads + core dumps.
+    // v0.34.7 argv-hardening: no core dumps. It does NOT hide /proc/$PID/cmdline.
     mnemonic_toolkit::process_hardening::set_non_dumpable();
 
     // SPEC_constellation_cli_uniformity 6d, and THE ORDERING IS THE FIX: this
@@ -245,6 +245,7 @@ pub fn run() -> ExitCode {
         &Cli::command(),
         &argv_guard::value_positions(&argv),
         matches!(verdict, argv_guard::Verdict::Admitted),
+        matches!(verdict, argv_guard::Verdict::Refuse(_)),
     );
     if let argv_guard::Verdict::Refuse(findings) = verdict {
         argv_shape::flush_warnings(false, false);

@@ -10,7 +10,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 - **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about, with the history purge
   block, wherever the secret sits in it**: two strings in one argument, a phrase or a label before a string, or a
-  quoted phrase. An argument with a line break also gets a sentence on the lines the `sed` recipes cannot reach. Exit
+  quoted or unquoted phrase. An argument with a line break also gets a sentence on the lines the `sed` recipes cannot reach. The warning and the refusal say that every user of the machine can read a running command's arguments; an earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`, and that was wrong. Exit
   codes, stdout and refusals are unchanged.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are

@@ -51,7 +51,7 @@ argument** (a phrase, a passphrase, entropy, a key). It refuses at **exit
 read, nothing is written, and the argument parser never sees the value.
 
 Why the refusal exists: argv is **public**. It is visible in
-`/proc/<pid>/cmdline` to anything running as you, it shows up in `ps`, and
+`/proc/<pid>/cmdline` to every user of the machine, it shows up in `ps`, and
 your shell writes it into its history file. A seed pasted there survives
 long after the command finished.
 
@@ -119,6 +119,7 @@ warning: argument 3 (50 characters) looks like a secret (an ms1 share); it is no
   Use a private channel next time:
         --ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)
 
+  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.
   TO PURGE WHAT ALREADY LEAKED -- ...
 ```
 
@@ -142,13 +143,30 @@ exactly as it would have without the warning. An argument that holds a BIP-39
 phrase (twelve or more words of one wordlist in a row), where the flag-keyed
 guard did not already judge it, is warned about too: `looks like a secret (a
 BIP-39 phrase)`, `It was not taken as phrase input; ...`, with the verb's
-phrase channel. `word-card` is exempt.
+phrase channel. The words may be joined by spaces, `, ; : = - _ . /` or plain
+numbers. `word-card` is exempt.
+
+An `ms1` card typed unquoted in groups, or a phrase typed unquoted under
+`--allow-argv-secret`, is spread over several arguments. When no single argument
+holds a secret and the call is not refused, one warning names the range:
+`warning: arguments 2 through 14 look like a secret (an ms1 share); ...`.
+
+Every warning and the refusal carry this sentence before the purge steps:
+
+```text
+  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.
+```
+
+After the purge steps they say to look at your history and see that the entry
+is gone, without typing the secret to search for it. Where the steps name a
+verb, the text adds that `\bmnemonic\b` as the pattern removes every line that
+names `mnemonic`.
 
 When an argument of the call holds a line break, this line precedes the purge
 block, in the warning and in the refusal:
 
 ```text
-  A line break was typed inside that argument: bash and zsh keep such an entry on more than one history line, and the `sed` in the purge steps removes only the line that names the command. In those steps, in place of the `sed`, open the file "$HISTFILE" in an editor, delete every line of that entry, and save.
+  A line break was typed inside an argument of that command: bash and zsh keep such an entry on more than one history line, and the `sed` in the purge steps removes only the line that names the command. In those steps, in place of the `sed`, open the file "$HISTFILE" in an editor, delete every line of that entry, and save.
 ```
 
 A value with **no `=`** on `--from`, `--slot` or `seed-xor combine --share`

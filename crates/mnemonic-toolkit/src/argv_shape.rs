@@ -300,25 +300,107 @@ pub(crate) fn holds_ms1(raw: &str) -> bool {
     false
 }
 
+/// The words of `raw` as a typed phrase is read.
+fn phrase_pieces(raw: &str) -> impl Iterator<Item = &str> {
+    raw.split(|c: char| {
+        c.is_whitespace() || matches!(c, ',' | ';' | ':' | '=' | '-' | '_' | '.' | '/')
+    })
+    .map(|w| w.trim_matches(edge_punctuation))
+    .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// NFKD and lowercased, as the lists are.
+fn folded(w: &str) -> Zeroizing<String> {
+    use unicode_normalization::UnicodeNormalization;
+    let w: Zeroizing<String> = Zeroizing::new(w.nfkd().collect());
+    Zeroizing::new(w.to_lowercase())
+}
+
+/// What an argument adds to a run that crosses arguments, and whether it breaks
+/// the run first: a flag does, and only the value after its `=` counts.
+fn run_piece(arg: &str) -> (bool, &str) {
+    if arg.starts_with('-') {
+        (true, arg.split_once('=').map_or("", |(_, v)| v))
+    } else {
+        (false, arg)
+    }
+}
+
+/// The first and last position of an ms1 string typed unquoted, in groups.
+fn ms1_run(argv: &[String]) -> Option<(usize, usize)> {
+    const DATA: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let separator = |c: char| c.is_whitespace() || c == '-' || c == ',';
+    let (mut back2, mut back1) = (('\0', 0), ('\0', 0));
+    let (mut run, mut start) = (0usize, 0usize);
+    for (i, arg) in argv.iter().enumerate().skip(1) {
+        let (breaks, text) = run_piece(arg);
+        if breaks {
+            (back2, back1, run) = (('\0', 0), ('\0', 0), 0);
+        }
+        for c in text.chars().filter(|&c| !separator(c)) {
+            let c = c.to_ascii_lowercase();
+            if (back2.0, back1.0, c) == ('m', 's', '1') {
+                (run, start) = (3, back2.1);
+            } else if run > 0 {
+                run = if DATA.contains(c) { run + 1 } else { 0 };
+            }
+            if run >= 48 {
+                // The groups that follow belong to the same string.
+                let more = argv[i + 1..].iter().take_while(|a| {
+                    !a.starts_with('-')
+                        && a.chars()
+                            .all(|c| separator(c) || DATA.contains(c.to_ascii_lowercase()))
+                });
+                return Some((start, i + more.count()));
+            }
+            (back2, back1) = (back1, (c, i));
+        }
+    }
+    None
+}
+
+/// The first and last position of a phrase typed unquoted, from position `from`
+/// on. The positions in `judged` (the flag-keyed guard's) break the run.
+fn phrase_run(argv: &[String], from: usize, judged: &[usize]) -> Option<(usize, usize)> {
+    bip39::Language::ALL.iter().find_map(|lang| {
+        let (mut run, mut start, mut end) = (0usize, 0usize, 0usize);
+        for (i, arg) in argv.iter().enumerate().skip(from) {
+            let (breaks, text) = run_piece(arg);
+            if breaks || judged.contains(&i) {
+                if run >= argv_guard::PHRASE_RUN {
+                    break;
+                }
+                run = 0;
+                if judged.contains(&i) {
+                    continue;
+                }
+            }
+            for word in phrase_pieces(text) {
+                if lang.find_word(&folded(word)).is_some() {
+                    if run == 0 {
+                        start = i;
+                    }
+                    (run, end) = (run + 1, i);
+                } else if run >= argv_guard::PHRASE_RUN {
+                    return Some((start, end));
+                } else {
+                    run = 0;
+                }
+            }
+        }
+        (run >= argv_guard::PHRASE_RUN).then_some((start, end))
+    })
+}
+
 /// Does one argument hold a BIP-39 phrase: [`argv_guard::PHRASE_RUN`] or more
 /// words of one shipped list in a row, anywhere in it? Words are split at
-/// whitespace and `, ; : =`, trimmed of punctuation, NFKD and lowercased.
+/// whitespace and `, ; : = - _ . /`, trimmed of punctuation, NFKD and lowercased;
+/// a plain number (a numbered list) does not end the run.
 pub(crate) fn holds_phrase(raw: &str) -> bool {
-    use unicode_normalization::UnicodeNormalization;
-    let pieces = || {
-        raw.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | ':' | '='))
-            .map(|w| w.trim_matches(edge_punctuation))
-            .filter(|w| !w.is_empty())
-    };
-    if pieces().count() < argv_guard::PHRASE_RUN {
+    if phrase_pieces(raw).count() < argv_guard::PHRASE_RUN {
         return false;
     }
-    let words: Vec<Zeroizing<String>> = pieces()
-        .map(|w| {
-            let w: Zeroizing<String> = Zeroizing::new(w.nfkd().collect());
-            Zeroizing::new(w.to_lowercase())
-        })
-        .collect();
+    let words: Vec<Zeroizing<String>> = phrase_pieces(raw).map(folded).collect();
     bip39::Language::ALL.iter().any(|lang| {
         let mut run = 0;
         words.iter().any(|w| {
@@ -462,9 +544,30 @@ pub(crate) fn process_purge_surface() -> String {
     }
 }
 
+/// The sentence approved for ms, with this tool's name: `PR_SET_DUMPABLE` does
+/// not hide `/proc/PID/cmdline`.
+pub(crate) const SEEN: &str = "While a command runs, every user of this machine can read its arguments \
+(`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to \
+its history. If other people have accounts here, treat the secret as seen.";
+
+/// What follows the purge steps: the person looks whether the entry is gone.
+pub(crate) fn look_after(surface: &str) -> String {
+    let mut s =
+        "Then look at your history and see that the entry is gone; do not type the secret to \
+search for it."
+            .to_string();
+    if surface != "mnemonic" {
+        s.push_str(
+            " If it is still there, run the steps again with `\\bmnemonic\\b` as the pattern: that \
+removes every line that names `mnemonic`.",
+        );
+    }
+    s
+}
+
 /// The extra purge line for an argument with a line break (ms's words): the
 /// shared `sed` recipes remove only one line of such a history entry.
-pub(crate) const LINE_BREAK: &str = "A line break was typed inside that argument: bash and zsh keep such an \
+pub(crate) const LINE_BREAK: &str = "A line break was typed inside an argument of that command: bash and zsh keep such an \
 entry on more than one history line, and the `sed` in the purge steps removes only the line that names the \
 command. In those steps, in place of the `sed`, open the file \"$HISTFILE\" in an editor, delete every line \
 of that entry, and save.";
@@ -479,6 +582,7 @@ pub(crate) fn line_broken() -> bool {
 /// The history-purge block, indented, naming `surface`.
 pub(crate) fn purge_block(surface: &str) -> String {
     let mut s = String::new();
+    s.push_str(&format!("  {SEEN}\n"));
     if line_broken() {
         s.push_str(&format!("  {LINE_BREAK}\n"));
     }
@@ -487,6 +591,7 @@ pub(crate) fn purge_block(surface: &str) -> String {
         s.push_str(l);
         s.push('\n');
     }
+    s.push_str(&format!("  {}\n", look_after(surface)));
     s
 }
 
@@ -694,6 +799,9 @@ enum WarnKind {
 /// One warning, ready to print once the call's reader is known.
 struct Warning {
     position: usize,
+    /// The last position, of a secret typed unquoted over several arguments;
+    /// otherwise `position`.
+    end: usize,
     length: usize,
     kind: WarnKind,
     /// The token is handed to the reader of its kind.
@@ -783,10 +891,13 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
         } else {
             format!("It was not taken as {reader}; the channel below names what reads it.")
         };
+        let subject = if w.end > w.position {
+            format!("arguments {} through {} look", w.position, w.end)
+        } else {
+            format!("argument {} ({}) looks", w.position, chars(w.length))
+        };
         s.push_str(&format!(
-            "warning: argument {} ({}) looks like {what}; it is now in your shell history. {ending}\n",
-            w.position,
-            chars(w.length)
+            "warning: {subject} like {what}; it is now in your shell history. {ending}\n"
         ));
         lines.push(match w.kind {
             WarnKind::Mt1 => "mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)".to_string(),
@@ -894,6 +1005,7 @@ pub(crate) fn inspect(
     root: &Command,
     flag_values: &[usize],
     admitted: bool,
+    refused: bool,
 ) -> Intake {
     let scan = scan(argv, root);
     let verb = scan.verb.clone();
@@ -1073,6 +1185,7 @@ pub(crate) fn inspect(
         }
         warnings.push(Warning {
             position: h.position,
+            end: h.position,
             length: if matches!(role, Role::Flag { id: Some(id), inline: true } if id == "input") {
                 t.split_once('=')
                     .map_or(t.as_str(), |(_, value)| value)
@@ -1084,6 +1197,29 @@ pub(crate) fn inspect(
             kind,
             taken,
         });
+    }
+    // Nothing in one argument: a secret typed unquoted is spread over
+    // neighbours. A refused call keeps the guard's own message.
+    if hits.is_empty() && !refused {
+        // The verb may be a word of a list (`address`): the run starts after it.
+        let from = if verb.is_some() { 2 } else { 1 };
+        let run = ms1_run(argv).map(|r| (r, WarnKind::Ms1)).or_else(|| {
+            (verb_s != Some("word-card"))
+                .then(|| phrase_run(argv, from, flag_values))
+                .flatten()
+                .map(|r| (r, WarnKind::Phrase))
+        });
+        if let Some(((position, end), kind)) = run {
+            if end > position {
+                warnings.push(Warning {
+                    position,
+                    end,
+                    length: 0,
+                    kind,
+                    taken: false,
+                });
+            }
+        }
     }
     // §3.3: a warned `mt1` group followed by a positional that reads as no
     // card (no md1, mk1, ms1 or mt1 prefix) may be a continuation group.

@@ -879,11 +879,15 @@ pub fn refusal_message(findings: &[Finding]) -> String {
     }
     s.push('\n');
     s.push_str("      ");
+    s.push_str(crate::argv_shape::SEEN);
+    s.push_str("\n      ");
     if crate::argv_shape::line_broken() {
         s.push_str(crate::argv_shape::LINE_BREAK);
         s.push_str("\n      ");
     }
     s.push_str(&mnemonic_io_lib::remedy::history_purge_block("mnemonic"));
+    s.push_str("\n      ");
+    s.push_str(&crate::argv_shape::look_after("mnemonic"));
     s.push_str(&format!(
         "\n      If argv is safe where you are -- a single-user air-gapped box, \
          an amnesic Tails session -- `{OVERRIDE_FLAG}` proceeds. It is greppable, \

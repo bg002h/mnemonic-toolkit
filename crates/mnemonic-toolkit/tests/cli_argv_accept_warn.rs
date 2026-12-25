@@ -88,7 +88,9 @@ fn block(warnings: &[String], channels: &[&str]) -> String {
     for c in channels {
         s.push_str(&format!("        {c}\n"));
     }
-    s.push_str("\n  TO PURGE WHAT ALREADY LEAKED");
+    s.push_str(
+        "\n  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.\n  TO PURGE WHAT ALREADY LEAKED",
+    );
     s
 }
 

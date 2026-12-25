@@ -12,7 +12,17 @@ const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon ab
                       abandon abandon about";
 
 /// The words that open the extra purge line of an argument with a line break.
-const BROKEN: &str = "A line break was typed inside that argument";
+const BROKEN: &str = "A line break was typed inside an argument of that command";
+
+/// What every warning says before the purge steps (the sentence approved for ms, with this
+/// tool's name), and after them.
+const SEEN: &str = "While a command runs, every user of this machine can read its arguments \
+                    (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has \
+                    ALREADY written the line to its history. If other people have accounts here, \
+                    treat the secret as seen.";
+const LOOK: &str = "Then look at your history and see that the entry is gone; do not type the \
+                    secret to search for it. If it is still there, run the steps again with \
+                    `\\bmnemonic\\b` as the pattern: that removes every line that names `mnemonic`.";
 
 const MS1_WARNING: &str = "looks like a secret (an ms1 share); it is now in your shell history.";
 const PHRASE_WARNING: &str =
@@ -69,6 +79,8 @@ fn warned(
     let purge = format!("sed -i '/\\b{surface}\\b/d' \"$HISTFILE\"");
     assert!(e.contains(&purge), "{what}: {e}");
     assert_eq!(e.matches("TO PURGE").count(), 1, "{what}: {e}");
+    assert_eq!(e.matches(SEEN).count(), 1, "{what}: {e}");
+    assert_eq!(e.matches(LOOK).count(), 1, "{what}: {e}");
     assert_eq!(
         e.matches(BROKEN).count(),
         usize::from(token.contains('\n')),
@@ -245,4 +257,151 @@ fn public_values_are_not_warned() {
     // Word-Card words are BIP-39 words that carry public material.
     let e = err(&run(&["word-card", "--decode", PHRASE]));
     assert!(!e.contains("looks like a secret"), "{e}");
+}
+
+/// The card in groups of four, as it is read off a plate.
+fn groups(card: &str) -> Vec<&str> {
+    (0..card.len())
+        .step_by(4)
+        .map(|i| &card[i..card.len().min(i + 4)])
+        .collect()
+}
+
+/// A secret typed without quotes is spread over neighbours: the warning names the range.
+#[test]
+fn a_secret_typed_unquoted_is_warned_by_its_range() {
+    let upper = CARD.to_uppercase();
+    let phrase: Vec<&str> = PHRASE.split_whitespace().collect();
+    let over = "--allow-argv-secret";
+    for (head, words, range, warning, exit) in [
+        (
+            vec!["inspect"],
+            groups(CARD),
+            "2 through 14",
+            MS1_WARNING,
+            2,
+        ),
+        (
+            vec!["inspect"],
+            groups(&upper),
+            "2 through 14",
+            MS1_WARNING,
+            2,
+        ),
+        (
+            vec!["bundle"],
+            groups(CARD),
+            "2 through 14",
+            MS1_WARNING,
+            64,
+        ),
+        (
+            vec!["inspect", over],
+            groups(CARD),
+            "3 through 15",
+            MS1_WARNING,
+            2,
+        ),
+        (
+            vec!["inspect", over],
+            phrase.clone(),
+            "3 through 14",
+            PHRASE_WARNING,
+            2,
+        ),
+    ] {
+        let mut args = head.clone();
+        args.extend(&words);
+        let o = run(&args);
+        let e = err(&o);
+        let want = format!(
+            "warning: arguments {range} {}",
+            warning.replacen("looks", "look", 1)
+        );
+        assert!(e.contains(&want), "{head:?} {range}: {e}");
+        assert_eq!(e.matches(SEEN).count(), 1, "{e}");
+        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+        assert!(
+            e.contains(&format!("sed -i '/\\bmnemonic {}\\b/d'", head[0])),
+            "{e}"
+        );
+        assert_eq!(o.status.code(), Some(exit), "{e}");
+        assert!(o.stdout.is_empty());
+        for piece in ["abandon abandon", "sqqq", "SQQQ", "v34v", "V34V"] {
+            assert!(!e.contains(piece), "{e}");
+        }
+    }
+    // Without the override the unquoted phrase is refused, as before, with one purge block.
+    let mut args = vec!["inspect"];
+    args.extend(&phrase);
+    let o = run(&args);
+    let e = err(&o);
+    assert_eq!(o.status.code(), Some(8), "{e}");
+    assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+    assert!(!e.contains("warning: arguments"), "{e}");
+    assert_eq!(e.matches(SEEN).count(), 1, "{e}");
+}
+
+#[test]
+fn a_run_that_is_no_secret_stays_silent() {
+    let eleven = ["abandon"; 11];
+    let split_by_a_flag = [
+        "about", "above", "absent", "absorb", "abstract", "absurd", "--json", "abuse", "access",
+        "accident", "account", "accuse", "achieve",
+    ];
+    let short = groups(&CARD[..47]);
+    for words in [
+        &eleven[..],
+        &split_by_a_flag[..],
+        &short[..],
+        &["ms1", "and", "ms1"][..],
+        &["act", "add", "age", "all", "--json", "--help"][..],
+        &["--network", "signet", "--account", "0"][..],
+    ] {
+        for verb in ["inspect", "bundle"] {
+            let mut args = vec![verb];
+            args.extend(words);
+            let e = err(&run(&args));
+            assert!(!e.contains("looks like a secret"), "{args:?}: {e}");
+            assert!(!e.contains("look like a secret"), "{args:?}: {e}");
+        }
+    }
+}
+
+#[test]
+fn a_joined_or_numbered_phrase_is_warned() {
+    for join in ["-", "_", ".", "/"] {
+        let t = PHRASE.replace(' ', join);
+        warned(
+            &["inspect", &t],
+            2,
+            &t,
+            PHRASE_WARNING,
+            "mnemonic inspect",
+            2,
+        );
+    }
+    let t = PHRASE
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, w)| format!("{} {w}", i + 1))
+        .collect::<Vec<_>>()
+        .join(" ");
+    warned(
+        &["inspect", &t],
+        2,
+        &t,
+        PHRASE_WARNING,
+        "mnemonic inspect",
+        2,
+    );
+    for t in [
+        "/home/user/wallets/family/vault/2026/12/25/backup-card.txt",
+        "2026-12-25 2027-01-01 2028-02-02 2029-03-03 2030-04-04 2031-05-05",
+        "1. 2. 3. 4. 5. 6. 7. 8. 9. 10. 11. 12. 13.",
+        "abandon-abandon-abandon-abandon-abandon-abandon-abandon-abandon-abandon-abandon-about",
+    ] {
+        let e = err(&run(&["inspect", t]));
+        assert!(!e.contains("looks like a secret"), "{t:?}: {e}");
+    }
 }
