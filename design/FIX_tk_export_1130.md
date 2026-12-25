@@ -74,7 +74,7 @@ the way to learn the fingerprint is the signer's own display, as the text says.
    `green`, `bsms`, `descriptor` (12 values).
 2. **Arms.** Both `export-wallet` arms: `run` (`--descriptor`, and `--scheme` with `--slot`) and
    `run_from_import_json` (`--from-import-json`, which passes the import arm: the remedy says `in the imported
-   wallet`). `restore --format` is not covered (S5: not in this PR; it gets the same warnings in its own small fix).
+   wallet`). `restore --format` applies these warnings to a successfully generated payload before returning it. Warnings use the descriptor remedies and go only to stderr.
 3. **When.** Only after the wallet is written: after the stdout line and its watch-only note, or after the
    `--output FILE` write. A call that refuses (any exit other than 0) prints none of them. The exit code is
    unchanged (0). Stdout and the `--output` file are byte-identical to today.

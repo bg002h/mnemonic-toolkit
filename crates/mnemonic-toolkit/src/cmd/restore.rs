@@ -1127,6 +1127,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // only row and the payload is one descriptor in / one payload out.
     let import_payload: Option<String> = if let Some(format) = args.format {
         Some(build_import_payload(
+            stderr,
             format,
             &rows[0],
             network,
@@ -4932,6 +4933,7 @@ pub(crate) fn decode_wallet_id_prefix(s: &str) -> Result<Vec<u8>, ToolkitError> 
 /// `convert::ScriptType` used for address rendering — so we use
 /// `wallet_export::script_type_from_template`, not the convert-side helper.
 fn build_import_payload(
+    stderr: &mut impl Write,
     format: CliExportFormat,
     row: &WalletRow,
     network: CliNetwork,
@@ -4976,7 +4978,7 @@ fn build_import_payload(
     // --scheme …") instead of the old restore-specific "requires a multisig
     // wallet" string — exit 1 (BadInput) either way (the upfront single-sig
     // gate at the top of `run` already rejects multisig `--scheme`).
-    crate::cmd::export_wallet::emit_payload(&inputs, format)
+    emit_restore_payload(stderr, &inputs, format)
 }
 
 /// §3 outcome for a `Tag::Tr` wallet-policy md1: which reconstruction arm,
@@ -5195,6 +5197,7 @@ fn ensure_taptree_wellformed(inner: &md_codec::tree::Node) -> Result<(), Toolkit
 /// key. (Non-NUMS real-trunk support: v0.55.3.)
 #[allow(clippy::too_many_arguments)]
 fn build_multisig_import_payload(
+    stderr: &mut impl Write,
     format: CliExportFormat,
     template: Option<CliTemplate>,
     slots: &[ResolvedSlot],
@@ -5289,7 +5292,7 @@ fn build_multisig_import_payload(
     // cosigner at the master node advises `--slot @N.path=`, which restore
     // does not take; for restore the master node is the key's real origin
     // (proven or stated), so name no flag that would change it.
-    crate::cmd::export_wallet::emit_payload(&inputs, format).map_err(|e| match e {
+    emit_restore_payload(stderr, &inputs, format).map_err(|e| match e {
         ToolkitError::BadInput(msg)
             if msg.starts_with(wallet_export::COLDCARD_EMPTY_ORIGIN_REFUSAL_PREFIX) =>
         {
@@ -7026,6 +7029,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // md1's authoritative wallet + the overridden banner, mirroring single-sig).
     let import_payload: Option<String> = match args.format {
         Some(f) => Some(build_multisig_import_payload(
+            stderr,
             f,
             template_opt,
             &slots,
@@ -7645,4 +7649,19 @@ mod candidate_list_envelope_tests {
         let j = candidate_list_envelope(&l, CliNetwork::Mainnet);
         assert_eq!(j["realized_space"], serde_json::json!("66902793897139200"));
     }
+}
+
+/// Keep restore and export warnings on stderr and out of importable payloads.
+fn emit_restore_payload(
+    stderr: &mut impl Write,
+    inputs: &EmitInputs,
+    format: CliExportFormat,
+) -> Result<String, ToolkitError> {
+    let payload = crate::cmd::export_wallet::emit_payload(inputs, format)?;
+    if format != CliExportFormat::ColdcardEdge {
+        for line in wallet_export::origin_warnings(inputs, wallet_export::OriginArm::Descriptor) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+    }
+    Ok(payload)
 }

@@ -1592,3 +1592,21 @@ fn mk1_contradicts_recorded_md1_origin() {
         );
     }
 }
+
+#[test]
+fn restore_format_warns_on_zero_fingerprint() {
+    let x = format!("@0.xpub={}", xpub_at(A, "m/48'/0'/0'/2'"));
+    let b = format!("@1.phrase={B}");
+    let md1 = minted(
+        "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
+        &[&x, "@0.fingerprint=00000000", "@0.path=m/48'/0'/0'/2'", &b],
+    );
+    let r = restore(&md1, &["--format", "descriptor"]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    assert!(
+        r.stderr.contains("has master fingerprint 00000000"),
+        "{}",
+        r.stderr
+    );
+    assert!(!r.stderr.contains("--slot"));
+}
