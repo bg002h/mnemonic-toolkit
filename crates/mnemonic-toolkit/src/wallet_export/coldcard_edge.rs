@@ -434,7 +434,6 @@ mod tests {
             template: None,
             script_type: WalletScriptType::P2trMulti,
             network: crate::network::CliNetwork::Mainnet,
-            account: 0,
             threshold: None,
             threshold_user_supplied: false,
             master_xpub_at_0: None,

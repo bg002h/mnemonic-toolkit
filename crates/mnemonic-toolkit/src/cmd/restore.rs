@@ -4974,7 +4974,6 @@ fn build_import_payload(
         template: Some(row.template),
         script_type,
         network,
-        account,
         // Single-sig: no multisig threshold.
         threshold: None,
         threshold_user_supplied: false,
@@ -5290,7 +5289,6 @@ fn build_multisig_import_payload(
         template,
         script_type,
         network,
-        account,
         threshold: k,
         threshold_user_supplied: k.is_some(),
         master_xpub_at_0: slots.first().and_then(|s| s.master_xpub),

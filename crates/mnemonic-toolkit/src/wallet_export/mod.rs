@@ -486,7 +486,6 @@ pub(crate) struct EmitInputs<'a> {
     /// Derived via `script_type_from_template` or `script_type_from_descriptor`.
     pub script_type: WalletScriptType,
     pub network: CliNetwork,
-    pub account: u32,
     /// `Some(K)` for multisig templates; `None` for singlesig.
     pub threshold: Option<u8>,
     /// `true` when the user explicitly supplied `--threshold`. Phase 2's

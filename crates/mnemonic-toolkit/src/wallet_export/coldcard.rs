@@ -469,7 +469,6 @@ mod cycle13a_h11_tests {
             template: Some(CliTemplate::WshSortedMulti),
             script_type: WalletScriptType::P2wshMulti,
             network: crate::network::CliNetwork::Mainnet,
-            account: 0,
             threshold: Some(2),
             threshold_user_supplied: true,
             master_xpub_at_0: None,

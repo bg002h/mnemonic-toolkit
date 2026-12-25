@@ -860,7 +860,6 @@ pub fn run<W: Write, E: Write>(
         template: template_opt,
         script_type,
         network: args.network,
-        account: args.account,
         threshold: threshold_opt,
         threshold_user_supplied: args.threshold.is_some(),
         wallet_name: &wallet_name_resolved,
@@ -1245,7 +1244,6 @@ fn run_from_import_json<W: Write, E: Write>(
         template: derived_template,
         script_type,
         network,
-        account: envelope.bundle.account,
         threshold,
         // envelope's bundle.multisig.threshold is authoritative when present;
         // mirrors the direct path's `threshold_user_supplied: args.threshold.is_some()`.
@@ -1354,7 +1352,6 @@ mod h10_unsorted_multi_refusal_tests {
             template,
             script_type: WalletScriptType::P2wshMulti,
             network: CliNetwork::Mainnet,
-            account: 0,
             threshold: Some(2),
             threshold_user_supplied: true,
             master_xpub_at_0: None,

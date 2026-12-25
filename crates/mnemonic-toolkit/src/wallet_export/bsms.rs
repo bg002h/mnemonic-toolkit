@@ -267,7 +267,6 @@ mod tests {
             template: None,
             script_type: WalletScriptType::P2wpkh,
             network: CliNetwork::Mainnet,
-            account: 0,
             threshold: None,
             threshold_user_supplied: false,
             master_xpub_at_0: None,
