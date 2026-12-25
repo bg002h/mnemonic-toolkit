@@ -206,6 +206,17 @@ def main() -> int:
     if not ahead and ahead_section:
         errs.append(f"{ahead_section[0]}: an {{#installer-ahead}} section, but pinned-upstream.toml declares no "
                     f"[installer-ahead]; remove the section")
+    # The transcript job installs the manual versions, even if install.sh is ahead.
+    workflow = man.parent.parent / ".github/workflows/manual-gui.yml"
+    if not workflow.is_file():
+        errs.append(f"missing workflow: {workflow}")
+    else:
+        installs = re.findall(r"(?m)^[ \t]*--tag[ \t]+(\S+)[ \t]+(\S+)", workflow.read_text())
+        for cli, package in INSTALL_PKG.items():
+            tags = [tag for tag, pkg in installs if pkg == package]
+            if tags != [manual_tag[cli]]:
+                errs.append(f"manual-gui.yml: expected one --tag {manual_tag[cli]} {package}, got {tags}")
+
     # (c) stale history entries
     for (path, line), used in history.items():
         if not used:
