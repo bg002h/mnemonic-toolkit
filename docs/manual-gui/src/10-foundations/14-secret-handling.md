@@ -96,7 +96,7 @@ last resort) its environment. In every case the secret is
 still in the GUI's memory until the on-exit zeroize sweep runs (see
 Defense 3).
 
-### The CLI's argv refusal and the GUI's `--allow-argv-secret` {#secret-argv-opt-in}
+### The CLI refuses secrets on argv and the GUI never opts in {#secret-argv-opt-in}
 
 The `mnemonic` and `ms` CLIs **refuse** a secret on the command line
 — before parsing, reading or writing anything — unless the invocation
