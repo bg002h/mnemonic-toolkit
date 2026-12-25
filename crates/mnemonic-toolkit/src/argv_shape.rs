@@ -33,7 +33,7 @@
 use clap::Command;
 use mt_cli::argv::{argv_carrier, split_flag_value, Carrier};
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Mutex;
 use zeroize::Zeroizing;
 
@@ -630,20 +630,23 @@ static SECRET_WARNED: AtomicBool = AtomicBool::new(false);
 static IN_VALUE_WARNED: AtomicBool = AtomicBool::new(false);
 /// §3.3's remedy line, set when the call holds a warned `mt1` group and a
 /// later positional that may be a continuation group.
-static REMEDY: AtomicBool = AtomicBool::new(false);
+static REMEDY: AtomicU8 = AtomicU8::new(0);
 
 /// Print §3.3's remedy line, once, after the verb's own error (the reader's
 /// parse error on `repair`, `UnknownHrp` on the other routing verbs). No
 /// value is echoed; the angle-bracket words and the `…` are literal. Every
 /// verb that reads an mt1 string is `mnemonic repair`.
 pub(crate) fn print_remedy_once() {
-    if REMEDY.swap(false, Ordering::Relaxed) {
-        let _ = writeln!(
-            std::io::stderr(),
-            "if these are groups of one string, quote them as one argument: mnemonic repair \
+    let route = match REMEDY.swap(0, Ordering::Relaxed) {
+        0 => return,
+        2 => " --mt1",
+        _ => "",
+    };
+    let _ = writeln!(
+        std::io::stderr(),
+        "if these are groups of one string, quote them as one argument: mnemonic repair{route} \
              '<group> <group> \u{2026}'"
-        );
-    }
+    );
 }
 
 /// Item 4 warned an ms1 argument: the old `secret material on argv` advisory
@@ -973,7 +976,13 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
             && crate::repair::classify_hrp_prefix(t).is_err()
     });
     REMEDY.store(
-        routing && warned_mt1_positional && continuation,
+        if !routing || !warned_mt1_positional || !continuation {
+            0
+        } else if typed_mt1 && hits.iter().any(|h| h.kind == HitKind::ElidedWithMt1) {
+            2
+        } else {
+            1
+        },
         Ordering::Relaxed,
     );
     SECRET_WARNED.store(

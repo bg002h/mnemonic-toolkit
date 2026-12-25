@@ -1010,3 +1010,15 @@ fn implicit_mt1_keeps_comments() {
         }
     }
 }
+
+#[test]
+fn typed_elided_remedy_keeps_route() {
+    let e = &elided_even()[0];
+    let (code, _, err) = binary(&["repair", "--mt1", e, "qqqqq"], "");
+    assert_ne!(code, Some(OK));
+    assert!(
+        err.contains("mnemonic repair --mt1 '<group> <group>"),
+        "{err}"
+    );
+    assert!(!err.contains(e));
+}

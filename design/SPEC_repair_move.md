@@ -474,6 +474,7 @@ no `1` may be a damaged card string (`mdqq…`), so a join can be wrong.
   warned `mt1` group, exactly this remedy line (no value echoed; the
   angle-bracket words and the `…` are literal):
   *"if these are groups of one string, quote them as one argument: mnemonic repair '<group> <group> …'"*.
+  For an elided chunk recognized under explicit `--mt1`, keep that flag after `mnemonic repair` so the example preserves the route.
   Only `repair` reads mt1, so even on other verbs this line always names `mnemonic repair`. It comes after the purge
   block (item 5).
 - On verbs that route nothing by HRP, clap's error names the stray group by
