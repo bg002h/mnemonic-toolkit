@@ -158,6 +158,7 @@ install  mk (release mk-cli-v0.23.0: mk-0.23.0-x86_64-linux-musl.tar.gz)
   [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.23.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
+note: mt may conflict with the tape utility or Windows SDK. Use /home/user/.cargo/bin/mt for mnemonic-transaction.
 install  mt (release mt-cli-v0.6.0: mt-0.6.0-x86_64-linux-musl.tar.gz)
   [dry-run] download https://github.com/bg002h/mnemonic-transaction/releases/download/mt-cli-v0.6.0/mt-0.6.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
@@ -168,8 +169,8 @@ install  me (release v0.17.0: mnemonic-engrave-v0.17.0-linux-musl-amd64.tar.gz)
   [dry-run] download https://github.com/bg002h/mnemonic-engrave/releases/download/v0.17.0/mnemonic-engrave-v0.17.0-linux-musl-amd64.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'me --version'; refuse unless it prints 'me 0.17.0'
   [dry-run] run 'me-preview --version'; refuse unless it prints 'me-preview 0.17.0'
+  [dry-run] run 'me --version'; refuse unless it prints 'me 0.17.0'
   [dry-run] install /home/user/.cargo/bin/me
   [dry-run] install /home/user/.cargo/bin/me-preview
 skip     mnemonic-gui
@@ -224,7 +225,7 @@ Commands:
   xpub-search       search for a target (xpub, descriptor, address, or passphrase) under a seed or xpub
   verify-message    verify a Bitcoin message signature (legacy P2PKH signmessage + BIP-322 segwit/taproot)
   verify-nonce      check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
-  restore           emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
+  restore           emit a watch-only restore document from a seed or --md1 (including single-sig templates); give --cosigner and seed inputs as needed
   build-descriptor  build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
   word-card         encode an mk1/md1 card as an engravable BIP-39 Word Card (+ optional RAID), or --decode one back
   help              Print this message or the help of the given subcommand(s)
@@ -496,6 +497,7 @@ $ mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slo
 warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/0'/0') for @0,@1,@2 and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.
 warning: to state this choice explicitly, run:
   mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --network mainnet --slot @0.phrase=@env:SEED0 --slot @1.phrase=@env:SEED1 --slot @2.phrase=@env:SEED2 --multisig-path-family bip87
+note: the example above uses POSIX shell quoting.
 # ms1[0] (entropy, BCH-checksummed)
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
