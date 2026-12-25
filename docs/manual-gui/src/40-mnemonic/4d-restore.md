@@ -469,8 +469,9 @@ gives the same result; any other path for it, `--scheme` included, is
 refused (exit 1). `--format coldcard` and `--format jade` refuse such a
 wallet (exit 2; their multisig file is not written for a cosigner at the master
 node) and point to `sparrow`, `bitcoin-core` or `descriptor`. The CLI takes
-`--origin` more than once in this form; the GUI's Text widget passes one
-value (FOLLOWUP `gui-restore-origin-repeating`).
+`--origin` more than once in this form. If your GUI has only one origin
+field, use the CLI for multiple origins. In a GUI with repeatable rows,
+enter one slot and path per row.
 
 ## `--expect-wallet-id` {#mnemonic-restore-expect-wallet-id}
 
