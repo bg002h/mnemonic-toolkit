@@ -565,3 +565,10 @@ fn origin_warn_zero_fp_policy_json() {
         &[w_zero_desc(zero), w_dup(zero, "[11111111/48'/0'/0'/2']")],
     );
 }
+
+#[test]
+fn origin_warn_dup_tr_odd_key_and_xonly() {
+    let odd = format!("03{GX}");
+    let d = format!("tr({NUMS},multi_a(2,{odd},{GX},{}))", kb());
+    assert_warns(&desc("descriptor", &d), &[w_dup(&odd, GX)]);
+}

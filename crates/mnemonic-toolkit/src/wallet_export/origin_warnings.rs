@@ -266,3 +266,13 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
     }
     out
 }
+
+#[test]
+fn odd_parity_and_xonly_collide_only_in_taproot() {
+    // The generator's x coordinate, as in the export-wallet descriptor fixtures.
+    let x = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    let odd = format!("03{x}").parse().unwrap();
+    let xonly = x.parse().unwrap();
+    assert!(duplicate(&odd, &xonly, true));
+    assert!(!duplicate(&odd, &xonly, false));
+}
