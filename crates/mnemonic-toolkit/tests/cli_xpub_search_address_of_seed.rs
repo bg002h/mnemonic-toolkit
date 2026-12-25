@@ -2168,8 +2168,7 @@ fn one_unplaced_mk1_cosigner_across_three_slots() {
 }
 
 /// JSON `result` and `reasons` for `match`, each reachable `unverified`
-/// reason and `no_match` (SPEC §6). `cap` needs more than 10,000 matches
-/// of one run and has no test (FOLLOWUP address-of-seed-cap-row).
+/// reason and `no_match` (SPEC §6). Unit test capped_search_reports_unverified_json covers `cap`.
 #[test]
 fn json_result_and_reasons_per_outcome() {
     let r = |o: Out| {

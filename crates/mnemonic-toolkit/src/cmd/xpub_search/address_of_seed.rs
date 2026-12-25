@@ -415,6 +415,17 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    run_with_match_limit(args, stdin, stdout, stderr, no_auto_repair, MATCH_CAP)
+}
+
+fn run_with_match_limit<R: Read, W: Write, E: Write>(
+    args: &AddressOfSeedArgs,
+    stdin: &mut R,
+    stdout: &mut W,
+    stderr: &mut E,
+    no_auto_repair: bool,
+    match_limit: usize,
+) -> Result<u8, ToolkitError> {
     check_account_window(args.min_account, args.number_of_accounts, args.max_account)?;
     check_add_paths(
         "address-of-seed",
@@ -663,7 +674,7 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     derive_accounts(&mut job.sources, &masters)?;
     drop(masters);
 
-    execute(&ctx, job, stdout, stderr)
+    execute(&ctx, job, stdout, stderr, match_limit)
 }
 
 struct Ctx<'a> {
@@ -2022,6 +2033,7 @@ fn execute<W: Write, E: Write>(
     job: Job,
     stdout: &mut W,
     stderr: &mut E,
+    match_limit: usize,
 ) -> Result<u8, ToolkitError> {
     let threads = search_threads();
     let steps = cached_steps(ctx, &job.templates);
@@ -2109,7 +2121,7 @@ fn execute<W: Write, E: Write>(
             ctx.target_map,
             a,
             threads,
-            MATCH_CAP,
+            match_limit,
             progress.then_some(Duration::from_secs(10)),
             &mut prog,
         );
@@ -3511,4 +3523,52 @@ fn nonstandard_note(template: &str, path: &DerivationPath, script_type: &str) ->
     Some(format!(
         "{script_type} at a BIP-{num} path is not what BIP-{num} describes"
     ))
+}
+
+#[test]
+fn capped_search_reports_unverified_json() {
+    use clap::Parser;
+    #[derive(Parser)]
+    struct Cli {
+        #[command(flatten)]
+        args: AddressOfSeedArgs,
+    }
+    // Existing S1 and S2 vectors: BIP84 receive and change at index zero.
+    let args = Cli::try_parse_from([
+        "search",
+        "--phrase-stdin",
+        "--network",
+        "mainnet",
+        "--gap-limit",
+        "1",
+        "--json",
+        "--target-address",
+        "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+        "--target-address",
+        "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el",
+    ])
+    .unwrap()
+    .args;
+    for limit in [1, 2] {
+        let mut seed=&b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n"[..];
+        let mut out = vec![];
+        let status = run_with_match_limit(&args, &mut seed, &mut out, &mut vec![], false, limit)
+            .unwrap_or_else(|e| e.exit_code());
+        let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(json["searched"]["matches_total"], 2);
+        assert_eq!(json["searched"]["matches_kept"], limit);
+        assert_eq!(status, if limit == 1 { 4 } else { 0 });
+        assert_eq!(
+            json["result"],
+            if limit == 1 { "unverified" } else { "match" }
+        );
+        assert_eq!(
+            json["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r == "cap"),
+            limit == 1
+        );
+    }
 }
