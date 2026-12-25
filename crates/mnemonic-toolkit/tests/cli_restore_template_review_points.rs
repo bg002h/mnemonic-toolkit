@@ -150,8 +150,7 @@ fn own_slot_without_a_path_takes_none_from_another_slot() {
         &restore(MIXED_OWN_PATHLESS, "mainnet", &b),
         2,
         "--md1 carries no path for @0, while other slots carry one. Restore does not take \
-         another slot's path for your key: give --origin (or --account), or check that this is \
-         the right card.",
+         another slot's path for your key: give --origin. With --account 0 the standard path would be m/48'/0'/0'/2'.",
     );
     for extra in [["--account", "0"], ["--origin", P0]] {
         assert_wallet(

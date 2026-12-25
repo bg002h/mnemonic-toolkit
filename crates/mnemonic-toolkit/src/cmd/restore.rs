@@ -3493,10 +3493,17 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 vec![o.clone()]
             } else if let Some(i) = pathless_own {
                 if !ctx.accounts_typed {
+                    let example = standard_at(0)
+                        .map(|p| {
+                            format!(
+                                " With --account 0 the standard path would be {}.",
+                                origin_text(&p)
+                            )
+                        })
+                        .unwrap_or_default();
                     return Err(bad(format!(
                         "--md1 carries no path for @{i}, while other slots carry one. Restore \
-                         does not take another slot's path for your key: give --origin (or \
-                         --account), or check that this is the right card."
+                         does not take another slot's path for your key: give --origin.{example} Check that this is the right card."
                     )));
                 }
                 for &acct in own_accounts {
@@ -6663,6 +6670,10 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             let mk1_origin = p.mk1_origin.clone();
             let supplied65 = p.key65;
             if supplied65 != c.key65 {
+                let mut matches = cosigners.iter().filter(|other| other.key65 == supplied65);
+                if let (Some(other), None) = (matches.next(), matches.next()) {
+                    writeln!(stderr, "note: md1 numbers keys by first occurrence. The key given for @{n} matches @{}. Check its origin before using --cosigner @{}=<key>.", other.idx, other.idx).map_err(ToolkitError::Io)?;
+                }
                 supplied_headers.insert(*n, SuppliedHeader::NotTheKey);
                 mismatch = Some((
                     "cosigner-key",
