@@ -90,7 +90,7 @@ pub struct RepairArgs {
     /// created 0600. With --ms1, stdout carries no report and no repaired ms1,
     /// and --json prints only public fields (as `ms repair --out`); with --mt1,
     /// nothing goes to stdout. Only with --ms1 or --mt1. A corrected string that
-    /// is not a card, or a candidate that is not confirmed, is not written (ms1
+    /// is not a card or share, or a candidate that is not confirmed, is not written (ms1
     /// only; with --mt1 the file is written as `mt repair` writes it).
     #[arg(long, value_name = "FILE")]
     pub out: Option<std::path::PathBuf>,

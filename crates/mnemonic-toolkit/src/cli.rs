@@ -196,7 +196,7 @@ enum Command {
     VerifyMessage(cmd::verify_message::VerifyMessageArgs),
     /// check a signing device's nonces against RFC 6979 / BIP 340 with a test seed and the PSBT it signed
     VerifyNonce(cmd::verify_nonce::VerifyNonceArgs),
-    /// emit a watch-only restore document (single-sig, or multisig with --md1) from a seed + optional passphrase
+    /// emit a watch-only restore document from a seed or --md1 (including single-sig templates); give --cosigner and seed inputs as needed
     Restore(cmd::restore::RestoreArgs),
     /// build a validated wsh(...) descriptor + BIP-388 policy from a JSON policy-tree spec
     BuildDescriptor(cmd::build_descriptor::BuildDescriptorArgs),

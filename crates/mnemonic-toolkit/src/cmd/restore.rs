@@ -11,8 +11,8 @@
 //! (`feedback_no_signing_read_only_derivation_boundary`). Derivation uses a
 //! verification-only secp context and NEVER touches `account_xpriv`.
 //!
-//! Multisig restore (`--md1` + `--cosigner`, SPEC §11) shipped in v0.44.0
-//! (`restore-multisig-cosigner-scope`); see `run_multisig`.
+//! A keyed `--md1` can be read without a seed or `--cosigner`. Template
+//! completion also supports single-sig. Supply missing keys as required.
 
 use std::io::{Read, Write};
 use std::str::FromStr;
