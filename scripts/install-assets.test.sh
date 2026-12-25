@@ -97,7 +97,12 @@ for p in $PLATFORMS; do
         for s in $SUMS_FILES; do
             key=$(echo "$base/$s" | tr '/:' '__')
             if [ ! -e "$T/$key" ] && [ ! -e "$T/$key.404" ]; then
-                curl -fsSL --proto '=https' -o "$T/$key" "$base/$s" 2>/dev/null || { rm -f "$T/$key"; : > "$T/$key.404"; }
+                # Share successful manifests and definitive misses across platforms.
+                # A timeout or a server error must leave the next platform free to retry.
+                if ! status=$(curl --retry 3 -fsSL --proto '=https' -w '%{http_code}' -o "$T/$key" "$base/$s" 2>/dev/null); then
+                    rm -f "$T/$key"
+                    if [ "$status" = 404 ]; then : > "$T/$key.404"; fi
+                fi
             fi
             [ -e "$T/$key" ] || continue
             if awk -v a="$asset" '$2 == a || $2 == "*" a { f = 1 } END { exit !f }' "$T/$key"; then
