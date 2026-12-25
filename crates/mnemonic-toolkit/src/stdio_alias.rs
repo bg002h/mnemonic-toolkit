@@ -221,6 +221,31 @@ pub(crate) fn replace_notice<W: Write>(
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn same_file_can_use_the_open_descriptor_when_stat_fails() {
+        use std::os::{fd::AsRawFd, unix::fs::symlink};
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("original");
+        let file = fs::File::create(&original).unwrap();
+        // The kernel follows 40 links. The last /proc magic link would
+        // be number 41, but the alias walker can read its fd directly.
+        let mut input = std::path::PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd()));
+        for n in 0..40 {
+            let link = dir.path().join(n.to_string());
+            symlink(input, &link).unwrap();
+            input = link;
+        }
+        assert_eq!(
+            fs::metadata(&input).unwrap_err().raw_os_error(),
+            Some(libc::ELOOP)
+        );
+        assert!(same_file(&original, &input));
+        let other = dir.path().join("other");
+        fs::File::create(&other).unwrap();
+        assert!(!same_file(&other, &input));
+    }
+
     #[test]
     fn shell_word_forms() {
         let w = |s: &str| shell_word(Path::new(s), "--json-out");
