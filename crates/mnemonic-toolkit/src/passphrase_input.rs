@@ -443,7 +443,7 @@ const MOST: usize = 100;
 
 /// What takes `pass` out of the 1 to [`MOST`] printable ASCII characters. The
 /// character is not shown (it is part of the secret), only its place.
-fn over_limit(pass: &str) -> Option<String> {
+pub(crate) fn over_limit(pass: &str) -> Option<String> {
     let bad = (1..)
         .zip(pass.chars())
         .find(|(_, c)| !matches!(c, ' '..='~'));
@@ -480,7 +480,9 @@ pub(crate) fn refuse_unfit(
             "the passphrase from {} {fault}, so it was not used. A command that makes something \
              takes a passphrase of 1 to {MOST} printable ASCII characters: letters, digits, \
              punctuation and spaces. The commands that read what was made with another one still \
-             take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.",
+             take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`. None of \
+             them gives a private key, a BIP-85 child or a silent-payment address: if you made one \
+             of those with this passphrase, the release 0.113.1 of mnemonic makes it again.",
             o.from
         )));
     }

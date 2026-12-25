@@ -273,7 +273,7 @@ recomposing a **keyless single-sig template** bundle
 ([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template));
 overrides the canonical `m/<purpose>'/<coin>'/<account>'` default,
 mirroring [`restore --origin`](#mnemonic-restore-origin). Only
-meaningful for a keyless single-sig template bundle; ignored otherwise.
+for a keyless template bundle; refused otherwise (exit 2).
 
 The GUI renders this as a Text widget; no `?` help-icon.
 
@@ -297,8 +297,8 @@ n≥2). Same grammar + semantics as
 `entropy=` / `seedqr=`; `@env:VAR` or stdin on the command line, and
 in a GUI field `@env:VAR` only — see
 [Secret channels](#secret-channels-typed-sentinels)). REQUIRED to complete a
-multisig template; ignored for a single-sig template or a keyed
-wallet-policy bundle. The own key is derived at `--account` (a single
+multisig template; refused (exit 2 beside keys) for a single-sig template or a
+bundle that has its keys, which it would not check. The own key is derived at `--account` (a single
 own account for verify) honoring `--origin`. Distinct from
 [`--ms1`](#mnemonic-verify-bundle-ms1) (the engraved cards the binding
 check validates).

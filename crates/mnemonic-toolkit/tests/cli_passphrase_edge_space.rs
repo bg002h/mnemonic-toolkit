@@ -59,7 +59,7 @@ fn refused(row: &str, o: &Output, source: &str, tail: &str) {
 /// place, a visible character by its place alone.
 const LIMIT: &str = ", so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. ";
 const STILL: &str =
-    "still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.";
+    "still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`. None of them gives a private key, a BIP-85 child or a silent-payment address: if you made one of those with this passphrase, the release 0.113.1 of mnemonic makes it again.";
 
 fn over_limit(row: &str, o: &Output, source: &str, what: &str) {
     refused(row, o, source, &format!("{what}{LIMIT}"));

@@ -63,7 +63,7 @@ const PATH_REMEDY: &str = "If the path is wrong, look it up where the key was ex
 /// `m/84h/1h/0h/0/0`); `None` for every other path. A shell takes the `'` marks
 /// out of a path that is typed without quotes, and what is left reads as a good
 /// path of keys that no wallet watches.
-fn mark_lost(path: &DerivationPath) -> Option<(usize, u32, String)> {
+pub(crate) fn mark_lost(path: &DerivationPath) -> Option<(usize, u32, String)> {
     let steps = path.as_ref();
     let (ChildNumber::Normal { index: purpose } | ChildNumber::Hardened { index: purpose }) =
         steps.first()?;

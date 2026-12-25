@@ -627,6 +627,9 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
         fps: &fps,
         passphrase_ref,
         passphrase_supplied: !passphrase.is_empty(),
+        passphrase_over_limit: crate::passphrase_input::over_limit(&passphrase).is_some()
+            && !passphrase.is_empty(),
+        passphrase_edge: passphrase.starts_with(' ') || passphrase.ends_with(' '),
     };
 
     let mut job = if let Some(text) = descriptor_text {
@@ -667,6 +670,10 @@ struct Ctx<'a> {
     fps: &'a [Fingerprint],
     passphrase_ref: Option<SecretRef>,
     passphrase_supplied: bool,
+    /// `bundle` refuses this passphrase, and no flag lifts that.
+    passphrase_over_limit: bool,
+    /// `bundle` takes this passphrase with `--passphrase-exact` alone.
+    passphrase_edge: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -2540,7 +2547,16 @@ impl Analysis<'_> {
                 wj.twin_of = fi.and_then(|f| pos_of_found.get(&f).copied());
             }
             if let Some(why) = wj.bundle_command_unavailable {
-                reasons.insert(if why == "path_unrecordable" { 3 } else { 4 });
+                match why {
+                    "path_unrecordable" => {
+                        reasons.insert(3);
+                    }
+                    // The wallet is certain; only the card cannot be made.
+                    "passphrase_limit" => {}
+                    _ => {
+                        reasons.insert(4);
+                    }
+                }
             }
             if wj.slots.iter().any(|s| !s.origin_known) {
                 reasons.insert(4);
@@ -2932,6 +2948,23 @@ impl Analysis<'_> {
         if let Some(r) = pp_ref {
             argv.push("--passphrase".into());
             argv.push(r);
+            if ctx.passphrase_edge {
+                argv.push("--passphrase-exact".into());
+            }
+        }
+        let exact_path = assign.iter().any(|(src, path)| {
+            let s = &job.sources[*src];
+            let p = match &s.cosigner {
+                Some(c) if s.seed.is_none() => c.path.as_ref(),
+                _ => Some(&s.paths[*path].path),
+            };
+            p.is_some_and(|p| crate::key_claims::mark_lost(p).is_some())
+        });
+        if exact_path {
+            argv.push("--path-exact".into());
+        }
+        if ctx.passphrase_over_limit && !seeds_used.is_empty() && unavailable.is_none() {
+            unavailable = Some("passphrase_limit");
         }
         let (quoted, redacted) = crate::cmd::bundle::redact_and_quote(&argv, &[], None);
         debug_assert!(!redacted, "the bundle argv is built from references only");
@@ -3134,6 +3167,15 @@ impl Analysis<'_> {
                         } else {
                             "md1 cannot record a path step above 536870911"
                         }
+                    )
+                    .map_err(io)?;
+                }
+                (None, Some("passphrase_limit")) => {
+                    writeln!(
+                        out,
+                        "  no card can be made for this wallet: `bundle` takes a passphrase of 1 to \
+                         100 printable ASCII characters. `restore` opens the wallet with the seed \
+                         and this passphrase"
                     )
                     .map_err(io)?;
                 }

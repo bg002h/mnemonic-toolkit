@@ -1321,6 +1321,88 @@ fn check_printed(v: &Value, envs: &[(&str, &str)], stdin: Option<&str>) -> usize
     ran
 }
 
+/// `bundle` refuses an edge space, a purpose without its mark and a passphrase
+/// outside the limit: the command says so with its flags, or is not printed.
+#[test]
+fn printed_command_is_one_that_bundle_takes() {
+    let first = |pass: &str, path: &str| {
+        use bitcoin::bip32::{DerivationPath, Xpriv};
+        let seed = bip39::Mnemonic::parse(A).unwrap().to_seed(pass);
+        let secp = Secp256k1::new();
+        let key = Xpriv::new_master(bitcoin::Network::Bitcoin, &seed)
+            .unwrap()
+            .derive_priv(&secp, &DerivationPath::from_str(path).unwrap())
+            .unwrap();
+        let key = bitcoin::CompressedPublicKey(key.private_key.public_key(&secp));
+        bitcoin::Address::p2wpkh(&key, bitcoin::Network::Bitcoin).to_string()
+    };
+    let long = "a".repeat(101);
+    for (pass, flag) in [
+        ("edge ", Some("--passphrase-exact")),
+        ("caf\u{e9}", None),
+        (&long, None),
+    ] {
+        let mut env = envs();
+        env.push(("PP", pass));
+        let target = first(pass, "m/84h/0h/0h/0/0");
+        let args = [
+            "--phrase",
+            "@env:SEED_A",
+            "--target-address",
+            &target,
+            "--passphrase",
+            "@env:PP",
+        ];
+        let o = run_with(&[&args[..], &["--json"]].concat(), &env, None);
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        let v = o.json();
+        let w = found(&v);
+        match flag {
+            Some(flag) => {
+                assert!(w["bundle_command"].as_str().unwrap().contains(flag));
+                assert_eq!(check_printed(&v, &env, None), 1);
+            }
+            None => {
+                assert_eq!(w["bundle_command"], Value::Null);
+                assert_eq!(w["bundle_command_unavailable"], "passphrase_limit");
+                let text = run_with(&args, &env, None).stdout;
+                assert!(!text.contains("mnemonic bundle"), "{text}");
+                assert!(text.contains("`restore` opens the wallet"), "{text}");
+            }
+        }
+    }
+    let target = first("", "m/84/0/0/0/0");
+    let o = run_a(&[
+        "--target-address",
+        &target,
+        "--add-path",
+        "m/84/0/0",
+        "--json",
+    ]);
+    let v = o.json();
+    assert!(found(&v)["bundle_command"]
+        .as_str()
+        .unwrap()
+        .contains("--path-exact"));
+    assert_eq!(check_printed(&v, &envs(), None), 1);
+
+    // A mark lost later in the path: `bundle` refuses it too.
+    let target = first("", "m/84h/0h/0/0/0");
+    let o = run_a(&[
+        "--target-address",
+        &target,
+        "--add-path",
+        "m/84'/0'/0",
+        "--json",
+    ]);
+    let v = o.json();
+    assert!(found(&v)["bundle_command"]
+        .as_str()
+        .unwrap()
+        .contains("--path-exact"));
+    assert_eq!(check_printed(&v, &envs(), None), 1);
+}
+
 #[test]
 fn printed_command_runs_single_sig_and_multisig() {
     let o = run_a(&["--target-address", S1, "--json"]);

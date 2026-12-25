@@ -222,3 +222,112 @@ fn a_watch_only_bundle_does_not_say_passphrase_used() {
         assert_eq!(format!("{out}{err}").contains(USED), used, "{out}{err}");
     }
 }
+
+/// Flags that complete a template card, or that only `--scheme` reads, were passed
+/// over beside keys, and the answer was still `result: ok`.
+#[test]
+fn verify_bundle_refuses_what_it_would_not_check_beside_keys() {
+    let concrete = descriptor();
+    let at_n = "wpkh(@0/<0;1>/*)".to_string();
+    let key = format!("@0.xpub={ACCOUNT}");
+    let slot = [
+        "--slot",
+        &key,
+        "--slot",
+        "@0.fingerprint=73c5da0a",
+        "--slot",
+        "@0.path=m/84h/1h/0h",
+    ];
+    let (code, card, err) = run(&[
+        "bundle",
+        "--network",
+        "signet",
+        "--descriptor",
+        &concrete,
+        "--json",
+    ]);
+    assert_eq!(code, 0, "{err}");
+    let cards = md1_mk1(&card);
+    let modes: [Vec<&str>; 3] = [
+        vec!["--descriptor", &concrete],
+        [&["--descriptor", &at_n][..], &slot].concat(),
+        [&["--scheme", "bip84"][..], &slot].concat(),
+    ];
+    for (i, mode) in modes.iter().enumerate() {
+        let mut base = vec!["verify-bundle", "--network", "signet"];
+        base.extend(mode);
+        base.extend(cards.iter().map(String::as_str));
+        let (_, out, err) = run(&base);
+        assert!(out.contains("result: ok"), "{base:?}: {out}{err}");
+        let with = |extra: &[&'static str]| [base.clone(), extra.to_vec()].concat();
+        for extra in [
+            &["--from", "phrase=@env:OTHER"][..],
+            &["--cosigner", ACCOUNT],
+            &["--origin", "m/84h/1h/7h"],
+        ] {
+            refused(&with(extra), 2, &[extra[0], "completes a template card"]);
+        }
+        if i < 2 {
+            refused(&with(&["--account", "5"]), 2, &["--account != 0"]);
+            refused(
+                &with(&["--threshold", "1"]),
+                64,
+                &["--threshold is meaningful"],
+            );
+            refused(
+                &with(&["--multisig-path-family", "bip87"]),
+                64,
+                &["--multisig-path-family is meaningful"],
+            );
+        }
+    }
+}
+
+/// The two other wallets that state their own keys, threshold and paths.
+#[test]
+fn export_wallet_refuses_what_only_a_scheme_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("env.json");
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "import-wallet",
+            "--network",
+            "signet",
+            "--format",
+            "descriptor",
+            "--json",
+            "--blob",
+            "-",
+        ])
+        .write_stdin(descriptor())
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    std::fs::write(&file, &o.stdout).unwrap();
+    let concrete = descriptor();
+    for source in [
+        ["--from-import-json", file.to_str().unwrap()],
+        ["--descriptor", &concrete],
+    ] {
+        let base = [
+            &[
+                "export-wallet",
+                "--network",
+                "signet",
+                "--format",
+                "descriptor",
+            ][..],
+            &source,
+        ]
+        .concat();
+        assert_eq!(run(&base).0, 0, "{base:?}");
+        for flag in [["--threshold", "1"], ["--multisig-path-family", "bip87"]] {
+            let args = [&base[..], &flag].concat();
+            refused(&args, 64, &[flag[0], "meaningful only with --scheme"]);
+        }
+        let slot = format!("@0.xpub={ACCOUNT}");
+        let args = [&base[..], &["--slot", &slot]].concat();
+        refused(&args, 2, &["holds its own keys", "--slot @0.xpub="]);
+    }
+}

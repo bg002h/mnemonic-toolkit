@@ -612,7 +612,7 @@ mod linux_rows {
             // The 1 is `grep -c`, which found no share.
             1,
             "rc=8\n0\n",
-            "error: the passphrase from environment variable P2 holds a character that is not ASCII at character 3, so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. The commands that read what was made with another one still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`.\n",
+            "error: the passphrase from environment variable P2 holds a character that is not ASCII at character 3, so it was not used. A command that makes something takes a passphrase of 1 to 100 printable ASCII characters: letters, digits, punctuation and spaces. The commands that read what was made with another one still take it: `restore`, `verify-bundle`, `slip39 combine` and `xpub-search`. None of them gives a private key, a BIP-85 child or a silent-payment address: if you made one of those with this passphrase, the release 0.113.1 of mnemonic makes it again.\n",
         );
     }
 

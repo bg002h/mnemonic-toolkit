@@ -84,8 +84,8 @@ pub struct VerifyBundleArgs {
     /// a keyless single-sig TEMPLATE bundle (`bundle --md1-form=template`).
     /// Overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
     /// default with an arbitrary BIP-32 path (e.g. `m/84'/0'/7'`), mirroring
-    /// `restore --origin`. Only meaningful for a keyless single-sig template
-    /// bundle; the supplied origin is included in the wallet-ID comparison.
+    /// `restore --origin`. Only for a keyless template bundle, refused
+    /// otherwise; the supplied origin is included in the wallet-ID comparison.
     #[arg(long = "origin")]
     pub origin: Option<String>,
 
@@ -127,8 +127,8 @@ pub struct VerifyBundleArgs {
     /// (or general policy) TEMPLATE bundle (`bundle --md1-form=template`, n≥2).
     /// Same grammar and semantics as `restore --from` (an `ms1=`, `phrase=`,
     /// `entropy=` or `seedqr=` source; `@env:VAR` or stdin supported). REQUIRED to
-    /// complete a multisig template (the template carries no keys); ignored for a
-    /// single-sig template or keyed wallet-policy bundle. The own key is derived
+    /// complete a multisig template (the template carries no keys); refused for a
+    /// single-sig template or a bundle that has its keys. The own key is derived
     /// at `--account` (a single own account for verify; multi-own-account
     /// completion is restore-only this cycle) honoring `--origin`.
     #[arg(long = "from")]
@@ -139,7 +139,7 @@ pub struct VerifyBundleArgs {
     /// grammar + semantics as `restore --cosigner`: the bare form is search-
     /// placed; `@N=<mk1|xpub>` assigns it explicitly. The mk1 carries each
     /// cosigner's origin. Only meaningful with `--from` + a keyless multisig
-    /// template; ignored otherwise. (Distinct from `--mk1`, which supplies the
+    /// template; refused otherwise. (Distinct from `--mk1`, which supplies the
     /// engraved template STUB cards the binding check validates.)
     #[arg(long = "cosigner")]
     pub cosigner: Vec<String>,
@@ -816,6 +816,23 @@ pub fn run<W: Write, E: Write>(
 
     // v0.3 descriptor-mode dispatch (escapes before template_unchecked).
     let descriptor_mode = args.descriptor.is_some() || args.descriptor_file.is_some();
+    if md1_decode_error.is_none() {
+        refuse_completion_flags(args)?;
+    }
+    if descriptor_mode && args.threshold.is_some() {
+        return Err(ToolkitError::ModeViolation {
+            mode: "descriptor",
+            flag: "--threshold",
+            message: mode_text::DESCRIPTOR_WITH_THRESHOLD,
+        });
+    }
+    if descriptor_mode && args.multisig_path_family.is_some() {
+        return Err(ToolkitError::ModeViolation {
+            mode: "descriptor",
+            flag: "--multisig-path-family",
+            message: mode_text::DESCRIPTOR_WITH_PATH_FAMILY,
+        });
+    }
     if descriptor_mode && args.template.is_some() {
         return Err(ToolkitError::ModeViolation {
             mode: "descriptor",
@@ -1400,6 +1417,36 @@ fn verify_singlesig_template<W: Write, E: Write>(
 
     emit_tx_v(tx_v, args, stderr);
     Ok(verdict_exit_code(&checks, false))
+}
+
+/// `--from`, `--cosigner` and `--origin` complete a card without keys. Beside a
+/// card, a descriptor or a scheme that has its keys nothing reads them, and
+/// "result: ok" would seem to speak for them too.
+fn refuse_completion_flags(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
+    let given = [
+        ("--from", args.from.is_some()),
+        ("--cosigner", !args.cosigner.is_empty()),
+        ("--origin", args.origin.is_some()),
+    ];
+    let Some((flag, _)) = given.iter().find(|(_, set)| *set) else {
+        return Ok(());
+    };
+    let instead = match *flag {
+        "--from" => {
+            " To check a seed: with --scheme or an @N descriptor give --slot @N.phrase=; with a \
+             descriptor that holds its keys give all the cards one by one, with --ms1, --mk1 and \
+             --md1 (not --bundle-json)."
+        }
+        "--cosigner" => {
+            " To check a cosigner's key card, give all the cards one by one, with --mk1 and --md1 \
+             (not --bundle-json)."
+        }
+        _ => "",
+    };
+    Err(ToolkitError::BadInput(format!(
+        "{flag} completes a template card, one without keys; nothing here is one, so {flag} would \
+         not be checked. Remove {flag}.{instead}"
+    )))
 }
 
 /// #28 phase 2 — verify + recompose a keyless MULTISIG / general TEMPLATE bundle.
@@ -2188,6 +2235,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
         };
         if classify_descriptor_form(&descriptor_str)? == DescriptorForm::Concrete {
             crate::wallet_import::pipeline::refuse_slot_beside_keys(&args.slot)?;
+            crate::wallet_import::pipeline::refuse_account_beside_keys(args.account)?;
             let body_no_csum = crate::wallet_import::json_envelope::descriptor_body_no_csum(
                 &descriptor_str,
                 "--descriptor",
@@ -2234,6 +2282,14 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
     let canonicity_probe = parse_descriptor(&descriptor_str, &[], &[])?;
     let is_non_canonical =
         md_codec::canonical_origin::canonical_origin(&canonicity_probe.tree).is_none();
+    // As `bundle`: only a shape with no canonical origin takes `--account`.
+    if !is_non_canonical && args.account != 0 {
+        return Err(ToolkitError::ModeInputViolation {
+            mode: "descriptor",
+            flag: "--account",
+            message: crate::cmd::bundle::mode_text::DESCRIPTOR_WITH_NONZERO_ACCOUNT,
+        });
+    }
 
     // Wave-4 L1: gate + default-inference + per-slot path-override + F4 collapse
     // now run in the SHARED `bind_descriptor_mode_paths` (the same fn bundle's
