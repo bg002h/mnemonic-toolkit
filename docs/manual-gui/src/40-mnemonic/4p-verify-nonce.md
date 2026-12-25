@@ -63,7 +63,7 @@ The test seed, in the same forms as `restore`: `phrase=`, `entropy=`,
 `ms1=` or `seedqr=`. In a GUI field type the value (the field shows
 what you type, the value is never saved and goes to `mnemonic` over a private
 channel on Linux) or `@env:VAR`, read by the GUI; `-` is refused (the
-GUI has no stdin to forward). On the command line `-` reads stdin and a
+GUI has no stdin of its own to forward). On the command line `-` reads stdin and a
 literal secret on argv is refused (exit 8).
 
 ## `--input` {#mnemonic-verify-nonce-input}

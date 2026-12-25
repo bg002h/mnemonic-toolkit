@@ -23,10 +23,10 @@ its own CLI (`ms`, `mk`, `md`).
 
 ## m-format constellation
 
-The umbrella term for the four crates + four CLIs of this
-project: the seed-card codec (`ms`), the xpub-card codec (`mk`),
-the wallet-policy-card codec (`md`), and the integration toolkit
-(`mnemonic`). Each card encodes one role of a complete wallet
+The GUI covers seven command-line tools. Alongside the seed (`ms`),
+key (`mk`) and policy (`md`) tools and the toolkit (`mnemonic`), it
+includes transactions (`mt`), engraving (`me`) and Refugium (`mr`).
+Each card encodes one role of a complete wallet
 backup; the codecs share a common alphabet, error-correction
 discipline, and engravability constraint.
 
@@ -67,7 +67,7 @@ The Rust type at `mnemonic-gui/src/schema/mod.rs::SubcommandSchema`
 that describes one subcommand's form shape: the human-name shown
 in the subcommand selector ComboBox, the list of FlagSchemas, the
 positional-args, the `allows_slots` boolean, and the optional
-`conditional` function. The four `schema/{mnemonic,md,ms,mk}.rs`
+`conditional` function. The seven `schema/{mnemonic,md,ms,mk,mt,me,mr}.rs`
 modules each ship a `const SCHEMA: Schema` containing one
 `SubcommandSchema` per supported subcommand.
 
@@ -161,9 +161,8 @@ cards.
 
 The GUI application this manual documents. Source at
 `https://github.com/bg002h/mnemonic-gui`. Spawns subprocesses for
-the four sibling CLIs; ships its own schema modules
-(`schema/{mnemonic,md,ms,mk}.rs`) that describe each CLI tab.
-v0.3.0 is the version this manual is pinned against.
+the seven CLIs; ships its own schema modules
+(`schema/{mnemonic,md,ms,mk,mt,me,mr}.rs`) that describe each CLI tab.
 
 ## Wayland\index{Wayland}
 

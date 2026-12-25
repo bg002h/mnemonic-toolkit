@@ -42,6 +42,9 @@ every `mr` form; it is saved between runs and always stands in the command.
 
 ## No typed seeds {#mr-no-typed-seeds}
 
+Where CLI help mentions `--seeds` and a seat letter, use `--seeds-file`
+and the seed number in the GUI.
+
 The step-1 forms take cards, ids, keys and records. A run that types a seed or a passphrase (`--seeds`, `--passphrase-stdin`, the refused `--passphrase`, and on `mr verify` the parentage form's `--hot-record`, `--hot-key`, `--hot-parent-fp` and `--hot-parent-passphrase`) is a command-line task: those flags are not on the forms. Seeds and passphrases that live in files you pick are supported:
 
 - `--seeds-file` is a **Browse…** path row (an open-file dialog), repeating, one `--seeds-file PATH` per row, in row order.
