@@ -1075,6 +1075,7 @@ if selected me; then
     echo "      each chunk of a split card as a separate card, so do not load new mr1 cards on it."
 fi
 
+check_mt_path=""
 for name in $ALL; do
     if ! selected "$name"; then
         printf 'skip     %s\n' "$name"
@@ -1087,6 +1088,10 @@ for name in $ALL; do
     bin=$(field "$info" 4)
     features=$(field "$info" 5)
     asset=$(plan_for "$name")
+    if [ "$name" = mt ]; then
+        echo "note: mt may conflict with the tape utility or Windows SDK. Use $BIN_DIR/$bin$EXE for mnemonic-transaction." >&2
+        check_mt_path=yes
+    fi
 
     if [ -n "$asset" ]; then
         base="$url/releases/download/$tag"
@@ -1190,6 +1195,12 @@ for name in $ALL; do
     fi
 done
 
+if [ -n "${check_mt_path:-}" ] && [ -z "$DRY_RUN" ]; then
+    resolved_mt=$(command -v "mt$EXE" || true)
+    if [ "$resolved_mt" != "$BIN_DIR/mt$EXE" ]; then
+        echo "warning: PATH lookup for mt$EXE returned ${resolved_mt:-nothing}. Check $BIN_DIR/mt$EXE directly." >&2
+    fi
+fi
 echo
 if [ "$failed_count" -gt 0 ]; then
     echo "$installed_count installed, $failed_count failed." >&2
