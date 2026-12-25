@@ -469,7 +469,10 @@ mod tests {
             if std::env::var_os(CHILD).is_none() {
                 let output = std::process::Command::new(std::env::current_exe().unwrap())
                     .env(CHILD, "1")
-                    .args(["candidate_paths_full_hardened_window_is_lazy", "--nocapture"])
+                    .args([
+                        "candidate_paths_full_hardened_window_is_lazy",
+                        "--nocapture",
+                    ])
                     .output()
                     .unwrap();
                 assert!(
