@@ -2814,10 +2814,6 @@ fn account_of(path: &DerivationPath) -> Option<u32> {
     }
 }
 
-/// Where the keys of `assignment` sit under the declared paths. A key that
-/// records a path fits only a slot that declares that path. With `reorder` (a
-/// sorted wallet searched by address, where the order does not change the
-/// script) the keys are moved to fitting slots; otherwise the order given must
 /// Seat `assignment` in the template's slots: a key sits only at a slot that
 /// declares its path, or that declares none. On a card where other slots
 /// declare paths, your own key sits at a slot with none only when a flag named

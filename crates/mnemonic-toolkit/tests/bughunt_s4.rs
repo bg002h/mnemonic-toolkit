@@ -48,9 +48,8 @@ fn xpub_at(phrase: &str, path: &str) -> Xpub {
 
 // ---------------------------------------------------------------------------
 // #15 bip85 dice: a huge `--length` aborts the process (SIGABRT) instead of a
-// clean refusal. Run under `ulimit -v` so the failed allocation is deterministic
-// on any box (on a large-memory box the unbounded request can otherwise succeed
-// and the command spins for billions of rolls; both are the missing cap).
+// clean refusal. The length cap now rejects this before allocation. Keep the
+// memory limit as a backstop in case that guard regresses.
 // Correct: a clean refusal (exit 2, exact stderr), no signal.
 // ---------------------------------------------------------------------------
 #[test]

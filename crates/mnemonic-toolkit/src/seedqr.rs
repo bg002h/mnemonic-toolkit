@@ -4,10 +4,10 @@
 //! encoded as a numeric-string QR payload where each English-wordlist
 //! index is rendered as a 4-digit zero-padded decimal.
 //!
-//! ## Scope (v0.30.0)
+//! ## Scope
 //!
-//! - Variants: Standard SeedQR only.
-//! - Word counts: 12 + 24 only.
+//! - Standard SeedQR: 12, 15, 18, 21 or 24 words (48–96 digits).
+//! - CompactSeedQR: 12 or 24 words.
 //! - Language: English only.
 //!
 //! ## Error pattern

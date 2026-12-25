@@ -316,6 +316,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 Err(e) => return Err(e),
             }
             crate::network_rule::record_private_out();
+            // Keep this early return in sync with the private-output tail below.
             crate::secret_advisory::emit_output_class_advisory(
                 crate::secret_advisory::OutputClass::PrivateKeyMaterial,
                 stderr,

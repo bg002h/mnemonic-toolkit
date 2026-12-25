@@ -71,12 +71,11 @@ pub struct VerifyBundleArgs {
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
     pub account: u32,
 
-    /// Whether `--account` was typed on the command line; set by the CLI after
-    /// parsing.
     /// The `--search-addr-min`, `--search-addr-max` and `--search-chain` flags
     /// that were typed (their defaults hide whether they were).
     #[arg(skip)]
     pub search_range_given: Vec<&'static str>,
+    /// Whether `--account` was typed, set by the CLI after parsing.
     #[arg(skip)]
     pub account_given: bool,
 
