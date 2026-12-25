@@ -129,6 +129,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+      - name: Reject shell secret placeholders in docs and crate READMEs
+        run: |
+          git grep -n -E "printf '%s' '<|export [A-Z0-9_]+='(<|[^']*\.\.\.)" -- docs 'crates/*/README.md' && exit 1
+          test "$?" -eq 1
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
