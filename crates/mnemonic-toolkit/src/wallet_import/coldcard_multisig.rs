@@ -193,7 +193,8 @@ pub(super) fn parse_text(
 
     // Single-pass header + body walk. Classify each line into one of:
     //   - blank line (skip)
-    //   - comment line `# ...` (skip)
+    //   - `# derivation: m/...` (BlueWallet: the next cosigner's own path)
+    //   - any other comment line `# ...` (skip)
     //   - `XFP: <hex>` (optional master fingerprint header)
     //   - `Name: <value>` (wallet name)
     //   - `Policy: <K> of <N>` or `<K>-of-<N>` (multisig policy)
@@ -234,6 +235,13 @@ pub(super) fn parse_text(
     for (line_idx, raw_line) in normalized.lines().enumerate() {
         let line_no = line_idx + 1; // 1-based for user-facing errors.
         let trimmed = raw_line.trim();
+        // BlueWallet states a cosigner's own path in a comment; it counts for
+        // the next cosigner alone, the others keep the `Derivation:` line's.
+        if let Some(path) = bluewallet_derivation(trimmed) {
+            pending_derivation_line = line_no;
+            pending_per_cosigner_path = Some(path.to_string());
+            continue;
+        }
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
@@ -847,11 +855,26 @@ fn is_one_word(key: &str) -> bool {
     key.len() <= 20 && key.chars().all(|c| c.is_ascii_alphabetic())
 }
 
+/// The path of a `# derivation: m/...` line, which BlueWallet writes above a
+/// cosigner whose path is not the wallet's (`class/wallets/multisig-hd-wallet.ts`,
+/// `getXpub`), and which Sparrow reads as well. Any other comment is `None`.
+fn bluewallet_derivation(line: &str) -> Option<&str> {
+    let (key, value) = line.strip_prefix('#')?.split_once(':')?;
+    let value = value.trim();
+    (key.trim().eq_ignore_ascii_case("derivation")
+        && value.starts_with('m')
+        && DerivationPath::from_str(value).is_ok())
+    .then_some(value)
+}
+
 /// A line that this reader knows and that may be shown: a header whose value
 /// has the form that the header takes, a cosigner line, or a bare key. Deny by
 /// default: what may be shown of a setup file goes by this.
 pub(super) fn is_known_setup_line(line: &str) -> bool {
     let line = line.trim();
+    if bluewallet_derivation(line).is_some() {
+        return true;
+    }
     let Some((key, value)) = line.split_once(':') else {
         return public_key_shown(line).is_some();
     };

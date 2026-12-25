@@ -1021,3 +1021,85 @@ fn coldcard_generic_export_gives_its_first_address() {
         theirs[section]["first"].as_str().unwrap()
     );
 }
+
+/// The way out that a Sparrow storage file names, File > Export Wallet > Output
+/// Descriptor: the file that Sparrow 2.5.7 writes there for `multi-wallet.json`
+/// holds the wallet three times (both chains, receive, change).
+#[test]
+fn sparrow_output_descriptor_export_imports_as_told() {
+    let file = published("sparrow/multi-wallet-output-descriptor.txt");
+    let args = ["--network", "mainnet", "--format", "descriptor"];
+    let (d, _) = descriptors(&file, &args);
+    let (own, _) = descriptors(
+        &published("sparrow/multi-wallet.json"),
+        &["--network", "mainnet"],
+    );
+    assert_eq!(d.len(), 1);
+    assert_eq!(mainnet_receive(&d[0]), mainnet_receive(&own[0]));
+
+    // A change descriptor of another wallet is not that wallet.
+    let text = std::fs::read_to_string(&file).unwrap();
+    let last = text.trim_end().rsplit('\n').next().unwrap().to_string();
+    let first = text.lines().find(|l| l.starts_with("wsh(")).unwrap();
+    let (_dir, other) = temp_file(&text.replace(&last, first));
+    let (code, _, stderr) = import(&other, &args);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(
+        stderr.contains("expected a single descriptor line"),
+        "{stderr}"
+    );
+}
+
+// ---- BlueWallet: `class/wallets/multisig-hd-wallet.ts`, `getXpub` ----
+
+const BLUEWALLET_KEYS: [&str; 3] = [
+    "B8688DF1: xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX",
+    "28645006: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6",
+    "5436D724: xpub6Buxw9MmbkJr4iAw8SACNci2hQNuPCMwt9P7HkK62ZQAW9UcJaQ2bc6ARD892TToQQ9Rp6AHujHxBLXqAsvn5fRnLfnhKSRfz8qtaoyKUYx",
+];
+
+fn bluewallet(global: &str, own: [&str; 3]) -> String {
+    let mut text = format!(
+        "# BlueWallet Multisig setup file\n# this file contains only public keys and is safe to\n# distribute among cosigners\n#\nName: Vault\nPolicy: 2 of 3\n{global}Format: P2WSH\n\n"
+    );
+    for (path, key) in own.iter().zip(BLUEWALLET_KEYS) {
+        if !path.is_empty() {
+            text += &format!("# derivation: {path}\n");
+        }
+        text += &format!("{key}\n\n");
+    }
+    text
+}
+
+/// BlueWallet writes a cosigner's own path as a comment above its key, and no
+/// `Derivation:` line when every cosigner has one. The next cosigner without
+/// one is on the wallet's path.
+#[test]
+fn bluewallet_cosigner_paths_in_comments_are_read() {
+    let global = "Derivation: m/48'/0'/0'/2'\n";
+    let rows = [
+        (
+            bluewallet(global, ["", "m/48'/0'/1'/2'", ""]),
+            ["0'", "1'", "0'"],
+        ),
+        (
+            bluewallet(global, ["m/48'/0'/3'/2'", "", ""]),
+            ["3'", "0'", "0'"],
+        ),
+        (
+            bluewallet("", ["m/48'/0'/1'/2'", "m/48'/0'/2'/2'", "m/48'/0'/3'/2'"]),
+            ["1'", "2'", "3'"],
+        ),
+    ];
+    for (text, accounts) in rows {
+        let (_dir, file) = temp_file(&text);
+        let (code, stdout, stderr) = import(&file, &["--network", "mainnet"]);
+        assert_eq!(code, 0, "{stderr}");
+        let v: Value = serde_json::from_str(&stdout).unwrap();
+        let d = v[0]["bundle"]["descriptor"].as_str().unwrap();
+        for (key, account) in BLUEWALLET_KEYS.iter().zip(accounts) {
+            let origin = format!("{}/48'/0'/{account}/2']", key[..8].to_lowercase());
+            assert!(d.contains(&origin), "{origin}: {d}");
+        }
+    }
+}

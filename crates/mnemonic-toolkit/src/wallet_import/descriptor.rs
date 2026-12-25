@@ -116,8 +116,25 @@ impl WalletFormatParser for DescriptorParser {
     }
 }
 
+/// Sparrow's `Output Descriptor` export writes one wallet three times: with
+/// `/<0;1>/*`, then its receive (`/0/*`) and its change (`/1/*`) descriptor.
+fn is_sparrow_triple(both: &str, receive: &str, change: &str) -> bool {
+    use miniscript::descriptor::checksum::verify_checksum;
+    let (Ok(both), Ok(receive), Ok(change)) = (
+        verify_checksum(both),
+        verify_checksum(receive),
+        verify_checksum(change),
+    ) else {
+        return false;
+    };
+    both.contains("/<0;1>/*")
+        && both.replace("/<0;1>/*", "/0/*") == receive
+        && both.replace("/<0;1>/*", "/1/*") == change
+}
+
 /// Strip leading full-line `#`-comments + blank lines; require EXACTLY ONE
-/// remaining non-comment line = the descriptor. A mid-line `#<checksum>` on the
+/// remaining non-comment line = the descriptor, or Sparrow's three lines for one
+/// wallet (`is_sparrow_triple`). A mid-line `#<checksum>` on the
 /// descriptor line is preserved (the line does not START with `#`).
 fn strip_comments(blob: &[u8]) -> Result<String, ToolkitError> {
     let text = std::str::from_utf8(blob).map_err(|e| {
@@ -136,6 +153,9 @@ fn strip_comments(blob: &[u8]) -> Result<String, ToolkitError> {
                 .to_string(),
         )),
         [one] => Ok((*one).to_string()),
+        [both, receive, change] if is_sparrow_triple(both, receive, change) => {
+            Ok((*both).to_string())
+        }
         _ => Err(ToolkitError::BadInput(format!(
             "import-wallet: descriptor: expected a single descriptor line, found {} non-comment lines",
             lines.len()
