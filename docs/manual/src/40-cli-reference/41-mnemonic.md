@@ -2342,6 +2342,7 @@ of that fingerprint:
   child number were checked. Older releases printed the key with no path
   (and before that the template default, such as `[fp/87'/0'/0']`, an
   origin at which the key does not live).
+- **Check recorded origins.** When a matching mk1 and md1 both record the origin, restore refuses conflicting paths or fingerprints before producing a wallet. Check the original cards and cosigner numbers.
 - **An mk1 card for the key.** An mk1 card records its key's origin path
   (and, unless it was made `--privacy-preserving`, the fingerprint). Give it
   with `--cosigner @N=<mk1>` (one `--cosigner @N=` per chunk): once its key

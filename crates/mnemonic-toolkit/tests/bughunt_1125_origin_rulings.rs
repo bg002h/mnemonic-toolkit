@@ -1565,3 +1565,30 @@ fn legacy_mk1_strings(card: &mk_codec::KeyCard) -> Vec<String> {
         .map(|c| frame(c.header, &c.fragment))
         .collect()
 }
+
+#[test]
+fn mk1_contradicts_recorded_md1_origin() {
+    use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
+    use std::str::FromStr;
+    let a = format!("@0.phrase={A}");
+    let b = format!("@1.phrase={B}");
+    let md1 = minted("wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))", &[&a, &b]);
+    let x = Xpub::from_str(&xpub_at(B, "m/48'/0'/0'/2'")).unwrap();
+    for (fp, path) in [("deadbeef", "m/48'/0'/0'/2'"), (FP_B, "m/48'/0'/7'/2'")] {
+        let card = mk_codec::KeyCard::new(
+            vec![[0; 4]],
+            Some(Fingerprint::from_str(fp).unwrap()),
+            DerivationPath::from_str(path).unwrap(),
+            x,
+        );
+        let args = cosigner_args(1, &mk_codec::encode(&card).unwrap());
+        let r = restore_s(&md1, &args);
+        assert_eq!(r.code, 1, "{}", r.stderr);
+        assert!(r.stdout.is_empty());
+        assert!(
+            r.stderr.contains("md1") && r.stderr.contains("mk1"),
+            "{}",
+            r.stderr
+        );
+    }
+}

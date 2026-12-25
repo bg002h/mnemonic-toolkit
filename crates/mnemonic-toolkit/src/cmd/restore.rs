@@ -6780,10 +6780,6 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         let Some((mk_path, mk_fp)) = mk1_origins.get(&c.idx) else {
             continue;
         };
-        let empty_on_card = c.origin.is_empty() || found_by_seed.contains(&c.idx);
-        if !empty_on_card {
-            continue;
-        }
         if let Some(fp) = mk_fp {
             if *fp != c.fingerprint {
                 return Err(path_mismatch(format!(
@@ -6795,6 +6791,17 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     c.fingerprint.to_string().to_lowercase()
                 )));
             }
+        }
+        if !c.origin.is_empty() && !found_by_seed.contains(&c.idx) {
+            if *mk_path != c.origin {
+                return Err(path_mismatch(format!(
+                    "the mk1 card for cosigner @{} records {}, but the md1 records {}; refusing.",
+                    c.idx,
+                    origin_text(mk_path),
+                    origin_text(&c.origin)
+                )));
+            }
+            continue;
         }
         if found_by_seed.contains(&c.idx) {
             if *mk_path != c.origin {
