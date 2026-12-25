@@ -300,3 +300,9 @@ fn ms1_out_may_not_name_the_in_file() {
     assert_eq!(code, Some(REFUSED), "{err}");
     assert_eq!(std::fs::read_to_string(&p).unwrap().trim(), damaged);
 }
+
+#[test]
+fn padded_ms1_argument() {
+    let (code, _, _) = run(&["repair", "--ms1", &format!("  {MS1} ")], "");
+    assert_eq!(code, Some(OK));
+}

@@ -751,7 +751,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         Some(Some(v)) if v.starts_with("@env:") => {
             ms1_strings.push(crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?);
         }
-        Some(Some(v)) => inputs.ms1 = Some(v.clone()),
+        Some(Some(v)) => inputs.ms1 = Some(v.trim().to_owned()),
     }
     if in_is_dash(args) {
         // `--in -`: stdin, as the `-` positional reads it (shown at a terminal).
