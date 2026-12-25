@@ -660,7 +660,6 @@ Scan both chains (doubles the per-index search cost).
 Deprecated since v0.99.0. This field does not change the search limits.
 Leave it blank. The search-space ceiling still applies.
 
-
 ## `--recalibrate-threads` {#mnemonic-restore-recalibrate-threads}
 
 Boolean. Ignore any recorded search-thread count, **measure** this

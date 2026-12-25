@@ -344,7 +344,19 @@ pub fn run() -> ExitCode {
         Command::Convert(args) => {
             cmd::convert::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
-        Command::Addresses(args) => cmd::addresses::run(args, stdin, stdout, stderr),
+        // Stop deriving once no more rows can be delivered, as dice does.
+        Command::Addresses(args) => {
+            match cmd::addresses::run(args, stdin, &mut stdout.streaming(), stderr) {
+                Err(error::ToolkitError::Io(e)) if e.kind() == io::ErrorKind::BrokenPipe => {
+                    crate::secret_advisory::emit_output_class_advisory(
+                        crate::secret_advisory::OutputClass::WatchOnly,
+                        stderr,
+                    );
+                    Ok(0)
+                }
+                other => other,
+            }
+        }
         Command::DecodeAddress(args) => cmd::decode_address::run(args, stdin, stdout, stderr),
         Command::ExportWallet(args) => cmd::export_wallet::run(args, stdout, stderr).map(|_| 0),
         Command::ImportWallet(args) => {

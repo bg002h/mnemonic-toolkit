@@ -84,7 +84,7 @@ def main() -> int:
     ap.add_argument("--install-sh", required=True, help="scripts/install.sh")
     ap.add_argument("--workflow", type=Path, help="Check GUI manual cargo install tags")
     a = ap.parse_args()
-    man = Path(a.manual_dir)
+    man = Path(a.manual_dir).resolve()
     errs: list[str] = []
 
     pins = install_pins(Path(a.install_sh))

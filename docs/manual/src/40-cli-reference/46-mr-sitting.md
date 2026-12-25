@@ -161,7 +161,7 @@ passphrase here, or press Enter alone for none." (where none is allowed)
 or "Type your passphrase here." (where it is not). `mr-sitting root` and
 `child` refuse such a passphrase instead.
 
-**Full-screen input at every prompt**
+#### Full-screen input at every prompt
 
 In the full-screen terminal, an answer whose bytes are not UTF-8 text is never turned into a replacement character (a passphrase would derive another wallet): the answer is refused, the line is cleared and the question is asked again, with this line shown (secmn pp-s1-1):
 
@@ -734,7 +734,7 @@ Only the Steel plates step runs against the SeedHammer emulator, never a SeedHam
 
 For ST-SH-30, `<open>` is ST-SH-38 if the emulator cannot start. Otherwise it reads:
 
-> Open http://127.0.0.1:\<port\>/ in a browser on this computer: mr-sitting serves the SeedHammer emulator there until this practice ends. Press Enter when it is open
+> Open `http://127.0.0.1:<port>/` in a browser on this computer: mr-sitting serves the SeedHammer emulator there until this practice ends. Press Enter when it is open
 
 ST-SH-30 and ST-SH-02 can offer `none` to skip the remaining steel plates. This option is absent on the approval -2 route. If a payload may already be on the device, the prompt says it will be erased.
 
@@ -1342,7 +1342,6 @@ You can also press `Q` on the words screen of a grown key or phone wallet seed. 
 After printing with P, the record screen reminds you:
 
 > backup "&lt;title&gt;" is on the printed page: its words and ms1 string under the title "&lt;title&gt;". If that page did not print, write them on paper under that title now.
-
 
 On the first seed backup of the sitting, while every plate is still unchecked, that line reads `Q: view backup · S: all seed QRs (print/scan) · Enter: continue`, and `S` opens the seed series (`Seed backup series`), which checks every planned seed backup from one screen. Scan a seed's ms1 QR (or its hex; type `raw12` or `raw24` before a binary CompactSeedQR scan) or type its words; each seed read asks its passphrase, as a plate check does. `print` writes the private print sheet to the sitting's RAM-only folder (the sitting removes it when you leave the series), `view` shows each seed, and `single` goes back to checking one plate at a time. `camera` captures the whole sheet from a Linux MJPEG or YUYV camera into memory and leaves no file; the mr-sitting-stick has no camera support. In the full-screen view `camera` opens `Camera preview`, a live grayscale picture of the whole frame (footer `Camera  Enter: verify  Esc: back`): Enter verifies the frame on screen at full resolution and Esc goes back to the series; while a seed is still pending after the `Sheet check` screen, the preview opens again. `photo` reads a JPEG or PNG of the sheet from a file (up to 25 megapixels and 32 MiB). The seed series is the one exception to the plate screen's "photograph neither". The `photo` path prompt reads:
 

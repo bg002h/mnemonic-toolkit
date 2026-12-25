@@ -82,7 +82,6 @@ the descriptor omits an origin and the expected path differs, check the
 original wallet and all key origins before making replacement cards.
 Keep the originals until replacements have been verified.
 
-
 ## `--in` {#mk-verify-in}
 
 Path. Reads `mk1` strings from FILE, one per line, instead of (or in

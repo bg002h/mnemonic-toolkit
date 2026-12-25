@@ -393,7 +393,6 @@ cost).
 Deprecated since v0.99.0. This field does not change the search limits.
 Leave it blank. The search-space ceiling still applies.
 
-
 ## `--ms1` {#mnemonic-verify-bundle-ms1}
 
 Per-slot `ms1` card. Repeating flag — one occurrence per slot.

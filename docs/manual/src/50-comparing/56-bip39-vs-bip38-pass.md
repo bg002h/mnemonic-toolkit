@@ -34,7 +34,7 @@ ambiguous.
 v0.8 split the two:
 
 Use Bash or Zsh. Replace placeholders first. The shell parses the entire
-subshell before asking for input. Enter a value only at its named prompt.
+child shell before asking for input. Enter a value only at its named prompt.
 If you see an error or a shell prompt, stop.
 
 ```sh

@@ -744,7 +744,6 @@ string has no readable set identifier, it forms its own group and later
 numbers can shift. Resolve the first decoding error and retry the full set
 before concluding that a physical card is missing.
 
-
 **A `--cosigner` given as a bare xpub** states no path and no master
 fingerprint, so it takes both from the slot of the `md1` where it sits, if the
 `md1` states them. `--search-address` then completes every scheme. In a sorted
@@ -3184,8 +3183,8 @@ exit `2`.
 ---
 
 ## `mnemonic slip39`
-Check the spelling and capitalization before changing the wordlist language. English BIP-39 words and SLIP-39 share words are lowercase. A BIP-39 language choice does not change the SLIP-39 wordlist. Preserve the exact case of any passphrase.
 
+Check the spelling and capitalization before changing the wordlist language. English BIP-39 words and SLIP-39 share words are lowercase. A BIP-39 language choice does not change the SLIP-39 wordlist. Preserve the exact case of any passphrase.
 
 SLIP-39\index{SLIP-39} (Trezor's `SLIP-0039`) is the K-of-N threshold
 share-splitting standard for cryptocurrency seeds. Two sub-subcommands:

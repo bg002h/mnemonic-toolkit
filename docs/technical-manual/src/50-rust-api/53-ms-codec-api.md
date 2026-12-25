@@ -192,7 +192,7 @@ assert!(bad.is_err());
 | `UnexpectedStringLength { got: usize, allowed: &'static [usize] }`\index{Error::UnexpectedStringLength} | `string length {got} outside v0.1 set {allowed:?}` (SPEC §4 rule 9) | `decode::decode` (`decode.rs::decode`); `envelope::extract_wire_fields` defensive (`envelope.rs::extract_wire_fields`) | `error.rs::Error::UnexpectedStringLength` |
 | `PayloadLengthMismatch { tag: [u8; 4], expected: &'static [usize], got: usize }`\index{Error::PayloadLengthMismatch} | `tag {tag:?} payload length {got} not in expected set {expected:?}` (SPEC §3.5, §4 rule 10) | `Payload::validate` (`payload.rs::Payload::validate`); transitively by `encode::encode` and `decode::decode` via the `payload.validate()?` call sites | `error.rs::Error::PayloadLengthMismatch` |
 
-(Variant count = 10 at c31f336. Later versions split the prefix check into `UnknownVersion` and `UnknownKind`.) The `From<codex32::Error> for Error` impl at `error.rs::From<codex32::Error>` is the **only** path by which `rust-codex32`'s own error type bleeds into the public API surface: `Error::Codex32` carries it as a payload-by-value. See §V.3.7.
+(Variant count = 10 at c31f336. Later versions split the prefix check into `UnknownVersion`\index{Error::UnknownVersion} and `UnknownKind`\index{Error::UnknownKind}.) The `From<codex32::Error> for Error` impl at `error.rs::From<codex32::Error>` is the **only** path by which `rust-codex32`'s own error type bleeds into the public API surface: `Error::Codex32` carries it as a payload-by-value. See §V.3.7.
 
 ## V.3.5 Integration patterns
 
