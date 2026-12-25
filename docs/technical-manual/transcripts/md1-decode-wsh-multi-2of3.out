@@ -1,6 +1,6 @@
 wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))
 note: key origins carried by this card (not shown in the template):
-  @0: m
-  @1: m
-  @2: m
+  @0: (the card states no path; the standard one is m/48'/0'/0'/2' (on a test network m/48'/1'/0'/2'))
+  @1: (the card states no path; the standard one is m/48'/0'/0'/2' (on a test network m/48'/1'/0'/2'))
+  @2: (the card states no path; the standard one is m/48'/0'/0'/2' (on a test network m/48'/1'/0'/2'))
 note: stdout is a keyless descriptor template (no keys)
