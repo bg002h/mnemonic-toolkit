@@ -109,7 +109,7 @@ fn failed_replace_keeps_previous_file(op: &str) {
     assert_eq!(out.stdout, "", "stdout must stay empty");
     assert_eq!(
         last_line(&out.stderr),
-        format!("error: seedqr: {op}: json-out write to {p:?}: File too large (os error 27)"),
+        format!("error: seedqr: {op}: --json-out write: File too large (os error 27)"),
         "stderr: {}",
         out.stderr
     );
@@ -136,7 +136,7 @@ fn failed_create_leaves_no_file(op: &str) {
     assert_eq!(out.code, 32, "exit; stderr: {}", out.stderr);
     assert_eq!(
         last_line(&out.stderr),
-        format!("error: seedqr: {op}: json-out write to {p:?}: File too large (os error 27)"),
+        format!("error: seedqr: {op}: --json-out write: File too large (os error 27)"),
         "stderr: {}",
         out.stderr
     );
@@ -212,7 +212,7 @@ fn i3_seedqr_encode_readonly_folder_refused_file_unchanged() {
     assert_eq!(out.code, 32, "exit; stderr: {}", out.stderr);
     assert_eq!(
         last_line(&out.stderr),
-        format!("error: seedqr: encode: json-out write to {p:?}: Permission denied (os error 13)"),
+        format!("error: seedqr: encode: --json-out write: Permission denied (os error 13)"),
         "stderr: {}",
         out.stderr
     );
