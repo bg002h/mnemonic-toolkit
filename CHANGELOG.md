@@ -528,7 +528,7 @@ this entry supersedes them.
   with a BIP-32 error (exit 1) before. (bh-tk-mn7)
 - **`xpub-search path-of-xpub`, `passphrase-of-xpub`, `account-of-descriptor`**: an account window reaching 2^31
   (`--min-account` or `--max-account` ≥ 2147483648, or `--min-account + --number-of-accounts` > 2147483648) is refused
-  (exit 1). Before, it panicked (exit 101). (bh-tk-mn11)
+  (exit 1). Earlier builds could panic (101), abort on allocation (134), or report no match (4) for an empty window in path-of-xpub or passphrase-of-xpub. (bh-tk-mn11)
 - **`xpub-search`**: candidate paths are generated as the search runs, so a large valid window (up to
   `--max-account 2147483647`) searches instead of aborting on a memory allocation (exit 134). Printed counts and
   results are unchanged. (bh-tk-mn18)
