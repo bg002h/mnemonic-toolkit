@@ -257,6 +257,7 @@ mnemonic repair [STRING|-]... [--ms1 [MS1|-|@env:VAR]] [--mk1 <MK1|->]...
 | a `--separator` that is not whitespace, or holds a newline | mt's guard, before any read | 64 |
 | `--out` without `--ms1` or `--mt1` | `--out` writes only repaired secret or bearer strings | 64 |
 | `--out` is stdout or the input file, without `--mt1` | before any read | 8 |
+| `--ms1` with `--out` naming the regular file read on stdin (Unix, including hard links) | refused before reading: *"repair: --out names the file read on stdin. Choose a separate output file."* | 8 |
 | `--out` names stdout or the `--in` file, under `--mt1` (mt-9; Brian, 2026-11-29) | refused before any read, with no override, saying exactly: *"`--out` (argument N) names the same file as `--in` (or stdout); nothing was read or written. Name a different file for `--out`."* (N is the `--out` value's own argument number) | 8 |
 | stdout is a world-readable file under `--mt1`, without `--allow-world-readable` | before any read | 8 |
 | the `--ms1` value | `-`, `@env:VAR` (new), or omitted to read from `--in`; a literal is argv material: accepted with the §3.2 item 4 warning, used as given (Brian, 2026-11-29, Batch 5b) | the verb's own |
