@@ -134,9 +134,9 @@ Structural render of the `mnemonic inspect` form — every flag and positional w
 
 ## ms-shares Combine (recombine >=K codex32 shares) {#gui-form-mnemonic-ms-shares-combine}
 
-![mnemonic ms-shares-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-combine.png)
+![ms-shares Combine (recombine >=K codex32 shares) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-combine.png)
 
-Structural render of the `mnemonic ms-shares-combine` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of ms-shares Combine (recombine >=K codex32 shares) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-ms-shares-combine.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -144,9 +144,9 @@ Structural render of the `mnemonic ms-shares-combine` form — every flag and po
 
 ## ms-shares Split (BIP-93 codex32 K-of-N share splitter) {#gui-form-mnemonic-ms-shares-split}
 
-![mnemonic ms-shares-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-split.png)
+![ms-shares Split (BIP-93 codex32 K-of-N share splitter) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-ms-shares-split.png)
 
-Structural render of the `mnemonic ms-shares-split` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of ms-shares Split (BIP-93 codex32 K-of-N share splitter) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-ms-shares-split.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -184,9 +184,9 @@ Structural render of the `mnemonic restore` form — every flag and positional w
 
 ## Seed XOR Combine (reconstruct from XOR shares) {#gui-form-mnemonic-seed-xor-combine}
 
-![mnemonic seed-xor-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-combine.png)
+![Seed XOR Combine (reconstruct from XOR shares) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-combine.png)
 
-Structural render of the `mnemonic seed-xor-combine` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of Seed XOR Combine (reconstruct from XOR shares) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-seed-xor-combine.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -194,9 +194,9 @@ Structural render of the `mnemonic seed-xor-combine` form — every flag and pos
 
 ## Seed XOR Split (Coldcard all-or-nothing splitter) {#gui-form-mnemonic-seed-xor-split}
 
-![mnemonic seed-xor-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-split.png)
+![Seed XOR Split (Coldcard all-or-nothing splitter) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seed-xor-split.png)
 
-Structural render of the `mnemonic seed-xor-split` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of Seed XOR Split (Coldcard all-or-nothing splitter) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-seed-xor-split.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -204,9 +204,9 @@ Structural render of the `mnemonic seed-xor-split` form — every flag and posit
 
 ## SeedQR Decode (SeedQR numeric string → BIP-39 phrase) {#gui-form-mnemonic-seedqr-decode}
 
-![mnemonic seedqr-decode — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-decode.png)
+![SeedQR Decode (SeedQR numeric string → BIP-39 phrase) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-decode.png)
 
-Structural render of the `mnemonic seedqr-decode` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of SeedQR Decode (SeedQR numeric string → BIP-39 phrase) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-seedqr-decode.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -214,9 +214,9 @@ Structural render of the `mnemonic seedqr-decode` form — every flag and positi
 
 ## SeedQR Encode (BIP-39 phrase → SeedQR numeric string) {#gui-form-mnemonic-seedqr-encode}
 
-![mnemonic seedqr-encode — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-encode.png)
+![SeedQR Encode (BIP-39 phrase → SeedQR numeric string) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-seedqr-encode.png)
 
-Structural render of the `mnemonic seedqr-encode` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of SeedQR Encode (BIP-39 phrase → SeedQR numeric string) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-seedqr-encode.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -234,9 +234,9 @@ Structural render of the `mnemonic silent-payment` form — every flag and posit
 
 ## SLIP-39 Combine (reconstruct from shares) {#gui-form-mnemonic-slip39-combine}
 
-![mnemonic slip39-combine — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-combine.png)
+![SLIP-39 Combine (reconstruct from shares) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-combine.png)
 
-Structural render of the `mnemonic slip39-combine` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of SLIP-39 Combine (reconstruct from shares) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-slip39-combine.gui"}
 (structural form render — generated from the pinned renderer at build time)
@@ -244,9 +244,9 @@ Structural render of the `mnemonic slip39-combine` form — every flag and posit
 
 ## SLIP-39 Split (K-of-N share splitter) {#gui-form-mnemonic-slip39-split}
 
-![mnemonic slip39-split — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-split.png)
+![SLIP-39 Split (K-of-N share splitter) — GUI form screenshot (dark theme, 2x)](../../figures/gui/mnemonic-slip39-split.png)
 
-Structural render of the `mnemonic slip39-split` form — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
+Structural render of SLIP-39 Split (K-of-N share splitter) — every flag and positional with its control kind and on-load default value (seed fields shown, passphrase fields masked).
 
 ```{.text include="gui/mnemonic-slip39-split.gui"}
 (structural form render — generated from the pinned renderer at build time)
