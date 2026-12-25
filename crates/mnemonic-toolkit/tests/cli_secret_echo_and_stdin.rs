@@ -104,50 +104,63 @@ fn a_secret_in_a_card_field_is_not_echoed() {
 fn verify_bundle_decode_rows_withhold_a_secret() {
     let seed = "@0.phrase=abandon abandon abandon abandon abandon abandon abandon \
                 abandon abandon abandon abandon about";
-    let clean = run(
-        &[
-            "bundle",
+    for multi in [false, true] {
+        let mut common = vec![
             "--network",
             "mainnet",
             "--scheme",
-            "bip84",
+            if multi { "wsh-sortedmulti" } else { "bip84" },
             "--slot",
             seed,
-            "--account",
-            "0",
-            "--json",
-            "--no-engraving-card",
-        ],
-        None,
-    );
-    assert_eq!(clean.0, 0, "{}", clean.2);
-    for (field, value) in [("mk1", "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong")] {
-        let mut v: serde_json::Value = serde_json::from_str(&clean.1).unwrap();
-        v[field] = serde_json::json!([value]);
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("b.json");
-        std::fs::write(&path, serde_json::to_string(&v).unwrap()).unwrap();
-        for json in [false, true] {
-            let mut args = vec![
-                "--no-auto-repair",
-                "verify-bundle",
-                "--network",
-                "mainnet",
-                "--scheme",
-                "bip84",
-                "--slot",
-                seed,
-                "--bundle-json",
-                path.to_str().unwrap(),
-            ];
-            if json {
-                args.push("--json");
+        ];
+        if multi {
+            common.extend(["--threshold","2","--slot","@1.phrase=legal winner thank year wave sausage worth useful legal winner thank yellow"]);
+        }
+        let mut make = vec!["bundle"];
+        make.extend_from_slice(&common);
+        make.extend(["--account", "0", "--json", "--no-engraving-card"]);
+        let clean = run(&make, None);
+        assert_eq!(clean.0, if multi { 4 } else { 0 }, "{}", clean.2);
+        for field in ["mk1", "ms1", "md1"] {
+            let mut v: serde_json::Value = serde_json::from_str(&clean.1).unwrap();
+            let mut first = &mut v[field];
+            while first.is_array() {
+                first = &mut first[0];
             }
-            assert_withheld(
-                &format!("verify-bundle {field} json={json}"),
-                "zoo",
-                run(&args, None),
-            );
+            assert!(first.is_string(), "{field}");
+            let mut damaged = first.as_str().unwrap().to_string();
+            if field == "mk1" {
+                damaged = HEX.into();
+            } else {
+                let last = damaged.pop().unwrap();
+                damaged.push(if last == 'q' { 'p' } else { 'q' });
+            }
+            *first = serde_json::json!(damaged);
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("b.json");
+            std::fs::write(&path, serde_json::to_string(&v).unwrap()).unwrap();
+            for json in [false, true] {
+                let mut args = vec!["--no-auto-repair", "verify-bundle"];
+                args.extend_from_slice(&common);
+                args.extend(["--bundle-json", path.to_str().unwrap()]);
+                if json {
+                    args.push("--json");
+                }
+                let (code, out, err) = run(&args, None);
+                let shown = format!("{out}{err}");
+                assert_ne!(code, 0);
+                assert!(
+                    shown.contains(&format!("{field}_decode")),
+                    "{field} {multi} {json}: {shown}"
+                );
+                assert!(!shown.contains(&damaged));
+                if field == "ms1" || (field == "mk1" && !multi) {
+                    assert!(shown.contains("withheld"), "{shown}");
+                }
+                if field == "md1" {
+                    assert!(shown.contains("checksum"), "{shown}");
+                }
+            }
         }
     }
 }
