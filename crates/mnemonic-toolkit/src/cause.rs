@@ -29,6 +29,10 @@ pub(crate) const CARD_OR_KEY: &str = "a card or --cosigner key is from another w
 /// The words after every such text.
 pub(crate) const KEEP: &str = "Keep the cards.";
 
+/// What tells a wrong option from a wrong card, where nothing else in the text does.
+pub(crate) const TELL: &str =
+    "Rerun with the right options: what still differs then is from another wallet.";
+
 /// `either --passphrase, --account or the seed is not the one this wallet was made
 /// with, or a card is from another wallet`: `options` are the others beside the
 /// passphrase, `last` what else it can be.
@@ -57,7 +61,7 @@ pub(crate) fn either(passphrase: Passphrase, options: &[&str], last: &str) -> St
 
 /// [`either`] as a line of its own.
 pub(crate) fn note(passphrase: Passphrase, options: &[&str], last: &str) -> String {
-    format!("note: {}. {KEEP}", either(passphrase, options, last))
+    format!("note: {}. {KEEP} {TELL}", either(passphrase, options, last))
 }
 
 /// [`either`] as the first sentence of a text.
@@ -78,7 +82,7 @@ mod tests {
         );
         assert_eq!(
             note(Passphrase::Given, &[], CARD),
-            "note: either --passphrase is not the one this wallet was made with, or a card is from another wallet. Keep the cards."
+            "note: either --passphrase is not the one this wallet was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."
         );
         assert_eq!(
             sentence(Passphrase::LeftOut, &["the seed"], CARD),

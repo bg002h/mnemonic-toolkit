@@ -5236,7 +5236,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         if derived_fp != claimed_fp {
             writeln!(
                 stderr,
-                "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match derived parent fingerprint ({}) from ms1 at depth {}; {}. {}",
+                "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match derived parent fingerprint ({}) from ms1 at depth {}; {}. {} {}",
                 i,
                 hex::encode(claimed_fp),
                 hex::encode(derived_fp),
@@ -5246,7 +5246,8 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
                     words,
                     cause::CARD
                 ),
-                cause::KEEP
+                cause::KEEP,
+                cause::TELL
             )
             .ok();
         }

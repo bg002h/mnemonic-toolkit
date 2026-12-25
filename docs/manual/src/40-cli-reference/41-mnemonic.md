@@ -761,7 +761,7 @@ passphrase first, then `--account` or the path where the card leaves it open,
 then the seed, and a card last:
 
 ```text
-note: either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards.
+note: either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet.
 ```
 
 Without a passphrase in the run it begins `either this wallet was made with a
@@ -1580,7 +1580,7 @@ another seed and the key card of another wallet: from the cards alone they look
 the same. The last line then names them all, what you typed first:
 
 ```text
-note: either --passphrase, --account, --scheme or the seed is not the one this wallet was made with, or a card is from another wallet. Keep the cards.
+note: either --passphrase, --account, --scheme or the seed is not the one this wallet was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet.
 ```
 
 Without a passphrase in the run it begins `either this wallet was made with a

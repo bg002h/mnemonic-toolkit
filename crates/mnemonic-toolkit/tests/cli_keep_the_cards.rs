@@ -30,11 +30,11 @@ const MULTI: [&str; 4] = [
 /// the other options, as in `--account or the seed`.
 fn given(rest: &str, last: &str) -> String {
     let and = if rest.contains(" or ") { "," } else { " or" };
-    format!("either --passphrase{and} {rest} is not the one this wallet was made with, or {last}. Keep the cards.")
+    format!("either --passphrase{and} {rest} is not the one this wallet was made with, or {last}. Keep the cards. Rerun with the right options: what still differs then is from another wallet.")
 }
 
 fn left_out(rest: &str, last: &str) -> String {
-    format!("either this wallet was made with a --passphrase and none was given, or {rest} is not the one it was made with, or {last}. Keep the cards.")
+    format!("either this wallet was made with a --passphrase and none was given, or {rest} is not the one it was made with, or {last}. Keep the cards. Rerun with the right options: what still differs then is from another wallet.")
 }
 
 const CARD: &str = "a card is from another wallet";
@@ -244,12 +244,12 @@ fn verify_bundle_depth_warning_names_the_passphrase() {
     };
     let said = warning(&verify("bip84", &[A], WRONG, &cards));
     assert!(
-        said.ends_with("from ms1 at depth 3; either --passphrase or --language is not the one this wallet was made with, or a card is from another wallet. Keep the cards."),
+        said.ends_with("from ms1 at depth 3; either --passphrase or --language is not the one this wallet was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
         "{said}"
     );
     let said = warning(&verify("bip84", &[A], NONE, &cards));
     assert!(
-        said.ends_with("from ms1 at depth 3; either this wallet was made with a --passphrase and none was given, or --language is not the one it was made with, or a card is from another wallet. Keep the cards."),
+        said.ends_with("from ms1 at depth 3; either this wallet was made with a --passphrase and none was given, or --language is not the one it was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
         "{said}"
     );
 }
@@ -317,7 +317,7 @@ fn verify_bundle_template_names_the_passphrase_before_a_card() {
 fn verify_bundle_of_a_key_names_no_seed() {
     let ends = |r: &Ran, options: &str| {
         let note = format!(
-            "either {options} is not the one this wallet was made with, or {CARD}. Keep the cards."
+            "either {options} is not the one this wallet was made with, or {CARD}. Keep the cards. Rerun with the right options: what still differs then is from another wallet."
         );
         ends_with_note(r, 1, &note);
     };
@@ -394,9 +394,9 @@ fn restore_template_names_the_passphrase_before_a_card() {
             cards.extend(["--cosigner".to_string(), s.clone()]);
         }
         for (seed, more, note) in [
-            (&right, WRONG, "either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards."),
-            (&right, NONE, "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards."),
-            (&other, RIGHT, "either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards."),
+            (&right, WRONG, "either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
+            (&right, NONE, "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card or --cosigner key is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
+            (&other, RIGHT, "either --passphrase or the seed is not the one this wallet was made with, or a card or --cosigner key is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
         ] {
             let words = [&["--from", seed.as_str()], more].concat();
             note_then_error(&run("restore", &words, &cards), note);
@@ -415,11 +415,11 @@ fn restore_reference_names_the_passphrase() {
     let expect = ["--expect-fingerprint", fp];
     note_then_error(
         &run("restore", &[&base[..], WRONG, &expect].concat(), &[]),
-        "either --passphrase or the seed is not the one this wallet was made with, or --expect-fingerprint is another wallet's. Keep the cards.",
+        "either --passphrase or the seed is not the one this wallet was made with, or --expect-fingerprint is another wallet's. Keep the cards. Rerun with the right options: what still differs then is from another wallet.",
     );
     note_then_error(
         &run("restore", &[&base[..], &expect].concat(), &[]),
-        "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or --expect-fingerprint is another wallet's. Keep the cards.",
+        "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or --expect-fingerprint is another wallet's. Keep the cards. Rerun with the right options: what still differs then is from another wallet.",
     );
 }
 
@@ -513,8 +513,8 @@ fn restore_keyed_policy_names_the_passphrase_before_a_card() {
     for scheme in MULTI {
         let cards = bundle(scheme, "policy", &[A, B, C]).policy();
         for (more, note) in [
-            (WRONG, "either --passphrase or the seed is not the one this wallet was made with, or a card is from another wallet. Keep the cards."),
-            (NONE, "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card is from another wallet. Keep the cards."),
+            (WRONG, "either --passphrase or the seed is not the one this wallet was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
+            (NONE, "either this wallet was made with a --passphrase and none was given, or the seed is not the one it was made with, or a card is from another wallet. Keep the cards. Rerun with the right options: what still differs then is from another wallet."),
         ] {
             let words = [&["--from", from.as_str()], more].concat();
             note_then_error(&run("restore", &words, &cards), note);

@@ -3875,9 +3875,10 @@ pub(crate) fn complete_multisig_template<E: Write>(
             let _ = writeln!(stderr, "{sentence}");
             let note = match assigned_cosigners.contains_key(&(slot as u8)) {
                 true => format!(
-                    "note: either --cosigner @N= puts a key in the wrong place, or {}. {}",
+                    "note: either --cosigner @N= puts a key in the wrong place, or {}. {} {}",
                     cause::CARD_OR_KEY,
-                    cause::KEEP
+                    cause::KEEP,
+                    cause::TELL
                 ),
                 false => {
                     let passphrase = Passphrase::of(ctx.passphrase);
@@ -7055,7 +7056,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                          BIP-45 m/45', and Refugium m/270028'/<coin>'/<0..255>'), and the seed \
                          matches no other \
                          cosigner. Refusing rather than guess a path: check the seed, passphrase \
-                         and --network. Keep the cards."
+                         and --network, and that this is the right card. Keep the cards."
                     )));
                 }
                 _ => {

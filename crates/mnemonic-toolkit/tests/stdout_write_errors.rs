@@ -309,7 +309,8 @@ fn r14_verify_bundle_mismatch_dev_full() {
     // The rows are lost, so the note on their causes stands before the write error.
     let note = "note: either this wallet was made with a --passphrase and none was given, or \
                 --account, --scheme or the seed is not the one it was made with, or a card is \
-                from another wallet. Keep the cards.\n";
+                from another wallet. Keep the cards. Rerun with the right options: \
+                what still differs then is from another wallet.\n";
     let want = verify_write_failure().replace(W, &format!("{note}{W}"));
     assert_eq!(r.stderr, want);
 }
