@@ -3184,6 +3184,8 @@ exit `2`.
 ---
 
 ## `mnemonic slip39`
+Check the spelling and capitalization before changing the wordlist language. English BIP-39 words and SLIP-39 share words are lowercase. A BIP-39 language choice does not change the SLIP-39 wordlist. Preserve the exact case of any passphrase.
+
 
 SLIP-39\index{SLIP-39} (Trezor's `SLIP-0039`) is the K-of-N threshold
 share-splitting standard for cryptocurrency seeds. Two sub-subcommands:
