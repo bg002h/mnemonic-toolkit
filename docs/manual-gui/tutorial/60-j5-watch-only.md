@@ -7,7 +7,7 @@ chunks out of a `bundle --json` run, and feed them straight back into
 `restore` to emit first a bare canonical descriptor and then a Bitcoin
 Core `importdescriptors` payload. This is `Examples.pdf` section 4 —
 the card-set-to-Bitcoin-Core path — expressed entirely in the GUI, with
-the app chaining each step's output into the next.
+you copying the required output into each subsequent form.
 
 > Everything in this journey is **public** watch-only material; no
 > secret is typed.
@@ -89,8 +89,8 @@ The same restore (`--scheme` stays `(none)`) with **`--format`** switched
 to `bitcoin-core` emits
 the ready-to-import `importdescriptors` array (external `.../0/*` and
 change `.../1/*` requests, each with an `"active": true` range). The
-filled form is below; the chained `md1` chunks are unchanged from the
-bundle-JSON step.
+filled form is below; enter the same `md1` chunks you copied from the
+bundle JSON. The app does not transfer them between forms.
 
 Loading this into Bitcoin Core is an external step, run against your own
 node and so not captured here: save the array, create a blank

@@ -269,8 +269,7 @@ Bitcoin Core `importdescriptors` JSON. Default. Includes the
 `range`, `timestamp`, and `internal` fields per the
 `importdescriptors` RPC schema. Pair with
 `--bitcoin-core-version` to target Core 24 or 25 (the latter is
-default; the difference is in the `active` / `next_index`
-optional fields).
+default).
 
 ### `bitcoin-core-addresses` {#mnemonic-export-wallet-format-bitcoin-core-addresses}
 
@@ -287,7 +286,7 @@ because the file holds addresses, not the descriptor.
 Bare BIP-388 wallet-policy JSON without the Bitcoin-Core-specific
 wrapper. Use for descriptor-aware tooling that consumes the
 upstream BIP-388 standard format directly.
-It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key, or one public key used twice; see Refusals below.
+It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key, a repeated public key or an extra derivation step before the branch selector; see Refusals below.
 
 ### `coldcard` {#mnemonic-export-wallet-format-coldcard}
 
@@ -593,18 +592,24 @@ format.
    ```json
    [
      {
-       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../<0;1>/*)#checksum",
+       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../0/*)#checksum",
        "active": true,
        "internal": false,
        "range": [0, 999],
-       "timestamp": 0,
-       "next_index": 0
+       "timestamp": 0
+     },
+     {
+       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../1/*)#checksum",
+       "active": true,
+       "internal": true,
+       "range": [0, 999],
+       "timestamp": 0
      }
    ]
    ```
 
-   Pipe this into `bitcoin-cli importdescriptors` to register the
-   watch-only wallet on a running node.
+   This example abbreviates both descriptors. Use the complete array from
+   the output panel when importing into a watch-only wallet.
 
 ## Refusals
 
