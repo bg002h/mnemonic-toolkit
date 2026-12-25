@@ -45,6 +45,11 @@ Checkbox. Proceed even though stdout is a world-readable file (F-244).
 
 Dropdown: `descriptor`, `md1`. How a wallet DESCRIPTOR is packed. Required whenever the input is a descriptor; there is no default and no fallback.
 
+### Outline {#me-sysw-pack-as-outline}
+
+- [`descriptor`]{#me-sysw-pack-as-descriptor} — The wallet descriptor as text.
+- [`md1`]{#me-sysw-pack-as-md1} — The wallet policy in md1 form.
+
 ## `--expect` {#me-sysw-pack-expect}
 
 Text field. Refuse unless the container holds every kind listed here — comma-separated: descriptor, cosigner, transaction, mnemonic, secret.

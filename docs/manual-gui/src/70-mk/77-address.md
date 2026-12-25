@@ -42,6 +42,13 @@ depth (otherwise the runtime cannot pick a script type and refuses
 with an advisory). The GUI presents this as a labelled dropdown;
 leaving it unset lets the heuristic choose.
 
+### Outline {#mk-address-address-type-outline}
+
+- [`p2pkh`]{#mk-address-address-type-p2pkh} — Legacy addresses.
+- [`p2sh-p2wpkh`]{#mk-address-address-type-p2sh-p2wpkh} — Nested SegWit addresses.
+- [`p2wpkh`]{#mk-address-address-type-p2wpkh} — Native SegWit addresses.
+- [`p2tr`]{#mk-address-address-type-p2tr} — Taproot addresses.
+
 ## `--count` {#mk-address-count}
 
 Text widget (positive integer). Number of addresses to render per
@@ -62,6 +69,12 @@ Dropdown — `receive` · `change` · `both`. Which BIP-32 external
 addresses to render. Default `receive`. Under `both`, the text
 output groups rows by chain (`receive` first, then `change`).
 
+### Outline {#mk-address-chain-outline}
+
+- [`receive`]{#mk-address-chain-receive} — External addresses for incoming payments.
+- [`change`]{#mk-address-chain-change} — Internal addresses for returned change.
+- [`both`]{#mk-address-chain-both} — Both receive and change addresses.
+
 ## `--network` {#mk-address-network}
 
 Dropdown — `mainnet` · `testnet` · `signet` · `regtest`. There is no
@@ -71,6 +84,13 @@ network implied by the xpub's version bytes.) The choice MUST agree
 with the xpub's network kind, otherwise the runtime refuses. See the canonical
 [`network` reference](#mnemonic-bundle-network-outline) for the
 shared four-value enum.
+
+### Outline {#mk-address-network-outline}
+
+- [`mainnet`]{#mk-address-network-mainnet} — Bitcoin mainnet, where coins have real value.
+- [`testnet`]{#mk-address-network-testnet} — The public Bitcoin test network.
+- [`signet`]{#mk-address-network-signet} — The signed Bitcoin test network.
+- [`regtest`]{#mk-address-network-regtest} — A local test chain.
 
 ## `--json` {#mk-address-json}
 

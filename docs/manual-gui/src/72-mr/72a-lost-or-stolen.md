@@ -54,6 +54,13 @@ Number field. A whole number, at least 0 and at most 4294967295. The tip's media
 
 Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
+### Outline {#mr-lost-or-stolen-network-outline}
+
+- [`main`]{#mr-lost-or-stolen-network-main} — Bitcoin mainnet, where coins have real value.
+- [`signet`]{#mr-lost-or-stolen-network-signet} — The signed Bitcoin test network.
+- [`testnet`]{#mr-lost-or-stolen-network-testnet} — The public Bitcoin test network.
+- [`regtest`]{#mr-lost-or-stolen-network-regtest} — A local test chain.
+
 ## Positional `mr1 strings and ITEMs`
 
 The card's mr1 strings, then the ITEMs that are lost or stolen. Optional. Repeating: one string per row.

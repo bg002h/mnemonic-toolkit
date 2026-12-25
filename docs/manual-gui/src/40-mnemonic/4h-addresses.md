@@ -87,6 +87,12 @@ Which chain(s) to list — `receive` / `change` / `both`. Default
 `receive`. With `both`, rows are grouped by a `receive (m/0/i):` /
 `change (m/1/i):` header. The GUI renders this as a Dropdown widget.
 
+### Outline {#mnemonic-addresses-chain-outline}
+
+- [`receive`]{#mnemonic-addresses-chain-receive} — External addresses for incoming payments.
+- [`change`]{#mnemonic-addresses-chain-change} — Internal addresses for returned change.
+- [`both`]{#mnemonic-addresses-chain-both} — Both receive and change addresses.
+
 ## `--network` {#mnemonic-addresses-network}
 
 The Bitcoin network selector. There is no preset: Run stays off with
