@@ -516,7 +516,7 @@ Representative output for a `wsh(sortedmulti(2, @0/**, @1/**, @2/**))` template 
 | Emitter | `ColdcardEmitter` (`wallet_export/coldcard.rs::ColdcardEmitter`) |
 | Output | JSON (singlesig generic-wallet-export) or text (multisig) |
 | `extension()` | `"json"` (returned uniformly; multisig output is text-bodied) |
-| Accepted shapes | singlesig `bip44` / `bip49` / `bip84` (JSON); multisig `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti` (text) |
+| Accepted shapes | singlesig `bip44` / `bip49` / `bip84` (JSON); multisig `wsh-sortedmulti` / `sh-wsh-sortedmulti` (text) |
 | Refused shapes | `bip86` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/coldcard.rs::emit_coldcard_generic_json`) |
 | `collect_missing` | always empty (`wallet_export/coldcard.rs::ColdcardEmitter::collect_missing`) — refusals surface as `BadInput` with byte-exact pointer text (more helpful than the generic §4 bullet) |
 | Vendor-specific flags | `--slot @0.master_xpub=<base58>` (singlesig only; top-level `xpub` field) |
@@ -551,7 +551,7 @@ Format: P2WSH | P2SH-P2WSH
 <XFP>: xpub6...   (one line per cosigner)
 ```
 
-Notes: `Format: P2WSH` for `wsh-multi` / `wsh-sortedmulti`; `Format: P2SH-P2WSH` for `sh-wsh-multi` / `sh-wsh-sortedmulti`. Cosigners are emitted in slot-index order for `multi`; lexicographically by xpub for `sortedmulti` (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`). `Name` truncates by Unicode scalar value via `chars().take(20)` so multi-byte UTF-8 input cannot slice mid-character (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`). `Derivation` is the shared per-slot origin path if all cosigners agree; otherwise the `m/0'/0'` Coldcard placeholder. Cosigner xpubs are emitted in BIP-32 base58 form, **not** SLIP-132 (per SPEC §5.2). Multisig text is the byte-identical input format accepted by Blockstream Jade (§V.4.5.9.4).
+Notes: `Format: P2WSH` for `wsh-sortedmulti`; `Format: P2SH-P2WSH` for `sh-wsh-sortedmulti`. Cosigners are emitted lexicographically by xpub for `sortedmulti` (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`). `Name` truncates by Unicode scalar value via `chars().take(20)` so multi-byte UTF-8 input cannot slice mid-character (`wallet_export/coldcard.rs::emit_coldcard_multisig_text`). `Derivation` is the shared per-slot origin path if all cosigners agree; otherwise the `m/0'/0'` Coldcard placeholder. Cosigner xpubs are emitted in BIP-32 base58 form, **not** SLIP-132 (per SPEC §5.2). Multisig text is the byte-identical input format accepted by Blockstream Jade (§V.4.5.9.4).
 
 #### V.4.5.9.4 `--format jade`
 
@@ -561,7 +561,7 @@ Notes: `Format: P2WSH` for `wsh-multi` / `wsh-sortedmulti`; `Format: P2SH-P2WSH`
 | Emitter | `JadeEmitter` (`wallet_export/jade.rs::JadeEmitter`) |
 | Output | text (delegates to `emit_coldcard_multisig_text`) |
 | `extension()` | `"txt"` |
-| Accepted shapes | `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti` (delegates byte-identical to Coldcard's §5.2 multisig text — `wallet_export/jade.rs::JadeEmitter::emit`) |
+| Accepted shapes | `wsh-sortedmulti` / `sh-wsh-sortedmulti` (delegates byte-identical to Coldcard's §5.2 multisig text — `wallet_export/jade.rs::JadeEmitter::emit`) |
 | Refused shapes | `bip44` / `bip49` / `bip84` / `bip86` → `BadInput` ("multisig wallet config only; for singlesig setups Jade reads the seed on-device"; `wallet_export/jade.rs::JadeEmitter::emit`); `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending firmware support, FOLLOWUPS `jade-tr-multi-a-pending-firmware`; `wallet_export/jade.rs::JadeEmitter::emit`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/jade.rs::JadeEmitter::emit`) |
 | `collect_missing` | always empty (`wallet_export/jade.rs::JadeEmitter::collect_missing`) — refusals route through `BadInput` |
 | Vendor-specific flags | none beyond `--wallet-name` |
@@ -650,7 +650,7 @@ Representative 2-of-3 `wsh-sortedmulti` output (`emit_specter_wallet_json` at `w
 | Emitter | `ElectrumEmitter` (`wallet_export/electrum.rs::ElectrumEmitter`) |
 | Output | JSON object (`seed_version`, `wallet_type`, `use_encryption`, `keystore` for singlesig; `seed_version`, `wallet_type`, `use_encryption`, `x1/`, `x2/`, ... for multisig) |
 | `extension()` | `"json"` |
-| Accepted shapes | every template **except** `tr-multi-a` / `tr-sortedmulti-a` (`bip44` / `bip49` / `bip84` / `bip86` / `wsh-multi` / `wsh-sortedmulti` / `sh-wsh-multi` / `sh-wsh-sortedmulti`) |
+| Accepted shapes | single-sig and sorted multisig (`bip44` / `bip49` / `bip84` / `bip86` / `wsh-sortedmulti` / `sh-wsh-sortedmulti`) |
 | Refused shapes | `tr-multi-a` / `tr-sortedmulti-a` → `BadInput` (pending Electrum libsecp-taproot support, FOLLOWUPS `electrum-tr-multi-a-pending-libsecp-taproot`; `wallet_export/electrum.rs::ElectrumEmitter::emit`); descriptor passthrough without `--scheme` → `BadInput` (`wallet_export/electrum.rs::ElectrumEmitter::emit`) |
 | `collect_missing` | always empty (`wallet_export/electrum.rs::ElectrumEmitter::collect_missing`) — `keystore.label` defaults to `""` when `--wallet-name` is absent |
 | Vendor-specific flags | `--wallet-name <STRING>` (label; defaults to `<template>-<account>`) |
@@ -730,8 +730,8 @@ The matrix below cross-tabulates the 8 vendor formats against the 7 descriptor s
 | `pkh` (bip44) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
 | `sh(wpkh)` (bip49) | ✓ | ✓ | ✓ | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
 | `tr(xpub)` (bip86) | ✓ | ✓ | R:bip86 [a] | R:singlesig | ✓ | ✓ [d] | ✓ | ✓ |
-| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ | ✓ | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ | R:multisig |
-| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ | ✓ | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ | R:multisig |
+| `wsh(sortedmulti)` / `wsh(multi)` | ✓ | ✓ | ✓ sorted; R:unsorted | ✓ sorted; R:unsorted | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ sorted; R:unsorted | R:multisig |
+| `sh(wsh(sortedmulti))` / `sh(wsh(multi))` | ✓ | ✓ | ✓ sorted; R:unsorted | ✓ sorted; R:unsorted | ✓ [b] sorted; R:unsorted [h] | ✓ [d] | ✓ sorted; R:unsorted | R:multisig |
 | `tr(NUMS, multi_a)` / `tr(NUMS, sortedmulti_a)` | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 | `tr(@N, multi_a)` / `tr(@N, sortedmulti_a)` (cosigner-internal) | ✓ | ✓ | R:firmware [e] | R:firmware [f] | R:taproot [c] | ✓ [d] | R:libsecp [g] | R:multisig |
 

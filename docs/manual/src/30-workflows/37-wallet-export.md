@@ -428,10 +428,9 @@ Output (`coldcard-multisig.txt`):
 Vendor-specific details encoded here:
 
 - **Cosigner order.** For `wsh-sortedmulti` (and `sh-wsh-sortedmulti`)
-  the cosigner lines are sorted lexicographically by xpub, matching
-  Bitcoin Core's `sortedmulti` consensus rule. For the unsorted
-  variants (`wsh-multi` / `sh-wsh-multi`) cosigners appear in
-  slot-index order (`@0`, `@1`, `@2`).
+  the cosigner lines are ordered by xpub. Coldcard, Jade and Electrum
+  exports refuse unsorted multisig (exit 2). Keep the original key order
+  by exporting the descriptor instead.
 - **XFP case.** Coldcard expects uppercase 8-hex master fingerprints
   on cosigner lines. The slot input `@N.fingerprint=` accepts
   either case; the emitter upcases.
