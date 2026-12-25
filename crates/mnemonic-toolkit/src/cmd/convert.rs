@@ -2644,7 +2644,7 @@ fn leftover_temp_warning_names_the_extra_copy() {
     let saved = save_phrase_file(
         dir.path(),
         &mut output,
-        None,
+        Some(bip39::Language::English),
         None,
         crate::phrase_file::Faults {
             unlink_temp: true,
