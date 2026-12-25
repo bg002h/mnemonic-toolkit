@@ -76,6 +76,12 @@ JSON object with `schema_version`, `ok: true`, `chunks`, and
 `policy_id_stubs`. On failure: the standard `mk-cli` error
 envelope on stdout (the mismatch-detail rides in the envelope's
 `details` field per `error.rs:91-105`).
+When you supply descriptor cards, inspect `membership` in the JSON for
+each policy. A stub match alone does not establish full membership. If
+the descriptor omits an origin and the expected path differs, check the
+original wallet and all key origins before making replacement cards.
+Keep the originals until replacements have been verified.
+
 
 ## `--in` {#mk-verify-in}
 

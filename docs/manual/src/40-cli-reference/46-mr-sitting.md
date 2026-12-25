@@ -1333,6 +1333,11 @@ On the show step of a paper backup, the full-screen view shows the task `Record 
 
 You can also press `Q` on the words screen of a grown key or phone wallet seed. The QR viewer needs 50 columns and 10 rows. Below that it shows `Resize to 50 x 10`.
 
+After printing with P, the record screen reminds you:
+
+> backup "&lt;title&gt;" is on the printed page: its words and ms1 string under the title "&lt;title&gt;". If that page did not print, write them on paper under that title now.
+
+
 On the first seed backup of the sitting, while every plate is still unchecked, that line reads `Q: view backup · S: all seed QRs (print/scan) · Enter: continue`, and `S` opens the seed series (`Seed backup series`), which checks every planned seed backup from one screen. Scan a seed's ms1 QR (or its hex; type `raw12` or `raw24` before a binary CompactSeedQR scan) or type its words; each seed read asks its passphrase, as a plate check does. `print` writes the private print sheet to the sitting's RAM-only folder (the sitting removes it when you leave the series), `view` shows each seed, and `single` goes back to checking one plate at a time. `camera` captures the whole sheet from a Linux MJPEG or YUYV camera into memory and leaves no file; the mr-sitting-stick has no camera support. In the full-screen view `camera` opens `Camera preview`, a live grayscale picture of the whole frame (footer `Camera  Enter: verify  Esc: back`): Enter verifies the frame on screen at full resolution and Esc goes back to the series; while a seed is still pending after the `Sheet check` screen, the preview opens again. `photo` reads a JPEG or PNG of the sheet from a file (up to 25 megapixels and 32 MiB). The seed series is the one exception to the plate screen's "photograph neither". The `photo` path prompt reads:
 
 > Photo path · This photo is a copy of every seed on the sheet: anyone who has it can restore those seeds. Copies of it are on the phone or camera that took it, in that phone's cloud photo backup if it is turned on, on this drive and on any computer that copied it. After this check, delete every copy. Enter the JPEG or PNG path on this computer or a mounted USB drive. Spaces are fine. Leave blank to go back.
@@ -1352,6 +1357,7 @@ After `print` writes the sheet, the screen `Hand out the printed pages` shows th
 > Give each page only to the holder of the plate its top line names, and mark it here when it is handed out. This series checks a seed only after its page is marked.
 >
 > [ ] Seed K: page 1
+>
 > [ ] Seed A: page 2
 >
 > Shred any misprint or spare copy.

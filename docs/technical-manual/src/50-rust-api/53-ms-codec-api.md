@@ -188,12 +188,11 @@ assert!(bad.is_err());
 | `TagInvalidAlphabet { got: [u8; 4] }`\index{Error::TagInvalidAlphabet} | `tag bytes not in codex32 alphabet: {got:?}` (SPEC §4 rule 5) | `Tag::try_new` (`tag.rs::Tag::try_new`); `envelope::discriminate` (`envelope.rs::discriminate`) | `error.rs::Error::TagInvalidAlphabet` |
 | `UnknownTag { got: [u8; 4] }`\index{Error::UnknownTag} | `unknown tag {got:?}; not a member of RESERVED_TAG_TABLE` (SPEC §4 rule 6) | `decode::decode` (`decode.rs::decode`) | `error.rs::Error::UnknownTag` |
 | `ReservedTagNotEmittedInV01 { got: [u8; 4] }`\index{Error::ReservedTagNotEmittedInV01} | `tag {got:?} reserved-not-emitted in v0.1; deferred to v0.2+` (SPEC §4 rule 7, §3.5.1 encoder symmetry) | `decode::decode` (`decode.rs::decode`); `encode::encode` (`encode.rs::encode`) | `error.rs::Error::ReservedTagNotEmittedInV01` |
-| `UnknownVersion { got: u8 }`\index{Error::UnknownVersion} | `ms1 version {got} is not one this release reads (it reads 0)` (the top 5 bits of the first content byte) | `envelope.rs` | `error.rs::Error::UnknownVersion` |
-| `UnknownKind { got: u8 }`\index{Error::UnknownKind} | `ms1 kind {got} is not one this release reads (it reads 0, 2, 3)` (the low 3 bits of that byte) | `envelope.rs` | `error.rs::Error::UnknownKind` |
+| `ReservedPrefixViolation { got: u8 }` | `reserved-prefix byte was 0x{got:02x}, expected 0x00` | v0.1.1 prefix check (rule 8) |
 | `UnexpectedStringLength { got: usize, allowed: &'static [usize] }`\index{Error::UnexpectedStringLength} | `string length {got} outside v0.1 set {allowed:?}` (SPEC §4 rule 9) | `decode::decode` (`decode.rs::decode`); `envelope::extract_wire_fields` defensive (`envelope.rs::extract_wire_fields`) | `error.rs::Error::UnexpectedStringLength` |
 | `PayloadLengthMismatch { tag: [u8; 4], expected: &'static [usize], got: usize }`\index{Error::PayloadLengthMismatch} | `tag {tag:?} payload length {got} not in expected set {expected:?}` (SPEC §3.5, §4 rule 10) | `Payload::validate` (`payload.rs::Payload::validate`); transitively by `encode::encode` and `decode::decode` via the `payload.validate()?` call sites | `error.rs::Error::PayloadLengthMismatch` |
 
-(Variant count = 11.) The `From<codex32::Error> for Error` impl at `error.rs::From<codex32::Error>` is the **only** path by which `rust-codex32`'s own error type bleeds into the public API surface: `Error::Codex32` carries it as a payload-by-value. See §V.3.7.
+(Variant count = 10 at c31f336. Later versions split the prefix check into `UnknownVersion` and `UnknownKind`.) The `From<codex32::Error> for Error` impl at `error.rs::From<codex32::Error>` is the **only** path by which `rust-codex32`'s own error type bleeds into the public API surface: `Error::Codex32` carries it as a payload-by-value. See §V.3.7.
 
 ## V.3.5 Integration patterns
 
