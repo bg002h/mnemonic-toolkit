@@ -239,7 +239,7 @@ becomes
 
 - L322-326 (`### bip388`): after `… upstream BIP-388 standard format directly.` add `It refuses (exit 1) a policy
   BIP-388 calls invalid: a NUMS taproot internal key, a repeated public key or an extra derivation step before the branch selector; see Refusals below.`
-- Refusals table: after the last row (L626, `--format specter` without `--wallet-name`), three rows:
+- Refusals table: after the row (`--format specter` without `--wallet-name`), three rows:
 
 > | `--format bip388` with `--taproot-internal-key nums`, or a `--descriptor` whose taproot internal key is a literal key with no origin (e.g. the NUMS key) | `--format bip388 cannot express the literal key <hex> (a taproot internal key with no origin, e.g. the BIP-341 NUMS key): a BIP-388 wallet policy allows only @N key placeholders; use --format descriptor or --format bitcoin-core for this wallet` |
 > | `--format bip388` and two keys with one public key (a repeated key, or one xpub under two origins) | `--format bip388 cannot express a wallet that uses one public key more than once (keys_info @<i> and @<j>: <xpub>): a BIP-388 wallet policy requires pairwise distinct keys; use --format descriptor or --format bitcoin-core for this wallet` |
@@ -271,7 +271,7 @@ keys whose public keys are not pairwise distinct (`check_bip388_distinct_keys`, 
 > ### `--format bip388` refuses a policy BIP-388 calls invalid
 >
 > - **`export-wallet`, `restore`**: `--format bip388` now refuses (exit 1) a NUMS taproot internal key, which is a
->   literal key and not an `@N` placeholder. Before, `--template tr-*-multi-a --taproot-internal-key nums` and a
+>   literal key and not an `@N` placeholder. Before, `--template tr-multi-a` or `--template tr-sortedmulti-a` with `--taproot-internal-key nums` and a
 >   NUMS `restore --md1` card emitted `tr(50929b74…,…)` at exit 0, and `--descriptor` refused with a text about the
 >   `/<0;1>/*` suffix. It also refuses a wallet that uses one public key more than once (before: duplicate
 >   `keys_info` entries at exit 0). It also refuses a

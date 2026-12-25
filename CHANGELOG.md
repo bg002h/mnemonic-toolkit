@@ -577,7 +577,7 @@ this entry supersedes them.
 ### `--format bip388` refuses a policy BIP-388 calls invalid
 
 - **`export-wallet`, `restore`**: `--format bip388` now refuses (exit 1) a NUMS taproot internal key, which is a
-  literal key and not an `@N` placeholder. Before, `--template tr-*-multi-a --taproot-internal-key nums` and a
+  literal key and not an `@N` placeholder. Before, `--template tr-multi-a` or `--template tr-sortedmulti-a` with `--taproot-internal-key nums` and a
   NUMS `restore --md1` card emitted `tr(50929b74…,…)` at exit 0, and `--descriptor` refused with a text about the
   `/<0;1>/*` suffix. It also refuses a wallet that uses one public key more than once (before: duplicate
   `keys_info` entries at exit 0). It also refuses a
