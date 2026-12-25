@@ -3299,10 +3299,13 @@ abandon abandon abandon abandon abandon abandon abandon art" |
     --passphrase @env:SLIP39_PASS
 ```
 
-Stdout: 2 shares. Reverse with both + the matching passphrase:
+Stdout contains two shares. In these examples, supply each share through
+a separately populated environment variable. Keep share values out of
+shell history and clear the variables afterward. To recover with the
+matching passphrase, run
 
 ```sh
-mnemonic slip39 combine --share "<share-1>" --share "<share-2>" \
+mnemonic slip39 combine --share @env:SLIP39_SHARE_1 --share @env:SLIP39_SHARE_2 \
   --passphrase @env:SLIP39_PASS --to phrase --language english
 ```
 
@@ -3342,16 +3345,16 @@ Stdout: 3 shares `<share-1>`, `<share-2>`, `<share-3>`. Reverse with
 any 2:
 
 ```sh
-mnemonic slip39 combine --share "<share-1>" --share "<share-2>" \
+mnemonic slip39 combine --share @env:SLIP39_SHARE_1 --share @env:SLIP39_SHARE_2 \
   --to phrase --language english
 ```
 
-Equivalent recoveries with `--share "<share-1>" --share "<share-3>"`
-or `--share "<share-2>" --share "<share-3>"`. (Without `--to phrase`,
+Equivalent recoveries with `--share @env:SLIP39_SHARE_1 --share @env:SLIP39_SHARE_3`
+or `--share @env:SLIP39_SHARE_2 --share @env:SLIP39_SHARE_3`. (Without `--to phrase`,
 `combine` defaults to `--to entropy` and emits 64 hex chars.)
 
 > Attempting recovery with only 1 share: `mnemonic slip39 combine
-> --share "<share-1>"` exits 2 with stderr `slip39 combine: insufficient
+> --share @env:SLIP39_SHARE_1` exits 2 with stderr `slip39 combine: insufficient
 > shares for group 0: need 2, got 1` (refusal row 12).
 
 #### Example 4 — multi-group 2-of-3 of 2-of-3, with passphrase
@@ -3400,8 +3403,8 @@ unused — the group threshold of 2 is satisfied by groups 0 + 1):
 
 ```sh
 mnemonic slip39 combine \
-  --share "<g0-m0>" --share "<g0-m1>" \
-  --share "<g1-m0>" --share "<g1-m1>" \
+  --share @env:SLIP39_G0_M0 --share @env:SLIP39_G0_M1 \
+  --share @env:SLIP39_G1_M0 --share @env:SLIP39_G1_M1 \
   --passphrase @env:SLIP39_PASS --to phrase --language english
 ```
 
