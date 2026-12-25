@@ -2543,7 +2543,7 @@ pub(crate) fn recover_indel_card(
             }));
         }
     }
-    let lowered: Vec<String> = chunks.iter().map(|c| c.to_lowercase()).collect();
+    let lowered = zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect::<Vec<_>>());
     let chunks = &lowered[..];
     match kind {
         CardKind::Ms1 => {
