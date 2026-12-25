@@ -40,6 +40,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
   (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
 - **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
+- **Fix (secrets): `import-wallet` no longer shows an Electrum seed from before version 2.0** that stands in a name, a
+  label or another free text of a wallet file. A BIP-39 phrase was left out there; such a seed, in words or as 32 hex
+  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too.
 - **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
   `"active": false` and no `range`.
 - **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there

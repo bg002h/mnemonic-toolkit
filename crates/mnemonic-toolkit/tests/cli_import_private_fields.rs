@@ -8,6 +8,10 @@ use std::io::Write;
 
 /// BIP-32 test vector 1's master private key (published).
 const XPRV: &str = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+/// The test seed from before version 2.0 in the source of Electrum, in both forms.
+const OLD_ELECTRUM_SEED: &str =
+    "powerful random nobody notice nothing important anyway look away hidden message over";
+const OLD_ELECTRUM_SEED_HEX: &str = "acb740e454c3134901d7c8f16497cc1c";
 const DUMMIES: [&str; 5] = ["dummyseed", "dummypass", "dummywif", "dummycosigner", XPRV];
 
 fn fixture(name: &str) -> String {
@@ -447,6 +451,8 @@ fn a_secret_is_known_in_groups_quotes_and_numbers_and_a_name_is_not_one() {
         SEED.replace(' ', ", "),
         numbered.join(" "),
         hex.join(" "),
+        OLD_ELECTRUM_SEED.to_string(),
+        OLD_ELECTRUM_SEED_HEX.to_string(),
     ];
     let names = [
         "Family vault 2 of 3",

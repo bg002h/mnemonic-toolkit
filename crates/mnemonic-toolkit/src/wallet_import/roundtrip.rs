@@ -335,7 +335,10 @@ pub(crate) fn show_strings(value: &mut Value) {
 
 /// An extended private or WIF key; 64 hex digits or an ms1 string, also in
 /// groups or quotes; a BIP-39 or Electrum phrase whose checksum holds, among
-/// any other text; or 20 words and more (a SLIP-39 share). A sentence of
+/// any other text; an Electrum seed from before version 2.0, which has no
+/// checksum: 12 words of its own list, or 32 hex digits that stand alone; or 20
+/// words and more (a SLIP-39 share). An MD5 or a UUID looks like that hex form and
+/// is left out with it. A sentence of
 /// dictionary words has no valid checksum and is no secret.
 fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
@@ -358,7 +361,7 @@ fn reads_as_secret(text: &str) -> bool {
     let ms1 = joined
         .match_indices("ms1")
         .any(|(i, m)| run_of(&joined[i + m.len()..], "qpzry9x8gf2tvdw0s3jn54khce6mua7l") >= 45);
-    if hex_run || ms1 {
+    if hex_run || ms1 || hex_digits_stand_alone(text, 32) {
         return true;
     }
     let words: Vec<Zeroizing<String>> = text
@@ -376,14 +379,45 @@ fn reads_as_secret(text: &str) -> bool {
             let phrase = text.trim_end();
             bip39::Mnemonic::parse_in(lang, phrase).is_ok()
                 || crate::electrum::validate_seed_version(phrase).is_ok()
-                || crate::electrum::is_old_seed(phrase)
         }
     };
-    words.len() >= 20
+    // Asked by itself: 765 of the 1626 words of the old list are not BIP-39 words.
+    let old = crate::wordlists::electrum_old_words();
+    let old_seed = [12, 24].iter().any(|&n| {
+        words
+            .windows(n)
+            .any(|phrase| phrase.iter().all(|w| old.contains(w.as_str())))
+    });
+    old_seed
+        || words.len() >= 20
         || [12, 15, 18, 21, 24].iter().any(|&n| {
             words
                 .windows(n)
                 .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
+        })
+}
+
+/// Whether `text` has exactly `n` hex digits that belong to no longer word or
+/// number, in one piece or in groups. It makes no copy of the text.
+fn hex_digits_stand_alone(text: &str, n: usize) -> bool {
+    let between_groups = |c: char| c.is_whitespace() || "-,\"'`".contains(c);
+    text.split(|c: char| !c.is_alphanumeric() && !between_groups(c))
+        .any(|part| {
+            let groups: Vec<&str> = part
+                .split(between_groups)
+                .filter(|g| !g.is_empty())
+                .map(|g| g.strip_prefix("0x").unwrap_or(g))
+                .collect();
+            (0..groups.len()).any(|first| {
+                let mut digits = 0;
+                groups[first..]
+                    .iter()
+                    .take_while(|g| g.chars().all(|c| c.is_ascii_hexdigit()))
+                    .any(|g| {
+                        digits += g.len();
+                        digits == n
+                    })
+            })
         })
 }
 
@@ -2313,5 +2347,70 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
         assert!(d
             .lines()
             .any(|l| l.starts_with('+') && !l.starts_with("+++")));
+    }
+
+    /// Electrum's own test seed from before version 2.0, in its two forms
+    /// (`tests/test_wallet_vertical.py`). Five of its words are not in the BIP-39 list.
+    const OLD_SEED: &str =
+        "powerful random nobody notice nothing important anyway look away hidden message over";
+    const OLD_SEED_HEX: &str = "acb740e454c3134901d7c8f16497cc1c";
+
+    /// `text` as `shown_text` gives it, and as a label in `public_copy`.
+    fn shown_both_ways(text: &str) -> [bool; 2] {
+        let file = serde_json::json!({ "keystore": { "label": text } }).to_string();
+        let (copy, left_out) = public_copy(&file);
+        assert_eq!(copy.contains(LEFT_OUT), left_out, "{text}: {copy}");
+        [shown_text(text) == text, !left_out]
+    }
+
+    #[test]
+    fn an_old_electrum_seed_is_not_shown_in_words_or_in_hex() {
+        let grouped: Vec<&str> = (0..8).map(|i| &OLD_SEED_HEX[i * 4..i * 4 + 4]).collect();
+        let numbered: Vec<String> = (1..)
+            .zip(OLD_SEED.split(' '))
+            .map(|(i, w)| format!("{i}. {w}"))
+            .collect();
+        for text in [
+            OLD_SEED.to_string(),
+            OLD_SEED.to_uppercase(),
+            format!("{OLD_SEED} {OLD_SEED}"),
+            format!("my old Electrum seed: {OLD_SEED} (2012)"),
+            numbered.join(" "),
+            OLD_SEED_HEX.to_string(),
+            OLD_SEED_HEX.to_uppercase(),
+            format!("seed {OLD_SEED_HEX}"),
+            format!("seed={OLD_SEED_HEX}, made in 2012"),
+            format!("0x{OLD_SEED_HEX}"),
+            grouped.join(" "),
+            grouped.join("-"),
+            format!("{OLD_SEED_HEX}{OLD_SEED_HEX}"),
+        ] {
+            assert_eq!(shown_both_ways(&text), [false, false], "{text}");
+        }
+    }
+
+    #[test]
+    fn public_hex_and_names_are_shown() {
+        for text in [
+            "Family vault 2 of 3",
+            "73c5da0a",
+            "73c5da0a, b8688df1 and 28645006",
+            // HASH160 and RIPEMD-160 have 40 digits; 31 and 33 are no seed.
+            "bc1 6f1b349e7ad3a7e0fd4c9a4a9f9ec4a6f1d0c5b2",
+            &OLD_SEED_HEX[1..],
+            &format!("{OLD_SEED_HEX}a"),
+            // Eleven words of the old list.
+            &OLD_SEED[..OLD_SEED.rfind(' ').unwrap()],
+        ] {
+            assert_eq!(shown_both_ways(text), [true, true], "{text}");
+        }
+        // The hashes of a descriptor, of 40 and 64 digits, and its fingerprints and paths.
+        for desc in [
+            "wsh(and_v(v:hash160(6f1b349e7ad3a7e0fd4c9a4a9f9ec4a6f1d0c5b2),older(10)))",
+            "wsh(sha256(4743d7c47df21d29e3ed3dfec5d0c0a884ccc2708637dddf771c36d214056954))",
+            "wsh(multi(2,[73c5da0a/48'/1'/0'/2']A/<0;1>/*,[b8688df1/48'/1'/0'/2']B/<0;1>/*))",
+        ] {
+            assert!(!hex_digits_stand_alone(desc, 32), "{desc}");
+        }
     }
 }

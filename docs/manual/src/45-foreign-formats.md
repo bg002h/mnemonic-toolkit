@@ -1114,7 +1114,9 @@ The diff leaves out the contents of every field of the file that the import
 does not read, because such a field can hold a seed, a private key or a
 passphrase. It shows `(left out)` in their place, and a notice on stderr says
 so when a diff is shown. A name, a label or another text of the file that reads
-as a private key or a seed phrase is not shown either. If you kept or sent the
+as a private key or a seed is not shown either: a seed phrase, an Electrum seed from
+before version 2.0 in words or as 32 hex digits, and with it any other 32 hex digits
+that stand alone, such as an MD5 or a UUID. If you kept or sent the
 output of `import-wallet --json` of an earlier release for a wallet file that
 holds a seed or a private key, look for it there; anyone who saw it can spend.
 
