@@ -73,7 +73,8 @@ pub struct RepairArgs {
     /// Repair an mt1 set (a transaction's strings) with `mt`'s own repair:
     /// the same output, refusals and exit status as `mt repair`. A plain
     /// switch: the set is the positionals (a `-` reads stdin at its place),
-    /// then the `--in FILE` lines. An mt1 string on the command line is used
+    /// then the `--in FILE` lines. With --mt1, do not combine a bare `-` with --in
+    /// (two inputs, exit 64). An mt1 string on the command line is used
     /// as given, with a warning that it is in your shell history (mt1 strings
     /// are bearer). Alone in a call: no other kind, `--json`, `--max-indel` or
     /// `--max-subst`.
