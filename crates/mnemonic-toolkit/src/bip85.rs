@@ -573,11 +573,12 @@ mod tests {
             src.contains(&format!("let encoded = {zn}(base85_btc(")),
             "encode scratch: base85 `encoded` must be Zeroizing::new(base85_btc(...))"
         );
-        // dice: no per-roll aggregate; the rolls are written as they are drawn.
+        // Detect the former Vec<String> implementation only. R12 covers buffering
+        // independently of the storage type and variable names.
         for anchor in [format!("{}.push(trial", "out"), format!("{}.join(", "out")] {
             assert!(
                 !src.contains(&anchor),
-                "dice: rolls must be written as drawn; found `{anchor}`"
+                "dice: former push/join pattern returned; found `{anchor}`"
             );
         }
     }
