@@ -2692,13 +2692,20 @@ fn map_ecies_storage_error(e: EciesDecryptError) -> ToolkitError {
 /// (`run()`) writes decrypted seed/xprv-bearing JSON into this buffer — the
 /// `Zeroizing` wrapper wipes it regardless of import format.
 fn read_blob<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<Zeroizing<Vec<u8>>, ToolkitError> {
+    let mut buf = Zeroizing::new(Vec::new());
     if path.as_os_str() == "-" {
-        let mut buf = Zeroizing::new(Vec::new());
         stdin.read_to_end(&mut buf).map_err(ToolkitError::Io)?;
-        Ok(buf)
     } else {
-        Ok(Zeroizing::new(fs::read(path).map_err(ToolkitError::Io)?))
+        *buf = fs::read(path).map_err(ToolkitError::Io)?;
     }
+    if buf.starts_with(b"\xef\xbb\xbf") {
+        // Rotate the public prefix to the end so truncation leaves no
+        // duplicate wallet bytes outside the zeroizing buffer's length.
+        buf.rotate_left(3);
+        let len = buf.len() - 3;
+        buf.truncate(len);
+    }
+    Ok(buf)
 }
 
 /// v0.31.0 Cycle 7b — read the BIP-129 session TOKEN from a file or stdin.
@@ -3052,6 +3059,17 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wallet_bom_only_at_start() {
+        let mut bytes = &b"\xef\xbb\xbf{}\xef\xbb\xbf"[..];
+        assert_eq!(
+            read_blob(&PathBuf::from("-"), &mut bytes)
+                .unwrap()
+                .as_slice(),
+            b"{}\xef\xbb\xbf"
+        );
+    }
 
     /// Secret row tk-bsms-token-not-zeroized: the BIP-129 token (hex + raw
     /// bytes) must scrub on drop (compile-time witness).
