@@ -1491,3 +1491,26 @@ fn from_import_json_singlesig_template_formats_unchanged() {
         export_from_envelope(&env, fmt).success();
     }
 }
+
+#[test]
+fn export_warns_about_unused_ms1_without_echoing_it() {
+    let mut input: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture_path("envelope_v0_27_0.json")).unwrap())
+            .unwrap();
+    input[0]["bundle"]["ms1"][0] = "unread-test-value".into();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "export-wallet",
+            "--from-import-json",
+            "-",
+            "--format",
+            "bitcoin-core",
+        ])
+        .write_stdin(input.to_string())
+        .assert()
+        .success();
+    let err = String::from_utf8_lossy(&out.get_output().stderr);
+    assert!(err.contains("ms1") && err.contains("not checked"), "{err}");
+    assert!(!err.contains("unread-test-value"));
+}

@@ -1027,6 +1027,11 @@ fn run_from_import_json<W: Write, E: Write>(
     let envelope =
         parse_import_json_envelopes(&raw, args.from_import_json_index, "--from-import-json")?;
 
+    if envelope.bundle.ms1.iter().any(|s| !s.is_empty()) {
+        writeln!(stderr, "warning: --from-import-json contains ms1 data. These seeds are not checked or used for export.")
+            .map_err(|e| ToolkitError::IoFailure(format!("stderr write: {e}")))?;
+    }
+
     // The network rule (Spec A unit 1, R1.13-R1.21): the envelope's stated
     // network against its own keys (TX-H4C) and against the run (TX-H4); its
     // keys' origin coin types against their keys (TX-S). The run is
