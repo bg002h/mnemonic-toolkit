@@ -88,6 +88,8 @@ fn ms1_led_file_names_are_not_refused() {
 /// the positional `-` reads stdin lines routed by HRP.
 #[test]
 fn ms1_private_channels() {
+    let (code, out, err) = run(&["repair", "-"], &format!("  \t{MS1}  \r\n"));
+    assert_eq!((code, out.trim()), (Some(OK), MS1), "{err}");
     let (code, out, err) = run(&["repair", "--ms1", "-"], &format!("{MS1}\n"));
     assert_eq!((code, out.trim()), (Some(OK), MS1), "{err}");
     let (code, out, err) = run(&["repair", "-"], &format!("{MS1}\n"));
