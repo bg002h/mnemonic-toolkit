@@ -80,6 +80,12 @@ impl Out {
 
 fn run_with(args: &[&str], envs: &[(&str, &str)], stdin: Option<&str>) -> Out {
     let mut cmd = Command::cargo_bin("mnemonic").unwrap();
+    if args
+        .windows(2)
+        .any(|a| a == ["--number-of-accounts", "3000000"])
+    {
+        cmd.timeout(std::time::Duration::from_secs(30));
+    }
     cmd.arg("xpub-search").arg("address-of-seed").args(args);
     for (k, v) in envs {
         cmd.env(k, v);
