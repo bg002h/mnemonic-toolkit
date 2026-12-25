@@ -780,14 +780,7 @@ pub fn run<W: Write, E: Write>(
                 }
             }
         }
-        let canonical = build_descriptor_string(
-            template,
-            &resolved,
-            k,
-            args.network,
-            args.account,
-            args.taproot_internal_key,
-        )?;
+        let canonical = build_descriptor_string(template, &resolved, k, args.taproot_internal_key)?;
         resolved_template = Some((resolved, template, k));
         canonical
     };

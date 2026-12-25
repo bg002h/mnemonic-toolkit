@@ -1372,8 +1372,6 @@ fn verify_singlesig_template<W: Write, E: Write>(
         template,
         std::slice::from_ref(slot),
         1,
-        args.network,
-        args.account,
         None,
     )?;
     let secp = bitcoin::secp256k1::Secp256k1::verification_only();

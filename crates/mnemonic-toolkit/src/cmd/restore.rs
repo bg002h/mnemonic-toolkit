@@ -1067,14 +1067,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             language: None,
             _entropy_pin: None,
         };
-        let descriptor = build_descriptor_string(
-            template,
-            std::slice::from_ref(&slot),
-            1,
-            network,
-            args.account_primary(),
-            None,
-        )?;
+        let descriptor = build_descriptor_string(template, std::slice::from_ref(&slot), 1, None)?;
 
         rows.push(WalletRow {
             template,
@@ -1667,14 +1660,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         language: None,
         _entropy_pin: None,
     };
-    let descriptor = build_descriptor_string(
-        template,
-        std::slice::from_ref(&slot),
-        1,
-        network,
-        args.account_primary(),
-        None,
-    )?;
+    let descriptor = build_descriptor_string(template, std::slice::from_ref(&slot), 1, None)?;
 
     // FIX #2: honour --expect-fingerprint / --expect-xpub / --allow-mismatch.
     check_expect_references(args)?;
@@ -6429,8 +6415,6 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     template,
                     slots,
                     k_opt.expect("plain/taproot template arm always carries a threshold"),
-                    network,
-                    args.account_primary(),
                     tap_internal_key,
                 ),
                 None => faithful_multisig_descriptor(d, network),
