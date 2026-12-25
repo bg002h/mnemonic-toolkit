@@ -11,7 +11,7 @@ integrating mk1 into a non-toolkit pipeline.
 
 `mk-cli` ships in the `bg002h/mnemonic-key` repo as a separate
 binary alongside the `mk-codec` library; install with
-`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.22.0 mk-cli`.
+`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.23.0 mk-cli`.
 
 Every subcommand below accepts `--help` (`-h`) for inline help.
 
@@ -44,6 +44,7 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it. From mk-cli v0.22.0, a FIFO another user owns, a FIFO of your own that gives group or other any access (make one with `mkfifo -m 600`), and a character device that neither you nor root owns are refused (exit `32`) |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time (mk-cli v0.22.0; see [below](#mk-coin-type)) |
+| `--path-exact` | take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86 or 87 and the purpose, coin type, account or (for 48) script type has no hardening mark; without it such a path is refused (exit 2; see [below](#mk-path-marks)) |
 | `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. Rarely needed: since mk-codec 0.5.0 the derived default is already deterministic, so re-encoding a card reproduces its strings byte for byte. |
 | `--group-size <N>` | group each mk1 string on stdout every N characters, for hand engraving (default `0` = unbroken). `--out` receives the same bytes; `--json` stays unbroken. Separator-stripping on intake means grouped and unbroken cards both re-ingest on `decode`/`verify`/etc. |
 | `--separator <space>` | the separator for `--group-size`: `space` (keyword, the default) or the literal `" "`. Whitespace only: `hyphen` and `comma` (and the literals `-` and `,`) are refused (exit 64); a card already grouped with them still decodes |
@@ -101,7 +102,9 @@ strings every run):
 
 `origin_fingerprint` is `null` for a `--privacy-preserving` card.
 
-`code_variant` is `regular` or `long` per the BCH-code dispatch.
+`code_variant` is `regular` or `long` per the BCH-code dispatch, or `mixed`
+when the strings of one card do not all use one code (`mk decode` reports it
+too).
 
 ### SLIP-0132 prefix acceptance (`--xpub`)
 
@@ -126,6 +129,34 @@ supplied and the prefix's implied script type contradicts it (for
 example a `zpub` with an `m/49'/…` path), `mk` refuses the input with
 an `InvalidInput` error (exit 2) and an actionable message naming the
 expected path and the alternative prefix to use.
+
+### A path without its hardening marks {#mk-path-marks}
+
+From mk-cli v0.23.0, `mk encode` refuses (exit 2, no card is made) an origin
+path that begins with 44, 45, 48, 49, 84, 86 or 87 where the purpose, coin
+type, account or (for 48) script type has no hardening mark (`h` or `'`); under
+45 only the purpose counts. The steps below those are not looked at. The path
+may come from `--origin-path` or from a `--keys` or `--in` record. A shell takes
+the `'` marks out of a path that is not in quotes, so `m/84'/0'/0'` can arrive
+as `m/84/0/0`:
+
+```text
+error: the path m/84/0/0 begins with 84 without its hardening mark, so nothing was made. A shell takes a ' away when the path is not in quotes. The path is probably m/84h/0h/0h: h means the same as ' and needs no quotes. If m/84/0/0 is right as it stands, add --path-exact.
+```
+
+With `--path-exact` the card is made, and stderr says so:
+
+```text
+warning: --path-exact: the path m/84/0/0 begins with 84 without its hardening mark; the card is made at it as it stands.
+```
+
+The verbs that read a card (`decode`, `inspect`, `verify`, `address`,
+`derive`, `repair`) say on stderr that such a path has an unusual form; their
+exit codes are unchanged:
+
+```text
+note: the mk1 card's path m/84/0/0 has an unusual form: 84 at step 1 has no hardening mark. Check it against the path the wallet shows.
+```
 
 ### A path of the other network {#mk-coin-type}
 
@@ -170,7 +201,9 @@ mk decode [OPTIONS] <MK1-STRING>...
 ```
 
 Use `-` as a positional argument to read one mk1 string per line
-from stdin.
+from stdin. In `--in` or stdin input, the verbs that read a card skip a line
+whose first non-blank character is `#`, so the text output of `mk repair` can
+be read back.
 
 ### Flags
 
@@ -424,7 +457,13 @@ and are absent unless they apply: `"not_a_card": {"kind": "<error
 kind>", "message": "<reason>"}` at exit `22`, and `"incomplete": true`
 for an incomplete group (exit `0` or `16`). The incomplete-set `warning:`
 line (same wording as the text mode above) is still emitted on
-stderr — `--json` only changes stdout:
+stderr — `--json` only changes stdout.
+
+In each entry of `repairs`, `input_index` is the zero-based place of the string
+among the ones supplied, and `chunk_index` is the zero-based index read from
+the corrected chunk header (0 for a single string), or `null` if that header
+cannot be read. Correction notes and text reports number a chunk by its header
+too, and name an unreadable one by its place in the input, counted from 1:
 
 ```{.json include="44-mk-repair-json.out"}
 ```
@@ -596,7 +635,7 @@ Use `-` as a positional argument to read one mk1 string per line from stdin.
 | Flag | Purpose |
 |---|---|
 | `--address-type <TYPE>` | `p2pkh` \| `p2sh-p2wpkh` \| `p2wpkh` \| `p2tr`; defaults to the account-depth purpose heuristic |
-| `--count <N>` | number of addresses per chain, starting at index 0 (default 10, max 1000000); conflicts with `--range` |
+| `--count <N>` | number of addresses per chain, starting at index 0 (default 10, max 1000000); `0` is refused (exit 64); conflicts with `--range` |
 | `--range <A,B>` | inclusive index range `A..=B`, at most 1000000 indices; conflicts with `--count` |
 | `--chain <WHICH>` | `receive` (default) \| `change` \| `both` |
 | `--network <NET>` | `mainnet` \| `testnet` \| `signet` \| `regtest`; defaults to the xpub's version bytes and must agree with its network kind |
@@ -670,6 +709,9 @@ mk1 strings from stdin.
 | `--index <N>` | single external-chain index — sugar for `--path m/0/<N>` |
 | `--in <FILE>` | read mk1 strings from FILE, one per line, instead of (or as well as) the positional arguments. Display separators are stripped, so a card typed back from its grouped engraving form re-ingests. `-` reads stdin; a file named `-` is `./-`. |
 | `--json` | emit JSON output |
+
+`mk derive` also warns on stderr when the card path's coin type disagrees with
+its key.
 
 ### Worked example
 
