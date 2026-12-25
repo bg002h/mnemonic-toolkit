@@ -257,7 +257,7 @@ pub struct RestoreArgs {
     #[arg(long)]
     pub expect_fingerprint: Option<String>,
 
-    /// Reference account xpub (requires `--scheme`). Mismatch → exit 1
+    /// Reference account xpub (requires one type from `--scheme` or `--origin`). Mismatch → exit 1
     /// (unless `--allow-mismatch`).
     #[arg(long)]
     pub expect_xpub: Option<String>,
@@ -275,7 +275,7 @@ pub struct RestoreArgs {
     /// Emit an importable wallet-software payload (an `export-wallet` emitter:
     /// `descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, …).
     /// REQUIRES a single `--scheme` (emitters are one-descriptor-in/one-out);
-    /// `--format` with no `--scheme` (the all-4 default) → exit 64. When set,
+    /// `--format` without one type from `--scheme` or `--origin` (the all-4 default) → exit 64. When set,
     /// the importable PAYLOAD goes to stdout and the verification block
     /// (fingerprint / CONFIRM / descriptor / first recv) goes to stderr, so the
     /// payload pipes cleanly into wallet software. (With `--json`, the payload is
@@ -874,7 +874,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             mode: "restore",
             flag: "--expect-xpub",
             message:
-                "--expect-xpub requires --scheme <bip44|bip49|bip84|bip86> (the account xpub is per-type)",
+                "--expect-xpub requires --scheme <bip44|bip49|bip84|bip86> or --origin naming one type (the account xpub is per-type)",
         });
     }
 
@@ -886,7 +886,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             mode: "restore",
             flag: "--format",
             message:
-                "--format requires --scheme <bip44|bip49|bip84|bip86> (an importable payload is one descriptor — pick one type)",
+                "--format requires --scheme <bip44|bip49|bip84|bip86> or --origin naming one type (an importable payload is one descriptor — pick one type)",
         });
     }
 
@@ -6991,7 +6991,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     for &ci in &masters {
         let idx = cosigners[ci].idx;
         let source = asserted.get(&idx).map_or_else(
-            || "the card (the key's own fingerprint is the card's)".to_string(),
+            || "the master-key check (the key's own fingerprint matches the card)".to_string(),
             |(_, s)| s.clone(),
         );
         let master = DerivationPath::master();

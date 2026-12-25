@@ -159,11 +159,11 @@ pub struct XpubSearchEnvelope {
 #[derive(Debug, Serialize)]
 #[serde(tag = "mode", rename_all = "kebab-case")]
 pub enum XpubSearchJson {
-    PathOfXpub(PathOfXpubResult),
     AccountOfDescriptor(AccountOfDescriptorResult),
+    AddressOfSeed(AddressOfSeedResult),
     AddressOfXpub(AddressOfXpubResult),
     PassphraseOfXpub(PassphraseOfXpubResult),
-    AddressOfSeed(AddressOfSeedResult),
+    PathOfXpub(PathOfXpubResult),
 }
 
 #[cfg(test)]
