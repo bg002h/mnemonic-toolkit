@@ -122,9 +122,7 @@ D3.1 The seven `write_private` sites (§3.1) print one stderr line, `mnemonic: r
 - `write_private` returns `Ok`. A write that fails over an existing regular file prints no line and keeps the old
   file (P61: a read-only directory).
 
-D3.2 Where in the output. The line is printed right after the successful write. In the tk verbs, the write comes
-after the verb's own success lines (slip39 combine, seed-xor combine and final-word print their stdout and notes
-first), so the line is the last stderr line of those runs. A failed write prints no line and keeps the old file
+D3.2 The replacement notice follows the successful write. In final-word and seed-xor combine, JSON output can precede advisory lines, so the replacement notice need not be last. A failed write prints no replacement notice and keeps the old file
 (`write_private`). The exit code is unchanged (0).
 
 D3.3 Not printed for:
@@ -193,7 +191,7 @@ repair.rs 370) is true when both name the same existing regular file:
 
 repair's call sites (`--in` and `--out`) use the same function. A `--json-out` that does not exist yet is never the same
 file. On Linux the (dev, ino) test alone refuses `/dev/fd/N`, `/dev/stdin` and `/proc/self/fd/N` (R39b-R39d); the
-other two cases are not run by the rows (Linux only), and the macOS case has a `#[cfg(unix)]` test (§6).
+macOS descriptor fallback and non-Unix canonicalization are not exercised by the Linux rows, and the macOS case has a `#[cfg(unix)]` test (§6).
 
 D5.4 `-` is never the same file as an output (§6j J8):
 - `--decrypt-password-file - --json-out pw.txt < pw.txt` replaces `pw.txt` and prints `mnemonic: replaced pw.txt`
@@ -324,7 +322,7 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 - S6, the same me file and §6j J8 (matched once at me master 086411c2; the two old texts do not overlap):
   - old: "quoted as §6h quotes a path), and exits 0. A failure leaves the old file untouched."
   - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it after the verb's own success lines,
-    because their write follows them (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
+    which can precede later advisories (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
 
   S5 and S6 land as one me spec-copy PR after tk merges, as mt#50's did (me#99).
 
@@ -423,6 +421,7 @@ How the rows assert:
 | R39c | `--decrypt-password-file /dev/stdin --json-out pw.txt < pw.txt` | as R39b | as R39b |
 | R39d | `--decrypt-password-file /proc/self/fd/3 --json-out "$PWD/pw.txt" 3< pw.txt` | as R39b | as R39b |
 | R39e | `chmod 000 pw.txt`, then the R37 command, then `chmod 600` and `cat` | `rc=32`, `error: --decrypt-password-file: cannot read pw.txt: Permission denied (os error 13)`, `test-password` | `rc=8`, D5's text, `test-password` |
+| R39c vs R40 | A named /dev/stdin is checked as a file alias. The explicit stdin sentinel  consumes the stream without a named file input. | | R40 permits replacement and reports it. |
 | R40 | `--decrypt-password-file - --json-out pw.txt < pw.txt` | `rc=0`, `0` | `rc=0`, `1` |
 | P41 | `repair --ms1 --in ms1.txt --out ms1.txt` | 8, `error: repair: --out ms1.txt is the --in file, ...` | unchanged |
 | R42 | `restore ... --out r.txt` | `rc=64`, `0`, clap `unexpected argument '--out' found` | `rc=0`, `0`, `master fingerprint: 73c5da0a  (passphrase: none)` |
@@ -671,7 +670,7 @@ WORDING_REVIEW, to log (all tk):
     (the "the --secret-file file" doubling follows §6j J9's `the --keys file` form).
 - W2: D3/D4's `mnemonic: replaced <name>`, the placeholder `the --json-out file` / `the --out file`, and the dense
   form `the --out value (argument N, L characters)`.
-- W3: D3.2's placement. The line comes right after the write, which is after the verb's stdout and notes, while §6j
+- W3: D3.2's placement. The line comes right after the write, which may precede some advisories, while §6j
   J8 says "before the verb's own success lines" (mt's W5 made the same choice); the me spec records it by delta S6.
 - W4: D5's refusal text, me's same-file text with `mnemonic` and the two flags.
 - W5: D7's warning text and its placement (only after a successful combine, before any other line of the success path).
