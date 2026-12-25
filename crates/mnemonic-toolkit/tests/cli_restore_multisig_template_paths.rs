@@ -559,7 +559,7 @@ fn second_cosigners_seed_card_is_found_on_both_verification_routes() {
                 json: out.stdout,
             }
         };
-        let mut args = s(&["verify-bundle", "--ms1", &ms1]);
+        let mut args = s(&["verify-bundle", "--json", "--ms1", &ms1]);
         if template {
             args.extend(s(&[
                 "--network",
