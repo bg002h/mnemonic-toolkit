@@ -253,7 +253,7 @@ case "$event" in
         { [ "${#green}" -eq 40 ] || [ "${#green}" -eq 64 ]; } \
           || decide true "last green head '$green' is not a commit SHA"
         git cat-file -e "${green}^{commit}" 2>/dev/null \
-          || git fetch --no-tags --quiet --depth=1 origin "$green" 2>/dev/null \
+          || git fetch --no-tags --quiet origin "$green" 2>/dev/null \
           || decide true "last green head $green is unfetchable"
         base="$green"
         ;;
