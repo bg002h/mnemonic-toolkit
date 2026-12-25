@@ -583,9 +583,12 @@ pub(crate) fn write_new(
                 if !same_inode(ours, now) {
                     let _ = fs::remove_file(&n);
                     fsync_dir(dir);
+                    let extra = leftover.as_ref().map_or_else(String::new, |path| {
+                        format!("; could not remove temporary copy {}", path.display())
+                    });
                     return Err(io_err(
                         dir,
-                        "could not confirm file identity. The file may have been replaced or the filesystem may use unstable file identifiers. Check for leftover copies and retry in a private directory on a local filesystem",
+                        &format!("could not confirm file identity. The file may have been replaced or the filesystem may use unstable file identifiers. Check for leftover copies and retry in a private directory on a local filesystem{extra}"),
                         io::Error::other("inode mismatch"),
                     ));
                 }
@@ -715,8 +718,24 @@ mod tests {
             ..Faults::default()
         };
         let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
-        assert!(r.is_err(), "{r:?}");
-        assert!(!d.path().join("seed-x.txt").exists());
+        assert!(format!("{:?}", r.unwrap_err()).contains("could not confirm file identity"));
+        assert!(entries(d.path()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn swapped_temp_failed_unlink_names_the_leftover() {
+        let d = tempfile::tempdir().unwrap();
+        let faults = Faults {
+            swap_temp: true,
+            unlink_temp: true,
+            ..Faults::default()
+        };
+        let err = write_new(d.path(), "seed-x.txt", WORDS, faults).unwrap_err();
+        let left = entries(d.path());
+        assert_eq!(left.len(), 1);
+        assert!(left[0].starts_with("seed-tmp-"));
+        assert!(format!("{err:?}").contains(&left[0]), "{err:?}");
     }
 
     /// tk-swap-inode-reuse (architect-secret-rest-1208 Q5): T is removed and
