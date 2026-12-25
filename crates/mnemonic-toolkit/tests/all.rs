@@ -338,6 +338,7 @@ fn every_test_file_is_listed() {
         "cli_cross_tool_differential",
         "bitcoind_differential",
         "bitcoind_addr_import",
+        "mlock_refcount",
         "mlock_g6_invariant",
     ];
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
