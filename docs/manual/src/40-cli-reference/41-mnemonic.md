@@ -735,6 +735,11 @@ states one (`mk1_fingerprint_match`), must agree with the slot's; for a
 declares for the slot (a slot with no path lies at the script's standard
 path; with no declared fingerprint the card's is not compared). A string
 given twice fails `mk1_xpub_match` too.
+Card numbers here count groups of strings in input order. If a damaged
+string has no readable set identifier, it forms its own group and later
+numbers can shift. Resolve the first decoding error and retry the full set
+before concluding that a physical card is missing.
+
 
 **A `--cosigner` given as a bare xpub** states no path and no master
 fingerprint, so it takes both from the slot of the `md1` where it sits, if the
