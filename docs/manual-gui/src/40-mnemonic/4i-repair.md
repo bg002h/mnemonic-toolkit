@@ -125,7 +125,7 @@ candidate against an independent source before trusting it.
 
 Boolean flag. Repair an `mt1` set (a transaction's strings) with `mt`'s
 own repair: the same output, refusals and exit status as `mt repair`. A
-plain switch: the set is the positionals, then the `--in FILE` lines.
+plain switch: the set comes from the lines in `--in FILE`. This form has no positional input.
 Alone in a call: no other kind, `--json`, `--max-indel` or
 `--max-subst`.
 
@@ -197,9 +197,9 @@ appendix). Bit 16 in any code means a correction was applied: the
 plate is damaged, so re-engrave it. Bit 4 means nothing checked the
 correction a second time — always true for `--ms1` (a bearer secret
 with no cross-chunk hash) and for a single non-chunked `--md1` string —
-so verify it before trusting it. See [`ms repair`](#ms-repair), `mk
-repair`, and `md repair` for each sibling
-CLI's own table.
+so verify it before trusting it. See [`ms repair`](#ms-repair). The deprecated `md repair` and
+`mk repair` commands have no GUI forms. Their exit-code tables are in
+the user manual’s md and mk CLI chapters.
 
 **Version scoping.** A `mnemonic` released before the constellation
 exit-code cutover (its root `--help` does not end with the exit-code

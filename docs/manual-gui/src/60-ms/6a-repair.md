@@ -89,8 +89,8 @@ recommendation into practice.
 **One rule on every CLI.** Bit 16 means a correction was applied and the
 corrected value used; bit 4 is added when nothing can verify it. Wrapper
 scripts test bits, not one number; see [`mnemonic
-repair`](#mnemonic-repair) and `mk repair` for the other
-two surfaces' own exit-code tables.
+repair`](#mnemonic-repair) for the toolkit table. The deprecated `md repair` and `mk repair`
+commands have no GUI forms. See the md and mk CLI chapters in the user manual.
 
 **Version scoping.** These codes ship with the constellation exit-code
 cutover. Before it, `ms repair` reported the same Candidate as exit `4`
