@@ -371,6 +371,24 @@ mod tests {
         assert_eq!(hits.len(), 1);
     }
 
+    #[test]
+    fn identical_hit_does_not_stop_the_search() {
+        struct TwoHits(std::cell::Cell<usize>);
+        impl IndelOracle for TwoHits {
+            fn validate(&self, _: &str, _: &BTreeSet<usize>, _: usize) -> Option<(String, usize)> {
+                let n = self.0.get();
+                self.0.set(n + 1);
+                match n {
+                    0 => Some(("ms1qpzr".into(), 0)),
+                    1 => Some(("ms1qpz".into(), 0)),
+                    _ => None,
+                }
+            }
+        }
+        let result = recover_indel("ms1qpzr", "ms", 1, 0, &TwoHits(std::cell::Cell::new(0)));
+        assert!(matches!(result, IndelOutcome::Unique(hit) if hit.recovered.as_str()=="ms1qpz"));
+    }
+
     /// Ambiguity contract: a mock oracle that accepts every candidate (recovered
     /// = the candidate string itself) produces ≥2 DISTINCT recovered strings
     /// from a typical input → Ambiguous.
