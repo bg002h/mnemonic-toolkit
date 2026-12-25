@@ -1343,12 +1343,14 @@ fn single_key_cosigner(specs: &[String]) -> Result<Option<ParsedCosigner>, Toolk
 /// The refusal of a single-key template restore with no seed. It names the
 /// command that reads addresses from the md1 and a key card.
 fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> ToolkitError {
-    let mk1: Vec<&str> = args
+    let compact: Vec<String> = args
         .cosigner
         .iter()
         .map(|s| s.split_once('=').map_or(s.as_str(), |(_, v)| v))
+        .map(|v| v.split_whitespace().collect::<String>())
         .filter(|v| v.to_lowercase().starts_with("mk1"))
         .collect();
+    let mk1: Vec<_> = compact.iter().map(String::as_str).collect();
     // A string typed in groups is printed without its spaces, so the printed
     // command runs.
     let joined = |v: &[&str]| -> String {
@@ -1356,7 +1358,7 @@ fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> Tool
         v.iter().map(one).collect::<Vec<_>>().join(" ")
     };
     let mk1 = if !mk1.is_empty() && crate::repair::decode_mk1(&mk1).is_ok() {
-        joined(&mk1)
+        mk1.join(" ")
     } else {
         "<mk1>".to_string()
     };

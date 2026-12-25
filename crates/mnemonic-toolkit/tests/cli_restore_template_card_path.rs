@@ -626,6 +626,15 @@ fn key_card_without_a_seed_names_md_address() {
             .find_map(|l| l.find("md address ").map(|i| l[i..].to_string()))
             .unwrap_or_else(|| panic!("no command printed: {}", o.stderr));
         assert_eq!(printed, want);
+        let grouped: Vec<_> = mk1
+            .iter()
+            .map(|c| format!("@0={} {}", &c[..8], &c[8..]))
+            .collect();
+        let mut inputs = vec!["restore", "--md1", r.card, "--network", r.net];
+        for v in &grouped {
+            inputs.extend(["--cosigner", v]);
+        }
+        assert_refused(&run(&inputs), 2, &want);
         // Run what was printed (MD_BIN: md-cli is not built in this workspace).
         let Ok(md) = std::env::var("MD_BIN") else {
             eprintln!("SKIP running the printed command: MD_BIN unset");
