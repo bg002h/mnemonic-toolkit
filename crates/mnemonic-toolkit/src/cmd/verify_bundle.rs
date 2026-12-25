@@ -402,6 +402,14 @@ fn tx_v_applies(checks: &[VerifyCheck]) -> bool {
         "md1_xpub_match",
         "md1_origin_match",
     ];
+    // A successful comparison of both keys and paths rules out a
+    // different derivation on this run. Skipped comparisons do not.
+    if ["md1_xpub_match", "md1_origin_match"]
+        .iter()
+        .all(|name| checks.iter().any(|c| c.name == *name && c.status() == "ok"))
+    {
+        return false;
+    }
     let mut failed = checks.iter().filter(|c| !c.passed).peekable();
     failed.peek().is_some()
         && failed.all(|c| {
@@ -6355,6 +6363,18 @@ mod helper_tests {
             passed,
             ..VerifyCheck::default()
         }
+    }
+
+    #[test]
+    fn a_matching_policy_rules_out_a_network_rerun() {
+        let mut rows = [
+            check("mk1_xpub_match[0]", false),
+            check("md1_xpub_match", true),
+            check("md1_origin_match", true),
+        ];
+        assert!(!tx_v_applies(&rows));
+        rows[2].decode_error = Some("skipped: no reference".into());
+        assert!(tx_v_applies(&rows));
     }
 
     #[test]
