@@ -171,6 +171,19 @@ jobs:
           cargo test -p mnemonic-toolkit --test bitcoind_addr_import \
             -- --ignored --nocapture
 
+      - name: Check printed address-of-seed commands against offline Core
+        shell: bash
+        env:
+          TK_PRINTED_CORE: "1"
+          BITCOINCLI_BIN: ${{ runner.temp }}/bitcoin-${{ env.BITCOIND_VERSION }}/bin/bitcoin-cli
+          BITCOIND_DATADIR: ${{ runner.temp }}/bcd
+          BITCOIND_RPCPORT: "18999"
+          TK_SIGNET_PORT: "19000"
+        run: |
+          "${BITCOINCLI_BIN%/*}/bitcoind" -chain=signet -daemonwait -datadir="$BITCOIND_DATADIR" -rpcport="$TK_SIGNET_PORT" -networkactive=0 -listen=0 -disablewallet
+          trap '"$BITCOINCLI_BIN" -chain=signet -datadir="$BITCOIND_DATADIR" -rpcport="$TK_SIGNET_PORT" stop' EXIT
+          cargo test --locked -p mnemonic-toolkit --test all cli_xpub_search_address_of_seed::
+
       - name: Stop bitcoind
         if: always()
         shell: bash

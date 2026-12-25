@@ -1274,6 +1274,43 @@ fn minted_xpubs(b: &Value) -> Vec<Xpub> {
     }
 }
 
+// Only opt in from the isolated Core differential job. These are
+// published fixtures. No wallet is created or imported into Core.
+fn core_target(desc: &str, index: u32, net: bitcoin::Network, target: &Value) {
+    if std::env::var_os("TK_PRINTED_CORE").is_none() {
+        return;
+    }
+    let (chain, port) = match net {
+        bitcoin::Network::Bitcoin => ("main", "BITCOIND_RPCPORT"),
+        bitcoin::Network::Testnet | bitcoin::Network::Signet => ("signet", "TK_SIGNET_PORT"),
+        _ => panic!("no offline Core oracle configured for {net}"),
+    };
+    let rpc = |args: &[&str]| -> Value {
+        let o = std::process::Command::new(std::env::var_os("BITCOINCLI_BIN").unwrap())
+            .arg(format!("-chain={chain}"))
+            .arg(format!(
+                "-datadir={}",
+                std::env::var("BITCOIND_DATADIR").unwrap()
+            ))
+            .arg(format!("-rpcport={}", std::env::var(port).unwrap()))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    let body = desc.split('#').next().unwrap();
+    let info = rpc(&["getdescriptorinfo", body]);
+    let checked = format!("{}#{}", body, info["checksum"].as_str().unwrap());
+    let result = if info["isrange"] == true {
+        rpc(&["deriveaddresses", &checked, &format!("[{index},{index}]")])
+    } else {
+        assert_eq!(index, 0);
+        rpc(&["deriveaddresses", &checked])
+    };
+    assert_eq!(result, serde_json::json!([target]));
+}
+
 /// SPEC §9 "The printed command, run" (review r1 I4): for every wallet that
 /// prints a `bundle` command (found and twin alike), run it and check, with
 /// rust-miniscript in the test, that the minted wallet (the descriptor
@@ -1305,6 +1342,7 @@ fn check_printed(v: &Value, envs: &[(&str, &str)], stdin: Option<&str>) -> usize
         for t in w["targets"].as_array().unwrap() {
             let alt = t["alternative"].as_u64().unwrap() as usize;
             let idx = t["index"].as_u64().unwrap() as u32;
+            core_target(&singles[alt].to_string(), idx, net, &t["address"]);
             let got = singles[alt]
                 .derive_at_index(idx)
                 .unwrap()
