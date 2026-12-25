@@ -46,6 +46,11 @@ struct ZeroizeRow {
 /// adding a new OWNED-secret allocation, add a row here AND wrap the
 /// allocation in `Zeroizing` (or return a `Zeroizing<...>`).
 const ZEROIZE_ROWS: &[ZeroizeRow] = &[
+    ZeroizeRow {
+        label: "verify-bundle parent fingerprint derives a zeroizing master seed",
+        source_file: "src/cmd/verify_bundle.rs",
+        evidence: &[r#"crate::derive_slot::derive_master_seed(&mnemonic, passphrase.unwrap_or(""))"#],
+    },
     // ---- derive.rs (DerivedAccount) ----
     // v0.10.1: migrated from `impl Drop for DerivedAccount` (Cycle A v0.9.0
     // baseline) to a typed `Zeroizing<Vec<u8>>` field. Drop-time scrub is
@@ -863,5 +868,23 @@ fn test_only_secret_files_confine_secret_patterns_to_cfg_test() {
              a TEST_ONLY exemption requires all secret patterns be test-scoped — move it to a canonical \
              ZEROIZE_ROWS row or NON_ROW_SECRET_FILES"
         );
+    }
+}
+
+#[test]
+fn decoded_ms1_payloads_move_to_wiping_buffers() {
+    for (file, count) in [
+        ("cmd/inspect", 2),
+        ("cmd/silent_payment", 2),
+        ("slot_ms1", 2),
+        ("wallet_import/overlay", 2),
+        ("cmd/bundle", 4),
+    ] {
+        let src = fs::read_to_string(crate_root().join(format!("src/{file}.rs"))).unwrap();
+        let moved = src
+            .lines()
+            .filter(|line| line.contains("Zeroizing::new(std::mem::take("))
+            .count();
+        assert_eq!(moved, count, "check both ENTR and MNEM moves in {file}");
     }
 }
