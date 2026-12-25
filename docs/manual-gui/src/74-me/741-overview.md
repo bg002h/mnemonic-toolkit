@@ -1,6 +1,6 @@
 # `me` — per-tab reference {#tab-me}
 
-The `me` tab covers `me`, the mnemonic-engrave CLI: it prepares wallet backups and signed transactions for a SeedHammer II and converts public constellation strings to NFC records. The tab's pinned upstream version is mnemonic-engrave `v0.16.0` (`me 0.16.0`, per `docs/manual-gui/pinned-upstream.toml`; its tag is a bare `v0.16.0`). The constellation installer installs `me`, and its release archive also carries the `me-preview` sidecar.
+The `me` tab covers `me`, the mnemonic-engrave CLI: it prepares wallet backups and signed transactions for a SeedHammer II and converts public constellation strings to NFC records. The tab's pinned upstream version is mnemonic-engrave `v0.16.0` (`me 0.16.0`, per the GUI release's own `pinned-upstream.toml`; its tag is a bare `v0.16.0`). The constellation installer installs `me`, and its release archive also carries the `me-preview` sidecar.
 
 No released SeedHammer II firmware supports the new `md1` and `mr1` cards yet (see [Older cards](#older-cards)).
 

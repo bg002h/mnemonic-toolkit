@@ -8,6 +8,8 @@ numbers.
 
 ## [Unreleased]
 
+**The installer's `me` pin moves to mnemonic-engrave `v0.17.0`, and the `mr` tag this manual implies to `mr-cli-v0.1.0-alpha.7`.** The GUI release still pins `me` 0.16.0 and `mr` 0.1.0-alpha.4; §82 says what `me` 0.17.0 refuses that 0.16.0 took and which flags the forms do not show.
+
 **The installer's `mnemonic` pin moves to `mnemonic-toolkit-v0.114.0`.** `[installer-ahead]` declares it, and §82's *When the installer is ahead of the GUI* section names the two flags the forms do not show, `--passphrase-exact` and `--path-exact`, and what a GUI user sees differently.
 
 **The installer moves to `descriptor-mnemonic-md-cli-v0.27.0`, `ms-cli-v0.28.0` `mk-cli-v0.23.0` and `mt-cli-v0.6.0`.** `[installer-ahead]` declares the first three, `mt-cli-tag-implied` records the last, and §82's *When the installer is ahead of the GUI* section names the flags the forms do not show and what now reads differently (the `gui-schema` outputs of the pinned and the newer releases compared).

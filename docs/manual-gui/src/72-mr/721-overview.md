@@ -1,13 +1,13 @@
 # `mr` — per-tab reference {#tab-mr}
 
-The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.4` (`mr 0.1.0-alpha.4`, per `docs/manual-gui/pinned-upstream.toml`). It reads the `mr1` cards of this release only; an older `mr1` card is refused (see [Older cards](#older-cards)).
+The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.4` (`mr 0.1.0-alpha.4`, per the GUI release's own `pinned-upstream.toml`). It reads the `mr1` cards of this release only; an older `mr1` card is refused (see [Older cards](#older-cards)).
 
 ## `mr` is not installed for you {#mr-availability}
 
 mnemonic-refugium has no release archive, so the constellation installer does **not** install `mr`. Build it from its tag:
 
 ```sh
-cargo install --locked --git https://github.com/bg002h/mnemonic-refugium --tag mr-cli-v0.1.0-alpha.4 mr-cli
+cargo install --locked --git https://github.com/bg002h/mnemonic-refugium --tag mr-cli-v0.1.0-alpha.7 mr-cli
 ```
 
 The `mr` tab stays **disabled** until an `mr` that passes the GUI's identity probe is on your `PATH`. The probe asks the binary for `--version` (the first word must be `mr`) and then for `gui-schema` (which must name the CLI `mr`); a binary that fails either is rejected, and the tab's tooltip names the path it found. If `mr` is missing altogether, the tab is disabled and its tooltip prints an install line and notes that `mr` has no release archive yet.
