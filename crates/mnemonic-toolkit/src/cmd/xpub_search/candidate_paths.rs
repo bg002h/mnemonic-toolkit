@@ -267,11 +267,29 @@ impl CandidatePaths {
         for tmpl in &self.add_paths {
             total += match add_path_shape(tmpl) {
                 AddPathShape::Literal => usize::from(DerivationPath::from_str(tmpl).is_ok()),
-                AddPathShape::Token { head, tail, quote } => (self.lo..self.hi)
-                    .filter(|&a| {
-                        DerivationPath::from_str(&substitute(&head, &tail, quote, a)).is_ok()
-                    })
-                    .count(),
+                AddPathShape::Token { head, tail, quote } => {
+                    // Only decimal digits change. Even when the token is
+                    // embedded in a longer number, the child number grows
+                    // monotonically. Find the first overflow by bisection.
+                    let parses =
+                        |a| DerivationPath::from_str(&substitute(&head, &tail, quote, a)).is_ok();
+                    if n == 0 || !parses(self.lo) {
+                        0
+                    } else if parses(self.hi - 1) {
+                        n
+                    } else {
+                        let (mut lo, mut hi) = (self.lo, self.hi - 1);
+                        while hi - lo > 1 {
+                            let mid = lo + (hi - lo) / 2;
+                            if parses(mid) {
+                                lo = mid;
+                            } else {
+                                hi = mid;
+                            }
+                        }
+                        (hi - self.lo) as usize
+                    }
+                }
             };
         }
         total
@@ -420,6 +438,7 @@ mod tests {
             (5, 3, None, vec![]),
             (0, 5, Some(50), vec![]),
             (0, 3, None, s(&garbage)),
+            (147483645, 8, None, s(&["m/2account'"])),
             (2147483646, 2, None, s(&["m/1account'"])),
         ];
         for (min, n, max, add) in cases {
@@ -444,6 +463,14 @@ mod tests {
     fn candidate_paths_full_hardened_window_is_lazy() {
         let c = build_candidate_paths(0, 20, Some(2147483647), &[], CliNetwork::Mainnet);
         assert_eq!(c.len(), 8 * 2147483648usize + 1);
+        let added = build_candidate_paths(
+            0,
+            20,
+            Some(2147483647),
+            &["m/account'".into()],
+            CliNetwork::Mainnet,
+        );
+        assert_eq!(added.len(), 9 * 2147483648usize + 1);
         let first: Vec<CandidatePath> = c.iter().take(3).collect();
         assert_eq!(first.len(), 3);
         for (i, cp) in first.iter().enumerate() {
