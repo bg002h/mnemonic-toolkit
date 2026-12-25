@@ -5,7 +5,7 @@
 //! replacement):
 //!
 //!   --blob <FILE|->                                             required UNLESS --bsms-round1 supplied
-//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|electrum|jade|sparrow|specter>
+//!   --format <bitcoin-core|bsms|coldcard|coldcard-multisig|descriptor|descriptor|electrum|jade|sparrow|specter>
 //!                                                               optional (sniff default;
 //!                                                               `descriptor` is explicit-only).
 //!   --select-descriptor <N|active-receive|active-change|all>    default `all`
@@ -263,7 +263,7 @@ pub struct ImportWalletArgs {
     pub network: Option<CliNetwork>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -1281,7 +1281,7 @@ fn run_inner<R: Read, W: Write, E: Write>(
                 return Err(ToolkitError::ImportWalletAmbiguousFormat(
                     "import-wallet: blob matches multiple format heuristics; \
                      supply --format <bitcoin-core|bsms|coldcard|coldcard-multisig|\
-electrum|jade|sparrow|specter>"
+descriptor|electrum|jade|sparrow|specter>"
                         .to_string(),
                 ));
             }
@@ -1289,7 +1289,7 @@ electrum|jade|sparrow|specter>"
                 return Err(ToolkitError::ImportWalletAmbiguousFormat(
                     "import-wallet: could not detect format; \
                      supply --format <bitcoin-core|bsms|coldcard|coldcard-multisig|\
-electrum|jade|sparrow|specter>"
+descriptor|electrum|jade|sparrow|specter>"
                         .to_string(),
                 ));
             } // v0.28.0 Phase P5A close: all 8 `SniffOutcome` parser variants
@@ -1490,6 +1490,7 @@ electrum|jade|sparrow|specter>"
     }
     for p in &parsed {
         crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
+        crate::wallet_import::coldcard::first_address_audit(p, &blob, stderr)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
@@ -2649,12 +2650,8 @@ fn resolve_import_decrypt_password<R: Read, E: Write>(
         .as_ref()
         .filter(|_| !password_file_dash)
     {
-        let raw = std::fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(
-                format!("--decrypt-password-file: cannot read {}", path.display()),
-                e,
-            )
-        })?;
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| crate::error::read_error("--decrypt-password-file: cannot read", e))?;
         Ok(Some(Zeroizing::new(
             raw.strip_suffix('\n').unwrap_or(&raw).to_string(),
         )))
@@ -2692,13 +2689,20 @@ fn map_ecies_storage_error(e: EciesDecryptError) -> ToolkitError {
 /// (`run()`) writes decrypted seed/xprv-bearing JSON into this buffer — the
 /// `Zeroizing` wrapper wipes it regardless of import format.
 fn read_blob<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<Zeroizing<Vec<u8>>, ToolkitError> {
+    let mut buf = Zeroizing::new(Vec::new());
     if path.as_os_str() == "-" {
-        let mut buf = Zeroizing::new(Vec::new());
         stdin.read_to_end(&mut buf).map_err(ToolkitError::Io)?;
-        Ok(buf)
     } else {
-        Ok(Zeroizing::new(fs::read(path).map_err(ToolkitError::Io)?))
+        *buf = fs::read(path).map_err(ToolkitError::Io)?;
     }
+    if buf.starts_with(b"\xef\xbb\xbf") {
+        // Rotate the public prefix to the end so truncation leaves no
+        // duplicate wallet bytes outside the zeroizing buffer's length.
+        buf.rotate_left(3);
+        let len = buf.len() - 3;
+        buf.truncate(len);
+    }
+    Ok(buf)
 }
 
 /// v0.31.0 Cycle 7b — read the BIP-129 session TOKEN from a file or stdin.
@@ -2711,13 +2715,7 @@ fn read_bsms_token<R: Read>(path: &PathBuf, stdin: &mut R) -> Result<String, Too
         crate::passphrase_input::read_bsms_token_stdin(stdin)?
     } else {
         Zeroizing::new(fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(
-                format!(
-                    "--bsms-encryption-token: cannot read token file {}",
-                    path.display()
-                ),
-                e,
-            )
+            crate::error::read_error("--bsms-encryption-token: cannot read token file", e)
         })?)
     };
     Ok(raw.trim().to_lowercase())
@@ -2897,7 +2895,9 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
             let probe = if path.as_os_str() == "-" {
                 dash_text.clone().unwrap_or_default()
             } else {
-                std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+                std::fs::read_to_string(path).map_err(|e| {
+                    ToolkitError::Io(std::io::Error::new(e.kind(), format!("--bsms-round1: {e}")))
+                })?
             };
             if !is_encrypted_bsms_record(&probe) {
                 return Err(ToolkitError::BadInput(format!(
@@ -2912,7 +2912,9 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
         let raw_text = if path.as_os_str() == "-" {
             dash_text.clone().unwrap_or_default()
         } else {
-            std::fs::read_to_string(path).map_err(ToolkitError::Io)?
+            std::fs::read_to_string(path).map_err(|e| {
+                ToolkitError::Io(std::io::Error::new(e.kind(), format!("--bsms-round1: {e}")))
+            })?
         };
         // v0.32.1 — encrypted Round-1 records (hex MAC||ciphertext) are
         // decrypted before parse + BIP-322 verify. Plaintext records
@@ -3052,6 +3054,17 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wallet_bom_only_at_start() {
+        let mut bytes = &b"\xef\xbb\xbf{}\xef\xbb\xbf"[..];
+        assert_eq!(
+            read_blob(&PathBuf::from("-"), &mut bytes)
+                .unwrap()
+                .as_slice(),
+            b"{}\xef\xbb\xbf"
+        );
+    }
 
     /// Secret row tk-bsms-token-not-zeroized: the BIP-129 token (hex + raw
     /// bytes) must scrub on drop (compile-time witness).

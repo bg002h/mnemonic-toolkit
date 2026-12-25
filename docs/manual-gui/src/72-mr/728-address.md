@@ -159,6 +159,13 @@ Text field. The card's digest (16 hex digits), given only once every holder has 
 
 Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
+### Outline {#mr-address-network-outline}
+
+- [`main`]{#mr-address-network-main} — Bitcoin mainnet, where coins have real value.
+- [`signet`]{#mr-address-network-signet} — The signed Bitcoin test network.
+- [`testnet`]{#mr-address-network-testnet} — The public Bitcoin test network.
+- [`regtest`]{#mr-address-network-regtest} — A local test chain.
+
 ## Positional `mr1`
 
 The card's mr1 strings (one, or each chunk of a chunked card). Required. Repeating: one string per row.

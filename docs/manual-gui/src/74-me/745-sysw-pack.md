@@ -45,6 +45,11 @@ Checkbox. Proceed even though stdout is a world-readable file (F-244).
 
 Dropdown: `descriptor`, `md1`. How a wallet DESCRIPTOR is packed. Required whenever the input is a descriptor; there is no default and no fallback.
 
+### Outline {#me-sysw-pack-as-outline}
+
+- [`descriptor`]{#me-sysw-pack-as-descriptor} — The wallet descriptor as text.
+- [`md1`]{#me-sysw-pack-as-md1} — The wallet policy in md1 form.
+
 ## `--expect` {#me-sysw-pack-expect}
 
 Text field. Refuse unless the container holds every kind listed here — comma-separated: descriptor, cosigner, transaction, mnemonic, secret.
@@ -95,4 +100,4 @@ This verb reads its main input on stdin, and that input is secret or bearer text
 
 ## The generated passphrase
 
-This verb prints a generated passphrase on stderr, once. The form always shows stderr for this verb (it is never hidden) with a write-it-down note: write the passphrase down now and store it apart from the machine. Nothing in the pane is saved, and **Copy** asks first.
+If a record is secret and you leave `--no-passphrase` off, this verb generates a passphrase and prints it once on stderr. Otherwise it generates none. The form always shows stderr for this verb (it is never hidden) with a write-it-down note: if one was generated, write the passphrase down now and store it apart from the machine. Nothing in the pane is saved, and **Copy** asks first.

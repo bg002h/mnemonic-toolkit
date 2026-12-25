@@ -104,50 +104,63 @@ fn a_secret_in_a_card_field_is_not_echoed() {
 fn verify_bundle_decode_rows_withhold_a_secret() {
     let seed = "@0.phrase=abandon abandon abandon abandon abandon abandon abandon \
                 abandon abandon abandon abandon about";
-    let clean = run(
-        &[
-            "bundle",
+    for multi in [false, true] {
+        let mut common = vec![
             "--network",
             "mainnet",
             "--scheme",
-            "bip84",
+            if multi { "wsh-sortedmulti" } else { "bip84" },
             "--slot",
             seed,
-            "--account",
-            "0",
-            "--json",
-            "--no-engraving-card",
-        ],
-        None,
-    );
-    assert_eq!(clean.0, 0, "{}", clean.2);
-    for (field, value) in [("mk1", "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong")] {
-        let mut v: serde_json::Value = serde_json::from_str(&clean.1).unwrap();
-        v[field] = serde_json::json!([value]);
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("b.json");
-        std::fs::write(&path, serde_json::to_string(&v).unwrap()).unwrap();
-        for json in [false, true] {
-            let mut args = vec![
-                "--no-auto-repair",
-                "verify-bundle",
-                "--network",
-                "mainnet",
-                "--scheme",
-                "bip84",
-                "--slot",
-                seed,
-                "--bundle-json",
-                path.to_str().unwrap(),
-            ];
-            if json {
-                args.push("--json");
+        ];
+        if multi {
+            common.extend(["--threshold","2","--slot","@1.phrase=legal winner thank year wave sausage worth useful legal winner thank yellow"]);
+        }
+        let mut make = vec!["bundle"];
+        make.extend_from_slice(&common);
+        make.extend(["--account", "0", "--json", "--no-engraving-card"]);
+        let clean = run(&make, None);
+        assert_eq!(clean.0, if multi { 4 } else { 0 }, "{}", clean.2);
+        for field in ["mk1", "ms1", "md1"] {
+            let mut v: serde_json::Value = serde_json::from_str(&clean.1).unwrap();
+            let mut first = &mut v[field];
+            while first.is_array() {
+                first = &mut first[0];
             }
-            assert_withheld(
-                &format!("verify-bundle {field} json={json}"),
-                "zoo",
-                run(&args, None),
-            );
+            assert!(first.is_string(), "{field}");
+            let mut damaged = first.as_str().unwrap().to_string();
+            if field == "mk1" {
+                damaged = HEX.into();
+            } else {
+                let last = damaged.pop().unwrap();
+                damaged.push(if last == 'q' { 'p' } else { 'q' });
+            }
+            *first = serde_json::json!(damaged);
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("b.json");
+            std::fs::write(&path, serde_json::to_string(&v).unwrap()).unwrap();
+            for json in [false, true] {
+                let mut args = vec!["--no-auto-repair", "verify-bundle"];
+                args.extend_from_slice(&common);
+                args.extend(["--bundle-json", path.to_str().unwrap()]);
+                if json {
+                    args.push("--json");
+                }
+                let (code, out, err) = run(&args, None);
+                let shown = format!("{out}{err}");
+                assert_ne!(code, 0);
+                assert!(
+                    shown.contains(&format!("{field}_decode")),
+                    "{field} {multi} {json}: {shown}"
+                );
+                assert!(!shown.contains(&damaged));
+                if field == "ms1" || (field == "mk1" && !multi) {
+                    assert!(shown.contains("withheld"), "{shown}");
+                }
+                if field == "md1" {
+                    assert!(shown.contains("checksum"), "{shown}");
+                }
+            }
         }
     }
 }
@@ -293,4 +306,121 @@ fn bundle_and_verify_bundle_count_every_stdin_reader() {
         err.contains("--from <source>=-") && err.contains("only one input"),
         "{err}"
     );
+}
+
+#[test]
+fn secret_value_shaped_like_an_option_is_withheld() {
+    let (rc, _, err) = run(&["convert", "--passphrase", "--correct-horse"], None);
+    assert_eq!(rc, 64);
+    assert!(!err.contains("correct-horse"), "{err}");
+}
+#[test]
+fn public_card_flags_do_not_claim_to_take_a_seed() {
+    for verb in ["repair", "inspect"] {
+        for flag in ["--md1", "--mk1"] {
+            let (_, _, err) = run(
+                &[
+                    verb,
+                    flag,
+                    "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f",
+                ],
+                None,
+            );
+            assert!(err.contains("not taken as ms1"), "{err}");
+        }
+    }
+}
+#[test]
+fn unknown_prefix_never_promises_a_missing_recipe() {
+    let (_, _, err) = run(&["repair", "--mk1", "unknown1xxxx"], None);
+    assert!(!err.contains("recipe below"), "{err}");
+}
+#[test]
+fn bare_ms1_source_names_its_own_channel() {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["convert", "--from", "ms1", "--to", "phrase", "-"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("--from ms1=-"), "{err}");
+}
+#[test]
+fn environment_only_remedy_leaves_stdin_free() {
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args([
+            "import-wallet",
+            "--slot",
+            "@0.phrase=X",
+            "--decrypt-password",
+            "Y",
+        ])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        !err.contains("stdin is needed elsewhere") && err.contains("--decrypt-password -"),
+        "{err}"
+    );
+}
+#[test]
+fn malformed_reference_fields_are_not_echoed() {
+    for flag in ["--expect-fingerprint", "--expect-xpub"] {
+        let (rc, _, err) = run(
+            &[
+                "restore",
+                "--scheme",
+                "bip84",
+                "--network",
+                "mainnet",
+                "--from",
+                "phrase=-",
+                flag,
+                "PRIVATE_MARKER",
+            ],
+            Some(PHRASE),
+        );
+        assert_ne!(rc, 0);
+        assert!(
+            !err.contains("PRIVATE_MARKER") && err.contains(flag),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn input_read_errors_name_flag_without_path() {
+    for args in [
+        &[
+            "verify-bundle",
+            "--network",
+            "mainnet",
+            "--bundle-json",
+            "PRIVATE_MARKER",
+        ][..],
+        &[
+            "electrum-decrypt",
+            "--ciphertext",
+            "-",
+            "--decrypt-password-file",
+            "PRIVATE_MARKER",
+        ],
+        &[
+            "import-wallet",
+            "--blob",
+            "-",
+            "--format",
+            "bsms",
+            "--bsms-round1",
+            "PRIVATE_MARKER",
+        ],
+    ] {
+        let (rc, _, err) = run(args, Some(""));
+        assert_ne!(rc, 0);
+        assert!(
+            err.contains(args[args.len() - 2]) && !err.contains("PRIVATE_MARKER"),
+            "{err}"
+        );
+    }
 }

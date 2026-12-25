@@ -188,6 +188,12 @@ def _classify_kind(block: str) -> tuple[str, list[str]]:
     m = re.search(r"FlagKind::Dropdown\(\s*([A-Z][A-Z0-9_]+)\s*\)", block)
     if m:
         return ("Dropdown", [m.group(1)])  # caller resolves
+    # Inline slices are common on the mr, mt and me tabs.
+    m = re.search(r'FlagKind::Dropdown\(\s*&\[([^\]]*)\]\s*,?\s*\)', block)
+    if m:
+        # Empty strings represent an unset widget, not a value of the flag.
+        values = [v for v in re.findall(r'"([^"]*)"|//[^\n]*', m.group(1)) if v]
+        return ("Dropdown", values)
     # NodeValueComposite(CONST)
     m = re.search(r"FlagKind::NodeValueComposite\(\s*([A-Z][A-Z0-9_]+)\s*\)", block)
     if m:

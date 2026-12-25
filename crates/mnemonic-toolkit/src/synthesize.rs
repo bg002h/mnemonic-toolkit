@@ -448,7 +448,13 @@ pub fn cli_template_from_tree(tree: &md_codec::tree::Node) -> Option<CliTemplate
             Some(CliTemplate::Bip49)
         }
         (Tag::Wpkh, Body::KeyArg { .. }) => Some(CliTemplate::Bip84),
-        (Tag::Tr, Body::Tr { tree: None, .. }) => Some(CliTemplate::Bip86),
+        (
+            Tag::Tr,
+            Body::Tr {
+                tree: None,
+                internal_key: md_codec::tree::InternalKey::Slot(0),
+            },
+        ) => Some(CliTemplate::Bip86),
         _ => None,
     }
 }
@@ -537,7 +543,7 @@ pub fn synthesize_watch_only(
 // (defined below). Type alias retained for source-compat across the binding
 // layer; new code should construct ResolvedSlot directly.
 //
-// Legacy descriptor-mode bindings (bind_descriptor_keys) populate
+// Legacy descriptor-mode bindings populated
 // `entropy: Some(...)` for slot @0 if --phrase supplied; `entropy: None` for
 // all @1+ slots (cosigner triples are watch-only by definition).
 pub type CosignerKeyInfo = ResolvedSlot;
@@ -2971,6 +2977,25 @@ mod tests {
             },
         };
         (descriptor, cosigners, entropy)
+    }
+
+    #[test]
+    fn bip86_requires_a_spendable_internal_slot() {
+        use md_codec::tree::InternalKey;
+        let shape = |internal_key| Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key,
+                tree: None,
+            },
+        };
+        assert!(matches!(
+            cli_template_from_tree(&shape(InternalKey::Slot(0))),
+            Some(CliTemplate::Bip86)
+        ));
+        for key in [InternalKey::NumsPoint, InternalKey::LianaUnspendable] {
+            assert!(cli_template_from_tree(&shape(key)).is_none());
+        }
     }
 
     /// `is_order_independent_shape` distinguishes sortedmulti* (true) from

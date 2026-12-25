@@ -329,8 +329,12 @@ fn parse_literal_xpub(
     // entirely), so it needs its own expansion of a literal `/**` before
     // `miniscript::Descriptor::from_str`.
     let expanded = crate::parse_descriptor::expand_literal_double_star(descriptor_str);
-    let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(expanded.as_ref())
-        .map_err(|e| ToolkitError::DescriptorParse(format!("--descriptor parse: {e}")))?;
+    let parsed =
+        MsDescriptor::<DescriptorPublicKey>::from_str(expanded.as_ref()).map_err(|_| {
+            ToolkitError::DescriptorParse(
+                "--descriptor parse: invalid descriptor (input withheld)".into(),
+            )
+        })?;
     // Default origin family (Brian's BIP-defaults ruling, 2026-11-25; the same
     // rule `bundle` and `verify-bundle` apply, `template::DefaultOriginFamily`):
     // sh(wsh) → BIP-48 1' ("`1'`: Nested Segwit (p2sh-p2wsh)"), any other

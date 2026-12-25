@@ -196,7 +196,7 @@ pub fn render_json<W: Write>(
 }
 
 fn build_row_json(r: &Row, feerate: f64) -> RowJson {
-    let wsh_vb = witness_bytes_to_vbytes(r.wsh_witness_bytes);
+    let wsh_vb = witness_bytes_to_vbytes(r.wsh_witness_bytes) + i64::from(r.wsh_script_sig_bytes);
     let tr_vb = witness_bytes_to_vbytes(r.tr_witness_bytes);
     let delta_vb = tr_vb - wsh_vb;
     let wsh_sats = (wsh_vb as f64 * feerate).round() as i64;

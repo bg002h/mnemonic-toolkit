@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import sys
 import tomllib
 from pathlib import Path
@@ -81,8 +82,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--manual-dir", required=True, help="docs/manual-gui")
     ap.add_argument("--install-sh", required=True, help="scripts/install.sh")
+    ap.add_argument("--workflow", type=Path, help="Check GUI manual cargo install tags")
     a = ap.parse_args()
-    man = Path(a.manual_dir)
+    man = Path(a.manual_dir).resolve()
     errs: list[str] = []
 
     pins = install_pins(Path(a.install_sh))
@@ -93,6 +95,26 @@ def main() -> int:
 
     # (a) pinned-upstream.toml == installer, or a declared [installer-ahead]
     toml = tomllib.loads((man / "pinned-upstream.toml").read_text())
+    if a.workflow:
+        # These pins track the GUI, even when the installer is explicitly ahead.
+        repos = {"mnemonic": "mnemonic-toolkit", "md": "descriptor-mnemonic",
+                 "ms": "mnemonic-secret", "mk": "mnemonic-key"}
+        found = {name: [] for name in repos}
+        for line in a.workflow.read_text().replace("\\\n", " ").splitlines():
+            if not line.lstrip().startswith("cargo install "):
+                continue
+            argv = shlex.split(line, comments=True)
+            if "--git" not in argv:
+                continue
+            for cli, repo in repos.items():
+                if argv[argv.index("--git") + 1:][:1] != [f"https://github.com/bg002h/{repo}"]:
+                    continue
+                tag = argv[argv.index("--tag") + 1:][:1] if "--tag" in argv else []
+                found[cli].append(tag[0] if tag else "<missing>")
+        for cli, tags in found.items():
+            expected = toml["manual-gui"][IMPLIED_KEY[cli]]
+            if tags != [expected]:
+                errs.append(f"{a.workflow}: {cli} needs one install pinned to {expected}, found {tags}")
     ahead = toml.get("installer-ahead", {})
     for key in ahead:
         if key not in IMPLIED_KEY.values():
@@ -184,6 +206,17 @@ def main() -> int:
     if not ahead and ahead_section:
         errs.append(f"{ahead_section[0]}: an {{#installer-ahead}} section, but pinned-upstream.toml declares no "
                     f"[installer-ahead]; remove the section")
+    # The transcript job installs the manual versions, even if install.sh is ahead.
+    workflow = man.parent.parent / ".github/workflows/manual-gui.yml"
+    if not workflow.is_file():
+        errs.append(f"missing workflow: {workflow}")
+    else:
+        installs = re.findall(r"(?m)^[ \t]*--tag[ \t]+(\S+)[ \t]+(\S+)", workflow.read_text())
+        for cli, package in INSTALL_PKG.items():
+            tags = [tag for tag, pkg in installs if pkg == package]
+            if tags != [manual_tag[cli]]:
+                errs.append(f"manual-gui.yml: expected one --tag {manual_tag[cli]} {package}, got {tags}")
+
     # (c) stale history entries
     for (path, line), used in history.items():
         if not used:

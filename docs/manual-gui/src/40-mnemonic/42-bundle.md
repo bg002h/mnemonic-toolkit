@@ -418,6 +418,10 @@ The GUI pins `--account` to `0` whenever `--descriptor` is set.
 
 ## `--json` {#mnemonic-bundle-json}
 
+A keyless template bundle can print a `restore with:` example on stderr.
+If cosigners use different paths, no single origin fits every holder and
+the example may be absent. Keep the individual origins.
+
 Boolean flag. When set, emits the bundle as a JSON envelope on
 stdout instead of the plain three-card text output. Envelope
 shape (per `mnemonic-toolkit/src/format.rs` `BundleJson` struct;
@@ -750,7 +754,7 @@ region after the run completes.
 |---|---|
 | Inline `--slot @N.<secret>=<value>` (any of `phrase`, `entropy`, `wif`, `xprv`) | `warning: secret material on argv (--slot @N.<subkey>=) — pipe via --slot @N.<subkey>=- to avoid /proc/$PID/cmdline exposure` |
 | Inline `--passphrase <value>` | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
-| `--self-check` failure (re-derivation drift) | exits non-zero with `self-check failed: round-trip drift on <card-class>` |
+| `--self-check` failure (re-derivation drift) | exits 101 with `bundle mismatch on self-check[...]: ...` |
 | Descriptor mode: an `@N` with no inline `[fp/path]@N` and no `@N.path` slot, so the toolkit chose the origin (a canonical shape's canonical origin, or the BIP-48 / BIP-87 default; a BIP-48 origin, canonical or default, only for a descriptor with two or more keys) | `warning: no origin was given for @N; the toolkit chose m/<path> (<why>) and the cards record it. Verify that your wallet keeps these keys there (compare the first address with it) before trusting the cards.`, then `warning: to state this path explicitly, run:` and the command with the path stated (secrets typed inline shown as `<...>`). The cards and JSON are written as usual and the run **exits 4** (Brian's ruling of 2026-11-26) |
 | Descriptor mode: an `@N.path` slot that disagrees with the inline `[fp/path]@N` path, or an `@N.fingerprint` slot that disagrees with the inline fingerprint | refused with `error: slot @N path mismatch: …` (or the fingerprint form); nothing is written and the run **exits 2**: the input disagrees with itself (Brian's ruling of 2026-11-26; the path case was 1 before) |
 | Multisig `--scheme` without `--multisig-path-family` (command line only; the form keeps Run off until you choose a family) | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4** |

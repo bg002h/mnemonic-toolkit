@@ -67,6 +67,10 @@ for every secret-bearing invocation.
 
 ## `--from` {#mnemonic-restore-from}
 
+For an ms1 seed use the protected input field or an environment reference.
+Never paste the card into a shell command. If the CLI warns about command
+history, check the input channel before continuing.
+
 The seed source, in `<node>=<value>` form. One of `ms1=<v>` /
 `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; on the command
 line the value supports `@env:VAR` and `-` (stdin). In a GUI field,
@@ -167,7 +171,7 @@ Coldcard multisig text. See
 
 ### `coldcard-edge` {#mnemonic-restore-format-coldcard-edge}
 
-Refused by restore (exit 2): restore does not run the Coldcard Edge
+Refused by restore (exit 64): restore does not run the Coldcard Edge
 checks. Restore with `descriptor`, then pass that descriptor to
 [`export-wallet --format coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge).
 
@@ -465,17 +469,18 @@ gives the same result; any other path for it, `--scheme` included, is
 refused (exit 1). `--format coldcard` and `--format jade` refuse such a
 wallet (exit 2; their multisig file is not written for a cosigner at the master
 node) and point to `sparrow`, `bitcoin-core` or `descriptor`. The CLI takes
-`--origin` more than once in this form; the GUI's Text widget passes one
-value (FOLLOWUP `gui-restore-origin-repeating`).
+`--origin` more than once in this form. If your GUI has only one origin
+field, use the CLI for multiple origins. In a GUI with repeatable rows,
+enter one slot and path per row.
 
 ## `--expect-wallet-id` {#mnemonic-restore-expect-wallet-id}
 
 (#28) Expected `WalletPolicyId` hex prefix for template-completion
 (single-sig phase 1 **and** multisig phase 2 id-search). Restore
 recomputes the id from the completed, fully-keyed wallet and matches
-its leading bytes; a **mismatch refuses loudly** (exit 1). Any-length
-prefix (an advisory warns when shorter than 4 bytes — a collision
-footgun). For multisig the prefix must be **strong** (sized to the
+its leading bytes; a **mismatch refuses loudly** (exit 1). Single-sig
+restore refuses prefixes shorter than 4 bytes (8 hex characters) before
+comparison (exit 8). For multisig the prefix must be **strong** (sized to the
 realized search space) or the search refuses an ambiguous match. Checked
 under `--origin` too (the id covers the origin used). On a restore with no
 keyless template `md1` the flag is refused (usage error, exit 64). The GUI renders this as a Text
@@ -536,6 +541,9 @@ The GUI renders this as a Path widget; `stdio_sentinel: true`.
 
 ## `--json` {#mnemonic-restore-json}
 
+For a seed restore, `verification.checks` records each supplied reference
+as true or false. A null entry means that reference was not checked.
+
 Boolean. Emit a single structured JSON object on stdout instead of the
 text document. Seed material is NEVER echoed (redacted by
 construction); no `xprv` / `tprv` token appears. `import_payload` is
@@ -594,12 +602,14 @@ the correct cosigner subset too. The space grows
 (`S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`), so a LONGER
 `--expect-wallet-id` prefix is needed (a too-short prefix refuses;
 `--search-address` is the recommended collision-free mode for large
-opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`) + the
-adaptive time-cap. Mutually exclusive with `--cosigner @N=`. Composes
+opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`). Mutually exclusive with `--cosigner @N=`. Composes
 with `--own-account-max` / `--account`. The GUI renders this as a
 Boolean toggle.
 
 ## `--search-address` {#mnemonic-restore-search-address}
+
+This reference requires a keyless multisig template. Remove the field
+for other wallets. An unused search address is refused (exit 64).
 
 (#28 phase 2) A known receive (or change) ADDRESS of the wallet;
 triggers **address-search** for a multisig-template completion — the
@@ -647,10 +657,8 @@ Scan both chains (doubles the per-index search cost).
 
 ## `--accept-search-time` {#mnemonic-restore-accept-search-time}
 
-(#28 phase 2) Override the adaptive ~1-hour search-time ceiling for a
-multisig-template completion. Must be ≥ the tool's printed estimated
-exhaustive time (a forced acknowledgment). Accepts a humantime duration
-(e.g. `2h`, `90min`). The GUI renders this as a Text widget.
+Deprecated since v0.99.0. This field does not change the search limits.
+Leave it blank. The search-space ceiling still applies.
 
 ## `--recalibrate-threads` {#mnemonic-restore-recalibrate-threads}
 

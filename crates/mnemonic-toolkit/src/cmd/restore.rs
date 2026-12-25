@@ -11,8 +11,8 @@
 //! (`feedback_no_signing_read_only_derivation_boundary`). Derivation uses a
 //! verification-only secp context and NEVER touches `account_xpriv`.
 //!
-//! Multisig restore (`--md1` + `--cosigner`, SPEC §11) shipped in v0.44.0
-//! (`restore-multisig-cosigner-scope`); see `run_multisig`.
+//! A keyed `--md1` can be read without a seed or `--cosigner`. Template
+//! completion also supports single-sig. Supply missing keys as required.
 
 use std::io::{Read, Write};
 use std::str::FromStr;
@@ -143,7 +143,7 @@ pub struct RestoreArgs {
     /// per key; a bare `m/...` for a single-key card). Restore checks it
     /// against any `--cosigner @N=` xpub's depth and child number, renders it
     /// as asserted, and exits 4 (unverified). Its coin type (0h/1h) must agree
-    /// with `--network` unless `--accept-coin-type-mismatch` is given (exit 8).
+    /// with `--network` unless `--allow-coin-type-mismatch` is given (exit 8).
     #[arg(long = "origin", action = clap::ArgAction::Append)]
     pub origin: Vec<String>,
 
@@ -161,11 +161,9 @@ pub struct RestoreArgs {
     /// #28 phase 1 — expected `WalletPolicyId` (hex prefix) for single-sig
     /// template-completion. Restore recomputes the `WalletPolicyId` from the
     /// completed, fully-keyed, explicit-origin wallet and matches its leading
-    /// bytes against this prefix; a MISMATCH refuses loudly (exit 1). Any-length
-    /// prefix; an advisory warns when shorter than 4 bytes (8 hex chars) — a
-    /// collision footgun — but does NOT enforce it (the printed convenience
-    /// prefix is 4 bytes). The value the `bundle --md1-form=template` advisory
-    /// printed on stderr.
+    /// bytes against this prefix; a MISMATCH refuses loudly (exit 1).
+    /// Single-sig requires at least 4 bytes (8 hex characters), as printed by
+    /// bundle. A shorter prefix is refused (exit 8).
     #[arg(long = "expect-wallet-id")]
     pub expect_wallet_id: Option<String>,
 
@@ -187,7 +185,7 @@ pub struct RestoreArgs {
     /// `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id`
     /// prefix is needed (a too-short prefix refuses; `--search-address` is the
     /// recommended collision-free mode for large opt-in pools). Bounded by the §6
-    /// hard ceiling + the adaptive time-cap. Mutually exclusive with `--cosigner
+    /// hard ceiling. Mutually exclusive with `--cosigner
     /// @N=` (explicit placement). Composes with `--own-account-max` / `--account`.
     #[arg(long = "search-cosigner-subset")]
     pub search_cosigner_subset: bool,
@@ -238,7 +236,7 @@ pub struct RestoreArgs {
     /// search-time ceiling to acknowledge: `restore` declares its estimate up
     /// front and reports progress while it scans, and you decide whether to wait
     /// (Ctrl-C stops it). Still parses a humantime duration (e.g. `2h`, `90min`).
-    #[arg(long = "accept-search-time")]
+    #[arg(long = "allow-search-time", alias = "accept-search-time")]
     pub accept_search_time: Option<String>,
 
     /// Restrict to a single named wallet scheme (single-sig derivation scheme).
@@ -259,7 +257,7 @@ pub struct RestoreArgs {
     #[arg(long)]
     pub expect_fingerprint: Option<String>,
 
-    /// Reference account xpub (requires `--scheme`). Mismatch → exit 1
+    /// Reference account xpub (requires one type from `--scheme` or `--origin`). Mismatch → exit 1
     /// (unless `--allow-mismatch`).
     #[arg(long)]
     pub expect_xpub: Option<String>,
@@ -276,8 +274,8 @@ pub struct RestoreArgs {
 
     /// Emit an importable wallet-software payload (an `export-wallet` emitter:
     /// `descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, …).
-    /// REQUIRES a single `--scheme` (emitters are one-descriptor-in/one-out);
-    /// `--format` with no `--scheme` (the all-4 default) → exit 64. When set,
+    /// For a seed restore, choose one type with `--scheme` or `--origin`;
+    /// `--format` without one type from `--scheme` or `--origin` (the all-4 default) → exit 64. When set,
     /// the importable PAYLOAD goes to stdout and the verification block
     /// (fingerprint / CONFIRM / descriptor / first recv) goes to stderr, so the
     /// payload pipes cleanly into wallet software. (With `--json`, the payload is
@@ -298,7 +296,7 @@ pub struct RestoreArgs {
     pub output: String,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -381,10 +379,13 @@ fn parse_positioned_cosigners(
         let parsed = if values.iter().all(|v| v.to_lowercase().starts_with("mk1")) {
             let refs: Vec<&str> = values.iter().map(|v| v.as_str()).collect();
             let kc = crate::repair::decode_mk1(&refs).map_err(|e| {
-                bad(format!(
-                    "--cosigner @{n} mk1 decode: {}",
-                    crate::friendly::friendly_mk_codec(&e)
-                ))
+                crate::repair::grouped_key_error(
+                    &refs,
+                    bad(format!(
+                        "--cosigner @{n} mk1 decode: {}",
+                        crate::friendly::friendly_mk_codec(&e)
+                    )),
+                )
             })?;
             let mut source = mk1_key_source(Who::cosigner(n as usize, "mk1 card"), &kc);
             let mut coins = extra(n);
@@ -512,9 +513,9 @@ fn check_expect_references(args: &RestoreArgs) -> Result<(), ToolkitError> {
     if let Some(fp) = args.expect_fingerprint.as_deref() {
         let fp = fp.trim();
         if fp.len() != 8 || !fp.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(bad(format!(
-                "--expect-fingerprint {fp:?} is not a master fingerprint (8 hex digits)"
-            )));
+            return Err(bad(
+                "--expect-fingerprint is not a master fingerprint (8 hex digits)",
+            ));
         }
     }
     if let Some(x) = args.expect_xpub.as_deref() {
@@ -709,10 +710,11 @@ pub fn run<R: Read, W: Write, E: Write>(
     // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.1: before every route
     // into `emit_payload` (the md1 dispatch below and the single-sig path).
     if args.format == Some(CliExportFormat::ColdcardEdge) {
-        return Err(bad(
+        return Err(ToolkitError::Usage(
             "restore does not support --format coldcard-edge (restore does not run the \
              Coldcard Edge checks); restore with --format descriptor, then pass the wallet to \
-             `mnemonic export-wallet --format coldcard-edge --descriptor <descriptor>`",
+             `mnemonic export-wallet --format coldcard-edge --descriptor <descriptor>`"
+                .into(),
         ));
     }
     // `--md1` present → md1-driven reconstruction. Two ingest routes:
@@ -835,6 +837,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
     }
 
+    if args.account.iter().any(|n| *n != args.account_primary()) {
+        return Err(usage(
+            "--account takes one account for single-sig restore. Run restore once per account.",
+        ));
+    }
+
     // Step 8a-0 (Brian's ruling 2026-11-28, "Honour --origin"): `--origin`
     // names one account of one type. Without `--scheme` the type is the
     // origin's purpose (44h/49h/84h/86h); another purpose needs `--scheme`.
@@ -866,7 +874,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             mode: "restore",
             flag: "--expect-xpub",
             message:
-                "--expect-xpub requires --scheme <bip44|bip49|bip84|bip86> (the account xpub is per-type)",
+                "--expect-xpub requires --scheme <bip44|bip49|bip84|bip86> or --origin naming one type (the account xpub is per-type)",
         });
     }
 
@@ -878,7 +886,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             mode: "restore",
             flag: "--format",
             message:
-                "--format requires --scheme <bip44|bip49|bip84|bip86> (an importable payload is one descriptor — pick one type)",
+                "--format requires --scheme <bip44|bip49|bip84|bip86> or --origin naming one type (an importable payload is one descriptor — pick one type)",
         });
     }
 
@@ -941,10 +949,9 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
         NodeType::Phrase => {
             let language = args.language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &*from_value).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -952,10 +959,9 @@ pub fn run<R: Read, W: Write, E: Write>(
             let language = args.language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -1059,14 +1065,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             language: None,
             _entropy_pin: None,
         };
-        let descriptor = build_descriptor_string(
-            template,
-            std::slice::from_ref(&slot),
-            1,
-            network,
-            args.account_primary(),
-            None,
-        )?;
+        let descriptor = build_descriptor_string(template, std::slice::from_ref(&slot), 1, None)?;
 
         rows.push(WalletRow {
             template,
@@ -1129,6 +1128,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // only row and the payload is one descriptor in / one payload out.
     let import_payload: Option<String> = if let Some(format) = args.format {
         Some(build_import_payload(
+            stderr,
             format,
             &rows[0],
             network,
@@ -1297,7 +1297,7 @@ fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
         ("--own-account-max", args.own_account_max.is_some()),
         ("--search-cosigner-subset", args.search_cosigner_subset),
         ("--recalibrate-threads", args.recalibrate_threads),
-        ("--accept-search-time", args.accept_search_time.is_some()),
+        ("--allow-search-time", args.accept_search_time.is_some()),
     ];
     let flag = given
         .iter()
@@ -1341,12 +1341,14 @@ fn single_key_cosigner(specs: &[String]) -> Result<Option<ParsedCosigner>, Toolk
 /// The refusal of a single-key template restore with no seed. It names the
 /// command that reads addresses from the md1 and a key card.
 fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> ToolkitError {
-    let mk1: Vec<&str> = args
+    let compact: Vec<String> = args
         .cosigner
         .iter()
         .map(|s| s.split_once('=').map_or(s.as_str(), |(_, v)| v))
+        .map(|v| v.split_whitespace().collect::<String>())
         .filter(|v| v.to_lowercase().starts_with("mk1"))
         .collect();
+    let mk1: Vec<_> = compact.iter().map(String::as_str).collect();
     // A string typed in groups is printed without its spaces, so the printed
     // command runs.
     let joined = |v: &[&str]| -> String {
@@ -1354,7 +1356,7 @@ fn seed_required(args: &RestoreArgs, card_path: Option<&DerivationPath>) -> Tool
         v.iter().map(one).collect::<Vec<_>>().join(" ")
     };
     let mk1 = if !mk1.is_empty() && crate::repair::decode_mk1(&mk1).is_ok() {
-        joined(&mk1)
+        mk1.join(" ")
     } else {
         "<mk1>".to_string()
     };
@@ -1515,10 +1517,9 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         }
         NodeType::Phrase => {
             let language = args.language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &*from_value).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -1526,10 +1527,9 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             let language = args.language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(language.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(language.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                language.into(),
             );
             (entropy, language.into())
         }
@@ -1658,14 +1658,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         language: None,
         _entropy_pin: None,
     };
-    let descriptor = build_descriptor_string(
-        template,
-        std::slice::from_ref(&slot),
-        1,
-        network,
-        args.account_primary(),
-        None,
-    )?;
+    let descriptor = build_descriptor_string(template, std::slice::from_ref(&slot), 1, None)?;
 
     // FIX #2: honour --expect-fingerprint / --expect-xpub / --allow-mismatch.
     check_expect_references(args)?;
@@ -1722,15 +1715,10 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     // (`slot.path`), so it is checked under `--origin` too (codex-tk-wallet-id).
     if let Some(prefix_hex) = args.expect_wallet_id.as_deref() {
         let prefix = decode_wallet_id_prefix(prefix_hex)?;
-        if prefix.len() < 4 {
-            writeln!(
-                stderr,
-                "advisory: --expect-wallet-id prefix is only {} byte(s); ≥4 bytes is \
-                 recommended (a short prefix is a collision footgun).",
-                prefix.len()
-            )
-            .map_err(ToolkitError::Io)?;
-        }
+        // One candidate. Apply the same 32-bit minimum as a one-candidate search
+        // without changing the shared decoder or multisig enumeration.
+        mnemonic_toolkit::permutation_search::validate_prefix_strength(prefix.len(), 1)
+            .map_err(|_| refused("restore: single-sig --expect-wallet-id needs at least 4 bytes (8 hex characters). Check the wallet ID recorded at bundle time."))?;
         let id = crate::synthesize::wallet_policy_id_for_singlesig(template, &slot)?;
         let id_bytes = id.as_bytes();
         if id_bytes.len() < prefix.len() || id_bytes[..prefix.len()] != prefix[..] {
@@ -1919,12 +1907,12 @@ pub(crate) struct MultisigCompletionCtx<'a> {
     pub search_addr_max: u32,
     /// Address-search chain scope.
     pub search_chain: CliSearchChain,
-    /// `--accept-search-time`: DEPRECATED and ignored (no time ceiling since
+    /// `--allow-search-time`: DEPRECATED and ignored (no time ceiling since
     /// v0.99.0). Retained so existing callers compile.
     pub accept_search_time: Option<String>,
     /// The network the recomposed wallet is on.
     pub network: CliNetwork,
-    /// Whether `--network` was given, and `--accept-coin-type-mismatch`: the
+    /// Whether `--network` was given, and `--allow-coin-type-mismatch`: the
     /// network rule over the template's declared paths reads both.
     pub network_given: bool,
     pub accept_coin_type: bool,
@@ -2148,6 +2136,7 @@ pub(crate) struct TemplateSeed {
 /// naming `--from`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_template_completion_seed<E: Write>(
+    verb: &str,
     from_raw: Option<&str>,
     no_from: ToolkitError,
     passphrase: crate::passphrase_input::PassphraseArg<'_>,
@@ -2163,7 +2152,7 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
         NodeType::Ms1 | NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr
     ) {
         return Err(bad(format!(
-            "--from {} is not a seed source for restore (use ms1/phrase/entropy/seedqr)",
+            "--from {} is not a seed source for {verb} (use ms1/phrase/entropy/seedqr)",
             from.node.as_str()
         )));
     }
@@ -2299,6 +2288,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                   --from ms1=…/phrase=…/entropy=…/seedqr=…",
     };
     let seed = resolve_template_completion_seed(
+        "restore",
         args.from.as_deref(),
         no_from,
         crate::passphrase_input::PassphraseArg::AsWritten {
@@ -2340,6 +2330,11 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
     };
     match complete_multisig_template(d, &ctx, stderr)? {
         MultisigCompletion::Completed(outcome) => {
+            for (slot, fp) in card_fingerprints(d).iter().enumerate() {
+                if fp.is_some() && outcome.pool[outcome.assignment[slot]].header.is_some() {
+                    writeln!(stderr, "warning: the md1 master fingerprint for @{slot} was not checked. A bare xpub does not supply it.").map_err(ToolkitError::Io)?;
+                }
+            }
             let code = emit_completed_multisig(&outcome, args, network, stdout, stderr)?;
             let used = card_fingerprints(&outcome.completed);
             let other = card_fingerprints(d)
@@ -2541,7 +2536,7 @@ fn one_key_origin(
 /// An `--origin` path: `m`, `m/<path>` or a bare `<path>`. Exactly one `m`
 /// prefix is taken (review rulings2 final N-2): `mm` or `m/m/84'/...` is a
 /// typo, refused rather than read as `m` or as the path after it.
-fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
+pub(super) fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
     if s == "m" || s == "m/" {
         return Ok(DerivationPath::master());
     }
@@ -2549,7 +2544,11 @@ fn parse_origin_text(s: &str) -> Result<DerivationPath, String> {
     if rest.split('/').any(|c| c.starts_with('m')) {
         return Err("m may appear only once, at the start (m or m/<path>)".to_string());
     }
-    DerivationPath::from_str(rest).map_err(|e| e.to_string())
+    DerivationPath::from_str(rest).map_err(|e| {
+        format!(
+            "{e}; give each step as a number, hardened with ' or h when needed (e.g. m/84'/0'/0')"
+        )
+    })
 }
 
 /// The paths a keyless multisig/general template declares, slot by slot
@@ -2801,10 +2800,6 @@ fn account_of(path: &DerivationPath) -> Option<u32> {
     }
 }
 
-/// Where the keys of `assignment` sit under the declared paths. A key that
-/// records a path fits only a slot that declares that path. With `reorder` (a
-/// sorted wallet searched by address, where the order does not change the
-/// script) the keys are moved to fitting slots; otherwise the order given must
 /// Seat `assignment` in the template's slots: a key sits only at a slot that
 /// declares its path, or that declares none. On a card where other slots
 /// declare paths, your own key sits at a slot with none only when a flag named
@@ -3217,11 +3212,16 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 continue;
             }
             // mk1: try to decode the running set; on success it's one card.
-            if let Ok(ck) = try_decode_cosigner_card(&buf) {
-                unassigned_cosigners.push(ck);
-                buf.clear();
+            match crate::repair::decode_mk1(&buf) {
+                Ok(card) => {
+                    unassigned_cosigners.push(candidate_from_card(card));
+                    buf.clear();
+                }
+                // A version-rule refusal is final. Appending the next
+                // cosigner would hide it behind a chunk-count error.
+                Err(e) if crate::repair::mk_not_read(&e) => return Err(cosigner_decode_error(e)),
+                Err(_) => continue,
             }
-            // else: incomplete chunk set — keep accumulating.
         }
         if !buf.is_empty() {
             // Leftover chunks that never completed a card → surface the codec error.
@@ -3370,6 +3370,13 @@ pub(crate) fn complete_multisig_template<E: Write>(
     if own_accounts.is_empty() {
         return Err(usage("--account list is empty"));
     }
+    if declared.is_none() && ctx.accounts_typed {
+        if let Some(path) = explicit_own_origin {
+            if own_accounts.iter().any(|&n| account_of(path) != Some(n)) {
+                return Err(usage("--origin gives the whole path, account included. Drop --account or drop --origin."));
+            }
+        }
+    }
     // A duplicate own account would derive the SAME own key twice → a guaranteed
     // duplicate-key collision (floor 2). Reject early with a clear message.
     // (The over-supply range `0..K` is distinct by construction.)
@@ -3481,10 +3488,17 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 vec![o.clone()]
             } else if let Some(i) = pathless_own {
                 if !ctx.accounts_typed {
+                    let example = standard_at(0)
+                        .map(|p| {
+                            format!(
+                                " With --account 0 the standard path would be {}.",
+                                origin_text(&p)
+                            )
+                        })
+                        .unwrap_or_default();
                     return Err(bad(format!(
                         "--md1 carries no path for @{i}, while other slots carry one. Restore \
-                         does not take another slot's path for your key: give --origin (or \
-                         --account), or check that this is the right card."
+                         does not take another slot's path for your key: give --origin.{example} Check that this is the right card."
                     )));
                 }
                 for &acct in own_accounts {
@@ -4291,22 +4305,29 @@ fn decode_cosigner_card(
 /// set, and the leftover-chunks path can surface the real "received K chunks,
 /// header declares total = M" message).
 fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitError> {
-    let kc = crate::repair::decode_mk1(chunks).map_err(|e| {
-        bad(format!(
-            "--cosigner mk1 decode: {}",
-            crate::friendly::friendly_mk_codec(&e)
-        ))
-    })?;
-    Ok(CandidateKey {
+    crate::repair::decode_mk1(chunks)
+        .map(candidate_from_card)
+        .map_err(|e| crate::repair::grouped_key_error(chunks, cosigner_decode_error(e)))
+}
+
+fn cosigner_decode_error(e: mk_codec::Error) -> ToolkitError {
+    bad(format!(
+        "--cosigner mk1 decode: {}",
+        crate::friendly::friendly_mk_codec(&e)
+    ))
+}
+
+fn candidate_from_card(kc: mk_codec::KeyCard) -> CandidateKey {
+    CandidateKey {
         key65: crate::synthesize::xpub_to_65(&kc.xpub),
         fingerprint: kc.origin_fingerprint.unwrap_or_default(),
         origin: kc.origin_path,
         header: None,
         is_own: false,
-    })
+    }
 }
 
-/// Parse a `--accept-search-time` duration: a positive integer with a `s`/`m`/
+/// Parse a `--allow-search-time` duration: a positive integer with a `s`/`m`/
 /// `min`/`h` suffix (e.g. `90s`, `30m`, `2h`). No suffix → seconds. The forced
 /// acknowledgment for searches above the 1-hour ceiling (SPEC §6.4).
 fn parse_search_duration(s: &str) -> Result<std::time::Duration, ToolkitError> {
@@ -4324,7 +4345,7 @@ fn parse_search_duration(s: &str) -> Result<std::time::Duration, ToolkitError> {
     };
     let n: u64 = num_str.trim().parse().map_err(|_| {
         usage(format!(
-            "--accept-search-time `{s}`: expected e.g. 90s/30m/2h"
+            "--allow-search-time `{s}`: expected e.g. 90s/30m/2h"
         ))
     })?;
     Ok(std::time::Duration::from_secs(n.saturating_mul(mult)))
@@ -4939,6 +4960,7 @@ pub(crate) fn decode_wallet_id_prefix(s: &str) -> Result<Vec<u8>, ToolkitError> 
 /// `convert::ScriptType` used for address rendering — so we use
 /// `wallet_export::script_type_from_template`, not the convert-side helper.
 fn build_import_payload(
+    stderr: &mut impl Write,
     format: CliExportFormat,
     row: &WalletRow,
     network: CliNetwork,
@@ -4952,7 +4974,6 @@ fn build_import_payload(
         template: Some(row.template),
         script_type,
         network,
-        account,
         // Single-sig: no multisig threshold.
         threshold: None,
         threshold_user_supplied: false,
@@ -4983,7 +5004,7 @@ fn build_import_payload(
     // --scheme …") instead of the old restore-specific "requires a multisig
     // wallet" string — exit 1 (BadInput) either way (the upfront single-sig
     // gate at the top of `run` already rejects multisig `--scheme`).
-    crate::cmd::export_wallet::emit_payload(&inputs, format)
+    emit_restore_payload(stderr, &inputs, format)
 }
 
 /// §3 outcome for a `Tag::Tr` wallet-policy md1: which reconstruction arm,
@@ -5202,6 +5223,7 @@ fn ensure_taptree_wellformed(inner: &md_codec::tree::Node) -> Result<(), Toolkit
 /// key. (Non-NUMS real-trunk support: v0.55.3.)
 #[allow(clippy::too_many_arguments)]
 fn build_multisig_import_payload(
+    stderr: &mut impl Write,
     format: CliExportFormat,
     template: Option<CliTemplate>,
     slots: &[ResolvedSlot],
@@ -5267,7 +5289,6 @@ fn build_multisig_import_payload(
         template,
         script_type,
         network,
-        account,
         threshold: k,
         threshold_user_supplied: k.is_some(),
         master_xpub_at_0: slots.first().and_then(|s| s.master_xpub),
@@ -5296,7 +5317,7 @@ fn build_multisig_import_payload(
     // cosigner at the master node advises `--slot @N.path=`, which restore
     // does not take; for restore the master node is the key's real origin
     // (proven or stated), so name no flag that would change it.
-    crate::cmd::export_wallet::emit_payload(&inputs, format).map_err(|e| match e {
+    emit_restore_payload(stderr, &inputs, format).map_err(|e| match e {
         ToolkitError::BadInput(msg)
             if msg.starts_with(wallet_export::COLDCARD_EMPTY_ORIGIN_REFUSAL_PREFIX) =>
         {
@@ -5864,6 +5885,12 @@ fn asserted_origins(
                 "both {scheme_flag} and {origin_flag} state @{idx}'s origin; give one."
             )));
         }
+        if args.account.iter().any(|n| *n != args.account_primary()) {
+            return Err(conflict(
+                "--account takes one account for a single-key card. Run restore once per account."
+                    .into(),
+            ));
+        }
         let path = t.derivation_path(network, args.account_primary());
         out.insert(idx, (path, format!("{scheme_flag} {name}")));
     }
@@ -5877,6 +5904,11 @@ fn asserted_origins(
 /// (Brian's ruling of 2026-11-26 17:33Z: it resolves to `m`).
 fn missing_origin_refusal(missing: &[u8], single_key: bool, seed_given: bool) -> ToolkitError {
     let origin_flag = restore_flag("origin");
+    let (subject, verb) = if missing.len() == 1 {
+        ("cosigner", "carries")
+    } else {
+        ("cosigners", "carry")
+    };
     let idx_list = missing
         .iter()
         .map(|i| format!("@{i}"))
@@ -5902,7 +5934,7 @@ fn missing_origin_refusal(missing: &[u8], single_key: bool, seed_given: bool) ->
         .collect();
     let (cmd, redacted) = crate::cmd::bundle::rerun_command_with(&extra, None);
     let mut message = format!(
-        "--md1 cosigner {idx_list} carries NO origin path on the card, and without its seed \
+        "--md1 {subject} {idx_list} {verb} NO origin path on the card, and without the corresponding seed \
          nothing can be derived{seed_note}. Refusing rather than show the key with no path (a \
          bare [fp]xpub claims to be the master key of fp, and this key is not). If you know \
          where the key lives, state it with {origin_flag} @N=m/<path>{scheme_note}: restore \
@@ -6230,7 +6262,48 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     let sparrow_unsorted = !is_taproot
         && args.format == Some(CliExportFormat::Sparrow)
         && unsorted_multi_tree(&d.tree);
-    if (is_taproot && args.format == Some(CliExportFormat::Sparrow)) || sparrow_unsorted {
+    // Only reject shapes the destination already cannot emit. Do not
+    // prompt for a seed when public card information decides this.
+    let incompatible = match args.format {
+        Some(CliExportFormat::Specter) => Some(bad(
+            "--format specter: missing wallet name. Restore cannot supply one. Use --format descriptor.",
+        )),
+        Some(CliExportFormat::Green)
+            if is_taproot || template_opt.is_some() || d.tree.tag == md_codec::Tag::Wsh =>
+        {
+            Some(bad(
+                "--format green does not support multisig or taproot script policies. \
+                 Its file import is singlesig-only. Use --format descriptor.",
+            ))
+        }
+        Some(fmt @ (CliExportFormat::Coldcard | CliExportFormat::ColdcardMultisig
+            | CliExportFormat::Jade | CliExportFormat::Electrum)) => {
+            let name = match fmt {
+                CliExportFormat::Coldcard => "coldcard",
+                CliExportFormat::ColdcardMultisig => "coldcard-multisig",
+                CliExportFormat::Jade => "jade",
+                _ => "electrum",
+            };
+            match template_opt {
+                Some(CliTemplate::WshMulti | CliTemplate::ShWshMulti) => {
+                    Some(ToolkitError::ExportWalletUnsortedMultisigUnsupported { format: name })
+                }
+                Some(t) if is_taproot => Some(bad(format!(
+                    "--format {name} cannot represent this md1 taproot policy ({}). Use --format descriptor.",
+                    t.human_name()
+                ))),
+                None => Some(usage(format!(
+                    "--format {name} cannot represent the general policy on this md1. Use --format descriptor."
+                ))),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    if incompatible.is_some()
+        || (is_taproot && args.format == Some(CliExportFormat::Sparrow))
+        || sparrow_unsorted
+    {
         if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
             && args
                 .from
@@ -6243,6 +6316,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 "{} cannot coexist with --from <node>=- (a single stdin cannot serve both)",
                 crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
             )));
+        }
+        if let Some(error) = incompatible {
+            return Err(error);
         }
         if sparrow_unsorted {
             return Err(ToolkitError::ExportWalletUnsortedMultisigUnsupported {
@@ -6343,8 +6419,6 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     template,
                     slots,
                     k_opt.expect("plain/taproot template arm always carries a threshold"),
-                    network,
-                    args.account_primary(),
                     tap_internal_key,
                 ),
                 None => faithful_multisig_descriptor(d, network),
@@ -6569,14 +6643,19 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     }
                 }
                 [] => {
+                    let (subject, verb) = if empty_origin.len() == 1 {
+                        ("cosigner", "carries")
+                    } else {
+                        ("cosigners", "carry")
+                    };
                     let idx_list = empty_origin
                         .iter()
                         .map(|&i| format!("@{}", cosigners[i].idx))
                         .collect::<Vec<_>>()
                         .join(", ");
                     return Err(bad(format!(
-                        "--md1 cosigner {idx_list} carries NO origin path on the card, and no \
-                         common path of this seed produces its key (searched: the master key m, \
+                        "--md1 {subject} {idx_list} {verb} NO origin path on the card, and no \
+                         common path of this seed produces a matching key (searched: the master key m, \
                          this shape's canonical origin, BIP-44/49/84/86 and BIP-87 \
                          m/<purpose>'/<coin>'/<0..9>', BIP-48 m/48'/<coin>'/<0..9>'/1' and /2', \
                          BIP-45 m/45', and Refugium m/270028'/<coin>'/<0..255>'), and the seed \
@@ -6649,6 +6728,10 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             let mk1_origin = p.mk1_origin.clone();
             let supplied65 = p.key65;
             if supplied65 != c.key65 {
+                let mut matches = cosigners.iter().filter(|other| other.key65 == supplied65);
+                if let (Some(other), None) = (matches.next(), matches.next()) {
+                    writeln!(stderr, "note: md1 numbers keys by first occurrence. The key given for @{n} matches @{}. Check its origin before using --cosigner @{}=<key>.", other.idx, other.idx).map_err(ToolkitError::Io)?;
+                }
                 supplied_headers.insert(*n, SuppliedHeader::NotTheKey);
                 mismatch = Some((
                     "cosigner-key",
@@ -6787,10 +6870,6 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         let Some((mk_path, mk_fp)) = mk1_origins.get(&c.idx) else {
             continue;
         };
-        let empty_on_card = c.origin.is_empty() || found_by_seed.contains(&c.idx);
-        if !empty_on_card {
-            continue;
-        }
         if let Some(fp) = mk_fp {
             if *fp != c.fingerprint {
                 return Err(path_mismatch(format!(
@@ -6802,6 +6881,17 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                     c.fingerprint.to_string().to_lowercase()
                 )));
             }
+        }
+        if !c.origin.is_empty() && !found_by_seed.contains(&c.idx) {
+            if *mk_path != c.origin {
+                return Err(path_mismatch(format!(
+                    "the mk1 card for cosigner @{} records {}, but the md1 records {}; refusing.",
+                    c.idx,
+                    origin_text(mk_path),
+                    origin_text(&c.origin)
+                )));
+            }
+            continue;
         }
         if found_by_seed.contains(&c.idx) {
             if *mk_path != c.origin {
@@ -6899,7 +6989,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     for &ci in &masters {
         let idx = cosigners[ci].idx;
         let source = asserted.get(&idx).map_or_else(
-            || "the card (the key's own fingerprint is the card's)".to_string(),
+            || "the master-key check (the key's own fingerprint matches the card)".to_string(),
             |(_, s)| s.clone(),
         );
         let master = DerivationPath::master();
@@ -7026,6 +7116,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // md1's authoritative wallet + the overridden banner, mirroring single-sig).
     let import_payload: Option<String> = match args.format {
         Some(f) => Some(build_multisig_import_payload(
+            stderr,
             f,
             template_opt,
             &slots,
@@ -7310,10 +7401,9 @@ pub(crate) fn resolve_seed_entropy(
         }
         NodeType::Phrase => {
             let lang = language.unwrap_or_default();
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(lang.into(), from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(lang.into(), from_value).map_err(ToolkitError::Bip39)?,
+                lang.into(),
             );
             (entropy, lang.into())
         }
@@ -7321,10 +7411,9 @@ pub(crate) fn resolve_seed_entropy(
             let lang = language.unwrap_or_default();
             let phrase = mnemonic_toolkit::seedqr::decode(from_value)
                 .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "restore"))?;
-            let entropy = zeroize::Zeroizing::new(
-                Mnemonic::parse_in(lang.into(), &phrase)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
+            let entropy = crate::derive_slot::entropy_in_language(
+                &Mnemonic::parse_in(lang.into(), &phrase).map_err(ToolkitError::Bip39)?,
+                lang.into(),
             );
             (entropy, lang.into())
         }
@@ -7341,7 +7430,38 @@ pub(crate) fn resolve_seed_entropy(
 
 #[cfg(test)]
 mod restored_display_tests {
+    #[test]
+    fn mixed_tree_is_not_the_unsorted_only_sparrow_case() {
+        use md_codec::{
+            tree::{Body, Node},
+            Tag,
+        };
+        let multi = |tag, i| Node {
+            tag,
+            body: Body::MultiKeys {
+                k: 1,
+                indices: vec![i],
+            },
+        };
+        let tree = |tag| Node {
+            tag: Tag::Wsh,
+            body: Body::Children(vec![Node {
+                tag: Tag::OrI,
+                body: Body::Children(vec![multi(Tag::Multi, 0), multi(tag, 1)]),
+            }]),
+        };
+        assert!(unsorted_multi_tree(&tree(Tag::Multi)));
+        assert!(!unsorted_multi_tree(&tree(Tag::SortedMulti)));
+    }
+
     use super::*;
+    #[test]
+    fn reject_empty_origin_steps() {
+        for path in ["m//", "m/84h/0h/0h/"] {
+            let msg = parse_origin_text(path).unwrap_err();
+            assert!(msg.contains("give each step as a number"), "{msg}");
+        }
+    }
 
     #[test]
     fn md1_rebuilt_descriptor_requires_a_stable_display() {
@@ -7354,7 +7474,7 @@ mod restored_display_tests {
         // Omitting the checksum leaves a parseable but noncanonical display.
         assert!(matches!(
             checked_md1_descriptor(&body),
-            Err(ToolkitError::Internal(_))
+            Err(ToolkitError::Internal(message)) if message.contains("the reconstructed descriptor does not survive a parse→print round-trip")
         ));
     }
 }
@@ -7645,4 +7765,40 @@ mod candidate_list_envelope_tests {
         let j = candidate_list_envelope(&l, CliNetwork::Mainnet);
         assert_eq!(j["realized_space"], serde_json::json!("66902793897139200"));
     }
+}
+
+/// Keep restore and export warnings on stderr and out of importable payloads.
+fn emit_restore_payload(
+    stderr: &mut impl Write,
+    inputs: &EmitInputs,
+    format: CliExportFormat,
+) -> Result<String, ToolkitError> {
+    let payload = crate::cmd::export_wallet::emit_payload(inputs, format)?;
+    if format != CliExportFormat::ColdcardEdge {
+        for line in wallet_export::origin_warnings(inputs, wallet_export::OriginArm::Descriptor) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+    }
+    Ok(payload)
+}
+
+#[test]
+fn unassigned_cosigner_cannot_stand_in_for_the_owners_fingerprint() {
+    let key = |fingerprint, is_own| CandidateKey {
+        key65: [0; 65],
+        fingerprint,
+        origin: DerivationPath::default(),
+        header: None,
+        is_own,
+    };
+    let a = Fingerprint::from([1; 4]);
+    let b = Fingerprint::from([2; 4]);
+    let own = [key(a, true)];
+    let other = [key(b, false)];
+    let check =
+        |f| card_fingerprint_mismatch(&[Some(f), Some(b)], None, &own, &Default::default(), &other);
+    assert!(check(a).is_none());
+    let (slot, wanted, got, why) = check(b).expect("only the cosigner fits both slots");
+    assert_eq!((slot, wanted, got), (0, b, a));
+    assert!(why.contains("this seed gives 01010101"));
 }

@@ -91,6 +91,12 @@ Checkbox. Accept a tip whose height and time disagree with this release's anchor
 
 Dropdown: `descriptor`, `md1`, `policy`. The output form. The CLI's default is `descriptor`.
 
+### Outline {#mr-member-as-outline}
+
+- [`descriptor`]{#mr-member-as-descriptor} — The wallet descriptor as text.
+- [`md1`]{#mr-member-as-md1} — The wallet policy in md1 form.
+- [`policy`]{#mr-member-as-policy} — The signer registration policy.
+
 ## `--open-slot` {#mr-member-open-slot}
 
 Checkbox. Hand out an open member (some key spends sooner than the template allows).
@@ -158,6 +164,13 @@ Text field. The card's digest (16 hex digits), given only once every holder has 
 ## `--network` {#mr-member-network}
 
 Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
+
+### Outline {#mr-member-network-outline}
+
+- [`main`]{#mr-member-network-main} — Bitcoin mainnet, where coins have real value.
+- [`signet`]{#mr-member-network-signet} — The signed Bitcoin test network.
+- [`testnet`]{#mr-member-network-testnet} — The public Bitcoin test network.
+- [`regtest`]{#mr-member-network-regtest} — A local test chain.
 
 ## Positional `mr1`
 

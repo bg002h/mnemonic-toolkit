@@ -7,14 +7,14 @@
 use std::str::FromStr;
 
 use miniscript::descriptor::{DefiniteDescriptorKey, DescriptorPublicKey, ShInner};
-use miniscript::{Descriptor, Miniscript, Segwitv0, Tap};
+use miniscript::{Descriptor, ForEachKey, Miniscript, Segwitv0, Tap};
 
 use super::translate::Translated;
 use super::CompareCostError;
 use super::NUMS_XONLY_HEX;
 
 /// Grade ruling 4: `notes[]` entry for a `sh(wsh(M))` input.
-pub const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure is for bare wsh(M): add 35 vB per input (the scriptSig redeem-script push) and subtract 35 vB from each Δ";
+pub const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure includes 35 vB per input for the scriptSig redeem-script push";
 
 /// Strip the wrapper from a user-supplied descriptor string; return a
 /// `Translated` ready for the enumerator (plus any advisory note). Concrete
@@ -51,6 +51,22 @@ pub fn translate_descriptor(input: &str) -> Result<(Translated, Option<String>),
     } else {
         desc
     };
+
+    // BIP32 encodes depth in one byte. Include the wildcard child
+    // before miniscript materializes a definite key for the planner.
+    if !desc.for_each_key(|key| match key {
+        DescriptorPublicKey::XPub(k) => {
+            usize::from(k.xkey.depth)
+                + k.derivation_path.len()
+                + usize::from(k.wildcard != miniscript::descriptor::Wildcard::None)
+                <= 255
+        }
+        _ => true,
+    }) {
+        return Err(CompareCostError::Parse(
+            "BIP32 key depth exceeds 255".into(),
+        ));
+    }
 
     // Materialize wildcards to a concrete derivation index (cost is identical
     // across child indices for a given descriptor shape; index 0 is fine).
@@ -217,7 +233,10 @@ fn inflate_xonly_to_compressed_even_y(input: &str) -> String {
                 i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
             let next_is_ident = i + 64 < bytes.len()
                 && (bytes[i + 64].is_ascii_alphanumeric() || bytes[i + 64] == b'_');
-            if all_hex && !prev_is_ident && !next_is_ident {
+            // A 32-byte digest is data, not a BIP340 key.
+            let prefix = &bytes[..i];
+            let digest = prefix.ends_with(b"sha256(") || prefix.ends_with(b"hash256(");
+            if all_hex && !prev_is_ident && !next_is_ident && !digest {
                 // SPEC §11 LOCK: lift-x with even-y → prepend `02`.
                 out.push('0');
                 out.push('2');
@@ -319,6 +338,37 @@ mod tests {
     // prepend exactly the byte 0x02 (BIP-340 lift-x even-y LOCK). This
     // cell pins the convention so future refactors of
     // `inflate_xonly_to_compressed_even_y` cannot silently swap to 0x03.
+    #[test]
+    fn lift_x_preserves_hash_arguments() {
+        let h = "ab".repeat(32);
+        for op in ["sha256", "hash256"] {
+            let t = format!("and_v(v:{op}({h}),pk({h}))");
+            assert_eq!(
+                tap_string_to_segv0_string(&t),
+                format!("and_v(v:{op}({h}),pk(02{h}))")
+            );
+        }
+    }
+
+    #[test]
+    fn cost_depth_rejected_before_planning() {
+        const XPUB_A: &str = "xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX";
+        for end in ["", "/*"] {
+            // XPUB_A is at depth four (BIP48 account/script type).
+            let max_steps = 255 - 4 - usize::from(!end.is_empty());
+            let at = |n| format!("wsh(pk({XPUB_A}{}{end}))", "/0".repeat(n));
+            assert!(translate_descriptor(&at(max_steps)).is_ok());
+            assert!(
+                matches!(translate_descriptor(&at(max_steps+1)),Err(CompareCostError::Parse(msg)) if msg.contains("255"))
+            );
+
+            let d = format!("wsh(pk({XPUB_A}{}{end}))", "/0".repeat(256));
+            assert!(
+                matches!(translate_descriptor(&d), Err(CompareCostError::Parse(msg)) if msg.contains("255"))
+            );
+        }
+    }
+
     #[test]
     fn lift_x_prefix_is_exactly_02() {
         let xonly = "ab".to_string().repeat(32); // 64 hex chars

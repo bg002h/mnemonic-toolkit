@@ -22,7 +22,7 @@ PrivateKeyMaterial ≻ WatchOnly ≻ Template ≻ inert
 A command's class is the **worst (max) class over all artifacts actually written to stdout this invocation** (`worst_class_on_stdout`). Most commands are fixed-class; the **multi-artifact commands** — `bundle`, `repair`, `inspect`, `import-wallet`, `convert` — compute the max.
 
 ### 2.2 The emitted lines (exact bytes — pinned [folds M5])
-Em-dash is U+2014. The **PrivateKeyMaterial** lines are byte-identical to ms-cli's (`SPEC_daybreak_ms1.md` 1.1 DP1, "Screen-aware", 2026-12-14; `secret_advisory.rs` `advisory_line`). They name no shell redirect: `set -o noclobber` fails in fish.
+Em-dash is U+2014. The **PrivateKeyMaterial** lines are byte-identical to ms-cli's from 0.25.0 (`SPEC_daybreak_ms1.md` 1.1 DP1, "Screen-aware", 2026-12-14; `secret_advisory.rs` `advisory_line`). They name no shell redirect: `set -o noclobber` fails in fish.
 - **PrivateKeyMaterial** (`warning:` — it is a hazard), one of four, picked by where fd 1 goes and whether the verb takes `--out FILE` for the secret (only `repair` does):
   - a terminal, `repair`: `warning: stdout carries private key material (can spend) — it is on this screen and in the terminal's scrollback: clear both when done (or rerun with --out FILE)`
   - a terminal, other verbs: `warning: stdout carries private key material (can spend) — it is on this screen and in the terminal's scrollback: clear both when done`
@@ -39,7 +39,7 @@ Commands with command-specific safety information KEEP it as an addendum line pr
 - `seed-xor split`/`combine`: the existing "ALL N shares required to reconstruct … no authentication tag …" clause.
 - `slip39 split`/`combine`: the existing group/member-threshold clause + slip39-combine's "verify the recovered wallet's derived address before trusting".
 - `final-word`: the existing "candidate list is secret material — pairing the partial phrase with any candidate yields a valid seed phrase" clause (more precise than the generic line).
-- `ms-shares split`/`combine`: the existing note (split: "each share is secret material — distribute …"; combine: "verify the recovered wallet's expected derived address before trusting"), then, last, the Daybreak passphrase note `note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.` (byte-identical to ms-cli's; Daybreak G-2, architect R3/R4).
+- `ms-shares split`/`combine`: the existing note (split: "each share is secret material — distribute …"; combine: "verify the recovered wallet's expected derived address before trusting"), then, last, the Daybreak passphrase note `note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.` (byte-identical to ms-cli's from 0.25.0; Daybreak G-2, architect R3/R4).
 Pin each addendum's exact bytes in the SPEC's test cells.
 
 ## 3. Per-command class table (grep-verified at `18cfdce`)

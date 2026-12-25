@@ -18,7 +18,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | The approval file mr-gui wrote (I1) |
+| `--plan <PLAN>` | The approval file Refugium Wallet (mr-gui) wrote (I1) |
 | `--hand-back <HAND_BACK>` | The hand-back to write (I2), at delivery; it must not exist (RF-M12) |
 | `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
 | `--passphrase-exact` | Take every passphrase of this sitting exactly as typed, a space or tab at its start or end included (without this, such a passphrase is asked for again) |
@@ -90,7 +90,7 @@ After the review of the approved wallet, whose public kit assignments are listed
 
 > this is a mainnet sitting and this computer can no longer keep mr-sitting's memory locked in RAM (warned of above), so the seeds in it may now reach its disk (swap). For real funds, stop and use the mr-sitting-stick on an offline computer. To go on here anyway, type this phrase: ACCEPT MEMORY RISK. Anything else stops the sitting here:
 
-For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (SI-STOP-A) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
+For both, the phrase `ACCEPT MEMORY RISK` is matched as ST-NET-03's sentence is: case and runs of spaces are ignored. Any other answer is a refusal. A test network is never asked. After a refusal of ST-HARD-12, `sit` prints ST-HARD-14 (see the end of this page) and exits 130; the end of input there ends it as at any prompt (exit 2, or 128+N after a signal). After a refusal of ST-HARD-13 `sit` stops as it does at `quit` (ST-END-03, or ST-END-04 once the hand-back is written) and exits 130. `verify`, `root` and `child` ask both too (below); after a refusal of ST-HARD-13, `root` and `child` print ST-HARD-15 (see the end of this page) and exit 130, or 2 at the end of input.
 
 **ST-BR-01:**
 
@@ -160,6 +160,8 @@ are only a slip, type it again without them." it reads "Type your
 passphrase here, or press Enter alone for none." (where none is allowed)
 or "Type your passphrase here." (where it is not). `mr-sitting root` and
 `child` refuse such a passphrase instead.
+
+#### Full-screen input at every prompt
 
 In the full-screen terminal, an answer whose bytes are not UTF-8 text is never turned into a replacement character (a passphrase would derive another wallet): the answer is refused, the line is cleared and the question is asked again, with this line shown (secmn pp-s1-1):
 
@@ -453,11 +455,11 @@ The stop texts replace the earlier end texts. When a SeedHammer was used, each e
 
 > mr-sitting: the sitting stopped before every backup was checked: the wallet it finalized is not delivered and is never used. The seeds and passphrases are wiped from mr-sitting's memory. Destroy every plate and paper of the seeds made in this sitting. A plate or paper made here for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy the recovery sheet if one was made, and delete every photo of it. Then run the sitting again from the same approval (new draws make new seeds)
 
-**SI-STOP-C:** (after SI-9 delivered)
+**SI-STOP-C:** (after the result file is saved)
 
 > mr-sitting: the sitting stopped after the wallet was delivered: keep every backup made in it. The seeds and passphrases are wiped from mr-sitting's memory
 
-The quit question (`Ctrl-Q`, `Ctrl-C`) previews what `y` prints. Before SI-5 it is ST-Q-01, unchanged. From SI-5 until the result file is saved it is SI-Q-B, and from that save on it is SI-Q-C. `n` or Esc closes the overlay and changes nothing.
+Before SI-5 the quit question (`Ctrl-Q`, `Ctrl-C`) is ST-Q-01. It does not repeat the SI-STOP-A message printed after confirmation. From SI-5 until the result file is saved it is SI-Q-B, and from that save on it is SI-Q-C. `n` or Esc closes the overlay and changes nothing.
 
 **SI-Q-B:** (the quit question from SI-5 until the result file is saved)
 
@@ -521,7 +523,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | An approval file mr-gui wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
+| `--plan <PLAN>` | An approval file Refugium Wallet (mr-gui) wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
 | `--hand-back <HAND_BACK>` | The hand-back (I2) |
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
@@ -728,7 +730,15 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 ### The steel plates step in practice
 
-`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
+Only the Steel plates step runs against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
+
+For ST-SH-30, `<open>` is ST-SH-38 if the emulator cannot start. Otherwise it reads:
+
+> Open `http://127.0.0.1:<port>/` in a browser on this computer: mr-sitting serves the SeedHammer emulator there until this practice ends. Press Enter when it is open
+
+ST-SH-30 and ST-SH-02 can offer `none` to skip the remaining steel plates. This option is absent on the approval -2 route. If a payload may already be on the device, the prompt says it will be erased.
+
+For ST-SH-33 and ST-SH-15, `<escape>` initially says the practice or sitting cannot end until erasure. After a failed attempt it explains how to proceed by typing `leave the payload on the SeedHammer`. That leaves the payload in place.
 
 **ST-SH-30:**
 
@@ -766,7 +776,7 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 > mr-sitting cannot serve the SeedHammer emulator here. Type f to make this payload's backups on paper instead
 
-**ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before SI-10, SI-STOP-A, SI-STOP-B or SI-STOP-C, when the emulator page was served and the emulator file was written)
+**ST-SH-39:** (a final line of a practice at its end, printed by a TUI quit and by the end of input too, before SI-10, SI-STOP-A, SI-STOP-B or SI-STOP-C, when the emulator page was served and a write to the emulator file was attempted, even if it failed)
 
 > Close the emulator's browser tab now: it keeps this practice's payload until it is closed.
 
@@ -833,6 +843,8 @@ When a card of the plan is of a version, a type or a field that this release doe
 
 > kit payload \<x\> of \<y\> (\<R\> records, Payload Digest \<digest\>) is written to the SeedHammer and read back the same. Unplug it, connect it to its power supply, and compare the Payload Digest it shows with this one, all 8 groups, before you engrave
 
+`<done>` is `written` for a write and `erased` for an erase.
+
 **ST-KIT-07:**
 
 > mr-sitting: the SeedHammer was not \<done\> (picotool exit \<code\>: \<last\>): check that it is the only board plugged into this computer and that it is in BOOTSEL, then run this command again
@@ -885,17 +897,17 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 
 `kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02, ST-KIT-03 and the ST-KIT-04 digest check, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records. With no flag, mainnet key plates give the description for mainnet; a wallet card beside test-network key plates, or beside no key plate, makes `kit-view` exit 2 and ask for `--network`; a `--network` that does not fit the key plates exits 8. A kit with no wallet card needs no flag.
 
-The viewer's four views are listed on the left and chosen by key:
+At 80 columns by 20 rows or larger, the viewer lists the views on the left when they fit beside the content. On smaller screens the footer lists the keys. Choose a view by key:
 
 | Key | View |
 |---|---|
 | `Q` | `QR code`: the record as one QR code, when the terminal is large enough for it (otherwise `Full QR needs <c> columns x <r> rows.`; a record too large for one QR says `Too large for one QR. Press T for exact text.`) |
-| `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). `N` or Space moves on one cell, `P` or Backspace back |
+| `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). The border reminder appears at heights of 15 rows or more. `N` or Space moves on one cell, `P` or Backspace back |
 | `T` | `Backup text`: the exact record text |
 | `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and any policy ID prefixes; for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T`; for a card digest, seat key or seat check line of a public kit, a line naming it (the exact text is under `T`) |
 | `[`, `]` | the previous or next record (across cards); copy every part of a card, in order |
 | Up, Down, PgUp, PgDn | scroll |
-| Esc | close the viewer: exit 0 |
+| Esc or end of input | close the viewer: exit 0 |
 | Ctrl-Q, Ctrl-C | stop the viewer: exit 0 (it holds no secret and changes nothing) |
 
 A card that cannot be decoded shows its reason under `D` (`Cannot decode key: <why>` or `Cannot decode wallet for <network>: <why>`); its QR and exact text still show.
@@ -946,6 +958,10 @@ mr-sitting kit-wipe
 
 `kit-wipe` overwrites the SeedHammer's kit payload region with 65,536 random bytes (not secret, not kept) with `picotool load --verify`, the SeedHammer in BOOTSEL. Its prerequisites are `kit-write`'s.
 
+If the system cannot supply random bytes, the wipe stops before writing to the device (exit 32). The kit remains on the device.
+
+> mr-sitting: the random bytes for the wipe could not be drawn
+
 ### What it prints
 
 **ST-KIT-08:**
@@ -974,9 +990,13 @@ mr-sitting erase-sealed
 |---|---|
 | `-h, --help` | Print help |
 
-`erase-sealed` erases the SeedHammer's sealed payload region (`0x10E00000` to `0x10E10000`) with `picotool erase`, reads it back with `picotool save` and counts the bytes that are not `0xFF`. Run it, with the SeedHammer in BOOTSEL, for a sitting that stopped or left the payload on the device, until it reports the region blank. Its prerequisites are `kit-write`'s; the file picotool reads may hold ciphertext, so it is overwritten with zeros before it is unlinked.
+`erase-sealed` erases the SeedHammer's sealed payload region (`0x10E00000` to `0x10E10000`) with `picotool erase`, reads it back with `picotool save` and counts the bytes that are not `0xFF`. Run it, with the SeedHammer in BOOTSEL, for a sitting that stopped or left the payload on the device, until it reports the region blank. Its prerequisites are `kit-write`'s; the file picotool saves into may hold ciphertext, so it is overwritten with zeros before it is unlinked.
 
 ### What it prints
+
+**ST-KIT-07:**
+
+> mr-sitting: the SeedHammer was not \<done\> (picotool exit \<code\>: \<last\>): check that it is the only board plugged into this computer and that it is in BOOTSEL, then run this command again
 
 **ST-KIT-10:**
 
@@ -1315,7 +1335,13 @@ When `sit` or `practice` runs on a terminal of at least 80 columns and 24 rows, 
 
 `Esc` in `Camera preview`: back to the seed series; `Enter`: verify the shown frame.
 
-On the show step of a paper backup, the full-screen view shows the task `Record the seed backup` with the line `Q: view backup (QR, words or text). Enter: continue with your copy.` Enter goes on; on a paper copy of the approval -2 route, with the RAM-only folder, the line reads "Q: view backup (QR, words or text) · P: print this backup · Enter: continue with your copy." and P writes a page with this seed only (its words, its ms1 string, an ms1 QR and a CompactSeedQR) to the RAM-only folder: "Open \<path\> in a local offline viewer and print one page. Close the viewer and press Enter to remove the RAM copy.", then "This page is a copy of \<title\>: anyone who reads it can restore this seed. The viewer and the printer's own memory can keep a copy: use a printer that is not shared and not on a network. The print system (CUPS) keeps each printed page as a file on this computer's disk for a day, and clearing the queue does not remove it; this program cannot check that file. After printing, run lpstat -W all -o, then cancel -x \<job\> for each of your jobs it lists. Show the page to no one, and do not photograph it." Enter removes the page and the record screen returns; the printed page is then read back like any paper copy; `Q` opens the private paper backup viewer (title `REFUGIUM  /  SEED BACKUP`), the viewer of `kit-view` for one seed. Its first QR is CompactSeedQR (the raw BIP-39 entropy); `F` switches it to a QR of the exact ms1 text, for scanners that read text. `T` shows the ms1 text, `D` the English words, `C` the hand-copy view; Esc closes it, and Ctrl-Q or Ctrl-C asks the quit question. A screenshot of either seed QR is a copy of the seed: keep it offline and private, and record the seed's title and keep any required passphrase separately. In line mode (no full-screen view) these screens are not offered; the step waits for Enter as before. The prompt ST-PL-01 below ends with the sentence `Press Enter when the backup is done` in line mode only; the full-screen view leaves that sentence out.
+On the show step of a paper backup, the full-screen view shows the task `Record the seed backup` with the line `Q: view backup (QR, words or text). Enter: continue with your copy.` Enter goes on; on a paper copy of the approval -2 route, with the RAM-only folder, the line reads "Q: view backup (QR, words or text) · P: print this backup · Enter: continue with your copy." and P writes a page with this seed only (its words, its ms1 string, an ms1 QR and a CompactSeedQR) to the RAM-only folder: "Open \<path\> in a local offline viewer and print one page. Close the viewer and press Enter to remove the RAM copy.", then "This page is a copy of \<title\>: anyone who reads it can restore this seed. The viewer and the printer's own memory can keep a copy: use a printer that is not shared and not on a network. The print system (CUPS) keeps each printed page as a file on this computer's disk for a day, and clearing the queue does not remove it; this program cannot check that file. After printing, run lpstat -W all -o, then cancel -x \<job\> for each of your jobs it lists. Show the page to no one, and do not photograph it." Enter removes the page and the record screen returns; the printed page is then read back like any paper copy; `Q` opens the private paper backup viewer (title `REFUGIUM  /  SEED BACKUP`), the viewer of `kit-view` for one seed. Its first QR is CompactSeedQR (the raw BIP-39 entropy); `F` switches it to a QR of the exact ms1 text, for scanners that read text. `T` shows the ms1 text, `D` the English words, `C` the hand-copy view; Esc closes it, and Ctrl-Q or Ctrl-C asks the quit question. A screenshot of either seed QR is a copy of the seed: keep it offline and private, and record the seed's title and keep any required passphrase separately. In line mode (no full-screen view) these screens are not offered; the step waits for Enter as before. The prompt ST-PL-01 below ends with the sentence `Press Enter when the backup is done` in both line and full-screen modes.
+
+You can also press `Q` on the words screen of a grown key or phone wallet seed. The QR viewer needs 50 columns and 10 rows. Below that it shows `Resize to 50 x 10`.
+
+After printing with P, the record screen reminds you:
+
+> backup "&lt;title&gt;" is on the printed page: its words and ms1 string under the title "&lt;title&gt;". If that page did not print, write them on paper under that title now.
 
 On the first seed backup of the sitting, while every plate is still unchecked, that line reads `Q: view backup · S: all seed QRs (print/scan) · Enter: continue`, and `S` opens the seed series (`Seed backup series`), which checks every planned seed backup from one screen. Scan a seed's ms1 QR (or its hex; type `raw12` or `raw24` before a binary CompactSeedQR scan) or type its words; each seed read asks its passphrase, as a plate check does. `print` writes the private print sheet to the sitting's RAM-only folder (the sitting removes it when you leave the series), `view` shows each seed, and `single` goes back to checking one plate at a time. `camera` captures the whole sheet from a Linux MJPEG or YUYV camera into memory and leaves no file; the mr-sitting-stick has no camera support. In the full-screen view `camera` opens `Camera preview`, a live grayscale picture of the whole frame (footer `Camera  Enter: verify  Esc: back`): Enter verifies the frame on screen at full resolution and Esc goes back to the series; while a seed is still pending after the `Sheet check` screen, the preview opens again. `photo` reads a JPEG or PNG of the sheet from a file (up to 25 megapixels and 32 MiB). The seed series is the one exception to the plate screen's "photograph neither". The `photo` path prompt reads:
 
@@ -1336,6 +1362,7 @@ After `print` writes the sheet, the screen `Hand out the printed pages` shows th
 > Give each page only to the holder of the plate its top line names, and mark it here when it is handed out. This series checks a seed only after its page is marked.
 >
 > [ ] Seed K: page 1
+>
 > [ ] Seed A: page 2
 >
 > Shred any misprint or spare copy.
@@ -1569,9 +1596,9 @@ text above.
 |---|---|
 | 0 | `sit`: the session ended at SI-10. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. `kit-seed`: the check file was written and its code typed back. `--sitting-format`: its line was printed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
-| 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-01 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). `kit-seed`: a kit request whose lines or version are refused, and the end of the input. |
+| 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-02 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). `kit-seed`: a kit request whose lines or version are refused, and the end of the input. |
 | 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included); `kit-seed` with a check file path that is taken, or without a terminal. |
-| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file, a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child`, `restore-sheet` and `kit-seed`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. For `kit-seed` also: a kit request that cannot be read, and a check file folder that does not exist. |
+| 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file (ST-KIT-01 for the kit), a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child`, `restore-sheet` and `kit-seed`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32). A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. For `kit-seed` also: a kit request that cannot be read, and a check file folder that does not exist. |
 | 64 | The command line alone is wrong (clap errors, `--sitting-format` given with any other argument and no `-h`, `--help`, `-V` or `--version` before it, a bad setting, an unknown practice case or glossary term); nothing ran. |
-| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `quit`, in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09); `stop` at a `kit-seed` prompt that is not a passphrase prompt. |
+| 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `stop` in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `quit` in `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09); `stop` at a `kit-seed` prompt that is not a passphrase prompt. |
 | 128+N | A signal N that ends a program by default (SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGXCPU, SIGXFSZ, SIGIO, SIGPWR, SIGSTKFLT, a real-time signal) during a session, or during `verify`, `root`, `child`, `restore-sheet` or `kit-seed` (`verify` prints ST-V-09 first; `root`, `child` and `restore-sheet` print no result) (ST-KIT-14 among them, and a signal at the mainnet questions, ST-NET-02 to ST-NET-05, which ends the run by the signal after SI-STOP-A, never ST-NET-06) (a signal at ST-HARD-05 prints ST-HARD-09, and no SI-STOP-A): `mr-sitting` wipes, then raises the signal again, so the shell reports 128+N. |

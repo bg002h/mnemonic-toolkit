@@ -86,7 +86,7 @@ mnemonic bundle --network mainnet --scheme wsh-sortedmulti --threshold 2 \
 
 # Multisig 2-of-3 (full mode, multi-source — N distinct seeds via --slot, v0.4+).
 # stdin carries one value, so each seed comes from its own environment variable.
-export SEED_0='abandon abandon ... about' SEED_1='legal winner thank ... yellow' SEED_2='letter advice cage ... above'
+# Supply SEED_0, SEED_1 and SEED_2 through a private environment, outside shell history.
 mnemonic bundle --network mainnet --scheme wsh-sortedmulti --threshold 2 \
     --slot @0.phrase=@env:SEED_0 \
     --slot @1.phrase=@env:SEED_1 \
@@ -136,7 +136,7 @@ printf '%s' 00000000000000000000000000000000 | mnemonic convert --from entropy=-
 printf '%s' "$PHRASE" | mnemonic convert --from phrase=- --to xpub --scheme bip84 --network mainnet
 
 # BIP-38 encrypted WIF (v0.7).
-export WIF='L4...' BIP38='6PYN...' PASS='TestingOneTwoThree'
+# Supply WIF, BIP38 and PASS through a private environment, outside shell history.
 mnemonic convert --from wif=@env:WIF --to bip38 --passphrase @env:PASS
 mnemonic convert --from bip38=@env:BIP38 --to wif --passphrase @env:PASS
 
@@ -145,12 +145,12 @@ mnemonic convert --from bip38=@env:BIP38 --to wif --passphrase @env:PASS
 #   --bip38-passphrase  drives BIP-38 Scrypt independently.
 # v0.7 dual-purpose semantics: `--passphrase X` reused for both legs.
 # v0.8: `--passphrase X --bip38-passphrase X` to preserve v0.7 behavior.
-export EXT='extension' KEY='scrypt-key'
+# Supply EXT and KEY through a private environment, outside shell history.
 printf '%s' "$PHRASE" | mnemonic convert --from phrase=- --to bip38 \
     --path "m/84'/0'/0'/0/0" --passphrase @env:EXT --bip38-passphrase @env:KEY
 
 # Raw-stdin passphrase (preserves NULL bytes; BIP-38 V3 spec vector).
-export BIP38='6PRW...'
+# Supply BIP38 for the public vector through a private environment, outside shell history.
 printf '\xcf\x93\x00\xf0\x90\x90\x80\xf0\x9f\x92\xa9' | \
     mnemonic convert --from bip38=@env:BIP38 --to wif --passphrase-stdin
 

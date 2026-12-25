@@ -315,28 +315,30 @@ fn tk1_explicit_master_path_in_template_mode_is_refused() {
         "@1.fingerprint=b8688df1",
     ]);
     for extra in cases {
-        let mut args = vec![
-            "bundle",
-            "--network",
-            "mainnet",
-            "--slot",
-            &s0x,
-            "--slot",
-            &s0f,
-            "--slot",
-            "@0.path=m",
-            "--json",
-        ];
-        args.extend(extra.iter().copied());
-        let o = run(&args);
-        assert_eq!(o.code, 2, "{extra:?}: {}", o.stderr);
-        assert!(o.stdout.is_empty(), "{extra:?}: no card: {}", o.stdout);
-        assert!(
-            o.stderr
-                .contains("slot @0: `--slot @0.path=m` (the master node) cannot be recorded"),
-            "{extra:?}: {}",
-            o.stderr
-        );
+        for spelling in ["m", "m/"] {
+            let mut args = vec![
+                "bundle",
+                "--network",
+                "mainnet",
+                "--slot",
+                &s0x,
+                "--slot",
+                &s0f,
+                "--slot",
+                "@0.path=m",
+                "--json",
+            ];
+            args.extend(extra.iter().copied());
+            for index in 0..=usize::from(extra.len() > 2) {
+                let slot = format!("@{index}.path={spelling}");
+                let mut args = args.clone();
+                args[8] = &slot;
+                let o = run(&args);
+                assert_eq!(o.code, 2, "{extra:?}: {}", o.stderr);
+                assert!(o.stdout.is_empty());
+                assert!(o.stderr.contains(&format!("slot @{index}: `--slot @{index}.path=m` (the master node) cannot be recorded")), "{}",o.stderr);
+            }
+        }
     }
 }
 
@@ -376,8 +378,7 @@ fn tk2_restore_without_seed_never_guesses_a_path() {
         r.stderr
     );
     assert!(
-        r.stderr
-            .contains("@0, @1 carries NO origin path on the card"),
+        r.stderr.contains("@0, @1 carry NO origin path on the card"),
         "{}",
         r.stderr
     );
@@ -429,10 +430,10 @@ fn tk2_restore_with_unrelated_seed_refuses() {
     let md1 = empty_origin_multisig();
     let other = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
     let r = restore(&md1, &["--from", &format!("phrase={other}")]);
-    assert_ne!(r.code, 0, "{}", r.stdout);
+    assert_eq!(r.code, 2, "{}", r.stdout);
     assert!(
         r.stderr
-            .contains("carries NO origin path on the card, and no common path"),
+            .contains("carry NO origin path on the card, and no common path"),
         "{}",
         r.stderr
     );
@@ -859,4 +860,39 @@ fn x4_wif_slot_is_refused_at_mint() {
         assert!(o.stderr.contains("@0.wif is refused"), "{}", o.stderr);
         assert!(o.stdout.is_empty(), "nothing minted");
     }
+}
+
+#[test]
+fn scheme_seed_master_remedy_does_not_recommend_another_typed_path() {
+    let slot = format!("@0.phrase={A}");
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--scheme",
+        "bip84",
+        "--slot",
+        &slot,
+        "--slot",
+        "@0.path=m",
+    ]);
+    assert_eq!(o.code, 2);
+    assert!(o.stdout.is_empty());
+    assert!(
+        o.stderr.contains("remove") && o.stderr.contains("--account"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn malformed_origin_has_a_concrete_syntax_hint() {
+    let md1 = empty_origin_multisig();
+    let r = restore(&md1, &["--origin", "@0=m/wrong"]);
+    assert_ne!(r.code, 0);
+    assert!(
+        r.stderr.contains("give each step as a number"),
+        "{}",
+        r.stderr
+    );
 }

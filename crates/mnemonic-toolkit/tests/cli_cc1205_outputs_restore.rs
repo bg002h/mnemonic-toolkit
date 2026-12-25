@@ -90,7 +90,11 @@ fn assert_refused_kept(which: &str, named: &std::path::Path, kept: &std::path::P
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "{which}: exit; stderr: {err}");
     // FIX_stdio_contract D4.2: the refusal names the flag, never the path.
-    let want = "error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n";
+    let want = if named.is_symlink() {
+        "error: --json-out is a symbolic link; choose an unused regular file name instead\n"
+    } else {
+        "error: the --json-out file already exists; refusing to overwrite it (name a new file, or remove the old one first)\n"
+    };
     assert!(err.ends_with(want), "{which}: refusal text; stderr: {err}");
     assert!(
         o.stdout.is_empty(),
@@ -170,10 +174,7 @@ fn dangling_symlink(which: &str) {
     let o = run_umask022(&split_args(which, &link));
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "{which}: exit; stderr: {err}");
-    assert!(
-        err.contains("already exists; refusing to overwrite it"),
-        "{which}: {err}"
-    );
+    assert!(err.contains("is a symbolic link"), "{which}: {err}");
     assert!(
         !target.exists(),
         "{which}: the dangling link's target was created"
@@ -221,7 +222,7 @@ fn tk_json_out_clobber_seed_xor_dev_stdout_refused() {
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "stderr: {err}");
     assert!(
-        err.contains("error: --json-out /dev/stdout: "),
+        err.contains("error: --json-out is a symbolic link"),
         "stderr: {err}"
     );
 }
@@ -604,7 +605,7 @@ fn dir_sync_failure_is_t2_and_keeps_the_published_file() {
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "stderr: {err}");
     assert!(
-        err.contains(&format!("error: --json-out {}: ", p.display())),
+        err.contains("the --json-out file was written but its directory could not be synced"),
         "stderr: {err}"
     );
     assert!(o.stdout.is_empty(), "no share may reach stdout");
@@ -1099,4 +1100,25 @@ fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
     for s in LEGACY_I8.iter().chain(MD1.iter()) {
         assert!(out.lines().any(|l| l == *s), "{out}");
     }
+}
+
+#[test]
+fn bare_output_uses_working_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    mnemonic()
+        .current_dir(dir.path())
+        .args([
+            "restore",
+            "--from",
+            &format!("phrase={PHRASE_A}"),
+            "--scheme",
+            "bip84",
+            "--network",
+            "mainnet",
+            "--out",
+            "out.txt",
+        ])
+        .assert()
+        .success();
+    assert!(std::fs::metadata(dir.path().join("out.txt")).unwrap().len() > 0);
 }

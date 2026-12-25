@@ -3,7 +3,7 @@
 #
 # usage: design/FIX_seed_visible.run-rows.sh <mnemonic-binary-dir> [row-id ...]
 #
-# Reads design/FIX_seed_visible.rows.tsv (columns: id, class, site, typed, marker, command; '#' lines skipped).
+# Reads design/FIX_seed_visible.rows.tsv (columns: id, class, site, typed, marker, command, expected; '#' lines skipped).
 # <typed> and <marker> are expanded by the shell in the row's directory (so they may read a fixture file).
 # For each row (or only the ids given): in a fresh empty directory under $TMPDIR (default /scratch/cache/tmp),
 # with <mnemonic-binary-dir> first on PATH and the row fixtures of the setup block below in that directory, it runs
@@ -58,11 +58,14 @@ setup() {
     printf '%s\n' "$PHRASE" > phrase.txt
 }
 
+failed=0
+ran=0
 want=" $* "
-while IFS=$'\t' read -r id class site typed marker cmd; do
+while IFS=$'\t' read -r id class site typed marker cmd expected; do
     case "$id" in ''|'#'*) continue ;; esac
     if [ $# -gt 0 ] && [ "${want#* "$id" }" = "$want" ]; then continue; fi
-    d=$(mktemp -d "$BASE/seedvis-$id.XXXXXX")
+    ran=$((ran+1))
+    d=$(mktemp -d "$BASE/seedvis-$id.XXXXXX") || exit 1
     ( cd "$d" && setup ) < /dev/null
     typed_now=$(cd "$d" && eval "printf '%s' \"$typed\"")
     marker_now=$(cd "$d" && eval "printf '%s' \"$marker\"")
@@ -75,5 +78,12 @@ while IFS=$'\t' read -r id class site typed marker cmd; do
         if [ "$shown" -ge 1 ]; then verdict=DRAINED; else verdict=NOT-DRAINED; fi
     elif [ "$shown" -ge 1 ]; then verdict=VISIBLE; else verdict=HIDDEN; fi
     printf '%s\t%s\t%s\texit=%s\tshown=%s\tprompt=%s\t%s\n' "$id" "$class" "$site" "$code" "$shown" "$prompt" "$verdict"
+    if [[ -z "$marker_now" || "$verdict" != "$expected" || "$code" -ge 124 ]]; then
+        echo "$id: expected $expected, got $verdict (exit $code)" >&2
+        failed=1
+    fi
     rm -r -- "$d"
 done < "$ROWS"
+
+if (( ran == 0 )); then echo "No rows selected" >&2; exit 1; fi
+exit "$failed"

@@ -415,6 +415,17 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    run_with_match_limit(args, stdin, stdout, stderr, no_auto_repair, MATCH_CAP)
+}
+
+fn run_with_match_limit<R: Read, W: Write, E: Write>(
+    args: &AddressOfSeedArgs,
+    stdin: &mut R,
+    stdout: &mut W,
+    stderr: &mut E,
+    no_auto_repair: bool,
+    match_limit: usize,
+) -> Result<u8, ToolkitError> {
     check_account_window(args.min_account, args.number_of_accounts, args.max_account)?;
     check_add_paths(
         "address-of-seed",
@@ -491,14 +502,15 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     // Targets (SPEC §2 "Network").
     let mut targets: Vec<(String, ScriptBuf, SpkKind)> = Vec::new();
     for t in &args.target_address {
-        let a = Address::from_str(t.trim())
-            .map_err(|e| ToolkitError::BadInput(format!("--target-address {t}: {e}")))?;
+        let a = Address::from_str(t.trim()).map_err(|_| {
+            ToolkitError::BadInput(
+                "--target-address is not an address. Give the whole address.".into(),
+            )
+        })?;
         let a = a.assume_checked();
         let spk = a.script_pubkey();
         let kind = SpkKind::of_script(&spk).ok_or_else(|| {
-            ToolkitError::BadInput(format!(
-                "--target-address {t}: not a searchable output type"
-            ))
+            ToolkitError::BadInput("--target-address: not a searchable output type".into())
         })?;
         // A repeated target (also in another case) is one target (final
         // review M1: a second copy would never match and read `unmatched`).
@@ -572,7 +584,9 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     let seeds = intake_seeds(args, stdin, stdout, stderr, no_auto_repair)?;
     for i in 0..seeds.len() {
         for j in (i + 1)..seeds.len() {
-            if seeds[i].mnemonic.to_entropy() == seeds[j].mnemonic.to_entropy() {
+            if crate::derive_slot::entropy_in_language(&seeds[i].mnemonic, args.language.into())
+                == crate::derive_slot::entropy_in_language(&seeds[j].mnemonic, args.language.into())
+            {
                 return Err(refuse(format!(
                     "seed {i} and seed {j} are the same seed; one seed in two slots is not \
                      searched in v1"
@@ -658,7 +672,7 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     derive_accounts(&mut job.sources, &masters)?;
     drop(masters);
 
-    execute(&ctx, job, stdout, stderr)
+    execute(&ctx, job, stdout, stderr, match_limit)
 }
 
 struct Ctx<'a> {
@@ -1156,7 +1170,7 @@ fn print_plan<E: Write>(
         let mut last: Option<Xpub> = None;
         for p in s.paths.iter().take(n) {
             if let Ok(x) = m.derive_priv(&secp, &p.path) {
-                last = Some(Xpub::from_priv(&secp, &x));
+                last = Some(crate::derive_slot::ScrubbedXpriv::new(x).xpub(&secp));
             }
         }
         if n > 0 {
@@ -1428,6 +1442,9 @@ fn single_sig_job(ctx: &Ctx) -> Result<Job, ToolkitError> {
 }
 
 fn template_job(ctx: &Ctx, text: &str, md1: Option<&Md1Template>) -> Result<Job, ToolkitError> {
+    if text.trim_start().starts_with('@') && !text.contains('(') {
+        return Err(refuse("a bare key is not a descriptor. Use a script wrapper: wrap it in wpkh(…), wsh(…) or tr(…) as appropriate for the original wallet."));
+    }
     // A literal key beside `@N` placeholders becomes a placed cosigner slot
     // after the last placeholder (review r1 I2): the evaluator translates
     // slots only, so a literal key left in place would match nothing.
@@ -2014,6 +2031,7 @@ fn execute<W: Write, E: Write>(
     job: Job,
     stdout: &mut W,
     stderr: &mut E,
+    match_limit: usize,
 ) -> Result<u8, ToolkitError> {
     let threads = search_threads();
     let steps = cached_steps(ctx, &job.templates);
@@ -2101,7 +2119,7 @@ fn execute<W: Write, E: Write>(
             ctx.target_map,
             a,
             threads,
-            MATCH_CAP,
+            match_limit,
             progress.then_some(Duration::from_secs(10)),
             &mut prog,
         );
@@ -2268,7 +2286,7 @@ impl Analysis<'_> {
         let mut fitting: Vec<(Vec<usize>, Expr)> = Vec::new();
         let mut why: Vec<String> = Vec::new();
         for f in &frags {
-            let Some(rep) = self.fragment_twin(&expr, f, &base, w) else {
+            let Some(rep) = self.fragment_twin(&expr, f, &base, w, w.hits.first().copied()) else {
                 // Visible skip (final review N7): a sorted fragment with an
                 // argument that is not a slot gets no twin check.
                 why.push("a fragment with an argument that is not a slot was not checked".into());
@@ -2283,7 +2301,39 @@ impl Analysis<'_> {
                 fitting.push((f.clone(), rep));
             } else if let Expr::Node { name, .. } = expr.at(f) {
                 why.push(if matches!(multi_family(name), Some((true, _))) {
-                    "no multi order fits every target".to_string()
+                    // Show the same slot ordering used by the coverage check, per target.
+                    let orders: Vec<_> = w
+                        .hits
+                        .iter()
+                        .filter_map(|&hit| {
+                            let Expr::Node { args, .. } =
+                                self.fragment_twin(&expr, f, &base, w, Some(hit))?
+                            else {
+                                return None;
+                            };
+                            let slots = args
+                                .iter()
+                                .skip(1)
+                                .map(|arg| {
+                                    let Expr::Leaf(text) = arg else {
+                                        return None;
+                                    };
+                                    Some(format!("@{}", leaf_slot(text)?))
+                                })
+                                .collect::<Option<Vec<_>>>()?;
+                            Some(format!(
+                                "{} at index {} (alternative {})",
+                                slots.join(","),
+                                hit.2,
+                                hit.1
+                            ))
+                        })
+                        .collect();
+                    if orders.len() > 1 {
+                        format!("multi orders differ: {}", orders.join("; "))
+                    } else {
+                        "no multi order fits every target".to_string()
+                    }
                 } else {
                     "the sorted form does not fit every target".to_string()
                 });
@@ -2346,7 +2396,14 @@ impl Analysis<'_> {
         )
     }
 
-    fn fragment_twin(&self, expr: &Expr, f: &[usize], base: &Template, w: &Wallet) -> Option<Expr> {
+    fn fragment_twin(
+        &self,
+        expr: &Expr,
+        f: &[usize],
+        base: &Template,
+        w: &Wallet,
+        hit: Option<(usize, u32, u32)>,
+    ) -> Option<Expr> {
         let Expr::Node { name, args } = expr.at(f) else {
             return None;
         };
@@ -2365,7 +2422,7 @@ impl Analysis<'_> {
         // Sorted: the order that sorts the arguments' child keys at the first
         // matched target; the coverage check then decides whether it fits
         // every matched target (one order for all, else no `multi` twin).
-        let (_, alt, idx) = *w.hits.first()?;
+        let (_, alt, idx) = hit?;
         let secp = Secp256k1::verification_only();
         let mut keyed: Vec<(Vec<u8>, Expr)> = Vec::new();
         for a in args.iter().skip(1) {
@@ -2407,10 +2464,19 @@ impl Analysis<'_> {
         let mut out = Vec::new();
         let alts = self.alts(&ta);
         let gap = self.ctx.args.gap_limit.min(1000);
+        let known: BTreeSet<_> = a
+            .hits
+            .iter()
+            .chain(&b.hits)
+            .map(|&(_, alt, i)| (alt, i))
+            .collect();
         let probe = |alt: usize, range: std::ops::Range<u32>, out: &mut Vec<_>| {
             for i in range {
                 if out.len() >= 3 {
                     return;
+                }
+                if known.contains(&(alt as u32, i)) {
+                    continue;
                 }
                 let (Some(x), Some(y)) = (
                     self.spk(&ta, &a.assign, alt, i),
@@ -2418,7 +2484,13 @@ impl Analysis<'_> {
                 ) else {
                     continue;
                 };
-                if x != y {
+                if x != y
+                    && !self
+                        .ctx
+                        .targets
+                        .iter()
+                        .any(|(_, spk, _)| spk == &x || spk == &y)
+                {
                     out.push((alt as u32, i, render(&x), render(&y)));
                 }
             }
@@ -2490,15 +2562,19 @@ impl Analysis<'_> {
         // Twins.
         let mut twin_notes: Vec<String> = vec![String::new(); found.len()];
         let mut twins: Vec<(usize, Twin)> = Vec::new();
+        let mut twin_sources: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         if !job.single_sig {
-            let mut seen: BTreeSet<String> = BTreeSet::new();
+            let mut seen = BTreeMap::new();
             for (i, w) in found.iter().enumerate() {
                 let (t, note) = self.twin(w);
                 twin_notes[i] = note;
                 if let Some(t) = t {
                     reasons.insert(0);
                     let key = canonical_label(&t.wallet.tpl_text, &t.wallet.assign);
-                    if seen.insert(key) {
+                    // Keep every comparison even when several wallets share one printed twin.
+                    let representative = *seen.entry(key).or_insert(i);
+                    twin_sources.entry(representative).or_default().push(i);
+                    if representative == i {
                         twins.push((i, t));
                     }
                 }
@@ -2568,8 +2644,12 @@ impl Analysis<'_> {
         let mut pairs: Vec<(usize, usize)> = Vec::new();
         for (p, (role, _, fi)) in order.iter().enumerate() {
             if *role == "twin" {
-                if let Some(fp) = fi.and_then(|f| pos_of_found.get(&f).copied()) {
-                    pairs.push((fp, p));
+                if let Some(indices) = fi.and_then(|f| twin_sources.get(&f)) {
+                    for i in indices {
+                        if let Some(&fp) = pos_of_found.get(i) {
+                            pairs.push((fp, p));
+                        }
+                    }
                 }
             }
         }
@@ -2702,7 +2782,7 @@ impl Analysis<'_> {
                 }),
             };
             let body = serde_json::to_string(&env)
-                .map_err(|e| ToolkitError::BadInput(format!("address-of-seed JSON: {e}")))?;
+                .map_err(|e| ToolkitError::Internal(format!("address-of-seed JSON: {e}")))?;
             writeln!(stdout, "{body}").map_err(ToolkitError::Io)?;
         } else {
             self.text_report(
@@ -3217,6 +3297,14 @@ impl Analysis<'_> {
                 wb.descriptor
             )
             .map_err(io)?;
+            if d.is_empty() {
+                writeln!(
+                    out,
+                    "  no further distinguishing address found in the checked range."
+                )
+                .map_err(io)?;
+                continue;
+            }
             writeln!(out, "  they differ at:").map_err(io)?;
             let tpl = Template::parse(&order[*a].1.tpl_text).map_err(refuse)?;
             for (alt, idx, x, y) in d {
@@ -3232,7 +3320,7 @@ impl Analysis<'_> {
             writeln!(
                 out,
                 "  whichever of these your wallet shows decides it; or rerun with that address as a \
-                 second --target-address."
+                 further --target-address."
             )
             .map_err(io)?;
         }
@@ -3433,4 +3521,52 @@ fn nonstandard_note(template: &str, path: &DerivationPath, script_type: &str) ->
     Some(format!(
         "{script_type} at a BIP-{num} path is not what BIP-{num} describes"
     ))
+}
+
+#[test]
+fn capped_search_reports_unverified_json() {
+    use clap::Parser;
+    #[derive(Parser)]
+    struct Cli {
+        #[command(flatten)]
+        args: AddressOfSeedArgs,
+    }
+    // Existing S1 and S2 vectors: BIP84 receive and change at index zero.
+    let args = Cli::try_parse_from([
+        "search",
+        "--phrase-stdin",
+        "--network",
+        "mainnet",
+        "--gap-limit",
+        "1",
+        "--json",
+        "--target-address",
+        "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+        "--target-address",
+        "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el",
+    ])
+    .unwrap()
+    .args;
+    for limit in [1, 2] {
+        let mut seed=&b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n"[..];
+        let mut out = vec![];
+        let status = run_with_match_limit(&args, &mut seed, &mut out, &mut vec![], false, limit)
+            .unwrap_or_else(|e| e.exit_code());
+        let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(json["searched"]["matches_total"], 2);
+        assert_eq!(json["searched"]["matches_kept"], limit);
+        assert_eq!(status, if limit == 1 { 4 } else { 0 });
+        assert_eq!(
+            json["result"],
+            if limit == 1 { "unverified" } else { "match" }
+        );
+        assert_eq!(
+            json["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r == "cap"),
+            limit == 1
+        );
+    }
 }

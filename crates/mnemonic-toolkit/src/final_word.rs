@@ -88,7 +88,7 @@ impl std::fmt::Display for FinalWordError {
             FinalWordError::UnknownWord { position } => write!(
                 f,
                 "final-word: unknown BIP-39 word: word number {} is not in the selected wordlist \
-                 (counted from 1; did you pick the right --language?)",
+                 (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)",
                 position + 1,
             ),
         }
@@ -150,4 +150,10 @@ pub fn final_word_candidates(
     }
     candidates.sort_unstable();
     Ok(candidates)
+}
+
+#[test]
+fn display_counts_unknown_word_from_one() {
+    let error = FinalWordError::UnknownWord { position: 4 };
+    assert!(error.to_string().contains("word number 5 is not"));
 }

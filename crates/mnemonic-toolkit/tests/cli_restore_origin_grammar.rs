@@ -302,3 +302,16 @@ fn k5_cosigner_without_equals_withholds_the_value() {
     );
     assert!(!o.stderr.contains("SECRETVALUE"), "{}", o.stderr);
 }
+
+#[test]
+fn reject_dropped_single_account() {
+    refused(&single(&["--account", "3,5"]), 64, "one account");
+}
+#[test]
+fn reject_dropped_multi_account() {
+    refused(
+        &tmpl(MT, &["--origin", "m/48'/1'/0'/2'", "--account", "7"]),
+        64,
+        "--account",
+    );
+}

@@ -229,7 +229,7 @@ Plus every other job of `.github/workflows/rust.yml`, `manual.yml`, `manual-gui.
 green on the PR head. Author's pre-check with the patch applied: `make -C docs/manual lint` OK, `anchor-check` OK
 (9 danglers = baseline); the GUI-manual lint was not run locally (no pinned mnemonic-gui checkout). Not covered by
 this gate: the rendered PDF/HTML layout, the generated man pages (same doc comments, not diffed), the `xxd` and
-`qrencode` stages of the QR examples (not run), every manual section other than the three named, and the README.
+`qrencode` stages of the QR examples (not run by this gate, though review s1 decoded the seedqr to qrencode example with zbarimg), every manual section other than the three named, and the README.
 
 ## 8. FOLLOWUPS
 

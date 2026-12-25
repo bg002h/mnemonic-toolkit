@@ -1210,7 +1210,7 @@ fn core_fixture_file_empty_descriptors_array_sniff_no_match() {
     // (distinct from the parse-time exit-2 path the previous cell pins).
     assert_eq!(code, 2, "expected exit 2 (sniff NoMatch); stderr: {stderr}");
     assert!(
-        stderr.contains("could not detect format"),
+        stderr.contains("could not detect format") && stderr.contains("descriptor"),
         "expected sniff-NoMatch template; stderr: {stderr}"
     );
 }
@@ -1925,4 +1925,29 @@ fn core_corrupt_input_checksum_not_merged() {
         stderr.contains("BIP-380") || stderr.contains("checksum"),
         "expected the standard BIP-380 checksum-validation error; stderr: {stderr}"
     );
+}
+
+#[test]
+fn core_errors_keep_original_index_after_active_selection_and_pair_merge() {
+    let d0 = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{MAINNET_XPUB_A}/0/*)");
+    let d1 = format!("wpkh([{MAINNET_FP_A}/84'/0'/0']{MAINNET_XPUB_A}/1/*)");
+    let pair = build_core_multi(&[
+        CoreEntry {
+            desc: &d0,
+            active: true,
+            internal: false,
+        },
+        CoreEntry {
+            desc: &d1,
+            active: true,
+            internal: true,
+        },
+    ]);
+    let mut v: serde_json::Value = serde_json::from_str(&pair).unwrap();
+    let entries = v["descriptors"].as_array_mut().unwrap();
+    entries.insert(0, serde_json::json!({"active":false}));
+    entries.push(serde_json::json!({"active":true}));
+    let o = run_core_stdin_select(&v.to_string(), "active-receive").failure();
+    let err = String::from_utf8_lossy(&o.get_output().stderr);
+    assert!(err.contains("descriptors[3].desc is missing"), "{err}");
 }

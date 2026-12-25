@@ -71,17 +71,16 @@ pub struct VerifyBundleArgs {
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
     pub account: u32,
 
-    /// Whether `--account` was typed on the command line; set by the CLI after
-    /// parsing.
     /// The `--search-addr-min`, `--search-addr-max` and `--search-chain` flags
     /// that were typed (their defaults hide whether they were).
     #[arg(skip)]
     pub search_range_given: Vec<&'static str>,
+    /// Whether `--account` was typed, set by the CLI after parsing.
     #[arg(skip)]
     pub account_given: bool,
 
     /// #28 phase 1 — explicit origin derivation path for verifying + recomposing
-    /// a keyless single-sig TEMPLATE bundle (`bundle --md1-form=template`).
+    /// the own key of a keyless single-sig or multisig TEMPLATE bundle (`bundle --md1-form=template`).
     /// Overrides the template's canonical `m/<purpose>'/<coin>'/<account>'`
     /// default with an arbitrary BIP-32 path (e.g. `m/84'/0'/7'`), mirroring
     /// `restore --origin`. Only for a keyless template bundle, refused
@@ -90,7 +89,7 @@ pub struct VerifyBundleArgs {
     pub origin: Option<String>,
 
     /// #28 phase 1 — expected `WalletPolicyId` (hex prefix) for a keyless
-    /// single-sig TEMPLATE bundle. When set, verify-bundle recomputes the
+    /// single-sig or multisig TEMPLATE bundle. When set, verify-bundle recomputes the
     /// `WalletPolicyId` from the completed (fully-keyed, explicit-origin)
     /// wallet and matches its leading bytes; a mismatch is reported as a failed
     /// check (overall `mismatch`, exit 1). Only meaningful for a template
@@ -117,7 +116,7 @@ pub struct VerifyBundleArgs {
     /// belong); the search resolves the correct cosigner subset too. NEW on
     /// verify-bundle (mirrors `restore --search-cosigner-subset`). The space
     /// grows, so a LONGER `--expect-wallet-id` prefix may be needed; bounded by
-    /// the §6 hard ceiling + the adaptive time-cap. Mutually exclusive with
+    /// the §6 hard ceiling. Mutually exclusive with
     /// `--cosigner @N=`. Threaded into the SAME shared completion engine restore
     /// uses (verify == restore).
     #[arg(long = "search-cosigner-subset")]
@@ -180,7 +179,7 @@ pub struct VerifyBundleArgs {
     /// There is no search-time ceiling any more: the completion declares its
     /// estimate and reports progress instead (Ctrl-C stops it). Still parses a
     /// humantime duration (e.g. `2h`, `90min`) when a search runs.
-    #[arg(long = "accept-search-time")]
+    #[arg(long = "allow-search-time", alias = "accept-search-time")]
     pub accept_search_time: Option<String>,
 
     /// Per-slot `ms1` card(s) to verify. Single-sig: supply once
@@ -261,7 +260,7 @@ pub struct VerifyBundleArgs {
     pub extra_strings: Vec<String>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -269,7 +268,10 @@ pub struct VerifyBundleArgs {
 /// `md1` card of another wire version, ends the run here, before any check row.
 /// A card that fails for another reason is left to the mode, which repairs and
 /// reports it.
-fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
+fn refuse_unread_cards(
+    args: &VerifyBundleArgs,
+    stderr: &mut impl Write,
+) -> Result<(), ToolkitError> {
     for s in args.ms1.iter().filter(|s| !s.is_empty()) {
         if let Err(
             e @ (ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. }),
@@ -298,6 +300,7 @@ fn refuse_unread_cards(args: &VerifyBundleArgs) -> Result<(), ToolkitError> {
                 md_codec::DecodeOpts::partial(),
             )
         {
+            let _ = writeln!(stderr, "warning: verification stopped at the md1 version. The other cards were not verified.");
             return Err(e.into());
         }
     }
@@ -398,6 +401,14 @@ fn tx_v_applies(checks: &[VerifyCheck]) -> bool {
         "md1_xpub_match",
         "md1_origin_match",
     ];
+    // A successful comparison of both keys and paths rules out a
+    // different derivation on this run. Skipped comparisons do not.
+    if ["md1_xpub_match", "md1_origin_match"]
+        .iter()
+        .all(|name| checks.iter().any(|c| c.name == *name && c.status() == "ok"))
+    {
+        return false;
+    }
     let mut failed = checks.iter().filter(|c| !c.passed).peekable();
     failed.peek().is_some()
         && failed.all(|c| {
@@ -421,6 +432,11 @@ fn emit_tx_v<E: Write>(applies: bool, args: &VerifyBundleArgs, stderr: &mut E) {
 /// The options that describe the wallet this run compared the cards with.
 fn run_options(args: &VerifyBundleArgs) -> String {
     let mut options = vec![format!("--network {}", args.network.human_name())];
+    if args.privacy_preserving {
+        options.push(
+            "check the original BIP-39 passphrase too, including whether it was empty".into(),
+        );
+    }
     if args.descriptor.is_some() || args.descriptor_file.is_some() {
         options.push("the descriptor given".into());
     } else if let Some(scheme) = args.template {
@@ -428,7 +444,8 @@ fn run_options(args: &VerifyBundleArgs) -> String {
         // `--own-account-max` is read only for an md1 with no keys, whose runs
         // never reach this note: the account compared here is `--account`'s.
         options.push(format!("--account {}", args.account));
-        if let Some(family) = args.multisig_path_family {
+        if scheme.is_multisig() {
+            let family = args.multisig_path_family.unwrap_or_default();
             options.push(format!("--multisig-path-family {}", family.human_name()));
         }
         if let Some(k) = args.threshold {
@@ -723,7 +740,7 @@ pub fn run<W: Write, E: Write>(
         args
     };
 
-    refuse_unread_cards(args)?;
+    refuse_unread_cards(args, stderr)?;
 
     // Cycle B Phase 3a Site 1 — pin argv-string secret heap pages for the
     // remainder of the handler scope. Lands AFTER both apply_stdin_substitutions
@@ -804,6 +821,11 @@ pub fn run<W: Write, E: Write>(
             if is_multisig_template {
                 return verify_multisig_template(&d, args, stdin, stdout, stderr, json_context);
             }
+            if !d.is_wallet_policy() && args.expect_wallet_id.is_some() {
+                return Err(ToolkitError::Usage(
+                    "--expect-wallet-id is unsupported for this keyless template. Check the original wallet policy and key cards.".into(),
+                ));
+            }
         } else {
             md1_decode_error = classify.err();
         }
@@ -869,6 +891,9 @@ pub fn run<W: Write, E: Write>(
                       template that carries its own type); supply --scheme <bip44|…> or \
                       --descriptor",
         });
+    }
+    if args.own_account_max.is_some() {
+        return Err(ToolkitError::ModeViolation{ mode:"verify-bundle", flag:"--own-account-max", message:"--own-account-max requires a keyless multisig template card. Use --account for this scheme." });
     }
     let multisig = args.template_unchecked().is_multisig();
 
@@ -1052,7 +1077,7 @@ fn refuse_unread_template_flags(
             ("--threshold", args.threshold.is_some()),
             ("--own-account-max", args.own_account_max.is_some()),
             ("--search-cosigner-subset", args.search_cosigner_subset),
-            ("--accept-search-time", args.accept_search_time.is_some()),
+            ("--allow-search-time", args.accept_search_time.is_some()),
         ];
         refuse_unread_flags(&search, kind, "this wallet has one key and runs no search")?;
         if let Some(flag) = args.search_range_given.first() {
@@ -1085,7 +1110,6 @@ fn verify_singlesig_template<W: Write, E: Write>(
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
     use crate::synthesize::ResolvedSlot;
-    use std::str::FromStr;
 
     let template = crate::synthesize::cli_template_from_tree(&d.tree)
         .ok_or_else(|| ToolkitError::BadInput("template md1 tree is not single-sig".into()))?;
@@ -1139,11 +1163,8 @@ fn verify_singlesig_template<W: Write, E: Write>(
     // `resolve_slots` result is used when `--origin` is absent.
     let typed_origin = match args.origin.as_deref() {
         Some(origin_str) => Some(
-            bitcoin::bip32::DerivationPath::from_str(
-                origin_str.trim_start_matches("m/").trim_start_matches('m'),
-            )
-            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(origin_str))
-            .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?,
+            crate::cmd::restore::parse_origin_text(origin_str)
+                .map_err(|e| ToolkitError::BadInput(format!("--origin {origin_str}: {e}")))?,
         ),
         None => None,
     };
@@ -1163,6 +1184,19 @@ fn verify_singlesig_template<W: Write, E: Write>(
                 ));
             }
         }
+    }
+    if card_path.is_none()
+        && args.account_given
+        && typed_origin
+            .as_ref()
+            .is_some_and(|path| *path != template.derivation_path(args.network, args.account))
+    {
+        return Err(ToolkitError::ModeViolation {
+            mode: "verify-bundle",
+            flag: "--account",
+            message:
+                "--origin gives the whole path, account included. Drop --account or drop --origin.",
+        });
     }
     let origin_slot: Option<ResolvedSlot> = match typed_origin.or(card_path) {
         Some(path) => {
@@ -1284,6 +1318,12 @@ fn verify_singlesig_template<W: Write, E: Write>(
             }
             checks.extend(rows);
         }
+    } else {
+        writeln!(
+            stderr,
+            "note: no seed card was checked. Supply --ms1 to verify the seed backup."
+        )
+        .map_err(ToolkitError::Io)?;
     }
     checks.push(VerifyCheck {
         name: "md1_template_match".into(),
@@ -1339,8 +1379,6 @@ fn verify_singlesig_template<W: Write, E: Write>(
         template,
         std::slice::from_ref(slot),
         1,
-        args.network,
-        args.account,
         None,
     )?;
     let secp = bitcoin::secp256k1::Secp256k1::verification_only();
@@ -1505,6 +1543,7 @@ fn verify_multisig_template<W: Write, E: Write>(
     // as written made the helper re-read a drained stdin (the EMPTY
     // passphrase: a false NO MATCH, exit 4) and re-emit the argv note.
     let seed = resolve_template_completion_seed(
+        "verify-bundle",
         args.from.as_deref(),
         no_from,
         crate::passphrase_input::PassphraseArg::Resolved {
@@ -1520,11 +1559,8 @@ fn verify_multisig_template<W: Write, E: Write>(
     // The explicit own-origin override (#28 phase-1 `--origin`, reused).
     let explicit_own_origin = match args.origin.as_deref() {
         Some(s) => Some(
-            bitcoin::bip32::DerivationPath::from_str(
-                s.trim_start_matches("m/").trim_start_matches('m'),
-            )
-            .or_else(|_| bitcoin::bip32::DerivationPath::from_str(s))
-            .map_err(|e| ToolkitError::BadInput(format!("--origin {s}: {e}")))?,
+            crate::cmd::restore::parse_origin_text(s)
+                .map_err(|e| ToolkitError::BadInput(format!("--origin {s}: {e}")))?,
         ),
         None => None,
     };
@@ -1786,6 +1822,9 @@ fn verify_multisig_template<W: Write, E: Write>(
             .filter(|f| *f != Default::default())
             .or(declared_fps[slot]);
         let stated = card.origin_fingerprint.filter(|f| *f != Default::default());
+        if known.is_none() && stated.is_some() {
+            writeln!(stderr, "warning: the mk1 master fingerprint for @{slot} was not checked. Neither the supplied key nor the md1 provides a reference.").map_err(ToolkitError::Io)?;
+        }
         if let (Some(known), Some(stated)) = (known, stated) {
             if known != stated {
                 fail(
@@ -2184,7 +2223,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
         } else {
             std::fs::read_to_string(p)
         })
-        .map_err(|e| crate::error::read_error(format!("--descriptor-file {}", p.display()), e))?
+        .map_err(|e| crate::error::read_error("--descriptor-file", e))?
         .trim_end()
         .to_string(),
         _ => unreachable!("clap conflicts_with rules out both"),
@@ -2429,7 +2468,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                 zeroize::Zeroizing::new(args.passphrase.clone().unwrap_or_default());
             let mnemonic =
                 bip39::Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-            let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
+            let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
             let seed = crate::derive_slot::derive_master_seed(&mnemonic, &passphrase);
             let master = BipXpriv::new_master(args.network.network_kind(), &seed[..])
                 .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
@@ -2896,13 +2935,13 @@ fn load_bundle_json_into_args(args: &VerifyBundleArgs) -> Result<VerifyBundleArg
             .with(|c| c.borrow_mut().take())
             .unwrap_or_default()
     } else {
-        zeroize::Zeroizing::new(std::fs::read_to_string(path).map_err(|e| {
-            crate::error::read_error(format!("--bundle-json {}", path.display()), e)
-        })?)
+        zeroize::Zeroizing::new(
+            std::fs::read_to_string(path)
+                .map_err(|e| crate::error::read_error("--bundle-json", e))?,
+        )
     };
-    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
-        ToolkitError::BadInput(format!("--bundle-json {} parse: {e}", path.display()))
-    })?;
+    let v: serde_json::Value = serde_json::from_str(&raw)
+        .map_err(|e| ToolkitError::BadInput(format!("--bundle-json parse: {e}")))?;
     let schema = v.get("schema_version");
     if schema.and_then(|s| s.as_str()) != Some("4") {
         // The value is printed only when it is short and plain: a prepared
@@ -4485,6 +4524,14 @@ fn emit_multisig_checks(
                 decode_error: Some("skipped: md1 decode failed".into()),
                 ..Default::default()
             });
+            checks.push(VerifyCheck {
+                name: "md1_origin_match".into(),
+                failure: FailClass::No,
+                passed: true,
+                detail: "skipped: md1 decode failed".into(),
+                decode_error: Some("skipped: md1 decode failed".into()),
+                ..Default::default()
+            });
         }
     }
 
@@ -5068,7 +5115,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
             Ok(m) => m,
             Err(_) => continue,
         };
-        let seed = mnemonic.to_seed(passphrase.unwrap_or(""));
+        let seed = crate::derive_slot::derive_master_seed(&mnemonic, passphrase.unwrap_or(""));
         let master = match Xpriv::new_master(network.network_kind(), &seed[..]) {
             Ok(m) => m,
             Err(_) => continue,
@@ -5206,12 +5253,11 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
             name: "md1_origin_match".into(),
             failure: FailClass::No,
             passed: true,
-            detail: format!(
-                "card omits the key origin for {} — same wallet and same addresses, \
-                 but a signer cannot be pointed at those keys from the card alone \
-                 (cards written before the --slot @N.path= emit fix look like this)",
-                which.join(", ")
-            ),
+            detail: if actual.is_wallet_policy() {
+                format!("card omits the key origin for {}. A signer cannot locate those keys from this card alone.", which.join(", "))
+            } else {
+                format!("keyless template omits the key origin for {}. Check the key cards and derivation paths separately.", which.join(", "))
+            },
             ..Default::default()
         };
     }
@@ -5241,11 +5287,13 @@ fn md1_origin_check_from_strings(expected_md1: &[String], supplied_md1: &[&str])
     if exp_refs.is_empty() || supplied_md1.is_empty() {
         return skipped("no md1 to compare");
     }
-    let (Ok(e), Ok(a)) = (
-        md_codec::chunk::reassemble(&exp_refs),
-        crate::cmd::restore::reassemble_any_form(supplied_md1),
-    ) else {
-        return skipped("md1 not decodable here; md1_decode carries that verdict");
+    let Ok(e) = md_codec::chunk::reassemble(&exp_refs) else {
+        return skipped("expected origin unavailable for comparison");
+    };
+    let Ok(a) = crate::cmd::restore::reassemble_any_form(supplied_md1) else {
+        return skipped(
+            "supplied origin unavailable for comparison; see md1_decode for card status",
+        );
     };
     md1_origin_check(&e, &a)
 }
@@ -5278,6 +5326,29 @@ pub(crate) fn verdict_exit_code(checks: &[VerifyCheck], partial: bool) -> u8 {
 
 #[cfg(test)]
 mod helper_tests {
+    #[test]
+    fn keyless_omission_does_not_claim_address_equivalence() {
+        use md_codec::origin_path::{OriginPath, PathComponent, PathDeclPaths};
+        let mut d =
+            crate::cmd::restore::reassemble_any_form(&["md1p3mwlsqqyqqqcqwhrtxhr06ja7k"]).unwrap();
+        d.path_decl.paths = PathDeclPaths::Shared(OriginPath { components: vec![] });
+        let mut e = d.clone();
+        e.path_decl.paths = PathDeclPaths::Shared(OriginPath {
+            components: vec![PathComponent {
+                hardened: true,
+                value: 84,
+            }],
+        });
+        let check = md1_origin_check(&e, &d);
+        assert!(
+            check.passed
+                && check.detail.contains("keyless")
+                && !check.detail.contains("same wallet"),
+            "{}",
+            check.detail
+        );
+    }
+
     /// Exit-code spec §7f: a mismatch row is 1, an undecodable card row 2,
     /// a partial result 4; the bits sum.
     #[test]
@@ -6318,6 +6389,18 @@ mod helper_tests {
             passed,
             ..VerifyCheck::default()
         }
+    }
+
+    #[test]
+    fn a_matching_policy_rules_out_a_network_rerun() {
+        let mut rows = [
+            check("mk1_xpub_match[0]", false),
+            check("md1_xpub_match", true),
+            check("md1_origin_match", true),
+        ];
+        assert!(!tx_v_applies(&rows));
+        rows[2].decode_error = Some("skipped: no reference".into());
+        assert!(tx_v_applies(&rows));
     }
 
     #[test]

@@ -76,7 +76,19 @@ fn mt_argv_spellings_on_every_verb() {
             // redacted clap error (64), or on the HRP-routing verbs
             // `UnknownHrp` (2).
             let ok = if row.classified {
-                code != Some(REFUSED) && err.starts_with("warning: argument ")
+                let expected = match verb[0] {
+                    "decode-address" | "inspect" | "verify-bundle" => INVALID,
+                    "repair" => match row.name {
+                        "one `0` typed as `o`"
+                        | "one `l` typed as `1`"
+                        | "one `l` typed as `i`"
+                        | "UPPERCASE with an `O`" => 0,
+                        "one `q` typed as `b`" | "four confusables" => 16,
+                        _ => INVALID,
+                    },
+                    _ => USAGE,
+                };
+                code == Some(expected) && err.starts_with("warning: argument ")
             } else {
                 code != Some(REFUSED)
                     && (code == Some(USAGE)

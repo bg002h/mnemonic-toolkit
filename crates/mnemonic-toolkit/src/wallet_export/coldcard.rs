@@ -126,7 +126,13 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         CliTemplate::Bip44 => ("p2pkh", ColdcardSubSlot::Bip44),
         CliTemplate::Bip49 => ("p2wpkh-p2sh", ColdcardSubSlot::Bip49),
         CliTemplate::Bip84 => ("p2wpkh", ColdcardSubSlot::Bip84),
-        _ => unreachable!(
+        CliTemplate::Bip86
+        | CliTemplate::WshMulti
+        | CliTemplate::WshSortedMulti
+        | CliTemplate::ShWshMulti
+        | CliTemplate::ShWshSortedMulti
+        | CliTemplate::TrMultiA
+        | CliTemplate::TrSortedMultiA => unreachable!(
             "multisig templates routed to multisig text via emit(); bip86 refused above"
         ),
     };
@@ -193,6 +199,17 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
 
     // bipNN.deriv: the slot's own origin path (normally
     // m/<purpose>'/<coin>'/<account>'), never the template default (review r1 I3).
+    // Generic JSON has only one account number. It must describe this same path.
+    // The network rule has already decided the coin type (a mismatch gets here
+    // only with --allow-coin-type-mismatch), so both Bitcoin coin types pass.
+    let expected = template.derivation_path(inputs.network, 0);
+    let account = match slot.path.as_ref() {
+        [purpose, ChildNumber::Hardened { index: 0 | 1 }, ChildNumber::Hardened { index }]
+            if *purpose == expected.as_ref()[0] => *index,
+        _ => return Err(ToolkitError::Refused(
+            "--format coldcard needs a key at purpose'/coin type'/account' with the scheme's purpose. Check the key origin or use descriptor format.".into(),
+        )),
+    };
     let deriv = slot.origin_path_m();
 
     let sub = ColdcardSubDerivation {
@@ -213,7 +230,7 @@ pub(crate) fn emit_coldcard_generic_json(inputs: &EmitInputs) -> Result<String, 
         // now resolved): `inputs.master_xpub_at_0` is `Some(Xpub)` when the
         // user supplied `--slot @0.master_xpub=<base58>`, `None` otherwise.
         xpub: inputs.master_xpub_at_0.as_ref().map(|x| x.to_string()),
-        account: inputs.account,
+        account,
         bip44: matches!(sub_slot, ColdcardSubSlot::Bip44).then(|| sub_clone(&sub)),
         bip49: matches!(sub_slot, ColdcardSubSlot::Bip49).then(|| sub_clone(&sub)),
         bip84: matches!(sub_slot, ColdcardSubSlot::Bip84).then_some(sub),
@@ -299,11 +316,13 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         )));
     }
 
-    // Wallet name: SPEC §5.2 truncates to ≤20 Unicode scalar values
-    // (chars). `.truncate(20)` would slice at byte 20 and panic when that
-    // byte lands inside a multi-byte UTF-8 sequence; `chars().take(20)`
-    // operates on scalar values and is safe for non-ASCII input. The result
-    // is the user-intuitive "first 20 characters".
+    // Both Coldcard and Jade use the same ASCII setup file.
+    if !inputs.wallet_name.is_ascii() {
+        return Err(ToolkitError::BadInput(
+            "--wallet-name must use ASCII characters for Coldcard and Jade multisig setup files"
+                .into(),
+        ));
+    }
     let name: String = inputs.wallet_name.chars().take(20).collect();
 
     // Per-slot bare origin (v0.37.9 — `ResolvedSlot::origin_path_bare()`)
@@ -452,7 +471,6 @@ mod cycle13a_h11_tests {
             template: Some(CliTemplate::WshSortedMulti),
             script_type: WalletScriptType::P2wshMulti,
             network: crate::network::CliNetwork::Mainnet,
-            account: 0,
             threshold: Some(2),
             threshold_user_supplied: true,
             master_xpub_at_0: None,

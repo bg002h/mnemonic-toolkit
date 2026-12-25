@@ -445,7 +445,7 @@ targets are tested in one pass.
   seed that holds no target is listed ("seed 1: no target found") and does not
   by itself cause exit 4. Exit 0 when every target is matched, each by
   exactly one wallet; the other reasons above apply as written.
-- **No match:** exit 4 today (`XpubSearchNoMatch`, like the sibling modes). The
+- **No match:** exit 1 (`XpubSearchNoMatch`, like the sibling modes). The
   report prints exactly what was searched: path families (with the `m/45'`
   wording of §3), account window, each `--add-path`, whether Refugium seats
   were included, script types, alternatives, index window `[0, N)`, slot
@@ -473,7 +473,7 @@ stdin reader; a candidate count above 10¹⁵ or the `u64` range. A
 found-but-verify result uses a new `XpubSearchUnverified` (exit 4). Both go in
 alphabetical order after `XpubSearchPassphraseCandidatesExhausted`.
 
-| outcome | today | draft exit-code scheme |
+| outcome | before the exit-code scheme | current exit-code scheme |
 | --- | --- | --- |
 | one wallet, all targets, no twin, mintable as printed | 0 | 0 |
 | found, but `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown` or `cap` | 4 | 4 UNVERIFIED |
@@ -485,11 +485,8 @@ alphabetical order after `XpubSearchPassphraseCandidatesExhausted`.
 | unset `@env:VAR`, stdout failure | 1 | 32 IO |
 | clap usage | 64 | 64 |
 
-The right-hand column is the constellation's draft exit-code scheme. It is
-not yet a document in `design/` or the shared folder; the plan cites it once it
-lands, and until then only the "today" column is normative. The manual's exit
-table says that exit 4 has two meanings (found-but-verify, no match) until the
-scheme lands; text and JSON `result` tell them apart.
+The right-hand column is normative. No match exits 1, invalid input exits 2,
+and a match requiring verification exits 4.
 
 ## 6. Output
 
@@ -547,7 +544,7 @@ unverified: two wallets give bc1qkpcfs6…92dens at receive index 0
                wallet 2 bc1qt99jw7rz5ey5ke3gzngyp4kqa3cehqq5c2z7s46eq6f4q49df8ks8zj3um
     receive 5: wallet 1 bc1qq4wwd93p02d84j9nywleeza6cuj3whehmfgj0wse5h2pm9du9j7qsudgz5
                wallet 2 bc1qp02n8d2ctm99vm7mj2hxdqqjt5y7nyzmfycm8dhn0pnnpz6cjjds8axnts
-  whichever of these your wallet shows decides it; or rerun with that address as a second --target-address.
+  whichever of these your wallet shows decides it; or rerun with that address as a further --target-address.
 ```
 
 (Addresses minted by 0.107.1 `bundle` and read back with `restore --md1`.)
@@ -570,7 +567,7 @@ shape and no gate checks it (§8), so it is normative:
    "merged_forms":0,
    "slots":[{"slot":0,"source":"seed|cosigner","seed_index":0,"master_fingerprint":"73c5da0a",
              "stated_fingerprint":null,"origin_path":"m/84'/0'/0'","origin_known":true,
-             "template":"bip84|…|bip87|bundle-sh-default|add-path|refugium-seat|keyed",
+             "template":"bip44|bip48|bip49|bip84|bip86|bip87|bundle-sh-default|add-path|refugium-seat|keyed|cosigner|stated|md1",
              "account":0,"refugium_seat":null,"refugium_round":null}],
    "targets":[{"address":"bc1q…","alternative":0,"step":0,"index":0,
                "paths":[{"slot":0,"path":"m/84'/0'/0'/0/0"}]}],
@@ -596,7 +593,7 @@ shape and no gate checks it (§8), so it is normative:
 - `merged_forms` counts the other candidates merged into this wallet by a
   symmetry (§5).
 - `template`, `account`: `account` is null for `bundle-sh-default`,
-  `add-path`, `refugium-seat` and `keyed`; `refugium_seat` and
+  `add-path`, `refugium-seat`, `cosigner`, `stated`, `md1` and `keyed`. A keyed search can still report a standard family when the seed was placed from the standard list. `refugium_seat` and
   `refugium_round` are set for the seat paths.
 - `bundle_command` is null when no command can be printed;
   `bundle_command_unavailable` then says why (`path_unrecordable` or

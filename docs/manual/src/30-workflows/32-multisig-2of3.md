@@ -75,6 +75,9 @@ export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon a
 export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'
 export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter advice cage above'
 
+(
+umask 077
+set -C
 mnemonic bundle \
   --network mainnet \
   --scheme wsh-sortedmulti \
@@ -85,6 +88,7 @@ mnemonic bundle \
   --slot @2.phrase=@env:SEED_2 \
   --self-check \
   > bundle.txt
+)
 ```
 
 The interesting flags vs. single-sig:
@@ -113,10 +117,24 @@ stderr stream; the stdout strings are grouped per card type.
 The three ms1 cards are secret too, so they also come from the
 environment (`--ms1 @env:VAR`, once per card):
 
+Use Bash or Zsh. Replace placeholders first. The shell parses the entire
+subshell before asking for input. Enter a value only at its named prompt.
+If you see an error or a shell prompt, stop.
+
 ```sh
-IFS= read -rs MS1_0; export MS1_0
-IFS= read -rs MS1_1; export MS1_1
-IFS= read -rs MS1_2; export MS1_2
+(
+printf 'Enter MS1_0: ' >&2
+IFS= read -rs MS1_0 || exit 1
+printf '\n' >&2
+export MS1_0
+printf 'Enter MS1_1: ' >&2
+IFS= read -rs MS1_1 || exit 1
+printf '\n' >&2
+export MS1_1
+printf 'Enter MS1_2: ' >&2
+IFS= read -rs MS1_2 || exit 1
+printf '\n' >&2
+export MS1_2
 
 mnemonic verify-bundle \
   --network mainnet \
@@ -133,9 +151,10 @@ mnemonic verify-bundle \
   --mk1 <mk1-cosigner-2-line-1> --mk1 <mk1-cosigner-2-line-2> \
   --md1 <md1-line-1> --md1 <md1-line-2> --md1 <md1-line-3> \
   --md1 <md1-line-4> --md1 <md1-line-5> --md1 <md1-line-6>
+)
 ```
 
-Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+The subshell discards the exported values when it exits.
 
 Pass one `--md1` per line of the md1 card; this policy's md1 has six.
 
@@ -208,7 +227,7 @@ their own air-gapped device:
        --account 0
    ```
 
-   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
+   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
    Output is the cosigner's xpub at the multisig derivation path and
    their master fingerprint. The phrase is read from stdin
@@ -244,7 +263,7 @@ their own air-gapped device:
    mnemonic convert --from phrase=- --to ms1
    ```
 
-   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
+   The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
    Output is just their personal ms1 string. Each cosigner engraves
    their own red plate without the coordinator ever seeing the seed.

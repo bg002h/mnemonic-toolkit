@@ -64,7 +64,7 @@ N1 Sources.
   mr hand-back, plan or closing file; a Coldcard export's `chain`; a UR
   crypto-hdkey's use-info network; a GUI profile or saved draft).
 - SOFT: the coin type of an origin path, read only from a path of the shape
-  `purpose'/coin'/account'...` with purpose in {44, 48, 49, 84, 86, 87, 352,
+  `purpose'/coin'` with any or no following steps, with purpose in {44, 48, 49, 84, 86, 87, 352,
   270028} and coin in {0, 1}. Every other path (BIP-45 `m/45'/...`, BIP-85
   `m/83696968'/...`, Core's `m/0'/0'/k'`, a bare `m/0'`, `m`, any other
   purpose, any other coin number) is no source: no check, no warning.
@@ -140,10 +140,11 @@ TX-H4 prints. A coin type that agrees with the version of its own key (the key w
 N9 Exit code 8 in every CLI for every network refusal, HARD or SOFT,
 including the existing refusals listed in §4 (they keep their meaning and
 move to 8). An overridden SOFT run exits 0. `ms` and `mt` never refuse on
-the network; 8 is reserved for them and unreachable.
+the network. Other refusals may also exit 8, including in ms and mt.
+Exit 8 alone does not identify a network refusal.
 
 N10 Machine line. When the environment variable `MNEMONIC_NETWORK_JSON` is
-`1`, a CLI that exits 8 prints one extra line, the last on stderr, a JSON
+`1`, a CLI refusing a network mismatch prints one extra line, the last on stderr, a JSON
 object with no spaces outside strings:
 `{"kind":"network_mismatch","class":"<hard or soft>","contradictions":[<c>,...]}`
 where each `<c>` is
@@ -229,7 +230,7 @@ when no flag was given and `--network is <net>` when it was. Plural forms:
 - **TX-PX** (mr seat with only a stray plate): `mr: network mismatch: seat @<i> has no <net> key: plate <k> (<path>) is a <class> key (<pfx>)<origin>.` where `<origin>` is ` from a rehearsal` for a test key on a main run and empty otherwise.
 - **TX-PX-END** (closes the TX-PX lines): `mr: Nothing was written. Give each seat named above its <net> plate with --keys or its seed with --seeds; for a wallet on another network, rerun with that --network (and, on a verb that takes --height and --time, that network's tip).`
 - **TX-PATH** (mr, mr-sitting: a key, plate or plan seat at the other coin's seat path of a path-convention card; not overridable, so its class is hard): today's text, unchanged: in create the line that begins `mr: every key is at its seat's path on`; on the verbs that take plates, the plate's `plate <k> at <path> is this seat's path on ...` warning and the verb's refusal line (export: `mr: nothing to export`); in mr-sitting its plan-reading refusal. Its N10 contradiction: a = `record <k>'s path <path>` or `plate <k>'s path <path>` (network `main` or `test`, the path's coin class), b = `this run` (the run's network); in mr-sitting a = `the plan's seat @<i> path <path>`, b = `the plan`. mr-codec's typed error carries text_id TX-PATH, and GUI-P keys off it (Spec C, 8g).
-- **TX-V** (verify-bundle cause line, after its mismatch rows, exit 4 unchanged): `note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (<options>). If the bundle was made with other options, rerun with those. Keep the cards.` `<options>` is `--network <net>` and then, joined by `, `: with a scheme, `--scheme <s>`, `--account <n>` (the value used, `0` when the flag was not given; also when `--own-account-max` was given, which these runs do not read) and `--multisig-path-family <f>` and `--threshold <k>` where given; with a descriptor, `the descriptor given`.
+- **TX-V** (verify-bundle cause line, after its mismatch rows, exit 4 unchanged): `note: these rows do not by themselves mean a bad card. The cards were compared with the wallet that this run's options describe (<options>). If the bundle was made with other options, rerun with those. Keep the cards.` `<options>` is `--network <net>` and then, joined by `, `: with a scheme, `--scheme <s>`, `--account <n>` (the value used, `0` when the flag was not given; also when `--own-account-max` was given, which these runs do not read) and for multisig `--multisig-path-family <f>` (default `bip87`), then `--threshold <k>` where given; with a descriptor, `the descriptor given`.
 
 GUI and device texts (§6, Spec D) are GUI-H, GUI-P, GUI-N, GUI-S0, GUI-R, MG-BANNER,
 MG-OVERRIDE, MG-DIALOG, MG-AMBER, SH-S, SH-S-RUN, SH-K, SH-L, SH-RT.
@@ -265,7 +266,8 @@ Arms here are built by units in SPEC_network_rule.md (0, 1, 7) and SPEC_network_
 | bundle `--slot @N.wif=` | WIF, run | HARD | rc 0, a mk1 built with the run's version bytes whatever the WIF's (R8a.10) | refuse before any card | TX-H5 | 8 | no |
 | bundle and export-wallet `--template`/`--slot`, a slot's `@N.path=` coin type against its key or the run | coin, key, run | SOFT | rc 0, no line (R8a.11, R8a.12) | refuse; flag | TX-S (key form when the slot has an xpub, run form for a seed slot) | 8 / 0 | yes |
 | bundle `--descriptor` | keys, coins, run | HARD + SOFT | rc 0, JSON network from the flag (R8a.1, R8a.2) | as export-wallet `--descriptor` | TX-H1/H2/S | 8 / 0 | SOFT only |
-| bundle `--import-json` | envelope, run | HARD | rc 1 (recon) | stays | TX-H4 | 8 | no |
+| bundle `--import-json`, stated network against run or keys | envelope, run, key | HARD | rc 1 (recon) | refuse | TX-H4 / TX-H4C | 8 | no |
+| bundle `--import-json`, origin coin type against key or run | coin, key, run | SOFT | no line | refuse or override | TX-S | 8 / 0 | yes |
 | bundle / restore / convert from a seed, no source | none | - | output for the run | unchanged, no TX-N (N6); TX-R when N12 holds | TX-R | 0 | no |
 | restore `--from phrase= --origin <path>` | path coin, run | SOFT | rc 0 (R8a.6) | refuse; flag | TX-S | 8 / 0 | yes |
 | restore `--search-address` | HRP, run | HARD | rc 1 (recon) | stays | TX-H3 | 8 | no |
@@ -281,6 +283,7 @@ Arms here are built by units in SPEC_network_rule.md (0, 1, 7) and SPEC_network_
 | build-descriptor, keys against run (flag or no flag) | keys, run | HARD | rc 0 with a warning or an inferred preview (R7.1, R7.2, R7.5) | refuse | TX-H1 | 8 | no |
 | build-descriptor, key against key | keys | HARD | rc 0 (R7.3) | refuse | TX-H2, then TX-H1 without its rerun sentence (N8) | 8 | no |
 | build-descriptor, coin type | coin, key | SOFT | rc 0 (R7.4) | refuse; flag | TX-S | 8 / 0 | yes |
+| import-wallet BSMS, declared first address | post-check audit, not a source of network selection | informational | compare on the run network | warn on mismatch after rebinding | - | unchanged | no |
 | import-wallet, every parser: key version against the blob's coin type | key, coin | SOFT | rc 2, no override (R3.7) | refuse; flag | TX-S | 8 / 0 | yes |
 | import-wallet, blob class against run (flag or no flag) | keys, stated, run | HARD | flag: rc 1 (recon); no flag on a test blob: rc 0 (R3.9) | refuse | TX-H1 / TX-H4 | 8 | no |
 | import-wallet coldcard generic JSON, `chain` against key | stated, key | HARD | rc 0 (R3.1-R3.3); with a flag rc 1 naming the wrong coin type (R3.5) | refuse; the flag never repairs it | TX-H4C | 8 | no |
@@ -397,8 +400,8 @@ Arms here are built by units in SPEC_network_rule_mr.md (8g) and SPEC_network_ru
 | mr-gui, a card that names no network | - | verified on signet silently | one line under the card on Restore and Balance | GUI-N |
 | mr-gui, explicit-path card with coin-0 paths | SOFT | mr's warning lines | refused, no override while signet-only | GUI-S0 |
 | mr-gui Create finished from a sitting's hand-back | - | nothing | GUI-R on the finish page | GUI-R |
-| mnemonic-gui, any form, CLI exit 8 | - | `exit: 8` label, stderr pane | red banner (§6.1, Spec D) | MG-BANNER |
-| mnemonic-gui, CLI exit 8 with the machine line's class `soft` | SOFT | nothing | Override button, typed dialog, one re-run | MG-OVERRIDE, MG-DIALOG, MG-AMBER |
+| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line | - | `exit: 8` label, stderr pane | red banner (§6.1, Spec D) | MG-BANNER |
+| mnemonic-gui, CLI exit 8 with a valid network_mismatch machine line of class `soft` | SOFT | nothing | Override button, typed dialog, one re-run | MG-OVERRIDE, MG-DIALOG, MG-AMBER |
 
 ## 5. Machine line examples (N10)
 
@@ -436,7 +439,7 @@ file).
 
 Exit-code grep revs: mnemonic-toolkit@4553d2da mnemonic-refugium@34300ff27 descriptor-mnemonic@60956b858 mnemonic-key@af12fea85 mnemonic-secret@601d56850 mnemonic-transaction@88ac6d9e0 mnemonic-engrave@0bd8dfbab
 
-Result of the grep (code exit sites, and the toolkit manual's CLI pages,
+Historical result before the shared refusal code (code exit sites, and the toolkit manual's CLI pages,
 which hold the exit tables of mnemonic, md, ms, mk, mr and mr-sitting): 8
 is used as an exit code by none of them.
 
@@ -445,11 +448,11 @@ is used as an exit code by none of them.
 | mnemonic | 0, 1, 2, 3, 4, 5, 64 | + 8 network mismatch; the network refusals that exit 1 or 2 today ({{mnemonic-toolkit@4553d2da:crates/mnemonic-toolkit/src/error.rs:684}} "ToolkitError::NetworkMismatch { .. } => 2,"; {{mnemonic-toolkit@4553d2da:crates/mnemonic-toolkit/src/error.rs:672}} "ToolkitError::ImportWalletNetworkClassMismatch { .. } => 1,"; the `addresses` and bundle-slot refusals) exit 8 |
 | md | 0, 1, 2, 5 (repair) | + 8; md's version refusals (exit 1) exit 8 |
 | mk | 0, 1, 2, 3, 4, 5, 64 | + 8; `mk address`'s refusal (64, {{mnemonic-key@af12fea85:crates/mk-cli/src/main.rs:87}} "_ => ExitCode::from(64),") exits 8 |
-| ms | 0, 1, 2, 4, 64 | 8 reserved, unreachable (no contradiction possible) |
+| ms | 0, 1, 2, 4, 64 | 8 for other refusals only |
 | mr | 0, 1, 2, 5, 101 ({{mnemonic-refugium@34300ff27:crates/mr-codec/src/app/exit_codes.rs:5}} "pub const FAILURE: u8 = 1;") | + 8; every network refusal (exit 1 today) exits 8; `TlvHandoutNetworkNotGiven` is retired (erratum E5) |
 | mr-sitting | 0, 1, 2, 101 | + 8; its hand-back and plan network refusals (exit 2) exit 8 |
 | me | 0, 2, 3, 4 ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/src/main.rs:484}} "const EXIT_REFUSED: i32 = 3;") | + 8; `MixedNetwork` (3) exits 8; `PromotionTestnetKey` stays 3 ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/src/descriptor/refusal.rs:65}} "PromotionTestnetKey,"); the vocabulary test ({{mnemonic-engrave@0bd8dfbab:crates/me-cli/tests/cli.rs:1111}} "fn the_exit_code_vocabulary_is_one_vocabulary()") gains 8 |
-| mt | 0, 1, 2 | 8 reserved, unreachable |
+| mt | 0, 1, 2 | 8 for other refusals only |
 
 Each tool's manual exit table gains the row: `8` = "network mismatch: a
 source of one network contradicts the run's network or another source

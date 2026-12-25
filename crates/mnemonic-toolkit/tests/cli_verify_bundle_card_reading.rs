@@ -270,3 +270,31 @@ fn a_watch_only_seat_says_not_checked() {
     );
     assert!(stdout.contains("result: ok"), "{stdout}");
 }
+
+#[test]
+fn omitted_expected_slot_names_the_flag() {
+    let cards = bundle(SINGLE, &[SEED_A], "policy");
+    let (code, _, err) = run(&verify(SINGLE, &[], &cards));
+    assert_ne!(code, 0);
+    assert!(err.contains("--slot"), "{err}");
+}
+
+#[test]
+fn multisig_bad_descriptor_keeps_origin_row() {
+    let mut cards = bundle(MULTI, &[SEED_A, SEED_B], "policy");
+    cards.md1.pop();
+    let mut args = strs(&["--no-auto-repair"]);
+    args.extend(verify(MULTI, &[SEED_A, SEED_B], &cards));
+    args.push("--json".into());
+    let (code, out, err) = run(&args);
+    assert_ne!(code, 0);
+    let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{e}: {err}"));
+    let row = v["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == "md1_origin_match")
+        .expect("origin row");
+    assert_eq!(row["status"], "not checked");
+    assert_eq!(row["passed"], Value::Null);
+}

@@ -556,6 +556,11 @@ fn build_standard_descriptor(
     // BIP-43 account-0 path for the inferred wrapper so the descriptor still
     // carries a key-origin (the toolkit's origin regex REQUIRES a path
     // component — a bare `[fp]xpub` does not parse). Emit a NOTICE.
+    if matches!(derivation.as_deref(), Some("m" | "m/")) {
+        return Err(ToolkitError::ImportWalletParse(
+            "import-wallet: electrum: a master key without a derivation path cannot be put on a card. Check the original wallet for the account path.".into()
+        ));
+    }
     let derivation = match derivation {
         Some(d) => d,
         None => {
@@ -831,9 +836,10 @@ fn build_multisig_descriptor(
         .label
         .as_deref()
         .map(|s| {
-            s.trim_end_matches(|c: char| c.is_ascii_digit())
-                .trim_end_matches('-')
-                .to_string()
+            s.rsplit_once('-')
+                .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                .map_or(s, |(name, _)| name)
+                .to_owned()
         })
         .filter(|s| !s.is_empty());
 
@@ -1265,6 +1271,15 @@ mod tests {
                 "label": "Daily"
             }
         }"#
+    }
+
+    #[test]
+    fn electrum_root_without_path_is_explained() {
+        let mut v: Value = serde_json::from_slice(fx_standard_bip84_mainnet()).unwrap();
+        v["keystore"]["derivation"] = Value::String("m".into());
+        let raw = serde_json::to_vec(&v).unwrap();
+        let err = ElectrumParser::parse(&raw, &mut Vec::new()).unwrap_err();
+        assert!(err.to_string().contains("without a derivation path"));
     }
 
     #[test]

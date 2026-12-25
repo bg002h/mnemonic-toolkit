@@ -73,7 +73,8 @@ pub struct RepairArgs {
     /// Repair an mt1 set (a transaction's strings) with `mt`'s own repair:
     /// the same output, refusals and exit status as `mt repair`. A plain
     /// switch: the set is the positionals (a `-` reads stdin at its place),
-    /// then the `--in FILE` lines. An mt1 string on the command line is used
+    /// then the `--in FILE` lines. With --mt1, do not combine a bare `-` with --in
+    /// (two inputs, exit 64). An mt1 string on the command line is used
     /// as given, with a warning that it is in your shell history (mt1 strings
     /// are bearer). Alone in a call: no other kind, `--json`, `--max-indel` or
     /// `--max-subst`.
@@ -90,7 +91,7 @@ pub struct RepairArgs {
     /// created 0600. With --ms1, stdout carries no report and no repaired ms1,
     /// and --json prints only public fields (as `ms repair --out`); with --mt1,
     /// nothing goes to stdout. Only with --ms1 or --mt1. A corrected string that
-    /// is not a card, or a candidate that is not confirmed, is not written (ms1
+    /// is not a card or share, or a candidate that is not confirmed, is not written (ms1
     /// only; with --mt1 the file is written as `mt repair` writes it).
     #[arg(long, value_name = "FILE")]
     pub out: Option<std::path::PathBuf>,
@@ -257,7 +258,7 @@ fn in_file(args: &RepairArgs) -> Option<&std::path::Path> {
 /// Read `--in FILE` as text. A path is named only when it is not dense
 /// (§2.1's `--in` row, §3.2 item 9); a dense one is named by position, with
 /// the hint and the purge block. Unreadable: 32.
-fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
+fn read_in(path: &std::path::Path) -> Result<zeroize::Zeroizing<String>, ToolkitError> {
     let shown_path = path.to_string_lossy();
     std::fs::read(path)
         .map_err(|e| {
@@ -278,9 +279,12 @@ fn read_in(path: &std::path::Path) -> Result<String, ToolkitError> {
             }
         })
         .and_then(|b| {
-            String::from_utf8(b).map_err(|_| {
-                ToolkitError::BadInput("repair: the --in file is not UTF-8 text".to_string())
-            })
+            String::from_utf8(b)
+                .map(zeroize::Zeroizing::new)
+                .map_err(|err| {
+                    let _bytes = zeroize::Zeroizing::new(err.into_bytes());
+                    ToolkitError::BadInput("repair: the --in file is not UTF-8 text".to_string())
+                })
         })
         .map(|mut text| {
             drop_bom(&mut text);
@@ -301,14 +305,19 @@ fn drop_bom(text: &mut String) {
 /// `mt1` (any length, §3.2 item 8) makes the call an mt1 call: it is kept for
 /// the set, with no warning (it is not in shell history). A line that cannot
 /// be routed is refused by line number and length, never by its text (2).
-fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
-    for (n, line) in lines.iter().enumerate() {
+fn route_lines(text: &str, source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
+    for (n, line) in text
+        .lines()
+        .map(str::trim)
+        .enumerate()
+        .filter(|(_, line)| !line.is_empty())
+    {
         let len = line.chars().count();
         if crate::argv_shape::mt1_prefixed(line) {
             if into.mt1_first.is_none() {
                 into.mt1_first = Some((n + 1, source.to_string()));
             }
-            into.mt1_lines.push(line.clone());
+            into.mt1_lines.push(line.to_owned());
             continue;
         }
         let kind = match repair::classify_hrp_prefix(line) {
@@ -317,11 +326,11 @@ fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), 
                 "ms1"
             }
             Ok(CardKind::Mk1) => {
-                into.mk1.push(line.clone());
+                into.mk1.push(line.to_owned());
                 "mk1"
             }
             Ok(CardKind::Md1) => {
-                into.md1.push(line.clone());
+                into.md1.push(line.to_owned());
                 "md1"
             }
             Err(_) => {
@@ -329,7 +338,7 @@ fn route_lines(lines: &[String], source: &str, into: &mut Inputs) -> Result<(), 
                     at: format!("line {} of {source}", n + 1),
                     len,
                     hint: String::new(),
-                    expected_one_of: vec!["ms1", "mk1", "md1"],
+                    expected_one_of: vec!["ms1", "mk1", "md1", "mt1"],
                 })
             }
         };
@@ -587,7 +596,12 @@ pub fn run_mt1(
             if !typed {
                 for (source, start, end) in spans {
                     let text = String::from_utf8_lossy(&body[start..end]);
-                    for (n, line) in text_lines(&text).iter().enumerate() {
+                    for (n, line) in text
+                        .lines()
+                        .map(str::trim)
+                        .enumerate()
+                        .filter(|(_, line)| !line.is_empty())
+                    {
                         if crate::argv_shape::mt1_prefixed(line) {
                             continue;
                         }
@@ -726,7 +740,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
     for s in &args.extra_strings {
         if s == "-" {
             let text = read_stdin(stdin)?;
-            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+            route_lines(&text, "stdin", &mut inputs)?;
         } else {
             inputs
                 .extra
@@ -751,7 +765,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         Some(Some(v)) if v.starts_with("@env:") => {
             ms1_strings.push(crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?);
         }
-        Some(Some(v)) => inputs.ms1 = Some(v.clone()),
+        Some(Some(v)) => inputs.ms1 = Some(v.trim().to_owned()),
     }
     if in_is_dash(args) {
         // `--in -`: stdin, as the `-` positional reads it (shown at a terminal).
@@ -759,14 +773,14 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         if ms1_from_in {
             ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
         } else {
-            route_lines(&text_lines(&text), "stdin", &mut inputs)?;
+            route_lines(&text, "stdin", &mut inputs)?;
         }
     } else if let Some(path) = &args.input {
         let text = read_in(path)?;
         if ms1_from_in {
             ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
         } else {
-            route_lines(&text_lines(&text), "--in", &mut inputs)?;
+            route_lines(&text, "--in", &mut inputs)?;
         }
     }
     inputs.private_ms1.extend(ms1_strings);
@@ -905,7 +919,17 @@ pub fn run<R: Read, W: Write, E: Write>(
     // a prefix-region indel (`--ms1 s10…` = `ms1…` minus 'm') reaches
     // `repair_card` and engages the indel trigger via `RepairError::HrpMismatch`
     // (§1.7). At `--max-indel 0` the gate stays strict — today's behavior.
-    let groups = repair::resolve_groups(&inputs, "repair", stdin, stderr, args.max_indel >= 1)?;
+    // Unlike inspect and verify-bundle, repair can route an mt1 positional.
+    let groups = repair::resolve_groups(&inputs, "repair", stdin, stderr, args.max_indel >= 1)
+        .map_err(|mut e| {
+            if let ToolkitError::UnknownHrp {
+                expected_one_of, ..
+            } = &mut e
+            {
+                expected_one_of.push("mt1");
+            }
+            e
+        })?;
     refuse_non_ascii(&groups)?;
 
     let mut total_repairs = 0usize;
@@ -1151,6 +1175,17 @@ pub fn run<R: Read, W: Write, E: Write>(
                     emit_repair_text(&outcome, stdout)?;
                 }
                 writeln!(stderr, "repair: corrected, but {sentence}").ok();
+                let count = outcome.corrected_chunks.len();
+                if count > 1 && kind != CardKind::Md1 {
+                    let unread = outcome.unread_positions();
+                    let label = if kind == CardKind::Ms1 { "ms1" } else { "mk1" };
+                    for pos in &unread {
+                        writeln!(stderr, "repair: unread {label} string {pos} of {count}").ok();
+                    }
+                    if unread.len() < count {
+                        writeln!(stderr,"repair: UNVERIFIED mixed result. Check each corrected string against an independent backup before use.").ok();
+                    }
+                }
                 if let Some(note) = repair::md1_version_note(&sentence) {
                     writeln!(stderr, "note: {note}").ok();
                 }
@@ -1194,6 +1229,12 @@ pub fn run<R: Read, W: Write, E: Write>(
                         writeln!(stderr, "repair: {reason}").ok();
                     }
                     repair::SetVerify::Blessed | repair::SetVerify::UnreadableVersion => {}
+                }
+                if kind == CardKind::Mk1
+                    && outcome.incomplete
+                    && !matches!(outcome.set_verify, repair::SetVerify::IncompleteSet { .. })
+                {
+                    writeln!(stderr,"repair: INCOMPLETE mk1 chunk set. Supply the remaining strings to check the whole card.").ok();
                 }
                 // Final-review ruling (b): a distributed share is named.
                 if let Some((threshold, index)) = outcome.share {
@@ -1613,6 +1654,17 @@ fn emit_indel_json<W: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_whole_ms1_lengths_stay_separate() {
+        // A combined length of 125 is also valid. Length alone must not join them.
+        let cards = vec!["a".repeat(62), "b".repeat(63)];
+        assert_eq!(join_wrapped_ms1(cards.clone()), cards);
+        assert_eq!(
+            join_wrapped_ms1(vec!["a".repeat(31), "a".repeat(31)]),
+            ["a".repeat(62)]
+        );
+    }
 
     /// The Ambiguous CLI exit path is cryptographically unreachable with real
     /// vectors (~2⁻⁶⁵ checksum collision), so this unit test is the canonical

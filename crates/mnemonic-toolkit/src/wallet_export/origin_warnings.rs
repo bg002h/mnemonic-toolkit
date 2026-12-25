@@ -95,8 +95,22 @@ fn derivations(key: &DescriptorPublicKey) -> Vec<(DerivationPath, Wildcard)> {
     }
 }
 
-/// Two keys are a duplicate when they have the same public key (x-only inside
-/// `tr()`, as points elsewhere) and at least one derived path in common.
+/// Compare the keys at the wildcard boundary too. For example, an account
+/// followed by /0/* and its external branch followed by /* have the same children.
+/// Precompute once per descriptor key, outside the pairwise loop.
+fn branches(
+    key: &DescriptorPublicKey,
+    secp: &bitcoin::secp256k1::Secp256k1<bitcoin::secp256k1::VerifyOnly>,
+) -> Vec<(Xpub, Wildcard)> {
+    let Some(x) = xpub_of(key) else {
+        return Vec::new();
+    };
+    derivations(key)
+        .into_iter()
+        .filter_map(|(path, wildcard)| x.derive_pub(secp, &path).ok().map(|k| (k, wildcard)))
+        .collect()
+}
+
 fn duplicate(a: &DescriptorPublicKey, b: &DescriptorPublicKey, in_tr: bool) -> bool {
     let (ia, ib) = (public_id(a), public_id(b));
     let same_key = if in_tr { ia.0 == ib.0 } else { ia == ib };
@@ -106,7 +120,6 @@ fn duplicate(a: &DescriptorPublicKey, b: &DescriptorPublicKey, in_tr: bool) -> b
     let db = derivations(b);
     derivations(a).iter().any(|p| db.contains(p))
 }
-
 /// The warning lines for the wallet in `inputs` (empty when none apply, or
 /// when the canonical descriptor does not parse: the emitter has already
 /// parsed it).
@@ -218,9 +231,19 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
             ));
         }
     }
+    let secp = bitcoin::secp256k1::Secp256k1::verification_only();
+    let derived: Vec<_> = keys.iter().map(|(k, _)| branches(k, &secp)).collect();
     for i in 0..keys.len() {
         for j in (i + 1)..keys.len() {
-            if !duplicate(&keys[i].0, &keys[j].0, in_tr) {
+            if !duplicate(&keys[i].0, &keys[j].0, in_tr)
+                && !derived[i].iter().any(|(a, wa)| {
+                    derived[j].iter().any(|(b, wb)| {
+                        wa == wb
+                            && a.public_key == b.public_key
+                            && (*wa == Wildcard::None || a.chain_code == b.chain_code)
+                    })
+                })
+            {
                 continue;
             }
             if keys[i].1 {
@@ -233,7 +256,7 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
             } else {
                 out.push(format!(
                     "warning: the keys {} and {} use the same public key, so whoever holds it \
-                     fills both places (in a multisig both count toward the threshold), and a \
+                     fills both places (if both positions are in one multisig they count toward that threshold), and a \
                      signer may refuse this wallet. Give each cosigner its own key.",
                     label(i),
                     label(j)
@@ -242,4 +265,14 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
         }
     }
     out
+}
+
+#[test]
+fn odd_parity_and_xonly_collide_only_in_taproot() {
+    // The generator's x coordinate, as in the export-wallet descriptor fixtures.
+    let x = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    let odd = format!("03{x}").parse().unwrap();
+    let xonly = x.parse().unwrap();
+    assert!(duplicate(&odd, &xonly, true));
+    assert!(!duplicate(&odd, &xonly, false));
 }

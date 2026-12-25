@@ -235,7 +235,7 @@ pub(crate) fn validate_flag_hrp(
     let hint = if got.is_none() {
         let elided = crate::argv_shape::elided_hint(value, false);
         if elided.is_empty() {
-            format!("\n  hint: {}", crate::argv_shape::ELIDED_HINT)
+            "\n  hint: Check the card prefix. For a damaged md1 or mk1 separator, pass the whole set as --md1 - or --mk1 - with --max-indel 1.".to_string()
         } else {
             elided
         }
@@ -471,7 +471,11 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
         )));
     }
     if total_dashes == 1 {
-        let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
+        let buf = if args.ms1().is_some_and(|value| value == "-") {
+            crate::passphrase_input::read_secret_multiline(stdin)?
+        } else {
+            crate::passphrase_input::read_card_lines(stdin)?
+        };
         let stdin_chunks: Vec<String> = buf
             .lines()
             .map(|s| s.trim())
@@ -611,6 +615,26 @@ pub struct RepairOutcome {
 }
 
 impl RepairOutcome {
+    /// Locate individual strings with a version refusal without printing
+    /// them. A set-level failure cannot be attributed to one string.
+    pub(crate) fn unread_positions(&self) -> Vec<usize> {
+        self.corrected_chunks
+            .iter()
+            .enumerate()
+            .filter_map(|(i, chunk)| {
+                let unread = match self.kind {
+                    CardKind::Ms1 => matches!(
+                        repair_via_ms_codec(chunk, i),
+                        Err(RepairError::NotRead { .. })
+                    ),
+                    CardKind::Mk1 => mk1_header_refusal(chunk).is_some(),
+                    CardKind::Md1 => false,
+                };
+                unread.then_some(i + 1)
+            })
+            .collect()
+    }
+
     /// The strings a report of this repair shows.
     pub fn shown(&self) -> Vec<&str> {
         self.corrected_chunks.iter().map(|c| &**c).collect()
@@ -829,11 +853,14 @@ impl std::fmt::Display for RepairError {
                     "repair: chunk {chunk_index} HRP mismatch — expected '{expected}', {shown} (HRP is not BCH-protected; re-type the prefix){suggestion_suffix}"
                 )
             }
+            RepairError::IndelUnrecoverable { hrp:"md", max_indel } => write!(
+                f,"repair: chunk could not be recovered within --max-indel {max_indel} (HRP 'md'). This search cannot confirm a non-chunked md1 of a supported version. Check the original card."
+            ),
             RepairError::IndelUnrecoverable { hrp, max_indel } => write!(
                 f,
-                "repair: chunk could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
-                the string may have more than {max_indel} inserted/dropped characters, \
-                or a different error class"
+                "repair: input could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
+                check the transcription for other errors or more than {max_indel} inserted/dropped characters{}",
+                if matches!(*hrp, "md" | "mk") { ". This search handles only one damaged string in a set" } else { "" }
             ),
             RepairError::TooManyErrors { chunk_index, bound } => write!(
                 f,
@@ -1044,6 +1071,23 @@ fn mk1_chunk_needs_correction(chunk_index: usize, chunk: &str) -> bool {
         return false;
     };
     polymod_residue(kind.hrp(), &values, target, code) != 0
+}
+
+/// Keep the original failure and only add guidance. Whitespace can
+/// delimit separate chunks, so joining tokens could change the input.
+pub(crate) fn grouped_key_error(chunks: &[&str], err: ToolkitError) -> ToolkitError {
+    if chunks
+        .iter()
+        .any(|s| s.trim().contains(char::is_whitespace))
+        || (chunks.len() > 1
+            && chunks
+                .iter()
+                .any(|s| !s.to_ascii_lowercase().starts_with("mk1")))
+    {
+        ToolkitError::BadInput(format!("{}; check for spaces inside each mk1 string. Keep separate strings distinct, each beginning with mk1.",err.message()))
+    } else {
+        err
+    }
 }
 
 /// `mk_codec::decode`, recording a silent BCH correction (R6). Every verb
@@ -2021,32 +2065,25 @@ fn check_is_share(s: &str, chunk_index: usize) -> Result<(), RepairError> {
 /// True when a (valid) ms1 string's threshold character (the first data-part
 /// character, BIP-93) is not `0`, i.e. it is one share of a K-of-N set.
 fn ms1_is_share(s: &str) -> bool {
-    let lower = s.to_lowercase();
-    match lower.rfind('1') {
-        Some(sep) => lower[sep + 1..].chars().next().is_some_and(|c| c != '0'),
-        None => false,
-    }
+    s.rsplit_once('1')
+        .and_then(|(_, data)| data.chars().next())
+        .is_some_and(|c| c != '0')
 }
 
 /// A share's threshold and index characters (BIP-93: threshold at +1,
 /// index +6 after the separator), lower case.
 fn ms1_share_fields(s: &str) -> Option<(char, char)> {
-    let lower = s.to_lowercase();
-    let data = &lower[lower.rfind('1')? + 1..];
-    Some((data.chars().next()?, data.chars().nth(5)?))
+    let data = s.rsplit_once('1')?.1;
+    Some((
+        data.chars().next()?.to_ascii_lowercase(),
+        data.chars().nth(5)?.to_ascii_lowercase(),
+    ))
 }
 
 /// A K-of-N share whose share index (BIP-93: threshold at +1, identifier
 /// +2..+5, index +6 after the separator) is `s`: the secret itself.
 fn ms1_is_secret_share(s: &str) -> bool {
-    if !ms1_is_share(s) {
-        return false;
-    }
-    let lower = s.to_lowercase();
-    match lower.rfind('1') {
-        Some(sep) => lower[sep + 1..].chars().nth(5) == Some('s'),
-        None => false,
-    }
+    ms1_share_fields(s).is_some_and(|(threshold, index)| threshold != '0' && index == 's')
 }
 
 fn repair_via_ms_codec(
@@ -2499,7 +2536,8 @@ pub(crate) fn recover_indel_card(
             }));
         }
     }
-    let lowered: Vec<String> = chunks.iter().map(|c| c.to_lowercase()).collect();
+    let lowered =
+        zeroize::Zeroizing::new(chunks.iter().map(|c| c.to_lowercase()).collect::<Vec<_>>());
     let chunks = &lowered[..];
     match kind {
         CardKind::Ms1 => {
@@ -4589,4 +4627,14 @@ mod tests {
             "RepairDetail Debug leaked the corrected seed: {detail_dbg}"
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn explain_single_md1_limit() {
+    let err = RepairError::IndelUnrecoverable {
+        hrp: "md",
+        max_indel: 1,
+    };
+    assert!(err.to_string().contains("non-chunked md1"));
 }

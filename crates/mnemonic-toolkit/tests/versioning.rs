@@ -663,7 +663,7 @@ fn versioning_tk_every_input_refuses() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         args.extend(flagged("--mk1", &mk_good));
         args.extend(md1.iter().copied());
@@ -734,7 +734,7 @@ fn versioning_tk_every_input_refuses() {
         "verify-bundle",
         "--network",
         "mainnet",
-        "--accept-coin-type-mismatch",
+        "--allow-coin-type-mismatch",
         "--scheme",
         "bip84",
         "--slot",
@@ -749,6 +749,14 @@ fn versioning_tk_every_input_refuses() {
         let t = vector(id, 4);
         let from = format!("ms1={s}");
         let slot = format!("@0.ms1={s}");
+        check(vec!["verify-nonce", "--from", &from, "--psbt", "-"], &t);
+        // These vectors are index s. Combine must reject the secret before decoding its payload.
+        let secret = run(&["ms-shares", "combine", "--share", &s]);
+        assert_eq!(secret.code, 2);
+        assert!(secret.stdout.is_empty());
+        assert!(secret
+            .stderr
+            .contains("the secret share (index 's') must not be combined"));
         check(vec!["inspect", "--ms1", &s], &t);
         check(vec!["convert", "--from", &from, "--to", "phrase"], &t);
         check(vec!["restore", "--from", &from], &t);
@@ -781,7 +789,7 @@ fn versioning_tk_every_input_refuses() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
             "--scheme",
             "bip84",
             "--slot",
@@ -911,6 +919,17 @@ fn versioning_tk_every_input_refuses() {
         args.extend(["--from", &from]);
         args.extend(flagged("--cosigner", &set));
         piped.extend(assert_refused(&args, None, &vector("mk1-version-1-set", 4)));
+        for id in [
+            "mk1-version-1-set",
+            "mk1-content-version-2",
+            "mk1-content-reserved-1",
+        ] {
+            let first = strings(id);
+            let mut two = args[..args.len() - 2 * set.len()].to_vec();
+            two.extend(flagged("--cosigner", &first));
+            two.extend(flagged("--cosigner", &mk_good));
+            piped.extend(assert_refused(&two, None, &vector(id, 4)));
+        }
     }
     failures.extend(piped);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -1395,149 +1414,7 @@ fn versioning_bundle_json_version() {
 
 // ── The manuals. ────────────────────────────────────────────────────────────
 
-/// The texts of SPEC section 4 that go away, `mr1l`, and F-642's advice.
-const OLD_TEXTS: [&str; 12] = [
-    "wire-format version mismatch",
-    "reserved-not-emitted: unsupported version",
-    "reserved bits set in bytecode header",
-    "reserved-prefix byte was",
-    "unknown wire version",
-    "unknown mr version",
-    "chunk format version",
-    "is reserved and never written",
-    "which no mr1 card or chunk begins with",
-    "cannot read wire version",
-    "no md release reads wire",
-    "mr1l",
-];
-
-/// The data symbols at the start of `text`, counted.
-fn symbols(text: &str) -> usize {
-    text.chars().take_while(|c| SYMBOLS.contains(*c)).count()
-}
-
-/// The first run of an old `md1`/`mr1` string (R66): a first character other
-/// than `p`, then 13 or more. A string written in groups is one string: at
-/// least two symbols against the prefix, then groups of one length (4 or more;
-/// the last may be shorter) after one space or one dash each.
-fn old_string(line: &str) -> Option<&str> {
-    for hrp in ["md1", "mr1"] {
-        for (i, _) in line.match_indices(hrp) {
-            let before = line[..i].chars().next_back();
-            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
-                continue;
-            }
-            let rest = &line[i + 3..];
-            let mut data = symbols(rest);
-            let mut end = data;
-            if data >= 2 {
-                let mut group = 0;
-                while let Some(next) = rest[end..].strip_prefix([' ', '-']) {
-                    let n = symbols(next);
-                    let cut = next[n..].starts_with(|c: char| c.is_ascii_alphanumeric());
-                    if cut || n == 0 || (group == 0 && n < 4) || (group != 0 && n > group) {
-                        break;
-                    }
-                    let short = group != 0 && n < group;
-                    group = group.max(n);
-                    data += n;
-                    end += 1 + n;
-                    if short {
-                        break;
-                    }
-                }
-            }
-            if data >= 14 && !rest.starts_with('p') {
-                return Some(&line[i..i + 3 + end]);
-            }
-        }
-    }
-    None
-}
-
-fn text_files(dir: &Path, into: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if path.is_dir() {
-            // R66: changelogs and reports are history.
-            if !matches!(
-                name.as_str(),
-                "target" | "build" | "node_modules" | ".git" | "agent-reports"
-            ) {
-                text_files(&path, into);
-            }
-        } else if !name.starts_with("CHANGELOG") {
-            into.push(path);
-        }
-    }
-}
-
-#[test]
-fn versioning_manuals_have_no_old_text() {
-    // The search itself: whole and grouped old strings, not new ones or prose.
-    for old in [
-        "md1qqqgqqsst78pusrdvyn2t",
-        "  md1fgdx lpqpq pm6jz cgsgz",
-        "md1fg-dxlpq-pqpm6-jzcg",
-        "mr1qqqgq qsst7 8pusr dvyn2",
-    ] {
-        assert!(old_string(old).is_some(), "{old}");
-    }
-    for read in [
-        "md1pqqg qpssf l2l33 x0yhy",
-        "md1 cards carry the template and keys",
-        "md1-version-2-set",
-    ] {
-        assert_eq!(old_string(read), None, "{read}");
-    }
-    let mut files = Vec::new();
-    for dir in [
-        "docs/manual",
-        "docs/manual-gui",
-        "docs/technical-manual",
-        "docs/quickstart",
-    ] {
-        text_files(&repo().join(dir), &mut files);
-    }
-    assert!(files.len() > 50);
-    // The places not checked, each with why. A place with no old string any
-    // more fails the test, so that its skip goes away.
-    const SKIPPED: [(&str, &str); 1] = [(
-        "docs/technical-manual/transcripts/md-codec-api-roundtrip.out",
-        "its crate is pinned to release tags, moved with the seven tags",
-    )];
-    let mut skipped_hits = [0usize; SKIPPED.len()];
-    let mut hits = Vec::new();
-    for f in files {
-        let skip = SKIPPED
-            .iter()
-            .position(|(place, _)| f.starts_with(repo().join(place)));
-        let Ok(text) = std::fs::read_to_string(&f) else {
-            continue;
-        };
-        for (n, line) in text.lines().enumerate() {
-            let old = OLD_TEXTS
-                .iter()
-                .copied()
-                .find(|t| line.contains(t))
-                .or_else(|| old_string(line));
-            if let Some(old) = old {
-                match skip {
-                    Some(i) => skipped_hits[i] += 1,
-                    None => hits.push(format!("{}:{}: {old}", f.display(), n + 1)),
-                }
-            }
-        }
-    }
-    assert!(hits.is_empty(), "{} hits\n{}", hits.len(), hits.join("\n"));
-    for ((place, why), found) in SKIPPED.iter().zip(skipped_hits) {
-        assert!(
-            found > 0,
-            "{place} has no old string any more: take its skip away (it was skipped: {why})"
-        );
-    }
-}
+include!("../../../ci/manual_versions.rs");
 
 /// With a scheme or a descriptor given, `verify-bundle` still reads an md1 of one string: it
 /// names the unknown field, and it decodes a good card.
@@ -1572,7 +1449,7 @@ fn versioning_verify_bundle_names_an_unread_single_md1() {
             "verify-bundle",
             "--network",
             "mainnet",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         args.extend(wallet);
         args.extend(flagged("--mk1", &mk1));
@@ -1586,4 +1463,38 @@ fn versioning_verify_bundle_names_an_unread_single_md1() {
             out.stderr
         );
     }
+}
+
+#[test]
+fn mixed_ms1_repair_warns_and_locates_the_unread_string() {
+    let bad = vector("ms1-version-1", 3);
+    let good = damage(&vector("ms1-ok-entropy", 3), 16);
+    for (a, b, n) in [(&bad, &good, 1), (&good, &bad, 2)] {
+        let result = run(&["repair", a, b]);
+        assert_eq!(result.code, 22, "{}", result.stderr);
+        assert!(result.stderr.contains("UNVERIFIED"), "{}", result.stderr);
+        assert!(
+            result
+                .stderr
+                .contains(&format!("unread ms1 string {n} of 2")),
+            "{}",
+            result.stderr
+        );
+    }
+}
+
+#[test]
+fn descriptor_version_stops_remaining_checks() {
+    let keys = strings("mk1-ok-set");
+    let md = strings("md1-version-2-set");
+    let mut args = vec!["verify-bundle", "--network", "mainnet"];
+    args.extend(flagged("--mk1", &keys));
+    args.extend(flagged("--md1", &md));
+    let out = run(&args);
+    assert_eq!(out.code, 2);
+    assert!(
+        out.stderr.contains("other cards were not verified"),
+        "{}",
+        out.stderr
+    );
 }

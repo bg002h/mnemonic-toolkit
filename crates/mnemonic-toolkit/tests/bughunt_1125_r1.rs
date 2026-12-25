@@ -150,6 +150,13 @@ fn r1_i3_singlesig_exports_keep_the_typed_account_path() {
             "-",
         ]);
         assert_eq!(o.code, 0, "{format}: {}", o.stderr);
+        if format == "coldcard" {
+            let json: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+            assert_eq!(
+                json["account"], 7,
+                "account must match the explicit third step"
+            );
+        }
         assert!(
             o.stdout.contains("m/84'/0'/7'"),
             "{format}: the typed origin must be exported: {}",
@@ -161,6 +168,41 @@ fn r1_i3_singlesig_exports_keep_the_typed_account_path() {
             o.stdout
         );
     }
+}
+
+/// The coin type refusal advises --allow-coin-type-mismatch. Followed as
+/// printed it must work for Coldcard too, and name the key's real path.
+#[test]
+fn coldcard_export_follows_the_coin_type_advice() {
+    // A at m/84'/0'/7' as a test-network key.
+    let x = "@0.xpub=tpubDCxX2sYFS5bE5tStYCo7TX5MNd6FdSaPQCfq7guuQfwERHSmxhWsdhWkJZEGXq111maTo75STPfNKmzNFu83v8yYtFL5Ezo81eHFBU2uB6T";
+    let base = [
+        "export-wallet",
+        "--format",
+        "coldcard",
+        "--scheme",
+        "bip84",
+        "--network",
+        "signet",
+        "--slot",
+        x,
+        "--slot",
+        "@0.fingerprint=73c5da0a",
+        "--slot",
+        "@0.path=m/84'/0'/7'",
+    ];
+    let o = run(&base);
+    assert_eq!(o.code, 8, "{}", o.stderr);
+    assert!(
+        o.stderr.contains("add --allow-coin-type-mismatch"),
+        "{}",
+        o.stderr
+    );
+    let o = run(&[&base[..], &["--allow-coin-type-mismatch"]].concat());
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let json: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    assert_eq!(json["account"], 7);
+    assert_eq!(json["bip84"]["deriv"], "m/84'/0'/7'");
 }
 
 #[test]
@@ -1400,4 +1442,28 @@ fn xpub_search_prints_no_multisig_default_notice_for_one_key() {
             o.stderr
         );
     }
+}
+
+#[test]
+fn noncanonical_inline_fp_requires_a_path() {
+    let a = format!("@0.phrase={A}");
+    let b = format!("@1.phrase={B}");
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "sh(multi(1,[73c5da0a]@0/<0;1>/*,@1/<0;1>/*))",
+        "--slot",
+        &a,
+        "--slot",
+        &b,
+    ]);
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(o.stdout.is_empty());
+    assert!(
+        o.stderr.contains("[73c5da0a]@0") && o.stderr.contains("master"),
+        "{}",
+        o.stderr
+    );
 }

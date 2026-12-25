@@ -28,9 +28,32 @@ pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(),
                  or remove the old one first)"
             ))
         } else {
-            ToolkitError::IoFailure(format!("{flag} {output}: {e}"))
+            ToolkitError::IoFailure(format!("cannot write the output ({flag}): {}", e.kind()))
         }
     };
+    // Diagnose an existing target before trying to create a sibling in
+    // a potentially unwritable directory. The atomic no-replace publish
+    // below remains authoritative if the path changes after this check.
+    match path.symlink_metadata() {
+        Ok(meta) if meta.is_dir() => {
+            return Err(ToolkitError::IoFailure(format!(
+                "{flag} is a directory; name a new file"
+            )))
+        }
+        Ok(meta) if meta.is_symlink() => {
+            return Err(ToolkitError::IoFailure(format!(
+                "{flag} is a symbolic link; choose an unused regular file name instead"
+            )))
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(ToolkitError::IoFailure(format!(
+                "{flag} already exists and is not a regular file; leave it in place and choose an unused regular file name"
+            )))
+        }
+        Ok(_) => return Err(fail(std::io::ErrorKind::AlreadyExists.into())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(fail(e)),
+    }
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(fail)?;
     tmp.write_all(body.as_bytes()).map_err(fail)?;
     tmp.as_file().sync_all().map_err(fail)?;
@@ -38,7 +61,11 @@ pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(),
     #[cfg(unix)]
     std::fs::File::open(dir)
         .and_then(|d| d.sync_all())
-        .map_err(fail)?;
+        .map_err(|e| {
+            ToolkitError::IoFailure(format!(
+                "the {flag} file was written but its directory could not be synced: {e}"
+            ))
+        })?;
     Ok(())
 }
 
@@ -46,6 +73,14 @@ pub(crate) fn write_new_file(flag: &str, output: &str, body: &str) -> Result<(),
 mod tests {
     use super::*;
 
+    #[test]
+    fn existing_directory_never_suggests_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = write_new_file("--out", dir.path().to_str().unwrap(), "body").unwrap_err();
+        assert!(
+            matches!(e,ToolkitError::IoFailure(ref m) if m.contains("is a directory") && !m.contains("remove"))
+        );
+    }
     #[test]
     fn writes_a_new_file_and_leaves_no_temp_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -71,7 +106,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("no-such-dir").join("out.txt");
         let e = write_new_file("--out", p.to_str().unwrap(), "x").unwrap_err();
-        assert!(matches!(e, ToolkitError::IoFailure(_)));
+        assert!(
+            matches!(e, ToolkitError::IoFailure(ref text) if text.starts_with("cannot write the output (--out):") && !text.contains(".tmp"))
+        );
     }
 
     #[cfg(unix)]

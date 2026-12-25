@@ -205,9 +205,9 @@ pub(crate) fn dir_writable_warning(dir: &Path) -> Option<String> {
         let md = fs::metadata(dir).ok()?;
         let m = md.permissions().mode();
         if m & 0o022 != 0 {
-            // Sticky (like /tmp): others cannot delete or rename our file.
+            // Sticky directories still allow the directory owner to remove entries.
             let what = if m & 0o1000 != 0 {
-                "they could plant names in it"
+                "they could plant names in it; the directory owner could also remove the saved file"
             } else {
                 "they could delete the saved file or plant names in it"
             };
@@ -296,6 +296,7 @@ pub(crate) struct Faults {
     pub swap_temp: bool,
     /// Step 3's unlink of `T` fails (not NotFound); the link itself succeeds.
     pub unlink_temp: bool,
+    #[cfg(test)]
     /// Remove `T` and create another file at its name, after it is written and
     /// before the link: the remove-then-create order in which ext4 can give
     /// the new file T's old inode number (tk-swap-inode-reuse). Tests read
@@ -444,6 +445,11 @@ pub(crate) fn check_existing(path: &Path, bytes: &[u8]) -> Result<Option<Outcome
     }
 }
 
+#[cfg(unix)]
+fn same_inode(ours: Option<(u64, u64)>, now: Option<(u64, u64)>) -> bool {
+    matches!((ours, now), (Some(a), Some(b)) if a == b)
+}
+
 /// Write `bytes` to `dir/name` without ever replacing anything (spec §4 steps
 /// 0-4). Step 5 (the mode warning) is the caller's.
 pub(crate) fn write_new(
@@ -514,6 +520,7 @@ pub(crate) fn write_new(
         let _ = fs::rename(&t2, &t);
     }
 
+    #[cfg(test)]
     if faults.reuse_temp {
         #[cfg(all(test, target_os = "linux"))]
         {
@@ -573,12 +580,15 @@ pub(crate) fn write_new(
             {
                 use std::os::unix::fs::MetadataExt;
                 let now = fs::symlink_metadata(&n).ok().map(|m| (m.dev(), m.ino()));
-                if ours.is_none() || now != ours {
+                if !same_inode(ours, now) {
                     let _ = fs::remove_file(&n);
                     fsync_dir(dir);
+                    let extra = leftover.as_ref().map_or_else(String::new, |path| {
+                        format!("; could not remove temporary copy {}", path.display())
+                    });
                     return Err(io_err(
                         dir,
-                        "the temporary file was replaced during the write (another user can write to this directory); nothing was saved",
+                        &format!("could not confirm file identity. The file may have been replaced or the filesystem may use unstable file identifiers. Check for leftover copies and retry in a private directory on a local filesystem{extra}"),
                         io::Error::other("inode mismatch"),
                     ));
                 }
@@ -654,6 +664,17 @@ pub(crate) fn check_dir(dir: &Path) -> Result<(), ToolkitError> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn missing_metadata_never_establishes_identity() {
+        let known = Some((1, 2));
+        assert!(super::same_inode(known, known));
+        assert!(!super::same_inode(known, Some((1, 3))));
+        assert!(!super::same_inode(None, known));
+        assert!(!super::same_inode(known, None));
+        assert!(!super::same_inode(None, None));
+    }
+
     use super::*;
 
     const WORDS: &[u8] = b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n";
@@ -671,7 +692,10 @@ mod tests {
             .contains("could delete"));
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o1777)).unwrap();
         let w = dir_writable_warning(d.path()).unwrap();
-        assert!(w.contains("plant names") && !w.contains("delete"), "{w}");
+        assert!(
+            w.contains("plant names") && w.contains("directory owner"),
+            "{w}"
+        );
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
     }
 
@@ -694,8 +718,24 @@ mod tests {
             ..Faults::default()
         };
         let r = write_new(d.path(), "seed-x.txt", WORDS, faults);
-        assert!(r.is_err(), "{r:?}");
-        assert!(!d.path().join("seed-x.txt").exists());
+        assert!(format!("{:?}", r.unwrap_err()).contains("could not confirm file identity"));
+        assert!(entries(d.path()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn swapped_temp_failed_unlink_names_the_leftover() {
+        let d = tempfile::tempdir().unwrap();
+        let faults = Faults {
+            swap_temp: true,
+            unlink_temp: true,
+            ..Faults::default()
+        };
+        let err = write_new(d.path(), "seed-x.txt", WORDS, faults).unwrap_err();
+        let left = entries(d.path());
+        assert_eq!(left.len(), 1);
+        assert!(left[0].starts_with("seed-tmp-"));
+        assert!(format!("{err:?}").contains(&left[0]), "{err:?}");
     }
 
     /// tk-swap-inode-reuse (architect-secret-rest-1208 Q5): T is removed and
@@ -719,7 +759,7 @@ mod tests {
         );
         let e = r.unwrap_err();
         assert!(
-            format!("{e}").contains("the temporary file was replaced during the write"),
+            format!("{e}").contains("could not confirm file identity"),
             "{e}"
         );
         assert!(!d.path().join("seed-x.txt").exists());

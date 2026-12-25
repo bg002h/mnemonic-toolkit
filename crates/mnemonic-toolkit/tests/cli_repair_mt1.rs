@@ -465,6 +465,7 @@ fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_purge_block() {
         assert!(out.is_empty());
         assert!(!err.contains(e.as_str()), "{err}");
         assert!(err.contains("elided `mt1` chunk"), "{err}");
+        assert!(err.contains("whole set"), "{err}");
         assert!(err.contains("TO PURGE"), "{err}");
     }
 }
@@ -719,10 +720,10 @@ fn in_file_lines_are_routed_and_never_echoed() {
     assert_ne!(code, Some(REFUSED), "{err}");
     assert!(!err.contains(&s[12..40]), "{err}");
     // An unroutable line: UnknownHrp, by line number.
-    let f = tmp("zzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n");
+    let f = tmp("\n  \nzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n");
     let (code, _, err) = binary(&["repair", "--in", f.path().to_str().unwrap()], "");
     assert_eq!(code, Some(INVALID), "{err}");
-    assert!(err.contains("line 1 of"), "{err}");
+    assert!(err.contains("line 3 of"), "{err}");
     assert!(!err.contains("zzqqq"), "{err}");
     // A path that cannot be opened: 32.
     let (code, _, err) = binary(&["repair", "--in", "/nonexistent/x.txt"], "");
@@ -738,6 +739,11 @@ fn in_with_a_dense_path_value_is_not_echoed() {
     assert_eq!(code, Some(IO), "{err}");
     assert!(!err.contains(e.as_str()), "{err}");
     assert!(err.contains("could not be opened"), "{err}");
+    let card = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    let (code, _, err) = binary(&["repair", &format!("--in={card}")], "");
+    assert_eq!(code, Some(IO));
+    assert_eq!(err.matches("50 characters").count(), 2, "{err}");
+    assert!(!err.contains(card));
 }
 
 #[test]
@@ -865,14 +871,14 @@ fn mt1_other_kind_in_an_in_file_is_refused_alone() {
     let e = strings("even");
     let md1 = format!("md1{}", "q".repeat(64));
     let mut body = lines(&e[1..]);
-    body.push_str(&format!("{md1}\n"));
+    body.push_str(&format!("\n{md1}\n"));
     let f = tmp(&body);
     let (code, out, err) = binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
     assert_eq!(code, Some(INVALID), "{err}");
     assert!(out.is_empty());
     assert!(
         err.contains(
-            "repair: an mt1 set is repaired alone, and line 6 of --in (67 characters) is md1 \
+            "repair: an mt1 set is repaired alone, and line 7 of --in (67 characters) is md1 \
              input (argument 2 is an mt1 string); nothing was repaired. Run `mnemonic repair` \
              once for the mt1 strings and once for the others."
         ),
@@ -925,7 +931,7 @@ fn repair_out_help_says_where_the_ms1_goes() {
              created 0600. With --ms1, stdout carries no report and no repaired ms1, and \
              --json prints only public fields (as `ms repair --out`); with --mt1, nothing \
              goes to stdout. Only with --ms1 or --mt1. A corrected string that is not a \
-             card, or a candidate that is not confirmed, is not written (ms1 only; with \
+             card or share, or a candidate that is not confirmed, is not written (ms1 only; with \
              --mt1 the file is written as `mt repair` writes it)"
         ),
         "{h}"
@@ -984,4 +990,66 @@ fn bare_dash_twice_prints_the_spec_text_without_mt1() {
         err.contains("repair: `-` was given twice; stdin can be read once. Give `-` once."),
         "{err}"
     );
+}
+
+#[test]
+fn implicit_mt1_keeps_comments() {
+    let e = strings("even");
+    for note in ["# ms1 backup is elsewhere", "my ms1 share: see other plate"] {
+        for elided in [false, true] {
+            let tail: Vec<_> = e[1..]
+                .iter()
+                .map(|v| {
+                    if elided {
+                        v[11..].to_owned()
+                    } else {
+                        v.clone()
+                    }
+                })
+                .collect();
+            let f = tmp(&format!("{note}\n{}", lines(&tail)));
+            let (code, out, err) =
+                binary(&["repair", &e[0], "--in", f.path().to_str().unwrap()], "");
+            assert_eq!(code, Some(0), "{err}");
+            assert!(!out.is_empty());
+        }
+    }
+}
+
+#[test]
+fn typed_elided_remedy_keeps_route() {
+    let e = &elided_even()[0];
+    let (code, _, err) = binary(&["repair", "--mt1", e, "qqqqq"], "");
+    assert_ne!(code, Some(OK));
+    assert!(
+        err.contains("mnemonic repair --mt1 '<group> <group>"),
+        "{err}"
+    );
+    assert!(!err.contains(e));
+}
+
+#[test]
+fn typed_mt1_refuses_two_inputs_and_a_lone_descriptor() {
+    let line = "md1pea8jsqqyq802gggqpsg5q4uj85r53yu404\n";
+    let f = tmp(line);
+    let path = f.path().to_str().unwrap();
+    for (args, input, rc, message) in [
+        (
+            vec!["repair", "--mt1", "-", "--in", path],
+            "",
+            64,
+            "two different inputs",
+        ),
+        (
+            vec!["repair", "--mt1", "--in", path],
+            "",
+            2,
+            "not an mt1 set",
+        ),
+        (vec!["repair", "--mt1"], line, 2, "not an mt1 set"),
+    ] {
+        let (code, out, err) = binary(&args, input);
+        assert_eq!(code, Some(rc), "{err}");
+        assert!(out.is_empty() && err.contains(message), "{err}");
+    }
 }

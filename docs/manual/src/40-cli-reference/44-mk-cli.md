@@ -542,11 +542,11 @@ key in two slots, or a conflicting path or shared master fingerprint is a
 mismatch (exit 1). A keyless or partial list that does not hold this key
 permits only a stub comparison.
 
-When an expected origin is omitted from the md1, the policy id uses the
-standard origin for the slot, and a card with a different path is refused with
-that note plus a remedy: keep the original backup; if the card has the correct
-path, re-encode the md1 with the keys' real origins, mint against the new md1,
-and verify the replacement before retiring any backup. The exit code stays 1.
+If the md1 omits the expected origin, the policy id uses the standard
+origin for that slot. If `mk` reports a path mismatch, keep the original
+backup. Check the actual origins against the wallet before re-encoding
+the md1 or minting any replacement. Verify replacements before retiring
+any backup.
 
 Successful `--json` output carries `membership`, one object per policy in the
 order the policies were given:

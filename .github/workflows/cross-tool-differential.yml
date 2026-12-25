@@ -15,13 +15,6 @@ name: cross-tool-differential
 # of untrusted user input (issue/PR titles, commit messages, etc.).
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'crates/mnemonic-toolkit/src/parse_descriptor.rs'
-      - 'crates/mnemonic-toolkit/tests/cli_cross_tool_differential.rs'
-      - '.github/workflows/cross-tool-differential.yml'
-      - 'ci/sibling-tags.sh'
   workflow_dispatch:
     inputs:
       full:
@@ -31,13 +24,6 @@ on:
         default: false
   schedule:
     - cron: "0 7 * * *"
-
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
 
 jobs:
   differential:
@@ -68,31 +54,6 @@ jobs:
         # harness therefore calls `md encode --force-chunked` (see
         # cli_cross_tool_differential.rs::md_cli_ids), which is what keeps this
         # gate GREEN at v0.9.2; without it every entry would ToolError.
-        #
-        # DELIBERATELY FROZEN at v0.11.2, out of lockstep with install.sh's
-        # v0.14.0 canonical (2026-08-31 md-cli pin-bump PR #67) — sibling-
-        # pin-check.yml will report ONE known mismatch on this line until a
-        # dedicated follow-up lands. Root-caused, not guessed: both
-        # `toolkit_ids()` and `md_cli_ids()` in
-        # cli_cross_tool_differential.rs round-trip their chunks through
-        # `md inspect` (this job's MD_BIN) to compute the compared ids, so
-        # BOTH sides depend on it. md-cli v0.14.0 ships F-217 ("refuse a
-        # card that declares ONE key origin for TWO different keys"), and
-        # 10 of this corpus's 17 entries (wsh-multi-2of2, tr-pk-leaf,
-        # wsh-and_v, wsh-or_d, wsh-sortedmulti-2of2, sh-wsh-sortedmulti,
-        # wsh-thresh-2of2, wsh-or_i, wsh-and_b, wsh-t-or_c,
-        # wsh-andor-hashlock) reuse the same [fp/path] origin across two
-        # different xpubs — exactly the pattern F-217 now correctly
-        # refuses. Verified locally: at v0.11.2 all 17 entries Match; at
-        # v0.14.0 those 10 become BothError (both tools correctly refuse,
-        # but `classify()` has no "both refused, as expected" verdict, only
-        # Match/Diverge/ToolError/BothError). This is real corpus/oracle
-        # staleness in the test itself (predates this PR — CI simply never
-        # re-ran this path-filtered job since F-217 shipped), not a
-        # wire-format regression to chase via a version bump. Bump this pin
-        # only alongside a fix to cli_cross_tool_differential.rs's corpus
-        # (retire or re-key the 10 now-invalid entries) or its oracle (add
-        # an expected-BothError class for F-217-refused inputs).
         run: cargo install --locked --git https://github.com/bg002h/descriptor-mnemonic --tag descriptor-mnemonic-md-cli-v0.27.0 md-cli --features cli-compiler
 
       - name: The installed binary comes from the released commit
@@ -106,3 +67,15 @@ jobs:
           MNEMONIC_BIN: ${{ github.workspace }}/target/debug/mnemonic
           MD_BIN: md
         run: cargo test -p mnemonic-toolkit --test cli_cross_tool_differential -- --ignored --nocapture
+
+      - name: Restore template cards with the same pinned md
+        env:
+          MD_BIN: md
+        run: |
+          command -v "$MD_BIN"
+          cargo test -p mnemonic-toolkit --test all -- --exact \
+            cli_restore_multisig_template_paths::md_reads_the_toolkit_template_with_its_key_cards \
+            cli_restore_template_card_path::key_card_without_a_seed_names_md_address \
+            | tee "$RUNNER_TEMP/template-md.log"
+          grep -F 'test result: ok. 2 passed' "$RUNNER_TEMP/template-md.log"
+        shell: bash

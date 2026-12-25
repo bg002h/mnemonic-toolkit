@@ -285,6 +285,7 @@ jobs:
             done
             echo 'source.vendored-sources.directory="vendor"'
           } > src-config.txt
+          python3 ci/repro/check-source-config.py src-config.txt
           { echo 'SRC_CONFIG_LINES<<__SRC__'; cat src-config.txt; echo '__SRC__'; } >> "$GITHUB_ENV"
           cat src-config.txt
 
@@ -325,6 +326,7 @@ jobs:
           set -euxo pipefail
           git config --global --add safe.directory "$PWD"
           VER="${REF_NAME##*-v}"
+          VER="${VER//\//-}"
           EPOCH="$(git show -s --format=%ct HEAD)"
           # The determinism-bearing env is EXPORTED so `cross` forwards it into
           # the QEMU container via Cross.toml [build.env] passthrough. The remap
@@ -390,6 +392,7 @@ jobs:
           # already marks the workspace safe, but add insurance for parity.
           git config --global --add safe.directory "$PWD"
           VER="${REF_NAME##*-v}"
+          VER="${VER//\//-}"
           EPOCH="$(git show -s --format=%ct HEAD)"
           docker pull "$REPRO_IMAGE"
           docker run --rm --network=none \
@@ -438,6 +441,7 @@ jobs:
         run: |
           set -euo pipefail
           VER="${REF_NAME##*-v}"
+          VER="${VER//\//-}"
           D="$(mktemp -d)"
           tar -xzf "mnemonic-${VER}-${ARCH}-linux-musl.tar.gz" -C "$D"
           BIN="$D/mnemonic"

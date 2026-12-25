@@ -446,3 +446,24 @@ fn bh_tk_mn18_passphrase_of_xpub_full_hardened_window_streams() {
         r.out()
     );
 }
+
+#[test]
+fn dice_stops_when_the_reader_closes() {
+    let mut child = spawn(None, &dice_args("2147483647"), &stdin_t());
+    let mut pipe = child.stdout.take().unwrap();
+    pipe.read_exact(&mut [0u8; 5]).unwrap();
+    drop(pipe);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success(), "{status}");
+            break;
+        }
+        if Instant::now() > deadline {
+            child.kill().ok();
+            child.wait().ok();
+            panic!("dice kept generating after the pipe closed");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

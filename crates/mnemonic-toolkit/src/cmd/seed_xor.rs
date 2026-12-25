@@ -355,7 +355,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
     for (i, s) in share_strings.iter().enumerate() {
         let m = Mnemonic::parse_in(lang, s.as_str()).map_err(|e| match e {
             bip39::Error::UnknownWord(idx) => ToolkitError::BadInput(format!(
-                "seed-xor combine: share number {}: unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; did you pick the right --language?)",
+                "seed-xor combine: share number {}: unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)",
                 i + 1,
                 idx + 1,
             )),

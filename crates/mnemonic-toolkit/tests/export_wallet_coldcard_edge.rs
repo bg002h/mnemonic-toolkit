@@ -157,7 +157,11 @@ fn assert_four_warnings(stderr: &str, internal_phrase: &str) {
 
 /// A refusal: exit 1, nothing on stdout, `needle` in stderr.
 fn assert_refused(o: &Out, needles: &[&str]) {
-    assert_eq!(o.code, 2, "exit 2 expected; stderr:\n{}", o.stderr);
+    assert_exit(o, 2, needles);
+}
+
+fn assert_exit(o: &Out, code: i32, needles: &[&str]) {
+    assert_eq!(o.code, code, "stderr:\n{}", o.stderr);
     assert!(
         o.stdout.is_empty(),
         "a refusal writes nothing to stdout: {}",
@@ -645,7 +649,7 @@ fn coldcard_edge_refuses_from_import_json_wsh_envelope() {
     let env = envelope("coldcard-ms-2of3-p2wsh-with-xfp.txt", "coldcard-multisig");
     assert!(env.contains("wsh("), "fixture is a wsh envelope: {env}");
     let o = export_from_envelope(&env);
-    assert_refused(&o, &["--from-import-json", "coldcard-edge"]);
+    assert_exit(&o, 64, &["--from-import-json", "coldcard-edge"]);
 }
 
 #[test]
@@ -653,7 +657,7 @@ fn coldcard_edge_refuses_from_import_json_taproot_envelope() {
     let env = envelope("sparrow-tr-multi-a-nums-2of3.json", "sparrow");
     assert!(env.contains("tr("), "fixture is a taproot envelope: {env}");
     let o = export_from_envelope(&env);
-    assert_refused(&o, &["--from-import-json", "coldcard-edge"]);
+    assert_exit(&o, 64, &["--from-import-json", "coldcard-edge"]);
     assert!(
         !o.stderr.contains("wallet-import-taproot-internal-key"),
         "the coldcard-edge refusal comes first: {}",
@@ -672,7 +676,7 @@ fn restore_single_sig_refuses_coldcard_edge() {
         "--format",
         "coldcard-edge",
     ]);
-    assert_refused(&o, &["restore", "export-wallet --format coldcard-edge"]);
+    assert_exit(&o, 64, &["restore", "export-wallet --format coldcard-edge"]);
 }
 
 fn bundle_md1(template: &str) -> Vec<String> {
@@ -717,7 +721,7 @@ fn restore_md1_multisig_refuses_coldcard_edge() {
         }
         a.extend(["--format".into(), "coldcard-edge".into()]);
         let o = run_owned(&a);
-        assert_refused(&o, &["restore", "export-wallet --format coldcard-edge"]);
+        assert_exit(&o, 64, &["restore", "export-wallet --format coldcard-edge"]);
     }
 }
 

@@ -324,6 +324,13 @@ fn verify_bundle_nonchunked_multisig_template_routes_no_from() {
         "non-chunked multisig template must route to verify_multisig_template and \
          name the --from/seed requirement (proves Facet 1 routed): {stderr}"
     );
+    args.extend(["--from".into(), "xpub=bad".into()]);
+    let out = mnemonic().args(&args).assert().failure();
+    let error = String::from_utf8_lossy(&out.get_output().stderr);
+    assert!(
+        error.contains("not a seed source for verify-bundle"),
+        "{error}"
+    );
 }
 
 #[test]

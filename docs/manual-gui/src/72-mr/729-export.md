@@ -114,6 +114,13 @@ Text field, repeating. A seat's seat check as its holder compared it, as the kit
 
 Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
+### Outline {#mr-export-network-outline}
+
+- [`main`]{#mr-export-network-main} — Bitcoin mainnet, where coins have real value.
+- [`signet`]{#mr-export-network-signet} — The signed Bitcoin test network.
+- [`testnet`]{#mr-export-network-testnet} — The public Bitcoin test network.
+- [`regtest`]{#mr-export-network-regtest} — A local test chain.
+
 ## Positional `mr1`
 
 The card's mr1 strings (one, or each chunk of a chunked card). Required. Repeating: one string per row.

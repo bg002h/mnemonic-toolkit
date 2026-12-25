@@ -127,7 +127,7 @@
 # [installer-ahead] table (ms-cli-v0.23.0) and its section in
 # src/80-troubleshooting/82-binary-and-launch.md are gone again. The
 # schema keeps 66 forms; in the renders every form with a path field gains
-# a Browse button ([browse:open|save|dir]), every secret field gains
+# a Browse button ([browse:open|save|dir]), each secret text field and positional gains
 # [load], and mnemonic inspect, repair and verify-bundle gain the
 # [ card intake: N rows ] line. The gallery figures, the .gui renders and
 # the tutorial corpus re-sync to the tag.

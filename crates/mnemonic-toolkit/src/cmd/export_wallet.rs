@@ -322,11 +322,9 @@ pub struct ExportWalletArgs {
     #[arg(long, default_value = "mainnet")]
     pub network: CliNetwork,
 
-    /// Hidden and ignored with a note (dead-code sweep tk-6): export-wallet
-    /// reads only public keys, so no wordlist applies. Parsed only so `run`
-    /// can write the note; any value is accepted (a later release refuses it).
-    #[arg(long, hide = true, value_name = "LANGUAGE")]
-    pub language: Option<String>,
+    /// Parse old invocations only to give a consistent migration error.
+    #[arg(long, hide = true, value_name = "LANGUAGE", num_args=0..=1, default_missing_value="", action=clap::ArgAction::Append)]
+    pub language: Vec<String>,
 
     /// BIP-32 account index (default 0).
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
@@ -471,7 +469,7 @@ pub struct ExportWalletArgs {
     pub allow: Vec<CliAllow>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -549,13 +547,8 @@ pub fn run<W: Write, E: Write>(
 ) -> Result<(), ToolkitError> {
     // All six formats are now real (Phase 3 promoted Specter); no stubs.
 
-    // `--language` is hidden and ignored (tk-6); say so once, then run as without it.
-    if args.language.is_some() {
-        writeln!(
-            stderr,
-            "note: export-wallet ignores --language: it reads only public keys, so no wordlist applies. Drop --language; a later release refuses it."
-        )
-        .map_err(ToolkitError::Io)?;
+    if !args.language.is_empty() {
+        return Err(ToolkitError::Usage("export-wallet does not take --language: it reads only public keys, so no wordlist applies. Remove --language and run again.".into()));
     }
 
     // v0.27.0 — `--from-import-json` dispatch short-circuits before slot /
@@ -787,14 +780,7 @@ pub fn run<W: Write, E: Write>(
                 }
             }
         }
-        let canonical = build_descriptor_string(
-            template,
-            &resolved,
-            k,
-            args.network,
-            args.account,
-            args.taproot_internal_key,
-        )?;
+        let canonical = build_descriptor_string(template, &resolved, k, args.taproot_internal_key)?;
         resolved_template = Some((resolved, template, k));
         canonical
     };
@@ -874,7 +860,6 @@ pub fn run<W: Write, E: Write>(
         template: template_opt,
         script_type,
         network: args.network,
-        account: args.account,
         threshold: threshold_opt,
         threshold_user_supplied: args.threshold.is_some(),
         wallet_name: &wallet_name_resolved,
@@ -977,7 +962,7 @@ fn run_from_import_json<W: Write, E: Write>(
     // envelope, here at the top (the taproot Fix-α refusal below alone would
     // let a wsh envelope reach `emit_payload`).
     if args.format == CliExportFormat::ColdcardEdge {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--from-import-json does not support --format coldcard-edge; pass the wallet's \
              descriptor with --descriptor (or its keys with --scheme tr-multi-a / \
              tr-sortedmulti-a and --slot) to `mnemonic export-wallet --format coldcard-edge`"
@@ -1033,6 +1018,11 @@ fn run_from_import_json<W: Write, E: Write>(
     };
     let envelope =
         parse_import_json_envelopes(&raw, args.from_import_json_index, "--from-import-json")?;
+
+    if envelope.bundle.ms1.iter().any(|s| !s.is_empty()) {
+        writeln!(stderr, "warning: --from-import-json contains ms1 data. These seeds are not checked or used for export.")
+            .map_err(|e| ToolkitError::IoFailure(format!("stderr write: {e}")))?;
+    }
 
     // The network rule (Spec A unit 1, R1.13-R1.21): the envelope's stated
     // network against its own keys (TX-H4C) and against the run (TX-H4); its
@@ -1254,7 +1244,6 @@ fn run_from_import_json<W: Write, E: Write>(
         template: derived_template,
         script_type,
         network,
-        account: envelope.bundle.account,
         threshold,
         // envelope's bundle.multisig.threshold is authoritative when present;
         // mirrors the direct path's `threshold_user_supplied: args.threshold.is_some()`.
@@ -1363,7 +1352,6 @@ mod h10_unsorted_multi_refusal_tests {
             template,
             script_type: WalletScriptType::P2wshMulti,
             network: CliNetwork::Mainnet,
-            account: 0,
             threshold: Some(2),
             threshold_user_supplied: true,
             master_xpub_at_0: None,

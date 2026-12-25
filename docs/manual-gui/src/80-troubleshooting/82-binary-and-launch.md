@@ -10,14 +10,18 @@ the failure as a top-of-form banner or an output-panel error.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `Pinned: mnemonic ?` (literal `?`) in the top-of-form banner | The `mnemonic` binary is not on `$PATH` or `$MNEMONIC_BIN` does not point to an executable | Install `mnemonic-toolkit` per [chapter 21/22/23](#install-linux); set `$MNEMONIC_BIN` if the binary lives outside `$PATH`. |
+| `Pinned: mnemonic ?` (literal `?`) in the top-of-form banner | The `mnemonic` binary is not on `$PATH` | Install `mnemonic-toolkit` per [chapter 21/22/23](#install-linux); add its directory to the GUI process’s `$PATH` and restart the GUI. |
 | `Pinned: md ?` / `Pinned: ms ?` / `Pinned: mk ?` | The matching sibling CLI is missing from `$PATH` | Install `md-cli` / `ms-cli` / `mk-cli` (each ships as a separate `cargo install` target — see [§12 relation-to-cli](#relation-to-cli)). |
 | Top-of-form banner reads `Pinned: <name> <version-string>` but the version differs from the chapter's pinned upstream | The GUI was built against a different release than this manual documents | Re-install the matching pinned version per `docs/manual-gui/pinned-upstream.toml`; help-text and refusal messages may differ from this manual. |
 | The `mr` tab is greyed out | `mr` is not on `$PATH`, or the `mr` found there failed the identity probe. mnemonic-refugium has no release archive, so the installer does not install it | Build an `mr` at `0.1.0-alpha.4` or newer from its tag and put it on `$PATH`. See [the `mr` tab](#mr-availability). |
 | The `mt` or `me` tab is greyed out although a binary of that name is installed | The binary is some other program (the tape tool is also called `mt`) or too old to answer `gui-schema`; the tooltip names the path the GUI found | Put the constellation's `mt` / `me` first on `$PATH` (re-run the toolkit installer). |
-| `error: failed to spawn subprocess: …` in the output panel after **Run** | Binary on `$PATH` but not executable, or sandboxed away (Flatpak / Snap) | `chmod +x` the binary, or invoke via an absolute path via `$MNEMONIC_BIN`. Flatpak users: GUI cannot reach binaries outside the sandbox without an `--filesystem=host` permission. |
+| `error: failed to spawn subprocess: …` in the output panel after **Run** | Binary on `$PATH` but not executable, or sandboxed away (Flatpak / Snap) | Ensure the intended executable is on the GUI process’s `$PATH`. Flatpak users: GUI cannot reach binaries outside the sandbox without an `--filesystem=host` permission. |
 | GUI window never appears (process exits silently on Linux) | wgpu / egui graphics-stack mismatch — Wayland\index{Wayland} compositor without vulkan, or older Mesa | Verify `vulkaninfo` returns at least one device; fall back to OpenGL via `WGPU_BACKEND=gl`. See [chapter 21 wgpu/egui notes](#install-linux). winit ≥ 0.30 auto-selects the windowing-system backend from the standard `WAYLAND_DISPLAY` / `DISPLAY` env vars (the pre-0.29 `WINIT_UNIX_BACKEND` override no longer exists). |
 | GUI launches but the window is black or full of artefacts | wgpu device picked an unstable backend | Set `WGPU_BACKEND=gl` (force OpenGL) or `WGPU_BACKEND=vulkan` explicitly. |
+
+**Choose a new filename.** The SeedQR encode and decode forms and Final word
+can replace an existing `--json-out` file. A refusal on another form does
+not protect these outputs.
 
 ## Older cards {#older-cards}
 

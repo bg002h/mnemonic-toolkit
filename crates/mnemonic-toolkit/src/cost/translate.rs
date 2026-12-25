@@ -44,8 +44,7 @@ pub struct Translated {
 
 /// Substitute abstract labels and parse in both contexts.
 pub fn translate_miniscript(input: &str) -> Result<Translated, CompareCostError> {
-    let labels = collect_abstract_labels(input);
-    let concrete_keys = labels.is_empty();
+    let (labels, concrete_keys) = scan_keys(input);
 
     let label_pubkeys: Vec<(String, String)> = labels
         .iter()
@@ -153,11 +152,12 @@ pub fn pubkey_to_label_tap<'a>(
 
 /// Scan the input for abstract labels in AST-left-to-right order. Each
 /// distinct label is recorded once (in first-seen order).
-fn collect_abstract_labels(input: &str) -> Vec<String> {
+fn scan_keys(input: &str) -> (Vec<String>, bool) {
+    let mut concrete = false;
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut labels: Vec<String> = Vec::new();
     let mut chars = input.char_indices().peekable();
-    while let Some((_i, c)) = chars.next() {
+    while let Some((i, c)) = chars.next() {
         if c == '(' || c == ',' {
             let mut buf = String::new();
             while let Some(&(_j, nc)) = chars.peek() {
@@ -181,6 +181,14 @@ fn collect_abstract_labels(input: &str) -> Vec<String> {
             }
             let is_hex_pubkey =
                 (buf.len() == 64 || buf.len() == 66) && buf.chars().all(|c| c.is_ascii_hexdigit());
+            // A 32-byte hash in a hashlock is not a key.
+            let before = &input[..i];
+            let parent = before
+                .rsplit_once('(')
+                .map_or("", |(head, _)| head.trim_end());
+            if is_hex_pubkey && !["sha256", "hash256"].iter().any(|h| parent.ends_with(h)) {
+                concrete = true;
+            }
             let is_numeric = buf.chars().all(|c| c.is_ascii_digit());
             const KEYWORDS: &[&str] = &[
                 "pk",
@@ -241,7 +249,7 @@ fn collect_abstract_labels(input: &str) -> Vec<String> {
             }
         }
     }
-    labels
+    (labels, concrete)
 }
 
 /// Replace each label in `input` with `f(label_index)`, in-place across all
@@ -328,15 +336,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mixed_abstract_and_hex_keys_have_the_concrete_notice() {
+        let mixed = translate_miniscript(
+            "multi(1,A,0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798)",
+        )
+        .unwrap();
+        assert!(mixed.concrete_keys);
+    }
+
+    #[test]
     fn collects_abstract_labels() {
-        let labels = collect_abstract_labels("or_b(pk(A),s:pk(B))");
+        let (labels, _) = scan_keys("or_b(pk(A),s:pk(B))");
         assert_eq!(labels, vec!["A".to_string(), "B".to_string()]);
     }
 
     #[test]
     fn collects_in_ast_left_to_right_order() {
         // Labels collected in left-to-right order of first appearance.
-        let labels = collect_abstract_labels("or_b(pk(Z),s:pk(A))");
+        let (labels, _) = scan_keys("or_b(pk(Z),s:pk(A))");
         assert_eq!(
             labels,
             vec!["Z".to_string(), "A".to_string()],
@@ -347,13 +364,13 @@ mod tests {
     #[test]
     fn skips_hex_pubkeys() {
         let input = "pk(02ababababababababababababababababababababababababababababababababab)";
-        let labels = collect_abstract_labels(input);
+        let (labels, _) = scan_keys(input);
         assert!(labels.is_empty());
     }
 
     #[test]
     fn skips_numeric_thresholds() {
-        let labels = collect_abstract_labels("thresh(2, pk(A), pk(B), pk(C))");
+        let (labels, _) = scan_keys("thresh(2, pk(A), pk(B), pk(C))");
         assert_eq!(
             labels,
             vec!["A".to_string(), "B".to_string(), "C".to_string()]
@@ -362,7 +379,7 @@ mod tests {
 
     #[test]
     fn collects_alice_bob_carol() {
-        let labels = collect_abstract_labels("multi(2, Alice, Bob, Carol)");
+        let (labels, _) = scan_keys("multi(2, Alice, Bob, Carol)");
         assert_eq!(
             labels,
             vec!["Alice".to_string(), "Bob".to_string(), "Carol".to_string()]

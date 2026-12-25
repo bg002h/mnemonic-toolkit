@@ -842,10 +842,10 @@ fn map_slip39_error(e: Slip39Error) -> ToolkitError {
         IdentifierMismatch => "slip39 combine: shares disagree on identifier; shares must come from the same secret".to_string(),
         IterationExponentMismatch => "slip39 combine: shares disagree on iteration-exponent".to_string(),
         InvalidChecksum { share_idx } => format!(
-            "slip39 combine: share at position {share_idx} has invalid SLIP-39 checksum (RS1024)"
+            "slip39 combine: share at position {} has invalid SLIP-39 checksum (RS1024)", share_idx + 1
         ),
         UnknownWord { share_idx, word_idx } => format!(
-            "slip39 combine: share at position {share_idx}: word at index {word_idx} not in SLIP-39 wordlist"
+            "slip39 combine: share at position {}: word at position {} not in SLIP-39 wordlist", share_idx + 1, word_idx + 1
         ),
         DigestVerificationFailed => "slip39 combine: reconstructed master digest mismatch — a share was substituted, corrupted, or the shares do not reconstruct the intended secret; this check runs BEFORE passphrase decryption and does NOT verify --passphrase (a wrong --passphrase still exits 0 with a different, incorrect master)".to_string(),
         InsufficientShares {
@@ -879,11 +879,11 @@ fn map_slip39_error(e: Slip39Error) -> ToolkitError {
             "slip39 combine: duplicate member index {member_idx} in group {group_idx}"
         ),
         InvalidPadding { share_idx } => format!(
-            "slip39 combine: share at position {share_idx} has non-zero padding bits (encoding violation)"
+            "slip39 combine: share at position {} has non-zero padding bits (encoding violation)", share_idx + 1
         ),
         EmptyShares => "slip39 combine: at least one share required".to_string(),
         InvalidShareValueLength { share_idx, got } => format!(
-            "slip39 combine: share at position {share_idx} has value length {got} (must be 16/20/24/28/32 bytes)"
+            "slip39 combine: share at position {} has value length {got} (must be 16/20/24/28/32 bytes)", share_idx + 1
         ),
         ShareValueLengthMismatch => "slip39 combine: shares disagree on value length".to_string(),
         ExtendableMismatch => "slip39 combine: shares disagree on the extendable bit".to_string(),
@@ -892,7 +892,7 @@ fn map_slip39_error(e: Slip39Error) -> ToolkitError {
             threshold,
             count,
         } => format!(
-            "slip39 combine: share at position {share_idx}: group_threshold {threshold} exceeds group_count {count}"
+            "slip39 combine: share at position {}: group_threshold {threshold} exceeds group_count {count}", share_idx + 1
         ),
         MemberThresholdMismatch => "slip39 combine: shares within a group disagree on member_threshold".to_string(),
     };

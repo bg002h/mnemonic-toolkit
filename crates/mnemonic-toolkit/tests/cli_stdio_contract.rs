@@ -125,7 +125,7 @@ fn stdio_r39b() {
 mod linux_rows {
     use super::*;
 
-    const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n";
+    const NOT_REC: &str = "error: line 1 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1, mt1); the value is not shown\n";
     const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
@@ -244,7 +244,7 @@ mod linux_rows {
             "P9",
             2,
             "",
-            "error: line 2 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not shown\n",
+            "error: line 2 of stdin (51 characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1, mt1); the value is not shown\n",
         );
     }
 
@@ -587,7 +587,7 @@ mod linux_rows {
             "R57",
             2,
             "",
-            "error: slip39 combine: share at position 0: word at index 19 not in SLIP-39 wordlist\n",
+            "error: slip39 combine: share at position 1: word at position 20 not in SLIP-39 wordlist\n",
         );
     }
     #[test]
@@ -639,17 +639,9 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r64() {
-        // The GREEN column prints the first stderr line only (re-review N2: the test uses
-        // `contains` on that line).
         let o = run_row("R64");
         assert_eq!(o.stdout, "rc=64\n");
-        assert!(
-            o.stderr.starts_with(
-                "error: a value is required for '--out <FILE>' but none was supplied\n"
-            ),
-            "{}",
-            o.stderr
-        );
+        assert_eq!(o.stderr,"error: a value is required for '--out <FILE>' but none was supplied\n  [possible values: ]\n\nFor more information, try '--help'.\n");
         assert_eq!(o.exit, 0);
     }
 }

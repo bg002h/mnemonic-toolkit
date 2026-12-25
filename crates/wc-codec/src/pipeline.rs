@@ -448,7 +448,7 @@ fn parse_header(words: &[u16]) -> Result<ParsedHeader, WcError> {
     // Sanity: t in range. A corrupt-but-CRC-passing t is astronomically
     // unlikely, but a malformed/hostile word list must not panic downstream.
     if !(MIN_INTEGRITY_BITS..=MAX_INTEGRITY_BITS).contains(&t) {
-        return Err(WcError::HeaderCrcMismatch);
+        return Err(WcError::InvalidParams);
     }
 
     // Parse the RAID header fields (H1 + array-id), if present. The CRC has
@@ -471,10 +471,10 @@ fn parse_header(words: &[u16]) -> Result<ParsedHeader, WcError> {
         // PARITY plate the index is a wire placeholder (role identifies it), so it
         // is not exponent-constrained.
         if !(2..=32).contains(&n) || role > RAID_ROLE_PARITY_B {
-            return Err(WcError::HeaderCrcMismatch);
+            return Err(WcError::InvalidParams);
         }
         if role == RAID_ROLE_DATA && index >= n {
-            return Err(WcError::HeaderCrcMismatch);
+            return Err(WcError::InvalidParams);
         }
         Some(RaidHeaderFields {
             n,
@@ -1448,6 +1448,25 @@ fn make_decoded(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn valid_crc_bad_field_is_not_a_crc_failure() {
+        for (n, index, t) in [(1, 0, 33), (2, 2, 33), (2, 0, 32)] {
+            let words = build_header(
+                SourceKind::Mk1Xpub,
+                256,
+                t,
+                1,
+                Some(RaidHeaderFields {
+                    n,
+                    role: RAID_ROLE_DATA,
+                    index,
+                    array_id: 1,
+                }),
+            );
+            assert!(matches!(parse_header(&words), Err(WcError::InvalidParams)));
+        }
+    }
 
     fn d(payload: u8, truncated: bool, erasures: usize) -> Decoded {
         Decoded {

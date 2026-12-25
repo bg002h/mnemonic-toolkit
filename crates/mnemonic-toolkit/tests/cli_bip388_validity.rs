@@ -127,6 +127,18 @@ fn p25_restore_nums_tr_multisig_bip388_refuses() {
     }
     r.push("--format".into());
     r.push("bip388".into());
+    for fmt in ["descriptor", "bitcoin-core"] {
+        let mut alt = r.clone();
+        let index = alt.iter().position(|x| x == "--format").unwrap() + 1;
+        alt[index] = fmt.into();
+        let (code, out, err) = run(&alt);
+        assert_eq!(code, 0, "{fmt}: {err}");
+        assert!(
+            out.contains(&format!("tr({NUMS},sortedmulti_a(2,")),
+            "{fmt}: {out}"
+        );
+    }
+
     let (code, stdout, stderr) = run(&r);
     assert_eq!((code, stdout.as_str()), (2, ""), "stderr: {stderr}");
     assert_eq!(
@@ -370,6 +382,15 @@ fn bip388v_restore_repeated_key_bip388_refused() {
     for c in v["md1"].as_array().unwrap() {
         r.push("--md1".into());
         r.push(c.as_str().unwrap().into());
+    }
+
+    for fmt in ["descriptor", "bitcoin-core"] {
+        let mut alt = r.clone();
+        let index = alt.iter().position(|x| x == "--format").unwrap() + 1;
+        alt[index] = fmt.into();
+        let (code, out, err) = run(&alt);
+        assert_eq!(code, 0, "{fmt}: {err}");
+        assert!(out.contains(&XA_BUNDLE.to_string()), "{fmt}: {out}");
     }
     refused(run(&r), &dup_text(0, 1, XA_BUNDLE));
 }

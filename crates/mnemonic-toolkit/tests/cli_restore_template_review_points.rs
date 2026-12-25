@@ -150,8 +150,7 @@ fn own_slot_without_a_path_takes_none_from_another_slot() {
         &restore(MIXED_OWN_PATHLESS, "mainnet", &b),
         2,
         "--md1 carries no path for @0, while other slots carry one. Restore does not take \
-         another slot's path for your key: give --origin (or --account), or check that this is \
-         the right card.",
+         another slot's path for your key: give --origin. With --account 0 the standard path would be m/48'/0'/0'/2'.",
     );
     for extra in [["--account", "0"], ["--origin", P0]] {
         assert_wallet(
@@ -429,8 +428,8 @@ fn verify_bundle_reads_or_refuses_every_flag_of_a_single_sig_template() {
             "--search-chain does not apply to a single-sig template md1",
         ),
         (
-            vec!["--accept-search-time", "2h"],
-            "--accept-search-time does not apply to a single-sig template md1",
+            vec!["--allow-search-time", "2h"],
+            "--allow-search-time does not apply to a single-sig template md1",
         ),
     ] {
         let o = run(&extra);
@@ -539,4 +538,21 @@ fn verify_bundle_checks_every_ms1_card_of_a_single_sig_template() {
         assert_eq!(o.code, 1, "{ms1:?}: {} {}", o.stdout, o.stderr);
         assert!(o.stderr.contains("ms1_entropy_match"), "{}", o.stderr);
     }
+}
+
+#[test]
+fn verification_names_the_missing_master_reference() {
+    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)]);
+    let refs: Vec<&str> = cards.mk1[1].iter().map(String::as_str).collect();
+    let key = mk_codec::decode(&refs).unwrap().xpub;
+    let mut base = from_seed();
+    base.extend(s(&["--cosigner", &format!("@1={key}"), "--origin", P0]));
+    let o = verify(&cards.md1, "mainnet", &cards.mk1, &base);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(
+        o.stderr
+            .contains("master fingerprint for @1 was not checked"),
+        "{}",
+        o.stderr
+    );
 }

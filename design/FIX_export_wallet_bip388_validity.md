@@ -80,7 +80,7 @@ text (LIT), one existing text gains two words (section 2.4). Small-fix track is 
 
 `error: --format bip388 cannot express a wallet that uses one public key more than once (keys_info @<i> and @<j>: <xpub>): a BIP-388 wallet policy requires pairwise distinct keys; use --format descriptor for this wallet`
 
-**EXT** (new; export-wallet and restore; build-descriptor unreachable, names `--format descriptor` there through
+**EXT** (export-wallet only; bundle refuses extra steps before the branch selector (exit 2), so restore cannot reach EXT; build-descriptor unreachable, names `--format descriptor` there through
 `alternatives`; `<key>` is the key as the canonical descriptor prints it, e.g. `[73c5da0a/48'/1'/0'/2']tpub…/5/<0;1>/*`;
 the final `use …` clause is the same `alternatives` list as LIT and DUP):
 
@@ -238,8 +238,8 @@ becomes
 5.5. `docs/manual-gui/src/40-mnemonic/45-export-wallet.md`:
 
 - L322-326 (`### bip388`): after `… upstream BIP-388 standard format directly.` add `It refuses (exit 1) a policy
-  BIP-388 calls invalid: a NUMS taproot internal key, or one public key used twice; see Refusals below.`
-- Refusals table: after the last row (L626, `--format specter` without `--wallet-name`), three rows:
+  BIP-388 calls invalid: a NUMS taproot internal key, a repeated public key or an extra derivation step before the branch selector; see Refusals below.`
+- Refusals table: after the row (`--format specter` without `--wallet-name`), three rows:
 
 > | `--format bip388` with `--taproot-internal-key nums`, or a `--descriptor` whose taproot internal key is a literal key with no origin (e.g. the NUMS key) | `--format bip388 cannot express the literal key <hex> (a taproot internal key with no origin, e.g. the BIP-341 NUMS key): a BIP-388 wallet policy allows only @N key placeholders; use --format descriptor or --format bitcoin-core for this wallet` |
 > | `--format bip388` and two keys with one public key (a repeated key, or one xpub under two origins) | `--format bip388 cannot express a wallet that uses one public key more than once (keys_info @<i> and @<j>: <xpub>): a BIP-388 wallet policy requires pairwise distinct keys; use --format descriptor or --format bitcoin-core for this wallet` |
@@ -271,7 +271,7 @@ keys whose public keys are not pairwise distinct (`check_bip388_distinct_keys`, 
 > ### `--format bip388` refuses a policy BIP-388 calls invalid
 >
 > - **`export-wallet`, `restore`**: `--format bip388` now refuses (exit 1) a NUMS taproot internal key, which is a
->   literal key and not an `@N` placeholder. Before, `--template tr-*-multi-a --taproot-internal-key nums` and a
+>   literal key and not an `@N` placeholder. Before, `--template tr-multi-a` or `--template tr-sortedmulti-a` with `--taproot-internal-key nums` and a
 >   NUMS `restore --md1` card emitted `tr(50929b74…,…)` at exit 0, and `--descriptor` refused with a text about the
 >   `/<0;1>/*` suffix. It also refuses a wallet that uses one public key more than once (before: duplicate
 >   `keys_info` entries at exit 0). It also refuses a
@@ -438,7 +438,7 @@ the origin-bearing `tr` internal key boundary (probed, no row); hardware-signer 
 | SEC-B388-W3 | DUP-BUILD | `build-descriptor` stderr, exit 1 | proposed; DUP with the one format build-descriptor has |
 | SEC-B388-W4 | section 2.4's `(A non-NUMS distinct-trunk tr-multisig md1 DOES export bip388 via its template path.)` | `restore` stderr, exit 1 | proposed; two words inserted |
 | SEC-B388-W5 | the section 5 manual and CHANGELOG sentences | manuals | proposed |
-| SEC-B388-W6 | EXT | `export-wallet` / `restore` stderr, exit 1 | ruled (architect-bip388-validity-s1s3-1124) |
+| SEC-B388-W6 | EXT | `export-wallet` stderr, exit 1 | ruled (architect-bip388-validity-s1s3-1124) |
 
 ## 11. STOPs (ruled 2026-11-24 by architect-bip388-validity-s1s3-1124; options kept as the record)
 

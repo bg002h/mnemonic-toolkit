@@ -38,8 +38,8 @@ secret stays off the command line). Its report names each wrong
 character, for instance `1 correction at position 107: '5' -> '4'`
 (counted from the character after `mk1`, starting at 0; compare with the
 corrected string `repair` prints); compare to the steel plate and re-stamp
-that character. Re-run
-`verify-bundle` after the correction and expect exit status 0.
+that character. Re-run `verify-bundle` after the correction and expect
+exit status 0.
 
 An ms1 or md1 card is not repaired for the check: even one wrong
 character fails its `*_decode` line (run `mnemonic repair` as above).

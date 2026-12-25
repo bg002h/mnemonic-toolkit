@@ -112,10 +112,10 @@ Journey 1 shots:
   private reference where the secret goes (for example
   `… --slot '@0.phrase=-'`), and under it one line per
   secret saying how it travels (`` --slot @N.phrase= ← stdin via `-` +
-  '\r\n' (typed) ``). Where a run has several secrets, the first goes on
-  stdin, the next on an inherited pipe (`/dev/fd/N`) where the CLI takes
-  one, and the rest in child-only environment variables
-  (`@env:MNEMONIC_GUI_S1`, …).
+  '\r\n' (typed) ``). Chapter 14 explains how stdin is assigned. A stdin-only
+  secret takes priority, then the first input with its own `--…-stdin`
+  switch, then the first that takes `-`. Other secrets use inherited pipes
+  or child-only environment variables where supported.
 - **The confirm modal.** The "Confirm secret-bearing run" dialog lists
   the same argument vector and the same per-secret lines, and makes you
   click **Run** a second time before anything spawns.

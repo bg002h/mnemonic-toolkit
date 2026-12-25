@@ -208,6 +208,13 @@ fn verify_bundle_keyed_multichunk_unchanged() {
         args.push("--md1".into());
         args.push(m.clone());
     }
+    let mut search = args.clone();
+    search.drain(5..7);
+    mnemonic()
+        .args(search)
+        .args(["--own-account-max", "7"])
+        .assert()
+        .code(64);
     let out = mnemonic().args(&args).assert().success();
     assert!(String::from_utf8(out.get_output().stdout.clone())
         .unwrap()
@@ -215,7 +222,7 @@ fn verify_bundle_keyed_multichunk_unchanged() {
 }
 
 #[test]
-fn verify_bundle_nonchunked_dead_card_falls_through_strict() {
+fn verify_bundle_nonchunked_dead_card_gets_decode_error() {
     // A NON-chunked KEYLESS DEAD card: take the frozen keyed wsh(pk) card
     // (`m/48'/0'/0'`, a NON-canonical wrapper), strip its keys → keyless template,
     // elide the origin → unresolvable. Keyless → re-encodes as a single non-chunked
@@ -713,4 +720,52 @@ fn verify_bundle_mk1_in_capitals_is_the_same_card() {
     args.push("--md1".into());
     args.push(single);
     mnemonic().args(&args).assert().code(0);
+}
+
+#[test]
+fn report_omitted_seed_card() {
+    let mut a = verify_args("bip84", PHRASE_A, "7", None);
+    let i = a.iter().position(|s| s == "--ms1").unwrap();
+    a.drain(i..i + 2);
+    let o = mnemonic().args(a).assert().success();
+    assert!(String::from_utf8_lossy(&o.get_output().stderr).contains("no seed card was checked"));
+}
+
+#[test]
+fn verify_rejects_extra_master_markers() {
+    for origin in ["mm", "m/m/84h/0h/0h"] {
+        let r = mnemonic()
+            .args(verify_args("bip84", PHRASE_A, "0", None))
+            .args(["--origin", origin])
+            .assert()
+            .code(2);
+        assert!(String::from_utf8_lossy(&r.get_output().stderr).contains("m may appear only once"));
+    }
+}
+
+#[test]
+fn verify_wallet_id_advisory_boundary_and_detail() {
+    for (prefix, warn) in [("deadbe", true), ("deadbeef", false)] {
+        let r = mnemonic()
+            .args(verify_args("bip84", PHRASE_A, "0", Some(prefix)))
+            .arg("--json")
+            .assert()
+            .code(1);
+        assert_eq!(
+            String::from_utf8_lossy(&r.get_output().stderr)
+                .contains("advisory: --expect-wallet-id prefix is only"),
+            warn
+        );
+        let v: serde_json::Value = serde_json::from_slice(&r.get_output().stdout).unwrap();
+        let check = v["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "wallet_id_match")
+            .unwrap();
+        assert_eq!(
+            check["detail"],
+            "completed wallet does NOT match --expect-wallet-id"
+        );
+    }
 }

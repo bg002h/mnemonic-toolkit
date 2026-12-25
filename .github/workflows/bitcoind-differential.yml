@@ -41,21 +41,6 @@
 name: bitcoind-differential
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "crates/mnemonic-toolkit/src/derive_address.rs"
-      - "crates/mnemonic-toolkit/src/address_render.rs"
-      - "crates/mnemonic-toolkit/src/parse_descriptor.rs"
-      - "crates/mnemonic-toolkit/src/cmd/restore.rs"
-      - "crates/mnemonic-toolkit/src/cmd/bundle.rs"
-      - "crates/mnemonic-toolkit/tests/bitcoind_differential.rs"
-      - "crates/mnemonic-toolkit/tests/bitcoind_addr_import.rs"
-      - "crates/mnemonic-toolkit/src/wallet_export/bitcoin_core_addresses.rs"
-      - "crates/mnemonic-toolkit/src/wallet_export/mod.rs"
-      - "crates/mnemonic-toolkit/src/cmd/export_wallet.rs"
-      - "crates/mnemonic-toolkit/src/descriptor_builder/allow.rs"
-      - ".github/workflows/bitcoind-differential.yml"
   schedule:
     # Daily at 05:17 UTC (off the hour to avoid the cron thundering herd).
     - cron: "17 5 * * *"
@@ -73,13 +58,6 @@ env:
   BITCOIND_VERSION: "27.0"
   BITCOIND_TARBALL: "bitcoin-27.0-x86_64-linux-gnu.tar.gz"
   BITCOIND_SHA256: "2a6974c5486f528793c79d42694b5987401e4a43c97f62b1383abf35bcee44a8"
-
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
 
 jobs:
   differential:
@@ -170,6 +148,19 @@ jobs:
         run: |
           cargo test -p mnemonic-toolkit --test bitcoind_addr_import \
             -- --ignored --nocapture
+
+      - name: Check printed address-of-seed commands against offline Core
+        shell: bash
+        env:
+          TK_PRINTED_CORE: "1"
+          BITCOINCLI_BIN: ${{ runner.temp }}/bitcoin-${{ env.BITCOIND_VERSION }}/bin/bitcoin-cli
+          BITCOIND_DATADIR: ${{ runner.temp }}/bcd
+          BITCOIND_RPCPORT: "18999"
+          TK_SIGNET_PORT: "19000"
+        run: |
+          "${BITCOINCLI_BIN%/*}/bitcoind" -chain=signet -daemonwait -datadir="$BITCOIND_DATADIR" -rpcport="$TK_SIGNET_PORT" -networkactive=0 -listen=0 -disablewallet
+          trap '"$BITCOINCLI_BIN" -chain=signet -datadir="$BITCOIND_DATADIR" -rpcport="$TK_SIGNET_PORT" stop' EXIT
+          cargo test --locked -p mnemonic-toolkit --test all cli_xpub_search_address_of_seed::
 
       - name: Stop bitcoind
         if: always()

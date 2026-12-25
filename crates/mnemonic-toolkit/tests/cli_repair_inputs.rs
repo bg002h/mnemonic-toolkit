@@ -74,15 +74,22 @@ fn positional_ms1_is_warned_on_the_four_verbs() {
 fn ms1_led_file_names_are_not_refused() {
     let dir = tempfile::tempdir().unwrap();
     let p = private_file(dir.path(), "ms1-2026-08-23-backup.txt", &format!("{MS1}\n"));
-    let (code, out, err) = run(&["repair", "--ms1", "--in", p.to_str().unwrap()], "");
-    assert_eq!(code, Some(OK), "{err}");
-    assert_eq!(out.trim(), MS1);
+    let o = mnemonic()
+        .current_dir(dir.path())
+        .args(["repair", "--ms1", "--in"])
+        .arg(p.file_name().unwrap())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(OK), "{o:?}");
+    assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), MS1);
 }
 
 /// §2.1: `--ms1` reads `-`, `@env:VAR`, or `--in FILE` when given no value;
 /// the positional `-` reads stdin lines routed by HRP.
 #[test]
 fn ms1_private_channels() {
+    let (code, out, err) = run(&["repair", "-"], &format!("  \t{MS1}  \r\n"));
+    assert_eq!((code, out.trim()), (Some(OK), MS1), "{err}");
     let (code, out, err) = run(&["repair", "--ms1", "-"], &format!("{MS1}\n"));
     assert_eq!((code, out.trim()), (Some(OK), MS1), "{err}");
     let (code, out, err) = run(&["repair", "-"], &format!("{MS1}\n"));
@@ -161,10 +168,12 @@ fn unknown_hrp_never_echoes() {
     let junk = "zzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
     let (code, _, err) = run(&["repair", junk], "");
     assert_eq!(code, Some(INVALID), "{err}");
+    assert!(err.contains("expected one of: ms1, mk1, md1, mt1"), "{err}");
     assert!(!err.contains("zzqq"), "{err}");
     let (code, _, err) = run(&["repair", "-"], &format!("{junk}\n"));
     assert_eq!(code, Some(INVALID), "{err}");
     assert!(err.contains("line 1 of stdin"), "{err}");
+    assert!(err.contains("expected one of: ms1, mk1, md1, mt1"), "{err}");
     assert!(!err.contains("zzqq"), "{err}");
     let (code, _, err) = run(&["inspect", junk], "");
     assert_eq!(code, Some(INVALID), "{err}");
@@ -297,4 +306,10 @@ fn ms1_out_may_not_name_the_in_file() {
     let (code, _, err) = run(&["repair", "--ms1", "--in", ps, "--out", ps], "");
     assert_eq!(code, Some(REFUSED), "{err}");
     assert_eq!(std::fs::read_to_string(&p).unwrap().trim(), damaged);
+}
+
+#[test]
+fn padded_ms1_argument() {
+    let (code, _, _) = run(&["repair", "--ms1", &format!("  {MS1} ")], "");
+    assert_eq!(code, Some(OK));
 }

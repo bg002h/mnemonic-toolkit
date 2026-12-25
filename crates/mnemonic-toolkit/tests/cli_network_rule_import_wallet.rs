@@ -44,7 +44,7 @@ fn nr3_coldcard_chain_against_key_refused() {
     assert_refused(
         &import(
             "cc_BTC_T_1.json",
-            &["--network", "testnet", "--accept-coin-type-mismatch"],
+            &["--network", "testnet", "--allow-coin-type-mismatch"],
         ),
         &[&format!(
             "error: network mismatch: cc_BTC_T_1.json {CC_BTC_T}"
@@ -76,13 +76,13 @@ fn nr3_jade_names_jade_and_exits_8() {
     // R3.7: SOFT only; with the flag 0.
     assert_refused(
         &import("jade_X_1.json", &[]),
-        &["error: network mismatch (coin type): jade keys @0, @1 and @2's paths m/48h/1h/0h/2h, m/48h/1h/0h/2h and m/48h/1h/0h/2h are test-network paths (coin type 1h), but jade keys @0, @1 and @2 are mainnet keys (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
+        &["error: network mismatch (coin type): jade keys @0, @1 and @2's paths m/48h/1h/0h/2h, m/48h/1h/0h/2h and m/48h/1h/0h/2h are test-network paths (coin type 1h), but jade keys @0, @1 and @2 are mainnet keys (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
     );
-    let o = import("jade_X_1.json", &["--accept-coin-type-mismatch"]);
+    let o = import("jade_X_1.json", &["--allow-coin-type-mismatch"]);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("\"network\": \"mainnet\""), "{}", out(&o));
     assert!(
-        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: jade keys @0, @1 and @2's paths m/48h/1h/0h/2h, m/48h/1h/0h/2h and m/48h/1h/0h/2h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
+        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: jade keys @0, @1 and @2's paths m/48h/1h/0h/2h, m/48h/1h/0h/2h and m/48h/1h/0h/2h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -120,15 +120,15 @@ fn nr3_import_test_blob_no_flag_refused() {
 #[test]
 fn nr8a_import_wallet_coin_type_flag() {
     // d_x1.txt: a mainnet key at a coin-1 path (SOFT, key form).
-    let s_x1 = "error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
+    let s_x1 = "error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
     assert_refused(&import("d_x1.txt", &["--format", "descriptor"]), &[s_x1]);
     let o = import(
         "d_x1.txt",
-        &["--format", "descriptor", "--accept-coin-type-mismatch"],
+        &["--format", "descriptor", "--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(
-        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
+        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -137,15 +137,15 @@ fn nr8a_import_wallet_coin_type_flag() {
     // TX-S (I-5).
     assert_refused(
         &import("d_mixcoin.txt", &["--format", "descriptor"]),
-        &["error: network mismatch (coin type): key @1's path m/48h/1h/0h/2h is a test-network path (coin type 1h), but key @1 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
+        &["error: network mismatch (coin type): key @1's path m/48h/1h/0h/2h is a test-network path (coin type 1h), but key @1 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
     );
     let o = import(
         "d_mixcoin.txt",
-        &["--format", "descriptor", "--accept-coin-type-mismatch"],
+        &["--format", "descriptor", "--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(
-        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @1's path m/48h/1h/0h/2h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
+        err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @1's path m/48h/1h/0h/2h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -164,7 +164,7 @@ fn nr3_multi_entry_blob_evaluated_once() {
     ];
     assert_refused(&import("core2.json", &[]), &want);
     assert_refused(
-        &import("core2.json", &["--accept-coin-type-mismatch"]),
+        &import("core2.json", &["--allow-coin-type-mismatch"]),
         &want,
     );
 }

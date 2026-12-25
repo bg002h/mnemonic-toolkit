@@ -158,7 +158,7 @@ pub fn run_compare_cost<W: std::io::Write, E: std::io::Write>(
     // 3. Walk AST to collect signers, preimages, timelocks; eager
     //    combinatorial precheck against --max-conditions; enumerate minimal
     //    satisfying configurations.
-    let report = enumerate::enumerate_minimal_conditions(
+    let mut report = enumerate::enumerate_minimal_conditions(
         &translated,
         &wsh_desc,
         &tr_desc,
@@ -169,6 +169,11 @@ pub fn run_compare_cost<W: std::io::Write, E: std::io::Write>(
     // 4. Render.
     let mut notes: Vec<String> = Vec::new();
     if let Some(ad) = advisory {
+        // Only ShInner::Wsh yields the wrapper advisory. A 34-byte witness program
+        // and its push opcode replace the empty scriptSig (same length-prefix size).
+        for row in &mut report.rows {
+            row.wsh_script_sig_bytes = 35;
+        }
         notes.push(ad);
     }
     if args.feerate_sat_per_vb == 0.0 {

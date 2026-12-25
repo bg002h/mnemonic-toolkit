@@ -1,4 +1,4 @@
-//! `export-wallet --language` is hidden and ignored with a note
+//! `export-wallet --language` is hidden and refused
 //! (design/FIX_tk_deadcode_g3.md, dead-code sweep tk-6). Signet data only.
 
 use assert_cmd::Command;
@@ -7,7 +7,7 @@ use serde_json::Value;
 const TPUB: &str = "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M";
 const DESC: &str = "wpkh([73c5da0a/84'/1'/0']tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M/<0;1>/*)#gwycrcrh\n";
 const WATCH_ONLY_NOTE: &str = "note: stdout is watch-only — public keys only, cannot spend\n";
-const LANG_NOTE: &str = "note: export-wallet ignores --language: it reads only public keys, so no wordlist applies. Drop --language; a later release refuses it.\n";
+const LANGUAGE_ERROR: &str = "error: export-wallet does not take --language: it reads only public keys, so no wordlist applies. Remove --language and run again.";
 const MS1: &str = "ms10entrsqgqszqgpqyqszqgpqyqszqgpqyqsz8ecw5r9pj3pk3";
 const R6_ERROR: &str = "error: mnemonic export-wallet is watch-only by definition; supply only xpub/fingerprint/path slots. To produce an artifact that includes secret material, use 'mnemonic bundle'.";
 
@@ -61,48 +61,37 @@ fn error_lines(out: &std::process::Output) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn export_wallet_language_ignored_with_note_exit0() {
-    let out = base(&["--language", "japanese"]);
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), DESC);
-    assert_eq!(
-        String::from_utf8_lossy(&out.stderr),
-        format!("{LANG_NOTE}{WATCH_ONLY_NOTE}")
-    );
+fn assert_language_refusal(out: std::process::Output) {
+    assert_eq!(out.status.code(), Some(64), "{out:?}");
+    assert!(out.stdout.is_empty());
+    assert_eq!(error_lines(&out), vec![LANGUAGE_ERROR.to_owned()]);
 }
-
 #[test]
-fn export_wallet_language_any_value_ignored_with_note() {
-    let out = base(&["--language", "klingon"]);
-    assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), DESC);
-    assert_eq!(
-        String::from_utf8_lossy(&out.stderr),
-        format!("{LANG_NOTE}{WATCH_ONLY_NOTE}")
-    );
+fn export_wallet_language_refuses_every_arity() {
+    for extra in [
+        &["--language"][..],
+        &["--language", "japanese"],
+        &["--language=klingon"],
+        &["--language", "english", "--language", "english"],
+    ] {
+        assert_language_refusal(base(extra));
+    }
 }
-
 #[test]
-fn export_wallet_language_ignored_with_note_before_from_import_json() {
-    let out = bin()
-        .args([
-            "export-wallet",
-            "--from-import-json",
-            "/nonexistent-tk-dc-g3/envelope.json",
-            "--network",
-            "signet",
-            "--language",
-            "english",
-        ])
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(32));
-    assert_eq!(
-        String::from_utf8_lossy(&out.stderr),
-        format!(
-            "{LANG_NOTE}error: --from-import-json: read /nonexistent-tk-dc-g3/envelope.json: No such file or directory (os error 2)\n"
-        )
+fn export_wallet_language_refused_before_reading_envelope() {
+    assert_language_refusal(
+        bin()
+            .args([
+                "export-wallet",
+                "--from-import-json",
+                "/nonexistent-tk-dc-g3/envelope.json",
+                "--network",
+                "signet",
+                "--language",
+                "english",
+            ])
+            .output()
+            .unwrap(),
     );
 }
 
@@ -141,6 +130,7 @@ fn export_wallet_without_language_unchanged() {
     let out = base(&[]);
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), DESC);
+    assert_eq!(String::from_utf8_lossy(&out.stderr), WATCH_ONLY_NOTE);
 }
 
 #[test]
@@ -153,8 +143,5 @@ fn export_wallet_ms1_mnem_slot_refused_secret_input() {
 
 #[test]
 fn export_wallet_ms1_mnem_slot_with_language_refused_exit64() {
-    let out = ms1_run(&["--language", "english"]);
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-    assert_eq!(error_lines(&out), vec![R6_ERROR.to_string()]);
+    assert_language_refusal(ms1_run(&["--language", "english"]));
 }

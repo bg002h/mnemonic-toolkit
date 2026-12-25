@@ -23,7 +23,7 @@ const R6_ERR: &str = "error: seed-xor combine: share number 1 has invalid BIP-39
 const SLIP_SPLIT_ERR: &str =
     "error: slip39 split: input phrase must be 12/15/18/21/24 words; got 1";
 const SLIP_COMBINE_ERR: &str =
-    "error: slip39 combine: share at position 0: word at index 0 not in SLIP-39 wordlist";
+    "error: slip39 combine: share at position 1: word at position 1 not in SLIP-39 wordlist";
 const ADV_STEM: &str = "secret material on argv";
 
 struct Out {

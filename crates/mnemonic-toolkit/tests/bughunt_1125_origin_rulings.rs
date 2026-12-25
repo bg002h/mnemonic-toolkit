@@ -302,6 +302,7 @@ fn ruling_bare_sh_keeps_one_warning_an_explicit_command_and_the_m45_alternative(
         "redacted: {cmd}"
     );
     assert!(!cmd.contains("legal"), "{cmd}");
+    assert!(o.stderr.contains("POSIX shell"), "{}", o.stderr);
     let alt = line_after(&o.stderr, "to mint this bundle at m/45' instead, run:");
     assert!(alt.contains("@0.path=m/45'"), "{alt}");
     assert_eq!(
@@ -458,8 +459,8 @@ fn ruling_restore_without_seed_refuses_an_empty_origin_key() {
     assert!(r.stdout.is_empty(), "nothing rendered: {}", r.stdout);
     for want in [
         "@0, @1",
-        "carries NO origin path on the card",
-        "without its seed",
+        "carry NO origin path on the card",
+        "without the corresponding seed",
         "--origin '@0=m/<path>'",
         "--origin '@1=m/<path>'",
     ] {
@@ -596,6 +597,21 @@ fn ruling_restore_with_own_seed_still_refuses_the_foreign_empty_origin_key() {
         "{}",
         r.stdout
     );
+}
+
+#[test]
+fn named_scheme_on_one_key_refuses_extra_accounts() {
+    let md1 = empty_origin_wpkh();
+    let one = restore(&md1, &["--scheme", "bip84", "--account", "0"]);
+    assert_eq!(one.code, 4, "{}", one.stderr);
+    assert!(!one.stdout.is_empty());
+    let r = restore(
+        &md1,
+        &["--scheme", "bip84", "--account", "0", "--account", "1"],
+    );
+    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert!(r.stdout.is_empty());
+    assert!(r.stderr.contains("one account"), "{}", r.stderr);
 }
 
 #[test]
@@ -1564,4 +1580,92 @@ fn legacy_mk1_strings(card: &mk_codec::KeyCard) -> Vec<String> {
         .into_iter()
         .map(|c| frame(c.header, &c.fragment))
         .collect()
+}
+
+#[test]
+fn mk1_contradicts_recorded_md1_origin() {
+    use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
+    use std::str::FromStr;
+    let a = format!("@0.phrase={A}");
+    let b = format!("@1.phrase={B}");
+    let md1 = minted("wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))", &[&a, &b]);
+    let x = Xpub::from_str(&xpub_at(B, "m/48'/0'/0'/2'")).unwrap();
+    for (fp, path) in [("deadbeef", "m/48'/0'/0'/2'"), (FP_B, "m/48'/0'/7'/2'")] {
+        let card = mk_codec::KeyCard::new(
+            vec![[0; 4]],
+            Some(Fingerprint::from_str(fp).unwrap()),
+            DerivationPath::from_str(path).unwrap(),
+            x,
+        );
+        let args = cosigner_args(1, &mk_codec::encode(&card).unwrap());
+        let r = restore_s(&md1, &args);
+        assert_eq!(r.code, 1, "{}", r.stderr);
+        assert!(r.stdout.is_empty());
+        assert!(
+            r.stderr.contains("md1") && r.stderr.contains("mk1"),
+            "{}",
+            r.stderr
+        );
+    }
+}
+
+#[test]
+fn restore_format_warns_on_zero_fingerprint() {
+    let x = format!("@0.xpub={}", xpub_at(A, "m/48'/0'/0'/2'"));
+    let b = format!("@1.phrase={B}");
+    let md1 = minted(
+        "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
+        &[&x, "@0.fingerprint=00000000", "@0.path=m/48'/0'/0'/2'", &b],
+    );
+    let r = restore(&md1, &["--format", "descriptor"]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    assert!(
+        r.stderr.contains("has master fingerprint 00000000"),
+        "{}",
+        r.stderr
+    );
+    assert!(!r.stderr.contains("--slot"));
+}
+
+#[test]
+fn template_chosen_origin_names_the_key_card() {
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "wpkh(@0/<0;1>/*)",
+        "--slot",
+        "@0.entropy=00000000000000000000000000000000",
+        "--md1-form",
+        "template",
+        "--json",
+    ]);
+    assert_eq!(o.code, 4);
+    assert!(o.stderr.contains("mk1 records it"), "{}", o.stderr);
+}
+
+#[test]
+fn row_four_conflict_precedes_unsupported_xprv() {
+    let r = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
+        "--slot",
+        &format!("@0.xprv={}", xprv_a()),
+        "--slot",
+        &format!("@1.phrase={A}"),
+        "--slot",
+        "@1.path=m/48'/0'/0'/2'",
+    ]);
+    assert!(
+        r.stderr
+            .contains("slot @1 has both secret-bearing input and watch-only input"),
+        "{}",
+        r.stderr
+    );
+    assert!(r.stdout.is_empty());
+    assert_ne!(r.code, 0);
 }

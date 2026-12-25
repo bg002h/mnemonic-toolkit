@@ -83,6 +83,19 @@ constellation's own paths for taproot and wsh keys,
 [`--network`](#ms-derive-network); the account index follows
 [`--account`](#ms-derive-account).
 
+### Outline {#ms-derive-origin-path-outline}
+
+- [`bip44`]{#ms-derive-origin-path-bip44} — Legacy P2PKH accounts.
+- [`bip49`]{#ms-derive-origin-path-bip49} — Nested SegWit accounts.
+- [`bip84`]{#ms-derive-origin-path-bip84} — Native SegWit accounts.
+- [`bip86`]{#ms-derive-origin-path-bip86} — Single-key Taproot accounts.
+- [`bip48-p2wsh`]{#ms-derive-origin-path-bip48-p2wsh} — Native SegWit multisig, script index 2.
+- [`bip48-p2sh-p2wsh`]{#ms-derive-origin-path-bip48-p2sh-p2wsh} — Nested SegWit multisig, script index 1.
+- [`bip48`]{#ms-derive-origin-path-bip48} — Assume native SegWit multisig, script index 2.
+- [`bip48-p2tr`]{#ms-derive-origin-path-bip48-p2tr} — Taproot multisig, script index 3.
+- [`bg002h-tr`]{#ms-derive-origin-path-bg002h-tr} — Refugium Taproot keys, script index 0.
+- [`bg002h-wsh`]{#ms-derive-origin-path-bg002h-wsh} — Refugium witness script keys, script index 1.
+
 ## `--account` {#ms-derive-account}
 
 Account index for [`--origin-path`](#ms-derive-origin-path). Text widget
@@ -96,6 +109,11 @@ Network selector. Dropdown widget; `mainnet` or `testnet`. There is no
 preset: Run stays off with `Choose the network first.` until you choose
 one. Sets the coin-type in the derivation path and the xpub
 (`xpub`) vs tpub (`tpub`) serialization of the account key.
+
+### Outline {#ms-derive-network-outline}
+
+- [`mainnet`]{#ms-derive-network-mainnet} — Bitcoin mainnet, where coins have real value.
+- [`testnet`]{#ms-derive-network-testnet} — The public Bitcoin test network.
 
 ## `--passphrase` {#ms-derive-passphrase}
 

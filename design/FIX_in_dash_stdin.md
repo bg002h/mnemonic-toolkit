@@ -73,7 +73,7 @@ D5. `inspect -`: a positional `-` reads stdin once (`read_secret_multiline`); ea
     inspect inputs` (64; R23, R24); an empty stdin gives `error: inspect: stdin (`-`) yielded no non-blank chunks`
     (2; R25). A line with no known HRP gets `repair`'s text (`route_lines`): `error: line 1 of stdin (3
     characters) does not begin with a recognized HRP prefix (expected one of: ms1, mk1, md1); the value is not
-    shown` (2; R27 = O27).
+    shown` (2; R27 matches O27 except that repair also lists mt1).
     `inspect` reads no mt1: a line that begins `mt1` is a line with no known HRP and gets the same text and exit
     (`line <n> of stdin (<len> characters) does not begin with a recognized HRP prefix …`, 2), checked before any
     line is inspected; no line of stdin is ever dropped (R33).
@@ -202,7 +202,7 @@ where the GREEN column names a changed label.
 | R24 | `inspect - --mk1 -` | 2 | 64, as R23 |
 | R25 | `inspect - < /dev/null` | 2 | 2, `inspect: stdin (`-`) yielded no non-blank chunks` |
 | R26 | nostr `--secret-file ./-` | 0 (pin) | unchanged |
-| R27 | `printf 'zzz\n' \| inspect -` | 2, `argument 2 …` | = O27 (`repair -`'s `line 1 of stdin (3 characters) …`, 2) |
+| R27 | `printf 'zzz\n' \| inspect -` | 2, `argument 2 …` | = O27 except that only repair lists mt1 (`repair -`'s `line 1 of stdin (3 characters) …`, 2) |
 | R28 | import-wallet `--blob - --decrypt-password-file -` | 2 | 64, D3's text (O28 is `/dev/stdin`'s) |
 | R29 | address-of-seed `--phrase-stdin --descriptor-file -` | 32 | 64, D3's text (O29 is `/dev/stdin`'s) |
 | R30 | repair `--ms1 --in -` | 32 | = O30 (0) |

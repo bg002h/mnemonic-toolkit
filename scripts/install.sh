@@ -89,7 +89,7 @@ component_info() {
 #     musl x86_64 host builds md from source; aarch64 Linux uses the static
 #     musl build.
 #   * mnemonic-gui: glibc builds per arch, `v`-prefixed version. Releases up
-#     to 0.63.1 also carried static musl GUI builds; 0.64.0 does not. A static
+#     to 0.63.1 also carried static musl GUI builds; the pinned release does not. A static
 #     binary cannot dlopen the
 #     X11/Wayland libraries, so it passes --version and then cannot open a
 #     window (measured: "Dynamic loading not supported"). A musl host builds
@@ -246,11 +246,12 @@ LOCKED="--locked"
 FROM_SOURCE=""
 ROOT_ARG=""
 REQUIRE_SIG=""
-# v0.73.0 man-page install: after a successful install, each CLI self-emits
+# v0.73.0 man-page install: after a successful install, mnemonic, md, ms and mk emit
 # its roff man pages (`<bin> gen-man --out`) into the XDG user manpath. No
 # sudo / no system files (preserves the install.sh invariant).
 NO_MAN=""
 MAN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1"
+MAN_DIR_EXPLICIT=""
 
 # ── Help ────────────────────────────────────────────────────────────────
 usage() {
@@ -296,7 +297,7 @@ OPTIONS:
                       (e.g., --only mnemonic,mnemonic-gui)
     --exclude LIST    Skip the comma-separated components
                       (e.g., --exclude mnemonic-gui)
-    --no-gui          Alias for --exclude mnemonic-gui
+    --no-gui          Alias for --exclude mnemonic-gui; exclusions accumulate
     --cli-only        Alias for --exclude mnemonic-gui
     --from-source     Build ALL selected components from their pinned
                       git tags with 'cargo install --locked --git
@@ -306,17 +307,17 @@ OPTIONS:
     --root DIR        Install into DIR/bin (default:
                       \$CARGO_INSTALL_ROOT/bin, else ~/.cargo/bin).
                       cargo's install.root config is not read.
-                      Binaries only: man pages go to --man-dir
+                      Man pages default to DIR/share/man/man1
                       (turn them off with --no-man).
     --force           Source builds: re-install even if the same version
                       is already installed (cargo install --force).
                       Binary installs always replace the file.
     --no-locked       Source builds: do NOT pass --locked to cargo
     --no-man          Do NOT emit/install man pages after install
-                      (default: each installed CLI self-emits its man
-                      pages into the XDG user manpath, no sudo)
+                      (default: mnemonic, md, ms and mk emit their man
+                      pages without --root into the XDG user manpath, no sudo)
     --man-dir DIR     Directory to write man pages into
-                      (default: \${XDG_DATA_HOME:-\$HOME/.local/share}/man/man1)
+                      (default without --root: \${XDG_DATA_HOME:-\$HOME/.local/share}/man/man1)
     --require-signature
                       Refuse to install a release binary unless its
                       SHA256SUMS file's minisign signature is present and
@@ -473,18 +474,18 @@ while [ $# -gt 0 ]; do
             ONLY="${1#*=}"; shift ;;
         --exclude)
             shift; [ $# -gt 0 ] || { echo "--exclude requires an argument" >&2; exit 2; }
-            EXCLUDE="$1"; shift ;;
+            EXCLUDE="${EXCLUDE}${EXCLUDE:+,}$1"; shift ;;
         --exclude=*)
-            EXCLUDE="${1#*=}"; shift ;;
+            EXCLUDE="${EXCLUDE}${EXCLUDE:+,}${1#*=}"; shift ;;
         --no-gui|--cli-only)
             EXCLUDE="${EXCLUDE}${EXCLUDE:+,}mnemonic-gui"; shift ;;
         --no-man)
             NO_MAN="1"; shift ;;
         --man-dir)
             shift; [ $# -gt 0 ] || { echo "--man-dir requires an argument" >&2; exit 2; }
-            MAN_DIR="$1"; shift ;;
+            MAN_DIR="$1"; MAN_DIR_EXPLICIT=1; shift ;;
         --man-dir=*)
-            MAN_DIR="${1#*=}"; shift ;;
+            MAN_DIR="${1#*=}"; MAN_DIR_EXPLICIT=1; shift ;;
         --root)
             shift; [ -n "${1:-}" ] || { echo "--root requires a non-empty argument" >&2; exit 2; }
             ROOT_ARG="$1"; shift ;;
@@ -529,6 +530,7 @@ fi
 
 if [ -n "$ROOT_ARG" ]; then
     ROOT="$ROOT_ARG"
+    if [ -z "$MAN_DIR_EXPLICIT" ]; then MAN_DIR="$ROOT/share/man/man1"; fi
 else
     ROOT="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}"
 fi
@@ -923,6 +925,7 @@ install_binary() {
         if ! { cp "$_scf" "$PART" && chmod 755 "$PART" && mv -f "$PART" "$BIN_DIR/$_sc$EXE"; }; then
             rm -f "$PART"; PART=""
             echo "  error: cannot write $BIN_DIR/$_sc$EXE" >&2
+            echo "  error: $BIN_DIR/$_bin$EXE was updated, but $_sc may be missing or stale. Reinstall the matching release before previewing." >&2
             return 1
         fi
         PART=""
@@ -1075,6 +1078,7 @@ if selected me; then
     echo "      each chunk of a split card as a separate card, so do not load new mr1 cards on it."
 fi
 
+check_mt_path=""
 for name in $ALL; do
     if ! selected "$name"; then
         printf 'skip     %s\n' "$name"
@@ -1087,6 +1091,10 @@ for name in $ALL; do
     bin=$(field "$info" 4)
     features=$(field "$info" 5)
     asset=$(plan_for "$name")
+    if [ "$name" = mt ]; then
+        echo "note: mt may conflict with the tape utility or Windows SDK. Use $BIN_DIR/$bin$EXE for mnemonic-transaction." >&2
+        check_mt_path=yes
+    fi
 
     if [ -n "$asset" ]; then
         base="$url/releases/download/$tag"
@@ -1095,13 +1103,13 @@ for name in $ALL; do
             echo "  [dry-run] download $base/$asset"
             echo "  [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one"
             echo "  [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry"
+            for sc in $(sidecars_of "$name"); do
+                echo "  [dry-run] run '$sc$EXE --version'; refuse unless it prints '$sc $(version_of "$tag")'"
+            done
             case "$PLATFORM:$bin" in
                 windows-*:mnemonic-gui) ;;
                 *) echo "  [dry-run] run '$bin$EXE --version'; refuse unless it prints '$bin $(version_of "$tag")'" ;;
             esac
-            for sc in $(sidecars_of "$name"); do
-                echo "  [dry-run] run '$sc$EXE --version'; refuse unless it prints '$sc $(version_of "$tag")'"
-            done
             echo "  [dry-run] install $BIN_DIR/$bin$EXE"
             for sc in $(sidecars_of "$name"); do echo "  [dry-run] install $BIN_DIR/$sc$EXE"; done
             installed_count=$((installed_count + 1))
@@ -1170,6 +1178,9 @@ for name in $ALL; do
     printf 'install  %s (source: %s)\n' "$name" "$tag"
     for sc in $(sidecars_of "$name"); do
         echo "note: a source build installs $bin alone; $sc comes only in the release archive." >&2
+        if [ -f "$BIN_DIR/$sc$EXE" ]; then
+            echo "warning: existing $BIN_DIR/$sc$EXE will be left unchanged and may be stale. Use the matching release before previewing." >&2
+        fi
     done
     # shellcheck disable=SC2086
     # $LOCKED / $src_force / $feat_args intentionally unquoted: each is empty
@@ -1190,6 +1201,12 @@ for name in $ALL; do
     fi
 done
 
+if [ -n "${check_mt_path:-}" ] && [ -z "$DRY_RUN" ]; then
+    resolved_mt=$(command -v "mt$EXE" || true)
+    if [ "$resolved_mt" != "$BIN_DIR/mt$EXE" ]; then
+        echo "warning: PATH lookup for mt$EXE returned ${resolved_mt:-nothing}. Check $BIN_DIR/mt$EXE directly." >&2
+    fi
+fi
 echo
 if [ "$failed_count" -gt 0 ]; then
     echo "$installed_count installed, $failed_count failed." >&2
@@ -1215,9 +1232,8 @@ echo "    mt --version             me --version"
 echo "    mnemonic-gui --version"
 if [ -z "$NO_MAN" ] && [ "$man_count" -gt 0 ]; then
     echo
-    # Cross-platform man hint — printed only when at least one CLI was actually
-    # installed (a run where everything was --exclude'd installs no binaries and
-    # emits no man pages, so the hint would be misleading). man-db on many Linux
+    # Show the hint for a gen-man CLI, including dry runs and generation
+    # failures that warn and continue. man-db on many Linux systems
     # pre-seeds ~/.local/share/man so `man <cli>` resolves immediately; but
     # older man-db builds, distros that strip the XDG default, and macOS/BSD
     # man do NOT auto-read it. The `-M` fallback is always correct.

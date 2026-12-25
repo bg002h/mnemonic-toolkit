@@ -71,7 +71,7 @@ plan's removal question.)
   accepted and is now optional for an mt1 input (§3.2 items 2 and 8, §2.1).
 - **Decided (Brian, 2026-11-29, Batch 5b): one mt1 set.** With `--mt1` (or
   HRP-routed mt1), several positionals and/or `--in FILE` lines form ONE mt1
-  set: positionals first in argument order, then file lines in file order, except a string that reads as md1, mk1 or ms1, which is refused with a two-run remedy (architect 2026-11-29, C-class fix),
+  set (exception: explicit `--mt1` with both a bare `-` and `--in FILE` refuses two inputs, exit 64): positionals first in argument order, then file lines in file order, except a string that reads as md1, mk1 or ms1, which is refused with a two-run remedy (architect 2026-11-29, C-class fix),
   as `--in` does with md1, mk1 and ms1 (§2.1).
 - **Decided (Brian, 2026-11-29, Batch 5b): a secret `ms1` share on argv is
   accepted with a warning too** (it was refused, 8): used as given, the
@@ -89,7 +89,8 @@ plan's removal question.)
 **In process** (decision, Brian 2026-11-29: the `mt_cli` library, not the
 installed `mt`). mt-cli gains a library target, `mt_cli`, and the toolkit calls
 `mt_cli::repair::run`, the code `mt repair` runs. `mnemonic` alone then
-repairs every format it takes, offline, and `mt repair` can be removed later.
+repairs the four formats covered by §§3–8 (`md1`, `mk1`, `ms1`, `mt1`) offline.
+The `mr1` extension is separate (§9). `mt repair` can be removed later.
 mt's output guards stay code that mt owns.
 
 **Fallback (A-exec), used only if L1 fails its review.** `mnemonic repair
@@ -246,9 +247,9 @@ mnemonic repair [STRING|-]... [--ms1 [MS1|-|@env:VAR]] [--mk1 <MK1|->]...
 | --- | --- | --- |
 | argv value shapes (§3.2), secret | a secret `ms1` shape anywhere in argv is **accepted** (Brian, 2026-11-29, Batch 5b; was refused 8): used as given where the verb reads an ms1 value, the verb's normal output and exit code; stderr gets the §3.2 item 4 warning, then the purge block, echoing nothing. "Anywhere" is every token after argv[0] (§3.2, "Which tokens") | the verb's own |
 | argv value shapes (§3.2), bearer | a bearer `mt1` or transaction shape anywhere in argv is **accepted** (Brian, 2026-11-29): the verb's normal output and exit code; stderr gets the §3.2 item 2 warning first, then the purge block, echoing nothing. On `repair` an mt1 string is read and repaired (the next rows); otherwise the warning's "not taken" ending names what reads it | the verb's own |
-| an mt1 string without `--mt1`, on `repair` (Brian, 2026-11-29, Batch 5b) | a positional, `-` line or `--in` line that classifies as mt1 (§3.2 item 8) is routed by its HRP as if `--mt1` were given: the call is an mt1 call (its one set is every positional and input line that does not read as another kind, the next row), repaired. A positional gets the item 2 warning ("It was taken as mt1 input.") and the purge block; a `-` or `--in` line gets neither warning nor purge block (it is not in argv or shell history) and is repaired silently (**Decided (coordinator, 2026-11-30: lines are not in shell history).**). Another kind in that call is refused (the row after next). `--mt1` stays accepted and is optional for it. Every row below that says `--mt1` applies to such a call, with one limit: a row judged before any read treats the call as `--mt1` only when the mt1 string is a positional (known before any read); for a `-` or `--in` line it is judged as without `--mt1`, so `--elide-prefix`, `--group-size`, `--separator`, `--allow-world-readable` and `--out` need `--mt1` typed with those lines (their 64 texts say so). In a call routed by a `-` or `--in` line, after the library's refusal (8) the toolkit adds exactly: *"--out and --allow-world-readable need --mt1 when the mt1 set comes from - or --in: add --mt1 to the command."* | the reader's own |
+| an mt1 string without `--mt1`, on `repair` (Brian, 2026-11-29, Batch 5b) | a positional, `-` line or `--in` line that classifies as mt1 (§3.2 item 8) is routed by its HRP as if `--mt1` were given: the call is an mt1 call (its one set is every positional and input line that does not read as another kind, the next row), repaired. A positional gets the item 2 warning ("It was taken as mt1 input.") and the purge block; a `-` or `--in` line gets neither warning nor purge block (it is not in argv or shell history) and is repaired silently (**Decided (coordinator, 2026-11-30: lines are not in shell history).**). Another kind in that call is refused (the row after next). `--mt1` stays accepted and is optional for it. Every row below that says `--mt1` applies to such a call, with one limit: a row judged before any read treats the call as `--mt1` only when the mt1 string is a positional (known before any read); for a `-` or `--in` line it is judged as without `--mt1`, so `--elide-prefix`, `--group-size`, `--separator`, `--allow-world-readable` and `--out` need `--mt1` typed with those lines (their 64 texts say so). In a call routed by a `-` or `--in` line without an explicit `--mt1`, after the library's refusal (8) the toolkit adds exactly: *"--out and --allow-world-readable need --mt1 when the mt1 set comes from - or --in: add --mt1 to the command."* | the reader's own |
 | `--mt1=<value>` | read as `--mt1` followed by `<value>` as a positional (next row), whatever the value (`-` included); `--mt1` is a switch with no value of its own | as the next row |
-| `--mt1` (or an HRP-routed mt1 call) with positionals and/or `--in FILE` (Brian, 2026-11-29, Batch 5b) | they form **one** mt1 set: the positionals first, in argument order (a bare `-` is a positional and puts its stdin lines at its place), then the `--in` lines in file order, whatever a positional's shape or length, except a positional or line that reads as md1, mk1 or ms1 (the next row); nothing is refused for being a value on argv, and there is no reader limit across them. The §3.2 item 2 warning is added when `argv_carrier` classifies the token (any of its three kinds), or §3.2 item 8 does; a token that is neither gets none, and a string that fails to parse keeps the reader's parse error plus the §3.3 remedy line. `mnemonic repair --mt1 A B C` is one set of three lines; `--mt1 A --in F` is A, then F's lines. `-` given twice is still 64 (the bare-`-` row below) | the reader's own |
+| `--mt1` (or an HRP-routed mt1 call) with positionals and/or `--in FILE` (Brian, 2026-11-29, Batch 5b) | With explicit `--mt1`, combining a bare `-` with `--in FILE` is refused as two inputs by mt (64). Otherwise they form **one** mt1 set: the positionals first, in argument order (a bare `-` is a positional and puts its stdin lines at its place), then the `--in` lines in file order, whatever a positional's shape or length, except a positional or line that reads as md1, mk1 or ms1 (the next row); nothing is refused for being a value on argv, and there is no reader limit across them. The §3.2 item 2 warning is added when `argv_carrier` classifies the token (any of its three kinds), or §3.2 item 8 does; a token that is neither gets none, and a string that fails to parse keeps the reader's parse error plus the §3.3 remedy line. `mnemonic repair --mt1 A B C` is one set of three lines; `--mt1 A --in F` is A, then F's lines. `-` given twice is still 64 (the bare-`-` row below) | the reader's own |
 | another kind in an mt1 call (mt-4) | in a call that holds an mt1 input (`--mt1` typed, or a positional or line item 8 routes), nothing is repaired when it also holds another kind, echoing nothing: a typed `--md1`, `--mk1`, `--ms1`, `--json`, `--max-indel` or `--max-subst`, or a positional `classify_hrp_prefix` reads as md1, mk1 or ms1 (known before any read: 64), or, without `--mt1` typed, a `-` or `--in` line the toolkit routes as md1, mk1 or ms1 (2, after the read; with `--mt1` typed, lines go to mt's reader as given). With `--mt1` typed, a typed flag keeps the next-but-one row's text. Otherwise exactly *"repair: an mt1 set is repaired alone, and {B} is {kind} input ({A}); nothing was repaired. Run `mnemonic repair` once for the mt1 strings and once for the others."* for an input, or *"repair: `{flag}` does not apply to an mt1 set, which is repaired alone ({A}); nothing was repaired. Drop `{flag}`."* for `--json`, `--max-indel`, `--max-subst`. {B}: "argument M (L characters)", "line K of {source} (L characters)" ({source} as route_lines names it) or "`--md1`"/"`--mk1`"/"`--ms1`"; {kind}: md1, mk1, ms1; {A}: "argument N is an mt1 string", "line K of {source} is an mt1 string" or "--mt1 was given" | 64; 2 for a line |
 | `--mt1` with any other kind (`--md1`, `--mk1`, `--ms1`, `--json`, `--max-indel`, `--max-subst`) | mt1 is alone in a call | 64 |
 | where `--mt1` reads | the positionals and `--in FILE` lines as the row above says; stdin only when there is no positional and no `--in` (or a `-` positional is given); with mt's reader; admitted material becomes the set | as mt |
@@ -345,7 +346,7 @@ on the whole token and on each `=`-split part.
      *"if this is an elided `mt1` chunk, it is bearer and is now in your shell
      history: purge it (recipe below) and use `mnemonic repair --mt1 < FILE`;
      if it is a damaged md1 or mk1 string whose `1` was lost or read as `l`,
-     pass it as `--md1 -` or `--mk1 -` with `--max-indel 1`"*, and the purge
+     pass the whole set as `--md1 -` or `--mk1 -` with `--max-indel 1`"*, and the purge
      block naming `mnemonic <verb>`;
    - a typed `--md1`/`--mk1` value reaches `resolve_groups` as today; under
      `--max-indel ≥ 1` it reaches the indel search;
@@ -392,10 +393,10 @@ on the whole token and on each `=`-split part.
    argument order (the item 3 hint is the warning of its argument), then the
    purge block **once** per call after the last warning, then the §3.3 remedy
    line once if it applies. After the last warning the toolkit prints, once per call, exactly "  Use a private channel next time:", then one line per warned kind, indented 8 spaces, sorted and
-   deduplicated, then a blank line and the purge block; with no line to print the header is omitted. Each line works as printed on every verb that prints it:
+   deduplicated, then a blank line and the purge block; with no line to print the header is omitted. Test each flag fragment on the verb that printed it (`mnemonic <verb> <fragment>`):
    - an mt1 kind (Mt1, ElidedMt1 under `--mt1`, item 8): `mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)` (T1 argv_shape.rs:834 as built; `--mt1` keeps it right for an
      elided chunk and with `--out` or the layout flags). The item 3 hint names the same command, so an ElidedMt1 that gets the hint adds no line;
-   - Transaction (and an unknown Carrier variant): none on `<surface>`; `mt encode --in FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized PSBT
+   - Transaction (and an unknown Carrier variant): none on `<surface>` (substitute the purge surface, e.g. `mnemonic repair`, or just `mnemonic` when argv[1] is not a verb); `mt encode --in FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized PSBT
      (`<surface>` is the purge surface; mt-cli EncodeArgs `--in` and stdin, at the pin and on mt main). A verb that gains its own transaction or PSBT flag names it with `-` instead;
    - ms1 (item 4): the verb's line from `argv_shape::ms1_channel` as built (T1 1da04d2f, argv_shape.rs:590-605), verbatim.
    A test runs each printed line (§7 item 2); the `mt encode` line runs in the parity harness, which has the pinned mt (§7 item 1), on mt1_v1.json's first raw_hex in a 0600
@@ -474,8 +475,8 @@ no `1` may be a damaged card string (`mdqq…`), so a join can be wrong.
   warned `mt1` group, exactly this remedy line (no value echoed; the
   angle-bracket words and the `…` are literal):
   *"if these are groups of one string, quote them as one argument: mnemonic repair '<group> <group> …'"*.
-  On a verb other than `repair` the same line names `mnemonic <verb>` only if
-  that verb reads the value, else `mnemonic repair`. It comes after the purge
+  For an elided chunk recognized under explicit `--mt1`, keep that flag after `mnemonic repair` so the example preserves the route.
+  Only `repair` reads mt1, so even on other verbs this line always names `mnemonic repair`. It comes after the purge
   block (item 5).
 - On verbs that route nothing by HRP, clap's error names the stray group by
   position and length (§3.2 item 3), as in `mt` since the L1 fold; nothing

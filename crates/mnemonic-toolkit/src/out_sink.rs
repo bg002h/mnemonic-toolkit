@@ -96,6 +96,26 @@ impl<W: Write> OutSink<W> {
         }
     }
 
+    /// Stop a potentially very long stream once no more bytes can be delivered.
+    /// The sink keeps the actual error for finish_exit, including ENOSPC.
+    pub(crate) fn streaming(&mut self) -> impl Write + '_ {
+        struct Stream<'a, W: Write>(&'a mut OutSink<W>);
+        impl<W: Write> Write for Stream<'_, W> {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                let n = self.0.write(buf)?;
+                if self.0.stopped {
+                    Err(io::ErrorKind::BrokenPipe.into())
+                } else {
+                    Ok(n)
+                }
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                self.0.flush()
+            }
+        }
+        Stream(self)
+    }
+
     #[cfg(test)]
     pub fn get_ref(&self) -> &W {
         &self.inner

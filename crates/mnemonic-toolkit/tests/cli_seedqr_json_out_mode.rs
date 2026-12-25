@@ -237,9 +237,10 @@ fn missing_parent_refused(verb: &str) {
     let p = d.path().join("no-such-dir").join("o.json");
     let out = run_verb(verb, "022", &p);
     assert_eq!(out.code, 32, "stderr: {}", out.stderr);
+    assert!(!out.stderr.contains(p.to_str().unwrap()));
     assert!(
         out.stderr
-            .contains(&format!("seedqr: {verb}: json-out write to")),
+            .contains(&format!("seedqr: {verb}: --json-out write:")),
         "{}",
         out.stderr
     );
@@ -260,9 +261,10 @@ fn readonly_parent_refused(verb: &str) {
     let out = run_verb(verb, "022", &p);
     std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(out.code, 32, "stderr: {}", out.stderr);
+    assert!(!out.stderr.contains(p.to_str().unwrap()));
     assert!(
         out.stderr
-            .contains(&format!("seedqr: {verb}: json-out write to"))
+            .contains(&format!("seedqr: {verb}: --json-out write:"))
             && out.stderr.contains("Permission denied (os error 13)"),
         "{}",
         out.stderr
@@ -290,9 +292,10 @@ fn readonly_0444_file_untouched(verb: &str) {
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o444)).unwrap();
     let out = run_verb(verb, "022", &p);
     assert_eq!(out.code, 32, "stderr: {}", out.stderr);
+    assert!(!out.stderr.contains(p.to_str().unwrap()));
     assert!(
         out.stderr
-            .contains(&format!("seedqr: {verb}: json-out write to"))
+            .contains(&format!("seedqr: {verb}: --json-out write:"))
             && out.stderr.contains("Permission denied (os error 13)"),
         "{}",
         out.stderr

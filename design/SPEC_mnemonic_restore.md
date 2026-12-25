@@ -12,6 +12,8 @@
 
 ## 1. Scope
 
+For an import payload from `restore --format`, apply export-wallet origin warnings (W-ZERO, W-DEPTH, W-DUP) on stderr. Preserve the payload bytes.
+
 - **Single-sig restore (this cycle):** own seed (`ms1`/`phrase`/`entropy`/`seedqr`) + optional passphrase → the 4 BIP single-sig wallet types (BIP-44/49/84/86), or one via `--template`.
 - **One artifact**, leading with the **master fingerprint** (the passphrase-correctness oracle) + first receive address(es); then the concrete descriptor(s); `--json` structured; `--format <export-format>` adds the importable payload (single `--template` required — see §3.5/I1).
 - **Mismatch policy (user-locked): hard-fail by default, explicit override.**

@@ -8,7 +8,21 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- `export-wallet` now refuses `--language` (exit 64). Remove the option
+  and its value. The command works with public keys and uses no wordlist.
+
+- Use `--allow-coin-type-mismatch` and `--allow-search-time`. The older
+  `--accept-coin-type-mismatch` and `--accept-search-time` spellings still
+  work as hidden aliases. The search-time option remains ignored.
+
 - The installer installs `me` from mnemonic-engrave `v0.17.0` (was `v0.16.0`). The CLI manual's `mr` and `me` chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
+- The unsupported `--format coldcard-edge` combinations with `restore` and
+  `export-wallet --from-import-json` now exit 64 (usage) instead of 2.
+
+- `bundle` refuses a nested `sortedmulti_a` in a Taproot script, such as
+  `and_v(v:sortedmulti_a(1,@1,@2),older(144))`, at the policy type check
+  (exit 2). Keep the original descriptor for an existing wallet. Changing
+  the order or type of the keys can change the addresses.
 
 ## mnemonic-toolkit [0.114.0] — 2026-12-24
 
@@ -94,7 +108,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
     1. Read the old card with `mnemonic` 0.112.0 and write down its `descriptor:` and `first recv:` lines: `mnemonic restore --network <network> --md1 <string> --md1 <string> ...`, one `--md1` for each string of the card. A template card also needs your seed and your key's path: add `--from phrase=-`, `--origin "<path>"`, `--passphrase @env:<VAR>` if the wallet has a passphrase, and for a multisig template one `--cosigner @N=<string>` for each `mk1` string of every other key, a second key of your own included. Leave out `--account`. The path is the `origin_path:` line that `mnemonic inspect <string> <string> ...` prints for your own `mk1` card. Never leave it out: 0.112.0 does not use a path the card carries, and on a multisig template it takes the other keys' path for yours, so it can print another wallet with exit 0. Without your `mk1` card, `md decode <string> ...` with an `md` that reads the old card (0.24.0 or earlier) lists the paths it carries, if any; then check `first recv:` against an address your wallet shows before you go on. 0.112.0 refuses a `sh(wpkh)` (BIP-49) template card altogether: keep it, and check step 3 against an address your wallet shows. For a BIP-86 card that holds its key (what `bundle --template bip86` writes unless you gave `--md1-form template`), `restore` stops with `--md1 taproot tree has no script leaf`, in 0.112.0 and in this release: write down what `md address --network <network> <string> <string> ...` prints instead, with `md` 0.24.0 or earlier for the old card and with `md` 0.25.0 for the new card in step 3.
     2. Make the new card with this release from the wallet itself: run `bundle` again with your seeds, or with each cosigner's xpub, fingerprint and origin path as its `mk1` card states them (a bare template is not enough), and with every choice you made the first time: the same `--scheme` or `--descriptor`, `--threshold` and cosigner order, `--account`, `--multisig-path-family`, BIP-39 passphrase, and `--md1-form template` if the old card was a template card.
        For a template card, comparing the `md1` proves nothing: it holds no keys, so another passphrase gives the same `md1`. Keep the old `mk1` cards and compare the new `mk1` strings and the first address with them (except for the unspendable-key Taproot wallets below, whose `mk1` strings differ).
-    3. Check it twice. `verify-bundle` checks the new card only against what you just typed, so it passes a card made for another account or without your passphrase. Then `restore` the new card with this release, as in step 1, and compare `descriptor:` and `first recv:` with the lines you wrote down. If they differ, the new card is for another wallet: do not use it, and keep the old one.
+    3. Check it twice. For a multisig template card, give `verify-bundle` the owner seed with `--from` and the other keys with `--cosigner`. `verify-bundle` checks the new card only against what you just typed, so it passes a card made for another account or without your passphrase. Then `restore` the new card with this release, as in step 1, and compare `descriptor:` and `first recv:` with the lines you wrote down. If they differ, the new card is for another wallet: do not use it, and keep the old one.
   - **An older program and a new card.** `mnemonic` 0.112.0 refuses a new card with `unsupported version 0` or `got 0; accepted versions: 4, 8` (on a damaged new card its `repair` also says that no `md` release reads that version). The card itself is good: read it with this release.
   - **What stays.** `ms1`, `mk1` and `mt1` strings are still read. A word card made from an `mk1` card is still read; a word card made from an old `md1` card is refused.
 - **Breaking: Taproot wallets with an unspendable internal key get new ids.** For `tr-multi-a`, `tr-sortedmulti-a` and other `tr()` wallets whose internal key nobody can spend with, the descriptor and addresses are the same as before, but the `md1` card id, the `mk1` card id (so the new `mk1` strings differ) and the wallet-id of a template card are different. A wallet-id you wrote down beside an old template card does not match: `restore --expect-wallet-id` reports a mismatch. Record the new one when you make the new card. Your old `mk1` cards work with the new `md1` card.
@@ -119,7 +133,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Typed seeds are shown** (ruling 2026-12-09: a holder must see a seed they type). At a terminal every seed read from stdin (`--from <node>=-`, `--slot @N.<key>=-`, `--share -`, `--secret-stdin`, `--phrase-stdin`, `--ms1-stdin`, `--bundle-json -`, `--ms1 -`, and `-` on `inspect` and `repair`) keeps the terminal's echo on, and its prompt is now `Enter seed input; finish with EOF on a new line.` (was `Enter seed input (hidden); …`); `verify-bundle --ms1 -` shows the typed ms1 at `Enter ms1:`. Passphrase and password prompts, and `--passphrase-candidates-file -`, are unchanged (echo off).
 - **`-` reads stdin** (§6j J1) for `--message-file`, `--secret-file`, `--decrypt-password-file` (each an alias of its `--X-stdin`), `--descriptor-file`, `--bundle-json`, `--bsms-round1` (no longer deferred), `--passphrase-candidates-file`, `repair --in`, and `inspect`'s positional `-`. They used to open a file named `-` (exit 32) or refuse. A file named `-` is `./-`. A `-` counts as stdin in the one-stdin-per-invocation check.
 - **Secret channels and the seed-file write (secret rows).** `inspect --ms1 -` (and `--mk1 -`/`--md1 -` on `inspect` and `repair`) is read at a terminal with the seed-input prompt; on `restore` and `verify-nonce` an ms1 card typed as the `--from` value is reported as taken and the warning names `--from ms1=-` (or `--from ms1=@env:VAR`); a seed file's temporary file stays open through the replaced-file check, so a reused inode number cannot pass it; the manual's recipes no longer put a phrase, ms1 string or passphrase in shell history.
-- **The private-key advisory names an owner-only file (Daybreak DP1, MS-01).** Every command whose stdout carries private key material now prints `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')`. It used to suggest `'> file.txt'`, which under the usual umask 022 writes a file other accounts can read. `set -o noclobber` makes the shell refuse an existing file, which `umask 077` alone would leave at its old mode. `ms` prints the same line.
+- **The private-key advisory names an owner-only file (Daybreak DP1, MS-01).** Every command whose stdout carries private key material now prints `warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')`. It used to suggest `'> file.txt'`, which under the usual umask 022 writes a file other accounts can read. `set -o noclobber` makes the shell refuse an existing file, which `umask 077` alone would leave at its old mode. The corresponding advisory ships from ms-cli 0.25.0.
 - **`ms-shares split` and `combine` say the shares hold no passphrase (Daybreak G-2, the mirror of ms MS-10).** Both print, as their last stderr line in text and `--json` modes, `note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.`
 - **Seed buffers (Daybreak MS-05).** The toolkit no longer moves seed bytes out of `ms_codec::Payload` (ready for the wiping payload of ms-codec 0.11.0), and `verify-bundle`'s full-path parent-fingerprint check now wipes the decoded ms1 entropy after use. No output changes.
 - **`scripts/install.sh` installs `descriptor-mnemonic-md-cli-v0.24.0`, `mk-cli-v0.20.0` and `mnemonic-gui-v0.72.0`** (were 0.23.0, 0.19.0 and v0.71.0). The toolkit and ms pins are unchanged; `first_signed` is unchanged for all three (md 0.20.4, mk 0.14.0, gui 0.63.1), and the v0.72.0 GUI release has no musl GUI archive either. The GUI's pin changes are `descriptor-mnemonic-md-cli-v0.23.0` to `v0.24.0` and `mk-cli-v0.19.0` to `v0.20.0` (the tag's own `pinned-upstream.toml`; toolkit 0.111.0 and ms-cli 0.24.0 unchanged), so the installer installs exactly the GUI's pinned tags. The GUI manual re-pins to it, the manual's mk-cli install line, the quickstart install line and the Examples golden move with it, and the CI workflows' md-cli and mk-cli tags move to v0.24.0 and v0.20.0 (CI change).
@@ -291,6 +305,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Exit codes** are unchanged apart from the refusals above.
 
 ## mnemonic-toolkit [0.108.0] — 2026-11-30
+
+### Key origins and search output
+
+- The toolkit refuses slot origins it would otherwise drop or contradict (toolkit #4 and #5). `derive-child` refuses a non-master key where it requires a master.
+- When bundle chooses an unstated origin, check that path against the original wallet.
+- Default path search covers 161 candidates instead of 140 (eight account families over 20 accounts plus BIP-45 once). In `passphrase-of-xpub --json`, use `matched_candidate_line` to locate a match in the list. The JSON no longer returns `matched_passphrase`.
 
 ### Installer pins: md 0.22.1, ms 0.22.0, mk 0.18.0; md-codec 0.49.0
 
@@ -514,7 +534,7 @@ this entry supersedes them.
   with a BIP-32 error (exit 1) before. (bh-tk-mn7)
 - **`xpub-search path-of-xpub`, `passphrase-of-xpub`, `account-of-descriptor`**: an account window reaching 2^31
   (`--min-account` or `--max-account` ≥ 2147483648, or `--min-account + --number-of-accounts` > 2147483648) is refused
-  (exit 1). Before, it panicked (exit 101). (bh-tk-mn11)
+  (exit 1). Earlier builds could panic (101), abort on allocation (134), or report no match (4) for an empty window in path-of-xpub or passphrase-of-xpub. (bh-tk-mn11)
 - **`xpub-search`**: candidate paths are generated as the search runs, so a large valid window (up to
   `--max-account 2147483647`) searches instead of aborting on a memory allocation (exit 134). Printed counts and
   results are unchanged. (bh-tk-mn18)
@@ -563,7 +583,7 @@ this entry supersedes them.
 ### `--format bip388` refuses a policy BIP-388 calls invalid
 
 - **`export-wallet`, `restore`**: `--format bip388` now refuses (exit 1) a NUMS taproot internal key, which is a
-  literal key and not an `@N` placeholder. Before, `--template tr-*-multi-a --taproot-internal-key nums` and a
+  literal key and not an `@N` placeholder. Before, `--template tr-multi-a` or `--template tr-sortedmulti-a` with `--taproot-internal-key nums` and a
   NUMS `restore --md1` card emitted `tr(50929b74…,…)` at exit 0, and `--descriptor` refused with a text about the
   `/<0;1>/*` suffix. It also refuses a wallet that uses one public key more than once (before: duplicate
   `keys_info` entries at exit 0). It also refuses a

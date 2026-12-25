@@ -44,7 +44,7 @@ m-format constellation bundle, ordered by frequency.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Bitcoin Core returns "non-canonical descriptor" | Old Bitcoin Core version | Pass `--bitcoin-core-version 24` for Bitcoin Core 24, or upgrade. |
-| Sparrow or Specter rejects the file | Wrong format or unsupported policy | Use `--format sparrow` for supported single-sig and sorted multisig, or `--format specter --wallet-name <NAME>` for Specter. For unsorted multisig, use `--format bitcoin-core` with Bitcoin Core. Sparrow sorts the keys even on a descriptor import. |
+| Sparrow or Specter rejects the file | Wrong format or unsupported policy | Use `--format sparrow` for supported single-sig and supported sorted multisig (excludes `tr-sortedmulti-a` and bare P2SH sorted multisig), or `--format specter --wallet-name <NAME>` for Specter. For unsorted multisig, use `--format bitcoin-core` with Bitcoin Core. Sparrow sorts the keys even on a descriptor import. |
 | Address scan misses recent receives | `--range` too small | Pass a larger `--range`, or re-scan the chain via `bitcoin-cli rescanblockchain`. |
 
 ## BIP-85 derive-child
@@ -53,7 +53,7 @@ m-format constellation bundle, ordered by frequency.
 |---|---|---|
 | `application not in scope` for `rsa` / `rsa-gpg` | These are deferred to v0.9 (RUSTSEC-2023-0071) | Use a different application or wait for v0.9. |
 | `--length 0 invalid for application bip39` | `bip39` requires `--length 12`, `18`, or `24` | Use a valid word count. |
-| `--dice-sides required for application dice` | DICE app needs the side count | Pass `--dice-sides N` (2..=2^31-1). |
+| `--application dice requires --dice-sides <N> (number of sides; >=2)` | DICE app needs the side count | Pass `--dice-sides N` (2..=2^31-1). |
 
 ## When in doubt
 

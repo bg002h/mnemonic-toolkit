@@ -193,12 +193,14 @@ pub(crate) fn parse_entries(
                     .to_string(),
             ));
         }
-        let is_active = |e: &&Value| e.get("active").and_then(|a| a.as_bool()) == Some(true);
-        let chosen: Vec<Value> = if active_only && descriptors.iter().any(|e| is_active(&e)) {
-            descriptors.iter().filter(is_active).cloned().collect()
-        } else {
-            descriptors.clone()
-        };
+        let is_active = |e: &Value| e.get("active").and_then(|a| a.as_bool()) == Some(true);
+        let filter_active = active_only && descriptors.iter().any(is_active);
+        let (indices, chosen): (Vec<_>, Vec<_>) = descriptors
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !filter_active || is_active(e))
+            .map(|(i, e)| (i, e.clone()))
+            .unzip();
         let descriptors = &chosen;
 
         // SPEC §5.2 step 2.d: aggregate dropped-field names across all entries
@@ -207,11 +209,10 @@ pub(crate) fn parse_entries(
         // Phase 3 R0 M2 fold: join(", ") instead of {:?} Debug for clean
         // user-facing stderr (no brackets/double-quotes).
         let mut aggregate_dropped: Vec<&'static str> = Vec::new();
-        for entry in descriptors {
+        for (original, entry) in indices.iter().zip(descriptors) {
             let eobj = entry.as_object().ok_or_else(|| {
                 ToolkitError::ImportWalletParse(
-                    "import-wallet: bitcoin-core: parse error: descriptors[i] is not an object"
-                        .to_string(),
+                    format!("import-wallet: bitcoin-core: parse error: descriptors[{original}] is not an object"),
                 )
             })?;
             for f in ["timestamp", "next", "next_index"] {
@@ -244,8 +245,13 @@ pub(crate) fn parse_entries(
         // carries `Some(bool)` (computed inside `merge_receive_change_pairs`);
         // a pre-pass-merged entry carries `None`.
         let mut out: Vec<ParsedImport> = Vec::with_capacity(prepared.len());
-        for (i, p) in prepared.iter().enumerate() {
-            out.push(parse_entry(i, &p.value, wallet_name.clone(), p.internal)?);
+        for p in &prepared {
+            out.push(parse_entry(
+                indices[p.index],
+                &p.value,
+                wallet_name.clone(),
+                p.internal,
+            )?);
         }
         Ok(out)
     }
@@ -293,6 +299,7 @@ struct MergeCandidate {
 /// plus its explicit `internal` provenance (SPEC §5) — `Some(bool)` for a
 /// passthrough entry, `None` for a pre-pass-merged entry.
 struct PreparedEntry {
+    index: usize,
     value: Value,
     internal: Option<bool>,
 }
@@ -656,6 +663,7 @@ fn merge_receive_change_pairs(
         }
         if let Some(merged_value) = merged_values.remove(&idx) {
             out.push(PreparedEntry {
+                index: idx,
                 value: merged_value,
                 internal: None,
             });
@@ -666,6 +674,7 @@ fn merge_receive_change_pairs(
             None => None, // `parse_entry` raises "is not an object" downstream.
         };
         out.push(PreparedEntry {
+            index: idx,
             value: entry,
             internal,
         });

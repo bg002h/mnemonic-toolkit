@@ -531,7 +531,16 @@ pub fn inspect(argv: &[String]) -> Verdict {
         .iter()
         .skip(1)
         .any(|t| t == "-" || t.ends_with("=-") || (t.starts_with("--") && t.ends_with("-stdin")));
-    if stdin_taken || findings.len() > 1 {
+    let remedies_needing_stdin = findings
+        .iter()
+        .filter(|f| {
+            !f.channel.contains("@env:VAR")
+                || PASSPHRASE_CLASS.contains(&f.flag.as_str())
+                || f.channel.contains("=-")
+                || f.channel.contains(" - ")
+        })
+        .count();
+    if stdin_taken || remedies_needing_stdin > 1 {
         for f in findings.iter_mut() {
             if PASSPHRASE_CLASS.contains(&f.flag.as_str()) {
                 f.channel = format!(
@@ -697,7 +706,12 @@ fn shapeless(
     Some(Finding {
         flag: flag.to_string(),
         class: class_of_token(""),
-        channel: channel_for(flag, sub, None, argv)?,
+        channel: channel_for(
+            flag,
+            sub,
+            (flag == "--from" && value == "ms1").then_some("ms1="),
+            argv,
+        )?,
         position,
         through: None,
     })

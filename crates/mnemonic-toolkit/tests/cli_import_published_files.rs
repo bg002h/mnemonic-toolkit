@@ -530,7 +530,7 @@ fn sparrow_own_wallet_files_give_sparrows_wallet() {
 
     let (d, stderr) = descriptors(
         &published("sparrow/sparrow-single-wallet.json"),
-        &["--network", "mainnet", "--accept-coin-type-mismatch"],
+        &["--network", "mainnet", "--allow-coin-type-mismatch"],
     );
     assert!(d[0].starts_with("wpkh([0f056943/84'/1'/123']"), "{}", d[0]);
     assert_eq!(
@@ -676,7 +676,7 @@ fn sparrow_script_that_is_not_the_keystores_wallet_is_refused() {
             "mainnet",
             "--format",
             "sparrow",
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         let (code, stdout, stderr) = import(&file, &args);
         assert_eq!((code, stdout.as_str()), (2, ""), "{to}: {stderr}");
@@ -726,7 +726,7 @@ fn text_of_a_file_is_escaped_in_messages() {
             "mainnet",
             "--format",
             format,
-            "--accept-coin-type-mismatch",
+            "--allow-coin-type-mismatch",
         ];
         let (_, _, stderr) = import(&file, &args);
         assert!(!stderr.contains('\u{1b}'), "{at}: {stderr:?}");

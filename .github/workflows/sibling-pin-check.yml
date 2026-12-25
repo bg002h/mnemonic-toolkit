@@ -45,12 +45,11 @@ on:
         type: boolean
         default: false
 
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
+# Only superseded pushes to master share a group. Preserve ci/**, tags,
+# scheduled runs and manual dispatches even when they use the same ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
 jobs:
   sibling-pins-match-install-sh:
@@ -172,4 +171,14 @@ jobs:
         # docs/manual-gui/tests/cli-version-history.txt). Also lint phase 13
         # of manual-gui.yml; here because this workflow runs on EVERY push, so
         # an installer-only pin bump cannot skip it.
-        run: python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh
+        run: python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh --workflow .github/workflows/manual-gui.yml
+
+      - name: Prove that a stale continued md install fails the pin check
+        run: |
+          bad="$RUNNER_TEMP/stale-manual-gui.yml"
+          sed -E 's/--tag descriptor-mnemonic-md-cli-v[^ ]+/--tag descriptor-mnemonic-md-cli-v0.0.0/' .github/workflows/manual-gui.yml > "$bad"
+          if python3 docs/manual-gui/tests/check_cli_pins.py --manual-dir docs/manual-gui --install-sh scripts/install.sh --workflow "$bad" > "$bad.log" 2>&1; then
+            echo "unexpected success for the stale md install" >&2
+            exit 1
+          fi
+          grep -F 'md needs one install pinned' "$bad.log"

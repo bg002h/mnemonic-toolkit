@@ -417,7 +417,7 @@ fn testnet_cosigner_in_a_mainnet_wallet_stays_refused() {
     let mut args = s(&["bundle"]);
     args.extend(slot_args("wsh-sortedmulti", &[A0, BT]));
     args.extend(s(&[
-        "--accept-coin-type-mismatch",
+        "--allow-coin-type-mismatch",
         "--md1-form",
         "template",
         "--group-size",
@@ -518,4 +518,101 @@ fn verify_bundle_accepts_the_template_cards_with_paths() {
         assert_eq!(out.code, 0, "{}: {}{}", case.name, out.stdout, out.stderr);
         assert!(!cards.json.is_empty());
     }
+}
+
+#[test]
+fn restore_one_account_cannot_silently_use_both_declared_accounts() {
+    let cards = bundle(&CASE_A);
+    for only in ["0", "1"] {
+        let out = restore(
+            &CASE_A,
+            &cards,
+            &["--account", only, "--search-address", CASE_A.addr],
+        );
+        assert_ne!(out.code, 0, "{}", out.stdout);
+        assert!(!out.stdout.contains(CASE_A.addr));
+    }
+}
+
+#[test]
+fn second_cosigners_seed_card_is_found_on_both_verification_routes() {
+    // BIP39 English vector 2 ("legal winner ... yellow"), holder B7.
+    let ms1 = ms_codec::encode(
+        ms_codec::Tag::ENTR,
+        &ms_codec::Payload::Entr(vec![0x7f; 16]),
+    )
+    .unwrap();
+    let case = &CASE_C;
+    for template in [true, false] {
+        let cards = if template {
+            bundle(case)
+        } else {
+            let mut argv = s(&["bundle"]);
+            argv.extend(slot_args(case.scheme, case.keys));
+            argv.extend(s(&["--group-size", "0", "--no-engraving-card", "--json"]));
+            let out = mn(&argv);
+            assert_eq!(out.code, 0, "{}", out.stderr);
+            let j: Value = serde_json::from_str(&out.stdout).unwrap();
+            Cards {
+                md1: strings(&j["md1"]),
+                mk1: j["mk1"].as_array().unwrap().iter().map(strings).collect(),
+                json: out.stdout,
+            }
+        };
+        let mut args = s(&["verify-bundle", "--json", "--ms1", &ms1]);
+        if template {
+            args.extend(s(&[
+                "--network",
+                "mainnet",
+                "--scheme",
+                case.scheme,
+                "--threshold",
+                "2",
+                "--search-address",
+                case.addr,
+            ]));
+            args.extend(["--from".into(), format!("phrase={ABANDON}")]);
+            for chunk in &cards.mk1[1] {
+                args.extend(s(&["--cosigner", chunk]));
+            }
+        } else {
+            args.extend(slot_args(case.scheme, case.keys));
+        }
+        for chunk in &cards.md1 {
+            args.extend(s(&["--md1", chunk]));
+        }
+        for chunk in cards.mk1.concat() {
+            args.extend(s(&["--mk1", &chunk]));
+        }
+        let out = mn(&args);
+        assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+        let message = if template {
+            "holds the key of cosigner slot @1"
+        } else {
+            "holds a key of this wallet"
+        };
+        assert!(out.stdout.contains(message), "{}", out.stdout);
+    }
+}
+
+#[test]
+fn declared_master_is_not_evidence_from_a_bare_key() {
+    let mut args = s(&["restore", "--network", "mainnet", "--from"]);
+    args.push(format!("phrase={ABANDON}"));
+    args.extend(s(&[
+        "--md1",
+        "md1pq2tvyyy4qqxppsg2z7z883w6ptwrg3hcscnvmdt405dnw5",
+        "--origin",
+        "m/48'/0'/0'/2'",
+        "--cosigner",
+    ]));
+    args.push(format!("@1={}", B0.3));
+    let out = mn(&args);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(
+        out.stderr
+            .contains("master fingerprint for @1 was not checked"),
+        "{}",
+        out.stderr
+    );
 }

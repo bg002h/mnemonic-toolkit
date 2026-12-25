@@ -80,6 +80,12 @@ impl Out {
 
 fn run_with(args: &[&str], envs: &[(&str, &str)], stdin: Option<&str>) -> Out {
     let mut cmd = Command::cargo_bin("mnemonic").unwrap();
+    if args
+        .windows(2)
+        .any(|a| a == ["--number-of-accounts", "3000000"])
+    {
+        cmd.timeout(std::time::Duration::from_secs(30));
+    }
     cmd.arg("xpub-search").arg("address-of-seed").args(args);
     for (k, v) in envs {
         cmd.env(k, v);
@@ -495,6 +501,21 @@ fn m5_two_targets_sorted_exit_0() {
     let v = o.json();
     assert_eq!(v["result"], "match");
     assert_eq!(found(&v)["targets"].as_array().unwrap().len(), 2);
+    let text = run_az(&[
+        "--descriptor",
+        SORTED,
+        "--target-address",
+        M1,
+        "--target-address",
+        M1_IDX1,
+    ]);
+    assert!(
+        text.stdout.contains("multi orders differ")
+            && text.stdout.contains("index 0")
+            && text.stdout.contains("index 1"),
+        "{}",
+        text.stdout
+    );
     assert_eq!(check_printed(&v, &envs(), None), 1);
 }
 
@@ -531,6 +552,13 @@ fn m6_sorted_twin_matches_all_targets() {
         "the covering twin is listed first"
     );
     assert_eq!(v["wallets"][0]["targets"].as_array().unwrap().len(), 2);
+    for w in v["wallets"].as_array().unwrap() {
+        let differences = w["distinguishing"].as_array().unwrap();
+        assert!(!differences.is_empty());
+        assert!(differences
+            .iter()
+            .all(|d| d["alternative"] != 0 || d["index"].as_u64().unwrap() > 1));
+    }
 }
 
 #[test]
@@ -1274,6 +1302,43 @@ fn minted_xpubs(b: &Value) -> Vec<Xpub> {
     }
 }
 
+// Only opt in from the isolated Core differential job. These are
+// published fixtures. No wallet is created or imported into Core.
+fn core_target(desc: &str, index: u32, net: bitcoin::Network, target: &Value) {
+    if std::env::var_os("TK_PRINTED_CORE").is_none() {
+        return;
+    }
+    let (chain, port) = match net {
+        bitcoin::Network::Bitcoin => ("main", "BITCOIND_RPCPORT"),
+        bitcoin::Network::Testnet | bitcoin::Network::Signet => ("signet", "TK_SIGNET_PORT"),
+        _ => panic!("no offline Core oracle configured for {net}"),
+    };
+    let rpc = |args: &[&str]| -> Value {
+        let o = std::process::Command::new(std::env::var_os("BITCOINCLI_BIN").unwrap())
+            .arg(format!("-chain={chain}"))
+            .arg(format!(
+                "-datadir={}",
+                std::env::var("BITCOIND_DATADIR").unwrap()
+            ))
+            .arg(format!("-rpcport={}", std::env::var(port).unwrap()))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    let body = desc.split('#').next().unwrap();
+    let info = rpc(&["getdescriptorinfo", body]);
+    let checked = format!("{}#{}", body, info["checksum"].as_str().unwrap());
+    let result = if info["isrange"] == true {
+        rpc(&["deriveaddresses", &checked, &format!("[{index},{index}]")])
+    } else {
+        assert_eq!(index, 0);
+        rpc(&["deriveaddresses", &checked])
+    };
+    assert_eq!(result, serde_json::json!([target]));
+}
+
 /// SPEC §9 "The printed command, run" (review r1 I4): for every wallet that
 /// prints a `bundle` command (found and twin alike), run it and check, with
 /// rust-miniscript in the test, that the minted wallet (the descriptor
@@ -1305,6 +1370,7 @@ fn check_printed(v: &Value, envs: &[(&str, &str)], stdin: Option<&str>) -> usize
         for t in w["targets"].as_array().unwrap() {
             let alt = t["alternative"].as_u64().unwrap() as usize;
             let idx = t["index"].as_u64().unwrap() as u32;
+            core_target(&singles[alt].to_string(), idx, net, &t["address"]);
             let got = singles[alt]
                 .derive_at_index(idx)
                 .unwrap()
@@ -2102,8 +2168,7 @@ fn one_unplaced_mk1_cosigner_across_three_slots() {
 }
 
 /// JSON `result` and `reasons` for `match`, each reachable `unverified`
-/// reason and `no_match` (SPEC §6). `cap` needs more than 10,000 matches
-/// of one run and has no test (FOLLOWUP address-of-seed-cap-row).
+/// reason and `no_match` (SPEC §6). Unit test capped_search_reports_unverified_json covers `cap`.
 #[test]
 fn json_result_and_reasons_per_outcome() {
     let r = |o: Out| {
@@ -2673,4 +2738,54 @@ fn fold_i2_missing_descriptor_file_exits_32() {
     ]);
     assert_eq!(o.code, 32, "{}", o.stderr);
     assert!(o.stderr.contains("--descriptor-file:"), "{}", o.stderr);
+}
+
+#[test]
+fn xpub_preimage_refused() {
+    let plate = "ms10hashsqvg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyl0sajh7rfj2z";
+    let o = run_with(&["--ms1-stdin", "--target-address", S1], &[], Some(plate));
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(o.stdout.is_empty() && o.stderr.contains("preimage") && !o.stderr.contains(plate));
+}
+
+#[test]
+fn malformed_target_not_echoed() {
+    let bad = "mistaken-private-input";
+    let o = run_a(&["--target-address", bad]);
+    assert_eq!(o.code, 2);
+    assert!(o.stderr.contains("--target-address") && !o.stderr.contains(bad));
+}
+
+#[test]
+fn bare_slot_template_requires_a_wrapper() {
+    let o = run_az(&["--descriptor", "@0/<0;1>/*", "--target-address", M1]);
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(
+        !o.stderr.contains("xpub6") && o.stderr.contains("wrap it in wpkh"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn default_language_is_not_presented_as_an_explicit_operator_choice() {
+    let card = ms_codec::encode(
+        ms_codec::Tag::ENTR,
+        &ms_codec::Payload::Mnem {
+            language: 1,
+            entropy: vec![0; 16],
+        },
+    )
+    .unwrap();
+    let o = run_with(
+        &["--from", "ms1=-", "--target-address", S1],
+        &[],
+        Some(&card),
+    );
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(
+        !o.stderr.contains("was supplied") && o.stderr.contains("--language japanese"),
+        "{}",
+        o.stderr
+    );
 }

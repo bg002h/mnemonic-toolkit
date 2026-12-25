@@ -340,3 +340,32 @@ fn electrum_malformed_json_exits_parse_error() {
         "expected electrum parse-error citing invalid JSON; got: {stderr}"
     );
 }
+
+#[test]
+fn electrum_keeps_digits_in_the_wallet_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("test.json");
+    let mut fixture: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(fixture_path("electrum-multisig-2of3-wsh.json")).unwrap(),
+    )
+    .unwrap();
+    for (name, want) in [
+        ("Vault2", "Vault2"),
+        ("Vault2-1", "Vault2"),
+        ("Vault-", "Vault-"),
+        ("Vault-4-2", "Vault-4"),
+    ] {
+        fixture["x1/"]["label"] = name.into();
+        std::fs::write(&p, fixture.to_string()).unwrap();
+        let out = run_import(&[
+            "--blob",
+            p.to_str().unwrap(),
+            "--format",
+            "electrum",
+            "--json",
+        ])
+        .success();
+        let value: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        assert_eq!(value[0]["electrum_source_metadata"]["wallet_name"], want);
+    }
+}

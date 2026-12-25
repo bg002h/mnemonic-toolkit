@@ -195,6 +195,10 @@ name = "bitcoind_addr_import"
 path = "tests/bitcoind_addr_import.rs"
 
 [[test]]
+name = "mlock_refcount"
+path = "tests/mlock_refcount.rs"
+
+[[test]]
 name = "mlock_g6_invariant"
 path = "tests/mlock_g6_invariant.rs"
 

@@ -486,7 +486,7 @@ pub(super) fn parse_text(
         }
     };
 
-    if cosigners_raw.len() as u8 != policy.n {
+    if cosigners_raw.len() != usize::from(policy.n) {
         return Err(ToolkitError::ImportWalletParse(format!(
             "import-wallet: coldcard-multisig: parse error: Policy declared {n} cosigners \
              but {found} cosigner entries were parsed",
@@ -1716,6 +1716,16 @@ Derivation: m/48'/0'/0'/2'\n\
 
     /// SPEC §11.4 refusal: Policy mismatch (N declared 3 but 2 cosigners
     /// listed).
+    #[test]
+    fn policy_count_does_not_wrap() {
+        let blob = format!(
+            "Name: T\nPolicy: 2 of 3\nDerivation: m/48'/0'/0'/2'\nFormat: P2WSH\n\n{}",
+            format!("{FP_A}: {XPUB_A}\n").repeat(259)
+        );
+        let err = parse_text(blob.as_bytes(), &mut Vec::new()).unwrap_err();
+        assert!(format!("{err:?}").contains("Policy declared 3 cosigners but 259 cosigner entries"));
+    }
+
     #[test]
     fn parse_policy_n_mismatch_errors() {
         let blob = format!(

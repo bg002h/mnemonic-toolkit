@@ -114,3 +114,13 @@ fn the_override_admits_a_shapeless_value() {
         "{stderr}"
     );
 }
+
+#[test]
+fn positional_phrase_does_not_reappear_in_clap_errors() {
+    let (stdout, stderr, code) = run(&["convert", PHRASE]);
+    assert_eq!(code, 64);
+    assert!(stderr.contains("unexpected argument 2"));
+    for stream in [stdout, stderr] {
+        assert!(!stream.contains("abandon"));
+    }
+}

@@ -301,14 +301,30 @@ fn expect_wallet_id_wrong_refuses_loudly() {
 }
 
 #[test]
-fn expect_wallet_id_short_prefix_advises() {
-    // 1-byte prefix matching the real id → passes but advises.
-    let full = bundle_wallet_id_prefix("bip84", PHRASE_A, "0");
-    let one_byte = &full[..2]; // first byte hex
-    let assert = restore_with_expect("bip84", PHRASE_A, "0", one_byte).success();
-    let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
-    assert!(
-        stderr.contains("advisory") && stderr.contains("byte"),
-        "short prefix must emit the ≥4-byte advisory: {stderr}"
-    );
+fn expect_wallet_id_short_prefix_refuses_before_comparison() {
+    for prefix in ["00", "0000", "000000"] {
+        let a = restore_with_expect("bip84", PHRASE_A, "0", prefix)
+            .failure()
+            .code(8);
+        assert!(a.get_output().stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&a.get_output().stderr);
+        assert!(stderr.contains("at least 4 bytes"), "{stderr}");
+        assert!(!stderr.contains("verified"));
+    }
+}
+
+#[test]
+fn restore_wallet_id_refusal_boundary() {
+    // Three bytes cannot authenticate even a single candidate. Four can
+    // reach the comparison, but the deliberately unrelated value must fail.
+    for (prefix, code, text) in [
+        ("deadbe", 8, "at least 4 bytes"),
+        ("deadbeef", 1, "MISMATCH"),
+    ] {
+        let r = restore_with_expect("bip84", PHRASE_A, "0", prefix).code(code);
+        let err = String::from_utf8_lossy(&r.get_output().stderr);
+        assert!(err.contains(text), "{err}");
+        assert!(!err.contains("advisory: --expect-wallet-id prefix is only"));
+        assert!(r.get_output().stdout.is_empty());
+    }
 }

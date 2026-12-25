@@ -95,8 +95,8 @@ pub struct MsSharesCombineArgs {
     /// A codex32 K-of-N share string. Repeating; supply at least K. At most
     /// ONE may be `-` (stdin).
     ///
-    /// An inline share on argv is REFUSED (argv is public) unless the global
-    /// `--allow-argv-secret` is given. Use `--share -` (stdin, ONE share) and
+    /// An inline share is used with a warning because argv is public.
+    /// Use `--share -` (stdin, ONE share) and
     /// `--share @env:VAR` for each further share.
     #[arg(
         long = "share",
@@ -565,4 +565,15 @@ struct CombineJson<'a> {
     phrase: Option<&'a str>,
     entropy_hex: Option<&'a str>,
     ms1: Option<&'a str>,
+}
+
+#[test]
+fn manual_ms_shares_passphrase_note() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/manual/src/40-cli-reference/41-mnemonic.md");
+    let manual = std::fs::read_to_string(path).unwrap();
+    assert!(manual.contains(&format!(
+        "The last stderr line of both, in text and `--json` modes, is\n`{PASSPHRASE_NOTE}`"
+    )));
+    assert!(manual.contains("Both `split` and `combine` emit private key material on stdout"));
 }

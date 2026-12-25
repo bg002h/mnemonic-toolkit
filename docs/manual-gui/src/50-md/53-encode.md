@@ -47,8 +47,7 @@ range minimum, `0`) for an explicit value.
 
 **Cosmetic only — non-load-bearing.** Intake strips separators, so
 a grouped card and an unbroken card both re-ingest identically on
-[`md decode`](#md-decode), `md repair`, and every
-other md-tab consumer. `--json` output always stays unbroken
+[`md decode`](#md-decode) and [`mnemonic repair`](#mnemonic-repair). `--json` output always stays unbroken
 regardless of this setting.
 
 The same display-grouping pair (`--group-size` + `--separator`)

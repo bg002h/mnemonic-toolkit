@@ -855,3 +855,32 @@ fn ms_cli_reader_emulation_accepts_the_file() {
         assert_eq!(m.word_count(), 12);
     }
 }
+
+#[test]
+fn f579_explicit_english_survives_wallet_paths() {
+    for args in [
+        &["bundle", "--scheme", "bip84", "--slot", "@0.phrase=-"][..],
+        &["restore", "--scheme", "bip84", "--from", "phrase=-"],
+        &[
+            "addresses",
+            "--address-type",
+            "p2wpkh",
+            "--from",
+            "phrase=-",
+        ],
+    ] {
+        let mut args = args.to_vec();
+        args.extend(["--network", "mainnet", "--language", "english"]);
+        let out = run(&args, Some(AMBIGUOUS));
+        assert_eq!(out.code, 0, "{}: {}", args[0], out.stderr);
+        assert!(!out.stdout.trim().is_empty());
+    }
+}
+
+#[test]
+fn f579_compact_seedqr_respects_the_english_wordlist() {
+    assert_eq!(
+        mnemonic_toolkit::seedqr::encode_compact(AMBIGUOUS).unwrap(),
+        AMBIGUOUS_ENTROPY
+    );
+}

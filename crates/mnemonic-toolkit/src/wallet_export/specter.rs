@@ -87,8 +87,11 @@ pub(crate) fn emit_specter_wallet_json(inputs: &EmitInputs) -> Result<String, To
 /// The wallet's receive descriptor and the number of its keys. Refuses a wallet
 /// that Specter would not read, or would read with other change addresses.
 fn receive_descriptor(canonical: &str) -> Result<(String, usize), ToolkitError> {
-    let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical)
-        .map_err(|e| ToolkitError::DescriptorParse(format!("--descriptor parse: {e}")))?;
+    let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical).map_err(|_| {
+        ToolkitError::DescriptorParse(
+            "--descriptor parse: invalid descriptor (input withheld)".into(),
+        )
+    })?;
     let keys: Vec<Option<String>> = parsed
         .iter_pk()
         .map(|k| extract_key_suffix(&k.to_string()))

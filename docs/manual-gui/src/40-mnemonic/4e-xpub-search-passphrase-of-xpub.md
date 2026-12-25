@@ -261,7 +261,7 @@ passphrase:
 ```{.text include="4e-xpub-search-passphrase-advisory.out" lines="1-3"}
 match: m/84'/0'/0'  (template=bip84, account=0)
 target-xpub: xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V
-searched: 140 candidate paths
+searched: 161 candidate paths
 ```
 
 If the `--target-xpub` was supplied under a non-`xpub` SLIP-0132

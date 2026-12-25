@@ -33,23 +33,23 @@ fn mainnet_cards() -> Vec<String> {
     c
 }
 
-const S_SIGNET_NOFLAG: &str = "error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
+const S_SIGNET_NOFLAG: &str = "error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
 
 #[test]
 fn nr2_restore_md1_coin_type_against_run_refused() {
     // R2.1
     assert_refused(&restore("m_signet.txt", &[]), &[S_SIGNET_NOFLAG]);
     // R2.2
-    assert_refused(&restore("m_signet.txt", &["--network", "mainnet"]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+    assert_refused(&restore("m_signet.txt", &["--network", "mainnet"]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
     let o = restore(
         "m_signet.txt",
-        &["--network", "mainnet", "--accept-coin-type-mismatch"],
+        &["--network", "mainnet", "--allow-coin-type-mismatch"],
     );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("bc1qvqnan"), "{}", out(&o));
-    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
+    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
     // R2.3
-    assert_refused(&restore("m_mainnet.txt", &["--network", "testnet"]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/0h/0h and m/87h/0h/0h are mainnet paths (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time."]);
+    assert_refused(&restore("m_mainnet.txt", &["--network", "testnet"]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/0h/0h and m/87h/0h/0h are mainnet paths (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --allow-coin-type-mismatch: the output is then for testnet and this warning is printed every time."]);
     // R2.9: a seed typed now does not exempt the md1's coin types.
     let from = format!("phrase={P}");
     assert_refused(
@@ -68,7 +68,7 @@ fn nr2_restore_md1_cosigner_version_refused_flag_ignored() {
         &restore_cos(
             "m_signet.txt",
             signet_cards(),
-            &["--accept-coin-type-mismatch"],
+            &["--allow-coin-type-mismatch"],
         ),
         &[h1],
     );
@@ -87,11 +87,11 @@ fn nr2_restore_md1_cosigner_version_refused_flag_ignored() {
         "--cosigner".to_string(),
         format!("@1={}", xl[1]),
     ];
-    assert_refused(&restore_cos("m_signet.txt", xcos.clone(), &[]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but --cosigner @0's and @1's xpubs are mainnet keys (xpub). Nothing was written. If the path is a mistake, make the md1 card again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
-    let o = restore_cos("m_signet.txt", xcos, &["--accept-coin-type-mismatch"]);
+    assert_refused(&restore_cos("m_signet.txt", xcos.clone(), &[]), &["error: network mismatch (coin type): keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths (coin type 1h), but --cosigner @0's and @1's xpubs are mainnet keys (xpub). Nothing was written. If the path is a mistake, make the md1 card again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+    let o = restore_cos("m_signet.txt", xcos, &["--allow-coin-type-mismatch"]);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("cross-checked"), "{}", out(&o));
-    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
+    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: keys @0 and @1's paths m/87h/1h/0h and m/87h/1h/0h are test-network paths; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
 }
 
 #[test]

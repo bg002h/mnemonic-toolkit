@@ -196,7 +196,7 @@ pub struct BundleArgs {
     pub import_json_index: Option<usize>,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 
     /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
@@ -670,6 +670,21 @@ fn bundle_run_unified<W: Write, E: Write>(
             .unwrap_or(false);
         if empty {
             let i = s.index;
+            if slots.iter().any(|other| {
+                other.index == i
+                    && matches!(
+                        other.subkey,
+                        SlotSubkey::Phrase
+                            | SlotSubkey::Seedqr
+                            | SlotSubkey::Ms1
+                            | SlotSubkey::Entropy
+                    )
+            }) {
+                return Err(ToolkitError::SlotInputViolation {
+                    kind: "conflict",
+                    message: format!("slot @{i}: remove `@{i}.path=m` beside a seed. In --scheme mode choose the account with --account and, for multisig, the path family with --multisig-path-family."),
+                });
+            }
             return Err(ToolkitError::SlotInputViolation {
                 kind: "conflict",
                 message: format!(
@@ -2113,7 +2128,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // canonical card cannot record that (an empty origin on the wire means the
     // shape's canonical origin), and filling the canonical origin would rewrite
     // what the operator typed. Refuse, exactly as `--slot @N.path=m` is refused.
-    if !is_non_canonical {
+    {
         use md_codec::origin_path::PathDeclPaths as P;
         for (i, fp) in resolved_placeholders.fingerprint_annos.iter().enumerate() {
             let Some(fp) = fp else { continue };
@@ -2125,6 +2140,14 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                 .iter()
                 .any(|s| s.index as usize == i && s.subkey == crate::slot_input::SlotSubkey::Path);
             if path_empty && !slot_path {
+                if is_non_canonical {
+                    return Err(ToolkitError::SlotInputViolation {
+                        kind: "conflict",
+                        message: format!(
+                            "slot @{i}: [{fp}]@{i} names a master key. Give the actual origin path explicitly instead of relying on a default."
+                        ),
+                    });
+                }
                 // A one-key BIP-48 shape has no canonical fill to fall back
                 // on (rulings2-r1 I-1), so do not advise dropping the brackets.
                 let drop_hint = if canonical_fill_is_bip48(&canonicity_probe.tree)
@@ -2244,7 +2267,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                 zeroize::Zeroizing::new(args.passphrase.clone().unwrap_or_default());
             let mnemonic =
                 Bip39Mnemonic::parse_in(language.into(), phrase).map_err(ToolkitError::Bip39)?;
-            let entropy = zeroize::Zeroizing::new(mnemonic.to_entropy());
+            let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
             let seed = crate::derive_slot::derive_master_seed(&mnemonic, &passphrase);
             let master = BipXpriv::new_master(args.network.network_kind(), &seed[..])
                 .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
@@ -2593,6 +2616,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                     && matches!(default_family, crate::template::DefaultOriginFamily::Bip87),
             },
             args.descriptor_file.is_some(),
+            args.md1_form.is_template(),
         )?
     } else if !bound_paths.canonical_filled.is_empty() {
         let filled = &bound_paths.canonical_filled;
@@ -2607,6 +2631,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             &origin_to_derivation_path(&op)?,
             ChosenWhy::Canonical,
             args.descriptor_file.is_some(),
+            args.md1_form.is_template(),
         )?
     } else {
         false
@@ -2919,7 +2944,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
                 crate::friendly::bip39_why(&e)
             ))
         })?;
-        let entropy = Zeroizing::new(mnemonic.to_entropy());
+        let entropy = crate::derive_slot::entropy_in_language(&mnemonic, language.into());
         let passphrase: Zeroizing<String> =
             Zeroizing::new(args.passphrase.clone().unwrap_or_default());
         let seed = crate::derive_slot::derive_master_seed(&mnemonic, &passphrase);
@@ -3622,6 +3647,7 @@ fn emit_chosen_origin_warning<E: Write>(
     path: &DerivationPath,
     why: ChosenWhy,
     from_file: bool,
+    template: bool,
 ) -> Result<bool, ToolkitError> {
     if chosen.is_empty() {
         return Ok(false);
@@ -3634,18 +3660,23 @@ fn emit_chosen_origin_warning<E: Write>(
         .join(",");
     let verify = "Verify that your wallet keeps these keys there (compare the first address \
                   with it) before trusting the cards.";
+    let record = if template {
+        "each corresponding mk1 records it"
+    } else {
+        "the cards record it"
+    };
     let bare_sh = matches!(why, ChosenWhy::Family { bare_sh: true, .. });
     let line = match &why {
         ChosenWhy::Canonical => format!(
             "warning: no origin was given for {idx_list}; the toolkit chose m/{path} (this \
-             descriptor shape's canonical origin) and the cards record it. {verify}"
+             descriptor shape's canonical origin) and {record}. {verify}"
         ),
         ChosenWhy::Family {
             family,
             bare_sh: true,
         } => format!(
             "warning: no origin was given for {idx_list} in a legacy P2SH descriptor (sh(...)); \
-             the toolkit chose m/{path} ({}) and the cards record it. BIP-48 assigns no path \
+             the toolkit chose m/{path} ({}) and {record}. BIP-48 assigns no path \
              to this script type, and other wallets place legacy P2SH multisig keys elsewhere \
              (for example m/45', m/45'/0, m/45'/0'/0'). {verify} For a second wallet from the \
              same seed, use a different --account.",
@@ -3654,7 +3685,7 @@ fn emit_chosen_origin_warning<E: Write>(
         ChosenWhy::Family { family, .. } => {
             let mut l = format!(
                 "warning: no origin was given for {idx_list}; the toolkit chose m/{path} ({}) \
-                 and the cards record it. {verify}",
+                 and {record}. {verify}",
                 family.label()
             );
             // Review r2 M5: m/87'/c'/a' is also the default of the multisig
@@ -3684,7 +3715,8 @@ fn emit_chosen_origin_warning<E: Write>(
         &mut redacted,
     )?;
 
-    if bare_sh && chosen.iter().any(|c| c.seed) {
+    let show_alternative = bare_sh && chosen.iter().any(|c| c.seed);
+    if show_alternative {
         // A seed slot's key moves with its path; an xpub slot's does not, so
         // it keeps the path it was minted at.
         let m45: DerivationPath =
@@ -3701,6 +3733,12 @@ fn emit_chosen_origin_warning<E: Write>(
             &forms,
             &mut redacted,
         )?;
+    }
+    writeln!(stderr, "note: the example above uses POSIX shell quoting.").map_err(w)?;
+    if redacted {
+        writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
+    }
+    if show_alternative {
         // Review r2 M3: m/45' has no coin or account level, and verify-bundle
         // rebuilds the card from the same slot set.
         writeln!(
@@ -3709,9 +3747,6 @@ fn emit_chosen_origin_warning<E: Write>(
              same keys); pass the same m/45' origins to verify-bundle."
         )
         .map_err(w)?;
-    }
-    if redacted {
-        writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
     }
     Ok(true)
 }
@@ -3759,6 +3794,7 @@ fn emit_template_family_warning<E: Write>(
     );
     writeln!(stderr, "warning: to state this choice explicitly, run:").map_err(w)?;
     writeln!(stderr, "  {cmd}").map_err(w)?;
+    writeln!(stderr, "note: the example above uses POSIX shell quoting.").map_err(w)?;
     if redacted {
         writeln!(stderr, "{REDACTED_NOTE}").map_err(w)?;
     }

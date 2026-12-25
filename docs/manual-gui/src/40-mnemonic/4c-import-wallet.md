@@ -264,7 +264,7 @@ The GUI renders this as a Path widget with `repeating: true` and
 `stdio_sentinel: true`. The token is BIP-129 key material; treat it as
 secret-class operationally. When using `--bsms-encryption-token -` at a
 command-line terminal, wait for the hidden-input prompt. If it warns that
-typing will be visible, cancel before entering the token. Otherwise enter
+typing will be visible, cancel before entering the token. Retry on a private offline terminal with hidden input. Otherwise enter
 the token, press Enter and signal EOF.
 
 ## `--bsms-round1` {#mnemonic-import-wallet-bsms-round1}

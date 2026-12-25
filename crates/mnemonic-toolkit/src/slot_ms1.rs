@@ -64,8 +64,8 @@ pub fn resolve_ms1_slot(
                         kind: "language-conflict",
                         message: format!(
                             "slot @{slot_index}.ms1= carries wordlist language {wire_lang:?} \
-                             but --language {flag_lang:?} was supplied; omit --language or \
-                             set it to {wire_lang:?}"
+                             but the active language is {flag_lang:?}. Check the original language and use --language {}",
+                            crate::language::wire_code_to_cli(*wire).map(|lang| lang.human_name()).unwrap_or("with the card's language")
                         ),
                     });
                 }

@@ -191,12 +191,30 @@ fn j_c1_options_name_the_family_and_threshold() {
             "--network testnet, --scheme wsh-sortedmulti, --account 0, --multisig-path-family bip48, --threshold 2"
         )
     );
+    let mut explicit = shape.to_vec();
+    explicit.extend(["--multisig-path-family", "bip48"]);
+    let file = bundle_file(&dir, &explicit);
+    let mut args = vec![
+        "verify-bundle",
+        "--network",
+        "testnet",
+        "--bundle-json",
+        &file,
+    ];
+    args.extend(shape);
+    let o = run(&args);
+    assert_eq!(o.rc, 1, "{}", o.stderr);
+    assert!(
+        last(&o.stderr).contains("--multisig-path-family bip87"),
+        "{}",
+        o.stderr
+    );
 }
 
-/// A scheme run does not read `--own-account-max`: the note names the account
-/// the cards were compared with, and following it passes.
+/// A scheme run must refuse a search range it cannot use. An explicit
+/// account still verifies the bundle.
 #[test]
-fn j_c1_own_account_max_note_names_the_account_used() {
+fn j_c1_scheme_refuses_unused_search_and_takes_exact_account() {
     let dir = tempfile::tempdir().unwrap();
     let slot = format!("@0.phrase={P}");
     let wallet = ["--scheme", "bip84", "--slot", &slot];
@@ -209,11 +227,9 @@ fn j_c1_own_account_max_note_names_the_account_used() {
     let mut wrong = args.clone();
     wrong.extend(["--own-account-max", "3"]);
     let o = run(&wrong);
-    assert_eq!(o.rc, 1, "{}{}", o.stdout, o.stderr);
-    assert_eq!(
-        last(&o.stderr),
-        options_note("--network testnet, --scheme bip84, --account 0")
-    );
+    assert_eq!(o.rc, 64, "{}{}", o.stdout, o.stderr);
+    assert!(o.stdout.is_empty());
+    assert!(o.stderr.contains("--own-account-max") && o.stderr.contains("--account"));
     args.extend(["--account", "1"]);
     let o = run(&args);
     assert_eq!(o.rc, 0, "{}{}", o.stdout, o.stderr);
@@ -336,7 +352,7 @@ fn j_i8_bundle_import_json_slot_phrase_counts_from_1() {
 
 fn unknown_word(n: usize) -> String {
     format!(
-        "unknown BIP-39 word: word number {n} is not in the selected wordlist (counted from 1; did you pick the right --language?)"
+        "unknown BIP-39 word: word number {n} is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)"
     )
 }
 

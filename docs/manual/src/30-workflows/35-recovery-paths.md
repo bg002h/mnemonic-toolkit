@@ -86,7 +86,7 @@ from the card alone:
 mnemonic restore --md1 <card-chunk> [--md1 <card-chunk> …]
 ```
 
-Add `--from <your seed>` to prove which cosigner is yours, and/or
+Add `--from phrase=-` to prove which cosigner is yours, and/or
 `--cosigner @N=<mk1|xpub>` to cross-check another cosigner's key; only the
 positions you supply are marked verified (the verdict stays `PARTIAL`
 otherwise). `wsh` / `sh(wsh)` and taproot NUMS multisig (`tr-multi-a` /
@@ -105,7 +105,7 @@ mnemonic convert \
     --to ms1
 ```
 
-The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
 Re-stamp.
 
@@ -120,7 +120,7 @@ mnemonic bundle \
     --slot @0.phrase=-
 ```
 
-The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
+The command asks for the phrase (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
 The `mk1` and `md1` emitted should match the originals (cross-check
 with `verify-bundle` before discarding the originals); re-stamp the

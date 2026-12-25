@@ -72,7 +72,7 @@ pub struct AddressesArgs {
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
 
-    /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
+    /// BIP-39 wordlist for `phrase=` (default English). `seedqr=` requires English.
     #[arg(long, value_enum)]
     pub language: Option<CliLanguage>,
 
@@ -162,6 +162,9 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Final review M2 (spec R2): the settings are judged before any input is
     // read, so a bad one is 64 whatever the input is.
     let indices = resolve_indices(args.count, args.range.as_deref())?;
+    if from.node == NodeType::Seedqr && args.language.unwrap_or_default() != CliLanguage::English {
+        return Err(usage("seedqr= requires --language english"));
+    }
     if from.node == NodeType::Xpub {
         if args.account != 0 {
             return Err(usage(
@@ -245,21 +248,27 @@ pub fn run<R: Read, W: Write, E: Write>(
             let network = args.network.unwrap_or(CliNetwork::Mainnet);
             // I1: scrub the intermediate entropy (master secret) on drop, matching
             // convert's `Zeroizing<Vec<u8>>` convention (convert.rs:1147).
-            let entropy: zeroize::Zeroizing<Vec<u8>> = zeroize::Zeroizing::new(match from.node {
-                NodeType::Phrase => Mnemonic::parse_in(language.into(), &*from_value)
-                    .map_err(ToolkitError::Bip39)?
-                    .to_entropy(),
-                NodeType::Entropy => hex::decode(from_value.trim())
-                    .map_err(|e| bad(format!("--from entropy= hex-decode: {e}")))?,
+            let entropy: zeroize::Zeroizing<Vec<u8>> = match from.node {
+                NodeType::Phrase => crate::derive_slot::entropy_in_language(
+                    &Mnemonic::parse_in(language.into(), &*from_value)
+                        .map_err(ToolkitError::Bip39)?,
+                    language.into(),
+                ),
+                NodeType::Entropy => zeroize::Zeroizing::new(
+                    hex::decode(from_value.trim())
+                        .map_err(|e| bad(format!("--from entropy= hex-decode: {e}")))?,
+                ),
                 NodeType::Seedqr => {
                     let phrase = mnemonic_toolkit::seedqr::decode(&from_value)
                         .map_err(|e| crate::cmd::seedqr::map_seedqr_error(e, "addresses"))?;
-                    Mnemonic::parse_in(language.into(), &phrase)
-                        .map_err(ToolkitError::Bip39)?
-                        .to_entropy()
+                    crate::derive_slot::entropy_in_language(
+                        &Mnemonic::parse_in(language.into(), &phrase)
+                            .map_err(ToolkitError::Bip39)?,
+                        language.into(),
+                    )
                 }
                 _ => unreachable!(),
-            });
+            };
             let acct = derive_bip32_from_entropy(
                 &entropy,
                 &passphrase,
@@ -330,10 +339,31 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     let secp = Secp256k1::verification_only();
 
-    // (chain, index, address), chain-major (receive before change).
-    let mut rows: Vec<(u32, u32, String)> = Vec::new();
+    // Keep memory independent of the number of public addresses.
+    // Serialize only the fixed envelope up front to preserve field order.
+    let envelope = if args.json {
+        let mut value = json!({"schema_version":"1","source":source_label(from.node),
+            "address_type":args.address_type.as_str(),"network":network.human_name(),"addresses":[]});
+        if let Some(account) = account_field {
+            value["account"] = json!(account);
+        }
+        let text = serde_json::to_string(&value)
+            .map_err(|e| internal(format!("json serialization: {e}")))?;
+        let (prefix, suffix) = text
+            .split_once("[]")
+            .ok_or_else(|| internal("missing address array"))?;
+        write!(stdout, "{prefix}[").map_err(ToolkitError::Io)?;
+        Some(suffix.to_owned())
+    } else {
+        None
+    };
+    let mut first = true;
     for &chain in args.chain.chains() {
-        for &index in &indices {
+        if !args.json && matches!(args.chain, ChainSel::Both) && !indices.is_empty() {
+            let label = if chain == 0 { "receive" } else { "change" };
+            writeln!(stdout, "{label} (m/{chain}/i):").map_err(ToolkitError::Io)?;
+        }
+        for index in indices.clone() {
             let leaf = ChildNumber::from_normal_idx(index).map_err(|_| {
                 bad(format!(
                     "index {index} out of BIP-32 normal range (0..2147483647)"
@@ -344,25 +374,19 @@ pub fn run<R: Read, W: Write, E: Write>(
             let child = account_xpub
                 .derive_pub(&secp, &dp)
                 .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
-            rows.push((
-                chain,
-                index,
-                render_address_from_xpub(&secp, &child, args.address_type, network),
-            ));
+            let address = render_address_from_xpub(&secp, &child, args.address_type, network);
+            if args.json {
+                let comma = if first { "" } else { "," };
+                let item = json!({"chain":chain,"index":index,"address":address});
+                write!(stdout, "{comma}{item}").map_err(ToolkitError::Io)?;
+                first = false;
+            } else {
+                writeln!(stdout, "  {index}  {address}").map_err(ToolkitError::Io)?;
+            }
         }
     }
-
-    if args.json {
-        emit_json(
-            stdout,
-            from.node,
-            args.address_type,
-            network,
-            account_field,
-            &rows,
-        )?;
-    } else {
-        emit_text(stdout, args.chain, &rows)?;
+    if let Some(suffix) = envelope {
+        writeln!(stdout, "]{suffix}").map_err(ToolkitError::Io)?;
     }
     crate::secret_advisory::emit_output_class_advisory(
         crate::secret_advisory::OutputClass::WatchOnly,
@@ -373,7 +397,10 @@ pub fn run<R: Read, W: Write, E: Write>(
 
 /// `--count N` → `0..N`; `--range A,B` → `A..=B`; neither → `0..10`. Validates
 /// the BIP-32 normal-index ceiling (`< 2^31`) BEFORE allocating.
-fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>, ToolkitError> {
+fn resolve_indices(
+    count: Option<u32>,
+    range: Option<&str>,
+) -> Result<std::ops::Range<u32>, ToolkitError> {
     const MAX_PLUS1: u32 = 1u32 << 31; // valid normal indices 0..=2^31-1
     match (count, range) {
         (Some(_), Some(_)) => unreachable!("clap conflicts_with"),
@@ -383,7 +410,7 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>, 
                     "--count {c} exceeds the BIP-32 normal-index ceiling (max 2147483648)"
                 )));
             }
-            Ok((0..c).collect())
+            Ok(0..c)
         }
         (None, Some(r)) => {
             let (a, b) = r
@@ -405,9 +432,9 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>, 
                     "--range end {b} exceeds the BIP-32 normal-index ceiling (2147483647)"
                 )));
             }
-            Ok((a..=b).collect())
+            Ok(a..b + 1)
         }
-        (None, None) => Ok((0..10).collect()),
+        (None, None) => Ok(0..10),
     }
 }
 
@@ -424,61 +451,23 @@ fn source_label(node: NodeType) -> &'static str {
     }
 }
 
-fn emit_text<W: Write>(
-    stdout: &mut W,
-    chain: ChainSel,
-    rows: &[(u32, u32, String)],
-) -> Result<(), ToolkitError> {
-    let grouped = matches!(chain, ChainSel::Both);
-    let mut cur_chain: Option<u32> = None;
-    for (c, idx, addr) in rows {
-        if grouped && cur_chain != Some(*c) {
-            let label = if *c == 0 { "receive" } else { "change" };
-            writeln!(stdout, "{label} (m/{c}/i):").map_err(ToolkitError::Io)?;
-            cur_chain = Some(*c);
-        }
-        writeln!(stdout, "  {idx}  {addr}").map_err(ToolkitError::Io)?;
-    }
-    Ok(())
-}
-
-fn emit_json<W: Write>(
-    stdout: &mut W,
-    source: NodeType,
-    addr_type: ScriptType,
-    network: CliNetwork,
-    account: Option<u32>,
-    rows: &[(u32, u32, String)],
-) -> Result<(), ToolkitError> {
-    let addresses: Vec<_> = rows
-        .iter()
-        .map(|(c, i, a)| json!({ "chain": c, "index": i, "address": a }))
-        .collect();
-    let mut envelope = json!({
-        "schema_version": "1",
-        "source": source_label(source),
-        "address_type": addr_type.as_str(),
-        "network": network.human_name(),
-        "addresses": addresses,
-    });
-    if let Some(acct) = account {
-        envelope["account"] = json!(acct);
-    }
-    let s = serde_json::to_string(&envelope)
-        .map_err(|e| internal(format!("json serialization: {e}")))?;
-    writeln!(stdout, "{s}").map_err(ToolkitError::Io)?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn ceiling_boundary_unit() {
-        // 2^31 accepted (highest index 2^31-1); 2^31+1 rejected. Unit-only (a CLI
-        // run would build an 8 GB Vec).
-        assert!(resolve_indices(Some(2_147_483_648), None).is_ok());
+        // 2^31 accepted (highest index 2^31-1); 2^31+1 rejected. Both forms stay lazy.
+        assert_eq!(
+            resolve_indices(Some(2_147_483_648), None)
+                .unwrap()
+                .next_back(),
+            Some(2147483647)
+        );
+        assert_eq!(
+            resolve_indices(None, Some("0,2147483647")).unwrap().len(),
+            2147483648
+        );
         assert!(resolve_indices(Some(2_147_483_649), None).is_err());
         assert!(resolve_indices(None, Some("0,2147483648")).is_err());
         assert!(resolve_indices(None, Some("5,2")).is_err());

@@ -398,3 +398,24 @@ fn an_uncompressed_key_behind_p2sh_is_not_checked() {
     let (code, out, _) = check(P2SH_ADDR, "Hello World", sig);
     assert_eq!(code, 1, "{out}");
 }
+
+#[test]
+fn edge_spaces_are_significant_and_explained() {
+    for text in [" Hello World", "Hello World "] {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args([
+                "verify-message",
+                "--address",
+                SEGWIT_ADDR,
+                "--message",
+                text,
+                "--signature",
+                SIG_HELLO,
+            ])
+            .assert()
+            .code(1)
+            .stdout(predicate::str::contains("INVALID"))
+            .stderr(predicate::str::contains("leading or trailing whitespace"));
+    }
+}

@@ -39,8 +39,8 @@ Pinned: mnemonic 0.113.0  |  subcommand: convert ▾  [?]
                          per-subcommand `?` button
 ```
 
-There are 28 of these total: 10 (mnemonic) + 8 (md) + 5 (ms) + 5
-(mk), one per `SubcommandSchema` entry across the four tabs.
+Each subcommand has a help button on its tab. The seven tabs are
+`mnemonic`, `md`, `ms`, `mk`, `mt`, `me` and `mr`.
 
 ### Class 2 — per-enumerated-flag (43 buttons)
 

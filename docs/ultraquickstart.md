@@ -17,7 +17,8 @@ developer; assume bugs until external review happens.
 
 A two-page 3-card steel-backup recipe for a single-sig Bitcoin wallet. For
 the gentle newcomer walkthrough see
-[`m-format-quickstart.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/quickstart-v0.1.9/m-format-quickstart.pdf); for the comprehensive
+[`m-format-quickstart.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/quickstart-v0.1.9/m-format-quickstart.pdf);
+for the comprehensive
 reference see [`m-format-manual.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/manual-v0.5.0/m-format-manual.pdf).
 
 ## Install
@@ -78,7 +79,7 @@ status 16 means a damaged card was repaired to reach `result: ok`: run
 A `*_decode: fail` line names a card that could not be read: run `mnemonic
 repair` on it (it corrects up to four wrong characters; an ms1 or md1 fails
 here even with one). For an ms1 card use `mnemonic repair --ms1 -` and paste
-the card on stdin, so the seed stays off the command line. With more than
+the card on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the command line. With more than
 four, re-read the plate against the
 original bundle.
 
@@ -105,7 +106,7 @@ mnemonic convert --from "mk1=<mk1-line-1> <mk1-line-2>" --to xpub --to fingerpri
 md decode <md1-line-1> <md1-line-2> <md1-line-3>
 ```
 
-The command asks for the ms1 string (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D. What you type is shown, so you can check it; it does not enter your shell history.
+The command asks for the ms1 string (`Enter seed input; finish with EOF on a new line.`): type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). What you type is shown, so you can check it; it does not enter your shell history.
 
 `mnemonic convert` recovers the seed phrase from `ms1` (read from stdin:
 `--from ms1=-`), the xpub + origin from `mk1` (both strings in one quoted

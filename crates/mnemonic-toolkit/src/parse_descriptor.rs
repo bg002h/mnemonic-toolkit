@@ -217,7 +217,7 @@ pub fn lex_placeholders(descriptor: &str) -> Result<Vec<PlaceholderOccurrence>, 
         // — `@0/0/*` would lex identically to bare `@0`, encoding a bare
         // `/*` use-site instead of the user's `/0/*` — a DIFFERENT wallet
         // (wrong-address / funds-loss). Mirrors md-cli
-        // `descriptor-mnemonic/crates/md-cli/src/parse/template.rs:361-392`
+        // `descriptor-mnemonic/crates/md-cli/src/parse/template.rs:361-388`
         // (M5 residue reject; line numbers at descriptor-mnemonic 4e6e3c52),
         // ADAPTED: the toolkit regex has no bare-origin capture group (origin
         // paths are recognized ONLY inside `[...]`), so a bare post-`@N` `/0`
@@ -598,9 +598,9 @@ fn lookup_key(key_str: &str, km: &BTreeMap<String, u8>) -> Result<u8, ToolkitErr
     let after_bracket = key_str.find(']').map_or(key_str, |pos| &key_str[pos + 1..]);
     let base = after_bracket.split('/').next().unwrap_or(after_bracket);
     km.get(base).copied().ok_or_else(|| {
-        ToolkitError::DescriptorParse(format!(
-            "internal: synthetic key {base} not found in key map (rendered: {key_str})"
-        ))
+        ToolkitError::DescriptorParse(
+            "cannot match this descriptor key to a slot. Check each origin path. A fingerprint alone identifies a master key, not a derived account key.".into(),
+        )
     })
 }
 
@@ -837,7 +837,7 @@ fn walk_miniscript_node<C: miniscript::ScriptContext>(
         // (was gated on `tap_context`, keeping Tag::Check(PkK) in wsh/sh — a
         // non-canonical wire form). descriptor-mnemonic SPEC v0.30 §5.1
         // mandates bare PkK/PkH "regardless of context; Tag::Check is never
-        // emitted wrapping a key leaf on the wire", and md-cli (template.rs:1666-1685,
+        // emitted wrapping a key leaf on the wire", and md-cli (template.rs:1667-1693,
         // at descriptor-mnemonic 4e6e3c52)
         // collapses unconditionally. Resolves FOLLOWUP
         // `toolkit-check-pkk-non-tap-non-canonical`. The fall-through Tag::Check
@@ -1144,6 +1144,12 @@ pub fn check_key_vector_distinctness(binding: &DescriptorBinding) -> Result<(), 
 mod tests {
     use super::*;
     use bitcoin::bip32::Xpub;
+    #[test]
+    fn unmapped_descriptor_key_has_a_user_diagnostic() {
+        let key = synthetic_xpub_for(0, ScriptCtx::MultiSig);
+        let err = lookup_key(&key, &BTreeMap::new()).unwrap_err().to_string();
+        assert!(err.contains("origin path") && !err.contains(&key), "{err}");
+    }
 
     #[test]
     fn synthetic_xpub_0_singlesig_pinned() {

@@ -21,7 +21,7 @@ Each render is produced by the pinned headless `gui-render` (the egui-free `--no
 - `[ slot editor: N rows ]` appears for subcommands that accept the repeating `--slot` flag.
 - `[reveal]` trails a masked passphrase row (`… -> <masked> [reveal]`) and stands for the reveal button beside that field in the live GUI — it is a control, not part of the value. A seed row ends `-> <shown>` and has no `[reveal]`: a seed field shows what you type and has no reveal button.
 - `[browse:open]`, `[browse:save]` or `[browse:dir]` trails a scalar path row and stands for the **Browse…** button beside that field in the live GUI: an open dialog for a file the CLI reads, a save dialog for a file it writes, a folder dialog for a directory. It is a control, not part of the value; the path field itself stays editable. The button writes the chosen path into the field and never opens or reads the file.
-- `[load]` ends a secret row (after `[reveal]` on a passphrase row, after `<shown>` on a seed row) and stands for the **Load from file…** button (see [Secret handling §14](#secret-load-from-file)).
+- `[load]` ends a secret text field or secret positional (after `[reveal]` on a passphrase row, after `<shown>` on a seed row) and stands for the **Load from file…** button (see [Secret handling §14](#secret-load-from-file)).
 - `[ card intake: N rows ]` appears on `mnemonic inspect`, `repair` and `verify-bundle` and stands for the **Cards (any kind)** rows (see [Cards (any kind)](#gui-cards-intake)).
 
 ## Seed fields are shown, passphrase fields are masked

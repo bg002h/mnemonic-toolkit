@@ -10,6 +10,13 @@ In the subcommand selector the form is titled **Repair (correct a mistyped mr1 s
 
 Dropdown: `main`, `signet`, `testnet`, `regtest`. Network: main (default; `mainnet` is accepted too), signet, testnet or regtest. The CLI's default is `main`; the GUI field starts empty until you [choose the network](#tab-mr).
 
+### Outline {#mr-repair-network-outline}
+
+- [`main`]{#mr-repair-network-main} — Bitcoin mainnet, where coins have real value.
+- [`signet`]{#mr-repair-network-signet} — The signed Bitcoin test network.
+- [`testnet`]{#mr-repair-network-testnet} — The public Bitcoin test network.
+- [`regtest`]{#mr-repair-network-regtest} — A local test chain.
+
 ## Positional `mr1 strings`
 
 The mr1 strings to correct. Required. Repeating: one string per row.

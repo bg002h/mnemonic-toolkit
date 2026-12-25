@@ -234,7 +234,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         Some(zeroize::Zeroizing::new(text.trim().to_string()))
     } else if args.secret_stdin || args.secret_file.is_some() {
         // `--secret-file -` is `--secret-stdin` (FIX_in_dash_stdin D1).
-        Some(crate::passphrase_input::read_seed_input(stdin)?)
+        Some(crate::passphrase_input::read_nostr_key(stdin)?)
     } else {
         None
     };

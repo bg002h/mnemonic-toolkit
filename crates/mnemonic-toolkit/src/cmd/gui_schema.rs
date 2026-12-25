@@ -122,7 +122,6 @@ enum Predicate {
         flag: String,
         node: String,
     },
-    #[allow(dead_code)] // SPEC §6.10.2 grammar variant; no rule constructs it yet
     PositionalPresent {
         index: usize,
     },
@@ -416,10 +415,7 @@ fn bundle_conditional_rules() -> Vec<ConditionalRule> {
         // SPEC §6.6 "Required first-class flag" framing; cmd/bundle.rs:25
         // clap-derive `required_unless_present_any`.
         ConditionalRule {
-            rationale: "--scheme is required unless --descriptor or \
-                        --descriptor-file is supplied (bundle's primary-mode \
-                        selection invariant)."
-                .to_string(),
+            rationale: "--scheme is required unless a descriptor, descriptor file or --import-json is supplied.".to_string(),
             spec_ref: "SPEC §6.6 row 3 (negative form); cmd/bundle.rs clap-derive".to_string(),
             when: Predicate::Not {
                 predicate: Box::new(Predicate::AnyOf {
@@ -430,6 +426,7 @@ fn bundle_conditional_rules() -> Vec<ConditionalRule> {
                         Predicate::FlagPresent {
                             flag: "--descriptor-file".to_string(),
                         },
+                        Predicate::FlagPresent { flag: "--import-json".to_string() },
                     ],
                 }),
             },
@@ -631,9 +628,7 @@ fn verify_bundle_conditional_rules() -> Vec<ConditionalRule> {
     vec![
         // --scheme Required-unless-descriptor (existing GUI encoding).
         ConditionalRule {
-            rationale: "--scheme is required unless --descriptor or \
-                        --descriptor-file is supplied."
-                .to_string(),
+            rationale: "--scheme is required unless a descriptor, descriptor file or --md1, --bundle-json or positional input is supplied.".to_string(),
             spec_ref: "SPEC §6.7; cmd/verify_bundle.rs clap-derive".to_string(),
             when: Predicate::Not {
                 predicate: Box::new(Predicate::AnyOf {
@@ -644,6 +639,9 @@ fn verify_bundle_conditional_rules() -> Vec<ConditionalRule> {
                         Predicate::FlagPresent {
                             flag: "--descriptor-file".to_string(),
                         },
+                        Predicate::FlagPresent { flag: "--md1".to_string() },
+                        Predicate::FlagPresent { flag: "--bundle-json".to_string() },
+                        Predicate::PositionalPresent { index: 0 },
                     ],
                 }),
             },

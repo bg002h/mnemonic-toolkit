@@ -186,8 +186,8 @@ const BIP87_NAME: &str = "bip87";
 const BIP45_NAME: &str = "bip45";
 
 impl CandidatePaths {
-    /// Yields 4 single-sig templates × accounts, then 3 BIP-48 script types ×
-    /// accounts, then BIP-87 × accounts, then BIP-45 `m/45'` once, then each
+    /// Yields BIP-45 once, then 4 single-sig templates × accounts, then 3 BIP-48 script types ×
+    /// accounts, then BIP-87 × accounts, then each
     /// `--add-path` in order (malformed substitutions skipped).
     pub fn iter(&self) -> impl Iterator<Item = CandidatePath> + '_ {
         let (lo, hi, network) = (self.lo, self.hi, self.network);
@@ -254,7 +254,7 @@ impl CandidatePaths {
             };
             it
         });
-        single.chain(multi).chain(bip87).chain(bip45).chain(added)
+        bip45.chain(single).chain(multi).chain(bip87).chain(added)
     }
 
     /// Number of candidates, equal to `self.iter().count()` without building
@@ -267,11 +267,29 @@ impl CandidatePaths {
         for tmpl in &self.add_paths {
             total += match add_path_shape(tmpl) {
                 AddPathShape::Literal => usize::from(DerivationPath::from_str(tmpl).is_ok()),
-                AddPathShape::Token { head, tail, quote } => (self.lo..self.hi)
-                    .filter(|&a| {
-                        DerivationPath::from_str(&substitute(&head, &tail, quote, a)).is_ok()
-                    })
-                    .count(),
+                AddPathShape::Token { head, tail, quote } => {
+                    // Only decimal digits change. Even when the token is
+                    // embedded in a longer number, the child number grows
+                    // monotonically. Find the first overflow by bisection.
+                    let parses =
+                        |a| DerivationPath::from_str(&substitute(&head, &tail, quote, a)).is_ok();
+                    if n == 0 || !parses(self.lo) {
+                        0
+                    } else if parses(self.hi - 1) {
+                        n
+                    } else {
+                        let (mut lo, mut hi) = (self.lo, self.hi - 1);
+                        while hi - lo > 1 {
+                            let mid = lo + (hi - lo) / 2;
+                            if parses(mid) {
+                                lo = mid;
+                            } else {
+                                hi = mid;
+                            }
+                        }
+                        (hi - self.lo) as usize
+                    }
+                }
             };
         }
         total
@@ -315,8 +333,8 @@ mod tests {
         // 8 families × 20 accounts + m/45' once = 161
         assert_eq!(candidates.len(), 161);
         let first = candidates.iter().next().unwrap();
-        assert_eq!(first.template_name, "bip44");
-        assert_eq!(first.path.to_string(), "44'/0'/0'");
+        assert_eq!(first.template_name, "bip45");
+        assert_eq!(first.path.to_string(), "45'");
     }
 
     #[test]
@@ -404,9 +422,9 @@ mod tests {
         assert_eq!(
             got,
             vec![
+                ("bip45".into(), "45'".into(), None),
                 ("bip87".into(), "87'/1'/0'".into(), Some(0)),
                 ("bip87".into(), "87'/1'/1'".into(), Some(1)),
-                ("bip45".into(), "45'".into(), None),
             ]
         );
     }
@@ -420,6 +438,7 @@ mod tests {
             (5, 3, None, vec![]),
             (0, 5, Some(50), vec![]),
             (0, 3, None, s(&garbage)),
+            (147483645, 8, None, s(&["m/2account'"])),
             (2147483646, 2, None, s(&["m/1account'"])),
         ];
         for (min, n, max, add) in cases {
@@ -442,9 +461,47 @@ mod tests {
 
     #[test]
     fn candidate_paths_full_hardened_window_is_lazy() {
+        // Limit this test alone. A materializing regression must not consume
+        // the host's memory or alter the limits of other tests in the suite.
+        #[cfg(target_os = "linux")]
+        {
+            const CHILD: &str = "MNEMONIC_TEST_LAZY_CHILD";
+            if std::env::var_os(CHILD).is_none() {
+                let output = std::process::Command::new(std::env::current_exe().unwrap())
+                    .env(CHILD, "1")
+                    .args([
+                        "candidate_paths_full_hardened_window_is_lazy",
+                        "--nocapture",
+                    ])
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success()
+                        && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+                    "{output:?}"
+                );
+                return;
+            }
+            let limit = libc::rlimit {
+                rlim_cur: 1024 * 1024 * 1024,
+                rlim_max: 1024 * 1024 * 1024,
+            };
+            // SAFETY: setrlimit reads the initialized structure during this call.
+            let rc = unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
+            assert_eq!(rc, 0, "{}", std::io::Error::last_os_error());
+        }
         let c = build_candidate_paths(0, 20, Some(2147483647), &[], CliNetwork::Mainnet);
         assert_eq!(c.len(), 8 * 2147483648usize + 1);
-        let first: Vec<CandidatePath> = c.iter().take(3).collect();
+        let added = build_candidate_paths(
+            0,
+            20,
+            Some(2147483647),
+            &["m/account'".into()],
+            CliNetwork::Mainnet,
+        );
+        assert_eq!(added.len(), 9 * 2147483648usize + 1);
+        assert_eq!(c.iter().next().unwrap().template_name, "bip45");
+        let first: Vec<CandidatePath> = c.iter().skip(1).take(3).collect();
         assert_eq!(first.len(), 3);
         for (i, cp) in first.iter().enumerate() {
             assert_eq!(cp.template_name, "bip44");

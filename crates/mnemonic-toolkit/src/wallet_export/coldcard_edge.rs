@@ -40,7 +40,7 @@ impl WalletFormatEmitter for ColdcardEdgeEmitter {
                 name: inputs.wallet_name,
                 desc: &inputs.canonical_descriptor,
             })
-            .map_err(|e| ToolkitError::BadInput(format!("--format coldcard-edge: serialize: {e}")))
+            .map_err(|e| ToolkitError::Internal(format!("--format coldcard-edge: serialize: {e}")))
         } else {
             // The same bytes `--format descriptor` emits.
             Ok(inputs.canonical_descriptor.to_string())
@@ -417,7 +417,7 @@ pub(crate) fn output_name_warning(output: &str, named: bool) -> Option<String> {
     if problems.is_empty() {
         return None;
     }
-    Some(format!("warning: --out {file:?}: {}.", problems.join("; ")))
+    Some(format!("warning: --out: {}.", problems.join("; ")))
 }
 
 #[cfg(test)]
@@ -434,7 +434,6 @@ mod tests {
             template: None,
             script_type: WalletScriptType::P2trMulti,
             network: crate::network::CliNetwork::Mainnet,
-            account: 0,
             threshold: None,
             threshold_user_supplied: false,
             master_xpub_at_0: None,

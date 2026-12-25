@@ -269,8 +269,7 @@ Bitcoin Core `importdescriptors` JSON. Default. Includes the
 `range`, `timestamp`, and `internal` fields per the
 `importdescriptors` RPC schema. Pair with
 `--bitcoin-core-version` to target Core 24 or 25 (the latter is
-default; the difference is in the `active` / `next_index`
-optional fields).
+default).
 
 ### `bitcoin-core-addresses` {#mnemonic-export-wallet-format-bitcoin-core-addresses}
 
@@ -287,11 +286,13 @@ because the file holds addresses, not the descriptor.
 Bare BIP-388 wallet-policy JSON without the Bitcoin-Core-specific
 wrapper. Use for descriptor-aware tooling that consumes the
 upstream BIP-388 standard format directly.
-It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key, or one public key used twice; see Refusals below.
+It refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key, a repeated public key or an extra derivation step before the branch selector; see Refusals below.
 
 ### `coldcard` {#mnemonic-export-wallet-format-coldcard}
 
-Coldcard generic JSON (single-sig) or text (multisig). Multisig
+Coldcard generic JSON (single-sig) or text (multisig). For single-sig, the
+account is the third step of the key origin. The three steps must be hardened
+and the first must match the selected scheme (exit 8 otherwise). Multisig
 text caps `Name:` at 20 Unicode scalar values per the Coldcard
 reference format; longer `--wallet-name` values are truncated to
 the first 20 codepoints (not bytes — non-ASCII names handled at
@@ -318,7 +319,7 @@ printable ASCII). Refuses (exit 2) what Edge would refuse or register
 differently: a NUMS or bare-key internal key, a missing or `00000000`
 fingerprint, an origin path that does not fit the xpub, a repeated key,
 more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by
-`--from-import-json` or `restore`. Prints a four-line warning on stderr.
+`--from-import-json` or `restore` (exit 64). Prints a four-line warning on stderr.
 
 ### `jade` {#mnemonic-export-wallet-format-jade}
 
@@ -591,18 +592,24 @@ format.
    ```json
    [
      {
-       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../<0;1>/*)#checksum",
+       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../0/*)#checksum",
        "active": true,
        "internal": false,
        "range": [0, 999],
-       "timestamp": 0,
-       "next_index": 0
+       "timestamp": 0
+     },
+     {
+       "desc": "wpkh([73c5da0a/84h/0h/0h]xpub6CatWdiZi.../1/*)#checksum",
+       "active": true,
+       "internal": true,
+       "range": [0, 999],
+       "timestamp": 0
      }
    ]
    ```
 
-   Pipe this into `bitcoin-cli importdescriptors` to register the
-   watch-only wallet on a running node.
+   This example abbreviates both descriptors. Use the complete array from
+   the output panel when importing into a watch-only wallet.
 
 ## Refusals
 

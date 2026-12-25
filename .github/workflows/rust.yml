@@ -40,12 +40,11 @@ on:
   schedule:
     - cron: "0 7 * * *"
 
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
+# Only superseded pushes to master share a group. Preserve ci/**, tags,
+# scheduled runs and manual dispatches even when they use the same ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -129,6 +128,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+      - name: Reject shell secret placeholders in docs and crate READMEs
+        run: |
+          git grep -n -E "printf '%s' '<|export [A-Z0-9_]+='(<|[^']*\.\.\.)" -- docs 'crates/*/README.md' && exit 1
+          test "$?" -eq 1
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -139,6 +142,12 @@ jobs:
           CHECK_NAME: test (${{ matrix.os }})
           GH_TOKEN: ${{ github.token }}
         run: bash ci/docs-only.sh
+
+      - name: Check manual card versions without compiling the workspace
+        if: steps.docs.outputs.docs_only == 'true'
+        run: |
+          CARGO_MANIFEST_DIR="$PWD/crates/mnemonic-toolkit" rustc --edition=2021 --test ci/manual_versions.rs -o "$RUNNER_TEMP/manual_versions"
+          "$RUNNER_TEMP/manual_versions"
 
       # FOLLOWUP cargo-lock-version-bump-lockstep: fail CI when Cargo.lock is
       # stale relative to Cargo.toml (e.g. a version bump that forgot to
@@ -176,7 +185,7 @@ jobs:
           if [ "${{ runner.os }}" = "Linux" ]; then
             ulimit -l 65536 || true
           fi
-          cargo nextest run --locked -p mnemonic-toolkit --test cli_slip39_refusals -E 'test(=slip39_test_rng_env_refused_without_feature)'
+          cargo nextest run --locked -p mnemonic-toolkit --test cli_slip39_refusals -E 'test(=slip39_test_rng_env_refused_without_feature) | test(=slip39_test_rng_refusal_leaves_stdin_unread)'
 
       - name: cargo nextest run (default tests; G2.1 #[ignore]-gated)
         if: steps.docs.outputs.docs_only != 'true'
@@ -287,12 +296,7 @@ jobs:
           tool: cargo-nextest@0.9.146
           fallback: none
 
-      # The old `cargo build --tests --workspace` step (no feature) built every
-      # test target of the package, and the feature-on nextest step below then
-      # built them all again. Only src/cmd/slip39.rs and cli_slip39_refusals.rs
-      # look at `slip39-test-rng`, so the next step (shipped build: bin + that
-      # one test, no feature) keeps the no-feature proof and the feature-on
-      # nextest step builds every test target once.
+      # See the test job for why the shipped refusal runs separately.
       - name: "cargo nextest run (shipped build: test-RNG refusal)"
         if: steps.docs.outputs.docs_only != 'true'
         run: |

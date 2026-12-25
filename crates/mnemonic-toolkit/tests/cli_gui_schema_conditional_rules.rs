@@ -180,13 +180,14 @@ fn bundle_template_required_unless_uses_not_any_of_predicate() {
     let inner = &template_required["when"]["predicate"];
     assert_eq!(inner["kind"], "any_of");
     let predicates = inner["predicates"].as_array().unwrap();
-    assert_eq!(predicates.len(), 2);
+    assert_eq!(predicates.len(), 3);
     let flags: Vec<&str> = predicates
         .iter()
         .map(|p| p["flag"].as_str().unwrap())
         .collect();
     assert!(flags.contains(&"--descriptor"));
     assert!(flags.contains(&"--descriptor-file"));
+    assert!(flags.contains(&"--import-json"));
 }
 
 #[test]

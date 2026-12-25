@@ -21,7 +21,7 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             n,
         ),
         bip39::Error::UnknownWord(idx) => format!(
-            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; did you pick the right --language?)",
+            "unknown BIP-39 word: word number {} is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)",
             idx + 1,
         ),
         bip39::Error::InvalidChecksum => {
@@ -49,7 +49,6 @@ pub(crate) fn bip39_why(e: &bip39::Error) -> String {
 pub fn friendly_bitcoin(e: &BitcoinErrorKind) -> String {
     match e {
         BitcoinErrorKind::Bip32(b) => format!("BIP-32 error: {}", b),
-        BitcoinErrorKind::FingerprintParse(s) => format!("--master-fingerprint parse error: {}", s),
     }
 }
 
@@ -175,9 +174,8 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
         ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. } => {
             e.to_string()
         }
-        ms_codec::Error::UnexpectedStringLength { got, .. } => format!(
-            "ms1 string length {} not in v0.1 set [50, 56, 62, 69, 75]",
-            got,
+        ms_codec::Error::UnexpectedStringLength { got, allowed } => format!(
+            "ms1 string length {got} not in allowed set {allowed:?}",
         ),
         ms_codec::Error::PayloadLengthMismatch { got, tag, .. } => format!(
             "ms1 tag {:?} payload length {} not in expected set [16, 20, 24, 28, 32]",
@@ -254,9 +252,8 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             "mk1 data-part length {} not valid (regular code: 14-93; long code: 95-108; the gap at 94 is reserved-invalid)",
             n,
         ),
-        E::InvalidChar { ch, position } => format!(
-            "mk1 invalid character '{}' at position {} (not in bech32 alphabet)",
-            ch, position,
+        E::InvalidChar { position,.. } => format!(
+            "mk1 invalid character at position {position} (not in bech32 alphabet)"
         ),
         E::BchUncorrectable(s) => format!(
             "mk1 BCH uncorrectable: {} (engraving error or transcription typo)",
@@ -625,7 +622,7 @@ mod tests {
     #[test]
     fn bip39_unknown_word_mentions_language() {
         let m = friendly_bip39(&bip39::Error::UnknownWord(5));
-        assert!(m.contains("--language"));
+        assert!(m.contains("invisible characters") && m.contains("wordlist language"));
     }
 
     #[test]
@@ -1322,6 +1319,11 @@ mod tests {
 
     #[test]
     fn ms_codec_structural_arms_render_prose() {
+        let other = ms_codec::Error::UnexpectedStringLength {
+            got: 51,
+            allowed: &[42, 47],
+        };
+        assert!(friendly_ms_codec(&other).contains("[42, 47]"));
         use ms_codec::Error as E;
         // The Codex32 share arms + WrongHrp + IsShareNotSingleString +
         // SecretShareSuppliedToCombine + InvalidThreshold/ShareCount are covered
@@ -1421,22 +1423,12 @@ mod tests {
     #[test]
     fn bitcoin_all_arms_render_prose() {
         use crate::error::BitcoinErrorKind as B;
-        // friendly_bitcoin has no uniform codec tag across arms: only the Bip32
-        // arm carries "BIP-32"; FingerprintParse carries the flag name.
-        // The tag is folded into the per-row needle accordingly.
-        let rows: [(B, &str, &str); 2] = [
-            (
-                // A UNIT bip32 variant — avoids wrapper variants with payloads.
-                B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
-                "BIP-32",
-                "Bip32",
-            ),
-            (
-                B::FingerprintParse("bad hex".into()),
-                "--master-fingerprint",
-                "FingerprintParse",
-            ),
-        ];
+        let rows: [(B, &str, &str); 1] = [(
+            // A UNIT bip32 variant — avoids wrapper variants with payloads.
+            B::Bip32(bitcoin::bip32::Error::CannotDeriveFromHardenedKey),
+            "BIP-32",
+            "Bip32",
+        )];
         for (e, needle, variant) in rows {
             let m = friendly_bitcoin(&e);
             assert!(m.contains(needle), "expected {needle:?} for {variant}: {m}");

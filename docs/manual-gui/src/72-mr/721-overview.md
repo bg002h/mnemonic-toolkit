@@ -42,6 +42,9 @@ every `mr` form; it is saved between runs and always stands in the command.
 
 ## No typed seeds {#mr-no-typed-seeds}
 
+Where CLI help mentions `--seeds` and a seat letter, use `--seeds-file`
+and the seed number in the GUI.
+
 The step-1 forms take cards, ids, keys and records. A run that types a seed or a passphrase (`--seeds`, `--passphrase-stdin`, the refused `--passphrase`, and on `mr verify` the parentage form's `--hot-record`, `--hot-key`, `--hot-parent-fp` and `--hot-parent-passphrase`) is a command-line task: those flags are not on the forms. Seeds and passphrases that live in files you pick are supported:
 
 - `--seeds-file` is a **Browse…** path row (an open-file dialog), repeating, one `--seeds-file PATH` per row, in row order.
@@ -57,4 +60,4 @@ These rows are on `mr verify`, `member`, `address` and `export`. The GUI passes 
 
 ## Pinned versions
 
-The GUI's floor for `mr` is `0.1.0-alpha.4`. The version check runs before a **Run** that carries a secret, and the `mr` forms never carry one, so an older `mr` is not refused here: check it with `mr --version`.
+These forms carry no secret, so the GUI skips its version check. Run `mr --version` to check the installed version.

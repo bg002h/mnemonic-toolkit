@@ -49,8 +49,8 @@ goes over stdin (`--ms1 -`), on macOS and Windows the field is disabled (see [Se
 
 ## `--ms1` {#mnemonic-inspect-ms1}
 
-Text field. A single `ms1` chunk to inspect. Use `-` to read one chunk
-from stdin. Combinable with `--mk1` / `--md1` (the toolkit's D35 rule
+Text field. A single `ms1` chunk to inspect. Use `@env:VAR` for an environment variable. On the command line,
+`-` reads one chunk from stdin. Combinable with `--mk1` / `--md1` (the toolkit's D35 rule
 requires at least one card across the three flags). The GUI renders the
 value editor as a `SecretLineEdit` that shows what you type; an `ms1` card is
 secret-bearing, so pasting a real card triggers the run-confirm modal.

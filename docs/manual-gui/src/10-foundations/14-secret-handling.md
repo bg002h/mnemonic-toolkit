@@ -96,7 +96,7 @@ last resort) its environment. In every case the secret is
 still in the GUI's memory until the on-exit zeroize sweep runs (see
 Defense 3).
 
-### The CLI's argv refusal and the GUI's `--allow-argv-secret` {#secret-argv-opt-in}
+### The CLI refuses secrets on argv and the GUI never opts in {#secret-argv-opt-in}
 
 The `mnemonic` and `ms` CLIs **refuse** a secret on the command line
 — before parsing, reading or writing anything — unless the invocation
@@ -350,9 +350,9 @@ ones included, because those names belong to the GUI's own channels.
   *"Copy command (POSIX) — reveals secret"* and *"Copy command
   (Windows) — reveals secret"*.
 
-  The Windows copy tries an environment variable before a pipe, because
-  cmd.exe has no pipe fd; the POSIX copy and Run try stdin, then a pipe,
-  then the environment.
+  A dedicated stdin toggle gets first choice. For remaining fields the
+  Windows copy tries an environment variable before stdin or a pipe.
+  The POSIX copy and Run try stdin, then a pipe, then the environment.
 
 ### Private keys in public fields {#secret-private-key-public}
 
@@ -381,6 +381,7 @@ A phrase typed under a **public** label is refused too. In a
 that public type is refused at Run and Copy with `invalid-public-input`
 (*"the input does not parse as the selected public node type"*, or
 *"… public slot type"*); the refusal names the field, never the text.
+An `@env:NAME` reference still passes.
 A label in another case or with spaces (`XPUB=`, `xpub =`) is refused the same way; the toolkit refuses those spellings too.
 Such a phrase is not saved to `state.json` either: a slot row or node
 composite keeps a typed value only while its label is a secret one,
@@ -388,7 +389,7 @@ the editor state of a removed slot row no longer shifts onto the next
 row, and drafts saved by an older GUI are scrubbed when loaded. A draft this GUI
 cannot read is not loaded, scrubbed or renamed: it stays where it is, and draft
 saving stays off until you delete or move it and restart mnemonic-gui; a line at
-the top of the window names the file. An `@env:NAME` reference still passes.
+the top of the window names the file.
 
 ### On macOS and Windows: secret fields are disabled {#secret-channels-other-os}
 
@@ -551,7 +552,8 @@ What the GUI accepts from the file:
   before it is opened, and again on the open handle.
 - At most 4096 bytes, strict UTF-8, with no byte-order mark and no NUL.
 - Exactly one trailing `\n` or `\r\n` is removed (the toolkit's own stdin
-  rule). Any other line break is refused ("one card or share per row"),
+  rule). An extra trailing line end asks you to remove the blank line.
+  A file with multiple lines is refused ("one card or share per row"),
   and so are an empty value, a value over 4094 bytes, and a value that
   reads as a channel (`-` or `@env:…`). Other whitespace is kept.
 

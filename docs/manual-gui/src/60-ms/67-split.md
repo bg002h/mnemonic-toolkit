@@ -92,7 +92,7 @@ schema-`secret: true`. Mutually exclusive with
 [`--phrase`](#ms-split-phrase). Accepts 32 / 40 / 48 / 56 / 64 hex
 characters (= 16 / 20 / 24 / 28 / 32 bytes). The GUI renders this
 as a `SecretLineEdit` widget. When `--hex` is the chosen mode,
-[`--language`](#ms-split-language) is ignored and the split is a
+[`--language`](#ms-split-language) is hidden and a non-English value is refused (exit 64). The split is a
 plain `entr` share-set.
 
 ## `--threshold` {#ms-split-threshold}

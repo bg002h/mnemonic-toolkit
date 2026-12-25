@@ -58,8 +58,8 @@ already moved to a newer CLI release (see
 | `mt` | `mt-cli-v0.5.0` | the pinned tag — the GUI refuses a secret-bearing run on an older `mt`, and its stdin channel was measured against this release |
 | `me` | `v0.16.0` (mnemonic-engrave; the tag has no `-v` prefix) | the pinned tag — the GUI refuses a secret-bearing run on an older `me`, and its stdin channel was measured against this release |
 
-Do not install `md`, `ms` or `mk` from crates.io: the copies there are several
-releases older than the rows above.
+Use the pinned releases for `mnemonic`, `md`, `ms` and `mk`. A crates.io
+install can give you an older CLI with different flags.
 
 The GUI's schema (Dropdown value-sets, NodeValueComposite shapes,
 flag inventories) is generated from each pinned CLI's source. The `Pinned:`

@@ -427,7 +427,7 @@ fn card_coin_type_against_the_network_is_refused() {
     let from = format!("phrase={PHRASE}");
     let o = run(&["restore", "--md1", r.card, "--from", &from]);
     assert_refused(&o, 8, "no --network given");
-    let o = restore(r.card, "mainnet", &["--accept-coin-type-mismatch"]);
+    let o = restore(r.card, "mainnet", &["--allow-coin-type-mismatch"]);
     assert_eq!(o.code, 0, "{}", o.stderr);
     assert!(o.stdout.contains("[73c5da0a/49'/1'/0']"), "{}", o.stdout);
 }
@@ -556,7 +556,7 @@ fn flags_that_do_not_apply_are_refused() {
         ("--search-addr-min", Some("0")),
         ("--search-addr-max", Some("20")),
         ("--search-chain", Some("receive")),
-        ("--accept-search-time", Some("2h")),
+        ("--allow-search-time", Some("2h")),
     ] {
         let mut extra = vec![flag];
         extra.extend(value);
@@ -626,6 +626,15 @@ fn key_card_without_a_seed_names_md_address() {
             .find_map(|l| l.find("md address ").map(|i| l[i..].to_string()))
             .unwrap_or_else(|| panic!("no command printed: {}", o.stderr));
         assert_eq!(printed, want);
+        let grouped: Vec<_> = mk1
+            .iter()
+            .map(|c| format!("@0={} {}", &c[..8], &c[8..]))
+            .collect();
+        let mut inputs = vec!["restore", "--md1", r.card, "--network", r.net];
+        for v in &grouped {
+            inputs.extend(["--cosigner", v]);
+        }
+        assert_refused(&run(&inputs), 2, &want);
         // Run what was printed (MD_BIN: md-cli is not built in this workspace).
         let Ok(md) = std::env::var("MD_BIN") else {
             eprintln!("SKIP running the printed command: MD_BIN unset");
@@ -762,4 +771,32 @@ fn unsupported_single_key_script_is_named() {
         o.stderr
     );
     assert!(!o.stderr.contains("multisig"), "{}", o.stderr);
+}
+
+#[test]
+fn reject_dropped_verify_account() {
+    let r = row("bip84", "mainnet", 0);
+    let slot = format!("@0.phrase={PHRASE}");
+    let b = bundle("bip84", "mainnet", 0, "template");
+    let mut a = vec![
+        "verify-bundle",
+        "--network",
+        "mainnet",
+        "--md1",
+        r.plain,
+        "--slot",
+        &slot,
+        "--origin",
+        "m/84'/0'/0'",
+        "--account",
+        "1",
+    ];
+    for c in &b.mk1 {
+        a.extend(["--mk1", c]);
+    }
+    assert_refused(&run(&a), 64, "--account");
+    let i = a.iter().position(|flag| *flag == "--account").unwrap();
+    a[i + 1] = "0";
+    let control = run(&a);
+    assert_eq!(control.code, 0, "{}", control.stderr);
 }

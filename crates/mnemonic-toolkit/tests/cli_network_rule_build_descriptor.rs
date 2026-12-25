@@ -44,11 +44,11 @@ fn nr7_build_descriptor_mixed_keys_refused() {
 #[test]
 fn nr7_build_descriptor_coin_type_soft() {
     // R7.4
-    assert_refused(&build(X1C1, X2, &[]), &["error: network mismatch (coin type): key @0's path m/48h/1h/0h/2h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
-    let o = build(X1C1, X2, &["--accept-coin-type-mismatch"]);
+    assert_refused(&build(X1C1, X2, &[]), &["error: network mismatch (coin type): key @0's path m/48h/1h/0h/2h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."]);
+    let o = build(X1C1, X2, &["--allow-coin-type-mismatch"]);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("bc1qj7hsd"), "{}", out(&o));
-    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/48h/1h/0h/2h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
+    assert!(err(&o).lines().any(|l| l == "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/48h/1h/0h/2h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."), "{}", err(&o));
 }
 
 #[test]

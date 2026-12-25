@@ -114,7 +114,7 @@ fn w_depth_desc(label: &str, steps: usize, depth: usize) -> String {
     )
 }
 fn w_dup(a: &str, b: &str) -> String {
-    format!("warning: the keys {a} and {b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.")
+    format!("warning: the keys {a} and {b} use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.")
 }
 fn w_dup_internal(a: &str, b: &str) -> String {
     format!("warning: the internal key {a} and the leaf key {b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.")
@@ -171,12 +171,6 @@ fn r2_descriptor() -> String {
     )
 }
 
-fn tmpdir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("tk-origin-warn-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
-
 /// R3: `import-wallet --format descriptor --blob r3.desc --json` of R2's descriptor.
 fn r3_json(dir: &std::path::Path) -> String {
     let d = desc("descriptor", &r2_descriptor());
@@ -213,8 +207,9 @@ fn origin_warn_zero_fp_descriptor_bitcoin_core() {
 
 #[test]
 fn origin_warn_zero_fp_from_import_json() {
-    let dir = tmpdir("r3");
-    let json = r3_json(&dir);
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let json = r3_json(dir);
     let o = export("bitcoin-core", &["--from-import-json", &json]);
     assert_warns(&o, &[w_zero_import("[00000000/48'/0'/0'/2']")]);
 }
@@ -328,7 +323,8 @@ fn origin_warn_order_depth_zero_dup() {
 
 #[test]
 fn origin_warn_output_file() {
-    let dir = tmpdir("r12");
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
     let file = dir.join("r12.txt");
     let d = r2_descriptor();
     let o = export(
@@ -431,8 +427,9 @@ fn origin_warn_zero_fp_single_key_descriptor() {
 
 #[test]
 fn origin_warn_zero_fp_import_arm_remedy() {
-    let dir = tmpdir("r18");
-    let json = r3_json(&dir);
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let json = r3_json(dir);
     let o = export("bitcoin-core", &["--from-import-json", &json]);
     assert_eq!(o.code, 0, "{}", o.stderr);
     let l = o.lines();
@@ -527,4 +524,62 @@ fn origin_warn_guard_two_suffixes() {
 fn origin_warn_guard_hex_and_derived_xpub() {
     let d = format!("wsh(sortedmulti(2,{G},{XG}/0/*,{}))", kb());
     assert_clean(&desc("descriptor", &d));
+}
+
+#[test]
+fn origin_warn_parent_child_same_wildcard() {
+    use bitcoin::bip32::{ChildNumber, Xpub};
+    let parent = A.parse::<Xpub>().unwrap();
+    let child = parent
+        .derive_pub(
+            &bitcoin::secp256k1::Secp256k1::verification_only(),
+            &[ChildNumber::from_normal_idx(0).unwrap()],
+        )
+        .unwrap();
+    let d = format!(
+        "wsh(sortedmulti(2,[11111111/48'/0'/0'/2']{A}/0/*,[22222222/48'/0'/0'/2'/0]{child}/*))"
+    );
+    assert_warns(
+        &desc("descriptor", &d),
+        &[w_dup(
+            "[11111111/48'/0'/0'/2']",
+            "[22222222/48'/0'/0'/2'/0]",
+        )],
+    );
+}
+
+#[test]
+fn origin_warn_zero_fp_policy_json() {
+    let policy = |second: &str| {
+        format!(
+            r#"{{"name":"test-vault","description_template":"wsh(sortedmulti(2,@0/**,@1/**))","keys_info":["[00000000/48'/0'/0'/2']{A}","[11111111/48'/0'/0'/2']{second}"]}}"#
+        )
+    };
+    let zero = "[00000000/48'/0'/0'/2']";
+    assert_warns(&desc("descriptor", &policy(B)), &[w_zero_desc(zero)]);
+    assert_warns(
+        &desc("descriptor", &policy(A)),
+        &[w_zero_desc(zero), w_dup(zero, "[11111111/48'/0'/0'/2']")],
+    );
+}
+
+#[test]
+fn origin_warn_dup_tr_odd_key_and_xonly() {
+    let odd = format!("03{GX}");
+    let d = format!("tr({NUMS},multi_a(2,{odd},{GX},{}))", kb());
+    assert_warns(&desc("descriptor", &d), &[w_dup(&odd, GX)]);
+}
+
+#[test]
+fn origin_warn_dup_across_leaves_does_not_claim_one_threshold() {
+    let d = format!(
+        "tr({NUMS},{{multi_a(2,{},{}),pk([11111111/48'/0'/0'/2']{B}/<0;1>/*)}})",
+        ka(),
+        kb()
+    );
+    let o = desc("bitcoin-core", &d);
+    assert_warns(
+        &o,
+        &[w_dup("[28645006/48'/0'/0'/2']", "[11111111/48'/0'/0'/2']")],
+    );
 }

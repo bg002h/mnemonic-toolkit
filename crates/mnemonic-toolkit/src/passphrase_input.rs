@@ -681,6 +681,7 @@ impl TermGuard {
         }
         #[cfg(not(unix))]
         {
+            let _ = hide;
             (Self {}, false)
         }
     }
@@ -720,7 +721,7 @@ impl Drop for TermGuard {
 /// handler, which restores the ORIGINAL mode. The prompt's mode is restored
 /// before returning; `TermGuard`'s drop then restores the original.
 #[cfg(unix)]
-fn drain_pending_input(noun: &str) {
+fn drain_pending_input(noun: &str, hides_typing: bool) {
     use std::io::Write as _;
     // SAFETY: tcgetattr/tcsetattr/read/tcflush on fd 0 with buffers we own.
     unsafe {
@@ -759,7 +760,11 @@ fn drain_pending_input(noun: &str) {
             return;
         }
         // F-687d: a MASKED preview per line, never the full text.
-        let _ = write!(std::io::stderr(), "{}", drain_note(noun, &got));
+        let _ = write!(
+            std::io::stderr(),
+            "{}",
+            drain_note(noun, hides_typing, &got)
+        );
     }
 }
 
@@ -770,11 +775,11 @@ fn drain_pending_input(noun: &str) {
 /// `; not shown` only for a noun read hidden (every noun but `ms1`, whose read
 /// shows the typing). Pinned by `drain_preview.json` (the same golden
 /// `mnemonic-secret` carries).
-pub(crate) fn drain_note(noun: &str, got: &[u8]) -> String {
+pub(crate) fn drain_note(noun: &str, hides_typing: bool, got: &[u8]) -> String {
     let text = String::from_utf8_lossy(got);
     let body = text.strip_suffix('\n').unwrap_or(&text);
     let n = body.split('\n').count();
-    let shown = if noun == "ms1" { "" } else { "; not shown" };
+    let shown = if hides_typing { "; not shown" } else { "" };
     format!("note: discarded {n} line(s) typed after the {noun} (not run, not used{shown})\n")
 }
 
@@ -812,9 +817,9 @@ fn read_line<R: Read + ?Sized>(stdin: &mut R, buf: &mut Vec<u8>) -> std::io::Res
 /// never refuses.
 fn passphrase_list_prompt(hidden: bool) -> &'static str {
     if hidden {
-        "Enter seed input (hidden); finish with EOF on a new line."
+        "Enter passphrase candidates (hidden); finish with EOF on a new line."
     } else {
-        "Enter seed input (input will be visible); finish with EOF on a new line."
+        "Enter passphrase candidates (input will be visible); finish with EOF on a new line."
     }
 }
 
@@ -866,7 +871,37 @@ pub(crate) fn read_secret_to_end<R: Read + ?Sized>(
 pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
     stdin: &mut R,
 ) -> Result<Zeroizing<String>, ToolkitError> {
-    read_secret_multiline_with(stdin, stdin_is_terminal(), &mut std::io::stderr())
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        SEED_PROMPT,
+    )
+}
+
+pub(crate) fn read_nostr_key<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    let raw = read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        "Enter Nostr secret key (typing is visible); finish with EOF on a new line.",
+    )?;
+    Ok(Zeroizing::new(raw.trim().to_owned()))
+}
+
+const CARD_PROMPT: &str = "Enter card strings, one per line; finish with EOF on a new line.";
+
+pub(crate) fn read_card_lines<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        CARD_PROMPT,
+    )
 }
 
 /// [`read_secret_multiline`] with its two environment inputs passed in, so a test can pin the
@@ -876,13 +911,14 @@ fn read_secret_multiline_with<R, W>(
     stdin: &mut R,
     is_terminal: bool,
     diag: &mut W,
+    prompt: &str,
 ) -> Result<Zeroizing<String>, ToolkitError>
 where
     R: Read + ?Sized,
     W: std::io::Write + ?Sized,
 {
     if is_terminal {
-        let _ = writeln!(diag, "{SEED_PROMPT}");
+        let _ = writeln!(diag, "{prompt}");
     }
     read_secret_to_end(stdin).map_err(|e| crate::error::read_error("stdin read", e))
 }
@@ -1019,7 +1055,7 @@ pub(crate) fn read_stdin_raw<R: Read + ?Sized>(
             let _ = writeln!(e);
         }
         #[cfg(unix)]
-        drain_pending_input(f.noun);
+        drain_pending_input(f.noun, f.hides_typing);
         *buf = String::from_utf8(bytes.to_vec())
             .map_err(|_| ToolkitError::BadInput(format!("{}: stdin is not valid UTF-8", f.flag)))?;
     } else {
@@ -1139,6 +1175,8 @@ mod tests {
     /// mnemonic-toolkit and mnemonic-secret carry byte-identically.
     #[test]
     fn drain_note_matches_the_shared_golden() {
+        assert!(super::drain_note("ms1", true, b"a").contains("not shown"));
+        assert!(!super::drain_note("other", false, b"a").contains("not shown"));
         let v: serde_json::Value =
             serde_json::from_str(include_str!("../tests/vectors/drain_preview.json")).unwrap();
         let cases = v["cases"].as_array().unwrap();
@@ -1146,6 +1184,7 @@ mod tests {
         for c in cases {
             let got = super::drain_note(
                 c["noun"].as_str().unwrap(),
+                c["noun"] != "ms1",
                 c["input"].as_str().unwrap().as_bytes(),
             );
             assert_eq!(got, c["note"].as_str().unwrap(), "{}", c["why"]);
@@ -1338,11 +1377,11 @@ mod tests {
     fn passphrase_list_prompt_names_hidden_or_visible_input() {
         assert_eq!(
             passphrase_list_prompt(true),
-            "Enter seed input (hidden); finish with EOF on a new line."
+            "Enter passphrase candidates (hidden); finish with EOF on a new line."
         );
         assert_eq!(
             passphrase_list_prompt(false),
-            "Enter seed input (input will be visible); finish with EOF on a new line."
+            "Enter passphrase candidates (input will be visible); finish with EOF on a new line."
         );
     }
 
@@ -1393,11 +1432,23 @@ mod tests {
     fn seed_read_on_a_terminal_prompts_and_never_hides() {
         let mut input = std::io::Cursor::new(b"abandon about\n".to_vec());
         let mut shown: Vec<u8> = Vec::new();
-        let got = read_secret_multiline_with(&mut input, true, &mut shown).unwrap();
+        let got = read_secret_multiline_with(&mut input, true, &mut shown, SEED_PROMPT).unwrap();
         assert_eq!(&**got, "abandon about\n");
         assert_eq!(
             String::from_utf8(shown).unwrap(),
             "Enter seed input; finish with EOF on a new line.\n"
+        );
+    }
+
+    #[test]
+    fn public_card_prompt_preserves_lines() {
+        let mut diag = vec![];
+        let mut lines = &b"first\nsecond\n"[..];
+        let got = read_secret_multiline_with(&mut lines, true, &mut diag, CARD_PROMPT).unwrap();
+        assert_eq!(&**got, "first\nsecond\n");
+        assert_eq!(
+            diag,
+            b"Enter card strings, one per line; finish with EOF on a new line.\n"
         );
     }
 

@@ -543,6 +543,36 @@ impl ColdcardParser {
     }
 }
 
+/// Compare only after the CLI has accepted the network and block selection.
+pub(crate) fn first_address_audit(
+    wallet: &ParsedImport,
+    blob: &[u8],
+    stderr: &mut dyn Write,
+) -> Result<(), ToolkitError> {
+    let ImportProvenance::Coldcard(meta) = &wallet.provenance else {
+        return Ok(());
+    };
+    let obj: Value =
+        serde_json::from_slice(blob).map_err(|e| ToolkitError::BadInput(e.to_string()))?;
+    let bip_derivation = meta.bip_derivation;
+    let wrapped = &wallet.original_descriptor;
+    let network = wallet.network;
+    if let Some(first) = obj
+        .get(bip_derivation.as_json_key())
+        .and_then(|block| block.get("first"))
+    {
+        let public = wrapped
+            .parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
+            .map_err(|e| ToolkitError::BadInput(e.to_string()))?;
+        let computed = crate::derive_address::derive_receive_addresses(&public, 1, network)?;
+        if first.as_str() != computed.first().map(String::as_str) || !first.is_string() {
+            writeln!(stderr,"warning: import-wallet: coldcard: first-address mismatch. Do not fund this wallet until you have checked its first receive address on the device.").map_err(ToolkitError::Io)?;
+        }
+    }
+
+    Ok(())
+}
+
 /// Decode an 8-hex-uppercase (or lowercase; we tolerate both) xfp string into
 /// a 4-byte fingerprint array. Coldcard upstream emits uppercase per
 /// `wallet_export/coldcard.rs:155`'s `to_uppercase()` step; users hand-editing
@@ -1254,6 +1284,29 @@ mod tests {
             .join("tests/fixtures/wallet_import")
             .join(name);
         std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+    }
+
+    #[test]
+    fn coldcard_first_checked_against_key() {
+        let fixture = load_fixture("coldcard-singlesig-bip84-mainnet.json");
+        let mut v: Value = serde_json::from_slice(&fixture).unwrap();
+        // Same published account as bsms-4line-singlesig-wpkh.txt.
+        for (first, warning) in [
+            ("bc1qgq7933ydtlwfgcq48zapuu2kfn8cwpcds2gr63", false),
+            ("wrong", true),
+        ] {
+            v["bip84"]["first"] = Value::String(first.into());
+            let mut err = Vec::new();
+            let blob = serde_json::to_vec(&v).unwrap();
+            let wallets = ColdcardParser::parse(&blob, &mut err).unwrap();
+            first_address_audit(&wallets[0], &blob, &mut err).unwrap();
+            assert_eq!(
+                String::from_utf8(err)
+                    .unwrap()
+                    .contains("first-address mismatch"),
+                warning
+            );
+        }
     }
 
     #[test]

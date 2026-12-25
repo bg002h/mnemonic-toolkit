@@ -31,6 +31,8 @@ use super::CompareCostError;
 pub struct Row {
     pub label: String,
     pub wsh_witness_bytes: usize,
+    /// Non-witness bytes added to the empty scriptSig for nested SegWit.
+    pub wsh_script_sig_bytes: u8,
     pub tr_witness_bytes: usize,
 }
 
@@ -156,6 +158,7 @@ pub fn enumerate_minimal_conditions(
                         rows.push(Row {
                             label,
                             wsh_witness_bytes: wb,
+                            wsh_script_sig_bytes: 0,
                             tr_witness_bytes: tb,
                         });
                         if rows.len() >= soft_threshold {

@@ -97,7 +97,7 @@ wallet` on the `--from-import-json` arm. The backticks below are literal (they m
 - **W-DEPTH, other arms:**
   `warning: key {label} has an origin path of {steps} {unit} but its xpub is at depth {depth}; a signer that checks key origins may refuse this wallet or fail to sign. Supply the key's real path ({depth} {dunit}) {where}.`
 - **W-DUP (two keys, neither the taproot internal key):**
-  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (in a multisig both count toward the threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
+  `warning: the keys {label_a} and {label_b} use the same public key, so whoever holds it fills both places (if both positions are in one multisig they count toward that threshold), and a signer may refuse this wallet. Give each cosigner its own key.`
 - **W-DUP (the first key of the pair is the taproot internal key):**
   `warning: the internal key {label_a} and the leaf key {label_b} use the same public key; a signer may refuse this wallet. Give each cosigner its own key.`
   (The threshold clause is omitted: the internal key is not in the leaf threshold.)
@@ -157,6 +157,8 @@ the way to learn the fingerprint is the signer's own display, as the text says.
 Two artifact flavors selected by the resolved template's multisig predicate:
 
 ### §5.1 Generic JSON skeleton (singlesig templates: bip44/bip49/bip84)
+
+Derive `account` from the hardened third step in the resolved slot path. Refuse (exit 8) unless the path has exactly three hardened steps and the purpose matches the selected scheme. The network rule has already judged the coin type; a coin type kept with `--allow-coin-type-mismatch` passes.
 
 Format reference: <https://github.com/Coldcard/firmware/blob/master/docs/generic-wallet-export.md>.
 
@@ -228,7 +230,7 @@ Format: P2WSH | P2SH-P2WSH | P2SH
 ...
 ```
 
-- `Name`: from `--wallet-name`, truncated to 20 chars.
+- `Name`: from `--wallet-name`, ASCII only (non-ASCII exits 2 for Coldcard and Jade), truncated to 20 chars.
 - `Policy`: `<threshold> of <cosigner_count>`.
 - `Derivation`: shared origin path if all cosigners share; for divergent paths use `m/0'/0'` (zeros-template per Coldcard convention) and rely on the per-cosigner `[fp/path]` embedded in canonical descriptor (Coldcard ingests both shapes — see source reference).
 - `Format`: `P2WSH` (wsh / wsh-sortedmulti), `P2SH-P2WSH` (sh-wsh / sh-wsh-sortedmulti), `P2SH` (legacy multisig — not currently in toolkit templates; reserved).
@@ -305,7 +307,7 @@ Format reference: <https://github.com/cryptoadvance/specter-desktop/blob/master/
 - `descriptor`: canonical BIP-380 descriptor with `#checksum` suffix, produced via the existing miniscript Display pipeline (`SPEC_export_wallet_v0_7.md §4`).
 - `devices`: array of vendor strings; length matches cosigner count for multisig. Toolkit emits `"unknown"` placeholders since cosigner-vendor metadata is not threaded through the codecs.
 
-Taproot multisig: supported as descriptor-passthrough (same as Sparrow).
+Taproot multisig: Specter export passes the descriptor through. Import in Specter Desktop is unverified. Sparrow cannot import this policy.
 
 ## §9 Electrum format (`--format electrum`)
 

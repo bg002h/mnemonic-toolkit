@@ -8,7 +8,7 @@ This file is auto-loaded by Claude Code when starting a session in this reposito
 
 - **Slot and material integrity (bundle and recovery).** Bundle and recovery code preserves slot ordering, the empty-string sentinel that marks missing or watch-only material, the origin, language and passphrase distinctions, and verification against the ground truth the user typed.
 - **Word-card bit counts (wc-codec and its adapter).** wc-codec is codec-agnostic; the toolkit adapter owns the mk1/md1 conversion. Preserve the source kind, and carry md1's exact payload bit count verbatim (never `bytes * 8`); mk1 payloads are byte-aligned.
-- **Consumer pins differ from the siblings.** The toolkit resolves its sibling codecs (md-codec by git rev, mk-codec and ms-codec from crates.io) independently of the sibling checkouts, so the newest sibling API may not exist here. Inspect `Cargo.lock` and vendored code before assuming it does.
+- **Consumer pins differ from the siblings.** The toolkit resolves its sibling codecs (md-codec, mk-codec and ms-codec by git revision) independently of the sibling checkouts, so the newest sibling API may not exist here. Inspect `Cargo.lock` and vendored code before assuming it does.
 - **GUI manual lockstep.** A CLI surface change also updates the GUI manual (`docs/manual-gui`), which keeps anchor parity with mnemonic-gui's schema and its own pinned-upstream, in addition to the user manual and the GUI schema mirror described below.
 
 ## What this is
@@ -20,7 +20,7 @@ This file is auto-loaded by Claude Code when starting a session in this reposito
 - [`ms-codec`](https://github.com/bg002h/mnemonic-secret) — BIP-39 entropy (`ms1`, HRP `ms`); CLI `ms`.
 - **mnemonic-toolkit** (this repo) — takes a seed phrase, emits the three cards as a coherent steel-engravable bundle; CLI `mnemonic`.
 
-The three sibling codecs ship independently; this toolkit consumes them as library deps: `md-codec` and `ms-codec` by git rev, `mk-codec` from crates.io (see `crates/mnemonic-toolkit/Cargo.toml`). It also links the `mt-cli` library by git rev (`mnemonic repair --mt1`).
+The three sibling codecs ship independently; this toolkit consumes them as library deps: `md-codec`, `ms-codec` and `mk-codec` by git revision (see `crates/mnemonic-toolkit/Cargo.toml`). It also links the `mt-cli` library by git rev (`mnemonic repair --mt1`).
 
 ## Cross-repo follow-ups
 

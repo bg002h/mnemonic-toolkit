@@ -29,19 +29,18 @@ on:
         type: boolean
         default: false
 
-# Cancel a pull request's superseded run when a newer commit is pushed to it.
-# Every other event gets a group of its own (the run id), so pushes, tags,
-# schedules and dispatches are never cancelled.
+# Only superseded pushes to master share a group. Preserve ci/**, tags,
+# scheduled runs and manual dispatches even when they use the same ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
 jobs:
   manual:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
       checks: read
       actions: read
     steps:
@@ -192,7 +191,7 @@ jobs:
         if: steps.guard.outputs.relevant == 'true'
         run: bash ci/sibling-tags.sh after "$RUNNER_TEMP/sibling-clis" mk md ms
 
-      # `mr` is private, and its chapter is linted by mnemonic-refugium's CI (job `manual-mr`).
+      # The mr chapter needs MR_BIN for binary-backed lint checks.
 
       - name: Build mnemonic binary (debug)
         if: steps.guard.outputs.relevant == 'true'
@@ -269,8 +268,26 @@ jobs:
           name: m-format-manual-html
           path: docs/manual/build/m-format-manual.html
 
+  release:
+    needs: manual
+    if: startsWith(github.ref, 'refs/tags/manual-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: m-format-manual-pdf
+          path: build
+      - uses: actions/download-artifact@v8
+        with:
+          name: m-format-manual-html
+          path: build
       - name: Ensure GitHub release exists for this tag
-        if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
@@ -280,17 +297,13 @@ jobs:
           fi
 
       - name: Upload PDF to release (on manual-v* tag)
-        if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
-        working-directory: docs/manual
         run: gh release upload "$REF_NAME" build/m-format-manual.pdf --clobber
 
       - name: Upload HTML to release (on manual-v* tag)
-        if: startsWith(github.ref, 'refs/tags/manual-v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF_NAME: ${{ github.ref_name }}
-        working-directory: docs/manual
         run: gh release upload "$REF_NAME" build/m-format-manual.html --clobber

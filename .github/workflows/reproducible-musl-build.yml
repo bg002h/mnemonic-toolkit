@@ -238,8 +238,8 @@ on:
         description: >-
           Further git dependencies to replace with vendored-sources, one
           `<url>@<rev>` per whitespace-separated word (e.g. the toolkit's
-          mt-cli + mt-codec, which share one source key). Default "" adds
-          nothing.
+          mt-cli + mt-codec, which share one source key). For a toolkit dispatch with all sibling source inputs empty,
+          read the four sibling pins from Cargo.lock.
         type: string
         required: false
         default: ""
@@ -411,6 +411,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+
+      - name: Resolve toolkit sibling pins for direct dispatch
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'bg002h/mnemonic-toolkit' && inputs.crate == 'mnemonic-toolkit' && !inputs.git_sources && !inputs.git_source_url && !inputs.git_source_rev
+        working-directory: .
+        run: |
+          sources="$(bash ci/repro/dispatch-sources.sh)"
+          echo "GIT_SOURCES=$sources" >> "$GITHUB_ENV"
+
       # ── POSITIVE: --config offline build resolves from vendor/ ──────────────
       # PASS iff this builds with NO network. Proves (a) the committed vendor/
       # tree is complete, (b) the job-scoped --config overrides activate vendor/
@@ -547,6 +555,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src
+
+      - name: Resolve toolkit sibling pins for direct dispatch
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'bg002h/mnemonic-toolkit' && inputs.crate == 'mnemonic-toolkit' && !inputs.git_sources && !inputs.git_source_url && !inputs.git_source_rev
+        working-directory: src
+        run: |
+          sources="$(bash ci/repro/dispatch-sources.sh)"
+          echo "GIT_SOURCES=$sources" >> "$GITHUB_ENV"
+
 
       # The centralized recipe (ci/repro/*.sh, Cross.toml) lives in the toolkit
       # (F6). A codec caller's `src` does not carry it, so source it from the
@@ -713,6 +729,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src
+
+      - name: Resolve toolkit sibling pins for direct dispatch
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'bg002h/mnemonic-toolkit' && inputs.crate == 'mnemonic-toolkit' && !inputs.git_sources && !inputs.git_source_url && !inputs.git_source_rev
+        working-directory: src
+        run: |
+          sources="$(bash ci/repro/dispatch-sources.sh)"
+          echo "GIT_SOURCES=$sources" >> "$GITHUB_ENV"
+
 
       # Source ONLY the gate scripts from the toolkit (F6); Cross.toml stays the
       # caller's (above). For the toolkit's own call this is its own HEAD SHA.

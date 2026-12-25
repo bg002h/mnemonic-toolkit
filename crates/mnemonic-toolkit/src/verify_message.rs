@@ -59,7 +59,7 @@ fn verify_legacy(address: &str, message: &str, signature: &str) -> Result<bool, 
                 .into(),
         ));
     }
-    let sig = MessageSignature::from_base64(signature).map_err(|e| {
+    let sig = MessageSignature::from_base64(signature.trim_ascii()).map_err(|e| {
         ToolkitError::VerifyMessage(format!(
             "signature is not a valid base64 recoverable (65-byte) signature: {e}"
         ))
@@ -486,6 +486,14 @@ mod tests {
 
     #[test]
     fn legacy_p2pkh_valid() {
+        let (a, s) = make_legacy_p2pkh_vector("Hello World");
+        for mode in [SigFormat::Legacy, SigFormat::Auto] {
+            assert!(
+                verify_message(&a, "Hello World", &format!("{s}\r\n"), mode)
+                    .unwrap()
+                    .valid
+            );
+        }
         let (addr, sig) = make_legacy_p2pkh_vector("Hello World");
         let o = verify_message(&addr, "Hello World", &sig, SigFormat::Legacy).unwrap();
         assert!(o.valid);

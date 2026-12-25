@@ -1,5 +1,8 @@
 # FIX: a failed `seedqr --json-out` replacement destroys the previous file (bh-tk-I3, I); bh-tk-C1 (I, secret) is PR #211
 
+Current diagnostic rule (J9): SeedQR write errors now say `error: seedqr: <verb>: --json-out write: <os error>` without the path. This supersedes the earlier failure wording, including O2.
+
+
 Model: Claude Opus 5.5 (claude-opus-5-5), 2026-11-24. Bug hunt 1119 FIX table row #14 (`FIX-tk-secret-file-writes`),
 small-fix track (architect T38). Branch `fix/tk-secret-file-writes`, base `origin/master` `7e87e067`. This document's
 commit changes no production code, test or manual; the builder writes them. The RED test file is the sidecar

@@ -156,6 +156,9 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Emit per-kind reports in fixed (ms1, mk1, md1) order for deterministic
     // output regardless of CLI arg ordering.
+    // Decode every group before the first report. Do not buffer rendered
+    // secrets or print an earlier card when a later group cannot be read.
+    let mut reports = Vec::with_capacity(groups.len());
     for (kind, chunks) in &groups {
         let chunks_ref: Vec<&str> = chunks.iter().map(String::as_str).collect();
         kinds.push(crate::secret_advisory::card_class(*kind, &chunks_ref));
@@ -199,6 +202,9 @@ pub fn run<R: Read, W: Write, E: Write>(
             }
         }
 
+        reports.push(payload);
+    }
+    for payload in reports {
         if args.json {
             emit_inspect_json(&payload, args.reveal_secret, stdout)?;
         } else {

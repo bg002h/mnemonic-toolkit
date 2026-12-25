@@ -81,8 +81,9 @@ the origin path, the template, and the md1 version. Use it to
 visually compare two bundles.
 
 The trailing `warning: stdout carries private key material` is real and worth
-heeding for production: redirect the output to a file or pipe to
-`age -e` for encryption-at-rest before saving.
+heeding for production. Use a private directory and create a new file
+with `umask 077` and `set -C`, or pipe directly to an encryptor such as
+`age -e` with your recipient.
 
 ## What about the engraving cards themselves?
 

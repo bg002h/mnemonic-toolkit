@@ -122,9 +122,7 @@ D3.1 The seven `write_private` sites (§3.1) print one stderr line, `mnemonic: r
 - `write_private` returns `Ok`. A write that fails over an existing regular file prints no line and keeps the old
   file (P61: a read-only directory).
 
-D3.2 Where in the output. The line is printed right after the successful write. In the tk verbs, the write comes
-after the verb's own success lines (slip39 combine, seed-xor combine and final-word print their stdout and notes
-first), so the line is the last stderr line of those runs. A failed write prints no line and keeps the old file
+D3.2 The replacement notice follows the successful write. In final-word and seed-xor combine, JSON output can precede advisory lines, so the replacement notice need not be last. A failed write prints no replacement notice and keeps the old file
 (`write_private`). The exit code is unchanged (0).
 
 D3.3 Not printed for:
@@ -161,8 +159,10 @@ An existing path, the same file as stdin included, is refused with exit 32, and 
 (R59, R60, R62, R63). This is a third exception to §6j J8, after `ms hashlock --random` and `mt repair`. It is
 recorded in me's §6j by the §3.3 delta S5, which is a me change.
 
+An existing symbolic link is reported as `<flag> is a symbolic link; choose an unused regular file name instead`. Devices and other special files are left in place.
+
 The refusal names the flag and never the path (§6j J9: the path appears only in a success line; a dense value such as an
-ms1 typed as the file name was echoed whole). `write_new_file`'s "already exists" text becomes, for every flag it takes:
+ms1 typed as the file name was echoed whole). `write_new_file`'s "already exists" text becomes, for existing regular files:
 
 `error: the <flag> file already exists; refusing to overwrite it (name a new file, or remove the old one first)`
 
@@ -193,7 +193,7 @@ repair.rs 370) is true when both name the same existing regular file:
 
 repair's call sites (`--in` and `--out`) use the same function. A `--json-out` that does not exist yet is never the same
 file. On Linux the (dev, ino) test alone refuses `/dev/fd/N`, `/dev/stdin` and `/proc/self/fd/N` (R39b-R39d); the
-other two cases are not run by the rows (Linux only), and the macOS case has a `#[cfg(unix)]` test (§6).
+macOS descriptor fallback and non-Unix canonicalization are not exercised by the Linux rows, and the macOS case has a `#[cfg(unix)]` test (§6).
 
 D5.4 `-` is never the same file as an output (§6j J8):
 - `--decrypt-password-file - --json-out pw.txt < pw.txt` replaces `pw.txt` and prints `mnemonic: replaced pw.txt`
@@ -323,8 +323,8 @@ tk has no verb whose only input channel is a prompt, so no code changes. The 6A 
 
 - S6, the same me file and §6j J8 (matched once at me master 086411c2; the two old texts do not overlap):
   - old: "quoted as §6h quotes a path), and exits 0. A failure leaves the old file untouched."
-  - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it after the verb's own success lines,
-    because their write follows them (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
+  - new: "quoted as §6h quotes a path), and exits 0. Exception: `mnemonic` and `mt` print it at write time,
+    which can precede later advisories (FIX_stdio_contract D3.2). A failure leaves the old file untouched."
 
   S5 and S6 land as one me spec-copy PR after tk merges, as mt#50's did (me#99).
 
@@ -374,6 +374,8 @@ How the rows assert:
   `grep`).
 - The RED column is the output pasted in the appendix, on a binary built from 883b4376.
 - An O row is the oracle its R row must equal after the fix, byte for byte, in stdout and stderr.
+
+R39c checks a named `/dev/stdin` for file aliasing. R40 consumes stdin through `-` without naming an input file and reports replacement.
 
 | Row | What | RED (883b4376) | GREEN |
 |---|---|---|---|
@@ -671,7 +673,7 @@ WORDING_REVIEW, to log (all tk):
     (the "the --secret-file file" doubling follows §6j J9's `the --keys file` form).
 - W2: D3/D4's `mnemonic: replaced <name>`, the placeholder `the --json-out file` / `the --out file`, and the dense
   form `the --out value (argument N, L characters)`.
-- W3: D3.2's placement. The line comes right after the write, which is after the verb's stdout and notes, while §6j
+- W3: D3.2's placement. The line comes right after the write, which may precede some advisories, while §6j
   J8 says "before the verb's own success lines" (mt's W5 made the same choice); the me spec records it by delta S6.
 - W4: D5's refusal text, me's same-file text with `mnemonic` and the two flags.
 - W5: D7's warning text and its placement (only after a successful combine, before any other line of the success path).

@@ -39,3 +39,7 @@
 - ^docs/manual/src/60-appendices/67-troubleshooting\.md$
 # read by tests/cli_manual_printed_commands.rs
 - ^docs/manual/src/30-workflows/37-wallet-export\.md$
+# read by ci/repro/check-source-config.py
+- ^docs/verify-reproducibility\.md$
+# read by a test in crates/mnemonic-toolkit/src/secret_advisory.rs
+- ^docs/manual/src/20-quickstart/24-recover\.md$

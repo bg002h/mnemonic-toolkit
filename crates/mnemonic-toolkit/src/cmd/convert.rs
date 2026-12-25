@@ -416,7 +416,7 @@ pub struct ConvertArgs {
     pub name_with_passphrase_fp: bool,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 }
 
@@ -1421,6 +1421,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             &mut outputs,
             phrase_language,
             args.name_with_passphrase_fp.then_some(pbkdf2_passphrase),
+            crate::phrase_file::Faults::default(),
             stderr,
         )?),
         None => None,
@@ -1517,13 +1518,14 @@ fn save_phrase_file<E: Write>(
     outputs: &mut Vec<Output>,
     language: Option<bip39::Language>,
     passphrase: Option<&str>,
+    faults: crate::phrase_file::Faults,
     stderr: &mut E,
 ) -> Result<SavedPhrase, ToolkitError> {
     use crate::phrase_file;
     let index = outputs
         .iter()
         .position(|(n, _)| *n == NodeType::Phrase)
-        .ok_or_else(|| ToolkitError::BadInput("--phrase-out-dir needs --to phrase".into()))?;
+        .ok_or_else(|| ToolkitError::Internal("--phrase-out-dir needs --to phrase".into()))?;
     let mut words: Option<zeroize::Zeroizing<String>> = None;
     let mut kept = Vec::with_capacity(outputs.len());
     for (n, v) in outputs.drain(..) {
@@ -1540,7 +1542,7 @@ fn save_phrase_file<E: Write>(
     let words = words.expect("index found a phrase output");
     let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(words.as_bytes());
     let language = language.ok_or_else(|| {
-        ToolkitError::BadInput("--phrase-out-dir: no wordlist for the phrase output".into())
+        ToolkitError::Internal("--phrase-out-dir: no wordlist for the phrase output".into())
     })?;
 
     // §3: the fingerprints are of the words actually written.
@@ -1572,7 +1574,7 @@ fn save_phrase_file<E: Write>(
     bytes.push(b'\n');
     let _pin_bytes = mnemonic_toolkit::mlock::pin_pages_for(&bytes);
 
-    let outcome = phrase_file::write_new(dir, &name, &bytes, phrase_file::Faults::default())?;
+    let outcome = phrase_file::write_new(dir, &name, &bytes, faults)?;
     let path = dir.join(&name);
     let (already_saved, mode) = match outcome {
         phrase_file::Outcome::Written { mode, leftover } => {
@@ -2161,7 +2163,8 @@ fn compute_outputs(
             // served by `mk decode`; here space delimits chunks.)
             let cleaned: String = value.chars().filter(|c| *c != '-' && *c != ',').collect();
             let tokens: Vec<&str> = cleaned.split_whitespace().collect();
-            let card = crate::repair::decode_mk1(&tokens).map_err(ToolkitError::from)?;
+            let card = crate::repair::decode_mk1(&tokens)
+                .map_err(|e| crate::repair::grouped_key_error(&tokens, e.into()))?;
             let mut out = Vec::with_capacity(targets.len());
             for &t in targets {
                 let v = match t {
@@ -2630,4 +2633,39 @@ mod read_stdin_to_string_tests {
         let err = read_stdin_to_string(&mut &invalid[..]).unwrap_err();
         assert!(matches!(err, ToolkitError::BadInput(_)), "{err:?}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn leftover_temp_warning_names_the_extra_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let mut output = vec![(NodeType::Phrase, words.to_owned())];
+    let mut warnings = Vec::new();
+    let saved = save_phrase_file(
+        dir.path(),
+        &mut output,
+        Some(bip39::Language::English),
+        None,
+        crate::phrase_file::Faults {
+            unlink_temp: true,
+            ..Default::default()
+        },
+        &mut warnings,
+    )
+    .unwrap();
+    let temp = dir
+        .path()
+        .read_dir()
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p != std::path::Path::new(&saved.path))
+        .expect("extra link");
+    let warnings = String::from_utf8(warnings).unwrap();
+    assert!(!warnings.contains("abandon"));
+    assert!(warnings.lines().any(|line| line
+        == format!(
+            "warning: could not remove the temporary copy {}; delete it (it holds the words)",
+            temp.display()
+        )));
 }

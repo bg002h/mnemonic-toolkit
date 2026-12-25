@@ -76,7 +76,7 @@ fn nr8a_bundle_descriptor_refused() {
         assert!(o.stdout.is_empty(), "{}", out(&o));
         assert_eq!(
             last_stderr_line(&o),
-            "error: network mismatch (coin type): key @0's path m/84h/0h/0h is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --accept-coin-type-mismatch: the output is then for signet and this warning is printed every time."
+            "error: network mismatch (coin type): key @0's path m/84h/0h/0h is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --allow-coin-type-mismatch: the output is then for signet and this warning is printed every time."
         );
     }
     // Review M1: when the slot types the key, the placeholder origin is that
@@ -93,7 +93,7 @@ fn nr8a_bundle_descriptor_refused() {
             "--network",
             "testnet",
         ]),
-        &["error: network mismatch (coin type): --slot @0.xpub's path m/84h/0h/0h is a mainnet path (coin type 0h), but --slot @0.xpub is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time."],
+        &["error: network mismatch (coin type): --slot @0.xpub's path m/84h/0h/0h is a mainnet path (coin type 0h), but --slot @0.xpub is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for testnet and this warning is printed every time."],
     );
 }
 
@@ -162,15 +162,22 @@ fn nr8a_slot_path_coin_type_soft() {
     ];
     assert_refused(
         &run(&base),
-        &["error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --slot @0.xpub is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for signet and this warning is printed every time."],
+        &["error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --slot @0.xpub is a test-network key (tpub). Nothing was written. If the path is a mistake, export the key again at the test-network path (coin type 1h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for signet and this warning is printed every time."],
     );
     let mut with = base.to_vec();
-    with.push("--accept-coin-type-mismatch");
+    with.push("--allow-coin-type-mismatch");
     let o = run(&with);
+    let mut old = base.to_vec();
+    old.push("--accept-coin-type-mismatch");
+    let alias = run(&old);
+    assert_eq!(
+        (alias.status, &alias.stdout, &alias.stderr),
+        (o.status, &o.stdout, &o.stderr)
+    );
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("tb1q6rz28mc"), "{}", out(&o));
     assert!(
-        stderr_has(&o, "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: the path m/84h/0h/0h given with --slot @0.path is a mainnet path; the output is for signet. A signer or recovery tool that looks only at signet paths will not find coins sent here."),
+        stderr_has(&o, "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: the path m/84h/0h/0h given with --slot @0.path is a mainnet path; the output is for signet. A signer or recovery tool that looks only at signet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -192,11 +199,11 @@ fn nr8a_slot_path_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --accept-coin-type-mismatch: the output is then for signet and this warning is printed every time."
+        "error: network mismatch (coin type): the path m/84h/0h/0h given with --slot @0.path is a mainnet path (coin type 0h), but --network is signet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on signet as it is, add --allow-coin-type-mismatch: the output is then for signet and this warning is printed every time."
     );
 }
 
-const S_PATH_0_ON_TESTNET: &str = "error: network mismatch (coin type): the path m/84h/0h/0h given with --path is a mainnet path (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time.";
+const S_PATH_0_ON_TESTNET: &str = "error: network mismatch (coin type): the path m/84h/0h/0h given with --path is a mainnet path (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --allow-coin-type-mismatch: the output is then for testnet and this warning is printed every time.";
 
 #[test]
 fn nr8a_convert_path_coin_type_soft() {
@@ -219,12 +226,12 @@ fn nr8a_convert_path_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(last_stderr_line(&o), S_PATH_0_ON_TESTNET);
     let mut with = base.to_vec();
-    with.push("--accept-coin-type-mismatch");
+    with.push("--allow-coin-type-mismatch");
     let o = run(&with);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("tpubDCxX2s"), "{}", out(&o));
     assert!(
-        stderr_has(&o, "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: the path m/84h/0h/0h given with --path is a mainnet path; the output is for testnet. A signer or recovery tool that looks only at testnet paths will not find coins sent here."),
+        stderr_has(&o, "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: the path m/84h/0h/0h given with --path is a mainnet path; the output is for testnet. A signer or recovery tool that looks only at testnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -245,7 +252,7 @@ fn nr8a_convert_path_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): the path m/84h/1h/0h given with --path is a test-network path (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
+        "error: network mismatch (coin type): the path m/84h/1h/0h given with --path is a test-network path (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
     );
     // R8a.17
     let base = [
@@ -267,10 +274,10 @@ fn nr8a_convert_path_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): the path m/84h/1h/0h/0/0 given with --path is a test-network path (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
+        "error: network mismatch (coin type): the path m/84h/1h/0h/0/0 given with --path is a test-network path (coin type 1h), but --network is mainnet. Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
     );
     let mut with = base.to_vec();
-    with.push("--accept-coin-type-mismatch");
+    with.push("--allow-coin-type-mismatch");
     let o = run(&with);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("bc1q6rz28mc"), "{}", out(&o));
@@ -337,7 +344,7 @@ fn nr8a_convert_every_key_source_refused() {
 fn nr8a_mk1_own_coin_type_soft() {
     // R8a.24
     let mk = format!("mk1={}", fx_text("mk_X_c1.txt").replace('\n', " "));
-    let s = "error: network mismatch (coin type): --from mk1's path m/84h/1h/0h is a test-network path (coin type 1h), but --from mk1 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
+    let s = "error: network mismatch (coin type): --from mk1's path m/84h/1h/0h is a test-network path (coin type 1h), but --from mk1 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time.";
     assert_refused(&run(&["convert", "--from", &mk, "--to", "xpub"]), &[s]);
     let o = run(&[
         "convert",
@@ -345,12 +352,12 @@ fn nr8a_mk1_own_coin_type_soft() {
         &mk,
         "--to",
         "xpub",
-        "--accept-coin-type-mismatch",
+        "--allow-coin-type-mismatch",
     ]);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("xpub6CatWd"), "{}", out(&o));
     assert!(
-        stderr_has(&o, "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: --from mk1's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
+        stderr_has(&o, "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: --from mk1's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -400,7 +407,7 @@ fn nr8a_mk1_own_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): --cosigner @1's mk1 card's path m/84h/1h/0h is a test-network path (coin type 1h), but --cosigner @1's mk1 card is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
+        "error: network mismatch (coin type): --cosigner @1's mk1 card's path m/84h/1h/0h is a test-network path (coin type 1h), but --cosigner @1's mk1 card is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
     );
 }
 
@@ -426,7 +433,7 @@ fn nr8a_restore_origin_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): the path m/84h/0h/0h given with --origin is a mainnet path (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --accept-coin-type-mismatch: the output is then for testnet and this warning is printed every time."
+        "error: network mismatch (coin type): the path m/84h/0h/0h given with --origin is a mainnet path (coin type 0h), but --network is testnet. Nothing was written. For a mainnet wallet, rerun with --network mainnet. To use this path on testnet as it is, add --allow-coin-type-mismatch: the output is then for testnet and this warning is printed every time."
     );
     // Template leg: a keyless single-sig template md1 with --origin.
     let o = run(&[
@@ -468,7 +475,7 @@ fn nr8a_restore_origin_coin_type_soft() {
     assert!(o.stdout.is_empty(), "{}", out(&o));
     assert_eq!(
         last_stderr_line(&o),
-        "error: network mismatch (coin type): the path m/84h/1h/0h given with --origin is a test-network path (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
+        "error: network mismatch (coin type): the path m/84h/1h/0h given with --origin is a test-network path (coin type 1h), but this run is on mainnet (no --network given). Nothing was written. For a test-network wallet, rerun with --network signet, --network testnet or --network regtest. To use this path on mainnet as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."
     );
 }
 
@@ -884,15 +891,15 @@ fn nr8a_bundle_import_json_contradicts_itself() {
     ];
     assert_refused(
         &run(&a),
-        &["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --accept-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
+        &["error: network mismatch (coin type): key @0's path m/84h/1h/0h is a test-network path (coin type 1h), but key @0 is a mainnet key (xpub). Nothing was written. If the path is a mistake, export the key again at the mainnet path (coin type 0h). To use this key as it is, add --allow-coin-type-mismatch: the output is then for mainnet and this warning is printed every time."],
     );
     let mut b = a.to_vec();
-    b.push("--accept-coin-type-mismatch");
+    b.push("--allow-coin-type-mismatch");
     let o = run(&b);
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(out(&o).contains("mk1"), "{}", out(&o));
     assert!(
-        stderr_has(&o, "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
+        stderr_has(&o, "warning: network mismatch (coin type) accepted with --allow-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins sent here."),
         "{}",
         err(&o)
     );
@@ -1193,4 +1200,83 @@ fn nr8a0_restore_single_sig_derives_at_origin() {
         last_stderr_line(&o),
         "error: --origin gives the whole path, account included; drop --account or drop --origin."
     );
+}
+
+#[test]
+fn override_names_are_allow_with_hidden_accept_aliases() {
+    for sub in [
+        "build-descriptor",
+        "bundle",
+        "convert",
+        "export-wallet",
+        "import-wallet",
+        "restore",
+        "verify-bundle",
+        "xpub-search account-of-descriptor",
+    ] {
+        let mut args: Vec<_> = sub.split_whitespace().collect();
+        args.push("--help");
+        let o = run(&args);
+        assert!(o.status.success(), "{sub}: {}", err(&o));
+        assert!(
+            out(&o).contains("--allow-coin-type-mismatch")
+                && !out(&o).contains("--accept-coin-type-mismatch"),
+            "{sub}"
+        );
+        if matches!(sub, "restore" | "verify-bundle") {
+            assert!(
+                out(&o).contains("--allow-search-time")
+                    && !out(&o).contains("--accept-search-time")
+            );
+        }
+    }
+}
+
+#[test]
+fn private_bundle_missing_passphrase_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("b.json");
+    let common: Vec<String> = [
+        "--allow-argv-secret",
+        "--network",
+        "mainnet",
+        "--scheme",
+        "bip84",
+        "--privacy-preserving",
+        "--slot",
+        &slot_phrase(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let mut make = vec!["bundle".to_string()];
+    make.extend(common.clone());
+    make.extend(
+        [
+            "--account",
+            "0",
+            "--no-engraving-card",
+            "--json",
+            "--passphrase",
+            "test",
+        ]
+        .map(String::from),
+    );
+    let made = run_s(&make);
+    assert!(made.status.success(), "{}", err(&made));
+    std::fs::write(&path, made.stdout).unwrap();
+    let mut args = vec!["verify-bundle".to_string()];
+    args.extend(common);
+    args.extend(["--bundle-json", path.to_str().unwrap()].map(String::from));
+    let missing = run_s(&args);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(
+        err(&missing).contains("BIP-39 passphrase"),
+        "{}",
+        err(&missing)
+    );
+    args.extend(["--passphrase", "test"].map(String::from));
+    let correct = run_s(&args);
+    assert!(correct.status.success());
+    assert!(!err(&correct).contains("BIP-39 passphrase"));
 }

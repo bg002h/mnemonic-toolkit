@@ -5,7 +5,6 @@
 use super::TaprootInternalKey;
 use crate::cost::NUMS_XONLY_HEX;
 use crate::error::ToolkitError;
-use crate::network::CliNetwork;
 use crate::synthesize::ResolvedSlot;
 use crate::template::CliTemplate;
 use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
@@ -20,12 +19,9 @@ pub(crate) fn build_descriptor_string(
     template: CliTemplate,
     slots: &[ResolvedSlot],
     k: u8,
-    network: CliNetwork,
-    account: u32,
     taproot_internal_key: Option<TaprootInternalKey>,
 ) -> Result<String, ToolkitError> {
-    let s =
-        build_descriptor_string_inner(template, slots, k, network, account, taproot_internal_key)?;
+    let s = build_descriptor_string_inner(template, slots, k, taproot_internal_key)?;
     // DELIBERATELY STRICT, and the only strict descriptor parse left on the
     // `export-wallet` path (PLAN `PLAN_wallet_file_export.md` Phase 1). It is
     // NOT an admission point for `sigless-branch`: this canonicalizes the
@@ -60,10 +56,6 @@ fn build_descriptor_string_inner(
     template: CliTemplate,
     slots: &[ResolvedSlot],
     k: u8,
-    // Unused since bug hunt 2026-11-25 toolkit#2: they only fed the template
-    // default that `key_origin_str` used to substitute for a pathless slot.
-    _network: CliNetwork,
-    _account: u32,
     taproot_internal_key: Option<TaprootInternalKey>,
 ) -> Result<String, ToolkitError> {
     if slots.is_empty() {
@@ -177,8 +169,12 @@ pub(crate) fn descriptor_to_bip388_wallet_policy(
     // reached only AFTER the admission gate, so a keyless leaf must survive
     // this parse rather than be refused here without an affordance
     // (round-1 finding I4(b)).
-    let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor)
-        .map_err(|e| ToolkitError::DescriptorParse(format!("--descriptor parse: {e}")))?;
+    let parsed =
+        crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor).map_err(|_| {
+            ToolkitError::DescriptorParse(
+                "--descriptor parse: invalid descriptor (input withheld)".into(),
+            )
+        })?;
     if let MsDescriptor::Tr(tr) = &parsed {
         if let DescriptorPublicKey::Single(single) = tr.internal_key() {
             if single.origin.is_none() {

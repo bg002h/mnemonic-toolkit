@@ -269,7 +269,7 @@ The GUI renders this as a Number widget; no `?` help-icon.
 ## `--origin` {#mnemonic-verify-bundle-origin}
 
 (#28) Explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for verifying +
-recomposing a **keyless single-sig template** bundle
+recomposing the own key of a **keyless single-sig or multisig template** bundle
 ([`bundle --md1-form=template`](#mnemonic-bundle-md1-form-template));
 overrides the canonical `m/<purpose>'/<coin>'/<account>'` default,
 mirroring [`restore --origin`](#mnemonic-restore-origin). Only
@@ -279,7 +279,7 @@ The GUI renders this as a Text widget; no `?` help-icon.
 
 ## `--expect-wallet-id` {#mnemonic-verify-bundle-expect-wallet-id}
 
-(#28) Expected `WalletPolicyId` hex prefix for a keyless single-sig
+(#28) Expected `WalletPolicyId` hex prefix for a keyless single-sig or multisig
 template bundle. When set, `verify-bundle` recomputes the id from the
 completed, fully-keyed, explicit-origin wallet and matches its leading
 bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1).
@@ -297,8 +297,8 @@ n≥2). Same grammar + semantics as
 `entropy=` / `seedqr=`; `@env:VAR` or stdin on the command line, and
 in a GUI field `@env:VAR` only — see
 [Secret channels](#secret-channels-typed-sentinels)). REQUIRED to complete a
-multisig template; refused (exit 2 beside keys) for a single-sig template or a
-bundle that has its keys, which it would not check. The own key is derived at `--account` (a single
+multisig template; refused on a single-sig template (exit 64) or a
+bundle that has its keys (exit 2), which it would not check. The own key is derived at `--account` (a single
 own account for verify) honoring `--origin`. Distinct from
 [`--ms1`](#mnemonic-verify-bundle-ms1) (the engraved cards the binding
 check validates).
@@ -314,7 +314,7 @@ a keyless multisig / general TEMPLATE bundle; repeat per cosigner card.
 Same grammar + semantics as
 [`restore --cosigner`](#mnemonic-restore-cosigner): the bare form is
 search-placed, the `@N=<mk1|xpub>` form assigns it explicitly. Only
-meaningful with `--from` + a keyless multisig template. Distinct from
+meaningful with `--from` + a keyless multisig template. A single-sig template refuses this flag (exit 64). Distinct from
 [`--mk1`](#mnemonic-verify-bundle-mk1) (the engraved STUB cards the
 binding check validates).
 
@@ -331,13 +331,16 @@ cards (unsure which / how many cosigners belong); the search resolves
 the correct cosigner subset too. NEW on `verify-bundle`, mirroring
 [`restore --search-cosigner-subset`](#mnemonic-restore-search-cosigner-subset).
 The space grows, so a LONGER `--expect-wallet-id` prefix may be needed;
-bounded by the §6 hard ceiling + the adaptive time-cap. Mutually
+bounded by the §6 hard ceiling. Mutually
 exclusive with `--cosigner @N=`. Threaded into the SAME shared
 completion engine `restore` uses (verify == restore).
 
 The GUI renders this as a Boolean toggle.
 
 ## `--search-address` {#mnemonic-verify-bundle-search-address}
+
+This reference requires a keyless multisig template. Remove the field
+for other wallets. An unused search address is refused (exit 64).
 
 (#28 phase 2) A known receive (or change) ADDRESS of the wallet;
 triggers **address-search** for a multisig-template completion (mirrors
@@ -387,12 +390,8 @@ cost).
 
 ## `--accept-search-time` {#mnemonic-verify-bundle-accept-search-time}
 
-(#28 phase 2) Override the adaptive ~1-hour search-time ceiling for a
-multisig-template completion (mirrors
-[`restore --accept-search-time`](#mnemonic-restore-accept-search-time)).
-Must be ≥ the printed exhaustive-time estimate (a forced
-acknowledgment). Accepts a humantime duration (e.g. `2h`, `90min`).
-The GUI renders this as a Text widget.
+Deprecated since v0.99.0. This field does not change the search limits.
+Leave it blank. The search-space ceiling still applies.
 
 ## `--ms1` {#mnemonic-verify-bundle-ms1}
 

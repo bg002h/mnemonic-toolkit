@@ -254,7 +254,7 @@ pub(super) fn build_passphrase_no_match(
 /// Stderr advisory emitted on every passphrase-of-xpub invocation (plan §6.4).
 /// Points users at `--add-path` / `path-of-xpub` for non-standard paths.
 const STDERR_ADVISORY: &str = "note: passphrase verification searches the standard \
-BIP-44/49/84/86 + BIP-48 templates × account range; if the wallet uses a \
+BIP-44/49/84/86, BIP-48 and BIP-87 paths over the account range plus m/45' once; if the wallet uses a \
 non-standard path, supply --add-path or use `xpub-search path-of-xpub` to \
 find the path first.";
 

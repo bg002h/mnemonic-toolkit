@@ -661,3 +661,66 @@ fn word_card_decode_stop_sign_misstamp_recovers_xpub() {
         );
     }
 }
+
+#[test]
+fn raid_two_needs_three_data_cards() {
+    mnemonic()
+        .args([
+            "word-card",
+            "--from",
+            RAID_MK1,
+            "--from",
+            RAID_MK2,
+            "--raid",
+            "2",
+        ])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("at least 3 mk1 data cards"));
+    mnemonic()
+        .args([
+            "word-card",
+            "--from",
+            RAID_MK1,
+            "--from",
+            RAID_MK2,
+            "--raid",
+            "1",
+        ])
+        .assert()
+        .success();
+}
+
+#[test]
+fn solo_decode_explains_array_plate() {
+    for plate in raid_encode(1) {
+        mnemonic()
+            .args(["word-card", "--decode", "-"])
+            .write_stdin(plate_words(&plate))
+            .assert()
+            .code(2)
+            .stdout(predicates::str::is_empty())
+            .stderr(predicates::str::contains("--decode-plate"));
+    }
+}
+
+#[test]
+fn space_grouped_key_explains_boundaries() {
+    let grouped = MK1.replacen("mk1qp", "mk1qp ", 1);
+    for args in [
+        vec!["word-card", "--from", &grouped],
+        vec![
+            "convert",
+            "--from",
+            &format!("mk1={grouped}"),
+            "--to",
+            "xpub",
+        ],
+    ] {
+        mnemonic()
+            .args(args)
+            .assert()
+            .failure()
+            .stderr(predicates::str::contains("spaces inside each mk1 string"));
+    }
+}

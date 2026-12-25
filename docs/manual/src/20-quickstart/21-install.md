@@ -5,12 +5,12 @@ each with a standalone binary (`mnemonic`, `md`, `ms`, `mk`, `mt`, `me`).
 This chapter installs the six binaries.
 
 :::primer
-**The first four repos** are `bg002h/mnemonic-toolkit` (CLI:
+**The six repos for the CLIs** are `bg002h/mnemonic-toolkit` (CLI:
 `mnemonic`), `bg002h/descriptor-mnemonic` (CLI: `md`),
-`bg002h/mnemonic-secret` (CLI: `ms`), and `bg002h/mnemonic-key`
-(library `mk-codec` plus CLI `mk`, since v0.2). `mt` comes from
-`bg002h/mnemonic-transaction` and `me` (with its `me-preview` helper) from
-`bg002h/mnemonic-engrave`. Each tags its releases
+`bg002h/mnemonic-secret` (CLI: `ms`), `bg002h/mnemonic-key`
+(library `mk-codec` plus CLI `mk`, since v0.2),
+`bg002h/mnemonic-transaction` (CLI: `mt`) and
+`bg002h/mnemonic-engrave` (CLI: `me` and helper `me-preview`). Each tags its releases
 and attaches prebuilt binaries to them. The versions this manual
 documents are the ones pinned in the toolkit's installer,
 `scripts/install.sh` (`install.sh --list` prints them).

@@ -50,6 +50,9 @@ in your head; the scratch paper is destroyed at the end.
 ## Step 2 — synthesise the bundle
 
 ```sh
+(
+umask 077
+set -C
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic bundle \
       --network mainnet \
@@ -57,6 +60,7 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
       --slot @0.phrase=- \
       --self-check \
       > bundle.txt
+)
 ```
 
 The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
@@ -70,7 +74,7 @@ Three additions vs. [Your first bundle](#your-first-bundle):
   surfaces here, not later when you have stamped two plates and
   discover the third disagrees.
 - **redirect to `bundle.txt`** — keeps secret material off the
-  scrollback buffer.
+  scrollback buffer. The subshell sets owner-only permissions and refuses to overwrite an existing regular file.
 - **omit `--no-engraving-card`** (the default behaviour) — the
   engraving-card layout is emitted on stderr, separate from the
   copy-pasteable card strings on stdout. The layout is the
@@ -134,7 +138,7 @@ does not say where they are. If a `*_decode` sub-check fails (for instance
 `ms1_decode: fail` or `mk1_decode: fail`), the plate has wrong characters
 that `verify-bundle` did not repair (any error in ms1 or md1; more than
 four in mk1). In both cases run `mnemonic repair --mk1`/`--ms1 -`/`--md1` on
-that card (for an ms1 card, paste it on stdin, so the seed stays off the
+that card (for an ms1 card, paste it on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the
 command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
 re-stamp. A card with more than four wrong characters is beyond `mnemonic

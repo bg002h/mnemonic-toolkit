@@ -196,3 +196,11 @@ fn bh_tk_ms_s_index_repair_mixed() {
         "stderr: {se}"
     );
 }
+
+#[test]
+fn clean_secret_plus_corrected_share_is_refused_before_echo() {
+    let (code, out, err) = run_stdin(&["repair", "--allow-argv-secret", S2, A2B], "");
+    assert_eq!(code, 2, "{err}");
+    assert!(out.is_empty());
+    assert!(err.contains("not a distributed share"));
+}

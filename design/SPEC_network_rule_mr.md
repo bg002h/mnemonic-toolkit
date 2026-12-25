@@ -94,7 +94,8 @@ GUI-P, GUI-N, GUI-S0, GUI-R and the typed error; it consumes the typed error, ca
    `plates.rs` (N13, records included), `app/create.rs` (create's `--keys`/`--hot-key`/`--sibling-keys`/`--bundle-card` key version HARD; create and upgrade
    SOFT, kit commands carry the flag), mr-sitting exit codes; errata E2; tests:
    `pr54_export_coin_type_warning_tagged_per_card` rewritten, plate
-   set-aside pins; manual 45-mr, 46-mr-sitting exit tables.
+   set-aside pins; manual 45-mr, 46-mr-sitting exit tables. In 45-mr cover
+   `mr upgrade` and the flag on the printed `mk encode` and `md descriptor` lines.
 15. Unit 8g: refugium-wallet `crates/refugium-view/src/create/refusal.rs`,
    `restore/` lead files, `create/finish.rs`, `ui/round/create.slint`, `ui/bridge.slint`,
    `crates/mr-gui/src/create_round.rs`, `balance/read.rs`, `balance/texts.rs`,

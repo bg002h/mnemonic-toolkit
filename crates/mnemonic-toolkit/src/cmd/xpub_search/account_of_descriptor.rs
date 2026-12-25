@@ -122,7 +122,7 @@ pub struct AccountOfDescriptorArgs {
     pub json: bool,
 
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
-    #[arg(long = "accept-coin-type-mismatch")]
+    #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
 
     /// Positional ms1 card (HRP-autodetect). BIP-39 phrase text is NOT
@@ -299,9 +299,7 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
     //    if they try to combine them.)
     let descriptor_intake = if let Some(spec) = &args.descriptor_from {
         let (node, value) = spec.split_once('=').ok_or_else(|| {
-            ToolkitError::BadInput(format!(
-                "--descriptor-from expects <node>=<value> form; got `{spec}`"
-            ))
+            ToolkitError::BadInput("--descriptor-from expects <node>=<value> form".into())
         })?;
         intake_from_explicit_form(node, value, args.network, args.min_account, stdin, stderr)?
     } else {
