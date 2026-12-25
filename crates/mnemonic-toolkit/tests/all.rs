@@ -121,6 +121,7 @@ mod cli_final_word_happy_paths;
 mod cli_final_word_json;
 mod cli_final_word_refusals;
 mod cli_final_word_stdin;
+mod cli_foreign_seed_formats;
 mod cli_funds_safety_advisory;
 mod cli_gen_man;
 mod cli_gui_schema;

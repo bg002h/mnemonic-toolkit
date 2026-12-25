@@ -386,6 +386,25 @@ fn run_combine<R: Read, W: Write, E: Write>(
     let recovered = seed_xor_combine(&refs).map_err(map_seed_xor_error)?;
     let _pin_recovered = mnemonic_toolkit::mlock::pin_pages_for(recovered.as_slice());
 
+    // Two equal shares cancel out and leave another valid phrase, with no sign of the mistake.
+    // Only the all-zero test phrase splits into two equal shares, so there it is a warning.
+    let equal = (1..share_entropies.len()).find_map(|i| {
+        let first = share_entropies[..i]
+            .iter()
+            .position(|s| *s == share_entropies[i])?;
+        Some((first + 1, i + 1))
+    });
+    if recovered.iter().all(|b| *b == 0) {
+        let _ = writeln!(
+            stderr,
+            "warning: seed-xor combine: the shares cancel out to the all-zero phrase, which belongs to no real wallet. One share was probably given twice, or one is wrong: check them, and do not use this phrase.",
+        );
+    } else if let Some((first, second)) = equal {
+        return Err(ToolkitError::BadInput(format!(
+            "seed-xor combine: share number {first} and share number {second} are the same phrase, and two equal shares cancel out. Give each of the N different shares once",
+        )));
+    }
+
     // Convert recovered entropy back to BIP-39 phrase in the same language.
     let phrase = Mnemonic::from_entropy_in(lang, recovered.as_slice())
         .map(|m| zeroize::Zeroizing::new(m.to_string()))
