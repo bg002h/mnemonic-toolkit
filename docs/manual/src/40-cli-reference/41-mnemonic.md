@@ -4625,6 +4625,10 @@ re-parsed client-side per the SPEC §7 lossy-mapping contract.
 
 ## `mnemonic repair`
 
+If a damaged md1 or mk1 string lost its separator `1` or shows `l` instead,
+supply **all strings on that card** together on stdin with `--md1 -` or
+`--mk1 -` and `--max-indel 1`.
+
 BCH error-correct a corrupted m-format card (`ms1` / `mk1` / `md1` /
 `mt1`). The `ms1`, `mk1` and `md1` formats share the BIP-93 codex32 BCH code family — regular
 `BCH(93,80,8)` for data-parts of 14–93 symbols (every `ms1`, every

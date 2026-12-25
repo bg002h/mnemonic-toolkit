@@ -346,7 +346,7 @@ on the whole token and on each `=`-split part.
      *"if this is an elided `mt1` chunk, it is bearer and is now in your shell
      history: purge it (recipe below) and use `mnemonic repair --mt1 < FILE`;
      if it is a damaged md1 or mk1 string whose `1` was lost or read as `l`,
-     pass it as `--md1 -` or `--mk1 -` with `--max-indel 1`"*, and the purge
+     pass the whole set as `--md1 -` or `--mk1 -` with `--max-indel 1`"*, and the purge
      block naming `mnemonic <verb>`;
    - a typed `--md1`/`--mk1` value reaches `resolve_groups` as today; under
      `--max-indel ≥ 1` it reaches the indel search;
