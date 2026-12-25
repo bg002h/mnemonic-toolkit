@@ -519,3 +519,17 @@ fn verify_bundle_accepts_the_template_cards_with_paths() {
         assert!(!cards.json.is_empty());
     }
 }
+
+#[test]
+fn restore_one_account_cannot_silently_use_both_declared_accounts() {
+    let cards = bundle(&CASE_A);
+    for only in ["0", "1"] {
+        let out = restore(
+            &CASE_A,
+            &cards,
+            &["--account", only, "--search-address", CASE_A.addr],
+        );
+        assert_ne!(out.code, 0, "{}", out.stdout);
+        assert!(!out.stdout.contains(CASE_A.addr));
+    }
+}

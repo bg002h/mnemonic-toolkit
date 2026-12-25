@@ -7678,3 +7678,24 @@ fn emit_restore_payload(
     }
     Ok(payload)
 }
+
+#[test]
+fn unassigned_cosigner_cannot_stand_in_for_the_owners_fingerprint() {
+    let key = |fingerprint, is_own| CandidateKey {
+        key65: [0; 65],
+        fingerprint,
+        origin: DerivationPath::default(),
+        header: None,
+        is_own,
+    };
+    let a = Fingerprint::from([1; 4]);
+    let b = Fingerprint::from([2; 4]);
+    let own = [key(a, true)];
+    let other = [key(b, false)];
+    let check =
+        |f| card_fingerprint_mismatch(&[Some(f), Some(b)], None, &own, &Default::default(), &other);
+    assert!(check(a).is_none());
+    let (slot, wanted, got, why) = check(b).expect("only the cosigner fits both slots");
+    assert_eq!((slot, wanted, got), (0, b, a));
+    assert!(why.contains("this seed gives 01010101"));
+}
