@@ -136,7 +136,7 @@ Boolean flag. Read the BIP-39 passphrase from stdin. Conflicts with
 
 ## `--language` {#mnemonic-addresses-language}
 
-The BIP-39 wordlist for `phrase=` / `seedqr=` sources. Default
+The BIP-39 wordlist for `phrase=` sources. For `seedqr=`, choose `english`. Default
 `english`; ignored for `electrum-phrase=` (the Electrum seed is
 stretched from the raw phrase string, not decoded via a wordlist).
 Same 10 allowed values as
