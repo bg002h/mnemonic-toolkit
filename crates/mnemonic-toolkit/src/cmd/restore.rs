@@ -7359,6 +7359,30 @@ pub(crate) fn resolve_seed_entropy(
 
 #[cfg(test)]
 mod restored_display_tests {
+    #[test]
+    fn mixed_tree_is_not_the_unsorted_only_sparrow_case() {
+        use md_codec::{
+            tree::{Body, Node},
+            Tag,
+        };
+        let multi = |tag, i| Node {
+            tag,
+            body: Body::MultiKeys {
+                k: 1,
+                indices: vec![i],
+            },
+        };
+        let tree = |tag| Node {
+            tag: Tag::Wsh,
+            body: Body::Children(vec![Node {
+                tag: Tag::OrI,
+                body: Body::Children(vec![multi(Tag::Multi, 0), multi(tag, 1)]),
+            }]),
+        };
+        assert!(unsorted_multi_tree(&tree(Tag::Multi)));
+        assert!(!unsorted_multi_tree(&tree(Tag::SortedMulti)));
+    }
+
     use super::*;
 
     #[test]
