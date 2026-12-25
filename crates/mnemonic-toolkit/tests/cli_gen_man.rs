@@ -215,3 +215,19 @@ fn gen_man_negative_canary_no_help_shadow_pages() {
          pre-.build() regression); found {help_pages:?}"
     );
 }
+
+#[test]
+fn gen_man_output_error_names_the_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("taken");
+    fs::write(&file, "existing").unwrap();
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["gen-man", "--out"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(32));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("cannot write the output (--out)"));
+    assert_eq!(fs::read_to_string(file).unwrap(), "existing");
+}

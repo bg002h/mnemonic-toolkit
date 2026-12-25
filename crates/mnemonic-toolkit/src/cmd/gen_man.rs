@@ -46,11 +46,14 @@ pub struct GenManArgs {
 ///
 /// `root` MUST be the UNBUILT `Cli::command()` (no pre-`.build()`, C-1).
 pub fn run(args: &GenManArgs, root: Command, stdout: &mut impl Write) -> Result<(), ToolkitError> {
-    std::fs::create_dir_all(&args.out).map_err(ToolkitError::Io)?;
+    let write_error = |e: std::io::Error| {
+        ToolkitError::IoFailure(format!("cannot write the output (--out): {e}"))
+    };
+    std::fs::create_dir_all(&args.out).map_err(write_error)?;
     // Bare naive call — NO pre-`.build()` (C-1). `generate_to` builds the tree
     // internally after `disable_help_subcommand(true)`, so no `*-help*.1`
     // shadow pages are emitted.
-    clap_mangen::generate_to(root, &args.out).map_err(ToolkitError::Io)?;
+    clap_mangen::generate_to(root, &args.out).map_err(write_error)?;
     writeln!(stdout, "man pages written to {}", args.out.display()).map_err(ToolkitError::Io)?;
     Ok(())
 }

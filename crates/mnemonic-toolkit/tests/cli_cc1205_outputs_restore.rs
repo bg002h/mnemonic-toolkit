@@ -221,7 +221,7 @@ fn tk_json_out_clobber_seed_xor_dev_stdout_refused() {
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "stderr: {err}");
     assert!(
-        err.contains("error: --json-out /dev/stdout: "),
+        err.contains("error: the --json-out file already exists; refusing to overwrite it"),
         "stderr: {err}"
     );
 }
@@ -604,7 +604,7 @@ fn dir_sync_failure_is_t2_and_keeps_the_published_file() {
     let err = String::from_utf8_lossy(&o.stderr).to_string();
     assert_eq!(o.status.code(), Some(32), "stderr: {err}");
     assert!(
-        err.contains(&format!("error: --json-out {}: ", p.display())),
+        err.contains("the --json-out file was written but its directory could not be synced"),
         "stderr: {err}"
     );
     assert!(o.stdout.is_empty(), "no share may reach stdout");
