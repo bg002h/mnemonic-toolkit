@@ -350,6 +350,9 @@ pub fn run() -> ExitCode {
         Command::ImportWallet(args) => {
             cmd::import_wallet::run(args, stdin, stdout, stderr, cli.no_auto_repair)
         }
+        Command::DeriveChild(args) if args.application == "dice" => {
+            cmd::derive_child::run(args, stdin, &mut stdout.streaming(), stderr).map(|_| 0)
+        }
         Command::DeriveChild(args) => {
             cmd::derive_child::run(args, stdin, stdout, stderr).map(|_| 0)
         }

@@ -307,8 +307,14 @@ pub fn run<R: Read, W: Write, E: Write>(
                 .expect("check_settings refuses dice without --dice-sides");
             // The rolls are written as they are drawn (constant memory in
             // `--length`); no aggregate secret is built.
-            bip85::write_dice_rolls(&master, sides, rolls, args.index, stdout)?;
-            writeln!(stdout).map_err(ToolkitError::Io)?;
+            let written = bip85::write_dice_rolls(&master, sides, rolls, args.index, stdout)
+                .and_then(|()| writeln!(stdout).map_err(ToolkitError::Io));
+            // Even a short prefix requires the private-output advisory.
+            match written {
+                Ok(()) => {}
+                Err(ToolkitError::Io(e)) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+                Err(e) => return Err(e),
+            }
             crate::network_rule::record_private_out();
             crate::secret_advisory::emit_output_class_advisory(
                 crate::secret_advisory::OutputClass::PrivateKeyMaterial,
