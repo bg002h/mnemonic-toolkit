@@ -1069,6 +1069,23 @@ fn mk1_chunk_needs_correction(chunk_index: usize, chunk: &str) -> bool {
     polymod_residue(kind.hrp(), &values, target, code) != 0
 }
 
+/// Keep the original failure and only add guidance. Whitespace can
+/// delimit separate chunks, so joining tokens could change the input.
+pub(crate) fn grouped_key_error(chunks: &[&str], err: ToolkitError) -> ToolkitError {
+    if chunks
+        .iter()
+        .any(|s| s.trim().contains(char::is_whitespace))
+        || (chunks.len() > 1
+            && chunks
+                .iter()
+                .any(|s| !s.to_ascii_lowercase().starts_with("mk1")))
+    {
+        ToolkitError::BadInput(format!("{}; check for spaces inside each mk1 string. Keep separate strings distinct, each beginning with mk1.",err.message()))
+    } else {
+        err
+    }
+}
+
 /// `mk_codec::decode`, recording a silent BCH correction (R6). Every verb
 /// that decodes a user-supplied mk1 card calls this instead of the codec.
 pub(crate) fn decode_mk1(chunks: &[&str]) -> Result<mk_codec::KeyCard, mk_codec::Error> {

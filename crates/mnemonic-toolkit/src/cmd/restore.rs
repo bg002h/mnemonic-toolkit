@@ -379,10 +379,13 @@ fn parse_positioned_cosigners(
         let parsed = if values.iter().all(|v| v.to_lowercase().starts_with("mk1")) {
             let refs: Vec<&str> = values.iter().map(|v| v.as_str()).collect();
             let kc = crate::repair::decode_mk1(&refs).map_err(|e| {
-                bad(format!(
-                    "--cosigner @{n} mk1 decode: {}",
-                    crate::friendly::friendly_mk_codec(&e)
-                ))
+                crate::repair::grouped_key_error(
+                    &refs,
+                    bad(format!(
+                        "--cosigner @{n} mk1 decode: {}",
+                        crate::friendly::friendly_mk_codec(&e)
+                    )),
+                )
             })?;
             let mut source = mk1_key_source(Who::cosigner(n as usize, "mk1 card"), &kc);
             let mut coins = extra(n);
@@ -4322,7 +4325,7 @@ fn decode_cosigner_card(
 fn try_decode_cosigner_card(chunks: &[&str]) -> Result<CandidateKey, ToolkitError> {
     crate::repair::decode_mk1(chunks)
         .map(candidate_from_card)
-        .map_err(cosigner_decode_error)
+        .map_err(|e| crate::repair::grouped_key_error(chunks, cosigner_decode_error(e)))
 }
 
 fn cosigner_decode_error(e: mk_codec::Error) -> ToolkitError {

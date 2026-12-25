@@ -438,3 +438,18 @@ fn misplaced_cosigner_is_named_by_card_position() {
                 .and(predicate::str::contains("--cosigner @1=")),
         );
 }
+
+#[test]
+fn grouped_cosigner_explains_chunk_boundaries() {
+    let (md1, keys) = bundle_multisig("wsh-sortedmulti", "mainnet");
+    let mut a = restore_args(&md1);
+    for c in &keys[1] {
+        a.extend(["--cosigner".into(), format!("@1={} {}", &c[..6], &c[6..])]);
+    }
+    Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(a)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("spaces inside each mk1 string"));
+}

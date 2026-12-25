@@ -2163,7 +2163,8 @@ fn compute_outputs(
             // served by `mk decode`; here space delimits chunks.)
             let cleaned: String = value.chars().filter(|c| *c != '-' && *c != ',').collect();
             let tokens: Vec<&str> = cleaned.split_whitespace().collect();
-            let card = crate::repair::decode_mk1(&tokens).map_err(ToolkitError::from)?;
+            let card = crate::repair::decode_mk1(&tokens)
+                .map_err(|e| crate::repair::grouped_key_error(&tokens, e.into()))?;
             let mut out = Vec::with_capacity(targets.len());
             for &t in targets {
                 let v = match t {

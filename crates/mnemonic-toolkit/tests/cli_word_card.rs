@@ -703,3 +703,24 @@ fn solo_decode_explains_array_plate() {
             .stderr(predicates::str::contains("--decode-plate"));
     }
 }
+
+#[test]
+fn space_grouped_key_explains_boundaries() {
+    let grouped = MK1.replacen("mk1qp", "mk1qp ", 1);
+    for args in [
+        vec!["word-card", "--from", &grouped],
+        vec![
+            "convert",
+            "--from",
+            &format!("mk1={grouped}"),
+            "--to",
+            "xpub",
+        ],
+    ] {
+        mnemonic()
+            .args(args)
+            .assert()
+            .failure()
+            .stderr(predicates::str::contains("spaces inside each mk1 string"));
+    }
+}
