@@ -71,17 +71,18 @@ const WPKH_CHAIN0_IDX0_GOLDEN: &str = "bc1qqew6k2qzwadxjdzr8qw5dwupjyccj49z7yey9
 const WSH_MULTI_DIVERGENT_CHAIN0_IDX0_GOLDEN: &str =
     "bc1qlfsk4typrllqv4sa0jxp0ps8mys6asup7kk2rjd5xr0mg34sfjzs6ed09p";
 
-// Origin-annotated MAINNET xpubs — the STRESS-A frozen key pool
-// (`prop_backup_restore_roundtrip.rs`). Origin `/48h/0h/0h/2h` is OPAQUE
-// metadata (the toolkit does no purpose/depth validation; derivation uses
-// xpub + `/0/i`, and Core's `deriveaddresses` ignores origins) — so it is
-// used verbatim for every shape, single-sig and taproot included. The origin
-// FINGERPRINT is not opaque: these xpubs are depth-0 keys, and mk1 refuses to
-// make a card whose origin fingerprint is not the depth-0 key's own, so each
-// fingerprint is that key's own (41d63b50 / 3442193e / bd16bee5).
-const K0: &str = "[41d63b50/48h/0h/0h/2h]xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
-const K1: &str = "[3442193e/48h/0h/0h/2h]xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-const K2: &str = "[bd16bee5/48h/0h/0h/2h]xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB";
+// Origin-annotated MAINNET xpubs: the public keys and chain codes of the
+// STRESS-A frozen key pool (`prop_backup_restore_roundtrip.rs`), under headers
+// that agree with the origin: depth 4, child 2h (the pool's strings say depth
+// 0, a master key, which `bundle` refuses at the path 48h/0h/0h/2h). The origin
+// fingerprints aaaa0001..aaaa0003 are made up: at depth 4 it names the master
+// key, which these keys do not have, and each key's own is refused. Derivation
+// uses xpub + `/0/i` and Core's `deriveaddresses` ignores origins, so the
+// addresses are those of the pool; the one origin is used for every shape,
+// single-sig and taproot included.
+const K0: &str = "[aaaa0001/48h/0h/0h/2h]xpub6DXuQW1Q2JpZw1wmAxwjw9UJ8vrBG38xpGJBh2uQL1KpJq6MhWwNRTSMqCfbunAbUhAHrGx3EnTRx6CFGDjCjCjZZShUTASNnrkV99pBhxX";
+const K1: &str = "[aaaa0002/48h/0h/0h/2h]xpub6DXuQW1Q2JpZxLzGYRNfGxVW26NepYisRLjtzo925w8A3bqtsDvU3J3F173eNwDzQ4Ae7cQsT38Knzq7JKmcAx5UaGbnt7VsgmZgLgAF9NE";
+const K2: &str = "[aaaa0003/48h/0h/0h/2h]xpub6DXuQW1Q2JpZwxVbeaSwjADGGHX5WAyh6vXdHjsr4KF2Las63NhQUCCqMD8d6BaxJcQS2H52r7daWnZLRWgmJs5RSCoFibzY19EnceHQmZX";
 
 struct Shape {
     label: &'static str,

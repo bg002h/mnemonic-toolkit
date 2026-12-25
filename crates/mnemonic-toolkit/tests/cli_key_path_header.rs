@@ -680,3 +680,26 @@ fn restore_refuses_a_master_key_at_an_account_path() {
     }
     assert!(!stderr.contains("was not checked"), "{stderr}");
 }
+
+/// A master key (depth 0, its own fingerprint) under a BIP-48 origin: no
+/// stated path is a master key's, so `bundle` makes nothing.
+#[test]
+fn bundle_refuses_a_depth0_key_under_a_48h_origin() {
+    let xpub = "xpub661MyMwAqRbcEZVB4dScxMAdx6d4nFc9nvyvH3v4gJL378CSRZiYmhRoP7mBy6gSPSCYk6SzXPTf3ND1cZAceL7SfJ1Z3GC8vBgp2epUt13";
+    let desc = format!("wpkh([41d63b50/48h/0h/0h/2h]{xpub}/<0;1>/*)");
+    let (code, stdout, stderr) = run(&strs(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        &desc,
+    ]));
+    assert_eq!((code, stdout.as_str()), (2, ""), "{stderr}");
+    for want in [
+        "key @0",
+        "depth 0, child number 0",
+        "it is a master key, whose path is m",
+    ] {
+        assert!(stderr.contains(want), "no {want:?} in: {stderr}");
+    }
+}
