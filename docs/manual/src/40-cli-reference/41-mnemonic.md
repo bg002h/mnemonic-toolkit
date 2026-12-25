@@ -717,7 +717,11 @@ that origin (at the canonical origin of a `--scheme` / `--account` bundle
 the id is the same as in earlier releases). `--expect-wallet-id` on a
 route that has no keyless template md1 to check it against is refused as
 a usage error (exit 64, `--expect-wallet-id requires a keyless template
-md1`), not ignored. On `verify-bundle`, every
+md1`), not ignored. An unsupported keyless template exits 64 with
+`--expect-wallet-id is unsupported for this keyless template. Check the original wallet policy and key cards.`
+A wallet-id mismatch adds `Check the recorded wallet-id and template, then the network, account or origin, seed and passphrase.`
+If `verify-bundle --md1` without `--scheme` cannot decode the card, it
+reports `--md1 decode: <error>` (exit 2). On `verify-bundle`, every
 supplied `--ms1` is compared against the seed (the `ms1_decode` /
 `ms1_entropy_match` rows); a card for a different seed fails (exit 1), and
 when several are given the row says which one (`--ms1 card 2: …`). For a
@@ -4316,6 +4320,9 @@ Verification only. Signing is out of scope. Not checked (exit 2): the BIP-322 *f
 ---
 
 ## `mnemonic verify-nonce` {#mnemonic-verify-nonce}
+
+An unreadable input file gives `<flag>: cannot read file: <error>` (exit 32).
+The message leaves out the path.
 
 **Check a signing device's nonces.** Give it a *test* seed and the PSBT
 the device signed; it derives each signing key, re-signs each message
