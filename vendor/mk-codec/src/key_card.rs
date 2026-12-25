@@ -22,16 +22,13 @@ use crate::error::Result;
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyCard {
-    /// Policy ID stubs declaring which MD-encoded policy template(s)
-    /// this xpub is intended to serve. Each stub is the top 4 bytes of a
-    /// canonical, encoder-divergence-free md1 identity, FORM-AWARE: the
-    /// **WalletPolicyId** for a keyed wallet-policy md1, or the key-stable
-    /// **WalletDescriptorTemplateId** for a keyless template md1 (matching
-    /// the toolkit's `bundle_binding_stub` / mk-cli's `derive_stub_from_md1`,
-    /// toolkit #28). The vector is guaranteed non-empty after a successful
-    /// `decode` (the decoder rejects `count == 0` with
-    /// `Error::InvalidPolicyIdStubCount`).
-    pub policy_id_stubs: Vec<[u8; 4]>,
+    /// The ties of the wallets that this card names, 4 bytes each
+    /// (`design/SPEC_mk_v0_1.md` §3.3). Empty: the card names no wallet.
+    ///
+    /// A decoded card has them in strictly ascending order. `encode` sorts
+    /// them and drops a repeated one. `md_codec::compute_wallet_tie` works out
+    /// the tie of a wallet; this crate only carries it.
+    pub wallet_ties: Vec<[u8; 4]>,
 
     /// Master-key fingerprint identifying the seed from which `xpub`
     /// was derived. Verbatim from BIP 380 origin notation `[fp/...]`.
@@ -71,9 +68,9 @@ impl KeyCard {
     /// validation lives in [`crate::encode`] / [`crate::bytecode::encode_bytecode`].
     /// In particular:
     ///
-    /// - `policy_id_stubs` MUST be non-empty; the encoder rejects an
-    ///   empty vector with [`crate::Error::InvalidPolicyIdStubCount`]
-    ///   (per `design/SPEC_mk_v0_1.md` §4 rule 3).
+    /// - `wallet_ties` MUST hold at most 255 different ties; the encoder
+    ///   rejects more with [`crate::Error::TooManyWalletTies`]. An empty
+    ///   vector makes a card that names no wallet.
     /// - `origin_path` MUST have at most [`crate::MAX_PATH_COMPONENTS`]
     ///   = 10 components when an explicit-path encoding would be used;
     ///   exceeding that yields [`crate::Error::PathTooDeep`].
@@ -90,13 +87,13 @@ impl KeyCard {
     /// these invariants before calling `new`, or simply rely on the
     /// encoder's rejection.
     pub fn new(
-        policy_id_stubs: Vec<[u8; 4]>,
+        wallet_ties: Vec<[u8; 4]>,
         origin_fingerprint: Option<Fingerprint>,
         origin_path: DerivationPath,
         xpub: Xpub,
     ) -> Self {
         Self {
-            policy_id_stubs,
+            wallet_ties,
             origin_fingerprint,
             origin_path,
             xpub,
@@ -105,9 +102,10 @@ impl KeyCard {
 
     /// Check this card against every rule `encode` enforces
     /// (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the
-    /// depth-0 key rules a decoder does not reject. A card returned by
+    /// depth-0 and depth-1 key rules
+    /// a decoder does not reject. A card returned by
     /// `decode` can fail it: cards minted before mk-codec 0.6.0 may carry an
-    /// invalid depth-0 key. Readers report that (`mk verify` exits 1,
+    /// key that breaks either depth's rules. Readers report that (`mk verify` exits 1,
     /// `mk decode` warns) rather than refuse to read the card.
     pub fn validate(&self) -> Result<()> {
         crate::bytecode::encode::validate_card(self)
@@ -130,10 +128,10 @@ impl KeyCard {
     ///
     /// Surfaces the encoder-side invariants of
     /// [`crate::bytecode::encode_bytecode`] (e.g.
-    /// [`crate::Error::InvalidPolicyIdStubCount`],
+    /// [`crate::Error::TooManyWalletTies`],
     /// [`crate::Error::XpubOriginPathMismatch`]).
     ///
-    /// Unlike `encode`, this does not apply the depth-0 key rules of
+    /// Unlike `encode`, this does not apply the depth-0 and depth-1 key rules of
     /// [`KeyCard::validate`], so a decoded legacy card still has a canonical
     /// identity.
     pub fn canonical_payload_bytes(&self) -> Result<Vec<u8>> {

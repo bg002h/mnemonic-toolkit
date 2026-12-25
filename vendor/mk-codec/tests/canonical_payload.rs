@@ -43,9 +43,9 @@ fn vec4(bytes: &[u8]) -> [u8; 4] {
 /// Rebuild the `KeyCard` from a clean vector's `input` block (mirrors the
 /// helper in `tests/vectors.rs`).
 fn build_card_from_input(input: &Value) -> KeyCard {
-    let stubs: Vec<[u8; 4]> = input["policy_id_stubs"]
+    let ties: Vec<[u8; 4]> = input["wallet_ties"]
         .as_array()
-        .expect("policy_id_stubs is array")
+        .expect("wallet_ties is array")
         .iter()
         .map(|v| vec4(&parse_hex(v.as_str().expect("hex string"))))
         .collect();
@@ -65,7 +65,7 @@ fn build_card_from_input(input: &Value) -> KeyCard {
         .expect("xpub is string")
         .parse()
         .expect("xpub parses");
-    KeyCard::new(stubs, fp, path, xpub)
+    KeyCard::new(ties, fp, path, xpub)
 }
 
 /// Find the named clean vector and return its `(input, expected)` blocks.
@@ -95,11 +95,11 @@ fn decode_vector(expected: &Value) -> KeyCard {
     decode(&parts).expect("vector strings decode")
 }
 
-/// Representative clean vectors: a 1-stub-with-fp card, a no-fp card, and
+/// Representative clean vectors: a 1-tie-with-fp card, a no-fp card, and
 /// two genuinely multi-chunk (3-string) cards.
 const REPRESENTATIVE: &[&str] = &[
-    "V1_bip48_mainnet_1_stub_with_fp",
-    "V4_bip84_mainnet_1_stub_no_fp",
+    "V1_bip48_mainnet_1_tie_with_fp",
+    "V4_bip84_mainnet_1_tie_no_fp",
     "V5_explicit_path_4_components_with_fp", // 3 chunks
     "V7_max_path_components_no_fp",          // 3 chunks
 ];
@@ -213,7 +213,7 @@ fn from_canonical_payload_bytes_rejects_garbage() {
 
     // Trailing-byte corruption of a real payload must also be rejected.
     let doc = vector_doc();
-    let (input, _expected) = clean_vector(&doc, "V1_bip48_mainnet_1_stub_with_fp");
+    let (input, _expected) = clean_vector(&doc, "V1_bip48_mainnet_1_tie_with_fp");
     let card = build_card_from_input(input);
     let mut bytes = card.canonical_payload_bytes().expect("payload");
     bytes.push(0xAB); // one extra byte after the xpub

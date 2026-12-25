@@ -4,10 +4,10 @@ Reference implementation of the **Mnemonic Key (MK)** backup format —
 codex32-derived BCH-checksummed strings encoding individual extended
 public keys (xpubs) for engraving alongside MD-encoded policy cards.
 
-> **Status:** the v0.1 wire format is implemented. `encode` / `decode`
+> **Status:** wire version 1 is implemented. `encode` / `decode`
 > round-trip a `KeyCard` (xpub, origin path, optional master fingerprint,
-> policy-id stubs) through BCH-checksummed `mk1` strings with error
-> correction, and the crate ships the v0.1 conformance corpus
+> up to 255 wallet ties) through BCH-checksummed `mk1` strings with error
+> correction, and the crate ships the conformance corpus
 > (`test_vectors::V0_1_JSON`). The `mk` CLI is the sibling
 > [`mk-cli`](../mk-cli/) crate.
 

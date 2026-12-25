@@ -38,7 +38,7 @@ use sha2::{Digest, Sha256};
 /// round-trip equality. Drift here means the vector corpus was modified;
 /// any such change is a wire-format-relevant event and MUST be
 /// reviewed before landing.
-const V0_1_SHA256: &str = "de057fae1106065a877f5f7982bf2bdd22a7ecfde272ff2d6d3913ec15e7ce18";
+const V0_1_SHA256: &str = "2ac5d0881abe0d4f4696cc56db1beaf895c2b7158f0d148a2de618d3d4d451d3";
 
 /// On-disk path to the canonical mk-codec vector corpus.
 ///
@@ -73,9 +73,9 @@ fn vec4(bytes: &[u8]) -> [u8; 4] {
 }
 
 fn build_card_from_input(input: &Value) -> KeyCard {
-    let stubs: Vec<[u8; 4]> = input["policy_id_stubs"]
+    let ties: Vec<[u8; 4]> = input["wallet_ties"]
         .as_array()
-        .expect("policy_id_stubs is array")
+        .expect("wallet_ties is array")
         .iter()
         .map(|v| vec4(&parse_hex(v.as_str().expect("hex string"))))
         .collect();
@@ -103,7 +103,7 @@ fn build_card_from_input(input: &Value) -> KeyCard {
         actual, declared,
         "vector network mismatch: xpub says {actual}, fixture declares {declared}"
     );
-    KeyCard::new(stubs, fp, path, xpub)
+    KeyCard::new(ties, fp, path, xpub)
 }
 
 #[test]

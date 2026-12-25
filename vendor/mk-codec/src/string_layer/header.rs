@@ -9,7 +9,7 @@
 //! All field widths are exactly 5 bits unless otherwise noted. The
 //! `chunk_set_id` is the only multi-symbol field — 20 bits = 4 symbols.
 
-use crate::consts::MAX_CHUNKS;
+use crate::consts::{MAX_CHUNKS, WIRE_VERSION};
 use crate::error::{Error, Result};
 
 /// Type-byte values for the 5-bit `type` field (closure Q-5).
@@ -26,9 +26,6 @@ pub const CHUNKED_HEADER_SYMBOLS: usize = 8;
 /// Maximum allowed value of `chunk_set_id` (20-bit field).
 pub const MAX_CHUNK_SET_ID: u32 = (1 << 20) - 1;
 
-/// Format-version field value emitted in v0.1.
-pub const VERSION_V0_1: u8 = 0x00;
-
 /// String-layer header for one mk1 chunk.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,14 +33,14 @@ pub enum StringLayerHeader {
     /// Card fits in one mk1 string; no chunking. Carries no chunk-set
     /// identifier or index because the format is unambiguous.
     SingleString {
-        /// 5-bit format version (`0` in v0.1).
+        /// 5-bit format version ([`WIRE_VERSION`]).
         version: u8,
     },
     /// One chunk in a multi-chunk encoding. All chunks of one card share
     /// the same `version`, `chunk_set_id`, and `total_chunks`; only
     /// `chunk_index` varies.
     Chunked {
-        /// 5-bit format version (`0` in v0.1).
+        /// 5-bit format version ([`WIRE_VERSION`]).
         version: u8,
         /// 20-bit per-encoding tag for reassembly mismatch detection,
         /// derived from the payload by
@@ -111,8 +108,8 @@ impl StringLayerHeader {
     ///
     /// - [`Error::UnexpectedEnd`] if `symbols` is shorter than the
     ///   minimum 2-symbol single-string header.
-    /// - [`Error::UnsupportedVersion`] if the version field is non-zero
-    ///   in v0.1.
+    /// - [`Error::UnsupportedVersion`] if the version field is not
+    ///   [`WIRE_VERSION`].
     /// - [`Error::UnsupportedCardType`] if the type field is not in
     ///   `{0x00, 0x01}` (the reserved range `0x02..=0x1F` is rejected).
     /// - [`Error::ChunkedHeaderMalformed`] if a chunked header has
@@ -121,7 +118,7 @@ impl StringLayerHeader {
     pub fn from_5bit_symbols(symbols: &[u8]) -> Result<(Self, usize)> {
         // The version comes before the length of the header.
         let version = symbols.first().ok_or(Error::UnexpectedEnd)? & 0x1F;
-        if version != VERSION_V0_1 {
+        if version != WIRE_VERSION {
             return Err(Error::UnsupportedVersion(version));
         }
         if symbols.len() < SINGLE_HEADER_SYMBOLS {
@@ -189,7 +186,9 @@ mod tests {
 
     #[test]
     fn single_string_round_trip() {
-        let h = StringLayerHeader::SingleString { version: 0 };
+        let h = StringLayerHeader::SingleString {
+            version: WIRE_VERSION,
+        };
         let symbols = h.to_5bit_symbols();
         assert_eq!(symbols.len(), SINGLE_HEADER_SYMBOLS);
         let (parsed, consumed) = StringLayerHeader::from_5bit_symbols(&symbols).unwrap();
@@ -200,7 +199,7 @@ mod tests {
     #[test]
     fn chunked_round_trip() {
         let h = StringLayerHeader::Chunked {
-            version: 0,
+            version: WIRE_VERSION,
             chunk_set_id: 0xABCDE,
             total_chunks: 5,
             chunk_index: 3,
@@ -216,7 +215,7 @@ mod tests {
     fn chunked_round_trip_max_csid() {
         // Top-of-range chunk_set_id (all 20 bits set) packs and unpacks correctly.
         let h = StringLayerHeader::Chunked {
-            version: 0,
+            version: WIRE_VERSION,
             chunk_set_id: MAX_CHUNK_SET_ID,
             total_chunks: MAX_CHUNKS,
             chunk_index: MAX_CHUNKS - 1,
@@ -229,7 +228,7 @@ mod tests {
     fn chunked_round_trip_zero_csid() {
         // Bottom-of-range chunk_set_id (zero) packs and unpacks correctly.
         let h = StringLayerHeader::Chunked {
-            version: 0,
+            version: WIRE_VERSION,
             chunk_set_id: 0,
             total_chunks: 1,
             chunk_index: 0,
@@ -246,11 +245,11 @@ mod tests {
             Err(Error::UnexpectedEnd)
         ));
         assert!(matches!(
-            StringLayerHeader::from_5bit_symbols(&[0]),
+            StringLayerHeader::from_5bit_symbols(&[WIRE_VERSION]),
             Err(Error::UnexpectedEnd)
         ));
         // Truncated chunked header (type=0x01 declared, but fewer than 8 symbols).
-        let symbols = vec![0u8, TYPE_CHUNKED, 0, 0, 0];
+        let symbols = vec![WIRE_VERSION, TYPE_CHUNKED, 0, 0, 0];
         assert!(matches!(
             StringLayerHeader::from_5bit_symbols(&symbols),
             Err(Error::UnexpectedEnd)
@@ -259,18 +258,19 @@ mod tests {
 
     #[test]
     fn parse_rejects_unsupported_version() {
-        let symbols = vec![1u8, TYPE_SINGLE];
-        assert!(matches!(
-            StringLayerHeader::from_5bit_symbols(&symbols),
-            Err(Error::UnsupportedVersion(1))
-        ));
+        for version in (0..32).filter(|&v| v != WIRE_VERSION) {
+            assert!(matches!(
+                StringLayerHeader::from_5bit_symbols(&[version, TYPE_SINGLE]),
+                Err(Error::UnsupportedVersion(v)) if v == version
+            ));
+        }
     }
 
     #[test]
     fn parse_rejects_reserved_card_type() {
         // Reserved type byte 0x02..=0x1F MUST be rejected.
         for ct in 0x02u8..=0x1F {
-            let symbols = vec![0u8, ct];
+            let symbols = vec![WIRE_VERSION, ct];
             let r = StringLayerHeader::from_5bit_symbols(&symbols);
             assert!(
                 matches!(r, Err(Error::UnsupportedCardType(c)) if c == ct),
@@ -288,7 +288,7 @@ mod tests {
         // encoders — a `Chunked(total=1)` is a defined-but-rare shape
         // produced only by hand-constructed test inputs at the header layer.)
         let h = StringLayerHeader::Chunked {
-            version: 0,
+            version: WIRE_VERSION,
             chunk_set_id: 0,
             total_chunks: 1,
             chunk_index: 0,
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn parse_rejects_chunk_index_at_or_above_total_chunks() {
         let h = StringLayerHeader::Chunked {
-            version: 0,
+            version: WIRE_VERSION,
             chunk_set_id: 0,
             total_chunks: 3,
             chunk_index: 0,
@@ -317,10 +317,15 @@ mod tests {
 
     #[test]
     fn is_chunked_discriminator() {
-        assert!(!StringLayerHeader::SingleString { version: 0 }.is_chunked());
+        assert!(
+            !StringLayerHeader::SingleString {
+                version: WIRE_VERSION
+            }
+            .is_chunked()
+        );
         assert!(
             StringLayerHeader::Chunked {
-                version: 0,
+                version: WIRE_VERSION,
                 chunk_set_id: 0,
                 total_chunks: 1,
                 chunk_index: 0,

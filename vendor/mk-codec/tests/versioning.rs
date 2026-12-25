@@ -15,12 +15,12 @@ fn versioning_vector_file_is_the_pinned_one() {
     let digest = Sha256::digest(VECTORS.as_bytes());
     assert_eq!(
         digest.as_slice(),
-        hex::decode("0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed").unwrap()
+        hex::decode("c57066b2784f7f5e2d212a0816de55df3f4da6f681c06b0cf67db6ca0f58e34f").unwrap()
     );
     for (format, rows) in [
         ("md1", 122),
         ("mr1", 114),
-        ("mk1", 109),
+        ("mk1", 120),
         ("mt1", 65),
         ("ms1", 57),
     ] {
@@ -88,7 +88,7 @@ fn versioning_mk_strings_unchanged() {
 fn versioning_mk_bip_text() {
     for sentence in [
         "The version in the string header and the version in the content MUST be the same number.",
-        "<code>[version:5][fingerprint:1][reserved:2]</code>",
+        "<code>[version:5][fingerprint:1][tie:1][reserved:1]</code>",
         "A reader MUST refuse reserved bits that are not 0.",
     ] {
         assert!(BIP.contains(sentence), "{sentence}");
@@ -99,8 +99,8 @@ fn versioning_mk_bip_text() {
 #[test]
 fn versioning_mk_every_version_before_any_field() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    // Version 0, string type 2: a bad field in the first string.
-    let mut data = vec![0u8, 2];
+    // Version 1, string type 2: a bad field in the first string.
+    let mut data = vec![1u8, 2];
     data.extend(bytes_to_5bit(&[0u8; 8]));
     let bad_type = encode_5bit_to_string(&data).unwrap();
     let unread = VECTORS
@@ -112,6 +112,6 @@ fn versioning_mk_every_version_before_any_field() {
     let err = mk_codec::decode(&[&bad_type, unread]).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "mk1 version 2 is not one this release reads (it reads 0)"
+        "mk1 version 2 is not one this release reads (it reads 1)"
     );
 }

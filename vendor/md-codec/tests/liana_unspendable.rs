@@ -225,29 +225,13 @@ fn every_nums_rooted_tr_vector_round_trips_at_kind_1_and_reports_version_1() {
     );
 }
 
-/// The mk1 `policy_id_stub` truncation, reproduced here bit-for-bit from
-/// `crates/md-cli/src/seat/disposition.rs:73-74`'s private `top4` (a
-/// different crate, and not `pub`, so it cannot be imported): the first 4
-/// bytes of a 16-byte [`md_codec::identity::WalletPolicyId`] or
-/// [`md_codec::identity::WalletDescriptorTemplateId`].
-fn top4(bytes: &[u8; 16]) -> [u8; 4] {
-    [bytes[0], bytes[1], bytes[2], bytes[3]]
-}
-
 /// Step 2: identity distinctness AND stability.
 ///
 /// Review round 1, I1: SPEC §8.5 requires FOUR distinctness properties for
-/// kind 0 vs kind 1, and the first draft of this test asserted three
-/// (policy id, template id, phrase). The fourth -- a different mk1
-/// `policy_id_stub` -- does NOT follow from the other three: distinct
-/// 16-byte ids do not imply distinct 4-byte truncations of them (a
-/// birthday-adjacent collision at `top4` is a real, independent risk even
-/// when the full ids differ), and SPEC §3e names the consequence directly
-/// -- an mk1 KEY card false-matching the OTHER kind's plates via
-/// `dispositions`'s `policy_id_stubs.contains(&wallet_or_shape)` check.
-/// Both stub FLAVOURS get their own assertion: the wallet stub (from
-/// `WalletPolicyId`) and the shape stub (from `WalletDescriptorTemplateId`)
-/// are independent truncations and neither implies the other.
+/// kind 0 vs kind 1. The fourth, a different name on the mk1 key cards, does
+/// NOT follow from the other three: the name is the wallet tie, 4 bytes made
+/// from the wallet's first two addresses and not from an id, and a shared one
+/// would let a key card of one kind pass as a card of the other (SPEC §3e).
 #[test]
 fn kind_0_and_kind_1_get_different_ids_and_a_different_phrase() {
     let k0 = decode_vendored(&load_vendored_phrase("keyed_compose_tr_nums_three_leaves")).unwrap();
@@ -272,24 +256,11 @@ fn kind_0_and_kind_1_get_different_ids_and_a_different_phrase() {
             .unwrap()
             .to_string()
     );
-    // The fourth property (I1): the mk1 policy_id_stub, both flavours.
+    // The fourth property (I1): the wallet tie of the key cards.
     assert_ne!(
-        top4(compute_wallet_policy_id(&k0).unwrap().as_bytes()),
-        top4(compute_wallet_policy_id(&k1).unwrap().as_bytes()),
-        "kind 0 and kind 1 must not share a wallet-confirmed policy_id_stub"
-    );
-    assert_ne!(
-        top4(
-            compute_wallet_descriptor_template_id(&k0)
-                .unwrap()
-                .as_bytes()
-        ),
-        top4(
-            compute_wallet_descriptor_template_id(&k1)
-                .unwrap()
-                .as_bytes()
-        ),
-        "kind 0 and kind 1 must not share a shape-confirmed policy_id_stub"
+        md_codec::compute_wallet_tie(&k0).unwrap(),
+        md_codec::compute_wallet_tie(&k1).unwrap(),
+        "kind 0 and kind 1 must not share a wallet tie"
     );
 }
 

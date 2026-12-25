@@ -38,27 +38,24 @@ use mk_codec::{KeyCard, decode, encode, encode_with_chunk_set_id};
 /// it.
 const DEVICE_XPUB: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const DEVICE_FINGERPRINT: [u8; 4] = [0x73, 0xc5, 0xda, 0x0a];
-const DEVICE_STUB: [u8; 4] = [0x5b, 0x48, 0xaf, 0x35];
+const DEVICE_TIE: [u8; 4] = [0x5b, 0x48, 0xaf, 0x35];
 const DEVICE_PATH: &str = "48'/0'/0'/2'";
 
-/// What an INDEPENDENT implementation emits for that card: the SeedHammer
-/// fork's Go port (`mk/encode.go`), whose `top20(sha256(bytecode))` is the same
-/// rule this crate now applies.
-///
-/// These two strings are engraved on steel in the fork's committed S0 gate
-/// record (`oracle/gaterecords/S0-trace-a.record.json`). They are the reason
-/// this test is a CONFORMANCE vector and not merely a regression pin: they were
-/// produced by code that has never seen this crate.
+/// What an INDEPENDENT program writes for that card: the Python writer of the
+/// wallet tie spec (`example.py`, `SPEC_mk1_optional_wallet_tie_v0_4` section
+/// 3.5), which shares no code with this crate. The version 0 strings that stood
+/// here came from the SeedHammer fork's Go port; its version 1 writer is held to
+/// this crate's corpus.
 const DEVICE_STRINGS: [&str; 2] = [
-    "mk1qpd8cwpqqsq4kj90x4eutks2q5zg3vs7rnefw94m5rru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5av5muuc0cmfrjw2",
-    "mk1qpd8cwpp806lhaeh6reknylagmwyjycf8044xtt9flsdlkvt6f6cthyl995lpm5zlrp6yv6kc36tw",
+    "mk1pp3es7pqpcq4kj90x4eutks2q5zg3vs7rnefw94m5rru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5huq2q0qqrm5hhj5",
+    "mk1pp3es7pp806lhaeh6reknylagmwyjycf8044xtt9flsdlkvt6f6cthyl9x8xr6umlf690kwrkkg0g",
 ];
 
 fn device_card() -> KeyCard {
     let path = DerivationPath::from_str(DEVICE_PATH).expect("valid path");
     let xpub = Xpub::from_str(DEVICE_XPUB).expect("valid xpub");
     KeyCard::new(
-        vec![DEVICE_STUB],
+        vec![DEVICE_TIE],
         Some(Fingerprint::from(DEVICE_FINGERPRINT)),
         path,
         xpub,
@@ -92,7 +89,7 @@ fn re_encoding_a_card_reproduces_the_same_strings() {
 /// on — proven by the fact that each decodes the other's chunks, which verifies
 /// `SHA-256(canonical_bytecode)[0..4]` at reassembly.
 #[test]
-fn device_card_a0_matches_the_independent_go_implementation() {
+fn device_card_a0_matches_an_independent_implementation() {
     let strings = encode(&device_card()).expect("encode succeeds");
     assert_eq!(
         strings.len(),

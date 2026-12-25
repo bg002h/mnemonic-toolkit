@@ -23,7 +23,7 @@
 
 use crate::bytecode::header::content_version;
 use crate::bytecode::{decode_bytecode, encode_bytecode};
-use crate::consts::SINGLE_STRING_LONG_BYTES;
+use crate::consts::{SINGLE_STRING_LONG_BYTES, WIRE_VERSION};
 use crate::error::{Error, Result};
 use crate::key_card::KeyCard;
 use crate::string_layer::bch::{
@@ -32,7 +32,7 @@ use crate::string_layer::bch::{
 use crate::string_layer::chunk::{
     ChunkFragment, derive_chunk_set_id, reassemble_from_chunks, split_into_chunks,
 };
-use crate::string_layer::header::{MAX_CHUNK_SET_ID, StringLayerHeader, VERSION_V0_1};
+use crate::string_layer::header::{MAX_CHUNK_SET_ID, StringLayerHeader};
 
 /// Encode a `KeyCard` into one or more `mk1`-prefixed strings.
 ///
@@ -61,7 +61,7 @@ fn encode_bytecode_stream(bytecode: &[u8], chunk_set_id: Option<u32>) -> Result<
     if bytecode.len() <= SINGLE_STRING_LONG_BYTES {
         // SingleString path: 2-symbol header + bytes_to_5bit(bytecode).
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
         };
         let mut data_5bit = header.to_5bit_symbols();
         data_5bit.extend(bytes_to_5bit(bytecode));
@@ -118,7 +118,7 @@ pub fn decode(strings: &[&str]) -> Result<KeyCard> {
         .collect::<Result<Vec<_>>>()?;
     for d in &decoded {
         if let Some(&version) = d.data().first() {
-            if version != VERSION_V0_1 {
+            if version != WIRE_VERSION {
                 return Err(Error::UnsupportedVersion(version));
             }
         }
@@ -152,14 +152,14 @@ pub fn decode(strings: &[&str]) -> Result<KeyCard> {
     decode_content(&bytecode)
 }
 
-/// The content of strings of version [`VERSION_V0_1`]: its version must be
+/// The content of strings of version [`WIRE_VERSION`]: its version must be
 /// theirs.
 fn decode_content(bytecode: &[u8]) -> Result<KeyCard> {
     if let Some(&first) = bytecode.first() {
         let inner = content_version(first);
-        if inner != VERSION_V0_1 {
+        if inner != WIRE_VERSION {
             return Err(Error::VersionDisagrees {
-                outer: VERSION_V0_1,
+                outer: WIRE_VERSION,
                 inner,
             });
         }
@@ -175,7 +175,7 @@ mod tests {
     use std::str::FromStr;
 
     fn fixture_card_typical_chunked() -> KeyCard {
-        // 1 stub + std-table indicator + fingerprint + 73-byte compact xpub
+        // 1 tie + std-table indicator + fingerprint + 73-byte compact xpub
         // = 84 bytes; this exceeds SINGLE_STRING_LONG_BYTES (= 56) and
         // therefore lands in the chunked path. (`xpub_compact` alone is
         // already 73 bytes, so no realistic mk1 card fits in a single
@@ -184,7 +184,7 @@ mod tests {
         // is historical and predates the closure-locked compact-73 form.
         let path = DerivationPath::from_str("48'/0'/0'/2'").unwrap();
         KeyCard {
-            policy_id_stubs: vec![[0x11, 0x22, 0x33, 0x44]],
+            wallet_ties: vec![[0x11, 0x22, 0x33, 0x44]],
             origin_fingerprint: Some(Fingerprint::from([0xAA, 0xBB, 0xCC, 0xDD])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
@@ -196,7 +196,7 @@ mod tests {
         // explicitly even though typical cards already chunk.
         let path = DerivationPath::from_str("9999'/1234'/56'/7'/0/1/2/3").unwrap();
         KeyCard {
-            policy_id_stubs: vec![[0xDE, 0xAD, 0xBE, 0xEF]],
+            wallet_ties: vec![[0xDE, 0xAD, 0xBE, 0xEF]],
             origin_fingerprint: Some(Fingerprint::from([0x01, 0x02, 0x03, 0x04])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
@@ -372,7 +372,7 @@ mod tests {
     /// disagree rejection paths.
     fn synthetic_singlestring(bytecode: &[u8]) -> String {
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
         };
         let mut data_5bit = header.to_5bit_symbols();
         data_5bit.extend(bytes_to_5bit(bytecode));
@@ -381,11 +381,11 @@ mod tests {
 
     /// R12: the single-string writer path, which no card is short enough to
     /// reach through [`encode`]. The expected string is built from the header
-    /// symbols of version 0, type 0, written out here.
+    /// symbols of version 1, type 0, written out here.
     #[test]
     fn versioning_mk_single_string_unchanged() {
         let bytecode = [0x04u8; 40];
-        let mut data_5bit = vec![0u8, 0];
+        let mut data_5bit = vec![1u8, 0];
         data_5bit.extend(bytes_to_5bit(&bytecode));
         assert_eq!(
             encode_bytecode_stream(&bytecode, None).unwrap(),
@@ -433,7 +433,7 @@ mod tests {
         // Use a bytecode of 1 byte, then pad with a stray 5-bit symbol that
         // sets the pad bits non-zero.
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
         };
         // 1 byte (e.g., 0x00) → 2 5-bit symbols (00, 00).  Adding a third
         // 5-bit symbol with non-zero low 2 bits inflates the data to 3

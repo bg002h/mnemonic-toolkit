@@ -31,7 +31,7 @@ fn fixture_card() -> KeyCard {
         public_key: pk,
         chain_code: ChainCode::from([0xCCu8; 32]),
     };
-    // a few stubs → multi-chunk, so the indel lands in a chunk fragment.
+    // a few ties → multi-chunk, so the indel lands in a chunk fragment.
     KeyCard::new(
         (0u8..6).map(|i| [i, i, i, i]).collect(),
         Some(Fingerprint::from([0xAA, 0xBB, 0xCC, 0xDD])),

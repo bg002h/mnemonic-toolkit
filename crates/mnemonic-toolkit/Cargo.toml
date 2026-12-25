@@ -34,7 +34,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
 ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "59a84ccf63331c391e2ef6c0e61ccd5037c26066" }
 # mk-codec 0.8.0 by git REV (the release commit of tag mk-codec-v0.8.0, ff3bebe6); not on crates.io.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10b084a176a34b38dd38ca680aac9d" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b24c29c94283c6ed7fddbe88f9a842" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
 # STALE and cannot be refreshed. md-codec is unpublishable while it depends on
@@ -84,7 +84,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "ff3bebe6fb10
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "5be95b0443071c3e93a172de0874a53d12d98ec2" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "2c9500c0c32a56c7d48fc4ebce465757e761b672" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
