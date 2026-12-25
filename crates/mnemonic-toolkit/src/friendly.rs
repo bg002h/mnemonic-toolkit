@@ -175,9 +175,8 @@ pub fn friendly_ms_codec(e: &ms_codec::Error) -> String {
         ms_codec::Error::UnknownVersion { .. } | ms_codec::Error::UnknownKind { .. } => {
             e.to_string()
         }
-        ms_codec::Error::UnexpectedStringLength { got, .. } => format!(
-            "ms1 string length {} not in v0.1 set [50, 56, 62, 69, 75]",
-            got,
+        ms_codec::Error::UnexpectedStringLength { got, allowed } => format!(
+            "ms1 string length {got} not in allowed set {allowed:?}",
         ),
         ms_codec::Error::PayloadLengthMismatch { got, tag, .. } => format!(
             "ms1 tag {:?} payload length {} not in expected set [16, 20, 24, 28, 32]",
@@ -1322,6 +1321,11 @@ mod tests {
 
     #[test]
     fn ms_codec_structural_arms_render_prose() {
+        let other = ms_codec::Error::UnexpectedStringLength {
+            got: 51,
+            allowed: &[42, 47],
+        };
+        assert!(friendly_ms_codec(&other).contains("[42, 47]"));
         use ms_codec::Error as E;
         // The Codex32 share arms + WrongHrp + IsShareNotSingleString +
         // SecretShareSuppliedToCombine + InvalidThreshold/ShareCount are covered
