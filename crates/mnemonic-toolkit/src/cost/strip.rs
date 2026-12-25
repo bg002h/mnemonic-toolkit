@@ -354,6 +354,14 @@ mod tests {
     fn cost_depth_rejected_before_planning() {
         const XPUB_A: &str = "xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX";
         for end in ["", "/*"] {
+            // XPUB_A is at depth four (BIP48 account/script type).
+            let max_steps = 255 - 4 - usize::from(!end.is_empty());
+            let at = |n| format!("wsh(pk({XPUB_A}{}{end}))", "/0".repeat(n));
+            assert!(translate_descriptor(&at(max_steps)).is_ok());
+            assert!(
+                matches!(translate_descriptor(&at(max_steps+1)),Err(CompareCostError::Parse(msg)) if msg.contains("255"))
+            );
+
             let d = format!("wsh(pk({XPUB_A}{}{end}))", "/0".repeat(256));
             assert!(
                 matches!(translate_descriptor(&d), Err(CompareCostError::Parse(msg)) if msg.contains("255"))

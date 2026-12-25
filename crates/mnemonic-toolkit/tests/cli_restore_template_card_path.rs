@@ -786,4 +786,8 @@ fn reject_dropped_verify_account() {
         a.extend(["--mk1", c]);
     }
     assert_refused(&run(&a), 64, "--account");
+    let i = a.iter().position(|flag| *flag == "--account").unwrap();
+    a[i + 1] = "0";
+    let control = run(&a);
+    assert_eq!(control.code, 0, "{}", control.stderr);
 }
