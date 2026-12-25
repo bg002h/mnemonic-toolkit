@@ -91,6 +91,7 @@ mod cli_cross_start_convergence;
 #[allow(non_snake_case)]
 mod cli_cycleA_phase2_funds_proof;
 mod cli_decode_address;
+mod cli_deep_read_references;
 mod cli_derive_child;
 mod cli_descriptor_concrete;
 mod cli_descriptor_mode;
@@ -260,6 +261,7 @@ mod cli_template_card_fingerprint;
 mod cli_template_key_cards;
 mod cli_template_slot_sites;
 mod cli_template_states_no_path;
+mod cli_template_typed_order_wallet_id;
 mod cli_tr_bip48_advisory;
 mod cli_unified_slot;
 mod cli_unrestorable_shape_advisory;

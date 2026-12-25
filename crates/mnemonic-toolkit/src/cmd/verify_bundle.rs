@@ -2761,6 +2761,8 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
             )));
         };
 
+        crate::cmd::bundle::check_stated_fingerprint(idx, slot_inputs, fingerprint)?;
+
         let entropy = ent_opt.map(zeroize::Zeroizing::new);
         let entropy_pin = entropy.as_ref().map(|e| Rc::new(pin_pages_for(&e[..])));
         cosigners.push(CosignerKeyInfo {
@@ -5318,6 +5320,15 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
     }
     let mut contradictions: Vec<String> = Vec::new();
     let mut omissions: Vec<usize> = Vec::new();
+    let mut no_fingerprint: Vec<String> = Vec::new();
+    for (i, stated) in md1_fingerprint_differences(expected, actual) {
+        match stated {
+            Some((e, a)) => contradictions.push(format!(
+                "@{i}: expected master fingerprint {e}, card declares {a}"
+            )),
+            None => no_fingerprint.push(format!("@{i}")),
+        }
+    }
     for (i, (e, a)) in exp.iter().zip(act.iter()).enumerate() {
         if e == a {
             continue;
@@ -5358,9 +5369,51 @@ fn md1_origin_check(expected: &md_codec::Descriptor, actual: &md_codec::Descript
         name: "md1_origin_match".into(),
         failure: FailClass::No,
         passed: true,
-        detail: format!("all {} key origins match expected", exp.len()),
+        detail: if no_fingerprint.is_empty() || !actual.is_wallet_policy() {
+            format!("all {} key origins match expected", exp.len())
+        } else {
+            format!(
+                "all {} derivation paths match expected. The card states no master fingerprint for {}.",
+                exp.len(),
+                no_fingerprint.join(", ")
+            )
+        },
         ..Default::default()
     }
+}
+
+/// The master fingerprints that `expected` states and `actual` does not repeat:
+/// the two values where the card declares another one, `None` where it states
+/// none. A key is looked for by its xpub, because a sorted multisig card may
+/// hold the same keys in another order.
+fn md1_fingerprint_differences(
+    expected: &md_codec::Descriptor,
+    actual: &md_codec::Descriptor,
+) -> Vec<(
+    usize,
+    Option<(bitcoin::bip32::Fingerprint, bitcoin::bip32::Fingerprint)>,
+)> {
+    let keys = |d| md_codec::canonicalize::expand_per_at_n(d).unwrap_or_default();
+    let stated = |f: Option<[u8; 4]>| {
+        f.map(bitcoin::bip32::Fingerprint::from)
+            .filter(|f| *f != bitcoin::bip32::Fingerprint::default())
+    };
+    let (expected, actual) = (keys(expected), keys(actual));
+    let mut out = Vec::new();
+    for (i, e) in expected.iter().enumerate() {
+        let same_key = |a: &&md_codec::canonicalize::ExpandedKey| {
+            a.xpub.is_some() && a.xpub == e.xpub && a.origin_path == e.origin_path
+        };
+        let a = actual.iter().find(same_key).or_else(|| actual.get(i));
+        let (Some(want), Some(a)) = (stated(e.fingerprint), a) else {
+            continue;
+        };
+        match stated(a.fingerprint) {
+            Some(got) if got == want => {}
+            got => out.push((i, got.map(|got| (want, got)))),
+        }
+    }
+    out
 }
 
 /// `md1_origin_check` for the single-sig emitter, which holds card STRINGS

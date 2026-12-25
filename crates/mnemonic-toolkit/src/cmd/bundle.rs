@@ -777,10 +777,12 @@ fn bundle_run_unified<W: Write, E: Write>(
 
     // Emit (reuse legacy text/JSON renderer; engraving card omitted for now;
     // unified card lands in Phase I).
+    let typed_to_wire = (0..resolved.len()).collect::<Vec<usize>>();
     emit_unified(
         args,
         &bundle,
         &resolved,
+        &typed_to_wire,
         mode,
         &slip0132_signals,
         stdout,
@@ -792,7 +794,6 @@ fn bundle_run_unified<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = (0..resolved.len()).collect::<Vec<usize>>();
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
     Ok(if chosen_origin { EXIT_CHOSEN_ORIGIN } else { 0 })
@@ -1217,10 +1218,12 @@ pub(crate) fn resolve_slots(
 /// rendering by adapting ResolvedSlot back into the shapes those functions
 /// expect. Engraving card omitted in v0.4.1 unified path (Phase I lands the
 /// unified card across both paths).
+#[allow(clippy::too_many_arguments)]
 fn emit_unified<W: Write, E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
     resolved: &[ResolvedSlot],
+    typed_to_wire: &[usize],
     mode: BundleMode,
     slip0132_signals: &[(u8, &'static str)],
     stdout: &mut W,
@@ -1480,7 +1483,7 @@ fn emit_unified<W: Write, E: Write>(
         if let Some(note) = unstated_path_note(bundle) {
             let _ = writeln!(stderr, "{note}");
         }
-        emit_template_wallet_id_advisory(args, bundle, resolved, stderr);
+        emit_template_wallet_id_advisory(args, bundle, resolved, typed_to_wire, stderr);
     }
     // SPEC §5.5.a: output-class advisory — PrivateKeyMaterial when any ms1
     // slot is non-empty (BIP-39 entropy on stdout); WatchOnly otherwise
@@ -1548,6 +1551,29 @@ fn unstated_path_note(bundle: &Bundle) -> Option<String> {
     ))
 }
 
+/// A `--slot @N.fingerprint=` beside a seed is what the operator says that seed
+/// is: another fingerprint means another seed or another passphrase.
+pub(crate) fn check_stated_fingerprint(
+    idx: u8,
+    slot_inputs: &[&crate::slot_input::SlotInput],
+    derived: Fingerprint,
+) -> Result<(), ToolkitError> {
+    let Some(stated) = slot_inputs
+        .iter()
+        .find(|s| s.subkey == crate::slot_input::SlotSubkey::Fingerprint)
+    else {
+        return Ok(());
+    };
+    let stated = Fingerprint::from_str(&stated.value)
+        .map_err(|e| ToolkitError::BadInput(format!("--slot @{idx}.fingerprint parse: {e}")))?;
+    if stated != derived {
+        return Err(ToolkitError::DescriptorParse(format!(
+            "--slot @{idx}.fingerprint specifies {stated} but the seed given for @{idx} has master fingerprint {derived}. Check that seed and the passphrase."
+        )));
+    }
+    Ok(())
+}
+
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
 /// single-sig template bundle on stderr. Best-effort advisory: any failure to
 /// recover the type / key is silently skipped (the cards on stdout are the
@@ -1555,10 +1581,14 @@ fn unstated_path_note(bundle: &Bundle) -> Option<String> {
 /// single-sig template reached here). The type comes from the engraved md1's
 /// tree shape; the keys, fingerprints and origin paths come from the resolved slots.
 /// Use the same policy-ID helpers as restore and verify-bundle.
+/// The md1 numbers its keys by first occurrence, `resolved` by the typed `@N`:
+/// `typed_to_wire` puts each key at the md1's own number, for the id and for the
+/// slot numbers of the recipe.
 fn emit_template_wallet_id_advisory<E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
     resolved: &[ResolvedSlot],
+    typed_to_wire: &[usize],
     stderr: &mut E,
 ) {
     // Recover the engraved (keyless) template descriptor.
@@ -1574,7 +1604,11 @@ fn emit_template_wallet_id_advisory<E: Write>(
         let [slot] = resolved else { return };
         crate::synthesize::wallet_policy_id_for_singlesig(template, slot)
     } else {
-        crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved)
+        let mut by_wire: Vec<(usize, &ResolvedSlot)> =
+            typed_to_wire.iter().copied().zip(resolved).collect();
+        by_wire.sort_by_key(|(wire, _)| *wire);
+        let by_wire: Vec<ResolvedSlot> = by_wire.into_iter().map(|(_, s)| s.clone()).collect();
+        crate::synthesize::wallet_policy_id_for_template(&template_desc, &by_wire)
     };
     let Ok(id) = id else {
         // A valid BIP32 index can exceed the policy id's LP4-ext encoding.
@@ -1643,9 +1677,23 @@ fn emit_template_wallet_id_advisory<E: Write>(
         "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
     if template_desc.n >= 2 {
+        let renumbered = typed_to_wire.iter().enumerate().any(|(i, w)| i != *w);
+        let numbers = if renumbered {
+            let list: Vec<String> = typed_to_wire
+                .iter()
+                .enumerate()
+                .map(|(typed, wire)| format!("mk1[{typed}] is @{wire}"))
+                .collect();
+            format!(
+                "Replace N with that key's number in the md1 card, which is not its number here: {}.",
+                list.join(", ")
+            )
+        } else {
+            "Replace N with that key's original slot number.".into()
+        };
         let _ = writeln!(
             stderr,
-            "        Repeat --cosigner for each chunk of each other key's mk1 card. Replace N with that key's original slot number."
+            "        Repeat --cosigner for each chunk of each other key's mk1 card. {numbers}"
         );
     }
 }
@@ -2474,6 +2522,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             return Err(descriptor_mode_unsupported_subkeys(idx, &subkeys));
         };
 
+        check_stated_fingerprint(idx, slot_inputs, fingerprint)?;
+
         // v0.4.3 Phase N: per-slot entropy goes on the ResolvedSlot directly.
         // v0.10.1: CosignerKeyInfo.entropy (aliased ResolvedSlot.entropy) is
         // Option<Zeroizing<Vec<u8>>>; wrap at the field-write boundary.
@@ -2678,10 +2728,12 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
 
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
     emit_unified(
         args,
         &bundle,
         &resolved_slots,
+        &typed_to_wire,
         BundleMode::SingleSigFull,
         &slip0132_signals,
         stdout,
@@ -2693,7 +2745,6 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
@@ -2758,14 +2809,23 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
 
     // slip0132 signals are not applicable to a bare-concrete descriptor
     // (the inline xpub prefix is canonical per SPEC §5.3).
-    emit_unified(args, &bundle, &resolved_slots, mode, &[], stdout, stderr)?;
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+    emit_unified(
+        args,
+        &bundle,
+        &resolved_slots,
+        &typed_to_wire,
+        mode,
+        &[],
+        stdout,
+        stderr,
+    )?;
 
     if args.self_check {
         let expected_entropy: Vec<Option<&[u8]>> = resolved_slots
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
@@ -3095,10 +3155,12 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     emit_args.descriptor = Some(descriptor_with_csum.to_string());
     // slip0132 signals are not applicable to envelope-sourced bundles
     // (the envelope's xpub field is canonical per SPEC §5.3).
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
     emit_unified(
         &emit_args,
         &bundle,
         &resolved_slots,
+        &typed_to_wire,
         mode,
         &[],
         stdout,
@@ -3110,7 +3172,6 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 

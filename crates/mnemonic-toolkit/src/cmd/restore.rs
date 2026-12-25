@@ -564,10 +564,19 @@ impl SeedReferenceChecks {
                 .expect_fingerprint
                 .as_ref()
                 .map(|s| (fingerprint.to_owned(), s.trim().to_lowercase())),
-            account_xpub: args
-                .expect_xpub
-                .as_ref()
-                .map(|s| (xpub.to_string(), s.trim().to_owned())),
+            account_xpub: args.expect_xpub.as_ref().map(|s| {
+                // A SLIP-0132 spelling (zpub, ...) names the same key; one that
+                // does not match is shown as it was typed.
+                let (derived, given) = (xpub.to_string(), s.trim());
+                let same = crate::slip0132::normalize_xpub_prefix(given)
+                    .is_ok_and(|(neutral, _)| neutral == derived);
+                let expected = if same {
+                    derived.clone()
+                } else {
+                    given.to_owned()
+                };
+                (derived, expected)
+            }),
         }
     }
 
@@ -594,6 +603,27 @@ impl SeedReferenceChecks {
 
 fn bad(s: impl Into<String>) -> ToolkitError {
     ToolkitError::BadInput(s.into())
+}
+
+/// Raw entropy is read as an English wallet's: a `--language` beside it is
+/// refused, never dropped, because the wordlist decides which wallet it is.
+fn refuse_entropy_language(
+    node: NodeType,
+    language: Option<CliLanguage>,
+) -> Result<(), ToolkitError> {
+    let Some(name) = language
+        .filter(|_| node == NodeType::Entropy)
+        .and_then(|l| clap::ValueEnum::to_possible_value(&l))
+    else {
+        return Ok(());
+    };
+    let name = name.get_name();
+    Err(usage(format!(
+        "--language does not apply to --from entropy=, which is read with the English wordlist. \
+         If this wallet was made with the {name} wordlist, make the phrase first: \
+         mnemonic convert --from entropy=- --to phrase --language {name}; then use \
+         --from phrase=- --language {name}. Otherwise drop --language."
+    )))
 }
 
 /// Exit-code spec decision 2: the command line alone is wrong (64).
@@ -840,6 +870,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             from.node.as_str()
         )));
     }
+    refuse_entropy_language(from.node, args.language)?;
 
     // Reject a multisig --scheme (restore is single-sig this cycle).
     if let Some(t) = args.template {
@@ -1479,12 +1510,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             from.node.as_str()
         )));
     }
-    if from.node == NodeType::Entropy && args.language.is_some() {
-        return Err(usage(
-            "--language does not apply to --from entropy=: raw entropy has no wordlist; drop \
-             --language.",
-        ));
-    }
+    refuse_entropy_language(from.node, args.language)?;
 
     // Single-stdin guard (mirror the single-sig path).
     // F-687: `--passphrase -` reads stdin exactly as `--passphrase-stdin`.
@@ -2304,12 +2330,7 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
             from.node.as_str()
         )));
     }
-    if from.node == NodeType::Entropy && language.is_some() {
-        return Err(usage(
-            "--language does not apply to --from entropy=: raw entropy has no wordlist; drop \
-             --language.",
-        ));
-    }
+    refuse_entropy_language(from.node, language)?;
     // F-687: `--passphrase -` reads stdin exactly as `--passphrase-stdin`.
     if passphrase.reads_stdin() && from_uses_stdin {
         return Err(usage(format!(
@@ -6886,6 +6907,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 from.node.as_str()
             )));
         }
+        refuse_entropy_language(from.node, args.language)?;
         // F-687: `--passphrase -` reads stdin exactly as `--passphrase-stdin`.
         if crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin)
             && from_uses_stdin

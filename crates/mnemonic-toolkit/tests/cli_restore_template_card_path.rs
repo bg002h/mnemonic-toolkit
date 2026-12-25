@@ -600,8 +600,8 @@ fn flags_that_do_not_apply_are_refused() {
     assert_refused(
         &o,
         64,
-        "--language does not apply to --from entropy=: raw entropy has no wordlist; drop \
-         --language.",
+        "mnemonic convert --from entropy=- --to phrase --language french; then use \
+         --from phrase=- --language french. Otherwise drop --language.",
     );
 }
 
