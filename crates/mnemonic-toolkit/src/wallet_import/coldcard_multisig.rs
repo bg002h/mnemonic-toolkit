@@ -376,6 +376,15 @@ pub(super) fn parse_text(
                     )
                     .map_err(ToolkitError::Io)?;
                 }
+                // BlueWallet's backup of a wallet with a seed: BlueWallet has no
+                // output descriptor to offer, and the words are not repeated.
+                "seed" => {
+                    return Err(ToolkitError::ImportWalletParse(format!(
+                        "import-wallet: coldcard-multisig: parse error: line {line_no}: \
+                         this is a BlueWallet backup with a seed. In BlueWallet, use Export \
+                         Coordination Setup and import that file"
+                    )));
+                }
                 // A line that is passed over could state another wallet. Its
                 // name is shown when it is one word, as a header's is.
                 unknown => {

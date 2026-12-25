@@ -570,9 +570,18 @@ fn merge_receive_change_pairs(
     }
 
     if guessed_pairs > 0 {
+        // `active-receive` finds nothing in a file without an active descriptor.
+        let way_to_active = if descriptors
+            .iter()
+            .any(|e| e.get("active").and_then(Value::as_bool) == Some(true))
+        {
+            " For the active descriptors alone, use --select-descriptor active-receive"
+        } else {
+            ""
+        };
         writeln!(
             stderr,
-            "notice: import-wallet: bitcoin-core: the file holds {guessed_pairs} inactive receive/change pair(s), such as Bitcoin Core keeps when a wallet is encrypted after it was made; /0/* was read as receive and /1/* as change. Coins can still be on them. For the active descriptors alone, use --select-descriptor active-receive"
+            "notice: import-wallet: bitcoin-core: the file holds {guessed_pairs} inactive receive/change pair(s), such as Bitcoin Core keeps when a wallet is encrypted after it was made; /0/* was read as receive and /1/* as change. Coins can still be on them.{way_to_active}"
         )
         .map_err(ToolkitError::Io)?;
     }

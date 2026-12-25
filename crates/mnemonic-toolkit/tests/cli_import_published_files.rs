@@ -135,11 +135,31 @@ fn jade_published_setup_files_give_jades_wallet() {
     }
 }
 
-/// `multisig_file_jade.dat` as Jade's RPC reply wraps it, and its cards: the
-/// `md1` of `bundle --import-json` is the card of the unsorted descriptor.
+/// The same key with the header of its stated path, `m/48'/0'/0'/2'`. Jade's test
+/// keys say depth 3 for that path, and `bundle` refuses such a key; the public
+/// key and the chain code, and so every address, stay.
+fn at_stated_path(xpub: &str) -> String {
+    let mut key = bitcoin::bip32::Xpub::from_str(xpub).unwrap();
+    key.depth = 4;
+    key.child_number = bitcoin::bip32::ChildNumber::from_hardened_idx(2).unwrap();
+    key.to_string()
+}
+
+/// A `Sorted: False` file of Jade's tests as Jade's RPC reply wraps it, and its
+/// cards: the `md1` of `bundle --import-json` is the card of the unsorted
+/// descriptor.
 #[test]
 fn jade_reply_with_sorted_false_makes_cards_of_the_unsorted_wallet() {
-    let text = std::fs::read_to_string(published("jade/multisig_file_specter.dat")).unwrap();
+    let mut text = std::fs::read_to_string(published("jade/multisig_file_specter.dat")).unwrap();
+    let theirs = [
+        "xpub6DKw8J3a2uow2TiJn64sQCg8BFhuaVUG3Uk12jhQb3M9gQZpjGHFyBVpyheKRHPnk1WjR4X3n59xfUbN7X1Qw5pDVy3z2pb14pAMqKjDQnF",
+        "xpub6Ch41kHXUBgLjAPHeSZCC1v8emQ2x2BhDcRHcxbhSmqTV8AmGYh8xQdLzM5uPpvScYAMjcMFHL983xvuqYWtW1athULQ2W9mV37ZKbkMjML",
+    ];
+    let ours = theirs.map(at_stated_path);
+    for (their, our) in theirs.iter().zip(&ours) {
+        assert!(text.contains(their), "{their}");
+        text = text.replace(their, our);
+    }
     let reply =
         serde_json::json!({"id": "1", "multisig_name": "Jade File Test", "multisig_file": text});
     let (dir, file) = temp_file(&reply.to_string());
@@ -173,8 +193,8 @@ fn jade_reply_with_sorted_false_makes_cards_of_the_unsorted_wallet() {
     };
     let from_import = md1(&["--import-json", envelope_file.to_str().unwrap()]);
     let keys = [
-        "[e3ebcc79/48'/0'/0'/2']xpub6DKw8J3a2uow2TiJn64sQCg8BFhuaVUG3Uk12jhQb3M9gQZpjGHFyBVpyheKRHPnk1WjR4X3n59xfUbN7X1Qw5pDVy3z2pb14pAMqKjDQnF/<0;1>/*",
-        "[8d688ea0/48'/0'/0'/2']xpub6Ch41kHXUBgLjAPHeSZCC1v8emQ2x2BhDcRHcxbhSmqTV8AmGYh8xQdLzM5uPpvScYAMjcMFHL983xvuqYWtW1athULQ2W9mV37ZKbkMjML/<0;1>/*",
+        format!("[e3ebcc79/48'/0'/0'/2']{}/<0;1>/*", ours[0]),
+        format!("[8d688ea0/48'/0'/0'/2']{}/<0;1>/*", ours[1]),
     ];
     let by_hand = format!("wsh(multi(1,{},{}))", keys[0], keys[1]);
     assert!(!from_import.is_empty());
@@ -815,6 +835,10 @@ fn core_wallet_encrypted_after_creation_is_read() {
         stderr.contains("4 inactive receive/change pair(s)"),
         "{stderr}"
     );
+    assert!(
+        stderr.contains("use --select-descriptor active-receive"),
+        "{stderr}"
+    );
     for select in ["active-receive", "active-change"] {
         let args = ["--network", "regtest", "--select-descriptor", select];
         let (d, stderr) = descriptors(&file, &args);
@@ -823,6 +847,27 @@ fn core_wallet_encrypted_after_creation_is_read() {
         assert_eq!(first(&d[3]), "bcrt1q40ujchvnnk3mt5tr8h5kxxvwj3wf7h4es4zq54");
         assert!(!stderr.contains("inactive"), "{stderr}");
     }
+}
+
+/// A file with no active descriptor is not sent to `active-receive`, which would
+/// find none in it.
+#[test]
+fn core_inactive_only_file_is_not_sent_to_active_receive() {
+    let text =
+        std::fs::read_to_string(published("bitcoin-core/encrypted-after-creation.json")).unwrap();
+    let mut wallet: Value = serde_json::from_str(&text).unwrap();
+    wallet["descriptors"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|e| e["active"] != Value::Bool(true));
+    let (_dir, file) = temp_file(&wallet.to_string());
+    let (_, stderr) = descriptors(&file, &["--network", "regtest"]);
+    assert!(
+        stderr.contains("inactive receive/change pair(s)")
+            && stderr.contains("Coins can still be on them."),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("--select-descriptor"), "{stderr}");
 }
 
 /// An inactive entry that the import cannot read stops `all`, not the active
@@ -1001,25 +1046,28 @@ fn descriptor_exports_are_the_other_programs_descriptors() {
     }
 }
 
-/// Coldcard's published generic export: the first address is the one that the
-/// file states for the section.
+/// Coldcard's published generic export: for each section that is chosen, the
+/// first address is the one that the file states for it.
 #[test]
 fn coldcard_generic_export_gives_its_first_address() {
     let file = published("coldcard/coldcard-export.json");
     let theirs: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    let (d, _) = descriptors(&file, &["--network", "testnet"]);
-    let section = ["bip44", "bip49", "bip84", "bip86"]
-        .into_iter()
-        .find(|s| {
-            let deriv = theirs[s]["deriv"].as_str().unwrap_or("-");
+    for section in ["bip44", "bip49", "bip84"] {
+        let args = ["--network", "testnet", "--select-descriptor", section];
+        let (d, _) = descriptors(&file, &args);
+        let deriv = theirs[section]["deriv"].as_str().unwrap();
+        assert!(
             d[0].replace('\'', "h")
-                .contains(&deriv.replace('\'', "h").replacen("m/", "/", 1))
-        })
-        .expect("the import takes one section");
-    assert_eq!(
-        address(&d[0], bitcoin::Network::Testnet, 0, 0),
-        theirs[section]["first"].as_str().unwrap()
-    );
+                .contains(&deriv.replace('\'', "h").replacen("m/", "/", 1)),
+            "{section}: {}",
+            d[0]
+        );
+        assert_eq!(
+            address(&d[0], bitcoin::Network::Testnet, 0, 0),
+            theirs[section]["first"].as_str().unwrap(),
+            "{section}"
+        );
+    }
 }
 
 /// The way out that a Sparrow storage file names, File > Export Wallet > Output
@@ -1102,4 +1150,44 @@ fn bluewallet_cosigner_paths_in_comments_are_read() {
             assert!(d.contains(&origin), "{origin}: {d}");
         }
     }
+}
+
+/// BlueWallet's backup of a wallet that holds a seed has a `seed:` line. The
+/// way out is BlueWallet's own, and the words are not repeated.
+#[test]
+fn bluewallet_seed_line_says_what_to_export() {
+    let words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let text = bluewallet("Derivation: m/48'/0'/0'/2'\n", ["", "", ""]).replace(
+        "Format: P2WSH\n\n",
+        &format!("Format: P2WSH\n\nseed: {words}\n"),
+    );
+    let (_dir, file) = temp_file(&text);
+    let (code, stdout, stderr) = import(
+        &file,
+        &["--network", "mainnet", "--format", "coldcard-multisig"],
+    );
+    assert_eq!((code, stdout.as_str()), (2, ""), "{stderr}");
+    assert!(
+        stderr.contains(
+            "line 10: this is a BlueWallet backup with a seed. In BlueWallet, use Export \
+             Coordination Setup and import that file"
+        ),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.contains("abandon") && !stderr.contains("--format descriptor"),
+        "{stderr}"
+    );
+}
+
+/// A BSMS record gives no roundtrip diff, so nothing is said about what a diff
+/// leaves out. A format that shows one still says it.
+#[test]
+fn bsms_import_has_no_left_out_notice() {
+    let file = published("sparrow/bsms-multisig-1.bsms");
+    let (code, stdout, stderr) = import(&file, &["--network", "mainnet"]);
+    assert_eq!(code, 0, "{stderr}");
+    let v: Value = serde_json::from_str(&stdout).unwrap();
+    assert!(v[0]["roundtrip"]["diff"].is_null(), "{stdout}");
+    assert!(!stderr.contains("leaves out"), "{stderr}");
 }

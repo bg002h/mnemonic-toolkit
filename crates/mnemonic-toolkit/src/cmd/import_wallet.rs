@@ -1769,7 +1769,11 @@ fn emit_json_envelope<W: Write, E: Write>(
         _ => None,
     };
 
-    if matches!(canon_orig, Some(Ok(_))) {
+    // A diff is shown where the file is not its own canonical form; a BSMS
+    // record has none.
+    if format_str != "bsms"
+        && matches!(&canon_orig, Some(Ok(c)) if std::str::from_utf8(blob).unwrap_or("") != c)
+    {
         emit_left_out_notice(stderr, &String::from_utf8_lossy(blob))?;
     }
 
