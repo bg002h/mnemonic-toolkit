@@ -879,6 +879,18 @@ pub(crate) fn read_secret_multiline<R: Read + ?Sized>(
     )
 }
 
+pub(crate) fn read_nostr_key<R: Read + ?Sized>(
+    stdin: &mut R,
+) -> Result<Zeroizing<String>, ToolkitError> {
+    let raw = read_secret_multiline_with(
+        stdin,
+        stdin_is_terminal(),
+        &mut std::io::stderr(),
+        "Enter Nostr secret key (typing is visible); finish with EOF on a new line.",
+    )?;
+    Ok(Zeroizing::new(raw.trim().to_owned()))
+}
+
 const CARD_PROMPT: &str = "Enter card strings, one per line; finish with EOF on a new line.";
 
 pub(crate) fn read_card_lines<R: Read + ?Sized>(
