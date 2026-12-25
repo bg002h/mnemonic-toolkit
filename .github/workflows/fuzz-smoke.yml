@@ -75,7 +75,7 @@ jobs:
   smoke:
     name: cargo fuzz run (60s smoke)
     # Only on cron + manual dispatch — never on push/PR (off the critical path).
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true))
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
