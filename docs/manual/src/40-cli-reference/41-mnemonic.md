@@ -6048,7 +6048,7 @@ mnemonic xpub-search address-of-seed \
 | `--gap-limit <N>` | the index window `[0, N)` on each searched chain — not BIP-44's "N consecutive unused addresses" rule. Default `20`, at most 2^31; see the cache ceiling below |
 | `--external-only` | search use-site alternative 0 only (the receive chain under `<0;1>`) |
 | `--independent-paths` | multisig: each seed at its own path (C^k path tuples) instead of every seed at the same path |
-| `--refugium-seats` | add the Refugium seat paths `m/270028'/coin'/n'`: all 256 for one key; for multisig the 8 rounds of each slot's seat (`n = 32r + slot`) |
+| `--refugium-seats` | add the Refugium seat paths `m/270028'/coin'/n'`: all 256 for one key; for multisig the 8 rounds of each slot's seat (`n = 32r + slot`); all keys must use seats together or standard paths together. Even with `--independent-paths`, the search skips mixed seat and standard tuples |
 | `--network <NET>` | `mainnet` (default), `testnet`, `signet` or `regtest`; also sets the coin level of every path |
 | `--json` | one JSON document on stdout (`mode: "address-of-seed"`) |
 | `--no-auto-repair` | global flag; skip auto-fire BCH repair on a decode failure |
