@@ -2113,7 +2113,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // canonical card cannot record that (an empty origin on the wire means the
     // shape's canonical origin), and filling the canonical origin would rewrite
     // what the operator typed. Refuse, exactly as `--slot @N.path=m` is refused.
-    if !is_non_canonical {
+    {
         use md_codec::origin_path::PathDeclPaths as P;
         for (i, fp) in resolved_placeholders.fingerprint_annos.iter().enumerate() {
             let Some(fp) = fp else { continue };
@@ -2125,6 +2125,14 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                 .iter()
                 .any(|s| s.index as usize == i && s.subkey == crate::slot_input::SlotSubkey::Path);
             if path_empty && !slot_path {
+                if is_non_canonical {
+                    return Err(ToolkitError::SlotInputViolation {
+                        kind: "conflict",
+                        message: format!(
+                            "slot @{i}: [{fp}]@{i} names a master key. Give the actual origin path explicitly instead of relying on a default."
+                        ),
+                    });
+                }
                 // A one-key BIP-48 shape has no canonical fill to fall back
                 // on (rulings2-r1 I-1), so do not advise dropping the brackets.
                 let drop_hint = if canonical_fill_is_bip48(&canonicity_probe.tree)

@@ -1408,3 +1408,27 @@ fn xpub_search_prints_no_multisig_default_notice_for_one_key() {
         );
     }
 }
+
+#[test]
+fn noncanonical_inline_fp_requires_a_path() {
+    let a = format!("@0.phrase={A}");
+    let b = format!("@1.phrase={B}");
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "sh(multi(1,[73c5da0a]@0/<0;1>/*,@1/<0;1>/*))",
+        "--slot",
+        &a,
+        "--slot",
+        &b,
+    ]);
+    assert_eq!(o.code, 2, "{}", o.stderr);
+    assert!(o.stdout.is_empty());
+    assert!(
+        o.stderr.contains("[73c5da0a]@0") && o.stderr.contains("master"),
+        "{}",
+        o.stderr
+    );
+}

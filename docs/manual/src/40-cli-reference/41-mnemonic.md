@@ -535,6 +535,10 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `4` | the cards and JSON were written exactly as with exit 0, but they record an origin the command did not give: a descriptor-mode default (BIP-48, or BIP-87 including bare `sh(...)`), a canonical shape's canonical origin, or the BIP-87 family of a multisig `--scheme` without `--multisig-path-family`. One warning names the path, and the next line prints the command that states it explicitly (Brian's ruling of 2026-11-26) |
 | `1`, `2`, `8`, `64` | refused, and nothing was written: a stated value that contradicts what it is checked against (`1`, such as a slot path against its xpub), wrong or insufficient input (`2`, such as a slot or descriptor refusal), a policy refusal a flag would waive or a network mismatch (`8`: a `--slot @N.xpub=` of the other network than `--network` says, single-sig or multisig, `network mismatch: --slot @N.xpub: key encodes mainnet but testnet was asserted ...`; `verify-bundle` refuses the same slot the same way), or a usage error (`64`) |
 
+An inline `[fingerprint]@N` with no derivation path names a master key.
+Supply the actual origin explicitly. Bundle refuses to substitute a default
+path for that annotation, including on noncanonical descriptors.
+
 A new `mk1` card is not minted when its key breaks a BIP 32 origin rule
 (mk-codec 0.6.0); the refusal is exit `2` with nothing written, and it starts
 `error: mk1 invalid card:`. (`bundle` refuses a depth-0 key with a stated path
