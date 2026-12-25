@@ -1062,7 +1062,7 @@ detect format", exactly as before). This mirrors the encrypted-BSMS
 
 - A file with **no** descriptor line (only comments/blanks) → refused.
 - A file with **two or more** descriptor lines → refused (supply one), except
-  Sparrow's three lines (below).
+  Sparrow's three lines (above).
 - A **wrong** BIP-380 checksum → refused.
 - A key placeholder's use-site path ending in a fixed step (`/0/*`,
   `/0h/*`) rather than the multipath `/<a;b>/*` form → refused (exit 2);

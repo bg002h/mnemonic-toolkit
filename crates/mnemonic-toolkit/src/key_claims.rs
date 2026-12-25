@@ -125,11 +125,16 @@ pub(crate) fn check_purpose_mark(
     } else {
         ""
     };
+    // An xpub reaches no path with a hardened step, with the flag or without.
+    let flag = if from_xpub && path.into_iter().any(ChildNumber::is_hardened) {
+        String::new()
+    } else {
+        format!(" If {read} is right as it stands, add --path-exact.")
+    };
     Err(ToolkitError::BadInput(format!(
         "{of}the path {read} {what} without its hardening mark, so nothing was \
          made. A shell takes a ' away when the path is not in quotes. The path is probably \
-         {meant}: h means the same as ' and needs no quotes.{start} If {read} is right as it \
-         stands, add --path-exact."
+         {meant}: h means the same as ' and needs no quotes.{start}{flag}"
     )))
 }
 

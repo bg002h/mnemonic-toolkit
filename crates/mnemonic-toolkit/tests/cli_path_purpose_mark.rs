@@ -161,6 +161,32 @@ fn convert_from_an_xpub_says_where_to_start() {
     assert!(err.contains("start from the seed"), "{err}");
 }
 
+/// No xpub reaches a path with a step marked h, with `--path-exact` or without,
+/// so the flag is not advised there.
+#[test]
+fn convert_from_an_xpub_does_not_advise_a_flag_that_cannot_help() {
+    let key = format!("xpub={}", xpub("m/84h/1h/0h"));
+    let mut args = vec!["convert", "--from", &key, "--to", "address"];
+    args.extend(["--network", "signet", "--script-type", "p2wpkh"]);
+    args.extend(["--path", "m/84h/1h/0/0/0"]);
+    let (code, out, err) = run(&args);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("start from the seed"), "{err}");
+    assert!(!err.contains("--path-exact"), "{err}");
+    let (code, _, err) = run(&[&args[..], &["--path-exact"]].concat());
+    assert_ne!(code, 0, "{err}");
+}
+
+/// `m/45h/0/0` is taken without the flag, and the help says so.
+#[test]
+fn the_help_says_that_45_has_one_marked_step() {
+    for verb in ["bundle", "convert"] {
+        let (_, out, _) = run(&[verb, "--help"]);
+        let help = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(help.contains("under 45 only the purpose counts"), "{verb}");
+    }
+}
+
 #[test]
 fn bundle_refuses_a_slot_path_without_its_mark() {
     let mut base = vec!["bundle", "--network", "signet", "--no-engraving-card"];

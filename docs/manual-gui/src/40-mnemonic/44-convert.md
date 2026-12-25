@@ -396,8 +396,8 @@ Overrides the path derived from `--scheme` + `--account` +
 `--script-type`. Use when the destination edge needs a non-default
 path (e.g., for cosigner-derivation pivots). A path that begins with 44,
 45, 48, 49, 84, 86 or 87 and lacks a hardening mark (`h` or `'`) on the
-purpose, coin type, account or (for 48) script type is refused (exit 2),
-and the message prints the path that was probably meant.
+purpose, coin type, account or (for 48) script type is refused (exit 2; under 45
+only the purpose counts), and the message prints the path that was probably meant.
 
 ## `--language` {#mnemonic-convert-language}
 
