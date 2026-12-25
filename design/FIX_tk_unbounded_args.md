@@ -153,7 +153,7 @@ no-match error, every `--json` `searched_count`. BIP-85 dice KATs unchanged. Exi
 Run on the base (e30985a5, `target/debug/mnemonic`, `cargo build --locked`) by the author. Signet only: the master is
 the public BIP-39 vector `abandon ×11 about` (on stdin); `X` = its signet `m/84'/1'/0'` tpub
 `tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M`; `T`
-= its signet master tprv from `mnemonic convert --from phrase=- --to xprv --path m --network signet`. Every abort or
+= its signet master tprv from `mnemonic convert --from phrase=- --to xprv --path m --network signet`. Strip the printed `xprv: ` label before using the key. Every abort or
 panic row runs as `timeout 60 sh -c 'ulimit -v 4000000; exec "$@"' sh mnemonic …` (4 GB address space, 60 s; the dice
 rows R1 and R12 use `ulimit -v 200000`, 200 MB, as the table gives), so a
 pre-fix run fails fast on any host and never touches swap. Integration rows build the same bound in-test (spawn
