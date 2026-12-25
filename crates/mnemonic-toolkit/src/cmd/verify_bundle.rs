@@ -1300,6 +1300,12 @@ fn verify_singlesig_template<W: Write, E: Write>(
             }
             checks.extend(rows);
         }
+    } else {
+        writeln!(
+            stderr,
+            "note: no seed card was checked. Supply --ms1 to verify the seed backup."
+        )
+        .map_err(ToolkitError::Io)?;
     }
     checks.push(VerifyCheck {
         name: "md1_template_match".into(),

@@ -721,3 +721,12 @@ fn verify_bundle_mk1_in_capitals_is_the_same_card() {
     args.push(single);
     mnemonic().args(&args).assert().code(0);
 }
+
+#[test]
+fn report_omitted_seed_card() {
+    let mut a = verify_args("bip84", PHRASE_A, "7", None);
+    let i = a.iter().position(|s| s == "--ms1").unwrap();
+    a.drain(i..i + 2);
+    let o = mnemonic().args(a).assert().success();
+    assert!(String::from_utf8_lossy(&o.get_output().stderr).contains("no seed card was checked"));
+}
