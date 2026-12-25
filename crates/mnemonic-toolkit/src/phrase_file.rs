@@ -583,7 +583,7 @@ pub(crate) fn write_new(
                     fsync_dir(dir);
                     return Err(io_err(
                         dir,
-                        "the temporary file was replaced during the write (another user can write to this directory); nothing was saved",
+                        "could not confirm file identity. The file may have been replaced or the filesystem may use unstable file identifiers. Check for leftover copies and retry in a private directory on a local filesystem",
                         io::Error::other("inode mismatch"),
                     ));
                 }
@@ -735,7 +735,7 @@ mod tests {
         );
         let e = r.unwrap_err();
         assert!(
-            format!("{e}").contains("the temporary file was replaced during the write"),
+            format!("{e}").contains("could not confirm file identity"),
             "{e}"
         );
         assert!(!d.path().join("seed-x.txt").exists());
