@@ -444,6 +444,11 @@ pub(crate) fn check_existing(path: &Path, bytes: &[u8]) -> Result<Option<Outcome
     }
 }
 
+#[cfg(unix)]
+fn same_inode(ours: Option<(u64, u64)>, now: Option<(u64, u64)>) -> bool {
+    matches!((ours, now), (Some(a), Some(b)) if a == b)
+}
+
 /// Write `bytes` to `dir/name` without ever replacing anything (spec §4 steps
 /// 0-4). Step 5 (the mode warning) is the caller's.
 pub(crate) fn write_new(
@@ -573,7 +578,7 @@ pub(crate) fn write_new(
             {
                 use std::os::unix::fs::MetadataExt;
                 let now = fs::symlink_metadata(&n).ok().map(|m| (m.dev(), m.ino()));
-                if ours.is_none() || now != ours {
+                if !same_inode(ours, now) {
                     let _ = fs::remove_file(&n);
                     fsync_dir(dir);
                     return Err(io_err(
@@ -654,6 +659,17 @@ pub(crate) fn check_dir(dir: &Path) -> Result<(), ToolkitError> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn missing_metadata_never_establishes_identity() {
+        let known = Some((1, 2));
+        assert!(super::same_inode(known, known));
+        assert!(!super::same_inode(known, Some((1, 3))));
+        assert!(!super::same_inode(None, known));
+        assert!(!super::same_inode(known, None));
+        assert!(!super::same_inode(None, None));
+    }
+
     use super::*;
 
     const WORDS: &[u8] = b"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n";
