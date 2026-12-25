@@ -171,7 +171,7 @@ Coldcard multisig text. See
 
 ### `coldcard-edge` {#mnemonic-restore-format-coldcard-edge}
 
-Refused by restore (exit 2): restore does not run the Coldcard Edge
+Refused by restore (exit 64): restore does not run the Coldcard Edge
 checks. Restore with `descriptor`, then pass that descriptor to
 [`export-wallet --format coldcard-edge`](#mnemonic-export-wallet-format-coldcard-edge).
 

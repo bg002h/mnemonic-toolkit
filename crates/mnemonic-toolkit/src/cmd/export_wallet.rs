@@ -977,7 +977,7 @@ fn run_from_import_json<W: Write, E: Write>(
     // envelope, here at the top (the taproot Fix-α refusal below alone would
     // let a wsh envelope reach `emit_payload`).
     if args.format == CliExportFormat::ColdcardEdge {
-        return Err(ToolkitError::BadInput(
+        return Err(ToolkitError::Usage(
             "--from-import-json does not support --format coldcard-edge; pass the wallet's \
              descriptor with --descriptor (or its keys with --scheme tr-multi-a / \
              tr-sortedmulti-a and --slot) to `mnemonic export-wallet --format coldcard-edge`"

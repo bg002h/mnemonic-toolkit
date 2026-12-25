@@ -9,6 +9,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 ## [Unreleased]
 
 - The installer installs `me` from mnemonic-engrave `v0.17.0` (was `v0.16.0`). The CLI manual's `mr` and `me` chapters describe `mr` 0.1.0-alpha.7 and `me` 0.17.0.
+- The unsupported `--format coldcard-edge` combinations with `restore` and
+  `export-wallet --from-import-json` now exit 64 (usage) instead of 2.
+
 - `bundle` refuses a nested `sortedmulti_a` in a Taproot script, such as
   `and_v(v:sortedmulti_a(1,@1,@2),older(144))`, at the policy type check
   (exit 2). Keep the original descriptor for an existing wallet. Changing

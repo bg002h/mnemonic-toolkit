@@ -319,7 +319,7 @@ printable ASCII). Refuses (exit 2) what Edge would refuse or register
 differently: a NUMS or bare-key internal key, a missing or `00000000`
 fingerprint, an origin path that does not fit the xpub, a repeated key,
 more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by
-`--from-import-json` or `restore`. Prints a four-line warning on stderr.
+`--from-import-json` or `restore` (exit 64). Prints a four-line warning on stderr.
 
 ### `jade` {#mnemonic-export-wallet-format-jade}
 

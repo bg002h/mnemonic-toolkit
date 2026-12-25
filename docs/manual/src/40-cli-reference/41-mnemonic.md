@@ -1947,7 +1947,7 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
   `tr(<key>,sortedmulti_a(…))` with exactly one leaf. A wsh multisig points
   to `coldcard-multisig`, `bip44`/`bip49`/`bip84` to `coldcard`, anything else
   to `descriptor`. `--from-import-json` and `restore --format coldcard-edge`
-  are refused.
+  are refused (exit 64).
 - **Internal key.** A ranged xpub with its origin. `--taproot-internal-key
   nums` and any bare key are refused: current Edge refuses a static internal
   key, and Edge's own NUMS form (an xpub with a random chain code) is a
@@ -2122,7 +2122,7 @@ channels that keep the seed off the argv.
 | `--expect-xpub <EXPECT_XPUB>` | reference account xpub (requires `--scheme`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not an extended public key is refused (exit 2), with or without `--allow-mismatch` |
 | `--allow-mismatch` | emit descriptors even when a reference (an `--expect-*` value, or a master fingerprint a template `--md1` declares) does not match (loud `✗ MISMATCH (overridden)` banner, exit 0) |
 | `--count <COUNT>` | number of first-receive addresses to show per wallet type (default 1) |
-| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 2). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
+| `--format <FORMAT>` | emit an importable wallet-software payload via an `export-wallet` emitter (`descriptor`, `bitcoin-core`, `bip388`, `coldcard`, `sparrow`, `specter`, `jade`, `electrum`, `green`, `bsms`, …; `coldcard-edge` is refused, exit 64). REQUIRES a single `--scheme` (one-descriptor-in/one-out); `--format` with no `--scheme` → exit 64. Refused (exit 2) when completing a keyless single-sig template `--md1`. When set, the importable payload goes to stdout and the verification block goes to stderr so the payload pipes cleanly. With `--json` the payload is embedded as the `import_payload` field instead |
 | `--json` | emit a single structured JSON object on stdout instead of the text document; seed material is NEVER echoed (redacted by construction). `import_payload` is present only when `--format` is also set |
 | `--out <FILE>` | (renamed from `--output`, which is now refused, exit 64) write the stdout content to a NEW `<FILE>` (`-`, the default, → stdout); the verification block / banners / advisory still go to stderr. The path must not exist: an existing path (a file, the file that supplied the seed on stdin, a link, `/dev/null`) is refused with exit 32 (`the --out file already exists; refusing to overwrite it ...`) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
 | `--no-auto-repair` | (global) skip auto-fire repair on decode failures; same global flag honored by `convert` / `inspect` / `verify-bundle` |
@@ -2508,7 +2508,7 @@ Supported for plain k-of-n cards: `bitcoin-core`, `bip388`, `coldcard`,
 `wsh(multi(...))` and `sh(wsh(multi(...)))` cards are refused before
 reading a seed with exit 2. Legacy `sh(multi(...))` and `sh(sortedmulti(...))` cards can reach a
 later format refusal with exit 64 after seed entry), `electrum`, `bsms`, `descriptor`
-(`coldcard-edge` is refused by every `restore` route, exit 2: restore with
+(`coldcard-edge` is refused by every `restore` route, exit 64: restore with
 `descriptor`, then run `export-wallet --format coldcard-edge --descriptor`)
 (general-policy cards narrow this — descriptor-driven formats emit, k-of-n
 template formats refuse; see the general-policies section above). `specter`
