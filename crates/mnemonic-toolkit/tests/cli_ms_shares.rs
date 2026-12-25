@@ -552,6 +552,63 @@ fn combine_names_the_share_that_does_not_pass() {
     }
 }
 
+/// The number is the place among the `--share` values given: an empty one
+/// still counts, or the note names the neighbour of the damaged share.
+#[test]
+fn combine_share_note_counts_an_empty_value() {
+    let bad = format!("{}q", &SHARE_2[..SHARE_2.len() - 1]);
+    let (_, stderr, exit) = combine(&["--share", "", "--share", SHARE_1, "--share", &bad]);
+    assert_eq!(exit, 2, "{stderr}");
+    let notes: Vec<&str> = stderr
+        .lines()
+        .filter(|l| l.starts_with("note: share "))
+        .collect();
+    assert_eq!(notes.len(), 1, "{stderr}");
+    assert!(
+        notes[0].starts_with("note: share 3 of 3 does not pass"),
+        "{stderr}"
+    );
+}
+
+/// `--share -` reads ONE share. Two sound shares on stdin join into one string:
+/// the error stands, and no note calls a share damaged.
+#[test]
+fn combine_share_note_is_silent_on_two_shares_in_one_value() {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["ms-shares", "combine", "--share", "-"])
+        .write_stdin(format!("{SHARE_1}\n{SHARE_2}\n"))
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.lines().any(|l| l.starts_with("error: ")), "{stderr}");
+    assert!(!stderr.contains("note: share "), "{stderr}");
+}
+
+/// `mnemonic repair` does not fill a `?` (`ms repair` does), so the note must
+/// not send a `?` share to it.
+#[test]
+fn combine_share_note_does_not_offer_repair_for_a_question_mark() {
+    let bad = format!("{}?", &SHARE_2[..SHARE_2.len() - 1]);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("share.txt");
+    std::fs::write(&file, format!("{bad}\n")).unwrap();
+    let repair = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--in", file.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(repair.status.code(), Some(2), "repair refuses a `?`");
+
+    let (_, stderr, exit) = combine(&["--share", SHARE_1, "--share", &bad]);
+    assert_eq!(exit, 2, "{stderr}");
+    let note = "note: share 2 of 2 holds a character that is not in the codex32 alphabet (b, i, o \
+                or 1 among them), which `mnemonic repair` does not correct; check that character \
+                against the share";
+    assert!(stderr.lines().any(|l| l == note), "{stderr}");
+}
+
 /// The command the note prints proposes the right share.
 #[test]
 fn combine_share_note_command_runs() {

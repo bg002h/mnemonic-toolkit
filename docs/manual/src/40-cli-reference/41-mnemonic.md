@@ -3797,7 +3797,10 @@ the error names that share by its number among those given, never by its text:
 | holds a character outside the codex32 alphabet | ``holds a character that is not in the codex32 alphabet (b, i, o or 1 among them), which `mnemonic repair` does not correct; check that character against the share`` |
 | is something else | `is not an ms1 share string` |
 
-A share whose only fault is its length, with a sound checksum, gets no note.
+A `?` counts as a character outside the alphabet: unlike `ms repair`,
+`mnemonic repair` does not fill it. A share whose only fault is its length, with
+a sound checksum, gets no note, and neither does a value that holds more than one
+share string (`--share -` reads one share).
 
 ---
 
