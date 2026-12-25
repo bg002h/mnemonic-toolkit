@@ -432,6 +432,11 @@ fn emit_tx_v<E: Write>(applies: bool, args: &VerifyBundleArgs, stderr: &mut E) {
 /// The options that describe the wallet this run compared the cards with.
 fn run_options(args: &VerifyBundleArgs) -> String {
     let mut options = vec![format!("--network {}", args.network.human_name())];
+    if args.privacy_preserving {
+        options.push(
+            "check the original BIP-39 passphrase too, including whether it was empty".into(),
+        );
+    }
     if args.descriptor.is_some() || args.descriptor_file.is_some() {
         options.push("the descriptor given".into());
     } else if let Some(scheme) = args.template {

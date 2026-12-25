@@ -1231,3 +1231,52 @@ fn override_names_are_allow_with_hidden_accept_aliases() {
         }
     }
 }
+
+#[test]
+fn private_bundle_missing_passphrase_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("b.json");
+    let common: Vec<String> = [
+        "--allow-argv-secret",
+        "--network",
+        "mainnet",
+        "--scheme",
+        "bip84",
+        "--privacy-preserving",
+        "--slot",
+        &slot_phrase(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let mut make = vec!["bundle".to_string()];
+    make.extend(common.clone());
+    make.extend(
+        [
+            "--account",
+            "0",
+            "--no-engraving-card",
+            "--json",
+            "--passphrase",
+            "test",
+        ]
+        .map(String::from),
+    );
+    let made = run_s(&make);
+    assert!(made.status.success(), "{}", err(&made));
+    std::fs::write(&path, made.stdout).unwrap();
+    let mut args = vec!["verify-bundle".to_string()];
+    args.extend(common);
+    args.extend(["--bundle-json", path.to_str().unwrap()].map(String::from));
+    let missing = run_s(&args);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(
+        err(&missing).contains("BIP-39 passphrase"),
+        "{}",
+        err(&missing)
+    );
+    args.extend(["--passphrase", "test"].map(String::from));
+    let correct = run_s(&args);
+    assert!(correct.status.success());
+    assert!(!err(&correct).contains("BIP-39 passphrase"));
+}
