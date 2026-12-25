@@ -5887,6 +5887,12 @@ fn asserted_origins(
                 "both {scheme_flag} and {origin_flag} state @{idx}'s origin; give one."
             )));
         }
+        if args.account.iter().any(|n| *n != args.account_primary()) {
+            return Err(conflict(
+                "--account takes one account for a single-key card. Run restore once per account."
+                    .into(),
+            ));
+        }
         let path = t.derivation_path(network, args.account_primary());
         out.insert(idx, (path, format!("{scheme_flag} {name}")));
     }

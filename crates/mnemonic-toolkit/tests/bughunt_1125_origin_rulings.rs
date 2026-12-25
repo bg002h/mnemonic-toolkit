@@ -599,6 +599,21 @@ fn ruling_restore_with_own_seed_still_refuses_the_foreign_empty_origin_key() {
 }
 
 #[test]
+fn named_scheme_on_one_key_refuses_extra_accounts() {
+    let md1 = empty_origin_wpkh();
+    let one = restore(&md1, &["--scheme", "bip84", "--account", "0"]);
+    assert_eq!(one.code, 4, "{}", one.stderr);
+    assert!(!one.stdout.is_empty());
+    let r = restore(
+        &md1,
+        &["--scheme", "bip84", "--account", "0", "--account", "1"],
+    );
+    assert_eq!(r.code, 2, "{}", r.stderr);
+    assert!(r.stdout.is_empty());
+    assert!(r.stderr.contains("one account"), "{}", r.stderr);
+}
+
+#[test]
 fn ruling_restore_single_key_card_accepts_a_named_scheme_or_a_path() {
     let md1 = empty_origin_wpkh();
     let r = restore(&md1, &[]);
