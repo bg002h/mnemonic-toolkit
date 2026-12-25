@@ -29,7 +29,9 @@
 //!   `--key @i=<xpub> --fingerprint @i=<fp>`).
 //! - `COSIGNER_1` / `COSIGNER_2`: `.mk1[1]` / `.mk1[2]` of `mnemonic bundle
 //!   --network mainnet --descriptor <the keyed NUMS descriptor> --json`.
-//! - `STUBS`: `.mk1` (all slots) of the same with `--md1-form template`.
+//! - `STUBS`: historical NUMS template mk1 cards. The current bundle recipe
+//!   above with `--md1-form template` is not a byte oracle for these cards.
+//!   One extended key differs in its parent fingerprint.
 
 #![allow(missing_docs)]
 
