@@ -80,16 +80,17 @@ refuse the channel spellings the GUI writes (for example `ms derive
 ## When the installer is ahead of the GUI {#installer-ahead}
 
 The toolkit installer currently installs five CLI releases newer than this
-GUI was built against: `mnemonic-toolkit-v0.113.1` (the GUI's label reads
+GUI was built against: `mnemonic-toolkit-v0.114.0` (the GUI's label reads
 `Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
 (`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
 `mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), and `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`).
 `me` is the pinned release. `mnemonic --version`
-printing 0.113.1, `md --version` printing 0.27.0, `ms --version` printing
+printing 0.114.0, `md --version` printing 0.27.0, `ms --version` printing
 0.28.0, `mk --version` printing 0.23.0 and `mt --version` printing 0.6.0
-are expected. Measured: the
-`gui-schema` output of `mnemonic` is the same as that of the pinned
-release. The others add flags which the forms do not show: `md` adds
+are expected. Measured with `gui-schema`: the newer releases add flags
+which the forms do not show. `mnemonic` adds `--passphrase-exact`
+(addresses, bundle, convert, derive-child, silent-payment, slip39 split) and
+`--path-exact` (bundle, convert); `md` adds
 `--accept-coin-type-mismatch`, `mk` adds `--accept-coin-type-mismatch` and
 `--path-exact`, and `ms` adds `--passphrase-exact` (derive) and
 `--random-phrase` (hashlock); `mt` adds none, and no longer lists the
@@ -143,6 +144,40 @@ flags a verb refuses. What reads differently in the output panel:
   pick the right --language?)`, counting from 0. `mnemonic seed-xor
   combine` numbers its shares from 1 too (`share number 2`, where 0.113.0
   printed `share at position 1`).
+- **`mnemonic` refuses some passphrases** on bundle, convert, addresses,
+  derive-child, silent-payment and slip39 split (exit 8, nothing printed):
+  one with a space, a tab or a byte-order mark at an end, one with a
+  character outside printable ASCII, and one of more than 100 characters.
+  Only the first of these has a way on: if the space is part of the
+  passphrase, run the copied command in a terminal with
+  `--passphrase-exact`.
+- **Convert and Bundle refuse a path without its hardening marks** (exit 2):
+  a path that begins with 44, 45, 48, 49, 84, 86 or 87 needs `h` or `'` where
+  that standard hardens it. Type the marks. A wallet that really uses such a
+  path needs `--path-exact` in a terminal.
+- **Verify bundle, Bundle and Export wallet refuse a field that they did not
+  use.** Beside a descriptor that holds its own keys: a slot (exit 2) and an
+  account other than 0 (exit 2). Verify bundle also refuses `--from`,
+  `--cosigner` and `--origin` where nothing is a template card (exit 2), and
+  beside a descriptor `--threshold` and `--multisig-path-family` (exit 64).
+  0.113.0 printed `result: ok` without reading them: if you checked a seed
+  that way, check it again with a scheme or an `@N` descriptor.
+- **Bundle refuses a key that says otherwise than what is given with it**
+  (exit 2, nothing written): the depth, the last path step or the prefix of
+  an extended key.
+- **Verify bundle has a new row, `mk1_wallet_match`**, one for each key card,
+  and a check that did not run reads `not checked: <why>`, not `ok`.
+- **Import wallet reads some files as another wallet than before**: a Jade
+  setup file with `Sorted: False` keeps its key order, and an Electrum
+  wallet takes its script type from its key. If you made cards from such a
+  file with 0.113.0, import it again and compare the first address with your
+  wallet. A Coldcard file that holds several wallets now asks which one.
+- **Restore refuses `--cosigner` without `--md1`** (exit 64).
+- **Build descriptor with the `tiered-recovery` scheme gives other
+  addresses**: the primary keys are now in `multi`, in the order given.
+- **Convert refuses `xpub` or `xprv` to `fingerprint` for a key below the
+  master** (exit 2).
+- The full list is in the toolkit's `CHANGELOG.md`.
 
 ## When the GUI is older than the CLI
 
