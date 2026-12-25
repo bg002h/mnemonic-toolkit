@@ -66,7 +66,7 @@ Exit codes (toolkit convention):
 | ----------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
 | `--miniscript <M>`                        | M directly                                        | Parse as both `Miniscript<DefiniteDescriptorKey, Segwitv0>` and `Miniscript<DefiniteDescriptorKey, Tap>` (with rewriting per §2.1, key-substitution per §2.2). |
 | `--descriptor wsh(M)`                     | M                                                | The wsh wrapper IS the comparison's wsh side; we still re-wrap for symmetry. |
-| `--descriptor sh(wsh(M))`                 | M                                                | sh-wsh wrapper is stripped; comparison ignores p2sh-redeem-script overhead.  |
+| `--descriptor sh(wsh(M))`                 | M                                                | strip for enumeration, then add 35 non-witness bytes per input to wsh before pricing and computing deltas.  |
 | `--descriptor tr(IK, {M})`                | M (single-leaf only)                              | Strip both `tr` wrapper and the internal key. **NUMS** used in re-wrapping; §5 emits a `notes[]` advisory when `IK ≠ NUMS` (per §2.3). |
 | `--descriptor tr(IK, {M₁, M₂, …})`        | (refused)                                        | Multi-leaf tr is rejected with exit 3 + "use --miniscript one leaf at a time". |
 | `--descriptor` with any other wrapper     | (refused)                                        | Exit 3 with `unsupported wrapper`.                                              |
@@ -280,7 +280,7 @@ Header lines: echo the extracted miniscript, the wsh-vs-tr wrapper comparison st
 - feerate-zero advisory (§4)
 - soft-cap-reached advisory: `"enumeration capped at 256 conditions; raise --max-conditions to see more"`
 - concrete-keys advisory: `"input had concrete keys; cost is identical to the abstract case"`
-- sh(wsh) advisory: `"input had a p2sh wrapper, sh(wsh(M)); each wsh figure is for bare wsh(M): add 35 vB per input (the scriptSig redeem-script push) and subtract 35 vB from each Δ"`
+- sh(wsh) advisory: `"input had a p2sh wrapper, sh(wsh(M)); each wsh figure includes 35 vB per input for the scriptSig redeem-script push"`
 
 The JSON envelope sets exit 0 on success even when notes are non-empty.
 

@@ -8,7 +8,8 @@ unspendable internal key). For every minimal satisfying assignment of
 showing the witness-bytes cost under each wrapper in virtual bytes, in
 sats at the user-supplied feerate, and the `Δ` between the two. The
 GUI exposes this as one form under the **mnemonic** tab's subcommand
-selector.
+selector. For a `sh(wsh(M))` descriptor, the `wsh` column includes the
+35 vB per input for the redeem-script push.
 \index{mnemonic compare-cost}
 
 This command takes no secret material — a miniscript or descriptor is

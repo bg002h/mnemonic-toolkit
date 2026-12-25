@@ -21,7 +21,7 @@ const KEY_X_A: &str = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113b
 const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
 
 /// Ruling 4 note text, exactly.
-const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure is for bare wsh(M): add 35 vB per input (the scriptSig redeem-script push) and subtract 35 vB from each Δ";
+const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure includes 35 vB per input for the scriptSig redeem-script push";
 
 fn run_ok(args: &[&str]) -> String {
     let out = bin().args(args).output().unwrap();
@@ -109,4 +109,22 @@ fn v5_delta_negative_for_multi_7_of_10() {
         small.iter().all(|d| *d > 0),
         "2-of-3: wsh must stay cheaper (Δ > 0); got {small:?}"
     );
+}
+
+#[test]
+fn sh_wsh_charges_the_wrapper_before_pricing() {
+    let desc = format!("sh(wsh(pk({KEY_A})))");
+    let s = run_ok(&[
+        "compare-cost",
+        "--descriptor",
+        &desc,
+        "--feerate",
+        "2",
+        "--json",
+    ]);
+    let v: Value = serde_json::from_str(&s).unwrap();
+    let r = &v["conditions"][0];
+    assert_eq!(r["wsh_sats"], 208);
+    assert_eq!(r["tr_sats"], 150);
+    assert_eq!(r["delta_sats"], -58);
 }

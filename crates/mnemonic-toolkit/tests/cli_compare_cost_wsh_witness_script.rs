@@ -230,11 +230,7 @@ fn v5_descriptor_tr_nums_pk_vbytes_match_core() {
 
 #[test]
 fn v5_sh_wsh_descriptor_reports_the_wsh_column() {
-    // Documented design (SPEC_compare_cost_v0_26_0.md row `--descriptor
-    // sh(wsh(M))`: "comparison ignores p2sh-redeem-script overhead"). Core
-    // measures a real sh(wsh(pk)) as 104 vB (35-byte scriptSig push); the tool
-    // prints the wsh figure. Control: both wrappers must give the same row.
-    let a = rows("--descriptor", &format!("wsh(pk({KEY_A}))"));
+    // Core pk fixture: bare 69 vB plus a 35-byte scriptSig push. Taproot stays 75.
     let b = rows("--descriptor", &format!("sh(wsh(pk({KEY_A})))"));
-    assert_eq!((a[0].1, a[0].2), (b[0].1, b[0].2));
+    assert_eq!((b[0].1, b[0].2, b[0].3), (104, 75, -29));
 }

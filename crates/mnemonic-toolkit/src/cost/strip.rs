@@ -14,7 +14,7 @@ use super::CompareCostError;
 use super::NUMS_XONLY_HEX;
 
 /// Grade ruling 4: `notes[]` entry for a `sh(wsh(M))` input.
-pub const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure is for bare wsh(M): add 35 vB per input (the scriptSig redeem-script push) and subtract 35 vB from each Δ";
+pub const SH_WSH_NOTE: &str = "input had a p2sh wrapper, sh(wsh(M)); each wsh figure includes 35 vB per input for the scriptSig redeem-script push";
 
 /// Strip the wrapper from a user-supplied descriptor string; return a
 /// `Translated` ready for the enumerator (plus any advisory note). Concrete
