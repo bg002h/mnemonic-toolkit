@@ -33,7 +33,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
 ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "59a84ccf63331c391e2ef6c0e61ccd5037c26066" }
-# mk-codec 0.8.0 by git REV (the release commit of tag mk-codec-v0.8.0, ff3bebe6); not on crates.io.
+# mk-codec by git REV: 4d20b756 is a commit of the branch feat/wallet-tie, not released yet (mk1 content version 1
+# with optional wallet ties). The pin moves to the release commit when there is one. Before it, ff3bebe6 was the
+# release commit of tag mk-codec-v0.8.0.
 mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b24c29c94283c6ed7fddbe88f9a842" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
@@ -70,7 +72,9 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b2
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# 5be95b04 is the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
+# 2c9500c0 is a commit of the branch feat/wallet-tie, not released yet (`compute_wallet_tie`); the pin moves to the
+# release commit when there is one.
+# 5be95b04 was the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
 # read (MultisigKeyCount, 0.53.0), and two wallet-tie error variants; the error matches classify all three.
 # 7a8fb7fe is the release commit of tag md-codec-v0.52.0: its writers refuse a
 # tree that is not valid miniscript, so a check or a word card of an EXISTING
