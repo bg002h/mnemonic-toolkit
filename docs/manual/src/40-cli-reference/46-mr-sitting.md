@@ -18,7 +18,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | The approval file mr-gui wrote (I1) |
+| `--plan <PLAN>` | The approval file Refugium Wallet (mr-gui) wrote (I1) |
 | `--hand-back <HAND_BACK>` | The hand-back to write (I2), at delivery; it must not exist (RF-M12) |
 | `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
 | `--passphrase-exact` | Take every passphrase of this sitting exactly as typed, a space or tab at its start or end included (without this, such a passphrase is asked for again) |
@@ -453,7 +453,7 @@ The stop texts replace the earlier end texts. When a SeedHammer was used, each e
 
 > mr-sitting: the sitting stopped before every backup was checked: the wallet it finalized is not delivered and is never used. The seeds and passphrases are wiped from mr-sitting's memory. Destroy every plate and paper of the seeds made in this sitting. A plate or paper made here for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy the recovery sheet if one was made, and delete every photo of it. Then run the sitting again from the same approval (new draws make new seeds)
 
-**SI-STOP-C:** (after SI-9 delivered)
+**SI-STOP-C:** (after the result file is saved)
 
 > mr-sitting: the sitting stopped after the wallet was delivered: keep every backup made in it. The seeds and passphrases are wiped from mr-sitting's memory
 
@@ -521,7 +521,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | An approval file mr-gui wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
+| `--plan <PLAN>` | An approval file Refugium Wallet (mr-gui) wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
 | `--hand-back <HAND_BACK>` | The hand-back (I2) |
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
@@ -728,7 +728,7 @@ ST-PR-04 is exit 2, ST-PR-05 exit 8 (the file exists), ST-PR-06 exit 64 (an unkn
 
 ### The steel plates step in practice
 
-`practice` runs both rows against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
+Only the Steel plates step runs against the SeedHammer emulator, never a SeedHammer and never `picotool` (not even `picotool version`). mr-sitting serves the emulator page on `127.0.0.1` (port 8270, or a port the system chooses when that one is busy; the address is printed at ST-SH-30) from the three files `index.html`, `wasm_exec.js` and `emu.wasm` in `/usr/share/mr-sitting/emulator/`, and stops serving when the practice ends. You open the address in a browser on the same computer. The sealed payload is written to the emulator file `refugium-emulator-<plan-id>.bin` in the RAM-only folder (not in the practice folder); you load it in the emulator with `Load sealed region`, open Sealed Payload, type the plates password, cut the plates the emulator draws, and type each plate's ms1 string here (nothing is pre-filled on these prompts). The erase overwrites the emulator file with `0xFF` bytes and reads it back; the emulator file is wiped with the plates file when the practice ends. If the three files cannot be read or no port can be bound, ST-SH-37 says so once and Enter is refused at ST-SH-30 (ST-SH-38): type `f` to make that payload's backups on paper instead (SI-SF's `f`).
 
 For ST-SH-30, `<open>` is ST-SH-38 if the emulator cannot start. Otherwise it reads:
 
@@ -895,17 +895,17 @@ mr-sitting kit-view --kit <FILE> [--network <NETWORK>]
 
 `kit-view` opens a saved public kit in a full-screen viewer, so a holder can copy its cards to paper by hand or by scanning, or read what a card holds. Line 1 of the file says which it is. A kit payload plan (`refugium-kit-payload 1`) is read with the checks of `kit-write` (ST-KIT-02, ST-KIT-03 and the ST-KIT-04 digest check, same exit codes), and each record is headed `Kit <x>/<y>  Card <k>  Part <i>/<n>`. A public kit (`# Refugium public kit v1`, which Refugium Wallet's "Export kit file" and `mr-sitting restore-sheet --public-out` write) is read line by line: empty lines and lines starting `#` are skipped, and every other line is one entry, shown in the file's order: an `mr1`, `mk1` or `md1` record (an `mk1` record may start `@<n>=`, its seat), headed `Public kit  Card <k>  Part <i>/<n>` (with `Seat @<n>` added after two more spaces for a seat's key), or a `card digest:`, `seat key:` or `--seat-check` line, headed `Public kit  Card digest`, `Public kit  Seat key` or `Public kit  Seat check`. Consecutive records of one kind and seat are one card. A seat's key shows without its `@<n>=`: its QR and text are the record as engraved. Each entry shows on the screen titled `REFUGIUM  /  KIT BACKUP`. A kit holds public data only: it reads no secret and touches no SeedHammer, no picotool and no RAM-only folder, and it writes nothing. It needs a terminal on both standard input and standard error. The `--network` value changes only the decoded description, never the records. With no flag, mainnet key plates give the description for mainnet; a wallet card beside test-network key plates, or beside no key plate, makes `kit-view` exit 2 and ask for `--network`; a `--network` that does not fit the key plates exits 8. A kit with no wallet card needs no flag.
 
-The viewer's four views are listed on the left and chosen by key:
+At 80 columns by 20 rows or larger, the viewer lists the views on the left when they fit beside the content. On smaller screens the footer lists the keys. Choose a view by key:
 
 | Key | View |
 |---|---|
 | `Q` | `QR code`: the record as one QR code, when the terminal is large enough for it (otherwise `Full QR needs <c> columns x <r> rows.`; a record too large for one QR says `Too large for one QR. Press T for exact text.`) |
-| `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). `N` or Space moves on one cell, `P` or Backspace back |
+| `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). The border reminder appears at heights of 15 rows or more. `N` or Space moves on one cell, `P` or Backspace back |
 | `T` | `Backup text`: the exact record text |
 | `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and any policy ID prefixes; for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T`; for a card digest, seat key or seat check line of a public kit, a line naming it (the exact text is under `T`) |
 | `[`, `]` | the previous or next record (across cards); copy every part of a card, in order |
 | Up, Down, PgUp, PgDn | scroll |
-| Esc | close the viewer: exit 0 |
+| Esc or end of input | close the viewer: exit 0 |
 | Ctrl-Q, Ctrl-C | stop the viewer: exit 0 (it holds no secret and changes nothing) |
 
 A card that cannot be decoded shows its reason under `D` (`Cannot decode key: <why>` or `Cannot decode wallet for <network>: <why>`); its QR and exact text still show.
@@ -984,7 +984,7 @@ mr-sitting erase-sealed
 |---|---|
 | `-h, --help` | Print help |
 
-`erase-sealed` erases the SeedHammer's sealed payload region (`0x10E00000` to `0x10E10000`) with `picotool erase`, reads it back with `picotool save` and counts the bytes that are not `0xFF`. Run it, with the SeedHammer in BOOTSEL, for a sitting that stopped or left the payload on the device, until it reports the region blank. Its prerequisites are `kit-write`'s; the file picotool reads may hold ciphertext, so it is overwritten with zeros before it is unlinked.
+`erase-sealed` erases the SeedHammer's sealed payload region (`0x10E00000` to `0x10E10000`) with `picotool erase`, reads it back with `picotool save` and counts the bytes that are not `0xFF`. Run it, with the SeedHammer in BOOTSEL, for a sitting that stopped or left the payload on the device, until it reports the region blank. Its prerequisites are `kit-write`'s; the file picotool saves into may hold ciphertext, so it is overwritten with zeros before it is unlinked.
 
 ### What it prints
 
