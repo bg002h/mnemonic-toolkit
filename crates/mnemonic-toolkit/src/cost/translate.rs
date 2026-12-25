@@ -183,7 +183,9 @@ fn scan_keys(input: &str) -> (Vec<String>, bool) {
                 (buf.len() == 64 || buf.len() == 66) && buf.chars().all(|c| c.is_ascii_hexdigit());
             // A 32-byte hash in a hashlock is not a key.
             let before = &input[..i];
-            let parent = before.rsplit_once('(').map_or("", |(head,_)| head.trim_end());
+            let parent = before
+                .rsplit_once('(')
+                .map_or("", |(head, _)| head.trim_end());
             if is_hex_pubkey && !["sha256", "hash256"].iter().any(|h| parent.ends_with(h)) {
                 concrete = true;
             }
