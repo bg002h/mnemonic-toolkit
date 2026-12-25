@@ -2616,6 +2616,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                     && matches!(default_family, crate::template::DefaultOriginFamily::Bip87),
             },
             args.descriptor_file.is_some(),
+            args.md1_form.is_template(),
         )?
     } else if !bound_paths.canonical_filled.is_empty() {
         let filled = &bound_paths.canonical_filled;
@@ -2630,6 +2631,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             &origin_to_derivation_path(&op)?,
             ChosenWhy::Canonical,
             args.descriptor_file.is_some(),
+            args.md1_form.is_template(),
         )?
     } else {
         false
@@ -3645,6 +3647,7 @@ fn emit_chosen_origin_warning<E: Write>(
     path: &DerivationPath,
     why: ChosenWhy,
     from_file: bool,
+    template: bool,
 ) -> Result<bool, ToolkitError> {
     if chosen.is_empty() {
         return Ok(false);
@@ -3657,18 +3660,23 @@ fn emit_chosen_origin_warning<E: Write>(
         .join(",");
     let verify = "Verify that your wallet keeps these keys there (compare the first address \
                   with it) before trusting the cards.";
+    let record = if template {
+        "each corresponding mk1 records it"
+    } else {
+        "the cards record it"
+    };
     let bare_sh = matches!(why, ChosenWhy::Family { bare_sh: true, .. });
     let line = match &why {
         ChosenWhy::Canonical => format!(
             "warning: no origin was given for {idx_list}; the toolkit chose m/{path} (this \
-             descriptor shape's canonical origin) and the cards record it. {verify}"
+             descriptor shape's canonical origin) and {record}. {verify}"
         ),
         ChosenWhy::Family {
             family,
             bare_sh: true,
         } => format!(
             "warning: no origin was given for {idx_list} in a legacy P2SH descriptor (sh(...)); \
-             the toolkit chose m/{path} ({}) and the cards record it. BIP-48 assigns no path \
+             the toolkit chose m/{path} ({}) and {record}. BIP-48 assigns no path \
              to this script type, and other wallets place legacy P2SH multisig keys elsewhere \
              (for example m/45', m/45'/0, m/45'/0'/0'). {verify} For a second wallet from the \
              same seed, use a different --account.",
@@ -3677,7 +3685,7 @@ fn emit_chosen_origin_warning<E: Write>(
         ChosenWhy::Family { family, .. } => {
             let mut l = format!(
                 "warning: no origin was given for {idx_list}; the toolkit chose m/{path} ({}) \
-                 and the cards record it. {verify}",
+                 and {record}. {verify}",
                 family.label()
             );
             // Review r2 M5: m/87'/c'/a' is also the default of the multisig

@@ -1610,3 +1610,21 @@ fn restore_format_warns_on_zero_fingerprint() {
     );
     assert!(!r.stderr.contains("--slot"));
 }
+
+#[test]
+fn template_chosen_origin_names_the_key_card() {
+    let o = run(&[
+        "bundle",
+        "--network",
+        "mainnet",
+        "--descriptor",
+        "wpkh(@0/<0;1>/*)",
+        "--slot",
+        "@0.entropy=00000000000000000000000000000000",
+        "--md1-form",
+        "template",
+        "--json",
+    ]);
+    assert_eq!(o.code, 4);
+    assert!(o.stderr.contains("mk1 records it"), "{}", o.stderr);
+}
