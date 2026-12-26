@@ -1,12 +1,11 @@
 # Taproot multisig
 
 Taproot multisig (`tr-multi-a` / `tr-sortedmulti-a`) puts the
-cooperative-spend script in a **script-path leaf**, with a separate
-**key-path internal key** that signs cooperatively when all cosigners
-are online. The result is a Schnorr signature that looks identical
-to a single-sig taproot spend on-chain — visually indistinguishable
-from a wallet of one — while preserving the K-of-N script-path
-fallback for non-cooperative spends.
+K-of-N script in a **script-path leaf**. Beside it stands a
+**key-path internal key**, and the toolkit does not make a joint key of all
+cosigners for it (no MuSig2): it is either a point that nobody can sign for,
+or the key of **one** cosigner, who can then spend everything alone. A
+key-path spend looks on-chain like a single-sig taproot spend.
 
 This chapter covers the two key-path designs the toolkit supports:
 
@@ -19,11 +18,11 @@ This chapter covers the two key-path designs the toolkit supports:
 :::primer
 **Background — taproot multisig vs. Bitcoin multisig.** A pre-taproot
 2-of-3 wallet (`wsh(sortedmulti(2,…))`) reveals the cosigner xpubs
-on every spend, every time. Taproot multisig hides them: the
-key-path spend reveals only one Schnorr signature; the script-path
-spend reveals only the cooperating subset's xpubs (the *failure
-mode* leaks more than the *happy path*). The privacy gain is real
-but contingent on cooperative spends being the norm.
+on every spend, every time. (Only the public keys of that address, not
+the xpubs themselves.) A taproot *script-path* spend shows the leaf, and with
+it the same N public keys. A *key-path* spend shows one signature and nothing
+of the multisig, but with these wallets it is always the spend of one
+cosigner alone.
 :::
 
 :::danger
@@ -36,19 +35,19 @@ wallet built from these seeds.
 
 ```mermaid
 flowchart TD
-  A{Spend privacy<br/>vs. unilateral exit} --> B[All-cooperative-spend<br/>NUMS internal key]
+  A{K of N always<br/>or one key alone too} --> B[K of N always<br/>NUMS internal key]
   A --> C[Solo-spend allowed<br/>designated cosigner internal key]
   B --> D["--taproot-internal-key nums"]
   C --> E["--taproot-internal-key @N"]
-  D --> F[Spends always reveal script path<br/>and reveal cooperating xpubs]
-  E --> G[Cooperative spends look<br/>like single-sig taproot]
+  D --> F[Every spend shows the script<br/>and all N public keys]
+  E --> G[Spends by cosigner @N look<br/>like single-sig taproot]
   G --> H[Cosigner @N can spend solo<br/>via the key path]
 ```
 
 | Internal key | Solo-spendable by | On-chain footprint | When to choose |
 |---|---|---|---|
 | `nums` | nobody (BIP-341 reference NUMS point) | every spend reveals script | privacy-by-uniformity is less important than guaranteeing K-of-N enforcement on every spend |
-| `@N` (cosigner xpub) | cosigner N alone (key path) | cooperative spend is single-sig-shaped; non-cooperative spend reveals script | privacy in cooperative spends matters; one cosigner is "primary" and the multisig is a recovery / coercion-resistance layer |
+| `@N` (cosigner xpub) | cosigner N alone (key path) | a spend by cosigner N alone is single-sig-shaped; a K-of-N spend reveals the script | one cosigner is "primary" and may spend everything alone, and the multisig is only a way to recover without them |
 
 The two key-path variants are selected differently in `bundle`:
 

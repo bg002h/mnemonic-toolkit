@@ -208,7 +208,9 @@ pub struct ImportWalletArgs {
     /// Each record is verified independently; verify state propagates to the
     /// `--json` envelope's `bsms_round1_verifications` field. Verify failure
     /// is fatal under `--bsms-verify-strict`; otherwise emits a stderr NOTICE
-    /// and sets `signature_verified: false` per-record. `-` reads stdin; a file named `-` is `./-`.
+    /// and sets `signature_verified: false` per-record. With `--blob`, the
+    /// record's key must also be among the wallet's keys: if not, a warning and
+    /// exit 4 (exit 1 under `--bsms-verify-strict`). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "bsms-round1", value_name = "FILE")]
     pub bsms_round1: Vec<PathBuf>,
 
@@ -234,7 +236,8 @@ pub struct ImportWalletArgs {
     /// v0.27.0 — make BIP-129 Round-1 SIG verification failures fatal.
     /// Without this flag, verify mismatches emit a stderr NOTICE and proceed
     /// with `signature_verified: false`. With this flag, verify mismatch is
-    /// `BsmsSignatureMismatch` exit 1.
+    /// `BsmsSignatureMismatch` exit 1, and so is a record whose key is not in
+    /// the `--blob` wallet (`BsmsKeyNotInWallet`).
     #[arg(long = "bsms-verify-strict")]
     pub bsms_verify_strict: bool,
 
@@ -1637,6 +1640,24 @@ descriptor|electrum|jade|sparrow|specter>"
         }
     }
 
+    // BIP-129: a good signature says only that the signer holds the key of the
+    // record. The record belongs to this wallet when its key is in the file.
+    let mut any_stranger = false;
+    for v in &round1_verifications {
+        if parsed.iter().all(|p| v.key_is_in(p)) {
+            continue;
+        }
+        any_stranger = true;
+        let stranger = ToolkitError::BsmsKeyNotInWallet {
+            record_index: v.index,
+            signer_pubkey: v.signer_pubkey.clone(),
+        };
+        if args.bsms_verify_strict {
+            return Err(stranger);
+        }
+        writeln!(stderr, "warning: {}", stranger.message()).map_err(ToolkitError::Io)?;
+    }
+
     // Emit stdout.
     if args.json {
         emit_json_envelope(
@@ -1678,7 +1699,11 @@ descriptor|electrum|jade|sparrow|specter>"
     let any_round1_failed = round1_verifications
         .iter()
         .any(|v| matches!(v.status, Round1VerificationStatus::Failed { .. }));
-    Ok(if any_round1_failed { 4 } else { 0 })
+    Ok(if any_round1_failed || any_stranger {
+        4
+    } else {
+        0
+    })
 }
 
 /// Parse the `--select-descriptor` flag value into a SelectDescriptor variant.
@@ -2853,10 +2878,25 @@ fn hex_lower(bytes: &[u8]) -> String {
 /// is no longer expressible.
 struct Round1Verification {
     index: usize,
+    key: crate::wallet_import::bsms_round1::KeyField,
     signer_pubkey: String,
     description: String,
     token_hex: String,
     status: Round1VerificationStatus,
+}
+
+impl Round1Verification {
+    /// Is this signer's KEY among the keys of the wallet? BIP-129 (Round 2,
+    /// Signer): an exact match on the key, never on the fingerprint.
+    fn key_is_in(&self, wallet: &ParsedImport) -> bool {
+        use crate::wallet_import::bsms_round1::KeyField;
+        wallet.cosigners.iter().any(|c| match &self.key {
+            KeyField::RawPubkey { pubkey, .. } => c.xpub.public_key == *pubkey,
+            KeyField::Xpub { xpub, .. } => {
+                c.xpub.public_key == xpub.public_key && c.xpub.chain_code == xpub.chain_code
+            }
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -2972,6 +3012,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
             Ok(()) => {
                 out.push(Round1Verification {
                     index: i,
+                    key: record.key_field.clone(),
                     signer_pubkey: pk_hex,
                     description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
@@ -3004,6 +3045,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 .map_err(ToolkitError::Io)?;
                 out.push(Round1Verification {
                     index: i,
+                    key: record.key_field.clone(),
                     signer_pubkey: pk_for_err,
                     description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),

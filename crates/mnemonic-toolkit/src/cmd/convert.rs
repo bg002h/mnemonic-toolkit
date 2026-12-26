@@ -335,8 +335,8 @@ pub struct ConvertArgs {
     /// encode.
     ///
     /// Accepted values:
-    ///   standard  v1 SegWit-v0 seed-version (default)
-    ///   segwit    v2 native-SegWit seed-version
+    ///   standard  seed version 01: a legacy wallet, p2pkh addresses (default)
+    ///   segwit    seed version 100: a native SegWit wallet, p2wpkh addresses
     ///
     /// 2FA versions (`standard-2fa`, `segwit-2fa`, `101`, `102`) are
     /// REFUSED at the encode layer (Electrum 2FA requires an
@@ -707,7 +707,7 @@ fn refusal_electrum_invalid_format() -> ToolkitError {
 /// emitting the generic (and inaccurate) "one-way barrier" message.
 fn refusal_electrum_phrase_to_address() -> ToolkitError {
     ToolkitError::ConvertRefusal(
-        "convert does not derive addresses from an Electrum native seed (Electrum uses its own PBKDF2 salt + non-BIP-44 derivation, not a convert edge). Use `mnemonic addresses --from electrum-phrase=<seed> --address-type <p2pkh|p2wpkh>` (the script type is fixed by the Electrum seed version).".into(),
+        "convert does not derive addresses from an Electrum native seed (Electrum uses its own PBKDF2 salt + non-BIP-44 derivation, not a convert edge). Use `mnemonic addresses --from electrum-phrase=- --address-type <p2pkh|p2wpkh>` and give the seed on standard input (the script type is fixed by the Electrum seed version).".into(),
     )
 }
 

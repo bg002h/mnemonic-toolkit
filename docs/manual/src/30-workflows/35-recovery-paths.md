@@ -4,10 +4,12 @@ Cards get scratched, water-damaged, partly-stamped, lost, or
 confiscated. This chapter walks through what each failure mode means
 for the wallet and how to recover, ordered roughly by frequency.
 
-The single principle behind every scenario: **the seed reconstructs
-everything else**. Public-key material (mk1, md1) is derivable from
-the seed; only the seed itself is irreplaceable. So recovery paths
-fan out from "do you still have a seed?".
+For a single-sig wallet **the seed reconstructs everything else**
+(with the passphrase, if there is one, and the scheme and account): mk1
+and md1 are derivable from it. A multisig needs more than its K seeds:
+**the public keys of all N cosigners**. The shared md1 card holds them,
+and so do the N mk1 cards; without them K seeds cannot spend. So recovery
+paths fan out from "do you still have a seed?".
 
 ```mermaid
 flowchart TD
@@ -17,7 +19,7 @@ flowchart TD
   B -- multisig --> E[Plus other cosigners'<br/>mk1s + the shared md1]
   C -- yes --> F[Multisig still recoverable<br/>via cosigner cooperation]
   C -- no --> G{Threshold<br/>still met?}
-  G -- yes --> H[Spend with cooperating<br/>K cosigners' seeds]
+  G -- yes --> H[Spend with K cosigners' seeds<br/>and the shared md1 or all N mk1s]
   G -- no --> I[Wallet bricked]
 ```
 
@@ -208,20 +210,30 @@ Outputs (a 49-character string — one short of the canonical
 
 (The `--from ms1=-` form reads the string from stdin so it never
 lands in `/proc/$PID/cmdline`; passing it inline via
-`--from ms1=<string>` is refused at exit 8 before the command line is
-parsed.)
+`--from ms1=<string>` works, with a warning that the card is now in your
+shell history.)
 
 If the length is correct but a character is wrong, the codex32
 checksum gate rejects it — an out-of-charset or wrong-case symbol
 surfaces as `mixed case` or `a character outside the codex32
 alphabet` (the character withheld), and an
 in-charset substitution surfaces as `invalid short checksum` with
-the input withheld. **The current binary does not emit a
-per-character "position N: invalid character" diagnostic**; it
-reports that the card is corrupt without pointing at the offending
-symbol. For damage beyond what you can correct by re-reading the
-plate, the card is unrecoverable from itself — fall back to
-re-deriving from the seed (or other cosigners' cards in multisig).
+the input withheld. `convert` does not say which character it is;
+`mnemonic repair` does. It finds up to four wrong characters, names each one
+and prints the mended card:
+
+```sh
+mnemonic repair --ms1 -
+```
+
+Type the card, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). For
+an mk1 or md1 card use `--mk1` or `--md1`. A line such as `1 correction at
+position 13: 'p' -> 'q'` counts from 0 and leaves out the prefix. The exit
+code is 20 (repaired, and not checked against anything else): compare the
+mended card with the plate, and the wallet it gives with one you know. For
+damage beyond four characters that you cannot correct by re-reading the
+plate, fall back to re-deriving from the seed (or other cosigners' cards in
+multisig).
 
 ## Worst-case scenarios
 

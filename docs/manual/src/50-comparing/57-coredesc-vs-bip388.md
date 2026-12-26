@@ -108,14 +108,12 @@ refuses one. Use `--format bitcoin-core` with Bitcoin Core for it.
 
 ## What the m-format md1 card carries
 
-md1 stores a BIP-388 wallet-policy *template*: the policy string
-with `@0`, `@1` placeholders, plus a single bound xpub for the
-slot it represents. Multi-cosigner reconstruction picks up each
-cosigner's mk1 and resolves the placeholders at decode time.
+md1 stores a BIP-388 wallet policy: the policy string with `@0`, `@1`
+placeholders, and beside it the xpub of every placeholder. The md1 card
+of an ordinary bundle therefore gives the whole flat Bitcoin Core
+descriptor by itself (`mnemonic restore --md1`), and whoever reads it
+sees every address of the wallet. Each mk1 carries its cosigner's xpub
+again, and its tie names the wallet it belongs to.
 
-BIP-388's separation of template-from-keys was the structural
-choice that made the m-format possible: each mk1 carries its
-cosigner's xpub independently, and the shared md1 carries the
-template. Reconstructing a flat Bitcoin Core descriptor requires
-mk1 + md1 simultaneously; the tie on each mk1 names the wallet that
-the two must make together.
+`bundle --md1-form=template` makes the other kind: the policy string
+alone, without keys. That card needs the mk1 cards beside it.

@@ -38,15 +38,15 @@ configurable per-card.
 Codex32 specifies:
 
 - An alphabet of 32 characters chosen to avoid visual ambiguity
-  (no `0` / `O`, no `1` / `l`, no `b` / `6` / `8`).
+  (no `1`, `b`, `i` or `o`).
 - A BCH polynomial tuned for the codex32 alphabet over GF(32).
 - A human-readable prefix mechanism.
 - Optional K-of-N share-splitting: one secret splits into N shares,
   any K reconstruct.
 
 For ms1 (the secret card), codex32's single-string mode is used
-verbatim via the upstream `rust-codex32` crate. The K-of-N share
-mode is planned for ms-codec v0.2.
+verbatim via the upstream `rust-codex32` crate. `mnemonic ms-shares`
+and `ms split` make K-of-N shares.
 
 ## md / mk: forked BCH plumbing
 
@@ -120,7 +120,7 @@ fit in the regular bracket.
 |---|---|---|
 | Detection — characters affected | ≥ 1 and ≤ 8 errors guaranteed detected | BIP-93 §"Long codex32 Strings" |
 | Detection — random patterns beyond 8 errors | < 3 × 10⁻²³ probability of missed detection | BIP-93 §"Long codex32 Strings" |
-| Correction (substitutions / erasures / consecutive erasures) | same as regular code: 4 / 8 / 13 by the code; the repair tools implement the 4 substitutions only | BIP-93 §"Error Correction" applied to the longer code |
+| Correction (substitutions / erasures / consecutive erasures) | 4 / 8 / 15 by the code; the repair tools implement the 4 substitutions only | BIP-93 §"Long codex32" |
 
 ### How the code variant is chosen per card
 
@@ -178,16 +178,15 @@ In practice:
   probability of length-changing damage silently passing the
   checksum is comparable to the < 3 × 10⁻²⁰ general missed-detection
   bound.
-- **Correction of length-changing damage is not supported.** The
-  decoder reports "string length out of range" or "checksum
-  invalid" without identifying the missing or extra character's
-  position. The polynomial syndrome encodes substitution-error
-  positions, not insertion / deletion positions.
+- **The code itself cannot correct length-changing damage.** The
+  polynomial syndrome encodes substitution-error positions, not
+  insertion / deletion positions. `mnemonic repair --max-indel` can
+  still find up to 4 missing or extra characters, by trying the places;
+  see *Unreadable characters: what to type* below.
 - **First line of recovery: count the characters on the plate.**
   Each card has a known string length. If the count is off,
-  recount the engraved plate before attempting to decode — the
-  position of the missing or extra character is something only
-  physical inspection can recover. This is one practical reason
+  recount the engraved plate before attempting to decode. This is one
+  practical reason
   the toolkit emits both the contiguous form (handy for
   copy-paste) and the chunked-in-fives form (handy for engraving)
   of every string: chunking makes character counts trivially

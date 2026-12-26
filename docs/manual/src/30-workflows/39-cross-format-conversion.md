@@ -137,19 +137,13 @@ name Coldcard Edge reads), and a `keys_info` array with the three
 cosigner xpubs prefixed by their `[fingerprint/path]` origin
 annotations.
 
-> **Note on destination scope.** The envelope mediator
-> (`--from-import-json` on the `export-wallet` side) requires the
-> destination to be *descriptor-capable*: at v0.28.0 that means
-> `bitcoin-core`, `bip388`, and `bsms`. Template-only destinations
-> (`sparrow`, `specter`, `coldcard`, `coldcard-multisig`, `jade`,
-> `electrum`, `green`) refuse the envelope with `--format <X>
-> requires --scheme` and must be reached by supplying the
-> originating seed phrase + `--scheme` flag directly to
-> `export-wallet`. Recipes 4-8 below all target descriptor-capable
-> sinks; vendor-to-vendor migrations through template-only sinks
-> require an intermediate step through one of the descriptor-capable
-> formats (typically `bsms` or `bitcoin-core`) plus an out-of-band
-> re-emit into the vendor's native shape.
+> **Note on destination scope.** `export-wallet --from-import-json` writes
+> every format of the table [Supported destinations](#supported-destinations)
+> straight from the envelope, so a wallet goes from one vendor's file to
+> another's in two commands. No seed is needed, and `export-wallet` refuses
+> one: it is watch-only. `specter` needs a name (`--wallet-name`) when the
+> envelope carries none. A taproot envelope is refused for every format
+> (exit 2): give its descriptor with `--descriptor` instead.
 
 ## Recipe 4 — Sparrow → BSMS Round-2 (for Coldcard coordinator)
 
@@ -289,28 +283,19 @@ silently picking entry 0 would discard the others).
 
 | Destination | `export-wallet --format` | `--from-import-json`? | Notes |
 |---|---|---|---|
-| Bitcoin Core | `bitcoin-core` | yes | Descriptor-passthrough; works on all envelopes |
+| Bitcoin Core | `bitcoin-core` | yes | Descriptor-passthrough; works on every envelope but a taproot one |
 | BIP-388 wallet-policy | `bip388` | yes | Descriptor-passthrough; canonical multisig + singlesig |
 | BSMS Round-2 emit | `bsms` | yes (v0.27.0+) | 4-line BIP-129-canonical default; `--bsms-form 2-line` for lenient. Refuses taproot inputs (`tr()` script-type) per v0.28.0 P8A. |
-| Sparrow | `sparrow` | no | **Requires `--scheme`** |
+| Sparrow | `sparrow` | yes | |
 | Specter | `specter` | conditional | Accepts envelopes that carry `wallet_name`; refuses with `--wallet-name` otherwise |
-| Coldcard single-sig | `coldcard` | no | **Requires `--scheme`** (`bip44` / `bip49` / `bip84`) |
-| Coldcard multisig | `coldcard` + multi template | no | **Requires `--scheme`** (`wsh-sortedmulti` / `sh-wsh-sortedmulti` / …) |
-| Jade | `jade` | no | **Requires `--scheme`** |
-| Electrum | `electrum` | no | **Requires `--scheme`** |
-| Green | `green` | yes (via descriptor) | Refuses multisig at template-mode; descriptor mode passes through |
+| Coldcard single-sig | `coldcard` | yes | `bip44` / `bip49` / `bip84` wallets |
+| Coldcard multisig | `coldcard` | yes | `wsh(sortedmulti(…))` and `sh(wsh(sortedmulti(…)))` wallets |
+| Jade | `jade` | yes | Multisig only; the same two wallet types |
+| Electrum | `electrum` | yes | |
+| Green | `green` | single-sig only | Refuses multisig (exit 2) |
 
-Template-only destinations refuse `--from-import-json` with a clean
-`--format <X> requires --scheme` error. The v0.28.0 envelope is
-always descriptor-mode (`template: null`); to emit to a template-only
-format, supply the originating BIP-39 phrase + `--scheme` flag to
-`export-wallet` directly (skipping the envelope mediator).
-
-For *vendor-to-vendor* migrations where neither end is descriptor-
-capable (e.g., Sparrow → Coldcard-multisig), bridge through a
-descriptor-capable intermediate (typically BSMS Round-2 or Bitcoin
-Core `listdescriptors`), then re-import into the destination
-coordinator's native UI.
+A destination that cannot hold the wallet refuses it (exit 2) and writes
+nothing.
 
 ## End-to-end round-trip verification
 

@@ -141,7 +141,8 @@ four in mk1). In both cases run `mnemonic repair --mk1`/`--ms1 -`/`--md1` on
 that card (for an ms1 card, paste it on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the
 command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
-re-stamp. A card with more than four wrong characters is beyond `mnemonic
+re-stamp. The count starts at 0 and leaves out the prefix (`ms1`, `mk1` or
+`md1`): position 0 is the first character after it. A card with more than four wrong characters is beyond `mnemonic
 repair` too: re-read the plate against the original bundle, or re-derive
 it from the seed and re-stamp. Never strike out a wrong character with an X:
 x is an ms1 character, so an X reads as an extra character. Stamp a new plate,
@@ -168,17 +169,18 @@ arrangement:
   vault.
 
 The three cards are separate\index{cross-binding}; the mk1 card only names its
-wallet by its tie. An attacker who steals only one plate cannot derive the
-wallet alone:
+wallet by its tie. They are not worth the same to a thief, or to you:
 
-- ms1 alone reconstitutes the seed but not the wallet's spending rule
-  (which derivation? which template?). Software that imports
-  BIP-39 phrases will *guess*, often wrongly for non-default
-  templates.
-- mk1 + md1 alone is a watch-only bundle; spends are impossible
-  without the seed.
-- Any two plates lacking the third leave the wallet unrecoverable
-  (or at least requires Bitcoin-forensics-level reconstruction).
+- **ms1 alone is the money.** It is the seed. Whoever reads it can spend
+  everything in a single-sig wallet: `mnemonic convert --from ms1=- --to
+  phrase` gives the phrase, and any wallet program tries the usual
+  derivations by itself. Guard it as you would the phrase. Only a BIP-39
+  passphrase, which is on no card, stands between this plate and the coins.
+- **mk1 and md1, alone or together, cannot spend.** Who reads them can see
+  the wallet's addresses and its balance, so they are private, not secret.
+- **Losing mk1 or md1 loses no coins** of a single-sig wallet with a usual
+  derivation: the seed on ms1 makes both again. Losing ms1 does, unless the
+  phrase is kept elsewhere: no other plate holds the seed.
 
 The recovery side of this arithmetic is covered in
 [Recovery paths by damaged-card scenario](#recovery-paths-by-damaged-card-scenario).

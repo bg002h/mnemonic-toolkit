@@ -91,6 +91,17 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   the card. Cards of one wallet no longer have like ids.
 - **`ms-shares combine` names the share that does not pass.** When a set fails and a share's checksum is wrong, stderr now gives a `note:` with the share's number (never its text) before the error, and says whether `mnemonic repair --in FILE` can propose a correction, as `ms combine` does. The error and the exit code are unchanged.
 - Manual: `ms combine` marks the language of an `entr` share set as a default.
+- **Fix (funds): `import-wallet --blob` with `--bsms-round1` compares each record's key with the keys of the wallet
+  file** (BIP-129, Round 2, Signer). A record whose key is not in the file gets a `warning:` and exit 4; with
+  `--bsms-verify-strict` it is refused (exit 1). Before, a well signed record of any signer passed at exit 0, so a wallet
+  file with an exchanged key looked checked.
+- **Two refusals print a command that runs.** `convert` of an Electrum seed to an address names
+  `mnemonic addresses --from electrum-phrase=-`. An `md1` card given as `--descriptor` names `mnemonic restore` with every
+  string of the card after its own `--md1`, and `mnemonic xpub-search account-of-descriptor` with the seed it needs.
+- Manual corrections. **One `ms1` plate opens a single-sig wallet: chapter 31 said that a thief needs more.** An `md1`
+  card as `bundle` makes it holds all public keys: whoever has it sees every address and amount. The same entropy in two
+  wordlists gives two wallets. The commands in chapters 36, 37, 41 and 51 that failed as printed now run. Chapter 39
+  states what each export format takes.
 
 ## mnemonic-toolkit [0.115.0] — 2026-12-25
 

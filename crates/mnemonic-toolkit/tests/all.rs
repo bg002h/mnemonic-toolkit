@@ -324,6 +324,7 @@ mod mlock_unit;
 mod network_rule_support;
 mod p3_declined_crate_items;
 mod p3_io_lib_pin;
+mod printed_ways_out;
 mod prop_backup_restore_roundtrip;
 mod prop_subset_search_roundtrip;
 mod prop_template_completion_roundtrip;

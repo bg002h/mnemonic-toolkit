@@ -45,6 +45,14 @@ const TV1_SIGNER_PUBKEY: &str =
 const TV2_SIGNER_PUBKEY: &str =
     "025fa5a6544e85c02a2c33f5090f573d9ba83ec54a852211d39f844f04b8e8b0a3";
 
+/// The round-2 record of BIP-129 test vector 2: the wallet that TV2_FIXTURE's
+/// signer gave a key for.
+const TV2_ROUND2: &str = "BSMS 1.0
+wsh(sortedmulti(2,[1cf0bf7e/48'/0'/0'/2']xpub6FL8FhxNNUVnG64YurPd16AfGyvFLhh7S2uSsDqR3Qfcm6o9jtcMYwh6DvmcBF9qozxNQmTCVvWtxLpKTnhVLN3Pgnu2D3pAoXYFgVyd8Yz/**,[4fc1dd4a/48'/0'/0'/2']xpub6EebMbEps7ZcV3FYEnddRsvrFWDrt2tiPmCeM7pPXQEmphvq9ZfJ1LWFUDjf3vxCeBuPrfyGrMazWUsYsetrnHatQZVLJH7LsgCjtMqdzgj/**))
+/0/*,/1/*
+bc1qrgc6p3kylfztu06ysl752gwwuekhvtfh9vr7zg43jvu60mutamcsv948ej
+";
+
 /// Cell 1 — TV-1 NO_ENCRYPTION/pubkey Signer 1 verifies under lenient default.
 #[test]
 fn cell_1_tv1_no_encryption_pubkey_signer1_verifies() {
@@ -288,14 +296,16 @@ fn cell_12_standalone_round1_json_envelope_shape() {
 /// Both Round-1 verify state AND parsed bundle envelope appear in output.
 #[test]
 fn cell_13_combined_blob_and_round1_json_envelope_shape() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .args([
             "import-wallet",
             "--blob",
-            "tests/fixtures/wallet_import/bsms-1of1-singlesig.txt",
+            blob.path().to_str().unwrap(),
             "--bsms-round1",
-            TV1_FIXTURE,
+            TV2_FIXTURE,
             "--json",
         ])
         .assert()
@@ -428,6 +438,45 @@ fn combined_blob_round1_lenient_failed_exits_4() {
     let verifications = arr[0]["bsms_round1_verifications"].as_array().unwrap();
     assert_eq!(verifications.len(), 1);
     assert_eq!(verifications[0]["signature_verified"], false);
+}
+
+/// BIP-129, Round 2, Signer: the signer's KEY must be in the descriptor, an
+/// exact match on the key. A record with a good signature by a signer whose
+/// key is not in the wallet file is said, exit 4; strict refuses.
+#[test]
+fn round1_key_of_a_stranger_is_not_silent() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
+    let blob = blob.path().to_str().unwrap();
+    let run = |more: &[&str]| {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--blob", blob, "--format", "bsms"])
+            .args(more)
+            .assert()
+    };
+    // The wallet's own signer: nothing is said.
+    run(&["--bsms-round1", TV2_FIXTURE])
+        .code(0)
+        .stderr(predicate::str::contains("not among the keys").not());
+    run(&["--bsms-round1", TV2_FIXTURE, "--bsms-verify-strict"]).code(0);
+    // A signer of another wallet (test vector 3) and a raw key (vector 1).
+    for stranger in [TV3_FIXTURE, TV1_FIXTURE] {
+        run(&["--bsms-round1", TV2_FIXTURE, "--bsms-round1", stranger])
+            .code(4)
+            .stderr(predicate::str::contains(
+                "--bsms-round1 record 1 (signer pubkey ",
+            ))
+            .stderr(predicate::str::contains(
+                "its key is not among the keys of this wallet file",
+            ));
+        run(&["--bsms-round1", stranger, "--bsms-verify-strict"])
+            .code(1)
+            .stdout("")
+            .stderr(predicate::str::contains(
+                "its key is not among the keys of this wallet file",
+            ));
+    }
 }
 
 /// Helper: silence unused-import warnings on `Write` import.
