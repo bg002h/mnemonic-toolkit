@@ -315,7 +315,7 @@ Same grammar + semantics as
 [`restore --cosigner`](#mnemonic-restore-cosigner): the bare form is
 search-placed, the `@N=<mk1|xpub>` form assigns it explicitly. Only
 meaningful with `--from` + a keyless multisig template. A single-sig template refuses this flag (exit 64). Distinct from
-[`--mk1`](#mnemonic-verify-bundle-mk1) (the engraved STUB cards the
+[`--mk1`](#mnemonic-verify-bundle-mk1) (the engraved key cards the
 binding check validates).
 
 The GUI renders this as a Text widget with `repeating: true`. Cosigner
@@ -523,8 +523,8 @@ multisig). The slot editor renders identically.
 
    ```text
    --ms1 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
-   --mk1 mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
-   --mk1 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
+   --mk1 mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
+   --mk1 mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
    --md1 md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv
    --md1 md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt
    --md1 md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
@@ -532,6 +532,10 @@ multisig). The slot editor renders identically.
 
 6. Click **Run**. The run-confirm modal appears (the `@0.phrase=`
    slot row is secret-class). Click **Run** in the modal.
+
+The row `mk1_wallet_tie` compares the wallet that the card names with
+this one. For a card that names none it reads `not checked`, and the
+exit line then says that a tie was not compared.
 
 The output panel renders the SPEC §5.4 check schema, 11 rows here, on
 stdout (one line per named check, format `<name>: ok|fail [detail]`,
@@ -544,7 +548,7 @@ mk1_decode: ok decoded successfully
 mk1_xpub_match: ok xpub matches
 mk1_fingerprint_match: ok fingerprint matches
 mk1_path_match: ok path matches
-mk1_wallet_match: ok the key card (mk1) names this wallet
+mk1_wallet_tie: ok the card names this wallet (24ce9718)
 md1_decode: ok decoded successfully
 md1_wallet_policy: ok wallet-policy mode confirmed
 md1_xpub_match: ok 65-byte xpub matches expected

@@ -52,6 +52,7 @@ one exception: a `--key` row holding a **private** key (see
 - [`--separator`](#md-descriptor-separator) — engraving-card separator (only with `--emit md1`)
 - [`--json`](#md-descriptor-json) — emit JSON output
 - [`--verify-against`](#md-descriptor-verify-against) — spend-equality check against another card
+- [`--accept-tie-mismatch`](#md-descriptor-accept-tie-mismatch) — go on when no key card names the wallet that these keys make
 - [`--experimental`](#md-descriptor-experimental) — accept a template with a signature-free spend path
 - [`--allow-invalid-miniscript`](#md-descriptor-allow-invalid-miniscript) — render a card whose policy is not valid miniscript (asks you to confirm)
 
@@ -201,6 +202,20 @@ Text widget. A **spend-equality** comparison target: an `md1` string,
 or a FILE holding one or more. Exit `0` = spend-equal, `1` = not
 spend-equal, `2` = an input that does not decode, `32` = a file that
 cannot be read. Works with any input mode.
+
+## `--accept-tie-mismatch` {#md-descriptor-accept-tie-mismatch}
+
+Checkbox. Go on, with a warning, when key cards name a wallet and none
+of them names the one that these keys make. Without it `md` refuses such
+a set. It is for a wallet made after its key cards were cut. The line
+under the box says what you accept: `Goes on when no key card names the wallet
+that these keys make. A card of another wallet may be among them.
+Compare the first two addresses with ones you know before you trust
+it.`
+
+One equal address is no proof: two wallets of the same keys can share
+their first one. The window shows both addresses with the warning,
+whatever "show stdout" and "show stderr" say. The box is never saved.
 
 ## `--experimental` {#md-descriptor-experimental}
 

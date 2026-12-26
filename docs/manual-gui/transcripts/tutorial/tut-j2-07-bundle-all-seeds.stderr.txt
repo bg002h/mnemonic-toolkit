@@ -1,11 +1,13 @@
 # === Wallet bundle: wsh-sortedmulti, mainnet ===
 # Threshold: 2 of 3
 # Cosigners:
-#   @0: ms1:c8c3c,mk1:c8c3c (73c5da0a @ m/87'/0'/0')
-#   @1: ms1:c8c3d,mk1:c8c3d (b8688df1 @ m/87'/0'/0')
-#   @2: ms1:c8c3e,mk1:c8c3e (28645006 @ m/87'/0'/0')
+#   @0: ms1:def5a,mk1:def5a (73c5da0a @ m/87'/0'/0')
+#   @1: ms1:ca374,mk1:ca374 (b8688df1 @ m/87'/0'/0')
+#   @2: ms1:9e878,mk1:9e878 (28645006 @ m/87'/0'/0')
 # Template: wsh-sortedmulti
 # md1: c8c3
+# wallet tie: 7ce4e0f1
 # Recovery: any 2 of 3 signing keys + md1 (template card).
 # Language: english
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+note: the 3 key cards name wallet 7ce4e0f1
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

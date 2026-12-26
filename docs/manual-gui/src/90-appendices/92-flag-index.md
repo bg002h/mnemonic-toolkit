@@ -27,7 +27,8 @@ syntax and refusal table at the matching per-flag section.
 [`--self-check`](#mnemonic-bundle-self-check) ·
 [`--slot`](#mnemonic-bundle-slot) ·
 [`--scheme`](#mnemonic-bundle-scheme) ·
-[`--threshold`](#mnemonic-bundle-threshold)
+[`--threshold`](#mnemonic-bundle-threshold) ·
+[`--untied`](#mnemonic-bundle-untied)
 
 ### `mnemonic verify-bundle` {#flag-index-mnemonic-verify-bundle}
 
@@ -189,6 +190,7 @@ syntax and refusal table at the matching per-flag section.
 
 ### `md address` {#flag-index-md-address}
 
+[`--accept-tie-mismatch`](#md-address-accept-tie-mismatch) ·
 [`--chain`](#md-address-chain) ·
 [`--change`](#md-address-change) ·
 [`--count`](#md-address-count) ·
@@ -215,6 +217,7 @@ syntax and refusal table at the matching per-flag section.
 
 ### `md descriptor` {#flag-index-md-descriptor}
 
+[`--accept-tie-mismatch`](#md-descriptor-accept-tie-mismatch) ·
 [`--chain`](#md-descriptor-chain) ·
 [`--change`](#md-descriptor-change) ·
 [`--emit`](#md-descriptor-emit) ·
@@ -303,11 +306,13 @@ syntax and refusal table at the matching per-flag section.
 ### `mk encode` {#flag-index-mk-encode}
 
 [`--from-md1`](#mk-encode-from-md1) ·
+[`--from-md1-set`](#mk-encode-from-md1-set) ·
 [`--json`](#mk-encode-json) ·
 [`--origin-fingerprint`](#mk-encode-origin-fingerprint) ·
 [`--origin-path`](#mk-encode-origin-path) ·
-[`--policy-id-stub`](#mk-encode-policy-id-stub) ·
 [`--privacy-preserving`](#mk-encode-privacy-preserving) ·
+[`--tie`](#mk-encode-tie) ·
+[`--untied`](#mk-encode-untied) ·
 [`--xpub`](#mk-encode-xpub)
 
 ### `mk decode` {#flag-index-mk-decode}
@@ -317,10 +322,12 @@ syntax and refusal table at the matching per-flag section.
 ### `mk verify` {#flag-index-mk-verify}
 
 [`--from-md1`](#mk-verify-from-md1) ·
+[`--from-md1-set`](#mk-verify-from-md1-set) ·
 [`--json`](#mk-verify-json) ·
 [`--origin-fingerprint`](#mk-verify-origin-fingerprint) ·
 [`--origin-path`](#mk-verify-origin-path) ·
-[`--policy-id-stub`](#mk-verify-policy-id-stub) ·
+[`--tie`](#mk-verify-tie) ·
+[`--untied`](#mk-verify-untied) ·
 [`--xpub`](#mk-verify-xpub)
 
 ### `mk vectors` {#flag-index-mk-vectors}

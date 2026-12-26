@@ -14,7 +14,7 @@ Per card kind the report carries:
   (= 8 × bytes). The entropy hex is suppressed by default; opt in with
   [`--reveal-secret`](#mnemonic-inspect-reveal-secret). `mnem`-kind
   cards also report the stored wordlist language.
-- **`mk1`** — policy-id-stub count, origin fingerprint (or `<absent>`
+- **`mk1`** — the wallets it names (`wallet_ties`), origin fingerprint (or `<absent>`
   for a privacy-preserving emission), origin path, xpub.
 - **`md1`** — the keyless BIP-388 `@N` wallet-policy template (the full
   miniscript expression with `@N` key placeholders, rendered identically

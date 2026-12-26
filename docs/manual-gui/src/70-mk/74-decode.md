@@ -23,7 +23,7 @@ stripped, so a card transcribed in grouped form re-ingests.
 
 Boolean. Emit a structured JSON object on stdout (fields:
 `schema_version`, `xpub`, `origin_fingerprint`, `origin_path`,
-`policy_id_stubs`, `chunks`, `code_variant`) instead of multi-line
+`wallet_ties`, `chunks`, `code_variant`) instead of multi-line
 labeled text. Default off.
 
 ## Positional `mk1-strings`
@@ -39,8 +39,8 @@ until EOF. The GUI renders this as a multi-row text field.
    field:
 
    ```text
-   mk1qpydzkpqqsqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6m8lr3sdrxkguwax
-   mk1qpydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm68nf54c0vrdlfrgjzpd
+   mk1ppydzkpqpcqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6f05dj3c8leuqckp
+   mk1ppydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm7cwm3pegzaqwgw0dvaq
    ```
 
 3. Leave `--json` unchecked.
@@ -52,13 +52,14 @@ The output panel emits on stdout:
 xpub:                xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a
 origin_fingerprint:  deadbeef
 origin_path:         84'/0'/0'
-policy_id_stubs:     c0ffee00
-chunks:              2 (long)
+wallet_ties:         c0ffee00
+chunks:              2 (mixed)
 ```
 
-The path renders without a leading `m/`. The `chunks: 2 (long)`
-line reports the variant of the **first** chunk only; for
-per-chunk classification use [`mk inspect`](#mk-inspect). When
+The path renders without a leading `m/`. `wallet_ties:` reads
+`none` for a card that names no wallet. `(mixed)` says that the
+strings are of both kinds, long and regular; for each string's own
+kind use [`mk inspect`](#mk-inspect). When
 the originating mk1 was encoded with
 [`--privacy-preserving`](#mk-encode-privacy-preserving), the
 `origin_fingerprint:` line reads

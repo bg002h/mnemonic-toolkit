@@ -17,5 +17,6 @@
   --verify-against            text  -> <empty>
   --experimental              checkbox  -> [ ] off
   --allow-invalid-miniscript  checkbox  -> [ ] off
+  --accept-tie-mismatch       checkbox  -> [ ] off [disabled]
   phrases                     positional...  (required) -> <empty>
   [ Run ]

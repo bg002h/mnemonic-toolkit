@@ -44,8 +44,9 @@ refuses.
 
 The output panel renders the decoded template + metadata for
 each `md1` on stdout: wallet-policy template string, descriptor
-context (segwitv0 / tap), per-placeholder origin metadata, and
-`policy_id_stub` cross-binding bytes.
+context (segwitv0 / tap), per-placeholder origin metadata, and, for
+a card that holds every key, the line `wallet-tie:` with the 8 hex
+characters that the wallet's key cards carry.
 
 ## Refusals
 

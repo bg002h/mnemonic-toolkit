@@ -37,7 +37,7 @@ repeating.
 
 The output panel renders the raw decoded bytes (hex) plus the
 per-field bit decomposition (template tag, placeholder count,
-multipath shape, policy_id_stub bytes). Use this for
+multipath shape). Use this for
 cross-implementation byte-level diffing.
 
 ## Refusals

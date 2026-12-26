@@ -5,6 +5,7 @@
   --hex                          text  (required, secret) -> <shown> [load]
   --in                           path  (required) -> <empty> [browse:open]
   --random                       checkbox  (required) -> [ ] off
+  --random-phrase                checkbox  (required) -> [ ] off
   --method                       dropdown[hardened,sha256]  -> hardened [disabled]
   --out                          path  -> <empty> [browse:save]
   --replace                      checkbox  -> [ ] off

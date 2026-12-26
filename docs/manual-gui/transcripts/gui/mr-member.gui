@@ -21,6 +21,7 @@
   --beyond-horizon            checkbox  -> [ ] off
   --min-lead                  number  -> <unset>
   --for-spend                 checkbox  -> [ ] off
+  --next                      number  -> <unset>
   --accept-stub-mismatch      checkbox  -> [ ] off
   --accept-unconfirmed-seeds  checkbox  -> [ ] off
   --seat-check                text  (repeating) -> <empty>

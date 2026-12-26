@@ -266,14 +266,9 @@ Emit an `ms1` seed-secret card.
 ### `mk1` {#mnemonic-convert-to-mk1}
 
 Emit an `mk1` master-key card. Refusal: `--from xpub --to mk1`
-is refused outright with the byte-exact message at
-`crates/mnemonic-toolkit/src/cmd/convert.rs::refusal_xpub_to_mk1`:
-`--to mk1 requires a policy descriptor binding (mk1 cards bind
-xpubs to specific policies via policy_id_stubs). Use 'mnemonic
-bundle --slot @0.xpub=... --scheme ...' to emit a complete
-bundle.` Supplying `--fingerprint` and `--path` does NOT unblock
-this refusal; the operation requires a full descriptor binding
-that only `mnemonic bundle` provides.
+is refused: `--to mk1 is not offered: make a key card with mk encode,
+or all cards of a wallet with mnemonic bundle`. Supplying `--fingerprint` and `--path` does NOT unblock
+this refusal.
 
 ### `bip38` {#mnemonic-convert-to-bip38}
 
@@ -654,7 +649,7 @@ conversions. The toolkit emits specific refusal classes:
 |---|---|
 | `--to <X>` from a `--from <Y>` where the edge is cryptographically one-way | `--to X is cryptographically unrecoverable from --from Y (one-way derivation barrier)` (per `cmd/convert.rs::refusal_one_way`) |
 | `--from <X> --to <Y>` is a sibling-format pivot (multi-output bundle) | `--from X --to Y is a sibling-format pivot, not a single-format conversion. Use 'mnemonic bundle' instead.` (per `refusal_sibling_pivot`) |
-| `--from xpub --to mk1` (any arguments) | `--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.` (byte-exact per `refusal_xpub_to_mk1`) |
+| `--from xpub --to mk1` (any arguments) | `--to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with mnemonic bundle` |
 | `--to address` from `phrase`/`entropy` without `--script-type` | `refusal_address_no_script_type` — directs the user to supply `--script-type p2wpkh` / `p2sh-p2wpkh` / `p2tr` |
 | `--electrum-version standard-2fa` (or `segwit-2fa` / `101` / `102`) | `electrum 2FA seed-versions are not supported` (per `convert.rs:272-286`) |
 | `--passphrase` AND `--passphrase-stdin` | clap-level `conflicts_with` |

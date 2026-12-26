@@ -1,9 +1,11 @@
 # === Wallet bundle: bip84, mainnet ===
-# ms1: 1c017
-# mk1: 1c017
+# ms1: 0b359
+# mk1: 0b359
 # fingerprint: 73c5da0a
 # origin path: m/84'/0'/0'
 # Template: bip84
 # md1: 1c01
+# wallet tie: 24ce9718
 # Language: english
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+note: the card names wallet 24ce9718
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

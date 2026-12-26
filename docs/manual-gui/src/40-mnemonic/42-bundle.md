@@ -47,6 +47,7 @@ longer the load-bearing element of the on-screen security model.
 - [`--md1-form`](#mnemonic-bundle-md1-form) — what the `md1` encodes: `policy` (keyed) or `template` (keyless)
 - [`--privacy-preserving`](#mnemonic-bundle-privacy-preserving) — suppress master fingerprint from `mk1` + engraving card
 - [`--self-check`](#mnemonic-bundle-self-check) — re-parse the emitted bundle and verify round-trip
+- [`--untied`](#mnemonic-bundle-untied) — make shorter key cards that name no wallet
 - [`--threshold`](#mnemonic-bundle-threshold) — multisig threshold K (1 ≤ K ≤ N ≤ 16)
 - [`--slot`](#mnemonic-bundle-slot) — repeating; `@N.<subkey>=<value>` (the input grammar; rendered by the slot editor)
 
@@ -439,7 +440,7 @@ field order is part of the schema, schema_version `"4"`):
   "origin_paths": null,
   "master_fingerprint": "73c5da0a",
   "ms1": ["ms10entrsq..."],
-  "mk1": ["mk1qprsqhpqq..."],
+  "mk1": ["mk1pppv6epqp..."],
   "md1": ["md1pean9ss...", "md1pean9ss..."],
   "multisig": null,
   "privacy_preserving": false
@@ -567,6 +568,14 @@ re-derivation produces byte-identical card strings. Exits 101 (an
 internal error: please report it) on any drift, with the cards
 already written. This is a runtime safety check; recommended for
 production engraving workflows.
+
+## `--untied` {#mnemonic-bundle-untied}
+
+Checkbox. Makes shorter key cards that name no wallet. Without it each
+`mk1` card carries the tie of this wallet, and Bundle prints it after
+`# wallet tie:`. The line under the box says what the box costs.
+Nothing on such a card shows if it is mixed up with a card of another
+wallet of the same kind. The box is never saved.
 
 ## `--threshold` {#mnemonic-bundle-threshold}
 
@@ -698,8 +707,8 @@ revealed, renders them:
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
 # mk1 (xpub + origin)
-mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
-mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
+mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
+mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 
 # md1 (wallet policy)
 md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv

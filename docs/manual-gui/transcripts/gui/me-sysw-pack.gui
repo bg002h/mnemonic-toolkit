@@ -12,6 +12,7 @@
   --out                          path  (required) -> <empty> [browse:save]
   --pack-preimage                checkbox  -> [ ] off
   --passphrase-words             number  -> <unset>
+  --passphrase-exact             checkbox  -> [ ] off
   --phrase-looks-like-digest-ok  checkbox  -> [ ] off
   --region                       checkbox  -> [ ] off
   [ stdin field ]

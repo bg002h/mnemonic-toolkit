@@ -1,19 +1,21 @@
 # === Wallet bundle: descriptor, mainnet ===
 # Cosigners:
-#   @0: (no ms1; watch-only),mk1:03b9e (73c5da0a @ m/84'/0'/4')
-#   @1: (no ms1; watch-only),mk1:03b9f (73c5da0a @ m/84'/0'/0')
-#   @2: (no ms1; watch-only),mk1:03b9c (73c5da0a @ m/84'/0'/1')
-#   @3: (no ms1; watch-only),mk1:03b9d (73c5da0a @ m/84'/0'/2')
-#   @4: (no ms1; watch-only),mk1:03b9a (73c5da0a @ m/84'/0'/3')
-#   @5: (no ms1; watch-only),mk1:03b9b (b8688df1 @ m/84'/0'/0')
-#   @6: (no ms1; watch-only),mk1:03b98 (b8688df1 @ m/84'/0'/1')
-#   @7: (no ms1; watch-only),mk1:03b99 (b8688df1 @ m/84'/0'/2')
-#   @8: (no ms1; watch-only),mk1:03b96 (b8688df1 @ m/84'/0'/3')
-#   @9: (no ms1; watch-only),mk1:03b97 (28645006 @ m/84'/0'/0')
-#   @10: (no ms1; watch-only),mk1:03b94 (28645006 @ m/84'/0'/1')
-#   @11: (no ms1; watch-only),mk1:03b95 (28645006 @ m/84'/0'/2')
+#   @0: (no ms1; watch-only),mk1:a9ca5 (73c5da0a @ m/84'/0'/4')
+#   @1: (no ms1; watch-only),mk1:8fe2d (73c5da0a @ m/84'/0'/0')
+#   @2: (no ms1; watch-only),mk1:dce22 (73c5da0a @ m/84'/0'/1')
+#   @3: (no ms1; watch-only),mk1:f6d95 (73c5da0a @ m/84'/0'/2')
+#   @4: (no ms1; watch-only),mk1:20624 (73c5da0a @ m/84'/0'/3')
+#   @5: (no ms1; watch-only),mk1:2daaf (b8688df1 @ m/84'/0'/0')
+#   @6: (no ms1; watch-only),mk1:82a60 (b8688df1 @ m/84'/0'/1')
+#   @7: (no ms1; watch-only),mk1:e9efc (b8688df1 @ m/84'/0'/2')
+#   @8: (no ms1; watch-only),mk1:82173 (b8688df1 @ m/84'/0'/3')
+#   @9: (no ms1; watch-only),mk1:f9ee3 (28645006 @ m/84'/0'/0')
+#   @10: (no ms1; watch-only),mk1:254b2 (28645006 @ m/84'/0'/1')
+#   @11: (no ms1; watch-only),mk1:d4999 (28645006 @ m/84'/0'/2')
 # Template: descriptor
 # md1: 03b9
+# wallet tie: 089f1825
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 12 signing keys, any hash preimages it names, and md1 (template card).
 # Language: english
+note: the 12 key cards name wallet 089f1825
 note: stdout is watch-only — public keys only, cannot spend

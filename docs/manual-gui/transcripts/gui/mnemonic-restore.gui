@@ -6,7 +6,7 @@
   --language                dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --account                 number  -> <unset>
   --count                   number  -> <unset>
-  --origin                  text  -> <empty>
+  --origin                  text  (repeating) -> <empty>
   --expect-wallet-id        text  -> <empty>
   --expect-fingerprint      text  -> <empty>
   --expect-xpub             text  -> <empty>
@@ -17,13 +17,14 @@
   --json                    checkbox  -> [ ] off
   --md1                     text  (repeating) -> <empty>
   --cosigner                text  (repeating) -> <empty>
+  --accept-tie-mismatch     checkbox  -> [ ] off
   --own-account-max         number  -> <unset>
   --search-cosigner-subset  checkbox  -> [ ] off
   --search-address          text  -> <empty>
   --search-addr-min         number  -> <unset>
   --search-addr-max         number  -> <unset>
   --search-chain            dropdown[receive,change,both]  -> receive
-  --accept-search-time      text  -> <empty>
+  --allow-search-time       text  -> <empty>
   --no-auto-repair          checkbox  -> [ ] off
   --recalibrate-threads     checkbox  -> [ ] off
   [ Run ]

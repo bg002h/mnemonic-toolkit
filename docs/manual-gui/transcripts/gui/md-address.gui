@@ -14,5 +14,6 @@
   --seat                      text  (repeating) -> <empty>
   --experimental              checkbox  -> [ ] off
   --allow-invalid-miniscript  checkbox  -> [ ] off
+  --accept-tie-mismatch       checkbox  -> [ ] off [disabled]
   phrases                     positional...  -> <empty>
   [ Run ]

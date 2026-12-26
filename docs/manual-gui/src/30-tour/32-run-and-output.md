@@ -20,7 +20,7 @@ the bottom of the window updates in place:
 ```text
 +--------------------------------------------------------------+
 | ☑ show command-line  ☑ show stdout  ☑ show stderr            |
-| argv: mk inspect mk1qprsqhpqqsq3cqtsleeutks...854wq4 mk1q... |
+| argv: mk inspect mk1pppv6epqpcqjfn5hrpeutks...0gej4l mk1p... |
 | exit: 0 — done                                               |
 | stdout:                                                      |
 |   xpub:                xpub6CatWdiZiodmU...VMrjPC7PW6V       |
@@ -30,11 +30,11 @@ the bottom of the window updates in place:
 |     component[0]:      84h (hardened)                        |
 |     component[1]:      0h (hardened)                         |
 |     component[2]:      0h (hardened)                         |
-|   policy_id_stubs:     1c0170fe                              |
+|   wallet_ties:         24ce9718                              |
 |   chunks:              2                                     |
 |     chunk[0]:          long (BCH variant)                    |
 |     chunk[1]:          regular (BCH variant)                 |
-|   chunk_set_id:        1c017 (stamped)                       |
+|   chunk_set_id:        0b359 (stamped)                       |
 | stderr:                                                      |
 |   note: stdout is watch-only — public keys only, cannot     |
 |   spend                                                      |

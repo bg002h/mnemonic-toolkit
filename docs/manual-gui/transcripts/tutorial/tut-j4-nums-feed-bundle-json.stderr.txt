@@ -1,1 +1,2 @@
+note: the 3 key cards name wallet 59caa5d0
 note: stdout is watch-only — public keys only, cannot spend

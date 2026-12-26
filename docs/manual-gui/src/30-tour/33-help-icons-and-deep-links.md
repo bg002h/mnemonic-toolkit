@@ -34,7 +34,7 @@ active and **Convert (between formats)** selected, clicking the `?`
 opens `…/manual-gui/#mnemonic-convert`.
 
 ```text
-Pinned: mnemonic 0.113.0  |  subcommand: convert ▾  [?]
+Pinned: mnemonic 0.116.0  |  subcommand: convert ▾  [?]
                                                    ↑
                          per-subcommand `?` button
 ```
@@ -78,14 +78,14 @@ Slot rows:  [?]                ← per-`--slot` `?` button
 The 20 buttons in this class cover 11 distinct flag names:
 `--slot`, `--ms1`, `--mk1`, `--md1`, `--to`, `--share`, `--group`
 (in the mnemonic tab); `--key`, `--fingerprint` (in the md tab);
-`--policy-id-stub`, `--from-md1` (in the mk tab). Repeating flags
+`--tie`, `--from-md1` (in the mk tab). Repeating flags
 get explicit per-flag buttons because cardinality, ordering, and
 the optional `-` stdin-sentinel are non-obvious — the click-through
 deep-link is the fastest way to surface those rules.
 
 ### What deliberately does NOT get a button
 
-Plain-text fields (`--passphrase`, `--xpub`, `--policy-id-stub`
+Plain-text fields (`--passphrase`, `--xpub`, `--tie`
 when used as a single value, etc.) and boolean checkboxes (`--json`,
 `--force-chunked`, etc.) do NOT get a `?` button. Their hover
 tooltip — populated from the upstream CLI's clap-derive `help`

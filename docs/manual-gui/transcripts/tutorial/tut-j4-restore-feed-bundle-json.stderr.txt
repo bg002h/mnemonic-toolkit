@@ -1,1 +1,2 @@
+note: the 12 key cards name wallet 089f1825
 note: stdout is watch-only — public keys only, cannot spend

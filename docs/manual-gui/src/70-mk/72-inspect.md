@@ -45,8 +45,8 @@ the deep-link helper `?` icon scrolls here.
    `mk1-strings` field:
 
    ```text
-   mk1qpydzkpqqsqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6m8lr3sdrxkguwax
-   mk1qpydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm68nf54c0vrdlfrgjzpd
+   mk1ppydzkpqpcqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6f05dj3c8leuqckp
+   mk1ppydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm7cwm3pegzaqwgw0dvaq
    ```
 
 3. Leave `--json` unchecked.
@@ -63,7 +63,7 @@ origin_path:         84'/0'/0'
   component[0]:       84h (hardened)
   component[1]:       0h (hardened)
   component[2]:       0h (hardened)
-policy_id_stubs:     c0ffee00
+wallet_ties:         c0ffee00
 chunks:              2
   chunk[0]:           long (BCH variant)
   chunk[1]:           regular (BCH variant)

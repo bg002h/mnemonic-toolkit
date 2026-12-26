@@ -68,7 +68,7 @@ component_info() {
             echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.18.0|me|"
             ;;
         mnemonic-gui)
-            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.73.1|mnemonic-gui|"
+            echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.75.0|mnemonic-gui|"
             ;;
         *)
             return 1
@@ -209,7 +209,7 @@ trusted_keys() {
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
 # first signed mk release, and the pinned mk 0.23.0 is signed too.
 # mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
-# the release; 0.63.0 and earlier carry none), and the pinned 0.73.1 is signed.
+# the release; 0.63.0 and earlier carry none), and the pinned 0.75.0 is signed.
 # mt 0.1.1 is the first signed mt release (0.1.0 has no .minisig); every me
 # release is signed, from v0.3.0, the first (CA39ECB257009A0F up to 0.12.0,
 # EF2B8D34D8409754 from 0.13.0; measured 2026-12-02). Bare versions only, never tags: the pin gates grep this file for the

@@ -4,11 +4,13 @@
   --xpub                text  (required) -> <empty>
   --origin-fingerprint  text  -> <empty>
   --origin-path         text  (required) -> <empty>
+  --path-exact          checkbox  -> [ ] off
   --in                  path  -> <empty> [browse:open]
   --out                 path  -> <empty> [browse:save]
-  --policy-id-stub      text  (repeating) -> <empty>
-  --from-md1            text  (repeating) -> <empty>
-  --from-md1-set        path  (repeating) -> <empty>
+  --tie                 text  (required, repeating) -> <empty>
+  --from-md1            text  (required, repeating) -> <empty>
+  --from-md1-set        path  (required, repeating) -> <empty>
+  --untied              checkbox  -> [ ] off
   --privacy-preserving  checkbox  -> [ ] off
   --chunk-set-id        text  -> <empty>
   --json                checkbox  -> [ ] off

@@ -3,8 +3,10 @@
   --xpub                text  -> <empty>
   --origin-fingerprint  text  -> <empty>
   --origin-path         text  -> <empty>
-  --policy-id-stub      text  (repeating) -> <empty>
+  --tie                 text  (repeating) -> <empty>
+  --untied              checkbox  -> [ ] off
   --from-md1            text  (repeating) -> <empty>
+  --from-md1-set        path  (repeating) -> <empty>
   --json                checkbox  -> [ ] off
   mk1-strings           positional...  -> <empty>
   [ Run ]

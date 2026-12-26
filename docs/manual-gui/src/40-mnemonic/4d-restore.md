@@ -49,6 +49,7 @@ for every secret-bearing invocation.
 - [`--expect-wallet-id`](#mnemonic-restore-expect-wallet-id) — expected `WalletPolicyId` hex prefix for template-completion
 - [`--expect-fingerprint`](#mnemonic-restore-expect-fingerprint) — reference master fingerprint (mismatch → exit 1)
 - [`--expect-xpub`](#mnemonic-restore-expect-xpub) — reference account xpub (requires `--scheme`)
+- [`--accept-tie-mismatch`](#mnemonic-restore-accept-tie-mismatch) — go on when no key card names the wallet that these keys make
 - [`--allow-mismatch`](#mnemonic-restore-allow-mismatch) — emit descriptors even when a reference does not match
 - [`--passphrase`](#mnemonic-restore-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
 - [`--passphrase-stdin`](#mnemonic-restore-passphrase-stdin) — read `--passphrase` from stdin
@@ -500,6 +501,20 @@ widget.
 Reference account xpub. Requires `--scheme` (single-sig only).
 Mismatch → exit 1 unless `--allow-mismatch`. The GUI renders this as a
 Text widget.
+
+## `--accept-tie-mismatch` {#mnemonic-restore-accept-tie-mismatch}
+
+Checkbox. Go on, with a warning, when key cards name a wallet and none
+of them names the one that these keys make. Without it `mnemonic` refuses such
+a set. It is for a wallet made after its key cards were cut. The line
+under the box says what you accept: `Goes on when no key card names the wallet
+that these keys make. A card of another wallet may be among them.
+Compare the first two addresses with ones you know before you trust
+it.`
+
+One equal address is no proof: two wallets of the same keys can share
+their first one. The window shows both addresses with the warning,
+whatever "show stdout" and "show stderr" say. The box is never saved.
 
 ## `--allow-mismatch` {#mnemonic-restore-allow-mismatch}
 
