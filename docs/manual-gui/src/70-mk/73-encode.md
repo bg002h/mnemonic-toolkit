@@ -33,6 +33,7 @@ for a card that names none. Run and Copy wait until one is given.
 - [`--xpub`](#mk-encode-xpub) — BIP-32 extended public key (required)
 - [`--origin-fingerprint`](#mk-encode-origin-fingerprint) — master fingerprint (XOR with `--privacy-preserving`)
 - [`--origin-path`](#mk-encode-origin-path) — BIP-32 derivation path (required)
+- [`--path-exact`](#mk-encode-path-exact) — take a path without its hardening marks
 - [`--tie`](#mk-encode-tie) — a wallet that the card names, by its tie (repeating)
 - [`--from-md1`](#mk-encode-from-md1) — the policy card whose wallet the card names (repeating)
 - [`--privacy-preserving`](#mk-encode-privacy-preserving) — omit fingerprint from the mk1 (XOR with `--origin-fingerprint`)
@@ -109,6 +110,18 @@ The encoder validates the path against mk-codec's path-indicator
 dictionary; unknown or unrepresentable paths produce
 `error: invalid path indicator …` or `error: path too deep …` at
 exit 2.
+
+## `--path-exact` {#mk-encode-path-exact}
+
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
+hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
+script type is refused (exit 2; under 45 only the purpose counts). Mostly a
+mark was lost when the path was copied, and the message prints the path
+that was probably meant. Tick the box only when you know that your wallet
+was made on the path exactly as written,
+here in [`--origin-path`](#mk-encode-origin-path). Without the marks it is another
+wallet, one that no other wallet program shows by itself; so never tick it
+only to get past the message. The box is never saved.
 
 ## `--tie` {#mk-encode-tie}
 

@@ -23,16 +23,19 @@ syntax and refusal table at the matching per-flag section.
 [`--no-engraving-card`](#mnemonic-bundle-no-engraving-card) ·
 [`--passphrase`](#mnemonic-bundle-passphrase) ·
 [`--passphrase-stdin`](#mnemonic-bundle-passphrase-stdin) ·
+[`--passphrase-exact`](#mnemonic-bundle-passphrase-exact) ·
 [`--privacy-preserving`](#mnemonic-bundle-privacy-preserving) ·
 [`--self-check`](#mnemonic-bundle-self-check) ·
 [`--slot`](#mnemonic-bundle-slot) ·
 [`--scheme`](#mnemonic-bundle-scheme) ·
 [`--threshold`](#mnemonic-bundle-threshold) ·
-[`--untied`](#mnemonic-bundle-untied)
+[`--untied`](#mnemonic-bundle-untied) ·
+[`--path-exact`](#mnemonic-bundle-path-exact)
 
 ### `mnemonic verify-bundle` {#flag-index-mnemonic-verify-bundle}
 
 [`--account`](#mnemonic-verify-bundle-account) ·
+[`--allow-search-time`](#mnemonic-verify-bundle-allow-search-time) ·
 [`--bundle-json`](#mnemonic-verify-bundle-bundle-json) ·
 [`--descriptor`](#mnemonic-verify-bundle-descriptor) ·
 [`--descriptor-file`](#mnemonic-verify-bundle-descriptor-file) ·
@@ -64,7 +67,9 @@ syntax and refusal table at the matching per-flag section.
 [`--network`](#mnemonic-convert-network) ·
 [`--passphrase`](#mnemonic-convert-passphrase) ·
 [`--passphrase-stdin`](#mnemonic-convert-passphrase-stdin) ·
+[`--passphrase-exact`](#mnemonic-convert-passphrase-exact) ·
 [`--path`](#mnemonic-convert-path) ·
+[`--path-exact`](#mnemonic-convert-path-exact) ·
 [`--script-type`](#mnemonic-convert-script-type) ·
 [`--scheme`](#mnemonic-convert-scheme) ·
 [`--to`](#mnemonic-convert-to) ·
@@ -97,7 +102,8 @@ syntax and refusal table at the matching per-flag section.
 [`--length`](#mnemonic-derive-child-length) ·
 [`--network`](#mnemonic-derive-child-network) ·
 [`--passphrase`](#mnemonic-derive-child-passphrase) ·
-[`--passphrase-stdin`](#mnemonic-derive-child-passphrase-stdin)
+[`--passphrase-stdin`](#mnemonic-derive-child-passphrase-stdin) ·
+[`--passphrase-exact`](#mnemonic-derive-child-passphrase-exact)
 
 ### `mnemonic final-word` {#flag-index-mnemonic-final-word}
 
@@ -129,7 +135,8 @@ syntax and refusal table at the matching per-flag section.
 [`--json-out`](#mnemonic-slip39-split-json-out) ·
 [`--language`](#mnemonic-slip39-split-language) ·
 [`--passphrase`](#mnemonic-slip39-split-passphrase) ·
-[`--passphrase-stdin`](#mnemonic-slip39-split-passphrase-stdin)
+[`--passphrase-stdin`](#mnemonic-slip39-split-passphrase-stdin) ·
+[`--passphrase-exact`](#mnemonic-slip39-split-passphrase-exact)
 
 ### `mnemonic slip39-combine` {#flag-index-mnemonic-slip39-combine}
 
@@ -291,6 +298,7 @@ syntax and refusal table at the matching per-flag section.
 [`--out`](#ms-hashlock-out) ·
 [`--phrase-looks-like-digest-ok`](#ms-hashlock-phrase-looks-like-digest-ok) ·
 [`--random`](#ms-hashlock-random) ·
+[`--random-phrase`](#ms-hashlock-random-phrase) ·
 [`--replace`](#ms-hashlock-replace) ·
 [`--separator`](#ms-hashlock-separator)
 
@@ -310,6 +318,7 @@ syntax and refusal table at the matching per-flag section.
 [`--json`](#mk-encode-json) ·
 [`--origin-fingerprint`](#mk-encode-origin-fingerprint) ·
 [`--origin-path`](#mk-encode-origin-path) ·
+[`--path-exact`](#mk-encode-path-exact) ·
 [`--privacy-preserving`](#mk-encode-privacy-preserving) ·
 [`--tie`](#mk-encode-tie) ·
 [`--untied`](#mk-encode-untied) ·
@@ -394,6 +403,7 @@ syntax and refusal table at the matching per-flag section.
 [`--as`](#mr-member-as) ·
 [`--beyond-horizon`](#mr-member-beyond-horizon) ·
 [`--card`](#mr-member-card) ·
+[`--next`](#mr-member-next) ·
 [`--compromised`](#mr-member-compromised) ·
 [`--epoch`](#mr-member-epoch) ·
 [`--for-spend`](#mr-member-for-spend) ·
@@ -503,7 +513,6 @@ syntax and refusal table at the matching per-flag section.
 [`--group-size`](#mt-encode-group-size) ·
 [`--in`](#mt-encode-in) ·
 [`--input-value`](#mt-encode-input-value) ·
-[`--json`](#mt-encode-json) ·
 [`--offline`](#mt-encode-offline) ·
 [`--out`](#mt-encode-out) ·
 [`--qr`](#mt-encode-qr) ·
@@ -519,17 +528,12 @@ syntax and refusal table at the matching per-flag section.
 [`--in`](#mt-decode-in) ·
 [`--json`](#mt-decode-json) ·
 [`--offline`](#mt-decode-offline) ·
-[`--quiet`](#mt-decode-quiet) ·
-[`--transaction`](#mt-decode-transaction)
+[`--quiet`](#mt-decode-quiet)
 
 ### `mt verify` {#flag-index-mt-verify}
 
 [`--allow-argv-secret`](#mt-verify-allow-argv-secret) ·
-[`--bitcoin-cli`](#mt-verify-bitcoin-cli) ·
 [`--in`](#mt-verify-in) ·
-[`--json`](#mt-verify-json) ·
-[`--offline`](#mt-verify-offline) ·
-[`--quiet`](#mt-verify-quiet) ·
 [`--transaction`](#mt-verify-transaction)
 
 ### `mt inspect` {#flag-index-mt-inspect}
@@ -538,9 +542,7 @@ syntax and refusal table at the matching per-flag section.
 [`--bitcoin-cli`](#mt-inspect-bitcoin-cli) ·
 [`--in`](#mt-inspect-in) ·
 [`--json`](#mt-inspect-json) ·
-[`--offline`](#mt-inspect-offline) ·
-[`--quiet`](#mt-inspect-quiet) ·
-[`--transaction`](#mt-inspect-transaction)
+[`--offline`](#mt-inspect-offline)
 
 ## `me` tab
 
@@ -588,6 +590,7 @@ syntax and refusal table at the matching per-flag section.
 [`--out`](#me-sysw-pack-out) ·
 [`--pack-preimage`](#me-sysw-pack-pack-preimage) ·
 [`--passphrase-words`](#me-sysw-pack-passphrase-words) ·
+[`--passphrase-exact`](#me-sysw-pack-passphrase-exact) ·
 [`--phrase-looks-like-digest-ok`](#me-sysw-pack-phrase-looks-like-digest-ok) ·
 [`--region`](#me-sysw-pack-region)
 

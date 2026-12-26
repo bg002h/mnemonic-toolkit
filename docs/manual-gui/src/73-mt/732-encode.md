@@ -16,7 +16,6 @@ In the subcommand selector the form is titled **Encode (signed transaction -> mt
 - [`--group-size`](#mt-encode-group-size) — Group the output every N characters, for hand engraving
 - [`--in`](#mt-encode-in) — Read the transaction from a file
 - [`--input-value`](#mt-encode-input-value) — An input's value, as `<index>:<amount>`
-- [`--json`](#mt-encode-json) — Machine-readable report
 - [`--offline`](#mt-encode-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`
 - [`--out`](#mt-encode-out) — Write the artifact to a FILE, **created owner-only (0600)**, instead of stdout
 - [`--qr`](#mt-encode-qr) — Emit the `tx:` RECORD for `me sysw pack` — the SeedHammer II path — instead of `mt1` strings to engrave by hand
@@ -56,10 +55,6 @@ Path field with a **Browse…** button (an open-file dialog). Read the transacti
 ## `--input-value` {#mt-encode-input-value}
 
 Text field, repeating. An input's value, as `<index>:<amount>`. Repeatable, one per input.
-
-## `--json` {#mt-encode-json}
-
-Checkbox. Machine-readable report.
 
 ## `--offline` {#mt-encode-offline}
 

@@ -38,6 +38,7 @@ wallet derived from it.
 - [`--network`](#mnemonic-addresses-network) — network selector
 - [`--passphrase`](#mnemonic-addresses-passphrase) — BIP-39 passphrase (seed sources)
 - [`--passphrase-stdin`](#mnemonic-addresses-passphrase-stdin) — read the passphrase from stdin
+- [`--passphrase-exact`](#mnemonic-addresses-passphrase-exact) — keep a space at an end of the passphrase
 - [`--language`](#mnemonic-addresses-language) — BIP-39 wordlist (default `english`)
 - [`--json`](#mnemonic-addresses-json) — emit JSON envelope instead of text rows
 
@@ -133,6 +134,16 @@ advisory; prefer `--passphrase-stdin`. In a GUI field, `@env:VAR` is read by the
 
 Boolean flag. Read the BIP-39 passphrase from stdin. Conflicts with
 `--passphrase`. The GUI renders this as a checkbox.
+
+## `--passphrase-exact` {#mnemonic-addresses-passphrase-exact}
+
+Checkbox. Tick it only when a space at the start or end is really part of
+your passphrase. Without it such a passphrase is refused (exit 8), so
+nothing is made from a passphrase with a stray space. With the space and
+without it are two different wallets.
+A passphrase outside 1 to 100 printable ASCII characters (with a tab or a
+line break, for one) is refused with or without this box. The box is never
+saved.
 
 ## `--language` {#mnemonic-addresses-language}
 

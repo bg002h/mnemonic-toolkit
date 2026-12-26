@@ -40,6 +40,7 @@ longer the load-bearing element of the on-screen security model.
 - [`--language`](#mnemonic-bundle-language) — BIP-39 wordlist (default `english`)
 - [`--passphrase`](#mnemonic-bundle-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
 - [`--passphrase-stdin`](#mnemonic-bundle-passphrase-stdin) — read `--passphrase` from stdin (raw, NULL-byte preserving)
+- [`--passphrase-exact`](#mnemonic-bundle-passphrase-exact) — keep a space at an end of the passphrase
 - [`--account`](#mnemonic-bundle-account) — BIP-32 account index (default 0; with a descriptor, refused for canonical `@i` shapes; the GUI pins it to 0)
 - [`--json`](#mnemonic-bundle-json) — emit envelope JSON (`ms1`/`mk1`/`md1` + metadata)
 - [`--no-engraving-card`](#mnemonic-bundle-no-engraving-card) — suppress the human-readable engraving-card panel
@@ -48,6 +49,7 @@ longer the load-bearing element of the on-screen security model.
 - [`--privacy-preserving`](#mnemonic-bundle-privacy-preserving) — suppress master fingerprint from `mk1` + engraving card
 - [`--self-check`](#mnemonic-bundle-self-check) — re-parse the emitted bundle and verify round-trip
 - [`--untied`](#mnemonic-bundle-untied) — make shorter key cards that name no wallet
+- [`--path-exact`](#mnemonic-bundle-path-exact) — take a path without its hardening marks
 - [`--threshold`](#mnemonic-bundle-threshold) — multisig threshold K (1 ≤ K ≤ N ≤ 16)
 - [`--slot`](#mnemonic-bundle-slot) — repeating; `@N.<subkey>=<value>` (the input grammar; rendered by the slot editor)
 
@@ -388,6 +390,17 @@ presence implies a stdin secret will be passed). Conditional:
 disabled when `--passphrase` is set. Single-stdin-per-invocation:
 mutually exclusive with any `--slot @N.<secret>=-` row.
 
+## `--passphrase-exact` {#mnemonic-bundle-passphrase-exact}
+
+Checkbox. Tick it only when a space at the start or end is really part of
+your passphrase. Without it such a passphrase is refused (exit 8), so
+nothing is made from a passphrase with a stray space. With the space and
+without it are two different wallets. [`restore`](#mnemonic-restore)
+then needs the same characters.
+A passphrase outside 1 to 100 printable ASCII characters (with a tab or a
+line break, for one) is refused with or without this box. The box is never
+saved.
+
 ## `--account` {#mnemonic-bundle-account}
 
 BIP-32 account index (default 0). Range 0..2_147_483_647 (the
@@ -576,6 +589,18 @@ Checkbox. Makes shorter key cards that name no wallet. Without it each
 `# wallet tie:`. The line under the box says what the box costs.
 Nothing on such a card shows if it is mixed up with a card of another
 wallet of the same kind. The box is never saved.
+
+## `--path-exact` {#mnemonic-bundle-path-exact}
+
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
+hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
+script type is refused (exit 2; under 45 only the purpose counts). Mostly a
+mark was lost when the path was copied, and the message prints the path
+that was probably meant. Tick the box only when you know that your wallet
+was made on the path exactly as written,
+here the path of a slot's `path` row. Without the marks it is another
+wallet, one that no other wallet program shows by itself; so never tick it
+only to get past the message. The box is never saved.
 
 ## `--threshold` {#mnemonic-bundle-threshold}
 

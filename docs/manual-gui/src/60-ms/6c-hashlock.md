@@ -21,7 +21,8 @@ The form handles a secret, and treats it as one:
   [`--json`](#ms-hashlock-json)).
 
 **Exactly one source.** The `ms1` positional, the phrase, `--hex`,
-[`--in`](#ms-hashlock-in) and [`--random`](#ms-hashlock-random) are
+[`--in`](#ms-hashlock-in), [`--random`](#ms-hashlock-random) and
+[`--random-phrase`](#ms-hashlock-random-phrase) are
 alternatives. While none is filled all are marked **Required**; once
 one is, every source after it in that order greys out
 (`form::conditional::ms_hashlock`).
@@ -43,6 +44,7 @@ sha256 record whatever your wallet's kind is"* until you pick one.
 - [`--hex`](#ms-hashlock-hex) — an existing 32-byte preimage as 64 hex characters (secret)
 - [`--in`](#ms-hashlock-in) — read the preimage plate (`ms1`) from a file
 - [`--random`](#ms-hashlock-random) — 32 random bytes; requires `--out`
+- [`--random-phrase`](#ms-hashlock-random-phrase) — make a new phrase
 - [`--method`](#ms-hashlock-method) — phrase → preimage method (phrase source only)
 - [`--out`](#ms-hashlock-out) — write the preimage `ms1` to a new file, owner-only
 - [`--replace`](#ms-hashlock-replace) — let `--out` replace an existing file (never with `--random`)
@@ -130,6 +132,18 @@ Boolean. 32 bytes from the OS random source. **Requires**
 [`--out`](#ms-hashlock-out): the GUI marks `--out` Required while
 `--random` is on (`ms`: *"--random needs --out FILE: a preimage that
 reaches no file is data loss"*, exit 64).
+
+## `--random-phrase` {#ms-hashlock-random-phrase}
+
+Checkbox. Make a new hashlock phrase instead of typing your own: 11 English
+BIP-39 words (121 bits) from the system's random source. **Requires**
+[`--out`](#ms-hashlock-out), which must not exist yet: FILE gets the
+preimage, and `--replace` is greyed out. The phrase is shown once, on the
+card in the error output, which the pane masks until you reveal it: **write
+it down before you go on**. The words have no checksum, so a wrong word gives
+a different digest and no error; check your copy by running the form again
+with the words in [`--hashlock-phrase`](#ms-hashlock-hashlock-phrase) and
+compare the digest.
 
 ## `--method` {#ms-hashlock-method}
 

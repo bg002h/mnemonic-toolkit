@@ -63,7 +63,7 @@ for every secret-bearing invocation.
 - [`--search-addr-min`](#mnemonic-restore-search-addr-min) — inclusive lower address index for `--search-address` (default 0)
 - [`--search-addr-max`](#mnemonic-restore-search-addr-max) — exclusive upper address index for `--search-address` (default 20)
 - [`--search-chain`](#mnemonic-restore-search-chain) — which BIP-32 change-chain `--search-address` scans
-- [`--accept-search-time`](#mnemonic-restore-accept-search-time) — override the adaptive search-time ceiling
+- [`--allow-search-time`](#mnemonic-restore-allow-search-time) — deprecated and ignored; leave it empty
 - [`--recalibrate-threads`](#mnemonic-restore-recalibrate-threads) — re-measure this machine's search-thread count
 
 ## `--from` {#mnemonic-restore-from}
@@ -670,10 +670,13 @@ Scan the internal (change) chain — BIP-32 chain `1`.
 
 Scan both chains (doubles the per-index search cost).
 
-## `--accept-search-time` {#mnemonic-restore-accept-search-time}
+## `--allow-search-time` {#mnemonic-restore-allow-search-time}
 
-Deprecated since v0.99.0. This field does not change the search limits.
-Leave it blank. The search-space ceiling still applies.
+Text field. You never need it: leave it empty. It is deprecated and ignored
+since v0.99.0, and kept so that old scripts do not fail. There is no time
+limit on the search to raise: the search runs until it finishes, filled or
+not. The limit on the size of the search still applies. The field was
+called `--accept-search-time` before.
 
 ## `--recalibrate-threads` {#mnemonic-restore-recalibrate-threads}
 

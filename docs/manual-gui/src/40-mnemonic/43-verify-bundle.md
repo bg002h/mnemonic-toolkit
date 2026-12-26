@@ -47,7 +47,7 @@ load-bearing element of the on-screen security model.
 - [`--search-addr-min`](#mnemonic-verify-bundle-search-addr-min) — inclusive lower address index for `--search-address` (default 0)
 - [`--search-addr-max`](#mnemonic-verify-bundle-search-addr-max) — exclusive upper address index for `--search-address` (default 20)
 - [`--search-chain`](#mnemonic-verify-bundle-search-chain) — which BIP-32 change-chain `--search-address` scans
-- [`--accept-search-time`](#mnemonic-verify-bundle-accept-search-time) — override the adaptive search-time ceiling
+- [`--allow-search-time`](#mnemonic-verify-bundle-allow-search-time) — deprecated and ignored; leave it empty
 - [`--ms1`](#mnemonic-verify-bundle-ms1) — repeating; one ms1 card per slot (XOR with `--bundle-json`)
 - [`--mk1`](#mnemonic-verify-bundle-mk1) — repeating; one mk1 card per slot (XOR with `--bundle-json`; required without it)
 - [`--md1`](#mnemonic-verify-bundle-md1) — repeating; one md1 card per slot (XOR with `--bundle-json`; required without it)
@@ -388,10 +388,13 @@ Scan the internal (change) chain — BIP-32 chain `1`.
 Scan both the receive and change chains (doubles the per-index search
 cost).
 
-## `--accept-search-time` {#mnemonic-verify-bundle-accept-search-time}
+## `--allow-search-time` {#mnemonic-verify-bundle-allow-search-time}
 
-Deprecated since v0.99.0. This field does not change the search limits.
-Leave it blank. The search-space ceiling still applies.
+Text field. You never need it: leave it empty. It is deprecated and ignored
+since v0.99.0, and kept so that old scripts do not fail. There is no time
+limit on the search to raise: the search runs until it finishes, filled or
+not. The limit on the size of the search still applies. The field was
+called `--accept-search-time` before.
 
 ## `--ms1` {#mnemonic-verify-bundle-ms1}
 

@@ -36,6 +36,7 @@ In the subcommand selector the form is titled **Member (a seat's descriptor)**.
 - [`--min-deposit`](#mr-member-min-deposit) — The minimum sensible deposit to print, in sat (replaces the reference figure)
 - [`--compromised`](#mr-member-compromised) — Declare this card's hot device lost or stolen (§7a): refuses unless --for-spend, which prints the destination rule
 - [`--card`](#mr-member-card) — Another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card
+- [`--next`](#mr-member-next) — With --for-spend, import the indexes up to the end of window k
 - [`--kits-updated`](#mr-member-kits-updated) — The card's digest (16 hex digits), given only once every holder has told you that `mr verify --digest` passed at their kit: a member of an addendum or a successor needs it (not with --for-spend)
 - [`--network`](#mr-member-network) — Network: main (default; `mainnet` is accepted too), signet, testnet or regtest
 
@@ -156,6 +157,14 @@ Checkbox. Declare this card's hot device lost or stolen (§7a): refuses unless -
 ## `--card` {#mr-member-card}
 
 Text field, repeating. Another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card.
+
+## `--next` {#mr-member-next}
+
+Number field. A whole number, at most 2147482; k is at least 1. Use it only
+with [`--for-spend`](#mr-member-for-spend), when a coin to spend sits past the
+first 1,000 indexes: it imports the indexes up to the end of window k, as
+`mr export --next k` searched it, 0 to k × 1000 + 999. Left empty, the import
+is 0 to 999. One import takes at most 1,000,000 indexes, the last ones.
 
 ## `--kits-updated` {#mr-member-kits-updated}
 
