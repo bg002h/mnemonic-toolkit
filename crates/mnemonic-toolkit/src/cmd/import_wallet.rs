@@ -2387,7 +2387,7 @@ fn emit_json_envelope<W: Write, E: Write>(
                 serde_json::Value::Array(
                     round1_verifications
                         .iter()
-                        .map(round1_verification_to_json)
+                        .map(|v| round1_verification_to_json(v, Some(parsed)))
                         .collect(),
                 ),
             );
@@ -3066,7 +3066,7 @@ fn emit_round1_only_envelope<W: Write>(
         "source_format": "bsms-round1",
         "bsms_round1_verifications": verifications
             .iter()
-            .map(round1_verification_to_json)
+            .map(|v| round1_verification_to_json(v, None))
             .collect::<Vec<_>>(),
     });
     let body = serde_json::to_string(&payload)
@@ -3102,7 +3102,11 @@ fn emit_round1_only_summary<W: Write>(
     Ok(())
 }
 
-fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
+/// `wallet` is what `--blob` held; without one `key_in_wallet` is `null`.
+fn round1_verification_to_json(
+    v: &Round1Verification,
+    wallet: Option<&[ParsedImport]>,
+) -> serde_json::Value {
     let (signature_verified, failure_reason): (bool, Option<&str>) = match &v.status {
         Round1VerificationStatus::Verified => (true, None),
         Round1VerificationStatus::Failed { reason } => (false, Some(reason.as_str())),
@@ -3114,6 +3118,7 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
         "token_hex": v.token_hex,
         "signature_verified": signature_verified,
         "failure_reason": failure_reason,
+        "key_in_wallet": wallet.map(|parsed| parsed.iter().any(|p| v.key_is_in(p))),
     })
 }
 

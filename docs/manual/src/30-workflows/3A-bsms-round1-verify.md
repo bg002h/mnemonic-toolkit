@@ -128,7 +128,8 @@ Output (formatted):
       "description": "Cosigner 1",
       "token_hex": "deadbeef…",
       "signature_verified": true,
-      "failure_reason": null
+      "failure_reason": null,
+      "key_in_wallet": null
     },
     {
       "index": 1,
@@ -136,7 +137,8 @@ Output (formatted):
       "description": "Cosigner 2",
       "token_hex": "deadbeef…",
       "signature_verified": true,
-      "failure_reason": null
+      "failure_reason": null,
+      "key_in_wallet": null
     }
   ]
 }
@@ -144,6 +146,9 @@ Output (formatted):
 
 The `failure_reason` field is `Some(<string>)` on lenient-mode failures
 (strict mode exits early before emitting the envelope).
+`key_in_wallet` is `true` or `false` when a wallet file is given with
+`--blob`, and `null` without one: a good signature alone does not say that
+the signer belongs to your wallet.
 
 ## Combined with Round-2 import
 

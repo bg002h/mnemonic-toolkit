@@ -569,6 +569,39 @@ fn round1_key_of_a_stranger_is_not_silent() {
     }
 }
 
+/// The JSON says for each record whether its key is in the wallet: a good
+/// signature alone does not make a signer one of this wallet's. Without a
+/// wallet file there is nothing to say it of: `null`.
+#[test]
+fn json_says_for_each_record_whether_its_key_is_in_the_wallet() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
+    let blob = blob.path().to_str().unwrap();
+    let records = ["--bsms-round1", TV2_FIXTURE, "--bsms-round1", TV3_FIXTURE];
+    let verifications = |more: &[&str], code: i32| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--json"])
+            .args(records)
+            .args(more)
+            .assert()
+            .code(code);
+        let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        let envelope = if v.is_array() { v[0].clone() } else { v };
+        envelope["bsms_round1_verifications"].clone()
+    };
+    let with_wallet = verifications(&["--blob", blob, "--format", "bsms"], 4);
+    assert_eq!(with_wallet[0]["key_in_wallet"], true, "{with_wallet}");
+    assert_eq!(with_wallet[1]["key_in_wallet"], false, "{with_wallet}");
+    assert_eq!(with_wallet[1]["signature_verified"], true, "{with_wallet}");
+    let alone = verifications(&[], 0);
+    for i in 0..2 {
+        let record = alone[i].as_object().unwrap();
+        assert!(record.contains_key("key_in_wallet"), "{alone}");
+        assert!(record["key_in_wallet"].is_null(), "{alone}");
+    }
+}
+
 /// Helper: silence unused-import warnings on `Write` import.
 #[allow(dead_code)]
 fn _silence_unused_write_import() {

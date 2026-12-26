@@ -2825,7 +2825,7 @@ one envelope per emitted bundle. Each envelope carries:
 - `bundle` — parse-side summary of the shape `{cosigners: [{fingerprint, path_raw, xpub, has_entropy}], network, threshold}` (v0.26.0 ships this summary; the full toolkit-native `BundleJson` shape is FOLLOWUP `wallet-import-json-envelope-full-bundle`, v0.27+). `bundle.multisig.threshold` is K for a plain k-of-n descriptor (the rule the `mnemonic bundle` card's `# Threshold:` line uses) and `null` for a general policy; a single-key bundle has `multisig: null`. The text summary's two `threshold=` lines print K for a plain descriptor (a 1-of-1 `multi` prints `1`) and `none` otherwise.
 - `source_format` — `"bsms"` or `"bitcoin-core"`.
 - `roundtrip` — `{byte_exact: bool, semantic_match: bool, diff: Option<String>, status: "ok" | "blocked_no_emitter" | "canonicalize_failed"}`. The `diff` field is `Some(...)` iff `byte_exact == false`; under `--json` the diff lives in the envelope only (stderr is silent).
-- `bsms_audit?` — BSMS source only: `{token, signature, first_address, derivation_path, signature_verified: false}`. v0.26.0 preserves these fields verbatim from the Round-2 blob but does not verify the signature (FOLLOWUP `bsms-verify-signatures`) or the first-address (FOLLOWUP `bsms-first-address-verify`).
+- `bsms_audit?` — BSMS source only: `{token, signature, first_address, derivation_path, signature_verified: false}`. v0.26.0 preserves these fields verbatim from the Round-2 blob but does not verify the signature (FOLLOWUP `bsms-verify-signatures`). The first address is checked: a record whose first address is not the one of its descriptor is refused (exit 2).
 - `source_metadata?` — Bitcoin Core source only: per-entry `active` / `internal` / `range` / `wallet_name` preserved from the input.
 
 ### `--ms1` / `--slot @N.phrase=` seed overlay {#mnemonic-import-wallet-seed-overlay}
@@ -2892,15 +2892,15 @@ With the environment variable `MNEMONIC_NETWORK_JSON=1`, every `mnemonic` run th
 | Error (exit 2) | `error: import-wallet: --format <X> supplied but blob looks like <Y>` |
 | Error (exit 32) | `error: <flag>: env-var <VAR> referenced by sentinel is not set` |
 | Error (exit 2) | `error: import-wallet: <format>: parse error: <detail>` |
+| Error (exit 2) | `error: import-wallet: bsms: the record says the wallet's first address is "<D>", but its descriptor gives <C>. One of the two was changed or damaged, so nothing was made. Ask the coordinator for the record again, and compare its first address with what the other signers see` |
 | Error (exit 2) | `error: import-wallet: bitcoin-core: xprv-bearing descriptor refused; re-run \`bitcoin-cli listdescriptors\` without \`true\` to get xpub-only output` |
 | Error (exit 2) | `error: future format: bsms: version "<V>"; toolkit supports "1.0"` |
 | Error (exit 1) | `error: import-wallet: cosigner <N>: supplied seed produces xpub <X> at path <P>; blob declares <Y>. Either the wallet was made with another BIP-39 passphrase than this run used (import-wallet uses none), or the seed is not this cosigner's. Keep the cards.` |
 
-The first-address-mismatch WARNING is deferred to v0.27+ (FOLLOWUP
-`bsms-first-address-verify`): the audit field is preserved verbatim
-in `--json` envelope's `bsms_audit.first_address` for the user to
-re-verify externally, but toolkit-side derivation requires a Phase-4
-derivation helper not present in v0.26.0.
+A BSMS record states the wallet's first address (BIP-129). `import-wallet`
+derives it from the descriptor and refuses the record when the two differ.
+With path restrictions it is the first address of the first restriction
+(`/1/*,/0/*`: the address at `/1/0`).
 
 ### Worked example — BSMS Round-2 decaying-multisig import
 

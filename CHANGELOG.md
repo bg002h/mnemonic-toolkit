@@ -57,6 +57,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   (exit 2, nothing is written). Before, every format but `sparrow` and `green` chose the highest K without a word:
   three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
   your wallet.** `bundle` refuses the same input in the same words.
+- **Fix (funds): `import-wallet` refuses a BSMS record whose first address is not that of its descriptor** (exit 2, both
+  addresses are named). Before, it was a warning and exit 0. Also new: with path restrictions the first address is that
+  of the first restriction, as BIP-129 says, and an address in capitals is accepted.
+- `import-wallet --bsms-round1 --json` has `key_in_wallet` for each record: `true` or `false` with `--blob`, else `null`.
 - **`export-wallet --taproot-internal-key @N` says on stderr that key @N alone can spend, whatever the threshold.** The
   wallet and the exit code are unchanged; `nums` prints nothing. **If you made such a wallet to need K signatures
   always, make it again with `nums` and move the coins.**
