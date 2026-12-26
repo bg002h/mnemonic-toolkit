@@ -542,7 +542,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false, // extendable hardcoded false per P1c-E.1 R0 Q1
+            true,
             identifier,
             &mut rng,
         )
@@ -554,7 +554,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false,
+            true,
             identifier,
             &mut rng,
         )
@@ -569,7 +569,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false,
+            true,
             identifier,
             &mut rng,
         )
@@ -619,20 +619,30 @@ fn run_split<R: Read, W: Write, E: Write>(
         SLIP-39 shares have no authentication tag",
     );
     if node == NodeType::Phrase {
-        // The shares hold neither the language nor a sign of a wrong passphrase:
-        // without either, `combine` prints the phrase of another wallet.
+        // The shares do not hold the language: without it, `combine` prints the
+        // phrase of another wallet.
         let language = match language {
             CliLanguage::English => String::new(),
             other => format!(" --language {}", other.human_name()),
         };
-        let same = if passphrase.is_empty() {
-            ""
-        } else {
-            " and the same `--passphrase`"
-        };
         let _ = writeln!(
             stderr,
-            "warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; it accepts them and shows an empty wallet. Only `mnemonic slip39 combine` with `--to phrase{language}`{same} gives this phrase back; keep that note with the shares.",
+            "warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; one that accepts them shows an empty wallet. `mnemonic slip39 combine` with `--to phrase{language}` gives this phrase back. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.",
+        );
+        let _ = writeln!(
+            stderr,
+            "note: write beside every share: SLIP-39 share of a BIP-39 phrase, not for a Trezor or another SLIP-39 wallet; get the phrase with mnemonic slip39 combine --to phrase{language}",
+        );
+    } else {
+        let _ = writeln!(
+            stderr,
+            "warning: if this hex is the entropy of a BIP-39 phrase, a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. `mnemonic slip39 combine` with `--to phrase` gives the phrase back; if the phrase is not English, give its `--language` too, or you get the phrase of ANOTHER wallet. Keep that note with the shares. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.",
+        );
+    }
+    if !passphrase.is_empty() {
+        let _ = writeln!(
+            stderr,
+            "note: the shares also need the SLIP-39 passphrase you gave. Without it, or with a wrong one, `mnemonic slip39 combine` gives another wallet and does not say so.",
         );
     }
 
@@ -774,13 +784,11 @@ fn run_combine<R: Read, W: Write, E: Write>(
         stderr,
         "note: verify the recovered wallet's expected derived address before trusting",
     );
-    if matches!(args.to, Slip39ToShape::Phrase) {
-        let _ = writeln!(
-            stderr,
-            "warning: this phrase is right only if `mnemonic slip39 split` made the shares from a phrase or its entropy, in this language ({language}) and with the same SLIP-39 passphrase (or none) as here: the shares do not show a wrong one. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
-            language = args.language.human_name(),
-        );
-    }
+    let other_wallet = match args.to {
+        Slip39ToShape::Phrase => "warning: this phrase is right only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them, and only in the language of that phrase (`--language`; English if you gave none). Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
+        Slip39ToShape::Entropy => "warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
+    };
+    let _ = writeln!(stderr, "{other_wallet}");
 
     // --json-out side-effect (SPEC §2.3 combine schema).
     if let Some(path) = &args.json_out {

@@ -260,6 +260,7 @@ mod cli_slip39_happy_paths;
 #[cfg(feature = "slip39-test-rng")]
 mod cli_slip39_json;
 mod cli_slip39_language_advisory;
+mod cli_slip39_seed;
 mod cli_slip39_stdin;
 mod cli_slip39_too_many_shares;
 mod cli_slot_path_reaches_the_card;

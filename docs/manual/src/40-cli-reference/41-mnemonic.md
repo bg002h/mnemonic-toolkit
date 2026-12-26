@@ -3731,7 +3731,7 @@ binary does not read).
 ### Advisories
 
 Stderr advisories are non-fatal and do not change exit code (0 on
-success). Mirror of SPEC §2.6 rows 1-5; row 6 (the test RNG warning) exists only in a
+success). Mirror of SPEC §2.6; its row for the test RNG warning exists only in a
 test build, and a shipped binary refuses those variables (see Refusals).
 
 | Trigger | Stderr advisory |
@@ -3741,6 +3741,12 @@ test build, and a shipped binary refuses those variables (see Refusals).
 | `split` (always, unconditional) | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...')` followed by `note: each share is secret material — distribute across separate locations; SLIP-39 shares have no authentication tag` |
 | `combine` (always, unconditional) | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...')` followed by `note: verify the recovered wallet's expected derived address before trusting` |
 | `--iteration-exponent E` where E ≥ 5 | `warning: --iteration-exponent E=<E> yields <iters> × PBKDF2-HMAC-SHA-256 iterations; split + combine performance may be observably slow (sub-second to multi-second); Trezor's reference uses E=1 (20000 iters) as default; the SLIP-0039 spec gives no recommended values; E ≥ 10 may exceed 30s on weak hardware` |
+| `split --from phrase=` (also `ms1=` and `seedqr=`); for a phrase in another language the command also has its `--language` | ``warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; one that accepts them shows an empty wallet. `mnemonic slip39 combine` with `--to phrase` gives this phrase back. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.`` |
+| `split --from phrase=` (also `ms1=` and `seedqr=`), the line after it; for a phrase in another language the command also has its `--language` | `note: write beside every share: SLIP-39 share of a BIP-39 phrase, not for a Trezor or another SLIP-39 wallet; get the phrase with mnemonic slip39 combine --to phrase` |
+| `split --from entropy=` | ``warning: if this hex is the entropy of a BIP-39 phrase, a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. `mnemonic slip39 combine` with `--to phrase` gives the phrase back; if the phrase is not English, give its `--language` too, or you get the phrase of ANOTHER wallet. Keep that note with the shares. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.`` |
+| `split`, either source, when the SLIP-39 passphrase is not empty | ``note: the shares also need the SLIP-39 passphrase you gave. Without it, or with a wrong one, `mnemonic slip39 combine` gives another wallet and does not say so.`` |
+| `combine --to entropy`, given or by default | ``warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.`` |
+| `combine --to phrase` | ``warning: this phrase is right only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them, and only in the language of that phrase (`--language`; English if you gave none). Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.`` |
 
 ### Trezor interop
 
@@ -3803,15 +3809,12 @@ may have diverged. The version-pinned PyPI archive is at
 <https://pypi.org/project/shamir-mnemonic/0.3.0/>; file a toolkit
 issue with the failing share text + python error if encountered.
 
-**Trezor hardware compatibility note:** SLIP-39 is supported on
-Trezor Model T and the Trezor Safe family — NOT on Trezor One (which
-predates SLIP-39 and uses raw BIP-39 only, per SPEC §3 OOS row
-`OOS-slip39-import-trezor-onev-format`). SLIP-39 has two backup-type
-modes: `slip39-basic` for single-group splits (examples 1-3 above)
-and `slip39-advanced` for multi-group splits (example 4 above).
-Consult Trezor's current docs for the exact `trezorctl
-recovery-device --backup-type` flag value, which has historically
-varied by firmware version.
+**Not for a Trezor.** A Trezor reads the shared bytes as the seed itself, so the shares of examples 1 to 4 open another,
+empty wallet on it. To bring the wallet to a Trezor, get the phrase back with `mnemonic slip39 combine --to phrase` and
+enter the phrase there (an English one of 12, 18 or 24 words), with its BIP-39 passphrase if it has one. To hold a wallet in
+shares that a Trezor reads, make a new wallet with a SLIP-39 backup on a Trezor Model T or Safe (the Trezor One has no
+SLIP-39) and send the coins to it. The recipe above shows that the shares follow SLIP-0039, not that
+another wallet opens your coins with them.
 
 ---
 

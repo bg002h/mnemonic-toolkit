@@ -175,7 +175,7 @@ enum Command {
     Nostr(cmd::nostr::NostrArgs),
     /// Derive a BIP-352 silent-payment receiver address (base + labeled) from a seed.
     SilentPayment(cmd::silent_payment::SilentPaymentArgs),
-    /// split a master secret into SLIP-39 K-of-N shares OR combine shares back (Trezor-compatible)
+    /// split a BIP-39 phrase or its entropy into SLIP-39 K-of-N shares (a Trezor opens another wallet with them) OR combine shares back
     Slip39(cmd::slip39::Slip39Args),
     /// split a secret into BIP-93 codex32 K-of-N (ms1) shares OR combine shares back
     MsShares(cmd::ms_shares::MsSharesArgs),

@@ -37,7 +37,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   older version in Electrum.
 - **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
   shares.** They hold the phrase's entropy, not the seed. The first names the command that gives the phrase back, with
-  its `--language` and `--passphrase`. The shares and the round trip are unchanged.
+  its `--language`.
+- **slip39: new shares have the extendable bit, as SLIP-0039 asks.** combine reads old and new shares, and older versions
+  read the new ones. The warnings now also stand for entropy, and split prints a line to write beside every share.
 - **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
   (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
 - **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
