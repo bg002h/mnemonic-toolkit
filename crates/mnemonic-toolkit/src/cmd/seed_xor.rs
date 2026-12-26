@@ -39,13 +39,14 @@ pub enum SeedXorCommand {
 
 #[derive(Args, Debug, Clone)]
 pub struct SeedXorSplitArgs {
-    /// Master phrase as `phrase=<value>` (inline) or `phrase=-` (stdin).
+    /// The master seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// Inline form emits an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer `phrase=-` for sensitive input.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable; a
+    /// value typed here is visible to other programs, with a warning. The
+    /// shares are in the language of an ms1 card that has one.
     #[arg(
         long = "from",
-        value_name = "phrase=<value-or-->",
+        value_name = crate::seed_from::VALUE_NAME,
         value_parser = parse_from_input,
         required = true,
     )]
@@ -105,8 +106,8 @@ pub fn run<R: Read, W: Write, E: Write>(
     match &args.command {
         SeedXorCommand::Split(a) => {
             // v0.26.0 §3 — resolve `@env:<VAR>` sentinels on `--from`
-            // before downstream consumption. `--from phrase=` is the only
-            // accepted shape (row 8 enforced post-resolution).
+            // before downstream consumption; a kind that holds no seed is
+            // refused after the resolution.
             // bh-tk-I5 (R-1, R-3): stdin and the argv advisory are judged on
             // the value as written, before resolution.
             let from_dash = a.from.value == "-";
@@ -155,8 +156,8 @@ pub fn run<R: Read, W: Write, E: Write>(
 fn resolve_split_env_sentinels(args: &SeedXorSplitArgs) -> Result<SeedXorSplitArgs, ToolkitError> {
     use crate::env_sentinel::resolve_env_var_sentinel;
     let mut owned = args.clone();
-    // `--from phrase=` is the only accepted shape (refusal below at row 8);
-    // we resolve the sentinel here so the refusal still fires with the
+    // Every kind that holds a seed is accepted; another is refused below, and
+    // the sentinel is resolved here so that refusal still fires with the
     // post-resolution value, which preserves user-facing behavior.
     let flag = format!("--from {}=", owned.from.node.as_str());
     owned.from.value = resolve_env_var_sentinel(&owned.from.value, &flag)?;
@@ -183,11 +184,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    if args.from.node != NodeType::Phrase {
-        return Err(ToolkitError::Usage(
-            "seed-xor only accepts phrase=<value> or phrase=-".into(),
-        ));
-    }
+    crate::seed_from::require_seed(args.from.node, "seed-xor split")?;
 
     // R2 (review I6): `--shares` is a setting, judged from argv alone, so it
     // is checked before the phrase is read (64 whatever the input).
@@ -199,17 +196,27 @@ fn run_split<R: Read, W: Write, E: Write>(
     }
 
     if from_inline {
-        secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
+        let flag = format!("--from {}=", args.from.node.as_str());
+        secret_in_argv_warning(stderr, &flag, &format!("{flag}-"));
     }
 
-    let master_phrase: zeroize::Zeroizing<String> = if from_dash {
+    let from_value: zeroize::Zeroizing<String> = if from_dash {
         crate::passphrase_input::read_seed_input(stdin)?
     } else {
         zeroize::Zeroizing::new(args.from.value.clone())
     };
+    let _pin_from = mnemonic_toolkit::mlock::pin_pages_for(from_value.as_bytes());
+    let crate::seed_from::Seed {
+        phrase: master_phrase,
+        language,
+    } = crate::seed_from::seed(
+        args.from.node,
+        &from_value,
+        crate::seed_from::typed_language(args.language),
+    )?;
     let _pin_master = mnemonic_toolkit::mlock::pin_pages_for(master_phrase.as_bytes());
 
-    let lang: bip39::Language = args.language.into();
+    let lang: bip39::Language = language.into();
     let mnemonic = Mnemonic::parse_in(lang, master_phrase.as_str()).map_err(ToolkitError::Bip39)?;
 
     let word_count = mnemonic.word_count();
@@ -245,7 +252,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     if let Some(path) = &args.json_out {
         write_split_json(
             path,
-            args.language.human_name(),
+            language.human_name(),
             word_count,
             args.deterministic_from_master,
             &share_phrases,
@@ -279,6 +286,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             "warning: Seed XOR shares on stdout — each of the N={} lines is independently a complete BIP-39 phrase; ALL N shares are required to reconstruct the master; distribute them to N separate locations; do not paste this output into a single untrusted tool. Substitution of a wrong-but-valid-BIP-39 share is undetectable by Seed XOR — verify the recovered wallet's derived address before trusting it.",
             share_phrases.len(),
         );
+        let _ = writeln!(stderr, "{}", crate::cmd::ms_shares::PASSPHRASE_NOTE);
     }
 
     Ok(0)
@@ -436,6 +444,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
         stderr,
         "warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet",
     );
+    let _ = writeln!(stderr, "{}", crate::cmd::ms_shares::PASSPHRASE_NOTE);
 
     Ok(0)
 }

@@ -890,7 +890,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Step 8a-0 (Brian's ruling 2026-11-28, "Honour --origin"): `--origin`
     // names one account of one type. Without `--scheme` the type is the
     // origin's purpose (44h/49h/84h/86h); another purpose needs `--scheme`.
-    // The origin already holds the account step, so a typed `--account` is
+    // The origin already holds the account step, so another `--account` is
     // refused beside it.
     let explicit_origin = one_key_origin(args, OneKeyOrigin::SingleSig)?;
     let template: Option<CliTemplate> = match (args.template, explicit_origin.as_ref()) {
@@ -902,7 +902,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         })?),
         (None, None) => None,
     };
-    if explicit_origin.is_some() && args.account_given {
+    // An account that says the same as the origin's third step is accepted
+    // (Brian's principle of 2026-11-29; the card paths do it too).
+    let agrees = |origin: &DerivationPath| {
+        origin.len() == 3 && account_of(origin) == Some(args.account_primary())
+    };
+    if args.account_given && explicit_origin.as_ref().is_some_and(|o| !agrees(o)) {
         return Err(ToolkitError::ModeViolation {
             mode: "restore",
             flag: "--account",
@@ -3946,7 +3951,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 );
                 (id, ctx.cause_note(declared.as_deref(), &last))
             }),
-            !ctx.use_wallet_ties || ctx.expect_wallet_id.is_some(),
+            !ctx.use_wallet_ties && ctx.expect_wallet_id.is_none(),
             stderr,
         )
         .map(MultisigCompletion::Completed);
@@ -5148,8 +5153,8 @@ fn complete_explicit_assignment<E: Write>(
     let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key65).collect();
     ps::reject_duplicate_keys(&blobs).map_err(map_search_error)?;
 
-    // §3.4 warning: a wrong explicit assignment is UNVERIFIED. `restore` without
-    // a wallet id says it later: the key cards may vouch for the wallet.
+    // §3.4 warning: an explicit assignment that no wallet id is compared with is
+    // UNVERIFIED. `restore` says it later: the key cards may vouch for the wallet.
     if warn {
         let _ = writeln!(stderr, "{EXPLICIT_WITHOUT_VERIFYING}");
     }
@@ -5175,9 +5180,9 @@ fn complete_explicit_assignment<E: Write>(
     // discard it structurally -- the prefix lives on `MultisigCompletionCtx`
     // and this function never received one -- so a WRONG assertion plus the
     // operator's TRUE recorded id emitted a DIFFERENT wallet at exit 0 under a
-    // `✓ wallet-id (completed)` line. The warning fired just above literally
-    // tells the operator to "Record + check --expect-wallet-id", so the one
-    // mode with no other cross-check was ignoring the only check it advertises.
+    // `✓ wallet-id (completed)` line. The warning of a run without an id tells
+    // the operator to "Record + check --expect-wallet-id", so the one mode with
+    // no other cross-check was ignoring the only check it advertises.
     //
     // Explicit mode stays UNVERIFIED when no id is supplied (that is the
     // operator's stated risk, and the warning covers it). But when an id IS
@@ -5204,6 +5209,23 @@ fn complete_explicit_assignment<E: Write>(
                 slot: None,
             });
         }
+        // A match of a few bytes is not the match of an id.
+        let _ = if prefix.len() == got.len() {
+            writeln!(
+                stderr,
+                "note: the whole wallet id given with --expect-wallet-id is this wallet's."
+            )
+        } else {
+            writeln!(
+                stderr,
+                "note: --expect-wallet-id gave {} of the {} bytes of a wallet id, and this \
+                 wallet's id begins with them. Another wallet's can too. The whole id is {}: \
+                 compare it with your record.",
+                prefix.len(),
+                got.len(),
+                hex::encode(got)
+            )
+        };
     }
 
     let assignment: Vec<usize> = (0..n).collect();

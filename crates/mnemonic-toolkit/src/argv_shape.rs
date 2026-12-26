@@ -997,15 +997,29 @@ fn ms1_channel(verb: Option<&str>, sub: Option<&str>) -> String {
         Some("verify-bundle") => "--ms1 -   (stdin, one card; or --ms1 @env:VAR)".into(),
         Some("inspect") => "--ms1 -   (stdin)".into(),
         Some("repair") => "--ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)".into(),
+        Some("ms-shares" | "seed-xor" | "slip39") if sub == Some("split") => {
+            "--from ms1=-   (stdin; or --from ms1=@env:VAR)".into()
+        }
+        Some("seedqr") if sub == Some("encode") => {
+            "--from ms1=-   (stdin; or --from ms1=@env:VAR)".into()
+        }
+        Some("derive-child") => "--from ms1=-   (stdin; or --from ms1=@env:VAR)".into(),
         Some("ms-shares") if sub == Some("combine") => {
             "mnemonic ms-shares combine --share -   (stdin, one share; or \
                               --share @env:VAR, once per share)"
                 .into()
         }
-        Some(v) => format!(
-            "none on `mnemonic {v}`, which takes no ms1 card; `mnemonic inspect --ms1 -` and \
-             `mnemonic repair --ms1 -` read one from stdin"
-        ),
+        Some(v) => {
+            // The other half of these verbs takes one, so the half is named.
+            let half = match (v, sub) {
+                ("seed-xor" | "slip39" | "seedqr", Some(half)) => format!(" {half}"),
+                _ => String::new(),
+            };
+            format!(
+                "none on `mnemonic {v}{half}`, which takes no ms1 card; `mnemonic inspect --ms1 -` \
+                 and `mnemonic repair --ms1 -` read one from stdin"
+            )
+        }
         None => "`mnemonic inspect --ms1 -` or `mnemonic repair --ms1 -` (stdin)".into(),
     }
 }
@@ -1025,13 +1039,15 @@ fn reads_ms1(verb: Option<&str>, role: &Role) -> bool {
     if matches!(id, Some("input" | "out" | "mk1" | "md1")) {
         return false;
     }
-    // `ms-shares` reads an ms1 only as `combine --share`; `split --from ms1=`
-    // does not read one.
+    // `ms-shares` reads an ms1 as `combine --share` and as `split --from ms1=`.
     if verb == Some("ms-shares") {
-        return id == Some("share");
+        return matches!(id, Some("share" | "from"));
     }
-    // `restore` and `verify-nonce` read an ms1 only as `--from ms1=`.
-    if matches!(verb, Some("restore" | "verify-nonce")) {
+    // These read an ms1 only as `--from ms1=`.
+    if matches!(
+        verb,
+        Some("restore" | "verify-nonce" | "seed-xor" | "slip39" | "seedqr" | "derive-child")
+    ) {
         return id == Some("from");
     }
     // `convert` reads `--from ms1=`; `bundle`, `verify-bundle` and

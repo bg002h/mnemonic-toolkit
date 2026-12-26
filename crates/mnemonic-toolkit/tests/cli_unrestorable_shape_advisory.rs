@@ -229,6 +229,90 @@ fn nontaproot_nonhardened_override_no_advisory_and_restores() {
     );
 }
 
+/// A template card's restore recipe is printed only where it works: followed as
+/// printed it gives the wallet, and a shape that `restore` refuses has the
+/// advisory and no recipe.
+#[test]
+fn a_template_card_has_a_restore_recipe_only_where_restore_takes_it() {
+    for (descriptor, restorable) in [
+        ("wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))", true),
+        ("wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*,@2/<0;1>/*))", true),
+        ("tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*,@2/<0;1>/*))", true),
+        ("tr(@0/<0;1>/*,multi_a(1,@1/<0;1>/*,@2/<0;1>/*))", true),
+        ("tr(@0/<0;1>/*,multi_a(1,@1/<2;3>/*,@2/<0;1>/*))", false),
+        (
+            "tr(NUMS,sortedmulti_a(2,@0/<0;1>/*,@1/<2;3>/*,@2/<0;1>/*))",
+            false,
+        ),
+    ] {
+        let mut typed = descriptor.to_string();
+        let mut run = bin();
+        run.args(["bundle", "--network", "signet", "--md1-form", "template"]);
+        let seeds = [(C0, "73c5da0a"), (C1, "b8688df1"), (C2, "28645006")];
+        for (i, (phrase, fingerprint)) in seeds.iter().enumerate() {
+            let origin = format!("[{fingerprint}/87h/1h/0h]@{i}/");
+            typed = typed.replace(&format!("@{i}/"), &origin);
+            run.args(["--slot", &format!("@{i}.phrase={phrase}")]);
+        }
+        run.args(["--descriptor", &typed, "--json"]);
+        let out = run.output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{descriptor}: {err}");
+        assert_eq!(err.contains(ADVISORY_PREFIX), !restorable, "{err}");
+        assert!(err.contains("wallet-id (hex):"), "{descriptor}: {err}");
+
+        let recipe = err
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("restore with: "));
+        assert_eq!(recipe.is_some(), restorable, "{descriptor}: {err}");
+        assert_eq!(
+            err.contains("Repeat --cosigner"),
+            restorable,
+            "{descriptor}: {err}"
+        );
+
+        // The printed command; where none is printed, the one it would be.
+        let recipe = recipe.map_or_else(
+            || {
+                "restore --md1 <template> --cosigner @N=<mk1> --from phrase=- --network signet --origin m/87h/1h/0h"
+                    .to_string()
+            },
+            |r| r.replace(['[', ']'], ""),
+        );
+        let cards: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let texts = |v: &Value| -> Vec<String> {
+            let v = v.as_array().unwrap().iter();
+            v.map(|s| s.as_str().unwrap().to_string()).collect()
+        };
+        let mut args = Vec::new();
+        let mut words = recipe.split(' ').peekable();
+        while let Some(word) = words.next() {
+            match (word, words.peek().copied()) {
+                ("--md1", Some("<template>")) => {
+                    words.next();
+                    for card in texts(&cards["md1"]) {
+                        args.extend(["--md1".to_string(), card]);
+                    }
+                }
+                ("--cosigner", Some("@N=<mk1>")) => {
+                    words.next();
+                    for i in [1, 2] {
+                        for card in texts(&cards["mk1"][i]) {
+                            args.extend(["--cosigner".to_string(), format!("@{i}={card}")]);
+                        }
+                    }
+                }
+                _ => args.push(word.to_string()),
+            }
+        }
+        let restored = bin().args(&args).write_stdin(C0).output().unwrap();
+        let rerr = String::from_utf8_lossy(&restored.stderr);
+        let code = if restorable { 0 } else { 2 };
+        assert_eq!(restored.status.code(), Some(code), "{args:?}: {rerr}");
+        assert_eq!(restored.stdout.is_empty(), !restorable, "{rerr}");
+    }
+}
+
 // ── import-wallet parity (the second engrave surface) ────────────────────────
 
 /// import-wallet of a foreign (Bitcoin Core) wallet carrying a hardened wildcard

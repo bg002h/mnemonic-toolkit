@@ -325,13 +325,16 @@ fn channel_for(
 /// `--from` takes a public mk1/md1 card, so it has no secret form. Any other
 /// `V` (a surface with no `--from`, or the bare `mnemonic`) has none.
 const FORMS: &[(&str, &[&str])] = &[
-    ("seed-xor split", &["phrase"]),
+    ("seed-xor split", &["phrase", "entropy", "ms1", "seedqr"]),
     ("final-word", &["phrase"]),
-    ("seedqr encode", &["phrase"]),
+    ("seedqr encode", &["phrase", "entropy", "ms1", "seedqr"]),
     ("seedqr decode", &["seedqr"]),
-    ("ms-shares split", &["phrase", "entropy"]),
-    ("slip39 split", &["phrase", "entropy"]),
-    ("derive-child", &["phrase", "xprv"]),
+    ("ms-shares split", &["phrase", "entropy", "ms1", "seedqr"]),
+    ("slip39 split", &["phrase", "entropy", "ms1", "seedqr"]),
+    (
+        "derive-child",
+        &["phrase", "entropy", "ms1", "seedqr", "xprv"],
+    ),
     (
         "addresses",
         &["phrase", "entropy", "seedqr", "electrum-phrase", "xpub"],

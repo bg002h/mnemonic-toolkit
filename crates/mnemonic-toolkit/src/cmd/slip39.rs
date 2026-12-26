@@ -76,13 +76,13 @@ pub enum Slip39Command {
 
 #[derive(Args, Debug, Clone)]
 pub struct Slip39SplitArgs {
-    /// Master secret as `phrase=<value-or->` OR `entropy=<hex-or->`.
+    /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// Inline forms emit an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer the `=-` (stdin) variant for sensitive input.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable; a
+    /// value typed here is visible to other programs, with a warning.
     #[arg(
         long = "from",
-        value_name = "phrase=<value-or--> or entropy=<hex-or-->",
+        value_name = crate::seed_from::VALUE_NAME,
         value_parser = parse_from_input,
         required = true,
     )]
@@ -339,11 +339,11 @@ fn resolve_passphrase<R: Read>(
 }
 
 fn parse_master_to_entropy(
-    from: &FromInput,
+    node: NodeType,
     language: CliLanguage,
     raw_value: &str,
 ) -> Result<zeroize::Zeroizing<Vec<u8>>, ToolkitError> {
-    match from.node {
+    match node {
         NodeType::Phrase => {
             // SPEC §2.5 row 1 pre-check — word count must be in
             // {12, 15, 18, 21, 24} before bip39 parse.
@@ -393,13 +393,8 @@ fn run_split<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    // SPEC §2.5 row 17 — --from variant must be phrase= or entropy=.
-    if args.from.node != NodeType::Phrase && args.from.node != NodeType::Entropy {
-        return Err(ToolkitError::Usage(format!(
-            "slip39 split: --from only accepts phrase=<value-or-> or entropy=<hex-or->; got {}=",
-            args.from.node.as_str(),
-        )));
-    }
+    // SPEC §2.5 row 17 — --from holds a seed.
+    crate::seed_from::require_seed(args.from.node, "slip39 split")?;
 
     // SPEC §2.5 row 18 — single stdin consumer per invocation.
     // For split: --from - + --passphrase-stdin = max 2 candidates.
@@ -449,15 +444,8 @@ fn run_split<R: Read, W: Write, E: Write>(
 
     // SPEC §2.6 rows 1a/1b — argv-leakage advisories for inline --from.
     if from_inline {
-        match args.from.node {
-            NodeType::Phrase => {
-                secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
-            }
-            NodeType::Entropy => {
-                secret_in_argv_warning(stderr, "--from entropy=", "--from entropy=-");
-            }
-            _ => unreachable!(),
-        }
+        let flag = format!("--from {}=", args.from.node.as_str());
+        secret_in_argv_warning(stderr, &flag, &format!("{flag}-"));
     }
     // SPEC §2.6 row 1c — argv-leakage advisory for inline --passphrase.
     // Fires for any literal value, including `--passphrase ""` (R0 C1 fold);
@@ -497,13 +485,16 @@ fn run_split<R: Read, W: Write, E: Write>(
     )?;
 
     // Parse master secret to entropy bytes (rows 1, 2).
-    let master_entropy = parse_master_to_entropy(&args.from, args.language, from_value.as_str())?;
+    let (node, from_value, language) =
+        crate::seed_from::as_words(args.from.node, from_value, args.language)?;
+    let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(from_value.as_bytes());
+    let master_entropy = parse_master_to_entropy(node, language, from_value.as_str())?;
     let _pin_master = mnemonic_toolkit::mlock::pin_pages_for(master_entropy.as_slice());
 
     // v0.37.11 — non-English BIP-39 wordlist advisory (path A of the `mnem` footgun):
     // SLIP-39 shares encode the master entropy (language-agnostic); the BIP-39
     // wordlist language is dropped. Emitted after the phrase parse succeeds.
-    if let Some(msg) = crate::language::non_english_seed_advisory(args.language, "SLIP-39 shares") {
+    if let Some(msg) = crate::language::non_english_seed_advisory(language, "SLIP-39 shares") {
         let _ = writeln!(stderr, "{msg}");
     }
 
@@ -627,10 +618,10 @@ fn run_split<R: Read, W: Write, E: Write>(
         "note: each share is secret material — distribute across separate locations; \
         SLIP-39 shares have no authentication tag",
     );
-    if args.from.node == NodeType::Phrase {
+    if node == NodeType::Phrase {
         // The shares hold neither the language nor a sign of a wrong passphrase:
         // without either, `combine` prints the phrase of another wallet.
-        let language = match args.language {
+        let language = match language {
             CliLanguage::English => String::new(),
             other => format!(" --language {}", other.human_name()),
         };

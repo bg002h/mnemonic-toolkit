@@ -151,8 +151,8 @@ fn s9_single_sig_purpose_without_type_refused() {
 }
 
 #[test]
-fn s10_single_sig_account_beside_origin_refused() {
-    let o = single(&["--origin", "@0=m/84'/1'/5'", "--account", "5"]);
+fn s10_single_sig_another_account_beside_origin_refused() {
+    let o = single(&["--origin", "@0=m/84'/1'/5'", "--account", "4"]);
     refused(
         &o,
         64,

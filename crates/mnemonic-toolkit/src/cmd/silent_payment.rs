@@ -6,7 +6,6 @@
 
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
-use crate::secret_advisory::secret_in_argv_warning;
 use crate::secret_string::SecretString;
 use bitcoin::bip32::Xpriv;
 use clap::{ArgGroup, Args};
@@ -24,7 +23,7 @@ use zeroize::Zeroizing;
 pub struct SilentPaymentArgs {
     /// Seed-bearing secret: BIP-39 phrase / ms1 / entropy-hex / master xprv.
     /// A single private key (WIF/minikey) is refused — it cannot derive `m/352'`.
-    /// SECRET — leaks via argv; prefer --secret-file / --secret-stdin.
+    /// SECRET — leaks via argv; prefer --secret-file / --secret-stdin, or `@env:VAR`.
     #[arg(long)]
     pub secret: Option<String>,
 
@@ -260,8 +259,7 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Resolve the seed-bearing secret (with argv-leak advisory for inline).
     let secret: Zeroizing<String> = if let Some(s) = &args.secret {
-        secret_in_argv_warning(stderr, "--secret", "--secret-stdin");
-        Zeroizing::new(s.clone())
+        crate::seed_from::read_flag(s, "--secret", "--secret-stdin", stderr)?
     } else if let Some(path) = args
         .secret_file
         .as_ref()

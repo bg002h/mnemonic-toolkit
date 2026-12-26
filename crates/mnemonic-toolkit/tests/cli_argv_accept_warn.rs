@@ -190,7 +190,10 @@ fn r_tk3_global_flag_before_the_verb() {
         "",
     );
     assert!(!err.contains(MS_SHARES_LINE), "{err}");
-    assert!(err.contains("none on `mnemonic ms-shares`"), "{err}");
+    assert!(
+        err.contains("--from ms1=-   (stdin; or --from ms1=@env:VAR)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -201,7 +204,7 @@ fn r_tk4() {
         "",
     );
     assert_eq!(code, Some(64), "{err}");
-    let fallback = "none on `mnemonic seed-xor`, which takes no ms1 card; \
+    let fallback = "none on `mnemonic seed-xor combine`, which takes no ms1 card; \
                     `mnemonic inspect --ms1 -` and `mnemonic repair --ms1 -` read one from stdin";
     assert!(
         err.starts_with(&block(&[w_s(4, 54, false)], &[fallback])),

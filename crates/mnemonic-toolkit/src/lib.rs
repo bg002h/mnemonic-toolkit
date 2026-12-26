@@ -252,6 +252,7 @@ mod repair;
 pub mod secret_advisory;
 #[cfg(not(fuzzing))]
 mod secret_advisory;
+mod seed_from;
 mod silent_payment;
 #[cfg(fuzzing)]
 pub mod slip0132;

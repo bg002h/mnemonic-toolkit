@@ -466,6 +466,49 @@ fn restore_untied_is_not() {
     assert!(r.out.contains(FIRST_ONE));
 }
 
+/// A placement that was compared with a wallet id is not called unverified, and
+/// restore says whether the whole id was compared or its first bytes only.
+#[test]
+fn restore_with_an_id_says_how_much_of_it_was_compared() {
+    let placed = ["@1=B0", "@2=C0"];
+    let r = restore("template", &placed, &[]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.unverified(), "nothing was compared: {}", r.err);
+    let id = r
+        .err
+        .lines()
+        .find_map(|l| l.strip_prefix("wallet-id (completed, not compared): "))
+        .expect("the id")
+        .to_string();
+    assert_eq!(id.len(), 32);
+
+    let whole = "note: the whole wallet id given with --expect-wallet-id is this wallet's.";
+    for bytes in [16, 15, 4, 1] {
+        let given = &id[..2 * bytes];
+        let r = restore("template", &placed, &["--expect-wallet-id", given]);
+        assert_eq!(r.code, 0, "{bytes}: {}", r.err);
+        assert!(!r.unverified(), "{bytes}: {}", r.err);
+        assert!(r.out.contains(FIRST_ONE), "{bytes}: {}", r.out);
+        let part = format!(
+            "note: --expect-wallet-id gave {bytes} of the 16 bytes of a wallet id, and this wallet's id begins with them. Another wallet's can too. The whole id is {id}: compare it with your record."
+        );
+        assert_eq!(r.says(whole), bytes == 16, "{bytes}: {}", r.err);
+        assert_eq!(r.says(&part), bytes != 16, "{bytes}: {}", r.err);
+    }
+
+    // Another id: no wallet, and no word that it was compared well.
+    let other = format!(
+        "{}{}",
+        if id.starts_with('0') { "1" } else { "0" },
+        &id[1..]
+    );
+    let r = restore("template", &placed, &["--expect-wallet-id", &other]);
+    assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
+    assert!(r.err.contains("NO MATCH"), "{}", r.err);
+    assert!(!r.err.contains("note: the whole wallet id"), "{}", r.err);
+    assert!(!r.unverified(), "{}", r.err);
+}
+
 /// The two addresses that V3 speaks of are shown, whatever `--count` is.
 #[test]
 fn restore_untied_shows_two_addresses() {

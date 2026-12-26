@@ -395,7 +395,7 @@ fn encode_json_mode_24_word() {
 fn encode_rejects_non_phrase_node_xpub() {
     mnemonic().args(["seedqr", "encode", "--from", "xpub=xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz"])
         .assert().failure().code(64)
-        .stderr(predicates::str::contains("seedqr encode only accepts phrase="));
+        .stderr(predicates::str::contains("seedqr encode: --from only accepts phrase=, entropy=, ms1= or seedqr="));
 }
 
 #[test]

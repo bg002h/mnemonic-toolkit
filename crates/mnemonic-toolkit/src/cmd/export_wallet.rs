@@ -473,6 +473,39 @@ pub struct ExportWalletArgs {
     /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time.
     #[arg(long = "allow-coin-type-mismatch", alias = "accept-coin-type-mismatch")]
     pub accept_coin_type_mismatch: bool,
+
+    /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
+    /// 84, 86 or 87 and the purpose, coin type, account or (for 48) script type
+    /// has no hardening mark (`h` or `'`); under 45 only the purpose counts.
+    /// Without this flag such a path is refused (exit 2): a shell takes a `'`
+    /// away when the path is not in quotes.
+    #[arg(long = "path-exact")]
+    pub path_exact: bool,
+}
+
+/// Refuse a key of a descriptor whose origin path lost a hardening mark, as
+/// `bundle` does ([`crate::key_claims::check_purpose_mark`]).
+fn check_descriptor_paths(
+    descriptor: &miniscript::Descriptor<miniscript::DescriptorPublicKey>,
+    exact: bool,
+) -> Result<(), ToolkitError> {
+    use miniscript::{DescriptorPublicKey as Key, ForEachKey};
+    let mut index = 0;
+    let mut found = Ok(());
+    descriptor.for_each_key(|key| {
+        let origin = match key {
+            Key::Single(k) => k.origin.as_ref(),
+            Key::XPub(k) => k.origin.as_ref(),
+            Key::MultiXPub(k) => k.origin.as_ref(),
+        };
+        if let Some((_, path)) = origin.filter(|_| found.is_ok()) {
+            let of = format!("key @{index}: ");
+            found = crate::key_claims::check_purpose_mark(path, exact, &of, false);
+        }
+        index += 1;
+        true
+    });
+    found
 }
 
 /// The network rule for one export-wallet arm (Spec A unit 1).
@@ -695,6 +728,7 @@ pub fn run<W: Write, E: Write>(
             crate::network_rule::Thing::Descriptor,
             stderr,
         )?;
+        check_descriptor_paths(&d, args.path_exact)?;
         let adv = crate::timelock_advisory::older_advisories_descriptor(&d);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
         d.to_string()
@@ -745,6 +779,17 @@ pub fn run<W: Write, E: Write>(
         )?;
         // SPEC §3 invariant: validator runs on the resolved-slot set.
         validate_watch_only_resolved(&resolved)?;
+        // A path that lost its marks names another account (ruled 2026-12-25,
+        // as in `bundle` and `convert`). A path that a key's own header
+        // contradicts stays a warning here (2026-11-29).
+        for (i, slot) in resolved.iter().enumerate() {
+            crate::key_claims::check_purpose_mark(
+                &slot.path,
+                args.path_exact,
+                &format!("key @{i}: "),
+                false,
+            )?;
+        }
         let n = resolved.len() as u8;
         if n == 0 {
             return Err(ToolkitError::Usage(
@@ -1104,6 +1149,7 @@ fn run_from_import_json<W: Write, E: Write>(
             "--from-import-json: descriptor parse for script-type derivation: {e}"
         ))
     })?;
+    check_descriptor_paths(&parsed_ms, args.path_exact)?;
     let script_type = script_type_from_descriptor(&parsed_ms)?;
 
     // Task 9 (masked older() advisory): fire BEFORE the taproot refuse below,

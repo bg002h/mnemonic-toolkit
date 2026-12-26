@@ -329,6 +329,12 @@ pub fn validate_slot_set(slots: &[SlotInput]) -> Result<(), ToolkitError> {
                 ]
                 | [SlotSubkey::Ms1, SlotSubkey::Path]
                 | [SlotSubkey::Ms1, SlotSubkey::Fingerprint, SlotSubkey::Path]
+                | [SlotSubkey::Entropy, SlotSubkey::Path]
+                | [
+                    SlotSubkey::Entropy,
+                    SlotSubkey::Fingerprint,
+                    SlotSubkey::Path
+                ]
         );
 
         if has_secret && has_watch && !exempted_v0_19_0 {
@@ -388,6 +394,8 @@ fn is_legal_set(set: &[SlotSubkey]) -> bool {
             | [Seedqr, Fingerprint, Path]
             | [Ms1, Fingerprint, Path]
             | [Ms1, Path]
+            | [Entropy, Path]
+            | [Entropy, Fingerprint, Path]
     )
 }
 

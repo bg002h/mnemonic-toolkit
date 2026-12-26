@@ -1512,14 +1512,26 @@ fn emit_unrestorable_shapes<E: Write>(
     stderr: &mut E,
 ) {
     use crate::unrestorable_advisory::{
-        emit_advisories, emit_template_search_advisory, unrestorable_advisories, UnrestorableShape,
+        emit_advisories, emit_template_search_advisory, unrestorable_advisories,
     };
-    let mut found = unrestorable_advisories(descriptor);
-    if args.md1_form.is_template() {
-        found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+    let found = if args.md1_form.is_template() {
         emit_template_search_advisory(descriptor, stderr);
-    }
+        unrestorable_template(descriptor)
+    } else {
+        unrestorable_advisories(descriptor)
+    };
     emit_advisories(&found, stderr);
+}
+
+/// Why `restore --md1` refuses a template card of this shape; empty where it
+/// takes the card.
+fn unrestorable_template(
+    descriptor: &md_codec::Descriptor,
+) -> Vec<crate::unrestorable_advisory::UnrestorableAdvisory> {
+    use crate::unrestorable_advisory::{unrestorable_advisories, UnrestorableShape};
+    let mut found = unrestorable_advisories(descriptor);
+    found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+    found
 }
 
 /// The note for a keyless wallet card that states no key path (Brian
@@ -1648,6 +1660,11 @@ fn emit_template_wallet_id_advisory<E: Write>(
     // for sortedmulti* (order-independent) and skipped for single-sig (N=1).
     if template_desc.n >= 2 {
         emit_template_order_warning(&template_desc, stderr);
+    }
+
+    // No recipe for a card that `restore` refuses: the advisory above says so.
+    if !unrestorable_template(&template_desc).is_empty() {
+        return;
     }
 
     // The recipe names the origin the id was computed over, so the printed
@@ -2051,7 +2068,7 @@ fn descriptor_mode_materializes(
     subkeys: &std::collections::BTreeSet<crate::slot_input::SlotSubkey>,
 ) -> bool {
     use crate::slot_input::SlotSubkey as K;
-    [K::Phrase, K::Xpub, K::Entropy, K::Ms1]
+    [K::Phrase, K::Seedqr, K::Xpub, K::Entropy, K::Ms1]
         .iter()
         .any(|k| subkeys.contains(k))
 }
@@ -2155,8 +2172,9 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             let has_phrase = subkeys.contains(&crate::slot_input::SlotSubkey::Phrase);
             let has_seedqr = subkeys.contains(&crate::slot_input::SlotSubkey::Seedqr);
             let has_ms1 = subkeys.contains(&crate::slot_input::SlotSubkey::Ms1);
+            let has_entropy = subkeys.contains(&crate::slot_input::SlotSubkey::Entropy);
             let has_path = subkeys.contains(&crate::slot_input::SlotSubkey::Path);
-            if (has_phrase || has_seedqr || has_ms1) && has_path {
+            if (has_phrase || has_seedqr || has_ms1 || has_entropy) && has_path {
                 return Err(ToolkitError::SlotInputViolation {
                     kind: "conflict",
                     message: format!(
@@ -2323,17 +2341,36 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             DerivationPath,
             Option<Vec<u8>>,
             Option<bip39::Language>,
-        ) = if subkeys.contains(&crate::slot_input::SlotSubkey::Phrase) {
+        ) = if subkeys.contains(&crate::slot_input::SlotSubkey::Phrase)
+            || subkeys.contains(&crate::slot_input::SlotSubkey::Seedqr)
+        {
             // SAFETY: third-party-blocked — `bip39::Mnemonic` +
             // `bitcoin::bip32::Xpriv` have no Drop+Zeroize. FOLLOWUPS:
             // `rust-bip39-mnemonic-zeroize-upstream`,
             // `rust-bitcoin-xpriv-zeroize-upstream`. The passphrase clone,
             // entropy Vec, and seed buffer are all `Zeroizing`-wrapped.
-            let phrase = slot_inputs
+            let words = slot_inputs
                 .iter()
-                .find(|s| s.subkey == crate::slot_input::SlotSubkey::Phrase)
-                .map(|s| &*s.value)
+                .find(|s| {
+                    matches!(
+                        s.subkey,
+                        crate::slot_input::SlotSubkey::Phrase
+                            | crate::slot_input::SlotSubkey::Seedqr
+                    )
+                })
                 .expect("contains() asserts presence");
+            // A SeedQR is its words, as in template mode.
+            let decoded: zeroize::Zeroizing<String>;
+            let phrase: &str = if words.subkey == crate::slot_input::SlotSubkey::Seedqr {
+                decoded = mnemonic_toolkit::seedqr::decode(&words.value)
+                    .map(zeroize::Zeroizing::new)
+                    .map_err(|e| {
+                        crate::cmd::seedqr::map_seedqr_error(e, &format!("slot @{idx} decode"))
+                    })?;
+                &decoded
+            } else {
+                &words.value
+            };
             let language = args.language.unwrap_or_default();
             let passphrase: zeroize::Zeroizing<String> =
                 zeroize::Zeroizing::new(args.passphrase.clone().unwrap_or_default());
@@ -2348,7 +2385,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             if let Some(anno) = anno_fp {
                 if anno != master_fp {
                     return Err(ToolkitError::DescriptorParse(format!(
-                        "--slot @{idx}.phrase derives master fingerprint {master_fp} but descriptor @{idx} annotation specifies {anno}"
+                        "--slot @{idx}.{} derives master fingerprint {master_fp} but descriptor @{idx} annotation specifies {anno}",
+                        words.subkey.as_str()
                     )));
                 }
             }
@@ -3501,33 +3539,18 @@ fn check_default_origin_scope(
          assumed. Give each key's real origin with --slot @N.path=m/... or inline \
          [fp/path]@N in the descriptor."
     );
-    // The slot grammar refuses `@N.path=` beside `@N.entropy=`, so name only
-    // the inline form for those slots (never advise a refused input).
-    let entropy_only: Vec<String> = defaulted
-        .iter()
-        .filter(|i| {
-            slots
-                .iter()
-                .any(|s| s.index == **i && s.subkey == crate::slot_input::SlotSubkey::Entropy)
-        })
-        .map(|i| format!("@{i}"))
-        .collect();
-    if !entropy_only.is_empty() {
-        message.push_str(&format!(
-            " An @N.entropy= slot ({}) takes only the inline form.",
-            entropy_only.join(",")
-        ));
-    }
-    // A canonical shape refuses `@N.path=` beside a phrase / SeedQR / ms1
-    // slot (SPEC v0.19.0 §6.6 row 4), so those take only the inline form too.
+    // A canonical shape refuses `@N.path=` beside a seed slot (SPEC v0.19.0
+    // §6.6 row 4): name only the inline form there (never advise a refused
+    // input).
     if canonical_shape {
         use crate::slot_input::SlotSubkey as K;
         let seed_only: Vec<String> = defaulted
             .iter()
             .filter(|i| {
-                slots
-                    .iter()
-                    .any(|s| s.index == **i && matches!(s.subkey, K::Phrase | K::Seedqr | K::Ms1))
+                slots.iter().any(|s| {
+                    s.index == **i
+                        && matches!(s.subkey, K::Phrase | K::Seedqr | K::Entropy | K::Ms1)
+                })
             })
             .map(|i| format!("@{i}"))
             .collect();

@@ -85,6 +85,20 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - The text report of `import-wallet --bsms-round1` has the free text of the signer last:
   `record[i]: signer_pubkey=… token_hex=… verified=… description="…"`. Quote marks and backslashes in it are escaped,
   so a description cannot pass for the verdict.
+- **Fix (funds): `export-wallet` refuses a key path that lost its hardening marks** (exit 2, nothing is written), such as
+  `m/84/0/0`, as `bundle` and `convert` do. A shell takes a `'` away when the path is not in quotes, and the exported
+  wallet then named an account that no signer has. New flag `--path-exact` takes the path as it stands.
+- `seed-xor split`, `seedqr encode`, `ms-shares split`, `slip39 split` and `derive-child` take a seed as `phrase=`,
+  `entropy=`, `ms1=` or `seedqr=`, each also from stdin (`=-`) or a variable (`=@env:VAR`). An `ms1` card in another
+  language keeps it. `final-word --from`, `seedqr decode`, `nostr --secret` and `silent-payment --secret` read
+  `@env:VAR` too; before, they took the text `@env:VAR` for the secret.
+- `bundle --descriptor` takes a `--slot @N.seedqr=`, and `--slot @N.path=` beside `@N.entropy=`.
+- `restore` without `--md1` takes an `--account` that agrees with the account in `--origin`; another one is refused.
+- `seed-xor split` and `combine` say on stderr that the shares do not contain a BIP-39 passphrase.
+- **Fix: `bundle --md1-form template` prints a restore recipe only for a card that `restore` takes.** For a taproot
+  shape that it cannot rebuild, the recipe ended with exit 2. The advisory that says so is unchanged.
+- **Fix: `restore` and `verify-bundle` no longer say "WITHOUT verifying" of keys placed with `--cosigner @N=` when the
+  wallet was compared with `--expect-wallet-id`.** They say whether the whole id was given or only its first bytes.
 - `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
   fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
   has the other network's coin type.

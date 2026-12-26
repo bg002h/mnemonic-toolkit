@@ -12,15 +12,14 @@
 use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
-use crate::secret_advisory::secret_in_argv_warning;
 use clap::Args;
 use mnemonic_toolkit::final_word::{final_word_candidates, FinalWordError, FinalWordLanguage};
 use std::io::{Read, Write};
 
 #[derive(Args, Debug)]
 pub struct FinalWordArgs {
-    /// Partial phrase as `phrase=<n-1 words>` (inline) or `phrase=-`
-    /// (read from stdin). The partial must have 11, 14, 17, 20, or 23
+    /// Partial phrase as `phrase=<n-1 words>` (inline), `phrase=-` (read
+    /// from stdin) or `phrase=@env:VAR`. The partial must have 11, 14, 17, 20, or 23
     /// words; the target N = K + 1 ∈ {12, 15, 18, 21, 24}.
     ///
     /// Inline form emits an argv-leakage advisory (`/proc/$PID/cmdline`
@@ -58,17 +57,9 @@ pub fn run<R: Read, W: Write, E: Write>(
         )));
     }
 
-    // Cycle A — argv-leakage advisory for inline secret.
-    if args.from.value != "-" {
-        secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
-    }
-
-    // Cycle A — wrap the OWNED partial in Zeroizing before any further work.
-    let partial: zeroize::Zeroizing<String> = if args.from.value == "-" {
-        crate::passphrase_input::read_seed_input(stdin)?
-    } else {
-        zeroize::Zeroizing::new(args.from.value.clone())
-    };
+    // Cycle A — the warning for a value on the command line; `-` and `@env:VAR`
+    // are read. The value is `Zeroizing` before any further work.
+    let partial = crate::seed_from::read(&args.from, stdin, stderr)?;
 
     // Cycle B Phase 3a Site 1 — pin the partial's heap pages.
     let _pin_partial = mnemonic_toolkit::mlock::pin_pages_for(partial.as_bytes());
