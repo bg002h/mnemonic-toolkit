@@ -408,13 +408,14 @@ wallet keeps a backup that `restore --md1` and `md address` read back.
 waits for a date, `after(N)`, that is already past:
 
 ```text
-warning: after(1700000000) is already past, by this computer's clock: the
-spend path behind it waits for nothing, and its keys can spend from the first
-coin on. If it should wait, use a Unix time that is still ahead.
+warning: after(1700000000) is already past, by this computer's clock: it holds
+nobody back. Where a spend path has no other wait, its keys can spend from the
+first coin on. If it should wait, use a Unix time that is still ahead.
 ```
 
 The wallet is written all the same: a wallet that is in use keeps its backup.
-In a new wallet, look at the date again: that path is open today. A block
+In a new wallet, look at the date again: without another wait, such as
+`older(N)`, that path is open today. A block
 height is judged on mainnet only, and only when the computer's clock leaves
 no doubt.
 
@@ -515,6 +516,24 @@ the exit code does not change; stderr says, for each rule that the wallet breaks
 - `WARNING: mixed-timelock: this wallet has an unspendable path that mixes height and time timelocks.`
 
 The names are those of `--allow` of [`mnemonic export-wallet`](#mnemonic-export-wallet).
+
+Four more words can stand on stderr; the cards are made and the exit code does not change:
+
+- `WARNING: NOBODY can ever spend from this wallet: every path in it asks for something that can never be met.` For
+  example a path that waits for a block and for a date, `wsh(and_v(v:pk(@0/<0;1>/*),and_v(v:after(1000),after(1700000000))))`.
+  `export-wallet` and `restore --md1` refuse such a wallet (exit 8), and
+  `import-wallet` warns.
+- `warning: [<fingerprint>/<path>] is the taproot internal key of this wallet and alone can spend, whatever the
+  threshold.` It stands for a `tr(...)` with scripts whose internal key is a key of the wallet. `export-wallet
+  --descriptor` and `import-wallet` say it too.
+- `warning: the cards state master fingerprint 00000000, which is none, for key @N.` A signer looks for its key by
+  the fingerprint, and nothing can be added to a plate. Give the real one before you engrave.
+- `` note: `mnemonic restore --md1` does not read this md1 card (taproot with one key and no script). `` It stands for
+  a `bip86` wallet, and names the command that shows the addresses: `md address --network <net> <md1…>`.
+
+A `sh()` around a miniscript, for example `sh(and_v(v:pk(A),older(144)))`, gets no cards (exit 2): Bitcoin Core takes
+a miniscript only inside `wsh()` or `tr()`. `export-wallet` writes only its descriptor (`--format descriptor`), and
+`import-wallet` warns.
 
 This list is about **keyed wallet-policy `md1` cards**. A **keyless
 multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`) is a
@@ -2107,7 +2126,7 @@ mnemonic export-wallet [OPTIONS]
 | `--slot <SLOT>` | repeating `@N.<subkey>=<value>`; subkeys: `phrase`, `seedqr`, `entropy`, `xpub`, `master_xpub`, `fingerprint`, `path`, `wif`, `xprv` (secret-bearing subkeys, including `seedqr`, are refused by `export-wallet`'s watch-only validator per SPEC §3). An `@N.xpub=` slot with no `@N.path=` takes the template's default origin only when the xpub's own header agrees (depth equal to the path length, child number equal to its last component); otherwise it is refused (exit 2) and asks for `--slot @N.path=` (since bug hunt 2026-11-25: the exported origin used to be the default even for, say, a BIP-48 `m/48'/0'/0'/2'` xpub under the BIP-87 default). A SLIP-0132 prefix that names another script is refused too (exit 2), and a stated path that the key contradicts gets a `warning:` line (see [What a key says of itself](#what-a-key-says)). Every format writes each slot's own origin path (`m` for a master key), never the template default in its place; before 2026-11-25 the Sparrow, Electrum and Coldcard files wrote the template default for single-sig, and for a multisig slot with an empty path. |
 | `--format <FORMAT>` | `bitcoin-core` (default) / `bitcoin-core-addresses` / `bip388` / `coldcard` / `coldcard-multisig` / `jade` / `sparrow` / `specter` / `electrum` / `green` / `bsms` (v0.27.0) / `descriptor` (v0.42.0) — bare canonical descriptor string + BIP-380 checksum (`<descriptor>#<checksum>`), no wallet-file wrapper / `coldcard-edge` — taproot multisig for Coldcard's **experimental Edge firmware**, see "Coldcard Edge (taproot multisig)" below. **`coldcard`** / **`coldcard-multisig`** refuse `tr-multi-a` / `tr-sortedmulti-a` (mainline Coldcard firmware cannot import taproot multisig) and point to `coldcard-edge`. **`bitcoin-core-addresses`** emits an `addr()` WATCH LIST instead of a descriptor — see "Watching a wallet Core will not describe" below. **`electrum`** refuses every taproot template (`bip86`, `tr-multi-a`, `tr-sortedmulti-a`; exit 2): Electrum reads a plain-xpub `standard` wallet as p2pkh and has no taproot multisig wallet type, so use `bitcoin-core` or `descriptor` for taproot multisig (`sparrow` takes `bip86` only). **`bip388`** refuses (exit 2) a policy BIP-388 calls invalid: a NUMS taproot internal key (`--taproot-internal-key nums`, or a `--descriptor` `tr(<NUMS hex>,…)`), which is a literal key and not an `@N` placeholder, and a wallet that uses one public key more than once (BIP-388 requires pairwise distinct `keys_info` keys, whatever their origins), and a `--descriptor` key with a derivation step before `/<0;1>/*` (e.g. `xpub/5/<0;1>/*`; a BIP-388 key entry is an xpub with no path after it); use `descriptor` or `bitcoin-core` for these wallets |
 | `--out <FILE>` | output path (`-` = stdout, default; renamed from `--output`, which is now refused, exit 64). The path must be NEW: a path that already exists (a file, the file that supplied `--from-import-json -` on stdin, a link, `/dev/null`) is refused with exit 32 (regular file or link: `the --out file already exists; refusing to overwrite it ...`, directory or device: name a new file) and left untouched. The file is created owner-only (mode `0600` on Unix) and appears whole or not at all |
-| `--range <RANGE>` | Bitcoin Core `range` field; comma-separated; default `0,999` |
+| `--range <RANGE>` | Bitcoin Core `range` field; comma-separated. Default: with `--from-import-json` of a Bitcoin Core file, the range that file states; otherwise `0,999` |
 | `--timestamp <TIMESTAMP>` | Bitcoin Core `timestamp` field; `0` (default; rescan from genesis to discover an existing key's funds), `now`, or unix seconds |
 | `--bitcoin-core-version <BITCOIN_CORE_VERSION>` | 24 or 25 (default 25) |
 | `--count <N>` | addresses PER CHAIN for `--format bitcoin-core-addresses` — **default 20**, the BIP-44 gap limit: N receive + N change, indices `0..N-1`. `--count 0` is refused. Distinct from `--range`, which is Core's rescan window for a *ranged* descriptor; this one bounds how many addresses exist in the artifact at all. Ignored by every other format per the per-format ignored-input contract |
@@ -2279,7 +2298,10 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 - **`--wallet-name` for multisig setup files.** Coldcard and Jade require an ASCII name for this export. A non-ASCII name stops the export (exit 2). Only the first 20 characters appear on the `Name:` line.
 - **Overlapping keys.** A parent key with a fixed suffix and its child can represent the same signer. Check duplicate-key warnings before relying on a multisig threshold.
 - **Coldcard single-sig account.** The JSON account number comes from the third step of the key origin. Use a three-step hardened path whose first step matches the selected scheme. Other paths are refused (exit 8).
-- **`@N.master_xpub=`.** `--format coldcard` with a single-key scheme (`bip44` / `bip49` / `bip84`) writes it as the file's top-level `xpub`. Without the slot that field is left out, which a Coldcard accepts. Other formats silently ignore the subkey per the per-format ignored-input contract.
+- **`@N.master_xpub=`.** `--format coldcard` with a single-key scheme (`bip44` / `bip49` / `bip84`) writes it as the file's top-level `xpub`. Without the slot that field is left out, which a Coldcard accepts. In every format it gives the key's master fingerprint when `@N.fingerprint=` is left out; it is refused (exit 2) when it is no master key or when its fingerprint is not the one that `@N.fingerprint=` states.
+- **A path that nobody gave.** With a multisig `--scheme`, a key without `@N.path=` is written at the path of `--multisig-path-family`. Without that flag it is BIP-87, and stderr says so: `warning: --multisig-path-family was not given, so m/87'/0'/0' (BIP-87) is written as the path of @0.` A signer whose key was made at another path does not find it.
+- **Two keys with one origin.** An origin is one key, so two different keys that state the same `[fingerprint/path]` get a `warning:`: at least one of the two signers will not find its key.
+- **What a Bitcoin Core file says beside the descriptor.** `--from-import-json` of a Bitcoin Core file keeps `active`, `internal` and `range` on the way back to `--format bitcoin-core`. No other format can hold them: a `note:` says so when the wallet is not active in that file, or when it watches addresses above 999.
 - **`--threshold` is required for a multisig `--scheme` with more than one key, in every format.** Without it `export-wallet` stops at exit 2 and writes nothing, as `bundle` does: `--threshold required for multisig template '<scheme>'`. K is part of the wallet, and a K that nobody typed would make another wallet with other addresses.
 - **`--format bitcoin-core` of a descriptor without `*`** is one address: the entry has `"active": false` and no `range`, as Core asks.
 - **`--format sparrow` refuses a taproot script path** (`tr-multi-a`, `tr-sortedmulti-a`, or a `--descriptor` `tr(...)` with a script tree; exit 2): Sparrow imports P2TR only as single-signature. Use `--format bitcoin-core` or `--format descriptor`.
@@ -2976,6 +2998,7 @@ With the environment variable `MNEMONIC_NETWORK_JSON=1`, every `mnemonic` run th
 | Error (exit 32) | `error: <flag>: env-var <VAR> referenced by sentinel is not set` |
 | Error (exit 2) | `error: import-wallet: <format>: parse error: <detail>` |
 | Error (exit 2) | `error: import-wallet: bsms: the record says the wallet's first address is "<D>", but its descriptor gives <C>. One of the two was changed or damaged, so nothing was made. Ask the coordinator for the record again, and compare its first address with what the other signers see` |
+| Error (exit 2) | `error: import-wallet: coldcard: the file says the wallet's first address is <D>, but its key gives <C>. One of the two was changed or damaged, so nothing was made. Export the file from the Coldcard again, and compare its first address with what the device shows` |
 | Error (exit 2) | `error: import-wallet: bitcoin-core: xprv-bearing descriptor refused; re-run \`bitcoin-cli listdescriptors\` without \`true\` to get xpub-only output` |
 | Error (exit 2) | `error: future format: bsms: version "<V>"; toolkit supports "1.0"` |
 | Error (exit 1) | `error: import-wallet: cosigner <N>: supplied seed produces xpub <X> at path <P>; blob declares <Y>. Either the wallet was made with another BIP-39 passphrase than this run used (import-wallet uses none), or the seed is not this cosigner's. Keep the cards.` |
@@ -2984,6 +3007,10 @@ A BSMS record states the wallet's first address (BIP-129). `import-wallet`
 derives it from the descriptor and refuses the record when the two differ.
 With path restrictions it is the first address of the first restriction
 (`/1/*,/0/*`: the address at `/1/0`).
+
+A Coldcard single-signature export states a first address too (`first`, the
+receive address at `/0/0`). `import-wallet` derives it from the key and refuses
+the file when the two differ (exit 2).
 
 ### Worked example — BSMS Round-2 decaying-multisig import
 
@@ -6768,7 +6795,7 @@ mnemonic build-descriptor --spec policy.json --format descriptor
 | `--recovery-key <RECOVERY_KEY>` | recovery-path cosigner key; repeat per cosigner (argv order preserved) |
 | `--recovery-threshold <RECOVERY_THRESHOLD>` | recovery quorum k |
 | `--final-key <FINAL_KEY>` | last-resort key (`decaying-multisig` tier 3) |
-| `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path (`decaying-multisig`: the tier-1 timelock) |
+| `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path. In a `decaying-multisig` every path waits: also the first quorum can spend a coin only this many blocks after it came in, and before that nobody can |
 | `--recovery-older <RECOVERY_OLDER>` | `decaying-multisig` tier-2 relative timelock in blocks, `1..=65535`; must be **greater than** `--older` (tiers must unlock progressively later) |
 | `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
 | `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated` |

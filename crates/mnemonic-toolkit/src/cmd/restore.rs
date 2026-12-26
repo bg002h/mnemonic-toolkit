@@ -4583,7 +4583,20 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 true => "--expect-wallet-id is another wallet's",
                 false => "--search-address is not one of its addresses in the range searched",
             };
-            let last = format!("{target}, or {}", cause::CARD_OR_KEY);
+            // Only the chosen chain was searched.
+            let other_chain = match ctx.search_chain {
+                _ if id_search => "",
+                CliSearchChain::Receive => {
+                    " (only receive addresses were searched: for a change address add \
+                     --search-chain both)"
+                }
+                CliSearchChain::Change => {
+                    " (only change addresses were searched: for a receive address use \
+                     --search-chain both)"
+                }
+                CliSearchChain::Both => "",
+            };
+            let last = format!("{target}{other_chain}, or {}", cause::CARD_OR_KEY);
             let note = ctx.cause_note(declared.as_deref(), &last);
             writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
@@ -5495,6 +5508,7 @@ fn build_import_payload(
         wallet_name_user_supplied: false,
         taproot_internal_key: None,
         range: (0, 999),
+        core_entry: Default::default(),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery
         // workflow; matches export-wallet's default. restore has no --timestamp
         // flag. SPEC_timestamp_default_zero.
@@ -5786,6 +5800,7 @@ fn build_multisig_import_payload(
         None => {
             let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
                 .map_err(|e| bad(format!("--md1 reconstructed descriptor parse: {e}")))?;
+            wallet_export::refuse_sh_miniscript(&parsed, format)?;
             let script_type = wallet_export::script_type_from_descriptor(&parsed)?;
             if format == CliExportFormat::Green
                 && script_type == wallet_export::WalletScriptType::P2tr
@@ -5822,6 +5837,7 @@ fn build_multisig_import_payload(
         wallet_name_user_supplied: false,
         taproot_internal_key,
         range: (0, 999),
+        core_entry: Default::default(),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery
         // workflow; matches export-wallet's default. restore has no --timestamp
         // flag. SPEC_timestamp_default_zero.
@@ -6069,6 +6085,13 @@ fn faithful_multisig_descriptor(
             "--md1 → descriptor: {e}{hint}. The engraved card remains a faithful backup."
         ))
     })?;
+    if crate::timelock_advisory::nobody_can_spend(&ms0) {
+        return Err(refused(format!(
+            "--md1: {}, so restore shows no descriptor and no address. The card still decodes: \
+             `mnemonic inspect --md1 <md1>`.",
+            crate::timelock_advisory::NOBODY
+        )));
+    }
     let mut t = ReconstructTranslator { network };
     let translated = ms0.translate_pk(&mut t).map_err(|e| match e {
         miniscript::TranslateErr::TranslatorErr(te) => te,
@@ -7697,7 +7720,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
 
     // Key-path note (architect-tk-restore-label-1130): a taproot card whose
     // internal key is a cosigner can be spent alone by that key. Printed right
-    // after the header (text stdout, or stderr with `--format`); never in `--json`.
+    // after the header (text stdout, or stderr with `--format` or `--json`).
     let key_path_note: Option<String> = match tap_internal_key {
         Some(TaprootInternalKey::Cosigner(ik)) => Some(format!(
             "note: cosigner @{ik} is the internal key: it can spend alone by key path (general policy, not k-of-n)."
@@ -7777,6 +7800,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     };
 
     write_document(&args.output, &stdout_content, stdout)?;
+    if let (true, Some(n)) = (args.json, &key_path_note) {
+        writeln!(stderr, "{n}").map_err(ToolkitError::Io)?;
+    }
 
     // When `--format` is set (and not `--json`), the human verification doc is
     // NOT the stdout content — surface it on stderr so the operator can confirm

@@ -131,3 +131,70 @@ fn a_private_value_in_the_place_of_a_public_one_is_never_repeated() {
         assert_ne!(silent("descriptor", "descriptor", &descriptor), 0);
     }
 }
+
+/// A WIF glued to a public key without a delimiter, and private keys of other
+/// coins, in every free text of every kind of file. Published keys (the key 1).
+#[test]
+fn a_private_key_in_a_free_text_is_never_repeated() {
+    const WIF: &str = "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn";
+    const LITECOIN: &str = "T33ydQRKp4FCW5LCLLUB7deioUMoveiwekdwUwyfRDeGZm76aUjV";
+    const XPUB: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+    let mut shown = Vec::new();
+    for (format, name) in [
+        ("sparrow", "sparrow-singlesig-p2wpkh.json"),
+        ("sparrow", "sparrow-signet-2of3-wsh-multi.json"),
+        ("sparrow", "sparrow-signet-2of3-wsh-sortedmulti.json"),
+        ("electrum", "electrum-standard-bip84-mainnet.json"),
+        ("coldcard", "coldcard-singlesig-bip84-mainnet.json"),
+        ("bitcoin-core", "core-bip84-mainnet.json"),
+        ("specter", "specter-singlesig-p2wpkh.json"),
+    ] {
+        let file = fixture(name);
+        let mut places = Vec::new();
+        texts(&file, String::new(), &mut places);
+        for place in places {
+            for secret in [WIF, LITECOIN] {
+                for text in [secret.to_string(), format!("{XPUB}{secret}")] {
+                    let mut file = file.clone();
+                    *file.pointer_mut(&place).unwrap() = json!(text);
+                    for json in [&[][..], &["--json"]] {
+                        let out = Command::cargo_bin("mnemonic")
+                            .unwrap()
+                            .args(["import-wallet", "--format", format, "--blob", "-"])
+                            .args(json)
+                            .write_stdin(file.to_string())
+                            .output()
+                            .unwrap();
+                        let all = [out.stdout, out.stderr].concat();
+                        if String::from_utf8_lossy(&all).contains(secret) {
+                            shown.push(format!("{name} {place} {json:?} {text}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(shown.is_empty(), "{} shown: {shown:#?}", shown.len());
+}
+
+/// The JSON pointer of every string in `v`.
+fn texts(v: &Value, at: String, out: &mut Vec<String>) {
+    match v {
+        Value::String(_) => out.push(at),
+        Value::Array(items) => {
+            for (i, v) in items.iter().enumerate() {
+                texts(v, format!("{at}/{i}"), out);
+            }
+        }
+        Value::Object(fields) => {
+            for (name, v) in fields {
+                texts(
+                    v,
+                    format!("{at}/{}", name.replace('~', "~0").replace('/', "~1")),
+                    out,
+                );
+            }
+        }
+        _ => {}
+    }
+}

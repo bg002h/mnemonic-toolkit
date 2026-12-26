@@ -150,7 +150,8 @@ Text widget.
 ## `--older` {#mnemonic-build-descriptor-older}
 
 Relative timelock in blocks gating the recovery path
-(`decaying-multisig`: the tier-1 timelock). Takes `1..=65535`; any other
+(`decaying-multisig`: the first quorum waits this long too, and before
+that nobody can spend). Takes `1..=65535`; any other
 value is refused, and a value BIP-68 would read as 512-second units
 (`0x400001..=0x40FFFF`) is refused with that reading spelled out. For a
 time-based lock, author the policy as a tree. The GUI renders this as a

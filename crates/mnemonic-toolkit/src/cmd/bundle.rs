@@ -1040,9 +1040,15 @@ pub(crate) fn resolve_slots(
                     let mx = bitcoin::bip32::Xpub::from_str(&mx_str).map_err(|e| {
                         ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e))
                     })?;
+                    crate::master_fingerprint::check_master_key(idx, &mx, fingerprint)?;
                     Some(mx)
                 }
                 None => None,
+            };
+            // The master key gives the number that was not typed.
+            let fingerprint = match (fp_str, &master_xpub) {
+                (None, Some(master)) => master.fingerprint(),
+                _ => fingerprint,
             };
             out.push(ResolvedSlot {
                 xpub,
@@ -1502,8 +1508,67 @@ fn emit_unified<W: Write, E: Write>(
         crate::secret_advisory::OutputClass::WatchOnly
     };
     crate::secret_advisory::emit_output_class_advisory(cls, stderr);
+    emit_no_fingerprint_warning(args, resolved, stderr);
+    emit_one_key_taproot_note(args, bundle, stderr);
     emit_typed_once_note(args, bundle, resolved, stderr);
     Ok(())
+}
+
+/// Steel cannot be corrected: say which keys are engraved without the fingerprint of their
+/// master, and where to give it. Not when the run leaves fingerprints out on purpose.
+fn emit_no_fingerprint_warning<E: Write>(
+    args: &BundleArgs,
+    resolved: &[ResolvedSlot],
+    stderr: &mut E,
+) {
+    let without: Vec<usize> = (0..resolved.len())
+        .filter(|&i| resolved[i].fingerprint == Fingerprint::default())
+        .collect();
+    let [first, more @ ..] = without.as_slice() else {
+        return;
+    };
+    if args.privacy_preserving {
+        return;
+    }
+    let names = without.iter().map(|i| format!("@{i}")).collect::<Vec<_>>();
+    let place = if args.import_json.is_some() {
+        "in its [fingerprint/path] in the wallet file".to_string()
+    } else if args.slot.is_empty() {
+        // A descriptor or a BIP-388 policy that holds its keys.
+        "in its [fingerprint/path] in the descriptor".to_string()
+    } else {
+        format!("with `--slot @{first}.fingerprint=`")
+    };
+    let _ = writeln!(
+        stderr,
+        "warning: the cards state master fingerprint 00000000, which is none, for key{} {}. A \
+         signer that looks for its key by the fingerprint does not find it, and nothing can be \
+         added to a plate. Before you engrave, give the real one {place}: the signer that holds \
+         the key shows it as its master fingerprint or XFP.",
+        if more.is_empty() { "" } else { "s" },
+        names.join(", "),
+    );
+}
+
+/// `restore --md1` takes no keyed card of a taproot wallet with one key and no scripts; `md`
+/// reads it. The keyless card of `--md1-form template` it does take.
+fn emit_one_key_taproot_note<E: Write>(args: &BundleArgs, bundle: &Bundle, stderr: &mut E) {
+    use clap::ValueEnum;
+    use md_codec::tree::Body;
+    let cards: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let one_key = md_codec::chunk::reassemble(&cards)
+        .is_ok_and(|d| matches!(d.tree.body, Body::Tr { tree: None, .. }));
+    if one_key && !args.md1_form.is_template() {
+        let network = args.network.to_possible_value();
+        let _ = writeln!(
+            stderr,
+            "note: `mnemonic restore --md1` does not read this md1 card (taproot with one key and \
+             no script). The program `md` does, and shows the wallet's addresses: md address \
+             --network {} {}",
+            network.as_ref().map_or("mainnet", |n| n.get_name()),
+            cards.join(" ")
+        );
+    }
 }
 
 /// After a passphrase typed at a prompt, which asked for it once: how to have it asked for
@@ -3240,6 +3305,11 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // MdDescriptor before the bundle is emitted. Non-blocking (best-effort).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 2) — non-blocking unrestorable-shape advisory (import-json path).
     emit_unrestorable_shapes(args, &descriptor, stderr);

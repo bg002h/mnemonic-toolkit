@@ -122,7 +122,8 @@ pub const ARCHETYPE_REGISTRY: &[ArchetypeDef] = &[
     ArchetypeDef {
         id: "decaying-multisig",
         summary: "k-of-n multisig that decays to a smaller recovery quorum and \
-                  finally a single key as timelocks expire",
+                  finally a single key as timelocks expire. The first quorum waits too: \
+                  before --older blocks nobody can spend",
         params: &[
             p(KEY, true, true, 2, ParamKind::Key),
             p(THRESHOLD, true, false, 1, ParamKind::Threshold),

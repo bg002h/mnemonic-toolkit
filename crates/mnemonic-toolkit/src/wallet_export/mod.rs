@@ -27,7 +27,7 @@ mod bitcoin_core_addresses;
 mod bsms;
 mod coldcard;
 mod coldcard_edge;
-mod origin_warnings;
+pub(crate) mod origin_warnings;
 pub(crate) use origin_warnings::{origin_warnings, OriginArm};
 mod descriptor;
 mod electrum;
@@ -221,6 +221,45 @@ pub(crate) fn script_type_from_descriptor(
             "wallet-export descriptor must have a top-level Pkh/Wpkh/Sh/Wsh/Tr wrapper (bare scripts are outside the BIP-388 wallet-policy surface)".into(),
         )),
     }
+}
+
+/// `sh(<miniscript>)`: Bitcoin Core reads a miniscript only inside `wsh()` and
+/// `tr()` (its doc/descriptors.md), and in `sh()` a `pk`, `pkh`, `multi` or
+/// `sortedmulti`. No new plate and no wallet file is made of it (ruled 2026-12-25);
+/// a plate that exists is read.
+pub(crate) const SH_MINISCRIPT: &str =
+    "this wallet is sh() around a miniscript. Bitcoin Core does not read that: it takes a \
+     miniscript only inside wsh() or tr()";
+
+pub(crate) fn is_sh_miniscript(d: &MsDescriptor<DescriptorPublicKey>) -> bool {
+    use miniscript::descriptor::ShInner;
+    use miniscript::Terminal;
+    let MsDescriptor::Sh(sh) = d else {
+        return false;
+    };
+    let ShInner::Ms(ms) = sh.as_inner() else {
+        return false;
+    };
+    match &ms.node {
+        Terminal::Multi(_) | Terminal::SortedMulti(_) => false,
+        Terminal::Check(key) => !matches!(key.node, Terminal::PkK(_) | Terminal::PkH(_)),
+        _ => true,
+    }
+}
+
+/// Refuse a wallet file of [`is_sh_miniscript`]; the bare descriptor stays open.
+pub(crate) fn refuse_sh_miniscript(
+    d: &MsDescriptor<DescriptorPublicKey>,
+    format: crate::cmd::export_wallet::CliExportFormat,
+) -> Result<(), ToolkitError> {
+    use crate::cmd::export_wallet::CliExportFormat;
+    if format != CliExportFormat::Descriptor && is_sh_miniscript(d) {
+        return Err(ToolkitError::BadInput(format!(
+            "{SH_MINISCRIPT}, so no wallet file is made. --format descriptor writes the \
+             descriptor of this wallet. For a new wallet use wsh() or sh(wsh())."
+        )));
+    }
+    Ok(())
 }
 
 /// SPEC v0.37 §2.2 — map a parsed (non-taproot) `Descriptor` to its
@@ -495,6 +534,25 @@ impl std::fmt::Display for CheckedDescriptor<'_> {
     }
 }
 
+/// How a Bitcoin Core wallet held the descriptor that is exported. A wallet
+/// from anywhere else is `Default`: active, both chains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CoreEntry {
+    /// Core takes new addresses from an active descriptor only.
+    pub active: bool,
+    /// The one descriptor of a wallet without `<0;1>` gives change addresses.
+    pub internal: bool,
+}
+
+impl Default for CoreEntry {
+    fn default() -> Self {
+        CoreEntry {
+            active: true,
+            internal: false,
+        }
+    }
+}
+
 /// SPEC v0.8 §12 — single struct threaded through `WalletFormatEmitter::emit`
 /// carrying all data each per-format emitter needs.
 /// Built in `cmd::export_wallet::run` after template + slot resolution and
@@ -548,6 +606,7 @@ pub(crate) struct EmitInputs<'a> {
     pub wallet_name_user_supplied: bool,
     pub taproot_internal_key: Option<TaprootInternalKey>,
     pub range: (u32, u32),
+    pub core_entry: CoreEntry,
     pub timestamp: TimestampArg,
     pub bitcoin_core_version: u8,
     /// SPEC v0.27.0 §3.5 — `--bsms-form` selection for `--format bsms`.

@@ -108,6 +108,19 @@ fn caveat_label(wallet_name: &str, count: u32, change_count: u32, single_path: b
     s
 }
 
+/// The label for a descriptor without `*`: a larger `--count` gives nothing more.
+fn fixed_label(wallet_name: &str, single_path: bool) -> String {
+    let what = if single_path {
+        "THE ONE ADDRESS"
+    } else {
+        "THE TWO ADDRESSES (1 receive + 1 change)"
+    };
+    format!(
+        "{wallet_name}: mnemonic bitcoin-core-addresses {what} of this wallet. Its descriptor has \
+         no *, so it gives no more. This file holds addresses, not the wallet descriptor."
+    )
+}
+
 /// SPEC v0.8 §12 — `WalletFormatEmitter` impl for `--format
 /// bitcoin-core-addresses`.
 pub(crate) struct BitcoinCoreAddressesEmitter;
@@ -119,13 +132,22 @@ impl WalletFormatEmitter for BitcoinCoreAddressesEmitter {
     }
 
     fn emit(inputs: &EmitInputs) -> Result<String, ToolkitError> {
-        let value = format_addr_list(
+        let mut value = format_addr_list(
             &inputs.canonical_descriptor,
             inputs.address_count,
             inputs.network.to_bitcoin_network(),
             inputs.wallet_name,
             inputs.timestamp,
         )?;
+        // The descriptor of a Core wallet's change alone: Core takes no label there.
+        if inputs.core_entry.internal {
+            for entry in value.as_array_mut().into_iter().flatten() {
+                if let Some(entry) = entry.as_object_mut() {
+                    entry.insert("internal".into(), json!(true));
+                    entry.remove("label");
+                }
+            }
+        }
         serde_json::to_string_pretty(&value)
             .map_err(|e| ToolkitError::Internal(format!("export-wallet json: {e}")))
     }
@@ -159,6 +181,9 @@ pub(crate) fn format_addr_list(
     let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor)
         .map_err(|e| ToolkitError::DescriptorParse(format!("export-wallet re-parse: {e}")))?;
 
+    // A path without `*` gives one address, whatever the count.
+    let fixed = !parsed.has_wildcard();
+    let count = if fixed { 1 } else { count };
     let single_path = !parsed.is_multipath();
     if !single_path {
         // Mirror `format_bitcoin_core_importdescriptors`'s guard: the canonical
@@ -195,7 +220,11 @@ pub(crate) fn format_addr_list(
         )?
     };
 
-    let label = caveat_label(wallet_name, count, change.len() as u32, single_path);
+    let label = if fixed {
+        fixed_label(wallet_name, single_path)
+    } else {
+        caveat_label(wallet_name, count, change.len() as u32, single_path)
+    };
 
     let mut entries: Vec<Value> = Vec::with_capacity(receive.len() + change.len());
     for a in &receive {

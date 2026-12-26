@@ -54,6 +54,31 @@ pub(crate) fn slot_fault(
     origin_fault(&format!("key @{slot}: "), key, fingerprint, path)
 }
 
+/// `--slot @N.master_xpub=` holds a master key, and a fingerprint typed beside it is that key's.
+/// 00000000 is "not stated".
+pub(crate) fn check_master_key(
+    slot: u8,
+    master: &Xpub,
+    stated: Fingerprint,
+) -> Result<(), ToolkitError> {
+    let own = master.fingerprint();
+    if master.depth != 0 {
+        return Err(ToolkitError::BadInput(format!(
+            "--slot @{slot}.master_xpub= is not a master key: its depth is {}, and a master key's \
+             is 0. Give the signer's master key, or leave the flag out.",
+            master.depth
+        )));
+    }
+    if stated != Fingerprint::default() && stated != own {
+        return Err(ToolkitError::BadInput(format!(
+            "--slot @{slot}.fingerprint={stated} is not the fingerprint of the key in \
+             --slot @{slot}.master_xpub=, which is {own}. One of the two is another wallet's. \
+             Correct it, or leave one out."
+        )));
+    }
+    Ok(())
+}
+
 /// Refuse a [`slot_fault`].
 pub(crate) fn check_slot(
     slot: usize,
@@ -113,6 +138,17 @@ fn origin_fault(
     fingerprint: Fingerprint,
     path: &DerivationPath,
 ) -> Option<String> {
+    if key.depth == 0 && path.is_empty() {
+        let own = key.fingerprint();
+        let other = fingerprint != own && fingerprint != Fingerprint::default();
+        return other.then(|| {
+            format!(
+                "{who}the origin [{fingerprint}] stands before a master key, whose fingerprint is \
+                 {own}. No signer finds its key by {fingerprint}. If this is the master key, write \
+                 [{own}]; if not, write the path from the master to it after the fingerprint."
+            )
+        });
+    }
     let mistaken = key.depth > 0 && !path.is_empty() && key.fingerprint() == fingerprint;
     mistaken.then(|| {
         format!(

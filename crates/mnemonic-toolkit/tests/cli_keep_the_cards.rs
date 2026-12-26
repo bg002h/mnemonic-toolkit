@@ -435,7 +435,7 @@ fn restore_search_names_the_passphrase_before_a_card() {
         let j: Value = serde_json::from_str(&r.out).unwrap();
         let first = j["wallets"][0]["first_addresses"][0].as_str().unwrap();
         let last = format!(
-            "--search-address is not one of its addresses in the range searched, or {CARD_OR_KEY}"
+            "--search-address is not one of its addresses in the range searched (only receive addresses were searched: for a change address add --search-chain both), or {CARD_OR_KEY}"
         );
         // verify-bundle wants the key cards of the bundle beside them.
         let bundled = [

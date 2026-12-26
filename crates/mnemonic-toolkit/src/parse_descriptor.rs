@@ -1027,8 +1027,11 @@ pub fn parse_descriptor(
     };
 
     let (substituted, key_map) = substitute_synthetic(input, ctx)?;
-    let ms_desc = MsDescriptor::<DescriptorPublicKey>::from_str(&substituted)
-        .map_err(|e| ToolkitError::DescriptorParse(format!("descriptor parse failed: {e}")))?;
+    let ms_desc = MsDescriptor::<DescriptorPublicKey>::from_str(&substituted).map_err(|e| {
+        // The library quotes the character it stopped at, which a file can choose.
+        let e = crate::wallet_import::roundtrip::escape_controls(&e.to_string());
+        ToolkitError::DescriptorParse(format!("descriptor parse failed: {e}"))
+    })?;
     let tree = walk_root(&ms_desc, &key_map)?;
 
     let pubkeys = if keys.is_empty() {

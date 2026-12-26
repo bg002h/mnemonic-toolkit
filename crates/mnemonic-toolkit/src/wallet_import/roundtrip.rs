@@ -339,7 +339,7 @@ fn escape_quotes(text: impl std::fmt::Display) -> String {
 }
 
 /// `text` with control and invisible format characters as `\r` or `\u{1b}`.
-fn escape_controls(text: &str) -> String {
+pub(crate) fn escape_controls(text: &str) -> String {
     let unseen = |c: char| {
         c.is_control()
             || matches!(c, '\u{ad}' | '\u{61c}' | '\u{feff}')
@@ -392,12 +392,20 @@ pub(crate) fn show_strings(value: &mut Value) {
 /// words and more (a SLIP-39 share). An MD5 or a UUID looks like that hex form and
 /// is left out with it. A sentence of
 /// dictionary words has no valid checksum and is no secret.
-fn reads_as_secret(text: &str) -> bool {
+///
+/// Also any long base58 text that is no extended public key: the private keys of
+/// other coins, and a private key that is glued to a public one.
+pub(crate) fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     use zeroize::Zeroizing;
     if crate::cmd::xpub_search::address_of_seed::holds_private_key(text) {
         return true;
     }
+    let (rest, unknown_key) = without_public_keys(text);
+    if unknown_key {
+        return true;
+    }
+    let text = rest.as_str();
     // The text may be a secret: every working copy of it is wiped.
     let mut joined = Zeroizing::new(String::with_capacity(2 * text.len()));
     joined.extend(
@@ -447,6 +455,35 @@ fn reads_as_secret(text: &str) -> bool {
                 .windows(n)
                 .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
         })
+}
+
+/// `text` with a `/` for each extended public key, and whether it holds another
+/// base58 run as long as a key: 50 characters and more, in capitals and small
+/// letters. An address of one case or a card string is no such run.
+fn without_public_keys(text: &str) -> (zeroize::Zeroizing<String>, bool) {
+    let base58 = |c: char| c.is_ascii_alphanumeric() && !"0OIl".contains(c);
+    let mut rest = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+    let mut unknown_key = false;
+    let mut left = text;
+    while !left.is_empty() {
+        let end = left.find(|c| !base58(c)).unwrap_or(left.len());
+        let (run, after) = left.split_at(end);
+        let public = run.len() > 100
+            && crate::slip0132::normalize_xpub_prefix(run)
+                .is_ok_and(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_ok());
+        if public {
+            rest.push('/');
+        } else {
+            unknown_key |= run.len() >= 50
+                && run.contains(|c: char| c.is_ascii_uppercase())
+                && run.contains(|c: char| c.is_ascii_lowercase());
+            rest.push_str(run);
+        }
+        let next = after.chars().next().map_or(0, char::len_utf8);
+        rest.push_str(&after[..next]);
+        left = &after[next..];
+    }
+    (rest, unknown_key)
 }
 
 /// Whether `text` has exactly `n` hex digits that belong to no longer word or
@@ -1158,9 +1195,41 @@ mod tests {
     #[test]
     fn a_private_key_beside_a_public_one_is_not_shown() {
         for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
-            if !key.is_empty() && text.contains([' ', ',']) {
-                assert!(!shown_text(&text).contains(key), "{text}");
+            let shown = shown_text(&text);
+            if key.is_empty() {
+                assert_eq!(shown, text);
+            } else {
+                assert!(!shown.contains(key), "{text}");
             }
+        }
+    }
+
+    #[test]
+    fn a_long_base58_text_is_shown_only_when_it_is_a_public_key() {
+        // Private keys of other coins (the key 1), and one with other letters around.
+        for secret in [
+            "T33ydQRKp4FCW5LCLLUB7deioUMoveiwekdwUwyfRDeGZm76aUjV",
+            "6u823ozcyt2rjPH8Z2ErsSXJB5PPQwK7VVTwwN4mxLBFrao69XQ",
+            "abcKwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWnxyz",
+        ] {
+            for text in [
+                secret.to_string(),
+                format!("my wallet {secret}"),
+                format!("({XPUB_A}{secret})"),
+                format!("{XPUB_A}/{secret}/*"),
+                format!("\"{secret}\""),
+            ] {
+                assert_eq!(shown_text(&text), LEFT_OUT, "{text}");
+            }
+        }
+        for public in [
+            XPUB_A.to_string(),
+            format!("wsh(multi(2,[{FP_A}/48'/0'/0'/2']{XPUB_A}/<0;1>/*,{XPUB_B}/<0;1>/*))"),
+            "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3".to_string(),
+            "BC1QRP33G0Q5C5TXSP9ARYSRX4K6ZDKFS4NCE4XJ0GDCCCEFVPYSXF3QCCFMV3".to_string(),
+            "Savings of 2026, 3FZbgi29cpjq2GjdwV8eyHuJJnkLtktZc5".to_string(),
+        ] {
+            assert_eq!(shown_text(&public), public);
         }
     }
 

@@ -447,7 +447,7 @@ fn coldcard_edge_refuses_depth0_fingerprint_mismatch() {
         kb()
     );
     let o = edge_descriptor(&d, &[]);
-    assert_refused(&o, &["master fingerprint", "3442193e", "deadbeef"]);
+    assert_refused(&o, &["master key", "3442193e", "deadbeef"]);
 }
 
 #[test]

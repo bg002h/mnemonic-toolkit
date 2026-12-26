@@ -118,10 +118,23 @@ fn a2_note_names_the_language() {
 /// the shares and the SLIP-39 passphrase, gives the phrase back.
 #[test]
 fn a2_the_named_command_gives_the_phrase_back() {
-    for (phrase, language) in [(ABOUT, "english"), (SPANISH, "spanish")] {
-        for passphrase in ["", "cold"] {
-            let given = ["--language", language, "--passphrase", "@env:P"];
-            let (shares, err) = split("phrase", phrase, &given, &[("P", passphrase)]);
+    let french = "implorer visage sonnette voyage ve\u{301}loce pourpre volaille tribunal \
+                  implorer visage sonnette voyelle";
+    for (phrase, language) in [
+        (ABOUT, &[][..]),
+        (ABOUT, &["--language", "english"]),
+        (SPANISH, &["--language", "spanish"]),
+        (french, &["--language", "french"]),
+    ] {
+        for passphrase in [None, Some(""), Some("cold")] {
+            let secret: &[&str] = match passphrase {
+                None => &[],
+                Some(_) => &["--passphrase", "@env:P"],
+            };
+            let env = [("P", passphrase.unwrap_or_default())];
+            let (shares, err) = split("phrase", phrase, &[language, secret].concat(), &env);
+            // The passphrase is named when there is one, and only then.
+            assert_eq!(has(&err, A4), passphrase == Some("cold"), "{err}");
             let (_, note) = err.split_once("get the phrase with mnemonic ").unwrap();
             let named = note.lines().next().unwrap();
             let (_, warned) = err.split_once("`mnemonic slip39 combine` with `").unwrap();
@@ -129,11 +142,11 @@ fn a2_the_named_command_gives_the_phrase_back() {
             assert_eq!(named, format!("slip39 combine {flags}"));
             let mut args: Vec<&str> = named.split(' ').collect();
             args.extend(["--share", "@env:S0", "--share", "@env:S2"]);
-            args.extend(["--passphrase", "@env:P"]);
+            args.extend(secret);
             let env = [
                 ("S0", shares[0].as_str()),
                 ("S2", shares[2].as_str()),
-                ("P", passphrase),
+                ("P", passphrase.unwrap_or_default()),
             ];
             let (back, _) = run(&args, &env);
             let normal = |s: &str| {

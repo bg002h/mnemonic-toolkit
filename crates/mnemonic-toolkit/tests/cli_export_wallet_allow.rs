@@ -182,6 +182,7 @@ fn sigless_wsh_exports_with_the_flag() {
 ///
 /// `sh(ms)` and `sh(wsh(ms))` are different match arms. A fixture for either
 /// leaves the other unguarded.
+/// `--format descriptor`, because no wallet file is made of a miniscript in `sh()`.
 fn sh_keyless() -> String {
     "sh(and_v(v:sha256(ede0b28a805feca09a77c48f82babc1249c79aa840de94fa4a85bf55a453c813),\
 after(1383520)))"
@@ -195,7 +196,7 @@ fn flagless_sigless_sh_ms_refuses_and_names_the_flag() {
         "--descriptor",
         &sh_keyless(),
         "--format",
-        "bitcoin-core",
+        "descriptor",
     ]);
     assert_eq!(r.code, 2, "stdout={} stderr={}", r.stdout, r.stderr);
     assert!(
@@ -217,17 +218,15 @@ fn sigless_sh_ms_exports_with_the_flag() {
         "--descriptor",
         &sh_keyless(),
         "--format",
-        "bitcoin-core",
+        "descriptor",
         "--allow",
         "sigless-branch",
     ]);
     assert_eq!(r.code, 0, "stderr={}", r.stderr);
-    let v: serde_json::Value = serde_json::from_str(&r.stdout).expect("importdescriptors JSON");
-    let arr = v.as_array().expect("array");
     assert!(
-        arr[0]["desc"].as_str().unwrap().starts_with("sh("),
+        r.stdout.starts_with("sh("),
         "must emit the sh wrapper it was given: {}",
-        arr[0]["desc"]
+        r.stdout
     );
     assert!(
         r.stderr.contains("FIRED"),

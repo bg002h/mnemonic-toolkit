@@ -269,7 +269,8 @@ fn cell_8_coldcard_master_xpub_plumbing_byte_exact() {
             "--slot",
             &format!("@0.xpub={TREZOR_24_BIP84_MAINNET_ZPUB}"),
             "--slot",
-            &format!("@0.fingerprint={TREZOR_24_MASTER_FP}"),
+            // The fingerprint of BIP32_VEC1_MASTER_XPUB.
+            "@0.fingerprint=3442193e",
             "--slot",
             &format!("@0.master_xpub={BIP32_VEC1_MASTER_XPUB}"),
             "--out",

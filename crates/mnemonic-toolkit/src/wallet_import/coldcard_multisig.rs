@@ -503,6 +503,18 @@ pub(super) fn parse_text(
         )));
     }
 
+    let without_own = cosigners_raw.iter().filter(|c| c.per_line_xfp.is_none());
+    if let (Some(fp), n @ 2..) = (header_xfp, without_own.count()) {
+        writeln!(
+            stderr,
+            "warning: import-wallet: coldcard-multisig: the `XFP:` line gives {fp} to {n} keys that \
+             have no fingerprint of their own. That is right only when they all come from one \
+             seed. If not, a signer does not find its key: write `<XFP>: <xpub>` for each key, with \
+             the master fingerprint that its own device shows."
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+
     // Resolve each cosigner to (Xpub, Fingerprint, DerivationPath, path_raw).
     // SPEC §11.4.1 xfp-policy 5-row truth table is applied per-cosigner here.
     let mut xfp_was_blob_supplied = header_xfp.is_some();

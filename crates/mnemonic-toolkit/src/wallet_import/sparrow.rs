@@ -959,9 +959,9 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
 }
 
 fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
-    use crate::cmd::xpub_search::address_of_seed::holds_private_key;
-    if holds_private_key(script) || holds_private_key(sorted) {
-        let hidden = "<script contains a private key; not shown>".to_string();
+    use crate::wallet_import::roundtrip::reads_as_secret;
+    if reads_as_secret(script) || reads_as_secret(sorted) {
+        let hidden = "<script not shown: it can hold a private key>".to_string();
         (hidden.clone(), hidden)
     } else {
         (format!("{script:?}"), format!("{sorted:?}"))
@@ -971,8 +971,10 @@ fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
 #[test]
 fn warning_hides_a_private_key_beside_a_public_one() {
     for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
-        if !key.is_empty() && text.contains([' ', ',']) {
-            let (first, second) = warning_scripts(&text, "public");
+        let (first, second) = warning_scripts(&text, "public");
+        if key.is_empty() {
+            assert_eq!(first, format!("{text:?}"));
+        } else {
             assert!(!first.contains(key) && !second.contains(key), "{first}");
         }
     }
@@ -981,7 +983,7 @@ fn warning_hides_a_private_key_beside_a_public_one() {
 #[test]
 fn warning_hides_both_renderings_or_escapes_both() {
     let marker = "xprv1111111111111111111111111";
-    let hidden = "<script contains a private key; not shown>";
+    let hidden = "<script not shown: it can hold a private key>";
     for (left, right) in [("public", marker), (marker, "public")] {
         assert_eq!(
             warning_scripts(left, right),

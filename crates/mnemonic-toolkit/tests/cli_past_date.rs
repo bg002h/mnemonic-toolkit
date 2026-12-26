@@ -1,5 +1,5 @@
 //! `bundle --descriptor` and `export-wallet --descriptor` say when an
-//! `after(...)` is already past: the path behind it waits for nothing.
+//! `after(...)` is already past: that date holds nobody back.
 //! Published test phrases only.
 
 const PHRASE: &str =
@@ -41,6 +41,31 @@ fn keys(network: &str) -> [String; 2] {
             word("xpub: ")
         )
     })
+}
+
+/// An `older()` in the same path still waits, so the line may not say that the
+/// path is open.
+#[test]
+fn the_word_on_a_past_date_is_true_beside_another_wait() {
+    let [a, _] = keys("mainnet");
+    let d = format!("wsh(and_v(v:pk({a}/<0;1>/*),and_v(v:older(144),after(800000))))");
+    for args in [
+        &["bundle", "--descriptor", &d][..],
+        &[
+            "export-wallet",
+            "--format",
+            "descriptor",
+            "--descriptor",
+            &d,
+        ],
+    ] {
+        let (code, _, err) = run(&[args, &["--network", "mainnet"]].concat());
+        assert!(matches!(code, 0 | 4), "{err}");
+        let line = "warning: after(800000) is already past, by this computer's clock: it holds \
+                    nobody back. Where a spend path has no other wait, its keys can spend from \
+                    the first coin on. If it should wait, use a block height that is still ahead.\n";
+        assert!(err.contains(line), "{args:?}: {err}");
+    }
 }
 
 #[test]

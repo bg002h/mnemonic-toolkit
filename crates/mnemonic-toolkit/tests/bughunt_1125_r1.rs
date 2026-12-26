@@ -923,7 +923,7 @@ fn bip87_scope_non_multisig_tree_with_explicit_origin_mints() {
         "--network",
         "mainnet",
         "--descriptor",
-        "sh(and_v(v:pk([73c5da0a/44'/0'/0']@0/<0;1>/*),after(100)))",
+        "wsh(and_v(v:pk([73c5da0a/44'/0'/0']@0/<0;1>/*),after(100)))",
         "--slot",
         &s0,
         "--json",

@@ -1510,7 +1510,7 @@ descriptor|electrum|jade|sparrow|specter>"
     }
     for p in &parsed {
         crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
-        crate::wallet_import::coldcard::first_address_audit(p, &blob, stderr)?;
+        crate::wallet_import::coldcard::first_address_audit(p, &blob)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
@@ -1640,6 +1640,23 @@ descriptor|electrum|jade|sparrow|specter>"
         }
         let adv = crate::timelock_advisory::older_advisories_tree(&p.descriptor);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
+        if let Ok(d) = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
+            &p.descriptor,
+            p.network,
+        ) {
+            if !crate::descriptor_builder::allow::warn_nobody_can_spend(&d, stderr) {
+                crate::descriptor_builder::allow::warn_internal_key_alone(&d, stderr);
+            }
+            if crate::wallet_export::is_sh_miniscript(&d) {
+                writeln!(
+                    stderr,
+                    "warning: {}. `bundle` makes no cards of it, and `export-wallet` writes only its \
+                     descriptor (--format descriptor).",
+                    crate::wallet_export::SH_MINISCRIPT
+                )
+                .map_err(ToolkitError::Io)?;
+            }
+        }
         // C1 — non-blocking advisory for shapes restore --md1 can't reconstruct
         // (import-wallet engraves an md1 the same way bundle does).
         let unrest = crate::unrestorable_advisory::unrestorable_advisories(&p.descriptor);

@@ -8,6 +8,24 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
+  a public key, that stands in a name, a label or another free text of a wallet file.
+- **Fix (funds): a wallet that nobody can ever spend is refused (exit 8)** by `export-wallet` and `restore --md1`.
+  `bundle` and `import-wallet` warn of it.
+- **Fix: a wallet that goes from a Bitcoin Core file back to Bitcoin Core keeps `active`, `internal` and `range`.**
+  Before, a retired descriptor came back as an active one, and a wide range as `0,999`. The other formats cannot hold
+  them, and a note says so. `export-wallet --range` therefore has no fixed default any more: it is the range of the
+  Bitcoin Core file behind `--from-import-json`, otherwise `0,999` as before.
+- **A `sh()` around a miniscript gets no cards and no wallet file but its descriptor (exit 2)**: Bitcoin Core takes a
+  miniscript only inside `wsh()` or `tr()`. `import-wallet` warns.
+- **`import-wallet` refuses a Coldcard file whose stated first address is not the one its key gives (exit 2).** Before,
+  it said so and read the file.
+- **New warnings**: cards that state master fingerprint 00000000; a taproot internal key that can spend alone, now in
+  `bundle`, `export-wallet` and `import-wallet` too; two different keys with one origin; a multisig scheme written at the
+  BIP-87 path because `--multisig-path-family` was left out. A `bip86` md1 card says how its addresses are shown.
+- **`--slot @N.master_xpub=` is checked**: a key that is no master key, or that contradicts `--slot @N.fingerprint=`, is
+  refused (exit 2). Without `@N.fingerprint=` it gives the fingerprint. An origin `[fingerprint]` before a master key of
+  another fingerprint is refused too.
 - **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
   typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
   wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
@@ -130,8 +148,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `--from`, and the options of a card search without `--md1`; `derive-child` refuses `--dice-sides` with another
   application, `addresses` refuses `--language` with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
   `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
-- **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: that spend path
-  waits for nothing.
+- **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: it holds
+  nobody back.
 - **`import-wallet` reads two more files that `export-wallet` writes**: the `importdescriptors` array of
   `--format bitcoin-core`, and the multisig text of `--format jade`. A taproot wallet with script leaves is still not
   read from a Bitcoin Core file: use `--format descriptor` for it.

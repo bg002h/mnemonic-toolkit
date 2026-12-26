@@ -126,6 +126,31 @@ impl ImportJsonEnvelope {
     }
 }
 
+impl ImportJsonEnvelope {
+    /// How the Bitcoin Core file held the descriptor, and the addresses that it
+    /// watched. `None` for a wallet from another program.
+    pub(crate) fn core_entry(
+        &self,
+    ) -> (Option<crate::wallet_export::CoreEntry>, Option<(u32, u32)>) {
+        let Some(meta) = &self.source_metadata else {
+            return (None, None);
+        };
+        let flag = |name: &str| meta.get(name).and_then(serde_json::Value::as_bool);
+        let entry = flag("active").map(|active| crate::wallet_export::CoreEntry {
+            active,
+            internal: flag("internal").unwrap_or(false),
+        });
+        let end = |i: usize| {
+            let n = meta.get("range")?.get(i)?.as_u64()?;
+            u32::try_from(n).ok().filter(|n| *n < 1 << 31)
+        };
+        (
+            entry,
+            end(0).zip(end(1)).filter(|(first, last)| first <= last),
+        )
+    }
+}
+
 /// Walk a nested `serde_json::Value` along `path`, returning the leaf as
 /// `&str` if it terminates at a non-null string. Designed for the universal
 /// source-name lift (`ImportJsonEnvelope::resolved_wallet_name`); kept

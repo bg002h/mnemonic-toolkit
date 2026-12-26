@@ -386,9 +386,10 @@ pub struct ExportWalletArgs {
     #[arg(long = "out", value_name = "FILE", default_value = "-")]
     pub output: String,
 
-    /// Bitcoin Core `range` field, comma-separated. Default `0,999`.
-    #[arg(long, default_value = "0,999", value_parser = parse_range)]
-    pub range: (u32, u32),
+    /// Bitcoin Core `range` field, comma-separated. Default: the range of the
+    /// Bitcoin Core file behind `--from-import-json`, else `0,999`.
+    #[arg(long, value_parser = parse_range)]
+    pub range: Option<(u32, u32)>,
 
     /// Bitcoin Core `timestamp` field. `0` (default; rescan from genesis to
     /// discover an existing key's funds), `now`, or unix seconds.
@@ -560,6 +561,9 @@ fn parse_taproot_internal_key_arg(s: &str) -> Result<TaprootInternalKey, String>
 #[derive(Debug, Clone, Copy)]
 pub struct TimestampArgValue(pub TimestampArg);
 
+/// Bitcoin Core's own first range.
+const DEFAULT_RANGE: (u32, u32) = (0, 999);
+
 fn parse_range(s: &str) -> Result<(u32, u32), String> {
     let (a, b) = s.split_once(',').ok_or_else(|| {
         format!("--range expects '<start>,<end>' (comma-separated u32 pair); got {s:?}")
@@ -584,6 +588,41 @@ pub(crate) fn parse_timestamp(s: &str) -> Result<TimestampArgValue, String> {
         }
         Ok(TimestampArgValue(TimestampArg::Unix(n)))
     }
+}
+
+/// The word of `bundle` for a multisig scheme without `--multisig-path-family`: a
+/// key without a typed path is written at the BIP-87 path, which nobody chose. A
+/// key of another depth is refused before this; one of the same depth is not.
+fn warn_path_family_chosen<E: Write>(
+    args: &ExportWalletArgs,
+    template: CliTemplate,
+    n: usize,
+    stderr: &mut E,
+) {
+    if !template.is_multisig() || args.multisig_path_family.is_some() {
+        return;
+    }
+    let typed = |i: usize| {
+        args.slot
+            .iter()
+            .any(|s| usize::from(s.index) == i && s.subkey == crate::slot_input::SlotSubkey::Path)
+    };
+    let chosen: Vec<String> = (0..n)
+        .filter(|i| !typed(*i))
+        .map(|i| format!("@{i}"))
+        .collect();
+    if chosen.is_empty() {
+        return;
+    }
+    let path = MultisigPathFamily::Bip87.default_origin_path(args.network, args.account, 0);
+    let _ = writeln!(
+        stderr,
+        "warning: --multisig-path-family was not given, so {path} (BIP-87) is written as the \
+         path of {}. A signer whose key was made at another path does not find it. Give the \
+         real path with `--slot @N.path=`; if BIP-87 is right, `--multisig-path-family bip87` \
+         says so.",
+        chosen.join(",")
+    );
 }
 
 /// `stderr` is reachable only from the `--from-import-json` path in v0.27.1+
@@ -750,6 +789,10 @@ pub fn run<W: Write, E: Write>(
         crate::timelock_advisory::emit_advisories(&adv, stderr);
         let mainnet = args.network == CliNetwork::Mainnet;
         crate::timelock_advisory::warn_past_dates_descriptor(&d, mainnet, stderr);
+        // `--format coldcard-edge` has its own line for it.
+        if args.format != CliExportFormat::ColdcardEdge {
+            crate::descriptor_builder::allow::warn_internal_key_alone(&d, stderr);
+        }
         d.to_string()
     } else {
         let template = args.template.expect("checked above");
@@ -810,6 +853,7 @@ pub fn run<W: Write, E: Write>(
         )?;
         // SPEC §3 invariant: validator runs on the resolved-slot set.
         validate_watch_only_resolved(&resolved)?;
+        warn_path_family_chosen(args, template, resolved.len(), stderr);
         // A path that lost its marks names another account (ruled 2026-12-25,
         // as in `bundle` and `convert`). A path that a key's own header
         // contradicts stays a warning here (2026-11-29).
@@ -904,6 +948,7 @@ pub fn run<W: Write, E: Write>(
         let parsed = parse_descriptor_lenient(&canonical).map_err(|e| {
             ToolkitError::DescriptorParse(format!("export-wallet script-type derive: {e}"))
         })?;
+        crate::wallet_export::refuse_sh_miniscript(&parsed, args.format)?;
         script_type_from_descriptor(&parsed)?
     };
 
@@ -962,7 +1007,8 @@ pub fn run<W: Write, E: Write>(
         wallet_name_is_non_default: args.wallet_name.is_some() || bip388_policy_name.is_some(),
         wallet_name_user_supplied: args.wallet_name.is_some(),
         taproot_internal_key: args.taproot_internal_key,
-        range: args.range,
+        range: args.range.unwrap_or(DEFAULT_RANGE),
+        core_entry: Default::default(),
         timestamp: args.timestamp.0,
         bitcoin_core_version: args.bitcoin_core_version,
         master_xpub_at_0,
@@ -1011,6 +1057,9 @@ pub fn run<W: Write, E: Write>(
         for line in crate::wallet_export::origin_warnings(&inputs, arm) {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
         }
+    }
+    if let Some(line) = count_not_used(args, &canonical) {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
     if args.format == CliExportFormat::ColdcardEdge {
         for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
@@ -1186,6 +1235,7 @@ fn run_from_import_json<W: Write, E: Write>(
         ))
     })?;
     check_descriptor_paths(&parsed_ms, args.path_exact)?;
+    crate::wallet_export::refuse_sh_miniscript(&parsed_ms, args.format)?;
     let script_type = script_type_from_descriptor(&parsed_ms)?;
 
     // Task 9 (masked older() advisory): fire BEFORE the taproot refuse below,
@@ -1193,6 +1243,8 @@ fn run_from_import_json<W: Write, E: Write>(
     // subsequently refuse a taproot envelope.
     let adv = crate::timelock_advisory::older_advisories_descriptor(&parsed_ms);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    let mainnet = args.network == CliNetwork::Mainnet;
+    crate::timelock_advisory::warn_past_dates_descriptor(&parsed_ms, mainnet, stderr);
 
     // v0.28.7 — Slug 4 Fix-α: refuse taproot envelopes at the single
     // EmitInputs gate. The wallet_import path doesn't surface taproot
@@ -1346,6 +1398,7 @@ fn run_from_import_json<W: Write, E: Write>(
     let fired = export_admission_gate(&canonical_descriptor, &allowed, emission_kind(args.format))?;
     emit_export_allow_notes(&args.allow, &fired, stderr)?;
 
+    let (core_entry, core_range) = envelope.core_entry();
     let inputs = EmitInputs {
         canonical_descriptor: crate::wallet_export::CheckedDescriptor::new(&canonical_descriptor)?,
         resolved_slots: &resolved_slots,
@@ -1365,7 +1418,8 @@ fn run_from_import_json<W: Write, E: Write>(
         // taproot internal-key designation; reject taproot envelopes here
         // (file FOLLOWUP `wallet-import-taproot-internal-key` for v0.28+).
         taproot_internal_key: None,
-        range: args.range,
+        range: args.range.or(core_range).unwrap_or(DEFAULT_RANGE),
+        core_entry: core_entry.unwrap_or_default(),
         timestamp: args.timestamp.0,
         bitcoin_core_version: args.bitcoin_core_version,
         master_xpub_at_0: None,
@@ -1398,7 +1452,69 @@ fn run_from_import_json<W: Write, E: Write>(
     {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
+    if let Some(line) = count_not_used(args, &canonical_descriptor) {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
+    if parsed_ms.has_wildcard() {
+        for line in core_state_not_kept(args, core_entry, core_range) {
+            writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+        }
+    }
     Ok(())
+}
+
+/// A `--count` that a descriptor without `*` leaves unused.
+fn count_not_used(args: &ExportWalletArgs, canonical: &str) -> Option<&'static str> {
+    let one = args.format == CliExportFormat::BitcoinCoreAddresses
+        && args.count > 1
+        && !canonical.contains('*');
+    one.then_some(
+        "note: this descriptor has no *, so it gives one address on each path, whatever --count \
+         says. The list holds it once.",
+    )
+}
+
+/// What a Bitcoin Core file says of its descriptor and the exported file does not.
+fn core_state_not_kept(
+    args: &ExportWalletArgs,
+    entry: Option<crate::wallet_export::CoreEntry>,
+    range: Option<(u32, u32)>,
+) -> Vec<String> {
+    let format = args
+        .format
+        .to_possible_value()
+        .map(|v| v.get_name().to_string())
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    match args.format {
+        CliExportFormat::BitcoinCore => {}
+        CliExportFormat::BitcoinCoreAddresses => {
+            if let Some((first, last)) = range.filter(|(_, last)| *last >= args.count) {
+                out.push(format!(
+                    "note: the Bitcoin Core file watches addresses {first} to {last}; this list stops \
+                     at address {}. Add --count {} to list them all.",
+                    args.count - 1,
+                    u64::from(last) + 1
+                ));
+            }
+        }
+        _ => {
+            if entry.is_some_and(|e| !e.active) {
+                out.push(format!(
+                    "note: the Bitcoin Core file says that this descriptor is not active, so Core \
+                     gives no new addresses from it. A {format} file cannot say that."
+                ));
+            }
+            if let Some((first, last)) = range.filter(|(_, last)| *last > DEFAULT_RANGE.1) {
+                out.push(format!(
+                    "note: the Bitcoin Core file watches addresses {first} to {last}. A {format} file \
+                     cannot say that: another program can miss coins at high addresses until its \
+                     gap limit is raised."
+                ));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1470,6 +1586,7 @@ mod h10_unsorted_multi_refusal_tests {
             wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 999),
+            core_entry: Default::default(),
             timestamp: TimestampArg::Unix(0),
             bitcoin_core_version: 25,
             bsms_form: BsmsForm::FourLine,

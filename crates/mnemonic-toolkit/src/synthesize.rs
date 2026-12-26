@@ -777,6 +777,30 @@ pub(crate) fn synthesize_descriptor_as_read(
     )
 }
 
+/// No new plate of `wallet_export::is_sh_miniscript`, here on the tree of the card.
+fn refuse_sh_miniscript(descriptor: &Descriptor) -> Result<(), ToolkitError> {
+    use md_codec::tag::Tag;
+    use md_codec::tree::Body;
+    let (Tag::Sh, Body::Children(inner)) = (descriptor.tree.tag, &descriptor.tree.body) else {
+        return Ok(());
+    };
+    let read_by_core = match (inner[0].tag, &inner[0].body) {
+        (Tag::Check, Body::Children(key)) => matches!(key[0].tag, Tag::PkK | Tag::PkH),
+        (tag, _) => matches!(
+            tag,
+            Tag::Wsh | Tag::Wpkh | Tag::Multi | Tag::SortedMulti | Tag::PkK | Tag::PkH | Tag::Pkh
+        ),
+    };
+    if read_by_core {
+        return Ok(());
+    }
+    Err(ToolkitError::BadInput(format!(
+        "{}, so no cards are made. For a new wallet use wsh() or sh(wsh()). For one that holds \
+         coins keep its descriptor: `mnemonic export-wallet --format descriptor` writes it.",
+        crate::wallet_export::SH_MINISCRIPT
+    )))
+}
+
 /// What the cards are for: new ones to engrave, the wallet of a file as it reads, or the expected
 /// copy of a backup that exists.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -827,6 +851,9 @@ fn synthesize_descriptor_for(
         )));
     }
     key_slot_check(descriptor)?;
+    if card_use == CardUse::Mint {
+        refuse_sh_miniscript(descriptor)?;
+    }
     // Every road to a card, and to the copy that `verify-bundle` compares with, passes here.
     // `import-wallet` shows what the file says and warns (`master_fingerprint::slot_fault`).
     if card_use != CardUse::Read {

@@ -588,6 +588,20 @@ fn merge_receive_change_pairs(
             continue;
         }
         let merged_desc_with_csum = recompute_descriptor_checksum(&merged_body_no_csum)?;
+        if recv.active != chg.active {
+            let (on, off) = if recv.active {
+                ("receive", "change")
+            } else {
+                ("change", "receive")
+            };
+            writeln!(
+                stderr,
+                "notice: import-wallet: bitcoin-core: of one receive/change pair, the file holds \
+                 the {on} descriptor as active and the {off} descriptor as not active; the pair \
+                 is read as active"
+            )
+            .map_err(ToolkitError::Io)?;
+        }
         merges.push(Merge {
             first_idx: recv.idx.min(chg.idx),
             second_idx: recv.idx.max(chg.idx),
