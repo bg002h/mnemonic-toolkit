@@ -86,6 +86,47 @@ fn slip39_split_of_a_phrase_says_other_wallets_restore_another_wallet() {
     assert!(!stderr.contains("this phrase is right only if"), "{stderr}");
 }
 
+/// The command that the split names, run as it stands, gives the phrase back; a
+/// share holds neither the language nor a sign that the passphrase is wrong.
+#[test]
+fn slip39_split_names_the_command_that_gives_this_phrase_back() {
+    let french = "implorer visage sonnette voyage ve\u{301}loce pourpre volaille tribunal \
+                  implorer visage sonnette voyelle";
+    for (phrase, language, passphrase) in [
+        (ABANDON, None, None),
+        (french, Some("french"), None),
+        (ABANDON, None, Some("TREZOR")),
+        (french, Some("french"), Some("TREZOR")),
+    ] {
+        let from = format!("phrase={phrase}");
+        let mut split = vec!["slip39", "split", "--from", &from];
+        split.extend(["--group-threshold", "1", "--group", "2,2"]);
+        split.extend(language.map(|l| ["--language", l]).iter().flatten());
+        split.extend(passphrase.map(|p| ["--passphrase", p]).iter().flatten());
+        let (shares, stderr, exit) = run(&split);
+        assert_eq!(exit, 0, "{stderr}");
+        let advice = stderr.split("Only `mnemonic slip39 combine` with `");
+        let advice = advice.last().unwrap();
+        let (flags, rest) = advice.split_once('`').unwrap();
+        assert_eq!(
+            rest.starts_with(" and the same `--passphrase` gives this phrase back"),
+            passphrase.is_some(),
+            "{stderr}"
+        );
+        let mut combine = vec!["slip39", "combine"];
+        combine.extend(shares.lines().flat_map(|s| ["--share", s]));
+        combine.extend(flags.split(' '));
+        combine.extend(passphrase.map(|p| ["--passphrase", p]).iter().flatten());
+        let (back, stderr, exit) = run(&combine);
+        assert_eq!((back.trim_end(), exit), (phrase, 0), "{stderr}");
+        let spoken = language.unwrap_or("english");
+        assert!(
+            stderr.contains(&format!("in this language ({spoken}) and with the same")),
+            "{stderr}"
+        );
+    }
+}
+
 #[test]
 fn an_electrum_seed_from_before_2_0_is_refused_by_name() {
     let from = format!("electrum-phrase={OLD_LOOKS_STANDARD}");

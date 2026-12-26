@@ -36,13 +36,16 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `convert --to electrum-phrase` no longer makes a phrase that Electrum opens as such an old seed: check one made by an
   older version in Electrum.
 - **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
-  shares.** They hold the phrase's entropy, not the seed. The shares and the round trip are unchanged.
+  shares.** They hold the phrase's entropy, not the seed. The first names the command that gives the phrase back, with
+  its `--language` and `--passphrase`. The shares and the round trip are unchanged.
 - **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
   (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
 - **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
 - **Fix (secrets): `import-wallet` no longer shows an Electrum seed from before version 2.0** that stands in a name, a
   label or another free text of a wallet file. A BIP-39 phrase was left out there; such a seed, in words or as 32 hex
-  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too.
+  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too, and an Electrum seed
+  of 13 words. The BSMS warning of a wrong first address and the description of a BSMS Round-1 record no longer
+  repeat such a secret or a BIP-39 phrase.
 - **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
   `"active": false` and no `range`.
 - **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there

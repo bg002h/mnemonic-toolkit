@@ -67,7 +67,8 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, shown_text,
+        unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -2972,7 +2973,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 out.push(Round1Verification {
                     index: i,
                     signer_pubkey: pk_hex,
-                    description: record.description.clone(),
+                    description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
                     status: Round1VerificationStatus::Verified,
                 });
@@ -3004,7 +3005,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 out.push(Round1Verification {
                     index: i,
                     signer_pubkey: pk_for_err,
-                    description: record.description.clone(),
+                    description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
                     status: Round1VerificationStatus::Failed { reason },
                 });

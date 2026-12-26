@@ -390,7 +390,7 @@ fn reads_as_secret(text: &str) -> bool {
     });
     old_seed
         || words.len() >= 20
-        || [12, 15, 18, 21, 24].iter().any(|&n| {
+        || [12, 13, 15, 18, 21, 24].iter().any(|&n| {
             words
                 .windows(n)
                 .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
@@ -406,7 +406,7 @@ fn hex_digits_stand_alone(text: &str, n: usize) -> bool {
             let groups: Vec<&str> = part
                 .split(between_groups)
                 .filter(|g| !g.is_empty())
-                .map(|g| g.strip_prefix("0x").unwrap_or(g))
+                .map(|g| g.strip_prefix("0x").or(g.strip_prefix("0X")).unwrap_or(g))
                 .collect();
             (0..groups.len()).any(|first| {
                 let mut digits = 0;
