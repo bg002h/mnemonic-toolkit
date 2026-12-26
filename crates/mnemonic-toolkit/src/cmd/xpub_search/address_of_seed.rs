@@ -387,7 +387,29 @@ fn network_name(n: CliNetwork) -> String {
         .unwrap_or_else(|| "mainnet".into())
 }
 
-pub(crate) fn private_key_re() -> &'static Regex {
+/// Whether `text` holds a private key (an extended one or a WIF).
+pub(crate) fn holds_private_key(text: &str) -> bool {
+    found_outside_public_keys(private_key_re(), text)
+}
+
+/// Whether `re` finds something in `text` that is not a part of an extended
+/// PUBLIC key: 58 letters make `uprv` and the like by chance, about once in
+/// some thousand wallets.
+pub(crate) fn found_outside_public_keys(re: &Regex, text: &str) -> bool {
+    let base58 = |c: &char| c.is_ascii_alphanumeric() && !"0OIl".contains(*c);
+    re.find_iter(text).any(|m| {
+        let before = text[..m.start()].chars().rev().take_while(base58).count();
+        let word: String = text[m.start() - before..]
+            .chars()
+            .take_while(base58)
+            .collect();
+        crate::slip0132::normalize_xpub_prefix(&word)
+            .ok()
+            .is_none_or(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_err())
+    })
+}
+
+fn private_key_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r"[a-zA-Z]prv[1-9A-HJ-NP-Za-km-z]{20,}|(^|[^1-9A-HJ-NP-Za-km-z])[5KLc9][1-9A-HJ-NP-Za-km-z]{50,51}([^1-9A-HJ-NP-Za-km-z]|$)")
@@ -396,7 +418,7 @@ pub(crate) fn private_key_re() -> &'static Regex {
 }
 
 fn refuse_private(flag: &str, value: &str) -> Result<(), ToolkitError> {
-    if private_key_re().is_match(value) {
+    if holds_private_key(value) {
         return Err(refuse(format!(
             "{flag} holds private-key material (an xprv/tprv-style key or WIF); only public keys \
              are accepted here (the value is not repeated)"

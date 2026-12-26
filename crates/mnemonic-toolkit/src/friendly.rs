@@ -503,7 +503,10 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
             "md1 chunk-set-id mismatch: expected 0x{:x}, derived 0x{:x}",
             expected, derived,
         ),
-        E::VarintOverflow { value } => format!("md1 varint overflow: {}", value),
+        E::VarintOverflow { value } => format!(
+            "md1 varint overflow: {value} (a step of a key path, such as the account, must be \
+             below 536870912 to stand on an md1 card)"
+        ),
         E::MissingExplicitOrigin { idx } => format!("md1 missing explicit origin for @{}", idx),
         // md-codec 0.42.0 (partial-decode P0.3): a use-site override resolving to
         // an empty origin — malformed wire the reference encoder never emits.

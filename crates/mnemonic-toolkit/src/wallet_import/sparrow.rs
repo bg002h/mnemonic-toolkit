@@ -959,8 +959,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
 }
 
 fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
-    let secret = crate::cmd::xpub_search::address_of_seed::private_key_re();
-    if secret.is_match(script) || secret.is_match(sorted) {
+    use crate::cmd::xpub_search::address_of_seed::holds_private_key;
+    if holds_private_key(script) || holds_private_key(sorted) {
         let hidden = "<script contains a private key; not shown>".to_string();
         (hidden.clone(), hidden)
     } else {

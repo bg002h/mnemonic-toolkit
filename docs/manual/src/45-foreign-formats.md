@@ -194,7 +194,10 @@ Bitcoin Core's `listdescriptors` RPC emits a JSON envelope
 describing the descriptors registered in the active wallet. The
 toolkit reads that envelope, a JSON object. It also reads the array that
 `importdescriptors` takes, which `export-wallet --format bitcoin-core`
-writes. Another array is refused (exit 2).
+writes. Another array is refused (exit 2). A taproot wallet with script leaves
+(`tr-multi-a`, `tr-sortedmulti-a`) is not read from either: Core writes its
+two chains apart, and the two are not joined. Export it with
+`--format descriptor` and import that.
 
 ### Accepted shape
 

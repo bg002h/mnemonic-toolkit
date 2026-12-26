@@ -215,6 +215,7 @@ mod cli_path_purpose_mark;
 mod cli_placeholder_order_binding;
 mod cli_positional_hrp_autodetect;
 mod cli_printed_text_drift;
+mod cli_random_wallets_against_core;
 mod cli_read_back_own_output;
 mod cli_repair;
 mod cli_repair_dead_card_strict;

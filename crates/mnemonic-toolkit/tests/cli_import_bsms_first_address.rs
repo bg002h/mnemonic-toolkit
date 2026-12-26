@@ -31,7 +31,7 @@ fn address(signers: [usize; 2], chain: u32) -> String {
     let text = descriptor(signers, &format!("{chain}/*"));
     Descriptor::<DescriptorPublicKey>::from_str(&text)
         .unwrap()
-        .at_derivation_index(0)
+        .derive_at_index(0)
         .unwrap()
         .address(bitcoin::Network::Bitcoin)
         .unwrap()

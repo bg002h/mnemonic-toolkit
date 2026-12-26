@@ -132,8 +132,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
 - **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: that spend path
   waits for nothing.
-- **`import-wallet` reads every file that `export-wallet` writes for the same program**: also the `importdescriptors`
-  array of `--format bitcoin-core`, and the multisig text of `--format jade`.
+- **`import-wallet` reads two more files that `export-wallet` writes**: the `importdescriptors` array of
+  `--format bitcoin-core`, and the multisig text of `--format jade`. A taproot wallet with script leaves is still not
+  read from a Bitcoin Core file: use `--format descriptor` for it.
+- **Fix: a public key whose text holds `uprv`, `xprv` or the like by chance is no longer refused as a private key** by
+  `import-wallet` and `xpub-search address-of-seed`. A private key is refused as before.
+- The refusal of an account of 536870912 or more by an `md1` card says so.
 - `restore --md1 -` reads the card from stdin.
 - `inspect` and `repair` read an `ms1` from stdin in every written form: in groups, with hyphens, on several lines.
   `silent-payment --secret` takes a grouped `ms1` too.

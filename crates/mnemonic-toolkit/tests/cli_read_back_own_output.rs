@@ -707,3 +707,51 @@ fn restore_reads_the_card_from_stdin() {
         }
     }
 }
+
+/// The base58 text of a public key can hold `uprv` and the like by chance. Such
+/// a key is no private key; a private one is still refused, wherever it stands.
+#[test]
+fn a_public_key_with_prv_in_its_text_is_no_private_key() {
+    // m/48h/1h/2714h/2h of the published phrase "abandon ... about".
+    const KEY: &str = "tpubDERQYtN8Cd6FGTT2hsS3FzHFDexxvfMbtvKkKR2ky2PyvR6WdmksCTP6WWGL6WWKBuprvTHPttTEeifbKqLjQScegALDmrpnPrd2S4AcavT";
+    let ours = "--slot @0.fingerprint=73c5da0a --slot @0.path=m/48h/1h/2714h/2h --slot";
+    let other = "--network signet --path m/48h/1h/2714h/2h --to xpub --from phrase=-";
+    let other: Vec<&str> = "convert".split(' ').chain(other.split(' ')).collect();
+    let other = run(&other, SEED_A).1;
+    let other = format!("@1.xpub={}", other.trim().trim_start_matches("xpub: "));
+    let mut args: Vec<&str> =
+        "export-wallet --network signet --scheme wsh-sortedmulti --threshold 2"
+            .split(' ')
+            .chain(ours.split(' '))
+            .collect();
+    let slot = format!("@0.xpub={KEY}");
+    args.extend([
+        &slot,
+        "--slot",
+        &other,
+        "--slot",
+        "@1.path=m/48h/1h/2714h/2h",
+    ]);
+    args.extend(["--slot", "@1.fingerprint=b8688df1"]);
+    for format in ["bitcoin-core", "coldcard-multisig", "sparrow", "descriptor"] {
+        let (code, file, err) = run(&[&args[..], &["--format", format]].concat(), "");
+        assert_eq!(code, 0, "{format}: {err}");
+        let import = ["import-wallet", "--network", "signet", "--blob", "-"];
+        let import = [&import[..], &["--format", format]].concat();
+        let (code, _, err) = run(&import, &file);
+        assert_eq!(code, 0, "{format}: {err}");
+        assert!(!err.contains("private key"), "{format}: {err}");
+        // The published test vector 1 of BIP-32, in the place of the public key.
+        const PRIVATE: &str = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+        for text in [PRIVATE.to_string(), format!("{KEY}{PRIVATE}")] {
+            let (code, out, err) = run(&import, &file.replace(KEY, &text));
+            assert_eq!((code, out.as_str()), (2, ""), "{format}: {err}");
+            assert!(!err.contains(&PRIVATE[..12]), "{format}: {err}");
+        }
+    }
+    let search = "xpub-search address-of-seed --network signet --from phrase=-";
+    let target = "--target-address tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+    let search = format!("{search} {target} --cosigner {KEY}");
+    let (_, _, err) = run(&search.split(' ').collect::<Vec<_>>(), SEED_A);
+    assert!(!err.contains("private-key material"), "{err}");
+}

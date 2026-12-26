@@ -395,7 +395,7 @@ pub(crate) fn show_strings(value: &mut Value) {
 fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     use zeroize::Zeroizing;
-    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
+    if crate::cmd::xpub_search::address_of_seed::holds_private_key(text) {
         return true;
     }
     // The text may be a secret: every working copy of it is wiped.

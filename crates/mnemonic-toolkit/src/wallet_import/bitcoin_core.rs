@@ -742,7 +742,8 @@ fn parse_entry(
         Some((body, _csum)) => body,
         None => desc_with_csum,
     };
-    if xprv_prefix_regex().is_match(body_for_xprv_check) {
+    use crate::cmd::xpub_search::address_of_seed::found_outside_public_keys;
+    if found_outside_public_keys(xprv_prefix_regex(), body_for_xprv_check) {
         return Err(ToolkitError::ImportWalletXprvForbidden);
     }
 

@@ -246,7 +246,7 @@ pub(super) fn parse_text(
             continue;
         }
         // Before any refusal below can repeat the line.
-        if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(trimmed) {
+        if crate::cmd::xpub_search::address_of_seed::holds_private_key(trimmed) {
             return Err(ToolkitError::ImportWalletParse(format!(
                 "import-wallet: coldcard-multisig: parse error: line {line_no} holds a private key \
                  (it is not repeated here); a setup file holds public keys only"
