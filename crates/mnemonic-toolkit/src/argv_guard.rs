@@ -568,7 +568,7 @@ pub fn inspect(argv: &[String]) -> Verdict {
 
 /// E6: the private channel for an unquoted phrase. `bundle` and
 /// `import-wallet` read a phrase through `--slot @N.phrase=`, not `--from`.
-fn window_channel(argv: &[String]) -> String {
+pub(crate) fn window_channel(argv: &[String]) -> String {
     let v = verb_words(argv);
     match v.as_str() {
         "bundle" | "import-wallet" => channel_for("--slot", Some(&v), None, argv),
@@ -581,7 +581,7 @@ fn window_channel(argv: &[String]) -> String {
 const PASSPHRASE_CLASS: [&str; 3] = ["--passphrase", "--bip38-passphrase", "--decrypt-password"];
 
 /// The shortest run of single-word argv tokens read as an unquoted phrase.
-const PHRASE_RUN: usize = 12;
+pub(crate) const PHRASE_RUN: usize = 12;
 
 /// E6: the first run (lowest start) of [`PHRASE_RUN`] or more consecutive
 /// tokens after argv[0] that are each a word of ONE shipped BIP-39 list,
@@ -879,7 +879,15 @@ pub fn refusal_message(findings: &[Finding]) -> String {
     }
     s.push('\n');
     s.push_str("      ");
+    s.push_str(crate::argv_shape::SEEN);
+    s.push_str("\n      ");
+    if crate::argv_shape::line_broken() {
+        s.push_str(crate::argv_shape::LINE_BREAK);
+        s.push_str("\n      ");
+    }
     s.push_str(&mnemonic_io_lib::remedy::history_purge_block("mnemonic"));
+    s.push_str("\n      ");
+    s.push_str(&crate::argv_shape::look_after("mnemonic"));
     s.push_str(&format!(
         "\n      If argv is safe where you are -- a single-user air-gapped box, \
          an amnesic Tails session -- `{OVERRIDE_FLAG}` proceeds. It is greppable, \

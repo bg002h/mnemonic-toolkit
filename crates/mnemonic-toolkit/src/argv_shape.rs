@@ -17,6 +17,10 @@
 //!   it may be ([`elided_hint`]).
 //! - An `ms1` string (ms-codec's streaming `looks_like_ms1`, copied here as
 //!   [`looks_like_ms1`] until T0 brings ms-codec 0.10.2) is secret (item 4).
+//! - A value that HOLDS an ms1 string ([`holds_ms1`]: several in one argument, a
+//!   string among other text) or a BIP-39 phrase ([`holds_phrase`]) is warned
+//!   about like one. Only a value that IS a string is substituted and read as
+//!   one, so what each verb accepts and refuses does not change.
 //! - On the four verbs that route positionals by HRP, an `mt1` prefix is bearer
 //!   at ANY length (item 8): their positionals are cards, and no card begins
 //!   `mt`.
@@ -30,6 +34,7 @@
 //! without parsing: it walks argv once against `Cli::command()`'s metadata
 //! (§2.1 "Finding positionals before clap").
 
+use crate::argv_guard;
 use clap::Command;
 use mt_cli::argv::{argv_carrier, split_flag_value, Carrier};
 use std::io::Write;
@@ -267,6 +272,148 @@ pub(crate) fn looks_like_ms1(raw: &str) -> bool {
     n >= MIN_MS1_LEN
 }
 
+/// Does `raw` hold an ms1 string anywhere: alone, several in one argument joined
+/// by anything, or among other text? ms-cli's `argv_guard::holds_ms1`
+/// (mnemonic-secret `def8e470`): `ms1`, then bech32 only, 48 or more in all,
+/// with whitespace, `-` and `,` dropped and in either case. It streams and
+/// copies nothing: the argument is secret.
+pub(crate) fn holds_ms1(raw: &str) -> bool {
+    const DATA: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    // The two characters before this one, and the length of the run an `ms1`
+    // opened (0: none).
+    let (mut back2, mut back1, mut run) = ('\0', '\0', 0usize);
+    for c in raw
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-' && *c != ',')
+    {
+        let c = c.to_ascii_lowercase();
+        if (back2, back1, c) == ('m', 's', '1') {
+            run = 3;
+        } else if run > 0 {
+            run = if DATA.contains(c) { run + 1 } else { 0 };
+        }
+        if run >= 48 {
+            return true;
+        }
+        (back2, back1) = (back1, c);
+    }
+    false
+}
+
+/// The words of `raw` as a typed phrase is read.
+fn phrase_pieces(raw: &str) -> impl Iterator<Item = &str> {
+    raw.split(|c: char| {
+        c.is_whitespace() || matches!(c, ',' | ';' | ':' | '=' | '-' | '_' | '.' | '/')
+    })
+    .map(|w| w.trim_matches(edge_punctuation))
+    .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// NFKD and lowercased, as the lists are.
+fn folded(w: &str) -> Zeroizing<String> {
+    use unicode_normalization::UnicodeNormalization;
+    let w: Zeroizing<String> = Zeroizing::new(w.nfkd().collect());
+    Zeroizing::new(w.to_lowercase())
+}
+
+/// What an argument adds to a run that crosses arguments, and whether it breaks
+/// the run first: a flag does, and only the value after its `=` counts.
+fn run_piece(arg: &str) -> (bool, &str) {
+    if arg.starts_with('-') {
+        (true, arg.split_once('=').map_or("", |(_, v)| v))
+    } else {
+        (false, arg)
+    }
+}
+
+/// The first and last position of an ms1 string typed unquoted, in groups.
+fn ms1_run(argv: &[String]) -> Option<(usize, usize)> {
+    const DATA: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let separator = |c: char| c.is_whitespace() || c == '-' || c == ',';
+    let (mut back2, mut back1) = (('\0', 0), ('\0', 0));
+    let (mut run, mut start) = (0usize, 0usize);
+    for (i, arg) in argv.iter().enumerate().skip(1) {
+        let (breaks, text) = run_piece(arg);
+        if breaks {
+            (back2, back1, run) = (('\0', 0), ('\0', 0), 0);
+        }
+        for c in text.chars().filter(|&c| !separator(c)) {
+            let c = c.to_ascii_lowercase();
+            if (back2.0, back1.0, c) == ('m', 's', '1') {
+                (run, start) = (3, back2.1);
+            } else if run > 0 {
+                run = if DATA.contains(c) { run + 1 } else { 0 };
+            }
+            if run >= 48 {
+                // The groups that follow belong to the same string.
+                let more = argv[i + 1..].iter().take_while(|a| {
+                    !a.starts_with('-')
+                        && a.chars()
+                            .all(|c| separator(c) || DATA.contains(c.to_ascii_lowercase()))
+                });
+                return Some((start, i + more.count()));
+            }
+            (back2, back1) = (back1, (c, i));
+        }
+    }
+    None
+}
+
+/// The first and last position of a phrase typed unquoted, from position `from`
+/// on. The positions in `judged` (the flag-keyed guard's) break the run.
+fn phrase_run(argv: &[String], from: usize, judged: &[usize]) -> Option<(usize, usize)> {
+    bip39::Language::ALL.iter().find_map(|lang| {
+        let (mut run, mut start, mut end) = (0usize, 0usize, 0usize);
+        for (i, arg) in argv.iter().enumerate().skip(from) {
+            let (breaks, text) = run_piece(arg);
+            if breaks || judged.contains(&i) {
+                if run >= argv_guard::PHRASE_RUN {
+                    break;
+                }
+                run = 0;
+                if judged.contains(&i) {
+                    continue;
+                }
+            }
+            for word in phrase_pieces(text) {
+                if lang.find_word(&folded(word)).is_some() {
+                    if run == 0 {
+                        start = i;
+                    }
+                    (run, end) = (run + 1, i);
+                } else if run >= argv_guard::PHRASE_RUN {
+                    return Some((start, end));
+                } else {
+                    run = 0;
+                }
+            }
+        }
+        (run >= argv_guard::PHRASE_RUN).then_some((start, end))
+    })
+}
+
+/// Does one argument hold a BIP-39 phrase: [`argv_guard::PHRASE_RUN`] or more
+/// words of one shipped list in a row, anywhere in it? Words are split at
+/// whitespace and `, ; : = - _ . /`, trimmed of punctuation, NFKD and lowercased;
+/// a plain number (a numbered list) does not end the run.
+pub(crate) fn holds_phrase(raw: &str) -> bool {
+    if phrase_pieces(raw).count() < argv_guard::PHRASE_RUN {
+        return false;
+    }
+    let words: Vec<Zeroizing<String>> = phrase_pieces(raw).map(folded).collect();
+    bip39::Language::ALL.iter().any(|lang| {
+        let mut run = 0;
+        words.iter().any(|w| {
+            run = if lang.find_word(w).is_some() {
+                run + 1
+            } else {
+                0
+            };
+            run >= argv_guard::PHRASE_RUN
+        })
+    })
+}
+
 /// What `argv_carrier` names in the token, and the part it named: the token
 /// itself (its `--flag=value` / `name=value` value, as `argv_carrier` splits
 /// it), else the first `=`-split part it names (§3.2 "Which tokens": a table
@@ -397,14 +544,54 @@ pub(crate) fn process_purge_surface() -> String {
     }
 }
 
+/// The sentence approved for ms, with this tool's name: `PR_SET_DUMPABLE` does
+/// not hide `/proc/PID/cmdline`.
+pub(crate) const SEEN: &str = "While a command runs, every user of this machine can read its arguments \
+(`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to \
+its history. If other people have accounts here, treat the secret as seen.";
+
+/// What follows the purge steps: the person looks whether the entry is gone.
+pub(crate) fn look_after(surface: &str) -> String {
+    let mut s =
+        "Then look at your history and see that the entry is gone; do not type the secret to \
+search for it."
+            .to_string();
+    if surface != "mnemonic" {
+        s.push_str(
+            " If it is still there, run the steps again with `\\bmnemonic\\b` as the pattern: that \
+removes every line that names `mnemonic`.",
+        );
+    }
+    s
+}
+
+/// The extra purge line for an argument with a line break (ms's words): the
+/// shared `sed` recipes remove only one line of such a history entry.
+pub(crate) const LINE_BREAK: &str = "A line break was typed inside an argument of that command: bash and zsh keep such an \
+entry on more than one history line, and the `sed` in the purge steps removes only the line that names the \
+command. In those steps, in place of the `sed`, open the file \"$HISTFILE\" in an editor, delete every line \
+of that entry, and save.";
+
+/// Whether an argument of this call holds a line break.
+pub(crate) fn line_broken() -> bool {
+    std::env::args_os()
+        .skip(1)
+        .any(|a| a.to_string_lossy().contains('\n'))
+}
+
 /// The history-purge block, indented, naming `surface`.
 pub(crate) fn purge_block(surface: &str) -> String {
     let mut s = String::new();
+    s.push_str(&format!("  {SEEN}\n"));
+    if line_broken() {
+        s.push_str(&format!("  {LINE_BREAK}\n"));
+    }
     for l in mnemonic_io_lib::remedy::history_purge_block(surface).lines() {
         s.push_str("  ");
         s.push_str(l);
         s.push('\n');
     }
+    s.push_str(&format!("  {}\n", look_after(surface)));
     s
 }
 
@@ -588,8 +775,10 @@ enum HitKind {
     Transaction,
     /// `argv_carrier` says `ElidedMt1` on a call with `--mt1`.
     ElidedWithMt1,
-    /// ms1-shaped.
+    /// Holds an ms1 string ([`holds_ms1`]).
     Ms1,
+    /// Holds a BIP-39 phrase ([`holds_phrase`]) and no ms1 string.
+    Phrase,
     /// An `mt1` prefix on an HRP-routing verb (item 8), shorter than `Mt1`.
     Mt1Prefix,
 }
@@ -604,11 +793,15 @@ enum WarnKind {
     Mt1,
     Transaction,
     Ms1,
+    Phrase,
 }
 
 /// One warning, ready to print once the call's reader is known.
 struct Warning {
     position: usize,
+    /// The last position, of a secret typed unquoted over several arguments;
+    /// otherwise `position`.
+    end: usize,
     length: usize,
     kind: WarnKind,
     /// The token is handed to the reader of its kind.
@@ -622,6 +815,8 @@ struct Pending {
     /// The verb's own subcommand word, as typed (`ms-shares combine`).
     sub: Option<String>,
     surface: String,
+    /// The channel line for a warned phrase.
+    phrase_channel: String,
 }
 
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
@@ -689,16 +884,20 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
             WarnKind::Mt1 => (bearer, "mt1 input"),
             WarnKind::Transaction if taken => (bearer, "mt1 input"),
             WarnKind::Transaction => (bearer, "a transaction or PSBT"),
+            WarnKind::Phrase => ("a secret (a BIP-39 phrase)", "phrase input"),
         };
         let ending = if taken {
             format!("It was taken as {reader}.")
         } else {
             format!("It was not taken as {reader}; the channel below names what reads it.")
         };
+        let subject = if w.end > w.position {
+            format!("arguments {} through {} look", w.position, w.end)
+        } else {
+            format!("argument {} ({}) looks", w.position, chars(w.length))
+        };
         s.push_str(&format!(
-            "warning: argument {} ({}) looks like {what}; it is now in your shell history. {ending}\n",
-            w.position,
-            chars(w.length)
+            "warning: {subject} like {what}; it is now in your shell history. {ending}\n"
         ));
         lines.push(match w.kind {
             WarnKind::Mt1 => "mnemonic repair --mt1 < FILE   (or --mt1 --in FILE)".to_string(),
@@ -708,6 +907,7 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
                 p.surface
             ),
             WarnKind::Ms1 => ms1_channel(p.verb.as_deref(), p.sub.as_deref()),
+            WarnKind::Phrase => p.phrase_channel.clone(),
         });
     }
     lines.sort_unstable();
@@ -792,13 +992,21 @@ fn reads_ms1(verb: Option<&str>, role: &Role) -> bool {
 
 /// Run the layer over the raw argv. `flag_values` are the positions the
 /// flag-keyed guard judged SECRET (`argv_guard::value_positions`): they keep
-/// that guard's verdict and are not judged again. Every other token after
+/// that guard's verdict and are not judged again, except that one holding an
+/// ms1 string under the override (`admitted`) is warned about as a single
+/// string is. Every other token after
 /// `argv[0]` is judged (§3.2 "Which tokens"): positionals, flag values (a
 /// table value that guard judged public included), `--flag=value` tokens, and
 /// dash-led tokens that name no flag, which `argv_carrier` reads without
 /// their dashes. Nothing is refused: a hit is warned about (item 2, item 4),
 /// the warning held until the call's reader is known (`flush_warnings`).
-pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) -> Intake {
+pub(crate) fn inspect(
+    argv: &[String],
+    root: &Command,
+    flag_values: &[usize],
+    admitted: bool,
+    refused: bool,
+) -> Intake {
     let scan = scan(argv, root);
     let verb = scan.verb.clone();
     let verb_s = verb.as_deref();
@@ -821,6 +1029,12 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
     for (i, arg) in argv.iter().enumerate().skip(1) {
         let t = arg.as_str();
         if flag_values.contains(&i) {
+            if admitted && holds_ms1(t) {
+                hits.push(Hit {
+                    position: i,
+                    kind: HitKind::Ms1,
+                });
+            }
             continue;
         }
         let judged = !matches!(
@@ -871,7 +1085,7 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
                 continue;
             }
         }
-        if ms1_shaped(t) {
+        if holds_ms1(t) {
             hits.push(Hit {
                 position: i,
                 kind: HitKind::Ms1,
@@ -882,6 +1096,12 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
             hits.push(Hit {
                 position: i,
                 kind: HitKind::Mt1Prefix,
+            });
+        } else if verb_s != Some("word-card") && holds_phrase(t) {
+            // Word-Card words are BIP-39 words that carry public material.
+            hits.push(Hit {
+                position: i,
+                kind: HitKind::Phrase,
             });
         }
     }
@@ -940,9 +1160,16 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
                 (WarnKind::Mt1, is_repair && in_call(h.position))
             }
             HitKind::Transaction => (WarnKind::Transaction, false),
+            HitKind::Phrase => (WarnKind::Phrase, false),
             HitKind::Ms1 => {
-                let taken = !mt1_call && reads_ms1(verb_s, role);
-                if taken && routing && *role == Role::Positional {
+                // A guard-judged value is read as ms1 only where it is given
+                // as ms1: `--ms1`, `--share`, or an `ms1=` key.
+                let as_ms1 = !flag_values.contains(&h.position)
+                    || matches!(role, Role::Value { id } if id == "ms1" || id == "share")
+                    || matches!(role, Role::Flag { id: Some(id), inline: true } if id == "ms1" || id == "share")
+                    || t.contains("ms1=");
+                let taken = !mt1_call && as_ms1 && reads_ms1(verb_s, role);
+                if taken && routing && *role == Role::Positional && ms1_shaped(t) {
                     admitted_ms1.push((h.position, Zeroizing::new(t.clone())));
                     clap_argv[h.position] = format!("{PLACEHOLDER}{}", h.position);
                 }
@@ -958,6 +1185,7 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
         }
         warnings.push(Warning {
             position: h.position,
+            end: h.position,
             length: if matches!(role, Role::Flag { id: Some(id), inline: true } if id == "input") {
                 t.split_once('=')
                     .map_or(t.as_str(), |(_, value)| value)
@@ -970,11 +1198,35 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
             taken,
         });
     }
+    // Nothing in one argument: a secret typed unquoted is spread over
+    // neighbours. A refused call keeps the guard's own message.
+    if hits.is_empty() && !refused {
+        // The verb may be a word of a list (`address`): the run starts after it.
+        let from = if verb.is_some() { 2 } else { 1 };
+        let run = ms1_run(argv).map(|r| (r, WarnKind::Ms1)).or_else(|| {
+            (verb_s != Some("word-card"))
+                .then(|| phrase_run(argv, from, flag_values))
+                .flatten()
+                .map(|r| (r, WarnKind::Phrase))
+        });
+        if let Some(((position, end), kind)) = run {
+            if end > position {
+                warnings.push(Warning {
+                    position,
+                    end,
+                    length: 0,
+                    kind,
+                    taken: false,
+                });
+            }
+        }
+    }
     // §3.3: a warned `mt1` group followed by a positional that reads as no
     // card (no md1, mk1, ms1 or mt1 prefix) may be a continuation group.
-    let warned_mt1_positional = hits
-        .iter()
-        .any(|h| h.kind != HitKind::Ms1 && scan.roles[h.position] == Role::Positional);
+    let warned_mt1_positional = hits.iter().any(|h| {
+        !matches!(h.kind, HitKind::Ms1 | HitKind::Phrase)
+            && scan.roles[h.position] == Role::Positional
+    });
     let continuation = scan.positionals().into_iter().any(|i| {
         let t = argv[i].as_str();
         t != "-"
@@ -1012,6 +1264,7 @@ pub(crate) fn inspect(argv: &[String], root: &Command, flag_values: &[usize]) ->
             verb: verb.clone(),
             sub,
             surface,
+            phrase_channel: argv_guard::window_channel(argv),
         });
     }
 
