@@ -796,7 +796,8 @@ fn refuse_sh_miniscript(descriptor: &Descriptor) -> Result<(), ToolkitError> {
     }
     Err(ToolkitError::BadInput(format!(
         "{}, so no cards are made. For a new wallet use wsh() or sh(wsh()). For one that holds \
-         coins keep its descriptor: `mnemonic export-wallet --format descriptor` writes it.",
+         coins keep its descriptor: `mnemonic export-wallet --format descriptor --descriptor \
+         'DESCRIPTOR' --network NETWORK` writes it.",
         crate::wallet_export::SH_MINISCRIPT
     )))
 }

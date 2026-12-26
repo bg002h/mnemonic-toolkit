@@ -276,3 +276,29 @@ fn no_new_plate_and_no_wallet_file_of_a_miniscript_in_sh() {
         assert!(!import(&descriptor).1.contains(WHY));
     }
 }
+
+/// The way out that the refusal of `bundle` prints runs as printed, with its two words filled.
+#[test]
+fn the_printed_line_for_a_miniscript_in_sh_runs() {
+    let descriptor = format!("sh(and_v(v:pk([73c5da0a/48'/1'/0'/2']{A}/<0;1>/*),older(12)))");
+    let (code, out, err) = run(
+        &["bundle", "--network", "signet", "--descriptor", &descriptor],
+        "",
+    );
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    let (_, line) = err
+        .split_once("keep its descriptor: `mnemonic ")
+        .expect("no command printed");
+    let (line, _) = line.split_once('`').unwrap();
+    let args: Vec<&str> = line
+        .split_whitespace()
+        .map(|word| match word.trim_matches('\'') {
+            "DESCRIPTOR" => descriptor.as_str(),
+            "NETWORK" => "signet",
+            word => word,
+        })
+        .collect();
+    let (code, out, err) = run(&args, "");
+    assert_eq!(code, 0, "{line}: {err}");
+    assert_eq!(out.trim().split('#').next(), Some(descriptor.as_str()));
+}
