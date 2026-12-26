@@ -451,7 +451,7 @@ fn refusal_row_17_from_variant_not_phrase_or_entropy() {
     assert_eq!(exit, 64, "exit; stderr={stderr:?}");
     assert!(
         stderr.contains(
-            "slip39 split: --from only accepts phrase=<value-or-> or entropy=<hex-or->; got xprv="
+            "slip39 split: --from only accepts phrase=, entropy=, ms1= or seedqr= (`-` reads the value from stdin, `@env:VAR` from a variable); got xprv="
         ),
         "expected row 17 stem with 'got xprv='; got: {stderr}"
     );

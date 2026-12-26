@@ -236,7 +236,7 @@ fn a_flag_that_the_schema_disables_is_refused_by_the_parser() {
     let card = |kind: &str| {
         let strings = cards[kind].to_string();
         let words = strings.split('"').filter(|w| w.starts_with(kind));
-        words.map(|w| format!(" --{kind} {w}")).collect::<String>()
+        words.fold(String::new(), |all, w| all + " --" + kind + " " + w)
     };
     let json = json.to_str().unwrap();
     let bundle_wpkh = format!("{bundle} --descriptor {descriptor}");

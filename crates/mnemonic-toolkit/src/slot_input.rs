@@ -954,18 +954,13 @@ mod tests {
     }
 
     #[test]
-    fn validate_entropy_plus_path_still_rejected_v0_19_0() {
-        // The v0.19.0 exemption applies to Phrase only, not Entropy. Users
-        // wanting entropy + custom path must convert entropy → phrase first.
-        let e = validate_slot_set(&[
+    fn validate_entropy_plus_path_is_taken() {
+        // As a phrase with its path: ruled 2026-12-25 (until then refused).
+        validate_slot_set(&[
             slot(0, SlotSubkey::Entropy, "0102030405060708090a0b0c0d0e0f10"),
             slot(0, SlotSubkey::Path, "48'/0'/0'/2'"),
         ])
-        .unwrap_err();
-        match e {
-            ToolkitError::SlotInputViolation { kind, .. } => assert_eq!(kind, "conflict"),
-            other => panic!("unexpected variant {other:?}"),
-        }
+        .unwrap();
     }
 
     // ---- cycle-14 (L22): SlotInput.value is SecretString (Zeroizing<String>

@@ -38,6 +38,7 @@ fn run(args: &[&str], env: &[(String, String)], redirect: &str) -> Out {
 }
 
 /// Every verb with `--json-out`, up to the path, with its environment.
+#[allow(clippy::type_complexity)]
 fn verbs() -> Vec<(Vec<&'static str>, Vec<(String, String)>)> {
     let env = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
         let own = pairs.iter();
