@@ -1155,6 +1155,15 @@ pub(crate) fn canonicalize_specter(blob: &[u8]) -> Result<String, ToolkitError> 
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_private_key_beside_a_public_one_is_not_shown() {
+        for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
+            if !key.is_empty() && text.contains([' ', ',']) {
+                assert!(!shown_text(&text).contains(key), "{text}");
+            }
+        }
+    }
+
     // Canonical xpubs reused from the rest of the test suite. Kept inline
     // (no fixture lookups) for unit-test simplicity.
     const FP_A: &str = "b8688df1";

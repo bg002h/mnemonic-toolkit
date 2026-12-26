@@ -755,3 +755,67 @@ fn a_public_key_with_prv_in_its_text_is_no_private_key() {
     let (_, _, err) = run(&search.split(' ').collect::<Vec<_>>(), SEED_A);
     assert!(!err.contains("private-key material"), "{err}");
 }
+
+/// A private key that stands beside a public one is refused by name, and not
+/// repeated, by every reader that looks for one.
+#[test]
+fn a_private_key_beside_a_public_one_is_refused_and_not_repeated() {
+    // BIP-32 test vector 1, and the private key 1 as a WIF of both networks.
+    const PUBLIC: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+    const PRIVATE: [&str; 4] = [
+        "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn",
+        "5HpHagT65TZzG1PH3CSu63k8DbpvD8s5ip4nEB3kEsreAnchuDf",
+        "cMahea7zqjxrtgAbB7LSGbcQUr1uX1ojuat9jZodMN87JcbXMTcA",
+        "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("d.txt");
+    let path = path.to_str().unwrap();
+    let mut wrong = Vec::new();
+    for key in PRIVATE {
+        for text in [
+            format!("{PUBLIC} {key}"),
+            format!("{PUBLIC},{key}"),
+            format!("multi(1,{PUBLIC},{key})"),
+        ] {
+            std::fs::write(path, format!("wsh({text})")).unwrap();
+            let wsh = format!("wsh({text})");
+            let setup = format!("Name: w\nPolicy: 1 of 2\nFormat: P2WSH\n\n73C5DA0A: {text}\n");
+            let core = serde_json::json!([{"desc": wsh, "active": true, "internal": false, "timestamp": 0}]);
+            let core = serde_json::json!({"wallet_name": "w", "descriptors": core}).to_string();
+            let search = [
+                "xpub-search",
+                "address-of-seed",
+                "--from",
+                "phrase=-",
+                "--target-address",
+                "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+            ];
+            let import = ["import-wallet", "--blob", "-", "--format"];
+            for (args, stdin, named) in [
+                ([&search[..], &["--cosigner", &text]].concat(), SEED_A, true),
+                (
+                    [&search[..], &["--descriptor", &wsh]].concat(),
+                    SEED_A,
+                    true,
+                ),
+                (
+                    [&search[..], &["--descriptor-file", path]].concat(),
+                    SEED_A,
+                    true,
+                ),
+                ([&import[..], &["coldcard-multisig"]].concat(), &setup, true),
+                // It names an xprv only; a WIF is refused as no key of a wallet.
+                ([&import[..], &["bitcoin-core"]].concat(), &core, false),
+            ] {
+                let (code, out, err) = run(&args, stdin);
+                let lower = err.to_lowercase();
+                let says = lower.contains("private key") || lower.contains("private-key");
+                if code == 0 || !out.is_empty() || err.contains(key) || (named && !says) {
+                    wrong.push(format!("{:?} {text}: exit {code}: {err}", &args[..2]));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

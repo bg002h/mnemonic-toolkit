@@ -394,7 +394,9 @@ pub(crate) fn holds_private_key(text: &str) -> bool {
 
 /// Whether `re` finds something in `text` that is not a part of an extended
 /// PUBLIC key: 58 letters make `uprv` and the like by chance, about once in
-/// some thousand wallets.
+/// some thousand wallets. Only a match that lies whole inside the public key is
+/// a part of it: a match can begin with the delimiter before a private key, and
+/// a public key can stand before that delimiter.
 pub(crate) fn found_outside_public_keys(re: &Regex, text: &str) -> bool {
     let base58 = |c: &char| c.is_ascii_alphanumeric() && !"0OIl".contains(*c);
     re.find_iter(text).any(|m| {
@@ -403,9 +405,11 @@ pub(crate) fn found_outside_public_keys(re: &Regex, text: &str) -> bool {
             .chars()
             .take_while(base58)
             .collect();
-        crate::slip0132::normalize_xpub_prefix(&word)
-            .ok()
-            .is_none_or(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_err())
+        let inside = m.end() <= m.start() - before + word.len();
+        !inside
+            || crate::slip0132::normalize_xpub_prefix(&word)
+                .ok()
+                .is_none_or(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_err())
     })
 }
 
@@ -3636,4 +3640,51 @@ fn capped_search_reports_unverified_json() {
             limit == 1
         );
     }
+}
+
+/// A private key beside a public one, in the ways that a file or a command
+/// writes them. Published keys: BIP-32 test vector 1, and the private key 1.
+#[cfg(test)]
+pub(crate) fn private_beside_public() -> Vec<(String, &'static str)> {
+    const PUBLIC: [&str; 3] = [
+        "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8",
+        // Few digits: with a WIF it is under the 20 words that `shown_text` hides anyway.
+        "tpubDC5VE7PNN3xKCRm48iupGk59Am1RVzwDahrGzWfiNdL16AAbkPjATEMyRJwqShMtghvDLumSVGoZTXxCoEywjD68ho4P51wegcy7CySSNFe",
+        // Its own text holds `uprv` by chance (m/48h/1h/2714h/2h of "abandon ... about").
+        "tpubDERQYtN8Cd6FGTT2hsS3FzHFDexxvfMbtvKkKR2ky2PyvR6WdmksCTP6WWGL6WWKBuprvTHPttTEeifbKqLjQScegALDmrpnPrd2S4AcavT",
+    ];
+    const PRIVATE: [&str; 4] = [
+        "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn",
+        "5HpHagT65TZzG1PH3CSu63k8DbpvD8s5ip4nEB3kEsreAnchuDf",
+        "cMahea7zqjxrtgAbB7LSGbcQUr1uX1ojuat9jZodMN87JcbXMTcA",
+        "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+    ];
+    let mut out = Vec::new();
+    for x in PUBLIC {
+        for k in PRIVATE {
+            for text in [
+                format!("{x} {k}"),
+                format!("{x},{k}"),
+                format!("multi(1,{x},{k})"),
+                format!("{k} {x}"),
+                format!("{x}{k}"),
+            ] {
+                out.push((text, k));
+            }
+        }
+        out.extend(PUBLIC.map(|y| (format!("multi(1,{x},{y})"), "")));
+    }
+    out
+}
+
+#[test]
+fn a_private_key_beside_a_public_one_is_found() {
+    let wrong: Vec<String> = private_beside_public()
+        .into_iter()
+        // A WIF glued to other base58 letters was never told from them.
+        .filter(|(text, k)| k.is_empty() || k.starts_with("xprv") || text.contains([' ', ',']))
+        .filter(|(text, k)| holds_private_key(text) == k.is_empty())
+        .map(|(text, _)| text)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

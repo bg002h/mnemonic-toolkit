@@ -969,6 +969,16 @@ fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
 }
 
 #[test]
+fn warning_hides_a_private_key_beside_a_public_one() {
+    for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
+        if !key.is_empty() && text.contains([' ', ',']) {
+            let (first, second) = warning_scripts(&text, "public");
+            assert!(!first.contains(key) && !second.contains(key), "{first}");
+        }
+    }
+}
+
+#[test]
 fn warning_hides_both_renderings_or_escapes_both() {
     let marker = "xprv1111111111111111111111111";
     let hidden = "<script contains a private key; not shown>";
