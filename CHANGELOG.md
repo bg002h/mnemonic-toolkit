@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.116.0] — 2026-12-26
+
 - **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
   typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
   wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
@@ -65,7 +67,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   worked out from the public keys that cards hold, so nobody could compare one. `bundle` and `import-wallet --json`
   refuse it (exit 2) before anything is printed or written, with or without `--untied` and with either `--md1-form`;
   before, cards were made with an advisory. `import-wallet` without `--json` still shows one whose keys end in `/*h`,
-  and cards that exist are read as before. md-codec is pinned at `36e456fe`.
+  and cards that exist are read as before. Such a wallet has no `import-wallet --json` envelope, so
+  `export-wallet --from-import-json` is closed to it; `export-wallet --descriptor` still works.
+- The codecs are md-codec 0.55.0 and mk-codec 0.9.0.
+- **Changed: `repair --ms1 -` refuses an `--out` that is the file it reads on stdin** (exit 8, Unix).
 - **Fix (funds): `restore` compares the wallet it completes with the wallets that the key cards name.** When no card
   names the completed wallet and nothing else decides (`--expect-wallet-id` or `--search-address`), it is refused
   (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the

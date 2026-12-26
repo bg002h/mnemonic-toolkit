@@ -86,24 +86,33 @@ refuse the channel spellings the GUI writes (for example `ms derive
 ## When the installer is ahead of the GUI {#installer-ahead}
 
 The toolkit installer currently installs six CLI releases newer than this
-GUI was built against: `mnemonic-toolkit-v0.115.0` (the GUI's label reads
-`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.27.0`
+GUI was built against: `mnemonic-toolkit-v0.116.0` (the GUI's label reads
+`Pinned: mnemonic 0.113.0`), `descriptor-mnemonic-md-cli-v0.28.0`
 (`Pinned: md 0.25.0`), `ms-cli-v0.28.0` (`Pinned: ms 0.26.0`) and
-`mk-cli-v0.23.0` (`Pinned: mk 0.21.0`), `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`)
+`mk-cli-v0.24.0` (`Pinned: mk 0.21.0`), `mt-cli-v0.6.0` (`Pinned: mt 0.5.0`)
 and mnemonic-engrave `v0.17.0` for `me` (`Pinned: me 0.16.0`). `mnemonic --version`
-printing 0.115.0, `md --version` printing 0.27.0, `ms --version` printing
-0.28.0, `mk --version` printing 0.23.0, `mt --version` printing 0.6.0 and
+printing 0.116.0, `md --version` printing 0.28.0, `ms --version` printing
+0.28.0, `mk --version` printing 0.24.0, `mt --version` printing 0.6.0 and
 `me --version` printing 0.17.0 are expected. Measured with `gui-schema`: the newer releases add flags
 which the forms do not show. `mnemonic` adds `--passphrase-exact`
 (addresses, bundle, convert, derive-child, silent-payment, slip39 split) and
-`--path-exact` (bundle, convert); `md` adds
-`--accept-coin-type-mismatch`, `mk` adds `--accept-coin-type-mismatch` and
-`--path-exact`, and `ms` adds `--passphrase-exact` (derive) and
+`--path-exact` (bundle, convert), `--untied` (bundle) and
+`--accept-tie-mismatch` (restore); `md` adds
+`--accept-coin-type-mismatch` and `--accept-tie-mismatch` (address,
+descriptor); `mk` adds `--accept-coin-type-mismatch`,
+`--path-exact`, `--tie` and `--untied` (encode, verify) and
+`--from-md1-set` (verify), and no longer takes `--policy-id-stub`; and `ms` adds `--passphrase-exact` (derive) and
 `--random-phrase` (hashlock); `mt` adds none, and no longer lists the
 flags a verb refuses; `me` adds `--accept-coin-type-mismatch` (bundle, sysw
 pack) and `--passphrase-exact` (sysw pack). What reads differently in the
 output panel:
 
+- **Key cards are now version 1.** A key card names its wallet by a tie,
+  four bytes made from the wallet's first scripts and all its keys, or it
+  names none. The GUI's `mk` forms still show the policy id stub field,
+  which `mk` 0.24.0 refuses: leave it empty. An encode needs the wallet's
+  policy card (the md1 field, a card that holds every key), or else run the
+  copied command in a terminal with `--tie` or `--untied` added.
 - **`me bundle` refuses cards that are no backup** (exit 8, nothing
   written): two or more different md1 cards, md1 and mk1 cards that
   conflict, mk1 cards of both networks, or an md1 card that `md` restores no

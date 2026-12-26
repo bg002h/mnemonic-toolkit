@@ -12,6 +12,8 @@ there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-26
+
 **Breaking: `mk1` is at version 1. Cards of version 0 are refused by number and must be made again.**
 
 ### Changed (wire format)

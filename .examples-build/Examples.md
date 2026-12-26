@@ -1,6 +1,6 @@
 ---
 title: "m-format constellation -- Command-line Examples"
-subtitle: "mnemonic-toolkit v0.115.0 -- worked examples (Linux), exact verbatim I/O"
+subtitle: "mnemonic-toolkit v0.116.0 -- worked examples (Linux), exact verbatim I/O"
 date: "2026-07-05"
 geometry: margin=1.8cm
 fontsize: 10pt
@@ -17,7 +17,7 @@ monofont: "DejaVu Sans Mono"
 This document shows real, copy-pasteable command lines for the **m-format
 constellation** -- a steel-engravable Bitcoin backup system built around four
 CLIs (`mnemonic`, `md`, `ms`, `mk`). Every command below was executed against
-`mnemonic` **v0.115.0** on Linux and **both the command and its full output are
+`mnemonic` **v0.116.0** on Linux and **both the command and its full output are
 reproduced verbatim** -- no abbreviations, no ellipses, no elided keys or
 addresses. Long lines wrap with a grey hook-arrow continuation marker in the
 left margin.
@@ -104,10 +104,10 @@ $ sh "$REPO/scripts/install.sh" --list
 platform: linux-x86_64-gnu
 COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                              BINARY
 ---------       -------------        --------       -------                              ------
-mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.115.0            mnemonic-0.115.0-x86_64-linux-musl.tar.gz
-md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.27.0   md-0.27.0-linux-amd64.tar.gz
+mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.116.0            mnemonic-0.116.0-x86_64-linux-musl.tar.gz
+md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.28.0   md-0.28.0-linux-amd64.tar.gz
 ms              ms-cli               (none)         ms-cli-v0.28.0                       ms-0.28.0-x86_64-linux-musl.tar.gz
-mk              mk-cli               (none)         mk-cli-v0.23.0                       mk-0.23.0-x86_64-linux-musl.tar.gz
+mk              mk-cli               (none)         mk-cli-v0.24.0                       mk-0.24.0-x86_64-linux-musl.tar.gz
 mt              mt-cli               (none)         mt-cli-v0.6.0                        mt-0.6.0-x86_64-linux-musl.tar.gz
 me              mnemonic-engrave     (none)         v0.17.0                              mnemonic-engrave-v0.17.0-linux-musl-amd64.tar.gz
 mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.73.1                 mnemonic-gui-v0.73.1-x86_64-linux.tar.gz
@@ -130,18 +130,18 @@ NOTE: the mnemonic, md and me installed here do not read md1 cards made by
 NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet.
       It cannot read the md1 cards, and it does not refuse the mr1 cards but counts
       each chunk of a split card as a separate card, so do not load new mr1 cards on it.
-install  mnemonic (release mnemonic-toolkit-v0.115.0: mnemonic-0.115.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.115.0/mnemonic-0.115.0-x86_64-linux-musl.tar.gz
+install  mnemonic (release mnemonic-toolkit-v0.116.0: mnemonic-0.116.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.116.0/mnemonic-0.116.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.115.0'
+  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.116.0'
   [dry-run] install /home/user/.cargo/bin/mnemonic
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mnemonic" gen-man --out "/home/user/.local/share/man/man1"
-install  md (release descriptor-mnemonic-md-cli-v0.27.0: md-0.27.0-linux-amd64.tar.gz)
-  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.27.0/md-0.27.0-linux-amd64.tar.gz
+install  md (release descriptor-mnemonic-md-cli-v0.28.0: md-0.28.0-linux-amd64.tar.gz)
+  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.28.0/md-0.28.0-linux-amd64.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'md --version'; refuse unless it prints 'md 0.27.0'
+  [dry-run] run 'md --version'; refuse unless it prints 'md 0.28.0'
   [dry-run] install /home/user/.cargo/bin/md
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/md" gen-man --out "/home/user/.local/share/man/man1"
 install  ms (release ms-cli-v0.28.0: ms-0.28.0-x86_64-linux-musl.tar.gz)
@@ -151,11 +151,11 @@ install  ms (release ms-cli-v0.28.0: ms-0.28.0-x86_64-linux-musl.tar.gz)
   [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.28.0'
   [dry-run] install /home/user/.cargo/bin/ms
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/ms" gen-man --out "/home/user/.local/share/man/man1"
-install  mk (release mk-cli-v0.23.0: mk-0.23.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.23.0/mk-0.23.0-x86_64-linux-musl.tar.gz
+install  mk (release mk-cli-v0.24.0: mk-0.24.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.24.0/mk-0.24.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.23.0'
+  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.24.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
 note: mt may conflict with the tape utility or Windows SDK. Use /home/user/.cargo/bin/mt for mnemonic-transaction.
@@ -191,7 +191,7 @@ Verify the install and list every subcommand:
 
 ```
 $ mnemonic --version
-mnemonic 0.115.0
+mnemonic 0.116.0
 ```
 
 ```
@@ -1380,7 +1380,7 @@ external oracle sees it.
 
 These are world-known BIP-39 vectors with no funds. Sections 5-6 derive their
 keys from these same three seeds at distinct `m/84'/0'/N'` accounts. Generated
-with `mnemonic` v0.115.0 on Linux. See the in-repo manual (`docs/manual/`) for
+with `mnemonic` v0.116.0 on Linux. See the in-repo manual (`docs/manual/`) for
 the authoritative per-flag reference.
 
 \newpage

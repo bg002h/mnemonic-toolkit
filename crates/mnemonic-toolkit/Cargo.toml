@@ -1,6 +1,6 @@
 [package]
 name = "mnemonic-toolkit"
-version = "0.115.0"
+version = "0.116.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -33,10 +33,10 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # A rev, never `tag =`: see the md-codec note below (a `?tag=` source id breaks the offline musl build).
 # `friendly_ms_codec` names the codex32 share-error types via `ms_codec::codex32::` (no direct codex32 dep).
 ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", rev = "59a84ccf63331c391e2ef6c0e61ccd5037c26066" }
-# mk-codec by git REV: 4d20b756 is a commit of the branch feat/wallet-tie, not released yet (mk1 content version 1
-# with optional wallet ties). The pin moves to the release commit when there is one. Before it, ff3bebe6 was the
+# mk-codec by git REV: f91f77ec is the release commit of tag mk-codec-v0.9.0 (mk1 content version 1
+# with optional wallet ties). Before it, ff3bebe6 was the
 # release commit of tag mk-codec-v0.8.0.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b24c29c94283c6ed7fddbe88f9a842" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "f91f77ecbe674a1fd39ccdc295d49d49d0559682" }
 # md-codec 0.44.0 by git TAG, not crates.io, and for exactly the reason the
 # `[patch.crates-io] miniscript` at the workspace root exists: crates.io is
 # STALE and cannot be refreshed. md-codec is unpublishable while it depends on
@@ -72,8 +72,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b2
 # failed with "failed to load source for dependency `md-codec`" and the release
 # shipped with no musl binaries at all.
 #
-# 36e456fe is a commit of the branch feat/wallet-tie-read, not released yet (`compute_wallet_tie`); the pin moves to the
-# release commit when there is one.
+# cac1b41d is the release commit of tag md-codec-v0.55.0 (`compute_wallet_tie`).
 # 5be95b04 was the release commit of tag md-codec-v0.54.0: a card with a multisig nobody can spend is not
 # read (MultisigKeyCount, 0.53.0), and two wallet-tie error variants; the error matches classify all three.
 # 7a8fb7fe is the release commit of tag md-codec-v0.52.0: its writers refuse a
@@ -88,7 +87,7 @@ mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "4d20b75613b2
 # `Branch` `#[non_exhaustive]`, adds `SkeletonError::NotMiniscript`, and makes
 # `to_miniscript_descriptor` refuse a chain no key has (`ChainIndexOutOfRange`).
 # `ComposeError::PresetShape` now displays `scheme: <why>`.
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "36e456fe01b0585cebf41516bbc9140398be23cf" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "cac1b41d7e904607e70e4c236f6bc24d9f83c30c" }
 # `mnemonic repair --mt1` (design/SPEC_repair_move.md §1): mt-cli's library
 # target `mt_cli`, the code `mt repair` runs, called in process, and its
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
