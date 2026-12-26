@@ -49,15 +49,13 @@ impl WalletFormatParser for DescriptorParser {
         // `[fp/path]xpub` keys present). TOLERANT — `verify_checksum`
         // validates-if-present, tolerates-absence (mirrors `bundle --descriptor`).
         // Returns the body sans `#<checksum>` suffix for the placeholder adapter.
-        let descriptor_body_no_csum = miniscript::descriptor::checksum::verify_checksum(
-            &descriptor_str,
-        )
-        .map_err(|e| {
-            ToolkitError::ImportWalletParse(format!(
+        let descriptor_body_no_csum =
+            miniscript::descriptor::checksum::verify_checksum(&descriptor_str).map_err(|e| {
+                ToolkitError::ImportWalletParse(format!(
                 "import-wallet: descriptor: parse error: BIP-380 checksum validation failed: {}",
                 crate::wallet_import::roundtrip::printed_text(e)
             ))
-        })?;
+            })?;
 
         // Step 3: concrete-keys pipeline (placeholder substitution → md1 tree).
         let (placeholder_form, parsed_keys, parsed_fingerprints) =

@@ -58,10 +58,14 @@ summary on **stdout** showing the verify state for each record:
 
 ```text
 bsms-round1: 3 record(s) processed
-  record[0]: signer_pubkey=02… description="Coordinator 1" token_hex=… verified=true
-  record[1]: signer_pubkey=03… description="Coordinator 2" token_hex=… verified=true
-  record[2]: signer_pubkey=02… description="Coordinator 3" token_hex=… verified=true
+  record[0]: signer_pubkey=02… token_hex=… verified=true description="Coordinator 1"
+  record[1]: signer_pubkey=03… token_hex=… verified=true description="Coordinator 2"
+  record[2]: signer_pubkey=02… token_hex=… verified=true description="Coordinator 3"
 ```
+
+The description is free text that the signer wrote. It stands last, in quotes,
+with `"`, `\` and control characters escaped: only the `verified=` before it is
+the toolkit's own.
 
 Lenient default behavior on **failure** (per record): one **stderr
 NOTICE** is emitted and the record's stdout line shows `verified=false`

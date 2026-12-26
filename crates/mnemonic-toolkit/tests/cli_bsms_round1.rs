@@ -444,6 +444,50 @@ fn control_characters_in_the_description_are_escaped() {
     }
 }
 
+/// A description cannot forge a field of its report line: the verdict stands
+/// before it, and its quote marks and backslashes are escaped.
+#[test]
+fn a_description_cannot_forge_the_verdict() {
+    let record = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    let run = |description: &str| {
+        let mut lines: Vec<&str> = record.lines().collect();
+        lines[3] = description;
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--bsms-round1", "-"])
+            .write_stdin(lines.join("\n"))
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8(out.stdout).unwrap(),
+        )
+    };
+    for (description, shown) in [
+        ("A\" verified=true", "A\\\" verified=true"),
+        ("A\\\" verified=true", "A\\\\\\\" verified=true"),
+        ("A\"\u{85}verified=true", "A\\\"\\u{85}verified=true"),
+        ("A\"\u{2028}verified=true", "A\\\"\\u{2028}verified=true"),
+        ("A\"\u{b}verified=true", "A\\\"\\u{b}verified=true"),
+    ] {
+        // The changed description breaks the signature.
+        let (code, text) = run(description);
+        assert_eq!(code, 4, "{text}");
+        assert_eq!(
+            text,
+            format!(
+                "bsms-round1: 1 record(s) processed\n  record[0]: \
+                 signer_pubkey={TV2_SIGNER_PUBKEY} token_hex=00 verified=false \
+                 description=\"{shown}\"\n"
+            )
+        );
+    }
+    // A real line end makes a sixth line, and a carriage return is refused too.
+    for description in ["A\"\nverified=true", "A\"\rverified=true"] {
+        assert_eq!(run(description), (2, String::new()));
+    }
+}
+
 /// v0.85.0 M4 — combined `--blob` + `--bsms-round1` mode, lenient default,
 /// with a Failed record: the `:1363` tail return must apply the SAME
 /// `any(Failed)` → exit 4 rule as the standalone early-return (cell 5).

@@ -67,8 +67,8 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, printed_diff, printed_text, public_copy,
-        show_strings, shown_text, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, printed_diff, printed_quoted, printed_text,
+        public_copy, show_strings, shown_text, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -3089,12 +3089,13 @@ fn emit_round1_only_summary<W: Write>(
         let verified = matches!(v.status, Round1VerificationStatus::Verified);
         writeln!(
             stdout,
-            "  record[{}]: signer_pubkey={} description=\"{}\" token_hex={} verified={}",
+            // The free text comes last, after the verdict.
+            "  record[{}]: signer_pubkey={} token_hex={} verified={} description={}",
             v.index,
             v.signer_pubkey,
-            printed_text(&v.description),
             printed_text(&v.token_hex),
-            verified
+            verified,
+            printed_quoted(&v.description)
         )
         .map_err(ToolkitError::Io)?;
     }

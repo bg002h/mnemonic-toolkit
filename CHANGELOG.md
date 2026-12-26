@@ -66,6 +66,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `bundle --import-json` and `export-wallet --from-import-json` print them escaped (`\u{1b}`, `\r`), so a file cannot
   hide or rewrite a warning. It showed in the first-address lines of a BSMS record, in the checksum error of a
   descriptor and in the round-trip diff. `--json` output is unchanged.
+- The text report of `import-wallet --bsms-round1` has the free text of the signer last:
+  `record[i]: signer_pubkey=… token_hex=… verified=… description="…"`. Quote marks and backslashes in it are escaped,
+  so a description cannot pass for the verdict.
 - `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
   fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
   has the other network's coin type.

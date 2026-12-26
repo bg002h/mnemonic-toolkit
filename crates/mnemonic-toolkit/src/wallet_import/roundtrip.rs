@@ -317,10 +317,25 @@ pub(crate) fn shown_text(text: &str) -> &str {
 /// Text of a wallet file or a card, or a library's error about it, as a terminal
 /// may show it: [`shown_text`], with every character escaped that could move the
 /// cursor, end the line or hide or reorder what stands beside it. Every message
-/// and every text report uses this.
+/// and every text report uses this, or [`printed_quoted`] for a value in quotes.
 pub(crate) fn printed_text(text: impl std::fmt::Display) -> String {
     let text = zeroize::Zeroizing::new(text.to_string());
     escape_controls(shown_text(&text))
+}
+
+/// [`printed_text`] as a quoted value. It sets the quote marks itself and
+/// escapes `"` and `\` in the text, so the text cannot end the value and go on
+/// as another field of the line.
+pub(crate) fn printed_quoted(text: impl std::fmt::Display) -> String {
+    format!("\"{}\"", escape_quotes(text))
+}
+
+/// The inside of [`printed_quoted`].
+fn escape_quotes(text: impl std::fmt::Display) -> String {
+    let text = zeroize::Zeroizing::new(text.to_string());
+    // Before the controls are escaped: their own backslashes stay single.
+    let marked = shown_text(&text).replace('\\', "\\\\").replace('"', "\\\"");
+    escape_controls(&marked)
 }
 
 /// `text` with control and invisible format characters as `\r` or `\u{1b}`.
@@ -354,9 +369,9 @@ pub(crate) fn printed_diff(diff: &str) -> String {
         .collect()
 }
 
-/// [`printed_text`] for a list of field names in a notice.
+/// A list of field names in a notice, each escaped as in [`printed_quoted`].
 pub(crate) fn shown_names(names: &[String]) -> String {
-    let shown: Vec<String> = names.iter().map(printed_text).collect();
+    let shown: Vec<String> = names.iter().map(escape_quotes).collect();
     shown.join(", ")
 }
 
@@ -2392,6 +2407,30 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
     const OLD_SEED: &str =
         "powerful random nobody notice nothing important anyway look away hidden message over";
     const OLD_SEED_HEX: &str = "acb740e454c3134901d7c8f16497cc1c";
+
+    #[test]
+    fn a_quoted_value_cannot_end_itself() {
+        for (text, printed) in [
+            ("plain", r#""plain""#),
+            (r#"a" b="c"#, r#""a\" b=\"c""#),
+            (r#"a\" b"#, r#""a\\\" b""#),
+            (r"\u{1b}", r#""\\u{1b}""#),
+            ("\u{1b}[2K\r\n\t", r#""\u{1b}[2K\r\n\t""#),
+            ("\u{202e}\u{200b}\u{85}", r#""\u{202e}\u{200b}\u{85}""#),
+            (
+                "caf\u{e9} \u{2713} e\u{301}",
+                "\"caf\u{e9} \u{2713} e\u{301}\"",
+            ),
+            (OLD_SEED, r#""(left out)""#),
+        ] {
+            assert_eq!(printed_quoted(text), printed);
+        }
+        assert_eq!(printed_text("a\"\u{1b}"), "a\"\\u{1b}");
+        assert_eq!(
+            shown_names(&["x\"".into(), "y\u{8}".into()]),
+            r#"x\", y\u{8}"#
+        );
+    }
 
     /// `text` as `shown_text` gives it, and as a label in `public_copy`.
     fn shown_both_ways(text: &str) -> [bool; 2] {
