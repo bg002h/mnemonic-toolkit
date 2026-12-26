@@ -32,13 +32,13 @@ lookup() {
   case "$1" in
     md)
       repo=descriptor-mnemonic pkg=md-cli
-      tag=descriptor-mnemonic-md-cli-v0.27.0
-      commit=5be95b0443071c3e93a172de0874a53d12d98ec2
+      tag=descriptor-mnemonic-md-cli-v0.28.0
+      commit=cac1b41d7e904607e70e4c236f6bc24d9f83c30c
       ;;
     mk)
       repo=mnemonic-key pkg=mk-cli
-      tag=mk-cli-v0.23.0
-      commit=cd73441a2f335ffca1f7d93c77ac437c8f5f76e0
+      tag=mk-cli-v0.24.0
+      commit=f91f77ecbe674a1fd39ccdc295d49d49d0559682
       ;;
     ms)
       repo=mnemonic-secret pkg=ms-cli

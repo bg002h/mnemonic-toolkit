@@ -26,53 +26,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **`--slot @N.master_xpub=` is checked**: a key that is no master key, or that contradicts `--slot @N.fingerprint=`, is
   refused (exit 2). Without `@N.fingerprint=` it gives the fingerprint. An origin `[fingerprint]` before a master key of
   another fingerprint is refused too.
-- **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
-  typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
-  wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
-  mark. **A wallet-id printed by an older version with `--md1-form template`, for a descriptor whose `@N` are not
-  numbered in order of first use, may be that of another wallet: make it again.** The recipe now says which number each
-  key card has in the `md1`. The cards themselves were right and stay as they are.
-- **Fix (funds): `restore --from entropy=` with `--language` is refused on every route (exit 64)**, with the way that
-  works: make the phrase with `mnemonic convert`, then restore from it. Before, one route ignored `--language` and
-  showed the English wordlist's wallet.
-- **Fix (funds): `bundle --descriptor` and `verify-bundle --descriptor` compare `--slot @N.fingerprint=` with the seed
-  given for `@N`** and refuse another one (exit 2). Before, it was ignored, so a mistyped passphrase made the cards of
-  another wallet without a word.
-- **Fix (funds): `verify-bundle` compares the master fingerprints that the `md1` states** (row `md1_origin_match`,
-  exit 1). Before, the row said that all key origins match and compared the paths only. The row now names a key by the
-  number that was typed.
-- **Fix: `restore --expect-xpub` takes a `zpub`, `ypub`, `vpub` and the like** for the key it encodes. Before, every one
-  was a mismatch.
-- **`bundle` warns of a wallet that is not safe to use**: a spend path that needs no signature, a key used more than
-  once, a path that mixes height and time timelocks. The cards are made and the exit code is unchanged.
-- **`verify-bundle --json` no longer shows `ms1` cards.** A failed `ms1_entropy_match` row had the expected and the given
-  card in `expected` and `actual`; it now has neither, nor `diff_byte_offset`.
-- **Fix (funds): `seed-xor combine` refuses two equal shares** (exit 2). They cancel out, so a share typed twice gave
-  another wallet's phrase. Where the result is the all-zero test phrase, a warning says so instead.
-- **Fix (funds): an Electrum seed from before version 2.0 is refused by name** by `addresses` and `convert`. About one in
-  256 of them also passes as a seed of a later version, and `addresses` then showed the addresses of another wallet.
-  `convert --to electrum-phrase` no longer makes a phrase that Electrum opens as such an old seed: check one made by an
-  older version in Electrum.
-- **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
-  shares.** They hold the phrase's entropy, not the seed. The first names the command that gives the phrase back, with
-  its `--language`.
 - **slip39: new shares have the extendable bit, as SLIP-0039 asks.** combine reads old and new shares, and older versions
   read the new ones. The warnings now also stand for entropy, and split prints a line to write beside every share.
-- **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
-  (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
-- **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
-- **Fix (secrets): `import-wallet` no longer shows an Electrum seed from before version 2.0** that stands in a name, a
-  label or another free text of a wallet file. A BIP-39 phrase was left out there; such a seed, in words or as 32 hex
-  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too, and an Electrum seed
-  of 13 words. The BSMS warning of a wrong first address and the description of a BSMS Round-1 record no longer
-  repeat such a secret or a BIP-39 phrase.
-- **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
-  `"active": false` and no `range`.
-- **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there
-  is no `--decrypt-wallet`), the line for a `vpub`, `upub` and the like names a value that `--xpub-prefix` takes, and
-  `convert --from wif= --to bip38` refuses a test-network key at once.
-- `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
-- The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
 - **Fix (funds): `export-wallet` with a multisig `--scheme` and more than one key needs `--threshold`, in every format**
   (exit 2, nothing is written). Before, every format but `sparrow` and `green` chose the highest K without a word:
   three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
@@ -172,6 +127,65 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   phrase or passphrase is typed at a prompt, not into an `export` line. No recipe uses a fixed name in `/tmp` for one.
 - The help of `--passphrase`, `--phrase`, `--from` and the password options says that a value written out there is
   refused; it said that a warning is printed.
+- **Fix (funds): `import-wallet --blob` with `--bsms-round1` compares each record's key with the keys of the wallet
+  file** (BIP-129, Round 2, Signer). A record whose key is not in the file gets a `warning:` and exit 4; with
+  `--bsms-verify-strict` it is refused (exit 1). Before, a well signed record of any signer passed at exit 0, so a wallet
+  file with an exchanged key looked checked.
+- **Two refusals print a command that runs.** `convert` of an Electrum seed to an address names
+  `mnemonic addresses --from electrum-phrase=-`. An `md1` card given as `--descriptor` names `mnemonic restore` with every
+  string of the card after its own `--md1`, and `mnemonic xpub-search account-of-descriptor` with the seed it needs.
+- Manual corrections. **One `ms1` plate opens a single-sig wallet: chapter 31 said that a thief needs more.** An `md1`
+  card as `bundle` makes it holds all public keys: whoever has it sees every address and amount. The same entropy in two
+  wordlists gives two wallets. The commands in chapters 36, 37, 41 and 51 that failed as printed now run. Chapter 39
+  states what each export format takes.
+
+## mnemonic-toolkit [0.116.0] — 2026-12-26
+
+- **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
+  typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
+  wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
+  mark. **A wallet-id printed by an older version with `--md1-form template`, for a descriptor whose `@N` are not
+  numbered in order of first use, may be that of another wallet: make it again.** The recipe now says which number each
+  key card has in the `md1`. The cards themselves were right and stay as they are.
+- **Fix (funds): `restore --from entropy=` with `--language` is refused on every route (exit 64)**, with the way that
+  works: make the phrase with `mnemonic convert`, then restore from it. Before, one route ignored `--language` and
+  showed the English wordlist's wallet.
+- **Fix (funds): `bundle --descriptor` and `verify-bundle --descriptor` compare `--slot @N.fingerprint=` with the seed
+  given for `@N`** and refuse another one (exit 2). Before, it was ignored, so a mistyped passphrase made the cards of
+  another wallet without a word.
+- **Fix (funds): `verify-bundle` compares the master fingerprints that the `md1` states** (row `md1_origin_match`,
+  exit 1). Before, the row said that all key origins match and compared the paths only. The row now names a key by the
+  number that was typed.
+- **Fix: `restore --expect-xpub` takes a `zpub`, `ypub`, `vpub` and the like** for the key it encodes. Before, every one
+  was a mismatch.
+- **`bundle` warns of a wallet that is not safe to use**: a spend path that needs no signature, a key used more than
+  once, a path that mixes height and time timelocks. The cards are made and the exit code is unchanged.
+- **`verify-bundle --json` no longer shows `ms1` cards.** A failed `ms1_entropy_match` row had the expected and the given
+  card in `expected` and `actual`; it now has neither, nor `diff_byte_offset`.
+- **Fix (funds): `seed-xor combine` refuses two equal shares** (exit 2). They cancel out, so a share typed twice gave
+  another wallet's phrase. Where the result is the all-zero test phrase, a warning says so instead.
+- **Fix (funds): an Electrum seed from before version 2.0 is refused by name** by `addresses` and `convert`. About one in
+  256 of them also passes as a seed of a later version, and `addresses` then showed the addresses of another wallet.
+  `convert --to electrum-phrase` no longer makes a phrase that Electrum opens as such an old seed: check one made by an
+  older version in Electrum.
+- **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
+  shares.** They hold the phrase's entropy, not the seed. The first names the command that gives the phrase back, with
+  its `--language` and `--passphrase`. The shares and the round trip are unchanged.
+- **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
+  (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
+- **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
+- **Fix (secrets): `import-wallet` no longer shows an Electrum seed from before version 2.0** that stands in a name, a
+  label or another free text of a wallet file. A BIP-39 phrase was left out there; such a seed, in words or as 32 hex
+  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too, and an Electrum seed
+  of 13 words. The BSMS warning of a wrong first address and the description of a BSMS Round-1 record no longer
+  repeat such a secret or a BIP-39 phrase.
+- **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
+  `"active": false` and no `range`.
+- **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there
+  is no `--decrypt-wallet`), the line for a `vpub`, `upub` and the like names a value that `--xpub-prefix` takes, and
+  `convert --from wif= --to bip38` refuses a test-network key at once.
+- `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
+- The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
   written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a
@@ -184,7 +198,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   worked out from the public keys that cards hold, so nobody could compare one. `bundle` and `import-wallet --json`
   refuse it (exit 2) before anything is printed or written, with or without `--untied` and with either `--md1-form`;
   before, cards were made with an advisory. `import-wallet` without `--json` still shows one whose keys end in `/*h`,
-  and cards that exist are read as before. md-codec is pinned at `36e456fe`.
+  and cards that exist are read as before. Such a wallet has no `import-wallet --json` envelope, so
+  `export-wallet --from-import-json` is closed to it; `export-wallet --descriptor` still works.
+- The codecs are md-codec 0.55.0 and mk-codec 0.9.0.
+- **Changed: `repair --ms1 -` refuses an `--out` that is the file it reads on stdin** (exit 8, Unix).
 - **Fix (funds): `restore` compares the wallet it completes with the wallets that the key cards name.** When no card
   names the completed wallet and nothing else decides (`--expect-wallet-id` or `--search-address`), it is refused
   (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the
@@ -210,17 +227,6 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   the card. Cards of one wallet no longer have like ids.
 - **`ms-shares combine` names the share that does not pass.** When a set fails and a share's checksum is wrong, stderr now gives a `note:` with the share's number (never its text) before the error, and says whether `mnemonic repair --in FILE` can propose a correction, as `ms combine` does. The error and the exit code are unchanged.
 - Manual: `ms combine` marks the language of an `entr` share set as a default.
-- **Fix (funds): `import-wallet --blob` with `--bsms-round1` compares each record's key with the keys of the wallet
-  file** (BIP-129, Round 2, Signer). A record whose key is not in the file gets a `warning:` and exit 4; with
-  `--bsms-verify-strict` it is refused (exit 1). Before, a well signed record of any signer passed at exit 0, so a wallet
-  file with an exchanged key looked checked.
-- **Two refusals print a command that runs.** `convert` of an Electrum seed to an address names
-  `mnemonic addresses --from electrum-phrase=-`. An `md1` card given as `--descriptor` names `mnemonic restore` with every
-  string of the card after its own `--md1`, and `mnemonic xpub-search account-of-descriptor` with the seed it needs.
-- Manual corrections. **One `ms1` plate opens a single-sig wallet: chapter 31 said that a thief needs more.** An `md1`
-  card as `bundle` makes it holds all public keys: whoever has it sees every address and amount. The same entropy in two
-  wordlists gives two wallets. The commands in chapters 36, 37, 41 and 51 that failed as printed now run. Chapter 39
-  states what each export format takes.
 
 ## mnemonic-toolkit [0.115.0] — 2026-12-25
 

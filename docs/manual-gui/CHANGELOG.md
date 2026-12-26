@@ -8,6 +8,8 @@ numbers.
 
 ## [Unreleased]
 
+**The installer's `mnemonic` pin moves to `mnemonic-toolkit-v0.116.0`, `md` to 0.28.0 and `mk` to 0.24.0.** `[installer-ahead]` declares them, and §82's *When the installer is ahead of the GUI* section names the flags the forms do not show (`--tie`, `--untied`, `--from-md1-set`, `--accept-tie-mismatch`) and what a GUI user sees differently: key cards are version 1, and the `mk` forms' policy id stub field is refused.
+
 **The installer's `mnemonic` pin moves to `mnemonic-toolkit-v0.115.0`.** `[installer-ahead]` declares it, and §82's *When the installer is ahead of the GUI* section names the two renamed options, whose old spellings the forms use and `mnemonic` still takes, and what a GUI user sees differently.
 
 **The installer's `me` pin moves to mnemonic-engrave `v0.17.0`, and the `mr` tag this manual implies to `mr-cli-v0.1.0-alpha.7`.** The GUI release still pins `me` 0.16.0 and `mr` 0.1.0-alpha.4; §82 says what `me` 0.17.0 refuses that 0.16.0 took and which flags the forms do not show.
