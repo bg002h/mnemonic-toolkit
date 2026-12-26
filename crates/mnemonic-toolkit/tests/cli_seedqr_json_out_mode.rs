@@ -205,7 +205,8 @@ fn longer_file_truncated(verb: &str) {
     assert!(len < 4096, "no tail of the old file: len {len}");
 }
 
-fn symlink_target_0600(verb: &str) {
+/// A link is refused: the file behind it stays as it was.
+fn symlink_refused(verb: &str) {
     let d = tempfile::tempdir().unwrap();
     let real = d.path().join("real.json");
     let link = d.path().join("link.json");
@@ -213,13 +214,10 @@ fn symlink_target_0600(verb: &str) {
     std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o644)).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let out = run_verb(verb, "022", &link);
-    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
-    assert!(std::fs::symlink_metadata(&link)
-        .unwrap()
-        .file_type()
-        .is_symlink());
-    assert_envelope(&real, verb);
-    assert_eq!(mode_of(&real), 0o600, "target mode {:o}", mode_of(&real));
+    assert_eq!(out.code, 32, "stderr: {}", out.stderr);
+    assert!(link.is_symlink());
+    assert_eq!(std::fs::read(&real).unwrap(), b"old");
+    assert_eq!(mode_of(&real), 0o644);
 }
 
 /// `/dev/null` is a stream: written as it is, its mode kept (mnemonic-io-lib
@@ -311,8 +309,8 @@ macro_rules! rows {
 rows! {
     json_out_longer_file_truncated_decode => longer_file_truncated("decode");
     json_out_longer_file_truncated_encode => longer_file_truncated("encode");
-    json_out_symlink_target_0600_decode => symlink_target_0600("decode");
-    json_out_symlink_target_0600_encode => symlink_target_0600("encode");
+    json_out_symlink_refused_decode => symlink_refused("decode");
+    json_out_symlink_refused_encode => symlink_refused("encode");
     json_out_dev_null_written_decode => dev_null_written("decode");
     json_out_dev_null_written_encode => dev_null_written("encode");
     json_out_missing_parent_refused_decode => missing_parent_refused("decode");

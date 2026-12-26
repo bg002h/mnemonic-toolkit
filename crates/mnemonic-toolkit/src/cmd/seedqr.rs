@@ -296,7 +296,7 @@ fn emit_decode_output<W: Write, E: Write>(
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: decode: json serialize: {e}")))?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: decode: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
@@ -327,7 +327,7 @@ fn emit_encode_output<W: Write, E: Write>(
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: encode: json serialize: {e}")))?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: encode: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);

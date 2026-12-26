@@ -1119,7 +1119,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             Ok(body) => {
                 let body = zeroize::Zeroizing::new(body);
                 let existed = crate::stdio_alias::existing_regular(out);
-                mnemonic_io_lib::write::write_private(out, body.as_bytes()).map_err(|e| {
+                crate::stdio_alias::write_private(out, body.as_bytes()).map_err(|e| {
                     ToolkitError::IoFailure(format!("repair: cannot write --out {shown_out}: {e}"))
                 })?;
                 crate::stdio_alias::replace_notice(

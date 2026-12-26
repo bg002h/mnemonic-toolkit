@@ -173,6 +173,7 @@ mod cli_intake_grouped;
 mod cli_invalidchecksum_redaction;
 mod cli_journey_b;
 mod cli_json_envelopes;
+mod cli_json_out_links;
 mod cli_json_out_mode_siblings;
 mod cli_keep_the_cards;
 mod cli_key_path_header;

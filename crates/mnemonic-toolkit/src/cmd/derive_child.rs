@@ -235,6 +235,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                     l = language.human_name()
                 )));
             }
+            // SAFETY: third-party-blocked — `bip39::Mnemonic` has no Drop+Zeroize;
+            // FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`.
             let mnemonic = Mnemonic::parse_in(language.into(), phrase.as_str())
                 .map_err(ToolkitError::Bip39)?;
             let passphrase: &str = stdin_passphrase

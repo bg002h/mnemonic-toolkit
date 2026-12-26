@@ -168,7 +168,7 @@ fn write_json_envelope(
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
     // U6 (architect-file-output-convention-1123 R2/R4): atomic, owner-only; no
     // world-readable advisory remains to emit.
-    mnemonic_io_lib::write::write_private(path, body.as_bytes()).map_err(|e| {
+    crate::stdio_alias::write_private(path, body.as_bytes()).map_err(|e| {
         ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
     })?;
 

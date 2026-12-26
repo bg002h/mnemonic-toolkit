@@ -539,7 +539,7 @@ fn write_combine_json(
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
-    mnemonic_io_lib::write::write_private(path, body.as_bytes()).map_err(|e| {
+    crate::stdio_alias::write_private(path, body.as_bytes()).map_err(|e| {
         ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
     })?;
     Ok(())

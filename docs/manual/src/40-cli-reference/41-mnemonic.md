@@ -271,6 +271,15 @@ secret never reaches the screen or the scrollback:
 note: discarded 2 line(s) typed after the passphrase (not run, not used; not shown)
 ```
 
+**The prompt asks once, and a slip in a passphrase raises no error:** it opens another
+wallet. After such a prompt `bundle` therefore ends with a `note:` that names
+`mnemonic verify-bundle` and the options to give it. Run that command before you stamp a
+plate: it asks for the passphrase again, and ends with exit 1 when the two differ. Two
+card sets get no such note: `bundle --import-json` compares the passphrase with the keys
+of the file itself, and a set without an ms1 card holds no passphrase. For a taproot
+template that `restore` cannot rebuild, the note says to run `bundle` again and to
+compare the two wallet-ids.
+
 With stdin a pipe or file nothing is printed and nothing beyond what the
 command consumes is read.
 `verify-bundle --ms1 -` reads its ms1 the same way (`Enter ms1:`, one line, and the same discard of anything typed after it), except that what you type is shown.
@@ -3102,7 +3111,7 @@ mnemonic electrum-decrypt --ciphertext <VALUE|-> (--decrypt-password <VAL> | --d
 | `--decrypt-password <VALUE>` | decryption password; `-` reads stdin, `@env:VAR` the environment (the `--passphrase` rule); any other value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. Exactly one password form is required |
 | `--decrypt-password-file <PATH>` | read the password from a file (single trailing newline stripped). `-` reads stdin; a file named `-` is `./-`. |
 | `--decrypt-password-stdin` | read the password from stdin (raw, NULL-byte preserving); single stdin per invocation (mutually exclusive with `--ciphertext -`) |
-| `--json-out <PATH>` | emit a JSON envelope (`{schema_version, operation, plaintext}`; no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is the `--decrypt-password-file` file (the same path, a symlink or a hard link) is refused with exit 8 before anything is read or written (on Windows: the same path or a symlink). |
+| `--json-out <PATH>` | emit a JSON envelope (`{schema_version, operation, plaintext}`; no password echo) instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. A PATH that is the `--decrypt-password-file` file (the same path, a symlink or a hard link) is refused with exit 8 before anything is read or written (on Windows: the same path or a symlink). |
 | `--help` | print help |
 
 The three password forms are mutually exclusive and exactly one is
@@ -3158,7 +3167,7 @@ mnemonic final-word --from <phrase=<value-or-->> [--language <LANGUAGE>] [--json
 |---|---|
 | `--from <phrase=<value-or-->>` | partial phrase as `phrase=-` to read from stdin (or `phrase=@env:VAR`); the inline `phrase=<N-1 words>` form is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--language <LANGUAGE>` | BIP-39 wordlist; one of `english` / `simplifiedchinese` (or `simplified-chinese`) / `traditionalchinese` (or `traditional-chinese`) / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish` (default `english`) |
-| `--json-out <PATH>` | side-effect: write a versioned JSON envelope to `<PATH>` in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
+| `--json-out <PATH>` | side-effect: write a versioned JSON envelope to `<PATH>` in addition to the plain candidate list on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. |
 | `--help` | print help |
 
 ### Worked example
@@ -3256,7 +3265,7 @@ mnemonic seed-xor combine --share <phrase=<value-or-->> ... --shares <N> [OPTION
 | `--share <phrase=<value-or-->>` | share phrase; repeating; at most ONE may be `phrase=-` (single stdin per invocation); use `phrase=@env:VAR` for each further share. An inline `phrase=<value>` on argv is refused unless `--allow-argv-secret` is given |
 | `--shares <N>` | asserted share count; MUST equal the number of `--share` flags (hard refusal on mismatch — catches cardinality omissions, NOT substitution) |
 | `--language <LANGUAGE>` | BIP-39 wordlist of inputs + output (default `english`) |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope. On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. |
 | `--help` | print help |
 
 ### Worked example
@@ -3429,7 +3438,7 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | `--passphrase-stdin` | read `--passphrase` from stdin (incompatible with any `--share -`) |
 | `--to <entropy\|phrase>` | output shape (default `entropy`); `phrase` emits a BIP-39 mnemonic per `--language` |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `--to phrase`; ignored for `--to entropy` |
-| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. |
+| `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. |
 | `--help` | print help |
 
 ### Worked examples
@@ -4008,7 +4017,7 @@ mnemonic seedqr encode --from <phrase|entropy|ms1|seedqr=<VALUE|->> [--variant <
 - `--from seedqr=<VALUE|->`: **(canonical, v0.31.6+)** the SeedQR payload. Under `--variant standard` (default) this is a numeric digit string (48, 60, 72, 84, or 96 ASCII digits — 12 / 15 / 18 / 21 / 24-word phrases). Under `--variant compact` this is lowercase hex of the raw BIP-39 entropy bytes (32 hex chars = 16 bytes = 12-word; 64 hex chars = 32 bytes = 24-word). `seedqr=-` reads from stdin. Only the `seedqr` node type is accepted.
 - `--variant <standard|compact>`: **(v0.32.0+)** SeedQR variant (default `standard`). See [§Scope](#scope-v0300-widened-in-v0315-v0320) below.
 - `--digits <VALUE|->`: **(DEPRECATED, v0.31.6)** the original digit-string flag (Standard variant only). Still accepted, but emits a stderr deprecation notice directing to `--from seedqr=`; will be removed in a future release. Mutually exclusive with `--from` (clap-level conflict; exit 64). Exactly one of `--from seedqr=` or `--digits` is required.
-- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream. A stream another user can read is refused (exit 32) with nothing written: a FIFO another user owns, a FIFO of your own that lets others open it (make one with `mkfifo -m 600`), or another user's terminal. The other `--json-out` flags that replace a file, and `repair --out`, do the same.
+- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream. If that stream is closed (`>&-`), the command fails with exit 32. A stream another user can read is refused (exit 32) with nothing written: a FIFO another user owns, a FIFO of your own that lets others open it (make one with `mkfifo -m 600`), or another user's terminal. The other `--json-out` flags that replace a file, and `repair --out`, do the same.
 
 The equivalent Standard conversion is also reachable via `mnemonic convert --from seedqr=<digits> --to phrase` (the `seedqr` node type was unified into the shared `--from` grammar in v0.31.6).
 
@@ -4016,7 +4025,7 @@ The equivalent Standard conversion is also reachable via `mnemonic convert --fro
 
 - `--from phrase=<VALUE|->`: BIP-39 phrase (12, 15, 18, 21, or 24 English words for Standard; 12 or 24 only for Compact). `phrase=-` reads from stdin. The toolkit refuses non-phrase node types (`xpub=`, `ms1=`, etc.).
 - `--variant <standard|compact>`: **(v0.32.0+)** SeedQR variant (default `standard`). Standard emits the decimal digit string; Compact emits lowercase hex of the entropy bytes.
-- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. The envelope's `variant` field reflects the selected variant; the `digits` field holds the payload (decimal for standard, hex for compact). On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream. A stream another user can read is refused (exit 32) with nothing written: a FIFO another user owns, a FIFO of your own that lets others open it (make one with `mkfifo -m 600`), or another user's terminal. The other `--json-out` flags that replace a file, and `repair --out`, do the same.
+- `--json-out <PATH>`: emit a JSON envelope at PATH instead of plain text on stdout. The envelope's `variant` field reflects the selected variant; the `digits` field holds the payload (decimal for standard, hex for compact). On Unix the file is written owner-only (mode 0600), an existing file's mode included. If the write fails, an existing file keeps its contents (its mode may already be 0600) and no new file is made; replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. A standard-stream name such as `/dev/stdout` is written into that stream and never truncated, so a failed write there can leave part of the envelope in the stream. If that stream is closed (`>&-`), the command fails with exit 32. A stream another user can read is refused (exit 32) with nothing written: a FIFO another user owns, a FIFO of your own that lets others open it (make one with `mkfifo -m 600`), or another user's terminal. The other `--json-out` flags that replace a file, and `repair --out`, do the same.
 
 Both subsubcommands refuse a secret supplied inline (`--from
 seedqr=<value>`, the deprecated `--digits <value>`, or `--from

@@ -182,7 +182,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             ToolkitError::Internal(format!("electrum-decrypt: json serialize: {e}"))
         })?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("electrum-decrypt: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);

@@ -121,6 +121,11 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
   fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
   has the other network's coin type.
+- **`bundle` after a passphrase typed at the prompt says to run `mnemonic verify-bundle` now, and with which options.**
+  The prompt asks once, and a slip in it makes cards of another wallet.
+- **Fix (secret): `--json-out` and `repair --out` do not follow a symbolic link** (exit 32). Before, the file behind the
+  link was replaced by one that holds the secret.
+- **Fix: `--json-out /dev/stdout` with a closed stdout fails** (exit 32). Before, the output was lost with exit 0.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
   written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a

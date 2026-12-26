@@ -1500,7 +1500,44 @@ fn emit_unified<W: Write, E: Write>(
         crate::secret_advisory::OutputClass::WatchOnly
     };
     crate::secret_advisory::emit_output_class_advisory(cls, stderr);
+    emit_typed_once_note(args, bundle, resolved, stderr);
     Ok(())
+}
+
+/// After a passphrase typed at a prompt, which asked for it once: how to have it asked for
+/// again. A slip makes good-looking cards of another wallet. Not after `--import-json`,
+/// which holds the passphrase against the keys of the file and refuses another one.
+fn emit_typed_once_note<E: Write>(
+    args: &BundleArgs,
+    bundle: &Bundle,
+    resolved: &[ResolvedSlot],
+    stderr: &mut E,
+) {
+    if !crate::passphrase_input::typed_at_a_prompt()
+        || args.import_json.is_some()
+        || !bundle.any_secret_bearing()
+    {
+        return;
+    }
+    let md1: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let restorable =
+        || md_codec::chunk::reassemble(&md1).is_ok_and(|d| unrestorable_template(&d).is_empty());
+    let how = if !args.md1_form.is_template() || resolved.len() == 1 {
+        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's options \
+         that describe the wallet (--network, --scheme or --descriptor, --threshold, \
+         --multisig-path-family, --account, --language, --slot), --passphrase -, and the cards \
+         with --ms1, --mk1 and --md1."
+    } else if restorable() {
+        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's --network \
+         and --account, one of the seeds with --from, --passphrase -, the wallet-id above with --expect-wallet-id, every \
+         other key's mk1 card with --cosigner, and the cards with --mk1 and --md1."
+    } else {
+        "Run this command again, type it again, and compare the two wallet-ids: they must be equal."
+    };
+    let _ = writeln!(
+        stderr,
+        "note: you typed the passphrase once. With a slip in it these cards open another wallet. {how}"
+    );
 }
 
 /// Print the advisories for a shape `restore --md1` cannot rebuild from the
