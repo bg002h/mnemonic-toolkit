@@ -201,7 +201,7 @@ exit: 0 — done
 stdout:
   •••• ••••••••••••••••••••••••••••••••••••••••••••••••••
 stderr:
-  warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+  warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 ```
 
 Tick **reveal** to read it, and the `stdout:` area then shows the `ms1`
