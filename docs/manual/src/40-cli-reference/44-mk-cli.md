@@ -19,7 +19,8 @@ Every subcommand below accepts `--help` (`-h`) for inline help.
 
 `mk` takes no `ms1` card and no phrase. When an argument holds an `ms1` string or a BIP-39 phrase (twelve
 or more words of one wordlist), or such a secret is typed unquoted over several
-arguments, `mk` warns on stderr before anything else. The warning names the
+arguments, `mk` warns on stderr before anything else. An `ms1` string with up to
+four wrong characters is warned about too. The warning names the
 position, never the text. The exit code and stdout are unchanged. It then says:
 
 ```text

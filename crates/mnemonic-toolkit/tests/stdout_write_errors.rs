@@ -285,14 +285,15 @@ fn verify_write_failure() -> String {
     let mut message = String::from(
         "warning: argument 8 (50 characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.\n  Use a private channel next time:\n        --ms1 -   (stdin, one card; or --ms1 @env:VAR)\n\n  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.\n",
     );
-    for line in mnemonic_io_lib::remedy::history_purge_block("mnemonic verify-bundle").lines() {
+    let pattern = "mnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*verify-bundle";
+    for line in mnemonic_io_lib::remedy::history_purge_block(pattern).lines() {
         message.push_str(&format!("  {line}\n"));
     }
-    message.push_str(
+    message.push_str(&format!(
         "  Then look at your history and see that the entry is gone; do not type the secret to \
-         search for it. If it is still there, run the steps again with `\\bmnemonic\\b` as the \
-         pattern: that removes every line that names `mnemonic`.\n",
-    );
+         search for it. If it is still there, run the steps again with `mnemonic` in place of \
+         `{pattern}`: that removes every line that names `mnemonic`.\n"
+    ));
     message.push_str(&format!("{W}\n"));
     message
 }

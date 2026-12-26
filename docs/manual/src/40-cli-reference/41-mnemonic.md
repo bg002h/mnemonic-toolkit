@@ -106,7 +106,7 @@ carry public material).
 about, not refused** (the value-shape layer). Any argument that holds an
 `ms1` card (`ms1` and bech32 characters, 48 or more in all, with spaces, `-`
 and `,` dropped): alone, several in one argument, or among other text such as
-a label. A value that is such a card, an `mt1`
+a label. So is a card typed with up to four wrong characters. A value that is such a card, an `mt1`
 string or prefix, or a raw transaction or PSBT (100 or more hex digits, `0x`
 or `0X` stripped, and PSBTs; only `verify-message --message` takes such hex)
 is used as given, exactly as if it had come from a private channel, and the
@@ -159,8 +159,9 @@ Every warning and the refusal carry this sentence before the purge steps:
 
 After the purge steps they say to look at your history and see that the entry
 is gone, without typing the secret to search for it. Where the steps name a
-verb, the text adds that `\bmnemonic\b` as the pattern removes every line that
-names `mnemonic`.
+verb, the text adds that `mnemonic` in place of the printed pattern removes every
+line that names `mnemonic`. The pattern reaches a command that was typed with
+several blanks, with quotes, or by its full path.
 
 When an argument of the call holds a line break, this line precedes the purge
 block, in the warning and in the refusal:

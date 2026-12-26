@@ -22,7 +22,11 @@ const SEEN: &str = "While a command runs, every user of this machine can read it
                     treat the secret as seen.";
 const LOOK: &str = "Then look at your history and see that the entry is gone; do not type the \
                     secret to search for it. If it is still there, run the steps again with \
-                    `\\bmnemonic\\b` as the pattern: that removes every line that names `mnemonic`.";
+                    `mnemonic` in place of `";
+
+/// What the printed pattern takes between `mnemonic` and the verb: no letter, digit, `_`, `.`, `/`
+/// or `-`, so `mnemonic-inspect` is another command. One form for `sed` and for `sed -E`.
+const BETWEEN: &str = "[^[:alnum:]_./-][^[:alnum:]_./-]*";
 
 const MS1_WARNING: &str = "looks like a secret (an ms1 share); it is now in your shell history.";
 const PHRASE_WARNING: &str =
@@ -76,11 +80,13 @@ fn warned(
         token.chars().count()
     );
     assert!(e.contains(&head), "{what}: {e}");
-    let purge = format!("sed -i '/\\b{surface}\\b/d' \"$HISTFILE\"");
+    let pattern = surface.replace(' ', BETWEEN);
+    let purge = format!("sed -i '/\\b{pattern}\\b/d' \"$HISTFILE\"");
     assert!(e.contains(&purge), "{what}: {e}");
     assert_eq!(e.matches("TO PURGE").count(), 1, "{what}: {e}");
     assert_eq!(e.matches(SEEN).count(), 1, "{what}: {e}");
-    assert_eq!(e.matches(LOOK).count(), 1, "{what}: {e}");
+    let look = format!("{LOOK}{pattern}`: that removes every line that names `mnemonic`.\n");
+    assert_eq!(e.matches(&look).count(), 1, "{what}: {e}");
     assert_eq!(
         e.matches(BROKEN).count(),
         usize::from(token.contains('\n')),
@@ -322,7 +328,7 @@ fn a_secret_typed_unquoted_is_warned_by_its_range() {
         assert_eq!(e.matches(SEEN).count(), 1, "{e}");
         assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
         assert!(
-            e.contains(&format!("sed -i '/\\bmnemonic {}\\b/d'", head[0])),
+            e.contains(&format!("sed -i '/\\bmnemonic{BETWEEN}{}\\b/d'", head[0])),
             "{e}"
         );
         assert_eq!(o.status.code(), Some(exit), "{e}");
@@ -403,5 +409,85 @@ fn a_joined_or_numbered_phrase_is_warned() {
     ] {
         let e = err(&run(&["inspect", t]));
         assert!(!e.contains("looks like a secret"), "{t:?}: {e}");
+    }
+}
+
+/// The printed pattern, run by `sed` over the ways the command can stand in a history file.
+#[cfg(unix)]
+#[test]
+fn the_pattern_reaches_other_spellings() {
+    let e = err(&run(&["inspect", &format!("{S1} {S2}")]));
+    let from = e.find("sed -i '").unwrap() + "sed -i '".len();
+    let pattern = &e[from..from + e[from..].find('\'').unwrap()];
+    let gone = "mnemonic inspect X\nmnemonic  inspect X\nmnemonic\tinspect X\n\
+                \"mnemonic\" 'inspect' X\n/usr/bin/mnemonic   inspect X\n";
+    let kept = format!(
+        "mnemonic decode X\nmnemonic-inspect X\nmnemonic_inspect X\ncat mnemonic/inspect.txt\n\
+         grep inspect notes.txt\nsed -i '{pattern}' \"$HISTFILE\"\n"
+    );
+    // The recipes of mnemonic-io-lib 0.1.7 call `sed`, those of 0.1.9 `sed -E`.
+    for dialect in [&[][..], &["-E"][..]] {
+        let mut sed = Command::new("sed")
+            .args(dialect)
+            .arg(pattern)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let input = format!("{gone}{kept}");
+        std::io::Write::write_all(&mut sed.stdin.take().unwrap(), input.as_bytes()).unwrap();
+        let out = sed.wait_with_output().unwrap();
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            kept,
+            "{dialect:?} {pattern}"
+        );
+    }
+}
+
+/// A string cut where it suits the person, not in groups of one size.
+#[test]
+fn uneven_pieces_of_a_string_are_warned() {
+    let e = err(&run(&["inspect", &CARD[..4], &CARD[4..15], &CARD[15..]]));
+    assert!(
+        e.contains("warning: arguments 2 through 4 look like a secret (an ms1 share)"),
+        "{e}"
+    );
+    assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+}
+
+/// One wrong character does not make a card public.
+#[test]
+fn a_damaged_string_is_warned() {
+    for (at, wrong) in [(20, 'b'), (30, 'o'), (12, '?'), (47, 'i')] {
+        let mut t = CARD.to_string();
+        t.replace_range(at..at + 1, &wrong.to_string());
+        for t in [
+            t.clone(),
+            t.to_uppercase(),
+            format!("card: {t}"),
+            groups(&t).join(" "),
+        ] {
+            let o = run(&["inspect", &t]);
+            let e = err(&o);
+            let head = format!("({} characters) {MS1_WARNING}", t.chars().count());
+            assert!(e.contains(&head), "{e}");
+            assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+            assert_no_piece(&o, "damaged");
+        }
+        let mut args = vec!["inspect"];
+        args.extend(groups(&t));
+        let e = err(&run(&args));
+        assert!(
+            e.contains("warning: arguments 2 through 14 look like a secret (an ms1 share)"),
+            "{e}"
+        );
+        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+    }
+    let long_name = format!("ms1-{}", "notes-about-the-old-wallet-".repeat(3));
+    let five_wrong = CARD.replace("qqqqq", "bqqqq");
+    for t in [long_name.as_str(), five_wrong.as_str(), &CARD[..47]] {
+        let e = err(&run(&["inspect", t]));
+        assert!(!e.contains("warning: argument"), "{t:?}: {e}");
     }
 }

@@ -297,7 +297,48 @@ pub(crate) fn holds_ms1(raw: &str) -> bool {
         }
         (back2, back1) = (back1, c);
     }
-    false
+    damaged_ms1(groups(raw).map(|w| (0, w))).is_some()
+}
+
+/// The first and last position of an ms1 string that was typed with up to four wrong characters:
+/// it is as good as the right one to who reads it. Such a string is one word, or groups of one
+/// size (the last may be shorter), of 48 or more characters in all, so prose is none.
+fn damaged_ms1<'a>(pieces: impl Iterator<Item = (usize, &'a str)>) -> Option<(usize, usize)> {
+    const DATA: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    const WRONG: usize = 4;
+    let pieces: Vec<(usize, &str)> = pieces.collect();
+    let opens = |w: &str| w.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("ms1"));
+    (0..pieces.len())
+        .filter(|&s| opens(pieces[s].1))
+        .find_map(|s| {
+            let size = pieces[s].1.chars().count();
+            // The `1` after `ms` is in no data alphabet.
+            let (mut total, mut wrong, mut found) = (0, 0, None);
+            for (i, w) in &pieces[s..] {
+                let n = w.chars().count();
+                total += n;
+                wrong += w
+                    .chars()
+                    .filter(|c| !DATA.contains(c.to_ascii_lowercase()))
+                    .count();
+                if n > size || wrong > WRONG + 1 {
+                    break;
+                }
+                if total >= 48 {
+                    found = Some((pieces[s].0, *i));
+                }
+                if n < size {
+                    break;
+                }
+            }
+            found
+        })
+}
+
+/// The words of one argument between blanks and the punctuation a label or a plate puts there.
+fn groups(raw: &str) -> impl Iterator<Item = &str> {
+    raw.split(|c: char| c.is_whitespace() || ",;:=-_./\"'()[]{}<>".contains(c))
+        .filter(|w| !w.is_empty())
 }
 
 /// The words of `raw` as a typed phrase is read.
@@ -357,6 +398,17 @@ fn ms1_run(argv: &[String]) -> Option<(usize, usize)> {
         }
     }
     None
+}
+
+/// The same over all arguments. A flag stands between two groups as an empty word.
+fn damaged_run(argv: &[String]) -> Option<(usize, usize)> {
+    damaged_ms1(argv.iter().enumerate().skip(1).flat_map(|(i, arg)| {
+        let (breaks, text) = run_piece(arg);
+        breaks
+            .then_some((i, ""))
+            .into_iter()
+            .chain(groups(text).map(move |w| (i, w)))
+    }))
 }
 
 /// The first and last position of a phrase typed unquoted, from position `from`
@@ -557,10 +609,11 @@ pub(crate) fn look_after(surface: &str) -> String {
 search for it."
             .to_string();
     if surface != "mnemonic" {
-        s.push_str(
-            " If it is still there, run the steps again with `\\bmnemonic\\b` as the pattern: that \
-removes every line that names `mnemonic`.",
-        );
+        let pattern = surface.replace(' ', BETWEEN);
+        s.push_str(&format!(
+            " If it is still there, run the steps again with `mnemonic` in place of `{pattern}`: that \
+removes every line that names `mnemonic`."
+        ));
     }
     s
 }
@@ -579,6 +632,12 @@ pub(crate) fn line_broken() -> bool {
         .any(|a| a.to_string_lossy().contains('\n'))
 }
 
+/// What may stand between the tool and its verb in a history line: blanks, tabs, quotes. No quote
+/// character is written out, because the recipes quote the pattern with one, and no `\+`, so that
+/// one form is right for `sed` (mnemonic-io-lib 0.1.7) and for `sed -E` (0.1.9). A file name such
+/// as `mnemonic-inspect.txt` is not reached.
+const BETWEEN: &str = "[^[:alnum:]_./-][^[:alnum:]_./-]*";
+
 /// The history-purge block, indented, naming `surface`.
 pub(crate) fn purge_block(surface: &str) -> String {
     let mut s = String::new();
@@ -586,7 +645,8 @@ pub(crate) fn purge_block(surface: &str) -> String {
     if line_broken() {
         s.push_str(&format!("  {LINE_BREAK}\n"));
     }
-    for l in mnemonic_io_lib::remedy::history_purge_block(surface).lines() {
+    let pattern = surface.replace(' ', BETWEEN);
+    for l in mnemonic_io_lib::remedy::history_purge_block(&pattern).lines() {
         s.push_str("  ");
         s.push_str(l);
         s.push('\n');
@@ -1203,7 +1263,8 @@ pub(crate) fn inspect(
     if hits.is_empty() && !refused {
         // The verb may be a word of a list (`address`): the run starts after it.
         let from = if verb.is_some() { 2 } else { 1 };
-        let run = ms1_run(argv).map(|r| (r, WarnKind::Ms1)).or_else(|| {
+        let ms1 = ms1_run(argv).or_else(|| damaged_run(argv));
+        let run = ms1.map(|r| (r, WarnKind::Ms1)).or_else(|| {
             (verb_s != Some("word-card"))
                 .then(|| phrase_run(argv, from, flag_values))
                 .flatten()
