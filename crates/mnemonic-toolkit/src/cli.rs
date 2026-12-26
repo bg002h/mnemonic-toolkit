@@ -175,7 +175,7 @@ enum Command {
     Nostr(cmd::nostr::NostrArgs),
     /// Derive a BIP-352 silent-payment receiver address (base + labeled) from a seed.
     SilentPayment(cmd::silent_payment::SilentPaymentArgs),
-    /// split a master secret into SLIP-39 K-of-N shares OR combine shares back (Trezor-compatible)
+    /// split a BIP-39 phrase or its entropy into SLIP-39 K-of-N shares (a Trezor opens another wallet with them) OR combine shares back
     Slip39(cmd::slip39::Slip39Args),
     /// split a secret into BIP-93 codex32 K-of-N (ms1) shares OR combine shares back
     MsShares(cmd::ms_shares::MsSharesArgs),
@@ -207,7 +207,7 @@ enum Command {
 /// The `mnemonic` binary's `main`, called by the one-line `src/main.rs`.
 #[doc(hidden)]
 pub fn run() -> ExitCode {
-    // v0.34.7 argv-hardening: deny other-UID /proc/$PID/cmdline reads + core dumps.
+    // v0.34.7 argv-hardening: no core dumps. It does NOT hide /proc/$PID/cmdline.
     mnemonic_toolkit::process_hardening::set_non_dumpable();
 
     // SPEC_constellation_cli_uniformity 6d, and THE ORDERING IS THE FIX: this
@@ -239,8 +239,15 @@ pub fn run() -> ExitCode {
     // and transaction VALUES anywhere in argv are accepted with a warning,
     // held until the call's reader is known. It runs before the guard speaks,
     // so a guard refusal (8) follows the warnings' channel lines.
-    let intake = argv_shape::inspect(&argv, &Cli::command(), &argv_guard::value_positions(&argv));
-    if let argv_guard::Verdict::Refuse(findings) = argv_guard::inspect(&argv) {
+    let verdict = argv_guard::inspect(&argv);
+    let intake = argv_shape::inspect(
+        &argv,
+        &Cli::command(),
+        &argv_guard::value_positions(&argv),
+        matches!(verdict, argv_guard::Verdict::Admitted),
+        matches!(verdict, argv_guard::Verdict::Refuse(_)),
+    );
+    if let argv_guard::Verdict::Refuse(findings) = verdict {
         argv_shape::flush_warnings(false, false);
         let _ = writeln!(
             io::stderr(),

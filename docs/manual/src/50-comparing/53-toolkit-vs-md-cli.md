@@ -37,7 +37,7 @@ core needs but with different specialities.
 | Encode descriptor → md1 | yes (`md encode`) | yes (via `bundle`) |
 | Decode md1 → descriptor | yes (`md decode`) | yes (via `bundle` round-trip) |
 | Compile Policy → template | yes (`md compile`) | no (only template names) |
-| Derive addresses | yes (`md address`) | no (use `md address` separately) |
+| Derive addresses | yes (`md address`) | yes (`mnemonic addresses`, from a seed or an xpub) |
 | Inspect raw bytes | yes (`md bytecode`, `md inspect`) | no |
 | Verify against template | yes (`md verify`) | yes (via `verify-bundle`) |
 | Bundle synthesis with ms1 + mk1 | no | yes |

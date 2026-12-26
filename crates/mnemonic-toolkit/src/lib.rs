@@ -156,7 +156,7 @@ mod cli;
 pub use cli::run;
 /// The binary's pre-`main` closed-stdout probe reports through this (`src/main.rs`). Not a library API.
 #[doc(hidden)]
-pub use out_sink::mark_stdout_closed_at_start;
+pub use out_sink::mark_closed_at_start;
 
 // ---------------------------------------------------------------------------
 // The modules that used to be declared in `main.rs` (binary-private).
@@ -252,6 +252,7 @@ mod repair;
 pub mod secret_advisory;
 #[cfg(not(fuzzing))]
 mod secret_advisory;
+mod seed_from;
 mod silent_payment;
 #[cfg(fuzzing)]
 pub mod slip0132;

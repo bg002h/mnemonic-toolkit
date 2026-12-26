@@ -25,6 +25,7 @@ use crate::derive_slot::derive_master_seed;
 use crate::error::{BitcoinErrorKind, ToolkitError};
 use crate::language::CliLanguage;
 use crate::network::CliNetwork;
+use crate::network_rule::Class;
 use crate::permutation_search::{cap_decision, search_threads, CapDecision};
 use bip39::Mnemonic;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpriv, Xpub};
@@ -386,7 +387,33 @@ fn network_name(n: CliNetwork) -> String {
         .unwrap_or_else(|| "mainnet".into())
 }
 
-pub(crate) fn private_key_re() -> &'static Regex {
+/// Whether `text` holds a private key (an extended one or a WIF).
+pub(crate) fn holds_private_key(text: &str) -> bool {
+    found_outside_public_keys(private_key_re(), text)
+}
+
+/// Whether `re` finds something in `text` that is not a part of an extended
+/// PUBLIC key: 58 letters make `uprv` and the like by chance, about once in
+/// some thousand wallets. Only a match that lies whole inside the public key is
+/// a part of it: a match can begin with the delimiter before a private key, and
+/// a public key can stand before that delimiter.
+pub(crate) fn found_outside_public_keys(re: &Regex, text: &str) -> bool {
+    let base58 = |c: &char| c.is_ascii_alphanumeric() && !"0OIl".contains(*c);
+    re.find_iter(text).any(|m| {
+        let before = text[..m.start()].chars().rev().take_while(base58).count();
+        let word: String = text[m.start() - before..]
+            .chars()
+            .take_while(base58)
+            .collect();
+        let inside = m.end() <= m.start() - before + word.len();
+        !inside
+            || crate::slip0132::normalize_xpub_prefix(&word)
+                .ok()
+                .is_none_or(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_err())
+    })
+}
+
+fn private_key_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r"[a-zA-Z]prv[1-9A-HJ-NP-Za-km-z]{20,}|(^|[^1-9A-HJ-NP-Za-km-z])[5KLc9][1-9A-HJ-NP-Za-km-z]{50,51}([^1-9A-HJ-NP-Za-km-z]|$)")
@@ -395,7 +422,7 @@ pub(crate) fn private_key_re() -> &'static Regex {
 }
 
 fn refuse_private(flag: &str, value: &str) -> Result<(), ToolkitError> {
-    if private_key_re().is_match(value) {
+    if holds_private_key(value) {
         return Err(refuse(format!(
             "{flag} holds private-key material (an xprv/tprv-style key or WIF); only public keys \
              are accepted here (the value is not repeated)"
@@ -2628,7 +2655,7 @@ impl Analysis<'_> {
                         reasons.insert(3);
                     }
                     // The wallet is certain; only the card cannot be made.
-                    "passphrase_limit" => {}
+                    "passphrase_limit" | "sortedmulti_nested" => {}
                     _ => {
                         reasons.insert(4);
                     }
@@ -3043,8 +3070,25 @@ impl Analysis<'_> {
         if exact_path {
             argv.push("--path-exact".into());
         }
+        // I-2: `bundle` refuses a path of the other network's coin type without
+        // this flag.
+        let other_coin = assign.iter().any(|(src, path)| {
+            let s = &job.sources[*src];
+            let p = match &s.cosigner {
+                Some(c) if s.seed.is_none() => c.path.as_ref(),
+                _ => Some(&s.paths[*path].path),
+            };
+            p.and_then(crate::network_rule::coin_of_path)
+                .is_some_and(|(_, coin)| Class::of_coin(coin) != Class::of_net(ctx.network))
+        });
+        if other_coin {
+            argv.push("--allow-coin-type-mismatch".into());
+        }
         if ctx.passphrase_over_limit && !seeds_used.is_empty() && unavailable.is_none() {
             unavailable = Some("passphrase_limit");
+        }
+        if unavailable.is_none() && nested_sortedmulti(&w.tpl_text) {
+            unavailable = Some("sortedmulti_nested");
         }
         let (quoted, redacted) = crate::cmd::bundle::redact_and_quote(&argv, &[], None);
         debug_assert!(!redacted, "the bundle argv is built from references only");
@@ -3247,6 +3291,15 @@ impl Analysis<'_> {
                         } else {
                             "md1 cannot record a path step above 536870911"
                         }
+                    )
+                    .map_err(io)?;
+                }
+                (None, Some("sortedmulti_nested")) => {
+                    writeln!(
+                        out,
+                        "  no card can be made for this wallet: sortedmulti() stands inside another \
+                         fragment, which `bundle` and Bitcoin Core refuse. Keep this descriptor \
+                         text with your seeds"
                     )
                     .map_err(io)?;
                 }
@@ -3472,6 +3525,24 @@ struct BundleCmd {
     note: Option<String>,
 }
 
+/// Whether a `sortedmulti()` stands anywhere but alone inside `wsh()` or `sh()`:
+/// `bundle` makes no card of such a wallet (`synthesize::nested_sortedmulti_check`).
+fn nested_sortedmulti(text: &str) -> bool {
+    let Ok(e) = Expr::parse(text) else {
+        return false;
+    };
+    e.multi_fragments().iter().any(|path| {
+        let Expr::Node { name, .. } = e.at(path) else {
+            return false;
+        };
+        if multi_family(name) != Some((true, false)) {
+            return false;
+        }
+        !(0..path.len())
+            .all(|n| matches!(e.at(&path[..n]), Expr::Node { name, .. } if name == "wsh" || name == "sh"))
+    })
+}
+
 fn slot_who(s: &SlotJson) -> String {
     match (s.seed_index, &s.master_fingerprint) {
         (Some(i), Some(fp)) => format!("seed {i} ({fp})"),
@@ -3569,4 +3640,51 @@ fn capped_search_reports_unverified_json() {
             limit == 1
         );
     }
+}
+
+/// A private key beside a public one, in the ways that a file or a command
+/// writes them. Published keys: BIP-32 test vector 1, and the private key 1.
+#[cfg(test)]
+pub(crate) fn private_beside_public() -> Vec<(String, &'static str)> {
+    const PUBLIC: [&str; 3] = [
+        "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8",
+        // Few digits: with a WIF it is under the 20 words that `shown_text` hides anyway.
+        "tpubDC5VE7PNN3xKCRm48iupGk59Am1RVzwDahrGzWfiNdL16AAbkPjATEMyRJwqShMtghvDLumSVGoZTXxCoEywjD68ho4P51wegcy7CySSNFe",
+        // Its own text holds `uprv` by chance (m/48h/1h/2714h/2h of "abandon ... about").
+        "tpubDERQYtN8Cd6FGTT2hsS3FzHFDexxvfMbtvKkKR2ky2PyvR6WdmksCTP6WWGL6WWKBuprvTHPttTEeifbKqLjQScegALDmrpnPrd2S4AcavT",
+    ];
+    const PRIVATE: [&str; 4] = [
+        "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn",
+        "5HpHagT65TZzG1PH3CSu63k8DbpvD8s5ip4nEB3kEsreAnchuDf",
+        "cMahea7zqjxrtgAbB7LSGbcQUr1uX1ojuat9jZodMN87JcbXMTcA",
+        "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+    ];
+    let mut out = Vec::new();
+    for x in PUBLIC {
+        for k in PRIVATE {
+            for text in [
+                format!("{x} {k}"),
+                format!("{x},{k}"),
+                format!("multi(1,{x},{k})"),
+                format!("{k} {x}"),
+                format!("{x}{k}"),
+            ] {
+                out.push((text, k));
+            }
+        }
+        out.extend(PUBLIC.map(|y| (format!("multi(1,{x},{y})"), "")));
+    }
+    out
+}
+
+#[test]
+fn a_private_key_beside_a_public_one_is_found() {
+    let wrong: Vec<String> = private_beside_public()
+        .into_iter()
+        // A WIF glued to other base58 letters was never told from them.
+        .filter(|(text, k)| k.is_empty() || k.starts_with("xprv") || text.contains([' ', ',']))
+        .filter(|(text, k)| holds_private_key(text) == k.is_empty())
+        .map(|(text, _)| text)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

@@ -31,14 +31,10 @@ pub(crate) struct SparrowEmitter;
 impl WalletFormatEmitter for SparrowEmitter {
     fn collect_missing(inputs: &EmitInputs) -> Vec<MissingField> {
         // SPEC §7 + §13: Sparrow refuses multisig templates without explicit
-        // `--threshold`. The dispatch site auto-defaults `threshold = N` for
-        // emitters that accept the K=N default (BitcoinCore / BIP-388 /
-        // Coldcard / Jade), but for Sparrow the K is published in the
-        // `defaultPolicy.miniscript.script` `multi(K, ...)` argument and
-        // silently defaulting would emit a wallet that LOOKS like K=N was
-        // intentional. Use `threshold_user_supplied` (set by the dispatch
-        // site to `args.threshold.is_some()`) as the discriminator —
-        // `inputs.threshold` itself is always Some by this point.
+        // `--threshold`, because it publishes K in the `multi(K, ...)` of
+        // `defaultPolicy.miniscript.script`. `export-wallet` itself refuses a
+        // missing K for more than one key, in every format; this is left for
+        // one key and for the callers that build `EmitInputs` themselves.
         let mut out = Vec::new();
         if let Some(t) = inputs.template {
             // A taproot multisig is refused in `emit` whatever its threshold;

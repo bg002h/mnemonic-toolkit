@@ -282,22 +282,20 @@ fn jade_format_mismatch_against_bsms_blob() {
 }
 
 #[test]
-fn jade_format_mismatch_against_coldcard_multisig_blob() {
-    // Explicit `--format jade` against a bare Coldcard-multisig blob
-    // → ImportWalletFormatMismatch (the bare text is NOT wrapped in
-    // Jade JSON).
+fn jade_format_reads_the_coldcard_multisig_text() {
+    // A Jade loads this text from its card, and `export-wallet --format jade`
+    // writes it: `--format jade` reads it as `--format coldcard-multisig` does.
     let cc_path = "tests/fixtures/wallet_import/coldcard-ms-2of3-p2wsh-with-xfp.txt";
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .args(["import-wallet", "--blob", cc_path, "--format", "jade"])
-        .assert()
-        .failure();
-    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert!(
-        stderr.contains("jade") && stderr.contains("coldcard-multisig"),
-        "stderr must cite format mismatch (supplied=jade vs sniffed=coldcard-multisig); \
-         got: {stderr}"
-    );
+    let [jade, coldcard] = ["jade", "coldcard-multisig"].map(|format| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--blob", cc_path, "--format", format])
+            .assert()
+            .success();
+        String::from_utf8(out.get_output().stdout.clone()).unwrap()
+    });
+    assert!(jade.contains("bundles[0].threshold=2"), "{jade}");
+    assert_eq!(jade, coldcard);
 }
 
 // ============================================================================

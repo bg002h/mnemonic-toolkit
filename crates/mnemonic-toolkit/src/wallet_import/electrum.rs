@@ -354,8 +354,8 @@ impl WalletFormatParser for ElectrumParser {
         }
         let wallet_type = classify_wallet_type(wallet_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {:?} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")",
-                super::roundtrip::shown_text(wallet_type_str)
+                "import-wallet: electrum: parse error: unrecognized `wallet_type` value {} (expected \"standard\", \"<k>of<n>\", \"2fa\", or \"imported\")",
+                super::roundtrip::printed_quoted(wallet_type_str)
             ))
         })?;
 
@@ -582,8 +582,8 @@ fn build_standard_descriptor(
             // 8-hex validation (lowercase by Electrum emit convention; accept either).
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {:?}",
-                    super::roundtrip::shown_text(&fp)
+                    "import-wallet: electrum: parse error: keystore.root_fingerprint must be 8 hex chars, got {}",
+                    super::roundtrip::printed_quoted(&fp)
                 )));
             }
             fp
@@ -957,8 +957,8 @@ fn parse_multisig_cosigner(
         Some(fp) => {
             if fp.len() != 8 || !fp.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {:?}",
-                    super::roundtrip::shown_text(&fp)
+                    "import-wallet: electrum: parse error: cosigner `{key}` root_fingerprint must be 8 hex chars, got {}",
+                    super::roundtrip::printed_quoted(&fp)
                 )));
             }
             fp
@@ -1024,7 +1024,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: electrum: checksum engine input rejected: {e}"
+            "import-wallet: electrum: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();

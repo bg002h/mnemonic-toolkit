@@ -116,9 +116,12 @@ wallets is caught at verification time.
 
 The same `warning: stdout carries private key material` reminder from the
 single-sig chapter applies, three times over: each cosigner's ms1
-contains their seed in encoded form. For a real bundle, redirect to
-a file (`> bundle.txt`) and either delete the file after engraving
-or pipe through `age -e` to encrypt at rest.
+contains their seed in encoded form. For a real bundle, write it to a
+file in a new private directory in memory and delete that after
+engraving, as the single-sig chapter shows, or pipe through `age -e` to
+encrypt at rest. Never type a real phrase into an `export` line: the
+shell keeps it in its history. In Bash or Zsh, `IFS= read -rs SEED_0`
+and then `export SEED_0` asks for it instead.
 
 ## What's next
 

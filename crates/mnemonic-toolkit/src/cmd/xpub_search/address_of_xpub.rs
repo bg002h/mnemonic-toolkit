@@ -337,7 +337,7 @@ pub fn run_address_of_xpub<R: Read, W: Write, E: Write>(
         // notes on ToolkitError::XpubSearchNoMatch.
         let total_scanned = matches
             .iter()
-            .map(|_| (args.gap_limit * if scan_internal { 2 } else { 1 }) as usize)
+            .map(|_| args.gap_limit as usize * if scan_internal { 2 } else { 1 })
             .sum::<usize>();
         Err(ToolkitError::XpubSearchNoMatch {
             mode: "address-of-xpub",

@@ -279,7 +279,8 @@ pub struct ConvertArgs {
     ///
     /// F-687b: `-` reads it from stdin (same as `--bip38-passphrase-stdin`);
     /// `@env:VAR` reads it from an environment variable. Any other value is
-    /// taken literally and emits an argv-leakage advisory.
+    /// refused (exit 8) unless `--allow-argv-secret` is given: other programs
+    /// and the shell history see the command line.
     #[arg(long = "bip38-passphrase")]
     pub bip38_passphrase: Option<String>,
 
@@ -312,8 +313,8 @@ pub struct ConvertArgs {
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
     pub account: u32,
 
-    /// Master-key fingerprint (8 lowercase hex chars). Used by output
-    /// targets that record origin metadata (e.g., `--to mk1`).
+    /// Master-key fingerprint (8 lowercase hex chars). No conversion reads it;
+    /// a run that gets it says so.
     #[arg(long)]
     pub fingerprint: Option<String>,
 
@@ -335,8 +336,8 @@ pub struct ConvertArgs {
     /// encode.
     ///
     /// Accepted values:
-    ///   standard  v1 SegWit-v0 seed-version (default)
-    ///   segwit    v2 native-SegWit seed-version
+    ///   standard  seed version 01: a legacy wallet, p2pkh addresses (default)
+    ///   segwit    seed version 100: a native SegWit wallet, p2wpkh addresses
     ///
     /// 2FA versions (`standard-2fa`, `segwit-2fa`, `101`, `102`) are
     /// REFUSED at the encode layer (Electrum 2FA requires an
@@ -600,6 +601,52 @@ fn refusal_account_with_path() -> ToolkitError {
     )
 }
 
+/// One warning for each flag that no edge of this run reads, with what reads it.
+fn warn_unused_flags<E: Write>(
+    args: &ConvertArgs,
+    from: NodeType,
+    targets: &[NodeType],
+    stderr: &mut E,
+) {
+    use NodeType::*;
+    let to = |wanted: &[NodeType]| targets.iter().any(|t| wanted.contains(t));
+    let reads_wordlist = to(&[ElectrumPhrase]) || (from == ElectrumPhrase && to(&[Entropy]));
+    for (flag, unused, reads_it) in [
+        (
+            "--electrum-version",
+            args.electrum_version.is_some() && !to(&[ElectrumPhrase]),
+            "only --to electrum-phrase reads it",
+        ),
+        (
+            "--electrum-language",
+            args.electrum_language.is_some() && !reads_wordlist,
+            "only --to electrum-phrase, and --from electrum-phrase= --to entropy, read it",
+        ),
+        (
+            "--fingerprint",
+            args.fingerprint.is_some(),
+            "no conversion reads it",
+        ),
+        (
+            "--script-type",
+            args.script_type.is_some() && !to(&[Address]),
+            "only --to address reads it",
+        ),
+        (
+            "--group-size",
+            args.group_size != 0 && !to(&[Ms1, Mk1]),
+            "only the cards ms1 and mk1 are printed in groups",
+        ),
+    ] {
+        if unused {
+            let _ = writeln!(
+                stderr,
+                "warning: {flag} is not used by this conversion ({reads_it})"
+            );
+        }
+    }
+}
+
 /// Which (source, target) edges read `--account`: a seed source's
 /// template-derived xpub/xprv (with `--path` absent; R3 refuses the pair).
 fn reads_account(from: NodeType, to: NodeType) -> bool {
@@ -707,7 +754,7 @@ fn refusal_electrum_invalid_format() -> ToolkitError {
 /// emitting the generic (and inaccurate) "one-way barrier" message.
 fn refusal_electrum_phrase_to_address() -> ToolkitError {
     ToolkitError::ConvertRefusal(
-        "convert does not derive addresses from an Electrum native seed (Electrum uses its own PBKDF2 salt + non-BIP-44 derivation, not a convert edge). Use `mnemonic addresses --from electrum-phrase=<seed> --address-type <p2pkh|p2wpkh>` (the script type is fixed by the Electrum seed version).".into(),
+        "convert does not derive addresses from an Electrum native seed (Electrum uses its own PBKDF2 salt + non-BIP-44 derivation, not a convert edge). Use `mnemonic addresses --from electrum-phrase=- --address-type <p2pkh|p2wpkh>` and give the seed on standard input (the script type is fixed by the Electrum seed version).".into(),
     )
 }
 
@@ -1240,6 +1287,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             "warning: --bip38-passphrase ignored on this edge (no BIP-38 source/target)",
         );
     }
+    warn_unused_flags(args, primary.node, &targets, stderr);
 
     // Before the network rule, whose advice for this key ends in a refusal too.
     if primary.node == NodeType::Wif

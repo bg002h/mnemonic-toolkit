@@ -34,12 +34,16 @@ the last (`zoo`); on a list numbered 1 to 2048, look up the number plus 1.
 
 ## Word 24: 3 coin flips
 
-The last word holds a checksum, so it cannot be chosen freely. Put words 1 to 23
-in a file and ask `mnemonic final-word` for the words that can end the seed:
+The last word holds a checksum, so it cannot be chosen freely. Ask `mnemonic
+final-word` for the words that can end the seed:
 
 ```sh
-mnemonic final-word --from phrase=- --language english < seed-B.txt
+mnemonic final-word --from phrase=- --language english
 ```
+
+Type words 1 to 23 on one line, press Enter, then Ctrl-D. Do not put them in a
+file: 23 of the 24 words are the seed, as the last one is one of 8. If you
+must, see [A file or a variable that holds a secret](#secret-files).
 
 It prints 8 words, sorted. Flip a coin 3 times (heads 1, tails 0, first flip
 leftmost). The number, 0 to 7, picks your last word: 0 is the first word

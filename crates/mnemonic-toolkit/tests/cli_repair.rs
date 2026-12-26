@@ -831,3 +831,43 @@ fn final_d_json_not_a_card_and_incomplete() {
         assert!(v.get("not_a_card").is_none(), "{v}");
     }
 }
+
+/// The report says from where a position counts and finds the character on the
+/// plate, in groups of five.
+#[test]
+fn a_position_of_the_report_is_found_on_the_plate() {
+    let good = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    for wrong in [vec![20], vec![4 + 5, 20, 41]] {
+        let mut letters: Vec<char> = good.chars().collect();
+        for at in &wrong {
+            letters[*at] = if letters[*at] == 'z' { 'y' } else { 'z' };
+        }
+        let plate: String = letters.iter().collect();
+        let out = assert_cmd::Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["repair", "--ms1", "-"])
+            .write_stdin(plate)
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains(good), "{text}");
+        let line = text.lines().find(|l| l.contains("positions count from"));
+        let line = line.unwrap_or_else(|| panic!("{text}"));
+        assert!(line.starts_with("# "), "{line}");
+        assert!(line.contains("from 0 after the prefix ms1"), "{line}");
+        let groups: Vec<String> = letters.chunks(5).map(|g| g.iter().collect()).collect();
+        let mut found = Vec::new();
+        for place in line.split("position ").last().unwrap().split(", ") {
+            let n: Vec<usize> = place
+                .split(|c: char| !c.is_ascii_digit())
+                .filter_map(|w| w.parse().ok())
+                .collect();
+            let [position, character, group] = n[..] else {
+                panic!("{place}")
+            };
+            assert!("zy".contains(groups[group - 1].as_bytes()[character - 1] as char));
+            found.push(position + 3);
+        }
+        assert_eq!(found, wrong);
+    }
+}

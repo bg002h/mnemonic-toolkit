@@ -1,12 +1,12 @@
 seed-xor split | phrase | --from phrase=-
-seed-xor split | entropy | --from phrase=-   (seed-xor split reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)
-seed-xor split | ms1 | --from phrase=-   (seed-xor split reads phrase= only, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
-seed-xor split | xprv | --from phrase=-   (seed-xor split reads phrase= only, not xprv=)
-seed-xor split | wif | --from phrase=-   (seed-xor split reads phrase= only, not wif=)
-seed-xor split | bip38 | --from phrase=-   (seed-xor split reads phrase= only, not bip38=)
-seed-xor split | electrum-phrase | --from phrase=-   (seed-xor split reads phrase= only, not electrum-phrase=)
-seed-xor split | seedqr | --from phrase=-   (seed-xor split reads phrase= only, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-seed-xor split | minikey | --from phrase=-   (seed-xor split reads phrase= only, not minikey=)
+seed-xor split | entropy | --from entropy=-
+seed-xor split | ms1 | --from ms1=-
+seed-xor split | xprv | --from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not xprv=)
+seed-xor split | wif | --from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not wif=)
+seed-xor split | bip38 | --from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not bip38=)
+seed-xor split | electrum-phrase | --from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not electrum-phrase=)
+seed-xor split | seedqr | --from seedqr=-
+seed-xor split | minikey | --from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not minikey=)
 final-word | phrase | --from phrase=-
 final-word | entropy | --from phrase=-   (final-word reads phrase= only, not entropy=)
 final-word | ms1 | --from phrase=-   (final-word reads phrase= only, not ms1=)
@@ -17,14 +17,14 @@ final-word | electrum-phrase | --from phrase=-   (final-word reads phrase= only,
 final-word | seedqr | --from phrase=-   (final-word reads phrase= only, not seedqr=)
 final-word | minikey | --from phrase=-   (final-word reads phrase= only, not minikey=)
 seedqr encode | phrase | --from phrase=-
-seedqr encode | entropy | --from phrase=-   (seedqr encode reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)
-seedqr encode | ms1 | --from phrase=-   (seedqr encode reads phrase= only, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
-seedqr encode | xprv | --from phrase=-   (seedqr encode reads phrase= only, not xprv=)
-seedqr encode | wif | --from phrase=-   (seedqr encode reads phrase= only, not wif=)
-seedqr encode | bip38 | --from phrase=-   (seedqr encode reads phrase= only, not bip38=)
-seedqr encode | electrum-phrase | --from phrase=-   (seedqr encode reads phrase= only, not electrum-phrase=)
-seedqr encode | seedqr | --from phrase=-   (seedqr encode reads phrase= only, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-seedqr encode | minikey | --from phrase=-   (seedqr encode reads phrase= only, not minikey=)
+seedqr encode | entropy | --from entropy=-
+seedqr encode | ms1 | --from ms1=-
+seedqr encode | xprv | --from phrase=-   (seedqr encode reads phrase=, entropy=, ms1= or seedqr=, not xprv=)
+seedqr encode | wif | --from phrase=-   (seedqr encode reads phrase=, entropy=, ms1= or seedqr=, not wif=)
+seedqr encode | bip38 | --from phrase=-   (seedqr encode reads phrase=, entropy=, ms1= or seedqr=, not bip38=)
+seedqr encode | electrum-phrase | --from phrase=-   (seedqr encode reads phrase=, entropy=, ms1= or seedqr=, not electrum-phrase=)
+seedqr encode | seedqr | --from seedqr=-
+seedqr encode | minikey | --from phrase=-   (seedqr encode reads phrase=, entropy=, ms1= or seedqr=, not minikey=)
 seedqr decode | phrase | --from seedqr=-   (seedqr decode reads seedqr= only, not phrase=)
 seedqr decode | entropy | --from seedqr=-   (seedqr decode reads seedqr= only, not entropy=)
 seedqr decode | ms1 | --from seedqr=-   (seedqr decode reads seedqr= only, not ms1=)
@@ -36,31 +36,31 @@ seedqr decode | seedqr | --from seedqr=-
 seedqr decode | minikey | --from seedqr=-   (seedqr decode reads seedqr= only, not minikey=)
 ms-shares split | phrase | --from phrase=-
 ms-shares split | entropy | --from entropy=-
-ms-shares split | ms1 | --from phrase=-   (ms-shares split reads phrase= or entropy=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
-ms-shares split | xprv | --from phrase=-   (ms-shares split reads phrase= or entropy=, not xprv=)
-ms-shares split | wif | --from phrase=-   (ms-shares split reads phrase= or entropy=, not wif=)
-ms-shares split | bip38 | --from phrase=-   (ms-shares split reads phrase= or entropy=, not bip38=)
-ms-shares split | electrum-phrase | --from phrase=-   (ms-shares split reads phrase= or entropy=, not electrum-phrase=)
-ms-shares split | seedqr | --from phrase=-   (ms-shares split reads phrase= or entropy=, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-ms-shares split | minikey | --from phrase=-   (ms-shares split reads phrase= or entropy=, not minikey=)
+ms-shares split | ms1 | --from ms1=-
+ms-shares split | xprv | --from phrase=-   (ms-shares split reads phrase=, entropy=, ms1= or seedqr=, not xprv=)
+ms-shares split | wif | --from phrase=-   (ms-shares split reads phrase=, entropy=, ms1= or seedqr=, not wif=)
+ms-shares split | bip38 | --from phrase=-   (ms-shares split reads phrase=, entropy=, ms1= or seedqr=, not bip38=)
+ms-shares split | electrum-phrase | --from phrase=-   (ms-shares split reads phrase=, entropy=, ms1= or seedqr=, not electrum-phrase=)
+ms-shares split | seedqr | --from seedqr=-
+ms-shares split | minikey | --from phrase=-   (ms-shares split reads phrase=, entropy=, ms1= or seedqr=, not minikey=)
 slip39 split | phrase | --from phrase=-
 slip39 split | entropy | --from entropy=-
-slip39 split | ms1 | --from phrase=-   (slip39 split reads phrase= or entropy=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
-slip39 split | xprv | --from phrase=-   (slip39 split reads phrase= or entropy=, not xprv=)
-slip39 split | wif | --from phrase=-   (slip39 split reads phrase= or entropy=, not wif=)
-slip39 split | bip38 | --from phrase=-   (slip39 split reads phrase= or entropy=, not bip38=)
-slip39 split | electrum-phrase | --from phrase=-   (slip39 split reads phrase= or entropy=, not electrum-phrase=)
-slip39 split | seedqr | --from phrase=-   (slip39 split reads phrase= or entropy=, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-slip39 split | minikey | --from phrase=-   (slip39 split reads phrase= or entropy=, not minikey=)
+slip39 split | ms1 | --from ms1=-
+slip39 split | xprv | --from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not xprv=)
+slip39 split | wif | --from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not wif=)
+slip39 split | bip38 | --from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not bip38=)
+slip39 split | electrum-phrase | --from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not electrum-phrase=)
+slip39 split | seedqr | --from seedqr=-
+slip39 split | minikey | --from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not minikey=)
 derive-child | phrase | --from phrase=-
-derive-child | entropy | --from phrase=-   (derive-child reads phrase= or xprv=, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)
-derive-child | ms1 | --from phrase=-   (derive-child reads phrase= or xprv=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)
+derive-child | entropy | --from entropy=-
+derive-child | ms1 | --from ms1=-
 derive-child | xprv | --from xprv=-
-derive-child | wif | --from phrase=-   (derive-child reads phrase= or xprv=, not wif=)
-derive-child | bip38 | --from phrase=-   (derive-child reads phrase= or xprv=, not bip38=)
-derive-child | electrum-phrase | --from phrase=-   (derive-child reads phrase= or xprv=, not electrum-phrase=)
-derive-child | seedqr | --from phrase=-   (derive-child reads phrase= or xprv=, not seedqr=; mnemonic convert --from seedqr=- --to phrase prints one)
-derive-child | minikey | --from phrase=-   (derive-child reads phrase= or xprv=, not minikey=)
+derive-child | wif | --from phrase=-   (derive-child reads phrase=, entropy=, ms1=, seedqr= or xprv=, not wif=)
+derive-child | bip38 | --from phrase=-   (derive-child reads phrase=, entropy=, ms1=, seedqr= or xprv=, not bip38=)
+derive-child | electrum-phrase | --from phrase=-   (derive-child reads phrase=, entropy=, ms1=, seedqr= or xprv=, not electrum-phrase=)
+derive-child | seedqr | --from seedqr=-
+derive-child | minikey | --from phrase=-   (derive-child reads phrase=, entropy=, ms1=, seedqr= or xprv=, not minikey=)
 addresses | phrase | --from phrase=-
 addresses | entropy | --from entropy=-
 addresses | ms1 | --from phrase=-   (addresses reads phrase=, entropy=, seedqr=, electrum-phrase= or xpub=, not ms1=; mnemonic convert --from ms1=- --to phrase prints one)

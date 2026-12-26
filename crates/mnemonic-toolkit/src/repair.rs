@@ -411,6 +411,10 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
     for s in &extra {
         if s == "-" {
             let buf = crate::passphrase_input::read_secret_multiline(stdin)?;
+            if let Some(ms1) = lone_wrapped_ms1(&buf) {
+                ms1_vec.push(ms1);
+                continue;
+            }
             let lines: Vec<String> = buf
                 .lines()
                 .map(str::trim)
@@ -487,7 +491,8 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
                 "{subcmd_name}: stdin (`-`) yielded no non-blank chunks"
             )));
         }
-        ms1_vec = expand_dashes(&ms1_vec, &stdin_chunks);
+        let ms1_chunks = join_wrapped_ms1(stdin_chunks.clone());
+        ms1_vec = expand_dashes(&ms1_vec, &ms1_chunks);
         mk1_vec = expand_dashes(&mk1_vec, &stdin_chunks);
         md1_vec = expand_dashes(&md1_vec, &stdin_chunks);
     }
@@ -513,6 +518,55 @@ pub(crate) fn resolve_groups<R: Read, E: Write>(
         out.push((CardKind::Md1, md1_vec));
     }
     Ok(out)
+}
+
+/// BIP-93's whole-string lengths: 48 to 93 characters, or 125 to 127.
+fn valid_ms1_length(n: usize) -> bool {
+    (48..=93).contains(&n) || (125..=127).contains(&n)
+}
+
+/// FOLLOWUP `toolkit-repair-ms1-stdin-second-line-ignored`'s ruled rule: the
+/// lines of an ms1 read from stdin or a file are joined only when no single
+/// line has a valid ms1 length and the joined text does; otherwise each line
+/// is its own string.
+pub(crate) fn join_wrapped_ms1(lines: Vec<String>) -> Vec<String> {
+    let stripped: Vec<String> = lines
+        .iter()
+        .map(|l| crate::display_grouping::strip_display_separators(l))
+        .collect();
+    let any_whole = stripped.iter().any(|l| valid_ms1_length(l.chars().count()));
+    let joined: String = stripped.concat();
+    if lines.len() > 1 && !any_whole && valid_ms1_length(joined.chars().count()) {
+        vec![joined]
+    } else {
+        lines
+    }
+}
+
+/// The one ms1 that stands over several lines of `text`: its first line begins
+/// as an ms1, no other line begins as a card, and [`join_wrapped_ms1`] joins
+/// them. `None` for anything else.
+pub(crate) fn lone_wrapped_ms1(text: &str) -> Option<String> {
+    let lines: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect();
+    let (first, rest) = lines.split_first()?;
+    let is_card = |l: &String| classify_hrp_prefix(l).is_ok() || crate::argv_shape::mt1_prefixed(l);
+    if !matches!(classify_hrp_prefix(first), Ok(CardKind::Ms1))
+        || rest.is_empty()
+        || rest.iter().any(is_card)
+    {
+        return None;
+    }
+    let mut joined = join_wrapped_ms1(lines);
+    if joined.len() == 1 {
+        joined.pop()
+    } else {
+        None
+    }
 }
 
 /// v0.25.0 §2.A (D4 fold) — resolve the effective auto-repair gate by

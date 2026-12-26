@@ -14,8 +14,8 @@ fn main() -> std::process::ExitCode {
 
 /// A closed fd 0, 1 or 2 at exec (`mnemonic ... >&-`). std's runtime opens `/dev/null` read-write on each
 /// closed standard fd before `main`, so by `main` a closed stdout looks like a writable one and its output
-/// is lost with exit 0. This runs earlier, from the executable's initializer list: it records a closed
-/// fd 1 (the stdout sink then reports `EBADF` on the first write, like a read-only stdout; a verb that
+/// is lost with exit 0. This runs earlier, from the executable's initializer list: it records each closed
+/// fd (the stdout sink then reports `EBADF` on the first write, like a read-only stdout; a verb that
 /// writes nothing to stdout is unaffected) and plugs each closed fd with `/dev/null` itself (the lowest
 /// free fd, so it lands on that number and stays open for the whole run), so no file `mnemonic` opens
 /// later (an `--out` file) can become stdout. Same probe as ms-cli's and mt-cli's. A target without
@@ -40,9 +40,7 @@ mod closed_fds {
                 {
                     continue;
                 }
-                if fd == 1 {
-                    mnemonic_toolkit::mark_stdout_closed_at_start();
-                }
+                mnemonic_toolkit::mark_closed_at_start(fd);
                 let n = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
                 if n >= 0 && n != fd {
                     libc::close(n);

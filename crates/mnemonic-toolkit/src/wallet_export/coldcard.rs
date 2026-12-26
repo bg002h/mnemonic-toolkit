@@ -479,6 +479,7 @@ mod cycle13a_h11_tests {
             wallet_name_user_supplied: false,
             taproot_internal_key: None,
             range: (0, 0),
+            core_entry: Default::default(),
             timestamp: TimestampArg::Now,
             bitcoin_core_version: 0,
             bsms_form: Default::default(),

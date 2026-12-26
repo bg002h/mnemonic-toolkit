@@ -35,10 +35,10 @@ star covers:
   simplest case (chapter 31).
 - **multisig + monolithic** — multiple ms1s + multiple mk1s + shared
   md1 — the headline use case (chapter 32).
-- **single-sig + share-split** — planned for ms-codec v0.2 (codex32
-  K-of-N).
-- **multisig + share-split** — composable post-v0.2: each cosigner's
-  ms1 can itself be share-split.
+- **single-sig + share-split** — `mnemonic ms-shares split` makes codex32
+  K-of-N shares of the seed.
+- **multisig + share-split** — both together: each cosigner's seed can
+  itself be split.
 
 ## When single-sig is enough
 

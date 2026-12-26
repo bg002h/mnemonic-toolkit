@@ -25,6 +25,8 @@ pub struct DeriveChildArgs {
     ///   xprv    BIP-32 extended private key (secret)
     ///   phrase  BIP-39 mnemonic (secret; combine with --passphrase
     ///           and --language)
+    ///   entropy, ms1, seedqr
+    ///           the same seed in another form (secret)
     ///
     /// `<value>` is the node's text form, or `-` to read from stdin.
     #[arg(
@@ -109,7 +111,7 @@ pub struct DeriveChildArgs {
     pub passphrase_exact: bool,
 
     /// SPEC v0.8 §4 — number of sides for `--application dice`. Required
-    /// when `--application dice`; ignored otherwise. Range: 2..=2^31-1.
+    /// when `--application dice`, refused with another one. Range: 2..=2^31-1.
     #[arg(long = "dice-sides")]
     pub dice_sides: Option<u32>,
 }
@@ -212,13 +214,30 @@ pub fn run<R: Read, W: Write, E: Write>(
             }
             x
         }
-        NodeType::Phrase => {
+        node if crate::seed_from::holds_seed(node) => {
             // SAFETY: third-party-blocked — `bip39::Mnemonic` +
             // `bitcoin::bip32::Xpriv` have no Drop+Zeroize. FOLLOWUPS:
             // `rust-bip39-mnemonic-zeroize-upstream`,
             // `rust-bitcoin-xpriv-zeroize-upstream`.
-            let language = args.language.unwrap_or_default();
-            let mnemonic = Mnemonic::parse_in(language.into(), from_value.as_str())
+            let crate::seed_from::Seed { phrase, language } =
+                crate::seed_from::seed(node, &from_value, args.language)?;
+            let _pin_phrase = mnemonic_toolkit::mlock::pin_pages_for(phrase.as_bytes());
+            // `--language` is also the language of a bip39 child, which is part
+            // of its path: another language is another child. A card names the
+            // language of its own words only, so the child's must be typed.
+            if args.application == "bip39"
+                && args.language.is_none()
+                && language != CliLanguage::English
+            {
+                return Err(ToolkitError::BadInput(format!(
+                    "derive-child: this ms1 card holds words in {l}. The language of the child is \
+                     part of its derivation, so say it: add --language {l}",
+                    l = language.human_name()
+                )));
+            }
+            // SAFETY: third-party-blocked — `bip39::Mnemonic` has no Drop+Zeroize;
+            // FOLLOWUP `rust-bip39-mnemonic-zeroize-upstream`.
+            let mnemonic = Mnemonic::parse_in(language.into(), phrase.as_str())
                 .map_err(ToolkitError::Bip39)?;
             let passphrase: &str = stdin_passphrase
                 .as_ref()
@@ -240,9 +259,11 @@ pub fn run<R: Read, W: Write, E: Write>(
             Xpriv::new_master(NetworkKind::Main, &seed[..])
                 .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?
         }
-        _ => unreachable!("check_settings refuses a --from node other than xprv/phrase"),
+        _ => unreachable!("check_settings refuses a --from node that holds no seed"),
     };
-    if (args.passphrase.is_some() || args.passphrase_stdin) && args.from.node != NodeType::Phrase {
+    if (args.passphrase.is_some() || args.passphrase_stdin)
+        && !crate::seed_from::holds_seed(args.from.node)
+    {
         let _ = writeln!(
             stderr,
             "warning: --passphrase ignored on --from xprv (no BIP-39 mnemonic to extend)",
@@ -268,7 +289,7 @@ pub fn run<R: Read, W: Write, E: Write>(
         };
         let mut input =
             crate::network_rule::Input::new(rule_run, sources, crate::network_rule::Thing::Key);
-        input.seed_only = args.from.node == NodeType::Phrase;
+        input.seed_only = crate::seed_from::holds_seed(args.from.node);
         crate::network_rule::enforce(&input, stderr)?;
     }
     // N12: every in-scope application prints secret material from secret input.
@@ -340,9 +361,9 @@ pub fn run<R: Read, W: Write, E: Write>(
 /// The `--from` node, the application (SPEC §5 + §7: `rsa` and `rsa-gpg`
 /// stay out of scope), its `--length` range and dice's `--dice-sides`.
 fn check_settings(args: &DeriveChildArgs) -> Result<(), ToolkitError> {
-    if !matches!(args.from.node, NodeType::Xprv | NodeType::Phrase) {
+    if args.from.node != NodeType::Xprv && !crate::seed_from::holds_seed(args.from.node) {
         return Err(ToolkitError::Usage(format!(
-            "derive-child: --from must be xprv=<master-xprv> or phrase=<mnemonic>; got {}",
+            "derive-child: --from must be xprv=<master-xprv>, phrase=, entropy=, ms1= or seedqr=; got {}",
             args.from.node.as_str(),
         )));
     }
@@ -351,6 +372,13 @@ fn check_settings(args: &DeriveChildArgs) -> Result<(), ToolkitError> {
         return Err(ToolkitError::Usage(format!(
             "derive-child: --index {} is out of range; BIP-85 indices are 0..=2147483647",
             args.index,
+        )));
+    }
+    if args.dice_sides.is_some() && args.application != "dice" {
+        return Err(ToolkitError::Usage(format!(
+            "--dice-sides is used only with --application dice, not with --application {}; drop \
+             --dice-sides.",
+            args.application
         )));
     }
     let length = args.length;

@@ -143,11 +143,10 @@ when one has a value, the other is `Disabled`.
 
 Multisig threshold K. Same range (1 to 16 inclusive) and same
 single-sig refusal as [`mnemonic bundle --threshold`](#mnemonic-bundle-threshold).
-**Required for `--format sparrow` with multisig templates** (per
-the chapter's notes section in the CLI manual at
-`docs/manual/src/40-cli-reference/41-mnemonic.md:172`):
-on the command line, Bitcoin Core / BIP-388 / Coldcard / Jade
-auto-default `K = N`, but Sparrow refuses with a missing-info error.
+**Required for every multisig scheme with more than one key, in every
+format**: without it `mnemonic` stops at exit 2 with
+`--threshold required for multisig template '<scheme>'` and writes
+nothing.
 
 The form asks for the number with every multisig scheme: there is no
 preset, and Run stays off with
@@ -427,7 +426,10 @@ which to emit.
 The Taproot internal-key designation for `tr-multi-a` /
 `tr-sortedmulti-a` templates. Two valid forms: the literal
 `nums` (a BIP-341 NUMS-point unspendable internal key) or
-`@N` to designate cosigner N's xpub as the internal key.
+`@N`: cosigner N alone can then spend everything; only the other
+cosigners count towards the threshold. Choose `nums` unless you want
+that. Every run with `@N` says so: `warning: Key @N alone can spend,
+whatever the threshold. Choose nums to always need the threshold.`
 
 The GUI renders this as a TaggedOrIndexed widget — a Dropdown
 with the `nums` tag plus a Number spinner for the `@N` form.
@@ -622,7 +624,7 @@ format.
 | `--range start > end` | `--range start <START> must be <= end <END>` |
 | `--timestamp <negative integer>` | `--timestamp unix seconds must be >= 0; got <N>` |
 | Slot row with secret-bearing subkey (`phrase` / `entropy` / `wif` / `xprv`) | watch-only-validator refusal: secret material rejected |
-| `--format sparrow` with multisig template, no `--threshold` | Sparrow-specific missing-info refusal |
+| Multisig template with more than one key, no `--threshold` | `--threshold required for multisig template '<scheme>'` |
 | `--format specter` without `--wallet-name` | Specter-specific missing-info refusal |
 | `--format bip388` with `--taproot-internal-key nums`, or a `--descriptor` whose taproot internal key is a literal key with no origin (e.g. the NUMS key) | `--format bip388 cannot express the literal key <hex> (a taproot internal key with no origin, e.g. the BIP-341 NUMS key): a BIP-388 wallet policy allows only @N key placeholders; use --format descriptor or --format bitcoin-core for this wallet` |
 | `--format bip388` and two keys with one public key (a repeated key, or one xpub under two origins) | `--format bip388 cannot express a wallet that uses one public key more than once (keys_info @<i> and @<j>: <xpub>): a BIP-388 wallet policy requires pairwise distinct keys; use --format descriptor or --format bitcoin-core for this wallet` |

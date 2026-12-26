@@ -23,6 +23,7 @@ impl WalletFormatEmitter for BitcoinCoreEmitter {
         let value = format_bitcoin_core_importdescriptors(
             &inputs.canonical_descriptor,
             inputs.range,
+            inputs.core_entry,
             inputs.timestamp,
             inputs.bitcoin_core_version,
         )?;
@@ -40,6 +41,7 @@ impl WalletFormatEmitter for BitcoinCoreEmitter {
 pub(crate) fn format_bitcoin_core_importdescriptors(
     canonical_descriptor: &str,
     range: (u32, u32),
+    source: super::CoreEntry,
     timestamp: TimestampArg,
     _bitcoin_core_version: u8,
 ) -> Result<Value, ToolkitError> {
@@ -58,7 +60,7 @@ pub(crate) fn format_bitcoin_core_importdescriptors(
     let entry = |desc: String, internal: bool| {
         let mut entry = json!({
             "desc": desc,
-            "active": ranged,
+            "active": ranged && source.active,
             "internal": internal,
             "timestamp": timestamp.to_json(),
         });
@@ -84,7 +86,7 @@ pub(crate) fn format_bitcoin_core_importdescriptors(
             .map(|(i, p)| entry(p.to_string(), i == 1))
             .collect()
     } else {
-        vec![entry(parsed.to_string(), false)]
+        vec![entry(parsed.to_string(), source.internal)]
     };
 
     Ok(Value::Array(entries))

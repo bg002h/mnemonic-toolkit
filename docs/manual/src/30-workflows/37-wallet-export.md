@@ -252,13 +252,13 @@ done
 
 ## Concrete descriptor ↔ bundle round-trip
 
-`md1` is **keyless by design**: a wallet card carries the BIP-388 `@N`
-*template* (the script policy), not any keys. A *concrete* descriptor —
-the template with each `@N` resolved to a real `[fingerprint/path]xpub`
-key — is therefore a **bundle-level artifact**: it pairs the `md1`
-template with the `mk1` cosigner xpubs. That is why the concrete
-descriptor in/out lives at the toolkit (full-bundle) layer and is **not**
-an `md`-CLI feature.
+The `md1` card of an ordinary bundle carries the BIP-388 `@N` *template*
+(the script policy) **and the account xpub of every `@N`**: `mnemonic
+restore --md1` prints the whole wallet from that card alone. Whoever reads it
+sees all of the wallet's addresses. Only `bundle --md1-form=template` makes a
+card without keys (see [Template-only md1](#template-only-md1)); that one needs
+the `mk1` cards beside it. A *concrete* descriptor is the template with each
+`@N` resolved to a real `[fingerprint/path]xpub` key.
 
 This gives a closed loop: a concrete descriptor can be turned **into**
 cards (`bundle --descriptor`, watch-only) and an existing bundle can be
@@ -271,8 +271,8 @@ Feed a concrete (or `@N`-template) descriptor plus the per-placeholder
 xpubs to `bundle`; the cards are synthesised watch-only:
 
 ```sh
-x0=xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM
-x1=xpub6DVvJu3xFotP7byMCoCa9B5EmDcCo9Yznz7kuEogMemnYTMumxxCnXhk1pfJZHPuoX79HbjaeAgnUVvf4kdrsRCyCeWEaA1ScWhHa75ENr8
+x0=xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX
+x1=xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6
 
 mnemonic bundle \
   --network mainnet \
@@ -281,7 +281,7 @@ mnemonic bundle \
   --slot "@1.xpub=$x1"
 ```
 
-This emits the steel-engravable `md1` template card plus one `mk1` card
+This emits the steel-engravable `md1` card plus one `mk1` card
 per cosigner (no `ms1` — descriptor mode is watch-only). No `@N` names
 an origin, so the cards record this shape's canonical origin
 `m/48'/0'/0'/2'` (when each xpub's header agrees with it); `bundle`

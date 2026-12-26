@@ -2288,3 +2288,164 @@ fn passphrase_candidates_on_a_terminal_stay_hidden() {
     );
     assert!(r.echo_after, "echo left off");
 }
+
+#[cfg(target_os = "linux")]
+const TYPED_ONCE: &str = "note: you typed the passphrase once. With a slip in it these cards \
+                          open another wallet. Run `mnemonic verify-bundle` now";
+
+/// The cards of a `bundle --json` run as flags, without the empty ms1 places.
+#[cfg(target_os = "linux")]
+fn cards_as_flags(json: &str, kinds: &[&str]) -> Vec<String> {
+    fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::String(s) if !s.is_empty() => out.push(s.clone()),
+            serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+            _ => {}
+        }
+    }
+    let v: serde_json::Value = serde_json::from_str(json).unwrap();
+    let mut flags = Vec::new();
+    for kind in kinds {
+        let mut cards = Vec::new();
+        strings(&v[kind], &mut cards);
+        assert!(!cards.is_empty(), "{kind}: {json}");
+        for c in cards {
+            flags.extend([format!("--{kind}"), c]);
+        }
+    }
+    flags
+}
+
+/// `bundle` says after a passphrase typed at a terminal that it was asked for
+/// once, and the command it names finds a slip.
+#[cfg(target_os = "linux")]
+#[test]
+fn bundle_after_a_typed_passphrase_names_verify_bundle_which_finds_a_slip() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let env = [("F687_SEED", SEED), ("F687_ZOO", SEED_B)];
+    let two = "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))";
+    let one_slot = ["--slot", "@0.phrase=@env:F687_SEED"];
+    let two_slots = [&one_slot[..], &["--slot", "@1.phrase=@env:F687_ZOO"]].concat();
+    let wallets: [Vec<&str>; 4] = [
+        [&["--scheme", "bip84"][..], &one_slot].concat(),
+        [&["--scheme", "bip49", "--account", "3"][..], &one_slot].concat(),
+        [
+            &["--scheme", "wsh-sortedmulti", "--threshold", "2"][..],
+            &["--multisig-path-family", "bip48"],
+            &two_slots,
+        ]
+        .concat(),
+        [&["--descriptor", two][..], &two_slots].concat(),
+    ];
+    for wallet in &wallets {
+        for pp in [&["--passphrase", "-"][..], &["--passphrase-stdin"][..]] {
+            let same = [&["--network", "signet"][..], wallet, pp].concat();
+            let argv = [&["bundle", "--json"][..], &same].concat();
+            let made = run_on_a_terminal(&bin, &argv, &env, "Enter passphrase: ", b"TREZOR\n");
+            assert!(matches!(made.code, Some(0 | 4)), "{}", made.stderr);
+            assert_eq!(
+                made.stderr.matches(TYPED_ONCE).count(),
+                1,
+                "{}",
+                made.stderr
+            );
+            assert!(!made.stderr.contains("TREZOR"), "{}", made.stderr);
+            let cards = cards_as_flags(&made.stdout, &["ms1", "mk1", "md1"]);
+            let cards: Vec<&str> = cards.iter().map(String::as_str).collect();
+            let check = [&["--allow-argv-secret", "verify-bundle"][..], &same, &cards].concat();
+            for (typed, code) in [(&b"TREZOR\n"[..], 0), (b"TREZ0R\n", 1)] {
+                let r = run_on_a_terminal(&bin, &check, &env, "Enter passphrase: ", typed);
+                assert_eq!(r.code, Some(code), "{check:?}: {}", r.stderr);
+            }
+        }
+    }
+}
+
+/// The multisig template card is checked with other options, and the note says those.
+/// A card that `restore` and `verify-bundle` cannot rebuild has another check.
+#[cfg(target_os = "linux")]
+#[test]
+fn bundle_of_a_multisig_template_after_a_typed_passphrase_names_its_own_check() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let env = [("F687_SEED", SEED), ("F687_ZOO", SEED_B)];
+    let scheme = |family, account| {
+        let mut v = vec!["--scheme", "wsh-sortedmulti", "--threshold", "2"];
+        v.extend(["--multisig-path-family", family, "--account", account]);
+        (v, account, true)
+    };
+    let descriptor = |d, checked| (vec!["--descriptor", d], "0", checked);
+    for (wallet, account, checked) in [
+        scheme("bip87", "0"),
+        scheme("bip48", "0"),
+        scheme("bip87", "3"),
+        descriptor(
+            "wsh(multi(2,[b4e3f5ed/87h/1h/0h]@0/<0;1>/*,[53452836/87h/1h/0h]@1/<0;1>/*))",
+            true,
+        ),
+        descriptor(
+            "tr([b4e3f5ed/87h/1h/0h]@0/<0;1>/*,pk([53452836/87h/1h/0h]@1/<2;3>/*))",
+            false,
+        ),
+    ] {
+        let mut argv = vec!["bundle", "--json", "--network", "signet"];
+        argv.extend(&wallet);
+        argv.extend(["--md1-form", "template", "--passphrase", "-"]);
+        argv.extend(["--slot", "@0.phrase=@env:F687_SEED"]);
+        argv.extend(["--slot", "@1.phrase=@env:F687_ZOO"]);
+        let made = run_on_a_terminal(&bin, &argv, &env, "Enter passphrase: ", b"TREZOR\n");
+        assert_eq!(made.code, Some(0), "{wallet:?}: {}", made.stderr);
+        let id = |stderr: &str| {
+            let id = stderr.split("wallet-id (hex):").nth(1).unwrap();
+            id.split_whitespace().next().unwrap().to_string()
+        };
+        let made_id = id(&made.stderr);
+        if !checked {
+            let how = "Run this command again, type it again, and compare the two wallet-ids";
+            assert!(made.stderr.contains(how), "{wallet:?}: {}", made.stderr);
+            for (typed, same) in [(&b"TREZOR\n"[..], true), (b"TREZ0R\n", false)] {
+                let again = run_on_a_terminal(&bin, &argv, &env, "Enter passphrase: ", typed);
+                let equal = again.code == Some(0) && id(&again.stderr) == made_id;
+                assert_eq!(equal, same, "{}", again.stderr);
+            }
+            continue;
+        }
+        let note = made.stderr.lines().find(|l| l.starts_with(TYPED_ONCE));
+        let note = note.unwrap_or_else(|| panic!("{}", made.stderr));
+        for flag in ["--account", "--from", "--cosigner", "--expect-wallet-id"] {
+            assert!(note.contains(flag), "{flag}: {note}");
+        }
+        assert!(!note.contains("--slot"), "{note}");
+        let mut check = vec!["verify-bundle", "--network", "signet"];
+        check.extend(["--account", account, "--from", "phrase=@env:F687_SEED"]);
+        check.extend(["--passphrase", "-", "--expect-wallet-id", &made_id]);
+        let cards = cards_as_flags(&made.stdout, &["mk1", "md1"]);
+        check.extend(cards.iter().map(String::as_str));
+        let v: serde_json::Value = serde_json::from_str(&made.stdout).unwrap();
+        for chunk in v["mk1"][1].as_array().unwrap() {
+            check.extend(["--cosigner", chunk.as_str().unwrap()]);
+        }
+        for (typed, code) in [(&b"TREZOR\n"[..], 0), (b"TREZ0R\n", 1)] {
+            let r = run_on_a_terminal(&bin, &check, &env, "Enter passphrase: ", typed);
+            assert_eq!(r.code, Some(code), "{wallet:?}: {}", r.stderr);
+        }
+    }
+}
+
+/// Nothing was typed once: a piped passphrase, and one from the environment.
+#[test]
+fn bundle_says_nothing_of_a_typed_passphrase_when_none_was_typed() {
+    for (pp, stdin) in [("-", "TREZOR\n"), ("@env:F687_PP", "")] {
+        let o = assert_cmd::Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["bundle", "--network", "signet", "--scheme", "bip84"])
+            .args(["--slot", "@0.phrase=@env:F687_SEED", "--passphrase", pp])
+            .env("F687_SEED", SEED)
+            .env("F687_PP", "TREZOR")
+            .write_stdin(stdin)
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(0), "{pp}: {err}");
+        assert!(!err.contains("typed the passphrase"), "{pp}: {err}");
+    }
+}

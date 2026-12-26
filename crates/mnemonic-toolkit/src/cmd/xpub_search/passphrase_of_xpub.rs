@@ -46,8 +46,9 @@ use zeroize::Zeroizing;
     .multiple(false)
     .args(["passphrase", "passphrase_stdin", "passphrase_candidates_file"])))]
 pub struct PassphraseOfXpubArgs {
-    /// Master BIP-39 phrase (inline). Emits an argv-leakage advisory; prefer
-    /// --phrase-stdin for sensitive input.
+    /// Master BIP-39 phrase: `@env:VAR` reads it from an environment
+    /// variable. Written out it is refused (exit 8) unless
+    /// `--allow-argv-secret` is given; or use --phrase-stdin.
     #[arg(
         long,
         value_name = "PHRASE",
@@ -62,8 +63,9 @@ pub struct PassphraseOfXpubArgs {
     )]
     pub phrase_stdin: bool,
 
-    /// ms1 card carrying BIP-39 entropy (inline). Emits an argv-leakage
-    /// advisory; prefer --ms1-stdin for sensitive input.
+    /// ms1 card carrying BIP-39 entropy: `@env:VAR` reads it from an
+    /// environment variable. Written out it is taken with a warning, for it
+    /// stays in the shell history; or use --ms1-stdin.
     #[arg(
         long,
         value_name = "MS1",
@@ -78,10 +80,12 @@ pub struct PassphraseOfXpubArgs {
     )]
     pub ms1_stdin: bool,
 
-    /// BIP-39 passphrase. `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory.
-    /// One of the `passphrase_source` group (exactly one required).
+    /// BIP-39 passphrase. `-` reads it from stdin (same as
+    /// `--passphrase-stdin`); `@env:VAR` reads it from an environment
+    /// variable. Any other value is refused (exit 8) unless
+    /// `--allow-argv-secret` is given: other programs and the shell history
+    /// see the command line. One of the `passphrase_source` group (exactly
+    /// one required).
     #[arg(long)]
     pub passphrase: Option<String>,
 

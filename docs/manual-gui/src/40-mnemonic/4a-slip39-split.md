@@ -1,11 +1,14 @@
 # SLIP-39 Split (K-of-N share splitter) {#mnemonic-slip39-split}
 
-Trezor-compatible SLIP-0039 K-of-N threshold share splitter.
+SLIP-0039 K-of-N threshold share splitter.
 Splits a master secret (BIP-39 phrase or hex entropy) into a
 two-layer K-of-N share scheme: G groups, each with M_i members
 of which T_i must combine to reconstruct the group share, and the
 group layer has its own threshold K-of-G. Any K group-shares
 combine to recover the master.
+
+The shares hold the entropy of the phrase, not its seed: a Trezor opens another, empty wallet
+with them. Use mnemonic slip39-combine with --to phrase to get the phrase back.
 
 This is the GUI's most flexible share-splitting subcommand:
 unlike `seed-xor` (N-of-N, no fault tolerance), SLIP-39 supports
@@ -115,8 +118,8 @@ Each row's value is the `M,T` literal string.
 
 PBKDF2 iteration exponent E. Number widget; range 0..15
 (library-enforced). Default 0. Each unit increase doubles the
-key-stretching iteration count: E=0 is the SLIP-39 reference
-default; E=1 doubles; E=15 is 2^15 = 32768× the reference rate.
+key-stretching iteration count: E=0 is this toolkit's default; E=1, Trezor's
+default, doubles it; E=15 is 2^15 = 32768× the reference rate.
 
 **Advisory at E ≥ 5** per the toolkit's G9 stderr advisory (see
 the byte-exact text in the Advisories table below). Per source
@@ -237,3 +240,7 @@ combined via `mnemonic slip39-combine` reconstruct the master.
 | Inline `--from <node>=<value>` | `warning: secret material on argv (--from <node>=) — pipe via --from <node>=- to avoid /proc/$PID/cmdline exposure` |
 | Inline `--passphrase <value>` | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | `--iteration-exponent ≥ 5` | byte-exact per `cmd/slip39.rs:480-484`: `warning: --iteration-exponent E=<E> yields <iters> × PBKDF2-HMAC-SHA-256 iterations; split + combine performance may be observably slow (sub-second to multi-second). Trezor's reference uses E=1 (20000 iters) as default; the SLIP-0039 spec gives no recommended values. E >= 10 may exceed 30s on weak hardware.` |
+| `split --from phrase=` (also `ms1=` and `seedqr=`); for a phrase in another language the command also has its `--language` | ``warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; one that accepts them shows an empty wallet. `mnemonic slip39 combine` with `--to phrase` gives this phrase back. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.`` |
+| `split --from phrase=` (also `ms1=` and `seedqr=`), the line after it; for a phrase in another language the command also has its `--language` | `note: write beside every share: SLIP-39 share of a BIP-39 phrase, not for a Trezor or another SLIP-39 wallet; get the phrase with mnemonic slip39 combine --to phrase` |
+| `split --from entropy=` | ``warning: if this hex is the entropy of a BIP-39 phrase, a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. `mnemonic slip39 combine` with `--to phrase` gives the phrase back; if the phrase is not English, give its `--language` too, or you get the phrase of ANOTHER wallet. Keep that note with the shares. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.`` |
+| `split`, either source, when the SLIP-39 passphrase is not empty | ``note: the shares also need the SLIP-39 passphrase you gave. Without it, or with a wrong one, `mnemonic slip39 combine` gives another wallet and does not say so.`` |

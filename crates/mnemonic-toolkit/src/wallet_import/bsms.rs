@@ -38,8 +38,9 @@
 //! SPEC § rephrase if needed.
 
 use super::{
-    pipeline::concrete_keys_to_placeholders, roundtrip::shown_text, validate_watch_only_resolved,
-    BsmsAuditFields, ImportProvenance, ParsedImport, WalletFormatParser,
+    pipeline::concrete_keys_to_placeholders, roundtrip::printed_quoted, roundtrip::printed_text,
+    validate_watch_only_resolved, BsmsAuditFields, ImportProvenance, ParsedImport,
+    WalletFormatParser,
 };
 use crate::error::ToolkitError;
 use crate::parse_descriptor;
@@ -200,7 +201,8 @@ impl WalletFormatParser for BsmsParser {
         let descriptor_body_no_csum =
             miniscript::descriptor::checksum::verify_checksum(descriptor_body).map_err(|e| {
                 ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: bsms: parse error: BIP-380 checksum validation failed: {e}"
+                    "import-wallet: bsms: parse error: BIP-380 checksum validation failed: {}",
+                    crate::wallet_import::roundtrip::printed_text(e)
                 ))
             })?;
 
@@ -322,12 +324,11 @@ fn check_path_restrictions(descriptor: &str, line: &str) -> Result<(), ToolkitEr
     )))
 }
 
-/// SPEC §4.1 — BSMS first-address verification, on the RUN network (Spec B
-/// unit 3: the parser no longer infers one). `import_wallet` calls it after
-/// the network rule passed for `p`, for a shape whose provenance carries a
-/// declared address (the 6-line and 4-line shapes). Mismatch is informational
-/// (stderr WARNING; not hard-error) per BIP-129 §6's coordinator-output
-/// self-consistency intent. Closes FOLLOWUP `bsms-first-address-verify`.
+/// BIP-129, Round 2: "The Signer verifies that the wallet's first address is
+/// valid"; whoever exchanges a key in the record must change that address too.
+/// `import_wallet` calls this after the network rule passed for `p`, on the run
+/// network, before anything is written. A record whose first address is not the
+/// one of its descriptor is refused, and both are named.
 pub(crate) fn first_address_audit(
     p: &ParsedImport,
     network: bitcoin::Network,
@@ -338,60 +339,72 @@ pub(crate) fn first_address_audit(
     };
     // The body without its BIP-380 `#checksum` (the re-parse below takes the
     // bare body; a checksummed one would not parse after `/**` expansion).
-    let descriptor_body_no_csum = p
+    let body = p
         .original_descriptor
         .split_once('#')
         .map_or(p.original_descriptor.as_str(), |(body, _)| body);
-    // Re-parse the descriptor string so we can derive against a
-    // miniscript `Descriptor` value. The earlier `parse_descriptor`
-    // returns the toolkit's `md_codec::Descriptor`, which carries
-    // the canonical-form bytes; for first-address derivation we
-    // need a `miniscript::Descriptor` over `DescriptorPublicKey`.
-    // Taproot descriptors are accepted at parse time, but address
-    // derivation via `derive_first_address` is non-taproot by contract;
-    // we therefore skip the WARNING for taproot.
-    use miniscript::{Descriptor as MsDescriptor, DescriptorPublicKey};
-    // SPEC bip388-double-star-shorthand-support §0 item 4 (soft gap):
-    // this `from_str` re-parses the RAW concrete body directly (not
-    // the `@N`-placeholder form the main parse used), so a literal
-    // `/**` needs its own expansion here too — otherwise the `if let
-    // Ok` silently SKIPS the first-address check on `/**` input.
-    let expanded_body =
-        crate::parse_descriptor::expand_literal_double_star(descriptor_body_no_csum);
-    if let Ok(parsed) = MsDescriptor::<DescriptorPublicKey>::from_str(expanded_body.as_ref()) {
-        let is_taproot = matches!(parsed, MsDescriptor::Tr(_));
-        if !is_taproot {
-            match crate::derive_address::derive_first_address(&parsed, network) {
-                Ok(computed) if computed == a.first_address => {
-                    // Match: silent.
-                }
-                Ok(computed) => {
-                    // SPEC §2.4 row 3 template. `at path <P>` segment sources
-                    // from the audit's declared derivation_path.
-                    writeln!(
-                        stderr,
-                        "warning: import-wallet: bsms: first-address mismatch at path {path}: computed {computed}, blob declares {declared}",
-                        path = shown_text(&a.derivation_path),
-                        computed = computed,
-                        declared = shown_text(&a.first_address),
-                    )
-                    .map_err(ToolkitError::Io)?;
-                }
-                Err(e) => {
-                    // Surface derivation failure as a stderr NOTICE rather
-                    // than silently conflating it with a match.
-                    writeln!(
-                        stderr,
-                        "notice: import-wallet: bsms: first-address verify could not run: {e}; \
-                         audit.first_address={declared} preserved verbatim in envelope",
-                        declared = shown_text(&a.first_address),
-                    )
-                    .map_err(ToolkitError::Io)?;
-                }
-            }
+    // `/**` is `/<0;1>/*` (BIP-388), which the parser below does not know.
+    let body = crate::parse_descriptor::expand_literal_double_star(body);
+    // LENIENT: the strict parse refuses policies that this verb takes, and the
+    // check would then not be made.
+    let computed = crate::parse_descriptor::parse_descriptor_lenient(body.as_ref())
+        .map_err(|e| ToolkitError::DescriptorParse(e.to_string()))
+        .and_then(|d| {
+            let branch = first_branch(body.as_ref(), &a.derivation_path);
+            crate::derive_address::derive_first_address_of_branch(&d, branch, network)
+        });
+    let computed = match computed {
+        Ok(computed) => computed,
+        Err(e) => {
+            return writeln!(
+                stderr,
+                "notice: import-wallet: bsms: first-address verify could not run: {e}; \
+                 audit.first_address={declared} preserved verbatim in envelope",
+                declared = printed_text(&a.first_address),
+            )
+            .map_err(ToolkitError::Io);
         }
+    };
+    // An address in capitals (BIP-173) is the same address.
+    let same = bitcoin::Address::from_str(a.first_address.trim())
+        .ok()
+        .and_then(|declared| declared.require_network(network).ok())
+        .is_some_and(|declared| declared.to_string() == computed);
+    if same {
+        return Ok(());
     }
-    Ok(())
+    Err(ToolkitError::ImportWalletParse(format!(
+        "import-wallet: bsms: the record says the wallet's first address is {declared}, but its \
+         descriptor gives {computed}. One of the two was changed or damaged, so nothing was made. \
+         Ask the coordinator for the record again, and compare its first address with what the \
+         other signers see",
+        declared = printed_quoted(&a.first_address),
+    )))
+}
+
+/// Which chain of `<a;b>` the first address is on. BIP-129: "If there are path
+/// restrictions, use the first address from the first path restriction." The
+/// restrictions were checked against the chains of the descriptor when the
+/// record was read; any other text (none, or the path of the six-line shape)
+/// leaves the first chain.
+fn first_branch(descriptor: &str, restrictions: &str) -> usize {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let multipath =
+        R.get_or_init(|| Regex::new(r"/<([0-9;]+)>/\*").expect("multipath regex is fixed"));
+    let first = restrictions.split(',').next().unwrap_or_default().trim();
+    let Some(chain) = first
+        .strip_prefix('/')
+        .and_then(|path| path.strip_suffix("/*"))
+    else {
+        return 0;
+    };
+    multipath
+        .captures_iter(descriptor)
+        .find_map(|cap| {
+            let chains = cap.get(1).expect("regex has group 1").as_str();
+            chains.split(';').position(|c| c == chain)
+        })
+        .unwrap_or(0)
 }
 
 /// Per SPEC §4.2 step 9: drop trailing empty entries produced by a trailing
@@ -583,10 +596,10 @@ mod tests {
     }
 
     /// SPEC §10.2 — 4-line first-address cross-validation. Wrong line-4
-    /// address must trigger the existing `first-address mismatch` WARNING
-    /// (informational; parse still succeeds — matches 6-line behavior).
+    /// address is refused by the audit, which runs after the parse on the run
+    /// network (Spec B unit 3).
     #[test]
-    fn parse_4line_first_address_mismatch_emits_warning() {
+    fn parse_4line_first_address_mismatch_is_refused_by_the_audit() {
         let desc = "wsh(sortedmulti(2,[b8688df1/48'/0'/0'/2']xpub6FQya7zGhR92kacYsNnjreouvnHJMpXYsUXnW6NJJAJRCKsa26TzDy4LdnGhEurr3d6y1J8PJ7EEMKQp74XTqYvmGJNogYXSKDszYHtF8mX/<0;1>/*,[28645006/48'/0'/0'/2']xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5bV9tMko4uBxDxjUKL6dSAcx1tEbgEHtgSqyRsekh6/<0;1>/*))";
         let blob = build_4line(
             desc,
@@ -595,18 +608,14 @@ mod tests {
             "bc1qwrongwrongwrongwrongwrongwrongwrongwrongwrongwronguakw50",
         );
         let mut stderr = Vec::new();
-        let parsed = BsmsParser::parse(blob.as_bytes(), &mut stderr).expect(
-            "4-line parse succeeds even with first-address mismatch (SPEC §10.2 informational)",
-        );
+        let parsed = BsmsParser::parse(blob.as_bytes(), &mut stderr).unwrap();
         assert_eq!(parsed.len(), 1);
-        // Spec B unit 3: the audit runs after the network rule, on the run
-        // network (`first_address_audit`), not inside the parser.
-        assert!(!String::from_utf8_lossy(&stderr).contains("first-address mismatch"));
-        first_address_audit(&parsed[0], bitcoin::Network::Bitcoin, &mut stderr).unwrap();
-        let stderr_str = String::from_utf8_lossy(&stderr);
+        let refusal =
+            first_address_audit(&parsed[0], bitcoin::Network::Bitcoin, &mut stderr).unwrap_err();
         assert!(
-            stderr_str.contains("first-address mismatch"),
-            "expected first-address mismatch WARNING; stderr was: {stderr_str}"
+            refusal.message().contains("its descriptor gives bc1q"),
+            "{}",
+            refusal.message()
         );
     }
 

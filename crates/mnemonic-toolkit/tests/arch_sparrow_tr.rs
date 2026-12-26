@@ -129,10 +129,13 @@ fn arch_sp_export_tr_sortedmulti_a_cosigner_ik_refused() {
 }
 
 #[test]
-fn arch_sp_export_without_threshold_gets_the_refusal_not_missing_threshold() {
-    assert_refused(
-        "no-threshold",
-        &run(&export_tr("tr-multi-a", "nums", "sparrow", false), ""),
+fn arch_sp_export_without_threshold_is_asked_for_it_as_in_every_format() {
+    // Ruled 2026-12-25: a missing K is refused the same way in all formats.
+    let o = run(&export_tr("tr-multi-a", "nums", "sparrow", false), "");
+    assert_eq!((o.code, o.stdout.as_str()), (2, ""), "{}", o.stderr);
+    assert_eq!(
+        o.stderr,
+        "error: --threshold required for multisig template 'tr-multi-a'\n"
     );
 }
 

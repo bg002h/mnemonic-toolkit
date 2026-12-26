@@ -235,8 +235,9 @@ fn check_internal_key(k: &EdgeKey) -> Result<(), ToolkitError> {
                 "the internal key {} is a static (bare) public key. Current Coldcard Edge \
                  firmware refuses a static internal key (\"only extended pubkeys allowed\", \
                  since 6.3.5X), and Edge's own NUMS form is an xpub with a random chain code, \
-                 which is a different wallet from this one. Designate a cosigner as the \
-                 internal key with --taproot-internal-key @N",
+                 which is a different wallet from this one. Edge can only hold a NEW wallet with \
+                 a cosigner as the internal key (--taproot-internal-key @N): it has other \
+                 addresses, needs cards of its own, and that cosigner can spend alone",
                 k.label
             )))
         }
@@ -442,6 +443,7 @@ mod tests {
             wallet_name_user_supplied: named,
             taproot_internal_key: None,
             range: (0, 0),
+            core_entry: Default::default(),
             timestamp: TimestampArg::Now,
             bitcoin_core_version: 25,
             bsms_form: Default::default(),

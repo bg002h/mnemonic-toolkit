@@ -50,12 +50,13 @@ Look in your wallet's settings or descriptor export. Common cases:
 | Multisig (any) | `--scheme wsh-sortedmulti` (most common) |
 
 If your wallet exports a BIP-388 wallet policy or a descriptor
-string directly, prefer that:
+string directly, prefer that. Write `@0` where its xpub stands (`bundle`
+makes the xpub from your phrase) and keep everything else as exported:
 
 ```sh
 mnemonic bundle \
     --network mainnet \
-    --descriptor 'wpkh([73c5da0a/84h/0h/0h]xpub.../<0;1>/*)' \
+    --descriptor 'wpkh([73c5da0a/84h/0h/0h]@0/<0;1>/*)' \
     --slot @0.phrase=-
 ```
 
@@ -130,13 +131,15 @@ devices:
      --network mainnet \
      --scheme wsh-sortedmulti \
      --threshold K \
-     --multisig-path-family bip87 \
+     --multisig-path-family bip48 \
      --slot @0.xpub=<xpub from cosigner 0> --slot @0.fingerprint=<fingerprint of cosigner 0> \
      --slot @1.xpub=<xpub from cosigner 1> --slot @1.fingerprint=<fingerprint of cosigner 1> \
      --slot @2.xpub=<xpub from cosigner 2> --slot @2.fingerprint=<fingerprint of cosigner 2>
    ```
 
-   Hardware wallets export each cosigner's master fingerprint with the
+   Hardware wallets export the BIP-48 key (`m/48'/0'/0'/2'`) for a
+   `wsh` multisig, so the command says `bip48`; for keys at `m/87'/0'/0'`
+   say `bip87`. They export each cosigner's master fingerprint with the
    xpub; without `@N.fingerprint` the cards record `00000000`.
 
 3. Each cosigner additionally produces their own ms1 from their

@@ -235,6 +235,9 @@ const REPEATED: &str = "WARNING: repeated-keys: this wallet uses a key more than
 const MIXED: &str = "WARNING: mixed-timelock: this wallet has an unspendable path that mixes \
                      height and time timelocks.";
 
+const NOBODY: &str = "WARNING: NOBODY can ever spend from this wallet: every path in it asks for \
+                      something that can never be met. Coins paid to it are lost.";
+
 /// The cards are made, and stderr says what is wrong with the wallet, on each of
 /// the three ways to give `bundle` a descriptor. A descriptor with its keys written
 /// out is refused where a key is written twice.
@@ -249,7 +252,11 @@ fn bundle_warns_of_a_wallet_that_is_not_safe_to_use() {
         ),
         (
             "wsh(and_v(v:pk(KEY),and_v(v:after(1000),after(1700000000))))",
-            vec![MIXED],
+            vec![NOBODY],
+        ),
+        (
+            "wsh(or_i(and_v(v:pk(KEY),and_v(v:after(1000),after(1700000000))),pkh(KEY)))",
+            vec![REPEATED, MIXED],
         ),
         (
             "wsh(or_i(older(10),or_i(pk(KEY),pkh(KEY))))",

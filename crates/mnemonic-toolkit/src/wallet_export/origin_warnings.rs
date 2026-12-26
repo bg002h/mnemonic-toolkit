@@ -12,7 +12,7 @@ use miniscript::descriptor::{DescriptorPublicKey, SinglePubKey, Wildcard};
 use miniscript::{Descriptor as MsDescriptor, ForEachKey};
 
 /// `[fp/path]` of a key, or the key itself when it has no origin.
-pub(super) fn origin_label(key: &DescriptorPublicKey) -> String {
+pub(crate) fn origin_label(key: &DescriptorPublicKey) -> String {
     match origin_of(key) {
         Some((fp, path)) if path.is_empty() => format!("[{fp}]"),
         Some((fp, path)) => format!("[{fp}/{}]", path_str(path)),
@@ -228,6 +228,34 @@ pub(crate) fn origin_warnings(inputs: &EmitInputs, arm: OriginArm) -> Vec<String
                  {depth}; a signer that checks key origins may refuse this wallet or fail to \
                  sign. Supply the key's real path ({depth} {dunit}) {remedy}.",
                 label(i)
+            ));
+        }
+    }
+    // One master and one path are one key (BIP-32): two different keys there, and one of the
+    // origins is wrong. `bundle` and `import-wallet` refuse the same two.
+    let mut said = Vec::new();
+    for i in 0..keys.len() {
+        for j in (i + 1)..keys.len() {
+            let (Some(a), Some(b)) = (origin_of(&keys[i].0), origin_of(&keys[j].0)) else {
+                continue;
+            };
+            if a != b
+                || a.0 == Fingerprint::from([0u8; 4])
+                || public_id(&keys[i].0) == public_id(&keys[j].0)
+                || said.contains(&(label(i), label(j)))
+            {
+                continue;
+            }
+            said.push((label(i), label(j)));
+            let places = match (slot_of[i], slot_of[j]) {
+                (Some(x), Some(y)) => format!("The keys (@{x}) and (@{y})"),
+                _ => "Two different keys".to_string(),
+            };
+            out.push(format!(
+                "warning: {places} state one and the same origin {}, and one origin is one key: at \
+                 least one of them is wrong. A signer that looks for its key by the origin does not \
+                 find it. Give each key its own fingerprint and path.",
+                origin_label(&keys[i].0)
             ));
         }
     }

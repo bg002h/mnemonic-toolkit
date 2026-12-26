@@ -367,7 +367,7 @@ fn json_split_g4_anchor_1_sha_pin_with_test_rng_env_var() {
     // Captured at GREEN 2026-05-14. ABANDON_12 phrase + identifier
     // 12345 + TEST_RNG seed 0×64 + iteration_exponent 0 + group-thresh
     // 1 + --group 3,2 → SHA below.
-    const EXPECTED: &str = "df7f6cc9dadb52c51ca2b7889443142dd742e946e61104b76dd3d5e3dac96688";
+    const EXPECTED: &str = "66a2b20c87c9b8a5b563cb0d8500ee62e9df293485e35e726f0bf04fffba7629";
     assert_eq!(
         actual, EXPECTED,
         "G4 SHA-pin drift anchor 1 (ABANDON_12, identifier=12345, TEST_RNG=0×64); if schema changed intentionally, update EXPECTED"
@@ -417,7 +417,7 @@ fn json_split_g4_anchor_2_sha_pin_different_env_vars() {
     // Captured at GREEN 2026-05-14. ABANDON_12 + identifier 32767
     // + TEST_RNG seed 0x11×64 + iteration_exponent 1 + group-thresh
     // 1 + --group 3,2 → SHA below.
-    const EXPECTED: &str = "33c28c6b828d7a3c48ff583884f9c65c0efd9616421bf61a64ef571fccad2e7c";
+    const EXPECTED: &str = "dcd038a3011dd317c20464e396188ebc4235f2acbbfae144994adff58b0c82a9";
     assert_eq!(
         actual, EXPECTED,
         "G4 SHA-pin drift anchor 2 (ABANDON_12, identifier=32767, TEST_RNG=0x11×64, E=1)"

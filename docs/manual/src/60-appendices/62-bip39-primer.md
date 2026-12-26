@@ -58,9 +58,12 @@ Korean, Spanish, Simplified Chinese, Traditional Chinese, French,
 Italian, Czech, Portuguese. The toolkit accepts all ten via
 `--language <LANGUAGE>`.
 
-Two wallets created from the same entropy in different wordlists
-recover to the same wallet — the entropy bits are language-agnostic,
-the wordlist is just a presentation layer.
+The wordlist is part of the wallet. BIP-39 makes the seed from the
+*words*, not from the entropy, so the same entropy written in two
+wordlists gives two different wallets with different addresses. Keep
+the language with the backup, and give it with `--language` when you
+restore. (An ms1 card holds the entropy. One made from a phrase in
+another language than English names that language too.)
 
 ## Why ms1 instead of just engraving the BIP-39 phrase?
 

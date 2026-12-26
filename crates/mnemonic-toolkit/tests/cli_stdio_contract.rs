@@ -129,6 +129,7 @@ mod linux_rows {
     const BEARER: &str = "warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')\n";
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
+    const ENTROPY_WARN: &str = "warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.\n";
     const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.\n";
     /// The line of every passphrase with a control character (a tab, DEL).
     fn control_warn(from: &str) -> String {
@@ -407,7 +408,8 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r31() {
-        check("R31", 0, "rc=0\nmnemonic: replaced l.txt\nlink\n", "");
+        // A link is refused since 2026-12-25; the link stays.
+        check("R31", 0, "rc=32\nlink\n", "");
     }
     #[test]
     fn stdio_r32() {
@@ -521,7 +523,7 @@ mod linux_rows {
             "R50",
             0,
             "48773706920cdb53302ecedecbafa676\n",
-            &format!("{D7_WARN}{BEARER}{VERIFY}"),
+            &format!("{D7_WARN}{BEARER}{VERIFY}{ENTROPY_WARN}"),
         );
     }
     #[test]
@@ -530,7 +532,7 @@ mod linux_rows {
             "P51",
             0,
             "bb54aac4b89dc868ba37d9cc21b2cece\n",
-            &format!("{BEARER}{VERIFY}"),
+            &format!("{BEARER}{VERIFY}{ENTROPY_WARN}"),
         );
     }
     #[test]
@@ -539,7 +541,10 @@ mod linux_rows {
             "R52",
             0,
             "02cfcbdf9db13ea611610e2e73fe8472\n",
-            &format!("{}{D7_WARN}{BEARER}{VERIFY}", control_warn("stdin")),
+            &format!(
+                "{}{D7_WARN}{BEARER}{VERIFY}{ENTROPY_WARN}",
+                control_warn("stdin")
+            ),
         );
     }
     #[test]
@@ -548,7 +553,7 @@ mod linux_rows {
             "P53",
             0,
             "bb54aac4b89dc868ba37d9cc21b2cece\n",
-            &format!("{BEARER}{VERIFY}"),
+            &format!("{BEARER}{VERIFY}{ENTROPY_WARN}"),
         );
     }
     #[test]
@@ -557,7 +562,7 @@ mod linux_rows {
             "P54",
             0,
             "862b33cef1d4b88eb43a817052370725\n",
-            &format!("{BEARER}{VERIFY}"),
+            &format!("{BEARER}{VERIFY}{ENTROPY_WARN}"),
         );
     }
     #[test]
@@ -567,7 +572,7 @@ mod linux_rows {
             0,
             "299702ee1b7552ceb2d94f4acfbaa2fd\n",
             &format!(
-                "{}{D7_WARN}{BEARER}{VERIFY}",
+                "{}{D7_WARN}{BEARER}{VERIFY}{ENTROPY_WARN}",
                 control_warn("environment variable P5")
             ),
         );
@@ -578,7 +583,7 @@ mod linux_rows {
             "P56",
             0,
             "3972a9318cf16a33ee9b0564c5a0bd0b\n",
-            &format!("{BEARER}{VERIFY}"),
+            &format!("{BEARER}{VERIFY}{ENTROPY_WARN}"),
         );
     }
     #[test]

@@ -1,9 +1,7 @@
 //! Process-level secret-exposure hardening.
 //!
 //! `set_non_dumpable()` calls `prctl(PR_SET_DUMPABLE, 0)` (Linux), which:
-//!   - makes `/proc/$PID/` owned by root + unreadable to OTHER non-root UIDs
-//!     (so other users cannot read `/proc/$PID/cmdline` to harvest a secret
-//!     passed inline on argv), and
+//!   - makes the mode 0400 files of `/proc/$PID/` (`environ`, `mem`) root's, and
 //!   - disables core dumps (so a secret on argv/heap won't land in a core file).
 //!
 //! On the BSDs (FreeBSD/OpenBSD/NetBSD) `prctl` does not exist; the function
@@ -16,15 +14,14 @@
 //!
 //! macOS and Windows remain a documented no-op (no equivalent primitive wired).
 //!
-//! It does NOT hide cmdline from the SAME UID (a same-UID attacker already has
-//! ptrace / `/proc/$PID/mem` access to the live process) — that residual is
-//! accepted; this is the reliable, non-fragile companion to the `--*-stdin`
-//! argv-leakage advisories (`secret_advisory`). Best-effort: a
-//! `prctl` failure is ignored. The in-place argv-overwrite alternative was
-//! deliberately declined (glibc/musl/static-linking-fragile + racy); see the
+//! It does NOT hide the command line: `/proc/$PID/cmdline` stays readable by every user of the
+//! machine, so a secret passed inline on argv can be read by any of them while the command
+//! runs. It is a companion to the `--*-stdin` argv-leakage advisories (`secret_advisory`), not a
+//! substitute for them. Best-effort: a `prctl` failure is ignored. The in-place argv-overwrite
+//! alternative was deliberately declined (glibc/musl/static-linking-fragile + racy); see the
 //! `argv-overwrite-after-parse` FOLLOWUP closure.
 
-/// Deny other-UID `/proc/$PID` reads + core dumps for this process.
+/// Turn off core dumps for this process. It does not hide `/proc/$PID/cmdline`.
 /// Linux + the three BSDs; a documented no-op on macOS/Windows.
 pub fn set_non_dumpable() {
     #[cfg(target_os = "linux")]

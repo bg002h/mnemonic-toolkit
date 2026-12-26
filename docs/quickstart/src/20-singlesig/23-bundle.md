@@ -73,10 +73,18 @@ master fingerprint, origin path, template, and md1 version — useful
 for visually comparing two bundles, never engraved.
 
 The trailing `warning: stdout carries private key material` is real. For a
-real bundle, redirect to a file (`> bundle.txt`) and either delete
-the file after engraving or pipe through `age -e` to encrypt at
-rest. The secret here is your seed phrase and the ms1 card derived
-from it.
+real bundle, write it to a file in a new private directory in memory
+(Linux):
+
+```sh
+umask 077
+dir=$(mktemp -d -p /dev/shm)
+```
+
+Add `> "$dir/bundle.txt"` to the command above, and delete the directory
+after engraving with `rm -r "$dir"`. Or pipe through `age -e` to encrypt
+at rest. On a disk, `rm` leaves the bytes behind. The secret here is your
+seed phrase and the ms1 card derived from it.
 
 ## What about the engraving cards themselves?
 

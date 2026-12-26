@@ -426,7 +426,9 @@ targets are tested in one pass.
   addresses but a different wallet-policy id.
 - **Exit 0** means: exactly one wallet among the scripts searched, every target
   is in it, no twin fits, and the wallet can be minted by the printed command
-  as printed.
+  as printed. A wallet that is certain and of which no card can be made
+  (`passphrase_limit`, `sortedmulti_nested`, §6) is exit 0 too: the report says
+  so in the place of the command.
 - **Exit 4, a wallet was found but verify** (`XpubSearchUnverified`; JSON
   `result: "unverified"` with one or more `reasons`, §6):
   - `twin`: a sorted/unsorted twin also fits (above);
@@ -596,8 +598,11 @@ shape and no gate checks it (§8), so it is normative:
   `add-path`, `refugium-seat`, `cosigner`, `stated`, `md1` and `keyed`. A keyed search can still report a standard family when the seed was placed from the standard list. `refugium_seat` and
   `refugium_round` are set for the seat paths.
 - `bundle_command` is null when no command can be printed;
-  `bundle_command_unavailable` then says why (`path_unrecordable` or
-  `origin_unknown`).
+  `bundle_command_unavailable` then says why: `path_unrecordable`;
+  `origin_unknown`; `passphrase_limit`, a passphrase that `bundle` does not take
+  (it takes 1 to 100 printable ASCII characters); or `sortedmulti_nested`, a
+  `sortedmulti()` inside another fragment, which `bundle` and Bitcoin Core
+  refuse. The last two are no `reasons` of exit 4.
 - In keyed mode `searched.mode` is `"keyed"`, `paths` counts the seed
   derivations made to place seeds, and `slot_orders` and
   `candidate_scripts` are null.

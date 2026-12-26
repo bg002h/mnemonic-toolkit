@@ -349,7 +349,7 @@ fn bughunt_tk_x3_repair_corrects_one_substitution_in_kofn_share() {
         .write_stdin(format!("{damaged}\n")));
     assert_eq!(
         d.stdout,
-        format!("# Repair report\n#   ms1 chunk 0: 1 correction at position 18: 'x' -> '8'\n{SHARE_1}\n")
+        format!("# Repair report\n#   ms1 chunk 0: 1 correction at position 18: 'x' -> '8'\n#     (positions count from 0 after the prefix ms1; in groups of five, position 18 is character 2 of group 5)\n{SHARE_1}\n")
     );
     assert_eq!(
         d.stderr,

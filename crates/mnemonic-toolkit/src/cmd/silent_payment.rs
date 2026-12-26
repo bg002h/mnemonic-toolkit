@@ -6,7 +6,6 @@
 
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
-use crate::secret_advisory::secret_in_argv_warning;
 use crate::secret_string::SecretString;
 use bitcoin::bip32::Xpriv;
 use clap::{ArgGroup, Args};
@@ -24,7 +23,7 @@ use zeroize::Zeroizing;
 pub struct SilentPaymentArgs {
     /// Seed-bearing secret: BIP-39 phrase / ms1 / entropy-hex / master xprv.
     /// A single private key (WIF/minikey) is refused — it cannot derive `m/352'`.
-    /// SECRET — leaks via argv; prefer --secret-file / --secret-stdin.
+    /// SECRET — leaks via argv; prefer --secret-file / --secret-stdin, or `@env:VAR`.
     #[arg(long)]
     pub secret: Option<String>,
 
@@ -172,7 +171,9 @@ fn resolve_master_xpriv<E: Write>(
     // `ms1-envelope-uppercase-bip173` companion ships — the error is then
     // correctly ms-codec-attributed instead of the generic refusal).
     if s.to_lowercase().starts_with("ms1") {
-        let (_tag, mut payload) = ms_codec::decode(s).map_err(ToolkitError::from)?;
+        // In groups or over several lines, as it stands on a plate or a page.
+        let s = Zeroizing::new(crate::display_grouping::strip_display_separators(s));
+        let (_tag, mut payload) = ms_codec::decode(&s).map_err(ToolkitError::from)?;
         // ms mnem Phase 3: per-card wire language (mnem) or English (entr/legacy).
         // silent-payment has no --language flag; entr cards default to English.
         let lang = crate::language::payload_bip39_language(
@@ -260,8 +261,7 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Resolve the seed-bearing secret (with argv-leak advisory for inline).
     let secret: Zeroizing<String> = if let Some(s) = &args.secret {
-        secret_in_argv_warning(stderr, "--secret", "--secret-stdin");
-        Zeroizing::new(s.clone())
+        crate::seed_from::read_flag(s, "--secret", "--secret-stdin", stderr)?
     } else if let Some(path) = args
         .secret_file
         .as_ref()

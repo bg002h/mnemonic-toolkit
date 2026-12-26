@@ -26,7 +26,8 @@ use clap::{Args, Subcommand, ValueEnum};
 use std::io::{Read, Write};
 
 // Daybreak G-2, mirror of ms MS-10: byte-identical to ms-cli `split.rs` PASSPHRASE_NOTE.
-const PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.";
+// `seed-xor` prints it too.
+pub(crate) const PASSPHRASE_NOTE: &str = "note: these shares do not contain a BIP-39 passphrase. If you used one, back it up separately and check the recovered wallet.";
 
 #[derive(Args, Debug)]
 pub struct MsSharesArgs {
@@ -44,13 +45,16 @@ pub enum MsSharesCommand {
 
 #[derive(Args, Debug, Clone)]
 pub struct MsSharesSplitArgs {
-    /// Secret as `phrase=<value-or->` OR `entropy=<hex-or->`.
+    /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// Inline forms emit an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer the `=-` (stdin) variant for sensitive input.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable. Written
+    /// out here, an ms1 is taken with a warning and the others are refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
+    /// An ms1 card in another language keeps it.
     #[arg(
         long = "from",
-        value_name = "phrase=<value-or--> or entropy=<hex-or-->",
+        value_name = crate::seed_from::VALUE_NAME,
         value_parser = parse_from_input,
         required = true,
     )]
@@ -217,11 +221,11 @@ fn resolve_combine_env_sentinels(
 /// Parse a `--from phrase=`/`entropy=` source into raw entropy bytes
 /// (Zeroizing). Mirrors `slip39::parse_master_to_entropy` shape.
 fn parse_secret_to_entropy(
-    from: &FromInput,
+    node: NodeType,
     language: CliLanguage,
     raw_value: &str,
 ) -> Result<zeroize::Zeroizing<Vec<u8>>, ToolkitError> {
-    match from.node {
+    match node {
         NodeType::Phrase => {
             let word_count = raw_value.split_whitespace().count();
             if !matches!(word_count, 12 | 15 | 18 | 21 | 24) {
@@ -251,10 +255,9 @@ fn parse_secret_to_entropy(
             }
             Ok(zeroize::Zeroizing::new(bytes))
         }
-        _ => Err(ToolkitError::Usage(format!(
-            "ms-shares split: --from only accepts phrase=<value-or-> or entropy=<hex-or->; got {}=",
-            from.node.as_str(),
-        ))),
+        _ => Err(ToolkitError::Internal(
+            "ms-shares split: a kind that is neither words nor entropy".into(),
+        )),
     }
 }
 
@@ -266,14 +269,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    // --from variant must be phrase= or entropy= (checked here so the message
-    // names the node; parse_secret_to_entropy enforces the same).
-    if args.from.node != NodeType::Phrase && args.from.node != NodeType::Entropy {
-        return Err(ToolkitError::Usage(format!(
-            "ms-shares split: --from only accepts phrase=<value-or-> or entropy=<hex-or->; got {}=",
-            args.from.node.as_str(),
-        )));
-    }
+    crate::seed_from::require_seed(args.from.node, "ms-shares split")?;
 
     // Final review M2 (spec R2): --threshold and --shares are settings, judged
     // before any input is read, so a bad pair is 64 whatever the input is.
@@ -290,13 +286,8 @@ fn run_split<R: Read, W: Write, E: Write>(
 
     // argv-leakage advisory for an inline --from value (non-stdin).
     if from_inline {
-        match args.from.node {
-            NodeType::Phrase => secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-"),
-            NodeType::Entropy => {
-                secret_in_argv_warning(stderr, "--from entropy=", "--from entropy=-")
-            }
-            _ => unreachable!("pre-check above enforces phrase/entropy node"),
-        }
+        let flag = format!("--from {}=", args.from.node.as_str());
+        secret_in_argv_warning(stderr, &flag, &format!("{flag}-"));
     }
 
     // Resolve --from value (Zeroizing + mlock pin).
@@ -308,16 +299,19 @@ fn run_split<R: Read, W: Write, E: Write>(
     let _pin_from = mnemonic_toolkit::mlock::pin_pages_for(from_value.as_bytes());
 
     // Parse the secret to entropy bytes.
-    let entropy = parse_secret_to_entropy(&args.from, args.language, from_value.as_str())?;
+    let (node, from_value, language) =
+        crate::seed_from::as_words(args.from.node, from_value, args.language)?;
+    let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(from_value.as_bytes());
+    let entropy = parse_secret_to_entropy(node, language, from_value.as_str())?;
     let _pin_entropy = mnemonic_toolkit::mlock::pin_pages_for(entropy.as_slice());
 
     // Build the ms-codec payload. A non-English phrase produces a `mnem`
     // secret (language survives the split); English / entropy-source produce a
     // plain `entr`. `entropy=` inputs ignore --language (the bytes carry no
     // wordlist), matching the toolkit's encode/convert path.
-    let payload = if args.from.node == NodeType::Phrase && args.language != CliLanguage::English {
+    let payload = if node == NodeType::Phrase && language != CliLanguage::English {
         ms_codec::Payload::Mnem {
-            language: crate::language::cli_language_to_wire_code(args.language),
+            language: crate::language::cli_language_to_wire_code(language),
             entropy: (*entropy).clone(),
         }
     } else {

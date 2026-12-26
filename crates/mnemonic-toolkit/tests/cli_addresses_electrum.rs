@@ -132,6 +132,46 @@ fn electrum_segwit_passphrase_unicode_horror_vector() {
     );
 }
 
+/// Electrum lowers with Python's `str.lower()`: a capital sigma that ends a word
+/// becomes `ς`, any other `σ`. Addresses made with Electrum 4.9.0's own code.
+#[test]
+fn electrum_passphrase_in_greek_capitals() {
+    for (passphrase, segwit, standard) in [
+        (
+            "ΟΔΟΣ",
+            "bc1qthzk8l6chsc473pfvcgq82zgg3zctl98n526q4",
+            "17BSPend9RgShLhucYy81drw59XtnPcTh4",
+        ),
+        (
+            "ΚΩΔΙΚΟΣ 2024",
+            "bc1q2n3urlpg6l5e7y5c9cqp9az9ffa2fwju40kwy9",
+            "1N9MRTiG59Ae7zAhMmYbN3dqeWpjVnv8vy",
+        ),
+        (
+            "ΣΑΣ ΣΑΣ",
+            "bc1qvcgxa5g05fcutasrfp6axq73r6haf8ta5yafnz",
+            "1BngWRUa46JxsgHRa4TYVzuowjjUUVZBh1",
+        ),
+    ] {
+        for (seed, kind, address) in [(SW_SEED, "p2wpkh", segwit), (STD_SEED, "p2pkh", standard)] {
+            let o = mn(&[
+                "addresses",
+                "--from",
+                &format!("electrum-phrase={seed}"),
+                "--passphrase",
+                passphrase,
+                "--address-type",
+                kind,
+                "--count",
+                "1",
+            ]);
+            assert_eq!(code(&o), 0, "{}", stderr(&o));
+            let out = stdout(&o);
+            assert!(out.contains(address), "{passphrase} {address} in:\n{out}");
+        }
+    }
+}
+
 #[test]
 fn electrum_address_type_mismatch_refused_exit_1() {
     // A standard seed with --address-type p2wpkh is refused: the script type is

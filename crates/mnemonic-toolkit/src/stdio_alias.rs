@@ -155,6 +155,32 @@ pub(crate) fn same_file(out: &Path, input: &Path) -> bool {
     }
 }
 
+/// Write `bytes` to `path` with `mnemonic_io_lib::write::write_private` (owner-only; an
+/// existing file is replaced whole), except where that would lose or misplace them:
+///
+/// - a stdio alias of a descriptor that was closed when the process started is `EBADF`: the
+///   descriptor holds `/dev/null` by now, and the write would succeed;
+/// - a symbolic link to a file, or to nothing, is refused, so a secret does not replace a
+///   file that the command does not name. A link to a stream (`/dev/stdout`, a FIFO) is not
+///   such a link.
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    match stdio_alias_of(path) {
+        #[cfg(unix)]
+        Some(fd) if crate::out_sink::closed_at_start(fd) => {
+            return Err(std::io::Error::from_raw_os_error(libc::EBADF));
+        }
+        None if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+            && fs::metadata(path).map_or(true, |m| m.is_file()) =>
+        {
+            return Err(std::io::Error::other(
+                "the path is a symbolic link; name the file itself",
+            ));
+        }
+        _ => {}
+    }
+    mnemonic_io_lib::write::write_private(path, bytes)
+}
+
 /// `true` when `path`, before a write, is an existing regular file (a symlink is followed)
 /// that is not a stdio alias: the case that prints the replace line (D3.1).
 pub(crate) fn existing_regular(path: &Path) -> bool {

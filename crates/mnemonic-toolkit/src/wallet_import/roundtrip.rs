@@ -302,9 +302,10 @@ fn is_cosigner_name(name: &str) -> bool {
     crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
 }
 
-/// A name, a label or another free text of a wallet file as it may be shown, on
-/// stdout, on stderr or in the `--json` envelope: itself, or [`LEFT_OUT`] when
-/// it reads as a private key or a seed phrase. Every reader uses this.
+/// A name, a label or another free text of a wallet file as the `--json`
+/// envelope holds it: itself, or [`LEFT_OUT`] when it reads as a private key or
+/// a seed phrase. JSON escapes by its own rules; for text that a terminal shows
+/// use [`printed_text`].
 pub(crate) fn shown_text(text: &str) -> &str {
     if reads_as_secret(text) {
         LEFT_OUT
@@ -313,13 +314,64 @@ pub(crate) fn shown_text(text: &str) -> &str {
     }
 }
 
-/// [`shown_text`] for a list of field names in a notice, with control
-/// characters escaped.
+/// Text of a wallet file or a card, or a library's error about it, as a terminal
+/// may show it: [`shown_text`], with every character escaped that could move the
+/// cursor, end the line or hide or reorder what stands beside it. Every message
+/// and every text report uses this, or [`printed_quoted`] for a value in quotes.
+pub(crate) fn printed_text(text: impl std::fmt::Display) -> String {
+    let text = zeroize::Zeroizing::new(text.to_string());
+    escape_controls(shown_text(&text))
+}
+
+/// [`printed_text`] as a quoted value. It sets the quote marks itself and
+/// escapes `"` and `\` in the text, so the text cannot end the value and go on
+/// as another field of the line.
+pub(crate) fn printed_quoted(text: impl std::fmt::Display) -> String {
+    format!("\"{}\"", escape_quotes(text))
+}
+
+/// The inside of [`printed_quoted`].
+fn escape_quotes(text: impl std::fmt::Display) -> String {
+    let text = zeroize::Zeroizing::new(text.to_string());
+    // Before the controls are escaped: their own backslashes stay single.
+    let marked = shown_text(&text).replace('\\', "\\\\").replace('"', "\\\"");
+    escape_controls(&marked)
+}
+
+/// `text` with control and invisible format characters as `\r` or `\u{1b}`.
+pub(crate) fn escape_controls(text: &str) -> String {
+    let unseen = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{feff}')
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
+            || matches!(c, '\u{2060}'..='\u{206f}' | '\u{fff9}'..='\u{fffb}')
+            || matches!(c, '\u{e0000}'..='\u{e007f}')
+    };
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if unseen(c) {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// [`unified_diff`] as a terminal may show it. The secrets are out of it
+/// already; its own line ends stay.
+pub(crate) fn printed_diff(diff: &str) -> String {
+    diff.split_inclusive('\n')
+        .map(|line| match line.strip_suffix('\n') {
+            Some(body) => escape_controls(body) + "\n",
+            None => escape_controls(line),
+        })
+        .collect()
+}
+
+/// A list of field names in a notice, each escaped as in [`printed_quoted`].
 pub(crate) fn shown_names(names: &[String]) -> String {
-    let shown: Vec<String> = names
-        .iter()
-        .map(|n| shown_text(n).escape_debug().to_string())
-        .collect();
+    let shown: Vec<String> = names.iter().map(escape_quotes).collect();
     shown.join(", ")
 }
 
@@ -340,12 +392,20 @@ pub(crate) fn show_strings(value: &mut Value) {
 /// words and more (a SLIP-39 share). An MD5 or a UUID looks like that hex form and
 /// is left out with it. A sentence of
 /// dictionary words has no valid checksum and is no secret.
-fn reads_as_secret(text: &str) -> bool {
+///
+/// Also any long base58 text that is no extended public key: the private keys of
+/// other coins, and a private key that is glued to a public one.
+pub(crate) fn reads_as_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     use zeroize::Zeroizing;
-    if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(text) {
+    if crate::cmd::xpub_search::address_of_seed::holds_private_key(text) {
         return true;
     }
+    let (rest, unknown_key) = without_public_keys(text);
+    if unknown_key {
+        return true;
+    }
+    let text = rest.as_str();
     // The text may be a secret: every working copy of it is wiped.
     let mut joined = Zeroizing::new(String::with_capacity(2 * text.len()));
     joined.extend(
@@ -395,6 +455,35 @@ fn reads_as_secret(text: &str) -> bool {
                 .windows(n)
                 .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
         })
+}
+
+/// `text` with a `/` for each extended public key, and whether it holds another
+/// base58 run as long as a key: 50 characters and more, in capitals and small
+/// letters. An address of one case or a card string is no such run.
+fn without_public_keys(text: &str) -> (zeroize::Zeroizing<String>, bool) {
+    let base58 = |c: char| c.is_ascii_alphanumeric() && !"0OIl".contains(c);
+    let mut rest = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+    let mut unknown_key = false;
+    let mut left = text;
+    while !left.is_empty() {
+        let end = left.find(|c| !base58(c)).unwrap_or(left.len());
+        let (run, after) = left.split_at(end);
+        let public = run.len() > 100
+            && crate::slip0132::normalize_xpub_prefix(run)
+                .is_ok_and(|(neutral, _)| neutral.parse::<bitcoin::bip32::Xpub>().is_ok());
+        if public {
+            rest.push('/');
+        } else {
+            unknown_key |= run.len() >= 50
+                && run.contains(|c: char| c.is_ascii_uppercase())
+                && run.contains(|c: char| c.is_ascii_lowercase());
+            rest.push_str(run);
+        }
+        let next = after.chars().next().map_or(0, char::len_utf8);
+        rest.push_str(&after[..next]);
+        left = &after[next..];
+    }
+    (rest, unknown_key)
 }
 
 /// Whether `text` has exactly `n` hex digits that belong to no longer word or
@@ -485,7 +574,8 @@ fn recanonicalize_descriptor(desc_with_csum: &str) -> Result<String, ToolkitErro
     let mut eng = ChecksumEngine::new();
     eng.input(body_after_display).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "canonicalize: checksum engine input rejected (descriptor body non-ASCII?): {e}"
+            "canonicalize: checksum engine input rejected (descriptor body non-ASCII?): {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
@@ -1101,6 +1191,47 @@ pub(crate) fn canonicalize_specter(blob: &[u8]) -> Result<String, ToolkitError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_private_key_beside_a_public_one_is_not_shown() {
+        for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
+            let shown = shown_text(&text);
+            if key.is_empty() {
+                assert_eq!(shown, text);
+            } else {
+                assert!(!shown.contains(key), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_base58_text_is_shown_only_when_it_is_a_public_key() {
+        // Private keys of other coins (the key 1), and one with other letters around.
+        for secret in [
+            "T33ydQRKp4FCW5LCLLUB7deioUMoveiwekdwUwyfRDeGZm76aUjV",
+            "6u823ozcyt2rjPH8Z2ErsSXJB5PPQwK7VVTwwN4mxLBFrao69XQ",
+            "abcKwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWnxyz",
+        ] {
+            for text in [
+                secret.to_string(),
+                format!("my wallet {secret}"),
+                format!("({XPUB_A}{secret})"),
+                format!("{XPUB_A}/{secret}/*"),
+                format!("\"{secret}\""),
+            ] {
+                assert_eq!(shown_text(&text), LEFT_OUT, "{text}");
+            }
+        }
+        for public in [
+            XPUB_A.to_string(),
+            format!("wsh(multi(2,[{FP_A}/48'/0'/0'/2']{XPUB_A}/<0;1>/*,{XPUB_B}/<0;1>/*))"),
+            "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3".to_string(),
+            "BC1QRP33G0Q5C5TXSP9ARYSRX4K6ZDKFS4NCE4XJ0GDCCCEFVPYSXF3QCCFMV3".to_string(),
+            "Savings of 2026, 3FZbgi29cpjq2GjdwV8eyHuJJnkLtktZc5".to_string(),
+        ] {
+            assert_eq!(shown_text(&public), public);
+        }
+    }
 
     // Canonical xpubs reused from the rest of the test suite. Kept inline
     // (no fixture lookups) for unit-test simplicity.
@@ -2354,6 +2485,30 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
     const OLD_SEED: &str =
         "powerful random nobody notice nothing important anyway look away hidden message over";
     const OLD_SEED_HEX: &str = "acb740e454c3134901d7c8f16497cc1c";
+
+    #[test]
+    fn a_quoted_value_cannot_end_itself() {
+        for (text, printed) in [
+            ("plain", r#""plain""#),
+            (r#"a" b="c"#, r#""a\" b=\"c""#),
+            (r#"a\" b"#, r#""a\\\" b""#),
+            (r"\u{1b}", r#""\\u{1b}""#),
+            ("\u{1b}[2K\r\n\t", r#""\u{1b}[2K\r\n\t""#),
+            ("\u{202e}\u{200b}\u{85}", r#""\u{202e}\u{200b}\u{85}""#),
+            (
+                "caf\u{e9} \u{2713} e\u{301}",
+                "\"caf\u{e9} \u{2713} e\u{301}\"",
+            ),
+            (OLD_SEED, r#""(left out)""#),
+        ] {
+            assert_eq!(printed_quoted(text), printed);
+        }
+        assert_eq!(printed_text("a\"\u{1b}"), "a\"\\u{1b}");
+        assert_eq!(
+            shown_names(&["x\"".into(), "y\u{8}".into()]),
+            r#"x\", y\u{8}"#
+        );
+    }
 
     /// `text` as `shown_text` gives it, and as a label in `public_copy`.
     fn shown_both_ways(text: &str) -> [bool; 2] {

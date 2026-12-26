@@ -212,29 +212,6 @@ impl CardArgs for RepairArgs {
     }
 }
 
-/// BIP-93's whole-string lengths: 48 to 93 characters, or 125 to 127.
-fn valid_ms1_length(n: usize) -> bool {
-    (48..=93).contains(&n) || (125..=127).contains(&n)
-}
-
-/// FOLLOWUP `toolkit-repair-ms1-stdin-second-line-ignored`'s ruled rule: the
-/// lines of an ms1 read from stdin or a file are joined only when no single
-/// line has a valid ms1 length and the joined text does; otherwise each line
-/// is its own string.
-fn join_wrapped_ms1(lines: Vec<String>) -> Vec<String> {
-    let stripped: Vec<String> = lines
-        .iter()
-        .map(|l| crate::display_grouping::strip_display_separators(l))
-        .collect();
-    let any_whole = stripped.iter().any(|l| valid_ms1_length(l.chars().count()));
-    let joined: String = stripped.concat();
-    if lines.len() > 1 && !any_whole && valid_ms1_length(joined.chars().count()) {
-        vec![joined]
-    } else {
-        lines
-    }
-}
-
 /// The non-blank lines of `text`, trimmed.
 fn text_lines(text: &str) -> Vec<String> {
     text.lines()
@@ -306,6 +283,13 @@ fn drop_bom(text: &mut String) {
 /// the set, with no warning (it is not in shell history). A line that cannot
 /// be routed is refused by line number and length, never by its text (2).
 fn route_lines(text: &str, source: &str, into: &mut Inputs) -> Result<(), ToolkitError> {
+    if let Some(ms1) = repair::lone_wrapped_ms1(text) {
+        if into.other_first.is_none() {
+            into.other_first = Some((1, source.to_string(), ms1.chars().count(), "ms1"));
+        }
+        into.ms1_lines_push(&ms1);
+        return Ok(());
+    }
     for (n, line) in text
         .lines()
         .map(str::trim)
@@ -765,7 +749,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         Some(None) => {}
         Some(Some(v)) if v == "-" => {
             let text = read_stdin(stdin)?;
-            ms1_strings = join_wrapped_ms1(text_lines(&text));
+            ms1_strings = repair::join_wrapped_ms1(text_lines(&text));
             if ms1_strings.is_empty() {
                 return Err(ToolkitError::BadInput(
                     "repair: stdin (`-`) yielded no non-blank chunks".into(),
@@ -781,14 +765,14 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
         // `--in -`: stdin, as the `-` positional reads it (shown at a terminal).
         let text = read_stdin(stdin)?;
         if ms1_from_in {
-            ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
+            ms1_strings.extend(repair::join_wrapped_ms1(text_lines(&text)));
         } else {
             route_lines(&text, "stdin", &mut inputs)?;
         }
     } else if let Some(path) = &args.input {
         let text = read_in(path)?;
         if ms1_from_in {
-            ms1_strings.extend(join_wrapped_ms1(text_lines(&text)));
+            ms1_strings.extend(repair::join_wrapped_ms1(text_lines(&text)));
         } else {
             route_lines(&text, "--in", &mut inputs)?;
         }
@@ -817,11 +801,14 @@ fn refuse_non_ascii(groups: &[(CardKind, Vec<String>)]) -> Result<(), ToolkitErr
         for (n, c) in chunks.iter().enumerate() {
             if let Some(p) = c.chars().position(|ch| !ch.is_ascii()) {
                 return Err(ToolkitError::BadInput(format!(
-                    "repair: {} string {} has a character outside ASCII at position {}; a card \
+                    "repair: {} string {} has a character outside ASCII at position {}, \
+                     counted from 1 with the prefix (character {} of group {} in groups of five); a card \
                      string is ASCII only, so it is refused before decoding (re-type that character)",
                     kind_str(*kind),
                     n + 1,
-                    p + 1
+                    p + 1,
+                    p % 5 + 1,
+                    p / 5 + 1
                 )));
             }
         }
@@ -1119,7 +1106,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             Ok(body) => {
                 let body = zeroize::Zeroizing::new(body);
                 let existed = crate::stdio_alias::existing_regular(out);
-                mnemonic_io_lib::write::write_private(out, body.as_bytes()).map_err(|e| {
+                crate::stdio_alias::write_private(out, body.as_bytes()).map_err(|e| {
                     ToolkitError::IoFailure(format!("repair: cannot write --out {shown_out}: {e}"))
                 })?;
                 crate::stdio_alias::replace_notice(
@@ -1411,6 +1398,23 @@ fn unread_indel_outcome(
     }
 }
 
+/// From where the positions of a report count, and each of them in the groups of
+/// five that a card is printed and stamped in.
+fn where_it_counts_from(kind: &str, repair: &repair::RepairDetail) -> String {
+    let places: Vec<String> = repair
+        .corrected_positions
+        .iter()
+        .map(|(pos, _, _)| {
+            let at = pos + kind.len();
+            format!("{pos} is character {} of group {}", at % 5 + 1, at / 5 + 1)
+        })
+        .collect();
+    format!(
+        "(positions count from 0 after the prefix {kind}; in groups of five, position {})",
+        places.join(", ")
+    )
+}
+
 fn emit_repair_text<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result<(), ToolkitError> {
     if !outcome.repairs.is_empty() {
         writeln!(stdout, "# Repair report").map_err(ToolkitError::Io)?;
@@ -1431,6 +1435,10 @@ fn emit_repair_text<W: Write>(outcome: &RepairOutcome, stdout: &mut W) -> Result
                 write!(stdout, "position {pos}: '{was}' -> '{now}'").map_err(ToolkitError::Io)?;
             }
             writeln!(stdout).map_err(ToolkitError::Io)?;
+            if n > 0 {
+                writeln!(stdout, "#     {}", where_it_counts_from(kind_str, repair))
+                    .map_err(ToolkitError::Io)?;
+            }
         }
     }
     for chunk in &outcome.corrected_chunks {
@@ -1669,9 +1677,9 @@ mod tests {
     fn two_whole_ms1_lengths_stay_separate() {
         // A combined length of 125 is also valid. Length alone must not join them.
         let cards = vec!["a".repeat(62), "b".repeat(63)];
-        assert_eq!(join_wrapped_ms1(cards.clone()), cards);
+        assert_eq!(repair::join_wrapped_ms1(cards.clone()), cards);
         assert_eq!(
-            join_wrapped_ms1(vec!["a".repeat(31), "a".repeat(31)]),
+            repair::join_wrapped_ms1(vec!["a".repeat(31), "a".repeat(31)]),
             ["a".repeat(62)]
         );
     }
