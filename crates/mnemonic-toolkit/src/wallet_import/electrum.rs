@@ -327,7 +327,7 @@ impl WalletFormatParser for ElectrumParser {
         if use_encryption {
             let _ = writeln!(
                 stderr,
-                "notice: import-wallet: electrum: wallet is encrypted (use_encryption=true); importing watch-only material only (encrypted seed/xprv/passphrase/keypairs fields ignored). To extract the encrypted seed, use 'electrum --decrypt-wallet' out-of-band then re-import the plaintext wallet."
+                "notice: import-wallet: electrum: wallet is encrypted (use_encryption=true); importing watch-only material only (encrypted seed/xprv/passphrase/keypairs fields ignored). To see the seed, run 'electrum getseed --offline -w FILE' on this wallet file."
             );
         }
 
@@ -1433,7 +1433,7 @@ mod tests {
         assert!(
             stderr.contains("notice: import-wallet: electrum: wallet is encrypted")
                 && stderr.contains("watch-only material only")
-                && stderr.contains("electrum --decrypt-wallet"),
+                && stderr.contains("electrum getseed --offline -w FILE"),
             "expected use_encryption NOTICE advisory; got stderr: {stderr}"
         );
         // Parse continues to Step 4 keystore-required check.

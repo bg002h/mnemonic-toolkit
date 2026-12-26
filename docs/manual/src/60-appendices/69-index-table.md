@@ -31,9 +31,9 @@ without adding the row (or vice versa) fails the lint.
 | `mnemonic-toolkit` | [Welcome to the m-format constellation](#welcome-to-the-m-format-constellation) |
 | `ms1` | [Welcome to the m-format constellation](#welcome-to-the-m-format-constellation) |
 | `multisig` | [Concept signposts](#concept-signposts) |
-| `policy_id_stub` | [Welcome to the m-format constellation](#welcome-to-the-m-format-constellation) |
 | `SLIP-39` | [mnemonic slip39](#mnemonic-slip39) |
 | `SLIP-39 share` | [mnemonic slip39](#mnemonic-slip39) |
 | `slot` | [Concept signposts](#concept-signposts) |
 | `threshold` | [mnemonic ms-shares](#mnemonic-ms-shares) |
 | `Trezor SLIP-0039 interop` | [mnemonic slip39](#mnemonic-slip39) |
+| `wallet tie` | [Welcome to the m-format constellation](#welcome-to-the-m-format-constellation), [Key cards and the wallet they name](#md-wallet-tie) |

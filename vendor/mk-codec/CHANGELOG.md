@@ -6,11 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 (pre-1.0: a minor bump may break).
 
-**This file starts at 0.5.0.** The notes for 0.1.0 … 0.4.2 are in the
-repository's root [`CHANGELOG.md`](../../CHANGELOG.md), which is no longer
-updated.
+**This file starts at 0.5.0.** The frozen root [changelog](../../CHANGELOG.md)
+covers 0.1.0 through 0.2.2, 0.4.1 and 0.4.2. For 0.3.0, 0.3.1 and 0.4.0
+there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 ## [Unreleased]
+
+## [0.9.0] — 2026-12-26
+
+**Breaking: `mk1` is at version 1. Cards of version 0 are refused by number and must be made again.**
+
+### Changed (wire format)
+
+- **A card names its wallets by wallet ties, or names none.** The content header is `[version:5][fingerprint:1][tie:1][reserved:1]`. With the tie bit set, a count byte (1 to 255) and that many 4-byte ties follow in strictly ascending order; without it, neither is there, and the card is 5 bytes shorter than one with a tie. The version-0 policy id stubs are gone.
+
+### Changed (public API)
+
+- `KeyCard::policy_id_stubs` is `KeyCard::wallet_ties`; an empty list makes an untied card. `encode` sorts the ties, drops a repeated one, and refuses more than 255 (`Error::TooManyWalletTies`).
+- `Error::InvalidPolicyIdStubCount` is replaced by `Error::WalletTieCountZero`; new `Error::WalletTiesNotAscending`.
+- New constants `WIRE_VERSION` (1) and `WALLET_TIE_BYTES` (4). `POLICY_ID_STUB_BYTES` and `string_layer::header::VERSION_V0_1` are gone.
+- Test vectors: every string is made again. `_stub_` in the vector names is `_tie_`, the input field is `wallet_ties`; new V20 and V21 (untied), N25 and N26 (order of the ties); N12 is a card of version 0, N14 a tie count of 0, N24 a content version 2.
 
 ## [0.8.0] — 2026-12-23
 

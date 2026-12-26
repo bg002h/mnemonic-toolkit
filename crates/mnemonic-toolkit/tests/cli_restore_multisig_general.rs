@@ -8,6 +8,7 @@
 //! fragments; (2) md1 fixed-point — re-bundling the reconstructed descriptor
 //! reproduces the original md1; (3) addresses derive from the emitted descriptor.
 
+use crate::cli_no_cards_hardened::md1_that_exists;
 use assert_cmd::Command;
 use predicates::prelude::*;
 use serde_json::Value;
@@ -627,7 +628,7 @@ fn taproot_nums_sortedmulti_a_override_still_refused() {
 /// derive hardened). NEGATIVE test.
 #[test]
 fn taproot_nums_multi_a_hardened_override_still_refused() {
-    let md1 = bundle_general("tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))");
+    let md1 = md1_that_exists("tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))");
     Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -662,7 +663,7 @@ fn taproot_non_nums_multi_a_override_still_refused() {
 /// override-aware leg of the predicate (not just the baseline scan).
 #[test]
 fn override_hardened_wildcard_refused() {
-    let md1 = bundle_general("wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*h))");
+    let md1 = md1_that_exists("wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*h))");
     Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")
@@ -836,7 +837,7 @@ fn divergent_taproot_golden_differs_from_baseline_and_anchors() {
 /// derive watch-only addresses; would silently render an unhardened `/*`).
 #[test]
 fn hardened_wildcard_refused() {
-    let md1 = bundle_general("wsh(multi(2,@0/*h,@1/*h))");
+    let md1 = md1_that_exists("wsh(multi(2,@0/*h,@1/*h))");
     Command::cargo_bin("mnemonic")
         .unwrap()
         .arg("--allow-argv-secret")

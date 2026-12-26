@@ -53,6 +53,20 @@ pub(crate) fn format_bitcoin_core_importdescriptors(
     let parsed = crate::parse_descriptor::parse_descriptor_lenient(canonical_descriptor)
         .map_err(|e| ToolkitError::DescriptorParse(format!("export-wallet re-parse: {e}")))?;
 
+    // Core refuses a descriptor without `*` that is active or has a range.
+    let ranged = parsed.has_wildcard();
+    let entry = |desc: String, internal: bool| {
+        let mut entry = json!({
+            "desc": desc,
+            "active": ranged,
+            "internal": internal,
+            "timestamp": timestamp.to_json(),
+        });
+        if ranged {
+            entry["range"] = json!([range.0, range.1]);
+        }
+        entry
+    };
     let entries: Vec<Value> = if parsed.is_multipath() {
         let parts = parsed
             .clone()
@@ -67,24 +81,10 @@ pub(crate) fn format_bitcoin_core_importdescriptors(
         parts
             .into_iter()
             .enumerate()
-            .map(|(i, p)| {
-                json!({
-                    "desc": p.to_string(),
-                    "active": true,
-                    "internal": i == 1,
-                    "range": [range.0, range.1],
-                    "timestamp": timestamp.to_json(),
-                })
-            })
+            .map(|(i, p)| entry(p.to_string(), i == 1))
             .collect()
     } else {
-        vec![json!({
-            "desc": parsed.to_string(),
-            "active": true,
-            "internal": false,
-            "range": [range.0, range.1],
-            "timestamp": timestamp.to_json(),
-        })]
+        vec![entry(parsed.to_string(), false)]
     };
 
     Ok(Value::Array(entries))

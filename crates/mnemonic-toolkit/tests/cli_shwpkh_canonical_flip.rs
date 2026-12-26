@@ -318,8 +318,8 @@ fn flip3_shwpkh_watch_only_xpub_path_override_still_succeeds() {
 
 // Pre-flip sh(wpkh) no-origin bundle cards (origin = m/48'/0'/0'/1').
 const PREFLIP_MK1: &[&str] = &[
-    "mk1qpg2shpqqsq59gt543eutks2qczg3vs7rnefw94w9ta9h0xfepwzexh0kz5f7fmpfputrh78437r3krpf3j0l07wwqpk6k40tpdjm4rfxtrs",
-    "mk1qpg2shpp5nykk78g44wvx4ttk3jwrtg9zvkvevqf3mdfxd7nlzpzg9uk4f0m4kfyvy3du74ewl27m",
+    "mk1ppj4qhpqpcqad7uezdeutks2qczg3vs7rnefw94w9ta9h0xfepwzexh0kz5f7fmpfputrh78437r3krpf3j0l07wwqpk6mnzy8k34xrs6kzc",
+    "mk1ppj4qhpp5nykk78g44wvx4ttk3jwrtg9zvkvevqf3mdfxd7nlzpzg9uk4225zuxlsfw0n8x9mrd55",
 ];
 const PREFLIP_MD1: &[&str] = &[
     "md1plvlvqsqyqfdsss3sxqpdqw0za5zs4gy2u2h6tw7vnjzu9jdwlveu23rnl9kx43a",

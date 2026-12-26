@@ -19,9 +19,9 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 
 const VALID_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
-const VALID_MK1_CHUNK0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+const VALID_MK1_CHUNK0: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
 const VALID_MK1_CHUNK1: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 const VALID_MD1_CHUNK0: &str =
     "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
 const VALID_MD1_CHUNK1: &str =
@@ -76,7 +76,7 @@ fn cell_16_mk1_and_md1_text_form_structures() {
         .assert()
         .code(0)
         .stdout(predicate::str::contains("kind: mk1"))
-        .stdout(predicate::str::contains("policy_id_stub_count:"))
+        .stdout(predicate::str::contains("wallet_tie_count:"))
         .stdout(predicate::str::contains("origin_fingerprint:"))
         .stdout(predicate::str::contains("origin_path: m/84'/0'/0'"))
         .stdout(predicate::str::contains("xpub: xpub"));

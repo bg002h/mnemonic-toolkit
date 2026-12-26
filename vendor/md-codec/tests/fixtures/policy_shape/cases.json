@@ -10130,22 +10130,7 @@
       "md1_absent": null,
       "name": "untyped_tap_leaf_unsatisfiable",
       "shape": {
-        "branches": [
-          {
-            "any_of": null,
-            "depth": 0,
-            "hashlocks": 0,
-            "k": 0,
-            "key_path_entry": false,
-            "locks": [],
-            "min_keys": null,
-            "n": 0,
-            "slots": [
-              0
-            ],
-            "sorted": false
-          }
-        ],
+        "branches": [],
         "complete": false,
         "key_path": "Nums",
         "tap_depth": 0
@@ -10213,20 +10198,6 @@
             "n": 0,
             "slots": [
               0
-            ],
-            "sorted": false
-          },
-          {
-            "any_of": null,
-            "depth": 1,
-            "hashlocks": 0,
-            "k": 0,
-            "key_path_entry": false,
-            "locks": [],
-            "min_keys": null,
-            "n": 0,
-            "slots": [
-              1
             ],
             "sorted": false
           }

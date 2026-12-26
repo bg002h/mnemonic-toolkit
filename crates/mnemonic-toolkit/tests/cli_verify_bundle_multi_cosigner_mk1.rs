@@ -89,8 +89,8 @@ fn canonical_wsh_sortedmulti_round_trips_via_bundle_json() {
 /// origin paths. Same xpub → same fingerprint → (pre-fix) identical csi → both
 /// cosigners' mk1 chunks merge into one verify-bundle reassembly group → decode
 /// fails → spurious `result: mismatch` (mk1_decode[0] DecodeFailed, [1]
-/// NotSupplied) even though both cards are individually valid. Post-fix the
-/// slot-XOR csi is distinct per cosigner → both map → `result: ok`.
+/// NotSupplied) even though both cards are individually valid. The
+/// set id now comes from the content of each card → both map → `result: ok`.
 /// (Same-xpub-different-path is inherently a watch-only config; the BIP-388
 /// distinctness gate admits it since the paths differ.)
 #[test]
@@ -113,7 +113,7 @@ fn audit_i10_same_xpub_two_paths_2of2_round_trips() {
     // THE REGRESSION IS UNAFFECTED, which is why this is a re-fixture and not a
     // deletion: audit I10's collision came from the shared FINGERPRINT, which
     // both slots still share, not from the shared xpub. The old per-fingerprint
-    // csi still collides here; the slot-XOR is still what separates them.
+    // csi still collides here; the content of the cards separates them.
     const X: &str = "xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9";
     const X2: &str = "xpub6Buxw9MmbkJr8dFGbbbjY46MzzbM8MCosN5AxgxVEstcQMYcAn7oV8DvwYouSbixK4zhej2oTUoMkFD6FaHu7tuZPLiGQ7VKcBcj8fmj4g9";
     let (x, x2) = (

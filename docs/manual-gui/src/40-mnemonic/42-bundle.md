@@ -541,9 +541,10 @@ flags); the specific wallet is identified out-of-band by the
 canonical single-sig (`bip44` / `bip84` / `bip86`); phase-2 (v0.60.0)
 ALSO covers multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general /
 thresh policies, and `tr(NUMS, multi_a)`, emitting one keyless template
-`md1` plus N keyless cosigner `mk1` stubs with a loud key-ordering
-warning. Still refused: `tr(sortedmulti_a)`, hardened use-sites, and
-`bip49` (nested-segwit) — use `policy` for those.
+`md1` plus N key cards (`mk1`), one for each cosigner, with a loud
+key-ordering warning. Still refused: other single-key scripts — use
+`policy` for those. A wallet with a hardened step after a key (as in
+`/*h`) gets no cards in either form.
 
 ## `--privacy-preserving` {#mnemonic-bundle-privacy-preserving}
 

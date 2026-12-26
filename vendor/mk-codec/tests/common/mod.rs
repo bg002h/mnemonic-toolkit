@@ -111,15 +111,15 @@ pub fn xpub_strategy(path: DerivationPath) -> impl Strategy<Value = Xpub> {
 
 /// A valid, encodable, depth/child-consistent `KeyCard`. A depth-0 card's
 /// origin fingerprint, when present, is the key's own; a depth-1 card's is its
-/// parent fingerprint (so every generated card passes `KeyCard::validate`). `policy_id_stubs`
-/// length 1..=8 (the 255-stub boundary is a separate deterministic cell, T4).
+/// parent fingerprint (so every generated card passes `KeyCard::validate`). `wallet_ties`
+/// holds 0 to 8 ties as a card has them, ascending and single (the 255-tie boundary is a separate deterministic cell, T4).
 pub fn keycard_strategy() -> impl Strategy<Value = KeyCard> {
     (
-        prop::collection::vec(any::<[u8; 4]>(), 1..=8usize),
+        prop::collection::btree_set(any::<[u8; 4]>(), 0..=8usize),
         prop::option::of(any::<[u8; 4]>().prop_map(Fingerprint::from)),
         path_strategy(),
     )
-        .prop_flat_map(|(stubs, fp, path)| {
+        .prop_flat_map(|(ties, fp, path)| {
             let p = path.clone();
             xpub_strategy(path).prop_map(move |xpub| {
                 let fp = match xpub.depth {
@@ -127,7 +127,7 @@ pub fn keycard_strategy() -> impl Strategy<Value = KeyCard> {
                     1 => fp.map(|_| xpub.parent_fingerprint),
                     _ => fp,
                 };
-                KeyCard::new(stubs.clone(), fp, p.clone(), xpub)
+                KeyCard::new(ties.iter().copied().collect(), fp, p.clone(), xpub)
             })
         })
         .boxed()

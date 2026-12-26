@@ -37,7 +37,7 @@ pub(crate) const REGULAR_CODE_SYMBOLS_MAX: usize =
 /// `ceil(bit_count / 5)` symbols. Each output u8 contains a 5-bit value.
 fn bits_to_symbols(payload_bytes: &[u8], bit_count: usize) -> Result<Vec<u8>, Error> {
     let symbol_count = bit_count.div_ceil(5);
-    let mut r = BitReader::with_bit_limit(payload_bytes, bit_count);
+    let mut r = BitReader::checked_limit(payload_bytes, bit_count)?;
     let mut symbols = Vec::with_capacity(symbol_count);
     for _ in 0..symbol_count {
         let take = r.remaining_bits().min(5);

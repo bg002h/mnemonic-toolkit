@@ -110,9 +110,9 @@ chapter; see the cross-reference at the end of this chapter.)
 | **md1** | 1 (shared) | wallet policy `wsh(sortedmulti(2,…))` + bound xpubs |
 
 The trailing metadata block lists each cosigner's master
-fingerprint and origin path, plus the wallet's `policy_id_stub` —
-the cross-binding hash that every mk1 and the md1 carry, so mixing
-cards from different bundles is caught at verification time.
+fingerprint and origin path, plus the `wallet tie`: the four bytes by
+which every mk1 names the wallet, so mixing key cards of different
+wallets is caught at verification time.
 
 The same `warning: stdout carries private key material` reminder from the
 single-sig chapter applies, three times over: each cosigner's ms1

@@ -52,14 +52,16 @@ use bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
 use mk_codec::bytecode::STANDARD_PATHS;
 use mk_codec::string_layer::bch::{bytes_to_5bit, decode_string, encode_5bit_to_string};
 use mk_codec::string_layer::chunk::split_into_chunks;
-use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
-use mk_codec::{KeyCard, bytecode::encode_bytecode, derive_chunk_set_id, encode_with_chunk_set_id};
+use mk_codec::string_layer::header::StringLayerHeader;
+use mk_codec::{
+    KeyCard, WIRE_VERSION, bytecode::encode_bytecode, derive_chunk_set_id, encode_with_chunk_set_id,
+};
 use serde_json::{Value, json};
 
 /// One fixture spec — abstract enough to drop a new vector by adding
 /// one entry to [`fixtures`] without touching the emit code below.
 struct FixtureSpec {
-    /// Vector identifier (e.g., `V1_bip48_mainnet_1_stub`, `N1_invalid_hrp_bt`).
+    /// Vector identifier (e.g., `V1_bip48_mainnet_1_tie_with_fp`, `N1_invalid_hrp_bt`).
     name: &'static str,
     /// One-line human-readable description of what the vector exercises.
     description: &'static str,
@@ -83,8 +85,9 @@ enum FixtureKind {
 }
 
 struct CleanInput {
-    /// Policy ID stub bytes (4 bytes per stub; min 1 stub per closure §4 rule 3).
-    policy_id_stubs: Vec<[u8; 4]>,
+    /// Wallet ties, 4 bytes each, in ascending order. None: the card names no
+    /// wallet (bytecode-header bit 1 cleared).
+    wallet_ties: Vec<[u8; 4]>,
     /// Master-key fingerprint, or `None` for the privacy-preserving mode
     /// (closure Q-8 — bytecode-header bit 2 cleared).
     origin_fingerprint: Option<[u8; 4]>,
@@ -120,12 +123,12 @@ struct NegativeInput {
 /// Helper macro to declare a clean fixture using the same flat-field
 /// shape the v0.1.0 corpus generator used. Equivalent to a `FixtureSpec`
 /// literal whose `kind` is `FixtureKind::Clean(CleanInput { ... })`;
-/// existence keeps the V1..V17 fixture-table call sites compact.
+/// existence keeps the V1..V21 fixture-table call sites compact.
 macro_rules! clean_fixture {
     (
         name: $name:literal,
         description: $description:expr,
-        policy_id_stubs: $stubs:expr,
+        wallet_ties: $ties:expr,
         origin_fingerprint: $fp:expr,
         origin_path: $path:literal,
         network: $network:expr,
@@ -136,7 +139,7 @@ macro_rules! clean_fixture {
             name: $name,
             description: $description,
             kind: FixtureKind::Clean(CleanInput {
-                policy_id_stubs: $stubs,
+                wallet_ties: $ties,
                 origin_fingerprint: $fp,
                 origin_path: $path,
                 network: $network,
@@ -150,10 +153,10 @@ macro_rules! clean_fixture {
 fn fixtures() -> Vec<FixtureSpec> {
     vec![
         clean_fixture! {
-            name: "V1_bip48_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 48 segwit-v0 multisig (m/48'/0'/0'/2'), \
+            name: "V1_bip48_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 48 segwit-v0 multisig (m/48'/0'/0'/2'), \
                  fingerprint present. Typical multisig recovery card.",
-            policy_id_stubs: vec![[0x11, 0x22, 0x33, 0x44]],
+            wallet_ties: vec![[0x11, 0x22, 0x33, 0x44]],
             origin_fingerprint: Some([0xAA, 0xBB, 0xCC, 0xDD]),
             origin_path: "48'/0'/0'/2'",
             network: NetworkKind::Main,
@@ -161,10 +164,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x12345,
         },
         clean_fixture! {
-            name: "V2_bip84_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 84 native-segwit single-sig (m/84'/0'/0'), \
+            name: "V2_bip84_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 84 native-segwit single-sig (m/84'/0'/0'), \
                  fingerprint present. Std-table indicator 0x03.",
-            policy_id_stubs: vec![[0xC0, 0xFF, 0xEE, 0x00]],
+            wallet_ties: vec![[0xC0, 0xFF, 0xEE, 0x00]],
             origin_fingerprint: Some([0xDE, 0xAD, 0xBE, 0xEF]),
             origin_path: "84'/0'/0'",
             network: NetworkKind::Main,
@@ -172,10 +175,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x23456,
         },
         clean_fixture! {
-            name: "V3_bip48_testnet_1_stub_with_fp",
-            description: "1-stub testnet, BIP 48 testnet multisig (m/48'/1'/0'/2'), \
+            name: "V3_bip48_testnet_1_tie_with_fp",
+            description: "1-tie testnet, BIP 48 testnet multisig (m/48'/1'/0'/2'), \
                  fingerprint present. Std-table indicator 0x15.",
-            policy_id_stubs: vec![[0x77, 0x88, 0x99, 0xAA]],
+            wallet_ties: vec![[0x77, 0x88, 0x99, 0xAA]],
             origin_fingerprint: Some([0x10, 0x20, 0x30, 0x40]),
             origin_path: "48'/1'/0'/2'",
             network: NetworkKind::Test,
@@ -183,10 +186,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x34567,
         },
         clean_fixture! {
-            name: "V4_bip84_mainnet_1_stub_no_fp",
-            description: "1-stub mainnet, BIP 84 (m/84'/0'/0'), fingerprint omitted \
+            name: "V4_bip84_mainnet_1_tie_no_fp",
+            description: "1-tie mainnet, BIP 84 (m/84'/0'/0'), fingerprint omitted \
                  (privacy-preserving mode; bytecode-header bit 2 cleared).",
-            policy_id_stubs: vec![[0xAB, 0xCD, 0xEF, 0x01]],
+            wallet_ties: vec![[0xAB, 0xCD, 0xEF, 0x01]],
             origin_fingerprint: None,
             origin_path: "84'/0'/0'",
             network: NetworkKind::Main,
@@ -195,9 +198,9 @@ fn fixtures() -> Vec<FixtureSpec> {
         },
         clean_fixture! {
             name: "V5_explicit_path_4_components_with_fp",
-            description: "1-stub mainnet, explicit-path m/9999'/1234'/56'/7' (forces \
+            description: "1-tie mainnet, explicit-path m/9999'/1234'/56'/7' (forces \
                  the 0xFE explicit-path codec), fingerprint present.",
-            policy_id_stubs: vec![[0x55, 0x66, 0x77, 0x88]],
+            wallet_ties: vec![[0x55, 0x66, 0x77, 0x88]],
             origin_fingerprint: Some([0x01, 0x02, 0x03, 0x04]),
             origin_path: "9999'/1234'/56'/7'",
             network: NetworkKind::Main,
@@ -205,10 +208,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x56789,
         },
         clean_fixture! {
-            name: "V6_3_stubs_mainnet_with_fp",
-            description: "3-stub mainnet, BIP 48 multisig — exercises multi-stub \
+            name: "V6_3_ties_mainnet_with_fp",
+            description: "3-tie mainnet, BIP 48 multisig — exercises multi-tie \
                  listing that grows the bytecode by 2 × 4 bytes vs V1.",
-            policy_id_stubs: vec![
+            wallet_ties: vec![
                 [0xDE, 0xAD, 0x00, 0x01],
                 [0xDE, 0xAD, 0x00, 0x02],
                 [0xDE, 0xAD, 0x00, 0x03],
@@ -221,10 +224,10 @@ fn fixtures() -> Vec<FixtureSpec> {
         },
         clean_fixture! {
             name: "V7_max_path_components_no_fp",
-            description: "1-stub mainnet, explicit-path at the 10-component cap \
+            description: "1-tie mainnet, explicit-path at the 10-component cap \
                  (m/0'/1'/2'/3'/4'/5'/6'/7'/8'/9'), fingerprint omitted. \
                  Boundary case for path-cap validation (closure Q-3).",
-            policy_id_stubs: vec![[0x90, 0x91, 0x92, 0x93]],
+            wallet_ties: vec![[0x90, 0x91, 0x92, 0x93]],
             origin_fingerprint: None,
             origin_path: "0'/1'/2'/3'/4'/5'/6'/7'/8'/9'",
             network: NetworkKind::Main,
@@ -232,11 +235,11 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x78901,
         },
         clean_fixture! {
-            name: "V8_bip87_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 87 multisig (m/87'/0'/0'), \
+            name: "V8_bip87_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 87 multisig (m/87'/0'/0'), \
                  fingerprint present. Std-table indicator 0x07 (the last \
                  mainnet entry of the closure-locked path dictionary).",
-            policy_id_stubs: vec![[0x87, 0x65, 0x43, 0x21]],
+            wallet_ties: vec![[0x87, 0x65, 0x43, 0x21]],
             origin_fingerprint: Some([0xBA, 0xDD, 0xCA, 0xFE]),
             origin_path: "87'/0'/0'",
             network: NetworkKind::Main,
@@ -253,10 +256,10 @@ fn fixtures() -> Vec<FixtureSpec> {
         // Fingerprint state alternates per the milestone plan:
         // V9-V11/V13-V15 with fp; V12/V16/V17 without.
         clean_fixture! {
-            name: "V9_bip44_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 44 single-sig (m/44'/0'/0'), \
+            name: "V9_bip44_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 44 single-sig (m/44'/0'/0'), \
                  fingerprint present. Std-table indicator 0x01.",
-            policy_id_stubs: vec![[0x44, 0x44, 0x44, 0x44]],
+            wallet_ties: vec![[0x44, 0x44, 0x44, 0x44]],
             origin_fingerprint: Some([0xC0, 0x01, 0xCA, 0xFE]),
             origin_path: "44'/0'/0'",
             network: NetworkKind::Main,
@@ -264,10 +267,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x9A012,
         },
         clean_fixture! {
-            name: "V10_bip49_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 49 nested-segwit single-sig \
+            name: "V10_bip49_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 49 nested-segwit single-sig \
                  (m/49'/0'/0'), fingerprint present. Std-table indicator 0x02.",
-            policy_id_stubs: vec![[0x49, 0x49, 0x49, 0x49]],
+            wallet_ties: vec![[0x49, 0x49, 0x49, 0x49]],
             origin_fingerprint: Some([0xFE, 0xED, 0xBE, 0xEF]),
             origin_path: "49'/0'/0'",
             network: NetworkKind::Main,
@@ -275,10 +278,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xAB123,
         },
         clean_fixture! {
-            name: "V11_bip86_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, BIP 86 taproot single-sig \
+            name: "V11_bip86_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, BIP 86 taproot single-sig \
                  (m/86'/0'/0'), fingerprint present. Std-table indicator 0x04.",
-            policy_id_stubs: vec![[0x86, 0x86, 0x86, 0x86]],
+            wallet_ties: vec![[0x86, 0x86, 0x86, 0x86]],
             origin_fingerprint: Some([0x86, 0x40, 0x70, 0x05]),
             origin_path: "86'/0'/0'",
             network: NetworkKind::Main,
@@ -286,11 +289,11 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xBC234,
         },
         clean_fixture! {
-            name: "V12_bip48_nested_segwit_mainnet_1_stub_no_fp",
-            description: "1-stub mainnet, BIP 48 nested-segwit multisig \
+            name: "V12_bip48_nested_segwit_mainnet_1_tie_no_fp",
+            description: "1-tie mainnet, BIP 48 nested-segwit multisig \
                  (m/48'/0'/0'/1'), fingerprint omitted (privacy-preserving \
                  mode). Std-table indicator 0x06.",
-            policy_id_stubs: vec![[0x48, 0x48, 0x00, 0x01]],
+            wallet_ties: vec![[0x48, 0x48, 0x00, 0x01]],
             origin_fingerprint: None,
             origin_path: "48'/0'/0'/1'",
             network: NetworkKind::Main,
@@ -298,11 +301,11 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xCD345,
         },
         clean_fixture! {
-            name: "V13_bip44_testnet_1_stub_with_fp",
-            description: "1-stub testnet, BIP 44 single-sig (m/44'/1'/0'), \
+            name: "V13_bip44_testnet_1_tie_with_fp",
+            description: "1-tie testnet, BIP 44 single-sig (m/44'/1'/0'), \
                  fingerprint present. Std-table indicator 0x11 \
                  (testnet-bit-15 variant of 0x01).",
-            policy_id_stubs: vec![[0x44, 0x11, 0x00, 0x00]],
+            wallet_ties: vec![[0x44, 0x11, 0x00, 0x00]],
             origin_fingerprint: Some([0x44, 0x11, 0xAA, 0xBB]),
             origin_path: "44'/1'/0'",
             network: NetworkKind::Test,
@@ -310,10 +313,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xDE456,
         },
         clean_fixture! {
-            name: "V14_bip49_testnet_1_stub_with_fp",
-            description: "1-stub testnet, BIP 49 nested-segwit (m/49'/1'/0'), \
+            name: "V14_bip49_testnet_1_tie_with_fp",
+            description: "1-tie testnet, BIP 49 nested-segwit (m/49'/1'/0'), \
                  fingerprint present. Std-table indicator 0x12.",
-            policy_id_stubs: vec![[0x49, 0x12, 0x00, 0x00]],
+            wallet_ties: vec![[0x49, 0x12, 0x00, 0x00]],
             origin_fingerprint: Some([0x49, 0x12, 0xCC, 0xDD]),
             origin_path: "49'/1'/0'",
             network: NetworkKind::Test,
@@ -321,10 +324,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xEF567,
         },
         clean_fixture! {
-            name: "V15_bip84_testnet_1_stub_with_fp",
-            description: "1-stub testnet, BIP 84 native-segwit (m/84'/1'/0'), \
+            name: "V15_bip84_testnet_1_tie_with_fp",
+            description: "1-tie testnet, BIP 84 native-segwit (m/84'/1'/0'), \
                  fingerprint present. Std-table indicator 0x13.",
-            policy_id_stubs: vec![[0x84, 0x13, 0x00, 0x00]],
+            wallet_ties: vec![[0x84, 0x13, 0x00, 0x00]],
             origin_fingerprint: Some([0x84, 0x13, 0xEE, 0xFF]),
             origin_path: "84'/1'/0'",
             network: NetworkKind::Test,
@@ -332,10 +335,10 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0xF0678,
         },
         clean_fixture! {
-            name: "V16_bip86_testnet_1_stub_no_fp",
-            description: "1-stub testnet, BIP 86 taproot (m/86'/1'/0'), \
+            name: "V16_bip86_testnet_1_tie_no_fp",
+            description: "1-tie testnet, BIP 86 taproot (m/86'/1'/0'), \
                  fingerprint omitted. Std-table indicator 0x14.",
-            policy_id_stubs: vec![[0x86, 0x14, 0x00, 0x00]],
+            wallet_ties: vec![[0x86, 0x14, 0x00, 0x00]],
             origin_fingerprint: None,
             origin_path: "86'/1'/0'",
             network: NetworkKind::Test,
@@ -343,13 +346,13 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x01789,
         },
         clean_fixture! {
-            name: "V17_bip87_testnet_1_stub_no_fp",
-            description: "1-stub testnet, BIP 87 multisig (m/87'/1'/0'), \
+            name: "V17_bip87_testnet_1_tie_no_fp",
+            description: "1-tie testnet, BIP 87 multisig (m/87'/1'/0'), \
                  fingerprint omitted. Std-table indicator 0x17 \
                  (closes the v0.1 std-table testnet coverage modulo the \
                  0x16 BIP 48 nested-segwit gap; gap closed in v0.2.0 \
                  — see V18).",
-            policy_id_stubs: vec![[0x87, 0x17, 0x00, 0x00]],
+            wallet_ties: vec![[0x87, 0x17, 0x00, 0x00]],
             origin_fingerprint: None,
             origin_path: "87'/1'/0'",
             network: NetworkKind::Test,
@@ -357,15 +360,12 @@ fn fixtures() -> Vec<FixtureSpec> {
             chunk_set_id: 0x1289A,
         },
         clean_fixture! {
-            name: "V18_bip48_nested_segwit_testnet_1_stub_with_fp",
-            description: "1-stub testnet, BIP 48 nested-segwit multisig \
+            name: "V18_bip48_nested_segwit_testnet_1_tie_with_fp",
+            description: "1-tie testnet, BIP 48 nested-segwit multisig \
                  (m/48'/1'/0'/1'), fingerprint present. Std-table \
                  indicator 0x16 — added to mk1's path dictionary in \
-                 v0.2.0 after md-codec v0.9.0 closed the parallel gap. \
-                 Wire-additive: v0.1.x decoders reject this vector with \
-                 Error::InvalidPathIndicator(0x16); v0.2+ decoders accept \
-                 and resolve to the BIP 48 testnet nested-segwit path.",
-            policy_id_stubs: vec![[0x48, 0x16, 0xAA, 0xBB]],
+                 v0.2.0 after md-codec v0.9.0 closed the parallel gap.",
+            wallet_ties: vec![[0x48, 0x16, 0xAA, 0xBB]],
             origin_fingerprint: Some([0x48, 0x16, 0xCC, 0xDD]),
             origin_path: "48'/1'/0'/1'",
             network: NetworkKind::Test,
@@ -382,22 +382,45 @@ fn fixtures() -> Vec<FixtureSpec> {
         // its addition rolled the family token to "mk-codec 0.4" in the same
         // regeneration (the card decodes only under v0.4.0+).
         clean_fixture! {
-            name: "V19_depth0_no_path_mainnet_1_stub_with_fp",
-            description: "1-stub mainnet, depth-0 / no-path root key (empty origin \
+            name: "V19_depth0_no_path_mainnet_1_tie_with_fp",
+            description: "1-tie mainnet, depth-0 / no-path root key (empty origin \
                  path, e.g. an xpub built from a raw WIF or a master key), \
                  fingerprint present. Exercises the component_count == 0 rule \
                  (mk-codec v0.4.0+): encodes via the 0xFE explicit escape with \
                  count 0 and reconstructs depth=0, child_number=Normal{0}. \
                  A valid BIP 32 master (mk-codec v0.6.0+): parent fingerprint \
                  00000000 and origin fingerprint equal to the key's own (f150c13c).",
-            policy_id_stubs: vec![[0xD0, 0x0D, 0x00, 0x00]],
+            wallet_ties: vec![[0xD0, 0x0D, 0x00, 0x00]],
             origin_fingerprint: Some([0xF1, 0x50, 0xC1, 0x3C]),
             origin_path: "",
             network: NetworkKind::Main,
             seed_byte: 0x13,
             chunk_set_id: 0x34ABC,
         },
-        // ── Negative vectors N1..N23 (closing decoder-error-variant-parity) ──
+        // V20, V21: cards that name no wallet: no count and no ties.
+        clean_fixture! {
+            name: "V20_bip48_mainnet_untied_with_fp",
+            description: "Mainnet, BIP 48 segwit-v0 multisig (m/48'/0'/0'/2'), \
+                 fingerprint present, no wallet named (first byte 0x0c).",
+            wallet_ties: vec![],
+            origin_fingerprint: Some([0x20, 0x20, 0xAA, 0xBB]),
+            origin_path: "48'/0'/0'/2'",
+            network: NetworkKind::Main,
+            seed_byte: 0x14,
+            chunk_set_id: 0x45BCD,
+        },
+        clean_fixture! {
+            name: "V21_bip84_testnet_untied_no_fp",
+            description: "Testnet, BIP 84 (m/84'/1'/0'), fingerprint omitted, no \
+                 wallet named (first byte 0x08). The shortest card.",
+            wallet_ties: vec![],
+            origin_fingerprint: None,
+            origin_path: "84'/1'/0'",
+            network: NetworkKind::Test,
+            seed_byte: 0x15,
+            chunk_set_id: 0x56CDE,
+        },
+        // ── Negative vectors N1..N26 (closing decoder-error-variant-parity) ──
         //
         // One per `Error` variant reachable from `mk_codec::decode`'s
         // string-input path. `Error::CardPayloadTooLarge` is encoder-
@@ -417,7 +440,7 @@ fn fixtures() -> Vec<FixtureSpec> {
         n11_cross_chunk_hash_mismatch(),
         n12_unsupported_version(),
         n13_reserved_bits_set(),
-        n14_invalid_policy_id_stub_count(),
+        n14_wallet_tie_count_zero(),
         n15_invalid_path_indicator(),
         n16_path_too_deep(),
         n17_invalid_path_component(),
@@ -427,6 +450,8 @@ fn fixtures() -> Vec<FixtureSpec> {
         n21_trailing_bytes(),
         n23_empty_input(),
         n24_content_version_differs(),
+        n25_wallet_ties_out_of_order(),
+        n26_wallet_tie_twice(),
     ]
 }
 
@@ -444,7 +469,7 @@ fn wrap_bytecode_in_mk1(bytecode: &[u8], chunk_set_id: u32) -> Vec<String> {
     use mk_codec::SINGLE_STRING_LONG_BYTES;
     if bytecode.len() <= SINGLE_STRING_LONG_BYTES {
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
         };
         let mut data_5bit = header.to_5bit_symbols();
         data_5bit.extend(bytes_to_5bit(bytecode));
@@ -467,14 +492,14 @@ fn wrap_bytecode_in_mk1(bytecode: &[u8], chunk_set_id: u32) -> Vec<String> {
 /// SingleString per SPEC §2.4). Used by N6, N7, N10.
 fn synthetic_singlestring(bytecode: &[u8]) -> String {
     let header = StringLayerHeader::SingleString {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
     };
     let mut data_5bit = header.to_5bit_symbols();
     data_5bit.extend(bytes_to_5bit(bytecode));
     encode_5bit_to_string(&data_5bit).expect("synthetic singlestring encode")
 }
 
-/// Build a "standard" valid bytecode (1-stub mainnet, BIP 84, fp omitted)
+/// Build a "standard" valid bytecode (1-tie mainnet, BIP 84, fp omitted)
 /// for negative vectors that need a base bytecode to mutate.
 fn baseline_valid_bytecode() -> Vec<u8> {
     use bitcoin::bip32::Fingerprint;
@@ -615,7 +640,7 @@ fn n6_unsupported_card_type() -> FixtureSpec {
     // (reserved range 0x02..=0x1F). Header position 1 = type byte.
     // Build the symbol stream manually since `to_5bit_symbols` validates
     // the type field.
-    let mut data_5bit = vec![VERSION_V0_1, 0x02u8]; // version=0, type=0x02 (reserved)
+    let mut data_5bit = vec![WIRE_VERSION, 0x02u8]; // type=0x02 (reserved)
     data_5bit.extend(bytes_to_5bit(&[0u8; 8])); // arbitrary payload
     let s = encode_5bit_to_string(&data_5bit).expect("encode");
     FixtureSpec {
@@ -637,7 +662,7 @@ fn n7_malformed_payload_padding() -> FixtureSpec {
     // symbols with the last symbol's low bits set) reliably triggers
     // `MalformedPayloadPadding`.
     let header = StringLayerHeader::SingleString {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
     };
     let mut data_5bit = header.to_5bit_symbols();
     data_5bit.extend([0u8, 0u8, 0b00011u8]); // last symbol's low 2 bits are non-zero pad
@@ -678,13 +703,13 @@ fn n9_chunk_index_out_of_range() -> FixtureSpec {
     // Build a chunked header with chunk_index = total_chunks (out of range).
     // `to_5bit_symbols` would catch this if we used the public API, so
     // build the symbol stream manually with the off-by-one wire encoding.
-    // version=0, type=1, csid=0x12345 packed big-endian, total_chunks=2 → wire=1,
+    // type=1, csid=0x12345 packed big-endian, total_chunks=2 → wire=1,
     // chunk_index=2 (>= total_chunks).
     let csid: u32 = 0x12345;
     let total_chunks_wire: u8 = 2 - 1; // 2 - 1 = 1
     let chunk_index: u8 = 2; // out of range
     let mut data_5bit = vec![
-        VERSION_V0_1,
+        WIRE_VERSION,
         0x01u8, // type = Chunked
         ((csid >> 15) & 0x1F) as u8,
         ((csid >> 10) & 0x1F) as u8,
@@ -767,82 +792,102 @@ fn n11_cross_chunk_hash_mismatch() -> FixtureSpec {
 }
 
 fn n12_unsupported_version() -> FixtureSpec {
-    // The strings of a valid card with version 1 in every string header.
+    // The strings of a valid card with version 0 in every string header.
     let strings = wrap_bytecode_in_mk1(&baseline_valid_bytecode(), 0x12345)
         .iter()
         .map(|s| {
             let mut data_5bit = decode_string(s).expect("decode").data().to_vec();
-            data_5bit[0] = 1;
+            data_5bit[0] = 0;
             encode_5bit_to_string(&data_5bit).expect("encode")
         })
         .collect();
     FixtureSpec {
-        name: "N12_unsupported_version_v1",
-        description: "String-layer header has version=1; v0.1 only defines version=0.",
+        name: "N12_unsupported_version_v0",
+        description: "String-layer header has version=0, the one of cards made before the wallet tie.",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: strings,
-            expected_error: "mk1 version 1 is not one this release reads (it reads 0)".to_string(),
-            why: "SPEC §2.5 — decoders MUST reject unknown versions.",
+            expected_error: "mk1 version 0 is not one this release reads (it reads 1)".to_string(),
+            why: "SPEC §2.5 — decoders MUST reject every version but 1.",
         }),
     }
 }
 
 fn n13_reserved_bits_set() -> FixtureSpec {
-    // Bytecode header with reserved bit 1 set (header byte = 0x02). Bit 3 is
-    // the low version bit (see N24).
+    // Bytecode header with the reserved bit (bit 0) set beside both flags.
     let mut bytecode = baseline_valid_bytecode();
-    bytecode[0] = 0x02u8;
-    // Strip the (now flag-less) origin_fingerprint bytes since bit 2 is
-    // unset, otherwise the decoder reads stub_count + stubs + path-from-
-    // fp-bytes and gets confused. The baseline has fp-flag set originally;
-    // override to a no-fp shape: header(0x02) + stub_count(1) + stub(4 B)
-    // + path indicator + xpub.
-    let mut rebuilt = vec![0x02u8, 0x01u8];
-    rebuilt.extend_from_slice(&[0xCAu8, 0xFEu8, 0xBAu8, 0xBEu8]); // 1 stub
-    rebuilt.push(0x03u8); // BIP 84 mainnet std-table indicator
-    rebuilt.extend_from_slice(&bytecode[bytecode.len() - 73..]); // xpub_compact tail
+    bytecode[0] |= 0x01u8;
     FixtureSpec {
-        name: "N13_reserved_bits_set_bit1",
-        description: "Bytecode header has bit 1 (reserved) set (header byte 0x02).",
+        name: "N13_reserved_bit_set",
+        description: "Bytecode header has bit 0 (reserved) set (header byte 0x0f).",
         kind: FixtureKind::Negative(NegativeInput {
-            input_strings: wrap_bytecode_in_mk1(&rebuilt, 0x12345),
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
             expected_error: "mk1: reserved bits are not 0".to_string(),
-            why: "SPEC §3.1 — bits 0 and 1 are reserved and MUST be 0 in v0.1.",
+            why: "SPEC §3.1 — bit 0 is reserved and MUST be 0.",
         }),
     }
 }
 
 fn n24_content_version_differs() -> FixtureSpec {
-    // Content version 1 (header byte bit 3, the low version bit) in strings
-    // of version 0.
+    // Content version 2 (header byte 0x16) in strings of version 1.
     let mut bytecode = baseline_valid_bytecode();
-    bytecode[0] |= 0x08u8;
+    bytecode[0] = 0x16u8;
     FixtureSpec {
         name: "N24_content_version_differs",
-        description: "Content version 1 in strings of version 0.",
+        description: "Content version 2 in strings of version 1.",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
-            expected_error: "mk1: the strings say version 0 and their content says version 1"
+            expected_error: "mk1: the strings say version 1 and their content says version 2"
                 .to_string(),
             why: "SPEC §3.1 — the content version MUST be the version on the strings.",
         }),
     }
 }
 
-fn n14_invalid_policy_id_stub_count() -> FixtureSpec {
-    // Bytecode with stub_count=0. Build minimally: header + stub_count(0)
-    // + path + xpub.
-    let mut bytecode = vec![0x00u8, 0x00u8]; // header=0x00 (no fp), stub_count=0
-    bytecode.push(0x03u8); // path indicator
+/// The baseline content with `ties` in place of its one tie.
+fn bytecode_with_ties(count: u8, ties: &[[u8; 4]]) -> Vec<u8> {
     let baseline = baseline_valid_bytecode();
-    bytecode.extend_from_slice(&baseline[baseline.len() - 73..]);
+    let mut bytecode = vec![baseline[0], count];
+    bytecode.extend(ties.concat());
+    bytecode.extend_from_slice(&baseline[6..]);
+    bytecode
+}
+
+fn n14_wallet_tie_count_zero() -> FixtureSpec {
     FixtureSpec {
-        name: "N14_invalid_policy_id_stub_count_zero",
-        description: "Bytecode declares stub_count=0; SPEC §4 rule 3 requires ≥ 1.",
+        name: "N14_wallet_tie_count_zero",
+        description: "The tie flag is set and the count of ties is 0; SPEC §4 rule 3 requires ≥ 1.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_ties(0, &[]), 0x12345),
+            expected_error: "mk1: the card says that it names a wallet, and names none".to_string(),
+            why: "A card without a wallet has the tie flag clear and no count; a reader never \
+                infers it from a value.",
+        }),
+    }
+}
+
+fn n25_wallet_ties_out_of_order() -> FixtureSpec {
+    let bytecode = bytecode_with_ties(2, &[[0x7c, 0xb2, 0x7e, 0xbf], [0x4b, 0xb3, 0xaa, 0xbd]]);
+    FixtureSpec {
+        name: "N25_wallet_ties_out_of_order",
+        description: "Two ties in descending order (7cb27ebf, 4bb3aabd).",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
-            expected_error: "policy_id_stub_count must be >= 1".to_string(),
-            why: "Closure §4 rule 3 — every conforming mk1 KeyCard names ≥ 1 Policy ID stub.",
+            expected_error: "mk1: the wallets on the card are not in order".to_string(),
+            why: "SPEC §4 rule 3 — ties stand in strictly ascending byte order, so one card has \
+                one form.",
+        }),
+    }
+}
+
+fn n26_wallet_tie_twice() -> FixtureSpec {
+    let bytecode = bytecode_with_ties(2, &[[0x7c, 0xb2, 0x7e, 0xbf]; 2]);
+    FixtureSpec {
+        name: "N26_wallet_tie_twice",
+        description: "One tie twice (7cb27ebf, 7cb27ebf).",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "mk1: the wallets on the card are not in order".to_string(),
+            why: "SPEC §4 rule 3 — strictly ascending: a tie stands once.",
         }),
     }
 }
@@ -851,7 +896,7 @@ fn n15_invalid_path_indicator() -> FixtureSpec {
     // Path indicator 0x00 is reserved; valid std-table is 0x01..=0x07
     // (mainnet) and 0x11..=0x17 (testnet); 0xFE is the explicit-path
     // escape; everything else is rejected.
-    let mut bytecode = vec![0x00u8, 0x01u8]; // header=0x00, stub_count=1
+    let mut bytecode = vec![0x0au8, 0x01u8]; // tied, no fingerprint; 1 tie
     bytecode.extend_from_slice(&[0xCAu8, 0xFEu8, 0xBAu8, 0xBEu8]);
     bytecode.push(0x00u8); // INVALID path indicator
     let baseline = baseline_valid_bytecode();
@@ -871,7 +916,7 @@ fn n15_invalid_path_indicator() -> FixtureSpec {
 
 fn n16_path_too_deep() -> FixtureSpec {
     // Explicit path with count=11 (cap is 10 per closure Q-3).
-    let mut bytecode = vec![0x00u8, 0x01u8];
+    let mut bytecode = vec![0x0au8, 0x01u8];
     bytecode.extend_from_slice(&[0xCAu8, 0xFEu8, 0xBAu8, 0xBEu8]);
     bytecode.push(0xFEu8); // explicit-path indicator
     bytecode.push(0x0Bu8); // count = 11 (one above the cap)
@@ -902,7 +947,7 @@ fn n17_invalid_path_component() -> FixtureSpec {
     // pinned `expected_error`).
     let baseline = baseline_valid_bytecode();
     let xpub_tail = &baseline[baseline.len() - 73..];
-    let mut bytecode = vec![0x00u8, 0x01u8];
+    let mut bytecode = vec![0x0au8, 0x01u8];
     bytecode.extend_from_slice(&[0xCAu8, 0xFEu8, 0xBAu8, 0xBEu8]);
     bytecode.push(0xFEu8); // explicit-path indicator
     bytecode.push(0x01u8); // count = 1
@@ -1074,7 +1119,7 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
     let xpub = synthetic_xpub(input.network, input.seed_byte, &path);
 
     let card = KeyCard::new(
-        input.policy_id_stubs.clone(),
+        input.wallet_ties.clone(),
         input.origin_fingerprint.map(Fingerprint::from),
         path.clone(),
         xpub,
@@ -1084,8 +1129,8 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
     let strings = encode_with_chunk_set_id(&card, input.chunk_set_id)
         .expect("encode_with_chunk_set_id succeeds for valid fixture");
 
-    let stubs_json: Vec<Value> = input
-        .policy_id_stubs
+    let ties_json: Vec<Value> = input
+        .wallet_ties
         .iter()
         .map(|s| Value::String(lowercase_hex(s)))
         .collect();
@@ -1106,7 +1151,7 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
             },
             "origin_fingerprint": fp_json,
             "origin_path": format!("m/{}", path),
-            "policy_id_stubs": stubs_json,
+            "wallet_ties": ties_json,
             "xpub": xpub.to_string(),
         },
         "expected": {
@@ -1134,7 +1179,7 @@ fn negative_fixture_to_value(name: &str, description: &str, input: &NegativeInpu
 // chunk_set_id extension corpus (`csid_ext_v0.1.json`) — Phase P0 of
 // `design/IMPLEMENTATION_PLAN_chunk_set_id_verification.md`.
 //
-// The legacy corpus above (`v0.1.json`) is UNTOUCHED by this section: all 19
+// The legacy corpus above (`v0.1.json`) is UNTOUCHED by this section: all 21
 // of its chunked vectors carry pre-0.5 pinned ids that mismatch their
 // content-derived id by construction (declared != derived), and it stays the
 // pinned-by-design MISMATCH half (spec "Vectors (R4)"). This section adds a
@@ -1195,7 +1240,7 @@ fn csid_row(name: &str, description: String, card: &KeyCard, declared: u32, deri
     })
 }
 
-/// Brute-force search over `policy_id_stubs[0]` (as a big-endian `u32`
+/// Brute-force search over `wallet_ties[0]` (as a big-endian `u32`
 /// nonce, tried in order `0, 1, 2, ...`) for a card whose derived
 /// `chunk_set_id` satisfies `target`. All other fields are held fixed.
 /// Deterministic — re-running the generator reproduces the same card,
@@ -1214,9 +1259,9 @@ fn search_card(
     let xpub = synthetic_xpub(network, seed_byte, &path);
     const BUDGET: u32 = 20_000_000;
     for nonce in 0..BUDGET {
-        let stub = nonce.to_be_bytes();
+        let tie = nonce.to_be_bytes();
         let card = KeyCard::new(
-            vec![stub],
+            vec![tie],
             origin_fingerprint.map(Fingerprint::from),
             path.clone(),
             xpub,
@@ -1230,7 +1275,7 @@ fn search_card(
     panic!("search_card: no matching nonce found within {BUDGET} tries");
 }
 
-/// One `legacy_twin_rows` fixture spec: `(name, description, stubs,
+/// One `legacy_twin_rows` fixture spec: `(name, description, ties,
 /// origin_fingerprint, origin_path, network, seed_byte)`.
 type LegacyTwinSpec = (
     &'static str,
@@ -1249,8 +1294,8 @@ type LegacyTwinSpec = (
 fn legacy_twin_rows() -> Vec<Value> {
     let specs: [LegacyTwinSpec; 3] = [
         (
-            "CT1_twin_of_V1_bip48_mainnet_1_stub_with_fp",
-            "Clean twin of V1 (1-stub mainnet, BIP 48 segwit-v0 multisig): same \
+            "CT1_twin_of_V1_bip48_mainnet_1_tie_with_fp",
+            "Clean twin of V1 (1-tie mainnet, BIP 48 segwit-v0 multisig): same \
              shape, declared_csid == derived_csid instead of a pinned legacy id.",
             [[0x11, 0x22, 0x33, 0x44]],
             Some([0xAA, 0xBB, 0xCC, 0xDD]),
@@ -1259,8 +1304,8 @@ fn legacy_twin_rows() -> Vec<Value> {
             0x01,
         ),
         (
-            "CT2_twin_of_V2_bip84_mainnet_1_stub_with_fp",
-            "Clean twin of V2 (1-stub mainnet, BIP 84 native-segwit single-sig): \
+            "CT2_twin_of_V2_bip84_mainnet_1_tie_with_fp",
+            "Clean twin of V2 (1-tie mainnet, BIP 84 native-segwit single-sig): \
              same shape, declared_csid == derived_csid instead of a pinned legacy id.",
             [[0xC0, 0xFF, 0xEE, 0x00]],
             Some([0xDE, 0xAD, 0xBE, 0xEF]),
@@ -1269,8 +1314,8 @@ fn legacy_twin_rows() -> Vec<Value> {
             0x02,
         ),
         (
-            "CT3_twin_of_V3_bip48_testnet_1_stub_with_fp",
-            "Clean twin of V3 (1-stub testnet, BIP 48 testnet multisig): same \
+            "CT3_twin_of_V3_bip48_testnet_1_tie_with_fp",
+            "Clean twin of V3 (1-tie testnet, BIP 48 testnet multisig): same \
              shape, declared_csid == derived_csid instead of a pinned legacy id.",
             [[0x77, 0x88, 0x99, 0xAA]],
             Some([0x10, 0x20, 0x30, 0x40]),
@@ -1282,10 +1327,10 @@ fn legacy_twin_rows() -> Vec<Value> {
     specs
         .into_iter()
         .map(
-            |(name, description, stubs, fp, path_str, network, seed_byte)| {
+            |(name, description, ties, fp, path_str, network, seed_byte)| {
                 let path = DerivationPath::from_str(path_str).expect("legacy twin path parses");
                 let xpub = synthetic_xpub(network, seed_byte, &path);
-                let card = KeyCard::new(stubs.to_vec(), fp.map(Fingerprint::from), path, xpub);
+                let card = KeyCard::new(ties.to_vec(), fp.map(Fingerprint::from), path, xpub);
                 let bytecode = encode_bytecode(&card).expect("legacy twin: encode_bytecode");
                 let derived = derive_chunk_set_id(&bytecode);
                 csid_row(name, description.to_string(), &card, derived, derived)
@@ -1367,9 +1412,9 @@ fn standard_path_rows() -> Vec<Value> {
             };
             let seed_byte = 0x40u8.wrapping_add(i as u8);
             let xpub = synthetic_xpub(network, seed_byte, &path);
-            let stub = [0x53, 0x50, i as u8, *indicator];
+            let tie = [0x53, 0x50, i as u8, *indicator];
             let card = KeyCard::new(
-                vec![stub],
+                vec![tie],
                 Some(Fingerprint::from([0x50, 0x50, i as u8, *indicator])),
                 path,
                 xpub,

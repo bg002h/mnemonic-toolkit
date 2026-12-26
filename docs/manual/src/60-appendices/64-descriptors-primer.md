@@ -73,8 +73,8 @@ casual viewer.
 The md1 card carries a BIP-388 wallet-policy template plus a *single*
 bound xpub for the slot it represents. Each cosigner's mk1 card
 carries that cosigner's xpub independently. Reconstructing the
-flat descriptor requires the md1 + each cosigner's mk1 — the
-cross-binding the toolkit checks via `policy_id_stub`.
+flat descriptor requires the md1 + each cosigner's mk1; the toolkit
+checks the wallet that the mk1 cards name by their ties.
 
 This separation is what enables multi-cosigner air-gapped synthesis:
 each cosigner produces their own xpub on their own machine; the

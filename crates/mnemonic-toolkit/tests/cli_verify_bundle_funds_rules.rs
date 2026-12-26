@@ -71,9 +71,7 @@ fn cards(from: &[Slot; 2], want: &[Slot; 2]) -> Vec<String> {
         md.tlv.fingerprints.as_mut().unwrap()[slot].1 = fp.to_bytes();
         keys.push((xpub, fp));
     }
-    let id = md_codec::compute_wallet_policy_id(&md).unwrap();
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&id.as_bytes()[..4]);
+    let tie = md_codec::compute_wallet_tie(&md).unwrap();
 
     let mut opts = Vec::new();
     for c in md_codec::split_unadmitted(&md).unwrap() {
@@ -83,7 +81,7 @@ fn cards(from: &[Slot; 2], want: &[Slot; 2]) -> Vec<String> {
         let mut card = mk_codec::decode(&refs(&strings(card))).unwrap();
         card.xpub = xpub;
         card.origin_fingerprint = Some(fp);
-        card.policy_id_stubs = vec![stub; card.policy_id_stubs.len()];
+        card.wallet_ties = vec![tie];
         for c in mk_codec::encode(&card).unwrap() {
             opts.extend(["--mk1".to_string(), c]);
         }

@@ -15,6 +15,7 @@
 //! `max_global_rejects` budget + `generator_covers_all_fragments`, the permanent
 //! oracle self-test cells, and O3's desc-vs-desc' script-hash equality.
 
+use crate::cli_no_cards_hardened::md1_that_exists;
 use assert_cmd::Command;
 use miniscript::{Descriptor, DescriptorPublicKey};
 use predicates::prelude::*;
@@ -652,11 +653,14 @@ fn negative_property_unreconstructable_shapes_refuse_loudly() {
     // UNrestorable taproot override shapes — a `sortedmulti_a` tap leaf, a
     // hardened taproot override, and a non-NUMS real-trunk key (#26 leg defers
     // these to FOLLOWUP `restore-md1-taproot-use-site-override-arm`).
-    for desc in [
+    let made_before = [
         "wsh(multi(2,@0/*h,@1/*h))",            // hardened wildcard (baseline)
         "wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*h))", // hardened wildcard (override only)
+        "tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))", // hardened taproot override
+    ];
+    let mut cards: Vec<Vec<String>> = made_before.iter().map(|d| md1_that_exists(d)).collect();
+    for desc in [
         "tr(NUMS,sortedmulti_a(2,@0/<0;1>/*,@1/<2;3>/*))", // taproot sortedmulti_a override (render gap)
-        "tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))",      // hardened taproot override
         "tr(@0/*,multi_a(2,@1/<0;1>/*,@2/<2;3>/*))",       // non-NUMS real-trunk override (D7)
     ] {
         let max_n = (0u8..3)
@@ -678,14 +682,12 @@ fn negative_property_unreconstructable_shapes_refuse_loudly() {
         bundle_args.push("--no-engraving-card".into());
         let out = bin().args(&bundle_args).assert().code(4);
         let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
-        let md1: Vec<String> = v["md1"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|x| x.as_str().unwrap().to_string())
-            .collect();
+        let md1 = v["md1"].as_array().unwrap().iter();
+        cards.push(md1.map(|x| x.as_str().unwrap().to_string()).collect());
+    }
+    for md1 in &cards {
         let mut a = vec!["restore".to_string(), "--network".into(), "mainnet".into()];
-        for c in &md1 {
+        for c in md1 {
             a.push("--md1".into());
             a.push(c.clone());
         }

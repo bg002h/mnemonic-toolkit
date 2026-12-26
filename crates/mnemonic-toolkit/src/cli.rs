@@ -767,7 +767,7 @@ mod tests {
     fn scan_agrees_with_clap_on_the_repair_rows() {
         use clap::CommandFactory;
         let mk1 =
-            "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+            "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
         let rows: Vec<Vec<&str>> = vec![
             vec!["repair", "--mt1"],
             vec!["repair", "--mt1", "-"],

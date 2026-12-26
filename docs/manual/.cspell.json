@@ -79,6 +79,7 @@
     "importdescriptors",
     "scantxoutset",
     "getdescriptorinfo",
+    "getseed",
     "lockstep",
     "memorised",
     "recognise",

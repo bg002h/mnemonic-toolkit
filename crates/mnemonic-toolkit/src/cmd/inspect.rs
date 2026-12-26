@@ -4,7 +4,7 @@
 //! the sibling-codec public APIs and emits a human-readable summary:
 //!   - `ms1`: tag, payload kind, byte length, bit_strength (= 8·bytes).
 //!            Entropy hex withheld by default; `--reveal-secret` opts in.
-//!   - `mk1`: policy-id-stub count, origin fingerprint (or `<absent>`),
+//!   - `mk1`: wallet ties, origin fingerprint (or `<absent>`),
 //!            origin path, xpub.
 //!   - `md1`: placeholder count (`n`), root-tree tag, wallet-policy mode,
 //!            path-decl shape (single/divergent).
@@ -369,12 +369,11 @@ fn emit_inspect_text<W: Write>(
         }
         InspectPayload::Mk1(card) => {
             writeln!(stdout, "kind: mk1").map_err(ToolkitError::Io)?;
-            writeln!(
-                stdout,
-                "policy_id_stub_count: {}",
-                card.policy_id_stubs.len()
-            )
-            .map_err(ToolkitError::Io)?;
+            writeln!(stdout, "wallet_tie_count: {}", card.wallet_ties.len())
+                .map_err(ToolkitError::Io)?;
+            let ties: Vec<String> = card.wallet_ties.iter().map(hex::encode).collect();
+            writeln!(stdout, "{}", crate::wallet_tie::ties_line(&ties))
+                .map_err(ToolkitError::Io)?;
             match card.origin_fingerprint {
                 Some(fp) => writeln!(stdout, "origin_fingerprint: {fp}"),
                 None => writeln!(stdout, "origin_fingerprint: <absent (privacy-preserving)>"),
@@ -463,7 +462,9 @@ enum InspectJson<'a> {
         entropy_hex: Option<String>,
     },
     Mk1 {
-        policy_id_stub_count: usize,
+        wallet_tie_count: usize,
+        /// The wallets that the card names, 8 hex each; empty: none.
+        wallet_ties: Vec<String>,
         origin_fingerprint: Option<String>,
         origin_path: String,
         xpub: String,
@@ -524,7 +525,8 @@ fn emit_inspect_json<W: Write>(
             }
         }
         InspectPayload::Mk1(card) => InspectJson::Mk1 {
-            policy_id_stub_count: card.policy_id_stubs.len(),
+            wallet_tie_count: card.wallet_ties.len(),
+            wallet_ties: card.wallet_ties.iter().map(hex::encode).collect(),
             origin_fingerprint: card.origin_fingerprint.map(|fp| fp.to_string()),
             origin_path: format!("m/{}", card.origin_path),
             xpub: card.xpub.to_string(),
@@ -594,7 +596,8 @@ mod inspect_envelope_tests {
     #[test]
     fn inspect_envelope_mk1_serializes_schema_version_and_flattens_body() {
         let body = InspectJson::Mk1 {
-            policy_id_stub_count: 2,
+            wallet_tie_count: 2,
+            wallet_ties: vec!["4bb3aabd".into(), "7cb27ebf".into()],
             origin_fingerprint: Some("aabbccdd".to_string()),
             origin_path: "m/84'/0'/0'".to_string(),
             xpub: "xpub6...".to_string(),
@@ -606,7 +609,11 @@ mod inspect_envelope_tests {
         let v = serde_json::to_value(&envelope).expect("serialize");
         assert_eq!(v["schema_version"], "2");
         assert_eq!(v["kind"], "mk1");
-        assert_eq!(v["policy_id_stub_count"], 2);
+        assert_eq!(v["wallet_tie_count"], 2);
+        assert_eq!(
+            v["wallet_ties"],
+            serde_json::json!(["4bb3aabd", "7cb27ebf"])
+        );
         assert_eq!(v["origin_fingerprint"], "aabbccdd");
         assert_eq!(v["origin_path"], "m/84'/0'/0'");
         assert_eq!(v["xpub"], "xpub6...");

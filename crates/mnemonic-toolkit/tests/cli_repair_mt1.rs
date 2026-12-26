@@ -25,7 +25,7 @@ const USAGE: i32 = 64;
 
 /// A public mk1 chunk (the toolkit's own `tests/cli_repair.rs` vector).
 const MK1: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
 fn mnemonic() -> Command {
     Command::cargo_bin("mnemonic").unwrap()

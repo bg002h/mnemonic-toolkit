@@ -10,6 +10,7 @@ use crate::network::CliNetwork;
 #[cfg(test)]
 use crate::parse::{CosignerSpec, MultisigPathFamily};
 use crate::template::CliTemplate;
+use crate::wallet_tie::{CardTie, Tie};
 #[cfg(test)]
 use bitcoin::bip32::Xpriv;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
@@ -47,12 +48,11 @@ impl Bundle {
 ///
 /// - `Policy` (default, = pre-#28 behavior): the FULL wallet-policy md1 —
 ///   keyed (pubkeys/fingerprints present), explicit origin. Identifies THIS
-///   wallet; binding stub roots on `WalletPolicyId`.
+///   wallet.
 /// - `Template`: a KEYLESS, fingerprint-stripped template md1 — a backup of
 ///   the wallet *TYPE*. The path is left off only when every slot sits at the
 ///   shape's standard path (such cards are byte-identical across all users of
-///   the type); a BIP-49 `sh(wpkh)` card always carries its path. Binding stub roots on the key-stable
-///   `WalletDescriptorTemplateId`. A single-key script outside those four is
+///   the type); a BIP-49 `sh(wpkh)` card always carries its path. A single-key script outside those four is
 ///   refused with `TemplateFormUnsupportedShape`; `cli_template_from_tree` is
 ///   the single-sig admissibility gate. Multisig and general policies: see
 ///   `template_admissible`.
@@ -72,32 +72,29 @@ impl Md1Form {
     }
 }
 
-/// Derive a deterministic 20-bit `chunk_set_id` for mk1 from the 4-byte
-/// `policy_id_stub`. Top 20 bits, MSB-first. Mirrors md-codec's
-/// `derive_chunk_set_id` shape so mk1 byte-output is reproducible across runs
-/// (toolkit fixture regeneration relies on this; v0.1 byte-determinism contract).
-pub(crate) fn derive_mk1_chunk_set_id(stub: &[u8; 4]) -> u32 {
-    ((stub[0] as u32) << 12) | ((stub[1] as u32) << 4) | ((stub[2] as u32) >> 4)
-}
-
-/// Slot-unique mk1 `chunk_set_id`: the policy-stub-derived base XORed with the
-/// cosigner slot index. `verify-bundle` groups supplied mk1 chunks by csi to
-/// reassemble each cosigner's card, so the csi MUST be distinct per cosigner —
-/// otherwise two cosigners with the same xpub (hence same fingerprint, the old
-/// per-fingerprint derivation) collide into one group and decode fails (audit
-/// I10). XOR is injective in `slot` ⇒ pairwise-distinct csi for distinct slots.
-///
-/// The slot index runs 0..=31 (md1 caps a policy at 32 keys; the descriptor
-/// path mints every slot, only `--scheme` multisig caps at 16 cosigners), so it
-/// touches bits 4..0: the 5th hex char and the lowest bit of the 4th. The
-/// **leading 15 bits** (bits 19..5, the bundle-binding prefix shared with md1)
-/// are preserved across all cosigners. For slots 0..=15 the leading 16 bits
-/// (= `policy_id[0..2]`, md1's four hex chars) are preserved too; for slots
-/// 16..=31 the 4th hex char differs from md1's by its lowest bit. For n=1 (slot 0) this is byte-identical to
-/// `derive_mk1_chunk_set_id`. Unifies the single-sig and multisig derivations
-/// (resolves the prior n=1-stub vs n≥2-fingerprint inconsistency).
-pub(crate) fn derive_mk1_chunk_set_id_for_slot(stub: &[u8; 4], slot: u32) -> u32 {
-    derive_mk1_chunk_set_id(stub) ^ slot
+/// The key card (mk1) of each cosigner, in slot order, with `ties` on every one.
+/// The set id of a card comes from its content (`mk_codec::encode`), so two slots
+/// that hold one key at one origin get the same card.
+fn key_cards(
+    cosigners: &[CosignerKeyInfo],
+    ties: &[Tie],
+    privacy_preserving: bool,
+) -> Result<MkField, ToolkitError> {
+    let card = |c: &CosignerKeyInfo| -> Result<Vec<String>, ToolkitError> {
+        let card = mk_codec::KeyCard::new(
+            ties.to_vec(),
+            (!privacy_preserving).then_some(c.fingerprint),
+            mk1_origin_path(&c.xpub, &c.path),
+            c.xpub,
+        );
+        mk_codec::encode(&card).map_err(ToolkitError::from)
+    };
+    match cosigners {
+        [c] => Ok(MkField::Single(card(c)?)),
+        _ => Ok(MkField::Multi(
+            cosigners.iter().map(card).collect::<Result<_, _>>()?,
+        )),
+    }
 }
 
 /// FIX tk-bundle-index §3.1 — the index md1 stores for the holder's typed
@@ -247,13 +244,18 @@ pub fn wallet_policy_id_for_singlesig(
     template: CliTemplate,
     slot: &ResolvedSlot,
 ) -> Result<md_codec::WalletPolicyId, ToolkitError> {
-    let descriptor = singlesig_descriptor(
+    md_codec::compute_wallet_policy_id(&keyed_singlesig_descriptor(template, slot))
+        .map_err(ToolkitError::from)
+}
+
+/// The wallet of one key, with its key and origin.
+pub(crate) fn keyed_singlesig_descriptor(template: CliTemplate, slot: &ResolvedSlot) -> Descriptor {
+    singlesig_descriptor(
         template,
         &slot.xpub,
         slot.fingerprint,
         derivation_path_to_origin_path(&slot.path),
-    );
-    md_codec::compute_wallet_policy_id(&descriptor).map_err(ToolkitError::from)
+    )
 }
 
 /// #28 phase 2 (D7) — the order-sensitive `WalletPolicyId` for a completed
@@ -477,21 +479,17 @@ pub fn synthesize_full(
     .map_err(ToolkitError::from)?;
 
     let descriptor = build_descriptor(template, network, &xpub, fingerprint, account);
-    let policy_id = md_codec::compute_wallet_policy_id(&descriptor).map_err(ToolkitError::from)?;
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
     let md1 = md_codec::chunk::split(&descriptor).map_err(ToolkitError::from)?;
 
     let path = template.derivation_path(network, account);
     let card = mk_codec::KeyCard::new(
-        vec![stub],
+        CardTie::Wallet.of(&descriptor)?,
         Some(fingerprint),
         mk1_origin_path(&xpub, &path),
         xpub,
     );
-    let csi = derive_mk1_chunk_set_id_for_slot(&stub, 0);
-    let mk1 = mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
+    let mk1 = mk_codec::encode(&card).map_err(ToolkitError::from)?;
 
     debug_assert!(descriptor.is_wallet_policy());
 
@@ -513,21 +511,17 @@ pub fn synthesize_watch_only(
     account: u32,
 ) -> Result<Bundle, ToolkitError> {
     let descriptor = build_descriptor(template, network, &xpub, fingerprint, account);
-    let policy_id = md_codec::compute_wallet_policy_id(&descriptor).map_err(ToolkitError::from)?;
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
     let md1 = md_codec::chunk::split(&descriptor).map_err(ToolkitError::from)?;
 
     let path = template.derivation_path(network, account);
     let card = mk_codec::KeyCard::new(
-        vec![stub],
+        CardTie::Wallet.of(&descriptor)?,
         Some(fingerprint),
         mk1_origin_path(&xpub, &path),
         xpub,
     );
-    let csi = derive_mk1_chunk_set_id_for_slot(&stub, 0);
-    let mk1 = mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
+    let mk1 = mk_codec::encode(&card).map_err(ToolkitError::from)?;
 
     debug_assert!(descriptor.is_wallet_policy());
 
@@ -547,6 +541,41 @@ pub fn synthesize_watch_only(
 // `entropy: Some(...)` for slot @0 if --phrase supplied; `entropy: None` for
 // all @1+ slots (cosigner triples are watch-only by definition).
 pub type CosignerKeyInfo = ResolvedSlot;
+
+/// A wallet with a hardened step after a key gets no cards (SPEC_mk1_optional_wallet_tie B4): the
+/// addresses cannot be worked out from the public keys, so nobody could compare one. Reading a
+/// card that exists does not come here.
+pub(crate) fn refuse_hardened_step(d: &Descriptor) -> Result<(), ToolkitError> {
+    if md_codec::to_miniscript::has_hardened_use_site(d) {
+        return Err(ToolkitError::BadInput(NO_CARDS_HARDENED_STEP.into()));
+    }
+    Ok(())
+}
+
+/// The same for the text that `bundle` is given, before it is parsed: the parser refuses some of
+/// these wallets in words of its own (`/<0h;1h>/*`, `/0/*h`), as every command that reads does. A
+/// fixed hardened step after `@N` is left to it: `@0/48'/0'/0'/2'/<0;1>/*` is an origin in the
+/// wrong place, not such a wallet.
+pub(crate) fn refuse_hardened_step_text(descriptor: &str) -> Result<(), ToolkitError> {
+    static STEP: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let step = STEP.get_or_init(|| {
+        regex::Regex::new(
+            r"(?x)
+            @\d+ [^,(){}]* (?: <(?:\d+;)*\d+['h](?:;\d+['h]?)*> | \*['h] )
+            | [a-zA-Z](?:pub|prv)[1-9A-HJ-NP-Za-km-z]+ / [0-9/<>;*'h]* [0-9*]['h]",
+        )
+        .expect("static regex compiles")
+    });
+    if step.is_match(descriptor) {
+        return Err(ToolkitError::BadInput(NO_CARDS_HARDENED_STEP.into()));
+    }
+    Ok(())
+}
+
+pub(crate) const NO_CARDS_HARDENED_STEP: &str = "no cards made: this wallet has a hardened step \
+    after a key (as in /*h), so its addresses cannot be worked out from the public keys that \
+    cards hold, and nobody could compare one. Keep its seeds and its descriptor text; to use \
+    cards, make a wallet whose keys end in /<0;1>/*";
 
 /// md-codec's new-card checks (`md_codec::authoring::validate`: a key on the card with no
 /// origin path, a policy that fails the miniscript type check), run on a probe copy of `d`.
@@ -699,6 +728,7 @@ pub fn synthesize_descriptor(
     privacy_preserving: bool,
     run_language: bip39::Language,
     md1_form: Md1Form,
+    card_tie: CardTie,
 ) -> Result<Bundle, ToolkitError> {
     synthesize_descriptor_for(
         descriptor,
@@ -706,6 +736,7 @@ pub fn synthesize_descriptor(
         privacy_preserving,
         run_language,
         md1_form,
+        card_tie,
         CardUse::Mint,
     )
 }
@@ -722,6 +753,7 @@ pub(crate) fn synthesize_descriptor_as_read(
         false,
         bip39::Language::English,
         Md1Form::Policy,
+        CardTie::WalletIfAny,
         CardUse::Read,
     )
 }
@@ -737,7 +769,8 @@ enum CardUse {
 
 /// The cards a policy-form backup of this wallet should hold, for `verify-bundle`. Refuses a
 /// wallet that breaks a funds rule (`compare_check`). Never engrave these: the miniscript type
-/// check does not run.
+/// check does not run. The key cards name no wallet: `verify-bundle` compares their keys, and what
+/// the holder's cards name by `wallet_tie::bundle_rows`.
 pub fn expected_descriptor_bundle(
     descriptor: &Descriptor,
     cosigners: &[CosignerKeyInfo],
@@ -750,6 +783,7 @@ pub fn expected_descriptor_bundle(
         privacy_preserving,
         run_language,
         Md1Form::Policy,
+        CardTie::None,
         CardUse::Compare,
     )
 }
@@ -760,8 +794,12 @@ fn synthesize_descriptor_for(
     privacy_preserving: bool,
     run_language: bip39::Language,
     md1_form: Md1Form,
+    card_tie: CardTie,
     card_use: CardUse,
 ) -> Result<Bundle, ToolkitError> {
+    if card_use != CardUse::Compare {
+        refuse_hardened_step(descriptor)?;
+    }
     let n = descriptor.n as usize;
     if cosigners.len() != n {
         return Err(ToolkitError::DescriptorParse(format!(
@@ -779,21 +817,17 @@ fn synthesize_descriptor_for(
     }
 
     // #28 phase 1 — keyless single-sig template form. The four descriptor
-    // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1, and
-    // the binding stub re-roots on the key-stable `WalletDescriptorTemplateId`
-    // (SPEC §4.3) so the keyless md1 and the keyed mk1 derive the SAME stub.
+    // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1; the
+    // key cards name the wallet, not the template.
     if md1_form.is_template() {
         return synthesize_template_descriptor(
             descriptor,
             cosigners,
             privacy_preserving,
             run_language,
+            card_tie,
         );
     }
-
-    let policy_id = md_codec::compute_wallet_policy_id(descriptor).map_err(ToolkitError::from)?;
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&policy_id.as_bytes()[..4]);
 
     let md1 = match card_use {
         CardUse::Mint | CardUse::Read => {
@@ -807,45 +841,7 @@ fn synthesize_descriptor_for(
     }
     .map_err(ToolkitError::from)?;
 
-    let mk1 = if n == 1 {
-        let c = &cosigners[0];
-        let card = mk_codec::KeyCard::new(
-            vec![stub],
-            if privacy_preserving {
-                None
-            } else {
-                Some(c.fingerprint)
-            },
-            mk1_origin_path(&c.xpub, &c.path),
-            c.xpub,
-        );
-        let csi = derive_mk1_chunk_set_id_for_slot(&stub, 0);
-        let chunks = mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
-        MkField::Single(chunks)
-    } else {
-        let stubs: Vec<[u8; 4]> = vec![stub; n];
-        let mut per_cosigner: Vec<Vec<String>> = Vec::with_capacity(n);
-        for (i, c) in cosigners.iter().enumerate() {
-            let card = mk_codec::KeyCard::new(
-                stubs.clone(),
-                if privacy_preserving {
-                    None
-                } else {
-                    Some(c.fingerprint)
-                },
-                mk1_origin_path(&c.xpub, &c.path),
-                c.xpub,
-            );
-            // Slot-unique csi (audit I10): per-fingerprint derivation collided
-            // for same-xpub-different-path cosigners. stub^slot is distinct per
-            // slot and preserves the leading-15-bit bundle-binding prefix.
-            let csi = derive_mk1_chunk_set_id_for_slot(&stub, i as u32);
-            let chunks =
-                mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
-            per_cosigner.push(chunks);
-        }
-        MkField::Multi(per_cosigner)
-    };
+    let mk1 = key_cards(cosigners, &card_tie.of(descriptor)?, privacy_preserving)?;
 
     // SPEC §5.8 emission rule: ms1[i] is populated per-slot from
     // cosigners[i].entropy. Watch-only slots → "" sentinel. Mirrors
@@ -989,17 +985,14 @@ pub fn synthesize_multisig_watch_only(
         },
     };
 
-    // 7. Policy id + stubs.
-    let policy_id = md_codec::compute_wallet_policy_id(&descriptor).map_err(ToolkitError::from)?;
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&policy_id.as_bytes()[..4]);
-    let stubs: Vec<[u8; 4]> = vec![stub; cosigner_count];
+    // 7. The wallet's tie.
+    let ties = CardTie::Wallet.of(&descriptor)?;
 
     // 8. Per-cosigner KeyCards + mk1.
     let mut per_cosigner: Vec<Vec<String>> = Vec::with_capacity(cosigner_count);
     for (i, c) in cosigners.iter().enumerate() {
         let card = mk_codec::KeyCard::new(
-            stubs.clone(),
+            ties.clone(),
             if privacy_preserving {
                 None
             } else {
@@ -1008,12 +1001,8 @@ pub fn synthesize_multisig_watch_only(
             mk1_origin_path(&c.xpub, &paths[i]),
             c.xpub,
         );
-        debug_assert_eq!(card.policy_id_stubs, stubs);
         debug_assert!(descriptor.is_wallet_policy());
-        // Slot-unique csi (audit I10): distinct per slot; immune to same-xpub
-        // fingerprint collision; preserves the leading-16-bit binding prefix.
-        let csi = derive_mk1_chunk_set_id_for_slot(&stub, i as u32);
-        let chunks = mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
+        let chunks = mk_codec::encode(&card).map_err(ToolkitError::from)?;
         per_cosigner.push(chunks);
     }
 
@@ -1153,6 +1142,7 @@ impl ResolvedSlot {
 /// `mnem` ms1 card carry `slot.language = Some(wire_lang)` which wins over
 /// `run_language`. English `run_language` always emits `Entr` (byte-identical
 /// to v0.38.4).
+#[allow(clippy::too_many_arguments)]
 pub fn synthesize_unified(
     slots: &[ResolvedSlot],
     template: CliTemplate,
@@ -1161,6 +1151,7 @@ pub fn synthesize_unified(
     privacy_preserving: bool,
     run_language: bip39::Language,
     md1_form: Md1Form,
+    card_tie: CardTie,
 ) -> Result<Bundle, ToolkitError> {
     let n = slots.len();
     if n == 0 || n > 16 {
@@ -1243,6 +1234,7 @@ pub fn synthesize_unified(
         privacy_preserving,
         run_language,
         md1_form,
+        card_tie,
     )
 }
 
@@ -1250,16 +1242,14 @@ pub fn synthesize_unified(
 /// gate is split by arity so phase-2's broadening does NOT reverse phase-1's
 /// deliberate single-sig refusals (the R0 I1 nested-multi-1of1 / bip49 pins):
 ///
-///   - **n ≥ 2 (multisig / general policy — the phase-2 surface):** admit
-///     "exactly what `restore` can later reconstruct from xpubs":
-///       (a) the shape RENDERS via `to_miniscript_descriptor` (single-path,
-///           chain 0) — admitting non-taproot multisig/general (`multi`/
-///           `sortedmulti`/`thresh`/timelocks/hashlocks/`or_i` branches) AND the
-///           shipped `tr(NUMS, multi_a)`, while REFUSING `tr(sortedmulti_a)` (the
-///           `to_miniscript.rs` `SortedMultiA` render gap) and
-///           `sortedmulti`-in-a-combinator; AND
-///       (b) it has NO hardened use-site (`has_hardened_use_site` — #25; an xpub
-///           cannot derive a hardened public child → unrestorable).
+/// A hardened use-site does not come here: `refuse_hardened_step` refused it.
+///
+///   - **n >= 2 (multisig / general policy, the phase-2 surface):** admit
+///     "exactly what `restore` can later reconstruct from xpubs": the shape
+///     RENDERS via `to_miniscript_descriptor` (single-path, chain 0). That
+///     admits non-taproot multisig/general (`multi`/`sortedmulti`/`thresh`/
+///     timelocks/hashlocks/`or_i` branches) and `tr(NUMS, ...)` leaves, and
+///     refuses `sortedmulti`-in-a-combinator.
 ///   - **n == 1 (single-sig):** admit ONLY the four template types —
 ///     `cli_template_from_tree(tree).is_some()` (pkh/bip44, sh(wpkh)/bip49,
 ///     wpkh/bip84, tr-keypath/bip86). A degenerate nested-multi/sortedmulti
@@ -1273,7 +1263,7 @@ pub fn synthesize_unified(
 fn template_admissible(descriptor: &Descriptor) -> bool {
     if descriptor.n == 1 {
         // FIX #11 / 11b: a single-sig template completes only at `/<0;1>/*`
-        // (restore hard-codes it); any other use-site, `/*h` included, is refused.
+        // (restore hard-codes it); any other use-site is refused.
         if descriptor.use_site_path != md_codec::use_site_path::UseSitePath::standard_multipath()
             || descriptor.tlv.use_site_path_overrides.is_some()
         {
@@ -1282,9 +1272,6 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
         // Phase-1 single-sig gate, verbatim: only the canonical-elidable types.
         return cli_template_from_tree(&descriptor.tree).is_some();
     }
-    if md_codec::to_miniscript::has_hardened_use_site(descriptor) {
-        return false;
-    }
     md_codec::to_miniscript::to_miniscript_descriptor(descriptor, 0).is_ok()
 }
 
@@ -1292,8 +1279,7 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
 /// general policy).
 ///
 /// Gate (SPEC §3.1): `template_admissible(&descriptor)` — the shape must render
-/// (refusing `sortedmulti`-in-combinator) and carry no hardened use-site
-/// (refusing the unrestorable hardened class). Refusals →
+/// (refusing `sortedmulti`-in-combinator). Refusals →
 /// `TemplateFormUnsupportedShape`.
 ///
 /// `tr(sortedmulti_a)` used to be named here as refused. It renders since the
@@ -1322,21 +1308,19 @@ fn template_admissible(descriptor: &Descriptor) -> bool {
 /// the template-id). Threshold k / sorted shape / N slots ride along unmutated
 /// in `descriptor.tree`.
 ///
-/// Binding stub (SPEC §3.3): the md1 + mk1 strings + display stub root on
-/// `WalletDescriptorTemplateId` (NOT `WalletPolicyId`, which a keyless md1
-/// cannot reproduce). The N-slot card back-half emits one mk1 card per cosigner
-/// (`MkField::Single` at n==1, `MkField::Multi` at n≥2). ms1 is unchanged
-/// (plain codex32 entropy per slot, no id field).
+/// The key cards are those of the policy form: one per cosigner, and what they
+/// name does not depend on the md1's form (SPEC_mk1_optional_wallet_tie B1). ms1
+/// is unchanged (plain codex32 entropy per slot, no id field).
 fn synthesize_template_descriptor(
     descriptor: &Descriptor,
     cosigners: &[CosignerKeyInfo],
     privacy_preserving: bool,
     run_language: bip39::Language,
+    card_tie: CardTie,
 ) -> Result<Bundle, ToolkitError> {
     // --- Shape-admission gate (SPEC §3.1) -----------------------------------
-    // Admit single-sig, non-taproot multisig/general, and `tr(NUMS, multi_a)`;
-    // refuse `tr(sortedmulti_a)` / `sortedmulti`-in-combinator (render gap) and
-    // any hardened use-site (#25). `template_admissible` runs on the KEYED input
+    // Admit single-sig, non-taproot multisig/general, and `tr(NUMS, ...)`; refuse
+    // `sortedmulti`-in-combinator. `template_admissible` runs on the KEYED input
     // (it must render via `to_miniscript_descriptor`, which needs pubkeys) — so
     // it is called BEFORE the keyless mutations below.
     nested_sortedmulti_check(descriptor)?;
@@ -1355,9 +1339,7 @@ fn synthesize_template_descriptor(
         }
         return Err(ToolkitError::TemplateFormUnsupportedShape {
             message: "--md1-form=template cannot template this descriptor shape: it either \
-                 does not render, or it uses a \
-                 hardened use-site path (/*h or a hardened multipath alt) which an xpub \
-                 cannot derive, or it is single-sig with a use-site other than /<0;1>/* (a \
+                 does not render, or it is single-sig with a use-site other than /<0;1>/* (a \
                  single-sig template completes only at /<0;1>/*); use --md1-form=policy for \
                  a faithful keyed backup"
                 .into(),
@@ -1397,62 +1379,13 @@ fn synthesize_template_descriptor(
     // mutation 4 — the `is_wallet_policy()` assert that guards the keyed path is
     // intentionally NOT asserted here (the template is keyless by construction).
 
-    // --- Binding stub: re-root on WalletDescriptorTemplateId (SPEC §4.3) ----
-    // Compute the id ONCE from the MUTATED template (the engraved md1 is the
-    // template; binding must reflect what is engraved).
-    let template_id =
-        md_codec::compute_wallet_descriptor_template_id(&template).map_err(ToolkitError::from)?;
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&template_id.as_bytes()[..4]);
-
     // md1 string = the keyless template.
     authoring_check(&template)?;
     let md1 = md_codec::chunk::split(&template).map_err(ToolkitError::from)?;
 
-    // mk1 cards — the xpub-bearing cards, each stubbed on the template id + a
-    // slot-unique csi. Generalize the single-slot back-half to N cosigners
-    // (mirrors the keyed `synthesize_descriptor` n==1 / n≥2 dispatch); the SAME
-    // template-id stub roots every card (SPEC §3.3). `cosigners.len() == n` was
-    // enforced by the caller (`synthesize_descriptor`'s leading check).
-    let n = cosigners.len();
-    let mk1 = if n == 1 {
-        let c = &cosigners[0];
-        let card = mk_codec::KeyCard::new(
-            vec![stub],
-            if privacy_preserving {
-                None
-            } else {
-                Some(c.fingerprint)
-            },
-            mk1_origin_path(&c.xpub, &c.path),
-            c.xpub,
-        );
-        let csi = derive_mk1_chunk_set_id_for_slot(&stub, 0);
-        let chunks = mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
-        MkField::Single(chunks)
-    } else {
-        let stubs: Vec<[u8; 4]> = vec![stub; n];
-        let mut per_cosigner: Vec<Vec<String>> = Vec::with_capacity(n);
-        for (i, c) in cosigners.iter().enumerate() {
-            let card = mk_codec::KeyCard::new(
-                stubs.clone(),
-                if privacy_preserving {
-                    None
-                } else {
-                    Some(c.fingerprint)
-                },
-                mk1_origin_path(&c.xpub, &c.path),
-                c.xpub,
-            );
-            // Slot-unique csi (audit I10): stub^slot preserves the leading-15-bit
-            // bundle-binding prefix while distinguishing same-xpub slots.
-            let csi = derive_mk1_chunk_set_id_for_slot(&stub, i as u32);
-            let chunks =
-                mk_codec::encode_with_chunk_set_id(&card, csi).map_err(ToolkitError::from)?;
-            per_cosigner.push(chunks);
-        }
-        MkField::Multi(per_cosigner)
-    };
+    // The key cards name the wallet that the keyed descriptor makes: the template
+    // holds no key, so it has no tie of its own.
+    let mk1 = key_cards(cosigners, &card_tie.of(descriptor)?, privacy_preserving)?;
 
     // ms1 strings — UNCHANGED by form (plain codex32 entropy/mnem; no id field).
     // One per slot; watch-only slots → "" sentinel (SPEC §5.8 length-N rule).
@@ -1460,7 +1393,7 @@ fn synthesize_template_descriptor(
     // re-emits in its real wordlist (`Mnem`), not silently English (`Entr`).
     // Slot language wins via `unwrap_or`; `None` (descriptor-@N phrase/entropy)
     // falls back to `run_language` — byte-identical to the keyed path `:547`.
-    let mut ms1: MsField = Vec::with_capacity(n);
+    let mut ms1: MsField = Vec::with_capacity(cosigners.len());
     for c in cosigners {
         match &c.entropy {
             Some(e) => {
@@ -1711,8 +1644,8 @@ mod tests {
         let md1_strs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
         let decoded_md1 = md_codec::chunk::reassemble(&md1_strs).unwrap();
 
-        let policy_id = md_codec::compute_wallet_policy_id(&decoded_md1).unwrap();
-        assert_eq!(&decoded_mk1.policy_id_stubs[0], &policy_id.as_bytes()[..4]);
+        let tie = md_codec::compute_wallet_tie(&decoded_md1).unwrap();
+        assert_eq!(decoded_mk1.wallet_ties, [tie]);
 
         assert!(decoded_md1.is_wallet_policy());
 
@@ -1720,32 +1653,36 @@ mod tests {
         assert_eq!(decoded_mk1.origin_fingerprint, Some(fp));
     }
 
+    /// AUDIT I10: `verify-bundle` puts the strings of a card together by its set
+    /// id, so the cards of a bundle have different ones. The id comes from the
+    /// content of the card, tied or not.
     #[test]
-    fn slot_unique_csi_is_distinct_per_slot() {
-        // AUDIT I10, pinned on the PRIMITIVE instead of on a deleted wrapper.
-        //
-        // The collision that broke verify-bundle reassembly came from keying
-        // the chunk-set id on something shared across cosigners: every card set
-        // then landed in one reassembly group. `derive_mk1_chunk_set_id_for_slot`
-        // XORs the slot index in, and it is heavily production-used (bundle,
-        // verify-bundle, synthesize), so this pins the property where it lives
-        // rather than through a helper no shipping code calls.
-        let stub = [0xDE, 0xAD, 0xBE, 0xEF];
-        let ids: Vec<_> = (0..8u32)
-            .map(|i| derive_mk1_chunk_set_id_for_slot(&stub, i))
-            .collect();
-        let mut sorted = ids.clone();
-        sorted.sort_unstable();
-        sorted.dedup();
-        assert_eq!(
-            sorted.len(),
-            ids.len(),
-            "each slot must get a DISTINCT chunk-set id from one stub; \
-             collisions are what merged every cosigner into one reassembly group"
-        );
-        // Determinism: the same (stub, slot) must always give the same id, or a
-        // card minted today stops matching itself tomorrow.
-        assert_eq!(ids[3], derive_mk1_chunk_set_id_for_slot(&stub, 3));
+    fn set_ids_differ_between_the_cards_of_a_bundle() {
+        let slots = [
+            distinct_slot(TREZOR_12_ZERO, 0),
+            distinct_slot(BIP39_TEST_2, 1),
+        ];
+        for tie in [CardTie::Wallet, CardTie::None] {
+            let bundle = synthesize_unified(
+                &slots,
+                CliTemplate::WshSortedMulti,
+                2,
+                CliNetwork::Mainnet,
+                false,
+                bip39::Language::English,
+                Md1Form::Policy,
+                tie,
+            )
+            .unwrap();
+            let ids: Vec<u32> = bundle
+                .mk1
+                .as_multi()
+                .unwrap()
+                .iter()
+                .map(|card| crate::format::chunk_set_id_extract(&card[0]).unwrap())
+                .collect();
+            assert_ne!(ids[0], ids[1]);
+        }
     }
 
     /// Phase 3 pin (md-codec catchup v0.16.1 → v0.33.1): a 2-of-3
@@ -1836,7 +1773,7 @@ mod tests {
         for chunks in multi {
             let strs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
             let decoded = mk_codec::decode(&strs).unwrap();
-            assert_eq!(decoded.policy_id_stubs.len(), 2);
+            assert_eq!(decoded.wallet_ties.len(), 1);
         }
     }
 
@@ -2050,6 +1987,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap_err();
         assert!(
@@ -2075,6 +2013,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap_err();
         assert!(
@@ -2111,6 +2050,7 @@ mod tests {
                 false,
                 bip39::Language::English,
                 Md1Form::Policy,
+                CardTie::Wallet,
             );
             assert!(got.is_ok(), "{text}: {}", got.err().unwrap().message());
         }
@@ -2146,6 +2086,7 @@ mod tests {
                 false,
                 bip39::Language::English,
                 Md1Form::Policy,
+                CardTie::Wallet,
             )
             .unwrap_err();
             assert!(err.message().contains(says), "{text}: {}", err.message());
@@ -2207,6 +2148,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert!(bundle.any_secret_bearing(), "full mode emits ms1");
@@ -2229,6 +2171,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert!(!bundle.any_secret_bearing(), "watch-only mode omits ms1");
@@ -2250,6 +2193,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert!(bundle.any_secret_bearing());
@@ -2270,6 +2214,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert!(!bundle.any_secret_bearing());
@@ -2292,6 +2237,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap_err();
         assert!(matches!(err, ToolkitError::DescriptorParse(_)));
@@ -2367,6 +2313,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 3, "ms1 dense vec len == n");
@@ -2401,6 +2348,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle_hybrid.ms1.len(), 3);
@@ -2432,12 +2380,8 @@ mod tests {
                 let decoded_mk1 = mk_codec::decode(&mk1_strs).unwrap();
                 let md1_strs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
                 let decoded_md1 = md_codec::chunk::reassemble(&md1_strs).unwrap();
-                let policy_id = md_codec::compute_wallet_policy_id(&decoded_md1).unwrap();
-                assert_eq!(
-                    &decoded_mk1.policy_id_stubs[0],
-                    &policy_id.as_bytes()[..4],
-                    "stub linkage failed for {t:?} on {n:?}"
-                );
+                let tie = md_codec::compute_wallet_tie(&decoded_md1).unwrap();
+                assert_eq!(decoded_mk1.wallet_ties, [tie], "{t:?} on {n:?}");
                 assert!(decoded_md1.is_wallet_policy(), "{t:?} on {n:?}");
                 assert_eq!(decoded_mk1.xpub, xpub, "{t:?} on {n:?}");
                 assert_eq!(decoded_mk1.origin_fingerprint, Some(fp), "{t:?} on {n:?}");
@@ -2533,6 +2477,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(
@@ -2543,24 +2488,20 @@ mod tests {
             ]
         );
         let mk = bundle.mk1.as_multi().expect("n>1 → Multi");
-        // Audit I10: per-cosigner csi is now slot-XOR of the shared policy stub
-        // (was per-fingerprint). mk[0] and mk[1] share their leading bytes
-        // (same policy stub → same leading-16-bit binding prefix) and differ in
-        // the csi low nibble (slot 0 vs 1) — visible as the shared `mk1qpe8m`
-        // prefix below. Frozen literals re-captured post-fix.
+        // The set id of each card comes from its content, so the two differ.
         assert_eq!(
             mk[0],
             vec![
-                "mk1qpe8mgpqqspvna5yxhyldpp4w0za5zs9qjyty8su72t3dwaqcl9pvz58pmltjs9tjrg0g2z0agd4urfpzanhaq3lcdlz6ta8cw4mf7d96gts".to_string(),
-                "mk1qpe8mgpp2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efp77w50cle83tzpcagl78".to_string(),
+                "mk1ppe099pqpcqlleuav4eutks2q5zg3vs7rnefw94m5rru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5f6lgjn5mushwsyk".to_string(),
+                "mk1ppe099pp806lhaeh6reknylagmwyjycf8044xtt9flsdlkvt6f6cthyl989u5kj624l7q7jc4lqtc".to_string(),
             ]
         );
         assert_eq!(
             mk[1],
             vec![
-                "mk1qpe8mfzqqspvna5yxhyldpp4hp5gmu07qjcgpqyqpzqgpqyqpzqcpqyqpzpgpqyqpqzg3vs7247wz22l0uwvjq67znc3gr3exu5ux50m0ewe".to_string(),
-                "mk1qpe8mfzp76lp8zltaht9xxts9tayzjzukf59mpctwngtxq6svts2qqk8su3z373k0ng4vra90z9r27f7v8wwelf50wn4cl9ft5au70gmqu2u".to_string(),
-                "mk1qpe8mfzzc70s4f2z8jmqnewmltc0ta50n".to_string(),
+                "mk1ppr28kzqpcqlleuavkux3r03lcztpqyqsqygpqyqsqygrqyqsqyg9qyqsqyqfz9jre2hecfftal3ejgrtc20z98khcfckt6mn0fhwke7ta02".to_string(),
+                "mk1ppr28kzpa0kav5cewq405s2gtjexshv8pd6dpvcr2p3wpgqzc7rjy286xe7dz4s054ug5dte8esaem8ax3a6whx8nu9p5nm28qf23v7rqxpt".to_string(),
+                "mk1ppr28kzz3ahkx7cprr3w5luwr0".to_string(),
             ]
         );
         assert_eq!(
@@ -2586,6 +2527,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 1);
@@ -2605,6 +2547,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 1);
@@ -2627,6 +2570,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 3);
@@ -2646,6 +2590,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 3);
@@ -2665,6 +2610,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap();
         assert_eq!(bundle.ms1.len(), 3);
@@ -2688,6 +2634,7 @@ mod tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            CardTie::Wallet,
         )
         .unwrap_err();
         match err {
@@ -2831,6 +2778,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::English,
+            CardTie::Wallet,
         )
         .expect("general-policy template emits");
 
@@ -2872,6 +2820,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::English,
+            CardTie::Wallet,
         )
         .unwrap();
         let md1_refs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
@@ -3067,6 +3016,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::English,
+            CardTie::Wallet,
         )
         .unwrap();
         let md1_refs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
@@ -3116,6 +3066,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::Spanish,
+            CardTie::Wallet,
         )
         .expect("template single-sig emits");
 
@@ -3160,6 +3111,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::Spanish,
+            CardTie::Wallet,
         )
         .expect("template multisig emits");
 
@@ -3230,6 +3182,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::Spanish,
+            CardTie::Wallet,
         )
         .expect("template single-sig emits");
         let (_, payload) = ms_codec::decode(&bundle.ms1[0]).unwrap();
@@ -3273,6 +3226,7 @@ mod tests {
             &cosigners,
             false,
             bip39::Language::English,
+            CardTie::Wallet,
         )
         .expect("template single-sig emits");
 
@@ -3297,11 +3251,23 @@ mod tests {
             );
             cosigners[0].entropy = Some(zeroize::Zeroizing::new(entropy.clone()));
 
-            let keyed =
-                synthesize_descriptor(&descriptor, &cosigners, false, lang, Md1Form::Policy)
-                    .expect("keyed path emits");
-            let templated = synthesize_template_descriptor(&descriptor, &cosigners, false, lang)
-                .expect("template path emits");
+            let keyed = synthesize_descriptor(
+                &descriptor,
+                &cosigners,
+                false,
+                lang,
+                Md1Form::Policy,
+                CardTie::Wallet,
+            )
+            .expect("keyed path emits");
+            let templated = synthesize_template_descriptor(
+                &descriptor,
+                &cosigners,
+                false,
+                lang,
+                CardTie::Wallet,
+            )
+            .expect("template path emits");
 
             assert_eq!(
                 keyed.ms1, templated.ms1,

@@ -659,3 +659,23 @@ fn zero_alternative_or_i_and_andor_stay_complete() {
     assert_eq!(shape.branches.len(), 1);
     assert_eq!(shape.branches[0].slots, vec![0, 1]);
 }
+
+#[test]
+fn dead_conjunct_does_not_advertise_a_signer() {
+    let pk = |i| wrap(Tag::Check, keyarg(Tag::PkK, i));
+    let zero = Node {
+        tag: Tag::False,
+        body: Body::Empty,
+    };
+    for inner in [
+        node2(
+            Tag::OrD,
+            pk(0),
+            node2(Tag::AndV, wrap(Tag::Verify, pk(1)), zero.clone()),
+        ),
+        node3(Tag::AndOr, pk(0), zero, pk(1)),
+    ] {
+        let shape = policy_shape(&common::descriptor_of(wrap(Tag::Wsh, inner), 2));
+        assert!(!shape.complete, "{shape:?}");
+    }
+}

@@ -180,10 +180,15 @@ pub struct BundleArgs {
     /// shape's standard path (mainnet, account 0); any other path is written on
     /// the card, and a BIP-49 card always carries its path. The specific wallet
     /// is identified out-of-band by the wallet-id printed on stderr. Refused
-    /// for other single-key scripts, hardened use-sites and shapes that do not
-    /// render (use `--md1-form=policy`).
+    /// for other single-key scripts and shapes that do not render (use
+    /// `--md1-form=policy`).
     #[arg(long = "md1-form", value_enum, default_value_t = crate::synthesize::Md1Form::Policy)]
     pub md1_form: crate::synthesize::Md1Form,
+
+    /// Make shorter key cards (mk1) that name no wallet. Nothing on them will
+    /// show if one is mixed up with a card of another wallet of the same kind.
+    #[arg(long)]
+    pub untied: bool,
 
     /// v0.27.0 — pick a specific entry from a multi-entry envelope
     /// array (e.g., Bitcoin Core `listdescriptors` blob with multiple
@@ -206,6 +211,17 @@ pub struct BundleArgs {
     /// away when the path is not in quotes.
     #[arg(long = "path-exact")]
     pub path_exact: bool,
+}
+
+impl BundleArgs {
+    /// What the key cards of this run name.
+    fn card_tie(&self) -> crate::wallet_tie::CardTie {
+        if self.untied {
+            crate::wallet_tie::CardTie::None
+        } else {
+            crate::wallet_tie::CardTie::Wallet
+        }
+    }
 }
 
 /// pp-s2-1: the stdin- or `@env:`-resolved passphrase sits in a clone of this
@@ -493,6 +509,7 @@ fn run_inner<W: Write, E: Write>(
         // (`export-wallet-bundle-descriptor-md1-clearer-error`). Covers both
         // --descriptor and --descriptor-file (body already merged above).
         crate::wallet_import::pipeline::reject_md1_card(&body, "bundle --descriptor")?;
+        crate::synthesize::refuse_hardened_step_text(&body)?;
         // BIP-388 wallet-policy JSON intake: expand to a concrete descriptor
         // BEFORE classify (a raw policy JSON trips classify's (true,true)
         // mixed-form error — its description_template matches the @N probe AND
@@ -736,6 +753,7 @@ fn bundle_run_unified<W: Write, E: Write>(
             args.privacy_preserving,
             args.language.unwrap_or_default().into(),
             args.md1_form,
+            args.card_tie(),
         )?,
     };
 
@@ -759,10 +777,12 @@ fn bundle_run_unified<W: Write, E: Write>(
 
     // Emit (reuse legacy text/JSON renderer; engraving card omitted for now;
     // unified card lands in Phase I).
+    let typed_to_wire = (0..resolved.len()).collect::<Vec<usize>>();
     emit_unified(
         args,
         &bundle,
         &resolved,
+        &typed_to_wire,
         mode,
         &slip0132_signals,
         stdout,
@@ -774,7 +794,6 @@ fn bundle_run_unified<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = (0..resolved.len()).collect::<Vec<usize>>();
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
     Ok(if chosen_origin { EXIT_CHOSEN_ORIGIN } else { 0 })
@@ -1199,10 +1218,12 @@ pub(crate) fn resolve_slots(
 /// rendering by adapting ResolvedSlot back into the shapes those functions
 /// expect. Engraving card omitted in v0.4.1 unified path (Phase I lands the
 /// unified card across both paths).
+#[allow(clippy::too_many_arguments)]
 fn emit_unified<W: Write, E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
     resolved: &[ResolvedSlot],
+    typed_to_wire: &[usize],
     mode: BundleMode,
     slip0132_signals: &[(u8, &'static str)],
     stdout: &mut W,
@@ -1444,10 +1465,14 @@ fn emit_unified<W: Write, E: Write>(
         writeln!(stdout).map_err(ToolkitError::Io)?;
         // v0.4.1 Phase I: emit unified engraving card to stderr unless suppressed.
         if !args.no_engraving_card {
-            let card = build_unified_card(args, bundle, resolved);
+            let card = build_unified_card(args, bundle, resolved)?;
             write!(stderr, "{}", card).ok();
         }
     }
+    let _ = writeln!(stderr, "{}", {
+        let cards = bundle_key_cards(bundle)?;
+        crate::wallet_tie::cards_note(cards.len(), &cards[0].1.wallet_ties)
+    });
     // #28 phase 1 (D7) — for the keyless template form, the engraved md1 does
     // NOT identify the user's specific wallet (it is identical across all users
     // of the type). Print the per-wallet `WalletPolicyId` on STDERR so the user
@@ -1458,7 +1483,7 @@ fn emit_unified<W: Write, E: Write>(
         if let Some(note) = unstated_path_note(bundle) {
             let _ = writeln!(stderr, "{note}");
         }
-        emit_template_wallet_id_advisory(args, bundle, resolved, stderr);
+        emit_template_wallet_id_advisory(args, bundle, resolved, typed_to_wire, stderr);
     }
     // SPEC §5.5.a: output-class advisory — PrivateKeyMaterial when any ms1
     // slot is non-empty (BIP-39 entropy on stdout); WatchOnly otherwise
@@ -1526,6 +1551,29 @@ fn unstated_path_note(bundle: &Bundle) -> Option<String> {
     ))
 }
 
+/// A `--slot @N.fingerprint=` beside a seed is what the operator says that seed
+/// is: another fingerprint means another seed or another passphrase.
+pub(crate) fn check_stated_fingerprint(
+    idx: u8,
+    slot_inputs: &[&crate::slot_input::SlotInput],
+    derived: Fingerprint,
+) -> Result<(), ToolkitError> {
+    let Some(stated) = slot_inputs
+        .iter()
+        .find(|s| s.subkey == crate::slot_input::SlotSubkey::Fingerprint)
+    else {
+        return Ok(());
+    };
+    let stated = Fingerprint::from_str(&stated.value)
+        .map_err(|e| ToolkitError::BadInput(format!("--slot @{idx}.fingerprint parse: {e}")))?;
+    if stated != derived {
+        return Err(ToolkitError::DescriptorParse(format!(
+            "--slot @{idx}.fingerprint specifies {stated} but the seed given for @{idx} has master fingerprint {derived}. Check that seed and the passphrase."
+        )));
+    }
+    Ok(())
+}
+
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
 /// single-sig template bundle on stderr. Best-effort advisory: any failure to
 /// recover the type / key is silently skipped (the cards on stdout are the
@@ -1533,10 +1581,14 @@ fn unstated_path_note(bundle: &Bundle) -> Option<String> {
 /// single-sig template reached here). The type comes from the engraved md1's
 /// tree shape; the keys, fingerprints and origin paths come from the resolved slots.
 /// Use the same policy-ID helpers as restore and verify-bundle.
+/// The md1 numbers its keys by first occurrence, `resolved` by the typed `@N`:
+/// `typed_to_wire` puts each key at the md1's own number, for the id and for the
+/// slot numbers of the recipe.
 fn emit_template_wallet_id_advisory<E: Write>(
     args: &BundleArgs,
     bundle: &Bundle,
     resolved: &[ResolvedSlot],
+    typed_to_wire: &[usize],
     stderr: &mut E,
 ) {
     // Recover the engraved (keyless) template descriptor.
@@ -1552,7 +1604,11 @@ fn emit_template_wallet_id_advisory<E: Write>(
         let [slot] = resolved else { return };
         crate::synthesize::wallet_policy_id_for_singlesig(template, slot)
     } else {
-        crate::synthesize::wallet_policy_id_for_template(&template_desc, resolved)
+        let mut by_wire: Vec<(usize, &ResolvedSlot)> =
+            typed_to_wire.iter().copied().zip(resolved).collect();
+        by_wire.sort_by_key(|(wire, _)| *wire);
+        let by_wire: Vec<ResolvedSlot> = by_wire.into_iter().map(|(_, s)| s.clone()).collect();
+        crate::synthesize::wallet_policy_id_for_template(&template_desc, &by_wire)
     };
     let Ok(id) = id else {
         // A valid BIP32 index can exceed the policy id's LP4-ext encoding.
@@ -1621,9 +1677,23 @@ fn emit_template_wallet_id_advisory<E: Write>(
         "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
     if template_desc.n >= 2 {
+        let renumbered = typed_to_wire.iter().enumerate().any(|(i, w)| i != *w);
+        let numbers = if renumbered {
+            let list: Vec<String> = typed_to_wire
+                .iter()
+                .enumerate()
+                .map(|(typed, wire)| format!("mk1[{typed}] is @{wire}"))
+                .collect();
+            format!(
+                "Replace N with that key's number in the md1 card, which is not its number here: {}.",
+                list.join(", ")
+            )
+        } else {
+            "Replace N with that key's original slot number.".into()
+        };
         let _ = writeln!(
             stderr,
-            "        Repeat --cosigner for each chunk of each other key's mk1 card. Replace N with that key's original slot number."
+            "        Repeat --cosigner for each chunk of each other key's mk1 card. {numbers}"
         );
     }
 }
@@ -1832,14 +1902,25 @@ pub(crate) fn plain_multisig_threshold(root: &md_codec::tree::Node) -> Option<u8
     }
 }
 
-/// #28 phase 1 — the 4-byte bundle-binding stub for a reassembled md1
-/// descriptor, FORM-AWARE. A keyed wallet-policy md1 roots its binding on
-/// `WalletPolicyId` (pre-#28); a keyless template md1 (`--md1-form=template`)
-/// roots it on the key-stable `WalletDescriptorTemplateId` — discriminated by
-/// `is_wallet_policy()` on the descriptor itself. Returns `None` if the id
-/// computation fails. This is the single source of truth for the stub used by
-/// both the engraving-card display labels and `self_check_bundle`.
-pub(crate) fn bundle_binding_stub(d: &md_codec::Descriptor) -> Option<[u8; 4]> {
+/// Each key card of a bundle, in slot order: its set id and what it holds.
+fn bundle_key_cards(bundle: &Bundle) -> Result<Vec<(String, mk_codec::KeyCard)>, ToolkitError> {
+    let cards: Vec<&Vec<String>> = match &bundle.mk1 {
+        MkField::Single(card) => vec![card],
+        MkField::Multi(cards) => cards.iter().collect(),
+    };
+    let read = |strings: &Vec<String>| {
+        let strings: Vec<&str> = strings.iter().map(String::as_str).collect();
+        let card = mk_codec::decode(&strings)?;
+        Ok((crate::wallet_tie::set_id(&strings, &card), card))
+    };
+    cards.into_iter().map(read).collect()
+}
+
+/// The first four bytes of a wallet card's id, for the engraving card's line
+/// `# md1:`: a keyed card's `WalletPolicyId`, a keyless template's
+/// `WalletDescriptorTemplateId`. `None` if the id cannot be worked out. Not the
+/// wallet tie: that needs every key, and is the same for either form.
+fn md1_label_bytes(d: &md_codec::Descriptor) -> Option<[u8; 4]> {
     let bytes = if d.is_wallet_policy() {
         *md_codec::compute_wallet_policy_id(d).ok()?.as_bytes()
     } else {
@@ -1853,12 +1934,16 @@ pub(crate) fn bundle_binding_stub(d: &md_codec::Descriptor) -> Option<[u8; 4]> {
 /// v0.4.1 Phase I helper: assemble `BundleInputForCard` from the unified
 /// dispatch's `ResolvedSlot` vec + `Bundle` + args, then render via
 /// `engraving_card_unified`.
-fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSlot]) -> String {
+fn build_unified_card(
+    args: &BundleArgs,
+    bundle: &Bundle,
+    resolved: &[ResolvedSlot],
+) -> Result<String, ToolkitError> {
     use crate::format::{
         engraving_card_unified, BundleInputForCard, SlotCardBlock, TemplateOrDescriptor,
     };
-    use crate::synthesize::derive_mk1_chunk_set_id_for_slot;
 
+    let key_cards = bundle_key_cards(bundle)?;
     let n = resolved.len() as u8;
     let template_str: &'static str = args
         .template
@@ -1873,17 +1958,12 @@ fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSl
     // descriptor body itself rather than fall back to N.
     let md1_strs: Vec<&str> = bundle.md1.iter().map(|s| s.as_str()).collect();
     let reassembled_descriptor = md_codec::chunk::reassemble(&md1_strs).ok();
-    // #28 phase 1 — the binding stub roots on `WalletPolicyId` for a keyed
-    // wallet-policy md1, but on the key-stable `WalletDescriptorTemplateId` for
-    // a keyless template md1 (`--md1-form=template`). Discriminate on what the
-    // engraved md1 actually IS (`is_wallet_policy`), so the displayed stub
-    // matches what `synthesize` emitted in the mk1/md1 strings.
-    let bundle_stub_2hex = |d: &md_codec::Descriptor| -> Option<String> {
-        bundle_binding_stub(d).map(|s| format!("{:02x}{:02x}", s[0], s[1]))
+    let md1_label = |d: &md_codec::Descriptor| -> Option<String> {
+        md1_label_bytes(d).map(|s| format!("{:02x}{:02x}", s[0], s[1]))
     };
     let md1_chunk_set_id = reassembled_descriptor
         .as_ref()
-        .and_then(bundle_stub_2hex)
+        .and_then(md1_label)
         .unwrap_or_else(|| "????".to_string());
     // FIX-V7 ruling 1: template mode keeps `--threshold` (default N); every
     // other mode prints K only for a plain k-of-n descriptor.
@@ -1899,32 +1979,20 @@ fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSl
         .iter()
         .enumerate()
         .map(|(i, s)| {
-            // ms1 and mk1 for slot i share the SLOT-aware chunk_set_id
-            // (audit I10 / n1-vs-nge2): base = policy-stub-derived, XOR slot i.
-            // The leading 15 bits are shared across all slots (bundle-binding
-            // prefix); the slot (0..=31) XORs into bits 4..0, so the 5th hex char
-            // varies by slot and, for slots 16..=31, so does the lowest bit of the
-            // 4th — matching what synthesize actually emits per cosigner.
-            // #28 — same WalletPolicyId-vs-template-id discrimination as the
-            // md1 prefix above; reuse the reassembled descriptor's binding stub.
-            let slot_csi_5hex = match reassembled_descriptor
-                .as_ref()
-                .and_then(bundle_binding_stub)
-            {
-                Some(stub) => {
-                    format!("{:05x}", derive_mk1_chunk_set_id_for_slot(&stub, i as u32))
-                }
-                None => "?????".to_string(),
-            };
+            // A seed card has no set id of its own: it is listed under the set id
+            // of the key card of its place.
+            let card_id = key_cards
+                .get(i)
+                .map_or_else(|| "?????".to_string(), |(id, _)| id.clone());
             let ms1_card_id = if bundle.ms1.get(i).map(|s| !s.is_empty()).unwrap_or(false) {
-                Some(slot_csi_5hex.clone())
+                Some(card_id.clone())
             } else {
                 None
             };
             SlotCardBlock {
                 index: i as u8,
                 ms1_card_id,
-                mk1_card_id: slot_csi_5hex,
+                mk1_card_id: card_id,
                 fingerprint: if args.privacy_preserving {
                     None
                 } else {
@@ -1950,9 +2018,13 @@ fn build_unified_card(args: &BundleArgs, bundle: &Bundle, resolved: &[ResolvedSl
         privacy_preserving: args.privacy_preserving,
         per_slot,
         md1_chunk_set_id,
+        wallet_tie: match crate::wallet_tie::hex_list(&key_cards[0].1.wallet_ties) {
+            ties if ties.is_empty() => "none".into(),
+            ties => ties,
+        },
     };
 
-    engraving_card_unified(&input)
+    Ok(engraving_card_unified(&input))
 }
 
 // ============================================================================
@@ -2450,6 +2522,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             return Err(descriptor_mode_unsupported_subkeys(idx, &subkeys));
         };
 
+        check_stated_fingerprint(idx, slot_inputs, fingerprint)?;
+
         // v0.4.3 Phase N: per-slot entropy goes on the ResolvedSlot directly.
         // v0.10.1: CosignerKeyInfo.entropy (aliased ResolvedSlot.entropy) is
         // Option<Zeroizing<Vec<u8>>>; wrap at the field-write boundary.
@@ -2533,6 +2607,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
         args.privacy_preserving,
         run_language,
         args.md1_form,
+        args.card_tie(),
     )?;
 
     // Reuse emit_unified renderer (resolved must be reconstructed as
@@ -2644,19 +2719,26 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     crate::timelock_advisory::emit_advisories(&adv, stderr);
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
-    // reconstruct (sortedmulti_a beside other leaves / use-site overrides /
-    // hardened wildcard). The engraved card is still emitted (a faithful backup).
+    // reconstruct (sortedmulti_a beside other leaves / use-site overrides).
+    // The engraved card is still emitted (a faithful backup).
     emit_unrestorable_shapes(args, &descriptor, stderr);
     // Cycle Y (Site 1) — LOUD funds-safety warning for a RESTORABLE-but-no-precedent
     // shape (a CUSTOM use-site on a tr(NUMS,multi_a) card). Distinct from the calm
     // advisory above; the card still restores (proceed-and-warn).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
     emit_unified(
         args,
         &bundle,
         &resolved_slots,
+        &typed_to_wire,
         BundleMode::SingleSigFull,
         &slip0132_signals,
         stdout,
@@ -2668,7 +2750,6 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
@@ -2705,6 +2786,11 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     // tr(NUMS,multi_a) card (concrete-key path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
     // BIP-388 distinctness check — a pasted descriptor is untrusted, unlike
     // the mk1-sourced path in bundle_run_from_import_json.
@@ -2718,6 +2804,7 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
         args.privacy_preserving,
         bip39::Language::English,
         args.md1_form,
+        args.card_tie(),
     )?;
     let n = resolved_slots.len();
     let any_secret = resolved_slots.iter().any(|s| s.entropy.is_some()); // always false here
@@ -2732,14 +2819,23 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
 
     // slip0132 signals are not applicable to a bare-concrete descriptor
     // (the inline xpub prefix is canonical per SPEC §5.3).
-    emit_unified(args, &bundle, &resolved_slots, mode, &[], stdout, stderr)?;
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
+    emit_unified(
+        args,
+        &bundle,
+        &resolved_slots,
+        &typed_to_wire,
+        mode,
+        &[],
+        stdout,
+        stderr,
+    )?;
 
     if args.self_check {
         let expected_entropy: Vec<Option<&[u8]>> = resolved_slots
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
@@ -2801,6 +2897,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         )
     })?;
     let descriptor_body = descriptor_body_no_csum(descriptor_with_csum, "--import-json")?;
+    crate::synthesize::refuse_hardened_step_text(descriptor_body)?;
 
     // The network rule (Spec B unit 8a, I-7; 8b: FIX #45's refusal moves to
     // TX-H4): the envelope's stated network against the run (TX-H4) and its
@@ -3029,6 +3126,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         args.privacy_preserving,
         run_language_import,
         args.md1_form,
+        args.card_tie(),
     )?;
 
     // SPEC_older_timelock_advisory Task 5 (Adapter-A, Site 2) — surface
@@ -3043,6 +3141,11 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // tr(NUMS,multi_a) card (import-json path).
     let fs = crate::unrestorable_advisory::funds_safety_advisories(&descriptor);
     crate::unrestorable_advisory::emit_funds_safety_advisories(&fs, stderr);
+    crate::descriptor_builder::allow::emit_bundle_warnings(
+        &descriptor,
+        args.network.to_bitcoin_network(),
+        stderr,
+    );
 
     // Determine BundleMode from resolved_slots state.
     let any_secret = resolved_slots.iter().any(|s| s.entropy.is_some());
@@ -3067,10 +3170,12 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     emit_args.descriptor = Some(descriptor_with_csum.to_string());
     // slip0132 signals are not applicable to envelope-sourced bundles
     // (the envelope's xpub field is canonical per SPEC §5.3).
+    let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
     emit_unified(
         &emit_args,
         &bundle,
         &resolved_slots,
+        &typed_to_wire,
         mode,
         &[],
         stdout,
@@ -3082,7 +3187,6 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
             .iter()
             .map(|r| r.entropy.as_deref().map(|v| v.as_slice()))
             .collect();
-        let typed_to_wire = crate::synthesize::typed_to_wire(&descriptor)?;
         self_check_bundle(&bundle, args, &expected_entropy, &typed_to_wire)?;
     }
 
@@ -3992,25 +4096,17 @@ pub fn self_check_bundle(
     // is keyless by construction, so the `is_wallet_policy` gate, the
     // pubkeys-absent refusal, and `check_mk1_xpub_binding` (which binds mk1
     // xpubs against the md1's pubkeys TLV) are STRUCTURALLY inapplicable. The
-    // surviving checks — stub-coherence (rooted on the template id), mk1
+    // surviving checks — the cards' wallet ties, mk1
     // origin/fingerprint, and ms1 parity — still apply. We discriminate on
-    // `is_wallet_policy()` of the reassembled md1, the same discriminator
-    // `bundle_binding_stub` uses, so the expected stub matches what
-    // `synthesize` emitted.
+    // `is_wallet_policy()` of the reassembled md1.
     let template_form = !desc.is_wallet_policy();
-
-    let expected_stub: [u8; 4] =
-        bundle_binding_stub(&desc).ok_or_else(|| ToolkitError::BundleMismatch {
-            card: "self-check[stub_linkage]".into(),
-            message: "binding-id compute failed".into(),
-        })?;
 
     // Audit M1 — slot-exact mk1-xpub ↔ descriptor binding (defense-in-depth).
     // Every keyed call site reaches here via synthesize_descriptor/
     // synthesize_unified, which build tlv.pubkeys AND the per-cosigner cards
     // from the SAME slots vector in the same order — so card @i must carry
     // EXACTLY the descriptor's @i pubkey. Order-agnostic membership would miss
-    // a cross-slot card swap (it passes membership + the stub-equality check
+    // a cross-slot card swap (it passes membership + the wallet-tie check
     // below). For the keyless TEMPLATE form there are no md1 pubkeys to bind
     // against (the seed derives the key at restore) — skip this check.
     let pubkeys: Option<&[(u8, [u8; 65])]> = if template_form {
@@ -4042,12 +4138,7 @@ pub fn self_check_bundle(
                     "self-check[mk1_xpub_binding]".into(),
                 )?;
             }
-            if !card.policy_id_stubs.iter().any(|s| *s == expected_stub) {
-                return Err(ToolkitError::BundleMismatch {
-                    card: "self-check[stub_linkage]".into(),
-                    message: "mk1 policy_id_stubs do not include descriptor's stub".into(),
-                });
-            }
+            check_card_ties(&desc, args, std::slice::from_ref(&card), &[0])?;
             if !args.privacy_preserving && card.origin_fingerprint.is_none() {
                 return Err(ToolkitError::BundleMismatch {
                     card: "self-check[mk1_fingerprint_match]".into(),
@@ -4063,7 +4154,6 @@ pub fn self_check_bundle(
             }
         }
         MkField::Multi(per_cosigner) => {
-            // Decode each card-set; verify all share the same stubs list.
             let mut decoded_cards: Vec<mk_codec::KeyCard> = Vec::with_capacity(per_cosigner.len());
             for (i, chunks) in per_cosigner.iter().enumerate() {
                 let strs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
@@ -4098,21 +4188,7 @@ pub fn self_check_bundle(
                     )?;
                 }
             }
-            let first_stubs = &decoded_cards[0].policy_id_stubs;
-            for (i, c) in decoded_cards.iter().enumerate().skip(1) {
-                if &c.policy_id_stubs != first_stubs {
-                    return Err(ToolkitError::BundleMismatch {
-                        card: format!("self-check[stub_linkage[{}]]", i),
-                        message: "policy_id_stubs differ across cosigner cards".into(),
-                    });
-                }
-            }
-            if !first_stubs.iter().any(|s| *s == expected_stub) {
-                return Err(ToolkitError::BundleMismatch {
-                    card: "self-check[stub_linkage]".into(),
-                    message: "mk1 policy_id_stubs do not include descriptor's stub".into(),
-                });
-            }
+            check_card_ties(&desc, args, &decoded_cards, typed_to_wire)?;
         }
     }
 
@@ -4180,6 +4256,41 @@ pub fn self_check_bundle(
     }
 
     Ok(())
+}
+
+/// `--self-check`: every key card names what was asked for, the wallet of this
+/// bundle or, under `--untied`, none. The tie is worked out again from what will
+/// be engraved: the md1's policy with the keys of the cards in their places.
+fn check_card_ties(
+    md1: &md_codec::Descriptor,
+    args: &BundleArgs,
+    cards: &[mk_codec::KeyCard],
+    typed_to_wire: &[usize],
+) -> Result<(), ToolkitError> {
+    let mut keyed = md1.clone();
+    let mut keys: Vec<(u8, [u8; 65])> = cards
+        .iter()
+        .zip(typed_to_wire)
+        .map(|(c, wire)| (*wire as u8, crate::synthesize::xpub_to_65(&c.xpub)))
+        .collect();
+    keys.sort_unstable_by_key(|(wire, _)| *wire);
+    keyed.tlv.pubkeys = Some(keys);
+    let want = args.card_tie().of(&keyed)?;
+    let or_none = |ties: &[crate::wallet_tie::Tie]| match crate::wallet_tie::hex_list(ties) {
+        s if s.is_empty() => "none".to_string(),
+        s => s,
+    };
+    match cards.iter().position(|c| c.wallet_ties != want) {
+        None => Ok(()),
+        Some(i) => Err(ToolkitError::BundleMismatch {
+            card: format!("self-check[wallet_tie[{i}]]"),
+            message: format!(
+                "wallet tie on the key card: {}; asked for: {}",
+                or_none(&cards[i].wallet_ties),
+                or_none(&want)
+            ),
+        }),
+    }
 }
 
 /// Audit M1 — assert the decoded mk1 card at `slot` carries EXACTLY the
@@ -4346,6 +4457,7 @@ mod self_check_ms1_tests {
             threshold: None,
             slot: vec![],
             md1_form: crate::synthesize::Md1Form::Policy,
+            untied: false,
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
@@ -4397,6 +4509,7 @@ mod self_check_ms1_tests {
             false,
             bip39::Language::English,
             Md1Form::Policy,
+            crate::wallet_tie::CardTie::Wallet,
         )
         .unwrap()
     }
@@ -4542,6 +4655,7 @@ mod self_check_mk1_xpub_binding_tests {
             threshold: None,
             slot: vec![],
             md1_form: crate::synthesize::Md1Form::Policy,
+            untied: false,
             import_json: None,
             import_json_index: None,
             accept_coin_type_mismatch: false,
@@ -4608,10 +4722,9 @@ mod self_check_mk1_xpub_binding_tests {
     /// Re-encode the mk1 card-set `chunks` with its xpub swapped for a
     /// FOREIGN one (derived from an unrelated seed at the card's own
     /// origin_path, so depth/child_number stay consistent with the
-    /// origin-path round-trip invariant) keeping the SAME chunk_set_id
-    /// (`derive_mk1_chunk_set_id_for_slot(stub, slot)` — what synthesis
-    /// used), so the mutation is isolated to the xpub bytes.
-    fn reencode_with_foreign_xpub(chunks: &[String], slot: u32) -> Vec<String> {
+    /// origin-path round-trip invariant) keeping its
+    /// ties, so that only the xpub differs.
+    fn reencode_with_foreign_xpub(chunks: &[String]) -> Vec<String> {
         let strs: Vec<&str> = chunks.iter().map(|s| s.as_str()).collect();
         let card = mk_codec::decode(&strs).unwrap();
         let secp = Secp256k1::new();
@@ -4625,15 +4738,13 @@ mod self_check_mk1_xpub_binding_tests {
             crate::synthesize::xpub_to_65(&card.xpub),
             "fixture bug: foreign xpub must differ from the card's"
         );
-        let csi =
-            crate::synthesize::derive_mk1_chunk_set_id_for_slot(&card.policy_id_stubs[0], slot);
         let mutated = mk_codec::KeyCard::new(
-            card.policy_id_stubs.clone(),
+            card.wallet_ties.clone(),
             card.origin_fingerprint,
             card.origin_path.clone(),
             foreign,
         );
-        mk_codec::encode_with_chunk_set_id(&mutated, csi).unwrap()
+        mk_codec::encode(&mutated).unwrap()
     }
 
     /// Assert the self-check failure is the xpub-binding one (right-reason
@@ -4669,7 +4780,7 @@ mod self_check_mk1_xpub_binding_tests {
         let MkField::Single(ref chunks) = bad.mk1 else {
             panic!("single-sig fixture must emit MkField::Single");
         };
-        bad.mk1 = MkField::Single(reencode_with_foreign_xpub(chunks, 0));
+        bad.mk1 = MkField::Single(reencode_with_foreign_xpub(chunks));
         assert_binding_failure(
             self_check_bundle(&bad, &args, &expected, &identity(expected.len())),
             "mk1_xpub_binding",
@@ -4692,7 +4803,7 @@ mod self_check_mk1_xpub_binding_tests {
         let MkField::Multi(ref mut per_cosigner) = bad.mk1 else {
             panic!("multisig fixture must emit MkField::Multi");
         };
-        per_cosigner[1] = reencode_with_foreign_xpub(&per_cosigner[1], 1);
+        per_cosigner[1] = reencode_with_foreign_xpub(&per_cosigner[1]);
         assert_binding_failure(
             self_check_bundle(&bad, &args, &expected, &identity(expected.len())),
             "mk1_xpub_binding[1]",

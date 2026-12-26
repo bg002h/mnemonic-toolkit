@@ -29,8 +29,16 @@ fn info_line(variant: &str) -> String {
             "info_line: unknown variant {variant:?} (must be one of: ypub, Ypub, zpub, Zpub, upub, Upub, vpub, Vpub)"
         ),
     };
+    // The flag takes the mainnet spelling only.
+    let flag = match variant {
+        "upub" => "ypub",
+        "Upub" => "Ypub",
+        "vpub" => "zpub",
+        "Vpub" => "Zpub",
+        mainnet => mainnet,
+    };
     format!(
-        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {variant} if you need the SLIP-0132 form.\n"
+        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {flag} if you need the SLIP-0132 form.\n"
     )
 }
 
@@ -156,8 +164,8 @@ fn bundle_descriptor_watch_only_neutral_xpub_no_info_line() {
 // was captured from the toolkit before that change (same command line); an
 // EXISTING card of that kind must keep decoding to `m/0/0/0'`.
 const PRE_TK1_NO_ORIGIN_MK1: &[&str] = &[
-    "mk1qpnd2wpqqsqek48ppe2rd4eylcpsqqyqszqgqzqy3zepuyn75rnfygq30386qvqp2sm6kx2hx273m5ks7rc87nw24agn26jq0kdv4muhxrtq",
-    "mk1qpnd2wpppvjmck3usgpee0m2ps4qcw3gwypsrquk7ynq9mrlv4rukdudjs0jcf36gujj9d0kzcuvw4dygx0wqa099j",
+    "mk1ppwqn5pqpcqk5vhpj92rd4eylcpsqqyqszqgqzqy3zepuyn75rnfygq30386qvqp2sm6kx2hx273m5ks7rc87nw24agn2hvws7euenkreykp",
+    "mk1ppwqn5pppvjmck3usgpee0m2ps4qcw3gwypsrquk7ynq9mrlv4rukdudjs0jcf36gujj9dtsyazhul2adwzdkrw5zy",
 ];
 
 fn inspect_mk1(mk1: &[String]) -> String {

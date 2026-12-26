@@ -93,7 +93,7 @@ fn refusal_xpub_to_mk1_distinct_message() {
         .code(2);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.ends_with(        "error: --to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.\n"),
+        stderr.ends_with("error: --to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with mnemonic bundle\n"),
         "stderr must end with byte-exact SPEC error text; got {:?}",
         stderr,
     )

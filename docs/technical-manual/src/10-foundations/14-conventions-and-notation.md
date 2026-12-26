@@ -40,7 +40,7 @@ When you add a new index marker:
 
 1. Pick a `TERM` consistent with the rest of the manual's index. Lowercase common nouns (`miniscript`, `wire format`); preserve case for proper-noun identifiers (`BIP-32`, `OperatorContextViolation`).
 2. Place the `\index{}` after the term's first definitional use, on the same line. Not inside a fenced code block.
-3. Add a row to `62-index-table.md`. Each row is a pipe-delimited Markdown table line: the term backtick-wrapped, then a link to the section of first definitional use, e.g. `` `policy_id_stub` `` in column 1 and `[Bundle anatomy](#bundle-anatomy)` in column 2.
+3. Add a row to `62-index-table.md`. Each row is a pipe-delimited Markdown table line: the term backtick-wrapped, then a link to the section of first definitional use, e.g. `` `wallet_tie` `` in column 1 and `[Bundle anatomy](#bundle-anatomy)` in column 2.
 
 Pandoc's slug rules apply: section anchors are lowercase, with non-alphanumerics dropped and runs of whitespace collapsed to a single hyphen. So `# Conventions and Notation` slugs to `#conventions-and-notation`.
 
@@ -72,7 +72,7 @@ A handful of project-specific shorthands appear throughout:
 - **`<0;1>/*`**\index{BIP-389 multipath} — BIP-389 multipath; chain 0 for receive, chain 1 for change; `*` is the wildcard non-hardened address index.
 - **`kiw`**\index{kiw} — *key index width*, the bit width of an `@N` placeholder index field in md1 wire format. `kiw = ⌈log₂(n)⌉` where `n` is the policy's placeholder count.
 - **`HRP`**\index{HRP} — human-readable prefix (`md`, `mk`, or `ms`), inseparable from the BCH polynomial computation per §I.3.
-- **`policy_id_stub`** — 4-byte stub of the canonical wallet-policy preimage hash; carried on each mk1 card, recomputable from md1. Defined fully in §IV.2.
+- **wallet tie** (`wallet_ties` on the card) — 4 bytes that name a wallet by its first scripts and its keys; carried on each mk1 card that names a wallet, computable from an md1 with keys. Defined in §II.2.
 
 ## Code-block conventions
 

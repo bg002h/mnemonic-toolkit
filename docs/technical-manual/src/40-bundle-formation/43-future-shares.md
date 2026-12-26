@@ -52,7 +52,7 @@ The four invariants compose: a v0.2 reader holding a mixture of v0.1 single-stri
 
 ## mk1 v0.2-shares outlook
 
-\index{mk1 chunked-card grouping}mk1 already engraves N records (one per cosigner) per bundle — that is a different kind of "many cards per logical wallet" than K-of-N shares, but it shares structural plumbing. The chunked-card framing (`mnemonic-key/crates/mk-codec/`) groups card chunks by a 20-bit `chunk_set_id` derived from the wallet's policy stub. v0.2 share-aware mk1 would extend this with:
+\index{mk1 chunked-card grouping}mk1 already engraves N records (one per cosigner) per bundle — that is a different kind of "many cards per logical wallet" than K-of-N shares, but it shares structural plumbing. The chunked-card framing (`mnemonic-key/crates/mk-codec/`) groups card chunks by a 20-bit `chunk_set_id` made from the card's content. v0.2 share-aware mk1 would extend this with:
 
 - A **threshold field** in the chunked-header (currently `compact-73` and other modes carry no threshold metadata).
 - A **share-index** field per chunk-set-id (currently unset; v0.1 implicitly treats every cosigner's mk1 set as the *same* logical record across multiple physical chunks).
@@ -84,7 +84,7 @@ When ms-codec v0.2 lands, the toolkit's bundle subcommand will gain (provisional
 - A `--share-index <ix>` filter on `verify-bundle` to verify a specific share against the bundle's expected single-secret reconstruction (interpolating from the other K-1 supplied shares).
 - An anti-collision check at bundle creation: the toolkit refuses to assign the same `id` to two different secret-bearing slots (a multi-source multisig where two cosigners' ms1 cards collide on `id` would create a recovery hazard if both sets were later supplied to a v0.2 reader).
 
-The `chunk_set_id` cross-card binding from §IV.2 continues to police "are these cards from the same bundle" at the prefix level, orthogonally to ms1's BIP-93 `id`-based share grouping (which polices "are these ms1 cards from the same secret share-set").
+The wallet tie on the key cards (§IV.2) continues to police "are these cards of one wallet", orthogonally to ms1's BIP-93 `id`-based share grouping (which polices "are these ms1 cards from the same secret share-set").
 
 ## Source pointers
 
@@ -93,4 +93,4 @@ The `chunk_set_id` cross-card binding from §IV.2 continues to police "are these
 - `mnemonic-secret/crates/ms-codec/src/envelope.rs` — `Error::ReservedPrefixViolation` enforcement of invariant 1 (reserved-prefix byte locked at `0x00`).
 - `mnemonic-toolkit/design/SPEC_mnemonic_toolkit_v0_5.md:290` — toolkit SPEC §8 deferral entry noting that K-of-N share encoding is gated on ms-codec v0.2.
 - BIP-93 §"Specification" — codex32 threshold/share-index field semantics, share-set `id` semantics, share-index `s` reserved value.
-- §IV.2 §"Invariant 1" — the bundle-level `chunk_set_id` binding that polices cross-format card co-membership, orthogonal to ms1's BIP-93 `id` share-set grouping.
+- §IV.2 §"Invariant 1" — the wallet tie on the key cards, orthogonal to ms1's BIP-93 `id` share-set grouping.

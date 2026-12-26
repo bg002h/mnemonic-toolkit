@@ -169,7 +169,8 @@ fn own_fingerprint_as_origin_is_refused() {
 /// Cards that already carry the mistake are not called ok.
 #[test]
 fn verify_bundle_does_not_pass_an_own_fingerprint_origin() {
-    // Made by the released 0.113.1 with `--slot @0.fingerprint=e99b8628`.
+    // Made by the released 0.113.1 with `--slot @0.fingerprint=e99b8628`; the
+    // key card made again in the form that names its wallet by its tie.
     let cards = include_str!("fixtures/own_fingerprint_origin_0.113.1.txt");
     let fp = format!("@0.fingerprint={OWN_FP}");
     let xpub = format!("@0.xpub={ACCOUNT}");

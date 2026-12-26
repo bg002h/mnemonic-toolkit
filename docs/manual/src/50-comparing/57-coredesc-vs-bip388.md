@@ -117,5 +117,5 @@ BIP-388's separation of template-from-keys was the structural
 choice that made the m-format possible: each mk1 carries its
 cosigner's xpub independently, and the shared md1 carries the
 template. Reconstructing a flat Bitcoin Core descriptor requires
-mk1 + md1 simultaneously — exactly the cross-binding the
-`policy_id_stub` enforces.
+mk1 + md1 simultaneously; the tie on each mk1 names the wallet that
+the two must make together.

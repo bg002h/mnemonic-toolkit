@@ -274,7 +274,7 @@ The companion path-dictionary mirror invariant with mk1 (formalised in v0.9 of m
 - §I.3 covers the BCH plumbing (the encoding-layer outer wrapper).
 - §III.1 covers descriptor → miniscript → address (how a decoded bytecode tree becomes a derived Bitcoin address).
 - §III.2 covers the v0.32 shape-coverage extension via `to_miniscript_descriptor`.
-- §IV.2 covers the cross-card invariants (`policy_id_stub`, `chunk_set_id`, multiset xpub-match).
+- §IV.2 covers the cross-card invariants (the wallet tie, multiset xpub-match).
 - §V.1 covers the `md-codec` Rust API surface.
 
 The reference implementation:

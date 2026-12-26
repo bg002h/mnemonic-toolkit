@@ -44,9 +44,9 @@ const VALID_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 /// The canonical "abandon × 11 about" bip84 mk1 card: chunk 0 (long code,
 /// 108-char data-part, xpub-bearing) + chunk 1 (regular code, 77-char
 /// data-part). Together a VALID 2-chunk card (verified via `mk_codec::decode`).
-const VALID_MK1_LONG: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+const VALID_MK1_LONG: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
 const VALID_MK1_REG: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
 /// Real 3-chunk bip84 md1 card (reassembles via `md_codec::chunk::reassemble`).
 const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";

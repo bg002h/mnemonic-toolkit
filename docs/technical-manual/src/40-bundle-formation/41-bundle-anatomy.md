@@ -115,7 +115,7 @@ The `MultisigInfo`\index{MultisigInfo} block at `format.rs::MultisigInfo` is the
 
 ## The engraving card
 
-\index{engraving card}The engraving card is a stderr-only emission designed for physical alignment when stamping plates. Its shape is fixed (SPEC §5.5) and produced by `engraving_card_unified` at `format.rs::engraving_card_unified` from a `BundleInputForCard` (`format.rs::BundleInputForCard`). The card is **not** machine-readable; verify-bundle does not consume it. It is the human's index card to the physical bundle, identifying each plate by its `chunk_set_id` (4 hex chars for md1, 5 hex chars for mk1/ms1 — see the chunk_set_id paragraph below for the formatting asymmetry).
+\index{engraving card}The engraving card is a stderr-only emission designed for physical alignment when stamping plates. Its shape is fixed (SPEC §5.5) and produced by `engraving_card_unified` at `format.rs::engraving_card_unified` from a `BundleInputForCard` (`format.rs::BundleInputForCard`). The card is **not** machine-readable; verify-bundle does not consume it. It is the human's index card to the physical bundle, identifying each plate by a short id (4 hex chars for md1, 5 hex chars for mk1/ms1 — see below).
 
 Anatomy of a multisig card (sections in the order they emit):
 
@@ -123,11 +123,12 @@ Anatomy of a multisig card (sections in the order they emit):
 # === Wallet bundle: wsh-sortedmulti, mainnet ===     ← header line
 # Threshold: 2 of 3                                   ← plain k-of-n only
 # Cosigners:                                          ← multisig only
-#   @0: ms1:1c017,mk1:1c017 (73c5da0a @ 48'/0'/0'/2')
+#   @0: ms1:0b359,mk1:0b359 (73c5da0a @ 48'/0'/0'/2')
 #   @1: ms1:abcd1,mk1:abcd1 (deadbeef @ 48'/0'/0'/2')
 #   @2: (no ms1; watch-only),mk1:cafe2 (1234abcd @ 48'/0'/0'/2')
 # Template: wsh-sortedmulti                           ← OR `# Descriptor: ...` in descriptor mode
-# md1: 1c01                                           ← md1 chunk_set_id
+# md1: 1c01                                           ← first 2 bytes of the policy id
+# wallet tie: 24ce9718                                ← the wallet that the key cards name
 # Recovery: any 2 of 3 signing keys + md1 (template card).
 # Language: english                                   ← if not BIP-39 default
 # Passphrase: USED — not engraved on any card; record separately.
@@ -137,7 +138,7 @@ A general policy (a multisig descriptor that is not plain k-of-n, SPEC §5.5) pr
 
 The single-sig card collapses the cosigners block to up to four lines (`ms1`, `mk1`, `fingerprint`, `origin path`; `format.rs::engraving_card_unified`). The `fingerprint` line is suppressed under `--privacy-preserving` and the `origin path` line is suppressed when the slot carries no path; both fields are guarded by `if let Some(...)` at `format.rs::engraving_card_unified`. A taproot-multisig template (`tr-multi-a` / `tr-sortedmulti-a`) appends a hardware-wallet caveat block (`format.rs::engraving_card_unified`) flagging that signing-side support is nascent at v0.4.
 
-The `chunk_set_id`\index{chunk\_set\_id} short-hashes printed inline (the **engraved** card identifiers) are the **bundle-level binding key**. The md1 engraved identifier is the first 2 bytes of the wallet `policy_id` rendered as 4 hex chars (`bundle.rs::build_unified_card`); the ms1/mk1 engraved identifier is the 20-bit value `derive_mk1_chunk_set_id` packs from the first 4 bytes of the same `policy_id` (`synthesize.rs::derive_mk1_chunk_set_id`), rendered as 5 hex chars. Both derive from the *same* policy_id, so the leading 15 bits agree across all the cards of one bundle (all 16, that is the first four hex chars, for single-sig and for multisig slots 0..15; a multisig slot 16..31 flips the lowest bit of the fourth hex char, see §IV.2) — that shared prefix is the visible cross-card binding. (The md1 *wire* `chunk_set_id` carried in the chunked-string headers is a separate, `Md1EncodingId`-derived value — see §IV.2.) A separate helper `chunk_set_id_extract` (`format.rs::chunk_set_id_extract`) recovers an mk1 chunked-string's `chunk_set_id` from the wire string itself; verify-bundle uses that to group cosigner cards in multisig. Their cross-format meaning is the subject of §IV.2.
+The short ids printed inline (the **engraved** card identifiers) tell the plates of a bundle apart. The md1 engraved identifier is the first 2 bytes of the wallet `policy_id` rendered as 4 hex chars (`bundle.rs::build_unified_card`). The mk1 engraved identifier is the key card's `chunk_set_id`\index{chunk\_set\_id}, the first 20 bits of SHA-256 of the card's content, rendered as 5 hex chars: the id that `mk inspect` prints for the plate. The ms1 of a slot is printed with the id of the slot's key card. The ids of one bundle have nothing in common; what binds the key cards to the wallet is the tie on the `# wallet tie:` line (§IV.2). (The md1 *wire* `chunk_set_id` carried in the chunked-string headers is a separate, `Md1EncodingId`-derived value.) A separate helper `chunk_set_id_extract` (`format.rs::chunk_set_id_extract`) recovers an mk1 chunked-string's `chunk_set_id` from the wire string itself; verify-bundle uses that to group cosigner cards in multisig.
 
 \index{descriptor truncation}Descriptor mode (toolkit v0.3+) prints the descriptor inline if it is ≤80 chars (`format.rs::engraving_card_unified` `DESCRIPTOR_MAX_INLINE = 80`); longer descriptors render as `<first 60 chars>... [md1: <chunk_set_id>] (<len> chars total)` and rely on the md1 card itself for the full descriptor body.
 
@@ -192,7 +193,7 @@ A canonical BIP-84 single-sig bundle from the public abandon test mnemonic (`aba
 
 Cross-card binding (verifiable from the captured transcripts):
 
-- The engraving-card identifiers print as `# ms1: 1c017 / # mk1: 1c017 / # md1: 1c01`. The two formats use different bit-lengths of the same `policy_id` stub (md1 emits 16 bits = 4 hex; mk1/ms1 emit 20 bits = 5 hex, both via `bundle.rs::build_unified_card`), but the leading 16 bits `1c01` are shared across all three. (For a multisig bundle the shared prefix is the leading 15 bits; see §IV.2.) That common prefix is the bundle-level binding — cards from a different bundle would not all share it.
+- The engraving card ends with `# wallet tie: 24ce9718`, and stderr says `note: the card names wallet 24ce9718`: the key card carries that tie, and `md inspect` prints the same one for the md1. `mnemonic verify-bundle` compares them in the row `mk1_wallet_tie`.
 - `mnemonic verify-bundle` against this triple, with the original `--slot @0.phrase=abandon...about`, produces the `ok` log of eleven rows at `transcripts/mnemonic-verify-bundle-bip84-abandon.cmd`/`.out`.
 
 A reader who later wants to confirm a recovered set of cards belongs together re-runs the same `verify-bundle` invocation; the cross-binding (xpub, fingerprint, origin path, md1 wallet-policy) all surface as named checks, and the `result: ok` last line is the green light for spending.

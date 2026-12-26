@@ -558,7 +558,9 @@ fn refusal_sibling_pivot(from: NodeType, to: NodeType) -> ToolkitError {
 
 fn refusal_xpub_to_mk1() -> ToolkitError {
     ToolkitError::ConvertRefusal(
-        "--to mk1 requires a policy descriptor binding (mk1 cards bind xpubs to specific policies via policy_id_stubs). Use 'mnemonic bundle --slot @0.xpub=... --scheme ...' to emit a complete bundle.".into(),
+        "--to mk1 is not offered: make a key card with mk encode, or all cards of a wallet with \
+         mnemonic bundle"
+            .into(),
     )
 }
 
@@ -1237,6 +1239,19 @@ pub fn run<R: Read, W: Write, E: Write>(
             stderr,
             "warning: --bip38-passphrase ignored on this edge (no BIP-38 source/target)",
         );
+    }
+
+    // Before the network rule, whose advice for this key ends in a refusal too.
+    if primary.node == NodeType::Wif
+        && targets.contains(&NodeType::Bip38)
+        && PrivateKey::from_wif(&primary_value)
+            .is_ok_and(|k| k.network == bitcoin::NetworkKind::Test)
+    {
+        return Err(ToolkitError::BadInput(
+            "--from wif: this is a test-network key, and BIP-38 has no form for a test-network \
+             key. Nothing was written."
+                .into(),
+        ));
     }
 
     // 7.b) The network rule (Spec B unit 8a, R8a.3-R8a.5, R8a.13-R8a.17,
@@ -2006,6 +2021,7 @@ fn compute_outputs(
                         let path_str = args.path.as_deref().ok_or_else(refusal_address_no_path)?;
                         let path = parse_literal_path(path_str)?;
                         let script_type = resolve_script_type(args)?;
+                        crate::key_claims::check_address_type(input_variant, script_type.as_str())?;
                         let child = xpub
                             .derive_pub(&secp, &path)
                             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
@@ -2277,8 +2293,13 @@ fn map_bip38_error(e: bip38::Error) -> ToolkitError {
 /// `Empty`, `UnknownWord`, and `InvalidVersion` all surface as a single
 /// invalid-format refusal — the user-facing distinction is "this isn't an
 /// Electrum native seed."
-fn map_electrum_error(_e: electrum::ElectrumError) -> ToolkitError {
-    refusal_electrum_invalid_format()
+fn map_electrum_error(e: electrum::ElectrumError) -> ToolkitError {
+    match e {
+        electrum::ElectrumError::OldSeed(also) => {
+            ToolkitError::ConvertRefusal(electrum::old_seed_refusal(also))
+        }
+        _ => refusal_electrum_invalid_format(),
+    }
 }
 
 /// R2 (review I6): the setting checks `compute_outputs` makes per target,

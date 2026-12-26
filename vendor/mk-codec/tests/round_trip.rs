@@ -34,7 +34,7 @@ fn synthetic_xpub(path: &DerivationPath) -> Xpub {
 }
 
 #[test]
-fn round_trip_single_xpub_one_policy_id_stub() {
+fn round_trip_single_xpub_one_wallet_tie() {
     // BIP 48 multisig at index 2' (segwit-v0) — the recommended path
     // for the typical mk1 use case (foreign xpub for multisig recovery).
     let path = DerivationPath::from_str("48'/0'/0'/2'").unwrap();

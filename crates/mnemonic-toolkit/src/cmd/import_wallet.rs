@@ -67,7 +67,8 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, unified_diff,
+        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, shown_text,
+        unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -1593,6 +1594,24 @@ descriptor|electrum|jade|sparrow|specter>"
         p.threshold = crate::cmd::bundle::plain_multisig_threshold(&p.descriptor.tree);
     }
 
+    // The envelope holds a card set. Before the advisories, as in `bundle`.
+    if args.json {
+        let hard =
+            |p: &&ParsedImport| crate::synthesize::refuse_hardened_step(&p.descriptor).is_err();
+        match parsed.iter().filter(hard).count() {
+            0 => {}
+            n if n == parsed.len() => {
+                crate::synthesize::refuse_hardened_step(&parsed[0].descriptor)?
+            }
+            _ => {
+                return Err(ToolkitError::BadInput(format!(
+                    "{}. The file has other wallets: --select-descriptor takes one of them alone",
+                    crate::synthesize::NO_CARDS_HARDENED_STEP
+                )));
+            }
+        }
+    }
+
     // Non-blocking consensus-masked older() advisory (SPEC_older_timelock_advisory,
     // Task 4 / Adapter A). After the descriptor selection is finalized, before
     // stdout emit. `p.descriptor: md_codec::Descriptor`; tree-walk per parsed import.
@@ -2954,7 +2973,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 out.push(Round1Verification {
                     index: i,
                     signer_pubkey: pk_hex,
-                    description: record.description.clone(),
+                    description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
                     status: Round1VerificationStatus::Verified,
                 });
@@ -2986,7 +3005,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 out.push(Round1Verification {
                     index: i,
                     signer_pubkey: pk_for_err,
-                    description: record.description.clone(),
+                    description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
                     status: Round1VerificationStatus::Failed { reason },
                 });

@@ -110,12 +110,11 @@ pub enum Error {
     CrossChunkHashMismatch,
 
     // ── Bytecode-layer errors (after string-layer reassembly) ────────────────
-    /// Bytecode-header version != 0 in v0.1.
-    #[error("mk1 version {0} is not one this release reads (it reads 0)")]
+    /// The version is not [`crate::WIRE_VERSION`].
+    #[error("mk1 version {0} is not one this release reads (it reads 1)")]
     UnsupportedVersion(u8),
 
-    /// A reserved bit in the bytecode header was set (bits 0, 1, 3 in v0.1;
-    /// bit 2 is the fingerprint flag and is allowed).
+    /// The reserved bit of the bytecode header (bit 0) was set.
     #[error("mk1: reserved bits are not 0")]
     ReservedBitsSet,
 
@@ -128,9 +127,19 @@ pub enum Error {
         inner: u8,
     },
 
-    /// `policy_id_stub_count == 0`. The spec requires ≥ 1.
-    #[error("policy_id_stub_count must be >= 1")]
-    InvalidPolicyIdStubCount,
+    /// The tie flag is set and the count of ties is 0.
+    #[error("mk1: the card says that it names a wallet, and names none")]
+    WalletTieCountZero,
+
+    /// The wallet ties on the card are not strictly ascending: out of order, or
+    /// one stands twice.
+    #[error("mk1: the wallets on the card are not in order")]
+    WalletTiesNotAscending,
+
+    /// Encoder-side: the card names more different wallets than the count byte
+    /// can hold.
+    #[error("mk1: a card can name at most 255 wallets, not {0}")]
+    TooManyWalletTies(usize),
 
     /// Origin-path indicator byte is outside the standard table or in the
     /// reserved range. (Per SPEC §3.5 the reserved indicators are 0x00,
@@ -285,8 +294,8 @@ mod tests {
                 "invalid xpub public key: malformed compressed point",
             ),
             (
-                Error::UnsupportedVersion(1),
-                "mk1 version 1 is not one this release reads (it reads 0)",
+                Error::UnsupportedVersion(0),
+                "mk1 version 0 is not one this release reads (it reads 1)",
             ),
             (
                 Error::InvalidPathIndicator(0x16),
@@ -373,8 +382,12 @@ mod tests {
             "malformed payload padding (5-bit symbols don't byte-align)",
         );
         assert_eq!(
-            format!("{}", Error::InvalidPolicyIdStubCount),
-            "policy_id_stub_count must be >= 1",
+            format!("{}", Error::WalletTieCountZero),
+            "mk1: the card says that it names a wallet, and names none",
+        );
+        assert_eq!(
+            format!("{}", Error::WalletTiesNotAscending),
+            "mk1: the wallets on the card are not in order",
         );
         assert_eq!(
             format!("{}", Error::UnexpectedEnd),

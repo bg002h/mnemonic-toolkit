@@ -64,7 +64,7 @@ fn strings(v: &Value) -> Vec<String> {
 }
 
 /// A 2-of-N template bundle of the (test words, path) holders.
-fn bundle(network: &str, holders: &[(&str, &str)]) -> Cards {
+fn bundle(network: &str, holders: &[(&str, &str)], more: &[&str]) -> Cards {
     let mut args = s(&[
         "bundle",
         "--network",
@@ -80,6 +80,7 @@ fn bundle(network: &str, holders: &[(&str, &str)]) -> Cards {
         "--no-engraving-card",
         "--json",
     ]);
+    args.extend(s(more));
     for (i, (phrase, path)) in holders.iter().enumerate() {
         let mut convert = s(&["convert", "--network", network, "--from"]);
         convert.push(format!("phrase={phrase}"));
@@ -106,10 +107,11 @@ fn bundle(network: &str, holders: &[(&str, &str)]) -> Cards {
 const P0: &str = "m/48'/0'/0'/2'";
 const P87: &str = "m/87'/0'/0'";
 
-/// The key card of one test-word holder at one path.
+/// The key card of one test-word holder at one path. It names no wallet: the
+/// tests put it into several.
 fn key_card(phrase: &str, path: &str) -> Vec<String> {
     let other = if phrase == ZOO { LEGAL } else { ZOO };
-    bundle("mainnet", &[(phrase, path), (other, P0)]).mk1[0].clone()
+    bundle("mainnet", &[(phrase, path), (other, P0)], &["--untied"]).mk1[0].clone()
 }
 
 fn cosigner(card: &[String], at: &str) -> Vec<String> {
@@ -310,7 +312,7 @@ fn slot_seed() -> Vec<String> {
 
 #[test]
 fn verify_bundle_reads_or_refuses_every_flag_of_a_multisig_template() {
-    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)]);
+    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)], &[]);
     let mut base = from_seed();
     base.extend(cosigner(&cards.mk1[1], ""));
     base.extend(s(&["--search-address", ADDR_D]));
@@ -463,7 +465,7 @@ fn declared_coin_types_are_checked_by_restore_and_verify_bundle() {
     };
     let multi = |network: &str, coin: u32| {
         let path = format!("m/48'/{coin}'/0'/2'");
-        bundle(network, &[(ABANDON, &path), (LEGAL, &path)]).mk1
+        bundle(network, &[(ABANDON, &path), (LEGAL, &path)], &[]).mk1
     };
     for (card, network, mk1, seed) in [
         // 84'/1'/0' and 48'/1'/0'/2' under mainnet.
@@ -542,7 +544,7 @@ fn verify_bundle_checks_every_ms1_card_of_a_single_sig_template() {
 
 #[test]
 fn verification_names_the_missing_master_reference() {
-    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)]);
+    let cards = bundle("mainnet", &[(ABANDON, P0), (LEGAL, P0)], &[]);
     let refs: Vec<&str> = cards.mk1[1].iter().map(String::as_str).collect();
     let key = mk_codec::decode(&refs).unwrap().xpub;
     let mut base = from_seed();

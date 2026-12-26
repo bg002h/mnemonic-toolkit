@@ -224,7 +224,10 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Resolve the account xpub + effective network (+ the JSON `account` field).
     let (account_xpub, network, account_field): (Xpub, CliNetwork, Option<u32>) = match from.node {
         NodeType::Xpub => {
-            let xpub = Xpub::from_str(&from_value)
+            // A SLIP-0132 spelling (zpub, ...) is the same key; its prefix names a script.
+            let (neutral, variant) = crate::slip0132::normalize_xpub_prefix(&from_value)
+                .unwrap_or_else(|_| (from_value.to_string(), None));
+            let xpub = Xpub::from_str(&neutral)
                 .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
             // The network rule (Spec B R8b.1, R8b.2): the run is `--network`
             // or mainnet (D1); an xpub of the other class is refused (TX-H1).
@@ -241,6 +244,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 crate::network_rule::Thing::Key,
             );
             crate::network_rule::enforce(&input, stderr)?;
+            crate::key_claims::check_address_type(variant, args.address_type.as_str())?;
             (xpub, args.network.unwrap_or(CliNetwork::Mainnet), None)
         }
         NodeType::Phrase | NodeType::Entropy | NodeType::Seedqr => {
@@ -290,8 +294,9 @@ pub fn run<R: Read, W: Write, E: Write>(
                 ));
             }
             let network = args.network.unwrap_or(CliNetwork::Mainnet);
-            let version = crate::electrum::validate_seed_version(&from_value).map_err(|_| {
-                bad("--from electrum-phrase= is not a valid Electrum native seed (unknown word or unrecognized seed version)")
+            let version = crate::electrum::validate_seed_version(&from_value).map_err(|e| match e {
+                crate::electrum::ElectrumError::OldSeed(also) => bad(crate::electrum::old_seed_refusal(also)),
+                _ => bad("--from electrum-phrase= is not a valid Electrum native seed (unknown word or unrecognized seed version)"),
             })?;
             if version.is_2fa() {
                 return Err(bad(format!(

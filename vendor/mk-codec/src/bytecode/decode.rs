@@ -8,7 +8,7 @@ use bitcoin::bip32::Fingerprint;
 use crate::bytecode::header::BytecodeHeader;
 use crate::bytecode::path::decode_path;
 use crate::bytecode::xpub_compact::{decode_xpub_compact, reconstruct_xpub};
-use crate::consts::{ORIGIN_FINGERPRINT_BYTES, POLICY_ID_STUB_BYTES};
+use crate::consts::{ORIGIN_FINGERPRINT_BYTES, WALLET_TIE_BYTES};
 use crate::error::{Error, Result};
 use crate::key_card::KeyCard;
 
@@ -22,14 +22,19 @@ pub fn decode_bytecode(bytes: &[u8]) -> Result<KeyCard> {
     let header_byte = read_u8(&mut cursor)?;
     let header = BytecodeHeader::parse(header_byte)?;
 
-    let stub_count = read_u8(&mut cursor)?;
-    if stub_count == 0 {
-        return Err(Error::InvalidPolicyIdStubCount);
-    }
-    let mut policy_id_stubs: Vec<[u8; 4]> = Vec::with_capacity(stub_count as usize);
-    for _ in 0..stub_count {
-        let stub: [u8; POLICY_ID_STUB_BYTES] = read_array(&mut cursor)?;
-        policy_id_stubs.push(stub);
+    // The flag alone decides whether the card names a wallet.
+    let mut wallet_ties: Vec<[u8; WALLET_TIE_BYTES]> = Vec::new();
+    if header.tie_flag {
+        let count = read_u8(&mut cursor)?;
+        if count == 0 {
+            return Err(Error::WalletTieCountZero);
+        }
+        for _ in 0..count {
+            wallet_ties.push(read_array(&mut cursor)?);
+        }
+        if wallet_ties.windows(2).any(|w| w[0] >= w[1]) {
+            return Err(Error::WalletTiesNotAscending);
+        }
     }
 
     let origin_fingerprint = if header.fingerprint_flag {
@@ -48,7 +53,7 @@ pub fn decode_bytecode(bytes: &[u8]) -> Result<KeyCard> {
     }
 
     Ok(KeyCard {
-        policy_id_stubs,
+        wallet_ties,
         origin_fingerprint,
         origin_path,
         xpub,
@@ -82,20 +87,20 @@ mod tests {
     use bitcoin::bip32::DerivationPath;
     use std::str::FromStr;
 
-    fn fixture_card_1stub_with_fp() -> KeyCard {
+    fn fixture_card_tied_with_fp() -> KeyCard {
         let path = DerivationPath::from_str("m/48'/0'/0'/2'").unwrap();
         KeyCard {
-            policy_id_stubs: vec![[0xAA; 4]],
+            wallet_ties: vec![[0xAA; 4]],
             origin_fingerprint: Some(Fingerprint::from([0xD3, 0x4D, 0xB3, 0x3F])),
             xpub: synthetic_xpub(&path),
             origin_path: path,
         }
     }
 
-    fn fixture_card_3stubs_no_fp() -> KeyCard {
+    fn fixture_card_3_ties_no_fp() -> KeyCard {
         let path = DerivationPath::from_str("m/48'/0'/0'/2'").unwrap();
         KeyCard {
-            policy_id_stubs: vec![[0xAA; 4], [0xBB; 4], [0xCC; 4]],
+            wallet_ties: vec![[0xAA; 4], [0xBB; 4], [0xCC; 4]],
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path),
             origin_path: path,
@@ -105,7 +110,7 @@ mod tests {
     fn fixture_card_explicit_path() -> KeyCard {
         let path = DerivationPath::from_str("m/9999'/1234'/56'/7'").unwrap();
         KeyCard {
-            policy_id_stubs: vec![[0x11, 0x22, 0x33, 0x44]],
+            wallet_ties: vec![[0x11, 0x22, 0x33, 0x44]],
             origin_fingerprint: Some(Fingerprint::from([0xAB, 0xCD, 0xEF, 0x01])),
             xpub: synthetic_xpub(&path),
             origin_path: path,
@@ -113,16 +118,16 @@ mod tests {
     }
 
     #[test]
-    fn round_trip_1stub_with_fp() {
-        let card = fixture_card_1stub_with_fp();
+    fn round_trip_tied_with_fp() {
+        let card = fixture_card_tied_with_fp();
         let wire = encode_bytecode(&card).unwrap();
         let decoded = decode_bytecode(&wire).unwrap();
         assert_eq!(decoded, card);
     }
 
     #[test]
-    fn round_trip_3stubs_no_fp() {
-        let card = fixture_card_3stubs_no_fp();
+    fn round_trip_3_ties_no_fp() {
+        let card = fixture_card_3_ties_no_fp();
         let wire = encode_bytecode(&card).unwrap();
         let decoded = decode_bytecode(&wire).unwrap();
         assert_eq!(decoded, card);
@@ -138,20 +143,20 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_version() {
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
-        wire[0] = 0x08; // version=1
+        wire[0] = 0x04; // version=0
         assert!(matches!(
             decode_bytecode(&wire),
-            Err(Error::UnsupportedVersion(1)),
+            Err(Error::UnsupportedVersion(0)),
         ));
     }
 
     #[test]
     fn rejects_reserved_bits_set() {
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
-        wire[0] |= 0b0000_0010; // bit 1 = reserved
+        wire[0] |= 0b0000_0001; // bit 0 = reserved
         assert!(matches!(
             decode_bytecode(&wire),
             Err(Error::ReservedBitsSet),
@@ -159,19 +164,41 @@ mod tests {
     }
 
     #[test]
-    fn rejects_zero_stub_count() {
-        let card = fixture_card_1stub_with_fp();
+    fn rejects_zero_tie_count() {
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
-        wire[1] = 0; // stub_count = 0
+        wire[1] = 0; // tie count = 0
         assert!(matches!(
             decode_bytecode(&wire),
-            Err(Error::InvalidPolicyIdStubCount),
+            Err(Error::WalletTieCountZero),
         ));
     }
 
     #[test]
+    fn untied_card_round_trips() {
+        for mut card in [fixture_card_tied_with_fp(), fixture_card_3_ties_no_fp()] {
+            card.wallet_ties.clear();
+            let wire = encode_bytecode(&card).unwrap();
+            assert_eq!(decode_bytecode(&wire).unwrap(), card);
+        }
+    }
+
+    #[test]
+    fn rejects_ties_not_ascending() {
+        let wire = encode_bytecode(&fixture_card_3_ties_no_fp()).unwrap();
+        for (from, to) in [(2, 6), (6, 2), (10, 6)] {
+            let mut bad = wire.clone();
+            bad.copy_within(from..from + 4, to);
+            assert!(matches!(
+                decode_bytecode(&bad),
+                Err(Error::WalletTiesNotAscending),
+            ));
+        }
+    }
+
+    #[test]
     fn rejects_invalid_path_indicator() {
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
         // path indicator is at offset 1+1+4+4 = 10. Use 0x18, the
         // smallest reserved testnet-range indicator (0x18..=0xFD are
@@ -187,7 +214,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_xpub_version() {
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
         // xpub_compact version is at offset 1+1+4+4+1 = 11
         wire[11] = 0xDE;
@@ -202,17 +229,17 @@ mod tests {
 
     #[test]
     fn rejects_trailing_bytes() {
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
         wire.push(0xFF); // extra byte after xpub
         assert!(matches!(decode_bytecode(&wire), Err(Error::TrailingBytes),));
     }
 
     #[test]
-    fn rejects_truncated_mid_stub() {
-        let card = fixture_card_1stub_with_fp();
+    fn rejects_truncated_mid_tie() {
+        let card = fixture_card_tied_with_fp();
         let wire = encode_bytecode(&card).unwrap();
-        let truncated = &wire[..4]; // header + count + 2/4 stub bytes
+        let truncated = &wire[..4]; // header + count + 2/4 tie bytes
         assert!(matches!(
             decode_bytecode(truncated),
             Err(Error::UnexpectedEnd),
@@ -223,12 +250,12 @@ mod tests {
     fn rejects_path_too_deep_at_top_level() {
         // Construct a card with a hand-crafted bytecode where the path
         // is an explicit-path with count = 11 (one over the cap).
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let wire = encode_bytecode(&card).unwrap();
         // path indicator at offset 1+1+4+4 = 10. Replace the std-table
         // indicator + xpub_compact tail with explicit-path +
         // 11 single-byte LEB128 components + xpub_compact.
-        let header_and_pre_path = &wire[..10]; // header + count + stubs + fp
+        let header_and_pre_path = &wire[..10]; // header + count + ties + fp
         let xpub_compact_tail = &wire[11..]; // skip the 1-byte std-table indicator
         let mut new_wire: Vec<u8> = header_and_pre_path.to_vec();
         new_wire.push(0xFE); // explicit-path indicator
@@ -247,7 +274,7 @@ mod tests {
     fn rejects_invalid_path_component_at_top_level() {
         // Construct a card with a hand-crafted bytecode where the
         // explicit-path LEB128 has a 6-byte continuation (overflow).
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let wire = encode_bytecode(&card).unwrap();
         let header_and_pre_path = &wire[..10];
         let xpub_compact_tail = &wire[11..];
@@ -267,7 +294,7 @@ mod tests {
     fn rejects_invalid_xpub_public_key() {
         // Perturb the public_key bytes (offset 40 within xpub_compact)
         // to a value that doesn't parse as a compressed secp256k1 point.
-        let card = fixture_card_1stub_with_fp();
+        let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
         // xpub_compact starts at offset 1+1+4+4+1 = 11; public_key
         // within xpub_compact starts at +40 (= 51).

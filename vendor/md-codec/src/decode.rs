@@ -81,7 +81,7 @@ pub fn decode_payload_with_opts(
     total_bits: usize,
     opts: DecodeOpts,
 ) -> Result<Descriptor, Error> {
-    let mut r = BitReader::with_bit_limit(bytes, total_bits);
+    let mut r = BitReader::checked_limit(bytes, total_bits)?;
 
     let header = Header::read(&mut r)?;
     let path_decl = PathDecl::read(&mut r, header.divergent_paths)?;

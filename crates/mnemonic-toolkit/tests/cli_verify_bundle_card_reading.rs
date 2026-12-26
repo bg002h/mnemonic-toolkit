@@ -159,7 +159,7 @@ fn key_cards_of_another_wallet_fail() {
     assert!(stdout.contains("result: mismatch"), "{stdout}");
     for i in 0..2 {
         assert!(
-            stdout.contains(&format!("mk1_wallet_match[{i}]: fail")),
+            stdout.contains(&format!("mk1_wallet_tie[{i}]: fail")),
             "{stdout}"
         );
     }
@@ -168,19 +168,20 @@ fn key_cards_of_another_wallet_fail() {
     let mut mixed = bundle(SINGLE, &[SEED_A], "policy");
     let refs: Vec<&str> = mixed.mk1[0].iter().map(String::as_str).collect();
     let mut card = mk_codec::decode(&refs).unwrap();
-    card.policy_id_stubs = vec![[0xde, 0xad, 0xbe, 0xef]];
+    card.wallet_ties = vec![[0xde, 0xad, 0xbe, 0xef]];
     mixed.mk1 = vec![mk_codec::encode(&card).unwrap()];
     let (code, stdout, stderr) = run(&verify(SINGLE, &[SEED_A], &mixed));
     assert_eq!(code, 1, "{stdout}\n{stderr}");
-    assert!(stdout.contains("mk1_wallet_match: fail"), "{stdout}");
+    assert!(stdout.contains("mk1_wallet_tie: fail"), "{stdout}");
 }
 
-/// Key cards made with the wallet's template card name the same wallet by its
-/// template: they stay good beside its policy card.
+/// Key cards made with the wallet's template card name the same wallet: they are
+/// the same cards as those of its policy card.
 #[test]
 fn key_cards_of_this_wallets_template_pass() {
     let policy = bundle(MULTI, &[SEED_A, SEED_B], "policy");
     let template = bundle(MULTI, &[SEED_A, SEED_B], "template");
+    assert_eq!(template.mk1, policy.mk1);
     let mixed = Cards {
         ms1: policy.ms1.clone(),
         mk1: template.mk1.clone(),
@@ -209,7 +210,7 @@ fn a_check_that_did_not_run_does_not_say_passed() {
         "mk1_xpub_match",
         "mk1_fingerprint_match",
         "mk1_path_match",
-        "mk1_wallet_match",
+        "mk1_wallet_tie",
     ];
     for name in skipped {
         let row = stdout

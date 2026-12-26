@@ -250,14 +250,19 @@ impl VerifyCheck {
     }
 
     /// The row in the JSON of the template modes, which leaves the compared
-    /// strings out.
+    /// strings out. A wallet tie that was not compared gives its reason in
+    /// `decode_error`, as it does beside an `md1` with keys.
     pub fn short_json(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut row = serde_json::json!({
             "name": self.name,
             "passed": self.answer(),
             "status": self.status(),
             "detail": self.detail,
-        })
+        });
+        if crate::wallet_tie::is_skipped_tie(self) {
+            row["decode_error"] = self.decode_error.as_deref().into();
+        }
+        row
     }
 
     /// `ok`, `fail`, or `not checked` for a check that did not run.
@@ -322,6 +327,8 @@ pub struct BundleInputForCard {
     pub privacy_preserving: bool,
     pub per_slot: Vec<SlotCardBlock>,
     pub md1_chunk_set_id: String,
+    /// The ties on the key cards, as text; `none` for cards that name no wallet.
+    pub wallet_tie: String,
 }
 
 #[derive(Debug, Clone)]
@@ -334,9 +341,9 @@ pub enum TemplateOrDescriptor {
 #[derive(Debug, Clone)]
 pub struct SlotCardBlock {
     pub index: u8,
-    /// 4-hex chunk_set_id derived from policy_id_stub (None for watch-only).
+    /// The set id of this slot's key card, 5 hex characters (None for watch-only).
     pub ms1_card_id: Option<String>,
-    /// 4-hex chunk_set_id for mk1.
+    /// The set id of this slot's key card, 5 hex characters.
     pub mk1_card_id: String,
     /// Master fingerprint (None under privacy_preserving).
     pub fingerprint: Option<String>,
@@ -440,6 +447,7 @@ pub fn engraving_card_unified(input: &BundleInputForCard) -> String {
 
     // 5. md1 reference line.
     s.push_str(&format!("# md1: {}\n", input.md1_chunk_set_id));
+    s.push_str(&format!("# wallet tie: {}\n", input.wallet_tie));
 
     // 6. Recovery hint line (multisig only; FIX-V7 ruling 1).
     if input.n > 1 {
@@ -520,6 +528,7 @@ mod tests {
             privacy_preserving: false,
             per_slot: vec![slot_block(0, true, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# === Wallet bundle: bip84, mainnet ===\n"));
@@ -546,6 +555,7 @@ mod tests {
             privacy_preserving: false,
             per_slot: vec![slot_block(0, false, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# ms1: (omitted; watch-only)\n"));
@@ -569,6 +579,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "9999".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# Threshold: 2 of 3\n"));
@@ -604,6 +615,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "9999".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(!card.contains("# Threshold:"), "{card}");
@@ -630,6 +642,7 @@ mod tests {
                 slot_block(1, false, None, Some("m/48'/0'/0'/2'")),
             ],
             md1_chunk_set_id: "abcd".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("anon @ m/48'/0'/0'/2'"));
@@ -653,6 +666,7 @@ mod tests {
                 .map(|i| slot_block(i, false, Some("ffffffff"), Some("m/48'/0'/0'/2'")))
                 .collect(),
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         // Long descriptor renders truncated with chars-total annotation.
@@ -730,6 +744,7 @@ mod tests {
                 slot_block(2, false, Some("cccccccc"), Some("m/86'/0'/0'")),
             ],
             md1_chunk_set_id: "1234".into(),
+            wallet_tie: "7cb27ebf".into(),
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("HARDWARE WALLET CAVEAT"));

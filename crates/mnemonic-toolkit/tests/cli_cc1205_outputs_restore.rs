@@ -719,8 +719,8 @@ fn cc1205_ms1_tk_share_one_bit_filler_symbols_uniform() {
 /// Public legacy card (mnemonic-key crates/mk-cli/tests/keycard_validation.rs): a depth-0 key
 /// with parent fingerprint 01010101, which mk-codec 0.6.0 `KeyCard::validate` refuses.
 const LEGACY_I8: [&str; 2] = [
-    "mk1qpeffzpqqqqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8u5yagl2mw0p43h3j",
-    "mk1qpeffzppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3jjj9mtsugd0x98xyvntv",
+    "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
+    "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
 ];
 fn flip_at(s: &str, pos: usize) -> String {
     const ALPHABET: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -1020,8 +1020,8 @@ fn cc1205_tk_mk_codec_060_import_wallet_refusal_gives_no_leave_out_branch() {
 #[test]
 fn cc1205_tk_mk_codec_060_verify_bundle_reader_refusal_has_no_remedy() {
     let legacy = [
-        "mk1qpwlvhpqqsqh0kt4qh02m0h0lcqqfz9jrcqqqqqqq8fg50jnelayr8kpytyk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx674v646l83teh6e",
-        "mk1qpwlvhppdqa0rwjhgw7lc7vvlq2wlm4tyu67c5ketm8d228xj2uwxnzw2e55w02fpgyjckqmt8lax7h",
+        "mk1ppcshwpqpcq4y80qfh02m0h0lcqqfz9jrcqqqqqqq8fg50jnelayr8kpytyk3ve9ncttv5rkf92ffktu4cgthlkrcdhsx8eq8csvhd9fqu6e",
+        "mk1ppcshwppdqa0rwjhgw7lc7vvlq2wlm4tyu67c5ketm8d228xj2uwxnzw2e5ugthz4qtx6d5kwe3svzg",
     ];
     let md1 = [
         "md1psstgssqyq802gggqpsq95r02m0h0z4qsqwj3gl98nl6gx0vzgkzukga3amkzuw2",

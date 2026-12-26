@@ -1,6 +1,6 @@
 ---
 title: "m-format constellation -- Command-line Examples"
-subtitle: "mnemonic-toolkit v0.115.0 -- worked examples (Linux), exact verbatim I/O"
+subtitle: "mnemonic-toolkit v0.116.0 -- worked examples (Linux), exact verbatim I/O"
 date: "2026-07-05"
 geometry: margin=1.8cm
 fontsize: 10pt
@@ -17,7 +17,7 @@ monofont: "DejaVu Sans Mono"
 This document shows real, copy-pasteable command lines for the **m-format
 constellation** -- a steel-engravable Bitcoin backup system built around four
 CLIs (`mnemonic`, `md`, `ms`, `mk`). Every command below was executed against
-`mnemonic` **v0.115.0** on Linux and **both the command and its full output are
+`mnemonic` **v0.116.0** on Linux and **both the command and its full output are
 reproduced verbatim** -- no abbreviations, no ellipses, no elided keys or
 addresses. Long lines wrap with a grey hook-arrow continuation marker in the
 left margin.
@@ -104,10 +104,10 @@ $ sh "$REPO/scripts/install.sh" --list
 platform: linux-x86_64-gnu
 COMPONENT       CARGO_PACKAGE        FEATURES       GIT_TAG                              BINARY
 ---------       -------------        --------       -------                              ------
-mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.115.0            mnemonic-0.115.0-x86_64-linux-musl.tar.gz
-md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.27.0   md-0.27.0-linux-amd64.tar.gz
+mnemonic        mnemonic-toolkit     (none)         mnemonic-toolkit-v0.116.0            mnemonic-0.116.0-x86_64-linux-musl.tar.gz
+md              md-cli               cli-compiler   descriptor-mnemonic-md-cli-v0.28.0   md-0.28.0-linux-amd64.tar.gz
 ms              ms-cli               (none)         ms-cli-v0.28.0                       ms-0.28.0-x86_64-linux-musl.tar.gz
-mk              mk-cli               (none)         mk-cli-v0.23.0                       mk-0.23.0-x86_64-linux-musl.tar.gz
+mk              mk-cli               (none)         mk-cli-v0.24.0                       mk-0.24.0-x86_64-linux-musl.tar.gz
 mt              mt-cli               (none)         mt-cli-v0.6.0                        mt-0.6.0-x86_64-linux-musl.tar.gz
 me              mnemonic-engrave     (none)         v0.17.0                              mnemonic-engrave-v0.17.0-linux-musl-amd64.tar.gz
 mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.73.1                 mnemonic-gui-v0.73.1-x86_64-linux.tar.gz
@@ -130,18 +130,18 @@ NOTE: the mnemonic, md and me installed here do not read md1 cards made by
 NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet.
       It cannot read the md1 cards, and it does not refuse the mr1 cards but counts
       each chunk of a split card as a separate card, so do not load new mr1 cards on it.
-install  mnemonic (release mnemonic-toolkit-v0.115.0: mnemonic-0.115.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.115.0/mnemonic-0.115.0-x86_64-linux-musl.tar.gz
+install  mnemonic (release mnemonic-toolkit-v0.116.0: mnemonic-0.116.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.116.0/mnemonic-0.116.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.115.0'
+  [dry-run] run 'mnemonic --version'; refuse unless it prints 'mnemonic 0.116.0'
   [dry-run] install /home/user/.cargo/bin/mnemonic
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mnemonic" gen-man --out "/home/user/.local/share/man/man1"
-install  md (release descriptor-mnemonic-md-cli-v0.27.0: md-0.27.0-linux-amd64.tar.gz)
-  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.27.0/md-0.27.0-linux-amd64.tar.gz
+install  md (release descriptor-mnemonic-md-cli-v0.28.0: md-0.28.0-linux-amd64.tar.gz)
+  [dry-run] download https://github.com/bg002h/descriptor-mnemonic/releases/download/descriptor-mnemonic-md-cli-v0.28.0/md-0.28.0-linux-amd64.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'md --version'; refuse unless it prints 'md 0.27.0'
+  [dry-run] run 'md --version'; refuse unless it prints 'md 0.28.0'
   [dry-run] install /home/user/.cargo/bin/md
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/md" gen-man --out "/home/user/.local/share/man/man1"
 install  ms (release ms-cli-v0.28.0: ms-0.28.0-x86_64-linux-musl.tar.gz)
@@ -151,11 +151,11 @@ install  ms (release ms-cli-v0.28.0: ms-0.28.0-x86_64-linux-musl.tar.gz)
   [dry-run] run 'ms --version'; refuse unless it prints 'ms 0.28.0'
   [dry-run] install /home/user/.cargo/bin/ms
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/ms" gen-man --out "/home/user/.local/share/man/man1"
-install  mk (release mk-cli-v0.23.0: mk-0.23.0-x86_64-linux-musl.tar.gz)
-  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.23.0/mk-0.23.0-x86_64-linux-musl.tar.gz
+install  mk (release mk-cli-v0.24.0: mk-0.24.0-x86_64-linux-musl.tar.gz)
+  [dry-run] download https://github.com/bg002h/mnemonic-key/releases/download/mk-cli-v0.24.0/mk-0.24.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one
   [dry-run] verify its sha256 against the release's SHA256SUMS file; refuse on mismatch or no entry
-  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.23.0'
+  [dry-run] run 'mk --version'; refuse unless it prints 'mk 0.24.0'
   [dry-run] install /home/user/.cargo/bin/mk
   [dry-run] mkdir -p "/home/user/.local/share/man/man1" && "/home/user/.cargo/bin/mk" gen-man --out "/home/user/.local/share/man/man1"
 note: mt may conflict with the tape utility or Windows SDK. Use /home/user/.cargo/bin/mt for mnemonic-transaction.
@@ -191,7 +191,7 @@ Verify the install and list every subcommand:
 
 ```
 $ mnemonic --version
-mnemonic 0.115.0
+mnemonic 0.116.0
 ```
 
 ```
@@ -287,8 +287,8 @@ $ mnemonic bundle --scheme bip84 --network mainnet --slot @0.phrase=- < seed0.tx
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f
 
 # mk1 (xpub + origin)
-mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
-mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
+mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
+mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 
 # md1 (wallet policy)
 md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv
@@ -296,12 +296,14 @@ md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt
 md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
 
 # === Wallet bundle: bip84, mainnet ===
-# ms1: 1c017
-# mk1: 1c017
+# ms1: 0b359
+# mk1: 0b359
 # fingerprint: 73c5da0a
 # origin path: m/84'/0'/0'
 # Template: bip84
 # md1: 1c01
+# wallet tie: 24ce9718
+note: the card names wallet 24ce9718
 warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 ```
 
@@ -430,16 +432,16 @@ $ mnemonic bundle --descriptor-file multisig.desc --network mainnet
 # ms1 (omitted — descriptor watch-only mode)
 
 # mk1[0] (cosigner 0 xpub + origin)
-mk1qperpupqqspu3s7denyv8nwverpumnrnchdq5pcy3zepa59349dcgs5n5stvpvk3v8x4eqsdngy2jl4wddt5ac2ptv4fya76tpreapyrdfqr
-mk1qperpuppnq8kp6xcpqphr7svxwkxx5ag99s9zfyml9v7tcqrexmpdj7jgqgmny8rr0z7vlj7eqzv2486xkkcftrzq8
+mk1ppmm66pqpcqhee8q79eutks2quzg3vs76zc6jkuyg2f6g9kqktgkrn2usgxe5z9f06hxk46wu9q4k25jnq8kp6xcpqphzhpgsy7ndj4y4exd
+mk1ppmm66pplgxr8trr2w5zjcz3yjdljk09uqpundske0fyqydejr33h30x0m00tttdjjjjqs9ml2yga
 
 # mk1[1] (cosigner 1 xpub + origin)
-mk1qperpapqqspu3s7denyv8nwverpumn9cdzxlzpcy3zepaqxafl630m4as45q6fz4ltsntlues3e3gylcu6jsa6jdz69hy0whcpg2f28j5awu
-mk1qperpapp02p3qtffjqpxtuj95jzaevqs7jqje40324vxlfw0txswawpxte3zmhzp6lrpj3ga2lw65h2dd24cuerkpa
+mk1ppegm5pqpcqhee8q7xux3r03quzg3vs7srw5lagha67c26qdy32l4cf4l7vcguc5z0uwdfgwafx3dzmj02p3qtffjqpx2r53hs0eyeupac97
+mk1ppegm5pp7fz6fpwukqg0fqfv6hc42kr05h84ng8whqn9uc3dm3qa03segh9rwsps45ck8nn69jz0z
 
 # mk1[2] (cosigner 2 xpub + origin)
-mk1qperp7pqqspu3s7denyv8nwverpumnpgv3gqvpcy3zepanecw97sn9g25uukrgxca47at8as54xhd0rkgx57cs78mc8fk6507cs8tnugnpnf
-mk1qperp7ppr4e59ef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygdlpfeq4a75lc2mrrz7f
+mk1ppn6rcpqpcqhee8q7y5xg5qxquzg3vs7euu8zlgfj592wwtp5rvw6lw4n7c22ntkh3myr20vg0raur5mr4e59ef7u5p0s05ycuhaf60yser6
+mk1ppn6rcppnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhljx0g0raf8glaxy8s6kuna
 
 # md1 (multisig wallet policy)
 md1p3jr3pgqyz80tcggqpsgwzyxp0npeutks2dcdzxlrzsezsqc27rcs3pf8fqkczedzcwdg2jpxjqqf9jzw6
@@ -452,12 +454,14 @@ md1p3jr3pg4qtufu3tmexdvfduqd7g4r7jgld95w0w99jrul54uudsgsvlw5mlezq5p5hw38pfjhau
 # === Wallet bundle: descriptor, mainnet ===
 # Threshold: 2 of 3
 # Cosigners:
-#   @0: (no ms1; watch-only),mk1:c8c3c (73c5da0a @ m/87'/0'/0')
-#   @1: (no ms1; watch-only),mk1:c8c3d (b8688df1 @ m/87'/0'/0')
-#   @2: (no ms1; watch-only),mk1:c8c3e (28645006 @ m/87'/0'/0')
+#   @0: (no ms1; watch-only),mk1:def5a (73c5da0a @ m/87'/0'/0')
+#   @1: (no ms1; watch-only),mk1:ca374 (b8688df1 @ m/87'/0'/0')
+#   @2: (no ms1; watch-only),mk1:9e878 (28645006 @ m/87'/0'/0')
 # Template: descriptor
 # md1: c8c3
+# wallet tie: 7ce4e0f1
 # Recovery: any 2 of 3 signing keys + md1 (template card).
+note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -508,16 +512,16 @@ ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6
 ms10entrsqzqgpqyqszqgpqyqszqgpqyqszqqlfm7mep84hunu
 
 # mk1[0] (cosigner 0 xpub + origin)
-mk1qperpupqqspu3s7denyv8nwverpumnrnchdq5pcy3zepa59349dcgs5n5stvpvk3v8x4eqsdngy2jl4wddt5ac2ptv4fya76tpreapyrdfqr
-mk1qperpuppnq8kp6xcpqphr7svxwkxx5ag99s9zfyml9v7tcqrexmpdj7jgqgmny8rr0z7vlj7eqzv2486xkkcftrzq8
+mk1ppmm66pqpcqhee8q79eutks2quzg3vs76zc6jkuyg2f6g9kqktgkrn2usgxe5z9f06hxk46wu9q4k25jnq8kp6xcpqphzhpgsy7ndj4y4exd
+mk1ppmm66pplgxr8trr2w5zjcz3yjdljk09uqpundske0fyqydejr33h30x0m00tttdjjjjqs9ml2yga
 
 # mk1[1] (cosigner 1 xpub + origin)
-mk1qperpapqqspu3s7denyv8nwverpumn9cdzxlzpcy3zepaqxafl630m4as45q6fz4ltsntlues3e3gylcu6jsa6jdz69hy0whcpg2f28j5awu
-mk1qperpapp02p3qtffjqpxtuj95jzaevqs7jqje40324vxlfw0txswawpxte3zmhzp6lrpj3ga2lw65h2dd24cuerkpa
+mk1ppegm5pqpcqhee8q7xux3r03quzg3vs7srw5lagha67c26qdy32l4cf4l7vcguc5z0uwdfgwafx3dzmj02p3qtffjqpx2r53hs0eyeupac97
+mk1ppegm5pp7fz6fpwukqg0fqfv6hc42kr05h84ng8whqn9uc3dm3qa03segh9rwsps45ck8nn69jz0z
 
 # mk1[2] (cosigner 2 xpub + origin)
-mk1qperp7pqqspu3s7denyv8nwverpumnpgv3gqvpcy3zepanecw97sn9g25uukrgxca47at8as54xhd0rkgx57cs78mc8fk6507cs8tnugnpnf
-mk1qperp7ppr4e59ef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygdlpfeq4a75lc2mrrz7f
+mk1ppn6rcpqpcqhee8q7y5xg5qxquzg3vs7euu8zlgfj592wwtp5rvw6lw4n7c22ntkh3myr20vg0raur5mr4e59ef7u5p0s05ycuhaf60yser6
+mk1ppn6rcppnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhljx0g0raf8glaxy8s6kuna
 
 # md1 (multisig wallet policy)
 md1p3jr3pgqyz80tcggqpsgwzyxp0npeutks2dcdzxlrzsezsqc27rcs3pf8fqkczedzcwdg2jpxjqqf9jzw6
@@ -530,12 +534,14 @@ md1p3jr3pg4qtufu3tmexdvfduqd7g4r7jgld95w0w99jrul54uudsgsvlw5mlezq5p5hw38pfjhau
 # === Wallet bundle: wsh-sortedmulti, mainnet ===
 # Threshold: 2 of 3
 # Cosigners:
-#   @0: ms1:c8c3c,mk1:c8c3c (73c5da0a @ m/87'/0'/0')
-#   @1: ms1:c8c3d,mk1:c8c3d (b8688df1 @ m/87'/0'/0')
-#   @2: ms1:c8c3e,mk1:c8c3e (28645006 @ m/87'/0'/0')
+#   @0: ms1:def5a,mk1:def5a (73c5da0a @ m/87'/0'/0')
+#   @1: ms1:ca374,mk1:ca374 (b8688df1 @ m/87'/0'/0')
+#   @2: ms1:9e878,mk1:9e878 (28645006 @ m/87'/0'/0')
 # Template: wsh-sortedmulti
 # md1: c8c3
+# wallet tie: 7ce4e0f1
 # Recovery: any 2 of 3 signing keys + md1 (template card).
+note: the 3 key cards name wallet 7ce4e0f1
 warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 ```
 
@@ -562,6 +568,7 @@ wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516
 
 ```
 $ mnemonic bundle --descriptor-file multisig.desc --network mainnet --json | jq -r ".md1[]" > multisig.md1
+note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -886,59 +893,48 @@ $ mnemonic bundle --descriptor-file policy.desc --network mainnet
 # ms1 (omitted — descriptor watch-only mode)
 
 # mk1[0] (cosigner 0 xpub + origin)
-mk1qptfcrzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpeutks2qvzgs7hd8pnnmcv56c4u
-mk1qptfcrzpkg08auetmd998g9tyxuae9vxn38f9gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxzd65mvwcur9usv8qhcmu69gql0zrc
-mk1qptfcrzz74hwqxqdp083jehp5tdrfa0n5zdfhw6425sqe8pgsyxftjtf4
+mk1pp293kpqpcqsd6kldfeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qdzudl96ccqjtcdt
+mk1pp293kpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6ndgkxe7a7m9jlk7sy950s
 
 # mk1[1] (cosigner 1 xpub + origin)
-mk1qptfczzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpeutks2lcpag7x7w00uvz59ukc0
-mk1qptfczzpszqgqzyqszqgqzypszqgqzqy3zepulhn90du6setz7wcggw0mnt0jarage0ptr0vxf3c9895ghkha0gk58rcwwcdclrvxvvprnta
-mk1qptfczzzdqp82uxnprxcuejaentsxshgr9vudfrx5cc7npaegptf64nsud0nnnt334xdu0p83dn95g54tz
+mk1ppdxdppqpcqsd6kldfeutks2lcpafqyqsqygpqyqsqygrqyqsqyqfz9jrel0x27me4pjk9uasssulhxkl96863j7zkx7crh0vd7heq4fyuh9
+mk1ppdxdpppxf3c9895ghkha0gk58rcw6qzw4cdxzxd3en9mnxhqdpwsx2ec6jxdf33axrmjszkn4t8pc6l88xknxskw5sjcd2ughyhxzden
 
 # mk1[2] (cosigner 2 xpub + origin)
-mk1qptfcpzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpeutks2lcpag07c7z8k5qayd8z5
-mk1qptfcpzpszqgqzyqszqgqzyzszqgqzqy3zepulhn90d76enfqwwtug4zdpn8r94nrhgnwycc6l2errqlch68l94cdsr0vxvngvzwq0fhe86j
-mk1qptfcpzzqupqc34flc5lnhz7dzkjmzwfhtn2tf9tp8385pwpa2rh2p9a6flzxmhl43hhx3cmgcpj625l8l
+mk1ppe0f6pqpcqsd6kldfeutks2lcpafqyqsqygpqyqsqyg9qyqsqyqfz9jrel0x27ma4nxjquuhc32y6rxwxttx8w3xuf3srx3ymthev5345yn
+mk1ppe0f6pp6l2errqlch68l94cdsr0vpczp3r2nl3fl8w9u69d9kyunwhx5kj2kz0z0gzur658w5ztm5n7ydhvh5afvyz824s35yatm5xay
 
 # mk1[3] (cosigner 3 xpub + origin)
-mk1qptfcqzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpeutks2lcpagqk6f7csue6uzgna
-mk1qptfcqzpszqgqzyqszqgqzyrszqgqzqy3zepulhn90d6awkdsml0jm7xjylhyyp7esaklwkwkasq24gnq3578mne3sjr64gdauj68uhy768d
-mk1qptfcqzzzqp0dmvslcy68sh0lw93nwwxth488eqjvn67gqjpx7fyf84xj7zjfc29xjtagpghsxz5xlu0rx
+mk1ppwlpvpqpcqsd6kldfeutks2lcpafqyqsqygpqyqsqyg8qyqsqyqfz9jrel0x27m46avmph7l9hudyflwggranpmd7avuck97r54su3tgf8d
+mk1ppwlpvppkasq24gnq3578mne3sjr6yqz7mkeplsf50pwl7utrxuuvh02w0jpye84uspyzdujgj02d9u9ynsh0skyfqra56ne6hdj26hja
 
 # mk1[4] (cosigner 4 xpub + origin)
-mk1qptfc8zqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkzux3r03qvzgsnwq0e2f7mmwlnnx
-mk1qptfc8zpkg0w55t7uh3mhpgjm2ctzuevmwdffap2f5zl9lkdtfh372tg8y9k3d35qm006q30450k4vmqvakpywv7pkdajnnrd36ymdaqksnv
-mk1qptfc8zzm36y9wa86gpqpq5yyppy22y3ww23fxkwgjcskxqsga8sgz6tl
+mk1pp63lhpqpcqsd6kld2ux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz79w44cqcplcyu7j6
+mk1pp63lhpp450k4vmqvakpywv7pkdanhr5g2a605szqzpgggzzg55fzuu4zn287lpvtgjdn5hxkwm9h
 
 # mk1[5] (cosigner 5 xpub + origin)
-mk1qptfcxzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkzux3r03lcpagnlnxhkxfprlea74
-mk1qptfcxzpszqgqzyqszqgqzypszqgqzqy3zepa6j30mjj26l5afq22n2ct2h3zwrjpsefyfqr5zrzs70jdmtqvx7wwt0z6a3fmfdmqr0khu23
-mk1qptfcxzzdqp6ttmcly57ac6vels0u3jj86dd5pe7m355rttw8r3a2s45tszcmrx9xa5qyec4g3crut8d54
+mk1ppjw69pqpcqsd6kld2ux3r03lcpafqyqsqygpqyqsqygrqyqsqyqfz9jrm49zlh9y44lf6jq54x4sk40zyu8yrpjjgjqx760j6lhawc6rg2w
+mk1ppjw69pp5zrzs70jdmtqvx7wwt0z66qr5khh37ffam35enlqler9y056mgrnahrfgxkkuw8r64ptghq93kxf8dz55g6ql3j04yn26s4dn
 
 # mk1[6] (cosigner 6 xpub + origin)
-mk1qptfc9zqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkzux3r03lcpagz84k67v3r27gvyw
-mk1qptfc9zpszqgqzyqszqgqzyzszqgqzqy3zepa6j30mjemst4u6j4atq6uhd0m3m5l9lvu9cde6pcswdrm73ejss4lts9qugnufy3yg6r2y0f
-mk1qptfc9zzvgpqdye4j7rexgzc7vsch5dxs9e587e8u22q38ujtrt54lm26dq30kfqqvm7wyvxmtzy38suff
+mk1ppnwkypqpcqsd6kld2ux3r03lcpafqyqsqygpqyqsqyg9qyqsqyqfz9jrm49zlh9nhqhte49t6kp4ew6lhrhf7t7ects6guth7tlzwv6e9r6
+mk1ppnwkyppe6pcswdrm73ejss4lts9qcszq6fnt9u8jvs93uep30g6dqtng0aj0c55pz0eykxhftlk456pzlvehtzxgyp9s32c5y7acw2hy
 
 # mk1[7] (cosigner 7 xpub + origin)
-mk1qptfcyzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkzux3r03lcpagd0hpxp2e6dx8r48
-mk1qptfcyzpszqgqzyqszqgqzyrszqgqzqy3zepa6j30mjstc3wnact9lauqxytd7f9xhqmtmlma4zhsvtx5p6e3s3rggp2ce7mxam45j76f5qd
-mk1qptfcyzz3qpzlzuwww4vzvcksequdfl7d8u34vrr7t6kyjwlagkep2ywk6g2q5h3z3tvy9m06y2yd6kfgs
+mk1pp4cgppqpcqsd6kld2ux3r03lcpafqyqsqygpqyqsqyg8qyqsqyqfz9jrm49zlh9qh3za8msktlmcqvgkmuj2dwpkhhlkcdn425a9z6fevh8
+mk1pp4cgpppa4zhsvtx5p6e3s3rggp2ezqz979cuua2cye3dpjpc6nlu60er2cx8uh4vfyal63djz5gad5s5pf2uyqctul2gt8qxm80uevj0
 
 # mk1[8] (cosigner 8 xpub + origin)
-mk1qptfctzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkq5xg5qxqvzgs9n3l96x69pda2ys
-mk1qptfctzpkg0dqcwzpsyrk9a808d5f0gennj3x9vjds63rqgzndx78e533rulqyzd58cmvq4nudnky9jhqsh5zpemaskg7pdgxcftukrgv6n5
-mk1qptfctzzt4c4w6rtnjmnht889ltvhne3ktx5encnny6spl8gsqf53tn98
+mk1pp85lgpqpcqsd6kldg5xg5qxqvzg3vs76psuyrqg8vt6w7wmgj73n889zv2eymp4zxqs9x6du0nfrz8e7qgymg03kcptxccedcwstnj6h4gz
+mk1pp85lgppudnky9jhqsh5zpemaskg7ht32a5xh89h8wkwwt7ke08nrvkdfs7napjd7d492czp0d307
 
 # mk1[9] (cosigner 9 xpub + origin)
-mk1qptfc2zqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkq5xg5qxlcpag9zzktxfdleumyfr
-mk1qptfc2zpszqgqzyqszqgqzypszqgqzqy3zepa5rpcgx0jlag0vc85ztty3las62hfw73f3j8zx6t3lmtep8skfujv0xfu3hslfcdrrrp8me0
-mk1qptfc2zzlcpn80c5zmmvvxqknngp3d279fuywf7zfw5kqe8wv93v9fvn0m39u65adlnvgwullstspxm44n
+mk1pp5lydpqpcqsd6kldg5xg5qxlcpafqyqsqygpqyqsqygrqyqsqyqfz9jrmgxrssvl9l6s7es0gykkfrlmp54wjaaznrywkr8g92ea8uk8xh7
+mk1pp5lydppzx6t3lmtep8skfujv0xfalsrxwl3g9hkccvpd8xsrz64u2ncgunuyjafvpjwuctzc2jexlhzte420jxk3cs5xd08gmgxcvqx2
 
 # mk1[10] (cosigner 10 xpub + origin)
-mk1qptfcfzqqs945upmkpd8qwastfcrhvz6wqamqkns8wc95upmkpd8qwastfcrhvz6wqamqkns8wc95upmkq5xg5qxlcpag56yxxwr4asa24nc
-mk1qptfcfzpszqgqzyqszqgqzyzszqgqzqy3zepa5rpcgxwd86v5gunengsxd2x3nhwsl8dfjs79jwhy7qnx8r24vls4gl05j6uxcc7dl2rjmec
-mk1qptfcfzz2ypsarcmrl7tgutcg8uf4m7gfcd8lfv33knprwthl06am5gdw9aqnfx4jz8l2kjr0p0ur43e8j
+mk1pp5egupqpcqsd6kldg5xg5qxlcpafqyqsqygpqyqsqyg9qyqsqyqfz9jrmgxrssvu605eg3e8nx3qv65dr8wap7w6n9pudyayrejh7l72lem
+mk1pp5egupp9jwhy7qnx8r24vls4gl055grp683k8luk3chss0cnthusns607jerrdxzxuh07l4mhgs6ut6pxj2v5wqhs3f39y08vcg67r83
 
 # md1 (multisig wallet policy)
 md1p7s9w4cq92802ggrh4yyvaafp9rh4yykw75ss802ggem6jz2802gfvaafpqw75s3nh4yy4dyj3ehk6qz6sg
@@ -968,20 +964,22 @@ md1p7s9w46ullj68z7zplzdwljzwrfl6tyvd5cgmjalm7hwazrt30gy6gakwtmhcdrwfy4
 
 # === Wallet bundle: descriptor, mainnet ===
 # Cosigners:
-#   @0: (no ms1; watch-only),mk1:5a703 (73c5da0a @ m/84'/0'/0')
-#   @1: (no ms1; watch-only),mk1:5a702 (73c5da0a @ m/84'/0'/1')
-#   @2: (no ms1; watch-only),mk1:5a701 (73c5da0a @ m/84'/0'/2')
-#   @3: (no ms1; watch-only),mk1:5a700 (73c5da0a @ m/84'/0'/3')
-#   @4: (no ms1; watch-only),mk1:5a707 (b8688df1 @ m/84'/0'/0')
-#   @5: (no ms1; watch-only),mk1:5a706 (b8688df1 @ m/84'/0'/1')
-#   @6: (no ms1; watch-only),mk1:5a705 (b8688df1 @ m/84'/0'/2')
-#   @7: (no ms1; watch-only),mk1:5a704 (b8688df1 @ m/84'/0'/3')
-#   @8: (no ms1; watch-only),mk1:5a70b (28645006 @ m/84'/0'/0')
-#   @9: (no ms1; watch-only),mk1:5a70a (28645006 @ m/84'/0'/1')
-#   @10: (no ms1; watch-only),mk1:5a709 (28645006 @ m/84'/0'/2')
+#   @0: (no ms1; watch-only),mk1:51636 (73c5da0a @ m/84'/0'/0')
+#   @1: (no ms1; watch-only),mk1:699a1 (73c5da0a @ m/84'/0'/1')
+#   @2: (no ms1; watch-only),mk1:cbd3a (73c5da0a @ m/84'/0'/2')
+#   @3: (no ms1; watch-only),mk1:77c2c (73c5da0a @ m/84'/0'/3')
+#   @4: (no ms1; watch-only),mk1:d47f7 (b8688df1 @ m/84'/0'/0')
+#   @5: (no ms1; watch-only),mk1:93b45 (b8688df1 @ m/84'/0'/1')
+#   @6: (no ms1; watch-only),mk1:9bac4 (b8688df1 @ m/84'/0'/2')
+#   @7: (no ms1; watch-only),mk1:ae101 (b8688df1 @ m/84'/0'/3')
+#   @8: (no ms1; watch-only),mk1:3d3e8 (28645006 @ m/84'/0'/0')
+#   @9: (no ms1; watch-only),mk1:a7c8d (28645006 @ m/84'/0'/1')
+#   @10: (no ms1; watch-only),mk1:a651c (28645006 @ m/84'/0'/2')
 # Template: descriptor
 # md1: 5a70
+# wallet tie: 06eadf6a
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 11 signing keys, any hash preimages it names, and md1 (template card).
+note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1000,6 +998,7 @@ supported too, so both round-trips below run on the real shipped binary.
 
 ```
 $ mnemonic bundle --descriptor-file policy.desc --network mainnet --json | jq -r ".md1[]" > policy.md1
+note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1111,6 +1110,7 @@ tr([73c5da0a/84'/0'/4']xpub6CatWdiZiodmeXswr13Gd5aNtNqr2UHCBEsCoL3eEFVaM7n8kY5kS
 
 ```
 $ mnemonic bundle --descriptor-file taproot.desc --network mainnet --json | jq -r ".md1[]" > taproot.md1
+note: the 12 key cards name wallet 089f1825
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1331,6 +1331,7 @@ chunks alone:
 
 ```
 $ mnemonic bundle --descriptor-file taproot-multi.desc --network mainnet --json | jq -r ".md1[]" > taproot-multi.md1
+note: the 3 key cards name wallet 59caa5d0
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1379,7 +1380,7 @@ external oracle sees it.
 
 These are world-known BIP-39 vectors with no funds. Sections 5-6 derive their
 keys from these same three seeds at distinct `m/84'/0'/N'` accounts. Generated
-with `mnemonic` v0.115.0 on Linux. See the in-repo manual (`docs/manual/`) for
+with `mnemonic` v0.116.0 on Linux. See the in-repo manual (`docs/manual/`) for
 the authoritative per-flag reference.
 
 \newpage
@@ -1416,6 +1417,7 @@ shipped binary:
 
 ```
 $ mnemonic bundle --descriptor-file taproot-4leaf.desc --network mainnet --json | jq -r ".md1[]" > depth2.md1
+note: the 12 key cards name wallet a962732c
 note: stdout is watch-only — public keys only, cannot spend
 ```
 

@@ -448,8 +448,8 @@ fn testnet_cosigner_in_a_mainnet_wallet_stays_refused() {
 
 /// B's key card at m/48'/0'/0'/2'.
 const SEAT_MK1_B: &[&str] = &[
-    "mk1qp4ranpqqsq3ydzk0zux3r03q5zg3vs7llvu2xd8x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emag0zr8gh9upnj6a37g86zvz3zlz0",
-    "mk1qp4ranppwyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7r750k0d2s22cjlfltjxk4",
+    "mk1pp9d3ppqpcq3ydzk0zux3r03q5zg3vs7llvu2xd8x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emag0zr8gh9upnje492nnxgfgsja8v",
+    "mk1pp9d3pppwyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ru4ky9j4kvj4gld3u2z7d",
 ];
 
 /// The wallet at `addr` is not one the card allows: no key may sit at a slot

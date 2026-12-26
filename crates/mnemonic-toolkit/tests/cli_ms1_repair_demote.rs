@@ -323,7 +323,7 @@ fn ms1_unique_indel_recovery_stays_exit_5_post_cycle_f() {
 #[test]
 fn repair_mixed_ms1_candidate_and_clean_mk1_exit_4_dominates() {
     const VALID_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
-    const VALID_MK1_CHUNK0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+    const VALID_MK1_CHUNK0: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l";
     let bad_ms1 = flip_at(VALID_MS1, 17);
     Command::cargo_bin("mnemonic")
         .unwrap()

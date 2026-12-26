@@ -17,7 +17,7 @@ use predicates::prelude::*;
 // ── Fixtures (deterministic; PUBLIC xpub/descriptor material). ──────────────
 
 /// The `abandon…about` seed's bip84 mk1 card (2 chunks) + its xpub identity.
-const MK1: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+const MK1: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 const MK1_XPUB: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
 
 /// The same seed's bip84 md1 descriptor card (3 chunks). md1 is fully
@@ -25,9 +25,9 @@ const MK1_XPUB: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3X
 const MD1: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
 
 /// Three distinct mk1 cards (different seeds) for a RAID array.
-const RAID_MK1: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
-const RAID_MK2: &str = "mk1qp075gpqqsqhl2y9jkux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz735pjry2ursns6sk mk1qp075gpp450k4vmqvakpywv7pkdanhr5g2a605szqzpgggzzg55fzuu4z3ehm2ud3c88udv56yu6n";
-const RAID_MK3: &str = "mk1qp8laepqqsqnl7usj55xg5qxqvzg3vs76psuyrqg8vt6w7wmgj73n889zv2eymp4zxqs9x6du0nfrz8e7qgymg03kcptxlndsx9jxaajlmtj mk1qp8laeppudnky9jhqsh5zpemaskg7ht32a5xh89h8wkwwt7ke08nrvkdfntj97pkmr5uvarcaep3t";
+const RAID_MK1: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
+const RAID_MK2: &str = "mk1ppk3jvpqpcq5jxya3kux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz7jnhar28lzzhj9sy mk1ppk3jvpp450k4vmqvakpywv7pkdanhr5g2a605szqzpgggzzg55fzuu4zj6xfsn20zn5wmf608vjn";
+const RAID_MK3: &str = "mk1pp2e8xpqpcq7srdquv5xg5qxqvzg3vs76psuyrqg8vt6w7wmgj73n889zv2eymp4zxqs9x6du0nfrz8e7qgymg03kcptxg9ppyp4nug3l8m0 mk1pp2e8xppudnky9jhqsh5zpemaskg7ht32a5xh89h8wkwwt7ke08nrvkdf3tyuerdfe2jq95pwvtzt";
 const RAID_MK1_XPUB: &str = MK1_XPUB;
 const RAID_MK2_XPUB: &str = "xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV";
 const RAID_MK3_XPUB: &str = "xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm";
@@ -82,14 +82,13 @@ fn mk1_e2e_round_trip_recovers_same_xpub_not_literal_string() {
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
 
     // The load-bearing assertion (plan §7 P6): assert on the recovered XPUB, not
-    // the literal mk1 string — re-encode draws a fresh CSPRNG chunk_set_id.
+    // the xpub, and the strings are the ones of the card.
     assert_eq!(v["source_kind"], "mk1");
     assert_eq!(v["recovered"]["kind"], "mk1");
     assert_eq!(v["recovered"]["xpub"], MK1_XPUB);
     assert_eq!(v["truncated"], false);
 
-    // The re-emitted mk1 string is NOT byte-identical to the original (fresh
-    // chunk_set_id), but it MUST decode back to the same xpub.
+    // The set id comes from the card's content: the same strings again.
     let mstring: Vec<String> = v["recovered"]["mstring"]
         .as_array()
         .unwrap()
@@ -97,8 +96,7 @@ fn mk1_e2e_round_trip_recovers_same_xpub_not_literal_string() {
         .map(|s| s.as_str().unwrap().to_string())
         .collect();
     assert!(!mstring.is_empty());
-    // Re-emitted chunk-set differs from the original chunk-set string.
-    assert_ne!(mstring.join(" "), MK1);
+    assert_eq!(mstring.join(" "), MK1);
 }
 
 #[test]
@@ -456,7 +454,7 @@ fn decode_json_envelope_shape_is_stable() {
     assert!(v["truncated"].is_boolean());
     assert!(v["recovered"]["mstring"].is_array());
     // mk1 recovered surfaces the policy-stub count.
-    assert!(v["recovered"]["policy_id_stub_count"].is_u64());
+    assert!(v["recovered"]["wallet_tie_count"].is_u64());
     // (c, F2 / G4) a SOLO (all-present) decode is never MDS-solved, so no advisory.
     assert!(v["recovered"]["verify_advisory"].is_null());
 }
@@ -619,7 +617,7 @@ fn word_card_decode_stop_sign_misstamp_recovers_xpub() {
     assert_eq!(base.len(), 92);
     assert_eq!(
         [&base[86], &base[87], &base[90], &base[91]],
-        ["funny", "life", "vague", "shed"]
+        ["enhance", "utility", "vague", "shop"]
     );
     let with = |subs: &[(usize, &str)]| {
         let mut c = base.clone();
@@ -706,7 +704,7 @@ fn solo_decode_explains_array_plate() {
 
 #[test]
 fn space_grouped_key_explains_boundaries() {
-    let grouped = MK1.replacen("mk1qp", "mk1qp ", 1);
+    let grouped = MK1.replacen("mk1pp", "mk1pp ", 1);
     for args in [
         vec!["word-card", "--from", &grouped],
         vec![

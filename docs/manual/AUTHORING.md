@@ -61,7 +61,7 @@ diagnostic.
 When you add a new index marker:
 
 1. Pick a `TERM`. Use the form authors will recognise (e.g. `BIP-32`,
-   `policy_id_stub`, not `bip 32` or `Policy ID Stub`). Lowercase
+   `chunk_set_id`, not `bip 32` or `Chunk Set ID`). Lowercase
    common nouns; preserve case for proper-noun-style identifiers.
 2. Add `\index{TERM}` after the term's first definitional use.
 3. Add a row to `69-index-table.md`:

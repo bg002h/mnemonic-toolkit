@@ -49,7 +49,7 @@ default `derive` feature does not compile against crates.io miniscript
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.55.0" }
 
 [patch.crates-io]
 miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
@@ -132,7 +132,7 @@ Without `derive`, md-codec does not depend on `miniscript`, so the
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0", default-features = false }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.55.0", default-features = false }
 ```
 
 Without `derive`, `policy_shape` never reports `complete = true` and

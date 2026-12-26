@@ -105,7 +105,7 @@ Any error pattern outside the corrected range either produces a different valid 
 What the BCH does *not* protect against:
 
 - **Wrong HRP transcribed.** If the user engraves the HRP wrong (e.g., types `mk1...` for what should be `md1...`), the polynomial check fails. No correction is attempted across the wrong-HRP boundary; the codec returns an error and the user re-checks the HRP. This is the right behavior: a wrong HRP is almost certainly a typo, not a damage event, and silently auto-correcting it would risk decoding the wrong payload.
-- **Cross-card binding.** The BCH guarantees a *single card* is intact. Cross-card invariants (the `policy_id_stub` on mk1, the multiset xpub-match rule, etc.) are computed at the toolkit layer after each card decodes individually. The BCH cannot detect a bundle assembled from cards belonging to different wallets — that's what `mnemonic verify-bundle` is for.
+- **Cross-card binding.** The BCH guarantees a *single card* is intact. Cross-card invariants (the wallet tie on mk1, the multiset xpub-match rule, etc.) are computed at the toolkit layer after each card decodes individually. The BCH cannot detect a bundle assembled from cards belonging to different wallets — that's what `mnemonic verify-bundle` is for.
 
 ## Note on the retired long code
 
@@ -119,6 +119,6 @@ ms1 inherits BIP-93's regular + long codes unchanged. mk1's situation mirrors md
 - ms1 uses BIP-93 codex32 directly via `rust-codex32`.
 - md1 and mk1 share the BIP-93 generator polynomial and the standard BIP-173 HRP-expansion scheme; they differ from codex32 (and from each other) only in the **target residue** the verifier compares the polymod output against.
 - The forked-vs-direct split is deliberate; the `mc-codex32` shared-crate extraction was retired on 2026-05-03.
-- Cross-card binding (the `policy_id_stub` invariant set) is enforced at the toolkit layer, not the BCH layer.
+- Cross-card binding (the wallet tie and the invariants of §IV.2) is enforced at the toolkit layer, not the BCH layer.
 
 The wire-format chapters (§II.1 / §II.2 / §II.3) describe what the data symbols *encode*, which is the next layer above the BCH plumbing.

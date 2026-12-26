@@ -179,6 +179,7 @@ mod argv_guard;
 mod argv_shape;
 mod bip85;
 mod bundle_unified;
+mod cause;
 mod cmd;
 #[cfg(fuzzing)]
 pub mod cost;
@@ -289,6 +290,7 @@ pub mod wallet_export;
 #[cfg(not(fuzzing))]
 mod wallet_export;
 mod wallet_import;
+mod wallet_tie;
 mod word_card_adapter;
 mod wordlists;
 

@@ -449,16 +449,26 @@ fn envc_honest_envelopes_pass() {
             "signet",
         ),
     ];
-    // The two released envelopes agree with themselves, but their descriptor
-    // puts a depth-3 key at a four-step path: no card is made of them, and the
-    // export warns.
-    for name in ["envelope_v0_27_0.json", "envelope_v0_27_0_as_released.json"] {
-        let p = fx.join(name);
-        assert_header_refusal(&bundle(&p, "mainnet"), name);
-        let e = export(&p, "descriptor");
-        let stderr = String::from_utf8_lossy(&e.stderr);
-        assert_eq!(e.status.code(), Some(0), "{name}: {stderr}");
-        assert!(stderr.contains("is at depth 3"), "{name}: {stderr}");
+    // The released envelope (its key cards made again) agrees with itself, but
+    // its descriptor puts a depth-3 key at a four-step path: no card is made of
+    // it, and the export warns.
+    let name = "envelope_v0_27_0.json";
+    let p = fx.join(name);
+    assert_header_refusal(&bundle(&p, "mainnet"), name);
+    let e = export(&p, "descriptor");
+    let stderr = String::from_utf8_lossy(&e.stderr);
+    assert_eq!(e.status.code(), Some(0), "{name}: {stderr}");
+    assert!(stderr.contains("is at depth 3"), "{name}: {stderr}");
+    // As it was released: its key cards are of version 0, which is not read.
+    let p = fx.join("envelope_v0_27_0_as_released.json");
+    for out in [bundle(&p, "mainnet"), export(&p, "descriptor")] {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{stderr}");
+        assert!(out.stdout.is_empty());
+        assert!(
+            stderr.contains("mk1 version 0 is not one this release reads (it reads 1)"),
+            "{stderr}"
+        );
     }
     for (p, net) in &cases {
         let b = bundle(p, net);

@@ -173,7 +173,7 @@ fn descriptor_verify_bundle_detects_tampered_mk1() {
             .unwrap();
     let ms1 = bundle["ms1"][0].as_str().unwrap();
     // Use a clearly-different mk1 (truncated) that decodes-but-mismatches.
-    let bad_mk1 = "mk1qpnd2wpqqsqek48ppe2rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpec7pzw3wvgsn9mwm0";
+    let bad_mk1 = "mk1ppjmegpqpcqk5vhpj92rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpecqtgn5ywxxsf862w";
     let md1: Vec<&str> = bundle["md1"]
         .as_array()
         .unwrap()

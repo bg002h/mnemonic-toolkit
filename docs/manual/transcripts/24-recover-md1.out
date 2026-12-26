@@ -2,6 +2,6 @@ wpkh(@0/<0;1>/*)
 note: key origins carried by this card (not shown in the template):
   @0: [73c5da0a/84'/0'/0']
 note: the template above does NOT carry the origin. Verbs that resolve a non-canonical wrapper need it:
-      md address --template <the line above> --key @i=<xpub> --path m/84'/0'/0'
+      md address --template '<the line above>' --key '@i=<xpub>' --path m/84h/0h/0h
 note: stdout is a keyless descriptor template (no keys)
 note: the fingerprints shown are privacy-sensitive: a fingerprint identifies the seed behind a key and links this card to that seed's other wallets.

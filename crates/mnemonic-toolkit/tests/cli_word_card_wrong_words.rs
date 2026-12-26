@@ -10,7 +10,7 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 /// The `abandon ... about` seed's bip84 key card (public).
-const MK1: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+const MK1: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
 fn word_card(args: &[&str]) -> (String, String, i32) {
     let a = Command::cargo_bin("mnemonic")
@@ -124,7 +124,7 @@ fn missing_words_are_named() {
 /// The plates of a RAID array: the plate and its wrong words.
 #[test]
 fn wrong_words_of_a_raid_plate_are_named() {
-    const MK2: &str = "mk1qp075gpqqsqhl2y9jkux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz735pjry2ursns6sk mk1qp075gpp450k4vmqvakpywv7pkdanhr5g2a605szqzpgggzzg55fzuu4z3ehm2ud3c88udv56yu6n";
+    const MK2: &str = "mk1ppk3jvpqpcq5jxya3kux3r03qvzg3vs7afghae0rhwz39k4sk9ejeku6jn6z5ng97tlv6kn0ru5kswgtdzmrgpk7l5pz7jnhar28lzzhj9sy mk1ppk3jvpp450k4vmqvakpywv7pkdanhr5g2a605szqzpgggzzg55fzuu4zj6xfsn20zn5wmf608vjn";
     let (out, err, code) = word_card(&[
         "--from",
         MK1,

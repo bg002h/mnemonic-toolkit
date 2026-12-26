@@ -8,9 +8,11 @@
 
 use bitcoin::hashes::{Hash, sha256};
 
-use crate::consts::{CHUNKED_FRAGMENT_LONG_BYTES, CROSS_CHUNK_HASH_BYTES, MAX_CHUNKS};
+use crate::consts::{
+    CHUNKED_FRAGMENT_LONG_BYTES, CROSS_CHUNK_HASH_BYTES, MAX_CHUNKS, WIRE_VERSION,
+};
 use crate::error::{Error, Result};
-use crate::string_layer::header::{MAX_CHUNK_SET_ID, StringLayerHeader, VERSION_V0_1};
+use crate::string_layer::header::{MAX_CHUNK_SET_ID, StringLayerHeader};
 
 /// Maximum canonical-bytecode length that can be chunked under v0.1.
 ///
@@ -172,7 +174,7 @@ pub fn split_into_chunks(
         let end = ((i + 1) * frag_size).min(stream.len());
         let fragment = stream[start..end].to_vec();
         let header = StringLayerHeader::Chunked {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
             chunk_set_id,
             total_chunks: total_chunks_u8,
             chunk_index: i as u8,
@@ -236,7 +238,7 @@ pub fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>> {
                 total_chunks,
                 chunk_index,
             } => {
-                if version != VERSION_V0_1 {
+                if version != WIRE_VERSION {
                     return Err(Error::UnsupportedVersion(version));
                 }
                 if chunk_set_id != set_id {
@@ -317,7 +319,7 @@ mod tests {
 
     #[test]
     fn split_then_reassemble_round_trip_typical_mk1_card_size() {
-        // 84 bytes ≈ typical 1-stub mainnet card with std-table indicator
+        // 84 bytes ≈ typical tied mainnet card with std-table indicator
         // and fingerprint present (per SPEC §3.2 worked example).
         let bc = fixture_bytecode(84);
         let chunks = split_into_chunks(&bc, 0xABCDE).unwrap();
@@ -365,11 +367,11 @@ mod tests {
         for i in 0..chunks.len() {
             let mut parts = chunks.clone();
             if let StringLayerHeader::Chunked { version, .. } = &mut parts[i].header {
-                *version = 1;
+                *version = 0;
             }
             assert!(matches!(
                 reassemble_from_chunks(parts),
-                Err(Error::UnsupportedVersion(1))
+                Err(Error::UnsupportedVersion(0))
             ));
         }
     }

@@ -10,7 +10,7 @@ Top-level integration crate for the **m-format constellation** of Bitcoin self-c
 | **mk1** | [`mk-codec`](https://github.com/bg002h/mnemonic-key) | xpub + origin (master fingerprint + BIP path) |
 | **md1** | [`md-codec`](https://github.com/bg002h/descriptor-mnemonic) | wallet policy (template + bound xpub) |
 
-<!-- toolkit-version: 0.115.0 -->
+<!-- toolkit-version: 0.116.0 -->
 Status: the `mnemonic` CLI (see [CHANGELOG.md](CHANGELOG.md) for the current release; subcommands grouped under [Subcommands](#subcommands)) spans seed/key/descriptor handling across the m-format constellation: 3-card bundle synthesis + round-trip verification; single-sig (BIP-44/49/84/86) + multisig + BIP-388 descriptors + multi-leaf taproot + multi-source full multisig; guided descriptor construction (`build-descriptor`: a validated policy-tree → wsh descriptor engine with 5 named wallet schemes (`--scheme`) and a reviewed `--allow` sanity opt-out); cross-format wallet import/export (Bitcoin Core, BIP-388, BSMS/BIP-129, Coldcard, Sparrow, Specter, Electrum); watch-only restore documents (single-sig from a seed + passphrase, fingerprint-gated; multisig from the shared md1 card alone, incl. taproot NUMS); seed/key conversion (BIP-39 / BIP-32 / WIF / ms1 / mk1 / BIP-38 / Casascius mini-key / Electrum native seed); batch watch-only address listing; backup splitting (Coldcard seed-XOR, SLIP-39, BIP-93 codex32 K-of-N shares via `ms-shares`, SeedQR); BIP-85 child derivation; BIP-352 silent-payment receiver addresses; nostr key wrapping; legacy + BIP-322 message verification; address decoding; and BCH error-correction / inspection. Mainnet / testnet / signet / regtest. Secret-input hygiene throughout (zeroize + `mlock` + argv-leak advisories + `*-stdin` / `@env:` channels).
 
 For the authoritative, always-current CLI reference see the **[end-user manual](docs/manual/)** (single source of truth, lint-gated against the live `--help` surface); for the full release history see **[CHANGELOG.md](CHANGELOG.md)**.
@@ -101,7 +101,7 @@ Which verbs belong to `mnemonic` and which stay with the per-format CLIs (`ms`, 
 - **Descriptor construction** — `build-descriptor` (versioned JSON policy-tree or named wallet scheme → funds-safety-gated wsh descriptor + BIP-388 + cost preview; `--allow` reviewed sanity opt-out — cost preview unavailable on an overridden emit).
 - **Introspection** — `gui-schema` (emit the GUI-overlay flag-surface schema; no user-facing semantics).
 
-The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit cross-binds them via the 4-byte `policy_id_stub` (`SHA-256(canonical wallet-policy preimage)[0..4]`) carried on each mk1 card and computable from each md1 card.
+The three cards engrave together as a coherent backup. Each card is independently BCH-checksummed by its sibling codec; the toolkit binds them together by the wallet's **tie**, four bytes made from the wallet's first scripts and all its keys: each mk1 card carries it, and it can be worked out from an md1 card that holds the keys. A card made with `--untied` names no wallet.
 
 ## Documentation
 

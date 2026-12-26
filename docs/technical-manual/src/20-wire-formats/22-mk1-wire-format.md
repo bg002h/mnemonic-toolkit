@@ -1,15 +1,15 @@
 # mk1 Wire Format
 
-This chapter documents mk1's current wire format at bit-level depth. The format is **v0.1** (all ten v0.1 open questions Q-1..Q-10 closed 2026-04-29; reference implementation at `mk-codec` v0.2.2). For the normative spec, see `bg002h/mnemonic-key/bip/bip-mnemonic-key.mediawiki` §"Specification" and `bg002h/mnemonic-key/design/SPEC_mk_v0_1.md`. The reference implementation is in `bg002h/mnemonic-key/crates/mk-codec/src/`; this chapter cites specific source files where they pin a wire-format decision.
+This chapter documents mk1's current wire format at bit-level depth. The format is **version 1** (`mk-codec` after 0.8.0). It is v0.1 (wire version 0; all ten v0.1 open questions Q-1..Q-10 closed 2026-04-29) with the policy-ID stubs replaced by optional wallet ties; a reader of version 1 refuses a version 0 card by name. For the normative spec, see `bg002h/mnemonic-key/bip/bip-mnemonic-key.mediawiki` §"Specification" and `bg002h/mnemonic-key/design/SPEC_mk_v0_1.md`. The reference implementation is in `bg002h/mnemonic-key/crates/mk-codec/src/`; this chapter cites specific source files where they pin a wire-format decision.
 
-mk1\index{mk1} encodes one BIP 32 extended public key (xpub) plus its origin metadata, in a codex32-derived BCH-checksummed string designed to engrave alongside md1 policy cards for foreign-xpub multisig recovery. One cosigner backs up their xpub on its own card; the card carries one or more 4-byte `policy_id_stub`\index{policy\_id\_stub}s that index against the md1 policy template(s) the xpub serves.
+mk1\index{mk1} encodes one BIP 32 extended public key (xpub) plus its origin metadata, in a codex32-derived BCH-checksummed string designed to engrave alongside md1 policy cards for foreign-xpub multisig recovery. One cosigner backs up their xpub on its own card; the card carries the 4-byte **ties**\index{wallet tie} of the wallets that the xpub serves, or none.
 
 ## Layer model
 
 mk1 has two layers (BIP draft §"Format overview"):
 
 - **Encoding layer.** Wraps a byte-aligned canonical bytecode payload in a codex32-style envelope: HRP `mk` + separator `1` + payload + BCH checksum. The encoding layer is responsible for character-level error correction, single-vs-chunked dispatch, and cross-chunk integrity (the `chunk_set_id` plus the `cross_chunk_hash`).
-- **Bytecode layer.** The payload itself: a **byte-aligned** record (not bit-packed) carrying — in fixed field order — the bytecode header, stub count, policy-ID stubs, optional origin fingerprint, origin path, and a 73-byte compact xpub. Unlike md1's bit-packed operator tree, mk1's bytecode is a flat record with byte-granular cursor reads; the only sub-byte fields are the four flag bits in the 1-byte bytecode header.
+- **Bytecode layer.** The payload itself: a **byte-aligned** record (not bit-packed) carrying — in fixed field order — the bytecode header, the optional tie count and wallet ties, optional origin fingerprint, origin path, and a 73-byte compact xpub. Unlike md1's bit-packed operator tree, mk1's bytecode is a flat record with byte-granular cursor reads; the only sub-byte fields are the version and the flag bits in the 1-byte bytecode header.
 
 The encoding layer wraps the bytecode in either a single string (`SingleString`, wire-defined but unreachable in v0.1 — see "Length envelope" below) or a chunked sequence (`Chunked`, used for every conforming v0.1 card). The two layers compose: the encoder serializes a `KeyCard` to canonical bytecode, then the encoding layer frames the bytecode into one or more cards.
 
@@ -57,7 +57,7 @@ mk1's string-layer header lives at the 5-bit symbol layer (closure Q-5; `crates/
 | 5:version | 5:type=0x01 | 20:chunk_set_id | 5:total_chunks | 5:chunk_index |
 ```
 
-- `version`: 5-bit format version. `0` in v0.1; decoders MUST reject unknown values with `Error::UnsupportedVersion`\index{Error::UnsupportedVersion}.
+- `version`: 5-bit format version. `1`; decoders MUST reject unknown values with `Error::UnsupportedVersion`\index{Error::UnsupportedVersion}.
 - `type`: 5-bit chunk-type byte. `0x00` = `SingleString`, `0x01` = `Chunked`. Reserved range `0x02..=0x1F` MUST be rejected with `Error::UnsupportedCardType`\index{Error::UnsupportedCardType} (the 5-bit field has no spillover space).
 - `chunk_set_id`\index{chunk\_set\_id (mk1)}: 20-bit per-encoding tag, packed into four 5-bit symbols big-endian — bits 19..15 in symbol 2, 14..10 in symbol 3, 9..5 in symbol 4, 4..0 in symbol 5. Opaque; mismatch across chunks is rejected at reassembly with `Error::ChunkSetIdMismatch`. The v0.2.2 encoder drew the tag from the OS CSPRNG. The v0.8.0 default encoder takes the first 20 bits of SHA-256 of the canonical bytecode (`crates/mk-codec/src/string_layer/chunk.rs::derive_chunk_set_id`).
 - `total_chunks`: 5-bit field carrying `count − 1`. Semantic range `1..=32`; wire range `0..=31`. Decoders MUST add 1 after reading (`crates/mk-codec/src/string_layer/header.rs::StringLayerHeader::from_5bit_symbols`).
@@ -76,7 +76,7 @@ max chunks per card:           32                  (MAX_CHUNKS)
 cross-chunk integrity hash:    4 bytes
 ```
 
-The smallest valid v0.1 mk1 bytecode is 80 bytes (`1` header + `1` stub-count + `4` single-stub + `1` std-table path indicator + `73` compact-xpub, fingerprint omitted) — already above the 56-byte single-string long-code ceiling. **Every conforming v0.1 mk1 card therefore encodes as a chunked card.** The `SingleString` chunk-type variant is wire-defined for forward compatibility (future format extensions whose bytecode could shrink below 56 bytes — the reserved Compact-65 mode discussed in `design/SPEC_mk_v0_1.md` §3.7 is one candidate) but unreachable for v0.1 encoders.
+The smallest valid mk1 bytecode is 75 bytes (`1` header + `1` std-table path indicator + `73` compact-xpub; no tie, fingerprint omitted) — already above the 56-byte single-string long-code ceiling. **Every conforming mk1 card therefore encodes as a chunked card.** The `SingleString` chunk-type variant is wire-defined for forward compatibility (future format extensions whose bytecode could shrink below 56 bytes — the reserved Compact-65 mode discussed in `design/SPEC_mk_v0_1.md` §3.7 is one candidate) but unreachable for v0.1 encoders.
 
 With up to 32 long-code chunks, an mk1 card can encode up to `32 × 53 − 4 = 1692` bytes of canonical bytecode — vastly above any plausible mk1 payload. Excess sizes surface as `Error::CardPayloadTooLarge`.
 
@@ -92,8 +92,8 @@ The encode pipeline composes the bytecode + string layers as follows:
 
 ```mermaid
 flowchart TB
-  kc["KeyCard<br/>(policy_id_stubs, origin_fingerprint?,<br/>origin_path, xpub)"]:::input
-  bc["encode_bytecode<br/>→ canonical bytecode<br/>(typically 80–84 B)"]:::bytecode
+  kc["KeyCard<br/>(wallet_ties, origin_fingerprint?,<br/>origin_path, xpub)"]:::input
+  bc["encode_bytecode<br/>→ canonical bytecode<br/>(typically 75–84 B)"]:::bytecode
   hash["append SHA-256(bytecode)[0..4]<br/>= cross_chunk_hash (4 B)"]:::hash
   split["split_into_chunks<br/>≤ 53 B per fragment<br/>≤ 32 chunks"]:::chunk
   per0["chunk 0: chunked header (8 sym)<br/>+ bytes_to_5bit(fragment)<br/>+ BCH checksum (13 or 15 sym)"]:::wire
@@ -123,16 +123,16 @@ The bytecode is a **byte-aligned** record. After chunk reassembly the decoder re
 The first byte is the bytecode header (`crates/mk-codec/src/bytecode/header.rs`; BIP draft §"Bytecode header"):
 
 ```text
-| 4:version | 1:reserved | 1:fingerprint_flag | 1:reserved | 1:reserved |
-  bit 7..4    bit 3        bit 2                bit 1        bit 0
+| 5:version | 1:fingerprint_flag | 1:tie_flag | 1:reserved |
+  bit 7..3    bit 2                bit 1        bit 0
 ```
 
-- Bits 7..4 — `version`. `0` in v0.1. Decoder rejects non-zero with `Error::UnsupportedVersion`.
-- Bit 3 — reserved (MUST be 0; `Error::ReservedBitsSet`\index{Error::ReservedBitsSet}).
+- Bits 7..3 — `version`. `1`. Decoder rejects every other value with `Error::UnsupportedVersion`.
 - Bit 2 — `fingerprint_flag`\index{fingerprint\_flag} (closure Q-8). `1` if `origin_fingerprint` is present in the payload; `0` if omitted (privacy-preserving mode\index{privacy-preserving mode}).
-- Bits 1, 0 — reserved (MUST be 0).
+- Bit 1 — `tie_flag`\index{tie\_flag}. `1` if a tie count and that many ties follow; `0` if the card names no wallet. The bit alone decides: no value of a tie means "none".
+- Bit 0 — reserved (MUST be 0; `Error::ReservedBitsSet`\index{Error::ReservedBitsSet}).
 
-Valid v0.1 header bytes are exactly `0x00` (no fingerprint) and `0x04` (fingerprint present). The bit-2 fingerprint-flag convention is shape-shared with md1's bytecode header (BIP draft §"Bytecode header — bit allocation"; the formats' bit-3 allocations diverged when md1 v0.10 reclaimed bit 3 as its `OriginPaths` flag).
+Valid header bytes are exactly `0x08` and `0x0c` (untied, without and with fingerprint) and `0x0a` and `0x0e` (tied, without and with fingerprint). The bit-2 fingerprint-flag convention is shape-shared with md1's bytecode header (BIP draft §"Bytecode header — bit allocation"; the formats' bit-3 allocations diverged when md1 v0.10 reclaimed bit 3 as its `OriginPaths` flag).
 
 ### Payload field order
 
@@ -140,43 +140,55 @@ After the bytecode header, the bytecode encodes the following fields, in this or
 
 ```text
 [bytecode_header    : 1  B]
-[stub_count         : 1  B; MUST be ≥ 1]
-[policy_id_stubs    : 4N B]      ← stub_count × 4-byte stub
+[tie_count          : 1  B; MUST be ≥ 1]   ← present iff bytecode_header bit 1 set
+[wallet_ties        : 4N B]      ← tie_count × 4-byte tie, strictly ascending
 [origin_fingerprint : 4  B]      ← present iff bytecode_header bit 2 set
 [origin_path        : 1 B std-table indicator OR 0xFE + 1 B count + 1..=10 LEB128 components]
 [xpub_compact       : 73 B]
 ```
 
-The typical 1-stub mainnet card with std-table indicator and fingerprint present is `1 + 1 + 4 + 4 + 1 + 73 = 84` bytes. Rationale for the ordering (closure-locked): stubs first lets a recovery tool fast-filter many cards by Policy ID before parsing the rest; fingerprint + path next matches BIP 380 origin notation `[fp/path]` reading order; xpub last keeps the largest field at a known offset for streaming parsers.
+The typical 1-tie mainnet card with std-table indicator and fingerprint present is `1 + 1 + 4 + 4 + 1 + 73 = 84` bytes. Rationale for the ordering (closure-locked): ties first lets a recovery tool sort many cards by wallet before parsing the rest; fingerprint + path next matches BIP 380 origin notation `[fp/path]` reading order; xpub last keeps the largest field at a known offset for streaming parsers.
 
 The typical 84-byte layout (with byte offsets):
 
 ```mermaid
 flowchart LR
   hdr["[0]<br/>bytecode<br/>header<br/>1 B"]:::header
-  cnt["[1]<br/>stub_count<br/>1 B"]:::count
-  stub["[2..6]<br/>policy_id_stub<br/>4 B"]:::stub
+  cnt["[1]<br/>tie_count<br/>1 B<br/>(optional)"]:::count
+  tie["[2..6]<br/>wallet_tie<br/>4 B<br/>(optional)"]:::tie
   fp["[6..10]<br/>origin_fingerprint<br/>4 B<br/>(optional)"]:::fp
   pth["[10]<br/>origin_path<br/>1 B (std-table)<br/>or 3..52 B (explicit)"]:::path
   xpc["[11..84]<br/>xpub_compact<br/>73 B"]:::xpub
 
-  hdr --> cnt --> stub --> fp --> pth --> xpc
+  hdr --> cnt --> tie --> fp --> pth --> xpc
 
   classDef header fill:#fee2e2,stroke:#991b1b,stroke-width:2px,color:#000
-  classDef count fill:#fef3c7,stroke:#92400e,stroke-width:2px,color:#000
-  classDef stub fill:#dcfce7,stroke:#166534,stroke-width:2px,color:#000
+  classDef count fill:#fef3c7,stroke:#92400e,stroke-width:2px,color:#000,stroke-dasharray:5 3
+  classDef tie fill:#dcfce7,stroke:#166534,stroke-width:2px,color:#000,stroke-dasharray:5 3
   classDef fp fill:#fce7f3,stroke:#9f1239,stroke-width:2px,color:#000,stroke-dasharray:5 3
   classDef path fill:#e0e7ff,stroke:#3730a3,stroke-width:2px,color:#000
   classDef xpub fill:#dbeafe,stroke:#1e40af,stroke-width:2px,color:#000
 ```
 
-The dashed `origin_fingerprint` box marks the only conditionally-present field; when bit 2 of the bytecode header is `0` (privacy-preserving mode), the field is omitted entirely and downstream offsets shift down by 4. With omitted fingerprint, the minimum 1-stub-with-std-table-indicator card is `1 + 1 + 4 + 1 + 73 = 80` bytes.
+The dashed boxes mark the conditionally-present fields. When bit 2 of the bytecode header is `0` (privacy-preserving mode), `origin_fingerprint` is omitted entirely and downstream offsets shift down by 4; when bit 1 is `0`, the count and the ties are omitted. With omitted fingerprint, a 1-tie card with std-table indicator is `1 + 1 + 4 + 1 + 73 = 80` bytes; without a tie it is 75.
 
-### Policy ID stub
+### Wallet tie
 
-Each stub\index{policy\_id\_stub} is the top 4 bytes of an md1 policy template's `SHA-256(canonical_bytecode)` (closure Q-2; BIP draft §"Policy ID stub format"). The stub is an **indexing aid**, not a cryptographic primitive: birthday-bound collision probability among 50 stubs at 32 bits is approximately `2.85 × 10⁻⁷`, effectively zero. The cryptographic check happens at recovery time when the assembled descriptor's **Wallet Instance ID**\index{Wallet Instance ID} = `SHA-256(canonical_bytecode || canonical_xpub_serialization)[0..16]` is recomputed and compared against an externally-anchored expected value (BIP draft §"Linkage to MD" step 4).
+A tie\index{wallet tie} names a wallet. It is the first 4 bytes of
 
-`stub_count` is a single byte, so 1–255 stubs are wire-permitted. `stub_count == 0` is rejected with `Error::InvalidPolicyIdStubCount`. Practical limit is set by chunk capacity, not the count field.
+```text
+SHA-256( "mk1 wallet tie" || a || len(S1) || S1 || ... || len(Sa) || Sa || n || K1 || ... || Kn )
+```
+
+- `"mk1 wallet tie"` is 14 ASCII bytes; `a`, each `len` and `n` are one byte each.
+- `S1` to `Sa` are one scriptPubKey for each alternative of the multipath (`<0;1>`: receive, then change), with every key at index 0, but the keys of a `sortedmulti` or `sortedmulti_a` at index 1, in the ascending order that they have there (at index 0 when all of them are one key).
+- `K1` to `Kn` are the 65 bytes `chain code || public key` of every key in an `@N` place, each different one once, in ascending byte order; a key whose public key is the BIP 341 NUMS point is not among them.
+
+`md_codec::compute_wallet_tie` computes it; no other code does. One wallet has one tie, however its keys and policy are written: it does not depend on key order in a `sortedmulti`, on fingerprints, origin paths or the network name. It needs every key; without them there is no tie, and a card made before the wallet is known names none.
+
+The tie is a name and not a cryptographic proof: a chance match is 1 in 2³², and a person who has the other public keys can search for a key that gives a wanted one. It shows a mix-up, not a forgery.
+
+`tie_count` is a single byte, so 1–255 ties are wire-permitted. The writer sorts them and drops a repeated one. A count of 0 is rejected with `Error::WalletTieCountZero`\index{Error::WalletTieCountZero}, and ties that are not strictly ascending with `Error::WalletTiesNotAscending`\index{Error::WalletTiesNotAscending}.
 
 ### Origin path
 
@@ -212,7 +224,7 @@ The component cap is 10 (closure Q-3). Real BIP-style derivations top out at 6 (
 
 The 4-byte BIP 32 master fingerprint\index{BIP 32 master fingerprint}, verbatim from BIP 380 origin notation `[fp/...]`. **Present only if bytecode-header bit 2 is set**; otherwise omitted entirely from the payload (closure Q-8). The privacy-preserving mode (bit 2 = 0; no fingerprint on wire) lets cosigners who don't need master-seed identification on the card omit those 4 bytes from the engraving.
 
-The fingerprint-flag↔presence consistency is an **encoder-side invariant**: a decoder follows the flag verbatim (`crates/mk-codec/src/bytecode/decode.rs::decode_bytecode`). A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent `KeyCard`; detection happens at the Wallet Instance ID check.
+The fingerprint-flag↔presence consistency is an **encoder-side invariant**: a decoder follows the flag verbatim (`crates/mk-codec/src/bytecode/decode.rs::decode_bytecode`). A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent `KeyCard`; detection happens at the Wallet Instance ID\index{Wallet Instance ID} check.
 
 ### Xpub compact-73\index{compact-73}
 
@@ -253,9 +265,9 @@ A decoder MUST reject mk1 bytecode whose state matches any of the following (BIP
 
 | # | Condition | Error variant |
 |---|---|---|
-| 1 | Bytecode-header version ≠ 0 in v0.1 | `UnsupportedVersion` |
-| 2 | Any reserved bit set in v0.1 (bits 0, 1, 3) | `ReservedBitsSet` |
-| 3 | `stub_count == 0` | `InvalidPolicyIdStubCount` |
+| 1 | Bytecode-header version ≠ 1 | `UnsupportedVersion` |
+| 2 | The reserved bit set (bit 0) | `ReservedBitsSet` |
+| 3 | `tie_count == 0`; ties not strictly ascending | `WalletTieCountZero`; `WalletTiesNotAscending` |
 | 4 | Origin-path indicator outside the standard table | `InvalidPathIndicator` |
 | 5 | Explicit path with `count == 0` or `count > 10` | `PathTooDeep` |
 | 6 | LEB128 overflow / 6th continuation byte | `InvalidPathComponent` |
@@ -289,17 +301,17 @@ The 14-entry standard-path table at §"Origin path" is **mk1-internal** as of mk
 
 mk-codec v0.2.2 retired the prose mirror invariant in lockstep. Future entries to mk1's standard-path table are an mk1-side decision with no md1 counterpart. The retirement record is in `bg002h/descriptor-mnemonic/CLAUDE.md` and in `bg002h/mnemonic-key/design/FOLLOWUPS.md::path-dictionary-mirror-stewardship`.
 
-## Worked encode: `xpub6Den8YwXbKQvk...` at `m/48'/0'/0'/2'` with fingerprint (vector `V1_bip48_mainnet_1_stub_with_fp`)
+## Worked encode: `xpub6Den8YwXbKQvk...` at `m/48'/0'/0'/2'` with fingerprint (vector `V1_bip48_mainnet_1_tie_with_fp`)
 
-Input: `xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc`, mainnet, BIP 48 segwit-v0 multisig (`m/48'/0'/0'/2'`), `origin_fingerprint = aabbccdd`, one stub `11223344`, `chunk_set_id = 0x12345` (pinned for reproducibility).
+Input: `xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc`, mainnet, BIP 48 segwit-v0 multisig (`m/48'/0'/0'/2'`), `origin_fingerprint = aabbccdd`, one tie `11223344`, `chunk_set_id = 0x12345` (pinned for reproducibility).
 
-This vector is `V1` in the SHA-pinned corpus emitted by `mk vectors`; the canonical bytecode and the two emitted strings are reproduced byte-for-byte by `mk-codec` v0.2.2 from the inputs above.
+This vector is `V1` in the SHA-pinned corpus emitted by `mk vectors`; the canonical bytecode and the two emitted strings are reproduced byte-for-byte by `mk-codec` from the inputs above.
 
 Encoder bytecode steps (`crates/mk-codec/src/bytecode/encode.rs`):
 
-1. **Bytecode header** byte: `version = 0`, `fingerprint_flag = 1` → `0x04`.
-2. **stub_count**: `0x01`.
-3. **policy_id_stubs**: `11 22 33 44`.
+1. **Bytecode header** byte: `version = 1`, `fingerprint_flag = 1`, `tie_flag = 1` → `0x0e`.
+2. **tie_count**: `0x01`.
+3. **wallet_ties**: `11 22 33 44`.
 4. **origin_fingerprint**: `aa bb cc dd`.
 5. **origin_path**: `m/48'/0'/0'/2'` matches std-table entry `0x05` (BIP 48 mainnet segwit multisig) → 1 byte `0x05`.
 6. **xpub_compact** (73 bytes): version `04 88 b2 1e` + parent_fingerprint `10 20 30 01` + chain_code (32 bytes of `ab`) + public_key (33 bytes starting `03 1b 84 c5...`).
@@ -307,56 +319,56 @@ Encoder bytecode steps (`crates/mk-codec/src/bytecode/encode.rs`):
 Total canonical bytecode = `1 + 1 + 4 + 4 + 1 + 73 = 84` bytes:
 
 ```text
-04 01 11 22 33 44 aa bb cc dd 05 04 88 b2 1e 10 20 30 01
+0e 01 11 22 33 44 aa bb cc dd 05 04 88 b2 1e 10 20 30 01
 ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab
 03 1b 84 c5 56 7b 12 64 40 99 5d 3e d5 aa ba 05 65 d7 1e 18 34 60 48 19 ff 9c 17 f5 e9 d5 dd 07 8f
 ```
 
 Encoder string-layer steps (`crates/mk-codec/src/string_layer/pipeline.rs`):
 
-1. **Cross-chunk hash**: `SHA-256(bytecode)[0..4] = 83 bb 26 2d`. Append to bytecode → 88-byte stream.
+1. **Cross-chunk hash**: `SHA-256(bytecode)[0..4] = 1d 2c d3 f5`. Append to bytecode → 88-byte stream.
 2. **Chunk split** at fragment size 53: chunk 0 = bytes `0..53`, chunk 1 = bytes `53..88` (= 31 bytecode bytes + the 4-byte trailing hash).
 3. **Per-chunk string** = HRP `mk` + separator `1` + 8-symbol chunked header + `bytes_to_5bit(fragment)` + BCH checksum. The BCH variant is auto-selected from the eventual data-part length: regular-code if `pre_checksum + 13 ∈ [14, 93]`; otherwise long-code if `pre_checksum + 15 ∈ [96, 108]` (`crates/mk-codec/src/string_layer/bch.rs::encode_5bit_to_string`).
    - Chunk 0 fragment 53 bytes → `⌈53 × 8 / 5⌉ = 85` symbols (424 data bits + 1 zero pad bit = 425 bits in 85 symbols). Pre-checksum data = `8 + 85 = 93` symbols. With a 13-symbol regular-code checksum the total would be `106` (out of regular range 14..=93); with a 15-symbol long-code checksum the total is `108` (in long range 96..=108). Variant: **long-code**. Total string length `3 (HRP+sep) + 108 = 111` characters.
    - Chunk 1 fragment 35 bytes → `35 × 8 / 5 = 56` symbols (280 bits / 5 = 56, no pad). Pre-checksum data = `8 + 56 = 64` symbols. Regular-code total = `77` (in regular range); long-code total = `79` (out of long range). Variant: **regular-code**. Total string length `3 + 77 = 80` characters.
-4. **Resulting strings** (matching corpus vector `V1_bip48_mainnet_1_stub_with_fp`):
+4. **Resulting strings** (matching corpus vector `V1_bip48_mainnet_1_tie_with_fp`):
 
 ```text
-mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf
-mk1qpzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dpug2mmjtfel6x
+mk1ppzg69pqpcq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k5dvuamw3zatjhuw
+mk1ppzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83uwje5l4wv2xvcs55r3l5
 ```
 
-The 8-symbol chunked header decodes to `version=0`, `type=0x01` (Chunked), `chunk_set_id=0x12345`, `total_chunks-wire=1` → semantic 2, `chunk_index=0` (chunk 0) or `1` (chunk 1). For the bit-by-bit polymod walk of the 13-symbol regular-code BCH checksum on chunk 1, see §I.3.
+The 8-symbol chunked header decodes to `version=1`, `type=0x01` (Chunked), `chunk_set_id=0x12345`, `total_chunks-wire=1` → semantic 2, `chunk_index=0` (chunk 0) or `1` (chunk 1). For the bit-by-bit polymod walk of the 13-symbol regular-code BCH checksum on chunk 1, see §I.3.
 
-## Worked decode: `xpub6BmeGmSNQzwjs...` at `m/84'/0'/0'`, privacy-preserving (vector `V4_bip84_mainnet_1_stub_no_fp`)
+## Worked decode: `xpub6BmeGmSNQzwjs...` at `m/84'/0'/0'`, privacy-preserving (vector `V4_bip84_mainnet_1_tie_no_fp`)
 
-Input: a privacy-preserving BIP 84 mainnet card (no fingerprint on wire), `policy_id_stub = abcdef01`. Two chunks: `mk1qpg4nc…` and `mk1qpg4nc…` (corpus vector `V4`, `chunk_set_id = 0x45678`).
+Input: a privacy-preserving BIP 84 mainnet card (no fingerprint on wire), tie `abcdef01`. Two chunks: `mk1ppg4ncpqp…` and `mk1ppg4ncpp4…` (corpus vector `V4`, `chunk_set_id = 0x45678`).
 
 Decoder string-layer steps (`crates/mk-codec/src/string_layer/pipeline.rs::decode`):
 
 1. **HRP + BCH** (per chunk). Verify `polymod(hrp_expand("mk") || data_5bit || check_5bit) == MK_LONG_CONST` for the 111-char chunk 0 (108-char data part + 3-char HRP+sep, long-code); same with `MK_REGULAR_CONST` for the 74-char chunk 1 (71-char data part + 3-char HRP+sep, regular-code). Pass.
-2. **Chunked header parse** (per chunk, 8 5-bit symbols). Chunk 0: `version=0`, `type=0x01`, `chunk_set_id=0x45678`, `total_chunks-wire=1 → 2`, `chunk_index=0`. Chunk 1: same `chunk_set_id`, `chunk_index=1`.
+2. **Chunked header parse** (per chunk, 8 5-bit symbols). Chunk 0: `version=1`, `type=0x01`, `chunk_set_id=0x45678`, `total_chunks-wire=1 → 2`, `chunk_index=0`. Chunk 1: same `chunk_set_id`, `chunk_index=1`.
 3. **Fragment recovery** (per chunk). Chunk 0: 85 symbols → 53 bytes; chunk 1: 50 symbols → 31 bytes (pad bits zero).
 4. **Reassembly**. Concatenate fragments → 84-byte stream = 80-byte bytecode + 4-byte trailing hash.
 5. **Cross-chunk hash check**: `SHA-256(bytecode[0..80])[0..4] == stream[80..84]`. Pass.
 
 Decoder bytecode-layer steps (`crates/mk-codec/src/bytecode/decode.rs`):
 
-1. **Bytecode header** byte `0x00`: `version=0`, `fingerprint_flag=0`. Privacy-preserving mode → no fingerprint on wire.
-2. **stub_count**: `0x01`. One stub follows.
-3. **policy_id_stubs**: `ab cd ef 01`.
+1. **Bytecode header** byte `0x0a`: `version=1`, `fingerprint_flag=0`, `tie_flag=1`. Privacy-preserving mode → no fingerprint on wire.
+2. **tie_count**: `0x01`. One tie follows.
+3. **wallet_ties**: `ab cd ef 01`.
 4. **origin_path**: indicator `0x03` → std-table dereferences to `m/84'/0'/0'` (BIP 84 mainnet single-sig).
 5. **xpub_compact** (73 bytes). Version `04 88 b2 1e` (mainnet xpub) → reconstruct `Xpub` with `depth = 3` (path component count) and `child_number = 0h` (last path component).
 6. **Trailing bytes check**: cursor empty. Pass.
 
-The decoded `KeyCard` round-trips through `mk decode` to the human-readable form shown in the transcript at `transcripts/mk1-decode-bip84-no-fingerprint.{cmd,out}`. Both corpus vectors pin their `chunk_set_id` (`0x12345`, `0x45678`) rather than deriving it from the payload, which an encoder may do; `mk` 0.14.0 and later therefore print a `warning:` that the stamped id was not derived from the content (the derived values are `83bb2` and `c5afb`, the top 20 bits of each vector's `SHA-256(bytecode)`).
+The decoded `KeyCard` round-trips through `mk decode` to the human-readable form shown in the transcript at `transcripts/mk1-decode-bip84-no-fingerprint.{cmd,out}`. Both corpus vectors pin their `chunk_set_id` (`0x12345`, `0x45678`) rather than deriving it from the payload, which an encoder may do; `mk` 0.14.0 and later therefore print a `warning:` that the stamped id was not derived from the content (the derived values are `1d2cd` and `3dd66`, the top 20 bits of each vector's `SHA-256(bytecode)`).
 
 ## Cross-references
 
 - §I.2 covers the four-format constellation and the forked-BCH boundary between md1 and mk1.
 - §I.3 covers the BCH plumbing (the codex32 generator polynomials, HRP-mixing, and the polymod algorithm). The per-format target residues `MK_REGULAR_CONST` / `MK_LONG_CONST` differ from md1's; the polynomials are identical.
-- §II.1 covers md1's wire format. The cross-card stub linkage (mk1's `policy_id_stub` → md1's `Policy ID`) and the path-information authority-precedence rule are documented there for the md1 side.
-- §IV.1 + §IV.2 cover bundle formation and the orchestrator-layer Wallet Instance ID check that consumes mk1's `policy_id_stub` and `origin_path` against md1's policy template.
+- §II.1 covers md1's wire format. The path-information authority-precedence rule is documented there for the md1 side.
+- §IV.1 + §IV.2 cover bundle formation and the orchestrator-layer checks that compare mk1's `wallet_ties`, key and `origin_path` with the md1.
 - §V.2 covers the `mk-codec` Rust API surface.
 
 The reference implementation:

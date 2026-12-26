@@ -252,7 +252,7 @@ pub(crate) fn classify_descriptor_form(input: &str) -> Result<DescriptorForm, To
                     "this descriptor has no keys to engrave as a cosigner card — a keyless \
                      script (hashlock/timelock only) is not a coherent m-format bundle. Emit it \
                      as a watch-only descriptor file: `export-wallet --descriptor '<descriptor>' \
-                     --format descriptor` (or `--format bitcoin-core`)."
+                     --format descriptor --allow sigless-branch` (or `--format bitcoin-core`)."
                         .into(),
                 ))
             }

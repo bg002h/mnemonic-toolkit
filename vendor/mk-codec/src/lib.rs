@@ -1,6 +1,6 @@
 //! `mk-codec` — reference implementation of the **Mnemonic Key (MK)** backup format.
 //!
-//! Status: the v0.1 wire format is implemented ([`encode`] / [`decode`] over
+//! Status: wire version 1 is implemented ([`encode`] / [`decode`] over
 //! [`KeyCard`], with BCH error correction and the [`test_vectors`] corpus). The
 //! wire format is locked per the closure design at
 //! `docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`.
@@ -40,8 +40,8 @@ pub mod test_vectors;
 pub use consts::{
     CHUNKED_FRAGMENT_LONG_BYTES, CHUNKED_FRAGMENT_REGULAR_BYTES, CROSS_CHUNK_HASH_BYTES,
     GENERATOR_FAMILY, HRP, MAX_CHUNKS, MAX_PATH_COMPONENTS, MK_LONG_CONST, MK_REGULAR_CONST,
-    NUMS_DOMAIN, ORIGIN_FINGERPRINT_BYTES, POLICY_ID_STUB_BYTES, SINGLE_STRING_LONG_BYTES,
-    SINGLE_STRING_REGULAR_BYTES, XPUB_COMPACT_BYTES,
+    NUMS_DOMAIN, ORIGIN_FINGERPRINT_BYTES, SINGLE_STRING_LONG_BYTES, SINGLE_STRING_REGULAR_BYTES,
+    WALLET_TIE_BYTES, WIRE_VERSION, XPUB_COMPACT_BYTES,
 };
 pub use error::{Error, Result};
 pub use key_card::{KeyCard, decode, encode, encode_with_chunk_set_id};

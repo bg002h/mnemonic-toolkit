@@ -364,6 +364,30 @@ fn cell_15_record_index_propagates_in_multi_record_error() {
     );
 }
 
+/// The description line is free text: a seed phrase in it is not repeated, in
+/// text or in JSON.
+#[test]
+fn a_seed_phrase_in_the_description_is_left_out() {
+    let seed = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+    let record = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    let mut lines: Vec<&str> = record.lines().collect();
+    lines[3] = seed;
+    for json in [&["--json"][..], &[]] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--bsms-round1", "-"])
+            .args(json)
+            .write_stdin(lines.join("\n"))
+            .assert()
+            .code(4);
+        let shown = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+        assert!(shown.contains("(left out)"), "{shown}");
+        assert!(!shown.contains("winner"), "{shown}");
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(!stderr.contains("winner"), "{stderr}");
+    }
+}
+
 /// v0.85.0 M4 — combined `--blob` + `--bsms-round1` mode, lenient default,
 /// with a Failed record: the `:1363` tail return must apply the SAME
 /// `any(Failed)` → exit 4 rule as the standalone early-return (cell 5).

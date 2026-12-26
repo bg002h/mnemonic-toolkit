@@ -75,11 +75,10 @@ losing spending capability; two cannot. The reference manual's
 recovery-paths chapter walks through every scenario; appendix E
 of the manual cites the BIP-93 numbers in full.
 
-The toolkit verifies that the three cards belong together via a
-small fingerprint called the **policy ID stub**: a 4-byte hash of
-the wallet policy that each `mk1` and `md1` card carries at encode
-time, so mixing cards from different wallets is caught immediately.
-If the stubs disagree, `mnemonic verify-bundle` fails fast.
+Each `mk1` card names its wallet by a **tie**: four bytes made from
+all the wallet's keys and its scripts. `mnemonic verify-bundle` works
+out the tie of the wallet and compares it with the card, so a key card
+of another wallet is caught.
 
 Onward: install the toolkit and produce your first single-sig
 bundle.

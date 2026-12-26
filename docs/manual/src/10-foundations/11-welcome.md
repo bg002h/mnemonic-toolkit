@@ -70,11 +70,12 @@ without losing spending capability; two cannot.
 through the full recovery matrix.
 
 :::primer
-**Cross-binding, in one sentence.** Each mk1 card carries a 4-byte
-`policy_id_stub`\index{policy\_id\_stub} — `SHA-256(canonical wallet-policy
-preimage)[0..4]` — that is also computable from each md1 card. If you
-mix cards from different wallets, the stubs disagree and
-`mnemonic verify-bundle` fails fast.
+**Cross-binding, in one sentence.** Each mk1 card names its wallet by
+its **tie**\index{wallet tie}, four bytes that `mnemonic` and `md` work out
+from all the wallet's keys and its scripts. If you mix cards from
+different wallets, the ties disagree and `mnemonic verify-bundle` says
+so. A card made with `--untied` names no wallet, and nothing on it shows
+such a mix-up.
 :::
 
 ## How to use this manual

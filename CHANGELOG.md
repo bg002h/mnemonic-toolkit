@@ -8,6 +8,92 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.116.0] — 2026-12-26
+
+- **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was
+  typed.** An `md1` numbers its keys by first use. Where the `@N` of the descriptor were typed in another order, the
+  wallet-id and the numbers for `--cosigner @N=` were wrong, and the recipe could restore another wallet with a check
+  mark. **A wallet-id printed by an older version with `--md1-form template`, for a descriptor whose `@N` are not
+  numbered in order of first use, may be that of another wallet: make it again.** The recipe now says which number each
+  key card has in the `md1`. The cards themselves were right and stay as they are.
+- **Fix (funds): `restore --from entropy=` with `--language` is refused on every route (exit 64)**, with the way that
+  works: make the phrase with `mnemonic convert`, then restore from it. Before, one route ignored `--language` and
+  showed the English wordlist's wallet.
+- **Fix (funds): `bundle --descriptor` and `verify-bundle --descriptor` compare `--slot @N.fingerprint=` with the seed
+  given for `@N`** and refuse another one (exit 2). Before, it was ignored, so a mistyped passphrase made the cards of
+  another wallet without a word.
+- **Fix (funds): `verify-bundle` compares the master fingerprints that the `md1` states** (row `md1_origin_match`,
+  exit 1). Before, the row said that all key origins match and compared the paths only. The row now names a key by the
+  number that was typed.
+- **Fix: `restore --expect-xpub` takes a `zpub`, `ypub`, `vpub` and the like** for the key it encodes. Before, every one
+  was a mismatch.
+- **`bundle` warns of a wallet that is not safe to use**: a spend path that needs no signature, a key used more than
+  once, a path that mixes height and time timelocks. The cards are made and the exit code is unchanged.
+- **`verify-bundle --json` no longer shows `ms1` cards.** A failed `ms1_entropy_match` row had the expected and the given
+  card in `expected` and `actual`; it now has neither, nor `diff_byte_offset`.
+- **Fix (funds): `seed-xor combine` refuses two equal shares** (exit 2). They cancel out, so a share typed twice gave
+  another wallet's phrase. Where the result is the all-zero test phrase, a warning says so instead.
+- **Fix (funds): an Electrum seed from before version 2.0 is refused by name** by `addresses` and `convert`. About one in
+  256 of them also passes as a seed of a later version, and `addresses` then showed the addresses of another wallet.
+  `convert --to electrum-phrase` no longer makes a phrase that Electrum opens as such an old seed: check one made by an
+  older version in Electrum.
+- **`slip39 split --from phrase=` and `slip39 combine --to phrase` warn that a Trezor opens another wallet with these
+  shares.** They hold the phrase's entropy, not the seed. The first names the command that gives the phrase back, with
+  its `--language` and `--passphrase`. The shares and the round trip are unchanged.
+- **Fix: `convert --from xpub=zpub… --to address` refuses the address type of another script** than the prefix names
+  (exit 2), and `addresses` takes a `zpub`, `ypub` and the like by the same rule.
+- **Fix: `import-wallet` refuses a seed for a cosigner that the wallet does not have** (exit 2). Before, it was ignored.
+- **Fix (secrets): `import-wallet` no longer shows an Electrum seed from before version 2.0** that stands in a name, a
+  label or another free text of a wallet file. A BIP-39 phrase was left out there; such a seed, in words or as 32 hex
+  digits, was printed. Any 32 hex digits that stand alone are left out now, an MD5 or a UUID too, and an Electrum seed
+  of 13 words. The BSMS warning of a wrong first address and the description of a BSMS Round-1 record no longer
+  repeat such a secret or a BIP-39 phrase.
+- **Fix: `export-wallet --format bitcoin-core` of a descriptor without `*`** is written as Core takes it, with
+  `"active": false` and no `range`.
+- **Fix: advice that could not be run as printed.** The Electrum import names `electrum getseed --offline -w FILE` (there
+  is no `--decrypt-wallet`), the line for a `vpub`, `upub` and the like names a value that `--xpub-prefix` takes, and
+  `convert --from wif= --to bip38` refuses a test-network key at once.
+- `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
+- The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
+- **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
+  the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
+  written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a
+  `note:` line. A card made from a template no longer carries a value of the template.
+- **Key cards made by earlier versions (mk1 version 0) are refused by name**, by every command that reads a key card.
+  Make them again: `mnemonic bundle` from the seeds, or `mk encode` from the key, its fingerprint and its path. The
+  keys, the seeds and the `md1` cards stay as they are.
+- **New: `bundle --untied`** makes key cards that name no wallet, for keys that will serve several wallets.
+- **Changed (funds): a wallet with a hardened step after a key (as in `/*h`) gets no cards.** Its addresses cannot be
+  worked out from the public keys that cards hold, so nobody could compare one. `bundle` and `import-wallet --json`
+  refuse it (exit 2) before anything is printed or written, with or without `--untied` and with either `--md1-form`;
+  before, cards were made with an advisory. `import-wallet` without `--json` still shows one whose keys end in `/*h`,
+  and cards that exist are read as before. Such a wallet has no `import-wallet --json` envelope, so
+  `export-wallet --from-import-json` is closed to it; `export-wallet --descriptor` still works.
+- The codecs are md-codec 0.55.0 and mk-codec 0.9.0.
+- **Changed: `repair --ms1 -` refuses an `--out` that is the file it reads on stdin** (exit 8, Unix).
+- **Fix (funds): `restore` compares the wallet it completes with the wallets that the key cards name.** When no card
+  names the completed wallet and nothing else decides (`--expect-wallet-id` or `--search-address`), it is refused
+  (exit 1) and nothing is written; **new flag `--accept-tie-mismatch`** goes on. When the key order is not known, the
+  ties find it, up to 720 orders. More cards than places, and one key given twice, are refused with the ids of the
+  cards. Before, a card of another wallet could complete a wallet with a warning only.
+- **`restore` shows the first two addresses wherever its warning asks for two**: when no key card names a wallet, after
+  `--accept-tie-mismatch`, and when a card names another wallet beside one that names this wallet, with a keyed `md1`
+  too. With `--out FILE` both are on stderr. A `multi` and a `sortedmulti` wallet of the same keys can share an address,
+  so one is not enough.
+- `restore` of a keyed `md1` says with one `note:` line that the key cards given with it all name its wallet.
+- **`verify-bundle` has a row `mk1_wallet_tie`** (`mk1_wallet_tie[i]` in a multisig) in the place of
+  `mk1_wallet_match`. It fails when the key cards all name other wallets. A card that names no wallet is not compared:
+  its row says `not checked` (`"passed": null` in `--json`), and the result line says so.
+- **Fix (funds): a wrong or left out `--passphrase` no longer looks like a bad card.** `verify-bundle` and `restore`
+  now say, on a mismatch that another passphrase can cause, that the passphrase, the account or scheme where it is in
+  doubt, or the seed may be the wrong one, and only then that a card may be from another wallet, and to keep the
+  cards. They also say how to tell the two apart: what still differs after a rerun with the right options is from
+  another wallet. `verify-bundle` no longer calls such cards "internally inconsistent". The seed check of `import-wallet` and
+  `bundle --import-json` names the passphrase too. The exit codes are unchanged.
+- `inspect` and `word-card --decode` print `wallet_tie_count` and `wallet_ties` in the place of
+  `policy_id_stub_count`.
+- The id of a key card (`# mk1:` on the engraving card, the first letters of its strings) is made from the content of
+  the card. Cards of one wallet no longer have like ids.
 - **`ms-shares combine` names the share that does not pass.** When a set fails and a share's checksum is wrong, stderr now gives a `note:` with the share's number (never its text) before the error, and says whether `mnemonic repair --in FILE` can propose a correction, as `ms combine` does. The error and the exit code are unchanged.
 - Manual: `ms combine` marks the language of an `entr` share set as a default.
 

@@ -8,6 +8,10 @@
 /// HRP for `mk1` strings (BIP 173 separator `1` follows: prefix is `mk1`).
 pub const HRP: &str = "mk";
 
+/// The `mk1` version this crate reads and writes: the first character of every
+/// string and the top five bits of the first content byte.
+pub const WIRE_VERSION: u8 = 1;
+
 /// Domain string for NUMS-derived target constants (closure Q-1).
 ///
 /// The string itself is the audit trail: any reader can recompute the
@@ -57,8 +61,8 @@ pub const GENERATOR_FAMILY: &str = "mk-codec 0.6";
 /// Compact-73 xpub byte size (closure Q-7).
 pub const XPUB_COMPACT_BYTES: usize = 73;
 
-/// Policy ID stub size in bytes (closure Q-2).
-pub const POLICY_ID_STUB_BYTES: usize = 4;
+/// Wallet tie size in bytes.
+pub const WALLET_TIE_BYTES: usize = 4;
 
 /// Origin fingerprint size in bytes.
 pub const ORIGIN_FINGERPRINT_BYTES: usize = 4;

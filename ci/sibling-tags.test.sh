@@ -10,12 +10,12 @@ S="$here/sibling-tags.sh"
 TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
-MD_C=5be95b0443071c3e93a172de0874a53d12d98ec2
-MK_C=cd73441a2f335ffca1f7d93c77ac437c8f5f76e0
+MD_C=cac1b41d7e904607e70e4c236f6bc24d9f83c30c
+MK_C=f91f77ecbe674a1fd39ccdc295d49d49d0559682
 MS_C=59a84ccf63331c391e2ef6c0e61ccd5037c26066
 BAD=0000000000000000000000000000000000000000
-MD_T=descriptor-mnemonic-md-cli-v0.27.0
-MK_T=mk-cli-v0.23.0
+MD_T=descriptor-mnemonic-md-cli-v0.28.0
+MK_T=mk-cli-v0.24.0
 MS_T=ms-cli-v0.28.0
 
 # The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
@@ -77,8 +77,8 @@ crates() { # dir, line...
 line() { # pkg version repo tag commit
   printf '"%s %s (git+https://github.com/bg002h/%s?tag=%s#%s)" = ["x"]' "$@"
 }
-MD_L=$(line md-cli 0.27.0 descriptor-mnemonic "$MD_T" "$MD_C")
-MK_L=$(line mk-cli 0.23.0 mnemonic-key "$MK_T" "$MK_C")
+MD_L=$(line md-cli 0.28.0 descriptor-mnemonic "$MD_T" "$MD_C")
+MK_L=$(line mk-cli 0.24.0 mnemonic-key "$MK_T" "$MK_C")
 MS_L=$(line ms-cli 0.28.0 mnemonic-secret "$MS_T" "$MS_C")
 
 row before_all_tags_on_their_commits 0 before "$MD_C" "$MK_C" "$MS_C" mk md ms
@@ -114,13 +114,13 @@ row before_line_of_another_shape 1 shaped annotated "" "warning: something" "$MD
 
 crates good "$MD_L" "$MK_L" "$MS_L"
 row after_all_recorded 0 bash "$S" after "$TMP/good" mk md ms
-crates moved "$(line md-cli 0.27.0 descriptor-mnemonic "$MD_T" "$BAD")" "$MK_L" "$MS_L"
+crates moved "$(line md-cli 0.28.0 descriptor-mnemonic "$MD_T" "$BAD")" "$MK_L" "$MS_L"
 row after_other_commit 1 bash "$S" after "$TMP/moved" mk md ms
 crates absent "$MK_L" "$MS_L"
 row after_package_not_recorded 1 bash "$S" after "$TMP/absent" mk md ms
 crates twice "$MD_L" "$(line md-cli 0.24.0 descriptor-mnemonic "$MD_T" "$BAD")"
 row after_package_recorded_twice 1 bash "$S" after "$TMP/twice" md
-crates fork "$(line md-cli 0.27.0 elsewhere "$MD_T" "$MD_C")"
+crates fork "$(line md-cli 0.28.0 elsewhere "$MD_T" "$MD_C")"
 row after_other_repository 1 bash "$S" after "$TMP/fork" md
 row after_no_crates_toml 1 bash "$S" after "$TMP/nowhere" md
 row after_no_tool 2 bash "$S" after "$TMP/good"

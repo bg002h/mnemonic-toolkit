@@ -31,10 +31,10 @@ const MULTI_MD1_ORIGIN: &[&str] = &[
     "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
 ];
 const MULTI_MK1: &[&str] = &[
-    "mk1qpvtp2pqqspx9s4wte3v9tj7hp5gmug8qjyty85qm48l29lwhkzksrfy2hawzd0lnxz8x9qnlrn22rh2f5tgkun6svgz6dzlls4df6anssgf",
-    "mk1qpvtp2pp9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cye0xytwug8tuvx29f2u5dzg7d8dqttrs2esf",
-    "mk1qpvtptpqqspx9s4wte3v9tj79pj9qps8qjyty8k08pch6zv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdpw2dhynguuwpkka0yk",
-    "mk1qpvtptpp8mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu3l0zldysl9xhvv8820dqu",
+    "mk1pp4fk5pqpcqjyaqk4jux3r03quzg3vs7srw5lagha67c26qdy32l4cf4l7vcguc5z0uwdfgwafx3dzmj02p3qtffjqpx2ny0s3unsuafmqck",
+    "mk1pp4fk5pp7fz6fpwukqg0fqfv6hc42kr05h84ng8whqn9uc3dm3qa03segk4x6jy6faskgm9zcye0x",
+    "mk1pptw0mpqpcqjyaqk4s5xg5qxquzg3vs7euu8zlgfj592wwtp5rvw6lw4n7c22ntkh3myr20vg0raur5mr4e59ef7u5p0srjjcm7durj67qg6",
+    "mk1pptw0mppnezhhjv6cjmcqmu328ay376tgu7u2ty8elftecmq3qe7afhlj9del0elrd0lyhj6wxkqr",
 ];
 const MULTI_MS1: &[&str] = &[
     "ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6",
@@ -50,8 +50,8 @@ const SS_MD1_ORIGIN: &[&str] = &[
     "md1pnj5qqs2q2x782dxk8k9530lp82rkghacg4rqhn4rmrykjllqqf0tcsj2hjz5cd",
 ];
 const SS_MK1: &[&str] = &[
-    "mk1qp0a7spqqsqh7lgtujux3r03lcpmpqyqsqygpqyqsqygpqyqsqyqfz9jre8sgup6wlszd6h9xz6kd0ycfcm78tx6cwawc4mc8w8mc22yh64y",
-    "mk1qp0a7sppe5sxpup3eman9udeqpm6q5qzkde7gsw7wpxq2x782dxk8k9530lp82rkghacg4rqhn4rmrykjll8tvxr6cfeg0w6p8t55lmdv",
+    "mk1ppw7tspqpcqmw7n4t7ux3r03lcpmpqyqsqygpqyqsqygpqyqsqyqfz9jre8sgup6wlszd6h9xz6kd0ycfcm78tx6cwawcdqzc2ldugtf3dl9",
+    "mk1ppw7tsppe5sxpup3eman9udeqpm6q5qzkde7gsw7wpxq2x782dxk8k9530lp82rkghacg4rqhn4rmrykjll809cw8uh683ma8wm8pegyx",
 ];
 
 /// Decode a keyed card WITH origin and re-emit it with the origin ELIDED

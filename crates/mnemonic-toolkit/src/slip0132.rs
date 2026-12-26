@@ -126,14 +126,27 @@ pub(crate) fn neutral_for(variant: &'static str) -> &'static str {
     }
 }
 
+/// The `--xpub-prefix` value that gives `variant` back; the flag names the
+/// mainnet spelling, and `--network` picks the test one.
+fn flag_for(variant: &'static str) -> &'static str {
+    match variant {
+        "upub" => "ypub",
+        "Upub" => "Ypub",
+        "vpub" => "zpub",
+        "Vpub" => "Zpub",
+        mainnet => mainnet,
+    }
+}
+
 /// Render the canonical SPEC §5.5.a SLIP-0132 input-normalization info-line
 /// for a recognized variant. The variant determines the neutral form via
 /// `neutral_for`. Returns the line text WITHOUT a trailing newline (callers
 /// add one via `writeln!`).
 pub(crate) fn render_slip0132_info_line(variant: &'static str) -> String {
     format!(
-        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {variant} if you need the SLIP-0132 form.",
+        "info: normalized {variant} input to neutral {neutral} (encoding-only; no key change). Re-emit with --xpub-prefix {flag} if you need the SLIP-0132 form.",
         neutral = neutral_for(variant),
+        flag = flag_for(variant),
     )
 }
 
@@ -351,7 +364,7 @@ mod tests {
         );
         assert_eq!(
             render_slip0132_info_line("Vpub"),
-            "info: normalized Vpub input to neutral tpub (encoding-only; no key change). Re-emit with --xpub-prefix Vpub if you need the SLIP-0132 form.",
+            "info: normalized Vpub input to neutral tpub (encoding-only; no key change). Re-emit with --xpub-prefix Zpub if you need the SLIP-0132 form.",
         );
     }
 
@@ -410,6 +423,7 @@ mod tests {
             let neutral = neutral_for(variant);
             let expected = content
                 .replace("<variant>", variant)
+                .replace("<flag>", flag_for(variant))
                 .replace("<xpub|tpub>", neutral);
             assert_eq!(
                 render_slip0132_info_line(variant),

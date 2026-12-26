@@ -269,7 +269,7 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
         E::ChunkedHeaderMalformed(s) => format!("mk1 chunked-header malformed: {}", s),
         E::MixedHeaderTypes => "mk1 mixed string-layer header types".to_string(),
         E::CrossChunkHashMismatch => "mk1 cross-chunk integrity hash mismatch".to_string(),
-        E::InvalidPolicyIdStubCount => "mk1 policy_id_stub_count must be ≥ 1".to_string(),
+        E::WalletTieCountZero | E::WalletTiesNotAscending | E::TooManyWalletTies(_) => e.to_string(),
         E::InvalidPathIndicator(b) => format!("mk1 invalid path indicator byte: 0x{:02x}", b),
         E::PathTooDeep(n) => format!("mk1 path too deep: {} components (max 10)", n),
         E::InvalidPathComponent(s) => format!("mk1 invalid path component: {}", s),
@@ -1205,7 +1205,7 @@ mod tests {
     fn mk_codec_remaining_arms_render_prose() {
         use mk_codec::Error as E;
         // PathTooDeep + XpubOriginPathMismatch are covered above; the rest here.
-        let rows: [(E, &str, &str); 20] = [
+        let rows: [(E, &str, &str); 21] = [
             (E::InvalidHrp("xx".into()), "wrong HRP", "InvalidHrp"),
             (E::MixedCase, "mixed case", "MixedCase"),
             (
@@ -1267,9 +1267,14 @@ mod tests {
                 "VersionDisagrees",
             ),
             (
-                E::InvalidPolicyIdStubCount,
-                "policy_id_stub_count",
-                "InvalidPolicyIdStubCount",
+                E::WalletTieCountZero,
+                "mk1: the card says that it names a wallet, and names none",
+                "WalletTieCountZero",
+            ),
+            (
+                E::WalletTiesNotAscending,
+                "mk1: the wallets on the card are not in order",
+                "WalletTiesNotAscending",
             ),
             (
                 E::InvalidPathIndicator(0x16),

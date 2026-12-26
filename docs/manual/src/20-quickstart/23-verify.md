@@ -20,8 +20,8 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --scheme bip84 \
   --slot @0.phrase=- \
   --ms1 @env:MS1 \
-  --mk1 mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 \
-  --mk1 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh \
+  --mk1 mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l \
+  --mk1 mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn \
   --md1 md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv \
   --md1 md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt \
   --md1 md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
@@ -57,7 +57,7 @@ Each line is a discrete check:
 | `mk1_xpub_match` | The xpub on the mk1 card equals the xpub re-derived from the seed at the same origin. |
 | `mk1_fingerprint_match` | The mk1 card's master fingerprint matches the seed's. |
 | `mk1_path_match` | The mk1 card's origin path matches the template's expected derivation path. |
-| `mk1_wallet_match` | The mk1 card names this wallet (its policy id stub), not another wallet that holds the same key. |
+| `mk1_wallet_tie` | The mk1 card names this wallet by its tie, not another wallet that holds the same key. For a card that names no wallet the row says `not checked`: nothing was compared. |
 | `md1_wallet_policy` | The md1 card was emitted in wallet-policy mode (vs. legacy descriptor mode). |
 | `md1_xpub_match` | The xpub bound in md1 matches the xpub re-derived from the seed. |
 
@@ -97,8 +97,8 @@ Verification protects against three failure modes:
    typed `--scheme bip49` here, every `*_match` for the expected-
    xpub-side fails.
 3. **Mixed-bundle confusion.** If you passed an mk1 card from a
-   different wallet, `policy_id_stub` mismatches via the
-   md1↔mk1 cross-binding (covered in the
+   different wallet, the row `mk1_wallet_tie` fails: the card names
+   another wallet (covered in the
    [recovery-paths workflow](#recovery-paths-by-damaged-card-scenario)).
 
 Run `verify-bundle` once after every bundle synthesis. If it returns

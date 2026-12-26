@@ -333,13 +333,12 @@ fn bughunt_tk_11_singlesig_hardened_usesite_template_form_refused() {
     assert!(
         !o.status.success(),
         "bundle --md1-form=template accepted a hardened use-site (`/*h`) single-sig \
-         descriptor and emitted a template that restore cannot rebuild; it must fail with \
-         TemplateFormUnsupportedShape. stderr:\n{}",
+         descriptor and emitted a template that restore cannot rebuild. stderr:\n{}",
         err_s(&o)
     );
     assert!(
-        err_s(&o).contains("cannot template this descriptor shape"),
-        "refusal must be the TemplateFormUnsupportedShape message, got:\n{}",
+        err_s(&o).contains("no cards made: this wallet has a hardened step after a key"),
+        "refusal must say that such a wallet gets no cards, got:\n{}",
         err_s(&o)
     );
 }
@@ -817,7 +816,7 @@ fn bughunt_tk_52_template_stub_check_not_passed_by_garbage_mk1() {
     assert!(
         !passed_ok,
         "verify-bundle reports result=ok with an unparseable extra --mk1 card; the \
-         mk1_template_stub_bind check must fail (or the run must refuse). stdout:\n{}",
+         row of that card must fail (or the run must refuse). stdout:\n{}",
         out_s(&bad)
     );
     assert_eq!(bad.status.code(), Some(1), "stdout:\n{}", out_s(&bad));
@@ -827,12 +826,11 @@ fn bughunt_tk_52_template_stub_check_not_passed_by_garbage_mk1() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["name"] == "mk1_template_stub_bind")
-        .expect("mk1_template_stub_bind row");
-    assert_eq!(row["passed"], false, "row: {row}");
-    assert_eq!(
-        row["detail"],
-        "supplied mk1 stub(s) do NOT bind via the template-id stub: an --mk1 value has no readable chunk_set_id (damaged card or not a template stub)",
+        .find(|c| c["passed"] == false)
+        .expect("a failed row");
+    let detail = row["detail"].as_str().unwrap();
+    assert!(
+        detail.starts_with("--mk1 card 3 does not decode: "),
         "row: {row}"
     );
 }

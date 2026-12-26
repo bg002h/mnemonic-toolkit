@@ -437,6 +437,15 @@ fn tk2_restore_with_unrelated_seed_refuses() {
         "{}",
         r.stderr
     );
+    // The policy card of another wallet comes here too.
+    assert!(
+        r.stderr.contains(
+            "check the seed, passphrase and --network, and that this is the right card. \
+             Keep the cards."
+        ),
+        "{}",
+        r.stderr
+    );
     assert!(r.stdout.is_empty(), "{}", r.stdout);
 }
 

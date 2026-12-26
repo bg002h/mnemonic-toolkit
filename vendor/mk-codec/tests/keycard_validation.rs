@@ -7,14 +7,14 @@ use bitcoin::bip32::{ChainCode, ChildNumber, DerivationPath, Fingerprint, Xpub};
 use mk_codec::{KeyCard, decode, encode};
 
 const ROOT: &str = "tpubD6NzVbkrYhZ4WMCcYXEgDrM1AFATSGmrFyMnA2Dgx1Y551VueaE3iemHhQW6MaZfCm67ek9JkvZboSbAjuvGk7foa2PinzkrKyRnxyLHWQ2";
-const STUB: [u8; 4] = [0xde, 0xad, 0xbe, 0xef];
+const FOUR: [u8; 4] = [0xde, 0xad, 0xbe, 0xef];
 
 fn root() -> Xpub {
     Xpub::from_str(ROOT).unwrap()
 }
 fn master_card(xpub: Xpub, fp: Option<[u8; 4]>) -> KeyCard {
     KeyCard::new(
-        vec![STUB],
+        vec![FOUR],
         fp.map(Fingerprint::from),
         DerivationPath::master(),
         xpub,
@@ -54,7 +54,7 @@ fn kv_i8_zero_chain_code_does_not_exempt_parent_fp() {
 #[test]
 fn kv_i9_depth0_false_origin_fp_refused() {
     refused(
-        &master_card(root(), Some(STUB)),
+        &master_card(root(), Some(FOUR)),
         "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8",
     );
 }
@@ -65,7 +65,7 @@ fn kv_i9_sentinel_foreign_fp_refused() {
     x.chain_code = ChainCode::from([0u8; 32]);
     let own = x.fingerprint();
     refused(
-        &master_card(x, Some(STUB)),
+        &master_card(x, Some(FOUR)),
         &format!("origin fingerprint deadbeef is not the depth-0 key's own fingerprint {own}"),
     );
 }
@@ -96,7 +96,7 @@ fn depth1(n: ChildNumber) -> KeyCard {
     x.depth = 1;
     x.child_number = n;
     x.parent_fingerprint = Fingerprint::from([0x75, 0x1e, 0x76, 0xe8]);
-    KeyCard::new(vec![STUB], None, DerivationPath::from(vec![n]), x)
+    KeyCard::new(vec![FOUR], None, DerivationPath::from(vec![n]), x)
 }
 
 #[test]

@@ -433,11 +433,11 @@ The toolkit's xpub-bearing inputs (`convert --from xpub=...`, `bundle --slot @0.
 
 <!-- BEGIN: slip0132-info-line -->
 ```
-info: normalized <variant> input to neutral <xpub|tpub> (encoding-only; no key change). Re-emit with --xpub-prefix <variant> if you need the SLIP-0132 form.
+info: normalized <variant> input to neutral <xpub|tpub> (encoding-only; no key change). Re-emit with --xpub-prefix <flag> if you need the SLIP-0132 form.
 ```
 <!-- END: slip0132-info-line -->
 
-`<variant>` is the input prefix preserving case (`ypub | Ypub | zpub | Zpub | upub | Upub | vpub | Vpub`); `<xpub|tpub>` is the BIP-32 neutral form for the variant's network class (mainnet → `xpub`; testnet → `tpub`). Suppressed when input is already neutral. Emitted regardless of `--json` and `--no-engraving-card`. See `SPEC_mnemonic_toolkit_v0_5.md` §5.5.a for the cross-cutting stderr ordering invariant (info-line precedes the engraving-card block; secret-on-stdout warning, when it fires, is last).
+`<variant>` is the input prefix preserving case (`ypub | Ypub | zpub | Zpub | upub | Upub | vpub | Vpub`); `<flag>` is the §11.a value that gives it back (`upub` → `ypub`, `Upub` → `Ypub`, `vpub` → `zpub`, `Vpub` → `Zpub`, a mainnet prefix → itself); `<xpub|tpub>` is the BIP-32 neutral form for the variant's network class (mainnet → `xpub`; testnet → `tpub`). Suppressed when input is already neutral. Emitted regardless of `--json` and `--no-engraving-card`. See `SPEC_mnemonic_toolkit_v0_5.md` §5.5.a for the cross-cutting stderr ordering invariant (info-line precedes the engraving-card block; secret-on-stdout warning, when it fires, is last).
 
 The HTML-comment markers `<!-- BEGIN: slip0132-info-line -->` / `<!-- END: slip0132-info-line -->` delimit the canonical info-line block for deterministic extraction by the Phase 7 carry-over test (`slip0132-info-line-spec-text-not-byte-pinned`): a unit test in `crates/mnemonic-toolkit/src/slip0132.rs` reads this SPEC via `include_str!`, slices between the markers, and asserts byte-equality with `render_slip0132_info_line(variant)` output. Closes the SPEC↔production drift hazard surfaced in v0.6.2 final review.
 

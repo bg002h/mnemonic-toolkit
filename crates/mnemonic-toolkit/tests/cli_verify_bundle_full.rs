@@ -249,7 +249,9 @@ fn full_path_parent_fp_mismatch_warns_at_depth_3() {
             "does not match derived parent fingerprint",
         ))
         .stderr(predicate::str::contains(
-            "cards are internally inconsistent",
+            "either this wallet was made with a --passphrase and none was given, or --language is \
+             not the one it was made with, or a card is from another wallet. Keep the cards. \
+             Rerun with the right options: what still differs then is from another wallet.",
         ));
 }
 

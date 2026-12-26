@@ -192,8 +192,7 @@ pub fn canonical_to_recovered(
                 md_codec::Descriptor::from_canonical_payload_bytes(bytes, payload_bits)
                     .map_err(ToolkitError::from)?;
             // `split` handles single AND multi-chunk md1 deterministically (the
-            // `chunk_set_id` is a hash of the descriptor — NOT a CSPRNG, unlike
-            // mk1). `encode_md1_string` would refuse a descriptor whose payload
+            // `chunk_set_id` is a hash of the descriptor). `encode_md1_string` would refuse a descriptor whose payload
             // exceeds one codex32 string (the common multi-chunk md1 case).
             let md1 = md_codec::chunk::split_unadmitted(&descriptor).map_err(ToolkitError::from)?;
             Ok(RecoveredCard::Md1 { descriptor, md1 })
@@ -205,7 +204,7 @@ pub fn canonical_to_recovered(
 /// `mk_codec::encode` chunks a valid card (derived `chunk_set_id`), without
 /// its key-origin checks: only for a legacy card that already decoded.
 fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::string_layer::header::StringLayerHeader;
     use mk_codec::string_layer::{
         bytes_to_5bit, derive_chunk_set_id, encode_5bit_to_string, split_into_chunks,
     };
@@ -216,7 +215,7 @@ fn mk1_strings_as_written(bytes: &[u8]) -> Result<Vec<String>, ToolkitError> {
     };
     if bytes.len() <= mk_codec::SINGLE_STRING_LONG_BYTES {
         let header = StringLayerHeader::SingleString {
-            version: VERSION_V0_1,
+            version: mk_codec::WIRE_VERSION,
         };
         return Ok(vec![frame(header, bytes)?]);
     }
@@ -236,8 +235,8 @@ mod tests {
     // fixed origin path m/84'/0'/0'). The mk1 is a 2-chunk card; the md1 a
     // 3-chunk card. These are PUBLIC material (xpub / descriptor), no secrets.
     const MK1: [&str; 2] = [
-        "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4",
-        "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh",
+        "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l",
+        "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn",
     ];
     const MD1: [&str; 3] = [
         "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv",
@@ -246,8 +245,8 @@ mod tests {
     ];
     /// The re-encode of `MK1` under mk-codec 0.6.0 (derived `chunk_set_id`).
     const PINNED_REENCODE: [&str; 2] = [
-        "mk1qph25epqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qasghpexqvjkydy7",
-        "mk1qph25epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n97735qp69khmdydd",
+        "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l",
+        "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn",
     ];
 
     #[test]
@@ -290,9 +289,9 @@ mod tests {
 
     #[test]
     fn mk1_canonical_round_trips_to_same_xpub_not_literal_string() {
-        // The load-bearing assertion (plan §7 P6): mk1 re-encode is NOT
-        // string-deterministic (fresh chunk_set_id), so we assert on the
-        // recovered KeyCard / xpub / canonical payload, NEVER the literal string.
+        // The load-bearing assertion (plan §7 P6): a card may carry a
+        // set id that its content does not make, so we assert on the recovered
+        // KeyCard / xpub / canonical payload, NEVER the literal string.
         let cp = mk1_to_canonical(&MK1).expect("mk1 → canonical");
         let recovered =
             canonical_to_recovered(cp.kind, &cp.bytes, cp.payload_bits).expect("inverse");

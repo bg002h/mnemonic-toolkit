@@ -53,11 +53,11 @@ The forked-vs-direct split is a deliberate design choice, not an accident of his
 
 The three cards are *individually* recoverable from their own BCH plus the human-readable string, but their *coherence* — "these three cards belong to the same wallet" — is enforced by an explicit cross-binding:
 
-- The **`policy_id_stub`** is a 4-byte stub of `SHA-256(canonical wallet-policy preimage)` over the md1 wallet-policy template + bound xpubs.
-- Each mk1 card carries `policy_id_stub` as a TLV field.
-- The md1 card carries enough information (the template + the bound xpubs) for `mnemonic verify-bundle` to recompute `policy_id_stub` and compare against each mk1 card.
+- The **wallet tie** is the first 4 bytes of a SHA-256 over the wallet's first scripts and all its keys (`md_codec::compute_wallet_tie`; §II.2). It is one value for one wallet, however its policy and key order are written.
+- Each mk1 card carries the ties of the wallets it is for, or none (`--untied`).
+- The md1 card with its keys carries enough information for `mnemonic verify-bundle` to compute the tie and compare it with each mk1 card.
 
-A bundle is *coherent* iff every mk1's carried `policy_id_stub` matches the recomputed value from the md1. A bundle assembled from cards belonging to different wallets fails this check at verify time. Part IV §IV.2 documents the full invariant set including the multiset `md1_xpub_match` rule, the four-case ms1 short-circuit table, and the BIP-388 distinct-key enforcement.
+A bundle whose key cards all name another wallet fails this check at verify time. A card that names no wallet is not compared, and the last line says so. Part IV §IV.2 documents the full invariant set including the multiset `md1_xpub_match` rule, the four-case ms1 short-circuit table, and the BIP-388 distinct-key enforcement.
 
 ## Versioning model
 

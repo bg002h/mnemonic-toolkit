@@ -11,7 +11,10 @@ use clap::ValueEnum;
 pub enum CliLanguage {
     #[default]
     English,
+    // The aliases are the spellings `human_name` prints.
+    #[value(alias = "simplified-chinese")]
     SimplifiedChinese,
+    #[value(alias = "traditional-chinese")]
     TraditionalChinese,
     Czech,
     French,

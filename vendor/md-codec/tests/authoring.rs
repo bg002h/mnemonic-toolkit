@@ -124,6 +124,47 @@ mod checked {
     }
 
     #[test]
+    fn keyed_mint_needs_public_derivation_but_templates_keep_their_wildcard() {
+        let mut d = descriptor_of(
+            wrap(Tag::Wsh, multikeys(Tag::SortedMulti, 2, vec![0, 1])),
+            2,
+        );
+        d.path_decl.paths = PathDeclPaths::Divergent(vec![account(0), account(1)]);
+        d.use_site_path.wildcard_hardened = true;
+        authoring::validate(&d).unwrap();
+        d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0]), (1, test_xpubs()[1])]);
+        assert!(matches!(
+            md_codec::encode_payload(&d),
+            Err(md_codec::Error::HardenedPublicDerivation)
+        ));
+        for err in refusals(&d) {
+            assert!(matches!(
+                err,
+                AuthoringError::Codec(md_codec::Error::HardenedPublicDerivation)
+            ));
+        }
+        d.use_site_path.wildcard_hardened = false;
+        authoring::validate(&d).unwrap();
+        // The same for a hardened alternative, shared or of one key only.
+        let plain = d.use_site_path.clone();
+        let mut hard = plain.clone();
+        hard.multipath.as_mut().unwrap()[1].hardened = true;
+        for (shared, own) in [(hard.clone(), None), (plain, Some(vec![(1, hard)]))] {
+            d.use_site_path = shared;
+            d.tlv.use_site_path_overrides = own;
+            for err in refusals(&d) {
+                assert!(matches!(
+                    err,
+                    AuthoringError::Codec(md_codec::Error::HardenedPublicDerivation)
+                ));
+            }
+            let keys = d.tlv.pubkeys.take();
+            authoring::validate(&d).unwrap();
+            d.tlv.pubkeys = keys;
+        }
+    }
+
+    #[test]
     fn every_included_key_needs_its_own_effective_path() {
         let mut d = descriptor_of(
             wrap(Tag::Wsh, multikeys(Tag::SortedMulti, 2, vec![0, 1])),

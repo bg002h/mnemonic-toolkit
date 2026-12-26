@@ -212,7 +212,6 @@ pub fn validate_use_site_overrides_canonical(
     Ok(())
 }
 
-/// Validate that all leaves in a tap-script-tree are permitted-leaf tags per §6.3.1.
 /// Refuse an `older()` whose written value is not the delay consensus enforces.
 ///
 /// BIP-68 gives a relative locktime only 16 bits of magnitude plus a units
@@ -289,7 +288,9 @@ fn walk_older(node: &Node, consensus_bits: u32) -> Result<(), Error> {
     Ok(())
 }
 
-/// Validate that all leaves in a tap-script-tree are permitted-leaf tags per §6.3.1.
+/// Check the root tag of each tap leaf against §6.3.1. This traverses tap
+/// branches, stopping at each script root. Descendant script fragments are
+/// checked separately during conversion to Tap miniscript.
 pub fn validate_tap_script_tree(node: &Node) -> Result<(), Error> {
     walk_tap_tree_leaves(node)
 }

@@ -96,6 +96,17 @@ pub struct BitReader<'a> {
 }
 
 impl<'a> BitReader<'a> {
+    pub(crate) fn checked_limit(bytes: &'a [u8], requested: usize) -> Result<Self, Error> {
+        let available = bytes.len().saturating_mul(8);
+        if requested > available {
+            return Err(Error::BitStreamTruncated {
+                requested,
+                available,
+            });
+        }
+        Ok(Self::with_bit_limit(bytes, requested))
+    }
+
     /// Reader that consumes exactly `bytes.len() * 8` bits (used by tests
     /// where the bit count is byte-aligned).
     pub fn new(bytes: &'a [u8]) -> Self {

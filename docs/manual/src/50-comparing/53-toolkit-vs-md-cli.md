@@ -23,8 +23,7 @@ core needs but with different specialities.
 ## Use `mnemonic` (the toolkit) when
 
 - You need md1 alongside ms1 and mk1 in a bundle.
-- You want the cross-binding `policy_id_stub` to verify md1 against
-  the seed-and-key side automatically.
+- You want md1 verified against the seed-and-key side automatically.
 - You're building a watch-only artifact for Bitcoin Core / BIP-388 /
   Sparrow / Specter (`mnemonic export-wallet` consumes md1's role
   internally).
@@ -42,7 +41,7 @@ core needs but with different specialities.
 | Inspect raw bytes | yes (`md bytecode`, `md inspect`) | no |
 | Verify against template | yes (`md verify`) | yes (via `verify-bundle`) |
 | Bundle synthesis with ms1 + mk1 | no | yes |
-| Cross-binding `policy_id_stub` | no | yes |
+| Compare the wallet that key cards name (their ties) | yes (`md address`, `md descriptor` with `--from-mk1`) | yes (`verify-bundle`, `restore`) |
 | Wallet export | no | yes |
 
 ## Practical takeaway

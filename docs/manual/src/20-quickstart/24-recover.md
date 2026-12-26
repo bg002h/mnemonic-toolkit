@@ -55,7 +55,7 @@ xpub, master fingerprint, and origin path:
 
 ```sh
 mnemonic convert \
-  --from mk1="mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh" \
+  --from mk1="mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn" \
   --to xpub --to fingerprint --to path
 ```
 
@@ -100,7 +100,7 @@ external-and-change descriptor pairs (BIP-388 multipath).
 Before importing the seed into a hot wallet, run
 [the verify-bundle walkthrough](#verifying-a-bundle) once more —
 this time using the values you just decoded — to confirm the cards
-agree with each other across the cross-binding (`policy_id_stub`).
+belong to one wallet (the row `mk1_wallet_tie`).
 
 If `result: ok` and the exit status is 0, the bundle is intact. Import the seed into your
 signing wallet of choice; import the descriptor into your watch-only

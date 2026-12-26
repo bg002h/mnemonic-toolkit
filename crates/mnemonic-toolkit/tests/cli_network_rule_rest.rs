@@ -824,7 +824,7 @@ fn nr8a_verify_bundle_network_refused_exit_8() {
 #[test]
 fn nr8a_verify_bundle_cause_line() {
     // Positive: coin 5 is no source, the key is a mainnet xpub; exactly the
-    // four network rows fail, then TX-V; exit 1 (a comparison came out no; was 4).
+    // four network rows and the tie of the other wallet fail, then TX-V; exit 1 (a comparison came out no; was 4).
     let ms1 = ms1_of_signet_bundle();
     let o = verify(
         "vb_mainnet_coin5.txt",
@@ -842,6 +842,7 @@ fn nr8a_verify_bundle_cause_line() {
         [
             "mk1_xpub_match",
             "mk1_path_match",
+            "mk1_wallet_tie",
             "md1_xpub_match",
             "md1_origin_match"
         ],
