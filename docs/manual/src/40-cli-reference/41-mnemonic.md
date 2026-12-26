@@ -92,6 +92,48 @@ channel needs it, the refusal names only the `@env:VAR` form for
 `@env:VAR`, on every flag that accepts it, means the value of `VAR`: a variable whose value is
 `-` is that one-character value, never a request to read stdin.
 
+#### A file or a variable that holds a secret {#secret-files}
+
+**A variable.** The shell writes an `export PASS='...'` line to its history,
+the value with it. In Bash or Zsh, let the shell ask for the value instead;
+it is not shown while you type:
+
+```sh
+printf 'Passphrase: ' >&2
+IFS= read -rs PASS
+export PASS
+```
+
+`unset PASS` clears it when you are done. So does closing the terminal.
+
+**A file.** The output of `bundle` holds the `ms1` cards: such a file is worth
+as much as the seed. So is a file of shares, of seed words or of passphrases.
+Paste the secret on stdin where you can. Where you need a file, make it in a
+new private directory in memory (Linux):
+
+```sh
+umask 077
+dir=$(mktemp -d -p /dev/shm)
+```
+
+`umask 077` makes every file that this shell creates yours alone. `/dev/shm`
+is memory: a restart empties it. Turn swap off first (`sudo swapoff -a`),
+else a part of it can reach the disk. A fixed name in `/tmp`, such as
+`/tmp/shares.txt`, is worse: other users of the machine know where to look.
+
+Delete the directory as soon as the plates are checked:
+
+```sh
+rm -r "$dir"
+```
+
+**A file that was on a disk.** `rm` takes away the name and leaves the bytes.
+`shred -u <file>` (Linux) writes over them first, which works on a magnetic
+disk with a plain file system. On an SSD, a USB stick, or a file system that
+keeps old versions (btrfs, ZFS, APFS), no program can promise that: treat that
+disk as one that holds the secret. Look also for copies in a backup, a sync
+folder and the undo files of an editor.
+
 Watch-only material (`--from xpub=`, `--slot @N.xpub=`, `mk1` and `md1`
 cards) is **not** refused: a leak there costs privacy, not the money.
 
@@ -1402,22 +1444,27 @@ matching a recovered card-set back to its bundle.
 
 For programmatic consumption — and crucially for the verify-bundle
 round-trip in the next section — re-run the same invocation with
-`--json` and redirect stdout to a file. Stderr is unchanged.
+`--json` and redirect stdout to a file. Stderr is unchanged. The file holds
+the three `ms1` cards, so it goes into a private directory; delete it after
+the next section (`rm -r "$dir"`). These are the published test phrases. Never type a real phrase or passphrase
+into an `export` line: see [A file or a variable that holds a secret](#secret-files).
 
 ```sh
 export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'
 export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter advice cage above'
+umask 077
+dir=$(mktemp -d -p /dev/shm)
 mnemonic bundle --network mainnet --account 0 \
   --descriptor "$DESC" \
   --language english \
   --slot '@0.phrase=@env:SEED_0' \
   --slot '@1.phrase=@env:SEED_1' \
   --slot '@2.phrase=@env:SEED_2' \
-  --json > /tmp/inheritance-bundle.json
+  --json > "$dir/inheritance-bundle.json"
 ```
 
-The resulting `/tmp/inheritance-bundle.json` envelope (pretty-printed
+The resulting `inheritance-bundle.json` envelope (pretty-printed
 via `python3 -m json.tool`):
 
 ```{.text include="41-bundle-inheritance-json.out"}
@@ -1493,7 +1540,7 @@ mnemonic verify-bundle --network mainnet --account 0 \
   --slot '@0.phrase=@env:SEED_0' \
   --slot '@1.phrase=@env:SEED_1' \
   --slot '@2.phrase=@env:SEED_2' \
-  --bundle-json /tmp/inheritance-bundle.json
+  --bundle-json "$dir/inheritance-bundle.json"
 ```
 
 The preceding `bundle` and `verify-bundle` commands emit stderr
@@ -2413,6 +2460,8 @@ TREZOR-passphrase wallet has a *different* fingerprint, `b4e3f5ed`):
 
 ```sh
 export RSEED="$seed"
+# (TREZOR is a published test passphrase; for a real one leave out the
+# printf line and type it when --passphrase-stdin asks for it.)
 printf 'TREZOR' |
   mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
     --passphrase-stdin --expect-fingerprint b4e3f5ed
@@ -3515,7 +3564,10 @@ Adds a SLIP-39 passphrase. Same threshold shape as example 1; only
 the passphrase differs.
 
 ```sh
-export SLIP39_PASS=TREZOR
+# TREZOR is a published test passphrase. Read a real one with
+# IFS= read -rs SLIP39_PASS; export SLIP39_PASS
+SLIP39_PASS=TREZOR
+export SLIP39_PASS
 echo "abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon art" |
@@ -3791,13 +3843,16 @@ pipx install 'shamir-mnemonic[cli]==0.3.0'
 # Produce shares with the toolkit (using example 4's shape: multi-group
 # 2-of-3 of 2-of-3 with passphrase=TREZOR, master = abandon × 23 + art)
 # (stdin carries the passphrase, so the master phrase comes from the
-# environment: a phrase on the command line is refused.)
+# environment: a phrase on the command line is refused. This one is a
+# published test phrase; a real one never goes into an `export` line.)
+umask 077
+dir=$(mktemp -d -p /dev/shm)
 export MASTER='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art'
 printf 'TREZOR' | mnemonic slip39 split \
   --from phrase=@env:MASTER \
   --group-threshold 2 \
   --group 3,2 --group 3,2 --group 3,2 \
-  --passphrase-stdin > /tmp/shares.txt
+  --passphrase-stdin > "$dir/shares.txt"
 
 # Recover via shamir-mnemonic — pipe 4 shares (2 from group 0, 2 from
 # group 1), then the passphrase twice (shamir prompts for confirmation).
@@ -3805,13 +3860,14 @@ printf 'TREZOR' | mnemonic slip39 split \
 # between groups; for 3 groups of 3 members each the file layout is
 # lines 1-3 = group 0, line 4 = blank, lines 5-7 = group 1, line 8 =
 # blank, lines 9-11 = group 2.
-SHARE_G0_M0=$(sed -n 1p /tmp/shares.txt)
-SHARE_G0_M1=$(sed -n 2p /tmp/shares.txt)
-SHARE_G1_M0=$(sed -n 5p /tmp/shares.txt)
-SHARE_G1_M1=$(sed -n 6p /tmp/shares.txt)
+SHARE_G0_M0=$(sed -n 1p "$dir/shares.txt")
+SHARE_G0_M1=$(sed -n 2p "$dir/shares.txt")
+SHARE_G1_M0=$(sed -n 5p "$dir/shares.txt")
+SHARE_G1_M1=$(sed -n 6p "$dir/shares.txt")
 printf '%s\n%s\n%s\n%s\nTREZOR\nTREZOR\n' \
   "$SHARE_G0_M0" "$SHARE_G0_M1" "$SHARE_G1_M0" "$SHARE_G1_M1" |
   shamir recover -p
+rm -r "$dir"
 ```
 
 Expected output (last 2 lines):
@@ -4096,12 +4152,15 @@ PLACEHOLDER — generated from transcripts/41-seedqr-decode.out at build
 JSON envelope form:
 
 ```sh
+dir=$(mktemp -d -p /dev/shm)
 printf '%s' '000000000000000000000000000000000000000000000003' \
-  | mnemonic seedqr decode --from seedqr=- --json-out /tmp/decode.json
-cat /tmp/decode.json
+  | mnemonic seedqr decode --from seedqr=- --json-out "$dir/decode.json"
+cat "$dir/decode.json"
+rm -r "$dir"
 ```
 
-`/tmp/decode.json` contents:
+`--json-out` makes the file yours alone (mode `0600`). It holds the seed words,
+so it is kept in memory and deleted at once. Its contents:
 
 ```{.text include="41-seedqr-decode-json.out"}
 PLACEHOLDER — generated from transcripts/41-seedqr-decode-json.out at build
@@ -6136,8 +6195,11 @@ PHRASE="abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 # Suppose a wallet's account-0 zpub was derived from this seed + passphrase "satoshi".
 # Verify by supplying the passphrase + the target xpub:
 # The phrase goes on stdin and the passphrase in the environment: either
-# one typed on the command line is refused (exit 8).
-export PASS=satoshi
+# one typed on the command line is refused (exit 8). Let the shell ask for
+# the passphrase (Bash or Zsh): an `export PASS=...` line stays in its history.
+printf 'Passphrase: ' >&2
+IFS= read -rs PASS
+export PASS
 printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
     --phrase-stdin \
     --passphrase @env:PASS \
@@ -6158,14 +6220,22 @@ scan stops at the first candidate that produces the target and reports the
 matching **file line** (the passphrase itself is never printed):
 
 ```sh
-printf 'hunter2\nsatoshi\ncorrect horse battery staple\n' > candidates.txt
+umask 077
+dir=$(mktemp -d -p /dev/shm)
+# Type one candidate per line, then press Enter and Ctrl-D. What you type here
+# does not go into the shell's history.
+cat > "$dir/candidates.txt"
 printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
     --phrase-stdin \
-    --passphrase-candidates-file candidates.txt \
+    --passphrase-candidates-file "$dir/candidates.txt" \
     --target-xpub "$ZPUB"
+rm -r "$dir"
 ```
 
-Stdout (text form, match on line 2) — plus a `note: candidates.txt holds candidate passphrases — treat as sensitive` advisory on stderr:
+Here the lines were `hunter2`, `satoshi` and `correct horse battery staple`.
+See [A file or a variable that holds a secret](#secret-files).
+
+Stdout (text form, match on line 2) — plus a `note: <file> holds candidate passphrases — treat as sensitive` advisory on stderr:
 
 ```text
 match: candidate on line 2 derives the target xpub at m/84'/0'/0' (template=bip84, account=0)
@@ -6324,7 +6394,10 @@ in keyed mode. Other values are `bundle-sh-default` (bare sh), `add-path`,
 #### Worked example
 
 ```sh
-export SEED_A='abandon abandon … about' SEED_Z='zoo zoo … wrong'
+# In Bash or Zsh; type the phrase at the prompt.
+printf 'Phrase: ' >&2
+IFS= read -rs SEED_A
+export SEED_A
 mnemonic xpub-search address-of-seed --phrase @env:SEED_A \
     --target-address bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu
 ```

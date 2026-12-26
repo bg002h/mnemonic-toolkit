@@ -70,14 +70,17 @@ command line (exit 8), where other processes could read it; stdin
 (`--slot @N.phrase=-`) carries only one phrase, so a multi-seed bundle
 uses `@env:`. See [Secret material on argv is REFUSED](#argv-refusal).
 
+These are the published test phrases. Never type a real phrase or passphrase
+into an `export` line: see [A file or a variable that holds a secret](#secret-files).
+Step 3 shows the way with a prompt.
+
 ```sh
 export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'
 export SEED_2='letter advice cage absurd amount doctor acoustic avoid letter advice cage above'
 
-(
 umask 077
-set -C
+dir=$(mktemp -d -p /dev/shm)
 mnemonic bundle \
   --network mainnet \
   --scheme wsh-sortedmulti \
@@ -87,9 +90,13 @@ mnemonic bundle \
   --slot @1.phrase=@env:SEED_1 \
   --slot @2.phrase=@env:SEED_2 \
   --self-check \
-  > bundle.txt
-)
+  > "$dir/bundle.txt"
 ```
+
+`bundle.txt` holds the ms1 cards of all three cosigners: whoever reads it can
+spend everything. `$dir` is a new directory in memory that only you can read.
+When every plate is checked, delete it: `rm -r "$dir"`, and `unset SEED_0
+SEED_1 SEED_2`.
 
 The interesting flags vs. single-sig:
 
@@ -190,7 +197,8 @@ ms1 plate must be guarded.
 
 Stamping discipline (plate-by-plate, decode-after-each) follows the
 same drill as the [single-sig ceremony](#single-sig-steel-engraved-backup);
-do not skip the post-stamp `verify-bundle` re-decode step.
+do not skip the post-stamp `verify-bundle` re-decode step. Then delete
+`bundle.txt` (`rm -r "$dir"`).
 
 ## Recovery dynamics
 

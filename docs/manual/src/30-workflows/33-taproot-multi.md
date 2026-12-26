@@ -79,6 +79,9 @@ As in the [2-of-3 flow](#multi-source-2-of-3-multisig), each cosigner's
 phrase comes from an environment variable (`--slot @N.phrase=@env:VAR`):
 a phrase typed on the command line is refused (exit 8).
 
+These are the published test phrases. Never type a real phrase or passphrase
+into an `export` line: see [A file or a variable that holds a secret](#secret-files).
+
 ```sh
 export SEED_0='abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 export SEED_1='legal winner thank year wave sausage worth useful legal winner thank yellow'

@@ -186,7 +186,7 @@ changed, or it is of another wallet.
 `<SIGNATURE>` of the 6-line shape is **not** verified. It is kept in the
 `--json` envelope's `bsms_audit`, and a warning says so. The signatures of
 the Round-1 key records are verified by `import-wallet --bsms-round1`: see
-[the Round-1 recipe](30-workflows/3A-bsms-round1-verify.md#standalone-verify-mode).
+[the Round-1 recipe](#standalone-verify-mode).
 
 ## Bitcoin Core `listdescriptors` {#bitcoin-core-listdescriptors}
 

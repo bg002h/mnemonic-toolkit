@@ -61,15 +61,16 @@ then comes via `@env:` so neither secret touches the argv):
 
 ```sh
 export RSEED="$seed"
-printf 'YOUR-PASSPHRASE' |
-  mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
-    --passphrase-stdin --expect-fingerprint <your-fingerprint>
+mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
+    --passphrase - --expect-fingerprint <your-fingerprint>
 ```
+
+It asks for the passphrase and does not show it.
 
 If your seed lives on an `ms1` card rather than as words, restore reads
 it directly — `--from ms1=-` reads the card from stdin, or
 `--from ms1=@env:VAR` from the environment (a card typed on the command
-line is refused, exit 8).
+line is read too, with a warning: it is then in your shell's history).
 Restore is **watch-only-out and never signs** — it emits public keys,
 addresses, and descriptors only, never `xprv` or WIF. To get an
 importable wallet file rather than a bare descriptor, add `--format`

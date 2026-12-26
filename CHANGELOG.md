@@ -141,6 +141,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   refusal of a character outside ASCII names its place in the same way.
 - `restore --allow-mismatch` names a passphrase only when one was given.
 - `verify-nonce --json` has a `schema_version`.
+- **Manual (secret): the recipes keep a secret out of the shell's history and off the disk.** A file with an `ms1` card,
+  shares or passphrases goes into a new private directory in memory, and the recipe says when to delete it; a real
+  phrase or passphrase is typed at a prompt, not into an `export` line. No recipe uses a fixed name in `/tmp` for one.
 - The help of `--passphrase`, `--phrase`, `--from` and the password options says that a value written out there is
   refused; it said that a warning is printed.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from

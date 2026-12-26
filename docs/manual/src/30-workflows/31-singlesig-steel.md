@@ -50,17 +50,15 @@ in your head; the scratch paper is destroyed at the end.
 ## Step 2 — synthesise the bundle
 
 ```sh
-(
 umask 077
-set -C
+dir=$(mktemp -d -p /dev/shm)
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic bundle \
       --network mainnet \
       --scheme bip84 \
       --slot @0.phrase=- \
       --self-check \
-      > bundle.txt
-)
+      > "$dir/bundle.txt"
 ```
 
 The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
@@ -73,8 +71,11 @@ Three additions vs. [Your first bundle](#your-first-bundle):
   verifies it round-trips before exiting. A bug in card synthesis
   surfaces here, not later when you have stamped two plates and
   discover the third disagrees.
-- **redirect to `bundle.txt`** — keeps secret material off the
-  scrollback buffer. The subshell sets owner-only permissions and refuses to overwrite an existing regular file.
+- **redirect to `$dir/bundle.txt`** — keeps secret material off the
+  scrollback buffer. `$dir` is a new directory in memory that only you can
+  read. The file holds the ms1 card, which is the seed: it is deleted in
+  step 5. Without `/dev/shm` (macOS), read
+  [A file or a variable that holds a secret](#secret-files) first.
 - **omit `--no-engraving-card`** (the default behaviour) — the
   engraving-card layout is emitted on stderr, separate from the
   copy-pasteable card strings on stdout. The layout is the
@@ -82,7 +83,8 @@ Three additions vs. [Your first bundle](#your-first-bundle):
 
 ## Step 3 — verify before stamping
 
-`bundle.txt` now contains the three card strings. Read them back with
+`bundle.txt` now contains the three card strings (`cat "$dir/bundle.txt"`
+shows them; keep this terminal open until step 5). Read them back with
 `mnemonic verify-bundle`:
 
 ```sh
@@ -157,6 +159,17 @@ Use a magnifier; eyes lie about `0` vs `o` and `1` vs `l`. The codec
 alphabet is *deliberately* chosen to exclude visually-similar
 characters, but stamping artefacts (a struck depth difference, a
 misaligned letter) can mimic the wrong character at glance.
+
+When every plate is checked, delete the file and destroy the scratch paper:
+
+```sh
+rm -r "$dir"
+```
+
+If the terminal was closed before that, `ls -d /dev/shm/tmp.*` finds the
+directory; a restart of the computer empties `/dev/shm` too. If you wrote the
+file on a disk instead, `rm` is not enough: see
+[A file or a variable that holds a secret](#secret-files).
 
 ## Step 6 — geographic separation
 
