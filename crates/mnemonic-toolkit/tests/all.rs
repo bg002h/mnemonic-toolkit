@@ -130,6 +130,7 @@ mod cli_foreign_seed_formats;
 mod cli_funds_safety_advisory;
 mod cli_gen_man;
 mod cli_gui_schema;
+mod cli_gui_schema_and_parser;
 mod cli_gui_schema_classify_descriptor;
 mod cli_gui_schema_conditional_rules;
 mod cli_gui_schema_v3_extensions;

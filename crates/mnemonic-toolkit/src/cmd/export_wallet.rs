@@ -777,6 +777,18 @@ pub fn run<W: Write, E: Write>(
         crate::slot_input::validate_slot_set(&args.slot)?;
         let keys: std::collections::BTreeSet<u8> = args.slot.iter().map(|s| s.index).collect();
         if !template.is_multisig() {
+            // As in `bundle`: neither option would change anything here.
+            use crate::cmd::bundle::mode_text;
+            if args.threshold.is_some() {
+                return Err(ToolkitError::Usage(
+                    mode_text::THRESHOLD_WITHOUT_MULTISIG.into(),
+                ));
+            }
+            if args.multisig_path_family.is_some() {
+                return Err(ToolkitError::Usage(
+                    mode_text::PATH_FAMILY_WITHOUT_MULTISIG.into(),
+                ));
+            }
             crate::bundle_unified::pre_check_template_n(template.human_name(), false, keys.len())?;
         } else if args.threshold.is_none() {
             crate::bundle_unified::pre_check_threshold(

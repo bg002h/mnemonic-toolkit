@@ -139,6 +139,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `silent-payment --secret` takes a grouped `ms1` too.
 - **The `repair` report says how its positions count, and where the first one is on a plate in groups of five.** The
   refusal of a character outside ASCII names its place in the same way.
+- `export-wallet` refuses `--threshold` and `--multisig-path-family` with a single-key `--scheme` (exit 64), as `bundle`
+  does.
+- `gui-schema` marks the positional arguments that take a card or a phrase with `"secret": true`, and says that
+  `derive-child --dice-sides` belongs to `--application dice`.
 - `restore --allow-mismatch` names a passphrase only when one was given.
 - `verify-nonce --json` has a `schema_version`.
 - **Manual (secret): the recipes keep a secret out of the shell's history and off the disk.** A file with an `ms1` card,
