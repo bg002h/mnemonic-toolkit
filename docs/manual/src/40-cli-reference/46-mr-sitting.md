@@ -18,11 +18,11 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | The approval file Refugium Wallet (mr-gui) wrote (I1) |
-| `--hand-back <HAND_BACK>` | The hand-back to write (I2), at delivery; it must not exist (RF-M12) |
-| `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input (I8); needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
+| `--plan <PLAN>` | The approval file Refugium Wallet (mr-gui) wrote |
+| `--hand-back <HAND_BACK>` | The hand-back to write, at delivery; it must not exist (RF-M12) |
+| `--closing-in <CLOSING_IN>` | The transfer destination of the closing check input; needs `--closing-out`. Optional for every plan: without it, `refugium-closing-in-<plan-id>.txt` in the hand-back's folder |
 | `--passphrase-exact` | Take every passphrase of this sitting exactly as typed, a space or tab at its start or end included (without this, such a passphrase is asked for again) |
-| `--closing-out <CLOSING_OUT>` | The transfer destination of the closing check result (I9); needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
+| `--closing-out <CLOSING_OUT>` | The transfer destination of the closing check result; needs `--closing-in`. Optional for every plan: without it, `refugium-closing-out-<plan-id>.txt` in the hand-back's folder |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
@@ -34,7 +34,7 @@ mr-sitting sit --plan <I1> --hand-back <I2> [--closing-in <I8>] [--closing-out <
 
 At every prompt of this section that lists typed answers or Enter, the input is trimmed and read in any case; input that is none of the listed answers repeats the same prompt, with no other effect, unless the entry says otherwise. An option an entry says is not offered counts as not listed. The end of input at a prompt ends the sitting as in the stop texts (SI-STOP-A, SI-STOP-B, SI-STOP-C; exit 2).
 
-After the lock is taken, `sit` reads the power-loss marker of this approval. Each run appends its own `started` line to the marker; lines are never removed. The screen is chosen from the lines after the marker's last `started` line: neither `delivering` nor `delivered`: SI-0a; `delivering` and no `delivered`: SI-0b; `delivered`: SI-0c. `<date>` and `started <...>` are the last run's. When an earlier run in the marker has `delivered` and the last run has not, SI-0a and SI-0b end with the line below (the keep line):
+After the lock is taken, `sit` reads the power-loss marker of this approval. Each run appends its own `started` line to the marker; lines are never removed. The screen is chosen from the lines after the marker's last `started` line: neither `delivering` nor `delivered`: SI-0a; `delivering` and no `delivered`: SI-0b; `delivered`: SI-0c. `<date>` and `started <...>` are the last run's. When an earlier run in the marker has `delivered` and the last run has not, SI-0a and SI-0b end with the line below (the keep line). When an earlier run has `delivering` without `delivered`, they add "Sitting \<k\> of this approval may have finished: look for its result first, and destroy nothing of it until you know.", one sentence for each such run. The keep line:
 
 > A sitting of this approval delivered on \<earlier date\>: keep its plates and paper. This notice is only about the later sitting started \<date\>.
 
@@ -376,11 +376,11 @@ After a D28 skip that sentence is "Every backup is already read back, except the
 
 Then one line per spending path, refuge by refuge in shape order and each refuge's paths in mr-codec order:
 
-> \<refuge\>: \<who can spend, when\>. Restored from: \<kit\>[, \<kit\> ...].
+> \<refuge\>: \<who can spend, when\>. Restored from: \<kit\>\[ and \<kit\> together\]\[, or \<kit\> and \<kit\> together\].\[ This is one choice of several: other keys of this path open it too.\]
 
-`<refuge>` is the refuge's name, or "Refuge \<k\>" (its shape number) when it has no name or its name holds a control character. `<who can spend, when>` is "\<who\>, \<when\>": `<who>` names each seat as "seed \<L\> (\<person\>)", the phone wallet's seat as "the phone wallet (\<person\>)" and a seat the plan does not name as "@\<i\>", in mr-codec's quorum text (for example "2 of seed A (Ann), seed B (Ben), seed C (Cy)"); when every key of the path signs it is "\<seat\> alone" for one seat, "\<seat\>, \<seat\> and \<seat\> together" for more, or "no key needed" for a path with no key. `<when>` is "any time" with no part, else each part joined by ", and ". Each `<kit>` is "\<kit title\>'s kit", in inventory kit order. For an Executor-mode heir the entry is:
+`<refuge>` is the refuge's name, or "Refuge \<k\>" (its shape number) when it has no name or its name holds a control character. `<who can spend, when>` is "\<who\>, \<when\>": `<who>` names each seat as "seed \<L\> (\<person\>)", the phone wallet's seat as "the phone wallet (\<person\>)" and a seat the plan does not name as "@\<i\>", in mr-codec's quorum text (for example "2 of seed A (Ann), seed B (Ben), seed C (Cy)"); when every key of the path signs it is "\<seat\> alone" for one seat, "\<seat\>, \<seat\> and \<seat\> together" for more, or "no key needed" for a path with no key. `<when>` is "any time" with no part, else each part joined by ", and ". Each `<kit>` is "\<kit title\>'s kit", in inventory kit order. Kits needed at once are joined by "and" with "together"; sets that stand in for one another are joined by ", or", three at most, then "or others of these kits". The last sentence stands on a path that more keys open than the line names; where the keys are too many to list it reads "Fewer of them may be enough." For an Executor-mode heir the entry is:
 
-> Restored from: \<heir\>'s kit with \<executor\>'s kit.
+> Restored from: \<heir\>'s kit and \<executor\>'s kit together.
 
 With the skip, every line ends:
 
@@ -528,8 +528,8 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 
 | Flag | Purpose |
 |---|---|
-| `--plan <PLAN>` | An approval file Refugium Wallet (mr-gui) wrote (its embedded plan is read) or a text plan (I1); RF-M1 applies to `sit` only |
-| `--hand-back <HAND_BACK>` | The hand-back (I2) |
+| `--plan <PLAN>` | An approval file Refugium Wallet (mr-gui) wrote (its embedded plan is read) or a text plan; RF-M1 applies to `sit` only |
+| `--hand-back <HAND_BACK>` | The hand-back |
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
 | `--hot` | Check the phone wallet seed |
@@ -830,11 +830,11 @@ mr-sitting kit-write --kit <FILE>
 
 **ST-KIT-16:**
 
-> mr-sitting: \<path\> is a Refugium public kit, not a kit payload plan: kit-write writes only the plan mr-gui saves on its Engrave step (Save the kit payload plan…)
+> mr-sitting: \<path\> is a Refugium public kit, not a kit payload plan: kit-write writes only a kit payload plan, which Refugium Wallet no longer saves. To read a public kit, run `mr-sitting kit-view --kit FILE`
 
 (exit 2; it replaces ST-KIT-02 for a file whose line 1 is `# Refugium public kit v1`, the file `kit-view` reads.)
 
-Note: the Engrave step and the Save the kit payload plan… button this text names are no longer in Refugium Wallet, and neither it nor `sit` writes a kit payload plan file; `sit` engraves the steel plates itself. To open a public kit, use `kit-view`.
+`sit` engraves the steel plates itself and writes no kit payload plan file.
 
 **ST-KIT-03:**
 
@@ -919,7 +919,7 @@ At 80 columns by 20 rows or larger, the viewer lists the views on the left when 
 | `Q` | `QR code`: the record as one QR code, when the terminal is large enough for it (otherwise `Full QR needs <c> columns x <r> rows.`; a record too large for one QR says `Too large for one QR. Press T for exact text.`) |
 | `C` | `Hand copy`: the QR one module at a time, `Row <r> of <R>    Column <c> of <C>`, each marked `[###]  FILL BLACK` or `[   ]  LEAVE WHITE`; copy left to right and leave a 4-cell white border (start at row 1, column 1 inside it). The border reminder appears at heights of 15 rows or more. `N` or Space moves on one cell, `P` or Backspace back |
 | `T` | `Backup text`: the exact record text |
-| `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and any policy ID prefixes; for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T`; for a card digest, seat key or seat check line of a public kit, a line naming it (the exact text is under `T`) |
+| `D` | `Decoded`: for a public key card, `Public key` with its fingerprint, path, xpub and the wallets it names (`Names wallet: 7cb27ebf`, or `Names no wallet`); for a wallet card, `Wallet card (<network>)` with what `mr decode` prints for it on that network; for another card, a line saying the exact record is under `T`; for a card digest, seat key or seat check line of a public kit, a line naming it (the exact text is under `T`) |
 | `[`, `]` | the previous or next record (across cards); copy every part of a card, in order |
 | Up, Down, PgUp, PgDn | scroll |
 | Esc or end of input | close the viewer: exit 0 |
@@ -938,9 +938,7 @@ A card that cannot be decoded shows its reason under `D` ("Cannot decode key. An
 
 **ST-QV-07:**
 
-> mr-sitting: \<file\> is neither a public kit nor a kit payload plan (line 1 is not "# Refugium public kit v1" or "refugium-kit-payload 1"): in mr-gui, on Backup kits, press View public kit, then Export kit file, and open the file it saves
-
-Note: the Backup kits screen and View public kit button this text names are no longer in Refugium Wallet. A public kit file now comes from Refugium Wallet's Restore screen (open the saved wallet, press Get public records from this wallet, View records, then Export kit file), or from `mr-sitting restore-sheet --public-out <NEW_FILE>`.
+> mr-sitting: \<file\> is neither a public kit nor a kit payload plan (line 1 is not "# Refugium public kit v1" or "refugium-kit-payload 1"): open a public kit file. Refugium Wallet saves one: on Restore, open the saved wallet, press Get public records from this wallet, then View records, then Export kit file. `mr-sitting restore-sheet --public-out FILE` writes one too
 
 **ST-QV-08:**
 
@@ -948,13 +946,13 @@ Note: the Backup kits screen and View public kit button this text names are no l
 
 **ST-QV-09:**
 
-> mr-sitting: public kit \<file\> line \<n\>: \<reason\>: export the kit file again from mr-gui
+> mr-sitting: public kit \<file\> line \<n\>: \<reason\>: export the kit file again from Refugium Wallet
 
 `<reason>` is `not a public record (an mr1, mk1 or md1 record, a card digest, a seat key or a seat check line)` (also for a line that is not UTF-8), or `a record of an <kind> card starts <kind> and then holds only the characters qpzry9x8gf2tvdw0s3jn54khce6mua7l`.
 
 **ST-QV-10:**
 
-> mr-sitting: public kit \<file\> holds no record: export the kit file again from mr-gui
+> mr-sitting: public kit \<file\> holds no record: export the kit file again from Refugium Wallet
 
 A file that cannot be read gives `mr-sitting: the kit file <file> cannot be read: <error>` (exit 32). ST-QV-07 to ST-QV-10 are exit 2, and all of them come before the terminal check.
 
