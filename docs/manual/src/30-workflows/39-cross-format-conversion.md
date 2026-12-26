@@ -167,7 +167,7 @@ Multisig Wallet > BSMS" path.
 The Sparrow → BSMS round-trip drops Sparrow-specific provenance
 fields (`label`, `policy_type` enum tag, `script_type` string) since
 BSMS Round-2 has no slot for them; they remain accessible in the
-envelope's `bundle.import_provenance.sparrow` field for audit.
+envelope's `sparrow_source_metadata` field for audit.
 
 ## Recipe 5 — Specter → Bitcoin Core
 
@@ -189,7 +189,7 @@ bitcoin-cli -rpcwallet=from-specter importdescriptors \
 A Specter file states the receive chain `/0/*` alone; `import-wallet` reads it as
 `/<0;1>/*`, with the change chain that Specter adds, and says so on stderr.
 Specter's `blockheight` field is preserved in
-the envelope's `bundle.import_provenance.specter` but is NOT lifted
+the envelope's `specter_source_metadata` but is NOT lifted
 into the Bitcoin Core JSON (Bitcoin Core uses its own `timestamp` field
 which is wallet-state, dropped on import-wallet round-trip per the
 foreign-formats chapter).
@@ -214,7 +214,7 @@ understand BIP-388 (BitBox02 firmware, hardware-wallet vendors'
 companion software, etc.) load this format directly.
 
 The Coldcard provenance (`chain`, `xfp`, `bip_derivation`, `raw_account`)
-is preserved in the envelope's `bundle.import_provenance.coldcard`
+is preserved in the envelope's `coldcard_source_metadata`
 field but NOT mirrored into the BIP-388 output (BIP-388 has no slot
 for vendor-specific metadata).
 
@@ -256,7 +256,7 @@ path-restrictions, first address). The Electrum-side BSMS Round-2
 emit drops Electrum's
 `seed_version` integer + wallet `label` (BSMS Round-2 has no slot for
 either); those fields remain in the envelope's
-`bundle.import_provenance.electrum` field for audit.
+`electrum_source_metadata` field for audit.
 
 The default BSMS emit is the BIP-129-canonical 4-line shape; pass
 `--bsms-form 2-line` to `export-wallet` for the lenient 2-line excerpt

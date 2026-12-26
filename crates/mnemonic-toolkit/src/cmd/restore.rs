@@ -68,7 +68,7 @@ const COSIGNER_SUBSET_MAX_CANDIDATES: usize = 256;
 const REALIZED_S_MAX: u128 = 1_000_000_000_000_000;
 
 /// `mnemonic restore` arguments.
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 pub struct RestoreArgs {
     /// Seed source: `ms1=<v>` | `phrase=<v>` | `entropy=<hex>` | `seedqr=<digits>`.
     /// Secret values support `@env:VAR` and `-` (stdin). Non-seed nodes
@@ -85,7 +85,8 @@ pub struct RestoreArgs {
     /// cosigner key) plus general taproot policies, in a tap tree of any
     /// depth; the @-in-both shape (trunk key also a leaf key) and
     /// `sortedmulti_a` anywhere but as the single leaf are refused.
-    /// Repeat for chunked cards.
+    /// Repeat for chunked cards, or give `-` once and the strings on stdin,
+    /// one on a line.
     #[arg(long)]
     pub md1: Vec<String>,
 
@@ -742,6 +743,37 @@ fn write_document<W: Write>(output: &str, body: &str, stdout: &mut W) -> Result<
     crate::output_file::write_new_file("--out", output, body)
 }
 
+/// `args` with the strings of `--md1 -` in its place, one from each line of stdin.
+fn with_card_from_stdin<R: Read>(
+    args: &RestoreArgs,
+    stdin: &mut R,
+) -> Result<RestoreArgs, ToolkitError> {
+    if args.md1.len() > 1 {
+        return Err(usage(
+            "--md1 - reads the whole card from stdin; give it once, without another --md1",
+        ));
+    }
+    let from_dash = args.from.as_deref().is_some_and(|f| f.ends_with("=-"));
+    crate::passphrase_input::refuse_second_stdin(&[
+        (true, "--md1 -"),
+        (from_dash, "--from <node>=-"),
+        (
+            crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin),
+            crate::passphrase_input::stdin_spelling(args.passphrase_stdin),
+        ),
+    ])?;
+    let text = crate::passphrase_input::read_card_lines(stdin)?;
+    let lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let md1: Vec<String> = lines.map(str::to_string).collect();
+    if md1.is_empty() {
+        return Err(bad("--md1 -: stdin holds no md1 string"));
+    }
+    Ok(RestoreArgs {
+        md1,
+        ..args.clone()
+    })
+}
+
 /// Run `mnemonic restore`.
 pub fn run<R: Read, W: Write, E: Write>(
     args: &RestoreArgs,
@@ -776,6 +808,24 @@ pub fn run<R: Read, W: Write, E: Write>(
     // The reassemble here mirrors run_multisig's (cheap; the cards are already in
     // memory). On a decode error we fall through to run_multisig so it owns the
     // (identical) error message.
+    let passphrase = args.passphrase.is_some() || args.passphrase_stdin;
+    if passphrase && args.from.is_none() {
+        let flag = match args.passphrase {
+            Some(_) => "--passphrase",
+            None => "--passphrase-stdin",
+        };
+        return Err(usage(format!(
+            "{flag} is used only with a seed (--from), and none was given, so it would change \
+             nothing here. Add the seed with --from, or drop {flag}."
+        )));
+    }
+    let read_card;
+    let args = if args.md1.iter().any(|s| s == "-") {
+        read_card = with_card_from_stdin(args, stdin)?;
+        &read_card
+    } else {
+        args
+    };
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
         if let Ok(d) = reassemble_any_form(&md1_refs) {
@@ -849,6 +899,13 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
     reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     reject_unused_search_address(args.search_address.as_deref())?;
+    reject_search_flags(args, "a seed without the wallet's md1 card")?;
+    if args.accept_tie_mismatch {
+        return Err(usage(
+            "--accept-tie-mismatch is used only with the wallet's cards (--md1); drop \
+             --accept-tie-mismatch.",
+        ));
+    }
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present
     // = "md1"` + the md1-empty check above guarantee `Some`).
     let from_raw = args
@@ -1302,7 +1359,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; \
-             descriptors above were produced by the passphrase you provided, NOT the expected wallet"
+             descriptors above are of the seed {}, NOT of the expected wallet",
+            if passphrase_applied {
+                "with the passphrase you gave"
+            } else {
+                "as given, without a passphrase"
+            }
         )
         .map_err(ToolkitError::Io)?;
     } else if !has_reference {
@@ -1349,9 +1411,9 @@ pub(crate) fn card_path_conflict(
     ))
 }
 
-/// A single-key template restore has one key and runs no search: a flag that
-/// only a search reads is refused, never ignored.
-fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
+/// A restore of one key (`what`: a template card, or a seed without a card)
+/// runs no search: a flag that only a search reads is refused, never ignored.
+fn reject_search_flags(args: &RestoreArgs, what: &str) -> Result<(), ToolkitError> {
     let given = [
         ("--own-account-max", args.own_account_max.is_some()),
         ("--search-cosigner-subset", args.search_cosigner_subset),
@@ -1364,8 +1426,8 @@ fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
         .or_else(|| args.search_range_given.first().copied());
     match flag {
         Some(flag) => Err(usage(format!(
-            "{flag} does not apply to a single-sig template md1: this restore has one key and \
-             runs no search; drop {flag}."
+            "{flag} does not apply to {what}: this restore has one key and runs no search; drop \
+             {flag}."
         ))),
         None => Ok(()),
     }
@@ -1488,7 +1550,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             message: "--format is not supported when completing a keyless single-sig template md1; run without --format to print the completed descriptor, or (canonical origin only) restore with --scheme <bip44|bip49|bip84|bip86> --account <N> --format <FORMAT> and no --md1",
         });
     }
-    reject_search_flags(args)?;
+    reject_search_flags(args, "a single-sig template md1")?;
     if let Some(named) = args.template.filter(|t| *t != template) {
         return Err(bad(format!(
             "--md1 is a {card} template, and --scheme names {named}. Restore does not mix them: \
@@ -1893,7 +1955,12 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; \
-             descriptors above were produced by the passphrase you provided, NOT the expected wallet"
+             descriptors above are of the seed {}, NOT of the expected wallet",
+            if passphrase_applied {
+                "with the passphrase you gave"
+            } else {
+                "as given, without a passphrase"
+            }
         )
         .map_err(ToolkitError::Io)?;
     } else if args.expect_wallet_id.is_none()

@@ -22,8 +22,9 @@ pub struct FinalWordArgs {
     /// from stdin) or `phrase=@env:VAR`. The partial must have 11, 14, 17, 20, or 23
     /// words; the target N = K + 1 ∈ {12, 15, 18, 21, 24}.
     ///
-    /// Inline form emits an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer `phrase=-` for sensitive input.
+    /// `-` reads it from stdin; `@env:VAR` reads it from an environment
+    /// variable. A phrase written out is refused (exit 8) unless
+    /// `--allow-argv-secret` is given.
     #[arg(
         long = "from",
         value_name = "phrase=<value-or-->",

@@ -241,11 +241,12 @@ pub struct ImportWalletArgs {
     #[arg(long = "bsms-verify-strict")]
     pub bsms_verify_strict: bool,
 
-    /// v0.33.2 — password for an Electrum BIE1 storage-encrypted wallet.
-    /// Only used when `--blob` is a `BIE1` storage blob; ignored otherwise.
-    /// `-` reads it from stdin (same as `--decrypt-password-stdin`);
-    /// `@env:VAR` reads it from an environment variable. Any other value is
-    /// taken literally and emits an argv-leakage advisory.
+    /// v0.33.2 — password for an Electrum BIE1 storage-encrypted wallet. Only
+    /// used when `--blob` is a `BIE1` storage blob; ignored otherwise. `-`
+    /// reads it from stdin (same as `--decrypt-password-stdin`); `@env:VAR`
+    /// reads it from an environment variable. Any other value is refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(long = "decrypt-password", value_name = "VALUE")]
     pub decrypt_password: Option<String>,
 
@@ -736,9 +737,24 @@ fn run_inner<R: Read, W: Write, E: Write>(
         }
     }
 
+    // The array that `importdescriptors` takes and `export-wallet` writes: read as
+    // the object that `listdescriptors` gives.
+    if let Some(listed) = crate::wallet_import::bitcoin_core::listed_form(&blob) {
+        blob = listed;
+        drop(std::mem::replace(
+            &mut _pin_blob,
+            mnemonic_toolkit::mlock::pin_pages_for(&blob),
+        ));
+    }
+
     // SPEC §6: sniff dispatch.
     let sniff_outcome = sniff_format(&blob);
     let format_str: &str = match args.format.as_deref() {
+        // A Jade loads the Coldcard multisig text from its card, and `export-wallet
+        // --format jade` writes that text; the JSON form is the reply of its RPC.
+        Some("jade") if matches!(sniff_outcome, SniffOutcome::ColdcardMultisig) => {
+            "coldcard-multisig"
+        }
         Some("bsms") => {
             // v0.28.7 — Slug 3 Option B: extend BSMS arm to refuse all
             // 6 remaining sniff-detected formats (was: only bitcoin-core).

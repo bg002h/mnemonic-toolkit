@@ -748,6 +748,8 @@ pub fn run<W: Write, E: Write>(
         check_descriptor_paths(&d, args.path_exact)?;
         let adv = crate::timelock_advisory::older_advisories_descriptor(&d);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
+        let mainnet = args.network == CliNetwork::Mainnet;
+        crate::timelock_advisory::warn_past_dates_descriptor(&d, mainnet, stderr);
         d.to_string()
     } else {
         let template = args.template.expect("checked above");

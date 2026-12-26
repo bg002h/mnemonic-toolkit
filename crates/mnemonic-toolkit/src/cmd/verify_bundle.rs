@@ -51,11 +51,12 @@ pub struct VerifyBundleArgs {
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
-    /// BIP-39 mnemonic-extension passphrase used during the
-    /// original `mnemonic bundle` emission. Empty (default) is the
-    /// common case. `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory.
+    /// BIP-39 mnemonic-extension passphrase used during the original
+    /// `mnemonic bundle` emission. Empty (default) is the common case. `-`
+    /// reads it from stdin (same as `--passphrase-stdin`); `@env:VAR` reads
+    /// it from an environment variable. Any other value is refused (exit 8)
+    /// unless `--allow-argv-secret` is given: other programs and the shell
+    /// history see the command line.
     #[arg(long)]
     pub passphrase: Option<String>,
 

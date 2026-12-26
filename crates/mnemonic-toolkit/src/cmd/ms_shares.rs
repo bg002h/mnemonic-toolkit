@@ -47,9 +47,11 @@ pub enum MsSharesCommand {
 pub struct MsSharesSplitArgs {
     /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// `-` as the value reads it from stdin, `@env:VAR` from a variable; a
-    /// value typed here is visible to other programs, with a warning. An ms1
-    /// card in another language keeps it.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable. Written
+    /// out here, an ms1 is taken with a warning and the others are refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
+    /// An ms1 card in another language keeps it.
     #[arg(
         long = "from",
         value_name = crate::seed_from::VALUE_NAME,

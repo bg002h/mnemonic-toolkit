@@ -78,8 +78,10 @@ pub enum Slip39Command {
 pub struct Slip39SplitArgs {
     /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// `-` as the value reads it from stdin, `@env:VAR` from a variable; a
-    /// value typed here is visible to other programs, with a warning.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable. Written
+    /// out here, an ms1 is taken with a warning and the others are refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(
         long = "from",
         value_name = crate::seed_from::VALUE_NAME,
@@ -91,9 +93,9 @@ pub struct Slip39SplitArgs {
     /// SLIP-39 passphrase (NOT BIP-39 passphrase).
     ///
     /// `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory. An empty literal
-    /// (`--passphrase ""`) still triggers the advisory.
+    /// reads it from an environment variable. Any other value is refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(long = "passphrase", conflicts_with = "passphrase_stdin")]
     pub passphrase: Option<String>,
 

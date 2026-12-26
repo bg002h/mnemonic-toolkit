@@ -142,7 +142,8 @@ that card (for an ms1 card, paste it on stdin (in a Unix terminal, press Enter, 
 command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
 re-stamp. The count starts at 0 and leaves out the prefix (`ms1`, `mk1` or
-`md1`): position 0 is the first character after it. A card with more than four wrong characters is beyond `mnemonic
+`md1`): position 0 is the first character after it. For a plate in groups of
+five, the next line of the report names the group and the character in it. A card with more than four wrong characters is beyond `mnemonic
 repair` too: re-read the plate against the original bundle, or re-derive
 it from the seed and re-stamp. Never strike out a wrong character with an X:
 x is an ms1 character, so an X reads as an extra character. Stamp a new plate,

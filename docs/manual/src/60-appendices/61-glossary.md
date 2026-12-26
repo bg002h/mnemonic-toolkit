@@ -180,9 +180,9 @@ crate `mt-codec`. Repo `bg002h/mnemonic-transaction`. See the
 ## mnemonic
 
 The integration CLI binary, shipped by the `mnemonic-toolkit` crate.
-Eight subcommands: `bundle`, `verify-bundle`, `convert`, `export-wallet`,
-`derive-child`, `final-word`, `seed-xor`, and `gui-schema`
-(introspection-only). Multi-source seeds, xpubs, and related wallet
+`mnemonic --help` lists its subcommands; the main ones are `bundle`,
+`verify-bundle`, `restore`, `convert`, `addresses`, `export-wallet` and
+`import-wallet`. Multi-source seeds, xpubs, and related wallet
 inputs flow in via the uniform `--slot @N.<subkey>=<value>` shape
 (where `@N` is a cosigner index).
 
@@ -247,8 +247,8 @@ single-key taproot (BIP-86) and multisig taproot via `tr-multi-a` /
 
 A multisig parameter: any K of the N cosigners can sign. Set via
 `--threshold K` (any value 1..=N). Note: K-of-N *secret-share splitting*
-(splitting the ms1 card itself into N shares) is a separate feature
-planned for ms-codec v0.2.
+(splitting the seed itself into N shares) is a separate feature:
+`mnemonic ms-shares split`.
 
 ## tr (taproot descriptor)
 

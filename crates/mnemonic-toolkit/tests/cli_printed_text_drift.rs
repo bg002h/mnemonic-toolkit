@@ -273,6 +273,30 @@ fn h1_compare_cost_help_example_runs() {
     assert_eq!(out.lines().next().unwrap(), "Input: or_b(pk(A),s:pk(B))");
 }
 
+/// A secret written out on the command line is refused before it is parsed (an
+/// ms1 is taken with a warning), so no help text says that the others are taken.
+#[test]
+fn no_help_text_says_that_a_written_out_secret_is_taken() {
+    let list = read("docs/manual/tests/cli-subcommands.list");
+    let mut seen = 0;
+    for line in list.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let Some((&"mnemonic", sub)) = words.split_first() else {
+            continue;
+        };
+        let text = help(sub).split_whitespace().collect::<Vec<_>>().join(" ");
+        for stale in [
+            "argv-leakage advisory",
+            "taken literally",
+            "value typed here is visible",
+        ] {
+            assert!(!text.contains(stale), "{sub:?}: {stale}");
+        }
+        seen += usize::from(text.contains("refused (exit 8) unless `--allow-argv-secret`"));
+    }
+    assert!(seen >= 12, "{seen}");
+}
+
 #[test]
 fn h2_help_eg_examples_inventory() {
     let list = read("docs/manual/tests/cli-subcommands.list");
@@ -297,7 +321,6 @@ fn h2_help_eg_examples_inventory() {
     got.sort();
     let mut want: Vec<String> = [
         "compare-cost: or_b(pk(A),s:pk(B))",
-        "convert: --to mk1",
         "export-wallet: bip84-0",
         "gen-man: mnemonic-seed-xor-split.1",
         "restore: --account 0,1,2,3",

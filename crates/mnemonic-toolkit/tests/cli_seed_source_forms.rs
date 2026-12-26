@@ -376,3 +376,76 @@ fn seed_xor_prints_the_passphrase_note() {
         assert_eq!(err.lines().last(), Some(NOTE), "{err}");
     }
 }
+
+/// An ms1 as it is copied from a plate or a page: in groups of five, over two
+/// lines, in capitals. Every verb that reads one from stdin reads all of them.
+#[test]
+fn an_ms1_from_stdin_is_read_in_every_written_form() {
+    let run = |args: &[&str], stdin: &str| {
+        let out = assert_cmd::Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(args)
+            .write_stdin(stdin)
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let ms1 = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    let letters: Vec<char> = ms1.chars().collect();
+    let groups = |n: usize| -> Vec<String> {
+        let groups = letters.chunks(n).map(|g| g.iter().collect());
+        groups.collect()
+    };
+    let grouped = groups(5).join(" ");
+    let forms = [
+        grouped.clone(),
+        groups(25).join("\n"),
+        grouped.replacen(' ', "\n", 1),
+        format!("\n{}\r\n\r\n{}\n", groups(25)[0], groups(25)[1]),
+        ms1.to_uppercase(),
+    ];
+    for args in [
+        &["convert", "--from", "ms1=-", "--to", "entropy"][..],
+        &["restore", "--from", "ms1=-"],
+        &[
+            "bundle",
+            "--network",
+            "signet",
+            "--scheme",
+            "bip84",
+            "--slot",
+            "@0.ms1=-",
+        ],
+        &["seedqr", "encode", "--from", "ms1=-"],
+        &["silent-payment", "--secret-stdin"],
+        &["silent-payment", "--secret-file", "-"],
+        &["inspect", "-"],
+        &["inspect", "--ms1", "-"],
+        &["repair", "-"],
+        &["repair", "--ms1", "-"],
+    ] {
+        let (code, want, err) = run(args, ms1);
+        assert_eq!(code, 0, "{args:?}: {err}");
+        for form in &forms {
+            let (code, out, err) = run(args, form);
+            assert_eq!(code, 0, "{args:?} {form:?}: {err}");
+            // Two verbs show the string itself, as it was typed.
+            let same = |s: &str| s.to_lowercase().replace([' ', '\n'], "");
+            assert_eq!(same(&out), same(&want), "{args:?} {form:?}");
+        }
+        // Two cards are never one: a second card, or a line of something else.
+        if ["inspect", "repair"].contains(&args[0]) {
+            for text in [
+                format!("{ms1}\n{}", groups(25)[1]),
+                format!("{}\nxyz", groups(25)[0]),
+            ] {
+                let (code, _, err) = run(args, &text);
+                assert_ne!(code, 0, "{args:?} {text:?}: {err}");
+            }
+        }
+    }
+}

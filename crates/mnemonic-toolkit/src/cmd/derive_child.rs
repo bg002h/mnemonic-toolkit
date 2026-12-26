@@ -111,7 +111,7 @@ pub struct DeriveChildArgs {
     pub passphrase_exact: bool,
 
     /// SPEC v0.8 §4 — number of sides for `--application dice`. Required
-    /// when `--application dice`; ignored otherwise. Range: 2..=2^31-1.
+    /// when `--application dice`, refused with another one. Range: 2..=2^31-1.
     #[arg(long = "dice-sides")]
     pub dice_sides: Option<u32>,
 }
@@ -372,6 +372,13 @@ fn check_settings(args: &DeriveChildArgs) -> Result<(), ToolkitError> {
         return Err(ToolkitError::Usage(format!(
             "derive-child: --index {} is out of range; BIP-85 indices are 0..=2147483647",
             args.index,
+        )));
+    }
+    if args.dice_sides.is_some() && args.application != "dice" {
+        return Err(ToolkitError::Usage(format!(
+            "--dice-sides is used only with --application dice, not with --application {}; drop \
+             --dice-sides.",
+            args.application
         )));
     }
     let length = args.length;

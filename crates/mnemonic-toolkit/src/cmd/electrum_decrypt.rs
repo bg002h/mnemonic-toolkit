@@ -39,8 +39,9 @@ pub struct ElectrumDecryptArgs {
 
     /// Decryption password. `-` reads it from stdin (same as
     /// `--decrypt-password-stdin`); `@env:VAR` reads it from an environment
-    /// variable. Any other value is taken literally and emits an
-    /// argv-leakage advisory — prefer `-`, `@env:VAR`,
+    /// variable. Any other value is refused (exit 8) unless
+    /// `--allow-argv-secret` is given: other programs and the shell history
+    /// see the command line — prefer `-`, `@env:VAR`,
     /// `--decrypt-password-file` or `--decrypt-password-stdin`.
     #[arg(long = "decrypt-password", value_name = "VALUE")]
     pub decrypt_password: Option<String>,

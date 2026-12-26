@@ -408,7 +408,8 @@ mod linux_rows {
     }
     #[test]
     fn stdio_r31() {
-        check("R31", 0, "rc=0\nmnemonic: replaced l.txt\nlink\n", "");
+        // A link is refused since 2026-12-25; the link stays.
+        check("R31", 0, "rc=32\nlink\n", "");
     }
     #[test]
     fn stdio_r32() {

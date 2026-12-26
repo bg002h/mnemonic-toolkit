@@ -126,6 +126,23 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix (secret): `--json-out` and `repair --out` do not follow a symbolic link** (exit 32). Before, the file behind the
   link was replaced by one that holds the secret.
 - **Fix: `--json-out /dev/stdout` with a closed stdout fails** (exit 32). Before, the output was lost with exit 0.
+- **Fix (funds): an option that a run does not read is refused or named.** `restore` refuses `--passphrase` without
+  `--from`, and the options of a card search without `--md1`; `derive-child` refuses `--dice-sides` with another
+  application, `addresses` refuses `--language` with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
+  `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
+- **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: that spend path
+  waits for nothing.
+- **`import-wallet` reads every file that `export-wallet` writes for the same program**: also the `importdescriptors`
+  array of `--format bitcoin-core`, and the multisig text of `--format jade`.
+- `restore --md1 -` reads the card from stdin.
+- `inspect` and `repair` read an `ms1` from stdin in every written form: in groups, with hyphens, on several lines.
+  `silent-payment --secret` takes a grouped `ms1` too.
+- **The `repair` report says how its positions count, and where the first one is on a plate in groups of five.** The
+  refusal of a character outside ASCII names its place in the same way.
+- `restore --allow-mismatch` names a passphrase only when one was given.
+- `verify-nonce --json` has a `schema_version`.
+- The help of `--passphrase`, `--phrase`, `--from` and the password options says that a value written out there is
+  refused; it said that a warning is printed.
 - **Changed (funds): a key card (`mk1`) names its wallet by a tie, or names none.** The tie is four bytes made from
   the wallet's first scripts and all its keys, so one wallet has one tie, however its policy and key order are
   written. `bundle` writes it on every key card and prints it on the engraving card (`# wallet tie:`) and in a

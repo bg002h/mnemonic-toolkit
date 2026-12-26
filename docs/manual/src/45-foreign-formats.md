@@ -172,30 +172,29 @@ Consequently, the **round-trip discipline** for BSMS is
 A `--coordinator-key <FILE>` flag enabling re-signed Round-2
 export is queued as FOLLOWUP `bsms-audit-field-regeneration`.
 
-In v0.26.0, BSMS *re-emission* via `export-wallet --format bsms`
-is unimplemented (FOLLOWUP `wallet-export-bsms-emitter`). When the
-emitter is absent, the `--json` envelope reports the discriminator
-`roundtrip.status: "blocked_no_emitter"` to indicate that the
-round-trip discipline is not yet evaluable for this blob — not
-that the blob is malformed.
+`export-wallet --format bsms` writes a BSMS Round-2 record. An import does
+not compare the file with a record made again: for a BSMS file the `--json`
+envelope always says `roundtrip.status: "blocked_no_emitter"`. That is no
+fault of the file.
 
-### Signature verification — deferred
+### What is checked: the first address, not the signature
 
-`<SIGNATURE>` is preserved verbatim in
-`ParsedImport.bsms_audit.signature` and reflected to the `--json`
-envelope, but **v0.26.0 does not verify it**. The user receives a
-stderr WARNING noting that the signature is present but not
-verified in v0.26.0 — see FOLLOWUP `bsms-verify-signatures`.
-First-address verification (deriving the descriptor at the declared
-path and comparing against the FIRST_ADDRESS field) is similarly
-deferred to FOLLOWUP `bsms-first-address-verify` (v0.27+).
+The first address that the file states is compared with the one that its
+descriptor gives. A different address is refused (exit 2): the file was
+changed, or it is of another wallet.
+
+`<SIGNATURE>` of the 6-line shape is **not** verified. It is kept in the
+`--json` envelope's `bsms_audit`, and a warning says so. The signatures of
+the Round-1 key records are verified by `import-wallet --bsms-round1`: see
+[the Round-1 recipe](30-workflows/3A-bsms-round1-verify.md#standalone-verify-mode).
 
 ## Bitcoin Core `listdescriptors` {#bitcoin-core-listdescriptors}
 
 Bitcoin Core's `listdescriptors` RPC emits a JSON envelope
 describing the descriptors registered in the active wallet. The
-toolkit reads that envelope, a JSON object; a bare array of entries is
-refused (exit 2).
+toolkit reads that envelope, a JSON object. It also reads the array that
+`importdescriptors` takes, which `export-wallet --format bitcoin-core`
+writes. Another array is refused (exit 2).
 
 ### Accepted shape
 
@@ -409,7 +408,7 @@ will still select the sorted script.
 
 ### Provenance metadata
 
-The `--json` envelope's `bundle.import_provenance.sparrow` field
+The `--json` envelope's `sparrow_source_metadata` field
 preserves Sparrow-specific metadata that doesn't ride the bundle
 itself (per SPEC §11.1):
 
@@ -525,7 +524,7 @@ not load-bearing for descriptor parse.
 
 ### Provenance metadata
 
-The `--json` envelope's `bundle.import_provenance.specter` field
+The `--json` envelope's `specter_source_metadata` field
 preserves Specter-specific metadata:
 
 | Field | Source | Note |
@@ -634,7 +633,7 @@ with `mk1` carrying the lone cosigner xpub.
 
 ### Provenance metadata
 
-The `--json` envelope's `bundle.import_provenance.coldcard` field
+The `--json` envelope's `coldcard_source_metadata` field
 preserves Coldcard-specific metadata:
 
 | Field | Source | Note |
@@ -773,7 +772,7 @@ parser, so a depth>0/no-XFP Jade blob refuses identically.
 
 ### Provenance metadata
 
-The `--json` envelope's `bundle.import_provenance.coldcard_multisig`
+The `--json` envelope's `coldcard_multisig_source_metadata`
 field preserves the multisig metadata:
 
 | Field | Source | Note |
@@ -818,6 +817,11 @@ diff coldcard-ms-2of3-p2wsh-with-xfp.txt coldcard_ms_re.txt
 > be `--format coldcard-multisig --scheme wsh-sortedmulti --threshold 2`).
 
 ## Blockstream Jade (`--format jade`) {#jade-multisig}
+
+`--format jade` reads two forms: the JSON of `get_registered_multisig`,
+described here, and the plain multisig text that a Jade takes from a file,
+which `export-wallet --format jade` writes. Without `--format`, that text is
+read as a Coldcard multisig file: the wallet is the same.
 
 Blockstream's Jade hardware wallet exposes multisig wallet registration
 via the `register_multisig` RPC; the inverse `get_registered_multisig`
@@ -1141,9 +1145,9 @@ v0.28.0 ships eight source formats. Recognized in the broader
 ecosystem but NOT yet importable (each tracked by a queued
 FOLLOWUP):
 
-- **BSMS Round-1 token-only** (`wallet-import-bsms-round-1`) — the
-  pre-descriptor handshake. No workaround until Round-1 parsing
-  ships; the descriptor is not yet assembled at Round-1.
+- **A wallet from BSMS Round-1 records alone.** The records are read and
+  their signatures verified (`--bsms-round1`), but no wallet is made from
+  them: the descriptor stands in the coordinator's Round-2 record.
 - ~~**BSMS encrypted envelopes** per BIP-129 §5~~ — shipped in v0.31.0
   via `--bsms-encryption-token <FILE|->` (PBKDF2-SHA512 + AES-256-CTR +
   HMAC-SHA256 per BIP-129 §Encryption; STANDARD + EXTENDED token widths).

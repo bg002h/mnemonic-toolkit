@@ -517,6 +517,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["Zeroizing<Vec<u8>>", "Zeroizing::new"],
     },
     ZeroizeRow {
+        label: "import-wallet rewraps an importdescriptors array into Zeroizing<Vec<u8>>",
+        source_file: "src/wallet_import/bitcoin_core.rs",
+        evidence: &["zeroize::Zeroizing::new(Vec::with_capacity(blob.len() + 16))"],
+    },
+    ZeroizeRow {
         label: "import-wallet reads_as_secret wipes its working copies of a wallet file's text",
         source_file: "src/wallet_import/roundtrip.rs",
         evidence: &[

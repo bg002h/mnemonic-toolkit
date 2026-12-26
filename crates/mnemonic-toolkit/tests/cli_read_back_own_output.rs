@@ -562,3 +562,148 @@ fn an_envelope_with_double_star_is_exported() {
         }
     }
 }
+
+/// Every file of `export-wallet` that `import-wallet` has a reader for is read
+/// back, with its `--format` and (but for the bare descriptor) without, as the
+/// wallet it was made from.
+#[test]
+fn import_wallet_reads_every_file_that_export_wallet_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let both = [
+        "bitcoin-core",
+        "bsms",
+        "descriptor",
+        "electrum",
+        "sparrow",
+        "specter",
+    ];
+    for multisig in [false, true] {
+        let (scheme, slots) = wallet(multisig);
+        let made = bundle(&[&refs(&scheme)[..], &refs(&slots)].concat());
+        let md1 = only(&cards(&made), &["--md1"]);
+        let args = [
+            &["restore", "--network", "signet", "--format", "descriptor"][..],
+            &refs(&md1),
+        ]
+        .concat();
+        let (code, descriptor, err) = run(&args, "");
+        assert_eq!(code, 0, "{err}");
+        let descriptor = descriptor.trim();
+        // The keys of the wallet as watch-only slots: some formats need --scheme.
+        let mut watch = scheme.clone();
+        for (n, key) in descriptor.split('[').skip(1).enumerate() {
+            let (origin, key) = key.split_once(']').unwrap();
+            let (fingerprint, path) = origin.split_once('/').unwrap();
+            let xpub = key.split('/').next().unwrap();
+            for (name, value) in [
+                ("fingerprint", fingerprint),
+                ("path", &format!("m/{path}")),
+                ("xpub", xpub),
+            ] {
+                watch.extend(["--slot".into(), format!("@{n}.{name}={value}")]);
+            }
+        }
+        let own: &[&str] = if multisig {
+            &["coldcard-multisig", "jade"]
+        } else {
+            &["coldcard"]
+        };
+        for format in both.iter().chain(own) {
+            let file = dir.path().join(format!("{format}-{multisig}"));
+            let path = file.to_str().unwrap();
+            let args = [
+                "export-wallet",
+                "--network",
+                "signet",
+                "--format",
+                format,
+                "--wallet-name",
+                "w",
+                "--out",
+                path,
+            ];
+            let args = [&args[..], &refs(&watch)].concat();
+            let (code, _, err) = run(&args, "");
+            assert_eq!(code, 0, "{format}: {err}");
+            for flag in [&["--format", format][..], &[]] {
+                if *format == "descriptor" && flag.is_empty() {
+                    continue;
+                }
+                let args = [
+                    &[
+                        "import-wallet",
+                        "--network",
+                        "signet",
+                        "--json",
+                        "--blob",
+                        path,
+                    ][..],
+                    flag,
+                ]
+                .concat();
+                let (code, envelope, err) = run(&args, "");
+                assert_eq!(code, 0, "{format} {flag:?}: {err}");
+                let back = dir.path().join("envelope.json");
+                std::fs::write(&back, envelope).unwrap();
+                let args = [
+                    "export-wallet",
+                    "--network",
+                    "signet",
+                    "--format",
+                    "descriptor",
+                    "--from-import-json",
+                    back.to_str().unwrap(),
+                ];
+                let (code, again, err) = run(&args, "");
+                assert_eq!(code, 0, "{format} {flag:?}: {err}");
+                assert_eq!(again.trim(), descriptor, "{format} {flag:?}");
+            }
+        }
+    }
+}
+
+/// `restore --md1 -` reads the strings of the card from stdin, one on a line,
+/// as `repair --md1 -` and `inspect --md1 -` do.
+#[test]
+fn restore_reads_the_card_from_stdin() {
+    for multisig in [false, true] {
+        let (scheme, slots) = wallet(multisig);
+        let made = bundle(&[&refs(&scheme)[..], &refs(&slots)].concat());
+        let flags = only(&cards(&made), &["--md1"]);
+        let args = [&["restore", "--network", "signet"][..], &refs(&flags)].concat();
+        let (code, want, err) = run(&args, "");
+        assert_eq!(code, 0, "{err}");
+        let strings: Vec<&str> = refs(&flags).into_iter().skip(1).step_by(2).collect();
+        assert!(strings.len() > 1, "{strings:?}");
+        let grouped: Vec<String> = strings
+            .iter()
+            .map(|s| {
+                let letters: Vec<char> = s.chars().collect();
+                let groups = letters.chunks(5).map(|g| g.iter().collect::<String>());
+                groups.collect::<Vec<_>>().join(" ")
+            })
+            .collect();
+        let dash = ["restore", "--network", "signet", "--md1", "-"];
+        for text in [
+            strings.join("\n"),
+            format!("\n{}\n\n", grouped.join("\r\n")),
+        ] {
+            let (code, out, err) = run(&dash, &text);
+            assert_eq!(code, 0, "{err}");
+            assert_eq!(out, want);
+        }
+        let (code, out, err) = run(&dash, "\n");
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+        // One stdin, one reader; and the card is given in one way.
+        for more in [
+            &["--from", "phrase=-"][..],
+            &["--from", "phrase=@env:X", "--passphrase", "-"],
+            &["--from", "phrase=@env:X", "--passphrase-stdin"],
+            &["--md1", "-"],
+            &["--md1", strings[0]],
+        ] {
+            let (code, out, err) = run(&[&dash[..], more].concat(), strings[0]);
+            assert_eq!((code, out.as_str()), (64, ""), "{more:?}: {err}");
+        }
+    }
+}

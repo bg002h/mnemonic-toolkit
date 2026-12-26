@@ -1277,7 +1277,7 @@ mr-sitting glossary: each term and what it means (mr-sitting glossary <term> sho
 card: the wallet card (its mr1 strings): the wallet's public description, which the sitting's finalizer makes from the approval and the seeds. It holds no secret: it records which seed fills each seat and how the wallet spends.
 seat: a place on the wallet card for one key, numbered @0, @1 and so on. One seed may fill more than one seat.
 seed: the secret a signer makes its keys from, written as 12 or 24 words. Each seed of a wallet card has its own letter, A to P, read from its words.
-root: a seed kept only to make other seeds again: its plate, titled KEEP; DO NOT LOAD, regrows the seeds grown from it. A root is never loaded on a signer.
+root: a seed kept only to make other seeds again: its plate, titled like ROOT 1: OFFLINE COMPUTER ONLY, regrows the seeds grown from it. A root is never loaded on a signer.
 grown: a grown seed is made from a root by BIP-85, so it can be made again from the root's plate (and the root's passphrase, if any) with mr-sitting child.
 brought: a brought seed is one its holder already has, typed into the sitting so that its keys go on the wallet card. Its letter is read from its words.
 drawn: a drawn seed is a new seed made in the sitting from random bits its holder draws: dice, coin flips or Entropia pills.

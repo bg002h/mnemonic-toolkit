@@ -176,6 +176,11 @@ pub fn run<R: Read, W: Write, E: Write>(
                 "--passphrase / --passphrase-stdin do not apply to --from xpub= (no BIP-39 seed)",
             ));
         }
+        if args.language.is_some() {
+            return Err(usage(
+                "--language does not apply to --from xpub= (no BIP-39 words)",
+            ));
+        }
     }
 
     // Effective BIP-39 passphrase (stdin / @env: / inline).

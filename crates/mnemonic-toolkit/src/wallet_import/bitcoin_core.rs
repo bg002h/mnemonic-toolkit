@@ -148,6 +148,30 @@ impl WalletFormatParser for BitcoinCoreParser {
     }
 }
 
+/// The array of `importdescriptors` (each entry an object with a `desc` text) as
+/// the `listdescriptors` object that this reader takes; `None` for anything else.
+pub(crate) fn listed_form(blob: &[u8]) -> Option<zeroize::Zeroizing<Vec<u8>>> {
+    if !trim_leading_ws(blob).starts_with(b"[") {
+        return None;
+    }
+    // Only the shape is looked at: no text of an entry, which may hold a private
+    // key, is copied out.
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        #[serde(rename = "desc")]
+        _desc: serde::de::IgnoredAny,
+    }
+    let entries: Vec<Entry> = serde_json::from_slice(blob).ok()?;
+    if entries.is_empty() {
+        return None;
+    }
+    let mut listed = zeroize::Zeroizing::new(Vec::with_capacity(blob.len() + 16));
+    listed.extend_from_slice(b"{\"descriptors\":");
+    listed.extend_from_slice(blob);
+    listed.push(b'}');
+    Some(listed)
+}
+
 /// `active_only`: read the active entries alone (`--select-descriptor
 /// active-receive|active-change`), so that an inactive entry that cannot be
 /// read does not stop them. With no active entry every entry is read, and the
@@ -166,7 +190,8 @@ pub(crate) fn parse_entries(
         })?;
         let obj = value.as_object().ok_or_else(|| {
             ToolkitError::ImportWalletParse(
-                "import-wallet: bitcoin-core: parse error: top-level JSON value is not an object"
+                "import-wallet: bitcoin-core: parse error: this is neither the object that \
+                 `bitcoin-cli listdescriptors` prints nor the array that `importdescriptors` takes"
                     .to_string(),
             )
         })?;

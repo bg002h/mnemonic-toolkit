@@ -99,6 +99,77 @@ pub fn clock_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// Say once for each `after(n)` of a wallet that is about to be made that it is
+/// past already ([`absolute_locktime_is_past`]). A height is judged on mainnet
+/// only: the floor is a height of that chain.
+fn warn_past<E: Write>(after: BTreeSet<u32>, mainnet: bool, stderr: &mut E) {
+    let now = clock_now();
+    for n in after {
+        let is_height = n < 500_000_000;
+        if (is_height && !mainnet) || !absolute_locktime_is_past(n, now) {
+            continue;
+        }
+        let kind = if is_height {
+            "block height"
+        } else {
+            "Unix time"
+        };
+        let _ = writeln!(
+            stderr,
+            "warning: after({n}) is already past, by this computer's clock: the spend path behind \
+             it waits for nothing, and its keys can spend from the first coin on. If it should \
+             wait, use a {kind} that is still ahead."
+        );
+    }
+}
+
+/// [`warn_past`] for a policy as an md1 tree.
+pub fn warn_past_dates_tree<E: Write>(d: &md_codec::Descriptor, mainnet: bool, stderr: &mut E) {
+    fn walk(node: &Node, out: &mut BTreeSet<u32>) {
+        match &node.body {
+            Body::Timelock(n) if node.tag == Tag::After => {
+                out.insert(*n);
+            }
+            Body::Children(c) | Body::Variable { children: c, .. } => {
+                c.iter().for_each(|c| walk(c, out));
+            }
+            Body::Tr { tree: Some(t), .. } => walk(t, out),
+            _ => {}
+        }
+    }
+    let mut after = BTreeSet::new();
+    walk(&d.tree, &mut after);
+    warn_past(after, mainnet, stderr);
+}
+
+/// [`warn_past`] for a parsed descriptor.
+pub fn warn_past_dates_descriptor<Pk: MiniscriptKey, E: Write>(
+    d: &Descriptor<Pk>,
+    mainnet: bool,
+    stderr: &mut E,
+) {
+    fn walk<Pk: MiniscriptKey, C: ScriptContext>(ms: &Miniscript<Pk, C>, out: &mut BTreeSet<u32>) {
+        out.extend(ms.iter().filter_map(|node| match &node.node {
+            Terminal::After(lock) => Some(lock.to_consensus_u32()),
+            _ => None,
+        }));
+    }
+    let mut after = BTreeSet::new();
+    match d {
+        Descriptor::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
+        Descriptor::Sh(sh) => match sh.as_inner() {
+            ShInner::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
+            ShInner::Ms(ms) => walk(ms, &mut after),
+            ShInner::Wpkh(_) => {}
+        },
+        Descriptor::Tr(tr) => tr
+            .leaves()
+            .for_each(|leaf| walk(leaf.miniscript(), &mut after)),
+        _ => {}
+    }
+    warn_past(after, mainnet, stderr);
+}
+
 impl TimelockAdvisory {
     /// The stderr advisory line (SPEC §5). Two forms by consequence.
     pub fn message(&self) -> String {

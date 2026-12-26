@@ -171,7 +171,9 @@ fn resolve_master_xpriv<E: Write>(
     // `ms1-envelope-uppercase-bip173` companion ships — the error is then
     // correctly ms-codec-attributed instead of the generic refusal).
     if s.to_lowercase().starts_with("ms1") {
-        let (_tag, mut payload) = ms_codec::decode(s).map_err(ToolkitError::from)?;
+        // In groups or over several lines, as it stands on a plate or a page.
+        let s = Zeroizing::new(crate::display_grouping::strip_display_separators(s));
+        let (_tag, mut payload) = ms_codec::decode(&s).map_err(ToolkitError::from)?;
         // ms mnem Phase 3: per-card wire language (mnem) or English (entr/legacy).
         // silent-payment has no --language flag; entr cards default to English.
         let lang = crate::language::payload_bip39_language(

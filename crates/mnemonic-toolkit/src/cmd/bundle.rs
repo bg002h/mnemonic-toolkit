@@ -52,10 +52,12 @@ pub struct BundleArgs {
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
-    /// BIP-39 mnemonic-extension passphrase ("25th word"). Empty
-    /// (default) is the common case. `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory.
+    /// BIP-39 mnemonic-extension passphrase ("25th word"). Empty (default) is
+    /// the common case. `-` reads it from stdin (same as
+    /// `--passphrase-stdin`); `@env:VAR` reads it from an environment
+    /// variable. Any other value is refused (exit 8) unless
+    /// `--allow-argv-secret` is given: other programs and the shell history
+    /// see the command line.
     #[arg(long)]
     pub passphrase: Option<String>,
 
@@ -2809,6 +2811,11 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // before the bundle is emitted. Non-blocking (best-effort stderr).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
     // reconstruct (sortedmulti_a beside other leaves / use-site overrides).
@@ -2871,6 +2878,11 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     // stderr). `descriptor` is passed by reference downstream, never moved.
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 3) — non-blocking unrestorable-shape advisory (concrete-key path).
     emit_unrestorable_shapes(args, &descriptor, stderr);
