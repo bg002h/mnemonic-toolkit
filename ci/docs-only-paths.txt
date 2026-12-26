@@ -43,3 +43,7 @@
 - ^docs/verify-reproducibility\.md$
 # read by a test in crates/mnemonic-toolkit/src/secret_advisory.rs
 - ^docs/manual/src/20-quickstart/24-recover\.md$
+# read by tests/printed_ways_out.rs
+- ^docs/manual/src/30-workflows/36-migration\.md$
+# read by scripts/random-wallets-against-core.py (ci/code-docs-check.sh)
+- ^docs/manual/tests/bip39-english\.txt$
