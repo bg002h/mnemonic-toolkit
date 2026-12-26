@@ -3,13 +3,13 @@
 The `mk` tab covers the BIP-32-xpub CLI (`mk-cli`), eight
 subcommands that operate on `mk1` cards (the public-key card of
 the m-format constellation bundle). The `mk1` encodes an xpub
-plus origin metadata (master fingerprint, derivation path) plus
-one or more `policy_id_stub` bytes that bind the card to a
-matching `md1` wallet-policy template.
+plus origin metadata (master fingerprint, derivation path). It also
+names the wallet or wallets it belongs to, each by a tie of 8 hex
+characters, unless it was made with `--untied`.
 
 The `mk` tab's pinned upstream version is
-`mk-cli v0.21.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: mk 0.21.0`.
+`mk-cli v0.24.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: mk 0.24.0`.
 
 ## Subcommand index
 
@@ -18,8 +18,8 @@ The eight subcommands group into four families:
 - **Encode + decode.** Round-trip from xpub + origin metadata to
   `mk1` and back.
   - [`mk encode`](#mk-encode)\index{mk encode} — emit one or
-    more `mk1` strings from an xpub + origin metadata + at least
-    one policy-id stub.
+    more `mk1` strings from an xpub + origin metadata, with the
+    wallet that the card names, or none.
   - [`mk decode`](#mk-decode)\index{mk decode} — reassemble +
     decode one or more `mk1` strings to xpub + origin metadata.
 - **Inspect + verify + repair.** Read structural fields with
@@ -50,7 +50,7 @@ The eight subcommands group into four families:
 
 All eight subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form
-`Pinned: mk 0.21.0` label + subcommand selector ComboBox +
+`Pinned: mk 0.24.0` label + subcommand selector ComboBox +
 per-subcommand `?` help-icon; per-flag widgets; an action bar
 with **Copy command**, **Run** buttons; an always-on `Preview:`
 line. None of the mk-tab subcommands accept slot input
@@ -67,7 +67,7 @@ material that recovers a wallet on its own.
 
 ## Worked-example data convention
 
-The mk-tab worked examples reuse the `V2_bip84_mainnet_1_stub_with_fp`
+The mk-tab worked examples reuse the `V2_bip84_mainnet_1_tie_with_fp`
 fixture from the `mk-codec` v0.1 SHA-pinned vector corpus
 (reproducible at any time via
 [`mk vectors`](#mk-vectors)). The fixture's inputs are:
@@ -75,21 +75,21 @@ fixture from the `mk-codec` v0.1 SHA-pinned vector corpus
 - **xpub:** `xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a`
 - **origin_fingerprint:** `deadbeef`
 - **origin_path:** `m/84'/0'/0'`
-- **policy_id_stub:** `c0ffee00`
+- **wallet tie:** `c0ffee00`
 
-The fixture's canonical mk1 strings (chunk_set_id `144470`) are:
+The fixture's canonical mk1 strings (chunk_set_id `23456`, a fixed one) are:
 
 ```text
-mk1qpydzkpqqsqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6m8lr3sdrxkguwax
-mk1qpydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm68nf54c0vrdlfrgjzpd
+mk1ppydzkpqpcqupllwqr02m0h0qvzg3vs7zqsrqq4g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329g4qpy6f05dj3c8leuqckp
+mk1ppydzkppfdkdzdssxt9fh54wh8vsp2jdghv74kq2e9prxaxy2xnj2ng8vm7cwm3pegzaqwgw0dvaq
 ```
 
 This data is **public** — no real wallet ever held these keys.
 Use it for round-trip demonstration only.
 
-Note that `mk encode` generates a new `chunk_set_id` per
-invocation (the 4-byte cross-chunk binding header), so a fresh
-encode of the same inputs will emit mk1 strings with different
-prefix bytes than the fixture's pinned ones. The decode +
+Note that `mk encode` works the `chunk_set_id` (the number that
+holds the strings of one card together) out from the content, so an
+encode of the same inputs gives strings with another
+`chunk_set_id` than the fixture's fixed one. The decode +
 inspect + verify chapters use the fixture's exact strings since
 those subcommands are pure functions of their inputs.

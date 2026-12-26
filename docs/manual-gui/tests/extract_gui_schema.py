@@ -50,6 +50,20 @@ from pathlib import Path
 
 TAB_FILES = ("mnemonic", "md", "ms", "mk", "mr", "mt", "me")
 
+# Shared `FlagSchema` constants that the manual has no per-command section for.
+# The extractor still follows each one (an entry it cannot follow is an error)
+# and then leaves it out, by this list and in no other way: a new shared entry
+# is documented unless it is added here.
+NOT_DOCUMENTED_ENTRIES = frozenset(
+    {
+        "NO_AUTO_REPAIR_FLAG",
+        "ALLOW_ARGV_SECRET_FLAG",
+        "ALLOW_COIN_TYPE_MISMATCH_FLAG",
+        "ACCEPT_COIN_TYPE_MISMATCH_FLAG",
+        "REPLACE_FLAG",
+    }
+)
+
 
 def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
@@ -120,58 +134,240 @@ def _collect_subcommands(src: str) -> list[tuple[str, str]]:
     return out
 
 
-def _collect_flag_array(src: str, array_name: str) -> list[dict]:
-    """Parse a FlagSchema array by name. Returns list of {name, kind, variants, repeating}."""
-    # Find the array decl: `const NAME: &[FlagSchema] = &[ ... ];`
-    decl_re = re.compile(
-        rf"const\s+{re.escape(array_name)}\s*:\s*&\[FlagSchema\]\s*=\s*&\[\s*(.*?)\];\s*$",
-        re.MULTILINE | re.DOTALL,
-    )
-    match = decl_re.search(src)
-    if not match:
-        return []
-    body = match.group(1)
+def _mask(src: str) -> str:
+    """Blank out comments and the insides of string and char literals.
 
-    # Split into FlagSchema { ... } blocks. Brace-depth-aware split.
+    The result has the same length as `src`, so brackets, braces and commas
+    found in it are Rust syntax and their offsets hold for `src` too.
+    """
+    def blank(m: re.Match) -> str:
+        text = m.group(0)
+        if text.startswith("/"):
+            return re.sub(r"[^\n]", " ", text)
+        if text.startswith("'"):
+            # `'"'` holds a quote: the rule below would lengthen it.
+            return "'" + " " * (len(text) - 2) + "'"
+        head = text.index('"') + 1 if '"' in text else 1
+        tail = len(text) - (text.rindex('"') if '"' in text else len(text) - 1)
+        return text[:head] + re.sub(r"[^\n]", " ", text[head:-tail]) + text[-tail:]
+
+    return re.sub(
+        r'//[^\n]*|/\*.*?\*/|\br(#*)".*?"\1|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\\\'\n])\'',
+        blank,
+        src,
+        flags=re.DOTALL,
+    )
+
+
+def _closing(mask: str, start: int) -> int:
+    """Index of the bracket that closes the one at `start`."""
+    depth = 0
+    for i in range(start, len(mask)):
+        if mask[i] in "([{":
+            depth += 1
+        elif mask[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i
+    raise SystemExit(f"unbalanced bracket at offset {start}")
+
+
+def _split_top_level(src: str) -> list[str]:
+    """Split at the commas that no bracket encloses. Comments are removed."""
+    mask = _mask(src)
+    # Take the comments out (they are blank in the mask, strings keep quotes).
+    for m in reversed(list(re.finditer(r'//[^\n]*|/\*.*?\*/', src, re.DOTALL))):
+        if not mask[m.start() : m.end()].strip():
+            src = src[: m.start()] + " " * len(m.group(0)) + src[m.end() :]
+    parts: list[str] = []
+    depth = 0
+    last = 0
+    for i, ch in enumerate(mask):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(src[last:i])
+            last = i + 1
+    parts.append(src[last:])
+    return [p.strip() for p in parts if p.strip()]
+
+
+_PATH_RE = re.compile(r"(?:[A-Za-z_]\w*::)*[A-Z][A-Z0-9_]*\Z")
+
+
+class _Crate:
+    """The GUI crate's constants, found by the path that the source writes.
+
+    A module is a tuple of path segments under `src/` (`("schema", "mk")`).
+    """
+
+    def __init__(self, src_dir: Path):
+        self.src_dir = src_dir
+        self._cache: dict[tuple, str | None] = {}
+
+    def source(self, module: tuple) -> str | None:
+        if module not in self._cache:
+            base = self.src_dir.joinpath(*module) if module else self.src_dir / "lib"
+            found = None
+            for path in (base.with_suffix(".rs"), base / "mod.rs"):
+                if path.is_file():
+                    found = _read(path)
+                    break
+            self._cache[module] = found
+        return self._cache[module]
+
+    def _absolute(self, segments: list[str], module: tuple) -> tuple:
+        """The module that the segments of a path name, seen from `module`."""
+        if not segments:
+            return module
+        if segments[0] == "crate":
+            return tuple(segments[1:])
+        out = module
+        rest = list(segments)
+        if rest[0] == "self":
+            rest = rest[1:]
+        while rest and rest[0] == "super":
+            out = out[:-1]
+            rest = rest[1:]
+        return out + tuple(rest)
+
+    def _imports(self, module: tuple) -> list[list[str]]:
+        """Every path that the module's `use` lines bring in."""
+        out: list[list[str]] = []
+
+        def walk(prefix: list[str], tree: str) -> None:
+            brace = tree.find("{")
+            if brace < 0:
+                out.append(prefix + [s.strip() for s in tree.split("::")])
+                return
+            head = [s.strip() for s in tree[:brace].split("::") if s.strip()]
+            inner = tree[brace + 1 : tree.rindex("}")]
+            for part in _split_top_level(inner):
+                walk(prefix + head, part)
+
+        mask = _mask(self.source(module) or "")
+        for m in re.finditer(r"^(?:pub(?:\([a-z]+\))?\s+)?use\s+([^;]+);", mask, re.MULTILINE):
+            walk([], m.group(1))
+        return out
+
+    def resolve(self, path: str, module: tuple, pattern: str, seen: frozenset = frozenset()):
+        """Find the declaration `pattern` (with `{name}`) that `path` names.
+
+        Returns (match, module) or None. Follows the module's `use` lines.
+        """
+        segments = path.split("::")
+        name = segments[-1]
+        target = self._absolute(segments[:-1], module)
+        if (target, name) in seen:
+            return None
+        seen = seen | {(target, name)}
+        src = self.source(target)
+        if src is not None:
+            mask = _mask(src)
+            found = re.search(pattern.format(name=re.escape(name)), mask)
+            if found:
+                return found, target
+            for imported in self._imports(target):
+                if imported[-1] not in (name, "*"):
+                    continue
+                full = "::".join(imported[:-1] + [name])
+                hit = self.resolve(full, target, pattern, seen)
+                if hit:
+                    return hit
+        return None
+
+    def string(self, expr: str, module: tuple, depth: int = 0) -> str:
+        """The value of a flag name: a literal, or a `&str` constant."""
+        literal = re.fullmatch(r'"([^"\\]*)"', expr)
+        if literal:
+            return literal.group(1)
+        if _PATH_RE.match(expr) and depth < 8:
+            hit = self.resolve(
+                expr,
+                module,
+                r"\bconst\s+{name}\s*:\s*&(?:'static\s+)?str\s*=\s*([^;]+);",
+            )
+            if hit:
+                match, where = hit
+                value = self.source(where)[match.start(1) : match.end(1)].strip()
+                return self.string(value, where, depth + 1)
+        raise SystemExit(
+            f"src/{'/'.join(module)}: cannot follow the flag name {expr!r}"
+        )
+
+    def flag(self, expr: str, module: tuple, depth: int = 0) -> dict:
+        """One FlagSchema: a literal block, or a `FlagSchema` constant."""
+        literal = re.match(r"(?:crate::schema::|super::)?FlagSchema\s*\{", expr)
+        if literal and expr.endswith("}"):
+            return self._block(expr, module, depth)
+        if _PATH_RE.match(expr) and depth < 8:
+            hit = self.resolve(expr, module, r"\bconst\s+{name}\s*:\s*FlagSchema\s*=\s*")
+            if hit:
+                match, where = hit
+                mask = _mask(self.source(where))
+                end = match.end()
+                level = 0
+                while end < len(mask) and not (mask[end] == ";" and level == 0):
+                    level += (mask[end] in "([{") - (mask[end] in ")]}")
+                    end += 1
+                value = self.source(where)[match.end() : end].strip()
+                return self.flag(value, where, depth + 1)
+        raise SystemExit(
+            f"src/{'/'.join(module)}: cannot follow the flag entry {expr[:80]!r}"
+        )
+
+    def _block(self, block: str, module: tuple, depth: int) -> dict:
+        fields: dict[str, str] = {}
+        base: dict = {}
+        for part in _split_top_level(block[block.index("{") + 1 : -1]):
+            if part.startswith(".."):
+                base = self.flag(part[2:].strip(), module, depth + 1)
+                continue
+            key, sep, value = part.partition(":")
+            if not sep:
+                raise SystemExit(
+                    f"src/{'/'.join(module)}: cannot read the field {part[:80]!r}"
+                )
+            fields[key.strip()] = value.strip()
+        flag = dict(base)
+        if "name" in fields:
+            flag["name"] = self.string(fields["name"], module)
+        if "name" not in flag:
+            raise SystemExit(f"src/{'/'.join(module)}: a flag entry has no name")
+        if "kind" in fields:
+            flag["kind"], flag["variants"] = _classify_kind(fields["kind"])
+        if "repeating" in fields:
+            flag["repeating"] = fields["repeating"] == "true"
+        return flag
+
+
+def _collect_flag_array(crate: _Crate, module: tuple, array_name: str) -> list[dict]:
+    """Parse a FlagSchema array by name. Returns list of {name, kind, variants, repeating}."""
+    hit = crate.resolve(
+        array_name, module, r"\bconst\s+{name}\s*:\s*&\[FlagSchema\]\s*=\s*&\["
+    )
+    if not hit:
+        raise SystemExit(f"src/{'/'.join(module)}: flag array {array_name} not found")
+    match, where = hit
+    mask = _mask(crate.source(where))
+    start = match.end() - 1
+    body = crate.source(where)[start + 1 : _closing(mask, start)]
     flags: list[dict] = []
-    blocks = _split_flagschema_blocks(body)
-    for block in blocks:
-        # Extract name.
-        name_match = re.search(r'name:\s*"([^"]+)"', block)
-        if not name_match:
+    for element in _split_top_level(body):
+        found = crate.flag(element, where)
+        if element.split("::")[-1] in NOT_DOCUMENTED_ENTRIES:
             continue
-        name = name_match.group(1)
-        # Extract kind.
-        kind, variants = _classify_kind(block)
-        # Extract repeating.
-        repeating = bool(re.search(r"repeating:\s*true", block))
         flags.append(
             {
-                "name": name,
-                "kind": kind,
-                "variants": variants,
-                "repeating": repeating,
+                "name": found["name"],
+                "kind": found.get("kind", "Unknown"),
+                "variants": list(found.get("variants", [])),
+                "repeating": found.get("repeating", False),
             }
         )
     return flags
-
-
-def _split_flagschema_blocks(body: str) -> list[str]:
-    """Split a FlagSchema array body into per-block strings."""
-    blocks: list[str] = []
-    depth = 0
-    start = -1
-    for i, ch in enumerate(body):
-        if ch == "{":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0 and start >= 0:
-                blocks.append(body[start : i + 1])
-                start = -1
-    return blocks
 
 
 def _classify_kind(block: str) -> tuple[str, list[str]]:
@@ -226,6 +422,8 @@ def extract(upstream_root: Path) -> dict:
     mod_rs = schema_dir / "mod.rs"
     shared_slices = _collect_named_slices(_read(mod_rs)) if mod_rs.is_file() else {}
 
+    crate = _Crate(upstream_root / "src")
+
     out = {"tabs": {}}
     for tab in TAB_FILES:
         rs = schema_dir / f"{tab}.rs"
@@ -237,7 +435,7 @@ def extract(upstream_root: Path) -> dict:
 
         tab_entry = {"subcommands": {}}
         for sub_name, flag_array_name in subcommands:
-            flags = _collect_flag_array(src, flag_array_name)
+            flags = _collect_flag_array(crate, ("schema", tab), flag_array_name)
             # Resolve named-slice references in variants.
             for flag in flags:
                 if flag["kind"] in ("Dropdown", "NodeValueComposite") and flag["variants"]:

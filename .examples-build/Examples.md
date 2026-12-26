@@ -110,7 +110,7 @@ ms              ms-cli               (none)         ms-cli-v0.28.0              
 mk              mk-cli               (none)         mk-cli-v0.24.0                       mk-0.24.0-x86_64-linux-musl.tar.gz
 mt              mt-cli               (none)         mt-cli-v0.6.0                        mt-0.6.0-x86_64-linux-musl.tar.gz
 me              mnemonic-engrave     (none)         v0.18.0                              mnemonic-engrave-v0.18.0-linux-musl-amd64.tar.gz
-mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.73.1                 mnemonic-gui-v0.73.1-x86_64-linux.tar.gz
+mnemonic-gui    mnemonic-gui         (none)         mnemonic-gui-v0.75.0                 mnemonic-gui-v0.75.0-x86_64-linux.tar.gz
 ```
 
 ```

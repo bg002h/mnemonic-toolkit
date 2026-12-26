@@ -55,10 +55,7 @@ The partial word count must be exactly one of `{11, 14, 17, 20,
 expected one of [11, 14, 17, 20, 23]`. Each word must be a valid
 entry in the selected `--language` wordlist; an unknown word is refused
 with `final-word: unknown BIP-39 word: word number N is not in the
-selected wordlist (counted from 1; did you pick the right --language?)`
-(`mnemonic` 0.113.1, which the installer installs; see
-[When the installer is ahead of the GUI](#installer-ahead)). `mnemonic`
-0.113.0 printed `unknown BIP-39 word at position I`, counting from 0.
+selected wordlist (counted from 1; did you pick the right --language?)`.
 
 The GUI renders this flag as a NodeValueComposite widget — a
 single-row text field labelled `--from` with a single composite

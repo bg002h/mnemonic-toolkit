@@ -5,7 +5,7 @@ origin_path:         84'/0'/0'
   component[0]:       84h (hardened)
   component[1]:       0h (hardened)
   component[2]:       0h (hardened)
-policy_id_stubs:     c0ffee00
+wallet_ties:         c0ffee00
 chunks:              2
   chunk[0]:           long (BCH variant)
   chunk[1]:           regular (BCH variant)

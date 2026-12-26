@@ -1,4 +1,5 @@
 warning: secret material on argv (--share) — pipe via --share - to avoid /proc/$PID/cmdline exposure
 warning: secret material on argv (--share) — pipe via --share - to avoid /proc/$PID/cmdline exposure
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 note: verify the recovered wallet's expected derived address before trusting
+warning: this phrase is right only if `mnemonic slip39 split` made the shares from a phrase or its entropy, in this language (english) and with the same SLIP-39 passphrase (or none) as here: the shares do not show a wrong one. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.

@@ -92,9 +92,12 @@ to memorise their spelling.
 
 Each card carries a short reference to the other two — a
 **cross-binding**\index{cross-binding} field (the CLI manual calls
-this the `policy_id_stub` mechanism in detail; see its
+it the wallet tie of a key card; see its
 `30-workflows` chapters). This means a *partial bundle*
 (say, `ms1` and `md1` without `mk1`) can be detected as such by any
 of the verify subcommands (`mnemonic verify-bundle`, `md verify`). The GUI does not introduce a new binding mechanism;
 it relies on the toolkit's emission paths to produce a valid bundle
 and on `verify-bundle` to detect drift.
+
+A key card made with `--untied` names no wallet: no program can tell
+from such a card which wallet it belongs to.

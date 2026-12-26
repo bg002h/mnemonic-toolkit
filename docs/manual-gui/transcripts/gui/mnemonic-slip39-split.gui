@@ -2,6 +2,7 @@
   --from                composite[phrase,entropy]  (required) -> phrase=<empty>
   --passphrase          text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin    checkbox  (secret) -> [ ] off [disabled]
+  --passphrase-exact    checkbox  -> [ ] off
   --group-threshold     number  (required) -> <unset>
   --group               text  (required, repeating) -> <empty>
   --iteration-exponent  number  -> <unset>

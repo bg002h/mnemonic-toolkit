@@ -22,6 +22,7 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 - [`--out`](#me-sysw-pack-out) — Write the blob here instead of stdout
 - [`--pack-preimage`](#me-sysw-pack-pack-preimage) — Admit a hashlock PREIMAGE into this payload: an ms1 kind-0x03 plate string, or a `phrase:` record carrying a hashlock phrase and its method
 - [`--passphrase-words`](#me-sysw-pack-passphrase-words) — Generate a passphrase of N words (2..=24)
+- [`--passphrase-exact`](#me-sysw-pack-passphrase-exact) — keep a space at an end of a `pass:` record
 - [`--phrase-looks-like-digest-ok`](#me-sysw-pack-phrase-looks-like-digest-ok) — Confirm a `phrase:` record whose phrase LOOKS LIKE a digest in hex (F-677, the same flag as `ms hashlock`'s F-539)
 - [`--region`](#me-sysw-pack-region) — Pad the container out to a full `REGION_LEN` image, ready to write at `0x10D00000`
 
@@ -85,6 +86,16 @@ Checkbox. Admit a hashlock PREIMAGE into this payload: an ms1 kind-0x03 plate st
 ## `--passphrase-words` {#me-sysw-pack-passphrase-words}
 
 Number field. A whole number, at least 0 and at most 4294967295. Generate a passphrase of N words (2..=24).
+
+## `--passphrase-exact` {#me-sysw-pack-passphrase-exact}
+
+Checkbox. This is about a wallet's passphrase inside a `pass:` record (its
+bytes as lowercase hex), not about the passphrase that seals the payload.
+Tick it only when a space at the start or end is really part of that
+passphrase. Without it such a record is refused (exit 8): nobody can see the
+space on paper or on a screen, and the passphrase without it opens another
+wallet. A passphrase outside 1 to 100 printable ASCII characters is refused
+with or without this box. The box is never saved.
 
 ## `--phrase-looks-like-digest-ok` {#me-sysw-pack-phrase-looks-like-digest-ok}
 

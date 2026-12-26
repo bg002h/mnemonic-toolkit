@@ -39,9 +39,20 @@ material` advisory — never paste `b_spend` into a scanning service.
 - [`--network`](#mnemonic-silent-payment-network) — network selector (no preset: choose one)
 - [`--passphrase`](#mnemonic-silent-payment-passphrase) — BIP-39 passphrase (inline)
 - [`--passphrase-stdin`](#mnemonic-silent-payment-passphrase-stdin) — read the passphrase from stdin
+- [`--passphrase-exact`](#mnemonic-silent-payment-passphrase-exact) — keep a space at an end of the passphrase
 - [`--secret`](#mnemonic-silent-payment-secret) — seed-bearing secret (inline)
 - [`--secret-file`](#mnemonic-silent-payment-secret-file) — read the secret from a file
 - [`--secret-stdin`](#mnemonic-silent-payment-secret-stdin) — read the secret from stdin
+
+## `--passphrase-exact` {#mnemonic-silent-payment-passphrase-exact}
+
+Checkbox. Tick it only when a space at the start or end is really part of
+your passphrase. Without it such a passphrase is refused (exit 8), so
+nothing is made from a passphrase with a stray space. With the space and
+without it are two different wallets.
+A passphrase outside 1 to 100 printable ASCII characters (with a tab or a
+line break, for one) is refused with or without this box. The box is never
+saved.
 
 ## `--account` {#mnemonic-silent-payment-account}
 

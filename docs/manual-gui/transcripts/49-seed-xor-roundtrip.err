@@ -1,5 +1,6 @@
 warning: secret material on argv (--share phrase=) — pipe via --share phrase=- to avoid /proc/$PID/cmdline exposure
 warning: secret material on argv (--share phrase=) — pipe via --share phrase=- to avoid /proc/$PID/cmdline exposure
 warning: secret material on argv (--share phrase=) — pipe via --share phrase=- to avoid /proc/$PID/cmdline exposure
-warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')
+warning: seed-xor combine: the shares cancel out to the all-zero phrase, which belongs to no real wallet. One share was probably given twice, or one is wrong: check them, and do not use this phrase.
+warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')
 warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet

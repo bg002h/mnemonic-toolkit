@@ -39,9 +39,9 @@ Carrying the `ms1` recovers the wallet. See
 
 ## mk1\index{mk1}
 
-A string (or chunked set of strings) in the form `mk1q…`
-encoding an extended public key plus origin metadata plus one
-or more `policy_id_stub` bindings. Public material; sharing it
+A string (or chunked set of strings) in the form `mk1p…`
+encoding an extended public key plus origin metadata plus the ties
+of the wallets that the card names, or none. Public material; sharing it
 exposes chain-watch capability but not spend capability. See
 [chapter 70](#mk-per-tab-reference).
 
@@ -150,12 +150,11 @@ via the `--passphrase` (or `--passphrase-stdin`) flag pair.
 
 ## cross-binding\index{cross-binding}
 
-The `policy_id_stub` bytes embedded in `mk1` cards that bind the
-xpub to a specific `md1` wallet-policy template. The `bundle`
-workflow computes the binding from the active `md1` and emits
-matching `mk1`s; `verify-bundle` re-derives the binding from the
-re-synthesised cards and asserts byte-identity against the input
-cards.
+The wallet tie in an `mk1` card: 8 hex characters by which the card
+names a wallet, worked out from the policy with every key. Bundle
+writes it into the key cards; Verify Bundle, Restore, `md address`
+and `me bundle` compare it. A card made with `--untied` names no
+wallet, and then nothing on it shows that it was mixed up.
 
 ## mnemonic-gui\index{mnemonic-gui}
 

@@ -6,6 +6,7 @@
   --network           dropdown[mainnet,testnet]  -> <empty>
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
+  --passphrase-exact  checkbox  -> [ ] off
   --language          dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --json              checkbox  -> [ ] off
   --in                path  -> <empty> [browse:open]

@@ -17,7 +17,7 @@
   --search-addr-min         number  -> <unset>
   --search-addr-max         number  -> <unset>
   --search-chain            dropdown[receive,change,both]  -> receive
-  --accept-search-time      text  -> <empty>
+  --allow-search-time       text  -> <empty>
   --ms1                     text  (secret, repeating) -> <shown> [load]
   --mk1                     text  (required, repeating) -> <empty>
   --md1                     text  (required, repeating) -> <empty>

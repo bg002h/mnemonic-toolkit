@@ -1,6 +1,6 @@
 # `me` — per-tab reference {#tab-me}
 
-The `me` tab covers `me`, the mnemonic-engrave CLI: it prepares wallet backups and signed transactions for a SeedHammer II and converts public constellation strings to NFC records. The tab's pinned upstream version is mnemonic-engrave `v0.16.0` (`me 0.16.0`, per the GUI release's own `pinned-upstream.toml`; its tag is a bare `v0.16.0`). The constellation installer installs `me`, and its release archive also carries the `me-preview` sidecar.
+The `me` tab covers `me`, the mnemonic-engrave CLI: it prepares wallet backups and signed transactions for a SeedHammer II and converts public constellation strings to NFC records. The tab's pinned upstream version is mnemonic-engrave `v0.18.0` (`me 0.18.0`, per the GUI release's own `pinned-upstream.toml`; its tag is a bare `v0.18.0`). The constellation installer installs `me`, and its release archive also carries the `me-preview` sidecar.
 
 No released SeedHammer II firmware supports the new `md1` and `mr1` cards yet (see [Older cards](#older-cards)).
 
@@ -40,4 +40,4 @@ The six subcommands follow the form scaffolding described in [chapter 31](#first
 
 ## Identity probe
 
-Before the tab is enabled the GUI checks that the `me` on your `PATH` is mnemonic-engrave's: its `--version` must start with `me` and its `gui-schema` must name the CLI `me`; otherwise the tab is disabled and the tooltip names the path it found. The GUI refuses a secret-bearing run when `me` is older than 0.16.0.
+Before the tab is enabled the GUI checks that the `me` on your `PATH` is mnemonic-engrave's: its `--version` must start with `me` and its `gui-schema` must name the CLI `me`; otherwise the tab is disabled and the tooltip names the path it found. The GUI refuses a secret-bearing run when `me` is older than 0.18.0.

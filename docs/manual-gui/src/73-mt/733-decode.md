@@ -14,7 +14,6 @@ In the subcommand selector the form is titled **Decode (mt1 -> transaction)**.
 - [`--json`](#mt-decode-json) — Machine-readable report
 - [`--offline`](#mt-decode-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64)
 - [`--quiet`](#mt-decode-quiet) — Suppress the report
-- [`--transaction`](#mt-decode-transaction) — Compare against a transaction, by FULL txid
 
 ## `--allow-argv-secret` {#mt-decode-allow-argv-secret}
 
@@ -39,10 +38,6 @@ Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`de
 ## `--quiet` {#mt-decode-quiet}
 
 Checkbox. Suppress the report. Warnings and refusals are never suppressed.
-
-## `--transaction` {#mt-decode-transaction}
-
-Path field with a **Browse…** button (an open-file dialog). Compare against a transaction, by FULL txid. Takes a **PATH**. **Not shown in the form.** The form does not show this flag: `mt decode` refuses it (exit 64). It belongs to `mt verify`.
 
 ## The stdin field
 

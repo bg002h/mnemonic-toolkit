@@ -1,12 +1,12 @@
 [ ms > split ]
   --group-size  number  -> <unset>
   --separator   dropdown[space]  -> space
-  --phrase      text  (secret) -> <shown> [load]
-  --hex         text  (secret) -> <shown> [load]
+  --phrase      text  (required, secret) -> <shown> [load]
+  --hex         text  (required, secret) -> <shown> [load]
   --threshold   number  (required) -> <unset>
   --shares      number  (required) -> <unset>
   --language    dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --json        checkbox  -> [ ] off
-  --in          path  -> <empty> [browse:open]
+  --in          path  (required) -> <empty> [browse:open]
   --out         path  -> <empty> [browse:save]
   [ Run ]

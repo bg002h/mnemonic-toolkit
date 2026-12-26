@@ -10,14 +10,17 @@
   --language              dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
   --passphrase            text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin      checkbox  (secret) -> [ ] off [disabled]
+  --passphrase-exact      checkbox  -> [ ] off
   --account               number  -> <unset>
   --json                  checkbox  -> [ ] off
   --no-engraving-card     checkbox  -> [ ] off
   --multisig-path-family  dropdown[(choose),bip48,bip87]  -> <empty> [disabled]
   --md1-form              dropdown[policy,template]  -> policy
+  --untied                checkbox  -> [ ] off
   --privacy-preserving    checkbox  -> [ ] off
   --self-check            checkbox  -> [ ] off
   --threshold             number  -> <unset>
+  --path-exact            checkbox  -> [ ] off
   --no-auto-repair        checkbox  -> [ ] off
   [ slot editor: 0 rows ]
   [ Run ]

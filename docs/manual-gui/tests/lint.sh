@@ -155,6 +155,9 @@ fi
 
 # 4. gui-schema-coverage
 step "4/13 gui-schema-coverage"
+# The extractor's own tests: phases 4 and 5 both read what it finds.
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$TESTS_DIR" -p 'test_*.py' \
+  || err "the schema extractor's tests failed"
 CHECKER="$TESTS_DIR/check_gui_schema_coverage.py"
 HTML="$BUILD_DIR/m-format-gui-manual.html"
 if [ ! -d "$MANUAL_GUI_UPSTREAM_ROOT" ]; then

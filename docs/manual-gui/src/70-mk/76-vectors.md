@@ -36,7 +36,7 @@ filed at batch-8 closure).
 Optional output directory. **Path widget.** When set, the binary
 writes one `<name>.json` file per fixture in the corpus's
 `vectors` array (the `name` field of each fixture entry, e.g.
-`V2_bip84_mainnet_1_stub_with_fp.json`) into the supplied
+`V2_bip84_mainnet_1_tie_with_fp.json`) into the supplied
 directory instead of emitting a single JSON blob to stdout. The
 binary creates the directory if it does not exist
 (`std::fs::create_dir_all`).
@@ -55,7 +55,7 @@ mode.
 The output panel renders the indented JSON corpus on stdout. The
 top-level object has fields `family_token`, `schema`, and
 `vectors`; the `vectors` array carries one entry per fixture
-(42 fixtures at the pinned `mk-cli v0.21.0`, whose `family_token`
+(46 fixtures at the pinned `mk-cli v0.24.0`, whose `family_token`
 reads `mk-codec 0.6`).
 
 ## Worked example — per-fixture files

@@ -33,6 +33,7 @@ screen-observation threats as the master.
 - [`--from`](#mnemonic-slip39-split-from) — master secret (required; `phrase=<value-or->` or `entropy=<hex-or->`)
 - [`--passphrase`](#mnemonic-slip39-split-passphrase) — SLIP-39 passphrase (XOR with `--passphrase-stdin`; **NOT** the BIP-39 passphrase)
 - [`--passphrase-stdin`](#mnemonic-slip39-split-passphrase-stdin) — read `--passphrase` from stdin
+- [`--passphrase-exact`](#mnemonic-slip39-split-passphrase-exact) — keep a space at an end of the passphrase
 - [`--group-threshold`](#mnemonic-slip39-split-group-threshold) — K of the group layer (required, 1..16)
 - [`--group`](#mnemonic-slip39-split-group) — per-group `<member_count>,<member_threshold>` (required, repeating)
 - [`--iteration-exponent`](#mnemonic-slip39-split-iteration-exponent) — Iteration exponent E (default 0; G9 advisory at E ≥ 5)
@@ -90,6 +91,17 @@ Boolean. Read SLIP-39 passphrase from stdin (raw, NULL-byte
 preserving). Schema-`secret: true`. XOR with `--passphrase`.
 Single-stdin-per-invocation: mutually exclusive with `--from
 <node>=-`.
+
+## `--passphrase-exact` {#mnemonic-slip39-split-passphrase-exact}
+
+Checkbox. Tick it only when a space at the start or end is really part of
+your passphrase. Without it such a passphrase is refused (exit 8), so
+nothing is made from a passphrase with a stray space. With the space and
+without it are two different wallets. [`slip39 combine`](#mnemonic-slip39-combine)
+then needs the same characters.
+A passphrase outside 1 to 100 printable ASCII characters (with a tab or a
+line break, for one) is refused with or without this box. The box is never
+saved.
 
 ## `--group-threshold` {#mnemonic-slip39-split-group-threshold}
 

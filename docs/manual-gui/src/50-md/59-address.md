@@ -32,6 +32,7 @@ Required is widget-layer).
 - [`--from-mk1`](#md-address-from-mk1) — `mk1` key cards to seat into a keyless policy card (repeating; excludes `--template`)
 - [`--from-mk1-file`](#md-address-from-mk1-file) — read `mk1` key cards from a file, one per line
 - [`--seat`](#md-address-seat) — assert which card seats a slot (`@i=<chunk-set-id>[#k]`; repeating)
+- [`--accept-tie-mismatch`](#md-address-accept-tie-mismatch) — go on when no key card names the wallet that these keys make
 - [`--experimental`](#md-address-experimental) — accept a template with a signature-free spend path
 - [`--allow-invalid-miniscript`](#md-address-allow-invalid-miniscript) — render a card whose policy is not valid miniscript (asks you to confirm)
 
@@ -173,7 +174,21 @@ into several collided cards, add `#<k>` (the 1-based ordinal from its
 ambiguous. The named card must still satisfy the slot's declared
 origin, so `--seat` only chooses among seatings the engine already
 permits: it never places a card the engine would not, never silences a
-stub warning, and never fills a missing-card gap.
+warning on a key card, and never fills a missing-card gap.
+
+## `--accept-tie-mismatch` {#md-address-accept-tie-mismatch}
+
+Checkbox. Go on, with a warning, when key cards name a wallet and none
+of them names the one that these keys make. Without it `md` refuses such
+a set. It is for a wallet made after its key cards were cut. The line
+under the box says what you accept: `Goes on when no key card names the wallet
+that these keys make. A card of another wallet may be among them.
+Compare the first two addresses with ones you know before you trust
+it.`
+
+One equal address is no proof: two wallets of the same keys can share
+their first one. The window shows both addresses with the warning,
+whatever "show stdout" and "show stderr" say. The box is never saved.
 
 ## `--experimental` {#md-address-experimental}
 

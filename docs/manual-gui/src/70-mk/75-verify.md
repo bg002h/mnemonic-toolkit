@@ -13,8 +13,8 @@ that cannot run. A card that decoded only after BCH correction adds
 The content-match flags are all optional. A bare `mk verify
 <mk1-strings>` exits 0 iff the strings decode cleanly. Supplying
 any of `--xpub` / `--origin-fingerprint` / `--origin-path` /
-`--policy-id-stub` / `--from-md1` adds an equality assertion on
-the matching decoded field; mismatch returns exit 1 with the
+`--tie` / `--untied` / `--from-md1` / `--from-md1-set` adds a
+comparison with the matching decoded field; mismatch returns exit 1 with the
 field name and the actual-vs-expected values.
 
 > **GUI form:** see [GUI Forms › mk › verify](#gui-form-mk-verify).
@@ -24,8 +24,10 @@ field name and the actual-vs-expected values.
 - [`--xpub`](#mk-verify-xpub) — expected xpub (exit 1 on mismatch)
 - [`--origin-fingerprint`](#mk-verify-origin-fingerprint) — expected master fingerprint
 - [`--origin-path`](#mk-verify-origin-path) — expected derivation path
-- [`--policy-id-stub`](#mk-verify-policy-id-stub) — expected stub(s); repeating, order-sensitive
-- [`--from-md1`](#mk-verify-from-md1) — derive expected `--policy-id-stub` from an `md1`; repeating
+- [`--tie`](#mk-verify-tie) — a wallet that the card must name (repeating)
+- [`--untied`](#mk-verify-untied) — the card must name no wallet
+- [`--from-md1`](#mk-verify-from-md1) — a policy card that the card must belong to (repeating)
+- [`--from-md1-set`](#mk-verify-from-md1-set) — the same, from `md1` strings in a file (repeating)
 - [`--json`](#mk-verify-json) — emit JSON envelope on stdout
 - [`--in`](#mk-verify-in) — read `mk1` strings from a file, one per line
 
@@ -52,32 +54,43 @@ Expected BIP-32 derivation path (e.g. `m/84'/0'/0'`). Optional.
 Compared against the decoded card's `origin_path` after parsing
 via `parse_derivation_path`. Mismatch returns exit 1.
 
-## `--policy-id-stub` {#mk-verify-policy-id-stub}
+## `--tie` {#mk-verify-tie}
 
-Expected `policy_id_stub`, 8 lowercase hex chars. **Repeating**;
-**order-sensitive**. Compared element-wise against the decoded
-card's `policy_id_stubs` array. Mismatch emits the comma-joined
-expected vs actual lists.
+A wallet that the card must name, by its tie: 8 hex characters.
+**Repeating**; the order does not matter. If the card also names a
+wallet that you did not ask for, a note says which.
 
-May be combined with [`--from-md1`](#mk-verify-from-md1); the two
-flag sets concatenate in supplied-order (explicit stubs first,
-md1-derived stubs second) per `crates/mk-cli/src/cmd/verify.rs:95-101`.
+## `--untied` {#mk-verify-untied}
+
+Checkbox. The card must name no wallet. Not together with
+[`--tie`](#mk-verify-tie). The box is never saved.
 
 ## `--from-md1` {#mk-verify-from-md1}
 
-Derive an expected `--policy-id-stub` from a supplied `md1`
-string. **Repeating**; order-sensitive (appended after
-`--policy-id-stub` values).
+An `md1` string of a policy card that holds every key. `mk` compares
+the card's key and path with the policy, and a card that names a
+wallet must name this one. **Repeating**: one row per string.
+
+A card that names no wallet is compared by its key and path only.
+The exit line then does not read `done` alone, but `done, but the
+wallet tie of a key card was not compared: read why below`, and
+`mk`'s note stands under it.
+
+## `--from-md1-set` {#mk-verify-from-md1-set}
+
+Path, repeating. Reads `md1` strings from FILE, as in
+[`mk encode`](#mk-encode-from-md1-set). Lines that are not `md1`
+strings are skipped.
 
 ## `--json` {#mk-verify-json}
 
 Boolean. Emit a JSON envelope on stdout. On success: a single
 JSON object with `schema_version`, `ok: true`, `chunks`, and
-`policy_id_stubs`. On failure: the standard `mk-cli` error
+`wallet_ties`. On failure: the standard `mk-cli` error
 envelope on stdout (the mismatch-detail rides in the envelope's
 `details` field per `error.rs:91-105`).
 When you supply descriptor cards, inspect `membership` in the JSON for
-each policy. A stub match alone does not establish full membership. If
+each policy. An equal tie alone does not establish full membership. If
 the descriptor omits an origin and the expected path differs, check the
 original wallet and all key origins before making replacement cards.
 Keep the originals until replacements have been verified.
@@ -99,19 +112,24 @@ until EOF.
 1. **mk** tab; pick **Verify (mk1 content-match)**.
 2. Paste both canonical mk1 strings into the `mk1-strings` field
    (one per row).
-3. Leave all `--xpub` / `--origin-*` / `--policy-id-stub` /
+3. Leave the `--xpub`, `--origin-*`, `--tie`, `--untied` and
    `--from-md1` fields empty.
 4. **Run**.
 
 The output panel emits exit 0 and stdout:
 
 ```{.text include="75-mk-verify-bare.out"}
-OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --policy-id-stub / --from-md1 inputs match)
+OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)
 ```
 
 (The suffix mentions the content-match flags unconditionally per
 `cmd/verify.rs:128-137`; the trailing parenthetical is literal
 even when no content-match flags were supplied.)
+
+This run compared no wallet: none was given. The exit line therefore
+reads `exit: 0 — done, but the wallet tie of a key card was not
+compared: read why below`. Give `--tie` or the policy card to have it
+compared.
 
 ## Worked example — content-match all fields
 
@@ -121,7 +139,7 @@ even when no content-match flags were supplied.)
    (`xpub6BmeGmRo4Los…oCp2z6a`).
 4. `--origin-fingerprint`: `deadbeef`.
 5. `--origin-path`: `m/84'/0'/0'`.
-6. `--policy-id-stub`: `c0ffee00`.
+6. `--tie`: `c0ffee00`.
 7. **Run**.
 
 All four fields match the decoded values; stdout emits the same
@@ -141,5 +159,7 @@ got deadbeef`.
 | `--xpub <value>` does not match the decoded card | **exit 1** with `error: verify mismatch on xpub: expected <expected>, got <actual>` |
 | `--origin-fingerprint <value>` does not match the decoded card | **exit 1** with `error: verify mismatch on origin_fingerprint: …` (privacy-preserving mode reports `actual: (omitted, privacy-preserving mode)`) |
 | `--origin-path <value>` does not match | **exit 1** with `error: verify mismatch on origin_path: …` |
-| `--policy-id-stub` / `--from-md1` produces an expected stub list that does not equal the decoded `policy_id_stubs` (order-sensitive) | **exit 1** with `error: verify mismatch on policy_id_stubs: expected <comma-joined>, got <comma-joined>` |
-| `--xpub` / `--origin-fingerprint` / `--policy-id-stub` / `--from-md1` value fails its own parse (bad hex, malformed xpub, etc.) | exit 2 with `error: …` per the matching `parse_*` helper |
+| The card names wallets, and one that you asked for with `--tie`, `--from-md1` or `--from-md1-set` is not among them | **exit 1** with `error: verify mismatch on wallet_ties: expected <tie>, got <ties>` |
+| `--untied`, and the card names a wallet | **exit 1** with `error: verify mismatch on wallet_ties: expected none, got <ties>` |
+| `--untied` beside `--tie` | the form stops Run: `--untied asks that the card names no wallet, and --tie that it names one; give one of them` |
+| `--xpub` / `--origin-fingerprint` / `--tie` / `--from-md1` value fails its own parse (bad hex, malformed xpub, etc.) | exit 2 with `error: …` per the matching `parse_*` helper |

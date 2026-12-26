@@ -27,7 +27,7 @@ echo "[install-mtme.test] $REAL_SH"
 eval "$(sed -n '/^version_of() {/,/^}/p; /^version_ge() {/,/^}/p; /^signing_keys() {/,/^}/p; /^trusted_keys() {/,/^}/p' "$REAL_SH")"
 # Parser examples only. The CLI pin audit and sibling-pin-check own release versions.
 for row in mnemonic-toolkit-v0.111.0=0.111.0 descriptor-mnemonic-md-cli-v0.24.0=0.24.0 \
-           mnemonic-gui-v0.73.1=0.73.1 mt-cli-v0.6.0=0.6.0 v0.18.0=0.18.0 \
+           mnemonic-gui-v0.75.0=0.75.0 mt-cli-v0.6.0=0.6.0 v0.18.0=0.18.0 \
            mr-cli-v0.1.0-alpha.2=0.1.0-alpha.2; do
     got=$(version_of "${row%%=*}")
     if [ "$got" = "${row#*=}" ]; then ok "version_of ${row%%=*} = $got"

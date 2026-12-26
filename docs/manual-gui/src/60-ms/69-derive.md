@@ -27,6 +27,7 @@ depend on [`--language`](#ms-derive-language); when omitted,
 - [`--network`](#ms-derive-network) — `mainnet` or `testnet` (no preset: choose one); coin-type + xpub/tpub serialization
 - [`--passphrase`](#ms-derive-passphrase) — BIP-39 passphrase (secret-bearing)
 - [`--passphrase-stdin`](#ms-derive-passphrase-stdin) — read the BIP-39 passphrase from stdin
+- [`--passphrase-exact`](#ms-derive-passphrase-exact) — keep a space or tab at an end of the passphrase
 - [`--language`](#ms-derive-language) — BIP-39 wordlist (load-bearing; default `english`)
 - [`--json`](#ms-derive-json) — emit a single JSON object on stdout instead of text
 - [`--in`](#ms-derive-in) — read the `ms1` string from a file
@@ -131,6 +132,14 @@ Boolean. Read the BIP-39 passphrase from stdin instead of the
 [`--passphrase`](#ms-derive-passphrase) argument (keeps the
 passphrase off the argv). Conflicts with `--passphrase`. Default
 off.
+
+## `--passphrase-exact` {#ms-derive-passphrase-exact}
+
+Checkbox. Tick it only when a space, a tab or a byte-order mark at the start
+or end is really part of your passphrase. Without it such a passphrase is
+refused (exit 8), so you are not shown the fingerprint of a passphrase with
+a stray space. With it and without it are two different wallets. The box is
+never saved.
 
 ## `--language` {#ms-derive-language}
 

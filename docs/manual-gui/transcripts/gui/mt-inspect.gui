@@ -3,6 +3,5 @@
   --in           path  -> <empty> [browse:open]
   --json         checkbox  -> [ ] off
   --offline      checkbox  -> [ ] off
-  --quiet        checkbox  -> [ ] off
   [ stdin field ]
   [ Run ]

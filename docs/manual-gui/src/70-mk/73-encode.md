@@ -1,9 +1,9 @@
 # `mk encode` {#mk-encode}
 
 Encode an extended public key (xpub) plus origin metadata
-(master fingerprint, derivation path) plus at least one
-`policy_id_stub` into one or more `mk1` strings. The largest
-mk-tab subcommand: 15 flags + 0 positionals. The encoder may emit
+(master fingerprint, derivation path) into one or more `mk1`
+strings. The card names the wallet that it belongs to by a tie of
+8 hex characters, unless you ask for a card that names none. The encoder may emit
 a single `mk1` (regular BCH variant) or split the payload across
 multiple chunks (chunked-with-long-leading-code variant) when the
 single-string size would exceed the BCH budget.
@@ -17,12 +17,12 @@ conditional-visibility engine at
 `mnemonic-gui/src/form/conditional::mk_encode` mirrors the
 runtime guard: setting either flag disables the other.
 
-Additional runtime requirement: at least one of
-`--policy-id-stub` (raw 4-byte hex stub) **or** `--from-md1`
-(derive the stub from a supplied `md1` per SPEC §3.5.1) must be
-present. The GUI does not enforce this at form-fill time — the
-clap surface marks neither as required individually — so the
-runtime UsageError surfaces if both are empty.
+The form also needs to know which wallet the card names. Give the
+policy card that holds every key, in
+[`--from-md1`](#mk-encode-from-md1) or
+[`--from-md1-set`](#mk-encode-from-md1-set), or the tie itself in
+[`--tie`](#mk-encode-tie). Or tick [`--untied`](#mk-encode-untied)
+for a card that names none. Run and Copy wait until one is given.
 
 > **GUI form:** see [GUI Forms › mk › encode](#gui-form-mk-encode).
 
@@ -33,14 +33,16 @@ runtime UsageError surfaces if both are empty.
 - [`--xpub`](#mk-encode-xpub) — BIP-32 extended public key (required)
 - [`--origin-fingerprint`](#mk-encode-origin-fingerprint) — master fingerprint (XOR with `--privacy-preserving`)
 - [`--origin-path`](#mk-encode-origin-path) — BIP-32 derivation path (required)
-- [`--policy-id-stub`](#mk-encode-policy-id-stub) — explicit 4-byte hex policy-id stub (repeating)
-- [`--from-md1`](#mk-encode-from-md1) — derive `--policy-id-stub` from an `md1` (repeating)
+- [`--path-exact`](#mk-encode-path-exact) — take a path without its hardening marks
+- [`--tie`](#mk-encode-tie) — a wallet that the card names, by its tie (repeating)
+- [`--from-md1`](#mk-encode-from-md1) — the policy card whose wallet the card names (repeating)
 - [`--privacy-preserving`](#mk-encode-privacy-preserving) — omit fingerprint from the mk1 (XOR with `--origin-fingerprint`)
 - [`--json`](#mk-encode-json) — emit a single JSON object instead of one mk1 string per line
 - [`--chunk-set-id`](#mk-encode-chunk-set-id) — pin the 20-bit `chunk_set_id` (conformance fixtures only)
 - [`--in`](#mk-encode-in) — read the key records from a file (one `[fingerprint/path]xpub` per line)
 - [`--out`](#mk-encode-out) — write the `mk1` artifact to a file instead of stdout
-- [`--from-md1-set`](#mk-encode-from-md1-set) — derive `--policy-id-stub` from `md1` strings in a file (repeating)
+- [`--from-md1-set`](#mk-encode-from-md1-set) — the same, from `md1` strings in a file (repeating)
+- [`--untied`](#mk-encode-untied) — make a shorter card that names no wallet
 
 ## `--group-size` {#mk-encode-group-size}
 
@@ -68,7 +70,7 @@ bytes.
 ### `space` {#mk-encode-separator-space}
 
 ASCII space (`U+0020`). The default. Groups read as
-`mk1qp ydzkp qqsqu …`.
+`mk1pp ydzkp qpcqu …`.
 
 ## `--xpub` {#mk-encode-xpub}
 
@@ -109,31 +111,42 @@ dictionary; unknown or unrepresentable paths produce
 `error: invalid path indicator …` or `error: path too deep …` at
 exit 2.
 
-## `--policy-id-stub` {#mk-encode-policy-id-stub}
+## `--path-exact` {#mk-encode-path-exact}
 
-Explicit 4-byte policy-id stub, supplied as 8 lowercase hex
-chars. **Repeating** — pass once per stub. The GUI renders this
-as a multi-row text widget; the cross-chunk binding header
-preserves stub order.
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
+hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
+script type is refused (exit 2; under 45 only the purpose counts). Mostly a
+mark was lost when the path was copied, and the message prints the path
+that was probably meant. Tick the box only when you know that your wallet
+was made on the path exactly as written,
+here in [`--origin-path`](#mk-encode-origin-path). Without the marks it is another
+wallet, one that no other wallet program shows by itself; so never tick it
+only to get past the message. The box is never saved.
 
-At least one stub MUST be present (either supplied directly via
-this flag or derived from a supplied `--from-md1`). The runtime
-emits `error: at least one of --policy-id-stub or --from-md1 is
-required` (exit 64) if both are empty.
+## `--tie` {#mk-encode-tie}
+
+A wallet that the card names, by its tie: 8 hex characters, as
+`md inspect` prints it after `wallet-tie:`, or as Bundle prints it
+after `# wallet tie:`. **Repeating**: a key that is used in several
+wallets can name each of them, one per row.
+
+`mk` does not check a tie against the key. Prefer the policy card in
+[`--from-md1`](#mk-encode-from-md1): then `mk` also checks that the
+key is one of the wallet's. A card with a wrong tie is refused, or
+warned about, when you restore from it.
 
 ## `--from-md1` {#mk-encode-from-md1}
 
-Derive a `--policy-id-stub` from a supplied `md1` string. The
-encoder calls `md_codec::policy_id_stub_from_md1` per SPEC §3.5.1
-to compute the stub from the md1's encoded wallet-policy template
-bytes. **Repeating** — pass once per md1.
+An `md1` string of a policy card that holds every key. The card
+names the wallet of that policy, and `mk` refuses a key or a path
+that the policy does not have. **Repeating**: one row per string; the
+strings of several policy cards may stand together.
 
-Mixing `--policy-id-stub` and `--from-md1` is allowed; the
-encoder concatenates them in supplied-order (explicit stubs
-first, derived stubs second; per
-`crates/mk-cli/src/cmd/encode.rs:64-70`). The resulting stub
-order is the order the mk1 records; downstream
-[`mk verify`](#mk-verify) is order-sensitive.
+A template card without keys has no tie yet, because the wallet
+depends on every key. `mk` refuses it.
+
+[`--tie`](#mk-encode-tie) and the policy cards may be used together;
+the card then names every wallet given.
 
 ## `--privacy-preserving` {#mk-encode-privacy-preserving}
 
@@ -143,8 +156,7 @@ Default off. Mutually exclusive with
 
 Use case: cold-card scenarios where the master fingerprint is
 considered metadata-leakage (it bridges this card to other cards
-under the same master) and the operator prefers a wallet-policy-only
-binding via `--policy-id-stub` or `--from-md1`. The decoded card
+under the same master). The card still names its wallet. The decoded card
 shows `origin_fingerprint: (omitted, privacy-preserving mode)`
 for these.
 
@@ -181,9 +193,19 @@ to stdout. It **overwrites** an existing file.
 ## `--from-md1-set` {#mk-encode-from-md1-set}
 
 Path, repeating. Reads `md1` strings from FILE (what `md encode --out`
-writes) and binds their stubs exactly as repeated
+writes) and names their wallets exactly as repeated
 [`--from-md1`](#mk-encode-from-md1) does. Lines that are not `md1`
 strings are skipped; a file with no `md1` string is refused.
+
+## `--untied` {#mk-encode-untied}
+
+Checkbox. Makes a shorter card that names no wallet. The line under
+the box says what that costs: `The card names no wallet. Nothing on
+it will show if it is mixed up with a card of another wallet of the
+same kind.`
+
+Not together with `--tie`, `--from-md1` or `--from-md1-set`: Run
+waits until you leave one side out. The box is never saved.
 
 ## Worked example — typical mainnet mk1 with fingerprint
 
@@ -192,7 +214,7 @@ strings are skipped; a file with no `md1` string is refused.
    `xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a`
 3. `--origin-fingerprint`: `deadbeef`
 4. `--origin-path`: `m/84'/0'/0'`
-5. `--policy-id-stub`: `c0ffee00`
+5. `--tie`: `c0ffee00`
 6. **Run**. No run-confirm modal — `mk encode` operates on
    public material.
 
@@ -201,16 +223,18 @@ stdout (the payload exceeds the single-chunk size budget so the
 encoder picks chunked emission):
 
 ```text
-mk1qpydzkpqqsq…    (leading chunk; long BCH variant)
-mk1qpydzkpp…       (trailing chunk; regular BCH variant)
+mk1pplkrkpqpcq…    (leading chunk; long BCH variant)
+mk1pplkrkpp…       (trailing chunk; regular BCH variant)
 ```
 
-The exact 5-char prefix-after-`mk1qp` differs per invocation
-because the encoder generates a fresh 4-byte `chunk_set_id` (the
-cross-chunk binding header) each time; the pinned fixture's
-strings (chunk_set_id `144470`) are shown verbatim in
-[§71](#mk-per-tab-reference). Decode the freshly-emitted pair via
-[`mk decode`](#mk-decode) to confirm the round-trip.
+The same key, path and tie always give the same strings: the
+`chunk_set_id` in them is worked out from the content. The published
+vector in [§71](#mk-per-tab-reference) was made with a fixed
+`chunk_set_id`, so its strings differ. Decode the pair with
+[`mk decode`](#mk-decode) to confirm it.
+
+`mk` also prints `note: the card names wallet c0ffee00`. Compare it
+with the tie that `md inspect` prints for your policy card.
 
 ## Worked example — privacy-preserving mode
 
@@ -220,7 +244,7 @@ strings (chunk_set_id `144470`) are shown verbatim in
 4. Note that the conditional-visibility engine `Disables`
    `--origin-fingerprint` once `--privacy-preserving` is set.
 5. `--origin-path`: `m/84'/0'/0'`.
-6. `--policy-id-stub`: `c0ffee00`.
+6. `--tie`: `c0ffee00`.
 7. **Run**.
 
 The output panel emits the chunked pair under privacy-preserving
@@ -235,8 +259,11 @@ mode)`.
 | `--xpub` missing | clap-level `required` error |
 | `--origin-path` missing | clap-level `required` error |
 | Both `--origin-fingerprint` and `--privacy-preserving` supplied | exit 64 with `error: --privacy-preserving and --origin-fingerprint are mutually exclusive` (runtime guard at `encode.rs:58-62`; no clap `conflicts_with`, so the runtime always fires when both are present) |
-| Neither `--policy-id-stub` nor `--from-md1` supplied | exit 64 with `error: at least one of --policy-id-stub or --from-md1 is required` |
-| `--policy-id-stub <value>` not 8 lowercase hex chars | exit 2 with `error: …` per `parse_stub_hex` |
+| None of `--tie`, `--from-md1`, `--from-md1-set` and `--untied` | the form stops Run; `mk` says the same with exit 64: `say which wallet the card names: --from-md1 or --from-md1-set with the policy card that holds every key, or --tie as mr create printed it for this plate; or --untied for a shorter card that names none` |
+| `--untied` beside `--tie`, `--from-md1` or `--from-md1-set` | the form stops Run; `mk` says the same with exit 64: `--untied makes a card that names no wallet; leave out --tie, --from-md1 and --from-md1-set` |
+| `--tie 00000000` | the form stops Run; `mk` says the same with exit 2: `--tie 00000000 names no wallet; use --untied` |
+| `--tie <value>` not 8 hex characters | the form stops Run with `--tie takes 8 hex characters.` |
+| `--from-md1` with a policy card that lacks a key | exit 2: `the policy card holds no key for @<i>, so the wallet has no name yet: it needs every key. …` |
 | `--from-md1 <value>` not a parseable md1 | exit 2 with `error: md1 input rejected: …` per `md-codec` |
 | `--origin-fingerprint <value>` not 8 hex chars | exit 2 with `error: …` per `parse_fingerprint` |
 | `--xpub <value>` not a parseable BIP-32 extended public key | exit 2 with `error: …` per `parse_xpub` |

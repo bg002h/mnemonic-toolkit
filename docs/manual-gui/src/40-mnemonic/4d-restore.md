@@ -49,6 +49,7 @@ for every secret-bearing invocation.
 - [`--expect-wallet-id`](#mnemonic-restore-expect-wallet-id) — expected `WalletPolicyId` hex prefix for template-completion
 - [`--expect-fingerprint`](#mnemonic-restore-expect-fingerprint) — reference master fingerprint (mismatch → exit 1)
 - [`--expect-xpub`](#mnemonic-restore-expect-xpub) — reference account xpub (requires `--scheme`)
+- [`--accept-tie-mismatch`](#mnemonic-restore-accept-tie-mismatch) — go on when no key card names the wallet that these keys make
 - [`--allow-mismatch`](#mnemonic-restore-allow-mismatch) — emit descriptors even when a reference does not match
 - [`--passphrase`](#mnemonic-restore-passphrase) — BIP-39 mnemonic-extension passphrase (XOR with `--passphrase-stdin`)
 - [`--passphrase-stdin`](#mnemonic-restore-passphrase-stdin) — read `--passphrase` from stdin
@@ -62,7 +63,7 @@ for every secret-bearing invocation.
 - [`--search-addr-min`](#mnemonic-restore-search-addr-min) — inclusive lower address index for `--search-address` (default 0)
 - [`--search-addr-max`](#mnemonic-restore-search-addr-max) — exclusive upper address index for `--search-address` (default 20)
 - [`--search-chain`](#mnemonic-restore-search-chain) — which BIP-32 change-chain `--search-address` scans
-- [`--accept-search-time`](#mnemonic-restore-accept-search-time) — override the adaptive search-time ceiling
+- [`--allow-search-time`](#mnemonic-restore-allow-search-time) — deprecated and ignored; leave it empty
 - [`--recalibrate-threads`](#mnemonic-restore-recalibrate-threads) — re-measure this machine's search-thread count
 
 ## `--from` {#mnemonic-restore-from}
@@ -501,6 +502,20 @@ Reference account xpub. Requires `--scheme` (single-sig only).
 Mismatch → exit 1 unless `--allow-mismatch`. The GUI renders this as a
 Text widget.
 
+## `--accept-tie-mismatch` {#mnemonic-restore-accept-tie-mismatch}
+
+Checkbox. Go on, with a warning, when key cards name a wallet and none
+of them names the one that these keys make. Without it `mnemonic` refuses such
+a set. It is for a wallet made after its key cards were cut. The line
+under the box says what you accept: `Goes on when no key card names the wallet
+that these keys make. A card of another wallet may be among them.
+Compare the first two addresses with ones you know before you trust
+it.`
+
+One equal address is no proof: two wallets of the same keys can share
+their first one. The window shows both addresses with the warning,
+whatever "show stdout" and "show stderr" say. The box is never saved.
+
 ## `--allow-mismatch` {#mnemonic-restore-allow-mismatch}
 
 Boolean. Emit descriptors even when a reference (`--expect-fingerprint`
@@ -655,10 +670,13 @@ Scan the internal (change) chain — BIP-32 chain `1`.
 
 Scan both chains (doubles the per-index search cost).
 
-## `--accept-search-time` {#mnemonic-restore-accept-search-time}
+## `--allow-search-time` {#mnemonic-restore-allow-search-time}
 
-Deprecated since v0.99.0. This field does not change the search limits.
-Leave it blank. The search-space ceiling still applies.
+Text field. You never need it: leave it empty. It is deprecated and ignored
+since v0.99.0, and kept so that old scripts do not fail. There is no time
+limit on the search to raise: the search runs until it finishes, filled or
+not. The limit on the size of the search still applies. The field was
+called `--accept-search-time` before.
 
 ## `--recalibrate-threads` {#mnemonic-restore-recalibrate-threads}
 

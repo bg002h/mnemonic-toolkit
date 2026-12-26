@@ -187,29 +187,17 @@
 #   $MANUAL_GUI_UPSTREAM_ROOT override env var, OR sibling-checkout
 #   default `../mnemonic-gui` relative to docs/manual-gui/.
 
+# v0.73.1 -> v0.75.0 (the key card tie): the GUI pins the releases below, the
+# same ones scripts/install.sh installs, so nothing runs ahead any more. mr is
+# the exception only in that the installer has no mr line.
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.73.1"
+tag = "mnemonic-gui-v0.75.0"
 
 [manual-gui]
-toolkit-tag-implied = "mnemonic-toolkit-v0.113.0"
-md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.25.0"
-ms-cli-tag-implied  = "ms-cli-v0.26.0"
-mk-cli-tag-implied  = "mk-cli-v0.21.0"
-# mr and me: the newest tags, ahead of the GUI release (which pins mr alpha.4
-# and me v0.16.0); me equals scripts/install.sh, which installs no mr.
+toolkit-tag-implied = "mnemonic-toolkit-v0.116.0"
+md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.28.0"
+ms-cli-tag-implied  = "ms-cli-v0.28.0"
+mk-cli-tag-implied  = "mk-cli-v0.24.0"
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.7"
 mt-cli-tag-implied  = "mt-cli-v0.6.0"
 me-tag-implied      = "v0.18.0"
-
-# Releases of `mnemonic`, `ms`, `md` and `mk` shipped after the GUI release. This
-# manual keeps documenting the GUI's tier above; the installer installs the
-# tags below, and src/80-troubleshooting/82-binary-and-launch.md's
-# {#installer-ahead} section tells the reader what differs. Read by
-# tests/check_cli_pins.py, which accepts each only while it equals
-# scripts/install.sh's pin and is newer than [manual-gui]'s. Delete this table
-# (and that section) when the GUI re-pins.
-[installer-ahead]
-toolkit-tag-implied = "mnemonic-toolkit-v0.116.0"
-md-cli-tag-implied = "descriptor-mnemonic-md-cli-v0.28.0"
-ms-cli-tag-implied = "ms-cli-v0.28.0"
-mk-cli-tag-implied = "mk-cli-v0.24.0"

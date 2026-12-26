@@ -13,8 +13,6 @@ In the subcommand selector the form is titled **Inspect (mt1 report)**.
 - [`--in`](#mt-inspect-in) — Read the strings from a file
 - [`--json`](#mt-inspect-json) — Machine-readable report
 - [`--offline`](#mt-inspect-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64)
-- [`--quiet`](#mt-inspect-quiet) — Suppress the report
-- [`--transaction`](#mt-inspect-transaction) — Compare against a transaction, by FULL txid
 
 ## `--allow-argv-secret` {#mt-inspect-allow-argv-secret}
 
@@ -35,14 +33,6 @@ Checkbox. Machine-readable report.
 ## `--offline` {#mt-inspect-offline}
 
 Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64). Ticking it disables `--bitcoin-cli` (the CLI refuses both).
-
-## `--quiet` {#mt-inspect-quiet}
-
-Checkbox. Suppress the report. Warnings and refusals are never suppressed.
-
-## `--transaction` {#mt-inspect-transaction}
-
-Path field with a **Browse…** button (an open-file dialog). Compare against a transaction, by FULL txid. Takes a **PATH**. **Not shown in the form.** The form does not show this flag: `mt inspect` refuses it (exit 64). It belongs to `mt verify`.
 
 ## The stdin field
 

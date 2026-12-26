@@ -1,11 +1,13 @@
 # === Wallet bundle: descriptor, mainnet ===
 # Threshold: 2 of 3
 # Cosigners:
-#   @0: (no ms1; watch-only),mk1:c8c3c (73c5da0a @ m/87'/0'/0')
-#   @1: (no ms1; watch-only),mk1:c8c3d (b8688df1 @ m/87'/0'/0')
-#   @2: (no ms1; watch-only),mk1:c8c3e (28645006 @ m/87'/0'/0')
+#   @0: (no ms1; watch-only),mk1:def5a (73c5da0a @ m/87'/0'/0')
+#   @1: (no ms1; watch-only),mk1:ca374 (b8688df1 @ m/87'/0'/0')
+#   @2: (no ms1; watch-only),mk1:9e878 (28645006 @ m/87'/0'/0')
 # Template: descriptor
 # md1: c8c3
+# wallet tie: 7ce4e0f1
 # Recovery: any 2 of 3 signing keys + md1 (template card).
 # Language: english
+note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend

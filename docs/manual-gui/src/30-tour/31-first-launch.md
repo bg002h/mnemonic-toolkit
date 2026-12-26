@@ -36,13 +36,13 @@ those chrome elements are out of the generated form render and are
 described in prose below.
 
 The `Pinned: <cli> <version>` banner the GUI shows above each form
-(e.g. `Pinned: mnemonic 0.113.0`) is the CLI release the GUI was
+(e.g. `Pinned: mnemonic 0.116.0`) is the CLI release the GUI was
 **built against**, written in the same format as that CLI's
 `--version` output. The banner does not show the installed version.
 The GUI asks a binary for it only before a **Run** that carries a
 secret, and refuses an older one; before any other Run, compare it
 yourself (`mnemonic --version`). The banner is
-distinct from the git-tag form `mnemonic-toolkit-v0.113.0` that lives
+distinct from the git-tag form `mnemonic-toolkit-v0.116.0` that lives
 in `docs/manual-gui/pinned-upstream.toml` and drives CI install. The
 two artifacts pin the same release; only their string formats
 differ.
@@ -120,8 +120,8 @@ Paste the canonical worked-example `mk1` card, both of its chunks, into
 the `mk1-strings` text field (one string per row):
 
 ```text
-mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4
-mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
+mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l
+mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 ```
 
 This mk1 is the *master-key card* derived from the canonical
@@ -132,7 +132,7 @@ authority on their own. As you type, the `Preview:` line updates
 in real time:
 
 ```text
-Preview: mk inspect mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4 mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh
+Preview: mk inspect mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qfq9m5rv830gej4l mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 ```
 
 The argv assembly rules are the same ones the CLI manual documents;

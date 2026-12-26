@@ -1,6 +1,6 @@
 # `mr` — per-tab reference {#tab-mr}
 
-The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.4` (`mr 0.1.0-alpha.4`, per the GUI release's own `pinned-upstream.toml`). It reads the `mr1` cards of this release only; an older `mr1` card is refused (see [Older cards](#older-cards)).
+The `mr` tab covers the `mr` CLI (`mr-cli`) of mnemonic-refugium, and shows its public verbs: the ones that take cards, ids, keys and records, all of which are public. It is **step 1** of the tab; the tab's pinned upstream version is `mr-cli v0.1.0-alpha.7` (`mr 0.1.0-alpha.7`, per the GUI release's own `pinned-upstream.toml`). It reads the `mr1` cards of this release only; an older `mr1` card is refused (see [Older cards](#older-cards)).
 
 ## `mr` is not installed for you {#mr-availability}
 
