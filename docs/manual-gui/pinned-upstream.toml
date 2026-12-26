@@ -199,7 +199,7 @@ mk-cli-tag-implied  = "mk-cli-v0.21.0"
 # and me v0.16.0); me equals scripts/install.sh, which installs no mr.
 mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.7"
 mt-cli-tag-implied  = "mt-cli-v0.6.0"
-me-tag-implied      = "v0.17.0"
+me-tag-implied      = "v0.18.0"
 
 # Releases of `mnemonic`, `ms`, `md` and `mk` shipped after the GUI release. This
 # manual keeps documenting the GUI's tier above; the installer installs the
