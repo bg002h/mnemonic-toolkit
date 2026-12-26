@@ -398,6 +398,52 @@ fn a_seed_phrase_in_the_description_is_left_out() {
     }
 }
 
+/// Control characters in the description are escaped in the text report. The
+/// JSON keeps the text, by its own escaping.
+#[test]
+fn control_characters_in_the_description_are_escaped() {
+    let record = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    for (bad, shown) in [
+        // A carriage return is refused by the reader (exit 2) and named escaped.
+        ("\u{1b}[1A\u{1b}[2K", "\\u{1b}[1A\\u{1b}[2K"),
+        ("\u{8}", "\\u{8}"),
+        ("\u{85}", "\\u{85}"),
+        ("\u{202e}", "\\u{202e}"),
+    ] {
+        let description = format!("Signer{bad}2");
+        let mut lines: Vec<&str> = record.lines().collect();
+        lines[3] = &description;
+        let run = |json: &[&str]| {
+            let out = Command::cargo_bin("mnemonic")
+                .unwrap()
+                .args(["import-wallet", "--bsms-round1", "-"])
+                .args(json)
+                .write_stdin(lines.join("\n"))
+                .assert()
+                .code(4);
+            let o = out.get_output();
+            (
+                String::from_utf8(o.stdout.clone()).unwrap(),
+                String::from_utf8(o.stderr.clone()).unwrap(),
+            )
+        };
+        let (text, stderr) = run(&[]);
+        assert!(
+            !text.contains(bad) && !stderr.contains(bad),
+            "{bad:?} came through: {text:?} {stderr:?}"
+        );
+        assert!(text.contains(&format!("Signer{shown}2")), "{text:?}");
+        let (json, stderr) = run(&["--json"]);
+        assert!(!stderr.contains(bad), "{stderr:?}");
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(
+            v.to_string()
+                .contains(&serde_json::to_string(&description).unwrap()),
+            "{v}"
+        );
+    }
+}
+
 /// v0.85.0 M4 — combined `--blob` + `--bsms-round1` mode, lenient default,
 /// with a Failed record: the `:1363` tail return must apply the SAME
 /// `any(Failed)` → exit 4 rule as the standalone early-return (cell 5).

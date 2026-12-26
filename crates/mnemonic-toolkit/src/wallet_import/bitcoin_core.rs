@@ -332,7 +332,8 @@ fn recompute_descriptor_checksum(body_no_csum: &str) -> Result<String, ToolkitEr
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: bitcoin-core: checksum engine input rejected: {e}"
+            "import-wallet: bitcoin-core: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
@@ -729,7 +730,7 @@ fn parse_entry(
     )
     .map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: bitcoin-core: parse error: descriptors[{idx}]: BIP-380 checksum validation failed: {e}"
+            "import-wallet: bitcoin-core: parse error: descriptors[{idx}]: BIP-380 checksum validation failed: {}", crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
 

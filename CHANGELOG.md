@@ -62,6 +62,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   (`repeated_keys`, exit 2; `--allow repeated-keys` goes on). Before, a "2-of-2" of one key was built without a word.
 - **Fix (funds): `build-descriptor` refuses `sortedmulti` inside another fragment** (exit 2). Bitcoin Core cannot open
   such a wallet and no card can be made of it; `multi` is the way.
+- **Fix (secret, funds): control characters in a wallet file no longer reach the terminal.** `import-wallet`,
+  `bundle --import-json` and `export-wallet --from-import-json` print them escaped (`\u{1b}`, `\r`), so a file cannot
+  hide or rewrite a warning. It showed in the first-address lines of a BSMS record, in the checksum error of a
+  descriptor and in the round-trip diff. `--json` output is unchanged.
 - `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
   fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
   has the other network's coin type.

@@ -38,7 +38,7 @@
 //! SPEC § rephrase if needed.
 
 use super::{
-    pipeline::concrete_keys_to_placeholders, roundtrip::shown_text, validate_watch_only_resolved,
+    pipeline::concrete_keys_to_placeholders, roundtrip::printed_text, validate_watch_only_resolved,
     BsmsAuditFields, ImportProvenance, ParsedImport, WalletFormatParser,
 };
 use crate::error::ToolkitError;
@@ -200,7 +200,8 @@ impl WalletFormatParser for BsmsParser {
         let descriptor_body_no_csum =
             miniscript::descriptor::checksum::verify_checksum(descriptor_body).map_err(|e| {
                 ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: bsms: parse error: BIP-380 checksum validation failed: {e}"
+                    "import-wallet: bsms: parse error: BIP-380 checksum validation failed: {}",
+                    crate::wallet_import::roundtrip::printed_text(e)
                 ))
             })?;
 
@@ -371,9 +372,9 @@ pub(crate) fn first_address_audit(
                     writeln!(
                         stderr,
                         "warning: import-wallet: bsms: first-address mismatch at path {path}: computed {computed}, blob declares {declared}",
-                        path = shown_text(&a.derivation_path),
+                        path = printed_text(&a.derivation_path),
                         computed = computed,
-                        declared = shown_text(&a.first_address),
+                        declared = printed_text(&a.first_address),
                     )
                     .map_err(ToolkitError::Io)?;
                 }
@@ -384,7 +385,7 @@ pub(crate) fn first_address_audit(
                         stderr,
                         "notice: import-wallet: bsms: first-address verify could not run: {e}; \
                          audit.first_address={declared} preserved verbatim in envelope",
-                        declared = shown_text(&a.first_address),
+                        declared = printed_text(&a.first_address),
                     )
                     .map_err(ToolkitError::Io)?;
                 }

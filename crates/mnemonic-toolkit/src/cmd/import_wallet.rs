@@ -67,8 +67,8 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, shown_text,
-        unified_diff,
+        canonicalize_sparrow, canonicalize_specter, printed_diff, printed_text, public_copy,
+        show_strings, shown_text, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -2573,7 +2573,7 @@ fn emit_diff<E: Write>(stderr: &mut E, original: &str, canon: &str) -> Result<()
         "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; {what}"
     )
     .map_err(ToolkitError::Io)?;
-    write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
+    write!(stderr, "{}", printed_diff(&diff)).map_err(ToolkitError::Io)?;
     emit_left_out_notice(stderr, original)
 }
 
@@ -3089,8 +3089,12 @@ fn emit_round1_only_summary<W: Write>(
         let verified = matches!(v.status, Round1VerificationStatus::Verified);
         writeln!(
             stdout,
-            "  record[{}]: signer_pubkey={} description={:?} token_hex={} verified={}",
-            v.index, v.signer_pubkey, v.description, v.token_hex, verified
+            "  record[{}]: signer_pubkey={} description=\"{}\" token_hex={} verified={}",
+            v.index,
+            v.signer_pubkey,
+            printed_text(&v.description),
+            printed_text(&v.token_hex),
+            verified
         )
         .map_err(ToolkitError::Io)?;
     }

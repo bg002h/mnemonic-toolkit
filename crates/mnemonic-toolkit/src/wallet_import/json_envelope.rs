@@ -558,7 +558,8 @@ pub(crate) fn descriptor_body_no_csum<'a>(
 ) -> Result<&'a str, ToolkitError> {
     miniscript::descriptor::checksum::verify_checksum(descriptor_with_csum).map_err(|e| {
         ToolkitError::BadInput(format!(
-            "{flag_label}: BIP-380 checksum validation failed for envelope.bundle.descriptor: {e}"
+            "{flag_label}: BIP-380 checksum validation failed for envelope.bundle.descriptor: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })
 }

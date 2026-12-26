@@ -291,6 +291,42 @@ fn bsms_first_address_warning_shows_no_seed_phrase() {
     );
 }
 
+/// Control characters in the path or the address of a record do not reach the
+/// terminal, where they could rewrite or hide the line that names them.
+#[test]
+fn bsms_first_address_line_escapes_control_characters() {
+    let desc = format!(
+        "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/<0;1>/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/<0;1>/*))"
+    );
+    for (bad, shown) in [
+        ("\u{1b}[2K", "\\u{1b}[2K"),
+        ("\r", "\\r"),
+        ("\u{8}", "\\u{8}"),
+        ("\u{b}", "\\u{b}"),
+        ("\u{85}", "\\u{85}"),
+        ("\u{2028}", "\\u{2028}"),
+        ("\u{202e}", "\\u{202e}"),
+    ] {
+        let path = format!("m/0{bad}P");
+        let address = format!("bc1q{bad}A");
+        let blob = build_bsms_6line(&desc, "deadbeef", &path, &address, "H/sig=");
+        let out = run_import_stdin(&blob);
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(!stderr.contains(bad), "{bad:?} came through: {stderr:?}");
+        assert!(
+            stderr.contains(&format!("m/0{shown}P")) && stderr.contains(&format!("bc1q{shown}A")),
+            "{stderr:?}"
+        );
+    }
+    // A line feed ends the line of the record: the file is refused by its count.
+    for (path, address) in [("m/0\nP", "bc1qA"), ("m/0", "bc1q\nA")] {
+        let blob = build_bsms_6line(&desc, "deadbeef", path, address, "H/sig=");
+        let out = run_import_stdin(&blob).code(2).stdout("");
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(stderr.contains("got 7"), "{stderr:?}");
+    }
+}
+
 // ============================================================================
 // §2.7 — bsms_2_line_warning_emitted
 // ============================================================================

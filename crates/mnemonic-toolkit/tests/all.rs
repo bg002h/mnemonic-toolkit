@@ -133,6 +133,7 @@ mod cli_gui_schema_v4_extensions;
 mod cli_gui_schema_v5_extensions;
 mod cli_help_fixtures;
 mod cli_hrp_case_insensitive;
+mod cli_import_control_characters;
 mod cli_import_json_envelope_consistency;
 mod cli_import_private_fields;
 mod cli_import_published_files;

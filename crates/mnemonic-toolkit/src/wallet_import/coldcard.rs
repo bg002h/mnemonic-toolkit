@@ -391,7 +391,7 @@ impl ColdcardParser {
             if v.as_u64().is_none() {
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "import-wallet: coldcard: parse error: `account` must be a non-negative integer, got {}",
-                    super::roundtrip::shown_text(&v.to_string())
+                    super::roundtrip::printed_text(v)
                 )));
             }
         }
@@ -716,7 +716,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: coldcard: checksum engine input rejected: {e}"
+            "import-wallet: coldcard: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();

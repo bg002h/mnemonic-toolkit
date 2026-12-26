@@ -302,9 +302,10 @@ fn is_cosigner_name(name: &str) -> bool {
     crate::wallet_import::electrum::is_multisig_cosigner_key(name, usize::MAX)
 }
 
-/// A name, a label or another free text of a wallet file as it may be shown, on
-/// stdout, on stderr or in the `--json` envelope: itself, or [`LEFT_OUT`] when
-/// it reads as a private key or a seed phrase. Every reader uses this.
+/// A name, a label or another free text of a wallet file as the `--json`
+/// envelope holds it: itself, or [`LEFT_OUT`] when it reads as a private key or
+/// a seed phrase. JSON escapes by its own rules; for text that a terminal shows
+/// use [`printed_text`].
 pub(crate) fn shown_text(text: &str) -> &str {
     if reads_as_secret(text) {
         LEFT_OUT
@@ -313,13 +314,49 @@ pub(crate) fn shown_text(text: &str) -> &str {
     }
 }
 
-/// [`shown_text`] for a list of field names in a notice, with control
-/// characters escaped.
+/// Text of a wallet file or a card, or a library's error about it, as a terminal
+/// may show it: [`shown_text`], with every character escaped that could move the
+/// cursor, end the line or hide or reorder what stands beside it. Every message
+/// and every text report uses this.
+pub(crate) fn printed_text(text: impl std::fmt::Display) -> String {
+    let text = zeroize::Zeroizing::new(text.to_string());
+    escape_controls(shown_text(&text))
+}
+
+/// `text` with control and invisible format characters as `\r` or `\u{1b}`.
+fn escape_controls(text: &str) -> String {
+    let unseen = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{feff}')
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
+            || matches!(c, '\u{2060}'..='\u{206f}' | '\u{fff9}'..='\u{fffb}')
+            || matches!(c, '\u{e0000}'..='\u{e007f}')
+    };
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if unseen(c) {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// [`unified_diff`] as a terminal may show it. The secrets are out of it
+/// already; its own line ends stay.
+pub(crate) fn printed_diff(diff: &str) -> String {
+    diff.split_inclusive('\n')
+        .map(|line| match line.strip_suffix('\n') {
+            Some(body) => escape_controls(body) + "\n",
+            None => escape_controls(line),
+        })
+        .collect()
+}
+
+/// [`printed_text`] for a list of field names in a notice.
 pub(crate) fn shown_names(names: &[String]) -> String {
-    let shown: Vec<String> = names
-        .iter()
-        .map(|n| shown_text(n).escape_debug().to_string())
-        .collect();
+    let shown: Vec<String> = names.iter().map(printed_text).collect();
     shown.join(", ")
 }
 
@@ -485,7 +522,8 @@ fn recanonicalize_descriptor(desc_with_csum: &str) -> Result<String, ToolkitErro
     let mut eng = ChecksumEngine::new();
     eng.input(body_after_display).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "canonicalize: checksum engine input rejected (descriptor body non-ASCII?): {e}"
+            "canonicalize: checksum engine input rejected (descriptor body non-ASCII?): {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
