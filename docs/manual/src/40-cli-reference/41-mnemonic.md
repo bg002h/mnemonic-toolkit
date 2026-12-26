@@ -94,8 +94,8 @@ channel needs it, the refusal names only the `@env:VAR` form for
 
 #### A file or a variable that holds a secret {#secret-files}
 
-**A variable.** The shell writes an `export PASS='...'` line to its history,
-the value with it. In Bash or Zsh, let the shell ask for the value instead;
+**A variable.** A typed `export` line goes into the shell's history, with the
+value in it. In Bash or Zsh, let the shell ask for the value instead;
 it is not shown while you type:
 
 ```sh
