@@ -217,8 +217,9 @@ pub(crate) fn apply_seed_overlay(
                 .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
             let derived_xpub: Xpub = Xpub::from_priv(&secp, &child);
 
-            // SPEC §8.3 — byte-exact xpub equality at the derived path.
-            if derived_xpub != bundle.cosigners[i].xpub {
+            // SPEC §8.3 — byte-exact xpub equality at the derived path; only a
+            // parent fingerprint that is not stated (00000000) is passed over.
+            if !crate::synthesize::same_xpub(&derived_xpub, &bundle.cosigners[i].xpub) {
                 return Err(ToolkitError::ImportWalletSeedMismatch {
                     cosigner_index: i,
                     derived_xpub: derived_xpub.to_string(),
@@ -226,6 +227,12 @@ pub(crate) fn apply_seed_overlay(
                     path: bundle.cosigners[i].origin_path_bare(),
                 });
             }
+
+            crate::cmd::bundle::check_imported_fingerprint(
+                i,
+                bundle.cosigners[i].fingerprint,
+                master.fingerprint(&secp),
+            )?;
 
             // Match — attach entropy to the cosigner.
             bundle.cosigners[i].entropy = Some(entropy);

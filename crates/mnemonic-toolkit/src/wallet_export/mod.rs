@@ -302,6 +302,34 @@ pub(crate) fn descriptor_is_general_policy(d: &MsDescriptor<DescriptorPublicKey>
     }
 }
 
+/// `sortedmulti()` other than as the whole of `sh()` or `wsh()`, or
+/// `sortedmulti_a()` other than as a whole tap leaf. Miniscript (BIP-379) has no
+/// such fragment and Bitcoin Core refuses it. A text that does not parse is left
+/// to the check that owns its reason.
+pub(crate) fn has_nested_sortedmulti(descriptor: &str) -> bool {
+    use miniscript::descriptor::ShInner;
+    use miniscript::{Descriptor, Miniscript, ScriptContext, Terminal};
+    fn nested<Ctx: ScriptContext>(ms: &Miniscript<DescriptorPublicKey, Ctx>) -> bool {
+        let sorted = |ms: &Miniscript<DescriptorPublicKey, Ctx>| {
+            matches!(
+                ms.node,
+                Terminal::SortedMulti(_) | Terminal::SortedMultiA(_)
+            )
+        };
+        !sorted(ms) && ms.iter().any(sorted)
+    }
+    match crate::parse_descriptor::parse_descriptor_lenient(descriptor) {
+        Ok(Descriptor::Wsh(w)) => nested(w.as_inner()),
+        Ok(Descriptor::Sh(s)) => match s.as_inner() {
+            ShInner::Wsh(w) => nested(w.as_inner()),
+            ShInner::Ms(ms) => nested(ms),
+            ShInner::Wpkh(_) => false,
+        },
+        Ok(Descriptor::Tr(t)) => t.leaves().any(|leaf| nested(leaf.miniscript())),
+        _ => false,
+    }
+}
+
 /// SPEC v0.8 §4 — missing-info refusal field enumeration. Per the SPEC:
 /// per-slot fields are discriminants 1-3 (`MasterFingerprint`, `DerivationPath`,
 /// `Xpub`); globals are 4-7 (`ScriptType`, `Threshold`, `WalletName`,

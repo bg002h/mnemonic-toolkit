@@ -1601,8 +1601,7 @@ fn not_compared(result: &str, checks: &[VerifyCheck]) -> String {
 
 /// The key, fingerprint and path of a key card against the expected ones.
 fn key_card_rows(want: &mk_codec::KeyCard, card: &mk_codec::KeyCard) -> [VerifyCheck; 3] {
-    let row = |name: &str, what: &str, want: String, got: String| {
-        let passed = want == got;
+    let row = |name: &str, what: &str, passed: bool, want: String, got: String| {
         let fits = if passed { "matches" } else { "does not match" };
         VerifyCheck {
             name: name.into(),
@@ -1624,18 +1623,21 @@ fn key_card_rows(want: &mk_codec::KeyCard, card: &mk_codec::KeyCard) -> [VerifyC
         row(
             "mk1_xpub_match",
             "xpub",
+            crate::synthesize::same_xpub(&want.xpub, &card.xpub),
             want.xpub.to_string(),
             card.xpub.to_string(),
         ),
         row(
             "mk1_fingerprint_match",
             "fingerprint",
+            fingerprint(want) == fingerprint(card),
             fingerprint(want),
             fingerprint(card),
         ),
         row(
             "mk1_path_match",
             "path",
+            want.origin_path == card.origin_path,
             want.origin_path.to_string(),
             card.origin_path.to_string(),
         ),
@@ -3543,7 +3545,7 @@ fn unread_ms1_checks(
                     args.network,
                     &key_card.origin_path,
                 )?;
-                if account.account_xpub == key_card.xpub {
+                if crate::synthesize::same_xpub(&account.account_xpub, &key_card.xpub) {
                     held = true;
                     break;
                 }
@@ -3711,7 +3713,7 @@ pub fn emit_verify_checks_mapped(
     // 4. mk1_xpub_match.
     let exp_xpub = exp_card.xpub.to_string();
     let act_xpub = mk_card.xpub.to_string();
-    if exp_xpub == act_xpub {
+    if crate::synthesize::same_xpub(&exp_card.xpub, &mk_card.xpub) {
         checks.push(VerifyCheck {
             name: "mk1_xpub_match".into(),
             failure: FailClass::No,
@@ -4262,7 +4264,7 @@ fn emit_multisig_checks(
                 });
                 let exp_x = exp.xpub.to_string();
                 let act_x = sup.xpub.to_string();
-                if exp_x == act_x {
+                if crate::synthesize::same_xpub(&exp.xpub, &sup.xpub) {
                     checks.push(VerifyCheck {
                         name: format!("mk1_xpub_match[{}]", i),
                         failure: FailClass::No,
@@ -5227,7 +5229,8 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
         let derived_fp = parent_xpub.fingerprint().to_bytes();
         let claimed_fp = card.xpub.parent_fingerprint.to_bytes();
 
-        if derived_fp != claimed_fp {
+        // 00000000 is "not stated" (`synthesize::same_parent`).
+        if claimed_fp != [0u8; 4] && derived_fp != claimed_fp {
             writeln!(
                 stderr,
                 "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match derived parent fingerprint ({}) from ms1 at depth {}; {}. {} {}",

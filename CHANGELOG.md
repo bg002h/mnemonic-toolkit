@@ -99,6 +99,23 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   shape that it cannot rebuild, the recipe ended with exit 2. The advisory that says so is unchanged.
 - **Fix: `restore` and `verify-bundle` no longer say "WITHOUT verifying" of keys placed with `--cosigner @N=` when the
   wallet was compared with `--expect-wallet-id`.** They say whether the whole id was given or only its first bytes.
+- **Fix (funds): an Electrum passphrase with a capital sigma (Σ) at the end of a word gives Electrum's own wallet.**
+  Before, it gave another one, without a word. **If you used such a passphrase here, compare the first address with
+  Electrum.**
+- **Fix (funds): right cards and the right seed are no longer called wrong after `restore --md1`.** The keys that it
+  prints state no parent fingerprint (00000000). `verify-bundle`, `import-wallet` and `bundle --import-json` took that
+  for another key. Key and chain code must still be equal.
+- **Fix (funds): `restore --md1 --from` takes the right seed for cards that state no master fingerprint** (00000000), as
+  cards made from bare keys do. Before, it said MISMATCH.
+- **Fix (funds): `import-wallet` and `bundle --import-json` refuse a wallet file whose master fingerprint is not that of
+  the seed given for the same key** (exit 2). Before, the wrong one was engraved, and `restore` then refused the seed.
+- **Fix (funds): `export-wallet` refuses a nested `sortedmulti()` or `sortedmulti_a()`** in the formats that Bitcoin Core
+  would have to read (exit 2). `--format descriptor` and `bitcoin-core-addresses` still serve a wallet that exists.
+- **Fix: `export-wallet --from-import-json` takes a descriptor with `/**`**, as every BSMS file of Sparrow, Nunchuk and
+  Coldcard has it. Before, every format failed.
+- **Fix: four texts named a way out that fails, or that leads to another wallet**: one `XFP:` line for the keys of
+  several devices, `--slot @N.path=` on `import-wallet`, `--wallet-name` on `restore`, and `--taproot-internal-key @N` for
+  Coldcard Edge, which makes a new wallet with other addresses.
 - `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
   fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
   has the other network's coin type.

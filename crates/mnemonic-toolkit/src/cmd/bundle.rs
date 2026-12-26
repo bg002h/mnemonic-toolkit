@@ -1586,6 +1586,23 @@ pub(crate) fn check_stated_fingerprint(
     Ok(())
 }
 
+/// The same for a seed given with an imported wallet file. The key has matched,
+/// so seed and passphrase are right and the fingerprint in the file is not; it
+/// would be engraved, and `restore --md1` would then refuse this very seed.
+/// 00000000 states none.
+pub(crate) fn check_imported_fingerprint(
+    idx: usize,
+    stated: Fingerprint,
+    derived: Fingerprint,
+) -> Result<(), ToolkitError> {
+    if stated == Fingerprint::default() || stated == derived {
+        return Ok(());
+    }
+    Err(ToolkitError::DescriptorParse(format!(
+        "the wallet file states master fingerprint {stated} for cosigner {idx}, but the seed given for it, which has this very key, has {derived}. Correct the fingerprint in the file (and leave off a #checksum after the descriptor), then import the file again."
+    )))
+}
+
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
 /// single-sig template bundle on stderr. Best-effort advisory: any failure to
 /// recover the type / key is silently skipped (the cards on stdout are the
@@ -3097,7 +3114,8 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         // by reconstructed depth+child_number — compare via (parent_fp,
         // chain_code, public_key) tuple per the Phase 4 holistic-review
         // mk-codec depth/child reconstruction note.
-        if derived_xpub.parent_fingerprint != resolved_slots[i].xpub.parent_fingerprint
+        // A parent fingerprint 00000000 is "not stated", not another parent.
+        if !crate::synthesize::same_parent(&derived_xpub, &resolved_slots[i].xpub)
             || derived_xpub.chain_code != resolved_slots[i].xpub.chain_code
             || derived_xpub.public_key != resolved_slots[i].xpub.public_key
         {
@@ -3108,6 +3126,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
                 path: resolved_slots[i].origin_path_bare(),
             });
         }
+        check_imported_fingerprint(i, resolved_slots[i].fingerprint, master.fingerprint(&secp))?;
         resolved_slots[i].entropy = Some(entropy);
         // C2 regression fix: set language explicitly from the user's --language
         // so synthesize_descriptor's unwrap_or(run_language) is moot for this

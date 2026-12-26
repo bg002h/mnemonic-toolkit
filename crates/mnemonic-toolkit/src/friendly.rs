@@ -375,11 +375,13 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
              the origin it declares, so it surfaces only when a signer is asked to find \
              the key.\n\
              \n\
-             To fix: give each slot its OWN origin with --slot @N.path=m/... (two \
+             To fix: give each slot its OWN origin: with --slot @N.path=m/..., or, in a \
+             descriptor or in a wallet file, in what is written with the key (two \
              cosigners at different accounts is the usual case). If you do not know \
-             where these keys were derived, omit --slot @N.fingerprint= instead — a \
-             card that names no master claims nothing it cannot support, and the keys \
-             and addresses are unaffected either way."
+             where these keys were derived, omit --slot @N.fingerprint= instead, or \
+             write 00000000 for the fingerprint — a card that names no master claims \
+             nothing it cannot support, and the keys and addresses are unaffected \
+             either way."
         ),
         // UNREACHABLE FROM THIS CRATE TODAY, and the wording matters for when
         // it stops being so. md-codec's `validate_relative_timelocks` is

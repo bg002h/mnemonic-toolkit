@@ -385,9 +385,12 @@ The two override legs are tracked by FOLLOWUP
 `md-codec-sortedmulti-a-to-miniscript-rendering-gap`.
 
 `sortedmulti()` **inside a combinator** (not the sole child of `wsh`/`sh`) is
-**refused** (exit 2), here, by `import-wallet --json` and by `md encode`: Bitcoin Core
-refuses such a descriptor and no restore command can rebuild a wallet from a
-card of it. Up to v0.113.1 this command made the card with an advisory. Such a
+**refused** (exit 2), here, by `import-wallet --json`, by `build-descriptor`, by the
+`export-wallet` formats that carry the descriptor (`bitcoin-core`, `bip388`,
+`bsms`, `green`, `specter`) and by `md encode`: Bitcoin Core refuses such a
+descriptor and no restore command can rebuild a wallet from a card of it.
+`export-wallet --format descriptor` and `--format bitcoin-core-addresses` still
+serve a wallet that exists already. Up to v0.113.1 this command made the card with an advisory. Such a
 card is still read by `verify-bundle`, `word-card`, `inspect` and `md decode`.
 If the wallet holds coins, keep the full descriptor text and every seed.
 
@@ -2118,7 +2121,8 @@ change, at import (facts from Coldcard/firmware `new_edge` @ `825ab7d`):
 - **Internal key.** A ranged xpub with its origin. `--taproot-internal-key
   nums` and any bare key are refused: current Edge refuses a static internal
   key, and Edge's own NUMS form (an xpub with a random chain code) is a
-  different wallet.
+  different wallet. So is the same multisig with `--taproot-internal-key @N`:
+  other addresses, cards of its own, and cosigner `N` can spend alone.
 - **Keys.** Every key has an origin with a non-zero fingerprint (an omitted
   `.fingerprint=` is `00000000`); the origin path length equals the xpub
   depth, the last step equals its child number, a depth-1 origin
@@ -2208,7 +2212,7 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 - **`--format bitcoin-core` of a descriptor without `*`** is one address: the entry has `"active": false` and no `range`, as Core asks.
 - **`--format sparrow` refuses a taproot script path** (`tr-multi-a`, `tr-sortedmulti-a`, or a `--descriptor` `tr(...)` with a script tree; exit 2): Sparrow imports P2TR only as single-signature. Use `--format bitcoin-core` or `--format descriptor`.
 - **`--format sparrow` refuses an unsorted multisig** (`wsh-multi`, `sh-wsh-multi`, or a `--descriptor` / `--from-import-json` `wsh(multi(...))` / `sh(wsh(multi(...)))`; exit 2): Sparrow builds every multisig address from BIP-67 sorted keys, whatever the key order in the file, so it would watch other addresses. Use `--format descriptor` or `--format bitcoin-core`. Sparrow cannot watch an unsorted multisig in any form: it sorts the keys of an imported descriptor or BIP-388 policy too. `--format electrum`, `coldcard`, `coldcard-multisig` and `jade` refuse it the same way.
-- **`--wallet-name` is REQUIRED for `--format specter`.** Specter Desktop's UX requires an explicit wallet label; emitting a Specter wallet without one produces a wallet that displays as an empty string in the Specter UI (a UX regression vs. the user's likely intent). Other formats fall back to `<template-human-name>-<account>` when `--wallet-name` is omitted; Specter refuses via the SPEC §4 missing-info channel.
+- **`--wallet-name` is REQUIRED for `--format specter`.** Specter Desktop's UX requires an explicit wallet label; emitting a Specter wallet without one produces a wallet that displays as an empty string in the Specter UI (a UX regression vs. the user's likely intent). Other formats fall back to `<template-human-name>-<account>` when `--wallet-name` is omitted; Specter refuses via the SPEC §4 missing-info channel. `restore` has no `--wallet-name`, so `restore --format specter` is refused and names the way: `restore --format descriptor`, then this command with `--descriptor`.
 - **`--format specter` writes the receive chain only.** Specter Desktop reads a wallet file only when every key is at `/0/*`, and adds the change chain `/1/*` itself. So a wallet at `/<0;1>/*` is written at `/0/*` (with its own checksum), and a wallet at any other path is refused (exit 2). `devices` holds one object per key, `{"type": "other", "label": "<wallet name> key N"}`; choose the real devices in Specter. `import-wallet` reads this file back with the change chain, and says so in a `note:`.
 
 ### Worked example
@@ -2267,7 +2271,7 @@ channels that keep the seed off the argv.
 
 | Flag | Purpose |
 |---|---|
-| `--from <FROM>` | seed source `ms1=<v>` / `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; value supports `@env:VAR` and `-` (stdin). Non-seed nodes (`xpub` / `xprv` / `wif` / …) are refused as an invalid input, exit 2 (`--from xpub is not a seed source for restore`; restore needs a master secret). `verify-bundle --from` on a keyless multisig template refuses them the same way. REQUIRED for single-sig restore **and for multisig-template completion** (the OWN seed); OPTIONAL in keyed-multisig (`--md1`) mode, where it cross-checks the own cosigner position (inferred by matching the derived key against the md1's slots) and that slot's engraved master fingerprint (a different engraved fingerprint refuses, exit 1, unless `--allow-mismatch`). See [Multisig template completion](#multisig-template-completion) |
+| `--from <FROM>` | seed source `ms1=<v>` / `phrase=<v>` / `entropy=<hex>` / `seedqr=<digits>`; value supports `@env:VAR` and `-` (stdin). Non-seed nodes (`xpub` / `xprv` / `wif` / …) are refused as an invalid input, exit 2 (`--from xpub is not a seed source for restore`; restore needs a master secret). `verify-bundle --from` on a keyless multisig template refuses them the same way. REQUIRED for single-sig restore **and for multisig-template completion** (the OWN seed); OPTIONAL in keyed-multisig (`--md1`) mode, where it cross-checks the own cosigner position (inferred by matching the derived key against the md1's slots) and that slot's engraved master fingerprint (a different engraved fingerprint refuses, exit 1, unless `--allow-mismatch`; `00000000` states none and is not compared). See [Multisig template completion](#multisig-template-completion) |
 | `--md1 <MD1>` | (v0.44.0; multisig mode) the shared wallet-policy `md1` card chunk(s) — reconstructs the concrete watch-only multisig descriptor from the card alone. **(#28 phase 2) also accepts a keyless multisig / general TEMPLATE `md1`** (`bundle --md1-form=template`), completed via `--from` + `--account` + `--cosigner` (see [Multisig template completion](#multisig-template-completion)). Repeat for chunked cards. A single `--md1` can be the non-chunked form that `md encode` prints for a short template (for example `md1pqqgqpsqw3qj3kpgceney`); it restores exactly as the chunked card. `wsh` / `sh(wsh)`, taproot NUMS multisig (`tr-multi-a` / `tr-sortedmulti-a`), (v0.55.1) general NUMS-taproot policies in a tap tree of any depth, and (v0.55.3) non-NUMS key-path taproot (a real cosigner trunk key) for general policies + distinct-trunk multisig; the `@-in-both` shape (trunk key also a leaf key) or a `sortedmulti_a` leaf inside a multi-leaf tree is refused (exit 2). Watch-only (non-secret) |
 | `--cosigner <@N=KEY>` | (v0.44.0; multisig mode; needs `--md1`, else refused with exit 64) cross-check assertion `@N=<mk1-chunk\|xpub>` — cosigner at position `N` is this public key. Repeat the same `@N=` for each chunk of a multi-chunk `mk1`. A mismatch against the md1's slot is a hard error (exit 1) unless `--allow-mismatch`. **(#28 phase 2) for multisig-template completion** the bare form (`--cosigner <mk1>`, no `@N=`) supplies an UNASSIGNED cosigner the search places; the `@N=` form assigns it explicitly. Watch-only (non-secret) |
 | `--accept-tie-mismatch` | (multisig-template completion) go on, with a warning, when key cards name a wallet and none of them names the one that these keys make. For a wallet made after its key cards were cut; compare the first two addresses before you trust it. See [What the key cards say](#restore-wallet-tie) |
@@ -2841,6 +2845,11 @@ with stderr `error: import-wallet: cosigner <N>: supplied seed
 produces xpub <X> at path <P>; blob declares <Y>. Either the wallet was
 made with another BIP-39 passphrase than this run used (import-wallet uses
 none), or the seed is not this cosigner's. Keep the cards.`
+
+When the seed has the key but not the master fingerprint that the file states
+for it, the run is refused (exit 2) with both fingerprints: correct the one in
+the file and import it again. `00000000` states none and is taken.
+`bundle --import-json` checks a `--slot @N.phrase=` seed the same way.
 
 The `@env:<VAR>` sentinel (SPEC §3) resolves at clap-parse time via
 `std::env::var(VAR)`. Whole-value only — `--ms1 prefix@env:VAR` is
@@ -6577,7 +6586,7 @@ A versioned JSON document `{"schema_version": 1, "wrapper": "wsh", "root": <node
 | Node | miniscript | Notes |
 |---|---|---|
 | `{"pk": "<key>"}` / `{"pkh": "<key>"}` | `pk` / `pkh` | `<key>` = a concrete `[fp/path]xpub`; the engine appends the `/<0;1>/*` multipath suffix |
-| `{"multi": {"k": K, "keys": [..]}}` / `{"sortedmulti": …}` | `multi` / `sortedmulti` | `1 ≤ k ≤ n` |
+| `{"multi": {"k": K, "keys": [..]}}` / `{"sortedmulti": …}` | `multi` / `sortedmulti` | `1 ≤ k ≤ n`; `sortedmulti` only as the root: miniscript has no such fragment, and Bitcoin Core refuses it inside another node |
 | `{"older": N}` / `{"after": N}` | `older` / `after` | relative / absolute timelock |
 | `{"sha256": "<hex>"}` (+ `hash256`/`hash160`/`ripemd160`) | hashlocks | 64-hex (sha256/hash256) or 40-hex (hash160/ripemd160) |
 | `{"and_v": [A,B]}` / `{"or_d": …}` / `{"or_i": …}` / `{"or_b": …}` | binary combinators | exactly 2 children |

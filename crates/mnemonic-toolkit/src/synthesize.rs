@@ -193,6 +193,25 @@ pub fn xpub_to_65(xpub: &Xpub) -> [u8; 65] {
     out
 }
 
+/// Can two extended keys have the same parent? An md1 card holds a key without its parent's
+/// fingerprint, so a key printed from one (`restore --md1`) states 00000000 there: "not stated",
+/// and not another parent.
+pub fn same_parent(a: &Xpub, b: &Xpub) -> bool {
+    let unstated = |x: &Xpub| x.parent_fingerprint == Fingerprint::default();
+    a.parent_fingerprint == b.parent_fingerprint || unstated(a) || unstated(b)
+}
+
+/// The same extended key, whether or not both state the fingerprint of their parent.
+pub fn same_xpub(a: &Xpub, b: &Xpub) -> bool {
+    let parent_fingerprint = a.parent_fingerprint;
+    same_parent(a, b)
+        && *a
+            == Xpub {
+                parent_fingerprint,
+                ..*b
+            }
+}
+
 /// Build the descriptor actually exported for a single-signature template.
 /// The public key is already derived at the caller's resolved origin.
 fn singlesig_descriptor(

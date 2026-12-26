@@ -306,7 +306,11 @@ fn coldcard_edge_refuses_nums_internal_key() {
         "2",
         &abc(),
     ));
+    // `@N` is another wallet: who has a NUMS wallet must not take it for a way
+    // to put that one on the device.
+    let another = ["NEW wallet", "other addresses", "can spend alone"];
     assert_refused(&o, &["static", "NUMS", "--taproot-internal-key @N"]);
+    assert_refused(&o, &another);
 }
 
 #[test]

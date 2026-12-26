@@ -251,6 +251,23 @@ pub(crate) fn emit_payload(
         });
     }
 
+    // The formats that carry the descriptor to another program: `bundle` refuses
+    // such a wallet too. `descriptor` and `bitcoin-core-addresses` stay open for
+    // who already has one.
+    if matches!(
+        format,
+        CliExportFormat::BitcoinCore
+            | CliExportFormat::Bip388
+            | CliExportFormat::Bsms
+            | CliExportFormat::Green
+            | CliExportFormat::Specter
+    ) && crate::wallet_export::has_nested_sortedmulti(&inputs.canonical_descriptor)
+    {
+        return Err(ToolkitError::BadInput(format!(
+            "--format {format_name}: sortedmulti() is valid only as the whole of sh() or wsh(), and sortedmulti_a() only as a whole tap leaf: miniscript (BIP-379) has no such fragment, and here it is inside another one. Bitcoin Core refuses such a descriptor, so no file was made. For a new wallet, write multi() or multi_a() with the keys in a fixed order: that is a different wallet with different addresses. If this wallet already holds coins, keep the full descriptor text (--format descriptor) and every seed; --format bitcoin-core-addresses lets Bitcoin Core watch it."
+        )));
+    }
+
     match format {
         CliExportFormat::BitcoinCore => BitcoinCoreEmitter::emit(inputs),
         CliExportFormat::BitcoinCoreAddresses => BitcoinCoreAddressesEmitter::emit(inputs),
@@ -1120,9 +1137,14 @@ fn run_from_import_json<W: Write, E: Write>(
     // Validate the user-supplied BIP-380 checksum up-front; failure is
     // `BadInput` (Phase 5 R0 I1 fold) rather than silently passing through
     // to a downstream miniscript parse error. The body-only string drives
-    // the miniscript parse for script-type derivation just below.
-    let canonical_descriptor_body =
-        descriptor_body_no_csum(descriptor_with_csum, "--from-import-json")?.to_string();
+    // the miniscript parse for script-type derivation just below. The
+    // descriptor is the imported file's own, so a `/**` can stand in it (every
+    // BSMS file of Sparrow, Nunchuk and Coldcard); read it as `--descriptor`
+    // does.
+    let canonical_descriptor_body = crate::parse_descriptor::expand_literal_double_star(
+        descriptor_body_no_csum(descriptor_with_csum, "--from-import-json")?,
+    )
+    .into_owned();
 
     // Decode mk1 → ResolvedSlots per §3.6.1. v0.27.1 Phase 2 I5 fold:
     // stderr carries the origin_fingerprint substitution NOTICE if any

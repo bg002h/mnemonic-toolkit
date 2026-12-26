@@ -591,9 +591,9 @@ pub(super) fn parse_text(
                      determine master fingerprint — the cosigner xpub is at depth {depth} \
                      (an account xpub), so its own fingerprint is NOT the master fingerprint \
                      a BIP-380 key-origin requires, and the master fingerprint is unrecoverable \
-                     from an account xpub. Re-export with the device's XFP (a top-level `XFP:` \
-                     header or a per-cosigner `<XFP>: <xpub>` line carrying the master \
-                     fingerprint)."
+                     from an account xpub. Write one `<XFP>: <xpub>` line for each cosigner, with \
+                     the master fingerprint that this cosigner's own device shows. (A top-level \
+                     `XFP:` line stands for every key without one: only for keys of one device.)"
                 )));
             }
             // Row 5: no supplied XFP + no computed (xpub malformed) → hard error.

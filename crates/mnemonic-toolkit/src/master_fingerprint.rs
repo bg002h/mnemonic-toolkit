@@ -25,7 +25,8 @@ pub(crate) fn of_master_key(key: &Xpub) -> Result<Fingerprint, ToolkitError> {
         return Ok(own);
     }
     // At depth 1 the parent that BIP-32 records in the key is the master.
-    let find = if key.depth == 1 {
+    // 00000000 there is "not stated".
+    let find = if key.depth == 1 && key.parent_fingerprint != Fingerprint::default() {
         format!(
             "The master fingerprint is {}: at depth 1 the key records it as its parent's.",
             key.parent_fingerprint

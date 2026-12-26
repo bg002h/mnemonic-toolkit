@@ -5449,7 +5449,20 @@ fn build_import_payload(
     // --scheme …") instead of the old restore-specific "requires a multisig
     // wallet" string — exit 1 (BadInput) either way (the upfront single-sig
     // gate at the top of `run` already rejects multisig `--scheme`).
-    emit_restore_payload(stderr, &inputs, format)
+    //
+    // The advice of `--format specter` is `--wallet-name`, which restore does
+    // not take.
+    emit_restore_payload(stderr, &inputs, format).map_err(|e| match e {
+        ToolkitError::ExportWalletMissingFields { .. } if format == CliExportFormat::Specter => {
+            bad(
+                "--format specter requires the following missing fields: wallet_name. Restore \
+                 cannot supply one. Use --format descriptor, and give what it prints to: \
+                 mnemonic export-wallet --format specter --wallet-name <name> --descriptor \
+                 <descriptor>",
+            )
+        }
+        other => other,
+    })
 }
 
 /// §3 outcome for a `Tag::Tr` wallet-policy md1: which reconstruction arm,
@@ -6995,7 +7008,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             )?;
             if crate::synthesize::xpub_to_65(&acct.account_xpub) == c.key65 {
                 // scratch fix #42: the engraved fingerprint must match too.
-                if acct.master_fingerprint != c.fingerprint {
+                // 00000000 states none (`card_fingerprints`).
+                if !fingerprint_fits(Some(acct.master_fingerprint), c.fingerprint) {
                     mismatch = Some((
                         "cosigner-fingerprint",
                         format!(
@@ -7048,7 +7062,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 [(ci, found, master_fp)] => {
                     let ci = *ci;
                     let c_idx = cosigners[ci].idx;
-                    if *master_fp != cosigners[ci].fingerprint {
+                    if !fingerprint_fits(Some(*master_fp), cosigners[ci].fingerprint) {
                         mismatch = Some((
                             "cosigner-fingerprint",
                             format!("seed master fp {}", master_fp.to_string().to_lowercase()),

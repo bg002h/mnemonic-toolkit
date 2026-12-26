@@ -759,9 +759,11 @@ own fingerprint is **not** the master and from which the master is
   `fingerprint()` (it IS the master fingerprint at depth 0), silently.
 
 - **No supplied XFP, depth>0 account xpub** → **REFUSE** (exit 2): the
-  master fingerprint is unrecoverable from an account xpub. Re-export
-  with the device's XFP — a top-level `XFP:` header or a per-cosigner
-  `<XFP>: <xpub>` line carrying the master fingerprint. (Real Coldcard
+  master fingerprint is unrecoverable from an account xpub. Write one
+  `<XFP>: <xpub>` line for each cosigner, with the master fingerprint
+  that this cosigner's own device shows. A top-level `XFP:` line stands
+  for every key without one, so it fits only keys of one device; for
+  two devices it gives one key the fingerprint of the other. (Real Coldcard
   / Jade firmware always stamps the `XFP:`; this refusal guards against
   silently engraving a wrong master fingerprint into a steel backup.)
 
