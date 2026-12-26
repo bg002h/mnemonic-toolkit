@@ -98,6 +98,14 @@ class ConstantNames(unittest.TestCase):
         self.assertEqual(names(data), ["--b"])
 
 
+    def test_constant_declared_after_a_quote_char_literal(self):
+        data = extract_with(
+            "FlagSchema { name: LATE, kind: FlagKind::Boolean },",
+            extra='const Q: char = \'"\';\nconst LATE: &str = "--late";\n',
+        )
+        self.assertEqual(names(data), ["--late"])
+
+
 class NothingIsDroppedInSilence(unittest.TestCase):
     def assert_stops(self, word: str, *args, **kwargs):
         with self.assertRaises(SystemExit) as caught:

@@ -542,7 +542,8 @@ exit line then says that a tie was not compared.
 
 The output panel renders the SPEC §5.4 check schema, 11 rows here, on
 stdout (one line per named check, format `<name>: ok|fail [detail]`,
-plus a final `result: ok|mismatch` line):
+or `<name>: not checked: <why>` for a tie that was not compared, plus a
+final `result: ok|mismatch` line):
 
 ```{.text include="43-verify-bundle-singlesig.out"}
 ms1_decode: ok decoded successfully

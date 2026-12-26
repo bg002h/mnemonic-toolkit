@@ -126,6 +126,11 @@ OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied
 `cmd/verify.rs:128-137`; the trailing parenthetical is literal
 even when no content-match flags were supplied.)
 
+This run compared no wallet: none was given. The exit line therefore
+reads `exit: 0 — done, but the wallet tie of a key card was not
+compared: read why below`. Give `--tie` or the policy card to have it
+compared.
+
 ## Worked example — content-match all fields
 
 1. **mk** tab; **Verify** subcommand.

@@ -141,9 +141,14 @@ BIP-39 words (121 bits) from the system's random source. **Requires**
 preimage, and `--replace` is greyed out. The phrase is shown once, on the
 card in the error output, which the pane masks until you reveal it: **write
 it down before you go on**. The words have no checksum, so a wrong word gives
-a different digest and no error; check your copy by running the form again
-with the words in [`--hashlock-phrase`](#ms-hashlock-hashlock-phrase) and
-compare the digest.
+a different digest and no error.
+
+To check your copy, first note the `hash:` line of this run: a new run
+clears it. Then clear the `--random-phrase` box, **empty `--out`**, type the words
+into [`--hashlock-phrase`](#ms-hashlock-hashlock-phrase), leave `--method`
+and `--kind` as they were, run, and compare the digest. With `--out` still
+filled the window asks to replace FILE: answer **Go back**, for a wrong word
+would write another preimage over the right one.
 
 ## `--method` {#ms-hashlock-method}
 

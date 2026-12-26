@@ -144,6 +144,9 @@ def _mask(src: str) -> str:
         text = m.group(0)
         if text.startswith("/"):
             return re.sub(r"[^\n]", " ", text)
+        if text.startswith("'"):
+            # `'"'` holds a quote: the rule below would lengthen it.
+            return "'" + " " * (len(text) - 2) + "'"
         head = text.index('"') + 1 if '"' in text else 1
         tail = len(text) - (text.rindex('"') if '"' in text else len(text) - 1)
         return text[:head] + re.sub(r"[^\n]", " ", text[head:-tail]) + text[-tail:]
