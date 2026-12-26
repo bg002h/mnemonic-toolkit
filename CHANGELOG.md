@@ -8,6 +8,137 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
+  a public key, that stands in a name, a label or another free text of a wallet file.
+- **Fix (funds): a wallet that nobody can ever spend is refused (exit 8)** by `export-wallet` and `restore --md1`.
+  `bundle` and `import-wallet` warn of it.
+- **Fix: a wallet that goes from a Bitcoin Core file back to Bitcoin Core keeps `active`, `internal` and `range`.**
+  Before, a retired descriptor came back as an active one, and a wide range as `0,999`. The other formats cannot hold
+  them, and a note says so. `export-wallet --range` therefore has no fixed default any more: it is the range of the
+  Bitcoin Core file behind `--from-import-json`, otherwise `0,999` as before.
+- **A `sh()` around a miniscript gets no cards and no wallet file but its descriptor (exit 2)**: Bitcoin Core takes a
+  miniscript only inside `wsh()` or `tr()`. `import-wallet` warns.
+- **`import-wallet` refuses a Coldcard file whose stated first address is not the one its key gives (exit 2).** Before,
+  it said so and read the file.
+- **New warnings**: cards that state master fingerprint 00000000; a taproot internal key that can spend alone, now in
+  `bundle`, `export-wallet` and `import-wallet` too; two different keys with one origin; a multisig scheme written at the
+  BIP-87 path because `--multisig-path-family` was left out. A `bip86` md1 card says how its addresses are shown.
+- **`--slot @N.master_xpub=` is checked**: a key that is no master key, or that contradicts `--slot @N.fingerprint=`, is
+  refused (exit 2). Without `@N.fingerprint=` it gives the fingerprint. An origin `[fingerprint]` before a master key of
+  another fingerprint is refused too.
+- **slip39: new shares have the extendable bit, as SLIP-0039 asks.** combine reads old and new shares, and older versions
+  read the new ones. The warnings now also stand for entropy, and split prints a line to write beside every share.
+- **Fix (funds): `export-wallet` with a multisig `--scheme` and more than one key needs `--threshold`, in every format**
+  (exit 2, nothing is written). Before, every format but `sparrow` and `green` chose the highest K without a word:
+  three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
+  your wallet.** `bundle` refuses the same input in the same words.
+- **Fix (funds): `import-wallet` refuses a BSMS record whose first address is not that of its descriptor** (exit 2, both
+  addresses are named). Before, it was a warning and exit 0. Also new: with path restrictions the first address is that
+  of the first restriction, as BIP-129 says, and an address in capitals is accepted.
+- `import-wallet --bsms-round1 --json` has `key_in_wallet` for each record: `true` or `false` with `--blob`, else `null`.
+- **`export-wallet --taproot-internal-key @N` says on stderr that key @N alone can spend, whatever the threshold.** The
+  wallet and the exit code are unchanged; `nums` prints nothing. **If you made such a wallet to need K signatures
+  always, make it again with `nums` and move the coins.**
+- The GUI manual says what each card is worth: a passphrase stands on no card, and an `mk1` or `md1` alone shows the
+  addresses. It no longer advises to translate a phrase for a SeedQR: that opens another wallet.
+- **Fix (funds): `export-wallet` refuses slots that do not say one wallet** (exit 2), as `bundle` does: a second key under
+  a single-sig `--scheme`, a gap in the slot numbers, a value typed twice for one slot. Before, the second key was
+  dropped, or the numbers closed up, without a word.
+- **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about, with the history purge
+  block, wherever the secret sits in it**: two strings in one argument, a phrase or a label before a string, or a
+  quoted or unquoted phrase. An `ms1` string with up to four wrong characters is warned about too. The printed
+  pattern reaches a command typed with several blanks or with quotes. An argument with a line break also gets a sentence on the lines the `sed` recipes cannot reach. The warning and the refusal say that every user of the machine can read a running command's arguments; an earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`, and that was wrong. Exit
+  codes, stdout and refusals are unchanged.
+- **Fix (funds): `build-descriptor` counts one public key written with two origins as one signer** and refuses it
+  (`repeated_keys`, exit 2; `--allow repeated-keys` goes on). Before, a "2-of-2" of one key was built without a word.
+- **Fix (funds): `build-descriptor` refuses `sortedmulti` inside another fragment** (exit 2). Bitcoin Core cannot open
+  such a wallet and no card can be made of it; `multi` is the way.
+- **Fix (secret, funds): control characters in a wallet file no longer reach the terminal.** `import-wallet`,
+  `bundle --import-json` and `export-wallet --from-import-json` print them escaped (`\u{1b}`, `\r`), so a file cannot
+  hide or rewrite a warning. It showed in the first-address lines of a BSMS record, in the checksum error of a
+  descriptor and in the round-trip diff. `--json` output is unchanged.
+- The text report of `import-wallet --bsms-round1` has the free text of the signer last:
+  `record[i]: signer_pubkey=… token_hex=… verified=… description="…"`. Quote marks and backslashes in it are escaped,
+  so a description cannot pass for the verdict.
+- **Fix (funds): `export-wallet` refuses a key path that lost its hardening marks** (exit 2, nothing is written), such as
+  `m/84/0/0`, as `bundle` and `convert` do. A shell takes a `'` away when the path is not in quotes, and the exported
+  wallet then named an account that no signer has. New flag `--path-exact` takes the path as it stands.
+- `seed-xor split`, `seedqr encode`, `ms-shares split`, `slip39 split` and `derive-child` take a seed as `phrase=`,
+  `entropy=`, `ms1=` or `seedqr=`, each also from stdin (`=-`) or a variable (`=@env:VAR`). An `ms1` card in another
+  language keeps it. `final-word --from`, `seedqr decode`, `nostr --secret` and `silent-payment --secret` read
+  `@env:VAR` too; before, they took the text `@env:VAR` for the secret.
+- `bundle --descriptor` takes a `--slot @N.seedqr=`, and `--slot @N.path=` beside `@N.entropy=`.
+- `restore` without `--md1` takes an `--account` that agrees with the account in `--origin`; another one is refused.
+- `seed-xor split` and `combine` say on stderr that the shares do not contain a BIP-39 passphrase.
+- **Fix: `bundle --md1-form template` prints a restore recipe only for a card that `restore` takes.** For a taproot
+  shape that it cannot rebuild, the recipe ended with exit 2. The advisory that says so is unchanged.
+- **Fix: `restore` and `verify-bundle` no longer say "WITHOUT verifying" of keys placed with `--cosigner @N=` when the
+  wallet was compared with `--expect-wallet-id`.** They say whether the whole id was given or only its first bytes.
+- **Fix (funds): an Electrum passphrase with a capital sigma (Σ) at the end of a word gives Electrum's own wallet.**
+  Before, it gave another one, without a word. **If you used such a passphrase here, compare the first address with
+  Electrum.**
+- **Fix (funds): right cards and the right seed are no longer called wrong after `restore --md1`.** The keys that it
+  prints state no parent fingerprint (00000000). `verify-bundle`, `import-wallet` and `bundle --import-json` took that
+  for another key. Key and chain code must still be equal.
+- **Fix (funds): `restore --md1 --from` takes the right seed for cards that state no master fingerprint** (00000000), as
+  cards made from bare keys do. Before, it said MISMATCH.
+- **Fix (funds): `import-wallet` and `bundle --import-json` refuse a wallet file whose master fingerprint is not that of
+  the seed given for the same key** (exit 2). Before, the wrong one was engraved, and `restore` then refused the seed.
+- **Fix (funds): `export-wallet` refuses a nested `sortedmulti()` or `sortedmulti_a()`** in the formats that Bitcoin Core
+  would have to read (exit 2). `--format descriptor` and `bitcoin-core-addresses` still serve a wallet that exists.
+- **Fix: `export-wallet --from-import-json` takes a descriptor with `/**`**, as every BSMS file of Sparrow, Nunchuk and
+  Coldcard has it. Before, every format failed.
+- **Fix: four texts named a way out that fails, or that leads to another wallet**: one `XFP:` line for the keys of
+  several devices, `--slot @N.path=` on `import-wallet`, `--wallet-name` on `restore`, and `--taproot-internal-key @N` for
+  Coldcard Edge, which makes a new wallet with other addresses.
+- `xpub-search address-of-seed` prints only `bundle` commands that run: none for a `sortedmulti()` inside another
+  fragment (`bundle_command_unavailable: "sortedmulti_nested"`), and with `--allow-coin-type-mismatch` where the path
+  has the other network's coin type.
+- **`bundle` after a passphrase typed at the prompt says to run `mnemonic verify-bundle` now, and with which options.**
+  The prompt asks once, and a slip in it makes cards of another wallet.
+- **Fix (secret): `--json-out` and `repair --out` do not follow a symbolic link** (exit 32). Before, the file behind the
+  link was replaced by one that holds the secret.
+- **Fix: `--json-out /dev/stdout` with a closed stdout fails** (exit 32). Before, the output was lost with exit 0.
+- **Fix (funds): an option that a run does not read is refused or named.** `restore` refuses `--passphrase` without
+  `--from`, and the options of a card search without `--md1`; `derive-child` refuses `--dice-sides` with another
+  application, `addresses` refuses `--language` with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
+  `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
+- **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: it holds
+  nobody back.
+- **`import-wallet` reads two more files that `export-wallet` writes**: the `importdescriptors` array of
+  `--format bitcoin-core`, and the multisig text of `--format jade`. A taproot wallet with script leaves is still not
+  read from a Bitcoin Core file: use `--format descriptor` for it.
+- **Fix: a public key whose text holds `uprv`, `xprv` or the like by chance is no longer refused as a private key** by
+  `import-wallet` and `xpub-search address-of-seed`. A private key is refused as before.
+- The refusal of an account of 536870912 or more by an `md1` card says so.
+- `restore --md1 -` reads the card from stdin.
+- `inspect` and `repair` read an `ms1` from stdin in every written form: in groups, with hyphens, on several lines.
+  `silent-payment --secret` takes a grouped `ms1` too.
+- **The `repair` report says how its positions count, and where the first one is on a plate in groups of five.** The
+  refusal of a character outside ASCII names its place in the same way.
+- `export-wallet` refuses `--threshold` and `--multisig-path-family` with a single-key `--scheme` (exit 64), as `bundle`
+  does.
+- `gui-schema` marks the positional arguments that take a card or a phrase with `"secret": true`, and says that
+  `derive-child --dice-sides` belongs to `--application dice`.
+- `restore --allow-mismatch` names a passphrase only when one was given.
+- `verify-nonce --json` has a `schema_version`.
+- **Manual (secret): the recipes keep a secret out of the shell's history and off the disk.** A file with an `ms1` card,
+  shares or passphrases goes into a new private directory in memory, and the recipe says when to delete it; a real
+  phrase or passphrase is typed at a prompt, not into an `export` line. No recipe uses a fixed name in `/tmp` for one.
+- The help of `--passphrase`, `--phrase`, `--from` and the password options says that a value written out there is
+  refused; it said that a warning is printed.
+- **Fix (funds): `import-wallet --blob` with `--bsms-round1` compares each record's key with the keys of the wallet
+  file** (BIP-129, Round 2, Signer). A record whose key is not in the file gets a `warning:` and exit 4; with
+  `--bsms-verify-strict` it is refused (exit 1). Before, a well signed record of any signer passed at exit 0, so a wallet
+  file with an exchanged key looked checked.
+- **Two refusals print a command that runs.** `convert` of an Electrum seed to an address names
+  `mnemonic addresses --from electrum-phrase=-`. An `md1` card given as `--descriptor` names `mnemonic restore` with every
+  string of the card after its own `--md1`, and `mnemonic xpub-search account-of-descriptor` with the seed it needs.
+- Manual corrections. **One `ms1` plate opens a single-sig wallet: chapter 31 said that a thief needs more.** An `md1`
+  card as `bundle` makes it holds all public keys: whoever has it sees every address and amount. The same entropy in two
+  wordlists gives two wallets. The commands in chapters 36, 37, 41 and 51 that failed as printed now run. Chapter 39
+  states what each export format takes.
+
 ## mnemonic-toolkit [0.116.0] — 2026-12-26
 
 - **Fix (funds): the wallet-id and the recipe that `bundle --md1-form template` prints are those of the wallet that was

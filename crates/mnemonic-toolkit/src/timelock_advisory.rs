@@ -99,6 +99,184 @@ pub fn clock_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// Say once for each `after(n)` of a wallet that is about to be made that it is
+/// past already ([`absolute_locktime_is_past`]). A height is judged on mainnet
+/// only: the floor is a height of that chain.
+fn warn_past<E: Write>(after: BTreeSet<u32>, mainnet: bool, stderr: &mut E) {
+    let now = clock_now();
+    for n in after {
+        let is_height = n < 500_000_000;
+        if (is_height && !mainnet) || !absolute_locktime_is_past(n, now) {
+            continue;
+        }
+        let kind = if is_height {
+            "block height"
+        } else {
+            "Unix time"
+        };
+        let _ = writeln!(
+            stderr,
+            "warning: after({n}) is already past, by this computer's clock: it holds nobody back. \
+             Where a spend path has no other wait, its keys can spend from the first coin on. If \
+             it should wait, use a {kind} that is still ahead."
+        );
+    }
+}
+
+/// [`warn_past`] for a policy as an md1 tree.
+pub fn warn_past_dates_tree<E: Write>(d: &md_codec::Descriptor, mainnet: bool, stderr: &mut E) {
+    fn walk(node: &Node, out: &mut BTreeSet<u32>) {
+        match &node.body {
+            Body::Timelock(n) if node.tag == Tag::After => {
+                out.insert(*n);
+            }
+            Body::Children(c) | Body::Variable { children: c, .. } => {
+                c.iter().for_each(|c| walk(c, out));
+            }
+            Body::Tr { tree: Some(t), .. } => walk(t, out),
+            _ => {}
+        }
+    }
+    let mut after = BTreeSet::new();
+    walk(&d.tree, &mut after);
+    warn_past(after, mainnet, stderr);
+}
+
+/// [`warn_past`] for a parsed descriptor.
+pub fn warn_past_dates_descriptor<Pk: MiniscriptKey, E: Write>(
+    d: &Descriptor<Pk>,
+    mainnet: bool,
+    stderr: &mut E,
+) {
+    fn walk<Pk: MiniscriptKey, C: ScriptContext>(ms: &Miniscript<Pk, C>, out: &mut BTreeSet<u32>) {
+        out.extend(ms.iter().filter_map(|node| match &node.node {
+            Terminal::After(lock) => Some(lock.to_consensus_u32()),
+            _ => None,
+        }));
+    }
+    let mut after = BTreeSet::new();
+    match d {
+        Descriptor::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
+        Descriptor::Sh(sh) => match sh.as_inner() {
+            ShInner::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
+            ShInner::Ms(ms) => walk(ms, &mut after),
+            ShInner::Wpkh(_) => {}
+        },
+        Descriptor::Tr(tr) => tr
+            .leaves()
+            .for_each(|leaf| walk(leaf.miniscript(), &mut after)),
+        _ => {}
+    }
+    warn_past(after, mainnet, stderr);
+}
+
+/// The words of the SeedHammer and of `md`.
+pub const NOBODY: &str = "NOBODY can ever spend from this wallet: every path in it asks for \
+                          something that can never be met. Coins paid to it are lost";
+
+/// The clocks that one input can have been held to, one bit for each of the nine
+/// pairs `3 * relative + absolute`, where 0 is no lock, 1 blocks and 2 time.
+/// An input has one sequence and a transaction one lock time (BIP 68, BIP 65),
+/// so each of the two counts in blocks or in time, never in both. The same as
+/// `md`'s `keyless_advisory`.
+type Clocks = u16;
+const NO_LOCK: Clocks = 1;
+
+/// Both `a` and `b` met by one input.
+fn together(a: Clocks, b: Clocks) -> Clocks {
+    let one = |x: u16, y: u16| (x == 0 || y == 0 || x == y).then_some(x.max(y));
+    let mut out = 0;
+    for x in (0..9).filter(|x| a & (1 << x) != 0) {
+        for y in (0..9).filter(|y| b & (1 << y) != 0) {
+            if let (Some(relative), Some(absolute)) = (one(x / 3, y / 3), one(x % 3, y % 3)) {
+                out |= 1 << (3 * relative + absolute);
+            }
+        }
+    }
+    out
+}
+
+/// The clocks of every way to satisfy `ms` with all keys and preimages at hand.
+/// 0: there is no way.
+fn clocks<Pk: MiniscriptKey, C: ScriptContext>(ms: &Miniscript<Pk, C>) -> Clocks {
+    match &ms.node {
+        Terminal::False => 0,
+        Terminal::True
+        | Terminal::Sha256(_)
+        | Terminal::Hash256(_)
+        | Terminal::Ripemd160(_)
+        | Terminal::Hash160(_)
+        | Terminal::PkK(_)
+        | Terminal::PkH(_)
+        | Terminal::RawPkH(_)
+        | Terminal::Multi(_)
+        | Terminal::SortedMulti(_)
+        | Terminal::MultiA(_)
+        | Terminal::SortedMultiA(_) => NO_LOCK,
+        Terminal::After(t) if t.is_block_height() => 1 << 1,
+        Terminal::After(_) => 1 << 2,
+        Terminal::Older(t) if t.is_height_locked() => 1 << 3,
+        Terminal::Older(_) => 1 << 6,
+        Terminal::Alt(x)
+        | Terminal::Swap(x)
+        | Terminal::Check(x)
+        | Terminal::DupIf(x)
+        | Terminal::Verify(x)
+        | Terminal::NonZero(x)
+        | Terminal::ZeroNotEqual(x) => clocks(x),
+        Terminal::AndV(a, b) | Terminal::AndB(a, b) => together(clocks(a), clocks(b)),
+        Terminal::AndOr(a, b, c) => together(clocks(a), clocks(b)) | clocks(c),
+        Terminal::OrB(a, b) | Terminal::OrC(a, b) | Terminal::OrD(a, b) | Terminal::OrI(a, b) => {
+            clocks(a) | clocks(b)
+        }
+        Terminal::Thresh(t) => {
+            // `met[j]`: the clocks of the ways to meet j of the parts so far.
+            let mut met = vec![0; t.k() + 1];
+            met[0] = NO_LOCK;
+            for part in t.iter() {
+                let part = clocks(part);
+                for j in (1..met.len()).rev() {
+                    met[j] |= together(met[j - 1], part);
+                }
+            }
+            met[t.k()]
+        }
+    }
+}
+
+/// The internal key that nobody holds (BIP-341), bare or inside an extended key.
+pub fn nobody_holds(key: &str) -> bool {
+    use miniscript::descriptor::DescriptorPublicKey;
+    use std::str::FromStr;
+    let xpub = match DescriptorPublicKey::from_str(key) {
+        Ok(DescriptorPublicKey::XPub(k)) => k.xkey,
+        Ok(DescriptorPublicKey::MultiXPub(k)) => k.xkey,
+        _ => return key.ends_with(crate::cost::NUMS_XONLY_HEX),
+    };
+    let point = xpub.public_key.x_only_public_key().0;
+    point.to_string() == crate::cost::NUMS_XONLY_HEX
+}
+
+/// It is certain that no one can spend from this wallet, with every key and every
+/// preimage: each path needs a wait in blocks and one in time, or a `0`.
+pub fn nobody_can_spend<Pk: MiniscriptKey>(d: &Descriptor<Pk>) -> bool {
+    match d {
+        Descriptor::Wsh(wsh) => clocks(wsh.as_inner()) == 0,
+        Descriptor::Sh(sh) => match sh.as_inner() {
+            ShInner::Wsh(wsh) => clocks(wsh.as_inner()) == 0,
+            ShInner::Ms(ms) => clocks(ms) == 0,
+            ShInner::Wpkh(_) => false,
+        },
+        Descriptor::Bare(bare) => clocks(bare.as_inner()) == 0,
+        // The key path spends, unless its key is the one that nobody holds.
+        Descriptor::Tr(tr) => {
+            nobody_holds(&tr.internal_key().to_string())
+                && tr.leaves().all(|leaf| clocks(leaf.miniscript()) == 0)
+        }
+        Descriptor::Pkh(_) | Descriptor::Wpkh(_) => false,
+    }
+}
+
 impl TimelockAdvisory {
     /// The stderr advisory line (SPEC §5). Two forms by consequence.
     pub fn message(&self) -> String {

@@ -85,8 +85,9 @@ pub(crate) enum ElectrumError {
 // `Zeroizing` (not `SecretString`) is the correct choice (rule Z-DEBUG).
 fn normalize_text_electrum(s: &str) -> Zeroizing<String> {
     let nfkd: Zeroizing<String> = Zeroizing::new(s.nfkd().collect());
-    let lowered: Zeroizing<String> =
-        Zeroizing::new(nfkd.chars().flat_map(|c| c.to_lowercase()).collect());
+    // On the whole text, as Python's `str.lower()`: a capital sigma at the end of a word
+    // becomes `ς`. `char::to_lowercase` gives `σ` there, and so another wallet.
+    let lowered: Zeroizing<String> = Zeroizing::new(nfkd.to_lowercase());
     let stripped: Zeroizing<String> = Zeroizing::new(
         lowered
             .chars()

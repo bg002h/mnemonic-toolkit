@@ -156,10 +156,10 @@ See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
 
 Optional. Writes a versioned JSON envelope to PATH in addition to
 plain master output on stdout. Schema includes `schema_version`,
-`output_shape`, `master` (the reconstructed value), and metadata
+`output_shape`, `phrase` or `entropy_hex` (the reconstructed value), and metadata
 fields.
 
-Use a new path. The CLI refuses an existing file (exit 32) and leaves it unchanged.
+An existing file is replaced, and a line on stderr says so.
 
 ## Worked example — combine 2 of 3 shares back to master
 
@@ -201,3 +201,5 @@ abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 | Inline `--share <value>` | `warning: secret material on argv (--share) — pipe via --share - to avoid /proc/$PID/cmdline exposure` (one per inline share) |
 | Inline `--passphrase <value>` | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | Reconstruction succeeded (always, unconditional) | `warning: stdout carries private key material (can spend) — encrypt it (e.g. '\| age -e ...')` followed by `note: verify the recovered wallet's expected derived address before trusting` |
+| `combine --to entropy`, given or by default | ``warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.`` |
+| `combine --to phrase` | ``warning: this phrase is right only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them, and only in the language of that phrase (`--language`; English if you gave none). Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.`` |

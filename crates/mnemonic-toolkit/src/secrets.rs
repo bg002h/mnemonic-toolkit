@@ -77,6 +77,14 @@ pub fn flag_is_secret(flag_name: &str) -> bool {
     )
 }
 
+/// Whether a positional argument of a `mnemonic` verb, by its name in the
+/// gui-schema, takes a secret: `extra_strings` (`inspect`, `repair`,
+/// `verify-bundle`) and `positional` (`xpub-search`) take an `ms1` card or a
+/// seed phrase. The others are public (`decode-address`, `word-card`).
+pub fn positional_is_secret(name: &str) -> bool {
+    matches!(name, "extra_strings" | "positional")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

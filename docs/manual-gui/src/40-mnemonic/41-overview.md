@@ -68,7 +68,7 @@ for its form-shape diagram, per-flag reference, and worked example.
   - [`mnemonic seed-xor-combine`](#mnemonic-seed-xor-combine)\index{mnemonic seed-xor-combine}
     — combine N seed-XOR shares back into the master phrase.
   - [`mnemonic slip39-split`](#mnemonic-slip39-split)\index{mnemonic slip39-split}
-    — Trezor-compatible SLIP-0039 K-of-N threshold splitter.
+    — SLIP-0039 K-of-N threshold splitter.
   - [`mnemonic slip39-combine`](#mnemonic-slip39-combine)\index{mnemonic slip39-combine}
     — combine K SLIP-39 shares back into the master secret.
   - [`mnemonic ms-shares-split`](#mnemonic-ms-shares-split)\index{mnemonic ms-shares-split}

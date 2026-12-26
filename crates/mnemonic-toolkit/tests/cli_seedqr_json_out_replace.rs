@@ -224,21 +224,18 @@ fn i3_seedqr_encode_readonly_folder_refused_file_unchanged() {
     assert_eq!(names(&sub), vec!["seed.json"]);
 }
 
-/// Guard (passes today and after): a symlink stays a link, its target gets the envelope.
+/// A symlink is refused: the link and the file behind it stay.
 #[test]
-fn i3_seedqr_encode_symlink_target_replaced_link_kept() {
+fn i3_seedqr_encode_symlink_refused_target_kept() {
     let d = tempfile::tempdir().unwrap();
     let target = d.path().join("target.json");
     let link = d.path().join("link.json");
     write_previous(&target);
     std::os::unix::fs::symlink("target.json", &link).unwrap();
     let out = encode(PLAIN, &link);
-    assert_eq!(out.code, 0, "exit; stderr: {}", out.stderr);
-    assert!(std::fs::symlink_metadata(&link)
-        .unwrap()
-        .file_type()
-        .is_symlink());
-    assert_envelope(&target, "encode");
+    assert_eq!(out.code, 32, "exit; stderr: {}", out.stderr);
+    assert!(link.is_symlink());
+    assert_eq!(std::fs::read(&target).unwrap(), PREVIOUS);
     assert_eq!(names(d.path()), vec!["link.json", "target.json"]);
 }
 

@@ -16,7 +16,7 @@ target lifetime.
 |---|---|---|---|---|
 | Per-character checksum | no | yes (BCH) | partial | yes (BCH) |
 | Engraving-friendly alphabet | no (English wordlist) | yes (32-char) | partial | yes (32-char) |
-| K-of-N share splitting | no | v0.2 (planned) | yes | yes |
+| K-of-N share splitting | no | yes (`mnemonic ms-shares`) | yes | yes |
 | Wallet-policy binding | no | yes (md1) | no | no |
 | Multisig coordination | external | yes (multi-source) | no | no |
 | Library availability | wide (every wallet) | narrow (toolkit) | medium (Trezor, others) | medium (rust-codex32) |

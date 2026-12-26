@@ -2314,6 +2314,77 @@ fn m8_multi_segment_and_hardened_suffix_refused_exit2() {
     }
 }
 
+/// BIP-383: sortedmulti() only as the sole child of wsh() or sh(). Bitcoin Core refuses it
+/// inside another fragment, and `bundle` makes no card of it, so no new wallet is built so.
+#[test]
+fn nested_sortedmulti_is_refused() {
+    let nested = format!(
+        r#"{{"schema_version":1,"wrapper":"wsh","root":{{"or_d":[{{"sortedmulti":{{"k":2,"keys":["{K1}","{K2}"]}}}},{{"and_v":[{{"wrap":{{"w":"v","sub":{{"pk":"{K3}"}}}}}},{{"older":1000}}]}}]}}}}"#
+    );
+    let out = bin()
+        .args(["build-descriptor", "--json"])
+        .write_stdin(nested.clone())
+        .assert()
+        .code(2);
+    let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert!(v["descriptor"].is_null());
+    assert_eq!(v["diagnostics"][0]["kind"], "schema_field");
+    assert_eq!(v["diagnostics"][0]["node_path"], "root.or_d[0]");
+
+    // multi() in the same place, and sortedmulti() alone, still build.
+    let sole = format!(
+        r#"{{"schema_version":1,"wrapper":"wsh","root":{{"sortedmulti":{{"k":2,"keys":["{K1}","{K2}"]}}}}}}"#
+    );
+    for spec in [nested.replace("sortedmulti", "multi"), sole] {
+        bin()
+            .args(["build-descriptor", "--format", "descriptor"])
+            .write_stdin(spec)
+            .assert()
+            .code(0);
+    }
+}
+
+/// One extended key given twice is one signer, also when the two texts differ in the origin
+/// (another fingerprint, or none): Bitcoin Core refuses the descriptor, `bundle` too.
+#[test]
+fn one_xpub_under_two_origins_is_a_repeated_key() {
+    let bare = K1.split(']').nth(1).unwrap();
+    let other = K1.replace("11111111", "99999999");
+    for second in [bare, other.as_str()] {
+        let args = [
+            "build-descriptor",
+            "--scheme",
+            "kofn-recovery",
+            "--key",
+            K1,
+            "--key",
+            second,
+            "--threshold",
+            "2",
+            "--recovery-key",
+            K4,
+            "--older",
+            "52560",
+            "--json",
+        ];
+        let out = bin().args(args).assert().code(2);
+        let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        assert!(v["descriptor"].is_null());
+        assert_eq!(v["diagnostics"][0]["kind"], "repeated_keys");
+        assert_eq!(v["diagnostics"][0]["node_path"], "root.or_d[0]");
+        assert_eq!(v["diagnostics"][0]["flag"], "--key");
+
+        // The reviewed opt-out still builds, and says that the rule fired.
+        let out = bin()
+            .args(args)
+            .args(["--allow", "repeated-keys"])
+            .assert()
+            .code(0);
+        let v: Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        assert_eq!(v["allowed_rules_fired"][0], "repeated_keys");
+    }
+}
+
 /// T5b (recursion coverage) — an extra-suffix key NESTED under a combinator
 /// (`and_v` / `thresh` / `andor`), reached via the `child_paths` recursion, is
 /// still refused (exit 2). Pins that the guard fires at arbitrary depth, not

@@ -52,10 +52,12 @@ pub struct BundleArgs {
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
-    /// BIP-39 mnemonic-extension passphrase ("25th word"). Empty
-    /// (default) is the common case. `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory.
+    /// BIP-39 mnemonic-extension passphrase ("25th word"). Empty (default) is
+    /// the common case. `-` reads it from stdin (same as
+    /// `--passphrase-stdin`); `@env:VAR` reads it from an environment
+    /// variable. Any other value is refused (exit 8) unless
+    /// `--allow-argv-secret` is given: other programs and the shell history
+    /// see the command line.
     #[arg(long)]
     pub passphrase: Option<String>,
 
@@ -1038,9 +1040,15 @@ pub(crate) fn resolve_slots(
                     let mx = bitcoin::bip32::Xpub::from_str(&mx_str).map_err(|e| {
                         ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e))
                     })?;
+                    crate::master_fingerprint::check_master_key(idx, &mx, fingerprint)?;
                     Some(mx)
                 }
                 None => None,
+            };
+            // The master key gives the number that was not typed.
+            let fingerprint = match (fp_str, &master_xpub) {
+                (None, Some(master)) => master.fingerprint(),
+                _ => fingerprint,
             };
             out.push(ResolvedSlot {
                 xpub,
@@ -1500,7 +1508,103 @@ fn emit_unified<W: Write, E: Write>(
         crate::secret_advisory::OutputClass::WatchOnly
     };
     crate::secret_advisory::emit_output_class_advisory(cls, stderr);
+    emit_no_fingerprint_warning(args, resolved, stderr);
+    emit_one_key_taproot_note(args, bundle, stderr);
+    emit_typed_once_note(args, bundle, resolved, stderr);
     Ok(())
+}
+
+/// Steel cannot be corrected: say which keys are engraved without the fingerprint of their
+/// master, and where to give it. Not when the run leaves fingerprints out on purpose.
+fn emit_no_fingerprint_warning<E: Write>(
+    args: &BundleArgs,
+    resolved: &[ResolvedSlot],
+    stderr: &mut E,
+) {
+    let without: Vec<usize> = (0..resolved.len())
+        .filter(|&i| resolved[i].fingerprint == Fingerprint::default())
+        .collect();
+    let [first, more @ ..] = without.as_slice() else {
+        return;
+    };
+    if args.privacy_preserving {
+        return;
+    }
+    let names = without.iter().map(|i| format!("@{i}")).collect::<Vec<_>>();
+    let place = if args.import_json.is_some() {
+        "in its [fingerprint/path] in the wallet file".to_string()
+    } else if args.slot.is_empty() {
+        // A descriptor or a BIP-388 policy that holds its keys.
+        "in its [fingerprint/path] in the descriptor".to_string()
+    } else {
+        format!("with `--slot @{first}.fingerprint=`")
+    };
+    let _ = writeln!(
+        stderr,
+        "warning: the cards state master fingerprint 00000000, which is none, for key{} {}. A \
+         signer that looks for its key by the fingerprint does not find it, and nothing can be \
+         added to a plate. Before you engrave, give the real one {place}: the signer that holds \
+         the key shows it as its master fingerprint or XFP.",
+        if more.is_empty() { "" } else { "s" },
+        names.join(", "),
+    );
+}
+
+/// `restore --md1` takes no keyed card of a taproot wallet with one key and no scripts; `md`
+/// reads it. The keyless card of `--md1-form template` it does take.
+fn emit_one_key_taproot_note<E: Write>(args: &BundleArgs, bundle: &Bundle, stderr: &mut E) {
+    use clap::ValueEnum;
+    use md_codec::tree::Body;
+    let cards: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let one_key = md_codec::chunk::reassemble(&cards)
+        .is_ok_and(|d| matches!(d.tree.body, Body::Tr { tree: None, .. }));
+    if one_key && !args.md1_form.is_template() {
+        let network = args.network.to_possible_value();
+        let _ = writeln!(
+            stderr,
+            "note: `mnemonic restore --md1` does not read this md1 card (taproot with one key and \
+             no script). The program `md` does, and shows the wallet's addresses: md address \
+             --network {} {}",
+            network.as_ref().map_or("mainnet", |n| n.get_name()),
+            cards.join(" ")
+        );
+    }
+}
+
+/// After a passphrase typed at a prompt, which asked for it once: how to have it asked for
+/// again. A slip makes good-looking cards of another wallet. Not after `--import-json`,
+/// which holds the passphrase against the keys of the file and refuses another one.
+fn emit_typed_once_note<E: Write>(
+    args: &BundleArgs,
+    bundle: &Bundle,
+    resolved: &[ResolvedSlot],
+    stderr: &mut E,
+) {
+    if !crate::passphrase_input::typed_at_a_prompt()
+        || args.import_json.is_some()
+        || !bundle.any_secret_bearing()
+    {
+        return;
+    }
+    let md1: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
+    let restorable =
+        || md_codec::chunk::reassemble(&md1).is_ok_and(|d| unrestorable_template(&d).is_empty());
+    let how = if !args.md1_form.is_template() || resolved.len() == 1 {
+        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's options \
+         that describe the wallet (--network, --scheme or --descriptor, --threshold, \
+         --multisig-path-family, --account, --language, --slot), --passphrase -, and the cards \
+         with --ms1, --mk1 and --md1."
+    } else if restorable() {
+        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's --network \
+         and --account, one of the seeds with --from, --passphrase -, the wallet-id above with --expect-wallet-id, every \
+         other key's mk1 card with --cosigner, and the cards with --mk1 and --md1."
+    } else {
+        "Run this command again, type it again, and compare the two wallet-ids: they must be equal."
+    };
+    let _ = writeln!(
+        stderr,
+        "note: you typed the passphrase once. With a slip in it these cards open another wallet. {how}"
+    );
 }
 
 /// Print the advisories for a shape `restore --md1` cannot rebuild from the
@@ -1512,14 +1616,26 @@ fn emit_unrestorable_shapes<E: Write>(
     stderr: &mut E,
 ) {
     use crate::unrestorable_advisory::{
-        emit_advisories, emit_template_search_advisory, unrestorable_advisories, UnrestorableShape,
+        emit_advisories, emit_template_search_advisory, unrestorable_advisories,
     };
-    let mut found = unrestorable_advisories(descriptor);
-    if args.md1_form.is_template() {
-        found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+    let found = if args.md1_form.is_template() {
         emit_template_search_advisory(descriptor, stderr);
-    }
+        unrestorable_template(descriptor)
+    } else {
+        unrestorable_advisories(descriptor)
+    };
     emit_advisories(&found, stderr);
+}
+
+/// Why `restore --md1` refuses a template card of this shape; empty where it
+/// takes the card.
+fn unrestorable_template(
+    descriptor: &md_codec::Descriptor,
+) -> Vec<crate::unrestorable_advisory::UnrestorableAdvisory> {
+    use crate::unrestorable_advisory::{unrestorable_advisories, UnrestorableShape};
+    let mut found = unrestorable_advisories(descriptor);
+    found.retain(|a| a.shape != UnrestorableShape::SortedMultiAInTapTree);
+    found
 }
 
 /// The note for a keyless wallet card that states no key path (Brian
@@ -1572,6 +1688,23 @@ pub(crate) fn check_stated_fingerprint(
         )));
     }
     Ok(())
+}
+
+/// The same for a seed given with an imported wallet file. The key has matched,
+/// so seed and passphrase are right and the fingerprint in the file is not; it
+/// would be engraved, and `restore --md1` would then refuse this very seed.
+/// 00000000 states none.
+pub(crate) fn check_imported_fingerprint(
+    idx: usize,
+    stated: Fingerprint,
+    derived: Fingerprint,
+) -> Result<(), ToolkitError> {
+    if stated == Fingerprint::default() || stated == derived {
+        return Ok(());
+    }
+    Err(ToolkitError::DescriptorParse(format!(
+        "the wallet file states master fingerprint {stated} for cosigner {idx}, but the seed given for it, which has this very key, has {derived}. Correct the fingerprint in the file (and leave off a #checksum after the descriptor), then import the file again."
+    )))
 }
 
 /// #28 phase 1 (D7) — print the per-wallet `WalletPolicyId` for a keyless
@@ -1648,6 +1781,11 @@ fn emit_template_wallet_id_advisory<E: Write>(
     // for sortedmulti* (order-independent) and skipped for single-sig (N=1).
     if template_desc.n >= 2 {
         emit_template_order_warning(&template_desc, stderr);
+    }
+
+    // No recipe for a card that `restore` refuses: the advisory above says so.
+    if !unrestorable_template(&template_desc).is_empty() {
+        return;
     }
 
     // The recipe names the origin the id was computed over, so the printed
@@ -2051,7 +2189,7 @@ fn descriptor_mode_materializes(
     subkeys: &std::collections::BTreeSet<crate::slot_input::SlotSubkey>,
 ) -> bool {
     use crate::slot_input::SlotSubkey as K;
-    [K::Phrase, K::Xpub, K::Entropy, K::Ms1]
+    [K::Phrase, K::Seedqr, K::Xpub, K::Entropy, K::Ms1]
         .iter()
         .any(|k| subkeys.contains(k))
 }
@@ -2155,8 +2293,9 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             let has_phrase = subkeys.contains(&crate::slot_input::SlotSubkey::Phrase);
             let has_seedqr = subkeys.contains(&crate::slot_input::SlotSubkey::Seedqr);
             let has_ms1 = subkeys.contains(&crate::slot_input::SlotSubkey::Ms1);
+            let has_entropy = subkeys.contains(&crate::slot_input::SlotSubkey::Entropy);
             let has_path = subkeys.contains(&crate::slot_input::SlotSubkey::Path);
-            if (has_phrase || has_seedqr || has_ms1) && has_path {
+            if (has_phrase || has_seedqr || has_ms1 || has_entropy) && has_path {
                 return Err(ToolkitError::SlotInputViolation {
                     kind: "conflict",
                     message: format!(
@@ -2323,17 +2462,36 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             DerivationPath,
             Option<Vec<u8>>,
             Option<bip39::Language>,
-        ) = if subkeys.contains(&crate::slot_input::SlotSubkey::Phrase) {
+        ) = if subkeys.contains(&crate::slot_input::SlotSubkey::Phrase)
+            || subkeys.contains(&crate::slot_input::SlotSubkey::Seedqr)
+        {
             // SAFETY: third-party-blocked — `bip39::Mnemonic` +
             // `bitcoin::bip32::Xpriv` have no Drop+Zeroize. FOLLOWUPS:
             // `rust-bip39-mnemonic-zeroize-upstream`,
             // `rust-bitcoin-xpriv-zeroize-upstream`. The passphrase clone,
             // entropy Vec, and seed buffer are all `Zeroizing`-wrapped.
-            let phrase = slot_inputs
+            let words = slot_inputs
                 .iter()
-                .find(|s| s.subkey == crate::slot_input::SlotSubkey::Phrase)
-                .map(|s| &*s.value)
+                .find(|s| {
+                    matches!(
+                        s.subkey,
+                        crate::slot_input::SlotSubkey::Phrase
+                            | crate::slot_input::SlotSubkey::Seedqr
+                    )
+                })
                 .expect("contains() asserts presence");
+            // A SeedQR is its words, as in template mode.
+            let decoded: zeroize::Zeroizing<String>;
+            let phrase: &str = if words.subkey == crate::slot_input::SlotSubkey::Seedqr {
+                decoded = mnemonic_toolkit::seedqr::decode(&words.value)
+                    .map(zeroize::Zeroizing::new)
+                    .map_err(|e| {
+                        crate::cmd::seedqr::map_seedqr_error(e, &format!("slot @{idx} decode"))
+                    })?;
+                &decoded
+            } else {
+                &words.value
+            };
             let language = args.language.unwrap_or_default();
             let passphrase: zeroize::Zeroizing<String> =
                 zeroize::Zeroizing::new(args.passphrase.clone().unwrap_or_default());
@@ -2348,7 +2506,8 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             if let Some(anno) = anno_fp {
                 if anno != master_fp {
                     return Err(ToolkitError::DescriptorParse(format!(
-                        "--slot @{idx}.phrase derives master fingerprint {master_fp} but descriptor @{idx} annotation specifies {anno}"
+                        "--slot @{idx}.{} derives master fingerprint {master_fp} but descriptor @{idx} annotation specifies {anno}",
+                        words.subkey.as_str()
                     )));
                 }
             }
@@ -2717,6 +2876,11 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // before the bundle is emitted. Non-blocking (best-effort stderr).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 1) — non-blocking advisory for shapes restore --md1 can't
     // reconstruct (sortedmulti_a beside other leaves / use-site overrides).
@@ -2779,6 +2943,11 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     // stderr). `descriptor` is passed by reference downstream, never moved.
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 3) — non-blocking unrestorable-shape advisory (concrete-key path).
     emit_unrestorable_shapes(args, &descriptor, stderr);
@@ -3059,7 +3228,8 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         // by reconstructed depth+child_number — compare via (parent_fp,
         // chain_code, public_key) tuple per the Phase 4 holistic-review
         // mk-codec depth/child reconstruction note.
-        if derived_xpub.parent_fingerprint != resolved_slots[i].xpub.parent_fingerprint
+        // A parent fingerprint 00000000 is "not stated", not another parent.
+        if !crate::synthesize::same_parent(&derived_xpub, &resolved_slots[i].xpub)
             || derived_xpub.chain_code != resolved_slots[i].xpub.chain_code
             || derived_xpub.public_key != resolved_slots[i].xpub.public_key
         {
@@ -3070,6 +3240,7 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
                 path: resolved_slots[i].origin_path_bare(),
             });
         }
+        check_imported_fingerprint(i, resolved_slots[i].fingerprint, master.fingerprint(&secp))?;
         resolved_slots[i].entropy = Some(entropy);
         // C2 regression fix: set language explicitly from the user's --language
         // so synthesize_descriptor's unwrap_or(run_language) is moot for this
@@ -3134,6 +3305,11 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // MdDescriptor before the bundle is emitted. Non-blocking (best-effort).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::warn_past_dates_tree(
+        &descriptor,
+        args.network == CliNetwork::Mainnet,
+        stderr,
+    );
 
     // C1 (Site 2) — non-blocking unrestorable-shape advisory (import-json path).
     emit_unrestorable_shapes(args, &descriptor, stderr);
@@ -3501,33 +3677,18 @@ fn check_default_origin_scope(
          assumed. Give each key's real origin with --slot @N.path=m/... or inline \
          [fp/path]@N in the descriptor."
     );
-    // The slot grammar refuses `@N.path=` beside `@N.entropy=`, so name only
-    // the inline form for those slots (never advise a refused input).
-    let entropy_only: Vec<String> = defaulted
-        .iter()
-        .filter(|i| {
-            slots
-                .iter()
-                .any(|s| s.index == **i && s.subkey == crate::slot_input::SlotSubkey::Entropy)
-        })
-        .map(|i| format!("@{i}"))
-        .collect();
-    if !entropy_only.is_empty() {
-        message.push_str(&format!(
-            " An @N.entropy= slot ({}) takes only the inline form.",
-            entropy_only.join(",")
-        ));
-    }
-    // A canonical shape refuses `@N.path=` beside a phrase / SeedQR / ms1
-    // slot (SPEC v0.19.0 §6.6 row 4), so those take only the inline form too.
+    // A canonical shape refuses `@N.path=` beside a seed slot (SPEC v0.19.0
+    // §6.6 row 4): name only the inline form there (never advise a refused
+    // input).
     if canonical_shape {
         use crate::slot_input::SlotSubkey as K;
         let seed_only: Vec<String> = defaulted
             .iter()
             .filter(|i| {
-                slots
-                    .iter()
-                    .any(|s| s.index == **i && matches!(s.subkey, K::Phrase | K::Seedqr | K::Ms1))
+                slots.iter().any(|s| {
+                    s.index == **i
+                        && matches!(s.subkey, K::Phrase | K::Seedqr | K::Entropy | K::Ms1)
+                })
             })
             .map(|i| format!("@{i}"))
             .collect();

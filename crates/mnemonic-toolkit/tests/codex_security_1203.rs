@@ -500,7 +500,7 @@ fn template_refuses_an_account_md1_cannot_state() {
         .code(2);
     let stderr = String::from_utf8_lossy(&out.get_output().stderr);
     assert!(
-        stderr.contains("md1 varint overflow: 2147483647"),
+        stderr.contains("md1 varint overflow: 2147483647 (a step of a key path, such as the account, must be below 536870912 to stand on an md1 card)"),
         "{stderr}"
     );
     assert!(out.get_output().stdout.is_empty());
@@ -1154,7 +1154,7 @@ fn secret_stdin_readers_use_the_seed_reader() {
         "src/cmd/restore.rs",
         "src/cmd/convert.rs",
         "src/cmd/derive_child.rs",
-        "src/cmd/final_word.rs",
+        "src/seed_from.rs", // final-word reads through it
         "src/cmd/ms_shares.rs",
         "src/cmd/seed_xor.rs",
         "src/cmd/seedqr.rs",
@@ -1177,6 +1177,7 @@ fn secret_stdin_readers_use_the_seed_reader() {
     }
     // The files with no non-secret stdin reader left must not call the plain reader at all.
     for f in [
+        "src/seed_from.rs",
         "src/cmd/restore.rs",
         "src/cmd/derive_child.rs",
         "src/cmd/final_word.rs",
@@ -1356,10 +1357,11 @@ fn seed_reader_site_counts_are_pinned() {
         ("src/cmd/restore.rs", 4),
         ("src/cmd/convert.rs", 1),
         ("src/cmd/derive_child.rs", 1),
-        ("src/cmd/final_word.rs", 1),
+        ("src/seed_from.rs", 1),
+        ("src/cmd/final_word.rs", 0),
         ("src/cmd/ms_shares.rs", 2),
         ("src/cmd/seed_xor.rs", 2),
-        ("src/cmd/seedqr.rs", 2),
+        ("src/cmd/seedqr.rs", 1),
         ("src/cmd/slip39.rs", 2),
         ("src/cmd/nostr.rs", 1),
         ("src/cmd/silent_payment.rs", 1),

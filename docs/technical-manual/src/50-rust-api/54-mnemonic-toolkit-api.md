@@ -456,7 +456,7 @@ Eight vendor formats are wired at HEAD; their `--format` selector values come fr
 | `extension()` | `"json"` |
 | Accepted shapes | every BIP-388-parseable descriptor (template path + descriptor passthrough); multipath `<0;1>/*` is split into receive (`internal: false`) and change (`internal: true`) entries |
 | `collect_missing` | always empty (`wallet_export/bitcoin_core.rs::BitcoinCoreEmitter::collect_missing`) — Bitcoin Core's `importdescriptors` consumes the canonical descriptor as-is |
-| Vendor-specific flags | `--range <start>,<end>` (default `0,999`; `cmd/export_wallet.rs::ExportWalletArgs::range`), `--timestamp <now\|unix>` (default `now`; `cmd/export_wallet.rs::ExportWalletArgs::timestamp`), `--bitcoin-core-version <24\|25>` (default `25`; `cmd/export_wallet.rs::ExportWalletArgs::bitcoin_core_version`) |
+| Vendor-specific flags | `--range <start>,<end>` (default: the range of an imported Bitcoin Core file, otherwise `0,999`; `cmd/export_wallet.rs::ExportWalletArgs::range`), `--timestamp <now\|unix>` (default `now`; `cmd/export_wallet.rs::ExportWalletArgs::timestamp`), `--bitcoin-core-version <24\|25>` (default `25`; `cmd/export_wallet.rs::ExportWalletArgs::bitcoin_core_version`) |
 
 Representative output for a single-sig BIP-84 mainnet wallet (multipath split into two entries):
 

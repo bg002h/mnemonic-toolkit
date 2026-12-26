@@ -50,10 +50,11 @@ modal at click-Run time.
 
 The only accepted node type. The value is a space-separated BIP-39
 English mnemonic — SeedQR's open spec defines the encoding against the
-BIP-39 English wordlist, so the phrase must be English regardless of
-the wordlist the seed was originally generated under. Encode a
-non-English phrase by first converting it to its underlying entropy
-and re-deriving the English phrase if a SeedQR is required.
+BIP-39 English wordlist. The phrase must be English. A phrase in
+another language has no SeedQR: the English words of the same entropy
+are another seed and open another wallet. Do not translate a phrase.
+Keep it on an `ms1` card, which carries its language, or make a new
+English phrase and move the coins to it.
 
 ## `--variant` {#mnemonic-seedqr-encode-variant}
 

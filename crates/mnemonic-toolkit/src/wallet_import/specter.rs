@@ -217,7 +217,8 @@ impl WalletFormatParser for SpecterParser {
         let descriptor_body_no_csum =
             miniscript::descriptor::checksum::verify_checksum(&descriptor_str).map_err(|e| {
                 ToolkitError::ImportWalletParse(format!(
-                    "import-wallet: specter: parse error: BIP-380 checksum validation failed: {e}"
+                    "import-wallet: specter: parse error: BIP-380 checksum validation failed: {}",
+                    crate::wallet_import::roundtrip::printed_text(e)
                 ))
             })?;
 
@@ -409,7 +410,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: specter: checksum engine input rejected: {e}"
+            "import-wallet: specter: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();

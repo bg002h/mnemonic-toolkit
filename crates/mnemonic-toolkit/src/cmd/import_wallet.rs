@@ -67,8 +67,8 @@ use crate::wallet_import::{
     roundtrip::{
         canonicalize_bitcoin_core, canonicalize_bsms, canonicalize_coldcard,
         canonicalize_coldcard_multisig, canonicalize_electrum, canonicalize_jade,
-        canonicalize_sparrow, canonicalize_specter, public_copy, show_strings, shown_text,
-        unified_diff,
+        canonicalize_sparrow, canonicalize_specter, printed_diff, printed_quoted, printed_text,
+        public_copy, show_strings, shown_text, unified_diff,
     },
     sniff::{sniff_format, SniffOutcome},
     sparrow::SparrowParser,
@@ -208,7 +208,9 @@ pub struct ImportWalletArgs {
     /// Each record is verified independently; verify state propagates to the
     /// `--json` envelope's `bsms_round1_verifications` field. Verify failure
     /// is fatal under `--bsms-verify-strict`; otherwise emits a stderr NOTICE
-    /// and sets `signature_verified: false` per-record. `-` reads stdin; a file named `-` is `./-`.
+    /// and sets `signature_verified: false` per-record. With `--blob`, the
+    /// record's key must also be among the wallet's keys: if not, a warning and
+    /// exit 4 (exit 1 under `--bsms-verify-strict`). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "bsms-round1", value_name = "FILE")]
     pub bsms_round1: Vec<PathBuf>,
 
@@ -234,15 +236,17 @@ pub struct ImportWalletArgs {
     /// v0.27.0 — make BIP-129 Round-1 SIG verification failures fatal.
     /// Without this flag, verify mismatches emit a stderr NOTICE and proceed
     /// with `signature_verified: false`. With this flag, verify mismatch is
-    /// `BsmsSignatureMismatch` exit 1.
+    /// `BsmsSignatureMismatch` exit 1, and so is a record whose key is not in
+    /// the `--blob` wallet (`BsmsKeyNotInWallet`).
     #[arg(long = "bsms-verify-strict")]
     pub bsms_verify_strict: bool,
 
-    /// v0.33.2 — password for an Electrum BIE1 storage-encrypted wallet.
-    /// Only used when `--blob` is a `BIE1` storage blob; ignored otherwise.
-    /// `-` reads it from stdin (same as `--decrypt-password-stdin`);
-    /// `@env:VAR` reads it from an environment variable. Any other value is
-    /// taken literally and emits an argv-leakage advisory.
+    /// v0.33.2 — password for an Electrum BIE1 storage-encrypted wallet. Only
+    /// used when `--blob` is a `BIE1` storage blob; ignored otherwise. `-`
+    /// reads it from stdin (same as `--decrypt-password-stdin`); `@env:VAR`
+    /// reads it from an environment variable. Any other value is refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(long = "decrypt-password", value_name = "VALUE")]
     pub decrypt_password: Option<String>,
 
@@ -733,9 +737,24 @@ fn run_inner<R: Read, W: Write, E: Write>(
         }
     }
 
+    // The array that `importdescriptors` takes and `export-wallet` writes: read as
+    // the object that `listdescriptors` gives.
+    if let Some(listed) = crate::wallet_import::bitcoin_core::listed_form(&blob) {
+        blob = listed;
+        drop(std::mem::replace(
+            &mut _pin_blob,
+            mnemonic_toolkit::mlock::pin_pages_for(&blob),
+        ));
+    }
+
     // SPEC §6: sniff dispatch.
     let sniff_outcome = sniff_format(&blob);
     let format_str: &str = match args.format.as_deref() {
+        // A Jade loads the Coldcard multisig text from its card, and `export-wallet
+        // --format jade` writes that text; the JSON form is the reply of its RPC.
+        Some("jade") if matches!(sniff_outcome, SniffOutcome::ColdcardMultisig) => {
+            "coldcard-multisig"
+        }
         Some("bsms") => {
             // v0.28.7 — Slug 3 Option B: extend BSMS arm to refuse all
             // 6 remaining sniff-detected formats (was: only bitcoin-core).
@@ -1491,7 +1510,7 @@ descriptor|electrum|jade|sparrow|specter>"
     }
     for p in &parsed {
         crate::wallet_import::bsms::first_address_audit(p, rebound, stderr)?;
-        crate::wallet_import::coldcard::first_address_audit(p, &blob, stderr)?;
+        crate::wallet_import::coldcard::first_address_audit(p, &blob)?;
     }
 
     // Seed overlay (SPEC §8.3). Apply BEFORE select-descriptor filter so
@@ -1621,6 +1640,23 @@ descriptor|electrum|jade|sparrow|specter>"
         }
         let adv = crate::timelock_advisory::older_advisories_tree(&p.descriptor);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
+        if let Ok(d) = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
+            &p.descriptor,
+            p.network,
+        ) {
+            if !crate::descriptor_builder::allow::warn_nobody_can_spend(&d, stderr) {
+                crate::descriptor_builder::allow::warn_internal_key_alone(&d, stderr);
+            }
+            if crate::wallet_export::is_sh_miniscript(&d) {
+                writeln!(
+                    stderr,
+                    "warning: {}. `bundle` makes no cards of it, and `export-wallet` writes only its \
+                     descriptor (--format descriptor).",
+                    crate::wallet_export::SH_MINISCRIPT
+                )
+                .map_err(ToolkitError::Io)?;
+            }
+        }
         // C1 — non-blocking advisory for shapes restore --md1 can't reconstruct
         // (import-wallet engraves an md1 the same way bundle does).
         let unrest = crate::unrestorable_advisory::unrestorable_advisories(&p.descriptor);
@@ -1635,6 +1671,24 @@ descriptor|electrum|jade|sparrow|specter>"
                 crate::master_fingerprint::warn(&fault, stderr)?;
             }
         }
+    }
+
+    // BIP-129: a good signature says only that the signer holds the key of the
+    // record. The record belongs to this wallet when its key is in the file.
+    let mut any_stranger = false;
+    for v in &round1_verifications {
+        if parsed.iter().all(|p| v.key_is_in(p)) {
+            continue;
+        }
+        any_stranger = true;
+        let stranger = ToolkitError::BsmsKeyNotInWallet {
+            record_index: v.index,
+            signer_pubkey: v.signer_pubkey.clone(),
+        };
+        if args.bsms_verify_strict {
+            return Err(stranger);
+        }
+        writeln!(stderr, "warning: {}", stranger.message()).map_err(ToolkitError::Io)?;
     }
 
     // Emit stdout.
@@ -1678,7 +1732,11 @@ descriptor|electrum|jade|sparrow|specter>"
     let any_round1_failed = round1_verifications
         .iter()
         .any(|v| matches!(v.status, Round1VerificationStatus::Failed { .. }));
-    Ok(if any_round1_failed { 4 } else { 0 })
+    Ok(if any_round1_failed || any_stranger {
+        4
+    } else {
+        0
+    })
 }
 
 /// Parse the `--select-descriptor` flag value into a SelectDescriptor variant.
@@ -2362,7 +2420,7 @@ fn emit_json_envelope<W: Write, E: Write>(
                 serde_json::Value::Array(
                     round1_verifications
                         .iter()
-                        .map(round1_verification_to_json)
+                        .map(|v| round1_verification_to_json(v, Some(parsed)))
                         .collect(),
                 ),
             );
@@ -2548,7 +2606,7 @@ fn emit_diff<E: Write>(stderr: &mut E, original: &str, canon: &str) -> Result<()
         "warning: import-wallet: roundtrip not byte-exact; semantic equivalent; {what}"
     )
     .map_err(ToolkitError::Io)?;
-    write!(stderr, "{diff}").map_err(ToolkitError::Io)?;
+    write!(stderr, "{}", printed_diff(&diff)).map_err(ToolkitError::Io)?;
     emit_left_out_notice(stderr, original)
 }
 
@@ -2853,10 +2911,25 @@ fn hex_lower(bytes: &[u8]) -> String {
 /// is no longer expressible.
 struct Round1Verification {
     index: usize,
+    key: crate::wallet_import::bsms_round1::KeyField,
     signer_pubkey: String,
     description: String,
     token_hex: String,
     status: Round1VerificationStatus,
+}
+
+impl Round1Verification {
+    /// Is this signer's KEY among the keys of the wallet? BIP-129 (Round 2,
+    /// Signer): an exact match on the key, never on the fingerprint.
+    fn key_is_in(&self, wallet: &ParsedImport) -> bool {
+        use crate::wallet_import::bsms_round1::KeyField;
+        wallet.cosigners.iter().any(|c| match &self.key {
+            KeyField::RawPubkey { pubkey, .. } => c.xpub.public_key == *pubkey,
+            KeyField::Xpub { xpub, .. } => {
+                c.xpub.public_key == xpub.public_key && c.xpub.chain_code == xpub.chain_code
+            }
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -2972,6 +3045,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
             Ok(()) => {
                 out.push(Round1Verification {
                     index: i,
+                    key: record.key_field.clone(),
                     signer_pubkey: pk_hex,
                     description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
@@ -3004,6 +3078,7 @@ fn verify_bsms_round1_files<R: Read + ?Sized>(
                 .map_err(ToolkitError::Io)?;
                 out.push(Round1Verification {
                     index: i,
+                    key: record.key_field.clone(),
                     signer_pubkey: pk_for_err,
                     description: shown_text(&record.description).to_string(),
                     token_hex: record.token_hex.clone(),
@@ -3024,7 +3099,7 @@ fn emit_round1_only_envelope<W: Write>(
         "source_format": "bsms-round1",
         "bsms_round1_verifications": verifications
             .iter()
-            .map(round1_verification_to_json)
+            .map(|v| round1_verification_to_json(v, None))
             .collect::<Vec<_>>(),
     });
     let body = serde_json::to_string(&payload)
@@ -3047,15 +3122,24 @@ fn emit_round1_only_summary<W: Write>(
         let verified = matches!(v.status, Round1VerificationStatus::Verified);
         writeln!(
             stdout,
-            "  record[{}]: signer_pubkey={} description={:?} token_hex={} verified={}",
-            v.index, v.signer_pubkey, v.description, v.token_hex, verified
+            // The free text comes last, after the verdict.
+            "  record[{}]: signer_pubkey={} token_hex={} verified={} description={}",
+            v.index,
+            v.signer_pubkey,
+            printed_text(&v.token_hex),
+            verified,
+            printed_quoted(&v.description)
         )
         .map_err(ToolkitError::Io)?;
     }
     Ok(())
 }
 
-fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
+/// `wallet` is what `--blob` held; without one `key_in_wallet` is `null`.
+fn round1_verification_to_json(
+    v: &Round1Verification,
+    wallet: Option<&[ParsedImport]>,
+) -> serde_json::Value {
     let (signature_verified, failure_reason): (bool, Option<&str>) = match &v.status {
         Round1VerificationStatus::Verified => (true, None),
         Round1VerificationStatus::Failed { reason } => (false, Some(reason.as_str())),
@@ -3067,6 +3151,7 @@ fn round1_verification_to_json(v: &Round1Verification) -> serde_json::Value {
         "token_hex": v.token_hex,
         "signature_verified": signature_verified,
         "failure_reason": failure_reason,
+        "key_in_wallet": wallet.map(|parsed| parsed.iter().any(|p| v.key_is_in(p))),
     })
 }
 

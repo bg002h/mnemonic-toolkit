@@ -5,7 +5,7 @@
 use crate::cmd::convert::ScriptType;
 use crate::error::ToolkitError;
 use crate::network::CliNetwork;
-use crate::secret_advisory::{emit_output_class_advisory, secret_in_argv_warning, OutputClass};
+use crate::secret_advisory::{emit_output_class_advisory, OutputClass};
 use crate::secret_string::SecretString;
 use clap::{ArgGroup, Args};
 use std::io::{Read, Write};
@@ -70,7 +70,7 @@ pub struct NostrArgs {
     #[arg(long)]
     pub pubkey: Option<String>,
 
-    /// Secret key: `nsec1…` (NIP-19) or 64-hex scalar. Adds WIF. SECRET — leaks via argv.
+    /// Secret key: `nsec1…` (NIP-19) or 64-hex scalar. Adds WIF. SECRET — leaks via argv; `@env:VAR` reads it from a variable.
     #[arg(long)]
     pub secret: Option<String>,
 
@@ -214,8 +214,12 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     // Resolve a secret from --secret / --secret-file / --secret-stdin.
     let secret_input: Option<zeroize::Zeroizing<String>> = if let Some(s) = &args.secret {
-        secret_in_argv_warning(stderr, "--secret", "--secret-stdin");
-        Some(zeroize::Zeroizing::new(s.clone()))
+        Some(crate::seed_from::read_flag(
+            s,
+            "--secret",
+            "--secret-stdin",
+            stderr,
+        )?)
     } else if let Some(path) = args
         .secret_file
         .as_ref()

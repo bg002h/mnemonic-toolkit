@@ -52,6 +52,13 @@ pub enum ToolkitError {
         signer_pubkey: String,
         reason: String,
     },
+    /// BIP-129 Round 2, Signer: the key of a Round-1 record is not among the
+    /// keys of the wallet file. Exit 1 under `--bsms-verify-strict`; without it
+    /// a warning and exit 4.
+    BsmsKeyNotInWallet {
+        record_index: usize,
+        signer_pubkey: String,
+    },
     /// Import-side parity of `BsmsTaprootRefused`. v0.28.7+: refused at
     /// `BsmsParser::parse` entry. No `script_type` field — the import parser
     /// has no `WalletScriptType` in scope at parse time (see
@@ -671,6 +678,7 @@ impl ToolkitError {
             ToolkitError::BsmsMacMismatch { .. } => NO,
             ToolkitError::BsmsRound1Malformed { .. } => INVALID,
             ToolkitError::BsmsSignatureMismatch { .. } => NO,
+            ToolkitError::BsmsKeyNotInWallet { .. } => NO,
             ToolkitError::BsmsTaprootImportRefused => INVALID,
             ToolkitError::BsmsTaprootRefused { .. } => INVALID,
             ToolkitError::BuildDescriptorSpec(_) => INVALID,
@@ -773,6 +781,7 @@ impl ToolkitError {
             ToolkitError::BsmsMacMismatch { .. } => "BsmsMacMismatch",
             ToolkitError::BsmsRound1Malformed { .. } => "BsmsRound1Malformed",
             ToolkitError::BsmsSignatureMismatch { .. } => "BsmsSignatureMismatch",
+            ToolkitError::BsmsKeyNotInWallet { .. } => "BsmsKeyNotInWallet",
             ToolkitError::BsmsTaprootImportRefused => "BsmsTaprootImportRefused",
             ToolkitError::BsmsTaprootRefused { .. } => "BsmsTaprootRefused",
             ToolkitError::BuildDescriptorSpec(_) => "BuildDescriptorSpec",
@@ -863,6 +872,14 @@ impl ToolkitError {
             } => format!(
                 "import-wallet: --bsms-round1: BIP-129 signature verification failed for \
                  record {record_index} (signer pubkey {signer_pubkey}): {reason}"
+            ),
+            ToolkitError::BsmsKeyNotInWallet {
+                record_index,
+                signer_pubkey,
+            } => format!(
+                "import-wallet: --bsms-round1 record {record_index} (signer pubkey \
+                 {signer_pubkey}): its key is not among the keys of this wallet file, so the \
+                 file is not the wallet this signer gave a key for"
             ),
             // v0.28.7 — import-side taproot refusal parity with BsmsTaprootRefused.
             ToolkitError::BsmsTaprootImportRefused => {
@@ -1004,10 +1021,13 @@ impl ToolkitError {
             ToolkitError::IoFailure(m) => m.clone(),
             ToolkitError::Md1CardNotADescriptor { surface } => format!(
                 "{surface}: this is an md1 descriptor-mnemonic CARD, not a raw descriptor. \
-                 md1 cards are not accepted on --descriptor. Decode the card first \
-                 (`md decode <md1…>` / `mnemonic restore --md1 <md1…>`), or to search an \
-                 xpub from the card use \
-                 `mnemonic xpub-search account-of-descriptor --descriptor <md1…>`."
+                 md1 cards are not accepted on --descriptor. For the card's descriptor give \
+                 every string of the card, each after its own --md1: \
+                 `mnemonic restore --md1 <STRING> --md1 <STRING>` (for a test-network card add \
+                 its --network). Then use the descriptor it prints here. To look for a seed's \
+                 place in that descriptor, give the seed on standard input: \
+                 `mnemonic xpub-search account-of-descriptor --phrase-stdin --descriptor \
+                 \"<DESCRIPTOR>\"` (the same --network)."
             ),
             ToolkitError::MdCodec(e) => crate::friendly::friendly_md_codec(e),
             ToolkitError::MkCodec(e) => crate::friendly::friendly_mk_codec(e),
@@ -1301,6 +1321,13 @@ mod tests {
                     record_index: 0,
                     signer_pubkey: "x".into(),
                     reason: "x".into(),
+                },
+                NO,
+            ),
+            (
+                ToolkitError::BsmsKeyNotInWallet {
+                    record_index: 0,
+                    signer_pubkey: "x".into(),
                 },
                 NO,
             ),
@@ -1609,6 +1636,7 @@ mod tests {
             ToolkitError::BsmsMacMismatch { .. } => 5,
             ToolkitError::BsmsRound1Malformed { .. } => 6,
             ToolkitError::BsmsSignatureMismatch { .. } => 7,
+            ToolkitError::BsmsKeyNotInWallet { .. } => 65,
             ToolkitError::BsmsTaprootImportRefused => 8,
             ToolkitError::BsmsTaprootRefused { .. } => 9,
             ToolkitError::BuildDescriptorSpec(_) => 10,
@@ -1669,7 +1697,7 @@ mod tests {
             ToolkitError::XpubSearchUnverified { .. } => 62,
         }
     }
-    const VARIANT_COUNT: usize = 65;
+    const VARIANT_COUNT: usize = 66;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

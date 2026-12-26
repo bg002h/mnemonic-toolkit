@@ -442,7 +442,8 @@ fn val(token: &str) -> &'static str {
 
 /// Exit 8, empty stdout, `want` is a whole stderr line (trimmed), the OLD
 /// channel is NOT a stderr line (the hint text itself contains `--from t=-`,
-/// so the whole line is compared), and the value is not echoed.
+/// so the whole line is compared) unless the verb reads the typed form and
+/// `want` is that line, and the value is not echoed.
 fn assert_channel_row(args: &[&str], material: &str, want: &str, old: &str, envs: &[(&str, &str)]) {
     let (stdout, stderr, code) = run_with(args, "", envs);
     assert_eq!(code, EXIT_REFUSED, "{args:?}: stderr:\n{stderr}");
@@ -452,7 +453,7 @@ fn assert_channel_row(args: &[&str], material: &str, want: &str, old: &str, envs
         "{args:?}: no stderr line equals `{want}`:\n{stderr}"
     );
     assert!(
-        !stderr.lines().any(|l| l.trim() == old),
+        want == old || !stderr.lines().any(|l| l.trim() == old),
         "{args:?}: the old channel `{old}` is still printed:\n{stderr}"
     );
     assert!(
@@ -507,7 +508,7 @@ fn rtk5_seed_xor_ms1_share_channel_says_phrase() {
             "seed-xor", "combine", "--share", &arg, "--share", "phrase=-", "--shares", "2",
         ],
         MS1_DUMMY,
-        "none on `mnemonic seed-xor`",
+        "none on `mnemonic seed-xor combine`",
         "seed-xor combine --share ms1=",
     );
     assert_eq!(code, 64);
@@ -541,7 +542,7 @@ fn rtk5f_seed_xor_split_entropy() {
     from_row(
         &["seed-xor", "split", "--shares", "2"],
         "entropy",
-        "--from phrase=-   (seed-xor split reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+        "--from entropy=-",
         &[],
     );
 }
@@ -551,7 +552,7 @@ fn rtk5f_seed_xor_split_xprv() {
     from_row(
         &["seed-xor", "split", "--shares", "2"],
         "xprv",
-        "--from phrase=-   (seed-xor split reads phrase= only, not xprv=)",
+        "--from phrase=-   (seed-xor split reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
         &[],
     );
 }
@@ -568,12 +569,7 @@ fn rtk5f_final_word_entropy() {
 
 #[test]
 fn rtk5f_seedqr_encode_entropy() {
-    from_row(
-        &["seedqr", "encode"],
-        "entropy",
-        "--from phrase=-   (seedqr encode reads phrase= only, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
-        &[],
-    );
+    from_row(&["seedqr", "encode"], "entropy", "--from entropy=-", &[]);
 }
 
 #[test]
@@ -591,10 +587,10 @@ fn rtk5f_ms_shares_split_ms1() {
             &arg,
         ],
         MS1_DUMMY,
-        "none on `mnemonic ms-shares`",
+        "--from ms1=-   (stdin; or --from ms1=@env:VAR)",
         "ms-shares split --from ms1=",
     );
-    assert_eq!(code, 64);
+    assert_eq!(code, 0);
 }
 
 #[test]
@@ -609,7 +605,7 @@ fn rtk5f_slip39_split_xprv() {
             "3,2",
         ],
         "xprv",
-        "--from phrase=-   (slip39 split reads phrase= or entropy=, not xprv=)",
+        "--from phrase=-   (slip39 split reads phrase=, entropy=, ms1= or seedqr=, not xprv=)",
         &[],
     );
 }
@@ -628,11 +624,18 @@ fn rtk5f_seedqr_decode_phrase() {
 fn rtk5f_derive_child_entropy() {
     from_row(
         &[
-            "derive-child", "--application", "bip39", "--length", "12", "--index", "0",
-            "--network", "signet",
+            "derive-child",
+            "--application",
+            "bip39",
+            "--length",
+            "12",
+            "--index",
+            "0",
+            "--network",
+            "signet",
         ],
         "entropy",
-        "--from phrase=-   (derive-child reads phrase= or xprv=, not entropy=; mnemonic convert --from entropy=- --to phrase prints one)",
+        "--from entropy=-",
         &[],
     );
 }
@@ -841,17 +844,16 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
     let rd = &["phrase", "entropy", "ms1", "seedqr"][..];
     let xp = &["phrase", "entropy", "seedqr", "electrum-phrase", "xpub"][..];
     let ph = &["phrase"][..];
-    let phe = &["phrase", "entropy"][..];
     let none: &[&str] = &[];
     // (V args, accepted forms)
     let rows: Vec<(Vec<&str>, &[&str])> = vec![
-        (vec!["seed-xor", "split", "--shares", "2"], ph),
+        (vec!["seed-xor", "split", "--shares", "2"], rd),
         (vec!["final-word"], ph),
-        (vec!["seedqr", "encode"], ph),
+        (vec!["seedqr", "encode"], rd),
         (vec!["seedqr", "decode"], &["seedqr"][..]),
         (
             vec!["ms-shares", "split", "--threshold", "2", "--shares", "3"],
-            phe,
+            rd,
         ),
         (
             vec![
@@ -862,7 +864,7 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
                 "--group",
                 "3,2",
             ],
-            phe,
+            rd,
         ),
         (
             vec![
@@ -876,7 +878,7 @@ fn rtk5f_from_matrix_accept_iff_in_forms() {
                 "--network",
                 "signet",
             ],
-            &["phrase", "xprv"][..],
+            &["phrase", "entropy", "ms1", "seedqr", "xprv"][..],
         ),
         (
             vec![

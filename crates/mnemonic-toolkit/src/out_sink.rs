@@ -9,20 +9,33 @@
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Set before `main` when fd 1 was closed at exec (`>&-`). std's runtime start-up then reopens fd 1 on
-/// `/dev/null`, so the output would be discarded with exit 0; the sink reports it as `EBADF` instead.
-static STDOUT_CLOSED_AT_START: AtomicBool = AtomicBool::new(false);
+/// Set before `main` for each of fd 0, 1 and 2 that was closed at exec (`>&-`). std's runtime start-up then
+/// reopens it on `/dev/null`, so the output would be discarded with exit 0; the sink reports fd 1 as `EBADF`
+/// instead, and so does a `--json-out` that names the descriptor (`stdio_alias::write_private`).
+static CLOSED_AT_START: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
 
-/// Record that fd 1 was closed when the process started. Called from the binary's pre-`main` probe
-/// (`src/main.rs`); it only stores a flag, so it is safe to call before std's runtime is set up.
-pub fn mark_stdout_closed_at_start() {
-    STDOUT_CLOSED_AT_START.store(true, Ordering::Relaxed);
+/// Record that `fd` (0, 1 or 2) was closed when the process started. Called from the binary's pre-`main`
+/// probe (`src/main.rs`); it only stores a flag, so it is safe to call before std's runtime is set up.
+pub fn mark_closed_at_start(fd: i32) {
+    if let Some(flag) = usize::try_from(fd)
+        .ok()
+        .and_then(|n| CLOSED_AT_START.get(n))
+    {
+        flag.store(true, Ordering::Relaxed);
+    }
 }
 
-/// Whether fd 1 was closed at exec (the pre-`main` probe's fact), for
-/// `mnemonic repair --mt1`'s `StdoutFacts` (`design/SPEC_repair_move.md` §1.1).
+/// Whether `fd` was closed at exec (the pre-`main` probe's fact).
+pub(crate) fn closed_at_start(fd: i32) -> bool {
+    let n = usize::try_from(fd).ok();
+    n.and_then(|n| CLOSED_AT_START.get(n))
+        .is_some_and(|flag| flag.load(Ordering::Relaxed))
+}
+
+/// [`closed_at_start`] of fd 1, for `mnemonic repair --mt1`'s `StdoutFacts`
+/// (`design/SPEC_repair_move.md` §1.1).
 pub(crate) fn stdout_closed_at_start() -> bool {
-    STDOUT_CLOSED_AT_START.load(Ordering::Relaxed)
+    closed_at_start(1)
 }
 
 /// Whether fd 1 is open but not writable (`fcntl(F_GETFL)`), measured before
@@ -45,11 +58,11 @@ pub(crate) fn fd1_not_writable() -> bool {
 }
 
 /// A read-only fd 1 (`1</dev/null`): std's `Stdout` reports `EBADF` as a successful write, so check it once.
-/// A fd 1 that was closed at exec (see `STDOUT_CLOSED_AT_START`) is the same `EBADF`.
+/// A fd 1 that was closed at exec (see `CLOSED_AT_START`) is the same `EBADF`.
 /// A failing `fcntl` is not an error here. Non-unix: no check.
 #[cfg(unix)]
 fn fd1_read_only() -> Option<io::Error> {
-    if STDOUT_CLOSED_AT_START.load(Ordering::Relaxed) {
+    if closed_at_start(1) {
         return Some(io::Error::from_raw_os_error(libc::EBADF));
     }
     // SAFETY: `fcntl(F_GETFL)` reads the status flags of fd 1 and touches no memory.

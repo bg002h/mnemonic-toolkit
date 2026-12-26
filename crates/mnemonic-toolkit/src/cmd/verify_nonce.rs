@@ -512,6 +512,7 @@ fn write_json<W: Write>(
     let mut notes: Vec<&str> = r.notes.iter().copied().collect();
     notes.sort_unstable();
     let mut v = json!({
+        "schema_version": "1",
         "verb": "verify-nonce",
         "variant": {
             "requested": r.variant_requested,

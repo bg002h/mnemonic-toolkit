@@ -297,7 +297,13 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
     ZeroizeRow {
         label: "final-word run() parsed partial wraps in Zeroizing<String>",
         source_file: "src/cmd/final_word.rs",
-        evidence: &["zeroize::Zeroizing::new"],
+        evidence: &["crate::seed_from::read"],
+    },
+    // ---- seed_from.rs (the one reader of phrase=, entropy=, ms1= and seedqr=) ----
+    ZeroizeRow {
+        label: "seed_from returns every seed in Zeroizing<String>",
+        source_file: "src/seed_from.rs",
+        evidence: &["pub(crate) phrase: Zeroizing<String>"],
     },
     // ---- cmd/seed_xor.rs (v0.12.0) ----
     ZeroizeRow {
@@ -509,6 +515,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         label: "import-wallet overlay decodes cosigner ms1/phrase into Zeroizing<Vec<u8>> entropy",
         source_file: "src/wallet_import/overlay.rs",
         evidence: &["Zeroizing<Vec<u8>>", "Zeroizing::new"],
+    },
+    ZeroizeRow {
+        label: "import-wallet rewraps an importdescriptors array into Zeroizing<Vec<u8>>",
+        source_file: "src/wallet_import/bitcoin_core.rs",
+        evidence: &["zeroize::Zeroizing::new(Vec::with_capacity(blob.len() + 16))"],
     },
     ZeroizeRow {
         label: "import-wallet reads_as_secret wipes its working copies of a wallet file's text",

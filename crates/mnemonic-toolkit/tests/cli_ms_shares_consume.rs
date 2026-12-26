@@ -177,7 +177,7 @@ fn bh_tk_ms_s_index_repair() {
     assert_eq!(
         so,
         format!(
-            "# Repair report\n#   ms1 chunk 0: 1 correction at position 46: 'q' -> 'a'\n{S2}\n"
+            "# Repair report\n#   ms1 chunk 0: 1 correction at position 46: 'q' -> 'a'\n#     (positions count from 0 after the prefix ms1; in groups of five, position 46 is character 5 of group 10)\n{S2}\n"
         )
     );
     assert_eq!(

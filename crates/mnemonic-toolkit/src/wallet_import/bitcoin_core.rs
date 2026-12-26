@@ -148,6 +148,30 @@ impl WalletFormatParser for BitcoinCoreParser {
     }
 }
 
+/// The array of `importdescriptors` (each entry an object with a `desc` text) as
+/// the `listdescriptors` object that this reader takes; `None` for anything else.
+pub(crate) fn listed_form(blob: &[u8]) -> Option<zeroize::Zeroizing<Vec<u8>>> {
+    if !trim_leading_ws(blob).starts_with(b"[") {
+        return None;
+    }
+    // Only the shape is looked at: no text of an entry, which may hold a private
+    // key, is copied out.
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        #[serde(rename = "desc")]
+        _desc: serde::de::IgnoredAny,
+    }
+    let entries: Vec<Entry> = serde_json::from_slice(blob).ok()?;
+    if entries.is_empty() {
+        return None;
+    }
+    let mut listed = zeroize::Zeroizing::new(Vec::with_capacity(blob.len() + 16));
+    listed.extend_from_slice(b"{\"descriptors\":");
+    listed.extend_from_slice(blob);
+    listed.push(b'}');
+    Some(listed)
+}
+
 /// `active_only`: read the active entries alone (`--select-descriptor
 /// active-receive|active-change`), so that an inactive entry that cannot be
 /// read does not stop them. With no active entry every entry is read, and the
@@ -166,7 +190,8 @@ pub(crate) fn parse_entries(
         })?;
         let obj = value.as_object().ok_or_else(|| {
             ToolkitError::ImportWalletParse(
-                "import-wallet: bitcoin-core: parse error: top-level JSON value is not an object"
+                "import-wallet: bitcoin-core: parse error: this is neither the object that \
+                 `bitcoin-cli listdescriptors` prints nor the array that `importdescriptors` takes"
                     .to_string(),
             )
         })?;
@@ -332,7 +357,8 @@ fn recompute_descriptor_checksum(body_no_csum: &str) -> Result<String, ToolkitEr
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: bitcoin-core: checksum engine input rejected: {e}"
+            "import-wallet: bitcoin-core: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
@@ -562,6 +588,20 @@ fn merge_receive_change_pairs(
             continue;
         }
         let merged_desc_with_csum = recompute_descriptor_checksum(&merged_body_no_csum)?;
+        if recv.active != chg.active {
+            let (on, off) = if recv.active {
+                ("receive", "change")
+            } else {
+                ("change", "receive")
+            };
+            writeln!(
+                stderr,
+                "notice: import-wallet: bitcoin-core: of one receive/change pair, the file holds \
+                 the {on} descriptor as active and the {off} descriptor as not active; the pair \
+                 is read as active"
+            )
+            .map_err(ToolkitError::Io)?;
+        }
         merges.push(Merge {
             first_idx: recv.idx.min(chg.idx),
             second_idx: recv.idx.max(chg.idx),
@@ -716,7 +756,8 @@ fn parse_entry(
         Some((body, _csum)) => body,
         None => desc_with_csum,
     };
-    if xprv_prefix_regex().is_match(body_for_xprv_check) {
+    use crate::cmd::xpub_search::address_of_seed::found_outside_public_keys;
+    if found_outside_public_keys(xprv_prefix_regex(), body_for_xprv_check) {
         return Err(ToolkitError::ImportWalletXprvForbidden);
     }
 
@@ -729,7 +770,7 @@ fn parse_entry(
     )
     .map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: bitcoin-core: parse error: descriptors[{idx}]: BIP-380 checksum validation failed: {e}"
+            "import-wallet: bitcoin-core: parse error: descriptors[{idx}]: BIP-380 checksum validation failed: {}", crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
 

@@ -246,7 +246,7 @@ pub(super) fn parse_text(
             continue;
         }
         // Before any refusal below can repeat the line.
-        if crate::cmd::xpub_search::address_of_seed::private_key_re().is_match(trimmed) {
+        if crate::cmd::xpub_search::address_of_seed::holds_private_key(trimmed) {
             return Err(ToolkitError::ImportWalletParse(format!(
                 "import-wallet: coldcard-multisig: parse error: line {line_no} holds a private key \
                  (it is not repeated here); a setup file holds public keys only"
@@ -503,6 +503,18 @@ pub(super) fn parse_text(
         )));
     }
 
+    let without_own = cosigners_raw.iter().filter(|c| c.per_line_xfp.is_none());
+    if let (Some(fp), n @ 2..) = (header_xfp, without_own.count()) {
+        writeln!(
+            stderr,
+            "warning: import-wallet: coldcard-multisig: the `XFP:` line gives {fp} to {n} keys that \
+             have no fingerprint of their own. That is right only when they all come from one \
+             seed. If not, a signer does not find its key: write `<XFP>: <xpub>` for each key, with \
+             the master fingerprint that its own device shows."
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+
     // Resolve each cosigner to (Xpub, Fingerprint, DerivationPath, path_raw).
     // SPEC §11.4.1 xfp-policy 5-row truth table is applied per-cosigner here.
     let mut xfp_was_blob_supplied = header_xfp.is_some();
@@ -591,9 +603,9 @@ pub(super) fn parse_text(
                      determine master fingerprint — the cosigner xpub is at depth {depth} \
                      (an account xpub), so its own fingerprint is NOT the master fingerprint \
                      a BIP-380 key-origin requires, and the master fingerprint is unrecoverable \
-                     from an account xpub. Re-export with the device's XFP (a top-level `XFP:` \
-                     header or a per-cosigner `<XFP>: <xpub>` line carrying the master \
-                     fingerprint)."
+                     from an account xpub. Write one `<XFP>: <xpub>` line for each cosigner, with \
+                     the master fingerprint that this cosigner's own device shows. (A top-level \
+                     `XFP:` line stands for every key without one: only for keys of one device.)"
                 )));
             }
             // Row 5: no supplied XFP + no computed (xpub malformed) → hard error.

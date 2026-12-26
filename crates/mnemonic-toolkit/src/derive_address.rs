@@ -4,10 +4,8 @@
 //! Per `design/PLAN_v0_27_0_bsms_round_trip_and_wallet_import_handoff.md` §3.5.
 //! Used by:
 //! - `wallet_export::bsms::BsmsEmitter` — line 4 of the 4-line Round-2 emit.
-//! - `wallet_import::bsms::BsmsParser` — informational WARNING when the
-//!   6-line audit field's declared first-address disagrees with the
-//!   toolkit's locally-derived first-address (closes FOLLOWUP
-//!   `bsms-first-address-verify` at `design/FOLLOWUPS.md:2083`).
+//! - `wallet_import::bsms::first_address_audit` — refuses a Round-2 record
+//!   whose first address is not the one of its descriptor.
 //!
 //! Canonical derivation point: receive branch index 0, address index 0
 //! (i.e., `/0/0` relative to the descriptor's cosigner xpubs). For multipath
@@ -27,20 +25,29 @@ pub(crate) fn derive_first_address(
     descriptor: &Descriptor<DescriptorPublicKey>,
     network: bitcoin::Network,
 ) -> Result<String, ToolkitError> {
+    derive_first_address_of_branch(descriptor, 0, network)
+}
+
+/// The same for the `branch`-th chain of `<a;b;…>`, counted from 0.
+pub(crate) fn derive_first_address_of_branch(
+    descriptor: &Descriptor<DescriptorPublicKey>,
+    branch: usize,
+    network: bitcoin::Network,
+) -> Result<String, ToolkitError> {
     // Multipath `<0;1>/*` descriptors must be split before derivation.
     // `into_single_descriptors()` returns one entry per multipath alternative
     // in declaration order; for the canonical `<0;1>` shape that means
-    // [receive, change]. We render from receive (index 0).
+    // [receive, change].
     let single = if descriptor.is_multipath() {
         let mut parts = descriptor.clone().into_single_descriptors().map_err(|e| {
             ToolkitError::DescriptorParse(format!("first-address: multipath split failed: {e}"))
         })?;
-        if parts.is_empty() {
-            return Err(ToolkitError::DescriptorParse(
-                "first-address: multipath split produced no branches".into(),
-            ));
+        if branch >= parts.len() {
+            return Err(ToolkitError::DescriptorParse(format!(
+                "first-address: the descriptor has no chain number {branch}, counted from 0"
+            )));
         }
-        parts.remove(0)
+        parts.remove(branch)
     } else {
         descriptor.clone()
     };

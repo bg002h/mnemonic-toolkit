@@ -39,6 +39,15 @@ pub fn resolve_ms1_slot(
     flag_language: Option<CliLanguage>,
     slot_index: u8,
 ) -> Result<Ms1SlotResolution, ToolkitError> {
+    resolve_ms1(value, flag_language, &format!("slot @{slot_index}.ms1="))
+}
+
+/// The same for an `ms1` value from anywhere; `what` names it in a refusal.
+pub fn resolve_ms1(
+    value: &str,
+    flag_language: Option<CliLanguage>,
+    what: &str,
+) -> Result<Ms1SlotResolution, ToolkitError> {
     // mstring display-grouping (SPEC §3.2): strip separators so a grouped or
     // unbroken ms1 slot value both re-ingest (ms1 is single-string — full strip).
     let value = crate::display_grouping::strip_display_separators(value);
@@ -63,7 +72,7 @@ pub fn resolve_ms1_slot(
                     return Err(ToolkitError::SlotInputViolation {
                         kind: "language-conflict",
                         message: format!(
-                            "slot @{slot_index}.ms1= carries wordlist language {wire_lang:?} \
+                            "{what} carries wordlist language {wire_lang:?} \
                              but the active language is {flag_lang:?}. Check the original language and use --language {}",
                             crate::language::wire_code_to_cli(*wire).map(|lang| lang.human_name()).unwrap_or("with the card's language")
                         ),

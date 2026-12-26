@@ -1,3 +1,4 @@
 # Repair report
 #   ms1 chunk 0: 1 correction at position 17: 'z' -> 'q'
+#     (positions count from 0 after the prefix ms1; in groups of five, position 17 is character 1 of group 5)
 ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f

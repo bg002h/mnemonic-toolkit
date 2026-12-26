@@ -58,10 +58,14 @@ summary on **stdout** showing the verify state for each record:
 
 ```text
 bsms-round1: 3 record(s) processed
-  record[0]: signer_pubkey=02… description="Coordinator 1" token_hex=… verified=true
-  record[1]: signer_pubkey=03… description="Coordinator 2" token_hex=… verified=true
-  record[2]: signer_pubkey=02… description="Coordinator 3" token_hex=… verified=true
+  record[0]: signer_pubkey=02… token_hex=… verified=true description="Coordinator 1"
+  record[1]: signer_pubkey=03… token_hex=… verified=true description="Coordinator 2"
+  record[2]: signer_pubkey=02… token_hex=… verified=true description="Coordinator 3"
 ```
+
+The description is free text that the signer wrote. It stands last, in quotes,
+with `"`, `\` and control characters escaped: only the `verified=` before it is
+the toolkit's own.
 
 Lenient default behavior on **failure** (per record): one **stderr
 NOTICE** is emitted and the record's stdout line shows `verified=false`
@@ -124,7 +128,8 @@ Output (formatted):
       "description": "Cosigner 1",
       "token_hex": "deadbeef…",
       "signature_verified": true,
-      "failure_reason": null
+      "failure_reason": null,
+      "key_in_wallet": null
     },
     {
       "index": 1,
@@ -132,7 +137,8 @@ Output (formatted):
       "description": "Cosigner 2",
       "token_hex": "deadbeef…",
       "signature_verified": true,
-      "failure_reason": null
+      "failure_reason": null,
+      "key_in_wallet": null
     }
   ]
 }
@@ -140,6 +146,9 @@ Output (formatted):
 
 The `failure_reason` field is `Some(<string>)` on lenient-mode failures
 (strict mode exits early before emitting the envelope).
+`key_in_wallet` is `true` or `false` when a wallet file is given with
+`--blob`, and `null` without one: a good signature alone does not say that
+the signer belongs to your wallet.
 
 ## Combined with Round-2 import
 
@@ -157,10 +166,14 @@ mnemonic import-wallet \
   --json
 ```
 
-This is the canonical full-audit flow: ingest the Round-2 output,
-verify each Round-1 record against the same session, and emit a
-single envelope carrying the synthesized bundle + per-record Round-1
-verification state.
+This is the full-audit flow: it reads the Round-2 output, checks the
+signature of each Round-1 record, and checks that the key of each record is
+among the wallet's keys (the same public key and chain code, not only the
+same fingerprint). A record whose key is not in the wallet is a warning and
+exit 4: the coordinator's file is not the wallet that signer gave a key for.
+With `--bsms-verify-strict` it is an error (exit 1) and nothing is written.
+Give every signer's record: a key in the wallet for which you gave no record
+is not reported.
 
 ## Verification protocol details
 
@@ -199,10 +212,8 @@ pubkey, NOT any child-derived key.
   in `bundle.bsms_audit.signature` for downstream tooling but is not
   cryptographically verified by `import-wallet` itself (FOLLOWUP
   `bsms-round2-signature-verify` for v0.28+).
-- **No multi-record stdin intake.** `--bsms-round1 -` is rejected
-  with a clear error message in v0.27.0; supply a file path per
-  record. Stdin support (one record per blob, separated by a sentinel)
-  is FOLLOWUP work.
+- **No multi-record stdin intake.** `--bsms-round1 -` reads one record
+  from stdin; supply a file path for each further record.
 - **BIP-322 recoverable signatures only.** The bare ECDSA BIP-322
   "signed message" form; not the script-aware BIP-322 v0.7 form. BIP-129
   predates BIP-322 v0.7 and uses the recoverable-ECDSA shape exclusively.

@@ -76,13 +76,15 @@ pub enum Slip39Command {
 
 #[derive(Args, Debug, Clone)]
 pub struct Slip39SplitArgs {
-    /// Master secret as `phrase=<value-or->` OR `entropy=<hex-or->`.
+    /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`.
     ///
-    /// Inline forms emit an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer the `=-` (stdin) variant for sensitive input.
+    /// `-` as the value reads it from stdin, `@env:VAR` from a variable. Written
+    /// out here, an ms1 is taken with a warning and the others are refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(
         long = "from",
-        value_name = "phrase=<value-or--> or entropy=<hex-or-->",
+        value_name = crate::seed_from::VALUE_NAME,
         value_parser = parse_from_input,
         required = true,
     )]
@@ -91,9 +93,9 @@ pub struct Slip39SplitArgs {
     /// SLIP-39 passphrase (NOT BIP-39 passphrase).
     ///
     /// `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
-    /// reads it from an environment variable. Any other value is taken
-    /// literally and emits an argv-leakage advisory. An empty literal
-    /// (`--passphrase ""`) still triggers the advisory.
+    /// reads it from an environment variable. Any other value is refused
+    /// (exit 8) unless `--allow-argv-secret` is given: other programs and the
+    /// shell history see the command line.
     #[arg(long = "passphrase", conflicts_with = "passphrase_stdin")]
     pub passphrase: Option<String>,
 
@@ -339,11 +341,11 @@ fn resolve_passphrase<R: Read>(
 }
 
 fn parse_master_to_entropy(
-    from: &FromInput,
+    node: NodeType,
     language: CliLanguage,
     raw_value: &str,
 ) -> Result<zeroize::Zeroizing<Vec<u8>>, ToolkitError> {
-    match from.node {
+    match node {
         NodeType::Phrase => {
             // SPEC §2.5 row 1 pre-check — word count must be in
             // {12, 15, 18, 21, 24} before bip39 parse.
@@ -393,13 +395,8 @@ fn run_split<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    // SPEC §2.5 row 17 — --from variant must be phrase= or entropy=.
-    if args.from.node != NodeType::Phrase && args.from.node != NodeType::Entropy {
-        return Err(ToolkitError::Usage(format!(
-            "slip39 split: --from only accepts phrase=<value-or-> or entropy=<hex-or->; got {}=",
-            args.from.node.as_str(),
-        )));
-    }
+    // SPEC §2.5 row 17 — --from holds a seed.
+    crate::seed_from::require_seed(args.from.node, "slip39 split")?;
 
     // SPEC §2.5 row 18 — single stdin consumer per invocation.
     // For split: --from - + --passphrase-stdin = max 2 candidates.
@@ -449,15 +446,8 @@ fn run_split<R: Read, W: Write, E: Write>(
 
     // SPEC §2.6 rows 1a/1b — argv-leakage advisories for inline --from.
     if from_inline {
-        match args.from.node {
-            NodeType::Phrase => {
-                secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
-            }
-            NodeType::Entropy => {
-                secret_in_argv_warning(stderr, "--from entropy=", "--from entropy=-");
-            }
-            _ => unreachable!(),
-        }
+        let flag = format!("--from {}=", args.from.node.as_str());
+        secret_in_argv_warning(stderr, &flag, &format!("{flag}-"));
     }
     // SPEC §2.6 row 1c — argv-leakage advisory for inline --passphrase.
     // Fires for any literal value, including `--passphrase ""` (R0 C1 fold);
@@ -497,13 +487,16 @@ fn run_split<R: Read, W: Write, E: Write>(
     )?;
 
     // Parse master secret to entropy bytes (rows 1, 2).
-    let master_entropy = parse_master_to_entropy(&args.from, args.language, from_value.as_str())?;
+    let (node, from_value, language) =
+        crate::seed_from::as_words(args.from.node, from_value, args.language)?;
+    let _pin_words = mnemonic_toolkit::mlock::pin_pages_for(from_value.as_bytes());
+    let master_entropy = parse_master_to_entropy(node, language, from_value.as_str())?;
     let _pin_master = mnemonic_toolkit::mlock::pin_pages_for(master_entropy.as_slice());
 
     // v0.37.11 — non-English BIP-39 wordlist advisory (path A of the `mnem` footgun):
     // SLIP-39 shares encode the master entropy (language-agnostic); the BIP-39
     // wordlist language is dropped. Emitted after the phrase parse succeeds.
-    if let Some(msg) = crate::language::non_english_seed_advisory(args.language, "SLIP-39 shares") {
+    if let Some(msg) = crate::language::non_english_seed_advisory(language, "SLIP-39 shares") {
         let _ = writeln!(stderr, "{msg}");
     }
 
@@ -551,7 +544,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false, // extendable hardcoded false per P1c-E.1 R0 Q1
+            true,
             identifier,
             &mut rng,
         )
@@ -563,7 +556,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false,
+            true,
             identifier,
             &mut rng,
         )
@@ -578,7 +571,7 @@ fn run_split<R: Read, W: Write, E: Write>(
             args.group_threshold,
             &groups,
             args.iteration_exponent,
-            false,
+            true,
             identifier,
             &mut rng,
         )
@@ -627,21 +620,31 @@ fn run_split<R: Read, W: Write, E: Write>(
         "note: each share is secret material — distribute across separate locations; \
         SLIP-39 shares have no authentication tag",
     );
-    if args.from.node == NodeType::Phrase {
-        // The shares hold neither the language nor a sign of a wrong passphrase:
-        // without either, `combine` prints the phrase of another wallet.
-        let language = match args.language {
+    if node == NodeType::Phrase {
+        // The shares do not hold the language: without it, `combine` prints the
+        // phrase of another wallet.
+        let language = match language {
             CliLanguage::English => String::new(),
             other => format!(" --language {}", other.human_name()),
         };
-        let same = if passphrase.is_empty() {
-            ""
-        } else {
-            " and the same `--passphrase`"
-        };
         let _ = writeln!(
             stderr,
-            "warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; it accepts them and shows an empty wallet. Only `mnemonic slip39 combine` with `--to phrase{language}`{same} gives this phrase back; keep that note with the shares.",
+            "warning: a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. The shares hold the phrase's entropy, not the seed that such a wallet makes its keys from; one that accepts them shows an empty wallet. `mnemonic slip39 combine` with `--to phrase{language}` gives this phrase back. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.",
+        );
+        let _ = writeln!(
+            stderr,
+            "note: write beside every share: SLIP-39 share of a BIP-39 phrase, not for a Trezor or another SLIP-39 wallet; get the phrase with mnemonic slip39 combine --to phrase{language}",
+        );
+    } else {
+        let _ = writeln!(
+            stderr,
+            "warning: if this hex is the entropy of a BIP-39 phrase, a Trezor opens ANOTHER wallet with these shares, and so does any other SLIP-39 wallet. `mnemonic slip39 combine` with `--to phrase` gives the phrase back; if the phrase is not English, give its `--language` too, or you get the phrase of ANOTHER wallet. Keep that note with the shares. If your wallet also has a BIP-39 passphrase, the shares do not hold it: keep it too.",
+        );
+    }
+    if !passphrase.is_empty() {
+        let _ = writeln!(
+            stderr,
+            "note: the shares also need the SLIP-39 passphrase you gave. Without it, or with a wrong one, `mnemonic slip39 combine` gives another wallet and does not say so.",
         );
     }
 
@@ -783,13 +786,11 @@ fn run_combine<R: Read, W: Write, E: Write>(
         stderr,
         "note: verify the recovered wallet's expected derived address before trusting",
     );
-    if matches!(args.to, Slip39ToShape::Phrase) {
-        let _ = writeln!(
-            stderr,
-            "warning: this phrase is right only if `mnemonic slip39 split` made the shares from a phrase or its entropy, in this language ({language}) and with the same SLIP-39 passphrase (or none) as here: the shares do not show a wrong one. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
-            language = args.language.human_name(),
-        );
-    }
+    let other_wallet = match args.to {
+        Slip39ToShape::Phrase => "warning: this phrase is right only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them, and only in the language of that phrase (`--language`; English if you gave none). Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: this phrase then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
+        Slip39ToShape::Entropy => "warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.",
+    };
+    let _ = writeln!(stderr, "{other_wallet}");
 
     // --json-out side-effect (SPEC §2.3 combine schema).
     if let Some(path) = &args.json_out {
@@ -1016,7 +1017,7 @@ fn write_combine_json(
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
-    mnemonic_io_lib::write::write_private(path, body.as_bytes()).map_err(|e| {
+    crate::stdio_alias::write_private(path, body.as_bytes()).map_err(|e| {
         ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
     })?;
     Ok(())

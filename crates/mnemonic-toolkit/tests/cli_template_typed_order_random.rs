@@ -209,6 +209,11 @@ fn wallet(index: usize) -> Wallet {
             tree
         }
     };
+    // No plate is made of a miniscript in `sh()`: Bitcoin Core does not read one there.
+    let wrapper = match wrapper {
+        "sh" if !inner.starts_with("sortedmulti(") => "sh(wsh",
+        other => other,
+    };
     let close = if wrapper == "sh(wsh" { "))" } else { ")" };
     let shape = format!("{wrapper}({inner}{close}");
 

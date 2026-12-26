@@ -12,19 +12,19 @@
 use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
 use crate::language::CliLanguage;
-use crate::secret_advisory::secret_in_argv_warning;
 use clap::Args;
 use mnemonic_toolkit::final_word::{final_word_candidates, FinalWordError, FinalWordLanguage};
 use std::io::{Read, Write};
 
 #[derive(Args, Debug)]
 pub struct FinalWordArgs {
-    /// Partial phrase as `phrase=<n-1 words>` (inline) or `phrase=-`
-    /// (read from stdin). The partial must have 11, 14, 17, 20, or 23
+    /// Partial phrase as `phrase=<n-1 words>` (inline), `phrase=-` (read
+    /// from stdin) or `phrase=@env:VAR`. The partial must have 11, 14, 17, 20, or 23
     /// words; the target N = K + 1 ∈ {12, 15, 18, 21, 24}.
     ///
-    /// Inline form emits an argv-leakage advisory (`/proc/$PID/cmdline`
-    /// exposure); prefer `phrase=-` for sensitive input.
+    /// `-` reads it from stdin; `@env:VAR` reads it from an environment
+    /// variable. A phrase written out is refused (exit 8) unless
+    /// `--allow-argv-secret` is given.
     #[arg(
         long = "from",
         value_name = "phrase=<value-or-->",
@@ -58,17 +58,9 @@ pub fn run<R: Read, W: Write, E: Write>(
         )));
     }
 
-    // Cycle A — argv-leakage advisory for inline secret.
-    if args.from.value != "-" {
-        secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
-    }
-
-    // Cycle A — wrap the OWNED partial in Zeroizing before any further work.
-    let partial: zeroize::Zeroizing<String> = if args.from.value == "-" {
-        crate::passphrase_input::read_seed_input(stdin)?
-    } else {
-        zeroize::Zeroizing::new(args.from.value.clone())
-    };
+    // Cycle A — the warning for a value on the command line; `-` and `@env:VAR`
+    // are read. The value is `Zeroizing` before any further work.
+    let partial = crate::seed_from::read(&args.from, stdin, stderr)?;
 
     // Cycle B Phase 3a Site 1 — pin the partial's heap pages.
     let _pin_partial = mnemonic_toolkit::mlock::pin_pages_for(partial.as_bytes());
@@ -177,7 +169,7 @@ fn write_json_envelope(
         .map_err(|e| ToolkitError::Internal(format!("--json-out serialize: {e}")))?;
     // U6 (architect-file-output-convention-1123 R2/R4): atomic, owner-only; no
     // world-readable advisory remains to emit.
-    mnemonic_io_lib::write::write_private(path, body.as_bytes()).map_err(|e| {
+    crate::stdio_alias::write_private(path, body.as_bytes()).map_err(|e| {
         ToolkitError::IoFailure(format!("--json-out write {}: {e}", path.display()))
     })?;
 

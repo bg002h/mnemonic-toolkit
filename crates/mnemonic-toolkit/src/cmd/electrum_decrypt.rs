@@ -39,8 +39,9 @@ pub struct ElectrumDecryptArgs {
 
     /// Decryption password. `-` reads it from stdin (same as
     /// `--decrypt-password-stdin`); `@env:VAR` reads it from an environment
-    /// variable. Any other value is taken literally and emits an
-    /// argv-leakage advisory — prefer `-`, `@env:VAR`,
+    /// variable. Any other value is refused (exit 8) unless
+    /// `--allow-argv-secret` is given: other programs and the shell history
+    /// see the command line — prefer `-`, `@env:VAR`,
     /// `--decrypt-password-file` or `--decrypt-password-stdin`.
     #[arg(long = "decrypt-password", value_name = "VALUE")]
     pub decrypt_password: Option<String>,
@@ -182,7 +183,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             ToolkitError::Internal(format!("electrum-decrypt: json serialize: {e}"))
         })?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("electrum-decrypt: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);

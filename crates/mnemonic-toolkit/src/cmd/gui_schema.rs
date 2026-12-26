@@ -23,7 +23,7 @@
 //!       "name": "bundle",
 //!       "flags":       [ { "name", "required", "kind", "choices": [..] | null,
 //!                          "default_value"?: any, "global"?: bool, "secret"?: bool } ],
-//!       "positionals": [ { "name", "required", "repeating" } ]
+//!       "positionals": [ { "name", "required", "repeating", "secret"?: bool } ]
 //!     }
 //!   ]
 //! }
@@ -266,6 +266,10 @@ struct Positional {
     name: String,
     required: bool,
     repeating: bool,
+    /// True iff a value here can be a secret (`secrets::positional_is_secret`).
+    /// Omitted when false, as on a flag.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    secret: bool,
 }
 
 /// SPEC §6.10.7-derived single-sig template list. Derived from
@@ -966,6 +970,20 @@ fn derive_child_conditional_rules() -> Vec<ConditionalRule> {
                 visibility: VisibilityProjection::Required,
             },
         },
+        ConditionalRule {
+            rationale: "--dice-sides is used only with --application dice.".to_string(),
+            spec_ref: "cmd/derive_child.rs (refused with another application, exit 64)".to_string(),
+            when: Predicate::Not {
+                predicate: Box::new(Predicate::DropdownValueIn {
+                    flag: "--application".to_string(),
+                    values: vec!["dice".to_string()],
+                }),
+            },
+            effect: Effect {
+                flag: "--dice-sides".to_string(),
+                visibility: VisibilityProjection::Disabled,
+            },
+        },
     ]
 }
 
@@ -1085,6 +1103,7 @@ fn build_subcommand(sub: &Command, global_args: &[&clap::Arg]) -> Subcommand {
                     arg.get_action(),
                     clap::ArgAction::Append | clap::ArgAction::Count
                 ) || arg.get_num_args().is_some_and(|n| n.max_values() > 1),
+                secret: mnemonic_toolkit::secrets::positional_is_secret(arg.get_id().as_str()),
             });
         } else {
             // Skip the auto-generated --help flag; it's not user surface.

@@ -67,7 +67,7 @@
 //!   the general template-mode substitution branch (the existing Step 5
 //!   loop handles `tr(@0/**)` → `tr([fp/86'/0'/0']xpub/<0;1>/*)` cleanly).
 
-use super::roundtrip::shown_text;
+use super::roundtrip::printed_quoted;
 use super::{
     pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, ImportProvenance,
     ParsedImport, WalletFormatParser,
@@ -207,8 +207,8 @@ fn script_from_names(
         }
         writeln!(
             stderr,
-            "notice: import-wallet: sparrow: the file's script is {:?}, but its scriptType is {script_type}; Sparrow makes the addresses from scriptType, and so does this import",
-            shown_text(script)
+            "notice: import-wallet: sparrow: the file's script is {}, but its scriptType is {script_type}; Sparrow makes the addresses from scriptType, and so does this import",
+            printed_quoted(script)
         )
         .map_err(ToolkitError::Io)?;
         return Ok(Some(format!("{head}@0/**{tail}")));
@@ -255,8 +255,8 @@ fn stated_network(
         "TESTNET" | "TESTNET4" | "SIGNET" | "REGTEST" => Class::Test,
         _ => {
             return Err(ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: the file states the network {:?}, which is not a Bitcoin network known here",
-                shown_text(stated)
+                "import-wallet: sparrow: parse error: the file states the network {}, which is not a Bitcoin network known here",
+                printed_quoted(stated)
             )));
         }
     };
@@ -497,8 +497,8 @@ impl WalletFormatParser for SparrowParser {
         }
         let policy_type = SparrowPolicyType::from_str(policy_type_str).ok_or_else(|| {
             ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: `policyType` must be \"SINGLE\" or \"MULTI\", got {:?}",
-                shown_text(policy_type_str)
+                "import-wallet: sparrow: parse error: `policyType` must be \"SINGLE\" or \"MULTI\", got {}",
+                printed_quoted(policy_type_str)
             ))
         })?;
         let script_type = obj
@@ -581,9 +581,9 @@ impl WalletFormatParser for SparrowParser {
                 .is_some_and(|(head, tail)| script_template == format!("{head}@0/**{tail}"))
         {
             return Err(ToolkitError::ImportWalletParse(format!(
-                "import-wallet: sparrow: parse error: the file's script {:?} is not the {:?} wallet of its one keystore. For a custom policy, use the original descriptor with --format descriptor.",
-                shown_text(&script_template),
-                shown_text(&script_type)
+                "import-wallet: sparrow: parse error: the file's script {} is not the {} wallet of its one keystore. For a custom policy, use the original descriptor with --format descriptor.",
+                printed_quoted(&script_template),
+                printed_quoted(&script_type)
             )));
         }
 
@@ -857,8 +857,8 @@ fn parse_keystore(i: usize, ks: &Value) -> Result<KeystoreParts, ToolkitError> {
     // doesn't parse as a u32 byte sequence.
     if master_fingerprint.len() != 8 || !master_fingerprint.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(ToolkitError::ImportWalletParse(format!(
-            "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.masterFingerprint must be 8 hex chars, got {:?}",
-            shown_text(&master_fingerprint)
+            "import-wallet: sparrow: parse error: keystores[{i}].keyDerivation.masterFingerprint must be 8 hex chars, got {}",
+            printed_quoted(&master_fingerprint)
         )));
     }
     let path = |name: &str| key_derivation.get(name).and_then(|v| v.as_str());
@@ -950,7 +950,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: sparrow: checksum engine input rejected: {e}"
+            "import-wallet: sparrow: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
@@ -958,9 +959,9 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
 }
 
 fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
-    let secret = crate::cmd::xpub_search::address_of_seed::private_key_re();
-    if secret.is_match(script) || secret.is_match(sorted) {
-        let hidden = "<script contains a private key; not shown>".to_string();
+    use crate::wallet_import::roundtrip::reads_as_secret;
+    if reads_as_secret(script) || reads_as_secret(sorted) {
+        let hidden = "<script not shown: it can hold a private key>".to_string();
         (hidden.clone(), hidden)
     } else {
         (format!("{script:?}"), format!("{sorted:?}"))
@@ -968,9 +969,21 @@ fn warning_scripts(script: &str, sorted: &str) -> (String, String) {
 }
 
 #[test]
+fn warning_hides_a_private_key_beside_a_public_one() {
+    for (text, key) in crate::cmd::xpub_search::address_of_seed::private_beside_public() {
+        let (first, second) = warning_scripts(&text, "public");
+        if key.is_empty() {
+            assert_eq!(first, format!("{text:?}"));
+        } else {
+            assert!(!first.contains(key) && !second.contains(key), "{first}");
+        }
+    }
+}
+
+#[test]
 fn warning_hides_both_renderings_or_escapes_both() {
     let marker = "xprv1111111111111111111111111";
-    let hidden = "<script contains a private key; not shown>";
+    let hidden = "<script not shown: it can hold a private key>";
     for (left, right) in [("public", marker), (marker, "public")] {
         assert_eq!(
             warning_scripts(left, right),

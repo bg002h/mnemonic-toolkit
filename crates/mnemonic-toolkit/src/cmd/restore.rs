@@ -68,7 +68,7 @@ const COSIGNER_SUBSET_MAX_CANDIDATES: usize = 256;
 const REALIZED_S_MAX: u128 = 1_000_000_000_000_000;
 
 /// `mnemonic restore` arguments.
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Clone)]
 pub struct RestoreArgs {
     /// Seed source: `ms1=<v>` | `phrase=<v>` | `entropy=<hex>` | `seedqr=<digits>`.
     /// Secret values support `@env:VAR` and `-` (stdin). Non-seed nodes
@@ -85,7 +85,8 @@ pub struct RestoreArgs {
     /// cosigner key) plus general taproot policies, in a tap tree of any
     /// depth; the @-in-both shape (trunk key also a leaf key) and
     /// `sortedmulti_a` anywhere but as the single leaf are refused.
-    /// Repeat for chunked cards.
+    /// Repeat for chunked cards, or give `-` once and the strings on stdin,
+    /// one on a line.
     #[arg(long)]
     pub md1: Vec<String>,
 
@@ -742,6 +743,37 @@ fn write_document<W: Write>(output: &str, body: &str, stdout: &mut W) -> Result<
     crate::output_file::write_new_file("--out", output, body)
 }
 
+/// `args` with the strings of `--md1 -` in its place, one from each line of stdin.
+fn with_card_from_stdin<R: Read>(
+    args: &RestoreArgs,
+    stdin: &mut R,
+) -> Result<RestoreArgs, ToolkitError> {
+    if args.md1.len() > 1 {
+        return Err(usage(
+            "--md1 - reads the whole card from stdin; give it once, without another --md1",
+        ));
+    }
+    let from_dash = args.from.as_deref().is_some_and(|f| f.ends_with("=-"));
+    crate::passphrase_input::refuse_second_stdin(&[
+        (true, "--md1 -"),
+        (from_dash, "--from <node>=-"),
+        (
+            crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin),
+            crate::passphrase_input::stdin_spelling(args.passphrase_stdin),
+        ),
+    ])?;
+    let text = crate::passphrase_input::read_card_lines(stdin)?;
+    let lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let md1: Vec<String> = lines.map(str::to_string).collect();
+    if md1.is_empty() {
+        return Err(bad("--md1 -: stdin holds no md1 string"));
+    }
+    Ok(RestoreArgs {
+        md1,
+        ..args.clone()
+    })
+}
+
 /// Run `mnemonic restore`.
 pub fn run<R: Read, W: Write, E: Write>(
     args: &RestoreArgs,
@@ -776,6 +808,24 @@ pub fn run<R: Read, W: Write, E: Write>(
     // The reassemble here mirrors run_multisig's (cheap; the cards are already in
     // memory). On a decode error we fall through to run_multisig so it owns the
     // (identical) error message.
+    let passphrase = args.passphrase.is_some() || args.passphrase_stdin;
+    if passphrase && args.from.is_none() {
+        let flag = match args.passphrase {
+            Some(_) => "--passphrase",
+            None => "--passphrase-stdin",
+        };
+        return Err(usage(format!(
+            "{flag} is used only with a seed (--from), and none was given, so it would change \
+             nothing here. Add the seed with --from, or drop {flag}."
+        )));
+    }
+    let read_card;
+    let args = if args.md1.iter().any(|s| s == "-") {
+        read_card = with_card_from_stdin(args, stdin)?;
+        &read_card
+    } else {
+        args
+    };
     if !args.md1.is_empty() {
         let md1_refs: Vec<&str> = args.md1.iter().map(|s| s.as_str()).collect();
         if let Ok(d) = reassemble_any_form(&md1_refs) {
@@ -849,6 +899,13 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
     reject_unused_wallet_id(args.expect_wallet_id.as_deref())?;
     reject_unused_search_address(args.search_address.as_deref())?;
+    reject_search_flags(args, "a seed without the wallet's md1 card")?;
+    if args.accept_tie_mismatch {
+        return Err(usage(
+            "--accept-tie-mismatch is used only with the wallet's cards (--md1); drop \
+             --accept-tie-mismatch.",
+        ));
+    }
     // Single-sig mode: `--from` is mandatory here (clap `required_unless_present
     // = "md1"` + the md1-empty check above guarantee `Some`).
     let from_raw = args
@@ -890,7 +947,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // Step 8a-0 (Brian's ruling 2026-11-28, "Honour --origin"): `--origin`
     // names one account of one type. Without `--scheme` the type is the
     // origin's purpose (44h/49h/84h/86h); another purpose needs `--scheme`.
-    // The origin already holds the account step, so a typed `--account` is
+    // The origin already holds the account step, so another `--account` is
     // refused beside it.
     let explicit_origin = one_key_origin(args, OneKeyOrigin::SingleSig)?;
     let template: Option<CliTemplate> = match (args.template, explicit_origin.as_ref()) {
@@ -902,7 +959,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         })?),
         (None, None) => None,
     };
-    if explicit_origin.is_some() && args.account_given {
+    // An account that says the same as the origin's third step is accepted
+    // (Brian's principle of 2026-11-29; the card paths do it too).
+    let agrees = |origin: &DerivationPath| {
+        origin.len() == 3 && account_of(origin) == Some(args.account_primary())
+    };
+    if args.account_given && explicit_origin.as_ref().is_some_and(|o| !agrees(o)) {
         return Err(ToolkitError::ModeViolation {
             mode: "restore",
             flag: "--account",
@@ -1297,7 +1359,12 @@ pub fn run<R: Read, W: Write, E: Write>(
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; \
-             descriptors above were produced by the passphrase you provided, NOT the expected wallet"
+             descriptors above are of the seed {}, NOT of the expected wallet",
+            if passphrase_applied {
+                "with the passphrase you gave"
+            } else {
+                "as given, without a passphrase"
+            }
         )
         .map_err(ToolkitError::Io)?;
     } else if !has_reference {
@@ -1344,9 +1411,9 @@ pub(crate) fn card_path_conflict(
     ))
 }
 
-/// A single-key template restore has one key and runs no search: a flag that
-/// only a search reads is refused, never ignored.
-fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
+/// A restore of one key (`what`: a template card, or a seed without a card)
+/// runs no search: a flag that only a search reads is refused, never ignored.
+fn reject_search_flags(args: &RestoreArgs, what: &str) -> Result<(), ToolkitError> {
     let given = [
         ("--own-account-max", args.own_account_max.is_some()),
         ("--search-cosigner-subset", args.search_cosigner_subset),
@@ -1359,8 +1426,8 @@ fn reject_search_flags(args: &RestoreArgs) -> Result<(), ToolkitError> {
         .or_else(|| args.search_range_given.first().copied());
     match flag {
         Some(flag) => Err(usage(format!(
-            "{flag} does not apply to a single-sig template md1: this restore has one key and \
-             runs no search; drop {flag}."
+            "{flag} does not apply to {what}: this restore has one key and runs no search; drop \
+             {flag}."
         ))),
         None => Ok(()),
     }
@@ -1483,7 +1550,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             message: "--format is not supported when completing a keyless single-sig template md1; run without --format to print the completed descriptor, or (canonical origin only) restore with --scheme <bip44|bip49|bip84|bip86> --account <N> --format <FORMAT> and no --md1",
         });
     }
-    reject_search_flags(args)?;
+    reject_search_flags(args, "a single-sig template md1")?;
     if let Some(named) = args.template.filter(|t| *t != template) {
         return Err(bad(format!(
             "--md1 is a {card} template, and --scheme names {named}. Restore does not mix them: \
@@ -1888,7 +1955,12 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         writeln!(
             stderr,
             "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; \
-             descriptors above were produced by the passphrase you provided, NOT the expected wallet"
+             descriptors above are of the seed {}, NOT of the expected wallet",
+            if passphrase_applied {
+                "with the passphrase you gave"
+            } else {
+                "as given, without a passphrase"
+            }
         )
         .map_err(ToolkitError::Io)?;
     } else if args.expect_wallet_id.is_none()
@@ -3946,7 +4018,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 );
                 (id, ctx.cause_note(declared.as_deref(), &last))
             }),
-            !ctx.use_wallet_ties || ctx.expect_wallet_id.is_some(),
+            !ctx.use_wallet_ties && ctx.expect_wallet_id.is_none(),
             stderr,
         )
         .map(MultisigCompletion::Completed);
@@ -4511,7 +4583,20 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 true => "--expect-wallet-id is another wallet's",
                 false => "--search-address is not one of its addresses in the range searched",
             };
-            let last = format!("{target}, or {}", cause::CARD_OR_KEY);
+            // Only the chosen chain was searched.
+            let other_chain = match ctx.search_chain {
+                _ if id_search => "",
+                CliSearchChain::Receive => {
+                    " (only receive addresses were searched: for a change address add \
+                     --search-chain both)"
+                }
+                CliSearchChain::Change => {
+                    " (only change addresses were searched: for a receive address use \
+                     --search-chain both)"
+                }
+                CliSearchChain::Both => "",
+            };
+            let last = format!("{target}{other_chain}, or {}", cause::CARD_OR_KEY);
             let note = ctx.cause_note(declared.as_deref(), &last);
             writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
             return Err(ToolkitError::RestoreMismatch {
@@ -5148,8 +5233,8 @@ fn complete_explicit_assignment<E: Write>(
     let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key65).collect();
     ps::reject_duplicate_keys(&blobs).map_err(map_search_error)?;
 
-    // §3.4 warning: a wrong explicit assignment is UNVERIFIED. `restore` without
-    // a wallet id says it later: the key cards may vouch for the wallet.
+    // §3.4 warning: an explicit assignment that no wallet id is compared with is
+    // UNVERIFIED. `restore` says it later: the key cards may vouch for the wallet.
     if warn {
         let _ = writeln!(stderr, "{EXPLICIT_WITHOUT_VERIFYING}");
     }
@@ -5175,9 +5260,9 @@ fn complete_explicit_assignment<E: Write>(
     // discard it structurally -- the prefix lives on `MultisigCompletionCtx`
     // and this function never received one -- so a WRONG assertion plus the
     // operator's TRUE recorded id emitted a DIFFERENT wallet at exit 0 under a
-    // `✓ wallet-id (completed)` line. The warning fired just above literally
-    // tells the operator to "Record + check --expect-wallet-id", so the one
-    // mode with no other cross-check was ignoring the only check it advertises.
+    // `✓ wallet-id (completed)` line. The warning of a run without an id tells
+    // the operator to "Record + check --expect-wallet-id", so the one mode with
+    // no other cross-check was ignoring the only check it advertises.
     //
     // Explicit mode stays UNVERIFIED when no id is supplied (that is the
     // operator's stated risk, and the warning covers it). But when an id IS
@@ -5204,6 +5289,23 @@ fn complete_explicit_assignment<E: Write>(
                 slot: None,
             });
         }
+        // A match of a few bytes is not the match of an id.
+        let _ = if prefix.len() == got.len() {
+            writeln!(
+                stderr,
+                "note: the whole wallet id given with --expect-wallet-id is this wallet's."
+            )
+        } else {
+            writeln!(
+                stderr,
+                "note: --expect-wallet-id gave {} of the {} bytes of a wallet id, and this \
+                 wallet's id begins with them. Another wallet's can too. The whole id is {}: \
+                 compare it with your record.",
+                prefix.len(),
+                got.len(),
+                hex::encode(got)
+            )
+        };
     }
 
     let assignment: Vec<usize> = (0..n).collect();
@@ -5406,6 +5508,7 @@ fn build_import_payload(
         wallet_name_user_supplied: false,
         taproot_internal_key: None,
         range: (0, 999),
+        core_entry: Default::default(),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery
         // workflow; matches export-wallet's default. restore has no --timestamp
         // flag. SPEC_timestamp_default_zero.
@@ -5427,7 +5530,20 @@ fn build_import_payload(
     // --scheme …") instead of the old restore-specific "requires a multisig
     // wallet" string — exit 1 (BadInput) either way (the upfront single-sig
     // gate at the top of `run` already rejects multisig `--scheme`).
-    emit_restore_payload(stderr, &inputs, format)
+    //
+    // The advice of `--format specter` is `--wallet-name`, which restore does
+    // not take.
+    emit_restore_payload(stderr, &inputs, format).map_err(|e| match e {
+        ToolkitError::ExportWalletMissingFields { .. } if format == CliExportFormat::Specter => {
+            bad(
+                "--format specter requires the following missing fields: wallet_name. Restore \
+                 cannot supply one. Use --format descriptor, and give what it prints to: \
+                 mnemonic export-wallet --format specter --wallet-name <name> --descriptor \
+                 <descriptor>",
+            )
+        }
+        other => other,
+    })
 }
 
 /// §3 outcome for a `Tag::Tr` wallet-policy md1: which reconstruction arm,
@@ -5684,6 +5800,7 @@ fn build_multisig_import_payload(
         None => {
             let parsed = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
                 .map_err(|e| bad(format!("--md1 reconstructed descriptor parse: {e}")))?;
+            wallet_export::refuse_sh_miniscript(&parsed, format)?;
             let script_type = wallet_export::script_type_from_descriptor(&parsed)?;
             if format == CliExportFormat::Green
                 && script_type == wallet_export::WalletScriptType::P2tr
@@ -5720,6 +5837,7 @@ fn build_multisig_import_payload(
         wallet_name_user_supplied: false,
         taproot_internal_key,
         range: (0, 999),
+        core_entry: Default::default(),
         // v0.47.3: genesis rescan (`0`) — the correct anchor for a recovery
         // workflow; matches export-wallet's default. restore has no --timestamp
         // flag. SPEC_timestamp_default_zero.
@@ -5967,6 +6085,13 @@ fn faithful_multisig_descriptor(
             "--md1 → descriptor: {e}{hint}. The engraved card remains a faithful backup."
         ))
     })?;
+    if crate::timelock_advisory::nobody_can_spend(&ms0) {
+        return Err(refused(format!(
+            "--md1: {}, so restore shows no descriptor and no address. The card still decodes: \
+             `mnemonic inspect --md1 <md1>`.",
+            crate::timelock_advisory::NOBODY
+        )));
+    }
     let mut t = ReconstructTranslator { network };
     let translated = ms0.translate_pk(&mut t).map_err(|e| match e {
         miniscript::TranslateErr::TranslatorErr(te) => te,
@@ -6973,7 +7098,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             )?;
             if crate::synthesize::xpub_to_65(&acct.account_xpub) == c.key65 {
                 // scratch fix #42: the engraved fingerprint must match too.
-                if acct.master_fingerprint != c.fingerprint {
+                // 00000000 states none (`card_fingerprints`).
+                if !fingerprint_fits(Some(acct.master_fingerprint), c.fingerprint) {
                     mismatch = Some((
                         "cosigner-fingerprint",
                         format!(
@@ -7026,7 +7152,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 [(ci, found, master_fp)] => {
                     let ci = *ci;
                     let c_idx = cosigners[ci].idx;
-                    if *master_fp != cosigners[ci].fingerprint {
+                    if !fingerprint_fits(Some(*master_fp), cosigners[ci].fingerprint) {
                         mismatch = Some((
                             "cosigner-fingerprint",
                             format!("seed master fp {}", master_fp.to_string().to_lowercase()),
@@ -7594,7 +7720,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
 
     // Key-path note (architect-tk-restore-label-1130): a taproot card whose
     // internal key is a cosigner can be spent alone by that key. Printed right
-    // after the header (text stdout, or stderr with `--format`); never in `--json`.
+    // after the header (text stdout, or stderr with `--format` or `--json`).
     let key_path_note: Option<String> = match tap_internal_key {
         Some(TaprootInternalKey::Cosigner(ik)) => Some(format!(
             "note: cosigner @{ik} is the internal key: it can spend alone by key path (general policy, not k-of-n)."
@@ -7674,6 +7800,9 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     };
 
     write_document(&args.output, &stdout_content, stdout)?;
+    if let (true, Some(n)) = (args.json, &key_path_note) {
+        writeln!(stderr, "{n}").map_err(ToolkitError::Io)?;
+    }
 
     // When `--format` is set (and not `--json`), the human verification doc is
     // NOT the stdout content — surface it on stderr so the operator can confirm

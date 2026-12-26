@@ -212,7 +212,7 @@ fn bsms_6_line_happy_path() {
     assert!(!stderr.contains("2-line excerpt"));
     // v0.27.0 Phase 3 regression guard: real /0/0 address ⇒ NO mismatch WARNING.
     assert!(
-        !stderr.contains("first-address mismatch"),
+        !stderr.contains("first address is"),
         "happy-path 6-line ingest must NOT emit first-address-mismatch WARNING when the declared address byte-equals the toolkit-derived address; stderr was: {stderr}"
     );
     assert!(stdout.contains("cosigners=2"));
@@ -222,21 +222,13 @@ fn bsms_6_line_happy_path() {
 }
 
 // ============================================================================
-// §2.6 — bsms_first_address_mismatch_warning
-// (v0.27.0 Phase 3: restored — closes FOLLOWUP `bsms-first-address-verify`.
-//  Pre-v0.27.0 this cell was `bsms_first_address_field_preserved_unverified`
-//  per the v0.26.0 deferral; v0.27.0 wires the toolkit-side derivation +
-//  mismatch WARNING per the FOLLOWUP body's spec.)
+// §2.6 — bsms_first_address_mismatch_is_refused
+// (Ruled 2026-12-25: a wrong first address is a refusal, exit 2. More rows in
+//  `cli_import_bsms_first_address.rs`.)
 // ============================================================================
 
 #[test]
-fn bsms_first_address_mismatch_warning() {
-    // v0.27.0 Phase 3: 6-line BSMS Round-2 ingest now derives the wallet's
-    // first address at canonical /0/0 via
-    // `crate::derive_address::derive_first_address` and compares against
-    // the declared `<FIRST_ADDRESS>` audit field. Mismatch is informational
-    // (stderr WARNING; exit 0) per BIP-129 §6 coordinator-output
-    // self-consistency intent.
+fn bsms_first_address_mismatch_is_refused() {
     let desc = format!(
         "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/<0;1>/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/<0;1>/*))"
     );
@@ -247,48 +239,73 @@ fn bsms_first_address_mismatch_warning() {
         "bc1qINTENTIONALLY_GARBAGE_ADDRESS",
         "H/sig=",
     );
-    let out = run_import_stdin(&blob).success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let out = run_import_stdin(&blob).code(2).stdout("");
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    // 6-line shape => audit bundle is populated (preservation invariant).
     assert!(
-        stdout.contains("bsms_audit=some"),
-        "BsmsAuditFields must be populated for 6-line blob; stdout was: {stdout:?}"
-    );
-    // v0.27.0 Phase 3: first-address mismatch WARNING fires.
-    // SPEC §2.4 row 3 template:
-    //   "warning: import-wallet: bsms: first-address mismatch at path <P>: computed <C>, blob declares <D>"
-    assert!(
-        stderr.contains("first-address mismatch at path m/48'/0'/0'/2'"),
-        "WARNING must include 'at path <P>' segment (FOLLOWUP body line 2091); stderr was: {stderr:?}"
-    );
-    assert!(
-        stderr.contains("computed bc1q"),
-        "WARNING must report toolkit-computed mainnet bech32 first-address; stderr was: {stderr:?}"
-    );
-    assert!(
-        stderr.contains("blob declares bc1qINTENTIONALLY_GARBAGE_ADDRESS"),
-        "WARNING must echo the blob's declared first-address verbatim; stderr was: {stderr:?}"
+        stderr.contains(
+            "the record says the wallet's first address is \
+             \"bc1qINTENTIONALLY_GARBAGE_ADDRESS\", but its descriptor gives bc1q"
+        ),
+        "{stderr}"
     );
 }
 
 /// The line that names a wrong first address does not repeat a seed phrase
 /// that stands in the place of the address, nor one in the place of the path.
 #[test]
-fn bsms_first_address_warning_shows_no_seed_phrase() {
+fn bsms_first_address_refusal_shows_no_seed_phrase() {
     let desc = format!(
         "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/<0;1>/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/<0;1>/*))"
     );
     let seed = "legal winner thank year wave sausage worth useful legal winner thank yellow";
     let blob = build_bsms_6line(&desc, "deadbeef", seed, seed, "H/sig=");
-    let out = run_import_stdin(&blob).success();
+    let out = run_import_stdin(&blob).code(2).stdout("");
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(!stderr.contains("winner"), "{stderr}");
     assert!(
-        stderr.contains("at path (left out): computed bc1q")
-            && stderr.contains("blob declares (left out)"),
+        stderr.contains("first address is \"(left out)\", but its descriptor gives bc1q"),
         "{stderr}"
     );
+}
+
+/// Control characters and quote marks in the address of a record do not reach
+/// the terminal, where they could rewrite, hide or forge the line that names it.
+#[test]
+fn bsms_first_address_line_escapes_control_characters() {
+    let desc = format!(
+        "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/<0;1>/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/<0;1>/*))"
+    );
+    for (bad, shown) in [
+        ("\u{1b}[2K", "\\u{1b}[2K"),
+        ("\r", "\\r"),
+        ("\u{8}", "\\u{8}"),
+        ("\u{b}", "\\u{b}"),
+        ("\u{85}", "\\u{85}"),
+        ("\u{2028}", "\\u{2028}"),
+        ("\u{202e}", "\\u{202e}"),
+        ("\", but", "\\\", but"),
+    ] {
+        let path = format!("m/0{bad}P");
+        let address = format!("bc1q{bad}A");
+        let blob = build_bsms_6line(&desc, "deadbeef", &path, &address, "H/sig=");
+        let out = run_import_stdin(&blob).code(2).stdout("");
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(
+            !stderr.contains(&format!("q{bad}A")),
+            "{bad:?} came through: {stderr:?}"
+        );
+        assert!(
+            stderr.contains(&format!("\"bc1q{shown}A\", but its descriptor gives")),
+            "{stderr:?}"
+        );
+    }
+    // A line feed ends the line of the record: the file is refused by its count.
+    for (path, address) in [("m/0\nP", "bc1qA"), ("m/0", "bc1q\nA")] {
+        let blob = build_bsms_6line(&desc, "deadbeef", path, address, "H/sig=");
+        let out = run_import_stdin(&blob).code(2).stdout("");
+        let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert!(stderr.contains("got 7"), "{stderr:?}");
+    }
 }
 
 // ============================================================================
@@ -674,7 +691,7 @@ fn bsms_4line_sortedmulti_2of3_happy_path() {
     );
     // SPEC §10.2 happy-path: line-4 byte-equals derive_first_address ⇒ no WARNING.
     assert!(
-        !stderr.contains("first-address mismatch"),
+        !stderr.contains("first address is"),
         "4-line happy-path must NOT emit first-address-mismatch WARNING; stderr was: {stderr}"
     );
     assert!(stdout.contains("cosigners=3"), "stdout: {stdout}");
@@ -700,7 +717,7 @@ fn bsms_4line_singlesig_wpkh_happy_path() {
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(!stderr.contains("2-line excerpt"));
     assert!(!stderr.contains("6-line lenient shape is DEPRECATED"));
-    assert!(!stderr.contains("first-address mismatch"));
+    assert!(!stderr.contains("first address is"));
     assert!(stdout.contains("cosigners=1"), "stdout: {stdout}");
     assert!(stdout.contains("network=mainnet"), "stdout: {stdout}");
     // Singlesig has no threshold token; summary should reflect None.
@@ -720,33 +737,26 @@ fn bsms_4line_no_path_restrictions_accepted() {
     let out = run_import(&p).success();
     let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert!(!stderr.contains("first-address mismatch"));
+    assert!(!stderr.contains("first address is"));
     assert!(stdout.contains("cosigners=2"));
     assert!(stdout.contains("threshold=2"));
     assert!(stdout.contains("bsms_audit=some"));
 }
 
 /// SPEC §10.2 — 4-line first-address cross-validation. The fixture carries
-/// a deliberately-wrong line-4 address; the parser MUST emit the existing
-/// `first-address mismatch at path <P>` WARNING (informational, exit 0,
-/// matching the 6-line behavior) and STILL succeed. The `<P>` segment for
-/// the 4-line shape sources from the BIP-129 path-restrictions string
-/// (e.g., `/0/*,/1/*`) per the empty-string-sentinel audit layout.
+/// a deliberately-wrong line-4 address: refused, nothing on stdout.
 #[test]
-fn bsms_4line_first_address_mismatch_emits_warning() {
+fn bsms_4line_first_address_mismatch_is_refused() {
     let p = fixture_path("bsms-4line-first-address-mismatch.txt");
-    let out = run_import(&p).success();
-    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let out = run_import(&p).code(2).stdout("");
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
     assert!(
-        stderr.contains("first-address mismatch"),
-        "4-line first-address mismatch must emit the locked WARNING; stderr was: {stderr}"
+        stderr.contains(
+            "first address is \"bc1qfakefakefakefakefakefakefakefakefakefakehqyrxxs\", \
+             but its descriptor gives bc1q"
+        ),
+        "{stderr}"
     );
-    // The WARNING is informational, not a hard error — exit 0, parse proceeds.
-    assert!(stdout.contains("cosigners=3"));
-    assert!(stdout.contains("network=mainnet"));
-    assert!(stdout.contains("threshold=2"));
-    assert!(stdout.contains("bsms_audit=some"));
 }
 
 /// SPEC §10.4 — 6-line lenient shape continues to be accepted in v0.28.0
@@ -903,7 +913,7 @@ fn bsms_6line_sortedmulti_2of3_fixture_parses() {
     // Real /0/0 first-address (pre-computed at fixture-author time) — so the
     // mismatch WARNING must NOT fire on this fixture.
     assert!(
-        !stderr.contains("first-address mismatch"),
+        !stderr.contains("first address is"),
         "fixture's audit first-address byte-equals the toolkit-derived address; \
          mismatch WARNING must not fire; stderr was: {stderr}"
     );
@@ -1223,7 +1233,7 @@ fn nr3_bsms_first_address_audit_uses_run_network() {
     let desc = format!(
         "wsh(sortedmulti(2,[{TESTNET_FP_A}/48'/1'/0'/2']{TESTNET_XPUB_A}/<0;1>/*,[{TESTNET_FP_B}/48'/1'/0'/2']{TESTNET_XPUB_B}/<0;1>/*))"
     );
-    let run_testnet = |first: &str| {
+    let run_testnet = |first: &str, code: i32| {
         let blob = build_bsms_6line(&desc, "deadbeef", "m/48'/1'/0'/2'", first, "H/sig=");
         Command::cargo_bin("mnemonic")
             .unwrap()
@@ -1238,26 +1248,23 @@ fn nr3_bsms_first_address_audit_uses_run_network() {
             ])
             .write_stdin(blob)
             .assert()
-            .success()
+            .code(code)
     };
-    // A garbage declared address: the audit reports the address it computed,
+    // A garbage declared address: the refusal names the address it computed,
     // which is a testnet one (the run network, not a placeholder).
-    let a = run_testnet("tb1qINTENTIONALLY_GARBAGE_ADDRESS");
+    let a = run_testnet("tb1qINTENTIONALLY_GARBAGE_ADDRESS", 2);
     let stderr = String::from_utf8(a.get_output().stderr.clone()).unwrap();
     let computed = stderr
-        .split("computed ")
+        .split("its descriptor gives ")
         .nth(1)
-        .and_then(|s| s.split(',').next())
+        .and_then(|s| s.split(". ").next())
         .unwrap_or_else(|| panic!("no computed address; stderr was: {stderr:?}"))
         .to_string();
     assert!(computed.starts_with("tb1q"), "stderr was: {stderr:?}");
     // The blob that declares it: no mismatch, no network line.
-    let a = run_testnet(&computed);
+    let a = run_testnet(&computed, 0);
     let stderr = String::from_utf8(a.get_output().stderr.clone()).unwrap();
-    assert!(
-        !stderr.contains("first-address mismatch"),
-        "stderr was: {stderr:?}"
-    );
+    assert!(!stderr.contains("first address"), "stderr was: {stderr:?}");
     assert!(
         !stderr.contains("network mismatch"),
         "stderr was: {stderr:?}"

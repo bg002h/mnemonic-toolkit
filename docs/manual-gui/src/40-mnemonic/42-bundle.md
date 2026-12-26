@@ -222,10 +222,8 @@ backwards-compatible variant of `wsh-sortedmulti`.
 
 ### `tr-multi-a` {#mnemonic-bundle-scheme-tr-multi-a}
 
-Taproot multisig with `multi_a(...)` (script-path spend; cosigner
-order fixed). Privacy-preserving on cooperative spends (single
-Schnorr signature aggregated from all cosigners); falls back to
-script-path on uncooperative spends.
+Taproot multisig with `multi_a(...)`: every spend shows the script
+and its keys (the internal key is a NUMS point nobody can sign for).
 
 ### `tr-sortedmulti-a` {#mnemonic-bundle-scheme-tr-sortedmulti-a}
 

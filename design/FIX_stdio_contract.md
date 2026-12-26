@@ -149,6 +149,9 @@ D4.1 The first rule that applies wins:
 
 This is a new `shell_word` in `src/stdio_alias.rs`, following me's rule (`crates/me-cli/src/main.rs:2104` at me 086411c2); an empty path is single-quoted (`''`). A symlink is
 named as given (R31: `mnemonic: replaced l.txt`, and `l.txt` is still a link).
+**Changed 2026-12-25:** the replacing writers refuse a symlink to a file or to nothing (exit 32: `the path is a
+symbolic link; name the file itself`), so R31 is `rc=32`, `link`. A link to a stream (`/dev/stdout`, a FIFO) is
+written into as before.
 
 D4.2 The no-clobber writers keep refusing (`output_file::write_new_file`, codex-tk-overwrite RULED 2026-12-03,
 coordinator `agent-reports/grade-codex-register-1203.md:61`). These are:

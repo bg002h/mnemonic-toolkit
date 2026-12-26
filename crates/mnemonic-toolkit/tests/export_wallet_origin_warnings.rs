@@ -38,8 +38,10 @@ struct Out {
 }
 
 impl Out {
+    /// Without the word over a taproot internal key, which has its own test.
     fn lines(&self) -> Vec<&str> {
-        self.stderr.lines().collect()
+        let own = |l: &&str| !l.contains("alone can spend, whatever the threshold");
+        self.stderr.lines().filter(own).collect()
     }
 }
 

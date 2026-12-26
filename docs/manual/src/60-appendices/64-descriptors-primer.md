@@ -70,11 +70,12 @@ casual viewer.
 
 ## Why this matters for the m-format constellation
 
-The md1 card carries a BIP-388 wallet-policy template plus a *single*
-bound xpub for the slot it represents. Each cosigner's mk1 card
-carries that cosigner's xpub independently. Reconstructing the
-flat descriptor requires the md1 + each cosigner's mk1; the toolkit
-checks the wallet that the mk1 cards name by their ties.
+The md1 card carries a BIP-388 wallet policy: the template and the xpub
+of every cosigner, so it gives the flat descriptor by itself. (A card of
+`bundle --md1-form=template` carries the template alone and needs the
+cosigners' mk1 cards beside it.) Each cosigner's mk1 card carries that
+cosigner's xpub again; the toolkit checks the wallet that the mk1 cards
+name by their ties.
 
 This separation is what enables multi-cosigner air-gapped synthesis:
 each cosigner produces their own xpub on their own machine; the

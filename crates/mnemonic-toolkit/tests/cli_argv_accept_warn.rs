@@ -88,7 +88,9 @@ fn block(warnings: &[String], channels: &[&str]) -> String {
     for c in channels {
         s.push_str(&format!("        {c}\n"));
     }
-    s.push_str("\n  TO PURGE WHAT ALREADY LEAKED");
+    s.push_str(
+        "\n  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.\n  TO PURGE WHAT ALREADY LEAKED",
+    );
     s
 }
 
@@ -129,7 +131,10 @@ fn r_tk1() {
     assert!(!err.contains("secret material on argv"), "{err}");
     assert_eq!(purge_blocks(&err), 1, "{err}");
     // The purge recipe names the verb the holder typed (s2 M-3).
-    assert!(err.contains("\\bmnemonic inspect\\b"), "{err}");
+    assert!(
+        err.contains("\\bmnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*inspect\\b"),
+        "{err}"
+    );
     assert!(!leaks(S, &err) && !leaks(S, &out), "{err}");
 }
 
@@ -185,7 +190,10 @@ fn r_tk3_global_flag_before_the_verb() {
         "",
     );
     assert!(!err.contains(MS_SHARES_LINE), "{err}");
-    assert!(err.contains("none on `mnemonic ms-shares`"), "{err}");
+    assert!(
+        err.contains("--from ms1=-   (stdin; or --from ms1=@env:VAR)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -196,7 +204,7 @@ fn r_tk4() {
         "",
     );
     assert_eq!(code, Some(64), "{err}");
-    let fallback = "none on `mnemonic seed-xor`, which takes no ms1 card; \
+    let fallback = "none on `mnemonic seed-xor combine`, which takes no ms1 card; \
                     `mnemonic inspect --ms1 -` and `mnemonic repair --ms1 -` read one from stdin";
     assert!(
         err.starts_with(&block(&[w_s(4, 54, false)], &[fallback])),

@@ -19,8 +19,8 @@ to test a passphrase without trying it.
 
 A BIP-38 passphrase is encryption-at-rest for one private key. The
 encrypted form (`6P...`) is decryptable only with the right
-passphrase; the wrong passphrase produces a wrong key (silent
-failure, then funds going to nowhere on first send).
+passphrase. The encrypted form holds a check value, so a wrong
+passphrase is refused and no key is shown.
 
 ## The toolkit v0.8 BREAKING change
 

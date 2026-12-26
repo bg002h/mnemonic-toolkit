@@ -391,7 +391,7 @@ impl ColdcardParser {
             if v.as_u64().is_none() {
                 return Err(ToolkitError::ImportWalletParse(format!(
                     "import-wallet: coldcard: parse error: `account` must be a non-negative integer, got {}",
-                    super::roundtrip::shown_text(&v.to_string())
+                    super::roundtrip::printed_text(v)
                 )));
             }
         }
@@ -543,12 +543,9 @@ impl ColdcardParser {
     }
 }
 
-/// Compare only after the CLI has accepted the network and block selection.
-pub(crate) fn first_address_audit(
-    wallet: &ParsedImport,
-    blob: &[u8],
-    stderr: &mut dyn Write,
-) -> Result<(), ToolkitError> {
+/// Compare only after the CLI has accepted the network and block selection. A file whose
+/// first address is not the one of its key is refused, as a BSMS record is.
+pub(crate) fn first_address_audit(wallet: &ParsedImport, blob: &[u8]) -> Result<(), ToolkitError> {
     let ImportProvenance::Coldcard(meta) = &wallet.provenance else {
         return Ok(());
     };
@@ -564,9 +561,26 @@ pub(crate) fn first_address_audit(
         let public = wrapped
             .parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
             .map_err(|e| ToolkitError::BadInput(e.to_string()))?;
-        let computed = crate::derive_address::derive_receive_addresses(&public, 1, network)?;
-        if first.as_str() != computed.first().map(String::as_str) || !first.is_string() {
-            writeln!(stderr,"warning: import-wallet: coldcard: first-address mismatch. Do not fund this wallet until you have checked its first receive address on the device.").map_err(ToolkitError::Io)?;
+        let computed =
+            crate::derive_address::derive_receive_addresses(&public, 1, network)?.remove(0);
+        // The same script and both real bitcoin or both not: a file of testnet is read
+        // on signet and regtest too, and BIP-173 allows capitals.
+        let read = |text: &str| text.trim().parse::<bitcoin::Address<_>>().ok();
+        let same = first.as_str().and_then(read).is_some_and(|stated| {
+            let real = stated.is_valid_for_network(bitcoin::Network::Bitcoin);
+            real == (network == bitcoin::Network::Bitcoin)
+                && read(&computed).is_some_and(|c| {
+                    c.assume_checked().script_pubkey() == stated.assume_checked().script_pubkey()
+                })
+        });
+        if !same {
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: coldcard: the file says the wallet's first address is {}, but its \
+                 key gives {computed}. One of the two was changed or damaged, so nothing was made. \
+                 Export the file from the Coldcard again, and compare its first address with what \
+                 the device shows",
+                super::roundtrip::printed_text(first)
+            )));
         }
     }
 
@@ -716,7 +730,8 @@ fn recompute_descriptor_checksum(body: &str) -> Result<String, ToolkitError> {
     let mut eng = ChecksumEngine::new();
     eng.input(body_no_csum).map_err(|e| {
         ToolkitError::ImportWalletParse(format!(
-            "import-wallet: coldcard: checksum engine input rejected: {e}"
+            "import-wallet: coldcard: checksum engine input rejected: {}",
+            crate::wallet_import::roundtrip::printed_text(e)
         ))
     })?;
     let csum = eng.checksum();
@@ -1291,7 +1306,7 @@ mod tests {
         let fixture = load_fixture("coldcard-singlesig-bip84-mainnet.json");
         let mut v: Value = serde_json::from_slice(&fixture).unwrap();
         // Same published account as bsms-4line-singlesig-wpkh.txt.
-        for (first, warning) in [
+        for (first, refused) in [
             ("bc1qgq7933ydtlwfgcq48zapuu2kfn8cwpcds2gr63", false),
             ("wrong", true),
         ] {
@@ -1299,13 +1314,8 @@ mod tests {
             let mut err = Vec::new();
             let blob = serde_json::to_vec(&v).unwrap();
             let wallets = ColdcardParser::parse(&blob, &mut err).unwrap();
-            first_address_audit(&wallets[0], &blob, &mut err).unwrap();
-            assert_eq!(
-                String::from_utf8(err)
-                    .unwrap()
-                    .contains("first-address mismatch"),
-                warning
-            );
+            let audit = first_address_audit(&wallets[0], &blob);
+            assert_eq!(audit.is_err(), refused, "{first}: {audit:?}");
         }
     }
 

@@ -9,7 +9,7 @@
 #![cfg(unix)]
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -41,6 +41,16 @@ fn sh_blocks(text: &str) -> Vec<String> {
     out
 }
 
+/// What a person types when the block asks: the passphrase at the prompt of
+/// `read`, or the lines of the list that `cat` takes.
+fn typed(block: &str) -> &'static str {
+    if block.contains("cat > \"$dir/candidates.txt\"") {
+        "hunter2\nsatoshi\ncorrect horse battery staple\n"
+    } else {
+        "satoshi\n"
+    }
+}
+
 /// Run a printed block in a new folder, with `PHRASE` and `ZPUB` set.
 fn run_printed(block: &str, zpub: &str) -> Output {
     let bin = assert_cmd::cargo::cargo_bin("mnemonic");
@@ -50,12 +60,24 @@ fn run_printed(block: &str, zpub: &str) -> Output {
         std::env::var("PATH").unwrap()
     );
     let d = tempfile::tempdir().unwrap();
-    Command::new("sh")
-        .args(["-c", block])
+    // `read -rs` is of Bash and Zsh, as the manual says; `/dev/shm` of Linux.
+    let shell = if block.contains("read -rs") {
+        "bash"
+    } else {
+        "sh"
+    };
+    let block = if cfg!(target_os = "linux") {
+        block.to_string()
+    } else {
+        block.replace("mktemp -d -p /dev/shm", "mktemp -d")
+    };
+    assert_cmd::Command::new(shell)
+        .args(["-c", &block])
         .current_dir(d.path())
         .env("PATH", path)
         .env("PHRASE", PHRASE)
         .env("ZPUB", zpub)
+        .write_stdin(typed(&block))
         .output()
         .unwrap()
 }

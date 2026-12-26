@@ -923,7 +923,7 @@ fn bip87_scope_non_multisig_tree_with_explicit_origin_mints() {
         "--network",
         "mainnet",
         "--descriptor",
-        "sh(and_v(v:pk([73c5da0a/44'/0'/0']@0/<0;1>/*),after(100)))",
+        "wsh(and_v(v:pk([73c5da0a/44'/0'/0']@0/<0;1>/*),after(100)))",
         "--slot",
         &s0,
         "--json",
@@ -1009,10 +1009,10 @@ fn bip87_scope_verify_bundle_still_rebuilds_a_pre_ruling_single_key_card() {
     assert_eq!(v.code, 0, "verify-bundle: {}\n{}", v.stdout, v.stderr);
 }
 
-/// An `@N.entropy=` slot cannot carry `@N.path=` (slot grammar), so the
-/// refusal names only the inline form for it.
+/// An `@N.entropy=` slot takes `@N.path=` as every seed slot does (2026-12-25),
+/// so the refusal adds nothing for it, and the path it names makes the cards.
 #[test]
-fn bip87_scope_refusal_for_an_entropy_slot_names_only_the_inline_form() {
+fn bip87_scope_refusal_for_an_entropy_slot_names_both_forms() {
     let o = run(&[
         "bundle",
         "--network",
@@ -1025,8 +1025,7 @@ fn bip87_scope_refusal_for_an_entropy_slot_names_only_the_inline_form() {
     ]);
     assert_bip87_scope_refusal(&o, "@0", "entropy slot");
     assert!(
-        o.stderr
-            .contains("An @N.entropy= slot (@0) takes only the inline form."),
+        !o.stderr.contains("takes only the inline form"),
         "{}",
         o.stderr
     );
@@ -1076,7 +1075,7 @@ fn bip48_scope_single_key_wsh_shapes_without_origin_are_refused() {
         "--json",
     ]);
     assert_scope_refusal(&o, "@0", "BIP-48 (m/48'/...)", "xpub slot");
-    // An entropy slot names only the inline form.
+    // An entropy slot takes both forms, as a phrase slot does.
     let o = run(&[
         "bundle",
         "--network",
@@ -1089,8 +1088,7 @@ fn bip48_scope_single_key_wsh_shapes_without_origin_are_refused() {
     ]);
     assert_scope_refusal(&o, "@0", "BIP-48 (m/48'/...)", "entropy slot");
     assert!(
-        o.stderr
-            .contains("An @N.entropy= slot (@0) takes only the inline form."),
+        !o.stderr.contains("takes only the inline form"),
         "{}",
         o.stderr
     );

@@ -8,7 +8,6 @@
 
 use crate::cmd::convert::{parse_from_input, FromInput, NodeType};
 use crate::error::ToolkitError;
-use crate::secret_advisory::secret_in_argv_warning;
 use clap::{Args, Subcommand, ValueEnum};
 use mnemonic_toolkit::seedqr::{
     decode as seedqr_decode, decode_compact as seedqr_decode_compact, encode as seedqr_encode,
@@ -78,10 +77,12 @@ pub struct SeedqrDecodeArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct SeedqrEncodeArgs {
-    /// Phrase input as `phrase=<value>` (inline) or `phrase=-` (stdin).
+    /// The seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=`; its words must
+    /// be English. `-` as the value reads it from stdin, `@env:VAR` from a
+    /// variable.
     #[arg(
         long = "from",
-        value_name = "phrase=VALUE|-",
+        value_name = crate::seed_from::VALUE_NAME,
         value_parser = parse_from_input,
         required = true,
     )]
@@ -140,7 +141,7 @@ fn run_decode<R: Read, W: Write, E: Write>(
     // guarantees `--digits` and `--from` are not BOTH set; here we handle
     // the (a) `--digits` deprecated path, (b) `--from seedqr=` canonical
     // path, (c) neither-supplied required-input refusal.
-    let raw_value: String = match (&args.digits, &args.from) {
+    let digits: zeroize::Zeroizing<String> = match (&args.digits, &args.from) {
         (Some(_), Some(_)) => unreachable!("clap conflicts_with prevents --digits + --from"),
         (None, None) => {
             return Err(ToolkitError::Usage(
@@ -153,10 +154,11 @@ fn run_decode<R: Read, W: Write, E: Write>(
                 stderr,
                 "notice: --digits is deprecated; use --from seedqr=<VALUE|-> instead (--digits will be removed in a future release)"
             );
-            if d != "-" {
-                secret_in_argv_warning(stderr, "--digits ", "--digits -");
+            if d == "-" {
+                crate::passphrase_input::read_seed_input(stdin)?
+            } else {
+                crate::seed_from::read_flag(d, "--digits ", "--digits -", stderr)?
             }
-            d.clone()
         }
         (None, Some(fi)) => {
             // Canonical `--from seedqr=` path. Reject non-seedqr node types.
@@ -166,18 +168,8 @@ fn run_decode<R: Read, W: Write, E: Write>(
                     fi.node.as_str()
                 )));
             }
-            if fi.value != "-" {
-                secret_in_argv_warning(stderr, "--from seedqr=", "--from seedqr=-");
-            }
-            fi.value.clone()
+            crate::seed_from::read(fi, stdin, stderr)?
         }
-    };
-
-    // Resolve value (inline or stdin); wrap in Zeroizing.
-    let digits: zeroize::Zeroizing<String> = if raw_value == "-" {
-        crate::passphrase_input::read_seed_input(stdin)?
-    } else {
-        zeroize::Zeroizing::new(raw_value)
     };
     let _pin_digits = mnemonic_toolkit::mlock::pin_pages_for(digits.as_bytes());
 
@@ -228,26 +220,20 @@ fn run_encode<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
-    // Validate that --from carries a phrase= node (NOT xpub=, ms1=, etc.).
-    // Mirrors cmd/seed_xor.rs:163-167.
-    if args.from.node != NodeType::Phrase {
-        return Err(ToolkitError::Usage(
-            "seedqr encode only accepts phrase=<value> or phrase=-".into(),
-        ));
-    }
-
-    // Argv-leakage advisory for inline form.
-    if args.from.value != "-" {
-        secret_in_argv_warning(stderr, "--from phrase=", "--from phrase=-");
-    }
-
-    // Resolve phrase input (inline or stdin); wrap in Zeroizing.
-    let phrase: zeroize::Zeroizing<String> = if args.from.value == "-" {
-        crate::passphrase_input::read_seed_input(stdin)?
-    } else {
-        zeroize::Zeroizing::new(args.from.value.clone())
-    };
+    crate::seed_from::require_seed(args.from.node, "seedqr encode")?;
+    let value = crate::seed_from::read(&args.from, stdin, stderr)?;
+    let _pin_value = mnemonic_toolkit::mlock::pin_pages_for(value.as_bytes());
+    let crate::seed_from::Seed { phrase, language } =
+        crate::seed_from::seed(args.from.node, &value, None)?;
     let _pin_phrase = mnemonic_toolkit::mlock::pin_pages_for(phrase.as_bytes());
+    if language != crate::language::CliLanguage::English {
+        return Err(ToolkitError::BadInput(format!(
+            "seedqr encode: this ms1 card holds words in {}. A SeedQR holds English words only, \
+             and the English words of the same entropy open another wallet. Keep the ms1 card, \
+             which carries its language.",
+            language.human_name()
+        )));
+    }
 
     // Encode via library primitive (variant-dispatched). Standard emits
     // decimal digits; compact emits hex entropy bytes.
@@ -310,7 +296,7 @@ fn emit_decode_output<W: Write, E: Write>(
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: decode: json serialize: {e}")))?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: decode: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);
@@ -341,7 +327,7 @@ fn emit_encode_output<W: Write, E: Write>(
         let json = serde_json::to_string_pretty(&envelope)
             .map_err(|e| ToolkitError::Internal(format!("seedqr: encode: json serialize: {e}")))?;
         let existed = crate::stdio_alias::existing_regular(path);
-        mnemonic_io_lib::write::write_private(path, json.as_bytes()).map_err(|e| {
+        crate::stdio_alias::write_private(path, json.as_bytes()).map_err(|e| {
             ToolkitError::IoFailure(format!("seedqr: encode: --json-out write: {e}"))
         })?;
         crate::stdio_alias::replace_notice(stderr, "--json-out", path, existed, None);

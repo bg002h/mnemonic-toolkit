@@ -338,7 +338,7 @@ fn bughunt_tk_02_singlesig_template_md1_honours_reference_flags() {
         a.extend(s(extra));
         a
     };
-    let overridden = "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; descriptors above were produced by the passphrase you provided, NOT the expected wallet";
+    let overridden = "✗ MISMATCH (overridden): derived material does NOT match the supplied reference; descriptors above are of the seed as given, without a passphrase, NOT of the expected wallet";
 
     // (a) wrong --expect-fingerprint: hard gate, exit 4, nothing on stdout.
     let (code, stdout, stderr) = run(&base(&["--expect-fingerprint", "deadbeef"]));

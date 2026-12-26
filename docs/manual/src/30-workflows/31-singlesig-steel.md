@@ -50,17 +50,15 @@ in your head; the scratch paper is destroyed at the end.
 ## Step 2 — synthesise the bundle
 
 ```sh
-(
 umask 077
-set -C
+dir=$(mktemp -d -p /dev/shm)
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic bundle \
       --network mainnet \
       --scheme bip84 \
       --slot @0.phrase=- \
       --self-check \
-      > bundle.txt
-)
+      > "$dir/bundle.txt"
 ```
 
 The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
@@ -73,8 +71,11 @@ Three additions vs. [Your first bundle](#your-first-bundle):
   verifies it round-trips before exiting. A bug in card synthesis
   surfaces here, not later when you have stamped two plates and
   discover the third disagrees.
-- **redirect to `bundle.txt`** — keeps secret material off the
-  scrollback buffer. The subshell sets owner-only permissions and refuses to overwrite an existing regular file.
+- **redirect to `$dir/bundle.txt`** — keeps secret material off the
+  scrollback buffer. `$dir` is a new directory in memory that only you can
+  read. The file holds the ms1 card, which is the seed: it is deleted in
+  step 5. Without `/dev/shm` (macOS), read
+  [A file or a variable that holds a secret](#secret-files) first.
 - **omit `--no-engraving-card`** (the default behaviour) — the
   engraving-card layout is emitted on stderr, separate from the
   copy-pasteable card strings on stdout. The layout is the
@@ -82,7 +83,8 @@ Three additions vs. [Your first bundle](#your-first-bundle):
 
 ## Step 3 — verify before stamping
 
-`bundle.txt` now contains the three card strings. Read them back with
+`bundle.txt` now contains the three card strings (`cat "$dir/bundle.txt"`
+shows them; keep this terminal open until step 5). Read them back with
 `mnemonic verify-bundle`:
 
 ```sh
@@ -141,7 +143,9 @@ four in mk1). In both cases run `mnemonic repair --mk1`/`--ms1 -`/`--md1` on
 that card (for an ms1 card, paste it on stdin (in a Unix terminal, press Enter, then Ctrl-D), so the seed stays off the
 command line): its report names each wrong character, up to four (for instance
 `1 correction at position 37: 'q' -> 't'`), so you know which character to
-re-stamp. A card with more than four wrong characters is beyond `mnemonic
+re-stamp. The count starts at 0 and leaves out the prefix (`ms1`, `mk1` or
+`md1`): position 0 is the first character after it. For a plate in groups of
+five, the next line of the report names the group and the character in it. A card with more than four wrong characters is beyond `mnemonic
 repair` too: re-read the plate against the original bundle, or re-derive
 it from the seed and re-stamp. Never strike out a wrong character with an X:
 x is an ms1 character, so an X reads as an extra character. Stamp a new plate,
@@ -156,6 +160,17 @@ alphabet is *deliberately* chosen to exclude visually-similar
 characters, but stamping artefacts (a struck depth difference, a
 misaligned letter) can mimic the wrong character at glance.
 
+When every plate is checked, delete the file and destroy the scratch paper:
+
+```sh
+rm -r "$dir"
+```
+
+If the terminal was closed before that, `ls -d /dev/shm/tmp.*` finds the
+directory; a restart of the computer empties `/dev/shm` too. If you wrote the
+file on a disk instead, `rm` is not enough: see
+[A file or a variable that holds a secret](#secret-files).
+
 ## Step 6 — geographic separation
 
 For meaningful protection against fire, flood, theft, or seizure,
@@ -168,17 +183,18 @@ arrangement:
   vault.
 
 The three cards are separate\index{cross-binding}; the mk1 card only names its
-wallet by its tie. An attacker who steals only one plate cannot derive the
-wallet alone:
+wallet by its tie. They are not worth the same to a thief, or to you:
 
-- ms1 alone reconstitutes the seed but not the wallet's spending rule
-  (which derivation? which template?). Software that imports
-  BIP-39 phrases will *guess*, often wrongly for non-default
-  templates.
-- mk1 + md1 alone is a watch-only bundle; spends are impossible
-  without the seed.
-- Any two plates lacking the third leave the wallet unrecoverable
-  (or at least requires Bitcoin-forensics-level reconstruction).
+- **ms1 alone is the money.** It is the seed. Whoever reads it can spend
+  everything in a single-sig wallet: `mnemonic convert --from ms1=- --to
+  phrase` gives the phrase, and any wallet program tries the usual
+  derivations by itself. Guard it as you would the phrase. Only a BIP-39
+  passphrase, which is on no card, stands between this plate and the coins.
+- **mk1 and md1, alone or together, cannot spend.** Who reads them can see
+  the wallet's addresses and its balance, so they are private, not secret.
+- **Losing mk1 or md1 loses no coins** of a single-sig wallet with a usual
+  derivation: the seed on ms1 makes both again. Losing ms1 does, unless the
+  phrase is kept elsewhere: no other plate holds the seed.
 
 The recovery side of this arithmetic is covered in
 [Recovery paths by damaged-card scenario](#recovery-paths-by-damaged-card-scenario).

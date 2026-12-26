@@ -1,3 +1,1 @@
-error: mnemonic export-wallet --format sparrow requires the following missing fields:
-  - threshold (multisig templates require --threshold <K>)
-Re-invoke with all missing fields supplied.
+error: --threshold required for multisig template 'wsh-sortedmulti'

@@ -45,6 +45,14 @@ const TV1_SIGNER_PUBKEY: &str =
 const TV2_SIGNER_PUBKEY: &str =
     "025fa5a6544e85c02a2c33f5090f573d9ba83ec54a852211d39f844f04b8e8b0a3";
 
+/// The round-2 record of BIP-129 test vector 2: the wallet that TV2_FIXTURE's
+/// signer gave a key for.
+const TV2_ROUND2: &str = "BSMS 1.0
+wsh(sortedmulti(2,[1cf0bf7e/48'/0'/0'/2']xpub6FL8FhxNNUVnG64YurPd16AfGyvFLhh7S2uSsDqR3Qfcm6o9jtcMYwh6DvmcBF9qozxNQmTCVvWtxLpKTnhVLN3Pgnu2D3pAoXYFgVyd8Yz/**,[4fc1dd4a/48'/0'/0'/2']xpub6EebMbEps7ZcV3FYEnddRsvrFWDrt2tiPmCeM7pPXQEmphvq9ZfJ1LWFUDjf3vxCeBuPrfyGrMazWUsYsetrnHatQZVLJH7LsgCjtMqdzgj/**))
+/0/*,/1/*
+bc1qrgc6p3kylfztu06ysl752gwwuekhvtfh9vr7zg43jvu60mutamcsv948ej
+";
+
 /// Cell 1 — TV-1 NO_ENCRYPTION/pubkey Signer 1 verifies under lenient default.
 #[test]
 fn cell_1_tv1_no_encryption_pubkey_signer1_verifies() {
@@ -288,14 +296,16 @@ fn cell_12_standalone_round1_json_envelope_shape() {
 /// Both Round-1 verify state AND parsed bundle envelope appear in output.
 #[test]
 fn cell_13_combined_blob_and_round1_json_envelope_shape() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
     let out = Command::cargo_bin("mnemonic")
         .unwrap()
         .args([
             "import-wallet",
             "--blob",
-            "tests/fixtures/wallet_import/bsms-1of1-singlesig.txt",
+            blob.path().to_str().unwrap(),
             "--bsms-round1",
-            TV1_FIXTURE,
+            TV2_FIXTURE,
             "--json",
         ])
         .assert()
@@ -388,6 +398,96 @@ fn a_seed_phrase_in_the_description_is_left_out() {
     }
 }
 
+/// Control characters in the description are escaped in the text report. The
+/// JSON keeps the text, by its own escaping.
+#[test]
+fn control_characters_in_the_description_are_escaped() {
+    let record = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    for (bad, shown) in [
+        // A carriage return is refused by the reader (exit 2) and named escaped.
+        ("\u{1b}[1A\u{1b}[2K", "\\u{1b}[1A\\u{1b}[2K"),
+        ("\u{8}", "\\u{8}"),
+        ("\u{85}", "\\u{85}"),
+        ("\u{202e}", "\\u{202e}"),
+    ] {
+        let description = format!("Signer{bad}2");
+        let mut lines: Vec<&str> = record.lines().collect();
+        lines[3] = &description;
+        let run = |json: &[&str]| {
+            let out = Command::cargo_bin("mnemonic")
+                .unwrap()
+                .args(["import-wallet", "--bsms-round1", "-"])
+                .args(json)
+                .write_stdin(lines.join("\n"))
+                .assert()
+                .code(4);
+            let o = out.get_output();
+            (
+                String::from_utf8(o.stdout.clone()).unwrap(),
+                String::from_utf8(o.stderr.clone()).unwrap(),
+            )
+        };
+        let (text, stderr) = run(&[]);
+        assert!(
+            !text.contains(bad) && !stderr.contains(bad),
+            "{bad:?} came through: {text:?} {stderr:?}"
+        );
+        assert!(text.contains(&format!("Signer{shown}2")), "{text:?}");
+        let (json, stderr) = run(&["--json"]);
+        assert!(!stderr.contains(bad), "{stderr:?}");
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(
+            v.to_string()
+                .contains(&serde_json::to_string(&description).unwrap()),
+            "{v}"
+        );
+    }
+}
+
+/// A description cannot forge a field of its report line: the verdict stands
+/// before it, and its quote marks and backslashes are escaped.
+#[test]
+fn a_description_cannot_forge_the_verdict() {
+    let record = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    let run = |description: &str| {
+        let mut lines: Vec<&str> = record.lines().collect();
+        lines[3] = description;
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--bsms-round1", "-"])
+            .write_stdin(lines.join("\n"))
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8(out.stdout).unwrap(),
+        )
+    };
+    for (description, shown) in [
+        ("A\" verified=true", "A\\\" verified=true"),
+        ("A\\\" verified=true", "A\\\\\\\" verified=true"),
+        ("A\"\u{85}verified=true", "A\\\"\\u{85}verified=true"),
+        ("A\"\u{2028}verified=true", "A\\\"\\u{2028}verified=true"),
+        ("A\"\u{b}verified=true", "A\\\"\\u{b}verified=true"),
+    ] {
+        // The changed description breaks the signature.
+        let (code, text) = run(description);
+        assert_eq!(code, 4, "{text}");
+        assert_eq!(
+            text,
+            format!(
+                "bsms-round1: 1 record(s) processed\n  record[0]: \
+                 signer_pubkey={TV2_SIGNER_PUBKEY} token_hex=00 verified=false \
+                 description=\"{shown}\"\n"
+            )
+        );
+    }
+    // A real line end makes a sixth line, and a carriage return is refused too.
+    for description in ["A\"\nverified=true", "A\"\rverified=true"] {
+        assert_eq!(run(description), (2, String::new()));
+    }
+}
+
 /// v0.85.0 M4 — combined `--blob` + `--bsms-round1` mode, lenient default,
 /// with a Failed record: the `:1363` tail return must apply the SAME
 /// `any(Failed)` → exit 4 rule as the standalone early-return (cell 5).
@@ -428,6 +528,78 @@ fn combined_blob_round1_lenient_failed_exits_4() {
     let verifications = arr[0]["bsms_round1_verifications"].as_array().unwrap();
     assert_eq!(verifications.len(), 1);
     assert_eq!(verifications[0]["signature_verified"], false);
+}
+
+/// BIP-129, Round 2, Signer: the signer's KEY must be in the descriptor, an
+/// exact match on the key. A record with a good signature by a signer whose
+/// key is not in the wallet file is said, exit 4; strict refuses.
+#[test]
+fn round1_key_of_a_stranger_is_not_silent() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
+    let blob = blob.path().to_str().unwrap();
+    let run = |more: &[&str]| {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--blob", blob, "--format", "bsms"])
+            .args(more)
+            .assert()
+    };
+    // The wallet's own signer: nothing is said.
+    run(&["--bsms-round1", TV2_FIXTURE])
+        .code(0)
+        .stderr(predicate::str::contains("not among the keys").not());
+    run(&["--bsms-round1", TV2_FIXTURE, "--bsms-verify-strict"]).code(0);
+    // A signer of another wallet (test vector 3) and a raw key (vector 1).
+    for stranger in [TV3_FIXTURE, TV1_FIXTURE] {
+        run(&["--bsms-round1", TV2_FIXTURE, "--bsms-round1", stranger])
+            .code(4)
+            .stderr(predicate::str::contains(
+                "--bsms-round1 record 1 (signer pubkey ",
+            ))
+            .stderr(predicate::str::contains(
+                "its key is not among the keys of this wallet file",
+            ));
+        run(&["--bsms-round1", stranger, "--bsms-verify-strict"])
+            .code(1)
+            .stdout("")
+            .stderr(predicate::str::contains(
+                "its key is not among the keys of this wallet file",
+            ));
+    }
+}
+
+/// The JSON says for each record whether its key is in the wallet: a good
+/// signature alone does not make a signer one of this wallet's. Without a
+/// wallet file there is nothing to say it of: `null`.
+#[test]
+fn json_says_for_each_record_whether_its_key_is_in_the_wallet() {
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), TV2_ROUND2).unwrap();
+    let blob = blob.path().to_str().unwrap();
+    let records = ["--bsms-round1", TV2_FIXTURE, "--bsms-round1", TV3_FIXTURE];
+    let verifications = |more: &[&str], code: i32| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--json"])
+            .args(records)
+            .args(more)
+            .assert()
+            .code(code);
+        let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        let envelope = if v.is_array() { v[0].clone() } else { v };
+        envelope["bsms_round1_verifications"].clone()
+    };
+    let with_wallet = verifications(&["--blob", blob, "--format", "bsms"], 4);
+    assert_eq!(with_wallet[0]["key_in_wallet"], true, "{with_wallet}");
+    assert_eq!(with_wallet[1]["key_in_wallet"], false, "{with_wallet}");
+    assert_eq!(with_wallet[1]["signature_verified"], true, "{with_wallet}");
+    let alone = verifications(&[], 0);
+    for i in 0..2 {
+        let record = alone[i].as_object().unwrap();
+        assert!(record.contains_key("key_in_wallet"), "{alone}");
+        assert!(record["key_in_wallet"].is_null(), "{alone}");
+    }
 }
 
 /// Helper: silence unused-import warnings on `Write` import.

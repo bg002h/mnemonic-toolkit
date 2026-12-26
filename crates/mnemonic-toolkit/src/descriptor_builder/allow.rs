@@ -265,6 +265,12 @@ pub(crate) fn export_admission_gate(
 ) -> Result<Vec<DiagnosticKind>, ToolkitError> {
     let parsed = parse_descriptor_lenient(canonical)
         .map_err(|e| ToolkitError::DescriptorParse(format!("export-wallet admission: {e}")))?;
+    if crate::timelock_advisory::nobody_can_spend(&parsed) {
+        return Err(ToolkitError::Refused(format!(
+            "export-wallet: {}, so no wallet file is made.",
+            crate::timelock_advisory::NOBODY
+        )));
+    }
     let mut fired = Vec::new();
     if descriptor_has_sigless_branch(&parsed) {
         if !allow.sigless_branch {
@@ -374,6 +380,50 @@ fn unsafe_rules(d: &MsDescriptor<DescriptorPublicKey>) -> Vec<CliAllow> {
     .collect()
 }
 
+/// Say that nobody can spend from the wallet; `true` when it was said.
+pub(crate) fn warn_nobody_can_spend<E: Write>(
+    d: &MsDescriptor<DescriptorPublicKey>,
+    stderr: &mut E,
+) -> bool {
+    let nobody = crate::timelock_advisory::nobody_can_spend(d);
+    if nobody {
+        let _ = writeln!(stderr, "WARNING: {}.", crate::timelock_advisory::NOBODY);
+    }
+    nobody
+}
+
+/// A cosigner as the taproot internal key passes by every threshold (BIP-341, key path).
+/// Said of a wallet that has one: a key with an heir behind a wait is meant so.
+pub(crate) fn warn_internal_key_alone<E: Write>(
+    d: &MsDescriptor<DescriptorPublicKey>,
+    stderr: &mut E,
+) {
+    use miniscript::Terminal;
+    let MsDescriptor::Tr(tr) = d else {
+        return;
+    };
+    let threshold = tr
+        .leaves()
+        .flat_map(|leaf| leaf.miniscript().iter().collect::<Vec<_>>())
+        .any(|ms| {
+            matches!(
+                ms.node,
+                Terminal::MultiA(_) | Terminal::SortedMultiA(_) | Terminal::Thresh(_)
+            )
+        });
+    let key = tr.internal_key();
+    if threshold && !crate::timelock_advisory::nobody_holds(&key.to_string()) {
+        let _ = writeln!(
+            stderr,
+            "warning: {} is the taproot internal key of this wallet and alone can spend, whatever \
+             the threshold. A new wallet that shall always need the threshold takes the key \
+             that nobody holds in its place: {}.",
+            crate::wallet_export::origin_warnings::origin_label(key),
+            crate::cost::NUMS_XONLY_HEX
+        );
+    }
+}
+
 /// `bundle` makes the cards of a wallet that `export-wallet` and
 /// `build-descriptor` ask a review for, because a backup must stay possible, and
 /// says on stderr what is wrong with the wallet. A descriptor that does not
@@ -388,6 +438,10 @@ pub(crate) fn emit_bundle_warnings<E: Write>(
     else {
         return;
     };
+    if warn_nobody_can_spend(&parsed, stderr) {
+        return;
+    }
+    warn_internal_key_alone(&parsed, stderr);
     for rule in unsafe_rules(&parsed) {
         let what = match rule {
             CliAllow::SiglessBranch => {

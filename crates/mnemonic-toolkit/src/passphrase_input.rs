@@ -294,6 +294,13 @@ thread_local! {
     /// Set by a verb that makes something: [`refuse_unfit`] speaks for its
     /// `--passphrase`, so no line says before it that the value is used as it is.
     static MAKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Set when this run read its `--passphrase` at a terminal prompt.
+    static TYPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether this run's `--passphrase` was typed at the prompt, which asks once.
+pub(crate) fn typed_at_a_prompt() -> bool {
+    TYPED.with(std::cell::Cell::get)
 }
 
 /// Say that the running verb makes something with its `--passphrase` ([`MAKING`]).
@@ -1003,7 +1010,9 @@ pub(crate) fn read_seed_input<R: Read + ?Sized>(
 pub(crate) fn read_stdin_passphrase<R: Read + ?Sized>(
     stdin: &mut R,
 ) -> Result<String, ToolkitError> {
-    read_stdin_secret(&PASSPHRASE, stdin)
+    let typed = read_stdin_secret(&PASSPHRASE, stdin)?;
+    TYPED.with(|t| t.set(stdin_is_terminal()));
+    Ok(typed)
 }
 
 /// [`read_stdin_passphrase`] for any [`SecretFlag`]. On a terminal (ruling

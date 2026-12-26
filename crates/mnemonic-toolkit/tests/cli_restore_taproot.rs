@@ -1389,7 +1389,7 @@ fn designated_cosigner_sortedmulti_a_header_is_general() {
     );
 }
 
-/// Row 2: `--json` threshold null, wallet_type miniscript-policy, no note.
+/// Row 2: `--json` threshold null, wallet_type miniscript-policy, the note on stderr.
 #[test]
 fn designated_cosigner_json_threshold_null() {
     let (out, err) = dc_restore(&format!("tr({K0},sortedmulti_a(2,{K1},{K2}))"), &["--json"]);
@@ -1398,10 +1398,7 @@ fn designated_cosigner_json_threshold_null() {
     assert_eq!(v["wallets"][0]["wallet_type"], "miniscript-policy");
     assert_eq!(v["cosigners"], 3);
     assert!(!out.contains("internal key"), "note must not be in json");
-    assert!(
-        !err.contains("internal key"),
-        "note must not be in stderr under --json"
-    );
+    assert_eq!(err.lines().filter(|l| *l == DC_NOTE).count(), 1, "{err}");
 }
 
 /// Row 3: `tr(K2,multi_a(2,K0,K1))`: the note index equals the table index.
