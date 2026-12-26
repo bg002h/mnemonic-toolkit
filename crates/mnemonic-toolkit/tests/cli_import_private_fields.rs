@@ -453,6 +453,11 @@ fn a_secret_is_known_in_groups_quotes_and_numbers_and_a_name_is_not_one() {
         hex.join(" "),
         OLD_ELECTRUM_SEED.to_string(),
         OLD_ELECTRUM_SEED_HEX.to_string(),
+        OLD_ELECTRUM_SEED_HEX
+            .to_uppercase()
+            .replacen("ACB", "0XACB", 1),
+        // Electrum made seeds of 13 words too, before version 2.7.
+        "cram swing cover prefer miss modify ritual silly deliver chunk behind inform able".into(),
     ];
     let names = [
         "Family vault 2 of 3",

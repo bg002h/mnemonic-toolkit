@@ -3318,7 +3318,8 @@ The shares of a phrase hold its **entropy**. A Trezor or another SLIP-39 wallet
 reads the shared bytes as the seed itself, so it accepts these shares and opens **another**,
 empty wallet; the other way round, `combine --to phrase` on a
 Trezor's shares prints the phrase of a different wallet. Use this command to get
-back a phrase that it split itself; a warning says so in both directions.
+back a phrase that it split itself, with the same `--language` and the same `--passphrase` as at the split: the shares hold
+neither, and another one prints another wallet's phrase without an error. A warning says so in both directions.
 
 Shares are SLIP-39 mnemonics (NOT BIP-39 — different 1024-word
 wordlist, longer length, RS1024 checksum). Toolkit shares are

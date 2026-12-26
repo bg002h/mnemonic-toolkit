@@ -272,6 +272,25 @@ fn bsms_first_address_mismatch_warning() {
     );
 }
 
+/// The line that names a wrong first address does not repeat a seed phrase
+/// that stands in the place of the address, nor one in the place of the path.
+#[test]
+fn bsms_first_address_warning_shows_no_seed_phrase() {
+    let desc = format!(
+        "wsh(sortedmulti(2,[{MAINNET_FP_A}/48'/0'/0'/2']{MAINNET_XPUB_A}/<0;1>/*,[{MAINNET_FP_B}/48'/0'/0'/2']{MAINNET_XPUB_B}/<0;1>/*))"
+    );
+    let seed = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+    let blob = build_bsms_6line(&desc, "deadbeef", seed, seed, "H/sig=");
+    let out = run_import_stdin(&blob).success();
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(!stderr.contains("winner"), "{stderr}");
+    assert!(
+        stderr.contains("at path (left out): computed bc1q")
+            && stderr.contains("blob declares (left out)"),
+        "{stderr}"
+    );
+}
+
 // ============================================================================
 // §2.7 — bsms_2_line_warning_emitted
 // ============================================================================

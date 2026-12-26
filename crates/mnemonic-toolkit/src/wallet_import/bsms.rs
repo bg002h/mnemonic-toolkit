@@ -38,8 +38,8 @@
 //! SPEC § rephrase if needed.
 
 use super::{
-    pipeline::concrete_keys_to_placeholders, validate_watch_only_resolved, BsmsAuditFields,
-    ImportProvenance, ParsedImport, WalletFormatParser,
+    pipeline::concrete_keys_to_placeholders, roundtrip::shown_text, validate_watch_only_resolved,
+    BsmsAuditFields, ImportProvenance, ParsedImport, WalletFormatParser,
 };
 use crate::error::ToolkitError;
 use crate::parse_descriptor;
@@ -371,9 +371,9 @@ pub(crate) fn first_address_audit(
                     writeln!(
                         stderr,
                         "warning: import-wallet: bsms: first-address mismatch at path {path}: computed {computed}, blob declares {declared}",
-                        path = a.derivation_path,
+                        path = shown_text(&a.derivation_path),
                         computed = computed,
-                        declared = a.first_address,
+                        declared = shown_text(&a.first_address),
                     )
                     .map_err(ToolkitError::Io)?;
                 }
@@ -384,7 +384,7 @@ pub(crate) fn first_address_audit(
                         stderr,
                         "notice: import-wallet: bsms: first-address verify could not run: {e}; \
                          audit.first_address={declared} preserved verbatim in envelope",
-                        declared = a.first_address,
+                        declared = shown_text(&a.first_address),
                     )
                     .map_err(ToolkitError::Io)?;
                 }
