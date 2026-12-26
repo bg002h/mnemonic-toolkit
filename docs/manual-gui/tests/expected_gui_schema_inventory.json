@@ -98,6 +98,12 @@
               "name": "--allow-invalid-miniscript",
               "repeating": false,
               "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tie-mismatch",
+              "repeating": false,
+              "variants": []
             }
           ],
           "has_dropdown_or_composite": true,
@@ -385,6 +391,12 @@
             {
               "kind": "Boolean",
               "name": "--allow-invalid-miniscript",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tie-mismatch",
               "repeating": false,
               "variants": []
             }
@@ -1072,6 +1084,12 @@
             },
             {
               "kind": "Boolean",
+              "name": "--untied",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
               "name": "--privacy-preserving",
               "repeating": false,
               "variants": []
@@ -1174,6 +1192,12 @@
               "kind": "Text",
               "name": "--tie",
               "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--untied",
+              "repeating": false,
               "variants": []
             },
             {
@@ -1576,6 +1600,12 @@
                 "policy",
                 "template"
               ]
+            },
+            {
+              "kind": "Boolean",
+              "name": "--untied",
+              "repeating": false,
+              "variants": []
             },
             {
               "kind": "Boolean",
@@ -2249,7 +2279,7 @@
               ]
             },
             {
-              "kind": "Dropdown",
+              "kind": "Text",
               "name": "--select-descriptor",
               "repeating": false,
               "variants": []
@@ -2802,6 +2832,12 @@
               "kind": "Text",
               "name": "--cosigner",
               "repeating": true,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--accept-tie-mismatch",
+              "repeating": false,
               "variants": []
             },
             {
