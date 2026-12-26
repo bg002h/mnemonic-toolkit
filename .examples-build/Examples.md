@@ -215,7 +215,7 @@ Commands:
   seedqr            encode/decode SeedQR (BIP-39 mnemonic ↔ numeric digit-string QR payload)
   nostr             Wrap an existing nostr key (npub/nsec) as Bitcoin addresses/descriptors/WIF
   silent-payment    Derive a BIP-352 silent-payment receiver address (base + labeled) from a seed
-  slip39            split a master secret into SLIP-39 K-of-N shares OR combine shares back (Trezor-compatible)
+  slip39            split a BIP-39 phrase or its entropy into SLIP-39 K-of-N shares (a Trezor opens another wallet with them) OR combine shares back
   ms-shares         split a secret into BIP-93 codex32 K-of-N (ms1) shares OR combine shares back
   gen-man           emit roff man pages for the whole CLI tree into a directory (clap-faithful)
   gui-schema        emit SPEC §7 GUI-overlay flag-surface schema JSON (companion to `mnemonic-gui` v0.2)
