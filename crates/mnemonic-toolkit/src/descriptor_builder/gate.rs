@@ -184,6 +184,20 @@ pub fn validate_with_allow(
     if let Err(rule) = inner_ms.ext_check(&allow.to_ext_params()) {
         return Err(vec![localize_sanity(doc, rule)]);
     }
+    // miniscript compares whole key texts; one xpub under two origins (or with
+    // and without one) is still one signer.
+    let repeated_xpub = repeated_key_body(&doc.root, "root");
+    if let (Some(path), false) = (&repeated_xpub, allow.repeated_keys) {
+        return Err(vec![Diagnostic {
+            node_path: path.clone(),
+            kind: DiagnosticKind::RepeatedKeys,
+            message: "this subtree uses one public key more than once, written with different \
+                      origins: one signer would count as several; rerun with --allow \
+                      repeated-keys after review"
+                .to_string(),
+            flag: None,
+        }]);
+    }
 
     // Fired-vs-requested (allow SPEC §2): for each REQUESTED allowance,
     // evaluate the per-rule predicate. Polarity pinned: three safety-positive
@@ -199,7 +213,7 @@ pub fn validate_with_allow(
     if allow.resource_limit && !inner_ms.within_resource_limits() {
         allowed_fired.push(DiagnosticKind::ResourceLimit);
     }
-    if allow.repeated_keys && inner_ms.has_repeated_keys() {
+    if allow.repeated_keys && (inner_ms.has_repeated_keys() || repeated_xpub.is_some()) {
         allowed_fired.push(DiagnosticKind::RepeatedKeys);
     }
     if allow.mixed_timelock && inner_ms.has_mixed_timelocks() {
@@ -227,6 +241,17 @@ fn validate_fields(node: &PolicyNode, path: &str, out: &mut Vec<Diagnostic>) {
             check_secret_key(k, path, node.kind(), out);
         }
         PolicyNode::Multi(m) | PolicyNode::Sortedmulti(m) => {
+            // miniscript parses sortedmulti() inside another fragment; BIP-383
+            // and Bitcoin Core do not, and `bundle` makes no card of it.
+            if matches!(node, PolicyNode::Sortedmulti(_)) && path != "root" {
+                out.push(field_diag(
+                    path,
+                    "sortedmulti is valid only alone at the root (BIP-383); Bitcoin Core cannot \
+                     open a wallet with it inside another fragment, and no card can be made of \
+                     one. Use multi here"
+                        .to_string(),
+                ));
+            }
             check_threshold(m.k, m.keys.len(), path, node.kind(), out);
             for (i, key) in m.keys.iter().enumerate() {
                 check_secret_key(
@@ -685,6 +710,38 @@ fn child_paths<'a>(node: &'a PolicyNode, path: &str) -> Vec<(String, &'a PolicyN
             .collect(),
         PolicyNode::Wrap(w) => vec![(format!("{path}.wrap.sub"), &*w.sub)],
         _ => Vec::new(),
+    }
+}
+
+/// The deepest node under which one key body (the key without its `[origin]`)
+/// stands more than once.
+fn repeated_key_body(node: &PolicyNode, path: &str) -> Option<String> {
+    for (cpath, child) in child_paths(node, path) {
+        if let Some(p) = repeated_key_body(child, &cpath) {
+            return Some(p);
+        }
+    }
+    let mut bodies = Vec::new();
+    key_bodies(node, &mut bodies);
+    let mut seen = BTreeSet::new();
+    bodies
+        .iter()
+        .any(|k| !seen.insert(*k))
+        .then(|| path.to_string())
+}
+
+fn key_bodies<'a>(node: &'a PolicyNode, out: &mut Vec<&'a str>) {
+    let body = |k: &'a str| k.rsplit(']').next().unwrap_or(k);
+    match node {
+        PolicyNode::Pk(k) | PolicyNode::Pkh(k) => out.push(body(k)),
+        PolicyNode::Multi(m) | PolicyNode::Sortedmulti(m) => {
+            out.extend(m.keys.iter().map(|k| body(k)));
+        }
+        _ => {
+            for (_, child) in child_paths(node, "") {
+                key_bodies(child, out);
+            }
+        }
     }
 }
 
@@ -1218,8 +1275,8 @@ mod tests {
     /// Phase-2 review M2 (carry-forward): the cap's key dedup is by full
     /// `DescriptorPublicKey` (origin-bearing), so the SAME xpub under two
     /// DIFFERENT origins counts as 2 distinct keys — matching enumerate. (At the
-    /// abstract-key level they are distinct, so sanity_check does not flag
-    /// RepeatedPubkeys.) `multi(2, xpubA@o1, xpubA@o2)` → 2 keys, raw = 2^2 = 4.
+    /// abstract-key level they are distinct, so miniscript's sanity_check does not
+    /// flag RepeatedPubkeys; the gate's own comparison does.) `multi(2, xpubA@o1, xpubA@o2)` → 2 keys, raw = 2^2 = 4.
     #[test]
     fn cap_counts_same_xpub_two_origins_as_distinct() {
         use crate::cost::{self, CompareCostArgs, InputForm};
@@ -1228,20 +1285,27 @@ mod tests {
         let json =
             format!(r#"{{"multi":{{"k":2,"keys":["[11111111/0h]{A}","[22222222/0h]{A}"]}}}}"#);
         let parsed = SpecDoc::parse(&doc(&json)).unwrap();
+        // Two origins on one xpub are a repeated key to the sanity step; the cap is tested behind it.
+        assert_eq!(
+            validate_with_cap(&parsed, 4).err().unwrap()[0].kind,
+            DiagnosticKind::RepeatedKeys
+        );
+        let allow = AllowSet {
+            repeated_keys: true,
+            ..AllowSet::default()
+        };
+        let capped = |cap| validate_with_allow(&parsed, cap, &allow);
 
         // raw == 4 (2 distinct origin-keys), not 2 (xpub-deduped).
-        assert!(
-            validate_with_cap(&parsed, 4).is_ok(),
-            "2 distinct origin-keys ⇒ raw 4"
-        );
+        assert!(capped(4).is_ok(), "2 distinct origin-keys ⇒ raw 4");
         assert_eq!(
-            validate_with_cap(&parsed, 3).err().unwrap()[0].kind,
+            capped(3).err().unwrap()[0].kind,
             DiagnosticKind::OverEnvelope,
             "cap 3 < raw 4 ⇒ refused (proves 2 keys counted, not 1)"
         );
 
         // Enumerate agrees: single-path projection, raw == 4.
-        let single = validate_with_cap(&parsed, 4)
+        let single = capped(4)
             .unwrap()
             .descriptor
             .into_single_descriptors()

@@ -6297,7 +6297,8 @@ Each `wallets[]` entry carries `role` (`found` or `twin`), `twin_of`,
 `refugium_round`), `targets` (`address`, `alternative`, `step`, `index`, and
 each slot's full `path`, null for a cosigner whose origin is not known), `distinguishing`, `bundle_command` (null when none
 can be printed, with `bundle_command_unavailable` saying why: `path_unrecordable`,
-`origin_unknown`, or `passphrase_limit`, a passphrase that `bundle` does not take),
+`origin_unknown`, `passphrase_limit`, a passphrase that `bundle` does not take, or
+`sortedmulti_nested`, a `sortedmulti()` inside another fragment, of which no card can be made),
 `bundle_command_redacted` and `redaction_note`. The normative shape is the
 spec's §6.
 
@@ -6305,7 +6306,7 @@ spec's §6.
 
 | Code | Meaning |
 |---|---|
-| 0 | one wallet (one per seed when several seeds are searched without a descriptor), every target in it, no twin, mintable by the printed command as printed (no command is printed when `bundle` does not take the passphrase) |
+| 0 | one wallet (one per seed when several seeds are searched without a descriptor), every target in it, no twin, mintable by the printed command as printed (no command is printed when `bundle` does not take the passphrase, or for a `sortedmulti()` inside another fragment) |
 | 1 | nothing matched (`XpubSearchNoMatch`, `result: "no_match"`) |
 | 2 | malformed phrase or address; or a refusal that needs input (`XpubSearchRefusal`): a slot without a key, more keys than slots, the same seed twice, a seed that equals no key of a keyed descriptor, targets none of which a searched script can produce, private-key material, `/*h`, a fixed single step, a bare `@N`, a count or memory estimate above its ceiling, a malformed `--add-path`, two keys for one `--cosigner @N=` slot, a keyed shape a card cannot record (named by the key you typed) |
 | 4 | a wallet was found but must be verified (`XpubSearchUnverified`, `result: "unverified"`, `reasons` among `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown`, `cap`) |
@@ -6638,13 +6639,15 @@ Emit is gated, in order; the first failure short-circuits to a
    accepted domain is `1..=65535` (blocks) or `0x400000|(1..=65535)` (512-second
    units); any other bit set (incl. the bit-31 disable flag) or a zero 16-bit
    value is rejected, because consensus would silently mask it to a weakened or
-   no-op timelock. `after` `1 ≤ N ≤ 0x7fffffff`. **watch-only screen** (an `xprv`
+   no-op timelock. `after` `1 ≤ N ≤ 0x7fffffff`. `sortedmulti` only alone at the
+   root (BIP-383); inside another node use `multi`. **watch-only screen** (an `xprv`
    / extended-private key is refused here, never echoed).
 2. **type-check** — the rendered `wsh(M)` must parse (a missing `v:`
    wrapper → a `type_error` diagnostic at the offending subtree).
 3. **`sanity_check`** — the BIP-built-in funds-footgun rules:
    `sigless_branch` (an anyone-can-spend path), `malleable`,
-   `resource_limit`, `repeated_keys`, and `mixed_timelock` (an unspendable
+   `resource_limit`, `repeated_keys` (one xpub written with two different
+   origins counts as one key), and `mixed_timelock` (an unspendable
    mixed height/time path — the "wrong timelock loses money" guard). Each
    is localized to the offending subtree.
 4. **build-time complexity cap** — refuse a tree whose

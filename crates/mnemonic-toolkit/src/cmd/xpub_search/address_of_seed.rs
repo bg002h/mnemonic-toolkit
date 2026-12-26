@@ -25,6 +25,7 @@ use crate::derive_slot::derive_master_seed;
 use crate::error::{BitcoinErrorKind, ToolkitError};
 use crate::language::CliLanguage;
 use crate::network::CliNetwork;
+use crate::network_rule::Class;
 use crate::permutation_search::{cap_decision, search_threads, CapDecision};
 use bip39::Mnemonic;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpriv, Xpub};
@@ -2628,7 +2629,7 @@ impl Analysis<'_> {
                         reasons.insert(3);
                     }
                     // The wallet is certain; only the card cannot be made.
-                    "passphrase_limit" => {}
+                    "passphrase_limit" | "sortedmulti_nested" => {}
                     _ => {
                         reasons.insert(4);
                     }
@@ -3043,8 +3044,25 @@ impl Analysis<'_> {
         if exact_path {
             argv.push("--path-exact".into());
         }
+        // I-2: `bundle` refuses a path of the other network's coin type without
+        // this flag.
+        let other_coin = assign.iter().any(|(src, path)| {
+            let s = &job.sources[*src];
+            let p = match &s.cosigner {
+                Some(c) if s.seed.is_none() => c.path.as_ref(),
+                _ => Some(&s.paths[*path].path),
+            };
+            p.and_then(crate::network_rule::coin_of_path)
+                .is_some_and(|(_, coin)| Class::of_coin(coin) != Class::of_net(ctx.network))
+        });
+        if other_coin {
+            argv.push("--allow-coin-type-mismatch".into());
+        }
         if ctx.passphrase_over_limit && !seeds_used.is_empty() && unavailable.is_none() {
             unavailable = Some("passphrase_limit");
+        }
+        if unavailable.is_none() && nested_sortedmulti(&w.tpl_text) {
+            unavailable = Some("sortedmulti_nested");
         }
         let (quoted, redacted) = crate::cmd::bundle::redact_and_quote(&argv, &[], None);
         debug_assert!(!redacted, "the bundle argv is built from references only");
@@ -3247,6 +3265,15 @@ impl Analysis<'_> {
                         } else {
                             "md1 cannot record a path step above 536870911"
                         }
+                    )
+                    .map_err(io)?;
+                }
+                (None, Some("sortedmulti_nested")) => {
+                    writeln!(
+                        out,
+                        "  no card can be made for this wallet: sortedmulti() stands inside another \
+                         fragment, which `bundle` and Bitcoin Core refuse. Keep this descriptor \
+                         text with your seeds"
                     )
                     .map_err(io)?;
                 }
@@ -3470,6 +3497,24 @@ struct BundleCmd {
     redacted: bool,
     unavailable: Option<&'static str>,
     note: Option<String>,
+}
+
+/// Whether a `sortedmulti()` stands anywhere but alone inside `wsh()` or `sh()`:
+/// `bundle` makes no card of such a wallet (`synthesize::nested_sortedmulti_check`).
+fn nested_sortedmulti(text: &str) -> bool {
+    let Ok(e) = Expr::parse(text) else {
+        return false;
+    };
+    e.multi_fragments().iter().any(|path| {
+        let Expr::Node { name, .. } = e.at(path) else {
+            return false;
+        };
+        if multi_family(name) != Some((true, false)) {
+            return false;
+        }
+        !(0..path.len())
+            .all(|n| matches!(e.at(&path[..n]), Expr::Node { name, .. } if name == "wsh" || name == "sh"))
+    })
 }
 
 fn slot_who(s: &SlotJson) -> String {

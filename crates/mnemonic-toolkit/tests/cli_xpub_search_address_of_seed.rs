@@ -1485,6 +1485,122 @@ fn printed_command_runs_single_sig_and_multisig() {
     assert_eq!(check_printed(&o.json(), &envs(), None), 1);
 }
 
+/// A wallet at the other network's coin type (`--add-path`): `bundle` takes such a path only
+/// with `--allow-coin-type-mismatch`, so the printed command must carry it.
+#[test]
+fn printed_command_runs_at_the_other_coin_type() {
+    let target = mint(
+        &format!("wpkh({}/<0;1>/*)", origin_key(A, "m/84'/1'/0'")),
+        0,
+        3,
+    );
+    let o = run_a(&[
+        "--target-address",
+        &target,
+        "--add-path",
+        "m/84h/1h/0h",
+        "--json",
+    ]);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let v = o.json();
+    assert_eq!(first_target_path(found(&v), 0), "m/84'/1'/0'/0/3");
+    assert_eq!(check_printed(&v, &envs(), None), 1);
+
+    let k = |s| format!("{}/<0;1>/*", origin_key(s, "m/48'/1'/0'/2'"));
+    let target = mint(&format!("wsh(multi(2,{},{}))", k(Z), k(A)), 1, 2);
+    let o = run_az(&[
+        "--descriptor",
+        UNSORTED,
+        "--target-address",
+        &target,
+        "--add-path",
+        "m/48h/1h/0h/2h",
+        "--json",
+    ]);
+    let v = o.json();
+    assert_eq!(slot_seed(found(&v), 0), Some(1));
+    assert!(check_printed(&v, &envs(), None) >= 1);
+}
+
+/// `bundle` refuses sortedmulti() inside another fragment (as Bitcoin Core does), so no
+/// command may be printed for it: not for the twin of a multi(), and not for the user's own
+/// template, which would else end at exit 0 with a command that is refused.
+#[test]
+fn no_command_for_a_nested_sortedmulti() {
+    let sorted = "wsh(andor(pk(@0/<0;1>/*),older(144),sortedmulti(2,@1/<0;1>/*,@2/<0;1>/*)))";
+    let unsorted = sorted.replace("sortedmulti", "multi");
+    let mut env = envs();
+    env.push(("SEED_C", C3));
+    let path = "m/48'/0'/0'/2'";
+    let (a, z, c) = (
+        format!("{}/<0;1>/*", origin_key(A, path)),
+        format!("{}/<0;1>/*", origin_key(Z, path)),
+        format!("{}/<0;1>/*", origin_key(C3, path)),
+    );
+    let text = |fragment: &str, x: &str, y: &str| {
+        format!("wsh(andor(pk({c}),older(144),{fragment}(2,{x},{y})))")
+    };
+    let s = |i| mint(&text("sortedmulti", &a, &z), 0, i);
+    let az = |i| mint(&text("multi", &a, &z), 0, i);
+    let fits = (0..20).find(|&i| s(i) == az(i)).unwrap();
+    let other = (0..20).find(|&i| s(i) != az(i)).unwrap();
+    let seeds = [
+        "--from",
+        "phrase=@env:SEED_A",
+        "--from",
+        "phrase=@env:SEED_Z",
+        "--from",
+        "phrase=@env:SEED_C",
+    ];
+
+    // The user's multi(): the twin is still told, without a command.
+    let (t1, t2) = (s(fits), s(other));
+    let args = [
+        &seeds[..],
+        &["--descriptor", &unsorted, "--target-address", &t1],
+    ]
+    .concat();
+    let o = run_with(&[&args[..], &["--json"]].concat(), &env, None);
+    assert_eq!(o.code, 4, "{}", o.stderr);
+    let v = o.json();
+    assert_eq!(check_printed(&v, &env, None), 1);
+    let twin = v["wallets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["role"] == "twin")
+        .unwrap();
+    assert_eq!(twin["bundle_command"], Value::Null);
+    assert_eq!(twin["bundle_command_unavailable"], "sortedmulti_nested");
+    let text = run_with(&args, &env, None).stdout;
+    assert_eq!(text.matches("mnemonic bundle").count(), 1, "{text}");
+
+    // The user's own sortedmulti(), certain by two addresses.
+    let args = [
+        &seeds[..],
+        &[
+            "--descriptor",
+            sorted,
+            "--target-address",
+            &t1,
+            "--target-address",
+            &t2,
+        ],
+    ]
+    .concat();
+    let o = run_with(&[&args[..], &["--json"]].concat(), &env, None);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let v = o.json();
+    assert_eq!(found(&v)["bundle_command"], Value::Null);
+    assert_eq!(
+        found(&v)["bundle_command_unavailable"],
+        "sortedmulti_nested"
+    );
+    let text = run_with(&args, &env, None).stdout;
+    assert!(!text.contains("mnemonic bundle"), "{text}");
+    assert!(text.contains("no card can be made"), "{text}");
+}
+
 #[test]
 fn printed_command_runs_for_twins() {
     // M1 (found + twin), M2, M6 (the covering twin first), R1, N1, U1.
