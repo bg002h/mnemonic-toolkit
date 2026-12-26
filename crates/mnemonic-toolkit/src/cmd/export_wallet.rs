@@ -404,9 +404,10 @@ pub struct ExportWalletArgs {
     /// Accepted values:
     ///   nums  BIP-341 reference NUMS x-only point (unspendable
     ///         internal key; common default)
-    ///   @N    cosigner N's xpub as the key-path internal key
-    ///         (cosigner N is then removed from the multi_a leaf
-    ///         set; N is a decimal index 0..=N-1)
+    ///   @N    cosigner N's xpub as the key-path internal key:
+    ///         cosigner N alone can then spend everything, and
+    ///         only the other cosigners count towards the
+    ///         threshold (N is a decimal index 0..=N-1)
     ///
     /// Required under `tr-multi-a` / `tr-sortedmulti-a`; refused
     /// for non-Taproot templates.
@@ -908,6 +909,17 @@ pub fn run<W: Write, E: Write>(
         );
     } else {
         crate::output_file::write_new_file("--out", &args.output, &format!("{emitted}\n"))?;
+    }
+
+    // Ruled 2026-12-25: a cosigner as the taproot internal key can empty the
+    // wallet by key path (BIP-341); say it on every run that made such a wallet.
+    if let Some(TaprootInternalKey::Cosigner(idx)) = args.taproot_internal_key {
+        writeln!(
+            stderr,
+            "warning: Key @{idx} alone can spend, whatever the threshold. \
+             Choose nums to always need the threshold."
+        )
+        .map_err(ToolkitError::Io)?;
     }
 
     // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.3-§3.4: the Edge warning

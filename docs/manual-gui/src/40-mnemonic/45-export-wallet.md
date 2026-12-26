@@ -426,7 +426,10 @@ which to emit.
 The Taproot internal-key designation for `tr-multi-a` /
 `tr-sortedmulti-a` templates. Two valid forms: the literal
 `nums` (a BIP-341 NUMS-point unspendable internal key) or
-`@N` to designate cosigner N's xpub as the internal key.
+`@N`: cosigner N alone can then spend everything; only the other
+cosigners count towards the threshold. Choose `nums` unless you want
+that. Every run with `@N` says so: `warning: Key @N alone can spend,
+whatever the threshold. Choose nums to always need the threshold.`
 
 The GUI renders this as a TaggedOrIndexed widget — a Dropdown
 with the `nums` tag plus a Number spinner for the `@N` form.

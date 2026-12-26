@@ -108,6 +108,7 @@ mod cli_export_wallet_descriptor;
 mod cli_export_wallet_electrum;
 mod cli_export_wallet_from_import_json;
 mod cli_export_wallet_green;
+mod cli_export_wallet_internal_key;
 mod cli_export_wallet_jade;
 mod cli_export_wallet_language_ignored_with_note;
 mod cli_export_wallet_older_advisory;

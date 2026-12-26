@@ -54,9 +54,14 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - `--language` also takes `simplified-chinese` and `traditional-chinese`, the spellings that the messages print.
 - The command that `bundle` prints for a descriptor without keys now has the `--allow sigless-branch` that it needs.
 - **Fix (funds): `export-wallet` with a multisig `--scheme` and more than one key needs `--threshold`, in every format**
-  (exit 2, nothing is written). Before, eight formats wrote a K of N = N without a word: three keys and no
-  `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
+  (exit 2, nothing is written). Before, every format but `sparrow` and `green` chose the highest K without a word:
+  three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
   your wallet.** `bundle` refuses the same input in the same words.
+- **`export-wallet --taproot-internal-key @N` says on stderr that key @N alone can spend, whatever the threshold.** The
+  wallet and the exit code are unchanged; `nums` prints nothing. **If you made such a wallet to need K signatures
+  always, make it again with `nums` and move the coins.**
+- The GUI manual says what each card is worth: a passphrase stands on no card, and an `mk1` or `md1` alone shows the
+  addresses. It no longer advises to translate a phrase for a SeedQR: that opens another wallet.
 - **Fix (funds): `export-wallet` refuses slots that do not say one wallet** (exit 2), as `bundle` does: a second key under
   a single-sig `--scheme`, a gap in the slot numbers, a value typed twice for one slot. Before, the second key was
   dropped, or the numbers closed up, without a word.
