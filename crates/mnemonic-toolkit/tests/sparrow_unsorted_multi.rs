@@ -257,9 +257,15 @@ fn sp_unsorted_h10_remedy_does_not_name_sparrow() {
 }
 
 #[test]
-fn sp_unsorted_export_without_threshold_gets_the_refusal() {
+fn sp_unsorted_export_without_threshold_is_asked_for_it() {
+    // Ruled 2026-12-25: a missing K is refused the same way in all formats.
     let o = run(&export_scheme("sparrow", "wsh-multi", false), "");
-    assert_refused("R10", &o, 2, &u1("sparrow"));
+    assert_refused(
+        "R10",
+        &o,
+        2,
+        "error: --threshold required for multisig template 'wsh-multi'\n",
+    );
 }
 
 #[test]

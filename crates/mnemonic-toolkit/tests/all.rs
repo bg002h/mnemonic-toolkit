@@ -114,6 +114,7 @@ mod cli_export_wallet_older_advisory;
 mod cli_export_wallet_seedqr_slot;
 mod cli_export_wallet_sparrow;
 mod cli_export_wallet_specter;
+mod cli_export_wallet_threshold;
 mod cli_export_wallet_universal_name_lift;
 mod cli_export_wallet_unsorted_multi_refusal;
 mod cli_f687_passphrase_channels;

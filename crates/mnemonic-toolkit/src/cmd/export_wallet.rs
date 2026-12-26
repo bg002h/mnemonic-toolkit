@@ -311,7 +311,8 @@ pub struct ExportWalletArgs {
     #[arg(long)]
     pub descriptor: Option<String>,
 
-    /// Multisig threshold K (1 ≤ K ≤ N).
+    /// Multisig threshold K (1 ≤ K ≤ N). Required for a multisig --scheme with
+    /// more than one key.
     #[arg(long)]
     pub threshold: Option<u8>,
 
@@ -714,6 +715,22 @@ pub fn run<W: Write, E: Write>(
             crate::network_rule::Thing::Key,
             stderr,
         )?;
+        // The slots must say one wallet, for every format and in the words of
+        // `bundle`: no gap, no key given twice, no second key that a single-sig
+        // scheme has no place for, and a K that was typed when there is more
+        // than one key. (A K out of range is refused below, where a taproot
+        // internal key is already counted out.)
+        crate::slot_input::validate_slot_set(&args.slot)?;
+        let keys: std::collections::BTreeSet<u8> = args.slot.iter().map(|s| s.index).collect();
+        if !template.is_multisig() {
+            crate::bundle_unified::pre_check_template_n(template.human_name(), false, keys.len())?;
+        } else if args.threshold.is_none() {
+            crate::bundle_unified::pre_check_threshold(
+                None,
+                keys.len(),
+                Some(template.human_name()),
+            )?;
+        }
         // Resolve slots through the shared bundle helper. Watch-only-only at
         // this point — phrase/entropy/xprv/wif rejected by validate_watch_only.
         let (resolved, _slip0132_signals) = crate::cmd::bundle::resolve_slots(
@@ -734,9 +751,7 @@ pub fn run<W: Write, E: Write>(
             ));
         }
         // For taproot multisig with a cosigner-internal key, the multi_a leaf
-        // set has N-1 cosigners (one becomes the key-path key). Default
-        // threshold = N for non-taproot or NUMS-internal; = N-1 when a
-        // cosigner is internal. Caller may still override via --threshold.
+        // set has N-1 cosigners (one becomes the key-path key).
         let leaf_count = match (template, args.taproot_internal_key) {
             (
                 CliTemplate::TrMultiA | CliTemplate::TrSortedMultiA,
@@ -752,6 +767,7 @@ pub fn run<W: Write, E: Write>(
                 "--taproot-internal-key @N with a single cosigner leaves no multi_a leaves; supply at least 2 cosigners (or use --taproot-internal-key nums for unspendable key-path)".into(),
             ));
         }
+        // Untyped only for one key, where K can be nothing but 1.
         let k = args.threshold.unwrap_or(leaf_count);
         if k > leaf_count {
             // Distinguish multi_a-leaf-count error (cosigner-internal taproot)
