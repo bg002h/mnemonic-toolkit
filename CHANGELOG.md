@@ -8,6 +8,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Changed (funds): `restore`, `verify-bundle`, `verify-nonce`, `slip39 combine` and `xpub-search` remove spaces, tabs and a byte-order mark at the ends of a passphrase, and say so.** Before, one space typed by accident opened another wallet without a word. If the space is part of your passphrase, give `--passphrase-exact`, new on these commands. A passphrase of spaces only is refused (exit 8). `--passphrase-candidates-file` still tries every line exactly as it is.
 - **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
   a public key, that stands in a name, a label or another free text of a wallet file.
 - **Fix (funds): a wallet that nobody can ever spend is refused (exit 8)** by `export-wallet` and `restore --md1`.

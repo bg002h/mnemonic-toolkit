@@ -232,14 +232,14 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 | you write | the passphrase is |
 |---|---|
 | nothing | empty (the no-passphrase wallet) |
-| `--passphrase-stdin` | stdin, with exactly **one** trailing newline (`\n` or `\r\n`) removed; every other byte kept |
+| `--passphrase-stdin` | stdin, with exactly **one** trailing newline (`\n` or `\r\n`) removed; every other byte kept (but see *A space at an end* below) |
 | `--passphrase -` | the same as `--passphrase-stdin`, byte for byte |
 | `--passphrase @env:VAR` | the value of `VAR`, resolved once, with the same one-newline rule. `VAR` unset, not valid UTF-8, or not a valid name (`[A-Z_][A-Z0-9_]*`) is an error naming it (unset: exit 32; not a valid name: exit 64; not UTF-8: exit 2); set but empty is the empty passphrase (warned, see below) |
 | `--passphrase <anything else>` | refused as argv material (exit 8) unless `--allow-argv-secret` is given; with it, that string, verbatim, plus one stderr line: `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
-A passphrase that differs by one byte is a different wallet, so leading and
-trailing spaces, a second trailing newline and interior newlines are all
-kept. A command that reads (`restore`, `verify-bundle`, `slip39 combine`,
+A passphrase that differs by one byte is a different wallet, so a second
+trailing newline, interior newlines and interior spaces are all kept; for a
+space at an end see below. A command that reads (`restore`, `verify-bundle`, `slip39 combine`,
 `xpub-search`) and gets a passphrase with a line break, another control
 character or a character that cannot be seen (a zero-width space, a soft hyphen)
 prints a stderr `warning:` that names it: it is used as it is, and it opens
@@ -276,13 +276,27 @@ or `--to ms1`, and not for `--bip38-passphrase`).
 screen:
 
 ```text
-error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.
+error: the passphrase from stdin begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact, here and every time this passphrase is read.
 ```
 
 With `--passphrase-exact` the passphrase is used exactly as given. Write down
-that it has a space at an end: every later command needs it. The commands that
-read a backup, such as `restore` and `slip39 combine`, always use the passphrase
-as given and have no such flag.
+that it has a space at an end: every later command needs the flag too. `bundle`
+and `slip39 split` print a note that says so.
+
+**A space at an end, when a command reads.** `restore`, `verify-bundle`,
+`verify-nonce`, `slip39 combine` and the `xpub-search` commands remove spaces,
+tabs and a byte-order mark at both ends of the passphrase, from every source
+alike, and say so on stderr:
+
+```text
+mnemonic: the passphrase from stdin began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.
+```
+
+The wallet they open is that of the passphrase without them. If it is not yours,
+and your passphrase does have a space at an end, run the command again with
+`--passphrase-exact`. A passphrase of nothing else is refused (exit 8). A list
+for `--passphrase-candidates-file` is different: each line is tried exactly as
+it is.
 
 **An empty passphrase from a private channel is announced, not refused.**
 When `-`, `--passphrase-stdin` or `@env:VAR` yields an empty value (empty
@@ -1674,6 +1688,7 @@ mnemonic verify-bundle --network <NETWORK> [OPTIONS] [--ms1 ...] [--mk1 ...] [--
 | `--language <LANGUAGE>` | BIP-39 wordlist |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic passphrase |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--account <ACCOUNT>` | BIP-32 account index; must be below 2147483648 (2^31), else refused (usage error, exit 64) |
 | `--origin <ORIGIN>` | (#28) explicit BIP-32 origin path (e.g. `m/84'/0'/7'`) for the own key of a **keyless single-sig or multisig template** bundle (`bundle --md1-form=template`); derives the key at this path instead of the canonical `m/<purpose>'/<coin>'/<account>'` default. Only for a keyless template bundle; refused otherwise (exit 2). See [Template-only md1](#template-only-md1) |
 | `--expect-wallet-id <PREFIX>` | (#28) expected `WalletPolicyId` hex prefix for a keyless single-sig or multisig template bundle. When set, verify-bundle recomputes the id from the completed, fully-keyed, explicit-origin wallet and matches its leading bytes; a mismatch is a **failed check** (overall `mismatch`, exit 1). An empty, odd-length or non-hex, or longer-than-16-byte prefix is refused (exit 2), as on [`restore`](#mnemonic-restore). Only meaningful for a template bundle; on any other bundle it is refused (usage error, exit 64, `--expect-wallet-id requires a keyless template md1`). Checked under `--origin` too: the id covers the origin actually used. See [Template-only md1](#template-only-md1) |
@@ -2371,6 +2386,7 @@ channels that keep the seed off the argv.
 | `--accept-tie-mismatch` | (multisig-template completion) go on, with a warning, when key cards name a wallet and none of them names the one that these keys make. For a wallet made after its key cards were cut; compare the first two addresses before you trust it. See [What the key cards say](#restore-wallet-tie). Refused without `--md1` (exit 64) |
 | `--passphrase <PASSPHRASE>` | BIP-39 mnemonic-extension passphrase; `-` reads stdin, `@env:VAR` the environment. Empty (default) = no passphrase. Refused without `--from` (exit 64): there is no seed for it to change |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin (conflicts with `--passphrase`; mutually exclusive with `--from <node>=-`). Refused without `--from` (exit 64) |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default `english`); one of `english` / `simplifiedchinese` (or `simplified-chinese`) / `traditionalchinese` (or `traditional-chinese`) / `czech` / `french` / `italian` / `japanese` / `korean` / `portuguese` / `spanish`. A `mnem`-kind ms1 carries its own wire language; a conflicting `--language` is refused |
 | `--network <NETWORK>` | `mainnet` (default) / `testnet` / `signet` / `regtest` |
 | `--account <ACCOUNT>` | BIP-32 account index(es) (default 0). Single-sig restore + single-sig template completion: one account. A single-key card with an asserted `--scheme` also refuses distinct account values (exit 2). A template that carries a path is restored at it, and an account that names another path is refused. **(#28 phase 2) MULTISIG template completion**: the comma-separated LIST of accounts the OWN seed is used at — one own key per account (e.g. `--account 0,1,2,3` for a 4-own-slot policy); the search places each own-derived key. See [Multisig template completion](#multisig-template-completion); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
@@ -3513,7 +3529,7 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | `--from <phrase\|entropy\|ms1\|seedqr=<value-or-->>` | the seed to split, in any of the four forms; `=-` reads the value from stdin and `=@env:VAR` from a variable |
 | `--passphrase <P>` | SLIP-39 passphrase (NOT the BIP-39 mnemonic-extension passphrase); `-` reads stdin, `@env:VAR` the environment |
 | `--passphrase-stdin` | read `--passphrase` from stdin (single stdin per invocation) |
-| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
+| `--passphrase-exact` | use the passphrase exactly as given, a space at an end included (`combine` then needs the same flag); without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--group-threshold <G>` | groups required to reconstruct (1 ≤ G ≤ group count) |
 | `--group <N,T>` | repeating group spec (`<member_count>,<member_threshold>`); position in argv = SLIP-39 `group_idx` |
 | `--iteration-exponent <E>` | PBKDF2 cost; iterations = 10000 · 2^E (range 0..=15, default 0); E ≥ 5 emits a perf advisory |
@@ -3526,8 +3542,9 @@ mnemonic slip39 combine --share <slip39-mnemonic-or-> ... [OPTIONS]
 | Flag | Purpose |
 |---|---|
 | `--share <slip39-mnemonic-or->` | repeating share input; at most ONE may be `-` (stdin); use `@env:VAR` for each further share. An inline share on argv is refused unless `--allow-argv-secret` is given |
-| `--passphrase <P>` | SLIP-39 passphrase used at split time; `-` reads stdin, `@env:VAR` the environment. One with a character outside printable ASCII (32-126), which SLIP-39 does not allow, is used as given, with a warning on stderr after a successful combine |
+| `--passphrase <P>` | SLIP-39 passphrase used at split time; `-` reads stdin, `@env:VAR` the environment. One with a character outside printable ASCII (32-126), which SLIP-39 does not allow, is used all the same, with a warning on stderr after a successful combine |
 | `--passphrase-stdin` | read `--passphrase` from stdin (incompatible with any `--share -`) |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--to <entropy\|phrase>` | output shape (default `entropy`); `phrase` emits a BIP-39 mnemonic per `--language` |
 | `--language <LANGUAGE>` | BIP-39 wordlist for `--to phrase`; ignored for `--to entropy` |
 | `--json-out <PATH>` | side-effect: write versioned JSON envelope to `<PATH>` (in addition to plain-stdout secret). On Unix the file is written owner-only (mode 0600), an existing file's mode included. Replacing an existing file prints `mnemonic: replaced <PATH>` (the path as a shell word) on stderr. A PATH that is a symbolic link to a file, or to nothing, is refused (exit 32), and the file behind it stays as it was. |
@@ -4700,6 +4717,7 @@ the drop is forced and not counted.
 | `--from <node>=<value>` | **Required.** The test seed: `phrase=`, `entropy=`, `ms1=` or `seedqr=`, as on `restore`. The value is `-` (stdin) or `@env:VAR`; a literal phrase, entropy or seedqr on argv is refused (exit 8) unless `--allow-argv-secret`; a literal `ms1=` card is used as given, with a warning |
 | `--passphrase <-\|@env:VAR>` | BIP-39 passphrase, as on `restore` (`-` reads stdin) |
 | `--passphrase-stdin` | read the BIP-39 passphrase from stdin |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--language <LANG>` | BIP-39 wordlist for `phrase=` / `seedqr=` (default english) |
 | `--psbt <FILE\|->` | the PSBT the device returned (signature source). BIP 174 PSBT v0, binary (sniffed by its first five bytes before any whitespace handling) or base64 (surrounding whitespace trimmed). A PSBT v2 (BIP 370) is refused by name (2). Exactly one of `--psbt` / `--signed-tx` is required (64 otherwise) |
 | `--unsigned-psbt <FILE\|->` | the PSBT you gave the device: the source of every expectation. Its unsigned transaction must equal the device PSBT's (with `--signed-tx`: the same ntxid). Required with `--signed-tx` (64 without it) |
@@ -5810,7 +5828,7 @@ Given a seed (BIP-39 phrase OR ms1 card) and a target xpub (or mk1 card carrying
 ```sh
 mnemonic xpub-search path-of-xpub \
     {--phrase <BIP39> | --phrase-stdin | --ms1 <MS1> | --ms1-stdin | <positional MS1>} \
-    [--passphrase <P> | --passphrase-stdin] \
+    [--passphrase <P> | --passphrase-stdin] [--passphrase-exact] \
     --target-xpub <XPUB-OR-MK1> \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
@@ -5829,6 +5847,7 @@ mnemonic xpub-search path-of-xpub \
 | `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is used as given, with a warning (see [argv refusal](#argv-refusal)). Use `--ms1-stdin`. An `mt1` string or prefix positional is warned about the same way and read by no mode here. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped) |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
 | `--language <LANGUAGE>` | BIP-39 wordlist (default `english`; same options as `seed-xor`) |
 | `--network <NETWORK>` | network selector: `mainnet` (default) / `testnet` / `signet` / `regtest` |
@@ -5949,7 +5968,7 @@ Given a seed (BIP-39 phrase OR ms1 card) + a wallet descriptor, identify which c
 ```sh
 mnemonic xpub-search account-of-descriptor \
     {--phrase <BIP39> | --phrase-stdin | --ms1 <MS1> | --ms1-stdin | <positional MS1>} \
-    [--passphrase <P> | --passphrase-stdin] \
+    [--passphrase <P> | --passphrase-stdin] [--passphrase-exact] \
     {--descriptor <VALUE> | --descriptor-from <NODE>=<VALUE>} \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
@@ -5974,6 +5993,7 @@ Explicit override via `--descriptor-from <node>=<value>` where `<node>` is `lite
 |---|---|
 | `--phrase` / `--phrase-stdin` / `--ms1` / `--ms1-stdin` / `<positional MS1>` | seed-intake mutex (same as `path-of-xpub`) |
 | `--passphrase` / `--passphrase-stdin` | optional BIP-39 passphrase; `--passphrase -` reads stdin, `@env:VAR` the environment |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--descriptor <VALUE>` | wallet descriptor; shape auto-detected per tie-break order |
 | `--descriptor-from <NODE>=<VALUE>` | explicit shape override (`literal=` / `md1=` / `bip388=`; `-` for stdin) |
 | `--language` / `--network` | BIP-39 wordlist + network selector (same defaults as `path-of-xpub`) |
@@ -6174,7 +6194,7 @@ The passphrase source is **mandatory**: exactly one of `--passphrase` / `--passp
 ```sh
 mnemonic xpub-search passphrase-of-xpub \
     {--phrase <BIP39> | --phrase-stdin | --ms1 <MS1> | --ms1-stdin | <positional MS1>} \
-    {--passphrase <P> | --passphrase-stdin | --passphrase-candidates-file <PATH>} \
+    {--passphrase <P> | --passphrase-stdin | --passphrase-candidates-file <PATH>} [--passphrase-exact] \
     --target-xpub <XPUB-OR-MK1> \
     [--language <LANG>] [--network <NET>] \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] \
@@ -6193,6 +6213,7 @@ mnemonic xpub-search passphrase-of-xpub \
 | `<positional MS1>` | positional ms1 card (HRP-autodetect). Like every `ms1` card on argv it is used as given, with a warning (see [argv refusal](#argv-refusal)). Use `--ms1-stdin`. An `mt1` string or prefix positional is warned about the same way and read by no mode here. BIP-39 phrase text is NOT accepted positionally (no HRP for autodetect) |
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line, never the passphrase; exit 1 if none match. Each line is tried exactly as it is; a `warning:` names, by number, the lines that begin or end with a space or hold a character that cannot be seen. One of the mandatory passphrase-source group. `-` reads stdin; a file named `-` is `./-`. |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
 | `--language <LANGUAGE>` | BIP-39 wordlist (default `english`) |
@@ -6372,7 +6393,7 @@ mnemonic xpub-search address-of-seed \
     --target-address <ADDR> [--target-address <ADDR>]... \
     { --phrase <@env:VAR> | --phrase-stdin | --ms1 <MS1> | --ms1-stdin | <MS1>
       | --from <phrase|ms1|entropy|seedqr>=<-|@env:VAR> [--from ...]... } \
-    [--passphrase <-|@env:VAR> | --passphrase-stdin] [--language <L>] \
+    [--passphrase <-|@env:VAR> | --passphrase-stdin] [--passphrase-exact] [--language <L>] \
     [--descriptor <D> | --descriptor-file <FILE> | --descriptor-from md1=<CHUNK|->...] \
     [--cosigner [@N=]<xpub|[fp/path]xpub|mk1>]... \
     [--min-account 0] [--number-of-accounts 20] [--max-account <N>] [--add-path <T>]... \
@@ -6388,6 +6409,7 @@ mnemonic xpub-search address-of-seed \
 | `--phrase <PHRASE>` / `--phrase-stdin` / `--ms1 <MS1>` / `--ms1-stdin` / `<MS1>` | one seed, as in the sibling modes. Inline `--phrase` is refused by the argv guard unless `--allow-argv-secret`; an inline `--ms1` or a positional `<MS1>` is used as given and gets the stderr warning instead. Use `@env:VAR` or stdin |
 | `--from <node>=<value>` | two or more seeds: `phrase`, `ms1`, `entropy` or `seedqr`, each `=-` (stdin, at most one) or `=@env:VAR`; repeatable. Seeds are numbered from 0 in the order given. Conflicts with the one-seed flags |
 | `--passphrase <-\|@env:VAR>` / `--passphrase-stdin` | one BIP-39 passphrase, applied to every seed (see [How `--passphrase` is read](#mnemonic-cli-reference)). It changes the master fingerprint the output and the printed command use |
+| `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#mnemonic-cli-reference)) |
 | `--language <L>` | BIP-39 wordlist. Default `english`. One language for every seed: seeds of two languages cannot be combined in one run |
 | `--descriptor <D>` | an `@N` template (`wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))`), a keyed descriptor (its targets are confirmed directly and the seeds placed by key derivation), or a BIP-388 policy JSON. Without it the search is single-sig: `pkh`, `sh(wpkh)`, `wpkh` and `tr`, each over `@0/<0;1>/*` |
 | `--descriptor-file <FILE>` | the same, read from a file. A BIP-380 checksum (`#…`) is verified and accepted. A literal xpub written beside `@N` placeholders is taken as a placed cosigner. `-` reads stdin; a file named `-` is `./-`. |
