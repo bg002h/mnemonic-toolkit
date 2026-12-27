@@ -130,7 +130,7 @@ mod linux_rows {
     const VERIFY: &str =
         "note: verify the recovered wallet's expected derived address before trusting\n";
     const ENTROPY_WARN: &str = "warning: this hex is the entropy of a phrase only if the shares were made from a phrase or its entropy, as `mnemonic slip39 split` makes them. Shares made by a Trezor or another SLIP-39 wallet hold the seed itself: a phrase made from this hex then opens ANOTHER wallet, an empty one. Restore those shares in a SLIP-39 wallet.\n";
-    const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.\n";
+    const D7_WARN: &str = "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used all the same, so a wallet that follows SLIP-39 may refuse it.\n";
     /// The line of every passphrase with a control character (a tab, DEL).
     fn control_warn(from: &str) -> String {
         format!("warning: --passphrase from {from} contains a line break or another control character (after removing one trailing line end); it is used exactly as it is, and it opens another wallet than without it. Most wallets cannot type it: check for an extra blank line or a second line\n")

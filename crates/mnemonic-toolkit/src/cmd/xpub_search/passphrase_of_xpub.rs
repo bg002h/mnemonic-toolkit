@@ -94,6 +94,14 @@ pub struct PassphraseOfXpubArgs {
     #[arg(long)]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    /// Every line of `--passphrase-candidates-file` is tried exactly as it is,
+    /// with or without this flag.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// File of candidate BIP-39 passphrases, ONE per line (no argv exposure).
     /// Each non-blank line is a literal candidate (the trailing newline — and a
     /// CR before it — is stripped; NO other whitespace trimming, since a
@@ -269,6 +277,7 @@ pub fn run_passphrase_of_xpub<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     super::candidate_paths::check_account_window(
         args.min_account,
         args.number_of_accounts,
@@ -351,6 +360,17 @@ pub fn run_passphrase_of_xpub<R: Read, W: Write, E: Write>(
                     "passphrase-of-xpub requires --passphrase <VALUE> or --passphrase-stdin".into(),
                 )
             })?;
+    let passphrase = crate::passphrase_input::as_read(
+        crate::passphrase_input::origin_of_mandatory(
+            args.passphrase.as_deref(),
+            args.passphrase_stdin,
+        )
+        .as_ref(),
+        args.passphrase_exact,
+        passphrase,
+        stderr,
+    )?
+    .0;
     // Pin passphrase heap pages for handler scope.
     let _passphrase_pin = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
 

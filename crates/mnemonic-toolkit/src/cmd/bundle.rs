@@ -406,6 +406,7 @@ fn run_inner<W: Write, E: Write>(
         args.passphrase_exact,
         args.passphrase.as_deref().unwrap_or(""),
     )?;
+    crate::passphrase_input::say_edge_made(args.passphrase.as_deref().unwrap_or(""), stderr);
 
     // v0.27.0 — `--import-json` dispatch short-circuits before template /
     // descriptor mode pre-checks. The envelope carries everything needed
@@ -1589,17 +1590,28 @@ fn emit_typed_once_note<E: Write>(
     let md1: Vec<&str> = bundle.md1.iter().map(String::as_str).collect();
     let restorable =
         || md_codec::chunk::reassemble(&md1).is_ok_and(|d| unrestorable_template(&d).is_empty());
+    // One with a space at an end is read as typed only with the flag.
+    let typed = if crate::passphrase_input::has_edge(args.passphrase.as_deref().unwrap_or("")) {
+        "--passphrase - --passphrase-exact"
+    } else {
+        "--passphrase -"
+    };
     let how = if !args.md1_form.is_template() || resolved.len() == 1 {
-        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's options \
-         that describe the wallet (--network, --scheme or --descriptor, --threshold, \
-         --multisig-path-family, --account, --language, --slot), --passphrase -, and the cards \
-         with --ms1, --mk1 and --md1."
+        format!(
+            "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's options \
+             that describe the wallet (--network, --scheme or --descriptor, --threshold, \
+             --multisig-path-family, --account, --language, --slot), {typed}, and the cards \
+             with --ms1, --mk1 and --md1."
+        )
     } else if restorable() {
-        "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's --network \
-         and --account, one of the seeds with --from, --passphrase -, the wallet-id above with --expect-wallet-id, every \
-         other key's mk1 card with --cosigner, and the cards with --mk1 and --md1."
+        format!(
+            "Run `mnemonic verify-bundle` now, which asks for it again: give it this run's --network \
+             and --account, one of the seeds with --from, {typed}, the wallet-id above with --expect-wallet-id, every \
+             other key's mk1 card with --cosigner, and the cards with --mk1 and --md1."
+        )
     } else {
         "Run this command again, type it again, and compare the two wallet-ids: they must be equal."
+            .to_owned()
     };
     let _ = writeln!(
         stderr,

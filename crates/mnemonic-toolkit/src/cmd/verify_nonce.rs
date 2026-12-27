@@ -54,6 +54,12 @@ pub struct VerifyNonceArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
     #[arg(long, value_enum)]
     pub language: Option<CliLanguage>,
@@ -173,6 +179,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     // ---- Command line alone (64), before anything is read ----
     match (&args.psbt, &args.signed_tx) {
         (None, None) | (Some(_), Some(_)) => {
@@ -224,11 +231,14 @@ pub fn run<R: Read, W: Write, E: Write>(
     );
 
     // ---- The seed ----
-    let passphrase = crate::passphrase_input::resolve_or_empty(
+    let passphrase = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
-    )?;
+        stderr,
+    )?
+    .0;
     let from_value: zeroize::Zeroizing<String> = if from_stdin {
         crate::passphrase_input::read_seed_input(stdin)?
     } else {

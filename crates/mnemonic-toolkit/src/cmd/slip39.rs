@@ -106,7 +106,7 @@ pub struct Slip39SplitArgs {
 
     /// Use the passphrase exactly as given, also when it begins or ends with a
     /// space. Without this flag such a passphrase is refused (exit 8).
-    /// `combine` then needs the same characters. A passphrase outside 1 to 100
+    /// `combine` then needs this flag too. A passphrase outside 1 to 100
     /// printable ASCII characters is refused with or without this flag.
     #[arg(long = "passphrase-exact")]
     pub passphrase_exact: bool,
@@ -168,6 +168,12 @@ pub struct Slip39CombineArgs {
     /// AND with `--passphrase`).
     #[arg(long = "passphrase-stdin", default_value_t = false)]
     pub passphrase_stdin: bool,
+
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
 
     /// Output shape: `entropy` (default; hex on stdout) or `phrase`
     /// (BIP-39 mnemonic).
@@ -240,6 +246,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             run_split(a, from_dash, from_inline, stdin, stdout, stderr)
         }
         Slip39Command::Combine(a) => {
+            crate::passphrase_input::reading_verb();
             // SPEC §2.6 row 1d: per-share inline advisory, judged on the value
             // AS TYPED (`-` and `@env:VAR` are private channels).
             for sh in &a.share {
@@ -485,6 +492,7 @@ fn run_split<R: Read, W: Write, E: Write>(
         args.passphrase_exact,
         &passphrase,
     )?;
+    crate::passphrase_input::say_edge_made(&passphrase, stderr);
 
     // Parse master secret to entropy bytes (rows 1, 2).
     let (node, from_value, language) =
@@ -719,9 +727,16 @@ fn run_combine<R: Read, W: Write, E: Write>(
     }
 
     // Resolve --passphrase (passphrase-stdin uses read_stdin_passphrase
-    // per R0 Note 2 — preserves trailing whitespace + NULL, distinct
-    // from read_stdin_to_string which `.trim()`s).
-    let passphrase = resolve_passphrase(args.passphrase.as_ref(), args.passphrase_stdin, stdin)?;
+    // per R0 Note 2 — preserves NULL, distinct from read_stdin_to_string
+    // which `.trim()`s), then as a verb that reads takes it (§6j J4).
+    let passphrase = crate::passphrase_input::resolve_for_reading(
+        args.passphrase.as_deref(),
+        args.passphrase_stdin,
+        args.passphrase_exact,
+        stdin,
+        stderr,
+    )?
+    .0;
     let _pin_pp = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
 
     // Parse each share via parse_slip39_share. Re-tag the lib's
@@ -743,11 +758,11 @@ fn run_combine<R: Read, W: Write, E: Write>(
     let _pin_master = mnemonic_toolkit::mlock::pin_pages_for(master_entropy.as_slice());
 
     // FIX_stdio_contract D7: SLIP-39 allows printable ASCII only (code points 32-126). The
-    // passphrase was used as given; one stderr line first, and no passphrase character in it.
+    // passphrase was used all the same; one stderr line first, and no passphrase character in it.
     if passphrase.chars().any(|c| !(' '..='~').contains(&c)) {
         let _ = writeln!(
             stderr,
-            "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.",
+            "warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used all the same, so a wallet that follows SLIP-39 may refuse it.",
         );
     }
 

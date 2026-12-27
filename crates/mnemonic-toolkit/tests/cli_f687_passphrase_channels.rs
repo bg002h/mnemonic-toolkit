@@ -110,6 +110,19 @@ fn every_vector_case_holds() {
                 .iter()
                 .map(|a| a.as_str().unwrap().to_string()),
         );
+        // These cases pin that the channel keeps an edge space. `restore` removes
+        // one without `--passphrase-exact` (spec 6j J4); the vector file is shared
+        // with mnemonic-secret, so the flag is added here.
+        if [
+            "dash keeps leading and trailing spaces",
+            "env keeps leading and trailing spaces",
+            "a space-padded dash admitted by the override is the literal",
+            "an equals-joined dash with trailing space is the literal",
+        ]
+        .contains(&name)
+        {
+            argv.push("--passphrase-exact".into());
+        }
         let env: Vec<(String, String)> = case["env"]
             .as_object()
             .map(|m| {
@@ -2359,6 +2372,29 @@ fn bundle_after_a_typed_passphrase_names_verify_bundle_which_finds_a_slip() {
             }
         }
     }
+}
+
+/// A passphrase typed with a space at an end, kept by `--passphrase-exact`: the
+/// check the note names carries the flag, and followed as named it passes.
+#[cfg(target_os = "linux")]
+#[test]
+fn bundle_after_a_typed_edge_passphrase_names_the_flag() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let env = [("F687_SEED", SEED)];
+    let wallet = ["--scheme", "bip84", "--slot", "@0.phrase=@env:F687_SEED"];
+    let pp = ["--passphrase", "-", "--passphrase-exact"];
+    let same = [&["--network", "signet"][..], &wallet, &pp].concat();
+    let argv = [&["bundle", "--json"][..], &same].concat();
+    let made = run_on_a_terminal(&bin, &argv, &env, "Enter passphrase: ", b"TREZOR \n");
+    assert!(matches!(made.code, Some(0 | 4)), "{}", made.stderr);
+    let note = made.stderr.lines().find(|l| l.starts_with(TYPED_ONCE));
+    let note = note.unwrap_or_else(|| panic!("{}", made.stderr));
+    assert!(note.contains("--passphrase - --passphrase-exact"), "{note}");
+    let cards = cards_as_flags(&made.stdout, &["ms1", "mk1", "md1"]);
+    let cards: Vec<&str> = cards.iter().map(String::as_str).collect();
+    let check = [&["--allow-argv-secret", "verify-bundle"][..], &same, &cards].concat();
+    let r = run_on_a_terminal(&bin, &check, &env, "Enter passphrase: ", b"TREZOR \n");
+    assert_eq!(r.code, Some(0), "{check:?}: {}", r.stderr);
 }
 
 /// The multisig template card is checked with other options, and the note says those.

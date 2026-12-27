@@ -236,10 +236,10 @@ GUI omits a flag left at its default `-`). It fails closed.
 D7.1 After `slip39_combine` returns `Ok` (slip39.rs 709), if any character of the passphrase is outside U+0020-U+007E,
 one stderr line is printed before any other line of the success path:
 
-`warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used as given, byte for byte, so a wallet that follows SLIP-39 may refuse it.`
+`warning: slip39 combine: the passphrase has a character outside printable ASCII, which SLIP-39 does not allow (only characters 32 to 126); it was used all the same, so a wallet that follows SLIP-39 may refuse it.`
 
 D7.2 What the warning changes, and what it does not:
-- The passphrase is used as given (Brian 2026-12-08), so the recovered secret is unchanged (R50:
+- The passphrase is used as given but for the spaces at its ends (J4), so the recovered secret is unchanged (R50:
   `48773706920cdb53302ecedecbafa676`).
 - The exit code is unchanged (0).
 - It covers a tab (R52) and DEL (R55).

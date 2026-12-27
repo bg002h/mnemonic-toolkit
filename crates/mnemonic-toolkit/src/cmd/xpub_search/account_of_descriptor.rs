@@ -76,6 +76,12 @@ pub struct AccountOfDescriptorArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// Wallet descriptor. Shape is auto-detected (BIP-388 JSON, md1 card,
     /// or literal-xpub descriptor). Toolkit `@N`-placeholder descriptors are
     /// refused (synthetic xpubs are non-searchable). Use
@@ -245,6 +251,7 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     super::candidate_paths::check_account_window(
         args.min_account,
         args.number_of_accounts,
@@ -335,11 +342,14 @@ pub fn run_account_of_descriptor<R: Read, W: Write, E: Write>(
         args.passphrase_stdin,
         stderr,
     );
-    let passphrase: Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+    let passphrase: Zeroizing<String> = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
-    )?;
+        stderr,
+    )?
+    .0;
     let _passphrase_pin = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
 
     // 4) Derive master xprv.

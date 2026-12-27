@@ -107,6 +107,12 @@ pub struct RestoreArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-39 wordlist language for `phrase=`/`seedqr=` (default english).
     /// A `mnem` ms1 card carries its own wire language; supplying a conflicting
     /// `--language` is refused.
@@ -782,6 +788,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     _no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     // PLAN `PLAN_export_wallet_coldcard_edge.md` §3.1: before every route
     // into `emit_payload` (the md1 dispatch below and the single-sig path).
     if args.format == Some(CliExportFormat::ColdcardEdge) {
@@ -1026,11 +1033,14 @@ pub fn run<R: Read, W: Write, E: Write>(
     // cycle-14 (L22): wrap the passphrase / --from secret in Zeroizing so the
     // handler-scope local scrubs on drop (mlock-pinned below; mlock != scrub).
     // F-687: the one `--passphrase` rule (`-` = stdin, `@env:VAR` = env).
-    let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+    let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
-    )?;
+        stderr,
+    )?
+    .0;
     let passphrase_applied = !passphrase.is_empty();
 
     // Resolved `--from` value (stdin / @env: / literal).
@@ -1607,11 +1617,14 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
 
     // cycle-14 (L22): wrap in Zeroizing (handler-scope scrub; mlock-pinned).
     // F-687: the one `--passphrase` rule (`-` = stdin, `@env:VAR` = env).
-    let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+    let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
-    )?;
+        stderr,
+    )?
+    .0;
     let passphrase_applied = !passphrase.is_empty();
 
     let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
@@ -2428,7 +2441,8 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
     // reference type.
     // cycle-14 (L22): wrap in Zeroizing (handler-scope scrub).
     // F-687: the one `--passphrase` rule (`-` = stdin, `@env:VAR` = env).
-    let passphrase: zeroize::Zeroizing<String> = passphrase.resolve_or_empty(&mut &mut *stdin)?;
+    let passphrase: zeroize::Zeroizing<String> =
+        passphrase.resolve_or_empty(&mut &mut *stdin, stderr)?;
     let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
         crate::passphrase_input::read_seed_input(stdin)?
     } else {
@@ -2535,6 +2549,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
         crate::passphrase_input::PassphraseArg::AsWritten {
             value: args.passphrase.as_deref(),
             stdin_flag: args.passphrase_stdin,
+            exact: args.passphrase_exact,
         },
         args.language,
         stdin,
@@ -7057,11 +7072,14 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         );
         // cycle-14 (L22): wrap in Zeroizing (handler-scope scrub).
         // F-687: the one `--passphrase` rule (`-` = stdin, `@env:VAR` = env).
-        let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+        let passphrase: zeroize::Zeroizing<String> = crate::passphrase_input::resolve_for_reading(
             args.passphrase.as_deref(),
             args.passphrase_stdin,
+            args.passphrase_exact,
             stdin,
-        )?;
+            stderr,
+        )?
+        .0;
         let from_value: zeroize::Zeroizing<String> = if from_uses_stdin {
             crate::passphrase_input::read_seed_input(stdin)?
         } else {
