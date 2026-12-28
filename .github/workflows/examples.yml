@@ -7,8 +7,8 @@ name: examples
 # design/agent-reports/examples-pdf-branch-protection-ruling.md §7.
 #
 # Trigger shape (F-677, superseding the push half of ruling §7):
-#   - push (master/main/ci/**) and pull_request: NO `paths:` filter. The single
-#     job `examples` ALWAYS runs and ALWAYS reports its context, so it is safe
+#   - push (master/main/ci/**) and pull_request: NO `paths:` filter. The job
+#     `examples` ALWAYS runs and ALWAYS reports its context, so it is safe
 #     as a REQUIRED check on both events. Its first real step,
 #     ci/doc-gate-guard.sh, decides whether the heavy steps run; an irrelevant
 #     commit is a fast green. This is the always-run pattern the doc workflows
@@ -55,14 +55,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write                 # release-asset upload on examples-v* tags
+      contents: read
       checks: read
       actions: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
@@ -99,11 +99,13 @@ jobs:
       - name: Install pinned Rust toolchain (1.85.0)
         # Matches rust-toolchain.toml; gen.sh:167 requires rustc >= 1.85.
         if: steps.guard.outputs.relevant == 'true'
-        uses: dtolnay/rust-toolchain@1.85.0
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
+        with:
+          toolchain: '1.85.0'
 
       - name: Rust build cache
         if: steps.guard.outputs.relevant == 'true'
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build mnemonic binary (debug)
         # Debug binary is sufficient — gen.sh captures the same output as
@@ -144,15 +146,27 @@ jobs:
 
       - name: Upload golden + PDF as workflow artifacts
         if: steps.guard.outputs.relevant == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: examples
           path: |
             .examples-build/Examples.md
             .examples-build/Examples.pdf
 
+  # Compiles nothing; the only job here that may write.
+  release:
+    needs: examples
+    if: startsWith(github.ref, 'refs/tags/examples-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
       - name: Ensure GitHub release exists for this tag
-        if: startsWith(github.ref, 'refs/tags/examples-v')
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
@@ -164,7 +178,6 @@ jobs:
         # Attach the committed canonical PDF (Q4), not the freshly-built one:
         # the committed copy is the reviewed artifact and matches what users
         # find in-tree. Mirrors manual.yml:156-161.
-        if: startsWith(github.ref, 'refs/tags/examples-v')
         env:
           REF_NAME: ${{ github.ref_name }}
         run: gh release upload "$REF_NAME" docs/Examples.pdf --clobber

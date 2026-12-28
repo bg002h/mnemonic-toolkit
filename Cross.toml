@@ -10,7 +10,7 @@
 #   the `repro-aarch64-musl` gate (ci/repro/cc-validate.sh under this toolchain).
 #
 # ── 1. PIN THE CROSS RUNTIME IMAGE BY DIGEST (NOT a floating tag) ────────────
-# `cargo install --locked cross` pins only the cross CLI; the runtime IMAGE it
+# `cargo install cross --locked --version 0.2.5` pins only the cross CLI; the runtime IMAGE it
 # pulls (ghcr.io/cross-rs/aarch64-unknown-linux-musl:<cross-version>) is a
 # floating tag. To make the bundled C toolchain itself reproducible we pin the
 # IMAGE by sha256 — exactly as Dockerfile.repro pins the rust base image.
@@ -18,7 +18,7 @@
 # Resolved at adoption time (2026-06-24) via the GHCR registry manifest API
 # (host has no Docker; resolved with curl against ghcr.io/v2/…):
 #   ghcr.io/cross-rs/aarch64-unknown-linux-musl  tag 0.2.5 (== `latest`; the
-#   version `cargo install --locked cross` resolves to) — OCI image INDEX digest:
+#   version `cargo install cross --locked --version 0.2.5` resolves to) — OCI image INDEX digest:
 #     sha256:702154f52b2d8091671aa2c84d5582d849f949977228c735ff8462f93cc0e1e4
 #   (the linux/amd64 sub-manifest of that index — the platform the QEMU build
 #    host runs the cross container on — is
