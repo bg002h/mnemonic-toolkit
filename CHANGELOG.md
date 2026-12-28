@@ -8,6 +8,32 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (funds): `verify-bundle` compares a multisig template that is completed with `--cosigner @N=` with the wallet
+  that its key cards name.** If they name another wallet, it is a mismatch (exit 1): the `--passphrase` was left out,
+  for example, or a card is from another wallet. If nothing given names the wallet, the verdict is
+  `UNVERIFIED (multisig template recomposed)`, `"result": "unverified"`, exit 4. Before, both were `OK`, exit 0.
+  `--expect-wallet-id`, `--search-address` or the key card of every key (`--mk1`) stand for the wallet as before; where
+  no card names a wallet, `--mk1` comes with a warning. `--json` has `second_receive` beside `first_receive`.
+- **Fix (funds): `import-wallet --blob` with `--bsms-round1` names what the signed records do not cover.** A key of the
+  wallet that no record is for, and a key with another origin than the signed one, are a warning and exit 4, or an error
+  and exit 1 with `--bsms-verify-strict` (`BsmsWalletNotAsSigned`). Give the record of every signer. A `note:` shows the
+  rule of the wallet with the fingerprint of each key, and its first address, to compare with every other signer: no
+  record signs them. `--json` has
+  `origin_matches_wallet` for each record and `bsms_keys_without_record` for each wallet.
+- **Fix (funds): `repair --max-indel` takes one `ms1` card at a time** (exit 2, nothing is repaired). With several, it
+  printed only the one that it recovered. For an `mk1` card it names another string that has wrong characters too, on
+  stderr and in `--json` (`other_strings_wrong`), because it prints only the recovered string.
+- **`bundle` warns of a seed that names no language when `--language` is not English and other seeds are given too.** An
+  `ms1` card made from an English phrase was read in that language without a word. The warning gives the master
+  fingerprint that was used and the one the seed has in English.
+- **`convert --to wif`, `--to bip38` and `--to xprv` say what a key below an account opens**: together with the public
+  key on the mk1 and md1 cards it gives the private key of the whole account.
+- **The Recovery line of `bundle --md1-form=template` names the key cards (mk1) of every cosigner.** That md1 holds no
+  keys, so a threshold of seeds is not enough to rebuild the wallet. The line of the default form is unchanged.
+- Manuals: the ms1 plate alone is the money; type your own phrase at the prompt, never in a `printf` line; `ms repair`
+  fills in up to eight characters that you mark with `?`, also in a share; which losses a 2-of-3 survives; an account's
+  public key and one private key below it are the whole account; `convert` from entropy to BIP-38 reads `--passphrase`.
+
 ## mnemonic-toolkit [0.117.0] — DATE
 
 **Check these if you used an earlier version:**
