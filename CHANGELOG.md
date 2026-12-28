@@ -60,7 +60,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   longer shows it for the passphrase in capitals. It opens, here and in Electrum, with the passphrase in small letters
   and `σ`, not `ς`, at the end of those words (`οδοσ` for `ΟΔΟΣ`). Move the coins from there.
 
-But for the refusals that this list names, the cards (`ms1`, `mk1`, `md1`) are made and read as in 0.116.0.
+But for the refusals below, the cards (`ms1`, `mk1`, `md1`) are made and read as in 0.116.0, with one exception:
+`bundle` with `--slot @N.master_xpub=` and no `--slot @N.fingerprint=` now writes the fingerprint of that key on the
+cards, where 0.116.0 wrote 00000000. Older cards of that kind are right. `verify-bundle` calls them a mismatch when you
+give it `--slot @N.master_xpub=`: leave that slot out.
 
 - **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
   a public key, that stands in a name, a label or another free text of a wallet file.
@@ -195,6 +198,7 @@ But for the refusals that this list names, the cards (`ms1`, `mk1`, `md1`) are m
   card as `bundle` makes it holds all public keys: whoever has it sees every address and amount. The same entropy in two
   wordlists gives two wallets. The commands in chapters 36, 37, 41 and 51 that failed as printed now run. Chapter 39
   states what each export format takes.
+- `scripts/install.sh` installs `me` 0.18.0 (was 0.17.0) and `mnemonic-gui` 0.75.0 (was 0.73.1).
 
 ## mnemonic-toolkit [0.116.0] — 2026-12-26
 
