@@ -105,17 +105,16 @@ mt-cli = { git = "https://github.com/bg002h/mnemonic-transaction", rev = "d8a552
 # toolkit consumes it via the canonical-payload adapter + the `word-card` CLI.
 wc-codec = { path = "../wc-codec" }
 # P3 (SPEC_constellation_cli_uniformity §6d) — the shared constellation I/O
-# library. `mnemonic` takes one item from it, `write::write_private`; the history
-# text is its own (`argv_shape::history_block`). Taken from the REGISTRY — not by
-# `path`, which does not resolve in a fresh CI checkout, and deliberately NOT by
-# `git`+`rev` any more. A git source
-# has no published tarball, so neither `Cargo.lock`'s `checksum` nor
-# `.cargo-checksum.json`'s `package` can anchor the bytes that get vendored;
-# that is precisely the F-354 defect class, and it is why
-# `ci/repro/vendor-freshness.sh` must hand-ground every git source it tolerates.
-# A registry pin is anchored by cargo itself against an immutable tarball on
-# every build, so this crate needs no grounding at all and the gate's unanchored
-# set stays exactly one (miniscript).
+# library. `mnemonic` takes one item from it, `write::write_private`; the
+# history text is its own (`argv_shape::history_block`). Taken from the REGISTRY
+# — not by `path`, which does not resolve in a fresh CI checkout, and
+# deliberately NOT by `git`+`rev` any more. A git source has no published
+# tarball, so neither `Cargo.lock`'s `checksum` nor `.cargo-checksum.json`'s
+# `package` can anchor the bytes that get vendored; that is precisely the F-354
+# defect class, and it is why `ci/repro/vendor-freshness.sh` must hand-ground
+# every git source it tolerates. A registry pin is anchored by cargo itself
+# against an immutable tarball on every build, so this crate needs no grounding
+# at all and the gate's unanchored set stays exactly one (miniscript).
 mnemonic-io-lib = "0.1.7"
 aes = "0.8"
 base64 = "0.22"

@@ -838,8 +838,10 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
 /// exists to name.
 ///
 /// The history block is that of [`crate::argv_shape::history_block`], for
-/// the bare word `mnemonic`: nothing from argv goes into it.
-pub fn refusal_message(findings: &[Finding]) -> String {
+/// the bare word `mnemonic`: nothing from argv goes into it. `bearer`: an mt1
+/// string or a transaction stands on the same command line, so the block ends
+/// with [`crate::argv_shape::BEARER_LINE`].
+pub fn refusal_message(findings: &[Finding], bearer: bool) -> String {
     let mut s = String::new();
     for f in findings {
         match f.through {
@@ -881,6 +883,10 @@ pub fn refusal_message(findings: &[Finding]) -> String {
     s.push_str(
         &crate::argv_shape::history_block("mnemonic", std::env::consts::OS).join("\n      "),
     );
+    if bearer {
+        s.push_str("\n      ");
+        s.push_str(crate::argv_shape::BEARER_LINE);
+    }
     s.push_str(&format!(
         "\n      If argv is safe where you are -- a single-user air-gapped box, \
          an amnesic Tails session -- `{OVERRIDE_FLAG}` proceeds. It is greppable, \
@@ -1095,7 +1101,7 @@ mod tests {
     fn the_message_never_carries_the_material() {
         let secret = "correct horse battery staple";
         let f = findings(&["convert", "--passphrase", secret, "--from", "xpub=x"]);
-        let msg = refusal_message(&f);
+        let msg = refusal_message(&f, false);
         assert!(!msg.contains(secret), "the refusal echoed the value: {msg}");
         assert!(!msg.contains("staple"));
         assert!(
@@ -1114,7 +1120,7 @@ mod tests {
     #[test]
     fn the_message_never_advises_a_nonexistent_channel() {
         let f = findings(&["convert", "--from", "phrase=x", "--to", "xpub"]);
-        let msg = refusal_message(&f);
+        let msg = refusal_message(&f, false);
         assert!(!msg.contains("--in "), "`--in` exists on no mnemonic verb");
         assert!(!msg.contains("--in\n"));
     }
@@ -1123,7 +1129,7 @@ mod tests {
     #[test]
     fn the_refusal_carries_the_history_block() {
         let f = findings(&["convert", "--from", "phrase=x", "--to", "xpub"]);
-        let msg = refusal_message(&f);
+        let msg = refusal_message(&f, false);
         let block = crate::argv_shape::history_block("mnemonic", std::env::consts::OS);
         assert!(msg.contains(&block.join("\n      ")), "{msg}");
         assert!(!msg.contains("history -d"), "{msg}");
@@ -1168,7 +1174,7 @@ mod tests {
             "--from",
             "xpub=x",
         ]);
-        let msg = refusal_message(&f);
+        let msg = refusal_message(&f, false);
         assert!(msg.contains("argument "), "{msg}");
         assert!(!msg.contains("characters"), "{msg}");
         assert!(!msg.contains("13"), "{msg}");

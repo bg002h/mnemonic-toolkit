@@ -512,11 +512,13 @@ fn the_history_text_is_word_for_word_in_warnings_and_refusals() {
 }
 
 /// A new transaction does not undo one that was typed: the history block of an
-/// mt1 string or a transaction says so, once, and that of a seed does not.
+/// mt1 string or a transaction says so, once, and that of a seed does not. So
+/// does a refusal of a call that holds one.
 #[test]
 fn a_typed_transaction_is_not_undone_by_a_new_one() {
-    const ALONE: &str = "A new transaction alone does not help: whoever has a copy can send the \
-                         old one until one of its coins is spent in another transaction.";
+    const ALONE: &str = "For a transaction or an mt1 string, a new one alone does not help: \
+                         whoever has a copy can send the old one until one of its coins is spent \
+                         in another transaction.";
     let set = mt1_set();
     let elided = format!("mtq{}", &set[0][3..]);
     let hex = raw_hex();
@@ -538,4 +540,39 @@ fn a_typed_transaction_is_not_undone_by_a_new_one() {
         assert_eq!(history_blocks(&err), 1, "{err}");
         assert!(!err.contains(ALONE), "{err}");
     }
+
+    // A `--out` that is the `--in` file and reads as an ms1 card: no line.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("in.txt");
+    std::fs::write(&file, set.join("\n")).unwrap();
+    std::fs::hard_link(&file, dir.path().join(S)).unwrap();
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--mt1", "--in", "in.txt", "--out", S])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(8), "{err}");
+    assert!(err.contains("is the --in file"), "{err}");
+    assert!(history_blocks(&err) >= 1, "{err}");
+    assert!(!err.contains(ALONE), "{err}");
+
+    // A refused call: the refusal's own block has the line, six blanks in, when
+    // an mt1 string or a transaction stands on the same command line.
+    let phrase = format!("phrase={PHRASE}");
+    let block = format!("\n      {}\n      {ALONE}\n", history("mnemonic", "      "));
+    let convert = ["convert", "--from", &phrase, "--to"];
+    for args in [
+        [&convert[..], &["xpub", &set[0]]].concat(),
+        [&convert[..], &[&hex]].concat(),
+        vec!["verify-bundle", "--network", "mainnet", "--ms1", &set[0]],
+    ] {
+        let (code, _, err) = run(&args, "");
+        assert_eq!(code, Some(8), "{err}");
+        assert_eq!(err.matches(&block).count(), 1, "{err}");
+    }
+    let (code, _, err) = run(&[&convert[..], &["xpub"]].concat(), "");
+    assert_eq!(code, Some(8), "{err}");
+    assert!(!err.contains(ALONE), "{err}");
 }

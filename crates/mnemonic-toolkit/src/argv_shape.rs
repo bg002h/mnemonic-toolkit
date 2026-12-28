@@ -638,6 +638,13 @@ pub(crate) fn history_block(words: &str, system: &str) -> Vec<String> {
     lines
 }
 
+/// The line that ends a history block where what was typed may be a
+/// transaction or an mt1 string. It says what it is about, since the program
+/// cannot always tell.
+pub(crate) const BEARER_LINE: &str =
+    "For a transaction or an mt1 string, a new one alone does not help: \
+whoever has a copy can send the old one until one of its coins is spent in another transaction.";
+
 /// The history block, indented, naming `surface`, after the sentence on who
 /// else can have seen the secret. `bearer`: what was typed may be a
 /// transaction or an mt1 string, which a new one does not replace.
@@ -651,7 +658,7 @@ pub(crate) fn purge_block(surface: &str, bearer: bool) -> String {
         s.push_str(&format!("  {l}\n"));
     }
     if bearer {
-        s.push_str("  A new transaction alone does not help: whoever has a copy can send the old one until one of its coins is spent in another transaction.\n");
+        s.push_str(&format!("  {BEARER_LINE}\n"));
     }
     s
 }

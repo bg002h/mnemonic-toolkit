@@ -249,10 +249,16 @@ pub fn run() -> ExitCode {
     );
     if let argv_guard::Verdict::Refuse(findings) = verdict {
         argv_shape::flush_warnings(false, false);
+        let bearer = argv[1..].iter().any(|a| {
+            matches!(
+                mt_cli::argv::argv_carrier(mt_cli::argv::split_flag_value(a).1),
+                Some(mt_cli::argv::Carrier::Mt1 | mt_cli::argv::Carrier::Transaction)
+            )
+        });
         let _ = writeln!(
             io::stderr(),
             "mnemonic: {}",
-            argv_guard::refusal_message(&findings)
+            argv_guard::refusal_message(&findings, bearer)
         );
         return ExitCode::from(argv_guard::EXIT_REFUSED);
     }
