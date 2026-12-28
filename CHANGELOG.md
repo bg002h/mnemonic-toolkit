@@ -101,7 +101,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `--json-out /dev/stdout` with a closed stdout fails** (exit 32). Before, the output was lost with exit 0.
 - **Fix (funds): an option that a run does not read is refused or named.** `restore` refuses `--passphrase` without
   `--from`, and the options of a card search without `--md1`; `derive-child` refuses `--dice-sides` with another
-  application, `addresses` refuses `--language` with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
+  application, `addresses` refuses a `--language` other than English with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
   `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
 - **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: it holds
   nobody back.
