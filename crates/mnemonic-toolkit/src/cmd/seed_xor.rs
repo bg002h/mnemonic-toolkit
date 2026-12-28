@@ -211,6 +211,7 @@ fn run_split<R: Read, W: Write, E: Write>(
     let crate::seed_from::Seed {
         phrase: master_phrase,
         language,
+        ..
     } = crate::seed_from::seed(
         args.from.node,
         &from_value,

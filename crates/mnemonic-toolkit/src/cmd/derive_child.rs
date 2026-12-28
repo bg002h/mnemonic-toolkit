@@ -26,7 +26,9 @@ pub struct DeriveChildArgs {
     ///   phrase  BIP-39 mnemonic (secret; combine with --passphrase
     ///           and --language)
     ///   entropy, ms1, seedqr
-    ///           the same seed in another form (secret)
+    ///           the same seed in another form (secret). entropy, and an
+    ///           ms1 card that names no language, are read as English
+    ///           words and refuse another --language
     ///
     /// `<value>` is the node's text form, or `-` to read from stdin.
     #[arg(
@@ -83,13 +85,15 @@ pub struct DeriveChildArgs {
     #[arg(long)]
     pub network: Option<CliNetwork>,
 
-    /// SPEC v0.8 §4 — BIP-39 wordlist + BIP-85 language code for
-    /// `--application bip39`. Defaults to English (BIP-85 code 0).
+    /// Language of the child phrase of `--application bip39` (its BIP-39
+    /// wordlist and BIP-85 language code), and of the words of `--from
+    /// phrase=`. Defaults to English (BIP-85 code 0). For a child in another
+    /// language than the seed, use `--from xprv=` with the seed's master key.
     #[arg(long)]
     pub language: Option<CliLanguage>,
 
-    /// SPEC v0.8 §3 — BIP-39 mnemonic extension passphrase, used only
-    /// when `--from phrase=…`. Empty by default. Ignored on `--from xprv=…`.
+    /// BIP-39 passphrase of the seed (`phrase=`, `entropy=`, `ms1=`,
+    /// `seedqr=`). Empty by default. Ignored on `--from xprv=…`.
     /// `-` reads it from stdin (same as `--passphrase-stdin`); `@env:VAR`
     /// reads it from an environment variable.
     #[arg(long)]
@@ -219,9 +223,17 @@ pub fn run<R: Read, W: Write, E: Write>(
             // `bitcoin::bip32::Xpriv` have no Drop+Zeroize. FOLLOWUPS:
             // `rust-bip39-mnemonic-zeroize-upstream`,
             // `rust-bitcoin-xpriv-zeroize-upstream`.
-            let crate::seed_from::Seed { phrase, language } =
-                crate::seed_from::seed(node, &from_value, args.language)?;
+            let crate::seed_from::Seed {
+                phrase,
+                language,
+                names_language,
+            } = crate::seed_from::seed(node, &from_value, args.language)?;
             let _pin_phrase = mnemonic_toolkit::mlock::pin_pages_for(phrase.as_bytes());
+            if !names_language {
+                if let Some(text) = refuse_language_of_bare_entropy(args) {
+                    return Err(ToolkitError::BadInput(text));
+                }
+            }
             // `--language` is also the language of a bip39 child, which is part
             // of its path: another language is another child. A card names the
             // language of its own words only, so the child's must be typed.
@@ -357,6 +369,52 @@ pub fn run<R: Read, W: Write, E: Write>(
     Ok(())
 }
 
+/// `--language` names the language of the child, and for `phrase=` that of the
+/// typed words too. Bare entropy (`entropy=`, an ms1 card that names no
+/// language) has no words yet: wording it in the child's language would give
+/// another seed. So the holder says which words the seed has, and this is the
+/// refusal that names the way for each answer. `None`: nothing to refuse.
+fn refuse_language_of_bare_entropy(args: &DeriveChildArgs) -> Option<String> {
+    let language = args
+        .language
+        .filter(|l| *l != CliLanguage::English)?
+        .human_name();
+    let net = args
+        .network
+        .map(|n| format!(" --network {}", n.human_name()))
+        .unwrap_or_default();
+    let (source, node, to_key) = match args.from.node {
+        NodeType::Entropy => (
+            "--from entropy=",
+            "entropy",
+            "make its master key with `mnemonic convert --from entropy=- --to xprv",
+        ),
+        NodeType::Ms1 => (
+            "this ms1 card",
+            "ms1",
+            "make the phrase with `mnemonic convert --from ms1=- --to phrase`, then its master key \
+             with `mnemonic convert --from phrase=- --to xprv",
+        ),
+        _ => return None,
+    };
+    // Only a bip39 child has a language of its own.
+    let english = if args.application == "bip39" {
+        format!(
+            "{to_key} --path m{net}` (with its --passphrase, if it has one), and use --from \
+             xprv=- --language {language}"
+        )
+    } else {
+        "drop --language".to_string()
+    };
+    Some(format!(
+        "derive-child: {source} does not say which language its words are in, and another language \
+         gives another seed. If its words are in english, {english}. If its words are in \
+         {language}, make the phrase with `mnemonic convert --from {node}=- --to phrase --language \
+         {language}`, and use --from phrase=- --language {language} (with its --passphrase, if it \
+         has one)."
+    ))
+}
+
 /// Final review M2 (spec R2): the settings, judged before any input is read.
 /// The `--from` node, the application (SPEC §5 + §7: `rsa` and `rsa-gpg`
 /// stay out of scope), its `--length` range and dice's `--dice-sides`.
@@ -380,6 +438,12 @@ fn check_settings(args: &DeriveChildArgs) -> Result<(), ToolkitError> {
              --dice-sides.",
             args.application
         )));
+    }
+    // An ms1 card is judged in `run`, once it is read: it may name its language.
+    if args.from.node == NodeType::Entropy {
+        if let Some(text) = refuse_language_of_bare_entropy(args) {
+            return Err(ToolkitError::Usage(text));
+        }
     }
     let length = args.length;
     let range = |app: &'static str, ok: bool, valid_text: &'static str| {

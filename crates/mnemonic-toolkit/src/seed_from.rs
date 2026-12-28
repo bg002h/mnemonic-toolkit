@@ -20,6 +20,9 @@ pub(crate) const VALUE_NAME: &str = "phrase|entropy|ms1|seedqr=<value-or-->";
 pub(crate) struct Seed {
     pub(crate) phrase: Zeroizing<String>,
     pub(crate) language: CliLanguage,
+    /// Whether the value itself says the language: typed words, a SeedQR, an
+    /// ms1 card that carries one. Bare entropy does not, as hex or on a card.
+    pub(crate) names_language: bool,
 }
 
 pub(crate) fn holds_seed(node: NodeType) -> bool {
@@ -77,12 +80,13 @@ pub(crate) fn seed(
     value: &str,
     language: Option<CliLanguage>,
 ) -> Result<Seed, ToolkitError> {
-    let words = |entropy: &[u8], language: CliLanguage| {
+    let words = |entropy: &[u8], language: CliLanguage, names_language: bool| {
         let mnemonic =
             Mnemonic::from_entropy_in(language.into(), entropy).map_err(ToolkitError::Bip39)?;
         Ok(Seed {
             phrase: Zeroizing::new(mnemonic.to_string()),
             language,
+            names_language,
         })
     };
     let typed = language.unwrap_or_default();
@@ -90,11 +94,12 @@ pub(crate) fn seed(
         NodeType::Phrase => Ok(Seed {
             phrase: Zeroizing::new(value.to_string()),
             language: typed,
+            names_language: true,
         }),
         NodeType::Entropy => {
             let entropy = hex::decode(value.trim()).map(Zeroizing::new);
             match entropy {
-                Ok(e) if matches!(e.len(), 16 | 20 | 24 | 28 | 32) => words(&e, typed),
+                Ok(e) if matches!(e.len(), 16 | 20 | 24 | 28 | 32) => words(&e, typed, false),
                 _ => Err(ToolkitError::BadInput(
                     "--from entropy=: give 32, 40, 48, 56 or 64 hex digits (16, 20, 24, 28 or 32 \
                      bytes)"
@@ -113,13 +118,14 @@ pub(crate) fn seed(
             Ok(Seed {
                 phrase: Zeroizing::new(phrase),
                 language: typed,
+                names_language: true,
             })
         }
         NodeType::Ms1 => {
             let card = crate::slot_ms1::resolve_ms1(value, language, "--from ms1=")?;
             let code = crate::language::bip39_to_wire_code(card.derive_language);
             let language = crate::language::wire_code_to_cli(code).unwrap_or_default();
-            words(&card.entropy, language)
+            words(&card.entropy, language, card.emit_language.is_some())
         }
         _ => Err(ToolkitError::Internal(
             "seed_from: a kind that holds no seed".into(),
@@ -147,4 +153,42 @@ pub(crate) fn as_words(
 /// filled in, so it does not contradict a card in another language.
 pub(crate) fn typed_language(language: CliLanguage) -> Option<CliLanguage> {
     (language != CliLanguage::English).then_some(language)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(payload: ms_codec::Payload) -> String {
+        ms_codec::encode(ms_codec::Tag::ENTR, &payload).expect("ms_codec::encode")
+    }
+
+    /// Only bare entropy, as hex or on an `entr` card, leaves the language open.
+    #[test]
+    fn which_seeds_name_their_language() {
+        let e = vec![0x7f_u8; 16];
+        let mnem = |language| {
+            card(ms_codec::Payload::Mnem {
+                language,
+                entropy: e.clone(),
+            })
+        };
+        let words = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+        for (node, value, names) in [
+            (NodeType::Phrase, words.to_string(), true),
+            (NodeType::Entropy, hex::encode(&e), false),
+            (
+                NodeType::Ms1,
+                card(ms_codec::Payload::Entr(e.clone())),
+                false,
+            ),
+            (NodeType::Ms1, mnem(0), true),
+            (NodeType::Ms1, mnem(1), true),
+        ] {
+            let Ok(got) = seed(node, &value, None) else {
+                panic!("{}: refused", node.as_str());
+            };
+            assert_eq!(got.names_language, names, "{}", node.as_str());
+        }
+    }
 }
