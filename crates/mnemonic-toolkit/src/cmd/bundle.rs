@@ -736,6 +736,7 @@ fn bundle_run_unified<W: Write, E: Write>(
     )?;
 
     check_stated_key_paths(&resolved, args.path_exact, |_| "given with --slot @N.path=")?;
+    warn_unnamed_languages(args, &slots, stderr)?;
     // SPEC §4.11.b BIP-388 distinct-key check on resolved slots.
     check_resolved_slots_distinctness(&resolved)?;
 
@@ -2207,6 +2208,19 @@ fn descriptor_mode_unsupported_subkeys(
     ))
 }
 
+/// Print the warnings of [`crate::slot_ms1::unnamed_language_warnings`].
+fn warn_unnamed_languages<E: Write>(
+    args: &BundleArgs,
+    slots: &[crate::slot_input::SlotInput],
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let passphrase = args.passphrase.as_deref().unwrap_or("");
+    for line in crate::slot_ms1::unnamed_language_warnings(slots, args.language, passphrase)? {
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
+    Ok(())
+}
+
 fn bundle_run_unified_descriptor<W: Write, E: Write>(
     args: &BundleArgs,
     slots: &[crate::slot_input::SlotInput],
@@ -2722,6 +2736,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
             "given in the descriptor"
         }
     })?;
+    warn_unnamed_languages(args, slots, stderr)?;
 
     // SPEC §4.11.b BIP-388 distinct-key check (use bridging path: cosigners
     // already carry the typed path + entropy per slot post-v0.4.3 N alias merge).

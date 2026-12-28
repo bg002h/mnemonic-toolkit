@@ -202,3 +202,87 @@ fn french_multisig_2of2_both_mnem_no_advisory() {
         "advisory must be suppressed for all-mnem 2-of-2: {stderr:?}"
     );
 }
+
+/// One `--language` is read for every seed of the run that names no language of
+/// its own. With several seeds it may be meant for another one, so the run says
+/// which keys it made, and which they are in English.
+#[test]
+fn a_seed_that_names_no_language_is_said_beside_another_seed() {
+    // All-zero entropy, the seed of ENGLISH_12: 73c5da0a in English.
+    let english_card = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+    let french_card = |phrase: &str| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["--allow-argv-secret", "convert", "--to", "ms1"])
+            .args(["--from", &format!("phrase={phrase}")])
+            .args(["--language", "french", "--group-size", "0"])
+            .assert()
+            .success();
+        let out = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+        out.trim().trim_start_matches("ms1: ").to_string()
+    };
+    let bundle = |slot0: &str, slot1: &str, more: &[&str]| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["--allow-argv-secret", "bundle", "--network", "mainnet"])
+            .args(["--scheme", "wsh-sortedmulti", "--threshold", "2"])
+            .args(["--multisig-path-family", "bip87", "--no-engraving-card"])
+            .args(["--slot", &format!("@0.{slot0}")])
+            .args(["--slot", &format!("@1.{slot1}")])
+            .args(more)
+            .assert()
+            .success();
+        let out = out.get_output();
+        (
+            String::from_utf8(out.stdout.clone()).unwrap(),
+            String::from_utf8(out.stderr.clone()).unwrap(),
+        )
+    };
+    let french = format!("phrase={FRENCH_12_B}");
+    let warned = |what: &str| {
+        format!(
+            "warning: slot @1: {what} names no language, so --language french was used for it, and \
+             its key has master fingerprint 7d53dc37. In English, the usual language of a seed \
+             that names none, it is 73c5da0a. Compare it with this cosigner's own signer: if the \
+             signer shows 73c5da0a, these cards are not for your wallet. Then give each seed as \
+             its ms1 card, and leave --language out: `mnemonic convert --from phrase=- --to ms1 \
+             --language french` makes a card that names its language.\n"
+        )
+    };
+    let lang = ["--language", "french"];
+    let (_, said) = bundle(&french, &format!("ms1={english_card}"), &lang);
+    assert!(said.contains(&warned("the ms1 card")), "{said}");
+    let zeros = format!("entropy={}", "00".repeat(16));
+    let (_, said) = bundle(&french, &zeros, &lang);
+    assert!(said.contains(&warned("the entropy")), "{said}");
+    // The fingerprints are those with the passphrase of the run.
+    let with_pp = [lang[0], lang[1], "--passphrase", "TREZOR"];
+    let (_, said) = bundle(&french, &zeros, &with_pp);
+    let both = "has master fingerprint 650b583b. In English, the usual language of a seed that \
+                names none, it is b4e3f5ed.";
+    assert!(said.contains(both), "{said}");
+    // The descriptor form of the command says the same.
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["--allow-argv-secret", "bundle", "--network", "mainnet"])
+        .args(["--descriptor", "wsh(sortedmulti(2,@0/**,@1/**))"])
+        .args(["--slot", &format!("@0.{french}")])
+        .args(["--slot", &format!("@1.{zeros}")])
+        .args(lang)
+        // The run chooses the key paths itself, which is exit 4.
+        .assert()
+        .code(4);
+    let said = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert_eq!(said.matches(&warned("the entropy")).count(), 1, "{said}");
+    // The way out that it names: a French card for the French seed, no flag.
+    let card = format!("ms1={}", french_card(FRENCH_12_B));
+    let (cards, said) = bundle(&card, &format!("ms1={english_card}"), &[]);
+    assert!(!said.contains("names no language"), "{said}");
+    assert!(cards.replace(' ', "").contains(english_card), "{cards}");
+    // A seed that names its language, or a phrase, is read as it says.
+    let named = format!("ms1={}", french_card(FRENCH_12));
+    for slot1 in [named, format!("phrase={FRENCH_12}")] {
+        let (_, said) = bundle(&french, &slot1, &lang);
+        assert!(!said.contains("names no language"), "{said}");
+    }
+}

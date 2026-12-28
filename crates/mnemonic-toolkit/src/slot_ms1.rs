@@ -7,6 +7,7 @@
 
 use crate::error::ToolkitError;
 use crate::language::{wire_code_to_bip39, CliLanguage};
+use crate::slot_input::{SlotInput, SlotSubkey};
 use zeroize::Zeroizing;
 
 /// Decode + language-resolution result for an `ms1` slot value. Consumed by
@@ -92,6 +93,71 @@ pub fn resolve_ms1(
             "ms1 slot decoded to an unknown payload kind".into(),
         )),
     }
+}
+
+/// Warnings of `bundle` for the seeds that name no language (`@N.entropy=`, and an
+/// `ms1` card without one) in a run that reads several seeds under a `--language`
+/// that is not English. The flag may be meant for another seed of the run, and a
+/// seed read in the wrong language gives a key that its owner's signer does not
+/// have. Not a refusal: such a seed can be of another language.
+pub(crate) fn unnamed_language_warnings(
+    slots: &[SlotInput],
+    flag_language: Option<CliLanguage>,
+    passphrase: &str,
+) -> Result<Vec<String>, ToolkitError> {
+    let flag = match flag_language {
+        None | Some(CliLanguage::English) => return Ok(vec![]),
+        Some(flag) => flag,
+    };
+    let is_seed = |s: &&SlotInput| {
+        matches!(
+            s.subkey,
+            SlotSubkey::Phrase | SlotSubkey::Seedqr | SlotSubkey::Entropy | SlotSubkey::Ms1
+        )
+    };
+    let seeds: Vec<&SlotInput> = slots.iter().filter(is_seed).collect();
+    if seeds.len() < 2 {
+        return Ok(vec![]);
+    }
+    let mut out = Vec::new();
+    for s in seeds {
+        let entropy = match s.subkey {
+            SlotSubkey::Entropy => match hex::decode(&*s.value) {
+                Ok(bytes) => Zeroizing::new(bytes),
+                // `resolve_slots` refuses it in its own words.
+                Err(_) => continue,
+            },
+            SlotSubkey::Ms1 => {
+                let card = resolve_ms1_slot(&s.value, flag_language, s.index)?;
+                if card.emit_language.is_some() {
+                    continue;
+                }
+                card.entropy
+            }
+            _ => continue,
+        };
+        let fingerprint = |language: CliLanguage| {
+            let words = bip39::Mnemonic::from_entropy_in(language.into(), &entropy)
+                .map(|m| Zeroizing::new(m.to_string()))
+                .map_err(ToolkitError::Bip39)?;
+            crate::derive_slot::master_fingerprint_of_words(&words, language.into(), passphrase)
+        };
+        let (named, english) = (fingerprint(flag)?, fingerprint(CliLanguage::English)?);
+        let what = match s.subkey {
+            SlotSubkey::Ms1 => "the ms1 card",
+            _ => "the entropy",
+        };
+        let (i, flag) = (s.index, flag.human_name());
+        out.push(format!(
+            "warning: slot @{i}: {what} names no language, so --language {flag} was used for it, \
+             and its key has master fingerprint {named}. In English, the usual language of a seed \
+             that names none, it is {english}. Compare it with this cosigner's own signer: if the \
+             signer shows {english}, these cards are not for your wallet. Then give each seed as \
+             its ms1 card, and leave --language out: `mnemonic convert --from phrase=- --to ms1 \
+             --language {flag}` makes a card that names its language."
+        ));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

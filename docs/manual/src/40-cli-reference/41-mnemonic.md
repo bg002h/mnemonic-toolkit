@@ -402,6 +402,16 @@ already-deployed wallet.
 v0.24.0). `bundle` still writes the card, with the advisory, so a deployed
 wallet keeps a backup that `restore --md1` and `md address` read back.
 
+One `--language` is read for every seed of the run that names no language of
+its own: an `entropy=` value, or an `ms1` card that names none (one made from an
+English phrase or from `entropy=`). If
+several seeds are given and the flag is not English, a `warning:` names each
+such slot, with the master fingerprint of the key that was made and the one the
+seed has in English. Compare it with that cosigner's own signer. When the
+cosigners' seeds are in different languages, give each seed as its `ms1` card
+and leave `--language` out: `mnemonic convert --from phrase=- --to ms1
+--language japanese` makes a card that names its language.
+
 ### An absolute timelock that has passed {#past-timelock}
 
 `bundle --descriptor` and `export-wallet --descriptor` warn when a spend path
