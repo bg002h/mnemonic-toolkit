@@ -510,3 +510,32 @@ fn the_history_text_is_word_for_word_in_warnings_and_refusals() {
         assert_eq!(err.matches(line).count(), want, "{err}");
     }
 }
+
+/// A new transaction does not undo one that was typed: the history block of an
+/// mt1 string or a transaction says so, once, and that of a seed does not.
+#[test]
+fn a_typed_transaction_is_not_undone_by_a_new_one() {
+    const ALONE: &str = "A new transaction alone does not help: whoever has a copy can send the \
+                         old one until one of its coins is spent in another transaction.";
+    let set = mt1_set();
+    let elided = format!("mtq{}", &set[0][3..]);
+    let hex = raw_hex();
+    let mut repair = vec!["repair", "--mt1"];
+    repair.extend(set.iter().map(String::as_str));
+    for (args, words) in [
+        (repair, "mnemonic repair"),
+        (vec!["inspect", &set[0]], "mnemonic inspect"),
+        (vec!["inspect", &elided], "mnemonic inspect"),
+        (vec!["decode-address", &hex], "mnemonic decode-address"),
+    ] {
+        let (_, _, err) = run(&args, "");
+        let block = format!("\n  {}\n  {ALONE}\n", history(words, "  "));
+        assert_eq!(err.matches(&block).count(), 1, "{words}: {err}");
+        assert_eq!(err.matches(ALONE).count(), 1, "{words}: {err}");
+    }
+    for args in [["inspect", "--ms1", S], ["repair", "--ms1", S]] {
+        let (_, _, err) = run(&args, "");
+        assert_eq!(history_blocks(&err), 1, "{err}");
+        assert!(!err.contains(ALONE), "{err}");
+    }
+}

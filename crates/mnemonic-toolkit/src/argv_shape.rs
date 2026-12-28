@@ -639,8 +639,9 @@ pub(crate) fn history_block(words: &str, system: &str) -> Vec<String> {
 }
 
 /// The history block, indented, naming `surface`, after the sentence on who
-/// else can have seen the secret.
-pub(crate) fn purge_block(surface: &str) -> String {
+/// else can have seen the secret. `bearer`: what was typed may be a
+/// transaction or an mt1 string, which a new one does not replace.
+pub(crate) fn purge_block(surface: &str, bearer: bool) -> String {
     let mut s = String::new();
     s.push_str(&format!("  {SEEN}\n"));
     if line_broken() {
@@ -648,6 +649,9 @@ pub(crate) fn purge_block(surface: &str) -> String {
     }
     for l in history_block(surface, std::env::consts::OS) {
         s.push_str(&format!("  {l}\n"));
+    }
+    if bearer {
+        s.push_str("  A new transaction alone does not help: whoever has a copy can send the old one until one of its coins is spent in another transaction.\n");
     }
     s
 }
@@ -665,7 +669,7 @@ pub(crate) fn elided_hint(t: &str, force_purge: bool) -> String {
         return String::new();
     }
     let mut s = format!("\n  hint: {ELIDED_HINT}\n");
-    s.push_str(&purge_block(&process_purge_surface()));
+    s.push_str(&purge_block(&process_purge_surface(), true));
     s
 }
 
@@ -975,7 +979,11 @@ pub(crate) fn flush_warnings(taken: bool, with_purge: bool) {
     }
     s.push('\n');
     if with_purge {
-        s.push_str(&purge_block(&p.surface));
+        let bearer = p
+            .warnings
+            .iter()
+            .any(|w| matches!(w.kind, WarnKind::Mt1 | WarnKind::Transaction));
+        s.push_str(&purge_block(&p.surface, bearer));
         PURGE_PRINTED.store(true, Ordering::Relaxed);
     }
     let _ = std::io::stderr().write_all(s.as_bytes());

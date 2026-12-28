@@ -703,10 +703,10 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
         // One purge block per call: the warnings' flush may have printed it.
         if !argv_shape::purge_printed() {
             text.push('\n');
-            text.push_str(&argv_shape::purge_block(&argv_shape::purge_surface(
-                argv,
-                &Cli::command(),
-            )));
+            text.push_str(&argv_shape::purge_block(
+                &argv_shape::purge_surface(argv, &Cli::command()),
+                true,
+            ));
         }
     }
     text.push_str("\nFor more information, try '--help'.\n");
