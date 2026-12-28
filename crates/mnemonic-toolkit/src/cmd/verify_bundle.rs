@@ -1690,7 +1690,9 @@ fn refuse_completion_flags(args: &VerifyBundleArgs) -> Result<(), ToolkitError> 
 ///       `WalletDescriptorTemplateId` (key-invariant) equals the completed
 ///       wallet's — i.e. the engraved md1 IS this wallet's template;
 ///     - `mk1_wallet_tie[slot]`: what each supplied `--mk1` card names, the
-///       wallet's own tie, another, or none;
+///       wallet's own tie, another, or none. Where nothing else is compared, the
+///       `--cosigner` cards too: a slot whose two cards name different wallets
+///       has two rows;
 ///  4. recompose the watch-only wallet (descriptor + first receive) via the
 ///     IDENTICAL engine restore emits with (funds-safety parity);
 ///  5. surface the completed `WalletPolicyId` + first address as a `VerifyCheck`.
@@ -2034,10 +2036,14 @@ fn verify_multisig_template<W: Write, E: Write>(
     if !reference_holds {
         for (slot, &key) in outcome.assignment.iter().enumerate() {
             if let Some(card) = &outcome.pool[key].card {
-                match cards.iter_mut().find(|(s, _)| *s == slot) {
+                match cards.iter().position(|(s, _)| *s == slot) {
                     None => cards.push((slot, card.ties())),
                     // The --mk1 card of the same key names no wallet; this one may.
-                    Some((_, ties)) if ties.is_empty() => *ties = card.ties(),
+                    Some(i) if cards[i].1.is_empty() => cards[i].1 = card.ties(),
+                    // Two cards of one key that name different wallets: both get a row.
+                    Some(i) if !card.ties().is_empty() && cards[i].1 != card.ties() => {
+                        cards.push((slot, card.ties()));
+                    }
                     Some(_) => {}
                 }
             }

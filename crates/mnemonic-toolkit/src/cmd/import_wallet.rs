@@ -3075,18 +3075,19 @@ fn show_what_no_record_signs<E: Write>(
     }
     use crate::wallet_import::bsms_round1::KeyField;
     for v in records {
-        let of_this_key = wallet.cosigners.iter().find(|c| v.is_for(c));
-        if let (KeyField::RawPubkey { .. }, Some(c)) = (&v.key, of_this_key) {
-            writeln!(
-                stderr,
-                "note: record {} holds a public key alone, so the chain code that the wallet file \
-                 gives this key was not compared: {}{}. The signer who holds it compares this whole \
-                 key with the one that their own device shows.",
-                v.index,
-                key_origin(&c.fingerprint, &c.path),
-                c.xpub
-            )
-            .map_err(ToolkitError::Io)?;
+        if let KeyField::RawPubkey { .. } = &v.key {
+            for c in wallet.cosigners.iter().filter(|c| v.is_for(c)) {
+                writeln!(
+                    stderr,
+                    "note: record {} holds a public key alone, so the chain code that the wallet \
+                     file gives this key was not compared: {}{}. The signer who holds it compares \
+                     this whole key with the one that their own device shows.",
+                    v.index,
+                    key_origin(&c.fingerprint, &c.path),
+                    c.xpub
+                )
+                .map_err(ToolkitError::Io)?;
+            }
         }
     }
     Ok(())
