@@ -5531,6 +5531,17 @@ material (the usual stderr advisory applies). `md1` (chunked) recovers
 per-chunk like mk1, with cross-chunk reassembly validation. Default `0`
 disables the search (behavior unchanged).
 
+The search takes one `ms1` card at a time. When several are given and one of
+them needs it, nothing is repaired: the run names the cards by their place and
+exits 2. Run the command once for each card. Several cards that need no search
+are repaired as usual.
+
+For an `mk1` or `md1` card only the recovered string is printed. If another
+string of an `mk1` card has wrong characters, a line on stderr names it
+(`repair: string 1 of the mk1 card also has 1 wrong character, …`), and `--json`
+lists it in `other_strings_wrong`: put the recovered string in the place of the
+damaged one, and run the command again without `--max-indel` for the whole card.
+
 A unique recovery that this release does not read (see [Strings of an
 unread version](#mnemonic-repair-md1-unreadable-version)) is reported as a
 corrected string of that kind is: the recovered string alone goes to

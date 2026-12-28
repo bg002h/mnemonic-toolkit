@@ -551,3 +551,79 @@ fn two_short_chunks_explain_single_chunk_search_limit() {
         .stdout(predicate::str::is_empty())
         .stderr(predicate::str::contains("only one damaged string"));
 }
+
+/// The search takes one ms1 card. With several, the others were left out of the
+/// output and the run still said "confident": now nothing is repaired and the
+/// damaged cards are named by their place, whatever the order.
+#[test]
+fn several_ms1_cards_are_refused_not_dropped() {
+    let other = "ms10entrsqzqgpqyqszqgpqyqszqgpqyqszqqlfm7mep84hunu";
+    let short = drop_data(VALID_MS1, 5);
+    for (cards, named) in [
+        ([short.as_str(), other], "card 1 needs"),
+        ([other, short.as_str()], "card 2 needs"),
+        ([short.as_str(), short.as_str()], "cards 1, 2 need"),
+    ] {
+        for json in [&[][..], &["--json"]] {
+            cmd()
+                .args(["repair", cards[0], cards[1]])
+                .args(["--max-indel", "1"])
+                .args(json)
+                .assert()
+                .code(2)
+                .stdout("")
+                .stderr(predicate::str::contains(format!(
+                    "error: repair: 2 ms1 cards were given and {named} the --max-indel search, \
+                     which takes one ms1 card at a time. Nothing was repaired. Run the command \
+                     once for each card.\n"
+                )));
+        }
+    }
+    // Cards that need no search are printed, every one.
+    cmd()
+        .args(["repair", VALID_MS1, other])
+        .args(["--max-indel", "1"])
+        .assert()
+        .code(0)
+        .stdout(format!("{VALID_MS1}\n{other}\n"));
+}
+
+/// The search corrects a wrong character in the other string of an mk1 card for
+/// its own check and prints only the recovered string: the other one is named.
+#[test]
+fn a_wrong_character_in_the_other_mk1_string_is_named() {
+    let wrong = flip_data(MK1_C0, 20);
+    let short = drop_data(MK1_C1, 12);
+    let repair = |more: &[&str]| {
+        cmd()
+            .args(["repair", "--mk1", &wrong])
+            .args(more)
+            .assert()
+            .code(16)
+    };
+    let said = "repair: string 1 of the mk1 card also has 1 wrong character, and this output does \
+                not correct it. Put the recovered string in the place of the damaged one, and run \
+                the command again without --max-indel: it prints every string of the card \
+                corrected.\n";
+    repair(&["--mk1", &short, "--max-indel", "1"])
+        .stdout(predicate::str::contains(MK1_C1).and(predicate::str::contains(MK1_C0).not()))
+        .stderr(predicate::str::contains(said));
+    let out = repair(&["--mk1", &short, "--max-indel", "1", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert_eq!(
+        v["other_strings_wrong"],
+        serde_json::json!([{"string": 1, "wrong_characters": 1}])
+    );
+    // What the line says to do prints the whole card.
+    repair(&["--mk1", MK1_C1])
+        .stdout(predicate::str::contains(MK1_C0).and(predicate::str::contains(MK1_C1)));
+    // Nothing is wrong with the other string: nothing is said.
+    let out = cmd()
+        .args(["repair", "--mk1", MK1_C0, "--mk1", &short])
+        .args(["--max-indel", "1", "--json"])
+        .assert()
+        .code(16)
+        .stderr(predicate::str::contains("also has").not());
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert!(v.get("other_strings_wrong").is_none(), "{v}");
+}

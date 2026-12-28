@@ -2564,6 +2564,40 @@ pub(crate) fn indel_exit_code(
     }
 }
 
+/// The refusal of the `--max-indel` search for more than one ms1 card. Only
+/// places are named, never a string: every string is secret.
+pub(crate) fn one_ms1_at_a_time(chunks: &[String]) -> String {
+    let damaged: Vec<String> = chunks
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| repair_card(CardKind::Ms1, std::slice::from_ref(c)).is_err())
+        .map(|(i, _)| (i + 1).to_string())
+        .collect();
+    let n = chunks.len();
+    let which = match damaged.as_slice() {
+        [one] => format!("card {one} needs"),
+        many => format!("cards {} need", many.join(", ")),
+    };
+    format!(
+        "repair: {n} ms1 cards were given and {which} the --max-indel search, which takes one ms1 \
+         card at a time. Nothing was repaired. Run the command once for each card."
+    )
+}
+
+/// The mk1 strings beside the one that the `--max-indel` search recovered which
+/// hold wrong characters: (place from 1, how many). The card's own check needs
+/// them corrected, so it corrects them without a word.
+pub(crate) fn mk1_strings_also_wrong(chunks: &[String]) -> Vec<(usize, usize)> {
+    chunks
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            let fixed = repair_chunk_one(CardKind::Mk1, i, &c.to_lowercase()).ok()??;
+            Some((i + 1, fixed.corrected_positions.len()))
+        })
+        .collect()
+}
+
 /// Per-card-kind entry point for indel recovery. Dispatches to the per-kind
 /// oracle; returns the `IndelOutcome` or a toolkit error. ms1 = single chunk;
 /// mk1 = locate-the-single-failing-chunk + `mk_codec::decode` reassembly
