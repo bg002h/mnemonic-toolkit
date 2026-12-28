@@ -309,7 +309,8 @@ fn cell_13_combined_blob_and_round1_json_envelope_shape() {
             "--json",
         ])
         .assert()
-        .code(0)
+        // The other key of the wallet has no record.
+        .code(4)
         .get_output()
         .stdout
         .clone();
@@ -545,11 +546,9 @@ fn round1_key_of_a_stranger_is_not_silent() {
             .args(more)
             .assert()
     };
-    // The wallet's own signer: nothing is said.
+    // The wallet's own signer is none.
     run(&["--bsms-round1", TV2_FIXTURE])
-        .code(0)
         .stderr(predicate::str::contains("not among the keys").not());
-    run(&["--bsms-round1", TV2_FIXTURE, "--bsms-verify-strict"]).code(0);
     // A signer of another wallet (test vector 3) and a raw key (vector 1).
     for stranger in [TV3_FIXTURE, TV1_FIXTURE] {
         run(&["--bsms-round1", TV2_FIXTURE, "--bsms-round1", stranger])
@@ -600,6 +599,228 @@ fn json_says_for_each_record_whether_its_key_is_in_the_wallet() {
         assert!(record.contains_key("key_in_wallet"), "{alone}");
         assert!(record["key_in_wallet"].is_null(), "{alone}");
     }
+}
+
+/// The records of three throwaway signers; line 3 is `[origin]xpub`.
+const THREE: [&str; 3] = [
+    "tests/fixtures/bsms_round1/three-signers-0.bsms",
+    "tests/fixtures/bsms_round1/three-signers-1.bsms",
+    "tests/fixtures/bsms_round1/three-signers-2.bsms",
+];
+
+/// Import `wallet` (its keys written `K0`, `K1`, `K2` for the three signers and
+/// `KX` for a stranger) with the records of the three.
+fn import_of_three(wallet: &str, more: &[&str]) -> (i32, String, String) {
+    let mut body = wallet.to_string();
+    for (i, file) in THREE.iter().enumerate() {
+        let record = std::fs::read_to_string(file).unwrap();
+        let key = record.lines().nth(2).unwrap();
+        body = body.replace(&format!("K{i}"), &format!("{key}/**"));
+    }
+    let stranger = std::fs::read_to_string(TV2_FIXTURE).unwrap();
+    let stranger = stranger.lines().nth(2).unwrap();
+    let body = body.replace("KX", &format!("{stranger}/**"));
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), format!("BSMS 1.0\n{body}\n")).unwrap();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bsms", "--blob"])
+        .arg(blob.path())
+        .args(THREE.iter().flat_map(|r| ["--bsms-round1", r]))
+        .args(more)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+const STRICT: &str = "--bsms-verify-strict";
+
+/// A key that no record is for is named, exit 4; strict refuses. Genuine
+/// records of the other signers say nothing about it.
+#[test]
+fn a_wallet_key_without_a_record_is_named() {
+    let said = "import-wallet: --bsms-round1: the wallet file has a key that no record is for: \
+                [1cf0bf7e/48'/0'/0'/2']xpub6FL8FhxNNUVnG64YurPd16AfGyvFLhh7S2uSsDqR3Qfcm6o9jtcMYwh6DvmcBF9qozxNQmTCVvWtxLpKTnhVLN3Pgnu2D3pAoXYFgVyd8Yz. \
+                Give the record of every signer, or have the signer who holds it compare it with \
+                the key on their own device: a key that nobody holds may belong to a stranger\n";
+    for wallet in [
+        "wsh(sortedmulti(1,K0,K1,K2,KX))",
+        "wsh(or_i(multi(2,K0,K1,K2),pkh(KX)))",
+    ] {
+        let (code, out, err) = import_of_three(wallet, &[]);
+        assert_eq!(code, 4, "{wallet}: {err}");
+        assert!(err.contains(&format!("warning: {said}")), "{wallet}: {err}");
+        assert!(!out.is_empty(), "{wallet}");
+        let (code, out, err) = import_of_three(wallet, &[STRICT]);
+        assert_eq!((code, out.as_str()), (1, ""), "{wallet}: {err}");
+        assert!(err.contains(&format!("error: {said}")), "{wallet}: {err}");
+    }
+    let (_, out, _) = import_of_three("wsh(sortedmulti(1,K0,K1,K2,KX))", &["--json"]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let keys = v[0]["bsms_keys_without_record"].as_array().unwrap();
+    assert_eq!(keys.len(), 1, "{keys:?}");
+    assert!(keys[0].as_str().unwrap().starts_with("[1cf0bf7e/"));
+}
+
+/// A record whose signature fails is reported for that, and its key is not
+/// called one without a record.
+#[test]
+fn a_record_with_a_bad_signature_still_counts_as_given() {
+    let key = |file: &str| {
+        let record = std::fs::read_to_string(file).unwrap();
+        format!("{}/**", record.lines().nth(2).unwrap())
+    };
+    let bad = tempfile::NamedTempFile::new().unwrap();
+    let record = std::fs::read_to_string(THREE[1]).unwrap();
+    std::fs::write(bad.path(), record.replace("signer 1", "signer 9")).unwrap();
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    let wallet = format!("wsh(sortedmulti(2,{},{}))", key(THREE[0]), key(THREE[1]));
+    std::fs::write(blob.path(), format!("BSMS 1.0\n{wallet}\n")).unwrap();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bsms", "--json", "--blob"])
+        .arg(blob.path())
+        .args(["--bsms-round1", THREE[0], "--bsms-round1"])
+        .arg(bad.path())
+        .assert()
+        .code(4)
+        .stderr(predicate::str::contains("no record is for").not());
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert_eq!(
+        v[0]["bsms_round1_verifications"][1]["signature_verified"],
+        false
+    );
+    assert_eq!(v[0]["bsms_keys_without_record"], serde_json::json!([]));
+}
+
+/// A file with two wallets: each names its own keys without a record.
+#[test]
+fn each_wallet_of_a_file_names_its_own_keys_without_a_record() {
+    let key = |file: &str| {
+        let record = std::fs::read_to_string(file).unwrap();
+        format!("{}/<0;1>/*", record.lines().nth(2).unwrap())
+    };
+    let desc = |text: String| {
+        let mut engine = miniscript::descriptor::checksum::Engine::new();
+        engine.input(&text).unwrap();
+        let sum = engine.checksum();
+        serde_json::json!({"desc": format!("{text}#{sum}"), "active": true, "internal": false,
+                           "range": [0, 999], "timestamp": 0})
+    };
+    let file = serde_json::json!({"wallet_name": "w", "descriptors": [
+        desc(format!("wsh(sortedmulti(2,{},{}))", key(THREE[0]), key(THREE[1]))),
+        desc(format!("wsh(sortedmulti(1,{},{}))", key(THREE[0]), key(THREE[2]))),
+    ]});
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(blob.path(), file.to_string()).unwrap();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bitcoin-core", "--json"])
+        .arg("--blob")
+        .arg(blob.path())
+        .args(["--bsms-round1", THREE[0], "--bsms-round1", THREE[1]])
+        .assert()
+        .code(4);
+    let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert_eq!(v[0]["bsms_keys_without_record"], serde_json::json!([]));
+    let second = v[1]["bsms_keys_without_record"].as_array().unwrap();
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert!(second[0].as_str().unwrap().starts_with("[cbb5cde9/"));
+}
+
+/// The origin is signed with the key: a wallet file that changes it is named,
+/// exit 4; strict refuses.
+#[test]
+fn a_wallet_key_with_another_origin_than_the_signed_one_is_named() {
+    let record = std::fs::read_to_string(THREE[1]).unwrap();
+    let key = record.lines().nth(2).unwrap();
+    let moved = key.replace("/48'/0'/0'/2']", "/48'/0'/5'/2']");
+    assert_ne!(key, moved);
+    let wallet = format!("wsh(sortedmulti(2,K0,{moved}/**,K2))");
+    let said = "import-wallet: --bsms-round1: record 1 (signer pubkey \
+                02deea30dd39d30a2b558bb642725850385341793ea17453758e7947532e6fb7c5): the signer \
+                signed this key with the origin [81fe63d9/48'/0'/0'/2'], and the wallet file \
+                gives it the origin [81fe63d9/48'/0'/5'/2']. A signing device finds its key by \
+                the origin, so with a wrong one it may not sign. Ask the coordinator for the file \
+                again\n";
+    let (code, out, err) = import_of_three(&wallet, &["--json"]);
+    assert_eq!(code, 4, "{err}");
+    assert!(err.contains(&format!("warning: {said}")), "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let records = v[0]["bsms_round1_verifications"].as_array().unwrap();
+    let matches: Vec<_> = records
+        .iter()
+        .map(|r| r["origin_matches_wallet"].as_bool())
+        .collect();
+    assert_eq!(matches, [Some(true), Some(false), Some(true)]);
+    assert_eq!(v[0]["bsms_keys_without_record"], serde_json::json!([]));
+    let (code, out, err) = import_of_three(&wallet, &[STRICT]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(err.contains(&format!("error: {said}")), "{err}");
+}
+
+/// No record signs the rule of the wallet: it is shown with the first address
+/// for the signers to compare, also when every key has its record.
+#[test]
+fn the_rule_that_no_record_signs_is_shown() {
+    for (wallet, rule) in [
+        (
+            "wsh(sortedmulti(2,K0,K1,K2))",
+            "wsh(sortedmulti(2,@0[5046779f]/**,@1[81fe63d9]/**,@2[cbb5cde9]/**)), first address \
+             bc1q090nc2q7mtqrk3kh2pmju2rzp36zne3x0cp9d4ykjxs7vvyzcs6s08h83r\n",
+        ),
+        (
+            "wsh(sortedmulti(1,K0,K1,K2))",
+            "wsh(sortedmulti(1,@0[5046779f]/**,@1[81fe63d9]/**,@2[cbb5cde9]/**)), first address ",
+        ),
+        // Every key has its record, but another signer than agreed spends alone.
+        (
+            "wsh(or_d(pk(K1),and_v(v:multi(2,K0,K2),older(52560))))",
+            "wsh(or_d(pk(@0[81fe63d9]/**),and_v(v:multi(2,@1[5046779f]/**,@2[cbb5cde9]/**),older(52560)))), \
+             first address ",
+        ),
+    ] {
+        for more in [&[][..], &[STRICT]] {
+            let (code, _, err) = import_of_three(wallet, more);
+            assert_eq!(code, 0, "{wallet}: {err}");
+            let note = format!(
+                "note: a Round-1 record signs one key only, not the rule of the wallet. Compare \
+                 this rule, which signer has which [fingerprint], and the address with every other \
+                 signer before the wallet receives coins: rule {rule}"
+            );
+            assert!(err.contains(&note), "{wallet}: {err}");
+            assert!(!err.contains("warning: import-wallet: --bsms-round1"));
+        }
+    }
+}
+
+/// The fingerprint shows a signer who has two places. Where different keys state
+/// one fingerprint it does not say whose key stands where: the keys are shown.
+#[test]
+fn a_fingerprint_that_stands_twice_is_explained() {
+    let record = std::fs::read_to_string(THREE[1]).unwrap();
+    let key = record.lines().nth(2).unwrap();
+    let same = "note: these keys have the same [fingerprint]";
+    let wallet = format!("wsh(or_i(multi(2,K0,K1,K2),pkh({key}/<2;3>/*)))");
+    let (code, _, err) = import_of_three(&wallet, &[STRICT]);
+    assert_eq!(code, 0, "{err}");
+    let rule = "@1[81fe63d9]/**,@2[cbb5cde9]/**),pkh(@3[81fe63d9]/<2;3>/*)))";
+    assert!(err.contains(rule), "{err}");
+    assert!(!err.contains(same), "{err}");
+
+    let other = key.replace("[81fe63d9/", "[5046779f/");
+    let (_, _, err) = import_of_three(&format!("wsh(sortedmulti(2,K0,{other}/**,K2))"), &[]);
+    let first = std::fs::read_to_string(THREE[0]).unwrap();
+    let first = first.lines().nth(2).unwrap();
+    let said = format!(
+        "{same}, which each signer states without proof. If they are not all of one signer, the \
+         rule does not say whose key stands where: compare the whole keys too: {first}, {other}\n"
+    );
+    assert!(err.contains(&said), "{err}");
 }
 
 /// Helper: silence unused-import warnings on `Write` import.
