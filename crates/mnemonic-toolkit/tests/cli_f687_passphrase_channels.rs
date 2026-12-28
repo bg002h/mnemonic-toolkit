@@ -2397,6 +2397,68 @@ fn bundle_after_a_typed_edge_passphrase_names_the_flag() {
     assert_eq!(r.code, Some(0), "{check:?}: {}", r.stderr);
 }
 
+/// A verb that reads takes what was typed at the prompt by the same rule as
+/// every other channel (spec 6j J4): the edge spaces go, with a note that names
+/// the prompt; a line of spaces only is refused with the prompt's own remedy.
+#[cfg(target_os = "linux")]
+#[test]
+fn restore_removes_an_edge_space_typed_at_the_prompt_and_says_so() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let argv = [
+        "restore",
+        "--network",
+        "signet",
+        "--from",
+        "phrase=@env:F687_SEED",
+        "--template",
+        "bip84",
+        "--passphrase",
+        "-",
+    ];
+    let typed = |line: &[u8]| {
+        run_on_a_terminal(
+            &bin,
+            &argv,
+            &[("F687_SEED", SEED)],
+            "Enter passphrase: ",
+            line,
+        )
+    };
+    let note = "mnemonic: the passphrase from the prompt began or ended with spaces, tabs or a \
+                byte-order mark; they were removed.";
+
+    let r = typed(b"TREZOR \n");
+    assert_eq!(r.code, Some(0), "{}", r.stderr);
+    assert_eq!(r.stderr.matches(note).count(), 1, "{}", r.stderr);
+    assert!(
+        r.stdout.contains("master fingerprint: b4e3f5ed"),
+        "{}",
+        r.stdout
+    );
+    assert!(r.echo_after);
+
+    let r = typed(b"   \n");
+    assert_eq!(r.code, Some(8), "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("for no passphrase, answer with an empty line."),
+        "{}",
+        r.stderr
+    );
+    assert!(r.stdout.is_empty(), "{}", r.stdout);
+    assert!(r.echo_after);
+
+    // The warning for what cannot be seen still says `from stdin` here.
+    let r = typed(" TRE\u{200b}ZOR\n".as_bytes());
+    assert_eq!(r.code, Some(0), "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("warning: --passphrase from stdin contains a zero-width space (U+200B)"),
+        "{}",
+        r.stderr
+    );
+}
+
 /// The multisig template card is checked with other options, and the note says those.
 /// A card that `restore` and `verify-bundle` cannot rebuild has another check.
 #[cfg(target_os = "linux")]

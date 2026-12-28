@@ -163,8 +163,9 @@ An answer made of nothing else reads "the passphrase held only spaces,
 tabs or a byte-order mark, so it was not used.", and in place of "If they
 are only a slip, type it again without them." it reads "Type your
 passphrase here, or press Enter alone for none." (where none is allowed)
-or "Type your passphrase here." (where it is not). `mr-sitting root` and
-`child` refuse such a passphrase instead.
+or "Type your passphrase here." (where it is not). `mr-sitting root`, and
+`child` without `--check`, refuse such a passphrase instead; `child --check`
+removes those characters, with a note.
 
 #### Full-screen input at every prompt
 

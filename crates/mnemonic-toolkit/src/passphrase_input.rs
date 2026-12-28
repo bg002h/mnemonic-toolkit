@@ -9,6 +9,9 @@
 //! | `@env:VAR`               | `$VAR` minus ONE trailing `\n` / `\r\n`; unset → error naming `VAR`; set-but-empty → the empty passphrase | none |
 //! | anything else            | that literal string, verbatim              | one line    |
 //!
+//! Then a verb that reads goes through [`as_read`], one that makes through
+//! [`refuse_unfit`].
+//!
 //! **One byte rule for the three private forms** ([`strip_one_newline`]).
 //! Before F-687, `@env:VAR` was verbatim while stdin stripped a newline, so
 //! `PP=$'TREZOR\n'` derived `48efb44f` where the same passphrase on stdin

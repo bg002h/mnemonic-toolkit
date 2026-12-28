@@ -235,7 +235,7 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 | `--passphrase-stdin` | stdin, with exactly **one** trailing newline (`\n` or `\r\n`) removed; every other byte kept (but see *A space at an end* below) |
 | `--passphrase -` | the same as `--passphrase-stdin`, byte for byte |
 | `--passphrase @env:VAR` | the value of `VAR`, resolved once, with the same one-newline rule. `VAR` unset, not valid UTF-8, or not a valid name (`[A-Z_][A-Z0-9_]*`) is an error naming it (unset: exit 32; not a valid name: exit 64; not UTF-8: exit 2); set but empty is the empty passphrase (warned, see below) |
-| `--passphrase <anything else>` | refused as argv material (exit 8) unless `--allow-argv-secret` is given; with it, that string, verbatim, plus one stderr line: `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
+| `--passphrase <anything else>` | refused as argv material (exit 8) unless `--allow-argv-secret` is given; with it, that string, verbatim (but see *A space at an end* below), plus one stderr line: `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
 A passphrase that differs by one byte is a different wallet, so a second
 trailing newline, interior newlines and interior spaces are all kept; for a
@@ -6187,7 +6187,7 @@ Given a seed (BIP-39 phrase OR ms1 card) **plus a specific passphrase** + a targ
 
 The passphrase source is **mandatory**: exactly one of `--passphrase` / `--passphrase-stdin` / `--passphrase-candidates-file` must be supplied. Omitting all three is a clap arg-parse error (exit 64).
 
-**Candidate-list scan (`--passphrase-candidates-file`, v0.46.0).** Instead of one passphrase, supply a text file with **one candidate passphrase per line** (no argv exposure). The command derives the master seed per candidate and stops at the **first** that produces `--target-xpub`, reporting the matching **file line number** to stdout (the matching passphrase itself is never printed: it is that line of your file). Blank lines are skipped; each non-blank line is a literal candidate (only the trailing newline/CR is stripped — no other trimming, since a passphrase is an exact byte string). No match ⇒ exit 1 with the count of candidates tried. This is bounded **verification of a list you supply** — for keyspace *generation* (wordlists, masks, typo models) use [`btcrecover`](https://github.com/3rdIteration/btcrecover) (see the passphrase-recovery note at the top of this chapter). The candidate file is sensitive (holds secret candidates); it is classified as a path (non-secret) flag.
+**Candidate-list scan (`--passphrase-candidates-file`, v0.46.0).** Instead of one passphrase, supply a text file with **one candidate passphrase per line** (no argv exposure). The command derives the master seed per candidate and stops at the **first** that produces `--target-xpub`, reporting the matching **file line number** to stdout (the matching passphrase itself is never printed: it is that line of your file). Blank lines are skipped; each non-blank line is a literal candidate (only the trailing newline/CR is stripped — no other trimming, since a passphrase is an exact byte string). When the line that matched begins or ends with a space, a tab or a byte-order mark, a `note:` says that every other command needs `--passphrase-exact` with it. No match ⇒ exit 1 with the count of candidates tried. This is bounded **verification of a list you supply** — for keyspace *generation* (wordlists, masks, typo models) use [`btcrecover`](https://github.com/3rdIteration/btcrecover) (see the passphrase-recovery note at the top of this chapter). The candidate file is sensitive (holds secret candidates); it is classified as a path (non-secret) flag.
 
 #### Synopsis
 
@@ -6214,7 +6214,7 @@ mnemonic xpub-search passphrase-of-xpub \
 | `--passphrase <P>` | BIP-39 passphrase; `-` reads stdin, `@env:VAR` the environment; any other (literal) value is refused at exit 8 before parsing (see [argv refusal](#argv-refusal)); only `--allow-argv-secret` admits it, with an argv-leakage advisory. One of the mandatory passphrase-source group |
 | `--passphrase-stdin` | read BIP-39 passphrase from stdin (NULL-byte-preserving; single trailing newline stripped). One of the mandatory passphrase-source group |
 | `--passphrase-exact` | use the passphrase exactly as given; without it spaces, tabs and a byte-order mark at its ends are removed, with a note (see [How `--passphrase` is read](#how---passphrase-is-read-every-subcommand)) |
-| `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line, never the passphrase; exit 1 if none match. Each line is tried exactly as it is; a `warning:` names, by number, the lines that begin or end with a space or hold a character that cannot be seen. One of the mandatory passphrase-source group. `-` reads stdin; a file named `-` is `./-`. |
+| `--passphrase-candidates-file <PATH>` | scan a text file of candidate passphrases (one per line, no argv exposure); first match wins, reports the file line, never the passphrase; exit 1 if none match. Each line is tried exactly as it is; a `warning:` names, by number, the lines that begin or end with a space or hold a character that cannot be seen. When the line that matched begins or ends with a space, a tab or a byte-order mark, a `note:` says that every other command needs `--passphrase-exact` with it. One of the mandatory passphrase-source group. `-` reads stdin; a file named `-` is `./-`. |
 | `--target-xpub <XPUB-OR-MK1>` | target xpub (any SLIP-0132 prefix: `xpub`/`tpub`/`ypub`/`Ypub`/`zpub`/`Zpub`/`upub`/`Upub`/`vpub`/`Vpub`) OR an `mk1...` bech32 card carrying an xpub |
 | `--language <LANGUAGE>` | BIP-39 wordlist (default `english`) |
 | `--network <NETWORK>` | network selector: `mainnet` (default) / `testnet` / `signet` / `regtest` |
@@ -6478,7 +6478,11 @@ decide from your own records (or rerun with one of them as a second
 The printed command is built from references, never from a secret: a seed
 given as `-` or `@env:VAR` is repeated that way; one typed inline becomes `-`
 (if nothing else reads stdin) or `@env:MNEMONIC_SEED_<i>`, and an inline
-passphrase `@env:MNEMONIC_PASSPHRASE`. A match at a path step of 2^29 or more
+passphrase `@env:MNEMONIC_PASSPHRASE`. When spaces, tabs or a byte-order mark
+were removed from the passphrase, a note (in JSON, `redaction_note`) says to
+give the command the passphrase without them and not to add
+`--passphrase-exact`; until then `bundle` refuses it (exit 8). A match at a path
+step of 2^29 or more
 (md1 cannot record it), or at the master `m` itself (`--add-path m`; a card
 cannot record the master as a key origin), prints the path and no command
 (exit 4, `path_unrecordable`). A cosigner xpub with no
@@ -6506,7 +6510,7 @@ spec's §6.
 
 | Code | Meaning |
 |---|---|
-| 0 | one wallet (one per seed when several seeds are searched without a descriptor), every target in it, no twin, mintable by the printed command as printed (no command is printed when `bundle` does not take the passphrase, or for a `sortedmulti()` inside another fragment) |
+| 0 | one wallet (one per seed when several seeds are searched without a descriptor), every target in it, no twin, mintable by the printed command as printed (no command is printed when `bundle` does not take the passphrase, or for a `sortedmulti()` inside another fragment; as printed means with the passphrase given without the spaces at its ends, when the note says so) |
 | 1 | nothing matched (`XpubSearchNoMatch`, `result: "no_match"`) |
 | 2 | malformed phrase or address; or a refusal that needs input (`XpubSearchRefusal`): a slot without a key, more keys than slots, the same seed twice, a seed that equals no key of a keyed descriptor, targets none of which a searched script can produce, private-key material, `/*h`, a fixed single step, a bare `@N`, a count or memory estimate above its ceiling, a malformed `--add-path`, two keys for one `--cosigner @N=` slot, a keyed shape a card cannot record (named by the key you typed) |
 | 4 | a wallet was found but must be verified (`XpubSearchUnverified`, `result: "unverified"`, `reasons` among `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown`, `cap`) |

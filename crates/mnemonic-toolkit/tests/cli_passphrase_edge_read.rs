@@ -678,6 +678,84 @@ fn address_of_seed_prints_a_command_that_makes_the_same_wallet() {
     assert!(text(&o.stdout).contains(&address), "{}", text(&o.stdout));
 }
 
+/// Where a cosigner's origin is unknown the command holds a placeholder; it
+/// too would be given the passphrase, so its note is printed all the same.
+#[test]
+fn address_of_seed_says_it_after_a_command_with_a_placeholder() {
+    // A two-key wallet whose second key is given bare, at a depth that is not
+    // the canonical one of this shape.
+    let origin = "m/84'/1'/0'";
+    let key = |phrase: &str, path: &str| {
+        let args = owned(&[
+            "convert",
+            "--from",
+            phrase,
+            "--to",
+            "xpub",
+            "--path",
+            path,
+            "--network",
+            "signet",
+            "--passphrase-stdin",
+        ]);
+        let pass = if phrase.ends_with("PH") {
+            "TREZOR\n"
+        } else {
+            "\n"
+        };
+        let out = made(&args, pass, 0);
+        out.trim().rsplit(' ').next().unwrap().to_owned()
+    };
+    let own = key("phrase=@env:PH", PATH_2);
+    let cosigner = key("phrase=@env:PH2", origin);
+    let address = {
+        use miniscript::{Descriptor, DescriptorPublicKey};
+        use std::str::FromStr;
+        let d = format!("wsh(sortedmulti(2,{own}/0/*,{cosigner}/0/*))");
+        let d = Descriptor::<DescriptorPublicKey>::from_str(&d).unwrap();
+        let at = d.derive_at_index(0).unwrap();
+        at.address(bitcoin::Network::Signet).unwrap().to_string()
+    };
+    let search = |extra: &[&str]| {
+        let mut args = vec![
+            "xpub-search",
+            "address-of-seed",
+            "--network",
+            "signet",
+            "--phrase",
+            "@env:PH",
+            "--descriptor",
+            "wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))",
+            "--cosigner",
+            &cosigner,
+            "--target-address",
+            &address,
+            "--passphrase",
+            "@env:PW",
+        ];
+        args.extend(extra);
+        let o = run(&args, &[("PW", "TREZOR ")], "");
+        let (out, err) = (text(&o.stdout), text(&o.stderr));
+        assert_eq!(o.status.code(), Some(4), "{out}\n{err}");
+        (out, err)
+    };
+
+    let (out, err) = search(&[]);
+    let commands = out.matches("<origin of this xpub>").count();
+    assert!(commands > 0, "{out}");
+    let said = format!("note: {WITHOUT_THEM}\n");
+    assert_eq!(err.matches(&said).count(), commands, "{err}");
+
+    let (out, _) = search(&["--json"]);
+    let v: Value = serde_json::from_str(&out).unwrap();
+    let wallets = v["wallets"].as_array().unwrap();
+    assert!(!wallets.is_empty(), "{out}");
+    for w in wallets {
+        assert!(w["bundle_command"].is_null(), "{w}");
+        assert!(w["redaction_note"].is_null(), "{w}");
+    }
+}
+
 #[test]
 fn making_verbs_say_what_exact_costs() {
     let bundle: &[&str] = &[
