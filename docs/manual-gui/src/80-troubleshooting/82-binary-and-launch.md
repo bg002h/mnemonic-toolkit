@@ -90,9 +90,9 @@ GUI was built against: `mnemonic-toolkit-v0.117.0` (the GUI's label reads
 expected, and the GUI runs it: it asks for the pinned version or newer.
 Measured with `gui-schema`: the newer release has one flag that the forms do
 not show, `--path-exact` (Export wallet), and takes none away. The cards are
-the same, except that a `master_xpub` row without a `fingerprint` row now puts
-the key's fingerprint on them, where 0.116.0 wrote 00000000. The main things
-that read differently in the output panel:
+the same, except that with a scheme a `master_xpub` row without a `fingerprint`
+row now puts the key's fingerprint on them, where 0.116.0 wrote 00000000. The
+main things that read differently in the output panel:
 
 - **Export wallet**: the form already waits for the threshold. If you exported
   a multisig wallet with a GUI older than 0.73.1 and left the field empty, read

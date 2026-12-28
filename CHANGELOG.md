@@ -61,9 +61,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   and `σ`, not `ς`, at the end of those words (`οδοσ` for `ΟΔΟΣ`). Move the coins from there.
 
 But for the refusals below, the cards (`ms1`, `mk1`, `md1`) are made and read as in 0.116.0, with one exception:
-`bundle` with `--slot @N.master_xpub=` and no `--slot @N.fingerprint=` now writes the fingerprint of that key on the
-cards, where 0.116.0 wrote 00000000. Older cards of that kind are right. `verify-bundle` calls them a mismatch when you
-give it `--slot @N.master_xpub=`: leave that slot out.
+`bundle --scheme` with `--slot @N.master_xpub=` and no `--slot @N.fingerprint=` now writes the fingerprint of that key
+on the cards, where 0.116.0 wrote 00000000. Older cards of that kind are right. `verify-bundle --scheme` calls them a
+mismatch when you give it `--slot @N.master_xpub=`: leave that slot out.
 
 - **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
   a public key, that stands in a name, a label or another free text of a wallet file.
@@ -80,9 +80,9 @@ give it `--slot @N.master_xpub=`: leave that slot out.
 - **New warnings**: cards that state master fingerprint 00000000; a taproot internal key that can spend alone, now in
   `bundle`, `export-wallet` and `import-wallet` too; two different keys with one origin; a multisig scheme written at the
   BIP-87 path because `--multisig-path-family` was left out. A `bip86` md1 card says how its addresses are shown.
-- **`--slot @N.master_xpub=` is checked**: a key that is no master key, or that contradicts `--slot @N.fingerprint=`, is
-  refused (exit 2). Without `@N.fingerprint=` it gives the fingerprint. An origin `[fingerprint]` before a master key of
-  another fingerprint is refused too.
+- **`--slot @N.master_xpub=` is checked beside `--scheme`**: a key that is no master key, or that contradicts
+  `--slot @N.fingerprint=`, is refused (exit 2). Without `@N.fingerprint=` it gives the fingerprint. An origin
+  `[fingerprint]` before a master key of another fingerprint is refused too. `bundle --descriptor` does not read it.
 - **slip39: new shares have the extendable bit, as SLIP-0039 asks.** combine reads old and new shares, and older versions
   read the new ones. The warnings now also stand for entropy, and split prints a line to write beside every share.
 - **Fix (funds): `export-wallet` with a multisig `--scheme` and more than one key needs `--threshold`, in every format**
