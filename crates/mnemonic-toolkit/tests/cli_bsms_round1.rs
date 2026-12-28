@@ -831,6 +831,44 @@ fn a_record_of_a_raw_public_key_says_what_was_not_compared() {
     }
 }
 
+/// A wallet file can hold the public key of a raw record twice, with two chain
+/// codes: each of the two keys gets its note.
+#[test]
+fn each_key_that_a_raw_record_is_for_gets_its_own_note() {
+    use std::str::FromStr;
+    let raw = "tests/fixtures/bsms_round1/three-signers-1-raw.bsms";
+    let key = |file: &str| {
+        let record = std::fs::read_to_string(file).unwrap();
+        record.lines().nth(2).unwrap().to_string()
+    };
+    let [k0, k1, k2] = THREE.map(key);
+    let (origin, xpub) = k1.split_at(k1.find(']').unwrap() + 1);
+    let mut other = bitcoin::bip32::Xpub::from_str(xpub).unwrap();
+    other.chain_code = bitcoin::bip32::ChainCode::from([7u8; 32]);
+    let other = format!("{origin}{other}");
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    let wallet = format!("wsh(sortedmulti(2,{k0}/**,{k1}/**,{other}/**,{k2}/**))");
+    std::fs::write(blob.path(), format!("BSMS 1.0\n{wallet}\n")).unwrap();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bsms", STRICT, "--blob"])
+        .arg(blob.path())
+        .args(["--bsms-round1", THREE[0], "--bsms-round1", raw])
+        .args(["--bsms-round1", THREE[2]])
+        .assert()
+        .code(0);
+    let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    for key in [&k1, &other] {
+        let said = format!(
+            "note: record 1 holds a public key alone, so the chain code that the wallet file gives \
+             this key was not compared: {key}. The signer who holds it compares this whole key with \
+             the one that their own device shows.\n"
+        );
+        assert!(err.contains(&said), "{err}");
+    }
+    assert_eq!(err.matches("holds a public key alone").count(), 2, "{err}");
+}
+
 /// The fingerprint shows a signer who has two places. Where different keys state
 /// one fingerprint it does not say whose key stands where: the keys are shown.
 #[test]

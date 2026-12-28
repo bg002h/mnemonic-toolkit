@@ -1295,6 +1295,30 @@ fn verify_bundle_explicit_assignment_is_checked_against_the_key_cards() {
     let (code, out, err) = run([&elsewhere[1], &untied[2]], &every);
     assert_eq!(code, 1, "{out}{err}");
     assert_eq!(err.matches("; this wallet is ").count(), 1, "{err}");
+    // A --cosigner card that names this wallet is heard beside an --mk1 card of
+    // the same key that names another wallet: the 3 of 3 of the same keys.
+    let three_of_three = emit_template_mk1_stubs(script, "3", cos);
+    let others: Vec<&str> = three_of_three
+        .iter()
+        .flatten()
+        .flat_map(|s| ["--mk1", s.as_str()])
+        .collect();
+    let (code, out, err) = run(tied, &others);
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(
+        err.matches(": the card names this wallet (").count(),
+        2,
+        "{err}"
+    );
+    assert_eq!(
+        err.matches("another card names this wallet").count(),
+        3,
+        "{err}"
+    );
+    // Without a --cosigner card that names this wallet it stays a mismatch.
+    let (code, out, err) = run(bare, &others);
+    assert_eq!(code, 1, "{out}{err}");
+    assert_eq!(err.matches("; this wallet is ").count(), 3, "{err}");
 }
 
 /// `--account` is named as a cause only where the md1 states no path.
