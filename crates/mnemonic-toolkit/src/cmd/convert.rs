@@ -272,8 +272,8 @@ pub struct ConvertArgs {
     /// SPEC v0.8 §12.b — BIP-38 Scrypt passphrase, distinct from `--passphrase`.
     /// On composite `(phrase|entropy, bip38)` paths, `--passphrase` feeds BIP-39
     /// PBKDF2 and `--bip38-passphrase` feeds BIP-38 Scrypt independently; if
-    /// `--bip38-passphrase` is unset on a composite path, BIP-38 encrypt uses
-    /// `""` (BREAKING CHANGE from v0.7's dual-purpose dispatch). On direct
+    /// `--bip38-passphrase` is unset on a composite path, the run is refused
+    /// (exit 64): give `--bip38-passphrase ""` for an empty one. On direct
     /// `(wif, bip38)` and `(bip38, wif)` edges, `--bip38-passphrase` falls back
     /// to `--passphrase` when unset.
     ///
@@ -1561,8 +1561,42 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
         crate::secret_advisory::emit_output_class_advisory(c, stderr);
     }
+    if let Some(note) = child_key_note(primary.node, &targets, args.path.as_deref()) {
+        writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
+    }
 
     Ok(0)
+}
+
+/// What to say when a private key below an account leaves the seed: with the
+/// public key above it, a child made by a step that is not hardened gives the
+/// private key above it (BIP-32, "Implications"). `None` for any other run.
+fn child_key_note(from: NodeType, targets: &[NodeType], path: Option<&str>) -> Option<String> {
+    use NodeType::*;
+    let private = targets.iter().any(|t| matches!(t, Wif | Bip38 | Xprv));
+    if !private || !targets.iter().any(|&t| reads_path(from, t)) {
+        return None;
+    }
+    let path = parse_literal_path(path?).ok()?;
+    let steps: &[bip32::ChildNumber] = path.as_ref();
+    if !steps.last()?.is_normal() {
+        return None;
+    }
+    let kept = steps
+        .iter()
+        .rposition(|s| s.is_hardened())
+        .map_or(0, |i| i + 1);
+    let above = match kept {
+        0 => "m".to_string(),
+        _ => format!("m/{}", bip32::DerivationPath::from(&steps[..kept])),
+    };
+    Some(format!(
+        "note: this private key is not the key of one address alone. With the extended public key \
+         of {above} it gives the private key of {above}, and so every private key under it: in a \
+         wallet with one key, every coin. The mk1 card of {above}, an md1 card with keys and every \
+         watch-only wallet made from it hold that public key. Guard this private key as you guard \
+         the seed."
+    ))
 }
 
 /// What `--phrase-out-dir` did, for the JSON envelope.

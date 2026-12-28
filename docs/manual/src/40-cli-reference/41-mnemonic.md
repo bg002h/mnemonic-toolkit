@@ -2068,6 +2068,14 @@ mnemonic bundle --network mainnet --scheme bip84 --language japanese \
 ms encode --in ~/seeds/seed-2026-11-28-xxxxxxxx.txt
 ```
 
+### A private key below an account {#mnemonic-convert-child-key}
+
+`--to wif`, `--to bip38` and `--to xprv` with a `--path` whose last step is not
+hardened print a `note:` on stderr. That key and the extended public key above
+it, which is on the mk1 and md1 cards, together give the private key of the
+whole account, so guard it as you guard the seed. See [Why hardening matters for
+recovery](#why-hardening-matters-for-recovery).
+
 ### Exit codes {#mnemonic-convert-exit-codes}
 
 - **Settings before input.** A target the given settings cannot produce

@@ -744,3 +744,48 @@ fn r4_fingerprint_only_no_template_names_template_only() {
     );
     assert!(o.stdout.is_empty(), "stdout: {}", o.stdout);
 }
+
+/// BIP-32, "Implications": the public key above and any private key below it
+/// that a step without hardening made give the private key above.
+#[test]
+fn a_private_key_below_the_account_says_what_it_opens() {
+    let note = |above: &str| {
+        format!(
+            "note: this private key is not the key of one address alone. With the extended public \
+             key of {above} it gives the private key of {above}, and so every private key under \
+             it: in a wallet with one key, every coin. The mk1 card of {above}, an md1 card with \
+             keys and every watch-only wallet made from it hold that public key. Guard this \
+             private key as you guard the seed.\n"
+        )
+    };
+    let run = |from: &str, to: &str, path: &str| {
+        let mut args = vec!["--network", "signet", "--from", from, "--to", to];
+        args.extend(["--path", path]);
+        if to == "address" {
+            args.extend(["--script-type", "p2wpkh"]);
+        }
+        let r = convert(&args);
+        assert_eq!(r.code, 0, "{to} {path}: {}", r.stderr);
+        r.stderr
+    };
+    let entropy = format!("entropy={ENTROPY}");
+    for (from, to, path, above) in [
+        (phrase(), "wif", "m/84'/1'/0'/0/5", "m/84'/1'/0'"),
+        (phrase(), "xprv", "m/84h/1h/0h/0", "m/84'/1'/0'"),
+        (entropy, "wif", "m/84'/1'/0'/2'/0/0", "m/84'/1'/0'/2'"),
+        (phrase(), "wif", "m/0/5", "m"),
+    ] {
+        let said = run(&from, to, path);
+        assert!(said.contains(&note(above)), "{to} {path}: {said}");
+    }
+    // A hardened last step, a public key, and an address give nothing away.
+    for (to, path) in [
+        ("wif", "m/48'/1'/0'/2'"),
+        ("xprv", "m/84'/1'/0'"),
+        ("xpub", "m/84'/1'/0'/0"),
+        ("address", "m/84'/1'/0'/0/5"),
+    ] {
+        let said = run(&phrase(), to, path);
+        assert!(!said.contains("not the key of one address"), "{to}: {said}");
+    }
+}
