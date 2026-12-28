@@ -1736,7 +1736,8 @@ wallet a key card names, by its [tie](#wallet-tie-glossary), with this wallet.
 One key can stand in two wallets, and the other wallet's key card then has the
 right key, fingerprint and path. If no key card names this wallet, such a card
 fails the row (exit 1) with both ties: look for this wallet's own key card. If
-another card of the bundle names this wallet, the row passes and says so.
+another card of the bundle names this wallet, the row passes and says so. A key
+has two rows if its `--mk1` card and its `--cosigner` card name different wallets.
 
 A card made with `--untied` names no wallet. Its row reads `mk1_wallet_tie: not
 checked: the card names no wallet`, and the last line `result: ok (wallet tie not
