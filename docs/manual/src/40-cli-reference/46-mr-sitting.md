@@ -282,7 +282,23 @@ The results are "SEED MATCHED", "SEED DID NOT MATCH", "KEY DID NOT MATCH" and "C
 
 > is \<label\> written correctly? y = yes, check it now; n = no, show it again
 
-SI-7e makes the steel copies after all paper copies: the `Plates password` and `Steel plates` screens (see The steel plates step below), each plate read back as soon as it is cut with SI-7d's read-back, in list order. Public cards on steel go payload by payload: each payload is written without a "Write this payload now? (y/n)" question and cut, and its items are read back like a public paper item before the next payload is written. An item in no payload is then made on paper. The read-back prompt of a public item on steel names its kit, because kits hold the same Refugium card: "type or scan the strings of "\<label\>" from this copy (engraved, for \<kit\>), then press Enter:". The question that clears the SeedHammer comes last, when every public plate is checked:
+SI-7e makes the steel copies after all paper copies: the `Plates password` and `Steel plates` screens (see The steel plates step below), the plates of each payload read back in list order once they are cut. In the full-screen view the cutting instructions stay on the screen until you press Enter ("Wait here until every plate listed above is cut; mr-sitting then asks for each one.").
+
+A seed's steel plate holds its ms1 string and no words, so the read-back of steel takes the ms1 string alone, typed or scanned. Words are refused ("those are words: the steel plate holds the ms1 string, not the words; type the ms1 string"), and so is anything else that does not begin with ms1 ("the steel plate's string begins with ms1, and this does not"). A string that begins with ms1 and does not read gets "the ms1 string does not read as a 12- or 24-word seed: a character is mistyped or mis-cut, or this is no plate of this sitting" (a string of an ms1 version this release does not read keeps its own text). mr-sitting cannot tell a string typed from the steel from one typed or scanned from paper: read the plate itself.
+
+**SI-7e, read-back of a seed's steel plate:**
+
+> check \<label\>: type it from the steel itself, not from your paper copy or from memory: its ms1 string (spaces and capitals do not matter), then an empty line. The steel holds no words. \<next\>
+
+In the full-screen view the seed form is titled "Check seed \<L\> from its steel plate" (a root: "Check root \<n\> from its steel plate"; the phone wallet: "Check the phone wallet seed"), its field is "The steel plate's ms1 string", and it says:
+
+> Use \<title\>. Type its ms1 string from the steel itself, not from your paper copy or memory, or scan its QR code if it has one. Spaces and capitals do not matter. The steel holds no words: type none here.
+
+A valid ms1 string of another seed:
+
+> this is not the seed of \<label\>: the ms1 string read is a whole, valid seed, but another one. So the plate you typed is a good backup of another seed, not a mis-cut plate: keep it. Find \<label\>, the plate cut in this sitting, and type that one
+
+Public cards on steel go payload by payload: each payload is written without a "Write this payload now? (y/n)" question and cut, and its items are read back like a public paper item before the next payload is written. An item in no payload is then made on paper. The read-back prompt of a public item on steel names its kit, because kits hold the same Refugium card: "type or scan the strings of "\<label\>" from this copy (engraved, for \<kit\>), then press Enter:". The question that clears the SeedHammer comes last, when every public plate is checked:
 
 > Overwrite the kit region and check its readback now? (y/n)
 
@@ -290,13 +306,25 @@ SI-7e makes the steel copies after all paper copies: the `Plates password` and `
 
 > Seed \<L\> grows from root \<n\> and has its own passphrase. Type seed \<L\>'s passphrase again:
 
-**SI-MM:** (a read-back mismatch, on every network; the answers are `a`, `e`, `f` and `q`; `e` shows the item again; `<other form>` is "steel" for a paper copy and "paper" for a steel copy)
+**SI-MM:** (a read-back mismatch, on every network; the answers are `a`, `e`, `f` and `q`; `e` shows the item again (on a seed's steel plate it has the plate cut again, below); `<other form>` is "steel" for a paper copy and "paper" for a steel copy)
 
 > type it again (a), make it again (e), make it on \<other form\> instead (f), or stop the sitting (q)?
 
 `f` on a paper copy of a secret item moves that copy to the steel batch, made and read back in SI-7e with the other steel copies, and the paper list goes on with the next item; with form both, `f` is not offered on the paper copy. `f` on a steel copy makes it on paper at once, with SI-7d's read-back. For the paper copy of a public item (its form is the batch's) and for the paper copy of a secret item whose form is both, `f` is not offered and the menu is:
 
 > type it again (a), make it again (e), or stop the sitting (q)?
+
+**SI-MM, e on a seed's steel plate:** (no words are shown)
+
+> cut \<label\> again: on the SeedHammer open Sealed Payload again, type the plates password, skip to this plate and cut it on a new plate. The plate cut for it before in this sitting still holds the seed: once the new plate is checked, destroy that one (grind or cut through every character), and no plate of another seed or another sitting. Press Enter here once the new plate is cut.
+
+After Enter the plate is read back again. When it matches:
+
+> Keep the plate you just typed: \<label\> is checked. Now destroy every other steel plate cut for it in this sitting (grind or cut through every character), and no plate of another seed or another sitting.
+
+**SI-MM, f on a seed's steel plate:** (after its paper copy is checked)
+
+> \<label\> has no steel copy. Now destroy every steel plate cut for it in this sitting (grind or cut through every character), and no plate of another seed or another sitting.
 
 **SI-MM, e on a public steel copy:** (Enter reads the plate back again; `write` writes the payload to the SeedHammer again)
 
@@ -354,7 +382,7 @@ After a D28 skip that sentence is "Every backup is already read back, except the
 
 > These are seed \<L\>'s words, shown once. To load a test signer later, write them down now; nothing checks them. Press Enter to go on.
 
-**ST-PL-03:** (the scan-or-type prompt of the read-back)
+**ST-PL-03:** (the scan-or-type prompt of the read-back; a steel plate of the `Steel plates` step has SI-7e's prompt above instead)
 
 > check \<PLATE\>: type it from the steel or the paper, not from memory: either its \<24 or 12\> words or its ms1 string (one of the two, not both), then an empty line. \<next\>
 
@@ -761,7 +789,7 @@ For ST-SH-33 and ST-SH-15, `<escape>` initially says the practice or sitting can
 
 **ST-SH-32:**
 
-> payload \<x\> of \<y\> is written to the emulator file \<path\> and read back the same. In the SeedHammer emulator, load that file with Load sealed region. If asked to load a systemwide payload after restart, choose SKIP. Open Sealed Payload and type the \<n\> words of the plates password; it then works for about 80 seconds. Cut the plates it offers, in this order: \<list\>; the emulator draws each plate beside its screen. Type each plate here from that drawing once it is cut.
+> payload \<x\> of \<y\> is written to the emulator file \<path\> and read back the same. In the SeedHammer emulator, load that file with Load sealed region. If asked to load a systemwide payload after restart, choose SKIP. Open Sealed Payload and type the \<n\> words of the plates password; it then works for about 80 seconds. Cut the plates it offers, in this order: \<list\>; the emulator draws each plate beside its screen. Type each plate here from that drawing once all of them are cut.
 
 **ST-SH-33:**
 
@@ -1451,7 +1479,7 @@ The sitting writes the plates file only encrypted, with a plates password it gen
 
 ## The steel plates step
 
-In the `Backups` step, when a steel copy is chosen (SI-7c), `sit` and `practice` list two sub-rows, `Plates password` and `Steel plates`, when this computer has a RAM-only folder. They run after all paper copies (SI-7e). The plates password is drawn there (ST-PW-01 to ST-PW-11). The steel set is every item chosen on steel, in list order (the public items together when the batch is steel). The `Steel plates` row seals the steel set into payloads (at most 23 seed records and 253 bytes of titles each), and for each payload: mr-sitting writes it to the SeedHammer with `picotool load --verify` (the SeedHammer in BOOTSEL; picotool 2.0 or later found on `PATH`); you open it on the SeedHammer with the plates password and cut its plates; then you type each cut plate's ms1 string here to check it against the seed, as soon as it is cut. When the last payload is checked, mr-sitting erases the region with `picotool erase` and reads it back blank: the sitting cannot end before that. A failed write or readback is SI-SF.
+In the `Backups` step, when a steel copy is chosen (SI-7c), `sit` and `practice` list two sub-rows, `Plates password` and `Steel plates`, when this computer has a RAM-only folder. They run after all paper copies (SI-7e). The plates password is drawn there (ST-PW-01 to ST-PW-11). The steel set is every item chosen on steel, in list order (the public items together when the batch is steel). The `Steel plates` row seals the steel set into payloads (at most 23 seed records and 253 bytes of titles each), and for each payload: mr-sitting writes it to the SeedHammer with `picotool load --verify` (the SeedHammer in BOOTSEL; picotool 2.0 or later found on `PATH`); you open it on the SeedHammer with the plates password and cut its plates; then you type each cut plate's ms1 string here to check it against the seed, once the payload's plates are cut. When the last payload is checked, mr-sitting erases the region with `picotool erase` and reads it back blank: the sitting cannot end before that. A failed write or readback is SI-SF.
 
 The paper step writes no plates file: the show screen of a paper copy (ST-PL-01) makes none. If picotool cannot be used, the Start screen warns (ST-SH-20), and each write or erase says so (ST-SH-05) and asks again.
 
@@ -1479,7 +1507,7 @@ Going back to a row before `Steel plates` while the SeedHammer may hold the payl
 
 **ST-SH-06:**
 
-> payload \<x\> of \<y\> is written to the SeedHammer and read back the same. Now unplug it from this computer, connect it to its power supply, open Sealed Payload and type the \<n\> words of the plates password; it then works for about 80 seconds. Cut the plates it offers, in this order: \<list\>. Type each plate here once it is cut.
+> payload \<x\> of \<y\> is written to the SeedHammer and read back the same. Now unplug it from this computer, connect it to its power supply, open Sealed Payload and type the \<n\> words of the plates password; it then works for about 80 seconds. Cut the plates it offers, in this order: \<list\>. Type each plate here once all of them are cut.
 
 **ST-SH-07:**
 
