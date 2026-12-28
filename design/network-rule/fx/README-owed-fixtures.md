@@ -1,5 +1,8 @@
 # Fixtures added by the toolkit build plan (2026-11-28)
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 All from public test data: `$P` = "abandon ... about", `$Q` = "legal winner thank year wave
 sausage worth useful legal winner thank yellow", `$X`/`$T` as in scripts/spec-network-rule-gate.sh.
 Made with the toolkit built from master d72a18b1.
