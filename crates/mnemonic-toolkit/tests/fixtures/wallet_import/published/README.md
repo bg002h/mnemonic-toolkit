@@ -1,5 +1,8 @@
 # Files that other programs publish
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Copied byte for byte from the other program's own repository, so that a row
 cannot pass on a shape that only this toolkit writes. They hold public keys
 only.
