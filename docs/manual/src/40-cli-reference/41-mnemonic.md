@@ -1459,6 +1459,11 @@ single-key bundle prints neither line. The `abd03` / `abd0` short tags
 are chunk-set-id hex prefixes for the corresponding cards, useful when
 matching a recovered card-set back to its bundle.
 
+All this is for the default md1, which holds the keys. With
+`--md1-form=template` it holds none, and the Recovery line of every multisig
+also names the key cards of all N: `# Recovery: any K of N signing keys + the
+key cards (mk1) of all N + md1 (template card).`
+
 ##### JSON envelope form (`--json`)
 
 For programmatic consumption — and crucially for the verify-bundle

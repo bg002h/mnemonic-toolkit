@@ -329,6 +329,9 @@ pub struct BundleInputForCard {
     pub md1_chunk_set_id: String,
     /// The ties on the key cards, as text; `none` for cards that name no wallet.
     pub wallet_tie: String,
+    /// The md1 card holds no keys (`--md1-form=template`): the key cards of every
+    /// cosigner are needed to rebuild the wallet.
+    pub keyless_md1: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -451,14 +454,22 @@ pub fn engraving_card_unified(input: &BundleInputForCard) -> String {
 
     // 6. Recovery hint line (multisig only; FIX-V7 ruling 1).
     if input.n > 1 {
+        // A keyless md1 rebuilds nothing without the public key of every cosigner.
+        let key_cards = |then: &str| match input.keyless_md1 {
+            true => format!("the key cards (mk1) of all {}{then}", input.n),
+            false => String::new(),
+        };
         match input.threshold {
             Some(t) => s.push_str(&format!(
-                "# Recovery: any {} of {} signing keys + md1 (template card).\n",
-                t, input.n
+                "# Recovery: any {} of {} signing keys + {}md1 (template card).\n",
+                t,
+                input.n,
+                key_cards(" + ")
             )),
             None => s.push_str(&format!(
-                "# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all {} signing keys, any hash preimages it names, and md1 (template card).\n",
-                input.n
+                "# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all {} signing keys, {}any hash preimages it names, and md1 (template card).\n",
+                input.n,
+                key_cards(", ")
             )),
         }
     }
@@ -529,6 +540,7 @@ mod tests {
             per_slot: vec![slot_block(0, true, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# === Wallet bundle: bip84, mainnet ===\n"));
@@ -556,6 +568,7 @@ mod tests {
             per_slot: vec![slot_block(0, false, Some("5436d724"), Some("m/84'/0'/0'"))],
             md1_chunk_set_id: "1234".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# ms1: (omitted; watch-only)\n"));
@@ -580,6 +593,7 @@ mod tests {
             ],
             md1_chunk_set_id: "9999".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("# Threshold: 2 of 3\n"));
@@ -616,6 +630,7 @@ mod tests {
             ],
             md1_chunk_set_id: "9999".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(!card.contains("# Threshold:"), "{card}");
@@ -643,6 +658,7 @@ mod tests {
             ],
             md1_chunk_set_id: "abcd".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("anon @ m/48'/0'/0'/2'"));
@@ -667,6 +683,7 @@ mod tests {
                 .collect(),
             md1_chunk_set_id: "1234".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         // Long descriptor renders truncated with chars-total annotation.
@@ -745,6 +762,7 @@ mod tests {
             ],
             md1_chunk_set_id: "1234".into(),
             wallet_tie: "7cb27ebf".into(),
+            keyless_md1: false,
         };
         let card = engraving_card_unified(&input);
         assert!(card.contains("HARDWARE WALLET CAVEAT"));

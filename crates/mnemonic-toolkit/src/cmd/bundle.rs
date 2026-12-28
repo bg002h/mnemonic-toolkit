@@ -2160,6 +2160,7 @@ fn build_unified_card(
             ties if ties.is_empty() => "none".into(),
             ties => ties,
         },
+        keyless_md1: args.md1_form.is_template(),
     };
 
     Ok(engraving_card_unified(&input))
