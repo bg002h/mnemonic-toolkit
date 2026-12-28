@@ -8,6 +8,60 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.117.0] — DATE
+
+**Check these if you used an earlier version:**
+
+- **You exported a multisig wallet with `export-wallet --scheme` and typed no `--threshold`.** In every format but
+  `sparrow` and `green` the file asks for a signature of every key: three keys made a 3-of-3. Read the number in the
+  file (`multi(3,`, `sortedmulti(3,`, `multi_a(3,`, `sortedmulti_a(3,`, `Policy: 3 of 3` or `3of3`). A list of addresses
+  shows no number: export it again with your `--threshold` and compare the addresses. If you meant another number, send
+  nothing more to that wallet, export again with `--threshold`, and move the coins that are there while every key still
+  exists.
+- **You exported a wallet from slots with a gap in the numbers (`@0`, `@2`), with a value typed twice for one slot, or
+  with two keys under a single-key scheme.** The wallet may have fewer keys than you meant. Compare the keys in the file
+  with yours. An `electrum` file writes the same keys as `zpub`, `Zpub`, `ypub` or `Ypub`, and a list of addresses has
+  none: export those again and compare the addresses. If a key is missing, send nothing more to that wallet, export it
+  again and move the coins.
+- **You exported a taproot multisig wallet with `--taproot-internal-key @N`.** Key @N alone can spend. If you meant that
+  K signatures are always needed, make the wallet again with `nums` and move the coins.
+- **You exported a wallet with time locks of your own (`export-wallet --descriptor`).** Some combinations can never be
+  spent, and 0.116.0 did not say so: a path that asks for a wait in blocks and for a wait in time, both `older()` or
+  both `after()`. Put the descriptor alone on one line of a file and run
+  `mnemonic bundle --network mainnet --descriptor-file FILE` with this release (your own network; a `descriptor` or
+  `bip388` file of `export-wallet` can be given as it is; the keys need their `[fingerprint/path]`). From a
+  `bitcoin-core` file take the first `desc` without its quotes, write `/<0;1>/*` for each `/0/*` and take off the
+  `#checksum`. "NOBODY can ever spend from this wallet": send nothing to it. "mixed-timelock", or an error about a
+  "combination of heightlock and timelock": at least one path, perhaps the one for recovery, can never be used. Make the
+  wallet again and move the coins with a path that still works. `export-wallet` and `import-wallet` do not say the
+  second.
+- **You made a wallet with `build-descriptor` and gave one key twice, with two origins.** It counts as two signers in
+  the wallet, but one device can sign for both. Look for one `xpub` that stands twice in the descriptor. If there is
+  one, make the wallet again with different keys and move the coins.
+- **You checked a wallet file with `import-wallet --blob` and `--bsms-round1`.** A record of a signer that is not in the
+  wallet passed. Run the check again with this release, with `--bsms-verify-strict` and the record of **every** signer.
+  Exit 0 means only that the key of each record that you gave is in the file. Look at the file yourself for the rest: it
+  must have as many keys as there are signers, and the number of signatures that you agreed on (`sortedmulti(2,` for
+  two). If one of these is not so, send nothing to that wallet; if coins are there, move them.
+- **You made cards from a wallet file (`import-wallet`, then `bundle --import-json`).** If the file stated a wrong
+  master fingerprint, the cards have it too, and `restore` then calls the right seed wrong. Try it with each seed:
+  `mnemonic restore --network mainnet --md1 STRING --from phrase=-` (your own network, one `--md1` for each string of
+  the card; for a seed with a passphrase first type `IFS= read -rs PP && export PP` in bash and the passphrase, then add
+  `--passphrase @env:PP`). "cosigner-fingerprint mismatch" means this fault: the seed is not lost and the addresses are
+  right. Correct the fingerprint in the wallet file, take off a `#checksum` after the descriptor, import the file again
+  with this release and make the cards again. "cosigner-seed mismatch" is something else: another seed, or its
+  passphrase is missing.
+- **You made a wallet with a script of your own that has a miniscript directly in `sh()`, or `sortedmulti()` inside
+  another fragment (`sh(and_v(`..., `wsh(and_v(`...`sortedmulti(`).** Bitcoin Core cannot open such a wallet, and
+  0.116.0 did not say so. Send nothing more to it. If coins are there, keep the descriptor with the keys: move them with
+  a program that reads such a script.
+- **You used an Electrum passphrase with a capital sigma (Σ) at the end of a word.** Compare the addresses that you
+  wrote down or paid to with those in Electrum. If they differ, the coins are in another wallet, and this release no
+  longer shows it for the passphrase in capitals. It opens, here and in Electrum, with the passphrase in small letters
+  and `σ`, not `ς`, at the end of those words (`οδοσ` for `ΟΔΟΣ`). Move the coins from there.
+
+But for the refusals that this list names, the cards (`ms1`, `mk1`, `md1`) are made and read as in 0.116.0.
+
 - **Fix (secrets): `import-wallet` and `export-wallet` no longer repeat a private key of another coin**, or one glued to
   a public key, that stands in a name, a label or another free text of a wallet file.
 - **Fix (funds): a wallet that nobody can ever spend is refused (exit 8)** by `export-wallet` and `restore --md1`.
@@ -30,8 +84,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   read the new ones. The warnings now also stand for entropy, and split prints a line to write beside every share.
 - **Fix (funds): `export-wallet` with a multisig `--scheme` and more than one key needs `--threshold`, in every format**
   (exit 2, nothing is written). Before, every format but `sparrow` and `green` chose the highest K without a word:
-  three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, compare its first address with
-  your wallet.** `bundle` refuses the same input in the same words.
+  three keys and no `--threshold` made a 3-of-3. **If you exported a multisig wallet without `--threshold`, see the list at
+  the head of this release.** `bundle` refuses the same input in the same words.
 - **Fix (funds): `import-wallet` refuses a BSMS record whose first address is not that of its descriptor** (exit 2, both
   addresses are named). Before, it was a warning and exit 0. Also new: with path restrictions the first address is that
   of the first restriction, as BIP-129 says, and an address in capitals is accepted.
@@ -78,8 +132,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `restore` and `verify-bundle` no longer say "WITHOUT verifying" of keys placed with `--cosigner @N=` when the
   wallet was compared with `--expect-wallet-id`.** They say whether the whole id was given or only its first bytes.
 - **Fix (funds): an Electrum passphrase with a capital sigma (Σ) at the end of a word gives Electrum's own wallet.**
-  Before, it gave another one, without a word. **If you used such a passphrase here, compare the first address with
-  Electrum.**
+  Before, it gave another one, without a word. **If you used such a passphrase here, see the list at the head of this
+  release.**
 - **Fix (funds): right cards and the right seed are no longer called wrong after `restore --md1`.** The keys that it
   prints state no parent fingerprint (00000000). `verify-bundle`, `import-wallet` and `bundle --import-json` took that
   for another key. Key and chain code must still be equal.

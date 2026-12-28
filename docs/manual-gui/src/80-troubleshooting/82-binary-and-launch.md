@@ -63,8 +63,9 @@ for this manual. The GUI was built against:
 - `mt-cli-v0.6.0`
 - `v0.18.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, all but `mr`, which it does
-not install. Run each binary with
+The toolkit installer installs these releases, except a newer `mnemonic`
+(see [When the installer is ahead of the GUI](#installer-ahead)) and
+`mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -80,6 +81,28 @@ card. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs one CLI release newer than this
+GUI was built against: `mnemonic-toolkit-v0.117.0` (the GUI's label reads
+`Pinned: mnemonic 0.116.0`). `mnemonic --version` printing 0.117.0 is
+expected, and the GUI runs it: it asks for the pinned version or newer.
+Measured with `gui-schema`: the newer release has one flag that the forms do
+not show, `--path-exact` (Export wallet), and takes none away. The cards are
+the same. What reads differently in the output panel:
+
+- **Export wallet**: the form already waits for the threshold. If you exported
+  a multisig wallet with a GUI older than 0.73.1 and left the field empty, read
+  the head of the toolkit's CHANGELOG for 0.117.0 before you use that wallet.
+- **Export wallet refuses slots that do not say one wallet**: a gap in the
+  slot numbers, or a second key under a single-key scheme. It also refuses a
+  key path that lost its hardening marks, and a wallet that nobody can ever
+  spend (exit 8).
+- **Import wallet refuses a file whose stated first address is not the one
+  that its keys give** (exit 2): a BSMS record or a Coldcard file.
+- **Build descriptor counts one key written with two origins as one signer**
+  and refuses it (exit 2).
 
 ## When the GUI is older than the CLI
 
