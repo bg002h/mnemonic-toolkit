@@ -3161,12 +3161,12 @@ mnemonic derive-child --from <FROM> --application <APP> --length <LEN> --index <
 
 | Flag | Purpose |
 |---|---|
-| `--from <FROM>` | `xprv=<value>`, or a seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=` (with `--passphrase` + `--language`); `=-` reads the value from stdin and `=@env:VAR` from a variable. An `ms1` card in another language than English, with `--application bip39`, needs `--language`: it says which language the child phrase is in. A non-master xprv/tprv (depth ≠ 0, e.g. an account-level key) is refused (exit 2) |
+| `--from <FROM>` | `xprv=<value>`, or a seed as `phrase=`, `entropy=`, `ms1=` or `seedqr=` (with `--passphrase` + `--language`); `=-` reads the value from stdin and `=@env:VAR` from a variable. An `ms1` card in another language than English, with `--application bip39`, needs `--language`: it says which language the child phrase is in. `entropy=`, and an `ms1` card that names no language, are read as English words; another `--language` beside them is refused (exit 64 and exit 2), and the refusal names the way for each case. A non-master xprv/tprv (depth ≠ 0, e.g. an account-level key) is refused (exit 2) |
 | `--application <APPLICATION>` | `bip39` / `hd-seed` / `xprv` / `hex` / `password-base64` / `password-base85` / `dice` |
 | `--length <LENGTH>` | application-specific size; pass `0` for `hd-seed` and `xprv` |
 | `--index <INDEX>` | hardened child index (`0..2^31`) |
 | `--network <NETWORK>` | for `hd-seed` / `xprv` apps; defaults to mainnet |
-| `--language <LANGUAGE>` | BIP-39 wordlist + BIP-85 language code for `--application bip39` |
+| `--language <LANGUAGE>` | language of the child phrase of `--application bip39` (BIP-39 wordlist and BIP-85 language code), and of the words of `--from phrase=`; English when left out. For a child in another language than the seed see [A child phrase in another language](#a-child-phrase-in-another-language) |
 | `--passphrase <PASSPHRASE>` | BIP-39 passphrase, for a seed; not for `--from xprv=` |
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
