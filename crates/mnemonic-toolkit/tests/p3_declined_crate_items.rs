@@ -1,10 +1,10 @@
 //! P3 row 20 — **THE DECLINE, ASSERTED** (`mnemonic`'s third of it).
 //!
-//! The plan's boundary table takes **two** of `mnemonic-io-lib`'s eleven items
-//! into `mnemonic` — `remedy::history_purge_block` and its structured half
-//! `remedy::history_purge_recipes` — and declines the other nine. A decline is
+//! `mnemonic` takes **no** item of `remedy`: it prints its own copy of the
+//! history text (`argv_shape::history_block`). It declines the crate's other
+//! items too, but for the one below. A decline is
 //! invisible in a diff, so a later phase can adopt one while "tidying up" and
-//! nothing goes red. These tests are the backstop that makes the nine declines
+//! nothing goes red. These tests are the backstop that makes the declines
 //! observable.
 //!
 //! **One decline is lifted: `write::write_private`.** P3 declined it for
@@ -12,8 +12,8 @@
 //! `design/IMPLEMENTATION_PLAN_P3_md_mk_mnemonic.md` section 2.1). The seedqr
 //! `--json-out` fix adopts it so the phrase file is written 0600
 //! (`design/FIX_tk_seedqr_json_out_secret_file.md`; mnemonic-engrave
-//! `design/SPEC_io_lib_safe_write.md` section 9, tk row). The other eight
-//! declines stand, and so does any other item of the `write` module.
+//! `design/SPEC_io_lib_safe_write.md` section 9, tk row). The other declines
+//! stand, and so does any other item of the `write` module.
 //!
 //! **The reasons are the spec's, not this file's.** §6e **retracted** the
 //! generalisation of `me`'s terminal gate — *"the terminal gate stays scoped to
@@ -28,7 +28,7 @@
 use assert_cmd::Command;
 
 /// **THE STRUCTURAL HALF.** The binary reaches into the shared crate through
-/// the `remedy` module and the one item `write::write_private`, nothing else.
+/// the one item `write::write_private`, nothing else.
 /// A `cargo nextest` run cannot see an adoption that is merely *compiled*, so
 /// this is asserted against the source itself.
 #[test]
@@ -53,13 +53,12 @@ fn the_binary_names_only_the_adopted_crate_items() {
                     continue;
                 };
                 let rest = &line[pos + "mnemonic_io_lib::".len()..];
-                if rest.starts_with("remedy::") {
-                    adopters += 1;
-                } else if rest.strip_prefix("write::write_private").is_some_and(|t| {
+                if rest.strip_prefix("write::write_private").is_some_and(|t| {
                     !t.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
                 }) {
                     // The one lifted decline, by exact item name: a longer
                     // name such as `write_private_new` is still an offender.
+                    adopters += 1;
                 } else {
                     let rel = path.strip_prefix(&root).unwrap_or(&path);
                     offenders.push(format!("{}:{}: {}", rel.display(), i + 1, line.trim()));
@@ -69,17 +68,15 @@ fn the_binary_names_only_the_adopted_crate_items() {
     }
     assert!(
         offenders.is_empty(),
-        "mnemonic adopts `remedy` (P3's boundary table) and \
-         `write::write_private` (the seedqr --json-out fix) and NOTHING else \
-         from mnemonic-io-lib. These lines reach a declined item; if that is \
-         intended it is a boundary change and belongs in a plan, not in a \
-         tidy-up:\n{}",
+        "mnemonic adopts `write::write_private` (the seedqr --json-out fix) and \
+         NOTHING else from mnemonic-io-lib, no item of `remedy` either. These \
+         lines reach a declined item; if that is intended it is a boundary change \
+         and belongs in a plan, not in a tidy-up:\n{}",
         offenders.join("\n")
     );
     assert!(
         adopters >= 1,
-        "the adoption vanished -- `remedy` is what the argv refusal prints, so \
-         zero references means the purge recipe is no longer the crate's"
+        "the adoption of `write::write_private` vanished"
     );
 }
 

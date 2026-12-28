@@ -376,12 +376,10 @@ fn every_channel_the_refusal_advises_actually_exists() {
     assert!(!stderr.contains("--in "), "{stderr}");
 }
 
-/// The purge paragraph is the shared crate's — measured against real shells —
-/// and NAMES the zsh trap without OFFERING it. Written as "no recipe offers
-/// it" rather than "the text does not contain it", because the naive negative
-/// fails on the warning itself.
+/// The history block stands in the refusal word for word, six blanks in. No
+/// step of it edits or clears a history by itself.
 #[test]
-fn the_refusal_carries_an_executable_purge_recipe() {
+fn the_refusal_carries_the_history_text() {
     let stderr = assert_refused(
         &[
             "convert",
@@ -393,24 +391,19 @@ fn the_refusal_carries_an_executable_purge_recipe() {
             "address",
         ],
         "hunter2",
-        "purge text",
+        "history text",
     );
-    assert!(stderr.contains("TO PURGE WHAT ALREADY LEAKED"), "{stderr}");
-    for shell in ["zsh:", "bash:", "fish:"] {
-        assert!(stderr.contains(shell), "no recipe for {shell}:\n{stderr}");
+    let history = crate::history_text::text("mnemonic", std::env::consts::OS).join("\n      ");
+    assert!(stderr.contains(&format!("\n      {history}\n")), "{stderr}");
+    for old in [
+        "sed -i",
+        "history -d",
+        "history -c",
+        "clear-session",
+        "fc -",
+    ] {
+        assert!(!stderr.contains(old), "{old}: {stderr}");
     }
-    assert!(
-        stderr.contains("history -d"),
-        "the zsh trap must be NAMED as a warning:\n{stderr}"
-    );
-    for line in stderr.lines() {
-        let t = line.trim();
-        if t.starts_with("zsh:") || t.starts_with("bash:") || t.starts_with("fish:") {
-            assert!(!t.contains("history -d"), "a recipe OFFERS the trap: {t}");
-        }
-    }
-    // The pattern matches on the COMMAND, never on the secret.
-    assert!(stderr.contains("\\bmnemonic\\b"), "{stderr}");
 }
 
 /// The refusal reports the CLASS (never the length), which is what makes it useful

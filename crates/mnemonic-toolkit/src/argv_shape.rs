@@ -575,7 +575,7 @@ pub(crate) fn mt1_prefixed(t: &str) -> bool {
 /// The purge surface: `mnemonic <verb>` when `argv[1]` is a known verb (the
 /// history line then begins with it), else bare `mnemonic`. Taken from the
 /// command tree, never from the typed token, so no material can reach the
-/// `sed` pattern (mt's `purge_surface` rule).
+/// history block (mt's `purge_surface` rule).
 pub(crate) fn purge_surface(argv: &[String], root: &Command) -> String {
     match argv.get(1) {
         Some(v) if root.get_subcommands().any(|s| s.get_name() == v) => format!("mnemonic {v}"),
@@ -602,28 +602,10 @@ pub(crate) const SEEN: &str = "While a command runs, every user of this machine 
 (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to \
 its history. If other people have accounts here, treat the secret as seen.";
 
-/// What follows the purge steps: the person looks whether the entry is gone.
-pub(crate) fn look_after(surface: &str) -> String {
-    let mut s =
-        "Then look at your history and see that the entry is gone; do not type the secret to \
-search for it."
-            .to_string();
-    if surface != "mnemonic" {
-        let pattern = surface.replace(' ', BETWEEN);
-        s.push_str(&format!(
-            " If it is still there, run the steps again with `mnemonic` in place of `{pattern}`: that \
-removes every line that names `mnemonic`."
-        ));
-    }
-    s
-}
-
-/// The extra purge line for an argument with a line break (ms's words): the
-/// shared `sed` recipes remove only one line of such a history entry.
-pub(crate) const LINE_BREAK: &str = "A line break was typed inside an argument of that command: bash and zsh keep such an \
-entry on more than one history line, and the `sed` in the purge steps removes only the line that names the \
-command. In those steps, in place of the `sed`, open the file \"$HISTFILE\" in an editor, delete every line \
-of that entry, and save.";
+/// The extra line for an argument with a line break (ms's words).
+pub(crate) const LINE_BREAK: &str =
+    "A line break was typed inside an argument of that command, so bash and zsh keep it on \
+more than one line: delete every one of them.";
 
 /// Whether an argument of this call holds a line break.
 pub(crate) fn line_broken() -> bool {
@@ -632,32 +614,47 @@ pub(crate) fn line_broken() -> bool {
         .any(|a| a.to_string_lossy().contains('\n'))
 }
 
-/// What may stand between the tool and its verb in a history line: blanks, tabs, quotes. No quote
-/// character is written out, because the recipes quote the pattern with one, and no `\+`, so that
-/// one form is right for `sed` (mnemonic-io-lib 0.1.7) and for `sed -E` (0.1.9). A file name such
-/// as `mnemonic-inspect.txt` is not reached.
-const BETWEEN: &str = "[^[:alnum:]_./-][^[:alnum:]_./-]*";
+/// What a person is told about a secret in the shell history, as it is printed on `system` (a
+/// value of `std::env::consts::OS`). It does not promise that the secret is gone. The text is that
+/// of the history block of the library mnemonic-io-lib, word for word; `tests/history_text` holds
+/// it.
+pub(crate) fn history_block(words: &str, system: &str) -> Vec<String> {
+    let mut lines = vec![
+        "YOUR SHELL MAY HAVE KEPT THIS COMMAND, WITH THE SECRET, IN ITS HISTORY. If the secret guards real money, the safe way is a new one: copies can stay behind that nobody finds.".to_string(),
+        "To take the command out, close every other terminal (tmux and screen sessions too), open one new terminal and type:".to_string(),
+        r#"  bash or zsh:  f=$HISTFILE; unset HISTFILE; nano "$f""#.to_string(),
+        "                then delete every line of the command, and save.".to_string(),
+        format!(r#"  fish:         history delete --contains "{words}""#),
+        "                then answer with the number of the command, typed twice with two dots, as in 1..1".to_string(),
+    ];
+    if system == "macos" {
+        lines.push("  Terminal on macOS keeps more copies, in the files of ~/.zsh_sessions and ~/.bash_sessions: do the same in each.".to_string());
+    }
+    lines.extend([
+        "Look for the command, never for the secret: typing the secret would put it there again.".to_string(),
+        "This does not prove that the secret is gone: your editor, your shell or a backup can hold a copy.".to_string(),
+        "Then delete any file you pasted the secret from.".to_string(),
+    ]);
+    lines
+}
 
-/// The history-purge block, indented, naming `surface`.
+/// The history block, indented, naming `surface`, after the sentence on who
+/// else can have seen the secret.
 pub(crate) fn purge_block(surface: &str) -> String {
     let mut s = String::new();
     s.push_str(&format!("  {SEEN}\n"));
     if line_broken() {
         s.push_str(&format!("  {LINE_BREAK}\n"));
     }
-    let pattern = surface.replace(' ', BETWEEN);
-    for l in mnemonic_io_lib::remedy::history_purge_block(&pattern).lines() {
-        s.push_str("  ");
-        s.push_str(l);
-        s.push('\n');
+    for l in history_block(surface, std::env::consts::OS) {
+        s.push_str(&format!("  {l}\n"));
     }
-    s.push_str(&format!("  {}\n", look_after(surface)));
     s
 }
 
 /// §3.2 item 3's hint, for a value the toolkit will not print back.
-pub(crate) const ELIDED_HINT: &str = "if this is an elided `mt1` chunk, it is bearer and is now in your shell \
-history: purge it (recipe below) and use `mnemonic repair --mt1 < FILE`; if it is a damaged md1 or mk1 \
+pub(crate) const ELIDED_HINT: &str = "if this is an elided `mt1` chunk, it is bearer and may now be in your shell \
+history: take it out (below) and use `mnemonic repair --mt1 < FILE`; if it is a damaged md1 or mk1 \
 string whose `1` was lost or read as `l`, pass the whole set as `--md1 -` or `--mk1 -` with `--max-indel 1`";
 
 /// The hint line, and the purge block when `t` reads as an elided `mt1` chunk
@@ -1503,5 +1500,25 @@ mod tests {
         assert!(!mt1_prefixed("mt1"));
         assert!(!mt1_prefixed("md1qq"));
         assert!(!mt1_prefixed("mt1-backup.txt"));
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/history_text/mod.rs"]
+mod history_text;
+
+#[cfg(test)]
+mod history_text_tests {
+    use super::{history_block, history_text};
+
+    #[test]
+    fn the_history_text_is_word_for_word_on_every_system() {
+        for system in ["linux", "macos", "windows"] {
+            assert_eq!(
+                history_block("tool verb", system).join("\n"),
+                history_text::text("tool verb", system).join("\n"),
+                "{system}"
+            );
+        }
     }
 }

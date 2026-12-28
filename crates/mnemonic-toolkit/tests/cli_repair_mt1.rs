@@ -361,13 +361,16 @@ fn mt1_on_argv_is_accepted_with_a_warning_on_every_verb() {
 }
 
 #[test]
-fn mt1_on_argv_warning_carries_the_purge_block() {
+fn mt1_on_argv_warning_carries_the_history_block() {
     let s = &strings("even")[0];
     let (code, _, err) = binary(&["inspect", s], "");
     assert_eq!(code, Some(INVALID), "{err}");
     assert!(err.contains("looks like a bearer string"), "{err}");
     assert!(err.contains("It was not taken as mt1 input"), "{err}");
-    assert!(err.contains("TO PURGE"), "{err}");
+    assert!(
+        err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+        "{err}"
+    );
     assert!(err.contains("mnemonic"), "{err}");
 }
 
@@ -455,7 +458,7 @@ fn mt1_with_a_value_is_read_as_a_positional_of_the_set() {
 }
 
 #[test]
-fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_purge_block() {
+fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_history_block() {
     let e = &elided_even()[0];
     for verb in [vec!["repair"], vec!["inspect"]] {
         let mut a = verb.clone();
@@ -466,7 +469,10 @@ fn elided_mt1_chunk_is_not_refused_but_gets_the_hint_and_purge_block() {
         assert!(!err.contains(e.as_str()), "{err}");
         assert!(err.contains("elided `mt1` chunk"), "{err}");
         assert!(err.contains("whole set"), "{err}");
-        assert!(err.contains("TO PURGE"), "{err}");
+        assert!(
+            err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+            "{err}"
+        );
     }
 }
 
@@ -683,7 +689,10 @@ fn prefix_damaged_md1_positionals_are_unknown_hrp_with_hint() {
         assert!(out.is_empty());
         assert!(!err.contains(&tok[4..30]), "{err}");
         assert!(err.contains("--max-indel 1"), "{err}");
-        assert!(err.contains("TO PURGE"), "{err}");
+        assert!(
+            err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+            "{err}"
+        );
     }
 }
 
@@ -790,7 +799,7 @@ fn repair_description_names_mt1() {
 }
 
 /// M1: `--out` naming the `--in` file names the `--out` argument by its own
-/// position, once, with the purge block for a dense value; naming stdout
+/// position, once, with the history block for a dense value; naming stdout
 /// does not claim the input came from `--in`.
 #[test]
 fn out_conflict_names_the_out_argument() {
@@ -810,8 +819,8 @@ fn out_conflict_names_the_out_argument() {
     );
     assert!(!err.contains("--out the --out value"), "{err}");
     assert!(
-        err.contains("TO PURGE"),
-        "a dense value gets the purge block:\n{err}"
+        err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+        "a dense value gets the history block:\n{err}"
     );
     for args in [
         vec!["repair", "--mt1", "--out", "/dev/stdout"],
@@ -958,9 +967,9 @@ fn argv_card_help_no_longer_says_refused() {
 // ---- tk#239 whole-diff review s1 M-1 ----------------------------------------
 
 #[test]
-fn in_equals_dense_value_prints_one_purge_block() {
+fn in_equals_dense_value_prints_one_history_block() {
     // §2.1 `--in` row: a value the call's warning already named prints alone.
-    // The inline `--in=<value>` form gets the same: one purge block (the
+    // The inline `--in=<value>` form gets the same: one history block (the
     // warning's), and the open error without a second hint.
     let s = &strings("even")[0];
     for args in [
@@ -971,7 +980,7 @@ fn in_equals_dense_value_prints_one_purge_block() {
         let (code, _, err) = binary(&a, "");
         assert_eq!(code, Some(IO), "{a:?}: {err}");
         assert_eq!(
-            err.matches("TO PURGE WHAT ALREADY LEAKED").count(),
+            err.matches("YOUR SHELL MAY HAVE KEPT THIS COMMAND").count(),
             1,
             "{a:?}: {err}"
         );

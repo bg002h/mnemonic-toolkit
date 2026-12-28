@@ -64,7 +64,10 @@ fn positional_ms1_is_warned_on_the_four_verbs() {
             assert!(!out.contains(&MS1[4..30]), "{a:?}");
         }
         assert!(!err.contains(&MS1[4..30]), "{a:?}: {err}");
-        assert!(err.contains("TO PURGE"), "{a:?}: {err}");
+        assert!(
+            err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+            "{a:?}: {err}"
+        );
     }
 }
 

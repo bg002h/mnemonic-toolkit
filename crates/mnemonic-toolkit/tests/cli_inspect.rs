@@ -459,7 +459,7 @@ fn inspect_mixed_inline_flag_and_positional_ms1_fire_per_occurrence() {
         .clone();
     let stderr = String::from_utf8(out.stderr).unwrap();
     // Batch 5b: one warning per occurrence, in argument order (4, then 5),
-    // one channel block and one purge block for the call.
+    // one channel block and one history block for the call.
     assert!(
         stderr
             .starts_with("warning: argument 4 (50 characters) looks like a secret (an ms1 share)"),
@@ -477,7 +477,13 @@ fn inspect_mixed_inline_flag_and_positional_ms1_fire_per_occurrence() {
         1,
         "positional occurrence fires exactly once; stderr: {stderr:?}"
     );
-    assert_eq!(stderr.matches("TO PURGE").count(), 1, "{stderr:?}");
+    assert_eq!(
+        stderr
+            .matches("YOUR SHELL MAY HAVE KEPT THIS COMMAND")
+            .count(),
+        1,
+        "{stderr:?}"
+    );
 }
 
 /// Guard (M3): `--ms1 -` (stdin route — the advisory's own recommendation)

@@ -60,7 +60,7 @@ fn leaks(material: &str, text: &str) -> bool {
 
 /// Batch 5/5b (SPEC_repair_move §3.2 items 2 and 4): a bearer or secret value
 /// on argv is ACCEPTED with a warning, never refused for its shape (8): the
-/// warning comes first, the purge block follows, and nothing is echoed. A
+/// warning comes first, the history block follows, and nothing is echoed. A
 /// `repair` call prints the repaired strings, which are its output, not an
 /// echo.
 fn assert_warned(args: &[&str], material: &str) {
@@ -79,8 +79,8 @@ fn assert_warned(args: &[&str], material: &str) {
         assert!(!leaks(material, &out), "{args:?}: stdout echoes:\n{out}");
     }
     assert!(
-        err.contains("TO PURGE"),
-        "{args:?}: the purge block:\n{err}"
+        err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+        "{args:?}: the history block:\n{err}"
     );
 }
 

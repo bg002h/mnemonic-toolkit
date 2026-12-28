@@ -837,18 +837,8 @@ fn classify(entry: &Entry, value: &str, argv: &[String], position: usize) -> Opt
 /// would put the material in a *second* public place — the defect this refusal
 /// exists to name.
 ///
-/// The purge paragraph comes from the shared crate
-/// (`mnemonic_io_lib::remedy::history_purge_block`) rather than being written
-/// again here: `mt`'s wording is disqualified on evidence (it advises zsh
-/// operators `history -d`, which does not delete, and tells fish operators to
-/// match on the bearer material — typing the secret into history a second
-/// time), and the crate's text was measured against real shells.
-///
-/// It matches on the bare word `mnemonic`, and the pattern is fixed rather than
-/// derived from argv. `me`'s equivalent has to build a subcommand allowlist
-/// because a bare `me` would make `sed '/\bme\b/d'` eat `make`, `time` and
-/// `/home/me`; `mnemonic` is a distinctive enough word to need no such widening,
-/// and a fixed pattern cannot admit material into a `sed` expression at all.
+/// The history block is that of [`crate::argv_shape::history_block`], for
+/// the bare word `mnemonic`: nothing from argv goes into it.
 pub fn refusal_message(findings: &[Finding]) -> String {
     let mut s = String::new();
     for f in findings {
@@ -888,9 +878,9 @@ pub fn refusal_message(findings: &[Finding]) -> String {
         s.push_str(crate::argv_shape::LINE_BREAK);
         s.push_str("\n      ");
     }
-    s.push_str(&mnemonic_io_lib::remedy::history_purge_block("mnemonic"));
-    s.push_str("\n      ");
-    s.push_str(&crate::argv_shape::look_after("mnemonic"));
+    s.push_str(
+        &crate::argv_shape::history_block("mnemonic", std::env::consts::OS).join("\n      "),
+    );
     s.push_str(&format!(
         "\n      If argv is safe where you are -- a single-user air-gapped box, \
          an amnesic Tails session -- `{OVERRIDE_FLAG}` proceeds. It is greppable, \
@@ -1129,20 +1119,14 @@ mod tests {
         assert!(!msg.contains("--in\n"));
     }
 
-    /// The purge text is the crate's, and the zsh trap is NAMED without being
-    /// OFFERED. A naive `!contains("history -d")` would fail on the warning
-    /// itself, so the assertion is that no RECIPE offers it.
+    /// The history block is the refusal's own, six blanks in.
     #[test]
-    fn the_purge_block_warns_about_history_d_without_offering_it() {
+    fn the_refusal_carries_the_history_block() {
         let f = findings(&["convert", "--from", "phrase=x", "--to", "xpub"]);
         let msg = refusal_message(&f);
-        assert!(msg.contains("history -d"));
-        for (shell, recipe) in mnemonic_io_lib::remedy::history_purge_recipes("mnemonic") {
-            assert!(
-                !recipe.contains("history -d"),
-                "{shell} recipe offers the trap"
-            );
-        }
+        let block = crate::argv_shape::history_block("mnemonic", std::env::consts::OS);
+        assert!(msg.contains(&block.join("\n      ")), "{msg}");
+        assert!(!msg.contains("history -d"), "{msg}");
     }
 
     #[test]
