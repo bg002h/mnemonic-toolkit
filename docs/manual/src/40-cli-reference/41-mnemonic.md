@@ -421,7 +421,8 @@ and leave `--language` out: `mnemonic convert --from phrase=- --to ms1
 wallet, smallest first:
 
 - Below 500,000,000, `N` is a block height: not a date and not `N` blocks from
-  now. The line gives the month in which Bitcoin mainnet reaches it.
+  now. The line gives about the month in which Bitcoin mainnet reaches it (the
+  year, when that is more than 30 years away).
 - From 500,000,000 on, `N` is a Unix time, and the line gives its date and time
   (UTC).
 - A lock more than 30 years away is a warning: until then nobody can use a spend
@@ -443,8 +444,14 @@ with other addresses.
   not called past: each test network counts its own blocks.
 
 The wallet is written all the same: a wallet that is in use keeps its backup.
-`build-descriptor --scheme decaying-multisig` alone refuses an `--after` that is
-past.
+Only `build-descriptor --scheme decaying-multisig` refuses an `--after` that is
+past. It judges a height by mainnet, on a test network too: there, use `--spec`.
+
+A wallet with a `sha256`, `hash256`, `ripemd160` or `hash160` path gets one
+more line. Such a path opens only with a secret of exactly 32 bytes, and
+`mnemonic` sees only the hash, so it cannot check what was hashed. The hash of a
+passphrase typed as text gives a path that nobody can ever spend.
+[`ms hashlock`](#ms-hashlock) makes a secret of the right length, and its hash.
 
 ### Unrestorable descriptor shapes {#unrestorable-shapes}
 
@@ -1465,8 +1472,8 @@ here, because the cards record a path the command did not give (see
 [Exit status](#mnemonic-bundle-exit-status)); the cards on stdout are
 the same either way:
 
-```{.text include="41-bundle-inheritance-cards.err" lines="1-13"}
-PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-13 at build
+```{.text include="41-bundle-inheritance-cards.err" lines="1-17"}
+PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-17 at build
 ```
 
 The engraving-card block on stderr is a wallet-level summary the user
@@ -1598,8 +1605,8 @@ mnemonic verify-bundle --network mainnet --account 0 \
 The preceding `bundle` and `verify-bundle` commands emit stderr
 disclosures alongside the JSON / stdout. From `bundle`:
 
-```{.text include="41-inheritance.out" lines="1-5"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-5 at build
+```{.text include="41-inheritance.out" lines="1-7"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-7 at build
 ```
 
 The first warning is the default-origin warning firing on this

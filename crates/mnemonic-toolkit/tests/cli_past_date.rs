@@ -83,6 +83,19 @@ fn keys(network: &str) -> [String; 2] {
     })
 }
 
+/// A third key: the first phrase's account 1.
+fn key_of_account_one() -> String {
+    let args = ["convert", "--from", "phrase=@env:S", "--to", "fingerprint"];
+    let to = ["--to", "xpub", "--path", "m/84h/0h/1h"];
+    let (code, out, err) = run(&[&args[..], &to].concat());
+    assert_eq!(code, 0, "{err}");
+    let word = |name: &str| {
+        let line = out.lines().find_map(|l| l.strip_prefix(name));
+        line.unwrap().trim().to_string()
+    };
+    format!("[{}/84h/0h/1h]{}", word("fingerprint: "), word("xpub: "))
+}
+
 /// Key A, or key B and what `rest` asks for.
 fn or_b(a: &str, b: &str, rest: &str) -> String {
     format!("wsh(or_d(pk({a}/<0;1>/*),and_v(v:pkh({b}/<0;1>/*),{rest})))")
@@ -182,6 +195,65 @@ fn the_locks_come_in_order_and_the_hash_after_them() {
     ] {
         says(args, 0, &want);
     }
+}
+
+/// The same in the leaves of a taproot tree, and inside `sh(wsh())`.
+#[test]
+fn a_taproot_tree_and_a_wrapped_script_are_walked() {
+    let [a, b] = keys("mainnet");
+    let c = key_of_account_one();
+    let tree = format!(
+        "tr({a}/<0;1>/*,{{and_v(v:pk({b}/<0;1>/*),after(800000)),and_v(v:pk({c}/<0;1>/*),and_v(v:sha256({H32}),after(2000000)))}})"
+    );
+    let wrapped = format!("sh(wsh(and_v(v:pk({a}/<0;1>/*),after(800000))))");
+    for (d, want) in [
+        (tree, &[HEIGHT_800000_MAKES, HEIGHT_2000000, HASH_MAKES][..]),
+        (wrapped, &[HEIGHT_800000_MAKES][..]),
+    ] {
+        says(
+            &["bundle", "--network", "mainnet", "--descriptor", &d],
+            0,
+            want,
+        );
+        says(
+            &[
+                "export-wallet",
+                "--format",
+                "descriptor",
+                "--descriptor",
+                &d,
+            ],
+            0,
+            want,
+        );
+    }
+}
+
+/// A file with two wallets says each wallet's lines.
+#[test]
+fn each_wallet_of_a_core_file_has_its_lines() {
+    let [a, b] = keys("mainnet");
+    let mut descriptors = Vec::new();
+    for rest in [
+        "after(800000)".to_string(),
+        format!("and_v(v:sha256({H32}),after(800000))"),
+    ] {
+        let d = or_b(&a, &b, &rest);
+        let args = ["export-wallet", "--format", "descriptor", "--descriptor"];
+        let (code, out, err) = run(&[&args[..], &[&d]].concat());
+        assert_eq!(code, 0, "{err}");
+        descriptors.push(serde_json::json!({"desc": out.trim(), "active": false}));
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("core.json");
+    let file = serde_json::json!({"wallet_name": "two", "descriptors": descriptors});
+    std::fs::write(&path, file.to_string()).unwrap();
+    let args = ["import-wallet", "--format", "bitcoin-core", "--blob"];
+    says(
+        &[&args[..], &[path.to_str().unwrap()]].concat(),
+        0,
+        &[HEIGHT_800000_SHOWS, HEIGHT_800000_SHOWS, HASH_SHOWS],
+    );
 }
 
 /// Each kind of hash is a hash path, in the card and in the file.
@@ -302,6 +374,41 @@ fn a_wallet_that_is_there_says_what_its_locks_mean() {
         let bundle = file("bundle.json", &bundle);
         let args = ["verify-bundle", "--descriptor", &d, "--bundle-json"];
         says(&[&args[..], &[&bundle], &net].concat(), 0, &shown);
+
+        // Template cards: the keys come from the seed and the other key card.
+        let args = ["bundle", "--md1-form", "template", "--json"];
+        let template = says(&[&args[..], &["--descriptor", &d], &net].concat(), 0, &made);
+        let cards: serde_json::Value = serde_json::from_str(&template).unwrap();
+        let strings = |v: &serde_json::Value| -> Vec<String> {
+            let v = v.as_array().unwrap().iter();
+            v.map(|s| s.as_str().unwrap().to_string()).collect()
+        };
+        let mut given: Vec<String> = vec!["--from".into(), "phrase=@env:S".into()];
+        for card in strings(&cards["md1"]) {
+            given.extend(["--md1".into(), card]);
+        }
+        for chunk in strings(&cards["mk1"][1]) {
+            given.extend(["--cosigner".into(), chunk]);
+        }
+        let given: Vec<&str> = given.iter().map(String::as_str).collect();
+        let restore = [&["restore"][..], &given, &net].concat();
+        says(&restore, 0, &shown);
+        let json = says(&[&restore[..], &["--json"]].concat(), 0, &shown);
+        let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let id = json["wallet_policy_id"].as_str().unwrap();
+
+        let mut verify = [&["verify-bundle"][..], &given, &net].concat();
+        verify.extend(["--expect-wallet-id", id]);
+        let key_cards: Vec<String> = cards["mk1"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(strings)
+            .collect();
+        for card in &key_cards {
+            verify.extend(["--mk1", card]);
+        }
+        says(&verify, 0, &shown);
     }
 }
 

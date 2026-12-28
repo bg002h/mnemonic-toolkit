@@ -1842,6 +1842,12 @@ fn verify_multisig_template<W: Write, E: Write>(
         .map_err(|e| {
         ToolkitError::DescriptorParse(format!("completed descriptor parse: {e}"))
     })?;
+    crate::timelock_advisory::emit_wallet_notes_descriptor(
+        &parsed,
+        network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Shows,
+        stderr,
+    );
     let mut receive =
         crate::derive_address::derive_receive_addresses(&parsed, 2, network.to_bitcoin_network())?
             .into_iter();

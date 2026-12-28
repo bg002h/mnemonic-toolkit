@@ -98,7 +98,8 @@ to a final key. Parameters: `--key` ×n (≥2), `--threshold`, `--older`,
 
 `andor(pk(A), sha256(H), and_v(v:pk(B), older(N)))` — primary key +
 SHA-256 preimage; recovery key after `N` blocks. Parameters: `--key`
-×1, `--hash`, `--recovery-key` ×1, `--older`.
+×1, `--hash`, `--recovery-key` ×1, `--older`. The hash is that of a
+secret of exactly 32 bytes; `ms hashlock` makes one.
 
 ### `kofn-recovery` {#mnemonic-build-descriptor-scheme-kofn-recovery}
 
