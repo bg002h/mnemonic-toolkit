@@ -1709,7 +1709,7 @@ descriptor|electrum|jade|sparrow|specter>"
             writeln!(stderr, "warning: {}", difference.message()).map_err(ToolkitError::Io)?;
         }
         for p in &parsed {
-            show_what_no_record_signs(p, stderr)?;
+            show_what_no_record_signs(&round1_verifications, p, stderr)?;
         }
     }
 
@@ -3047,6 +3047,7 @@ fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Ve
 /// coordinator makes of the keys. So the rule and the first address are shown,
 /// for the signers to compare with each other.
 fn show_what_no_record_signs<E: Write>(
+    records: &[Round1Verification],
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
@@ -3071,6 +3072,22 @@ fn show_what_no_record_signs<E: Write>(
             keys.join(", ")
         )
         .map_err(ToolkitError::Io)?;
+    }
+    use crate::wallet_import::bsms_round1::KeyField;
+    for v in records {
+        let of_this_key = wallet.cosigners.iter().find(|c| v.is_for(c));
+        if let (KeyField::RawPubkey { .. }, Some(c)) = (&v.key, of_this_key) {
+            writeln!(
+                stderr,
+                "note: record {} holds a public key alone, so the chain code that the wallet file \
+                 gives this key was not compared: {}{}. The signer who holds it compares this whole \
+                 key with the one that their own device shows.",
+                v.index,
+                key_origin(&c.fingerprint, &c.path),
+                c.xpub
+            )
+            .map_err(ToolkitError::Io)?;
+        }
     }
     Ok(())
 }

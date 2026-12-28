@@ -798,6 +798,39 @@ fn the_rule_that_no_record_signs_is_shown() {
     }
 }
 
+/// A record with a raw public key signs no chain code: the key of the wallet
+/// file is shown for its signer to compare. A record with an xpub signs it.
+#[test]
+fn a_record_of_a_raw_public_key_says_what_was_not_compared() {
+    let raw = "tests/fixtures/bsms_round1/three-signers-1-raw.bsms";
+    let key = |file: &str| {
+        let record = std::fs::read_to_string(file).unwrap();
+        record.lines().nth(2).unwrap().to_string()
+    };
+    let [k0, k1, k2] = THREE.map(key);
+    let blob = tempfile::NamedTempFile::new().unwrap();
+    let wallet = format!("wsh(sortedmulti(2,{k0}/**,{k1}/**,{k2}/**))");
+    std::fs::write(blob.path(), format!("BSMS 1.0\n{wallet}\n")).unwrap();
+    let said = format!(
+        "note: record 1 holds a public key alone, so the chain code that the wallet file gives \
+         this key was not compared: {k1}. The signer who holds it compares this whole key with \
+         the one that their own device shows.\n"
+    );
+    for (middle, shown) in [(raw, true), (THREE[1], false)] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--format", "bsms", STRICT, "--blob"])
+            .arg(blob.path())
+            .args(["--bsms-round1", THREE[0], "--bsms-round1", middle])
+            .args(["--bsms-round1", THREE[2]])
+            .assert()
+            .code(0);
+        let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert_eq!(err.contains(&said), shown, "{err}");
+        assert_eq!(err.contains("holds a public key alone"), shown, "{err}");
+    }
+}
+
 /// The fingerprint shows a signer who has two places. Where different keys state
 /// one fingerprint it does not say whose key stands where: the keys are shown.
 #[test]
