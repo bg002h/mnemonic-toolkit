@@ -124,6 +124,10 @@ impl NamedCard {
         }
     }
 
+    pub(crate) fn ties(&self) -> &[Tie] {
+        &self.ties
+    }
+
     /// `names 7cb27ebf` / `names no wallet`.
     fn said(&self) -> String {
         if self.ties.is_empty() {
@@ -678,26 +682,29 @@ pub(crate) fn is_skipped_tie(row: &VerifyCheck) -> bool {
     row.passed && row.name.starts_with(ROW) && reasons.contains(&why)
 }
 
+/// The ties of a key card, with its slot in a multisig, or why there is none to read.
+pub(crate) type CardTies<'a> = (Option<usize>, Result<&'a [Tie], String>);
+
 /// The rows `mk1_wallet_tie` for the key cards of a bundle whose wallet is
-/// `wallet`: a card with its slot in a multisig, or why there is none to read.
+/// `wallet`.
 pub(crate) fn bundle_rows(
     wallet: Result<Tie, md_codec::Error>,
-    cards: &[(Option<usize>, Result<&mk_codec::KeyCard, String>)],
+    cards: &[CardTies],
 ) -> Vec<VerifyCheck> {
     let named = |t: &Tie| {
         cards
             .iter()
-            .any(|(_, c)| c.as_ref().is_ok_and(|c| c.wallet_ties.contains(t)))
+            .any(|(_, c)| c.as_ref().is_ok_and(|c| c.contains(t)))
     };
-    let row = |(slot, card): &(Option<usize>, Result<&mk_codec::KeyCard, String>)| {
+    let row = |(slot, card): &CardTies| {
         let answer: Result<(bool, String), String> = match (card, &wallet) {
             (Err(why), _) => Err(why.clone()),
-            (Ok(c), _) if c.wallet_ties.is_empty() => Err(NAMES_NO_WALLET.into()),
+            (Ok([]), _) => Err(NAMES_NO_WALLET.into()),
             (_, Err(md_codec::Error::WalletTieKeysMissing { .. })) => Err(KEY_MISSING.into()),
             (_, Err(_)) => Err(NO_FIRST_ADDRESS.into()),
             (Ok(c), Ok(t)) => {
-                let (tie, ties) = (hex::encode(t), hex_list(&c.wallet_ties));
-                Ok(if c.wallet_ties.contains(t) {
+                let (tie, ties) = (hex::encode(t), hex_list(c));
+                Ok(if c.contains(t) {
                     (true, format!("the card names this wallet ({tie})"))
                 } else if named(t) {
                     (

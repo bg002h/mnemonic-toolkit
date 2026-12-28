@@ -1065,7 +1065,8 @@ reference given, it takes the one whose wallet the key cards name (see
 3. **explicit assignment** — pin every cosigner with `--cosigner @N=` (no
    search). It checks `--expect-wallet-id` if given (a mismatch refuses,
    exit 1) and refuses `--search-address` (exit 64): drop the `@N=` prefixes
-   to let the address place the cosigners.
+   to let the address place the cosigners. Without `--expect-wallet-id` only the
+   [ties of the key cards](#wallet-tie-glossary) say that it is your wallet.
 
 #### What the key cards say {#restore-wallet-tie}
 
@@ -1743,6 +1744,23 @@ compared for 1 key card: it names no wallet)`, exit 0. Its key, fingerprint and
 path were compared. In `--json` the row has `"status": "not checked"`,
 `"passed": null` and the reason in `decode_error`.
 
+### A multisig template and nothing that names the wallet {#verify-bundle-template-unverified}
+
+A keyless multisig template that is completed with `--cosigner @N=` makes a
+wallet of whatever keys it is given, so something must name the wallet: the
+ties of the key cards, those given with `--cosigner` too, or a whole
+`--expect-wallet-id`. If a card names another wallet and none names this one, its
+row fails (exit 1), and a `note:` says what it can come from: the `--passphrase`
+was left out, an `@N=` puts a card in the wrong place, or a card is from another
+wallet. If nothing names the wallet, stdout says `UNVERIFIED (multisig template
+recomposed)`, `--json` has `"result": "unverified"`, a `warning:` says what to
+compare, and the exit code is 4.
+
+The key card of every key with `--mk1` shows a left-out `--passphrase` even when
+the cards name no wallet, so the verdict is then `OK`, with a `warning:`: such
+cards cannot show a card of another wallet or a wrong `@N=`. In both cases the
+second receive address is printed too: compare the two with ones you know.
+
 ### A check that did not run {#verify-bundle-not-checked}
 
 A row is `ok`, `fail` or `not checked`. `not checked: <why>` says that the
@@ -1803,8 +1821,10 @@ descriptor (keys supplied via `--slot`) alike.
 >
 > **Changed again at the constellation exit-code cutover.** A card
 > mismatch is now exit 1, a failed BIP-388 key-distinctness check and an
-> undecodable supplied card are exit 2, and exit 4 means only `result:
-> partial` (see [Appendix J](#appendix-j-exit-codes)). A supplied md1
+> undecodable supplied card are exit 2, and exit 4 means `result:
+> partial`, or a multisig template with [nothing that names the
+> wallet](#verify-bundle-template-unverified) (see
+> [Appendix J](#appendix-j-exit-codes)). A supplied md1
 > that decodes but is a template only (the `md1_wallet_policy` check
 > fails, so there are no keys to compare) is exit 2 too: the card is the
 > wrong kind of input, not a card that disagrees with the seed. Each

@@ -2057,7 +2057,7 @@ pub(crate) struct CandidateKey {
     /// own-position gate); false for a cosigner mk1/xpub.
     is_own: bool,
     /// The key card that this key came from (`None`: your seed, a bare xpub).
-    card: Option<NamedCard>,
+    pub(crate) card: Option<NamedCard>,
 }
 
 /// #28 phase 2 — the ARG-STRUCT-NEUTRAL input to the shared multisig-template
@@ -4018,7 +4018,6 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 );
                 (id, ctx.cause_note(declared.as_deref(), &last))
             }),
-            !ctx.use_wallet_ties && ctx.expect_wallet_id.is_none(),
             stderr,
         )
         .map(MultisigCompletion::Completed);
@@ -5202,7 +5201,6 @@ fn complete_explicit_assignment<E: Write>(
     assigned: &std::collections::BTreeMap<u8, CandidateKey>,
     (declared, card_fps): (Option<&[DerivationPath]>, &[Option<Fingerprint>]),
     expect_wallet_id: Option<(&str, String)>,
-    warn: bool,
     stderr: &mut E,
 ) -> Result<MultisigCompletionOutcome, ToolkitError> {
     use mnemonic_toolkit::permutation_search as ps;
@@ -5233,11 +5231,9 @@ fn complete_explicit_assignment<E: Write>(
     let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key65).collect();
     ps::reject_duplicate_keys(&blobs).map_err(map_search_error)?;
 
-    // §3.4 warning: an explicit assignment that no wallet id is compared with is
-    // UNVERIFIED. `restore` says it later: the key cards may vouch for the wallet.
-    if warn {
-        let _ = writeln!(stderr, "{EXPLICIT_WITHOUT_VERIFYING}");
-    }
+    // §3.4: an explicit assignment that no wallet id is compared with is
+    // UNVERIFIED. `restore` and `verify-bundle` say it later: the key cards may
+    // vouch for the wallet.
 
     let seating: Vec<usize> = (0..n).collect();
     let triples: Vec<crate::synthesize::TemplateSlotKey> = placed
