@@ -177,8 +177,8 @@ written:
 - The key of a record is not among the wallet's keys (the same public key and
   chain code, not only the same fingerprint): the coordinator's file is not the
   wallet that signer gave a key for. A record that holds a raw public key and no
-  xpub signs no chain code, so only the public key is compared: that signer
-  compares the xpub in the file with their own device.
+  xpub signs no chain code, so only the public key is compared: a `note:` shows
+  the xpub of the file, and that signer compares it with their own device.
 - A key has another origin in the wallet file than the one its signer signed:
   that signer's device may not find its key, and then does not sign.
 - A key of the wallet has no record. So give every signer's record. As a signer

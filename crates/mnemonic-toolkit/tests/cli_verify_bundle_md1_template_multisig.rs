@@ -1287,6 +1287,14 @@ fn verify_bundle_explicit_assignment_is_checked_against_the_key_cards() {
     assert!(err.contains("warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses"), "{err}");
     let (code, _, err) = run(bare, &[&every[..], &["--passphrase", "TREZOR"]].concat());
     assert_eq!(code, 1, "{err}");
+    // A --cosigner card is heard beside an --mk1 card of the same key that names
+    // no wallet, for this wallet and for another.
+    let (code, out, err) = run(tied, &every);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(!err.contains("no key card names its wallet"), "{err}");
+    let (code, out, err) = run([&elsewhere[1], &untied[2]], &every);
+    assert_eq!(code, 1, "{out}{err}");
+    assert_eq!(err.matches("; this wallet is ").count(), 1, "{err}");
 }
 
 /// `--account` is named as a cause only where the md1 states no path.

@@ -1791,7 +1791,8 @@ fn verify_multisig_template<W: Write, E: Write>(
         // verify-bundle has no --recalibrate-threads flag: it reuses whatever
         // `restore` measured, and never re-measures on a verification path.
         recalibrate_threads: false,
-        // The row `mk1_wallet_tie` compares the cards of the bundle (--mk1).
+        // The rows `mk1_wallet_tie` below compare the key cards: those of --mk1,
+        // and those of --cosigner where no id or address is compared.
         use_wallet_ties: false,
         accept_tie_mismatch: false,
     };
@@ -2027,8 +2028,11 @@ fn verify_multisig_template<W: Write, E: Write>(
     if !reference_holds {
         for (slot, &key) in outcome.assignment.iter().enumerate() {
             if let Some(card) = &outcome.pool[key].card {
-                if cards.iter().all(|(s, _)| *s != slot) {
-                    cards.push((slot, card.ties()));
+                match cards.iter_mut().find(|(s, _)| *s == slot) {
+                    None => cards.push((slot, card.ties())),
+                    // The --mk1 card of the same key names no wallet; this one may.
+                    Some((_, ties)) if ties.is_empty() => *ties = card.ties(),
+                    Some(_) => {}
                 }
             }
         }
