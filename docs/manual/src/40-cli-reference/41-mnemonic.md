@@ -412,22 +412,37 @@ cosigners' seeds are in different languages, give each seed as its `ms1` card
 and leave `--language` out: `mnemonic convert --from phrase=- --to ms1
 --language japanese` makes a card that names its language.
 
-### An absolute timelock that has passed {#past-timelock}
+### What an absolute timelock means {#past-timelock}
 
-`bundle --descriptor` and `export-wallet --descriptor` warn when a spend path
-waits for a date, `after(N)`, that is already past:
+`bundle`, `export-wallet`, `build-descriptor`, `import-wallet`, `restore` and
+`verify-bundle` print one line on stderr for each different `after(N)` of a
+wallet, smallest first:
+
+- Below 500,000,000, `N` is a block height: not a date and not `N` blocks from
+  now. The line gives the month in which Bitcoin mainnet reaches it.
+- From 500,000,000 on, `N` is a Unix time, and the line gives its date and time
+  (UTC).
+- A lock more than 30 years away is a warning: until then nobody can use a spend
+  path that needs it.
+- A lock that is past, by this computer's clock, is a warning where the wallet
+  is made (`bundle`, `export-wallet`, `build-descriptor`) and a note where it is
+  shown, checked or restored (`import-wallet`, `restore`, `verify-bundle`):
 
 ```text
-warning: after(1700000000) is already past, by this computer's clock: it holds
-nobody back. Where a spend path has no other wait, its keys can spend from the
-first coin on. If it should wait, use a Unix time that is still ahead.
+warning: after(1700000000) is the Unix time 1700000000: 14 November 2023,
+22:13 UTC. That is already past, by this computer's clock: it holds nobody back.
+Where a spend path has no other wait, its keys can spend from the first coin on.
+If it should wait, use a Unix time that is still ahead. But a wallet that
+already holds coins keeps its number: with another number it is another wallet,
+with other addresses.
 ```
 
+- When the command was told a test network, a block height has no date and is
+  not called past: each test network counts its own blocks.
+
 The wallet is written all the same: a wallet that is in use keeps its backup.
-In a new wallet, look at the date again: without another wait, such as
-`older(N)`, that path is open today. A block
-height is judged on mainnet only, and only when the computer's clock leaves
-no doubt.
+`build-descriptor --scheme decaying-multisig` alone refuses an `--after` that is
+past.
 
 ### Unrestorable descriptor shapes {#unrestorable-shapes}
 
@@ -1389,7 +1404,7 @@ descriptor string itself. The toolkit handles this two ways:
 #### Example: 3-key time-locked inheritance wallet
 
 This descriptor expresses an inheritance flow: `@0` can spend
-unconditionally after Bitcoin block 12,000,000; `@1` can spend after
+unconditionally after Bitcoin block 1,200,000; `@1` can spend after
 a 4032-block relative timelock; `@2` after 32,768 blocks. Cosigners
 `@0`, `@1`, `@2` each derive at the BIP-48 default
 `m/48'/0'/0'/2'` from their respective BIP-39 phrases.
@@ -1406,7 +1421,7 @@ The miniscript body is single-line; using a shell variable keeps the
 recipe readable while preserving that constraint:
 
 ```sh
-DESC='wsh(andor(pkh(@0/<0;1>/*),after(12000000),or_i(and_v(v:pkh(@1/<0;1>/*),older(4032)),and_v(v:pkh(@2/<0;1>/*),older(32768)))))'
+DESC='wsh(andor(pkh(@0/<0;1>/*),after(1200000),or_i(and_v(v:pkh(@1/<0;1>/*),older(4032)),and_v(v:pkh(@2/<0;1>/*),older(32768)))))'
 ```
 
 ##### Default text-form output
@@ -1448,8 +1463,8 @@ here, because the cards record a path the command did not give (see
 [Exit status](#mnemonic-bundle-exit-status)); the cards on stdout are
 the same either way:
 
-```{.text include="41-bundle-inheritance-cards.err" lines="1-12"}
-PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-12 at build
+```{.text include="41-bundle-inheritance-cards.err" lines="1-13"}
+PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-13 at build
 ```
 
 The engraving-card block on stderr is a wallet-level summary the user
@@ -1466,7 +1481,7 @@ the only child of `wsh`, `sh` or `sh(wsh)` is `multi`, `sortedmulti`,
 `multi_a`, `sortedmulti_a`, or a `thresh` whose children are all
 `pk`/`pkh` keys with only `s:`/`a:` wrappers, or when that operator is
 the only leaf of a `tr` whose internal key is the NUMS point. A
-single-key bundle prints neither line. The `abd03` / `abd0` short tags
+single-key bundle prints neither line. The `e35c1` / `5521` short tags
 are chunk-set-id hex prefixes for the corresponding cards, useful when
 matching a recovered card-set back to its bundle.
 
@@ -1581,8 +1596,8 @@ mnemonic verify-bundle --network mainnet --account 0 \
 The preceding `bundle` and `verify-bundle` commands emit stderr
 disclosures alongside the JSON / stdout. From `bundle`:
 
-```{.text include="41-inheritance.out" lines="1-4"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-4 at build
+```{.text include="41-inheritance.out" lines="1-5"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-5 at build
 ```
 
 The first warning is the default-origin warning firing on this
@@ -1600,8 +1615,8 @@ would be REFUSED before the command line was parsed.
 
 Expected output (one block per cosigner; final `result: ok`):
 
-```{.text include="41-inheritance.out" lines="5-31"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 5-31 at build
+```{.text include="41-inheritance.out" lines="8-35"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 8-35 at build
 ```
 
 Per SPEC §5.8 emission rule (v0.21.0+), descriptor mode populates
@@ -1629,7 +1644,7 @@ tracks the next-step refactor opportunity).
 
 ```sh
 mnemonic bundle --network mainnet \
-  --descriptor 'tr(NUMS, and_v(v:pk(@0/*), after(12000000)))' \
+  --descriptor 'tr(NUMS, and_v(v:pk(@0/*), after(1200000)))' \
   --language english \
   --slot '@0.phrase=…' \
   --slot '@0.path=m/…'
@@ -6891,8 +6906,8 @@ mnemonic build-descriptor --spec policy.json --format descriptor
 | `--final-key <FINAL_KEY>` | last-resort key (`decaying-multisig` tier 3) |
 | `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path. In a `decaying-multisig` every path waits: also the first quorum can spend a coin only this many blocks after it came in, and before that nobody can |
 | `--recovery-older <RECOVERY_OLDER>` | `decaying-multisig` tier-2 relative timelock in blocks, `1..=65535`; must be **greater than** `--older` (tiers must unlock progressively later) |
-| `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
-| `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated` |
+| `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). It is the moment the lock opens, not a number of blocks to wait. One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
+| `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated`: the hash of a secret of exactly 32 bytes (`ms hashlock` makes one) |
 | `--emit-spec` | print the lowered + gate-validated node-tree spec JSON instead of building — review it, edit it, feed it back via `--spec`. Conflicts with `--format` / `--json`; `--network` is accepted and checked against the keys. The gate still runs: an invalid preset emits diagnostics, never a spec |
 | `--allow <ALLOW>` | reviewed opt-out of ONE funds-safety sanity rule per occurrence (repeatable): `malleable`, `mixed-timelock`, `repeated-keys`, `resource-limit`, `sigless-branch`. Never silent — see "Reviewed sanity opt-out" below |
 | `--no-auto-repair` | (global) no-op for this subcommand (there is no card decode to repair); accepted for global-flag uniformity |

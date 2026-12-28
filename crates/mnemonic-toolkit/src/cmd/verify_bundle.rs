@@ -2938,6 +2938,12 @@ fn verify_emit_from_expected<W: Write, E: Write>(
     // before the verify-emit. Read-only: advisory only, never alters the verdict.
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
+    crate::timelock_advisory::emit_wallet_notes_tree(
+        &descriptor,
+        args.network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Shows,
+        stderr,
+    );
     // run_language for verify-bundle: use --language (defaulting to English).
     // cosigners[i].language is None in verify-bundle paths (slots come from
     // mk1 decode + phrase input, not from an ms1 mnem payload). The unwrap_or

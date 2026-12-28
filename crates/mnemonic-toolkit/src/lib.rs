@@ -291,6 +291,7 @@ pub mod wallet_export;
 #[cfg(not(fuzzing))]
 mod wallet_export;
 mod wallet_import;
+mod wallet_notes;
 mod wallet_tie;
 mod word_card_adapter;
 mod wordlists;

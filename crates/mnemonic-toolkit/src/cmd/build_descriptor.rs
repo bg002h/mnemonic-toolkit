@@ -99,11 +99,12 @@ pub struct BuildDescriptorArgs {
     pub recovery_older: Option<u32>,
 
     /// Decaying-multisig tier-3 absolute locktime (block height or unix
-    /// time, per BIP-65 threshold).
+    /// time, per BIP-65 threshold). It is the moment the lock opens, not a
+    /// number of blocks to wait.
     #[arg(long, requires = "scheme")]
     pub after: Option<u32>,
 
-    /// SHA-256 digest (64 hex chars) for `hashlock-gated`.
+    /// SHA-256 digest (64 hex chars) for `hashlock-gated`: the hash of a secret of exactly 32 bytes (`ms hashlock` makes one).
     #[arg(long, requires = "scheme")]
     pub hash: Option<String>,
 
@@ -235,6 +236,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             .map(String::as_str)
             .collect();
         network_check(&validated, &typed.join(" "), args, stderr)?;
+        wallet_notes(&validated, args, stderr);
         if args.emit_spec {
             // The gate has passed — the spec is safe to hand back for review.
             writeln!(
@@ -265,8 +267,20 @@ pub fn run<R: Read, W: Write, E: Write>(
 
     emit_allow_notes(&args.allow, &validated.allowed_fired, stderr)?;
     network_check(&validated, &spec_text, args, stderr)?;
+    wallet_notes(&validated, args, stderr);
     emit(&validated, args, stdout)?;
     Ok(0)
+}
+
+/// What the policy's locks and hash paths mean. A test network is one that
+/// `--network` named.
+fn wallet_notes<E: Write>(vp: &ValidatedPolicy, args: &BuildDescriptorArgs, stderr: &mut E) {
+    crate::timelock_advisory::emit_wallet_notes_descriptor(
+        &vp.descriptor,
+        args.network.is_some_and(|n| n != CliNetwork::Mainnet),
+        crate::wallet_notes::Verb::Makes,
+        stderr,
+    );
 }
 
 /// The network rule (Spec A unit 7): the policy's keys (`key @i` in BIP-388

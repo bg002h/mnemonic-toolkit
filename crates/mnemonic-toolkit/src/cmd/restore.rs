@@ -6985,6 +6985,12 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         // reaching here, so only the `Masked` consequence can fire. Non-blocking.
         let adv = crate::timelock_advisory::older_advisories_descriptor(&parsed);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
+        crate::timelock_advisory::emit_wallet_notes_descriptor(
+            &parsed,
+            network != CliNetwork::Mainnet,
+            crate::wallet_notes::Verb::Shows,
+            stderr,
+        );
         crate::derive_address::derive_receive_addresses(
             &parsed,
             args.count,

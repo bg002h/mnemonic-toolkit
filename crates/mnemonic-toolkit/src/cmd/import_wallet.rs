@@ -1642,6 +1642,12 @@ descriptor|electrum|jade|sparrow|specter>"
         }
         let adv = crate::timelock_advisory::older_advisories_tree(&p.descriptor);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
+        crate::timelock_advisory::emit_wallet_notes_tree(
+            &p.descriptor,
+            p.network != bitcoin::Network::Bitcoin,
+            crate::wallet_notes::Verb::Shows,
+            stderr,
+        );
         if let Ok(d) = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
             &p.descriptor,
             p.network,

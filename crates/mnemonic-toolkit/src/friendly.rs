@@ -401,9 +401,10 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         } => format!(
             "md1 relative timelock older({written}) is masked by BIP-68 to \
              {enforced} {units} — a relative lock cannot exceed 65535 {units}. \
-             An absolute after(<height>) expresses a longer delay. (This \
-             toolkit reports the same condition as a non-blocking advisory; see \
-             `timelock_advisory`.)"
+             For a longer wait use after(), which takes the block height or the \
+             Unix time at which the lock opens, not a number of blocks to wait. It \
+             then opens for every coin at once, however new. (This toolkit reports \
+             the same condition as a non-blocking advisory; see `timelock_advisory`.)"
         ),
         E::PathDepthExceeded { got, max } => {
             format!("md1 path depth {} exceeds max {}", got, max)
@@ -1204,6 +1205,23 @@ mod tests {
             // arm), so that guard is vacuous and is deliberately confined to the
             // two wildcard mappers (SPEC §Item-2 M5 — do not cargo-cult it).
         }
+    }
+
+    #[test]
+    fn md_codec_relative_timelock_truncated_says_what_after_takes() {
+        let text = friendly_md_codec(&md_codec::Error::RelativeTimelockTruncated {
+            written: 210_000,
+            enforced: 13_392,
+            units: "blocks",
+        });
+        assert_eq!(
+            text,
+            "md1 relative timelock older(210000) is masked by BIP-68 to 13392 blocks — a \
+             relative lock cannot exceed 65535 blocks. For a longer wait use after(), which \
+             takes the block height or the Unix time at which the lock opens, not a number of \
+             blocks to wait. It then opens for every coin at once, however new. (This toolkit \
+             reports the same condition as a non-blocking advisory; see `timelock_advisory`.)"
+        );
     }
 
     #[test]
