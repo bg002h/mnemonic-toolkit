@@ -21,8 +21,9 @@ recomputes the polynomial and:
 - If a few errors: the polynomial syndrome *locates* the error
   positions. BIP-93's code can correct up to 4 unknown-position
   substitutions, or up to 8 errors at known positions ("erasures"),
-  or up to 13 consecutive erasures. The repair tools implement the
-  first of these only: up to 4 wrong characters in a string. See
+  or up to 13 consecutive erasures. The repair tools correct up to 4
+  wrong characters in a string. For an `ms1` string, `ms repair` also
+  fills in up to 8 characters that you mark with `?`. See
   *Error detection and correction guarantees per card* below for
   the precise table, and *Unreadable characters: what to type* for
   a character you cannot read.
@@ -107,8 +108,8 @@ characters.
 | Detection — characters affected | ≥ 1 and ≤ 8 errors guaranteed detected | BIP-93 §"Generating the Checksum" |
 | Detection — random patterns beyond 8 errors | < 3 × 10⁻²⁰ probability of missed detection | BIP-93 §"Generating the Checksum" |
 | Correction — substitutions (unknown positions) | up to **4** substitutions corrected | BIP-93 §"Error Correction" |
-| Correction — erasures (known positions) | up to **8** erasures, by the code; no repair tool decodes erasures yet (see *Unreadable characters: what to type*) | BIP-93 §"Error Correction" |
-| Correction — consecutive erasures (a single scratch) | up to **13** consecutive erasures, by the code; no repair tool decodes erasures yet | BIP-93 §"Error Correction" |
+| Correction — erasures (known positions) | up to **8** erasures; `ms repair` does this for an ms1 string (see *Unreadable characters: what to type*) | BIP-93 §"Error Correction" |
+| Correction — consecutive erasures (a single scratch) | up to **13** consecutive erasures, by the code; `ms repair` takes up to 8, wherever they are | BIP-93 §"Error Correction" |
 
 ### Long code (n=108 symbols, k=93, 15-symbol checksum)
 
@@ -155,9 +156,9 @@ disagree.
 
 An "erasure" in the table above means *the character at a known
 position is unreadable, but the position itself is preserved*.
-BIP-93 suggests marking one with `?`, but `ms repair` and
-`mnemonic repair` refuse a `?`; see *Unreadable characters: what to
-type* below.
+BIP-93 suggests marking one with `?`. `ms repair` reads that mark;
+`mnemonic repair`, `mk repair` and `md repair` refuse it. See
+*Unreadable characters: what to type* below.
 
 A **deletion** (a missing character that causes everything after
 it to shift left) is a length-changing event and is **outside the
@@ -194,12 +195,30 @@ In practice:
 
 ### Unreadable characters: what to type
 
-No repair tool decodes erasures yet, so do not type `?` for a
-character you cannot read. Two things work, for up to 4 unreadable
-characters in one string; any other wrong character in that string
-counts toward the 4. Put the card in `card.txt` as you read it: its
-one `ms1` string, or every string of an `mk1` or `md1` card, one per
-line (not only the damaged one).
+**An `ms1` string: type `?` for each character you cannot read**, and
+run `ms repair` on it:
+
+```sh
+ms repair --ms1 -
+```
+
+It waits for the string: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). It fills in up to **8** of them. The string must have its full length,
+and every character that you did type must be right: `ms repair` mends up
+to 8 marked characters or up to 4 wrong ones, not both. It takes
+capitals too, and also one share of a K-of-N set (a string that starts
+`ms12` to `ms19`) and a hashlock preimage plate (`ms10hash…`). The result
+is a candidate, exit 20: before you use it, compare it with the plate and
+the wallet it gives with one you know. If it refuses (exit 2), one of the
+characters you typed is probably wrong. Leave a `?` for each one you are
+not sure of, up to 8 in all, or use one of the ways below.
+
+**Any card, for up to 4 unreadable characters in one string:** two other
+ways work; any other wrong character in that string counts toward the 4.
+Put the card in `card.txt` as you read it: its one `ms1` string, or every
+string of an `mk1` or `md1` card, one per line (not only the damaged one).
+For an `ms1` card that file is worth the seed: make it as [A file or a
+variable that holds a secret](#secret-files) shows, and delete it after.
 
 - **Leave each unreadable character out** and let `mnemonic repair`
   search for the gaps. Give `--max-indel` the number you left out (1
@@ -234,12 +253,11 @@ line (not only the damaged one).
   could not, so confirm it before use. Bit 16 in either code means the
   plate is damaged: re-engrave it.
 
-Neither way works yet for one share of a K-of-N `ms1` set (a string
-that starts `ms12` to `ms19`): `ms repair` and `mnemonic repair` both
-refuse a share, exit 2. If you hold K other shares that read cleanly,
-recover the secret from them with `ms combine`.
+For one share of a K-of-N `ms1` set only the second way works, not the
+`--max-indel` search. If you hold K other shares that read cleanly, you do
+not need the damaged one: recover the secret from them with `ms combine`.
 
-Either way, compare the result with the plate before you rely on it.
+Whichever way, compare the result with the plate before you rely on it.
 
 ## Hand-decodability of ms1 via the bundled codex32 paper-computer
 
@@ -331,8 +349,9 @@ uses BIP-93 unchanged. The practical recipe today is:
 ## Operational fallbacks
 
 When stamping errors exceed what the repair tools can fix (4 wrong
-or unreadable characters in one string; see *Unreadable characters:
-what to type* above), the fall-backs are:
+or unreadable characters in one string, or 8 unreadable ones in an
+`ms1` string if every other character is right; see *Unreadable
+characters: what to type* above), the fall-backs are:
 
 - **Single-sig:** re-derive the lost card from the seed phrase
   plus the wallet template — `mk1` and `md1` are public material

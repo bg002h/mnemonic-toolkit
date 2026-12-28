@@ -52,6 +52,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 phrase, an `ms1` card or a passphrase typed on the command line (exit 8),
 because other processes can read a command line.
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 Output: three card strings (`ms1…`, `mk1…`, `md1…`) plus a summary of the
 bundle on stderr; add `--group-size 5` for the chunked form (five-character
 groups) that is easier to stamp. Each card has its own BCH error-correcting
@@ -71,9 +76,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
+When you are done, type `unset MS1` (in fish, `set -e MS1`).
 
 The phrase comes on stdin and the `ms1` card from the `MS1` environment
-variable (`@env:MS1`). `result: ok` with exit status 0 → safe to stamp. Exit
+variable (`@env:MS1`). For your own phrase, leave out the `printf` line and the
+`|` here too. `result: ok` with exit status 0 → safe to stamp. Exit
 status 16 means a damaged card was repaired to reach `result: ok`: run
 `mnemonic repair` on it, which names each wrong character, and re-stamp it.
 A `*_decode: fail` line names a card that could not be read: run `mnemonic
@@ -93,8 +100,11 @@ the three plates:
 - **Blue** (`mk1`) — bank safe-deposit box.
 - **Green** (`md1`) — off-site (trusted person, attorney, vault).
 
-The split-recovery property: an attacker who recovers only one plate cannot
-derive the wallet alone.
+The plates are not worth the same to a thief. **ms1 alone is the money:** it is
+the seed, and whoever reads it can spend everything in a single-sig wallet.
+Only a BIP-39 passphrase, which is on no card, stands between that plate and
+the coins. mk1 and md1, alone or together, cannot spend; they show the wallet's
+addresses and balance.
 
 ## Recover
 

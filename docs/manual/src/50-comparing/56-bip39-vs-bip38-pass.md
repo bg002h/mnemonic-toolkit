@@ -25,7 +25,7 @@ passphrase is refused and no key is shown.
 ## The toolkit v0.8 BREAKING change
 
 In toolkit v0.7, `mnemonic convert --passphrase` covered both
-purposes. On a `(phrase, ms1)` edge it fed BIP-39 PBKDF2; on a
+purposes. On a `(phrase, xpub)` edge it fed BIP-39 PBKDF2; on a
 `(wif, bip38)` edge it fed BIP-38 Scrypt. On a *composite* edge
 like `(phrase, bip38)` (encrypt the BIP-39-derived WIF with BIP-38
 Scrypt), the same flag was reused for both KDFs — operationally
@@ -75,10 +75,10 @@ falls back to `--passphrase` if the dedicated flag is absent.
 
 | Edge | `--passphrase` | `--bip38-passphrase` |
 |---|---|---|
-| `(phrase, ms1)` | BIP-39 | unused |
+| `(phrase, ms1)` | unused, with a warning: an ms1 card never holds the passphrase, so keep it separately | unused |
 | `(wif, bip38)` direct | falls through to BIP-38 if `--bip38-passphrase` unset | BIP-38 |
 | `(phrase, bip38)` composite | BIP-39 | BIP-38 (independent; **REFUSED if unset**; `--bip38-passphrase ""` for an explicit empty passphrase) |
-| `(entropy, bip38)` composite | unused (no BIP-39 step) | BIP-38 (**REFUSED if unset**; `--bip38-passphrase ""` for an explicit empty passphrase) |
+| `(entropy, bip38)` composite | BIP-39 (the entropy becomes a phrase) | BIP-38 (**REFUSED if unset**; `--bip38-passphrase ""` for an explicit empty passphrase) |
 | `(seedqr, bip38)` composite | BIP-39 (seedqr decodes to a phrase) | BIP-38 (**REFUSED if unset**; `--bip38-passphrase ""` for an explicit empty passphrase) |
 
 ## NULL-byte passphrase edge case

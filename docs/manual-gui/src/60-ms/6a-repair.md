@@ -3,7 +3,9 @@
 \index{ms repair}BCH error-correct a single `ms1` string (ms-cli
 v0.4.0+). Wraps `ms_codec::decode_with_correction` and renders a
 single-chunk repair report. The string is corrected within the
-`BCH(93,80,8)` `t=4` capacity (up to four substitution errors).
+`BCH(93,80,8)` `t=4` capacity (up to four substitution errors), or
+up to eight characters that you mark with `?`, if every other character
+is right.
 `ms repair` is the per-codec sibling of the toolkit's
 `mnemonic repair`; the two surfaces share the same `RepairJson`
 envelope byte-exact.
@@ -67,7 +69,7 @@ with [`ms gen-man --out`](#ms-gen-man), which takes a directory.
 | `0` | input already valid; no correction applied; echoed unchanged. Also a clean distributed share of a K-of-N set, which stderr names (``repair: this is share '<i>' of a <k>-of-N set, not a single card; recover the secret with `ms combine` and <k> shares``) |
 | `20` | `16 + 4`: **`VERIFY-ME` Candidate** — at least one substitution corrected; stdout = repair report + corrected string; stderr carries a `repair: correction UNVERIFIED …` advisory. A corrected distributed share is also `20`; it is printed, written to `--out`, and `--json` adds `"share": {"threshold", "index"}` (the GUI keys on that field). `ms repair` has no `--max-indel` flag, so a plain `16` is unreachable from this binary. |
 | `22` | `16 + 4 + 2`: the corrected string is neither a valid card nor a distributed share (for example the secret share at index `s`); it is printed, and `--out` is not written. Under `--json` the envelope adds `"not_a_card": {"kind": …, "message": …}` after `verdict` (still `"candidate"`) |
-| `2` | unrepairable (> 4 substitution errors, or a structural `ms1` error before correction could run), a clean string that is neither a card nor a share, or empty input (`error: the input is empty (stdin)`) |
+| `2` | unrepairable (> 4 substitution errors, > 8 `?`, a `?` beside a wrong character, or a structural `ms1` error before correction could run), a clean string that is neither a card nor a share, or empty input (`error: the input is empty (stdin)`) |
 | `8` | refused: the `ms1` on argv, or `--out` naming stdout |
 | `32` | a file or stream could not be read or written |
 | `64` | the command line is wrong; nothing ran |
@@ -134,5 +136,5 @@ to avoid scrollback exposure.
 | Trigger | Refusal |
 |---|---|
 | `--ms1` omitted | clap refusal: required argument not provided |
-| More than 4 substitution errors | exit 2 (BCH-uncorrectable) |
+| More than 4 wrong characters, more than 8 marked `?`, or a `?` beside a wrong character | exit 2 (BCH-uncorrectable) |
 | Structural `ms1` error before correction | exit 2 |

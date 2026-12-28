@@ -109,6 +109,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
       --slot @0.phrase=-
 ```
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 The bundle synthesizer re-derives the xpub from the supplied phrase at
 the envelope's `m/84'/0'/0'` origin path and asserts equality against
 the blob's xpub. Mismatch returns exit 1 (`ImportWalletSeedMismatch`) —

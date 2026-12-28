@@ -65,6 +65,11 @@ The phrase arrives on stdin (`--slot @0.phrase=-`): `mnemonic` refuses a
 phrase typed on the command line (exit 8), where other processes could
 read it. See [Secret material on argv is REFUSED](#argv-refusal).
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 Three additions vs. [Your first bundle](#your-first-bundle):
 
 - **`--self-check`** — the toolkit re-parses its own emitted bundle and
@@ -101,6 +106,18 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --md1 md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt \
   --md1 md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
 ```
+
+For your own bundle, keep the phrase and the ms1 card out of the command: what
+is in it stays in your shell's history. First type
+
+```sh
+IFS= read -rs MS1; export MS1
+```
+
+(in fish, `read -s -x --delimiter \n MS1`), then the ms1 card, and press Enter:
+nothing is shown. Then run the command above without the `printf` line, the
+`|` and `MS1=…`. It asks for the phrase: type it, press Enter, then Ctrl-D.
+Then type `unset MS1` (in fish, `set -e MS1`).
 
 The `result: ok` final line with exit status 0 is the green light to begin
 stamping.

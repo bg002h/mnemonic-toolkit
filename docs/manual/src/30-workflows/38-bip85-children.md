@@ -89,6 +89,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --index 0
 ```
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 Output: a fresh 12-word BIP-39 phrase, deterministically derived
 from the master. Increment `--index` to derive sibling phrases.
 
@@ -105,7 +110,8 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 It prints `xprv:` and the key. Give the key, without the `xprv:` before it, to
-the second command:
+the second command. For your own key, leave out the `printf` line and the `|`
+here too, and type or paste the key when the command asks for it:
 
 ```sh
 printf '%s' 'xprv9s21ZrQH143K3GJpoapnV8SFfukcVBSfeCficPSGfubmSFDxo1kuHnLisriDvSnRRuL2Qrg5ggqHKNVpxR86QEC8w35uxmGoggxtQTPvfUu' \

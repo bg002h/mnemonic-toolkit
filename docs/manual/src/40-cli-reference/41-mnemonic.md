@@ -2441,6 +2441,12 @@ printf '%s' "$seed" |
     --expect-fingerprint 73c5da0a
 ```
 
+For your own seed, leave out the `seed=` lines and `printf '%s' "$seed" |`: the
+command asks for the phrase, and it stays out of your shell's history. Type it,
+press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). In the example with a
+passphrase, type `IFS= read -rs RSEED; export RSEED` in place of the line
+`export RSEED="$seed"`, then the phrase. Type `unset RSEED` when you are done.
+
 Stdout:
 
 ```{.text include="41-restore-bip84.out"}
@@ -3271,6 +3277,10 @@ abandon abandon abandon abandon abandon abandon abandon" |
   mnemonic final-word --from phrase=- --language english
 ```
 
+For your own words, leave out the `echo` line and the `|`: the command then asks
+for them. Type them, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+Words in the command itself stay in your shell's history.
+
 Stdout: 8 sorted candidate words, one per line — including `art` (the
 canonical zero-entropy 24-word vector). For N=12 partial input
 (`abandon × 11`), the output is 128 lines including `about` (the
@@ -3369,6 +3379,10 @@ abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic seed-xor split --from phrase=- --shares 3 --deterministic-from-master
 ```
+
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
 
 Stdout: 3 lines, each a 24-word BIP-39 phrase. Reverse via:
 
@@ -3557,6 +3571,10 @@ abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic slip39 split --from phrase=- --group-threshold 1 --group 2,2
 ```
+
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
 
 Stdout: 2 shares, each a 33-word SLIP-39 mnemonic (33 words for the
 32-byte master entropy at default `iter_exp=0`). Reverse with both:
@@ -4016,6 +4034,10 @@ abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic ms-shares split --from phrase=- --threshold 2 --shares 3
 ```
 
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
+
 Stdout: 3 `ms1`-format codex32 shares, one per line, each carrying the
 threshold digit `2`, a shared random identifier, and a distinct non-`s`
 index. Reverse with any 2:
@@ -4155,6 +4177,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   | qrencode -8 -o compact-seedqr.png   # -8 = byte mode
 ```
 
+For your own phrase, leave out the `printf` line and the `|` before `mnemonic`:
+the command then asks for the phrase. Type it, press Enter, then Ctrl-D (on
+Windows, Ctrl-Z then Enter). A phrase in the command itself stays in your
+shell's history.
+
 Decode a scanned CompactSeedQR (hex of the scanned bytes):
 
 ```sh
@@ -4212,6 +4239,11 @@ Pipe to a QR generator:
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic seedqr encode --from phrase=- | tr -d '\n' | qrencode -o out.png
 ```
+
+For your own phrase, leave out the `printf` line and the `|` before `mnemonic`:
+the command then asks for the phrase. Type it, press Enter, then Ctrl-D (on
+Windows, Ctrl-Z then Enter). A phrase in the command itself stays in your
+shell's history.
 
 ### Worked example — 24-word vector
 
@@ -5855,6 +5887,10 @@ PHRASE="abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 printf '%s' "$PHRASE" | mnemonic xpub-search path-of-xpub --phrase-stdin --target-xpub "$ZPUB"
 ```
 
+For your own phrase, leave out the `PHRASE=` line and `printf '%s' "$PHRASE" |`:
+the command waits for the phrase. Type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter).
+
 Stdout (text form):
 
 ```text
@@ -6236,6 +6272,10 @@ printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
     --passphrase @env:PASS \
     --target-xpub "$ZPUB"
 ```
+
+For your own phrase, leave out the `PHRASE=` line and `printf '%s' "$PHRASE" |`:
+the command waits for the phrase. Type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter).
 
 Stdout (text form, match):
 

@@ -51,6 +51,11 @@ mnemonic bundle \
   --slot @0.xpub=<xpub from Step 1>
 ```
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 The output is an mk1 + md1 pair (no ms1, since no seed was passed).
 
 For multisig watch-only, repeat `--slot @N.xpub=…` once per cosigner

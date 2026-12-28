@@ -32,6 +32,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
       --network mainnet
 ```
 
+For your own phrase, leave out the `printf` line and the `|`. The command
+then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
+history.
+
 Output:
 
 ```{.text include="qs-41-watch-only-xpub.out" lines="1-"}

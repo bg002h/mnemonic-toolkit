@@ -25,6 +25,7 @@
     "psbt",
     "rescanblockchain",
     "rpcport",
+    "RSEED",
     "rpcwallet",
     "sendall",
     "unspents",
