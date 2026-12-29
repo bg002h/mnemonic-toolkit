@@ -1049,6 +1049,13 @@ pub enum Enumeration {
         /// The slot count (== the exact pool size).
         n: usize,
     },
+    /// The EXACT-pool space of an order-independent wallet under an
+    /// order-independent target: the pool order alone, since every other
+    /// placement is the same wallet. Cardinality 1.
+    Identity {
+        /// The slot count (== the exact pool size).
+        n: usize,
+    },
     /// The own-anchored over-supply space (SPEC §3): `k_own` own candidates,
     /// `j = N − M` own slots, `m` exact cosigners, `N = j + m` slots.
     /// Cardinality `s_own(k_own, j, m, sorted)`; `unrank` is
@@ -1084,7 +1091,7 @@ impl Enumeration {
     /// evaluator's expected assignment length).
     pub fn n(&self) -> usize {
         match *self {
-            Enumeration::FullPermutation { n } => n,
+            Enumeration::FullPermutation { n } | Enumeration::Identity { n } => n,
             Enumeration::OwnAnchored { j, m, .. } => j + m,
             Enumeration::OptIn { n, .. } => n,
         }
@@ -1099,6 +1106,7 @@ impl Enumeration {
     pub fn cardinality(&self) -> Option<u128> {
         match *self {
             Enumeration::FullPermutation { n } => factorial(n),
+            Enumeration::Identity { .. } => Some(1),
             Enumeration::OwnAnchored {
                 k_own,
                 j,
@@ -1122,6 +1130,7 @@ impl Enumeration {
     fn unrank(&self, rank: u128) -> Vec<usize> {
         match *self {
             Enumeration::FullPermutation { n } => unrank_permutation(rank, n),
+            Enumeration::Identity { n } => (0..n).collect(),
             Enumeration::OwnAnchored {
                 k_own,
                 j,

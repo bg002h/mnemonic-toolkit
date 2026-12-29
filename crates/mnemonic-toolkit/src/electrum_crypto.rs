@@ -418,6 +418,11 @@ pub fn ecies_decrypt_storage(
     Ok(out)
 }
 
+/// The base64 of a wallet file without its line breaks.
+pub fn without_whitespace(text: &str) -> String {
+    text.split_whitespace().collect()
+}
+
 /// Magic-byte discriminator for an Electrum storage-encrypted wallet file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElectrumStorageMagic {
@@ -435,12 +440,14 @@ pub enum ElectrumStorageMagic {
 /// `{...}` contains `{`, which is not in the base64 alphabet, so the decode
 /// fails — no false-positive against the JSON / text-prefix sniff paths.
 ///
-/// Trims ASCII whitespace (files commonly carry a trailing newline) and uses
-/// the same `base64::STANDARD` engine as [`ecies_decrypt_message`], so a
-/// positive detection guarantees the same trimmed input feeds the decrypt.
+/// Leaves out whitespace (a file commonly has a newline at its end, and a mail
+/// program breaks the line) and uses the same `base64::STANDARD` engine as
+/// [`ecies_decrypt_message`], so a positive detection guarantees the same input
+/// feeds the decrypt.
 pub fn detect_storage_magic(blob: &[u8]) -> Option<ElectrumStorageMagic> {
-    let trimmed = std::str::from_utf8(blob).ok()?.trim();
-    let raw = BASE64.decode(trimmed).ok()?;
+    let raw = BASE64
+        .decode(without_whitespace(std::str::from_utf8(blob).ok()?))
+        .ok()?;
     if raw.len() < 85 {
         return None;
     }

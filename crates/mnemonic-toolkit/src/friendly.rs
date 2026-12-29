@@ -25,7 +25,9 @@ pub fn friendly_bip39(e: &bip39::Error) -> String {
             idx + 1,
         ),
         bip39::Error::InvalidChecksum => {
-            "BIP-39 checksum failure (last word does not match the entropy)".to_string()
+            "BIP-39 checksum failure: one or more words are wrong or out of order. Any word may \
+             be the wrong one: do not replace the last word to make the phrase fit"
+                .to_string()
         }
         bip39::Error::AmbiguousLanguages(_) => {
             "BIP-39 phrase parses under multiple wordlists; specify --language explicitly"
@@ -244,7 +246,7 @@ pub fn friendly_mk_codec(e: &mk_codec::Error) -> String {
             format!("mk1 wrong HRP: got {:?}, expected \"mk\"", s)
         }
         E::InvalidHrp(_) => {
-            "mk1 wrong HRP: expected \"mk\"; the value does not start with \"mk1\" (input withheld)"
+            "mk1 wrong HRP: expected \"mk\"; the value is not one mk1 string (input withheld)"
                 .to_string()
         }
         E::MixedCase => "mk1 mixed case in input string".to_string(),

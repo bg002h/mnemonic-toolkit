@@ -455,9 +455,12 @@ pub fn run() -> ExitCode {
             // A refusal before any read: the warnings' endings are "not taken".
             argv_shape::flush_warnings(false, true);
             // Emit error per SPEC §6.5 + §5.5.
-            let line = e.to_string();
+            let line = argv_shape::without_typed_private_keys(&e.to_string());
             let _ = writeln!(io::stderr(), "{}", line);
             if let Some(note) = crate::repair::md1_version_note(&line) {
+                let _ = writeln!(io::stderr(), "note: {note}");
+            }
+            if let Some(note) = crate::repair::damaged_card_note(&line) {
                 let _ = writeln!(io::stderr(), "note: {note}");
             }
             if matches!(e, error::ToolkitError::UnknownHrp { .. }) {

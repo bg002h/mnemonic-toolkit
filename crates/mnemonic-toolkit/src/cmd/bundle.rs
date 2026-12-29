@@ -207,7 +207,8 @@ pub struct BundleArgs {
     pub accept_coin_type_mismatch: bool,
 
     /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
-    /// 84, 86 or 87 and the purpose, coin type, account or (for 48) script type
+    /// 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028
+    /// the seat), (for 48) script type or (for 352) the step after the account
     /// has no hardening mark (`h` or `'`); under 45 only the purpose counts.
     /// Without this flag such a path is refused (exit 2): a shell takes a `'`
     /// away when the path is not in quotes.
@@ -1027,7 +1028,13 @@ pub(crate) fn resolve_slots(
                     default_path
                 }
             };
-            check_prefix(idx, input_variant, template_script(template), &path)?;
+            check_prefix(
+                idx,
+                input_variant,
+                template_script(template),
+                &path,
+                crate::key_claims::PREFIX_REMEDY,
+            )?;
             // v0.8.2 SPEC §5.1 — parse the optional `@N.master_xpub=` subkey
             // into a depth-0 Xpub. Only emitted by `--format coldcard`
             // singlesig (other formats silently ignore the slot per the
@@ -1402,6 +1409,7 @@ fn emit_unified<W: Write, E: Write>(
             md1: bundle.md1.clone(),
             multisig: multisig_info,
             privacy_preserving: args.privacy_preserving,
+            passphrase_used: holds_a_seed(resolved).then(|| passphrase_used(args, resolved)),
         };
         serde_json::to_writer(&mut *stdout, &json)
             .map_err(|e| ToolkitError::Io(std::io::Error::from(e)))?;
@@ -1509,10 +1517,55 @@ fn emit_unified<W: Write, E: Write>(
         crate::secret_advisory::OutputClass::WatchOnly
     };
     crate::secret_advisory::emit_output_class_advisory(cls, stderr);
+    emit_passphrase_and_language_notes(args, resolved, stderr);
     emit_no_fingerprint_warning(args, resolved, stderr);
     emit_one_key_taproot_note(args, bundle, stderr);
     emit_typed_once_note(args, bundle, resolved, stderr);
     Ok(())
+}
+
+fn holds_a_seed(resolved: &[ResolvedSlot]) -> bool {
+    resolved.iter().any(|s| s.entropy.is_some())
+}
+
+/// Only a seed takes a passphrase: beside keys alone it was not used.
+fn passphrase_used(args: &BundleArgs, resolved: &[ResolvedSlot]) -> bool {
+    args.passphrase.as_ref().is_some_and(|p| !p.is_empty()) && holds_a_seed(resolved)
+}
+
+/// Say that a passphrase was used where no engraving card says it, and that the
+/// passphrase or the language of a run with keys alone was not.
+fn emit_passphrase_and_language_notes<E: Write>(
+    args: &BundleArgs,
+    resolved: &[ResolvedSlot],
+    stderr: &mut E,
+) {
+    if passphrase_used(args, resolved) {
+        if args.json || args.no_engraving_card {
+            let _ = writeln!(
+                stderr,
+                "note: a passphrase was used. It is on none of the cards: record it separately."
+            );
+        }
+        return;
+    }
+    if holds_a_seed(resolved) {
+        return;
+    }
+    if args.passphrase.as_ref().is_some_and(|p| !p.is_empty()) {
+        let _ = writeln!(
+            stderr,
+            "note: the passphrase was not used: this run has keys and no seed. If the seed of one \
+             of these keys has a passphrase, the wallet still needs it: record it separately."
+        );
+    }
+    if args.language.is_some() {
+        let _ = writeln!(
+            stderr,
+            "note: --language was not used: this run has keys and no seed, so the cards do not \
+             depend on it."
+        );
+    }
 }
 
 /// Steel cannot be corrected: say which keys are engraved without the fingerprint of their
@@ -2150,10 +2203,12 @@ fn build_unified_card(
         template_or_descriptor: TemplateOrDescriptor::Template(template_str),
         threshold: card_threshold,
         n,
-        language: args.language.map(|l| l.human_name()),
-        // Only a seed takes a passphrase: beside keys alone it was not used.
-        passphrase_used: args.passphrase.as_ref().is_some_and(|p| !p.is_empty())
-            && resolved.iter().any(|s| s.entropy.is_some()),
+        // Only a seed has a language: beside keys alone it was not used.
+        language: args
+            .language
+            .filter(|_| holds_a_seed(resolved))
+            .map(|l| l.human_name()),
+        passphrase_used: passphrase_used(args, resolved),
         privacy_preserving: args.privacy_preserving,
         per_slot,
         md1_chunk_set_id,
@@ -2579,7 +2634,12 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                     )));
                 }
             }
-            let fp = slot_fp.or(anno_fp).unwrap_or_default();
+            let master =
+                crate::master_fingerprint::of_master_slot(idx, slot_inputs, slot_fp, anno_fp)?;
+            let fp = slot_fp
+                .or(anno_fp.filter(|f| *f != Fingerprint::default()))
+                .or(master)
+                .unwrap_or_default();
             let path = match slot_inputs
                 .iter()
                 .find(|s| s.subkey == crate::slot_input::SlotSubkey::Path)
@@ -2609,6 +2669,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
                 input_variant,
                 descriptor_script(&descriptor_str),
                 &path,
+                crate::key_claims::PREFIX_REMEDY,
             )?;
             (xpub, fp, path, None, None)
         } else if subkeys.contains(&crate::slot_input::SlotSubkey::Entropy) {

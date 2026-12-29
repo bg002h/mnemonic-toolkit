@@ -197,7 +197,7 @@ pub(crate) fn existing_regular(path: &Path) -> bool {
 /// 5. any other path (the empty one included) is single-quoted, each `'` written `'\''`.
 pub(crate) fn shell_word(path: &Path, flag: &str) -> String {
     let lossy = path.to_string_lossy();
-    if mt_cli::argv::dense_value(&lossy) {
+    if crate::argv_shape::not_to_be_shown(&lossy) {
         return crate::argv_shape::shown(flag, &lossy);
     }
     let placeholder = || format!("the {flag} file");
@@ -235,7 +235,7 @@ pub(crate) fn replace_notice<W: Write>(
         return;
     }
     let lossy = path.to_string_lossy();
-    let name = if position.is_some() && mt_cli::argv::dense_value(&lossy) {
+    let name = if position.is_some() && crate::argv_shape::not_to_be_shown(&lossy) {
         crate::argv_shape::shown_at(flag, &lossy, position)
     } else {
         shell_word(path, flag)

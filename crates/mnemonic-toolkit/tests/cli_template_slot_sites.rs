@@ -238,3 +238,109 @@ fn a_nested_sortedmulti_refusal_names_no_form_that_refuses_too() {
     assert_eq!(said(&refusal), said(&policy));
     assert!(refusal.contains("every seed"), "{refusal}");
 }
+
+/// Two orders are too few to measure how many threads a search should have, however many
+/// addresses are asked for: nothing is recorded for later searches.
+#[test]
+fn a_search_of_two_orders_records_no_thread_count() {
+    let wallet = format!("wsh(multi(2,{}/<0;1>/*,{}/<0;1>/*))", key(OTHER), key(OWN));
+    let (md1, _, _) = template(&wallet);
+    let home = tempfile::tempdir().unwrap();
+    let address = receive(&wallet)[1].clone();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .env("HOME", home.path())
+        .env("SEED", OWN)
+        .args([
+            "restore",
+            "--network",
+            "signet",
+            "--from",
+            "phrase=@env:SEED",
+        ])
+        .args(md1.iter().flat_map(|c| ["--md1", c.as_str()]))
+        .args(["--cosigner", key(OTHER).split_once(']').unwrap().1])
+        .args(["--search-address", &address, "--search-addr-max", "6000"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    assert!(!stderr.contains("measuring search threads"), "{stderr}");
+    assert!(!home.path().join(".mnemonic").exists(), "{stderr}");
+}
+
+/// Two orders of a sorted wallet with `/<0;1>/*` beside `/<0;2>/*` have every
+/// receive address in common and differ in the change. A receive address does not
+/// say which it is, with a subset flag either; a change address does.
+#[test]
+fn an_address_that_two_orders_share_does_not_choose_between_them() {
+    let wallet = format!(
+        "wsh(sortedmulti(2,{}/<0;1>/*,{}/<0;2>/*))",
+        key(OTHER),
+        key(OWN)
+    );
+    let (md1, _, _) = template(&wallet);
+    let secp = Secp256k1::new();
+    let change = Descriptor::<DescriptorPublicKey>::from_str(&wallet)
+        .unwrap()
+        .into_single_descriptors()
+        .unwrap()
+        .remove(1)
+        .derive_at_index(0)
+        .unwrap()
+        .derived_descriptor(&secp)
+        .address(bitcoin::Network::Signet)
+        .unwrap()
+        .to_string();
+    let bare = |k: String| k.split_once(']').unwrap().1.to_string();
+    let base = ["--cosigner".to_string(), bare(key(OTHER))];
+    for flags in [
+        &[][..],
+        &["--own-account-max", "2"],
+        &["--search-cosigner-subset"],
+    ] {
+        let with = |more: &[&str]| -> Vec<String> {
+            let more = flags.iter().chain(more).map(|s| s.to_string());
+            base.iter().cloned().chain(more).collect()
+        };
+        let address = receive(&wallet)[0].clone();
+        let (code, _, stderr) = restore(&md1, &with(&["--search-address", &address]));
+        assert_eq!(code, 2, "{flags:?}: {stderr}");
+        assert!(
+            stderr.contains(
+                "have this address and may differ in their other addresses, so the wallet is not \
+                 uniquely determined. Search with an address of the other chain (for a change \
+                 address add --search-chain change)"
+            ),
+            "{flags:?}: {stderr}"
+        );
+        let (code, shown, stderr) = restore(
+            &md1,
+            &with(&["--search-address", &change, "--search-chain", "change"]),
+        );
+        assert_eq!((code, shown), (0, receive(&wallet)), "{flags:?}: {stderr}");
+    }
+}
+
+/// Every order of a sorted wallet's keys is the same wallet, so an address search
+/// tries one of them and not all: with 12 keys that was half an hour.
+#[test]
+fn an_address_search_of_twelve_sorted_keys_tries_one_order() {
+    let mut keys = vec![key(OWN)];
+    keys.extend((1..12u8).map(|n| key(&Mnemonic::from_entropy(&[n; 16]).unwrap().to_string())));
+    let seats: Vec<String> = keys.iter().map(|k| format!("{k}/<0;1>/*")).collect();
+    let wallet = format!("wsh(sortedmulti(2,{}))", seats.join(","));
+    let (md1, _, _) = template(&wallet);
+    let mut extra: Vec<String> = keys[1..]
+        .iter()
+        .rev()
+        .flat_map(|k| {
+            let bare = k.split_once(']').unwrap().1;
+            ["--cosigner".to_string(), bare.to_string()]
+        })
+        .collect();
+    extra.extend(["--search-address".into(), receive(&wallet)[0].clone()]);
+    let (code, shown, stderr) = restore(&md1, &extra);
+    assert_eq!((code, shown), (0, receive(&wallet)), "{stderr}");
+    assert!(!stderr.contains("estimated"), "{stderr}");
+}

@@ -222,6 +222,8 @@ impl WalletFormatParser for SpecterParser {
                 ))
             })?;
 
+        super::pipeline::note_missing_checksum("specter", "Specter", &[&descriptor_str], stderr)?;
+
         // Specter's file states the receive chain alone and Specter adds the
         // change chain itself; what follows works on both.
         let both_chains = with_change_chain(descriptor_body_no_csum);

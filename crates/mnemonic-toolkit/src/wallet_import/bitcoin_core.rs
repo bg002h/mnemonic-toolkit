@@ -255,6 +255,12 @@ pub(crate) fn parse_entries(
             .map_err(ToolkitError::Io)?;
         }
 
+        let texts: Vec<&str> = descriptors
+            .iter()
+            .filter_map(|d| d.get("desc").and_then(|d| d.as_str()))
+            .collect();
+        super::pipeline::note_missing_checksum("bitcoin-core", "Bitcoin Core", &texts, stderr)?;
+
         // Parse-time pre-pass (SPEC_bitcoin_core_receive_change_pair_merge.md
         // §4): recombine a same-key receive/change split pair into one
         // `<a;b>/*` multipath entry BEFORE the per-entry parse loop. Must run

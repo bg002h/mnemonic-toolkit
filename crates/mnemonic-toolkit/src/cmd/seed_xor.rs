@@ -289,6 +289,11 @@ fn run_split<R: Read, W: Write, E: Write>(
             "warning: Seed XOR shares on stdout — each of the N={} lines is independently a complete BIP-39 phrase; ALL N shares are required to reconstruct the master; distribute them to N separate locations; do not paste this output into a single untrusted tool. Substitution of a wrong-but-valid-BIP-39 share is undetectable by Seed XOR — verify the recovered wallet's derived address before trusting it.",
             share_phrases.len(),
         );
+        let _ = writeln!(
+            stderr,
+            "note: mark each share with its number and the count (\"1 of {}\"), and keep the wallet's master fingerprint or first address beside them. If a share is missing, the others still combine to a valid phrase, but of another wallet, and no program can notice it.",
+            share_phrases.len(),
+        );
         let _ = writeln!(stderr, "{}", crate::cmd::ms_shares::PASSPHRASE_NOTE);
     }
 
@@ -445,7 +450,7 @@ fn run_combine<R: Read, W: Write, E: Write>(
     );
     let _ = writeln!(
         stderr,
-        "warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet",
+        "warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share is missing, or was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet",
     );
     let _ = writeln!(stderr, "{}", crate::cmd::ms_shares::PASSPHRASE_NOTE);
 

@@ -248,6 +248,7 @@ mod cli_restore_taproot;
 mod cli_restore_template_card_path;
 mod cli_restore_template_review_points;
 mod cli_scheme_flag_alias;
+mod cli_second_pass_0118;
 mod cli_secret_echo_and_stdin;
 mod cli_secret_in_argv_warning;
 mod cli_seed_source_forms;

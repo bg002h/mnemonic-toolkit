@@ -79,7 +79,8 @@ use crate::wallet_import::{
 };
 use clap::{ArgGroup, Args};
 use mnemonic_toolkit::electrum_crypto::{
-    detect_storage_magic, ecies_decrypt_storage, EciesDecryptError, ElectrumStorageMagic,
+    detect_storage_magic, ecies_decrypt_storage, without_whitespace, EciesDecryptError,
+    ElectrumStorageMagic,
 };
 use serde_json::json;
 use std::fs;
@@ -692,11 +693,11 @@ fn run_inner<R: Read, W: Write, E: Write>(
                 )
                 })?;
             let _pin_pw = mnemonic_toolkit::mlock::pin_pages_for(password.as_bytes());
-            // Detection already confirmed the trimmed UTF-8 base64 form.
-            let trimmed = std::str::from_utf8(&blob)
-                .expect("detect_storage_magic confirmed valid UTF-8")
-                .trim();
-            let plaintext = ecies_decrypt_storage(trimmed, password.as_bytes())
+            // Detection already confirmed the UTF-8 base64 form.
+            let base64 = without_whitespace(
+                std::str::from_utf8(&blob).expect("detect_storage_magic confirmed valid UTF-8"),
+            );
+            let plaintext = ecies_decrypt_storage(&base64, password.as_bytes())
                 .map_err(map_ecies_storage_error)?;
             writeln!(
                 stderr,
@@ -1648,13 +1649,11 @@ descriptor|electrum|jade|sparrow|specter>"
             crate::wallet_notes::Verb::Shows,
             stderr,
         );
+        crate::descriptor_builder::allow::emit_bundle_warnings(&p.descriptor, p.network, stderr);
         if let Ok(d) = md_codec::to_miniscript::to_miniscript_descriptor_multipath_with_network(
             &p.descriptor,
             p.network,
         ) {
-            if !crate::descriptor_builder::allow::warn_nobody_can_spend(&d, stderr) {
-                crate::descriptor_builder::allow::warn_internal_key_alone(&d, stderr);
-            }
             if crate::wallet_export::is_sh_miniscript(&d) {
                 writeln!(
                     stderr,
@@ -1999,6 +1998,7 @@ fn emit_json_envelope<W: Write, E: Write>(
             md1: bundle.md1,
             multisig,
             privacy_preserving: false,
+            passphrase_used: None,
         };
         let bundle_value = serde_json::to_value(&bundle_json).map_err(|e| {
             ToolkitError::Internal(format!("import-wallet --json bundle serialize: {e}"))

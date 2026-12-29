@@ -69,6 +69,8 @@ fn convert_refuses_a_known_purpose_without_its_mark() {
         ("xpub", "m/87/1/0", "m/87h/1h/0h"),
         ("xpub", "m/45/0/0", "m/45h/0/0"),
         ("xpub", "m/84", "m/84h"),
+        ("xpub", "m/352/1/0/0", "m/352h/1h/0h/0h"),
+        ("address", "m/270028/1/5/0/3", "m/270028h/1h/5h/0/3"),
         // A mark that got through stays as it is.
         ("xpub", "m/84/1h/0", "m/84h/1h/0h"),
     ] {
@@ -84,7 +86,11 @@ fn convert_takes_marked_and_custom_paths_as_before() {
         "m",
         "m/0/0",
         "m/1/84/0",
-        "m/270028/1/0",
+        "m/352h/1h/0h",
+        "m/352h/1h/0h/1h/0",
+        "m/270028h/1h/5h",
+        "m/270028h/1h/5h/0/3",
+        "m/270029/1/0",
     ] {
         let (code, _, err) = run(&convert("xpub", path));
         assert_eq!(code, 0, "{path}: {err}");
@@ -113,6 +119,18 @@ fn convert_refuses_a_mark_lost_later_in_the_path() {
             "m/48h/1h/0h/2",
             "m/48h/1h/0h/2h",
             "has 2 at step 4",
+        ),
+        (
+            "m/352'/1'/0'/1/0",
+            "m/352h/1h/0h/1/0",
+            "m/352h/1h/0h/1h/0",
+            "has 1 at step 4",
+        ),
+        (
+            "m/270028'/1'/5",
+            "m/270028h/1h/5",
+            "m/270028h/1h/5h",
+            "has 5 at step 3",
         ),
     ] {
         let args = convert("xpub", path);
@@ -147,6 +165,12 @@ fn bundle_refuses_a_descriptor_account_without_its_mark() {
     let mut args = vec!["bundle", "--network", "signet", "--no-engraving-card"];
     args.extend(["--descriptor", &d]);
     refused(&args, "m/84h/1h/0", "m/84h/1h/0h");
+    let key = xpub("m/270028h/1h/3");
+    let d = format!("wpkh([73c5da0a/270028h/1h/3]{key}/<0;1>/*)");
+    for verb in ["bundle", "export-wallet"] {
+        let args = [verb, "--network", "signet", "--descriptor", &d];
+        refused(&args, "m/270028h/1h/3", "m/270028h/1h/3h");
+    }
 }
 
 /// From an xpub the path meant cannot be derived, so the advice is another one.
