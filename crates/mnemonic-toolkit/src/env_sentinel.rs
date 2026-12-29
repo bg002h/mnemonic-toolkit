@@ -37,6 +37,13 @@
 
 use crate::error::{EnvVarMissingReason, ToolkitError};
 
+/// Does `value` name where a secret is instead of holding it: a variable
+/// (`@env:VAR`) or an open descriptor (`@fd:N`, `crate::fd_ref`)? Every place
+/// that treats the two alike asks this.
+pub(crate) fn is_private_ref(value: &str) -> bool {
+    value.starts_with("@env:") || crate::fd_ref::is_fd_ref(value)
+}
+
 /// SPEC_wallet_import_v0_26_0.md §3.2 — resolve a `@env:<VAR>` sentinel to the
 /// env-var's value, or pass through a literal string.
 ///
@@ -57,6 +64,9 @@ pub(crate) fn resolve_env_var_sentinel(
     value: &str,
     flag_name: &str,
 ) -> Result<String, ToolkitError> {
+    if crate::fd_ref::is_fd_ref(value) {
+        return crate::fd_ref::read(value, flag_name);
+    }
     if let Some(varname) = value.strip_prefix("@env:") {
         if !is_valid_posix_env_var_name(varname) {
             return Err(ToolkitError::EnvVarMissing {

@@ -123,6 +123,7 @@ mod cli_export_wallet_threshold;
 mod cli_export_wallet_universal_name_lift;
 mod cli_export_wallet_unsorted_multi_refusal;
 mod cli_f687_passphrase_channels;
+mod cli_fd_ref;
 mod cli_final_word_advisories;
 mod cli_final_word_happy_paths;
 mod cli_final_word_json;

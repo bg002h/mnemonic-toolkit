@@ -549,7 +549,7 @@ fn emit_secret_in_argv_advisories<E: Write>(args: &DeriveChildArgs, stderr: &mut
     use crate::secret_advisory::secret_in_argv_warning;
     // v0.26.0 §I1 fold: skip sentinel-bearing values; user opted into
     // the @env: leak-mitigation channel.
-    if args.from.value != "-" && !args.from.value.starts_with("@env:") {
+    if args.from.value != "-" && !crate::env_sentinel::is_private_ref(&args.from.value) {
         let node = args.from.node.as_str();
         let flag = format!("--from {node}=");
         let alt = format!("--from {node}=-");
@@ -569,9 +569,10 @@ fn needs_env_sentinel_resolution(args: &DeriveChildArgs) -> bool {
     let pp = args
         .passphrase
         .as_deref()
-        .map(|v| v.starts_with("@env:"))
+        .map(crate::env_sentinel::is_private_ref)
         .unwrap_or(false);
-    let from = args.from.node.is_secret_bearing() && args.from.value.starts_with("@env:");
+    let from =
+        args.from.node.is_secret_bearing() && crate::env_sentinel::is_private_ref(&args.from.value);
     pp || from
 }
 
@@ -582,7 +583,7 @@ fn resolve_env_sentinels(args: &DeriveChildArgs) -> Result<DeriveChildArgs, Tool
     let mut owned = args.clone();
     if let Some(pp) = owned.passphrase.as_ref() {
         // F-687: only `@env:` resolves here; `-` is stdin, read in `run`.
-        if pp.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(pp) {
             owned.passphrase = Some(crate::passphrase_input::resolve_env(pp)?);
         }
     }

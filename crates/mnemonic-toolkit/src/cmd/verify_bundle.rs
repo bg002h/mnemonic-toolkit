@@ -3104,7 +3104,10 @@ fn dup_xpub_path(slots: &[crate::synthesize::ResolvedSlot]) -> bool {
 fn emit_secret_in_argv_advisories<E: std::io::Write>(args: &VerifyBundleArgs, stderr: &mut E) {
     use crate::secret_advisory::secret_in_argv_warning;
     for s in &args.slot {
-        if s.subkey.is_secret_bearing() && !s.is_stdin_sentinel() && !s.value.starts_with("@env:") {
+        if s.subkey.is_secret_bearing()
+            && !s.is_stdin_sentinel()
+            && !crate::env_sentinel::is_private_ref(&s.value)
+        {
             let flag = format!("--slot @{}.{}=", s.index, s.subkey.as_str());
             let alt = format!("--slot @{}.{}=-", s.index, s.subkey.as_str());
             secret_in_argv_warning(stderr, &flag, &alt);
@@ -3131,13 +3134,16 @@ fn needs_env_sentinel_resolution(args: &VerifyBundleArgs) -> bool {
     let pp = args
         .passphrase
         .as_deref()
-        .map(|v| v.starts_with("@env:"))
+        .map(crate::env_sentinel::is_private_ref)
         .unwrap_or(false);
-    let ms1 = args.ms1.iter().any(|v| v.starts_with("@env:"));
+    let ms1 = args
+        .ms1
+        .iter()
+        .any(|v| crate::env_sentinel::is_private_ref(v));
     let slot = args
         .slot
         .iter()
-        .any(|s| s.subkey.is_secret_bearing() && s.value.starts_with("@env:"));
+        .any(|s| s.subkey.is_secret_bearing() && crate::env_sentinel::is_private_ref(&s.value));
     pp || ms1 || slot
 }
 
@@ -3151,7 +3157,7 @@ fn resolve_env_sentinels(args: &VerifyBundleArgs) -> Result<VerifyBundleArgs, To
     let mut owned = args.clone();
     if let Some(pp) = owned.passphrase.as_ref() {
         // F-687: only `@env:` resolves here; `-` is stdin (substituted later).
-        if pp.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(pp) {
             owned.passphrase = Some(crate::passphrase_input::resolve_env(pp)?);
         }
     }

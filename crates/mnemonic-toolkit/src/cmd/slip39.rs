@@ -229,7 +229,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // bh-tk-I5 (R-1, R-3): stdin and the argv advisory are judged on
             // the value as written, before resolution.
             let from_dash = a.from.value == "-";
-            let from_inline = !from_dash && !a.from.value.starts_with("@env:");
+            let from_inline = !from_dash && !crate::env_sentinel::is_private_ref(&a.from.value);
             let owned_a;
             let a = if needs_split_env_sentinel_resolution(a) {
                 owned_a = resolve_split_env_sentinels(a)?;
@@ -243,7 +243,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // SPEC §2.6 row 1d: per-share inline advisory, judged on the value
             // AS TYPED (`-` and `@env:VAR` are private channels).
             for sh in &a.share {
-                if sh != "-" && !sh.starts_with("@env:") {
+                if sh != "-" && !crate::env_sentinel::is_private_ref(sh) {
                     secret_in_argv_warning(stderr, "--share", "--share -");
                 }
             }
@@ -268,7 +268,7 @@ fn needs_split_env_sentinel_resolution(args: &Slip39SplitArgs) -> bool {
     // through `passphrase_input`, which needs the value as written.
     // `--from` carries `phrase=` or `entropy=` (both secret-bearing per
     // row 17). Resolve sentinel in the value side.
-    args.from.value.starts_with("@env:")
+    crate::env_sentinel::is_private_ref(&args.from.value)
 }
 
 fn resolve_split_env_sentinels(args: &Slip39SplitArgs) -> Result<Slip39SplitArgs, ToolkitError> {
@@ -282,7 +282,9 @@ fn resolve_split_env_sentinels(args: &Slip39SplitArgs) -> Result<Slip39SplitArgs
 
 fn needs_combine_env_sentinel_resolution(args: &Slip39CombineArgs) -> bool {
     // F-687: `--passphrase` is resolved in `run_combine` (see split).
-    args.share.iter().any(|v| v.starts_with("@env:"))
+    args.share
+        .iter()
+        .any(|v| crate::env_sentinel::is_private_ref(v))
 }
 
 fn resolve_combine_env_sentinels(

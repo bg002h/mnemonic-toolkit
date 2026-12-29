@@ -134,7 +134,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     // `--ms1 @env:VAR` is a private channel here as on `repair`
     // (design/SPEC_repair_move.md §2.1; architect-secmn-stops-tk-1206 R2).
     let env_ms1: Vec<String> = match &args.ms1 {
-        Some(v) if v.starts_with("@env:") => {
+        Some(v) if crate::env_sentinel::is_private_ref(v) => {
             vec![crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?]
         }
         _ => Vec::new(),

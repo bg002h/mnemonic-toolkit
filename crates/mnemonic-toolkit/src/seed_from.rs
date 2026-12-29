@@ -66,7 +66,7 @@ pub(crate) fn read_flag<E: Write>(
     instead: &str,
     stderr: &mut E,
 ) -> Result<Zeroizing<String>, ToolkitError> {
-    if !value.starts_with("@env:") {
+    if !crate::env_sentinel::is_private_ref(value) {
         crate::secret_advisory::secret_in_argv_warning(stderr, flag, instead);
     }
     crate::env_sentinel::resolve_env_var_sentinel(value, flag).map(Zeroizing::new)

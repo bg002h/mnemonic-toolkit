@@ -113,9 +113,9 @@ pub fn run<R: Read, W: Write, E: Write>(
             // bh-tk-I5 (R-1, R-3): stdin and the argv advisory are judged on
             // the value as written, before resolution.
             let from_dash = a.from.value == "-";
-            let from_inline = !from_dash && !a.from.value.starts_with("@env:");
+            let from_inline = !from_dash && !crate::env_sentinel::is_private_ref(&a.from.value);
             let owned_a;
-            let a = if a.from.value.starts_with("@env:") {
+            let a = if crate::env_sentinel::is_private_ref(&a.from.value) {
                 owned_a = resolve_split_env_sentinels(a)?;
                 &owned_a
             } else {
@@ -127,7 +127,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             // Argv-leakage advisory per-occurrence for inline share values,
             // judged on the value AS TYPED (`-` and `@env:VAR` are private).
             for sh in &a.share {
-                if sh.value != "-" && !sh.value.starts_with("@env:") {
+                if sh.value != "-" && !crate::env_sentinel::is_private_ref(&sh.value) {
                     // An `ms1=` share is named by the flag as typed, so the
                     // value-shape warning that already covers it (Q5, §3.2
                     // item 4) suppresses this line.
@@ -144,7 +144,11 @@ pub fn run<R: Read, W: Write, E: Write>(
             // bh-tk-I5 (R-1, R-2): stdin shares are those written as `-`.
             let share_dash: Vec<bool> = a.share.iter().map(|s| s.value == "-").collect();
             let owned_a;
-            let a = if a.share.iter().any(|s| s.value.starts_with("@env:")) {
+            let a = if a
+                .share
+                .iter()
+                .any(|s| crate::env_sentinel::is_private_ref(&s.value))
+            {
                 owned_a = resolve_combine_env_sentinels(a)?;
                 &owned_a
             } else {

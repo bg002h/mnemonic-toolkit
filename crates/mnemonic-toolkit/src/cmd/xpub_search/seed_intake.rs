@@ -89,7 +89,7 @@ where
         // advisory and downstream normalize_phrase. Skip the advisory entirely
         // when the user routed through the env-var channel (the literal seed
         // is not in argv — only the sentinel string is).
-        if p.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(p) {
             let resolved = crate::env_sentinel::resolve_env_var_sentinel(p, "--phrase")?;
             Source::Phrase(Zeroizing::new(normalize_phrase(&resolved)))
         } else {

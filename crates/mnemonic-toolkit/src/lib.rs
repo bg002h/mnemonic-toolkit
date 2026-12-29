@@ -206,6 +206,7 @@ pub mod error;
 #[cfg(not(fuzzing))]
 mod error;
 pub mod exit_code;
+mod fd_ref;
 #[cfg(fuzzing)]
 pub mod format;
 #[cfg(not(fuzzing))]

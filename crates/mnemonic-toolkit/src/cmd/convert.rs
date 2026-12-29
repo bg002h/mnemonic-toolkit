@@ -2494,7 +2494,7 @@ fn emit_secret_in_argv_advisories<E: Write>(args: &ConvertArgs, stderr: &mut E) 
         }
         // v0.26.0 §I1 fold: skip sentinel-bearing values; user opted into
         // the @env: leak-mitigation channel.
-        if f.value.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(&f.value) {
             continue;
         }
         let node = f.node.as_str();
@@ -2522,17 +2522,17 @@ fn needs_env_sentinel_resolution(args: &ConvertArgs) -> bool {
     let pp = args
         .passphrase
         .as_deref()
-        .map(|v| v.starts_with("@env:"))
+        .map(crate::env_sentinel::is_private_ref)
         .unwrap_or(false);
     let bip38_pp = args
         .bip38_passphrase
         .as_deref()
-        .map(|v| v.starts_with("@env:"))
+        .map(crate::env_sentinel::is_private_ref)
         .unwrap_or(false);
     let from = args
         .from
         .iter()
-        .any(|f| f.node.is_argv_secret_bearing() && f.value.starts_with("@env:"));
+        .any(|f| f.node.is_argv_secret_bearing() && crate::env_sentinel::is_private_ref(&f.value));
     pp || bip38_pp || from
 }
 
@@ -2544,14 +2544,14 @@ fn resolve_env_sentinels(args: &ConvertArgs) -> Result<ConvertArgs, ToolkitError
     let mut owned = args.clone();
     if let Some(pp) = owned.passphrase.as_ref() {
         // F-687: `-` is stdin, resolved in `run`, never an env lookup.
-        if pp.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(pp) {
             owned.passphrase = Some(crate::passphrase_input::resolve_env(pp)?);
         }
     }
     if let Some(bp) = owned.bip38_passphrase.as_ref() {
         // F-687b: the shared rule (one newline stripped, empty warned); `-`
         // is stdin, read in `run`.
-        if bp.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(bp) {
             owned.bip38_passphrase = Some(crate::passphrase_input::resolve_env_for(
                 &crate::passphrase_input::BIP38_PASSPHRASE,
                 bp,
