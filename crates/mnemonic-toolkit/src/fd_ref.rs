@@ -171,4 +171,13 @@ mod tests {
         let again = read(&value, "--from").unwrap_err().to_string();
         assert!(again.contains("is named twice"), "{again}");
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_descriptor_that_was_opened_later_is_not_taken() {
+        use std::os::fd::IntoRawFd;
+        let n = std::fs::File::open("/dev/null").unwrap().into_raw_fd();
+        let e = read(&format!("@fd:{n}"), "--from").unwrap_err().to_string();
+        assert!(e.contains("was not open when mnemonic started"), "{e}");
+    }
 }

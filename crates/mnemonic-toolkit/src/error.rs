@@ -1016,7 +1016,7 @@ impl ToolkitError {
                 FdValueReason::NotANumber => format!(
                     "{flag}: after @fd: comes the number of an open descriptor, 3 or higher \
                      (what was given is not shown). A secret that itself begins with @fd: can \
-                     only be given on stdin"
+                     be given on stdin or in a variable (@env:VAR)"
                 ),
                 FdValueReason::NotOnThisSystem => format!(
                     "{flag}: @fd:{fd} works on Linux, macOS and other Unix systems only; use stdin \

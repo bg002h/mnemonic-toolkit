@@ -108,6 +108,7 @@ mnemonic bundle --network mainnet --scheme bip84 \
 
 - `N` is a plain number, 3 or higher. The descriptor must be open when
   `mnemonic` starts, and it must be a pipe, a socket or a file, not a terminal.
+  It must be a blocking one, or be written and closed before `mnemonic` starts.
 - Each secret needs a descriptor of its own (`@fd:3`, `@fd:4`).
 - One trailing newline (`\n` or `\r\n`) is removed, then the text is used like
   the value of a variable. It must be UTF-8, 1 MiB at most.
@@ -123,7 +124,7 @@ mnemonic bundle --network mainnet --scheme bip84 \
 | no plain number of 3 or higher after `@fd:`: it is taken for a secret typed on the command line | 8, with `--allow-argv-secret` 64 |
 
 A command that `mnemonic` prints for another run names the same descriptors.
-Give them again.
+Give them again. `xpub-search address-of-seed` names stdin or a variable instead.
 
 #### A file or a variable that holds a secret {#secret-files}
 
@@ -6666,7 +6667,7 @@ decide from your own records (or rerun with one of them as a second
 `--target-address`).
 
 The printed command is built from references, never from a secret: a seed
-given as `-` or `@env:VAR` is repeated that way; one typed inline becomes `-`
+given as `-` or `@env:VAR` is repeated that way; one typed inline or given as `@fd:N` becomes `-`
 (if nothing else reads stdin) or `@env:MNEMONIC_SEED_<i>`, and an inline
 passphrase `@env:MNEMONIC_PASSPHRASE`. A match at a path step of 2^29 or more
 (md1 cannot record it), or at the master `m` itself (`--add-path m`; a card
