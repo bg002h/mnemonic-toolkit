@@ -135,5 +135,13 @@ out=$(PATH="$T/stub:$PATH" MNEMONIC_INSTALL_PLATFORM=linux-x86_64-gnu sh "$INSTA
 if has "man pages installed to"; then ok "--only mk: man-page hint kept"
 else bad "--only mk lost the man-page hint: $out"; fi
 
+GUI_V=$(version_of "$(sed -n 's/.*echo "mnemonic-gui|[^|]*|\([^|]*\)|.*/\1/p' "$REAL_SH")")
+NEWER="note: this installer names mnemonic-gui $GUI_V. If https://github.com/bg002h/mnemonic-gui/releases has a newer one, use the newer one"
+if ! has "names mnemonic-gui"; then ok "--only mk: no word of the GUI's version"
+else bad "--only mk speaks of the GUI: $out"; fi
+run --dry-run --only mnemonic-gui
+if [ "$rc" -eq 0 ] && has "$NEWER"; then ok "the GUI's version is named, with the page of newer ones"
+else bad "GUI version note (rc=$rc): $out"; fi
+
 if [ "$fail" -eq 0 ]; then echo "[install-mtme.test] OK"
 else echo "[install-mtme.test] FAILED" >&2; exit 1; fi
