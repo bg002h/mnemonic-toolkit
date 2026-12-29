@@ -26,6 +26,8 @@
     "rescanblockchain",
     "rpcport",
     "rpcwallet",
+    "gettxout",
+    "psbtbumpfee",
     "sendall",
     "unspents",
     "vout",

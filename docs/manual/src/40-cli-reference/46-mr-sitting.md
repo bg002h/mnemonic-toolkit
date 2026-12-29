@@ -113,6 +113,16 @@ the original backup before using a brought seed.
 
 > how are this seed's random bits drawn? 1 dice, hand-checkable (selected): more rolls, and each word can be checked by hand from its rolls; 2 dice, hashed: fewer rolls, mixed by SHA-256, so no word can be checked by hand; 3 coin flips; 4 Entropia pills. Press Enter for 1, or type 2, 3 or 4:
 
+**ST-D-18:** (before each prompt for a root's, a seed's or the plates password's draws, and in `mr-sitting root`; the
+full-screen dice screen shows "Make new rolls: never use rolls you used before, for any seed." in its place)
+
+> use new rolls, flips or pills for every root, seed and password: never any that you used before
+
+**ST-D-19:** (the draws typed repeat 30 rolls, 64 flips or 8 pills in a row, or all of a shorter draw, that this sitting
+already used for another root, another seed or the plates password; the prompt comes again)
+
+> \<n\> of these \<flips, rolls or pills\> in a row were already used for \<root n, seed L or the plates password\>: whoever finds one of the two could work out the other. Make new \<flips, rolls or pills\>
+
 **ST-D-01:** (line mode adds " Then an empty line:")
 
 > dice, hand-checkable: roll one die at a time and type each roll (1 to 6) as it lands, until it says stop. 1 gives 00, 2 gives 01, 3 gives 10, 4 gives 11, 5 gives 0, 6 gives 1; \<N\> bits are needed, about \<142 or 151\> rolls. A die that favours a number passes that bias straight into the bits.
@@ -586,6 +596,12 @@ The full-screen form adds "CompactSeedQR, if present: use hex scanner output, or
 
 ### What it refuses
 
+**ST-V-04:** (the plate reads, but its keys are not the ones this plan's sitting made; exit 1. This is the form for a seed
+grown from a root; for another seed step (3) reads "if it still fails, this plate does not restore seed \<L\>, and no other
+plate rebuilds it; keep this plate: it reads as a whole seed, which can be another card's", and a root's and the phone wallet seed's forms end with the same words on the plate)
+
+> this plate has letter \<L\>; key \<L\> (\<person\>, \<role\>) does not match it: a wrong passphrase, or another set's seed \<L\>. Next: (1) type the plate again from the steel; (2) check the passphrase; (3) if it still fails, keep this plate: it reads as a whole seed, which can be another card's. The creator regrows seed \<L\> from root \<n\>'s plate with mr-sitting child (with seed \<L\>'s own passphrase, if it has one), and engraves and checks a fresh plate for it. A forgotten passphrase cannot be rebuilt: the seat is lost and needs a new card
+
 **ST-V-10:** (the hand-back does not cover its plan; `<reason>` says how; exit 1)
 
 > mr-sitting: incomplete or inconsistent hand-back: \<reason\>
@@ -619,7 +635,7 @@ mr-sitting root --network <net> --letters <L,…|none> --from coins|dice|pills|d
 
 ### What it asks
 
-**ST-R-01:** (`--from dice-hand` only; apart from the memory questions below, its other prompts are `mr root`'s)
+**ST-R-01:** (`--from dice-hand` only; apart from the memory questions below, its other prompts are `mr root`'s, and ST-D-18 stands before the draws)
 
 > type your dice rolls (1 to 6) as they land, on as many lines as you like, then an empty line to end: 1 gives 00, 2 gives 01, 3 gives 10, 4 gives 11, 5 gives 0, 6 gives 1; 237 bits are needed, about 142 rolls
 
