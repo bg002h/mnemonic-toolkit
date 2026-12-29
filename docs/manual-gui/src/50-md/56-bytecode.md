@@ -32,13 +32,14 @@ repeating.
 ## Worked example
 
 1. **md** tab; pick **Bytecode (raw payload bits)**.
-2. Paste the canonical first md1 into `strings`.
+2. Paste all three canonical md1 strings into `strings`, one per row. One
+   string of a card that has several is refused (exit 2,
+   `chunk set incomplete`).
 3. **Run**.
 
-The output panel renders the raw decoded bytes (hex) plus the
-per-field bit decomposition (template tag, placeholder count,
-multipath shape). Use this for
-cross-implementation byte-level diffing.
+The output panel shows `payload-bits`, `payload-bytes` and the payload
+in `hex`, for comparing two implementations byte by byte. For the fields
+in words use [`md inspect`](#md-inspect).
 
 ## Refusals
 

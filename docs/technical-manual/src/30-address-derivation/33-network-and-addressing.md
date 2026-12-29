@@ -27,7 +27,7 @@ A concrete example: the BIP-84 `wpkh(@0/<0;1>/*)` descriptor with the abandon-mn
 - `bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu` under `Network::Bitcoin` (`address_derivation.rs::bip84_wpkh_receive_address_zero`),
 - `tb1q...` (matching the same witness program with the `tb1` HRP) under `Network::Testnet` (`address_derivation.rs::bip84_wpkh_testnet_address`).
 
-The witness program — the SHA-256 hash of the compressed pubkey at `m/84'/0'/0'/0/0` — is byte-identical across the two; only the bech32 HRP differs. Per-network signing, fee economics, and PSBT flow are entirely the caller's concern; md-codec exposes the address surface, nothing more.
+The witness program (the HASH160 of the compressed pubkey at `m/84'/0'/0'/0/0`: RIPEMD-160 of its SHA-256, 20 bytes) is byte-identical across the two; only the bech32 HRP differs. Per-network signing, fee economics, and PSBT flow are entirely the caller's concern; md-codec exposes the address surface, nothing more.
 
 The legacy P2PKH and P2SH cases are similar but use prefix bytes rather than HRPs: `0x00` (mainnet) / `0x6F` (testnet) for P2PKH; `0x05` / `0xC4` for P2SH. These bytes are part of the base58check\index{base58check} envelope, not the script.
 

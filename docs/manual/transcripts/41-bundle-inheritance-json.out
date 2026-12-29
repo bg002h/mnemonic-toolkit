@@ -62,5 +62,6 @@
             }
         ]
     },
-    "privacy_preserving": false
+    "privacy_preserving": false,
+    "passphrase_used": false
 }

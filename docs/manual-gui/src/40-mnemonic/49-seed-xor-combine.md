@@ -165,4 +165,4 @@ phrase.
 | Trigger | Stderr advisory |
 |---|---|
 | Inline `--share phrase=<value>` | `warning: secret material on argv (--share phrase=) — pipe via --share phrase=- to avoid /proc/$PID/cmdline exposure` (one per inline share) |
-| Stdout is a TTY AND reconstruction succeeded | byte-exact per `cmd/seed_xor.rs:317-321`: `warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet` |
+| Stdout is a TTY AND reconstruction succeeded | byte-exact per `cmd/seed_xor.rs:317-321`: `warning: combined phrase is secret material — Seed XOR has no authentication tag; verify the recovered wallet's expected derived address before trusting; if a share is missing, or was substituted with a wrong-but-valid one, the result will validate but derive the wrong wallet` |

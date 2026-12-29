@@ -78,7 +78,7 @@ Network parameter changes flip the output HRP without touching the underlying sc
 
 (BIP-341 §"Constructing and spending Taproot outputs"; pinned in `to_miniscript.rs::NUMS_H_POINT_X_ONLY_HEX` as `NUMS_H_POINT_X_ONLY_HEX`). `build_nums_internal_key` (`to_miniscript.rs::build_nums_internal_key`) constructs a `DescriptorPublicKey::Single { origin: None, key: SinglePubKey::XOnly(H) }` — no origin, no path, no wildcard.
 
-The in-memory `Body::Tr` struct keeps the `key_index: u8` Rust field populated even when `is_nums = true`, but the kiw-bit `key_index` wire field is **suppressed on the wire** when `is_nums = 1`: the v0.30 layout is `Tag::Tr(6) | is_nums(1) | key_index(kiw, present iff !is_nums) | has_tree(1) | [tree if has_tree]` (`design/SPEC_v0_30_wire_format.md §7.2`; see §II.1 §"NUMS encoding for tr()" for the bit-level form). The mandatory `tree` arm carries the script-path leaves.
+The in-memory `Body::Tr` struct keeps the `key_index: u8` Rust field populated even when `is_nums = true`, but the kiw-bit `key_index` wire field is **suppressed on the wire** when `is_nums = 1`: the layout is `Tag::Tr(6) | is_nums(1) | kind(1, present iff is_nums) | key_index(kiw, present iff !is_nums) | has_tree(1) | [tree if has_tree]` (`design/SPEC_v0_30_wire_format.md §7.2`; see §II.1 §"NUMS encoding for tr()" for the bit-level form). The mandatory `tree` arm carries the script-path leaves.
 
 | Shape | Template | Test |
 |---|---|---|

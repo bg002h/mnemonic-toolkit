@@ -106,6 +106,7 @@ The synthesis core (`synthesize_unified`) takes a `Vec<ResolvedSlot>` (one entry
 | `md1` | `Vec<String>` | The chunked md1 card strings |
 | `multisig` | `Option<MultisigInfo>` | Multisig metadata block (template, threshold, cosigner_count, path_family, cosigners) — `None` for single-sig |
 | `privacy_preserving` | `bool` | Whether `--privacy-preserving` was requested |
+| `passphrase_used` | `Option<bool>` | whether a BIP-39 passphrase went into the keys; no card holds it. Left out when the run had no seed, because then nobody can know it |
 
 \index{MkField}The `MkField` enum at `format.rs::MkField` is serialized with `#[serde(untagged)]`: the JSON output is a bare array (single-sig: `["mk1...", "mk1..."]`) or array-of-arrays (multisig: `[["mk1...", "..."], ["mk1...", "..."], ...]` with one outer entry per cosigner). The discriminator lives in the sibling `multisig` field — `None` → flat, `Some` → nested. Consumers MUST branch on `multisig` before deserializing `mk1`.
 

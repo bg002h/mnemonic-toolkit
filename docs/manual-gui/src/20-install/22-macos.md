@@ -101,22 +101,27 @@ Verify with `mnemonic-gui --version`.
 ## Window-occlusion (OS-snapshot defense)
 
 The GUI sets `NSWindowSharingType::NSWindowSharingNone` on its
-main window at startup (`mnemonic-gui/src/platform.rs:64`). This
-opts the window out of:
+main window at startup (`mnemonic-gui/src/platform.rs:64`).
+
+**Do not rely on it.** It is a best effort. Reports from macOS 15.4 and
+later say that programs using Apple's newer capture interface
+(`ScreenCaptureKit`), which the current screenshot and recording tools do,
+capture such a window all the same. Close every recording, screen-sharing
+and remote-support program before a secret is on the screen.
+
+On older versions of macOS it opts the window out of:
 
 - Screen-recording via `CGWindowListCreateImage` / `CGDisplayStream`
   (used by QuickTime Player and most third-party recorders).
 - The OS-rendered window thumbnail in Mission Control / Dock /
   Cmd-Tab application switcher.
 - AirPlay receivers that honour the per-window sharing-type opt-out
-  (most do via the modern `ScreenCaptureKit` path; legacy
-  whole-display mirroring may still capture the framebuffer because
-  `setSharingType` only affects per-window capture APIs).
+  (mirroring of the whole display may still show the window).
 - The system screenshot tools (`Cmd-Shift-3`, `Cmd-Shift-4`, the
   Screenshot.app utility) — they capture a blank window where
   `mnemonic-gui` would be.
 
-This is automatic; you do not need to configure anything. The GUI
+It is set automatically. The GUI
 logs `"OS-snapshot occlusion (macOS): NSWindowSharingType::NSWindowSharingNone applied"`
 at startup when the defense activates successfully. Use `--debug`
 to see the log line.

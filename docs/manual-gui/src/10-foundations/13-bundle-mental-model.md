@@ -5,7 +5,7 @@ phrase, a **bundle** of three engravable cards:
 
 - **`ms1`**\index{ms1} — the seed-secret card. Carries the BIP-39
   entropy (12 or 24 words rendered as a bech32-style string).
-- **`mk1`**\index{mk1} — the master-key card. Carries the BIP-32
+- **`mk1`**\index{mk1} — the key card. Carries the BIP-32
   *origin* (master fingerprint + derivation path) and the resulting
   account-level extended public key (`xpub`).
 - **`md1`**\index{md1} — the descriptor card. Carries the wallet's
@@ -15,19 +15,16 @@ phrase, a **bundle** of three engravable cards:
 These three cards together describe one wallet completely, **unless
 you used a passphrase: no card holds it, and without it the cards
 open another, empty wallet. Record it separately.** The
-GUI's `mnemonic bundle` subcommand emits all three at once, with
-cross-card binding metadata so a partial bundle can be detected as
-a bundle-loss event rather than a silent key drift.
+GUI's `mnemonic bundle` subcommand emits all three at once. The key
+card (`mk1`) names the wallet it belongs to.
 
 ```mermaid
 flowchart LR
   seed["BIP-39 phrase"] --> toolkit["mnemonic bundle"]
   toolkit --> ms1["ms1 card<br/>(seed-secret)"]
-  toolkit --> mk1["mk1 card<br/>(master-key + origin)"]
+  toolkit --> mk1["mk1 card<br/>(account key + origin)"]
   toolkit --> md1["md1 card<br/>(descriptor / wallet policy)"]
-  ms1 -.cross-binding.-> mk1
-  mk1 -.cross-binding.-> md1
-  md1 -.cross-binding.-> ms1
+  mk1 -. names the wallet .-> md1
 ```
 
 ## Why three cards, not one
@@ -90,14 +87,20 @@ to memorise their spelling.
 
 ## Cross-card binding
 
-Each card carries a short reference to the other two — a
-**cross-binding**\index{cross-binding} field (the CLI manual calls
-it the wallet tie of a key card; see its
-`30-workflows` chapters). This means a *partial bundle*
-(say, `ms1` and `md1` without `mk1`) can be detected as such by any
-of the verify subcommands (`mnemonic verify-bundle`, `md verify`). The GUI does not introduce a new binding mechanism;
-it relies on the toolkit's emission paths to produce a valid bundle
-and on `verify-bundle` to detect drift.
+Only the key card names a wallet: each `mk1` carries a
+**cross-binding**\index{cross-binding} field, four bytes made from all the
+keys and scripts of the wallet (the CLI manual calls it the wallet tie; see
+its `30-workflows` chapters).
+
+- The **`md1`** names no other card. A keyed `md1` holds the wallet's keys,
+  so `mnemonic verify-bundle` can compare them with the key cards.
+- The **`ms1`** names nothing. It is the seed, and it fits every wallet of
+  that seed: every account, every script type, with a passphrase or without.
+  An `ms1` never shows which wallet it was made for, or that the wallet has a
+  passphrase. Write that down beside it.
+
+To check a set, run `mnemonic verify-bundle` with all the cards, the
+template, and the passphrase if there is one.
 
 A key card made with `--untied` names no wallet: no program can tell
 from such a card which wallet it belongs to.

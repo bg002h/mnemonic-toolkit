@@ -53,8 +53,8 @@ default) is current.
 
 ## BIP-388 wallet policy
 
-Bitcoin Core 24+, Sparrow, Specter, Coldcard, and most modern
-wallets accept BIP-388 wallet policies (Sparrow only for sorted multisig: it sorts the keys of an imported policy):
+Sparrow, Specter, Coldcard Edge (6.4.0X and later), and most modern
+wallets accept BIP-388 wallet policies (Sparrow only for sorted multisig: it sorts the keys of an imported policy). Bitcoin Core takes none: give it the descriptors of the section above.
 
 ```sh
 mnemonic export-wallet \

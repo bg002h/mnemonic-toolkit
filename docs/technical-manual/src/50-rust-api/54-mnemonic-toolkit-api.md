@@ -222,7 +222,8 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
     "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx"
   ],
   "multisig": null,
-  "privacy_preserving": false
+  "privacy_preserving": false,
+  "passphrase_used": false
 }
 ```
 
@@ -242,6 +243,7 @@ The `mnemonic bundle` and `mnemonic verify-bundle` subcommands emit a serde-seri
 | `md1` | `Vec<String>` | one or more chunked md1 strings |
 | `multisig` | `Option<MultisigInfo>` | `null` for single-sig |
 | `privacy_preserving` | `bool` | strips fingerprints when `true` |
+| `passphrase_used` | `Option<bool>` | whether a BIP-39 passphrase went into the keys; no card holds it. Left out when the run had no seed, because then nobody can know it |
 
 (Source: `format.rs::BundleJson`; `#[derive(Serialize)]`. Field order is part of the schema.)
 

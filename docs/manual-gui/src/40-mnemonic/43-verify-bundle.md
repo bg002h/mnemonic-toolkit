@@ -451,10 +451,10 @@ the upstream would reject.
 ## `--json` {#mnemonic-verify-bundle-json}
 
 Boolean. Emit verifier output as JSON instead of human-readable
-per-card pass/fail text. The JSON envelope mirrors the
-`bundle --json` schema with an added `verdict` field per card
-(`pass` / `fail` / `omitted`) and an overall `verdict` at top
-level.
+check rows. The JSON envelope has `result` (`ok`, `mismatch` or
+`partial`) and `checks`, one entry per check with its `name`,
+`passed` (`true`, `false`, or `null` for a check that did not run) and
+`status`.
 
 ## `--multisig-path-family` {#mnemonic-verify-bundle-multisig-path-family}
 
@@ -595,6 +595,7 @@ table for the byte-exact `mode_text::*` strings.
 
 The verifier surfaces the same argv-leakage advisories as bundle
 for inline secret-bearing slot input or inline `--passphrase`.
-Plus, for cards-mode verification, the verdict line itself is the
-operationally relevant signal — the `PASS` / `FAIL` words are
-greppable from CI scripts.
+In a script, go by the exit code: 0 is the only one that says that
+everything given was checked and agrees. The words are in lower case: `ok`
+and `fail` on the check rows, and `result: ok` or `result: mismatch` on the
+last line.

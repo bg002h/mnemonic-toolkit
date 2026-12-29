@@ -95,14 +95,16 @@ One or more `md1` strings to verify. Required, repeating.
 2. `--template`: paste the expected template (e.g.
    `wpkh(@0/<0;1>/*)` for the canonical BIP-84 bundle).
 3. Add one `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V`.
-4. Optionally add `--fingerprint` row: `@0=73c5da0a`.
+4. Add `--fingerprint` row `@0=73c5da0a` if the card holds fingerprints:
+   without it the comparison then says MISMATCH.
 5. Paste the canonical 3 md1 strings into the `strings`
    positional.
 6. Choose `mainnet` in `--network`.
 7. **Run**.
 
-The output panel reports per-string `pass`/`fail` with a final
-`verdict: pass` or `verdict: fail` line.
+The output panel shows `OK` (exit 0) if the cards are the ones that this
+template and these keys make. If they are not, it shows
+`md: MISMATCH:` and what differs, and the exit code is 1.
 
 ## Refusals
 

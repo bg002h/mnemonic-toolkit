@@ -25,7 +25,7 @@ Path field with a **Browse…** button (an open-file dialog). Read newline-separ
 
 ## `--iterations` {#me-seal-iterations}
 
-Number field. A whole number, at least 1 and at most 4294967295. PBKDF2 iterations. 300,000 = 30.9 s on device, from the measured 9,715 iters/sec (§7.1, measured 2026-08-07 on real RP2350). The CLI's default is `300000`.
+Number field. A whole number; `me` takes 100000 to 2000000 and refuses any other (exit 64). PBKDF2 iterations. 300,000 = 30.9 s on device, from the measured 9,715 iters/sec (§7.1, measured 2026-08-07 on real RP2350). The CLI's default is `300000`.
 
 ## `--out` {#me-seal-out}
 

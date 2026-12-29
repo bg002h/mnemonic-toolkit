@@ -13,7 +13,7 @@ This directory bundles the upstream codex32 hand-computation PDF for offline acc
 
 ## Why this is bundled here
 
-ms1 (HRP `ms`) is the m-format constellation's secret-material card and uses BIP-93 codex32 directly via `rust-codex32` (identical generator polynomial, identical target residue `MS32_CONST = 0x10ce0795c2fd1e62a`, identical alphabet). The codex32 paper-computer toolkit — Checksum Table, Worksheet, Addition wheel, dice de-biasing worksheet — therefore works for ms1 strings unmodified. Bundling the PDF here gives offline access without depending on `secretcodex32.com` staying online.
+ms1 (HRP `ms`) is the m-format constellation's secret-material card and uses BIP-93 codex32 directly via `rust-codex32` (identical generator polynomial, identical target residue `MS32_CONST = 0x10ce0795c2fd1e62a`, identical alphabet). The codex32 paper-computer toolkit — Checksum Table, Worksheet, Addition wheel, dice de-biasing worksheet — therefore works for ms1 strings, with two limits: the printed Checksum Worksheet has 48 columns and an ms1 has 50 to 77 characters, so draw a wider grid; and a string made with the dice worksheet is a BIP-32 master seed, not an ms1 (it lacks the first payload byte), so `ms` and `mnemonic` refuse it. Bundling the PDF here gives offline access without depending on `secretcodex32.com` staying online.
 
 The other m-format cards (mk1 with HRP `mk`; md1 with HRP `md`) use forked BCH plumbing (different target residues for cryptographic format-separation) and are public material (xpub + origin metadata; wallet policy template) where hand-decodability is not load-bearing. No per-format paper-computer is shipped for those cards.
 

@@ -49,13 +49,19 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 `--slot @0.phrase=-` reads the phrase from stdin. `mnemonic` refuses a seed
-phrase, an `ms1` card or a passphrase typed on the command line (exit 8),
-because other processes can read a command line.
+phrase or a passphrase typed on the command line (exit 8), because other
+processes can read a command line. It takes an `ms1` card typed there, with a
+warning; use `-` for that too.
 
 For your own phrase, leave out the `printf` line and the `|`. The command
 then asks for the phrase: type it, press Enter, then Ctrl-D (on Windows,
 Ctrl-Z then Enter). A phrase in the command itself stays in your shell's
-history.
+history. If your wallet has a BIP-39 passphrase, add
+`--passphrase @env:PASSPHRASE` with the passphrase in that variable: without it the
+cards are those of another wallet. Fill the variable first, so that the passphrase does not enter the history:
+`IFS= read -rs PASSPHRASE; export PASSPHRASE` (in fish,
+`read -s -x --delimiter \n PASSPHRASE`), then type it and press Enter: nothing is
+shown.
 
 Output: three card strings (`ms1…`, `mk1…`, `md1…`) plus a summary of the
 bundle on stderr; add `--group-size 5` for the chunked form (five-character
@@ -76,7 +82,7 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 ```
 
 Each `read` waits for one value: type it and press Enter. Nothing is shown or kept in your shell history. In fish, type `read -s -x --delimiter \n VAR` in place of each `IFS= read` line (same VAR).
-When you are done, type `unset MS1` (in fish, `set -e MS1`).
+When you are done, type `unset MS1` (in fish, `set -e MS1`). If you made the cards with a passphrase, add `--passphrase @env:PASSPHRASE` here too, or the result is `mismatch`; at the end type `unset PASSPHRASE` (in fish, `set -e PASSPHRASE`).
 
 The phrase comes on stdin and the `ms1` card from the `MS1` environment
 variable (`@env:MS1`). For your own phrase, leave out the `printf` line and the
@@ -122,6 +128,16 @@ The command asks for the ms1 string (`Enter seed input; finish with EOF on a new
 `--from ms1=-`), the xpub + origin from `mk1` (both strings in one quoted
 value). `md decode` takes the three `md1` strings positionally and
 returns the wallet policy.
+
+**If the wallet had a BIP-39 passphrase, you need that too.** No card holds it.
+The phrase without it, or with a wrong one, opens another wallet, which is empty,
+and a wallet program gives no error. The other two cards do show it:
+`mnemonic verify-bundle` with the phrase and all cards says `result: mismatch`
+while the passphrase is missing or wrong, and `result: ok` with the right one.
+Give it with `--passphrase @env:PASSPHRASE`, after
+`IFS= read -rs PASSPHRASE; export PASSPHRASE` (in fish,
+`read -s -x --delimiter \n PASSPHRASE`). If the wallet you open is empty, look for a
+passphrase before you conclude that the coins are gone.
 
 If you have installed `mk-cli` separately, `mk decode <mk1-line-1> <mk1-line-2>` is
 the minimal-surface alternative for the public-card recovery step.

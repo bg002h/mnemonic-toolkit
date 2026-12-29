@@ -124,7 +124,7 @@ mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vd
 mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 ```
 
-This mk1 is the *master-key card* derived from the canonical
+This mk1 is the key card of one account, derived from the canonical
 all-`abandon` BIP-39 test vector at the BIP-84 / m/84'/0'/0'
 account-zero path. It is **public** material — `mk1` strings
 encode an xpub plus a derivation origin and carry no spending

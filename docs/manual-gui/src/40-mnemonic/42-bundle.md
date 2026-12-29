@@ -454,9 +454,14 @@ field order is part of the schema, schema_version `"4"`):
   "mk1": ["mk1pppv6epqp..."],
   "md1": ["md1pean9ss...", "md1pean9ss..."],
   "multisig": null,
-  "privacy_preserving": false
+  "privacy_preserving": false,
+  "passphrase_used": false
 }
 ```
+
+`passphrase_used` says whether a BIP-39 passphrase went into the keys: no card
+holds it, so record it separately. The field is left out when no seed was given,
+because then the program cannot know it.
 
 `mode` is `"full"` when the bundle includes secret-bearing slot
 input (the master `ms1` is emitted) or `"watch-only"` when every
@@ -507,14 +512,14 @@ Run stays off until you choose a family.
 ### `bip48` {#mnemonic-bundle-multisig-path-family-bip48}
 
 The BIP-48 multisig path family
-(`m/48'/<coin>'/<account>'/<script-type>'/<address-type>'/...`).
+(`m/48'/<coin>'/<account>'/<script-type>'`).
 The legacy multisig path; matches the convention used by older
 hardware wallets and Sparrow's earlier multisig defaults.
 
 ### `bip87` {#mnemonic-bundle-multisig-path-family-bip87}
 
 The BIP-87 multisig path family
-(`m/87'/<coin>'/<account>'/...`). The CLI's own default; preferred
+(`m/87'/<coin>'/<account>'`). The CLI's own default; preferred
 for new multisig setups and matches modern hardware-wallet
 conventions. For an existing wallet, choose the family its keys were
 made with.
@@ -590,9 +595,10 @@ wallet of the same kind. The box is never saved.
 
 ## `--path-exact` {#mnemonic-bundle-path-exact}
 
-Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
-hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
-script type is refused (exit 2; under 45 only the purpose counts). Mostly a
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86, 87, 352 or
+270028 and has no hardening mark (`h` or `'`) on the purpose, coin type,
+account (for 270028 the seat), (for 48) script type or (for 352) the step
+after the account is refused (exit 2; under 45 only the purpose counts). Mostly a
 mark was lost when the path was copied, and the message prints the path
 that was probably meant. Tick the box only when you know that your wallet
 was made on the path exactly as written,
@@ -792,9 +798,6 @@ region after the run completes.
 | Descriptor mode: an `@N.path` slot that disagrees with the inline `[fp/path]@N` path, or an `@N.fingerprint` slot that disagrees with the inline fingerprint | refused with `error: slot @N path mismatch: …` (or the fingerprint form); nothing is written and the run **exits 2**: the input disagrees with itself (Brian's ruling of 2026-11-26; the path case was 1 before) |
 | Multisig `--scheme` without `--multisig-path-family` (command line only; the form keeps Run off until you choose a family) | `warning: --multisig-path-family was not given, so the toolkit chose BIP-87 (m/87'/<coin>'/<account>') for @N... and the cards record it. ...`, then the command with `--multisig-path-family bip87`; **exits 4** |
 
-Note that the GUI's command-line preview always uses the inline
-form (the GUI does not pipe argv via stdin by default); the
-argv-leakage advisories therefore fire on every secret-bearing
-GUI run. The cold-node operational mitigation in [§14 Defense
-2](#secret-handling) — only run the GUI on an airgapped machine
-— is the primary defense against this exposure.
+The first two rows are for the command line. The GUI passes each secret
+to the CLI through a private channel, never in the command itself
+([Secret channels](#secret-channels)), so they do not appear on a GUI run.

@@ -58,7 +58,7 @@ The toolkit-emergent set `{md1, mk1[0..N], ms1[0..N]}` plus the binding rules (e
 
 ## BundleJson
 
-The serde-derived top-level struct (`crates/mnemonic-toolkit/src/format.rs::BundleJson`) emitted on stdout by `mnemonic bundle`. Carries `schema_version`, `mode`, `network`, `template`/`descriptor`, `account`, origin path(s), master fingerprint, the three card-set fields (`ms1`, `mk1`, `md1`), `multisig` metadata, and `privacy_preserving`. Defined §V.4.5.1.
+The serde-derived top-level struct (`crates/mnemonic-toolkit/src/format.rs::BundleJson`) emitted on stdout by `mnemonic bundle`. Carries `schema_version`, `mode`, `network`, `template`/`descriptor`, `account`, origin path(s), master fingerprint, the three card-set fields (`ms1`, `mk1`, `md1`), `multisig` metadata, `privacy_preserving`, and `passphrase_used`. Defined §V.4.5.1.
 
 ## BundleMode
 
@@ -178,7 +178,7 @@ The dependency-pinning pattern used by `mnemonic-toolkit` at `crates/mnemonic-to
 
 ## is_nums
 
-1-bit flag on `Body::Tr` (md1 wire format, v0.30+). When `1`, signals the BIP-341 NUMS H-point as the implicit Taproot internal key (with `key_index` field suppressed entirely on the wire). When `0`, references the placeholder at `key_index` (width `kiw = ⌈log₂(n)⌉`). Defined §II.1.
+1-bit flag on `Body::Tr` (md1 wire format, v0.30+). When `1`, says that nobody holds the Taproot internal key (the `key_index` field is suppressed entirely on the wire); the `kind` bit that follows names it (`0` the BIP-341 NUMS H-point, `1` Liana's unspendable key). When `0`, references the placeholder at `key_index` (width `kiw = ⌈log₂(n)⌉`). Defined §II.1.
 
 ## Jade (wallet-export format)
 
@@ -250,7 +250,7 @@ A set with multiplicity — `{a, a, b}` differs from `{a, b}`. In the technical 
 
 ## NUMS
 
-Nothing-Up-My-Sleeve. The BIP-341 H-point with no known discrete log, used as the Taproot internal key when a wallet has no cooperative-spend path. In md1 v0.30+ the NUMS encoding is the `is_nums = 1` flag on `Body::Tr`. First defined §II.1.
+Nothing-Up-My-Sleeve. The BIP-341 H-point with no known discrete log, used as the Taproot internal key when a wallet has no cooperative-spend path. In md1 the NUMS encoding is the `is_nums = 1` flag on `Body::Tr` with `kind = 0`. First defined §II.1.
 
 ## non_exhaustive
 
@@ -270,7 +270,7 @@ ms1's `Payload` enum variant carrying BIP-39 entropy bytes. Accepted lengths `{1
 
 ## PBKDF2
 
-Password-Based Key Derivation Function 2 (HMAC-SHA512 in the BIP-39 application). Re-derives the 64-byte BIP-32 master seed from `(mnemonic + passphrase)` with 2048 iterations. The application-layer step ms1 chains into after decoding entropy. Defined §II.3.
+Password-Based Key Derivation Function 2 (HMAC-SHA512 in the BIP-39 application). Re-derives the 64-byte BIP-32 master seed with 2048 iterations: the password is the mnemonic alone, and the salt is the word `mnemonic` followed by the passphrase (nothing, if there is none). Both are in UTF-8, NFKD-normalised. The application-layer step ms1 chains into after decoding entropy. Defined §II.3.
 
 ## PathDecl
 

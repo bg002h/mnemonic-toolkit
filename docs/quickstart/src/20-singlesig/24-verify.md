@@ -41,9 +41,10 @@ Then type `unset MS1` (in fish, `set -e MS1`).
 
 The flag set:
 
-- **`--ms1 <STRING>`** — the single ms1 card. It is secret material, so
-  `mnemonic` refuses it as a literal on the command line; here it comes from
-  the `MS1` environment variable (`@env:MS1`), and `--ms1 -` reads it from stdin.
+- **`--ms1 <STRING>`** — the single ms1 card. It is secret material:
+  `mnemonic` takes one typed on the command line, but warns that it is now in
+  your shell history. Here it comes from the `MS1` environment variable
+  (`@env:MS1`), and `--ms1 -` reads it from stdin.
 - **`--mk1 <STRING>`** — repeat once per mk1 string. BIP-84 emits
   two, so `--mk1` appears twice.
 - **`--md1 <STRING>`** — repeat once per md1 string. BIP-84 emits

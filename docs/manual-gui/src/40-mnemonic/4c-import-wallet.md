@@ -10,7 +10,7 @@ semantic-only equivalence (see the CLI manual chapter on
 [foreign wallet formats](#foreign-wallet-formats) for the format
 taxonomy).
 
-v0.26.0 ships two source formats — `bsms` and `bitcoin-core`. Both
+Nine source formats are read (see `--format` below). They
 are watch-only by construction; the resulting bundle's cosigners
 carry no secret material unless the user re-attaches a seed via
 the `--ms1` / `--slot @N.phrase=` overlay flags. Bitcoin Core blobs

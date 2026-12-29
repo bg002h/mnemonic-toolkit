@@ -329,9 +329,8 @@ Same `--wallet-name` 20-codepoint cap as Coldcard.
 ### `sparrow` {#mnemonic-export-wallet-format-sparrow}
 
 Sparrow's wallet JSON. **`--threshold` is required for multisig
-templates** under this format (Bitcoin Core / BIP-388 / Coldcard
-/ Jade auto-default `K = N`; Sparrow refuses with a missing-info
-error per `docs/manual/src/40-cli-reference/41-mnemonic.md:172`).
+templates**, under this format and under every other one: without it the CLI
+refuses.
 The toolkit writes the threshold as `sortedmulti(K, ...)` in
 `defaultPolicy.miniscript.script`. For unsorted multisig, export the
 descriptor to a wallet that preserves key order. Sparrow sorts the keys

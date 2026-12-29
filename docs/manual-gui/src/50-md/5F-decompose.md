@@ -76,7 +76,8 @@ Two ready-to-run shell recipes: route 1, the **keyed** card (one `md1`
 carrying template and keys, via `md encode … --key …`); and route 2,
 the **split** set (a keyless policy card via `md encode … --out
 policy.md1`, plus one `mk1` card per key via
-`mk encode --keys keys.txt --from-md1-set policy.md1`).
+`mk encode --keys keys.txt --tie <8 hex digits>`; the command prints the
+tie of this wallet in that place).
 
 ## `--network` {#md-decompose-network}
 

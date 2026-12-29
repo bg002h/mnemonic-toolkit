@@ -65,7 +65,7 @@ Each format is versioned independently in its own repo. Wire-format breaks bump 
 
 Wire-format versions are visible:
 
-- md1 carries its wire-format version in a 4-bit header field (see §II.1.1). Current value: 4 (= v0.30). Decoders reject other values via `Error::WireVersionMismatch`.
+- md1 carries its wire-format version in the first 5 bits, which are the first character after `md1` (see §II.1). Current value: 1. Decoders reject other values via `Error::WireVersionMismatch`.
 - mk1 carries its wire-format version in the same position. Current value: see §II.2.
 - ms1 inherits BIP-93 codex32 versioning; its current encoding is the BIP-93 baseline.
 

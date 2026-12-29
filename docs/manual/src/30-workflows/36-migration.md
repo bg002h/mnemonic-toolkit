@@ -85,6 +85,18 @@ The command asks for the phrase (`Enter seed input; finish with EOF on a new lin
 The default `--account 0` matches most wallets. Hardware wallets
 sometimes use `--account 1` and up; check your device's documentation.
 
+If your wallet has a BIP-39 passphrase, add it here and in Step 3, or the
+cards are those of another wallet. First type
+
+```sh
+IFS= read -rs PASSPHRASE; export PASSPHRASE
+```
+
+(in fish, `read -s -x --delimiter \n PASSPHRASE`), then the passphrase, and
+press Enter: nothing is shown. Add `--passphrase @env:PASSPHRASE` to both
+commands, and type `unset PASSPHRASE` (in fish, `set -e PASSPHRASE`) at the
+end. No card holds the passphrase: back it up separately.
+
 ## Step 3 — verify the xpub agrees
 
 The most important migration check: does the toolkit's mk1 carry
@@ -106,7 +118,8 @@ The command asks for the phrase (`Enter seed input; finish with EOF on a new lin
 
 Compare it against your wallet's "Show xpub" dialog.
 
-If they agree, you've matched the wallet. If they don't, iterate on
+If they agree, you've matched the wallet. If they don't, check first
+whether the wallet has a passphrase, then iterate on
 template/account until they do — *do not stamp a bundle whose xpub
 doesn't match the wallet you intended to back up*.
 

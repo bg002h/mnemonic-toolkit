@@ -49,8 +49,10 @@ recovery still needs an out-of-band descriptor.
 **codex32 alone** — the natural fit when the only need is "BIP-39
 entropy with BCH error correction, no multisig, no descriptor." This
 is essentially the m-format constellation's ms1 card without the bundle.
-Useful for ms1-only pipelines (paper wallets, hardware-wallet
-firmware) where the toolkit is overkill.
+Useful for ms1-only pipelines (paper wallets) where the toolkit is
+overkill. An ms1 is not a codex32 seed string for a signer that imports
+those: see
+[the note in Appendix E](#hand-decodability-of-ms1-via-the-bundled-codex32-paper-computer).
 
 ## Composability
 
@@ -64,8 +66,10 @@ in production:
   secret across N locations; the mk1 + md1 cards provide the
   watch-only side without a full toolkit dependency.
 - **Naked BIP-39 + paper-walleted codex32.** The codex32 ms1 card
-  serves as the verification mirror for a BIP-39 phrase engraved
-  elsewhere; mismatches between the two surface as decode errors.
+  is a second copy of a BIP-39 phrase engraved elsewhere. Both decode
+  without an error even when they are of two different seeds, so compare
+  them: `ms verify --in card.txt --phrase -` says whether the card holds
+  the phrase that you type.
 
 ## Choosing for the long term
 

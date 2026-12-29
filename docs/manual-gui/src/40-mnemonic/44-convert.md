@@ -170,7 +170,7 @@ phrase, entropy, mk1, md1, or address from an engraved ms1.
 
 ### `mk1` {#mnemonic-convert-from-mk1}
 
-An `mk1` master-key card. Public. Use to derive xpub +
+An `mk1` key card. Public. Use to derive xpub +
 fingerprint + path metadata, or to re-emit the mk1 in a different
 SLIP-0132 prefix.
 
@@ -267,7 +267,7 @@ Emit an `ms1` seed-secret card.
 
 ### `mk1` {#mnemonic-convert-to-mk1}
 
-Emit an `mk1` master-key card. Refusal: `--from xpub --to mk1`
+Emit an `mk1` key card. Refusal: `--from xpub --to mk1`
 is refused: `--to mk1 is not offered: make a key card with mk encode,
 or all cards of a wallet with mnemonic bundle`. Supplying `--fingerprint` and `--path` does NOT unblock
 this refusal.
@@ -392,16 +392,17 @@ An explicit BIP-32 derivation path string (e.g., `m/84'/0'/0'`).
 Overrides the path derived from `--scheme` + `--account` +
 `--script-type`. Use when the destination edge needs a non-default
 path (e.g., for cosigner-derivation pivots). A path that begins with 44,
-45, 48, 49, 84, 86 or 87 and lacks a hardening mark (`h` or `'`) on the
-purpose, coin type, account or (for 48) script type is refused (exit 2; under 45
-only the purpose counts), and the message prints the path that was probably meant.
+45, 48, 49, 84, 86, 87, 352 or 270028 and lacks a hardening mark (`h` or `'`)
+on the purpose, coin type, account (for 270028 the seat), (for 48) script type or
+(for 352) the step after the account is refused (exit 2; under 45 only the purpose counts), and the message prints the path that was probably meant.
 [`--path-exact`](#mnemonic-convert-path-exact) takes such a path as it stands.
 
 ## `--path-exact` {#mnemonic-convert-path-exact}
 
-Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
-hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
-script type is refused (exit 2; under 45 only the purpose counts). Mostly a
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86, 87, 352 or
+270028 and has no hardening mark (`h` or `'`) on the purpose, coin type,
+account (for 270028 the seat), (for 48) script type or (for 352) the step
+after the account is refused (exit 2; under 45 only the purpose counts). Mostly a
 mark was lost when the path was copied, and the message prints the path
 that was probably meant. Tick the box only when you know that your wallet
 was made on the path exactly as written,
@@ -653,23 +654,25 @@ string `ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f`
 is byte-identical to the bundle output and to the
 `docs/manual/src/40-cli-reference/43-ms.md:40` reference.
 
-## Worked example — multi-output (xpub → fingerprint + address)
+## Worked example — an address from an xpub
 
 1. `--from`: `xpub` with the canonical mainnet BIP-84 account xpub
    (extract from `mk decode <canonical mk1>`).
-2. `--to`: add two rows: `fingerprint`, `address`.
+2. `--to`: `address`.
 3. `--network`: choose `mainnet`.
 4. `--script-type`: `p2wpkh`; `--path`: `m/0/0` (below the account
    key).
 5. **Run** (no modal — xpub source is public).
 
-Output panel stdout (one line per `--to` row in declaration order;
-the fingerprint is the given key's own, not the master's):
+Output panel stdout:
 
 ```text
-fingerprint: fd13aac9
 address: bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu
 ```
+
+Do not add `fingerprint` to the `--to` rows here. An account xpub cannot
+give the master fingerprint, and the CLI refuses (exit 2) rather than print
+the account key's own, which no signer would find.
 
 ## Refusals
 

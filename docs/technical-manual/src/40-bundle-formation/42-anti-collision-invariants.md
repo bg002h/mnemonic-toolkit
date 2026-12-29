@@ -68,7 +68,7 @@ The table and the text below give the values in the program. On output a row who
 
 Single-sig (N=1) uses an analogous but simpler path in `emit_verify_checks` (`verify_bundle.rs::emit_verify_checks`), discriminating via `expected.ms1.first().map(|s| s.is_empty())` since there is only one slot.
 
-`wif` slots are treated as watch-only for ms1 purposes per SPEC §5.7 line 145 — the ms1 check pair short-circuits per case 1 because the bundle synthesis writes `""` into `expected.ms1[i]` for wif slots (the wif's secret material lives in the mk1 origin metadata; ms1 has no role).
+`wif` slots are treated as watch-only for ms1 purposes per SPEC §5.7 line 145 — the ms1 check pair short-circuits per case 1 because the bundle synthesis writes `""` into `expected.ms1[i]` for wif slots (no card holds a WIF's secret: an ms1 holds only seed entropy, and an mk1 holds only public material, so the WIF must be backed up separately).
 
 ## Invariant 4 — mk1 cosigner-mapping diagnostic
 
