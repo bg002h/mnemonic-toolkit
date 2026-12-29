@@ -54,6 +54,7 @@ pub fn run(args: &GenManArgs, root: Command, stdout: &mut impl Write) -> Result<
     // internally after `disable_help_subcommand(true)`, so no `*-help*.1`
     // shadow pages are emitted.
     clap_mangen::generate_to(root, &args.out).map_err(write_error)?;
-    writeln!(stdout, "man pages written to {}", args.out.display()).map_err(ToolkitError::Io)?;
+    let out = crate::argv_shape::without_typed_private_keys(&args.out.to_string_lossy());
+    writeln!(stdout, "man pages written to {out}").map_err(ToolkitError::Io)?;
     Ok(())
 }

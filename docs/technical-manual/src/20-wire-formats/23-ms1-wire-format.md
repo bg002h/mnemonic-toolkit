@@ -4,7 +4,7 @@ This chapter documents ms1's current wire format at bit-level depth. The format 
 
 ms1\index{ms1} encodes **secret material** for Bitcoin self-custody backups — specifically, the BIP-39 entropy\index{BIP-39 entropy} that re-derives a wallet's master seed via PBKDF2\index{PBKDF2-HMAC-SHA512}. ms1 is designed to engrave alongside mk1 (xpub) and md1 (descriptor / wallet template) cards as a coherent restoration bundle.
 
-Unlike md1 and mk1 — which fork BIP-93 BCH plumbing locally with HRP-mixed per-format target residues — **ms1 is BIP-93 codex32 used directly** via Andrew Poelstra's `rust-codex32`\index{rust-codex32} `= "=0.1.0"` crate (CC0). The "spec" is therefore mostly: which BIP-93 wire fields carry which payload semantics, what the v0.1 → v0.2 migration contract is, and what an implementer must do to avoid drifting from BIP-93 itself.
+Unlike md1 and mk1 — which fork BIP-93 BCH plumbing locally with HRP-mixed per-format target residues — **ms1 is BIP-93 codex32 used directly** via Andrew Poelstra's `rust-codex32`\index{rust-codex32} 0.1.0 (CC0), which `ms-codec` carries in `src/codex32/`. The "spec" is therefore mostly: which BIP-93 wire fields carry which payload semantics, what the v0.1 → v0.2 migration contract is, and what an implementer must do to avoid drifting from BIP-93 itself.
 
 ## What today's ms1 cards add to v0.1 {#ms1-today}
 

@@ -460,7 +460,10 @@ pub fn run() -> ExitCode {
             if let Some(note) = crate::repair::md1_version_note(&line) {
                 let _ = writeln!(io::stderr(), "note: {note}");
             }
-            if let Some(note) = crate::repair::damaged_card_note(&line) {
+            // `ms-shares combine` says for each share which command repairs it.
+            let given = |word: &str| std::env::args_os().any(|v| v == word);
+            let combine = given("ms-shares") && given("combine");
+            if let Some(note) = crate::repair::damaged_card_note(&line).filter(|_| !combine) {
                 let _ = writeln!(io::stderr(), "note: {note}");
             }
             if matches!(e, error::ToolkitError::UnknownHrp { .. }) {

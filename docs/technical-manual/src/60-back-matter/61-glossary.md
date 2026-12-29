@@ -318,7 +318,7 @@ ms1's 5-entry curated table of payload-type tags (`entr` emit/accept; `seed`, `x
 
 ## rust-codex32
 
-Andrew Poelstra's `=0.1.0` (CC0) Rust implementation of BIP-93 codex32. `ms-codec` adopts it directly via a single crate-private `mod envelope` (`ms-codec/src/envelope.rs`) — every contact with `codex32::*` lives in that module; nothing else in `ms-codec` imports it. md1↔mk1 do not use this crate (their HRP-mixed BCH is forked, not upstreamable). Defined §V.3.1.
+Andrew Poelstra's Rust implementation of BIP-93 codex32 (CC0). `ms-codec` carries version 0.1.0 as its own module (`ms-codec/src/codex32/`) and uses it directly. md1↔mk1 do not use this crate (their HRP-mixed BCH is forked, not upstreamable). Defined §V.3.1.
 
 ## target residue
 

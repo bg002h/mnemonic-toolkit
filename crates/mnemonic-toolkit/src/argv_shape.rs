@@ -718,15 +718,12 @@ pub(crate) fn not_to_be_shown(value: &str) -> bool {
     mt_cli::argv::dense_value(value) || is_mini_key(value)
 }
 
-/// The shape of a Casascius mini private key: `S`, then 21, 25 or 29 base58 characters.
+/// The shape of a Casascius mini private key: `S`, then 21, 25 or 29 letters and digits. The
+/// `0`, `O`, `I` and `l` that base58 does not have are what a person types for others.
 fn is_mini_key(value: &str) -> bool {
-    matches!(value.len(), 22 | 26 | 30) && value.starts_with('S') && is_base58(value)
-}
-
-fn is_base58(value: &str) -> bool {
-    value
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() && !matches!(b, b'0' | b'O' | b'I' | b'l'))
+    matches!(value.len(), 22 | 26 | 30)
+        && value.starts_with('S')
+        && value.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 /// What private key a word of a policy looks like, by its shape alone: a key with a wrong
@@ -736,7 +733,7 @@ pub(crate) fn private_key_word(word: &str) -> Option<&'static str> {
     if is_mini_key(word) {
         Some("a Casascius mini private key")
     } else if matches!(word.len(), 50..=53)
-        && is_base58(word)
+        && word.bytes().all(|b| b.is_ascii_alphanumeric())
         && word.starts_with(['5', 'K', 'L', '9', 'c'])
     {
         Some("a WIF private key")
@@ -744,23 +741,28 @@ pub(crate) fn private_key_word(word: &str) -> Option<&'static str> {
         Some("an extended private key")
     } else if lower.starts_with("nsec1") && word.len() > 50 {
         Some("a Nostr private key")
-    } else if looks_like_ms1(word) {
+    } else if looks_like_ms1(word)
+        // With a character that codex32 does not have, or cut short, it is still the card.
+        || lower.starts_with("ms1")
+            && word.len() >= 40
+            && word.bytes().all(|b| b.is_ascii_alphanumeric())
+    {
         Some("an ms1 card")
     } else {
         None
     }
 }
 
-/// `text` without the private keys that stand in the program's arguments, whole or after an
-/// `=`: an error names each by its place and length. The last guard before an error is
-/// printed, for a key typed where a file name or a path belongs.
+/// `text` without the private keys and ms1 cards that stand in the program's
+/// arguments, whole or after an `=`: an error names each by its place and length.
+/// The last guard before an error is printed, for a key typed where a file name or
+/// a path belongs.
 pub(crate) fn without_typed_private_keys(text: &str) -> String {
     let argv = std::env::args_os().map(|a| Zeroizing::new(a.to_string_lossy().into_owned()));
     let mut out = text.to_string();
     for (i, arg) in argv.enumerate().skip(1) {
         for word in arg.split(|c: char| !c.is_ascii_alphanumeric()) {
-            let private = private_key_word(word).is_some() && !looks_like_ms1(word);
-            if private && out.contains(word) {
+            if private_key_word(word).is_some() && out.contains(word) {
                 let n = word.chars().count();
                 out = out.replace(word, &format!("(argument {i}, {n} characters)"));
             }

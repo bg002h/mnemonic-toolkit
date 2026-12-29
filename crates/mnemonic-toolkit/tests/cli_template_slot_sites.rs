@@ -247,26 +247,33 @@ fn a_search_of_two_orders_records_no_thread_count() {
     let (md1, _, _) = template(&wallet);
     let home = tempfile::tempdir().unwrap();
     let address = receive(&wallet)[1].clone();
-    let out = Command::cargo_bin("mnemonic")
-        .unwrap()
-        .env("HOME", home.path())
-        .env("SEED", OWN)
-        .args([
-            "restore",
-            "--network",
-            "signet",
-            "--from",
-            "phrase=@env:SEED",
-        ])
-        .args(md1.iter().flat_map(|c| ["--md1", c.as_str()]))
-        .args(["--cosigner", key(OTHER).split_once(']').unwrap().1])
-        .args(["--search-address", &address, "--search-addr-max", "6000"])
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8(out.stderr).unwrap();
-    assert_eq!(out.status.code(), Some(0), "{stderr}");
-    assert!(!stderr.contains("measuring search threads"), "{stderr}");
-    assert!(!home.path().join(".mnemonic").exists(), "{stderr}");
+    for recalibrate in [false, true] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .env("HOME", home.path())
+            .env("SEED", OWN)
+            .args([
+                "restore",
+                "--network",
+                "signet",
+                "--from",
+                "phrase=@env:SEED",
+            ])
+            .args(md1.iter().flat_map(|c| ["--md1", c.as_str()]))
+            .args(["--cosigner", key(OTHER).split_once(']').unwrap().1])
+            .args(["--search-address", &address, "--search-addr-max", "6000"])
+            .args(recalibrate.then_some("--recalibrate-threads"))
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(0), "{stderr}");
+        assert!(!stderr.contains("measuring search threads"), "{stderr}");
+        assert!(!home.path().join(".mnemonic").exists(), "{stderr}");
+        let note =
+            "note: --recalibrate-threads measured nothing: this search has fewer than 10000 \
+                orders of the keys. It uses all cores, and a recorded number stays.";
+        assert_eq!(stderr.contains(note), recalibrate, "{stderr}");
+    }
 }
 
 /// Two orders of a sorted wallet with `/<0;1>/*` beside `/<0;2>/*` have every
@@ -279,7 +286,7 @@ fn an_address_that_two_orders_share_does_not_choose_between_them() {
         key(OTHER),
         key(OWN)
     );
-    let (md1, _, _) = template(&wallet);
+    let (md1, mk1, _) = template(&wallet);
     let secp = Secp256k1::new();
     let change = Descriptor::<DescriptorPublicKey>::from_str(&wallet)
         .unwrap()
@@ -320,6 +327,35 @@ fn an_address_that_two_orders_share_does_not_choose_between_them() {
         );
         assert_eq!((code, shown), (0, receive(&wallet)), "{flags:?}: {stderr}");
     }
+    // The whole key card names the wallet: the way out that the refusal then gives.
+    let card = cosigner(&mk1[0], None);
+    let address = receive(&wallet)[0].clone();
+    let both = [
+        card.clone(),
+        vec!["--search-address".to_string(), address.clone()],
+    ]
+    .concat();
+    let (code, _, stderr) = restore(&md1, &both);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(
+        stderr.contains("You gave whole key cards (mk1): leave --search-address out"),
+        "{stderr}"
+    );
+    let (code, shown, stderr) = restore(&md1, &card);
+    assert_eq!((code, shown), (0, receive(&wallet)), "{stderr}");
+    // An untied card names no wallet.
+    let args = ["bundle", "--network", "signet", "--untied", "--json"].map(String::from);
+    let descriptor = ["--descriptor".to_string(), wallet];
+    let (_, stdout, _) = run(&[&args[..], &descriptor].concat());
+    let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let untied = v["mk1"][0].as_array().unwrap().iter();
+    let untied: Vec<String> = untied.map(|c| c.as_str().unwrap().to_string()).collect();
+    let mut both = cosigner(&untied, None);
+    both.extend(["--search-address".to_string(), address]);
+    let (code, _, stderr) = restore(&md1, &both);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(stderr.contains("✗ AMBIGUOUS"), "{stderr}");
+    assert!(!stderr.contains("leave --search-address out"), "{stderr}");
 }
 
 /// Every order of a sorted wallet's keys is the same wallet, so an address search

@@ -34,8 +34,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `restore` and `verify-bundle` do not choose between two orders of the keys that share an address.** In a sorted
   wallet whose keys differ in their last steps (`@0/<0;1>/*` beside `@1/<0;2>/*`) two orders can have the same receive
   addresses and other change addresses. With `--own-account-max` or `--search-cosigner-subset` the first one found was
-  taken; now the answer is `AMBIGUOUS` (exit 2), as without those flags. Search with a change address
-  (`--search-chain change`).
+  taken; now the answer is `AMBIGUOUS` (exit 2), as without those flags. In `restore`, leave
+  `--search-address` and `--search-cosigner-subset` out if you have the whole key cards, or search with a change
+  address (`--search-chain change`).
 - **`restore --search-address` tries one order of the keys of a sorted wallet**, because every order is the same wallet.
   With 12 keys it took half an hour, now less than a second.
 - **`restore --md1` with a card that holds its keys refuses what it does not use** (exit 64): the search flags, an
@@ -46,8 +47,12 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   except that `--account` went into the name in a wallet file (`--format`): that name now has the account of the
   card's paths (0 if the keys have different ones).
 - **`restore --json` from a template card has `verification.status`** (`verified`, `unverified` or `overridden`), like
-  every other restore.
-- **`verify-bundle` of a template set says which kind of card it did not check**: the seed card, the key cards.
+  every other restore, and `verification.checks`, which names what was compared. `"key_cards": false` there means that
+  a key card names another wallet.
+- A template search of fewer than 10,000 orders of the keys does not measure the thread count, which such a search got
+  wrong and recorded for every later one. If an earlier release recorded one, delete the `threads` line in
+  `~/.mnemonic/mt.conf`, or give `--recalibrate-threads` at the next large search.
+- **`verify-bundle` of a template set says when no seed card, no key card or only some of the seed cards were checked.**
 - **`bundle` says whether a passphrase was used**: `passphrase_used` in `--json` (left out when no seed was given), and
   a `note:` where no engraving card is printed. A passphrase beside keys alone gets a `note:` that it was not used and
   that the wallet may still need it; a `--language` gets a `note:` too.
@@ -64,14 +69,15 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   written as an extended key, whether a card can hold it.
 - `build-descriptor` knows two copies of one key also where they state another depth or parent. A BIP 388 policy takes
   `@N/<M;N>/*` beside `@N/**`.
-- `verify-nonce` reports a signature by the only key of an input as `unexpected-signature` (exit 2) when that key is not
-  known to be the seed's and the operator's PSBT did not hold it. Before, it was a note.
+- `verify-nonce` reports a signature by the only key of an input (P2PKH, P2WPKH, P2SH-P2WPKH) as
+  `unexpected-signature` (exit 2) when that key is not known to be the seed's and the operator's PSBT did not hold it.
+  Before, it was a note.
 - `compare-cost` refuses a word that looks like a private key. No error prints a private key (WIF or Casascius mini key)
-  that was typed in the place of a file name, a path or another value.
+  or an `ms1` card that was typed in the place of a file name, a path or another value.
 - `seed-xor split` says to mark each share with its number and the count: when one is missing, the others still make a
   valid phrase, of another wallet.
 - A refusal of a damaged card names `mnemonic repair`; for an `mk1` string it says that more than 4 characters are
-  wrong, or one is missing or added. A phrase with a wrong checksum is no longer said to have a wrong
+  wrong, or some are missing or added. A phrase with a wrong checksum is no longer said to have a wrong
   last word. `repair --max-indel` reads a damaged `mk1` string beside the whole cards of other keys, and `repair` says
   when the strings are from several key cards.
 - `convert`, `bundle` and `export-wallet` refuse a path under 352 or 270028 that lost a hardening mark (exit 2;

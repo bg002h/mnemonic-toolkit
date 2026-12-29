@@ -291,9 +291,10 @@ page, with two differences:
 **An ms1 is not a "codex32 seed" for another device.** BIP-93 says that the
 payload of such a string is the BIP-32 master seed itself. An ms1 holds one
 extra byte (two on a card that names a language) and then the BIP-39 entropy
-(the words). A device that imports
-codex32 seeds by the standard refuses an ms1 for its length; the card is
-good all the same. A careless one could open another, empty wallet. Turn the
+(the words). A device made after the
+present BIP-93 refuses it for its length. One made after an earlier revision may
+take it without an error and open another, empty wallet: that a device accepts it
+proves nothing. The card is good all the same. Turn the
 card into its words first (`mnemonic convert --from ms1=- --to phrase`) and
 give the device the words.
 

@@ -234,8 +234,9 @@ pub struct RestoreArgs {
     #[arg(long = "search-chain", value_enum, default_value_t = CliSearchChain::Receive)]
     pub search_chain: CliSearchChain,
 
-    /// DEPRECATED and IGNORED since v0.99.0 — accepted so existing scripts do
-    /// not fail on an unknown flag, but it changes nothing. There is no longer a
+    /// DEPRECATED and IGNORED since v0.99.0 — accepted where keys are searched, so
+    /// that scripts do not fail, but it changes nothing; refused with a card
+    /// that holds its keys, a card of one key or no card. There is no longer a
     /// search-time ceiling to acknowledge: `restore` declares its estimate up
     /// front and reports progress while it scans, and you decide whether to wait
     /// (Ctrl-C stops it). Still parses a humantime duration (e.g. `2h`, `90min`).
@@ -243,8 +244,8 @@ pub struct RestoreArgs {
     pub accept_search_time: Option<String>,
 
     /// Restrict to a single named wallet scheme (single-sig derivation scheme).
-    /// Omit = all four (bip44/49/84/86). A multisig scheme is refused (restore
-    /// is single-sig).
+    /// Omit = all four (bip44/49/84/86). A multisig scheme needs `--md1`, and
+    /// must be that card's type.
     // `--scheme` stays accepted as a hidden alias (renamed 2026-11-26).
     #[arg(
         id = "scheme",
@@ -1896,7 +1897,8 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
 
     // FIX #2: honour --expect-fingerprint / --expect-xpub / --allow-mismatch.
     check_expect_references(args)?;
-    let mut ref_mismatch = SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub)
+    let references = SeedReferenceChecks::compare(args, &fp_str, &acct.account_xpub);
+    let mut ref_mismatch = references
         .mismatch()
         .map(|(reference, derived, expected)| (reference, derived, expected, None));
     if let Some(card) = card_fingerprints(d)[0] {
@@ -1998,6 +2000,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     // --- The wallet that a key card names (SPEC_mk1_optional_wallet_tie 5.5) -
     // Beside a key that is not the seed's (`--allow-mismatch`) it says nothing.
     let card = cosigner.as_ref().and_then(|c| c.card.as_ref());
+    let mut other_wallet = false;
     if let Some(card) = card.filter(|_| ref_mismatch.is_none()) {
         let keyed = crate::synthesize::keyed_singlesig_descriptor(template, &slot);
         let asked = wallet_tie::Asked {
@@ -2011,6 +2014,10 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
                 .then_some(wallet_tie::Reference::WalletId),
         };
         let (verdict, lines) = wallet_tie::verdict(&keyed, &[card], &asked)?;
+        other_wallet = matches!(
+            verdict,
+            wallet_tie::Verdict::Doubtful | wallet_tie::Verdict::Accepted { .. }
+        );
         for line in lines {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
         }
@@ -2019,10 +2026,20 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
         }
     }
 
-    let unverified = args.expect_wallet_id.is_none()
-        && args.expect_fingerprint.is_none()
+    // A master fingerprint checks the seed, not the account: that is the card's word, or none.
+    // A key card that names another wallet is no reference.
+    let only_fingerprint = args.expect_wallet_id.is_none()
         && args.expect_xpub.is_none()
-        && cosigner.is_none();
+        && (cosigner.is_none() || other_wallet);
+    let unverified = only_fingerprint && args.expect_fingerprint.is_none();
+    if only_fingerprint && !unverified && origin_source != "card" && ref_mismatch.is_none() {
+        writeln!(
+            stderr,
+            "note: --expect-fingerprint is the seed's, and says nothing of the account: this card \
+             states no path. Compare the first address."
+        )
+        .map_err(ToolkitError::Io)?;
+    }
 
     // ---- Compose output (text or JSON) -------------------------------------
     let stdout_content: String = if args.json {
@@ -2031,12 +2048,18 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             (false, true) => "unverified",
             (false, false) => "verified",
         };
+        // As for a seed without a card: `null` is a reference that was not given.
+        let mut checks = references.json();
+        checks["wallet_id"] = json!(args.expect_wallet_id.as_ref().map(|_| true));
+        checks["key_card"] = json!(cosigner.as_ref().map(|c| {
+            !other_wallet && c.key65 == crate::synthesize::xpub_to_65(&acct.account_xpub)
+        }));
         let envelope = json!({
             "master_fingerprint": fp_str,
             "passphrase_applied": passphrase_applied,
             "network": network.human_name(),
             "completed_from": "template-md1",
-            "verification": { "status": status },
+            "verification": { "status": status, "checks": checks },
             "wallets": [json!({
                 "wallet_type": template.human_name(),
                 "origin": slot.path.to_string(),
@@ -2703,7 +2726,7 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                     writeln!(stderr, "warning: the md1 master fingerprint for @{slot} was not checked. A bare xpub does not supply it.").map_err(ToolkitError::Io)?;
                 }
             }
-            let compared = tie_verdict(d, &ctx, &outcome, args, network, stderr)?;
+            let (compared, checks) = tie_verdict(d, &ctx, &outcome, args, network, stderr)?;
             let used = card_fingerprints(&outcome.completed);
             let other = card_fingerprints(d)
                 .iter()
@@ -2715,7 +2738,9 @@ fn run_multisig_template_completion<R: Read, W: Write, E: Write>(
                 (false, true) => "verified",
                 (false, false) => "unverified",
             };
-            let code = emit_completed_multisig(&outcome, status, args, network, stdout, stderr)?;
+            let verification = json!({ "status": status, "checks": checks });
+            let code =
+                emit_completed_multisig(&outcome, &verification, args, network, stdout, stderr)?;
             if overridden {
                 writeln!(
                     stderr,
@@ -3193,6 +3218,12 @@ fn account_of(path: &DerivationPath) -> Option<u32> {
         Some(ChildNumber::Hardened { index }) => Some(*index),
         _ => None,
     }
+}
+
+/// The thread count of an earlier measurement, or the one that the owner wrote there.
+fn recorded_threads() -> Option<usize> {
+    use mnemonic_toolkit::config;
+    config::get_usize(&config::load(), "search", "threads").filter(|t| *t >= 1)
 }
 
 /// The account that the paths of all keys state, for the name of a wallet file: 0 when they
@@ -4755,17 +4786,28 @@ pub(crate) fn complete_multisig_template<E: Write>(
         }
         ps::SearchOutcome::Ambiguous => {
             writeln!(stderr, "✗ AMBIGUOUS").map_err(ToolkitError::Io)?;
-            return Err(bad(if id_search {
-                "multisig template completion is AMBIGUOUS: two or more key→slot assignments \
-                 match, so the wallet is not uniquely determined. Use --search-address or a \
-                 longer --expect-wallet-id."
+            if id_search {
+                return Err(bad(
+                    "multisig template completion is AMBIGUOUS: two or more key→slot assignments \
+                     match, so the wallet is not uniquely determined. Use --search-address or a \
+                     longer --expect-wallet-id.",
+                ));
+            }
+            // Whole key cards name the wallet, where this search would read them.
+            let named = |k: &CandidateKey| k.card.as_ref().is_some_and(NamedCard::names_a_wallet);
+            let cards = if ctx.use_wallet_ties && !opt_in && pool.iter().any(named) {
+                "You gave whole key cards (mk1): leave --search-address out, and they name the \
+                 wallet. Or search"
             } else {
-                "multisig template completion is AMBIGUOUS: two or more key→slot assignments \
-                 have this address and may differ in their other addresses, so the wallet is not \
-                 uniquely determined. Search with an address of the other chain (for a change \
-                 address add --search-chain change), use --expect-wallet-id, or give each key its \
-                 place with --cosigner @N=."
-            }));
+                "Search"
+            };
+            return Err(bad(format!(
+                "multisig template completion is AMBIGUOUS: two or more key→slot assignments have \
+                 this address and may differ in their other addresses, so the wallet is not \
+                 uniquely determined. {cards} with an address of the other chain (for a change \
+                 address add --search-chain change), or use --expect-wallet-id. Give the places \
+                 with --cosigner @N= only if you know them: a wrong order has this address too."
+            )));
         }
         ps::SearchOutcome::Enumerated { assignments } => {
             // SPEC §3.3/§3.5. The cap is applied BEFORE deriving addresses:
@@ -5012,8 +5054,17 @@ where
     // THREAD COUNT: flag > config > measure-and-record. See resolve_threads.
     // A handful of orders measures nothing: the probe would pick 1 thread and
     // record that for every later search.
-    let threads = if realized_perms < PROBE_FLOOR && !recalibrate {
-        std::thread::available_parallelism().map_or(1, |n| n.get())
+    let threads = if realized_perms < PROBE_FLOOR {
+        if recalibrate {
+            let _ = writeln!(
+                stderr,
+                "note: --recalibrate-threads measured nothing: this search has fewer than \
+                 {PROBE_FLOOR} orders of the keys. It uses all cores, and a recorded number stays."
+            );
+        }
+        recorded_threads()
+            .filter(|_| !recalibrate)
+            .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
     } else {
         resolve_threads(evaluator, enumeration, recalibrate, stderr)
     }
@@ -5162,6 +5213,8 @@ where
 ///
 /// EVERY failure path here falls back to the core count and carries on: a
 /// tuning knob must never be able to stop a wallet recovery.
+///
+/// See [`recorded_threads`] for the reading side.
 fn resolve_threads<Ev, E: Write>(
     evaluator: &Ev,
     enumeration: &mnemonic_toolkit::permutation_search::Enumeration,
@@ -5173,13 +5226,8 @@ where
 {
     use mnemonic_toolkit::{config, permutation_search as ps};
 
-    if !recalibrate {
-        let doc = config::load();
-        if let Some(t) = config::get_usize(&doc, "search", "threads") {
-            if t >= 1 {
-                return t;
-            }
-        }
+    if let Some(t) = recorded_threads().filter(|_| !recalibrate) {
+        return t;
     }
 
     // Measure. The probe runs the REAL evaluator over real unranked assignments
@@ -5300,7 +5348,7 @@ fn tie_verdict<E: Write>(
     args: &RestoreArgs,
     network: CliNetwork,
     stderr: &mut E,
-) -> Result<bool, ToolkitError> {
+) -> Result<(bool, serde_json::Value), ToolkitError> {
     use mnemonic_toolkit::permutation_search as ps;
     let explicit = outcome.mode == CompletionMode::Explicit;
     let compared = !matches!(outcome.mode, CompletionMode::WalletTie)
@@ -5352,7 +5400,18 @@ fn tie_verdict<E: Write>(
         };
         writeln!(stderr, "{warning}").map_err(ToolkitError::Io)?;
     }
-    Ok(strong || vouched)
+    let key_cards = match verdict {
+        wallet_tie::Verdict::Named => Some(true),
+        wallet_tie::Verdict::Doubtful | wallet_tie::Verdict::Accepted { .. } => Some(false),
+        wallet_tie::Verdict::NotKnown | wallet_tie::Verdict::Nothing => None,
+    };
+    let given = |reference: bool| (reference && strong).then_some(true);
+    let checks = json!({
+        "search_address": given(args.search_address.is_some()),
+        "wallet_id": given(args.expect_wallet_id.is_some()),
+        "key_cards": key_cards,
+    });
+    Ok((strong || vouched, checks))
 }
 
 /// EXPLICIT mode (Mode B, SPEC §4.3): all `--cosigner @N=` assigned, no search.
@@ -5481,11 +5540,11 @@ fn complete_explicit_assignment<E: Write>(
 /// Build + emit the completed watch-only multisig wallet (text or JSON). The
 /// `assignment` maps slot → `pool` index; `pool[assignment[i]]` is the key at
 /// `@i`. Prints the descriptor + first receive addresses + the completed
-/// `WalletPolicyId`, with a tick only when `status` is "verified": the wallet was
+/// `WalletPolicyId`, with a tick only when the status in `verification` is "verified": the wallet was
 /// compared with a wallet id, an address, or the wallet that a key card names.
 fn emit_completed_multisig<W: Write, E: Write>(
     outcome: &MultisigCompletionOutcome,
-    status: &str,
+    verification: &serde_json::Value,
     args: &RestoreArgs,
     network: CliNetwork,
     stdout: &mut W,
@@ -5550,7 +5609,7 @@ fn emit_completed_multisig<W: Write, E: Write>(
         let mut envelope = json!({
             "network": network.human_name(),
             "completed_from": "multisig-template-md1",
-            "verification": { "status": status },
+            "verification": verification,
             "wallet_policy_id": id_hex,
             "own_position": own_pos,
             "wallets": [json!({
@@ -5599,7 +5658,7 @@ fn emit_completed_multisig<W: Write, E: Write>(
     };
     write_document(&args.output, &stdout_content, stdout)?;
 
-    let _ = match status {
+    let _ = match verification["status"].as_str().unwrap_or_default() {
         "verified" => writeln!(stderr, "✓ wallet-id (completed): {id_hex}"),
         // A short id was compared, and is no proof of one wallet.
         _ if args.expect_wallet_id.is_some() => {

@@ -134,31 +134,51 @@ fn restore_from_a_template_says_in_json_whether_it_was_checked() {
     };
     let own = ["--from", "phrase=@env:SEED_A"];
     let md1 = [each("--md1", &strings(&template(&SINGLE)["md1"]))];
-    for (more, want) in [
-        (&[][..], "unverified"),
-        (&["--expect-fingerprint", FP_A], "verified"),
+    for (more, want, fingerprint) in [
+        (&[][..], "unverified", None),
+        (&["--expect-fingerprint", FP_A], "verified", Some(true)),
         (
             &["--expect-fingerprint", "deadbeef", "--allow-mismatch"],
             "overridden",
+            Some(false),
         ),
     ] {
         let got = status(&md1, &[&own, more].concat());
-        assert_eq!(got, json!({ "status": want }), "{more:?}");
+        let checks = json!({
+            "master_fingerprint": fingerprint,
+            "account_xpub": null,
+            "wallet_id": null,
+            "key_card": null,
+        });
+        assert_eq!(got, json!({ "status": want, "checks": checks }), "{more:?}");
     }
+    // The fingerprint is the seed's: which account it is, only the card or you can say.
+    let tail = [&own[..], &["--expect-fingerprint", FP_A, "--account", "5"]].concat();
+    let (_, stderr) = ok(&with(&RESTORE, &md1, &tail));
+    let note = "note: --expect-fingerprint is the seed's, and says nothing of the account: this \
+                card states no path. Compare the first address.";
+    assert!(stderr.contains(note), "{stderr}");
 
     let two = template(&MULTI);
     let cards = [
         each("--md1", &strings(&two["md1"])),
         each("--cosigner", &at(1, &two["mk1"][1])),
     ];
-    assert_eq!(status(&cards, &own), json!({ "status": "verified" }));
+    let checks = |cards: Option<bool>| json!({"search_address": null, "wallet_id": null, "key_cards": cards});
+    assert_eq!(
+        status(&cards, &own),
+        json!({ "status": "verified", "checks": checks(Some(true)) })
+    );
     // A bare key: no card names the wallet.
     let key = two["multisig"]["cosigners"][1]["xpub"].as_str().unwrap();
     let cards = [
         each("--md1", &strings(&two["md1"])),
         vec![format!("--cosigner=@1={key}")],
     ];
-    assert_eq!(status(&cards, &own), json!({ "status": "unverified" }));
+    assert_eq!(
+        status(&cards, &own),
+        json!({ "status": "unverified", "checks": checks(None) })
+    );
 }
 
 #[test]
@@ -381,6 +401,17 @@ fn verify_bundle_of_a_template_names_the_cards_that_it_did_not_check() {
     ];
     let (_, stderr) = ok(&with(&head, &cards, &own));
     assert!(!stderr.contains("card was checked"), "{stderr}");
+    assert!(!stderr.contains("seed card(s) checked"), "{stderr}");
+
+    let cards = [each("--md1", &md1), cards[1].clone(), cards[2].clone()];
+    let (_, stderr) = ok(&with(
+        &head,
+        &cards,
+        &[&own[..], &["--ms1", &ms1[0]]].concat(),
+    ));
+    let note = "note: 1 seed card(s) checked, for 2 keys. A seed card that you did not give is \
+                not checked.";
+    assert!(stderr.contains(note), "{stderr}");
 }
 
 // ----- keys to cards -----
@@ -894,7 +925,9 @@ fn compare_cost_does_not_print_a_private_key_that_stands_for_a_name() {
 #[test]
 fn a_private_key_in_the_place_of_a_value_is_not_printed() {
     let md1 = strings(&bundle(&SINGLE).0["md1"]).join(" ");
-    for key in [MINI, WIF] {
+    // A `0` or an `l` that is not base58 is a slip of the pen: the rest is still the key.
+    let (mini, wif) = (MINI.replacen('b', "l", 1), WIF.replacen('P', "0", 1));
+    for key in [MINI, WIF, &mini, &wif] {
         let origin = format!("@0={key}");
         let (pasted, with_origin) = (format!("{key} "), format!("[73c5da0a/84h/0h/0h]{key}"));
         for args in [
@@ -943,6 +976,21 @@ fn a_private_key_in_the_place_of_a_value_is_not_printed() {
             assert_ne!(code, 0, "{args:?}");
             assert!(!(stdout + &stderr).contains(key), "{args:?}: {stderr}");
         }
+    }
+    // A seed where the name of a variable belongs: an ms1 card, also with a letter that
+    // codex32 does not have or cut short, and raw entropy.
+    let ms1 = strings(&bundle(&SINGLE).0["ms1"])[0].clone();
+    let hex = "0c1e24e5917779d297e14d45f14e1a1a".repeat(2);
+    for secret in [
+        ms1.clone(),
+        ms1.replacen('q', "b", 1),
+        ms1[..46].to_string(),
+        hex,
+    ] {
+        let from = format!("phrase=@env:{secret}");
+        let (code, stdout, stderr) = mnemonic(&["convert", "--from", &from, "--to", "xpub"], "");
+        assert_ne!(code, 0);
+        assert!(!(stdout + &stderr).contains(&secret), "{stderr}");
     }
 }
 
@@ -1029,9 +1077,31 @@ fn a_refused_damaged_card_names_repair() {
         "{stderr}"
     );
 
-    let line = "note: more than 4 characters of one mk1 string are wrong, or one is missing or \
+    // `ms-shares split` reads a card, `combine` has its own advice for each share.
+    let from = format!("ms1={}", spoiled(ms1, 20));
+    let args = ["ms-shares", "split", "--from", &from, "--threshold", "2"];
+    let (code, _, stderr) = mnemonic(&with(&args, &[], &["--shares", "2"]), "");
+    assert_ne!(code, 0);
+    assert!(
+        stderr.contains(&note("`mnemonic repair --ms1 -`")),
+        "{stderr}"
+    );
+    let from = format!("ms1={ms1}");
+    let split = ["ms-shares", "split", "--from", &from];
+    let (shares, _) = ok(&with(&split, &[], &["--threshold", "2", "--shares", "2"]));
+    let mut shares: Vec<String> = shares.lines().map(String::from).collect();
+    shares[1] = spoiled(&shares[1], 30);
+    let (code, _, stderr) = mnemonic(
+        &with(&["ms-shares", "combine"], &[each("--share", &shares)], &[]),
+        "",
+    );
+    assert_ne!(code, 0);
+    assert_eq!(stderr.matches("mnemonic repair").count(), 1, "{stderr}");
+
+    let line = "note: more than 4 characters of one mk1 string are wrong, or some are missing or \
                 added. Compare the string with the plate. For one that is missing or added: \
-                `mnemonic repair --max-indel 1` with all strings of the card.";
+                `mnemonic repair --max-indel 1` with all strings of the card (2 for two, up to \
+                4).";
     let mut mk1 = strings(&one["mk1"]);
     let whole = mk1[0].clone();
     mk1[0].insert(20, 'q');

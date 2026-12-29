@@ -1090,8 +1090,10 @@ reference given, it takes the one whose wallet the key cards name (see
    Where the keys of a sorted wallet differ in their last steps
    (`@0/<0;1>/*` beside `@1/<0;2>/*`), two orders of the keys can share every
    receive address and differ in the change. The answer is then `AMBIGUOUS`
-   (exit 2): search with a change address (`--search-chain change`), give the
-   wallet id, or give each key its place.
+   (exit 2). With whole key cards that name their wallet, leave
+   `--search-address` out. Else search with a change address (`--search-chain change`) or give the
+   wallet id. Give the places (`--cosigner @N=`) only if you know them: a wrong
+   order has that address too, so it does not confirm them.
 3. **explicit assignment** — pin every cosigner with `--cosigner @N=` (no
    search). It checks `--expect-wallet-id` if given (a mismatch refuses,
    exit 1) and refuses `--search-address` (exit 64): drop the `@N=` prefixes
@@ -1139,15 +1141,16 @@ once; if the throughput it measures after a short warm-up projects a long
 run, it prints `searching N candidate assignment(s) — estimated T
 (measured; press Ctrl-C to stop)` on stderr and a progress line every ten
 seconds, and it ends with `scan complete in T`. You decide whether to
-wait. `--allow-search-time <duration>` is still accepted, so existing
-scripts do not fail on an unknown flag, but it changes nothing.
+wait. `--allow-search-time <duration>` is still accepted for such a search, so
+that scripts do not fail, but it changes nothing.
 
 The search runs on several threads. The best thread count is a property
-of the machine, not of its core count, so the first search **measures**
-it (a one-off probe of about half a second per rung, reported on stderr
+of the machine, not of its core count, so the first search of 10,000 orders of
+the keys or more **measures** it (a one-off probe of about half a second per rung, reported on stderr
 as `measuring search threads on this machine …`) and records the winner
 as `threads` under `[search]` in `~/.mnemonic/mt.conf`; later searches
-reuse it. **`--recalibrate-threads`** ignores the recorded value,
+reuse it. A smaller search measures nothing: it uses the recorded number, or all
+cores (always with the next flag). **`--recalibrate-threads`** ignores the recorded value,
 measures again and overwrites it — use it after a hardware change, or
 when the recorded value looks wrong. If the file cannot be written the
 tool uses the measurement anyway and measures again next time; a
@@ -1751,8 +1754,9 @@ known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
 
 **A template set.** The keys and the seed rebuild the wallet, and `OK` says that
 it is the wallet of the cards. A card that you did not give was not checked, and
-`verify-bundle` says which: `note: no seed card was checked. Supply --ms1 to
-verify the seed backup.` and, for a multisig template, `note: no key card was
+`verify-bundle` says so: `note: no seed card was checked. Supply --ms1 to
+verify the seed backup.`, or `note: 1 seed card(s) checked, for 2 keys. A seed card
+that you did not give is not checked.`, and, for a multisig template, `note: no key card was
 checked as a plate. Supply every string of every key card with --mk1 to verify
 them.`
 
@@ -2463,8 +2467,8 @@ channels that keep the seed off the argv.
 | `--search-addr-min <SEARCH_ADDR_MIN>` | (#28 phase 2) inclusive lower address index for `--search-address` (default 0) |
 | `--search-addr-max <SEARCH_ADDR_MAX>` | (#28 phase 2) exclusive upper address index for `--search-address` (default 20). Deepen (`0..20`, then `20..40`, …) if the target is not found; a narrow range expresses "I know the index" |
 | `--search-chain <SEARCH_CHAIN>` | (#28 phase 2) which BIP-32 change-chain branch(es) `--search-address` scans: `receive` (chain 0, the **default**), `change` (chain 1), or `both` (doubles the per-index search cost) |
-| `--allow-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0.** Accepted (and still parsed as a humantime duration such as `2h` or `90min`) so existing scripts do not fail on an unknown flag, but it changes nothing: there is no search-time ceiling any more — the completion declares its measured estimate and reports progress, and Ctrl-C stops it |
-| `--recalibrate-threads` | ignore the search-thread count recorded under `[search]` in `~/.mnemonic/mt.conf`, measure this machine again and overwrite the record. The count is measured once, on the first multisig-template search, and reused, because the best count is a property of the machine rather than of its core count; use this after a hardware change or when the recorded value looks wrong. Only a multisig-template completion (id-search or `--search-address`) runs the search; any other restore refuses the flag (exit 64) |
+| `--allow-search-time <ACCEPT_SEARCH_TIME>` | **Deprecated and ignored since v0.99.0.** Accepted (and still parsed as a humantime duration such as `2h` or `90min`) so that scripts do not fail, but it changes nothing: there is no search-time ceiling any more. With a card that holds its keys, a card of one key or no card it is refused (exit 64). The completion declares its measured estimate and reports progress, and Ctrl-C stops it |
+| `--recalibrate-threads` | ignore the search-thread count recorded under `[search]` in `~/.mnemonic/mt.conf`, measure this machine again and overwrite the record. The count is measured once, on the first multisig-template search of 10,000 orders of the keys or more, and reused (a smaller search measures nothing; beside this flag it uses all cores and says so), because the best count is a property of the machine rather than of its core count; use this after a hardware change or when the recorded value looks wrong. Only a multisig-template completion (id-search or `--search-address`) runs the search; any other restore refuses the flag (exit 64) |
 | `--scheme <SCHEME>` | restrict to a single wallet type (`bip44` / `bip49` / `bip84` / `bip86`); omit = emit all four. A multisig scheme is refused without `--md1`. Beside `--md1` it must name the card's type (exit 2 otherwise); beside a card that holds its key, a single-key scheme is refused, the card's own too (exit 64), unless the card carries no path |
 | `--expect-fingerprint <EXPECT_FINGERPRINT>` | reference master fingerprint (8 hex digits); mismatch → exit 1 (unless `--allow-mismatch`). Beside an `--md1` that holds its keys, one of them must have it, which compares what the card states and checks no key; with `--from`, the seed's own fingerprint counts too, and a `note:` says whether the seed has the value or only the card states it. A value that is not 8 hex digits is refused (exit 2), with or without `--allow-mismatch` |
 | `--expect-xpub <EXPECT_XPUB>` | reference account xpub, also in a SLIP-0132 spelling (`zpub`, `ypub`, `vpub`, …), which is compared by its key (requires `--scheme`, or a keyless single-sig template `--md1`, whose type it takes); mismatch → exit 1 (unless `--allow-mismatch`); a value that is not an extended public key is refused (exit 2), with or without `--allow-mismatch` |
@@ -2502,9 +2506,15 @@ reference was given and matched), `"overridden"` (it did not match and
 `--allow-mismatch` was given) or `"unverified"` (no reference). A single-sig
 seed restore outside template completion also carries `verification.checks`, which names what was compared:
 `{"master_fingerprint": true|false|null, "account_xpub": true|false|null}`,
-`null` for a reference that was not given. A restore from a template card has the same
+`null` for a reference that was not given or that decides nothing (a short wallet
+id, key cards that name no wallet). A restore from a template card has the same
 `status`; there a key card that names the wallet, a matching wallet id and a
-matching address are references too. A fingerprint reference alone
+matching address are references too. Its `checks` add `wallet_id` and `key_card` for a
+card of one key (`key_card` is `true` when the seed gives the key of the card, and
+`false` when it does not or when the card names another wallet), and are `{"search_address": ..., "wallet_id": ..., "key_cards": ...}`
+for several. **`"key_cards": false` means that a key card names another wallet**: an
+address alone can then fit more than one wallet, so compare a second address, also when
+the status is `"verified"`. A fingerprint reference alone
 (`"master_fingerprint": true`, `"account_xpub": null`) shows only that the
 seed and passphrase gave that master fingerprint; it does not show that the
 `--scheme` / `--account` you chose is the account of your wallet. Use
@@ -5199,7 +5209,7 @@ other key cards may stand beside the damaged one if they are whole.
 
 A verb that reads a card and does not repair it ends its refusal of a damaged one
 with a `note:` that names `mnemonic repair`. An `mk1` string is corrected while it is
-read, up to four characters; for one that has more wrong, or one missing or added,
+read, up to four characters; for one that has more wrong, or some missing or added,
 the `note:` says so.
 
 A clean `md1` card of an earlier release also ends with `2`, with

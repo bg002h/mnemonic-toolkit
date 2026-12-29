@@ -2123,8 +2123,17 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
-    if args.ms1.iter().all(String::is_empty) {
+    let seed_cards = args.ms1.iter().filter(|s| !s.is_empty()).count();
+    if seed_cards == 0 {
         writeln!(stderr, "{NO_SEED_CARD_CHECKED}").map_err(ToolkitError::Io)?;
+    } else if seed_cards < usize::from(d.n) {
+        writeln!(
+            stderr,
+            "note: {seed_cards} seed card(s) checked, for {} keys. A seed card that you did not \
+             give is not checked.",
+            d.n
+        )
+        .map_err(ToolkitError::Io)?;
     }
     if groups.is_empty() {
         writeln!(stderr, "{NO_KEY_CARD_CHECKED}").map_err(ToolkitError::Io)?;

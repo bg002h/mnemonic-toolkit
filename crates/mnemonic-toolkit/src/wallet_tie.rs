@@ -113,6 +113,11 @@ pub(crate) struct NamedCard {
 }
 
 impl NamedCard {
+    /// Whether the card names a wallet, this one or another.
+    pub(crate) fn names_a_wallet(&self) -> bool {
+        !self.ties.is_empty()
+    }
+
     pub(crate) fn new(strings: &[&str], card: &mk_codec::KeyCard) -> Self {
         NamedCard {
             name: set_id(strings, card),

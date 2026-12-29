@@ -236,7 +236,7 @@ pub(crate) fn check_prefix(
         message: format!(
             "key @{idx} is a {variant}: its prefix says that it belongs to a {says} wallet \
              ({purpose}), and {other}. Nothing was made. {remedy} If you know that this \
-             key is the right one, give it with the plain prefix, which this prints: mnemonic \
+             key is the right one, use it with the plain prefix, which this prints: mnemonic \
              convert --from xpub=<KEY> --to xpub{network}"
         ),
     })

@@ -1727,9 +1727,9 @@ pub(crate) fn damaged_card_note(message: &str) -> Option<String> {
     if says("mk1 BCH uncorrectable") || says("mk1 data-part length ") {
         // Reading an mk1 card corrects up to 4 wrong characters by itself.
         return Some(
-            "more than 4 characters of one mk1 string are wrong, or one is missing or added. \
+            "more than 4 characters of one mk1 string are wrong, or some are missing or added. \
              Compare the string with the plate. For one that is missing or added: `mnemonic repair \
-             --max-indel 1` with all strings of the card."
+             --max-indel 1` with all strings of the card (2 for two, up to 4)."
                 .to_string(),
         );
     }
