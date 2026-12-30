@@ -631,7 +631,7 @@ pub(crate) fn history_block(words: &str, system: &str) -> Vec<String> {
         lines.extend([
             "  macOS, also:  nano ~/.zsh_history".to_string(),
             "                then delete every line of the command there too, and save. Then type:".to_string(),
-            "                rm ~/.zsh_sessions/*.history*".to_string(),
+            "                cd ~/.zsh_sessions && rm ./*.history*".to_string(),
             "                This deletes the copies that Terminal keeps for each window (if you typed it exactly so, an error means that there are none). For bash, type bash in the place of zsh in both lines. In Terminal the bash or zsh line above can open an empty file: these two are needed all the same.".to_string(),
         ]);
     }
