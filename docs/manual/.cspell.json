@@ -27,6 +27,8 @@
     "rpcport",
     "RSEED",
     "rpcwallet",
+    "gettxout",
+    "psbtbumpfee",
     "sendall",
     "unspents",
     "vout",

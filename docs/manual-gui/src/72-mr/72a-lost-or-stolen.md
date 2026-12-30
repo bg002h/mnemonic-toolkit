@@ -40,7 +40,7 @@ Text field, repeating. A card of another set of yours on these origin paths (one
 
 ## `--held` {#mr-lost-or-stolen-held}
 
-Text field, repeating. The seats whose seeds you hold now, as a plate or on a signer of yours (`@<i>`,`@<j>`, seats of the positional card), or none. Reads every value up to the next flag, and may be repeated.
+Text field, repeating. The seats whose seeds you hold now, as a plate or on a signer of yours (`@<i>`,`@<j>`, seats of the positional card; the hot seat: its device, its own ms1 plate, or its parent seed), or none. A root's plate that you still have, with its passphrase if it has one, counts as a plate of every seed that root made. Reads every value up to the next flag, and may be repeated.
 
 ## `--height` {#mr-lost-or-stolen-height}
 
