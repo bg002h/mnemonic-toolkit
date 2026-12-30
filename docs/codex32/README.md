@@ -1,5 +1,8 @@
 # codex32 paper-computer reference (bundled)
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 This directory bundles the upstream codex32 hand-computation PDF for offline access by ms1 hand-decoding users.
 
 - **File**: `2023-03-07--color.pdf`
