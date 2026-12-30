@@ -8,7 +8,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
-## mnemonic-toolkit [0.117.0] — DATE
+## mnemonic-toolkit [0.117.0] — 2026-12-30
 
 **Check these if you used an earlier version:**
 
