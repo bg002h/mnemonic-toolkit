@@ -2,6 +2,8 @@
 import os, pty, select, shutil, subprocess, sys, tempfile, time, uuid
 
 WORD = "bluemarker"
+LINE = "cd ~/.%s_sessions && rm *.history*"
+OLD = "rm ~/.%s_sessions/*.history*"
 
 def session(shell, home, sid, lines):
     env = {"HOME": home, "TERM": "xterm-256color", "TERM_PROGRAM": "Apple_Terminal",
@@ -65,7 +67,7 @@ def case(shell, name, rc, first):
     lines += ["nano ~/.%s_history" % shell]
     n = open(os.path.join(home, ".%s_history" % shell)).read().count(WORD)
     lines += CUT * (0 if first and rc else n) + SAVE
-    lines += ["rm ~/.%s_sessions/*.history*" % shell, "exit"]
+    lines += [LINE % shell, "exit"]
     out = session(shell, home, sid(), lines)
     print("the end of the screen:", repr(out[-300:]))
     session(shell, home, sid(), ["echo next", "exit"])
@@ -73,10 +75,68 @@ def case(shell, name, rc, first):
     print("main file:", open(os.path.join(home, ".%s_history" % shell)).read().split("\n"))
     shutil.rmtree(home)
 
+OUTSIDE = ["notes.txt", "photo.jpg", "folder/letter.txt", ".profile_x", ".config/tool", "x.history.txt"]
+COPIES = ["A.history", "B.history", "B.historynew"]
+
+def fill(home, shell):
+    for f in OUTSIDE + [".%s_history" % shell] + [".%s_sessions/%s" % (shell, c) for c in COPIES + ["A.session"]]:
+        p = os.path.join(home, f)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w").write("x")
+
+def slips(shell, line):
+    """The line with one blank too many, or one character left out, at every place, typed at
+    the home folder; every question is answered with yes. What is gone outside the folder?"""
+    home = tempfile.mkdtemp()
+    env = {"HOME": home, "TERM": "xterm", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "PS1": "% "}
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(home)
+        os.execve("/bin/" + shell, [shell, "-f", "-i"] if shell == "zsh" else [shell, "--norc", "-i"], env)
+    def drain(until, t=4):
+        out, end = b"", time.time() + t
+        while time.time() < end and until not in out:
+            if select.select([fd], [], [], 0.05)[0]:
+                out += os.read(fd, 65536)
+            if b"sure you want" in out and b"[yn]" in out:
+                os.write(fd, b"y")
+                out = out.replace(b"[yn]", b"")
+        return out
+    text = line % shell
+    tries = [("as printed", text)]
+    tries += [("blank at %d" % i, text[:i] + " " + text[i:]) for i in range(1, len(text)) if " " not in text[i - 1:i + 1]]
+    tries += [("without %d" % i, text[:i] + text[i + 1:]) for i in range(len(text))]
+    drain(b"% ", 2)
+    lost, left = {}, 0
+    for n, (kind, t) in enumerate(tries):
+        fill(home, shell)
+        os.write(fd, b"cd ~\r"); time.sleep(0.03)
+        os.write(fd, t.encode() + b"\r")
+        os.write(fd, b"echo do''ne%d\r" % n)
+        out = drain(b"done%d\r" % n)
+        if b"done%d" % n not in out:
+            print("    no answer:", kind, repr(t), out[-200:]); os.write(fd, b"\x03")
+        gone = [f for f in OUTSIDE + [".%s_history" % shell] if not os.path.exists(os.path.join(home, f))]
+        kept = [c for c in COPIES if os.path.exists(os.path.join(home, ".%s_sessions" % shell, c))]
+        if n == 0:
+            print("    as printed: gone outside:", gone, "copies left:", kept)
+        left += bool(kept)
+        for g in gone:
+            lost.setdefault(g, []).append(t)
+    os.close(fd); os.waitpid(pid, 0); shutil.rmtree(home, ignore_errors=True)
+    print("    %d slips; copies left after %d of them; lost outside:" % (len(tries) - 1, left))
+    for g, ts in lost.items():
+        print("       ", g, ts)
+
 def main():
-    subprocess.run("sw_vers", shell=True)
+    subprocess.run("sw_vers; /bin/bash --version | head -1", shell=True)
+    for shell in ["zsh", "bash"]:
+        for name, line in [("the line of before", OLD), ("the new line", LINE)]:
+            print("=====", shell, name, line % shell); sys.stdout.flush()
+            slips(shell, line)
     for shell in ["zsh", "bash"]:
         case(shell, "usual", "", True)
         case(shell, "without the first line", "", False)
         case(shell, "one shared history", "setopt SHARE_HISTORY" if shell == "zsh" else "shopt -s histappend", True)
-main()
+if __name__ == "__main__":
+    main()
