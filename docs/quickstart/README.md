@@ -2,6 +2,13 @@
 
 > **⚠ DISCLAIMER — UNTESTED ALPHA SOFTWARE.** **This software has not yet been independently tested or audited. Do not use the m-format constellation to back up significant sums of money at this time — doing so is tantamount to asking to be rekt.** Use only with disposable amounts, on testnet, or for evaluation. Assume bugs until external review happens.
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Newcomer-aimed onboarding for the m-format constellation. Sibling artifact to the reference manual at `docs/manual/`.
 
 ## Build

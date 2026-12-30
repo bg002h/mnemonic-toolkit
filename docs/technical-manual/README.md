@@ -1,5 +1,12 @@
 # m-format Constellation Technical Manual
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Source tree for the **technical manual** — the single-volume, two-half (implementer/auditor + Rust integrator) reference covering wire formats, address derivation, bundle formation, and the Rust API surface across all four sibling repos of the m-format constellation.
 
 Companion to `docs/manual/` (the end-user manual). Same pandoc + xelatex + mermaid pipeline pattern; separate source tree, separate output PDF (`m-format-technical-manual.pdf`).
